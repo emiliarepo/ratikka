@@ -3,6 +3,9 @@ import {test} from 'node:test'
 import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
+import {clearSky,clearing} from '../web/scene/midnight/index.js'
+import {LOOKS} from '../web/render/passing.js'
+import {heapsOf} from '../web/render/clouds.js'
 
 /** A town north of an open sea. */
 const town:Ground={water:(_,z)=>z>0,homes:(_,z)=>z>0?0:.9}
@@ -55,7 +58,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
     assert.ok(r.burst-r.at>2.5&&r.burst-r.at<8)
   }
   for(const r of shop){
-    assert.ok(r.up>20&&r.up<=70)
+    assert.ok(r.up>20&&r.up<=(r.calibre<50?70:120))
     assert.ok(r.z<8,'a rocket from the water')
   }
   for(const r of all){
@@ -133,4 +136,20 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
     else if(from<0)assert.ok(rises.length>40&&most>1,`${rises.length} rises, up to ${most}`)
    }
   }
+})
+
+test('the clouds of a fair night go before the first rocket, and slowly, while rain and snow stay',()=>{
+  assert.equal(clearing(EARLY-600),0)
+  assert.equal(clearing(0),1)
+  for(let t=EARLY-700;t<GONE;t++)assert.ok(Math.abs(clearing(t+1)-clearing(t))<.004)
+  assert.equal(heapsOf(clearSky({...LOOKS.clear,weather:'clear'},1).cloud),0)
+  assert.equal(heapsOf(clearSky({...LOOKS.clouds,weather:'clouds'},1).cloud),0)
+  for(const weather of ['overcast','mist','rain','snow'] as const)assert.equal(clearSky({...LOOKS[weather],weather},1).cloud,LOOKS[weather].cloud)
+})
+
+test('where many people live around the water, the town sends up great shells close together for a minute',()=>{
+  const bay:Ground={water:(x,z)=>Math.hypot(x,z)<500,homes:(x,z)=>Math.hypot(x,z)<500?0:1}
+  const all=new Plan(bay).launched(0,55,0,900,2500).filter(r=>r.calibre>=100),open=(t:number)=>all.filter(r=>r.burst<=t&&r.burst+r.burn>t).length
+  const seen=Array.from({length:40},(_,n)=>open(12+n)).sort((a,b)=>a-b)
+  assert.ok(seen[20]>=6,seen[20]+' at once')
 })

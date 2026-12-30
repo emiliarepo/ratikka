@@ -7,7 +7,7 @@ import type {Firelight} from './swell.js'
 /** What the rockets light. The strongest one takes the place of the moon, which has its shadows already, the strongest few lie in the water,
  * and all together light the sky, the haze and the open shade. */
 export function createGlow(sky:Sky){
-  const {sun,fill,u}=sky,held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.townLight.value,u.sunside.value].map(value=>({value,own:new T.Color()}))
+  const {sun,fill,u}=sky,held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value].map(value=>({value,own:new T.Color()}))
   let lit=false,strength=0,filled=0
   const way=new T.Vector3(),tint=new T.Color(),powder=new T.Color(1,.9,.76)
   /** Before the sky works out its own light. */
@@ -20,7 +20,7 @@ export function createGlow(sky:Sky){
     fill.intensity=filled
   }
   /** After it. */
-  function light({chosen,level,strongest,share,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number){
+  function light({chosen,level,strongest,share,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
     restore()
     lit=true
     for(const {value,own} of held)own.copy(value)
@@ -35,8 +35,11 @@ export function createGlow(sky:Sky){
       place.set(r.x+r.dx,y-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       into.set(a*k,b*k,c*k,0)
     })
+    // Beside fire the sky is black. The light goes to all that can catch it: smoke, snow, water and walls.
+    for(const colour of [u.horizon.value,u.skyMid.value,u.skyTop.value])colour.multiplyScalar(1-.62*black)
+    u.hazeTint.value.multiplyScalar(1-.45*black)
     const soft=open/(1+Math.max(r,g,b)*.35)
-    for(const [value,by] of [[fill.color,.2],[fill.groundColor,.1],[u.horizon.value,.07],[u.hazeTint.value,.06],[u.skyMid.value,.006],[u.sunside.value,.1],[u.townLight.value,.3]] as const){
+    for(const [value,by] of [[fill.color,.3],[fill.groundColor,.16],[u.horizon.value,.012],[u.hazeTint.value,.025],[u.sunside.value,.02],[u.townLight.value,.12]] as const){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
@@ -46,7 +49,7 @@ export function createGlow(sky:Sky){
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
     const [cr,cg,cb]=SALTS[chosen.salt]
     sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.1))
-    sun.intensity=level*2.4*open
+    sun.intensity=level*3.6*open
   }
   return {restore,light}
 }

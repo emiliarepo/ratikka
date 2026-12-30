@@ -63,12 +63,16 @@ export interface Ground {
 
 /** Metres along a block, and along a square of the sea that may have a raft with shells. */
 const BLOCK=192,BAY=576
+/** Metres along a square of the town whose neighbours put their money together, for boxes that go high above the roofs. */
+const QUARTER=192
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
 /** Metres from which on the lower half of a show hides behind the shore. */
 const LOW=2400
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
+/** From this many people around the water on, the town itself pays for the show. It has the great shells, and in the first minute three times as many. */
+const TOWN=.7
 /** Places in the streets of a block from which rockets go up. */
 const STREETS=8
 /** How many of each a busy block sends up in that time. */
@@ -122,6 +126,7 @@ const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
 
 export class Plan {
   private readonly blocks=new Map<number,Block>()
+  private readonly corners=new Map<number,Place|undefined>()
   private readonly bays=new Map<number,Raft|undefined>()
   constructor(private readonly ground:Ground,readonly night=0){}
 
@@ -186,6 +191,7 @@ export class Plan {
           for(const [b,chance] of rows)for(let n=0;n<2;n++)this.battery(block,b,n,chance*homes,from,to,add)
         }
     }
+    if(from<OVER&&to>EARLY)for(let i=Math.floor((x-reach)/QUARTER);i<=(x+reach)/QUARTER;i++)for(let k=Math.floor((z-reach)/QUARTER);k<=(z+reach)/QUARTER;k++)this.neighbours(i,k,from,to,add)
     if(from<900&&to>-ACT)for(let i=Math.floor((x-sea)/BAY);i<=(x+sea)/BAY;i++)for(let k=Math.floor((z-sea)/BAY);k<=(z+sea)/BAY;k++)this.show(i,k,from,to,x,z,sea,add)
     this.last(x,z,reach,add)
     return out.sort((a,b)=>a.at-b.at||a.id-b.id)
@@ -226,10 +232,45 @@ export class Plan {
     }
   }
 
+  /** The place in a street where the people of a quarter meet. */
+  private corner(i:number,k:number){
+    const key=cell(i,k)
+    if(this.corners.has(key))return this.corners.get(key)
+    const {ground}=this,next=random(hash(i,k,6)),x=(i+.5)*QUARTER,z=(k+.5)*QUARTER,homes=ground.homes(x,z)
+    let found:Place|undefined
+    for(let n=0;n<6&&!found&&(homes??0)>.3;n++){
+      const a=x+(next()-.5)*QUARTER,b=z+(next()-.5)*QUARTER,place=ground.street?ground.street(a,b,next()):[a,b] as const
+      if(place&&!ground.water(...place))found=place
+    }
+    if(homes!==undefined)this.corners.set(key,found)
+    return found
+  }
+  /** Shells of 50 to 70 mm from boxes in the middle of a street, one after another, that open wide above the roofs. */
+  private neighbours(i:number,k:number,from:number,to:number,add:(r:Rocket)=>void){
+    let place:Place|undefined
+    for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++){
+      const id=hash(this.night,i,k,b,7)
+      if(first(id)>=.95*busy((b+.5)*BATTERY)**1.5)continue
+      place??=this.corner(i,k)
+      if(!place)return
+      const next=random(id)
+      next()
+      const every=mix(1.1,2,next()),salt=pick(LIT,next()),other=pick(LIT,next())
+      for(let n=0;(n+1)*every<BATTERY;n++){
+        const own=hash(id,n),at=b*BATTERY+(n+first(own)*.8)*every
+        if(at<from||at>=to)continue
+        const roll=random(own)
+        roll()
+        const calibre=mix(50,70,roll()),up=mix(72,118,(calibre-50)/20*.6+roll()*.4)
+        add(made({id:own,at,x:place[0]+n%5*.4,z:place[1]},pick(LOWER,roll()),calibre,n%2?other:salt,pick(LIT,roll()),up,mix(50,90,(calibre-50)/20),roll()*.1,roll()*Math.PI*2,.86*Math.sqrt(2*up/9.81),roll()))
+      }
+    }
+  }
+
   private show(i:number,k:number,from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
     const raft=this.raft(i,k)
     if(!raft||(raft[0]-x)**2+(raft[1]-z)**2>(reach+100)**2)return
-    const [mx,mz,limit,crowd]=raft,wide=limit>200
+    const [mx,mz,room,crowd]=raft,town=crowd>=TOWN,limit=town?Math.max(room,250):room,wide=limit>200
     // The last shell of an act leaves before the next act is over.
     for(let b=Math.max(0,Math.floor((from+RISE)/ACT)-1);b*ACT-RISE<to;b++){
       const id=hash(this.night,i,k,b,4),next=random(id)
@@ -241,7 +282,8 @@ export class Plan {
       }
       const beside=(start:Start,along:number)=>({...start,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along})
       // Great ones, high above all others. Each opens at a time, a height and in a colour of its own.
-      for(let n=0;n<6;n++)send(n,n*2+first(hash(id,n,1))*1.3,(start,roll)=>shell(beside(start,(roll()-.5)*60),largest*mix(.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
+      const great=town?(b*ACT<WALL?18:9):6
+      for(let n=0;n<great;n++)send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),largest*mix(town?.5:.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
       // Smaller ones to all sides under them. The more people look, the more there are.
       for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.

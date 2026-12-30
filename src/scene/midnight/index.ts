@@ -1,6 +1,8 @@
 import type {Lapse,Midnight} from '../../core/midnight.js'
-import {clamp} from '../../core/route.js'
-import {Lots,Plan,busy,nightOf,sinceMidnight,EARLY,GONE,type Ground,type Rocket,type When} from './plan.js'
+import {clamp,mix,smooth} from '../../core/route.js'
+import {BARE} from '../../render/clouds.js'
+import type {Turning} from '../../render/passing.js'
+import {Lots,Plan,busy,nightOf,sinceMidnight,EARLY,GONE,OVER,type Ground,type Rocket,type When} from './plan.js'
 
 /** The other tools of the night need a height for the place that a rocket leaves. */
 export interface Town extends Ground {height(x:number,z:number):number|undefined}
@@ -25,10 +27,15 @@ export function homesOf(raw:unknown):Pick<Ground,'homes'>&Required<Pick<Ground,'
   }
 }
 
+/** How far the clouds of a fair night have gone, from 0 to 1. A salute needs a clear sky, and its own smoke is all that hangs in it. */
+export const clearing=(t:number)=>smooth((t-EARLY+600)/600)*(1-smooth((t-OVER)/3000))
+/** The sky of such a night. Rain, snow and a closed deck stay as they are. */
+export function clearSky(look:Turning,share:number):Turning{return share>0&&look.fair&&look.cloud>BARE?{...look,cloud:mix(look.cloud,BARE,share)}:look}
+
 /** The night when the whole town sends up rockets: whether it is on, its plan, and what everybody looks at. */
 export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>void,/** Metres to the farthest show. */sea=0){
   const lots=new Lots(history,save)
-  let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN
+  let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN,clear=0
   let burst:Midnight['burst'],now:Midnight|undefined
   return {
     lots,
@@ -36,6 +43,8 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
     get plan(){return plan},
     /** Seconds after midnight, or undefined while no rocket flies in any part of this night. */
     get t(){return now?t:undefined},
+    /** How far the clouds are gone tonight. */
+    get clear(){return clear},
     /** What life in the street and aboard gets to know, or nothing. */
     get now(){return now},
     reset(){
@@ -55,7 +64,9 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
         if(plan.night!==night)plan=new Plan(town,night)
         plan.prepare(eye.x,eye.z,sea)
       }
-      if(rushes||t<EARLY||t>GONE||!lapse&&!lots.on(when)){now=burst=looked=undefined;return}
+      const on=!!lapse||lots.on(when)
+      clear=on?clearing(t):0
+      if(rushes||t<EARLY||t>GONE||!on){now=burst=looked=undefined;return}
       if(plan.night!==night)plan=new Plan(town,night)
       if(t<900)plan.prepare(eye.x,eye.z,sea)
       if(t<before)looked=burst=undefined

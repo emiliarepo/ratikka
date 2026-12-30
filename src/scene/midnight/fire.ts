@@ -12,9 +12,9 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:2700,stars:20,pieces:1,from:0}]}
-const HIGH:Budget={reach:900,sea:3600,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2300,stars:8,pieces:1,from:0}]}
-const FEW:Budget={reach:480,sea:1500,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:800,stars:6,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4300,stars:20,pieces:1,from:0}]}
+const HIGH:Budget={reach:900,sea:3600,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
+const FEW:Budget={reach:480,sea:1500,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
@@ -23,7 +23,7 @@ const KINDS:readonly Kind[]=['peony','chrysanthemum','willow','palm','ring','cra
 /** What a kind does. `drag` is how fast its stars lose their speed, a second. `tail` is how long their sparks glow, in seconds. `even` is how alike their speeds are. */
 const WAYS:Record<Kind,{drag:number;tail:number;even:number}>={
   peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.05,tail:1.5,even:.45},palm:{drag:1.5,tail:.85,even:.8},
-  ring:{drag:2.4,tail:.12,even:.98},crackle:{drag:2.5,tail:.12,even:.6},comet:{drag:3,tail:.2,even:.3},salute:{drag:5,tail:.05,even:.2},
+  ring:{drag:2.4,tail:.12,even:.98},crackle:{drag:2.5,tail:.12,even:.6},comet:{drag:3,tail:.2,even:.3},salute:{drag:7,tail:.09,even:.5},
   crossette:{drag:1.7,tail:.42,even:1},strobe:{drag:3.2,tail:.03,even:.35},
 }
 /** Nothing is drawn beyond this. What is farther away stands there as small as it is. The camera of a mirror sees less far than the eye. */
@@ -96,7 +96,8 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         here.assign(past(long.mul(s)))
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
-        bright.assign(smoothstep(1,.72,share).mul(mix(.45,1,smoothstep(0,.5,age))))
+        // In the middle all of them lie on top of each other, and there each gives less, or they would melt into one white ball.
+        bright.assign(smoothstep(1,.72,share).mul(mix(.1,1,smoothstep(.04,.34,length(here.sub(burstAt)).div(size)))))
         fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
@@ -127,12 +128,15 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           // The powder of the burst itself.
           here.assign(burstAt.add(vec3(0,s.sub(.5).mul(.02),0)))
           before.assign(here.sub(vec3(0,.01,0)))
-          thick.assign(min(14,size.mul(select(is('salute'),.5,.12))))
-          bright.assign(exp(age.mul(-15)).mul(select(is('salute'),1.5,.4)))
+          // A hard point. The glare around it is made by the eye.
+          thick.assign(select(is('salute'),2.6,1.6))
+          bright.assign(exp(age.mul(-11)).mul(select(is('salute'),5,2.4)))
           colour.assign(vec3(1,.9,.74))
           fade.assign(1)
         })
         If(is('comet'),()=>{bright.mulAssign(.5)})
+        // A short star around a point, white and gone at once.
+        If(is('salute').and(star.greaterThan(int(0))),()=>{bright.assign(select(n.lessThan(46),smoothstep(1,.1,share).mul(2.2),0))})
       }).Else(()=>{
         // On its way up. The sparks of the tail stay behind where they fell out, and die there.
         const rise=to.w.sub(from.w).toVar(),shell=how.w.greaterThan(60),part=n.div(stars).toVar()
@@ -165,7 +169,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         // Metres that one point of the picture covers there.
         const point=ahead.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
         // A grain is small. What makes it large is its glare, and that is as wide in the eye wherever it burns.
-        thick.assign(min(thick,max(.09,ahead.mul(.0021)).mul(select(star.equal(int(0)),99,1))))
+        thick.assign(min(thick,max(.09,ahead.mul(select(star.equal(int(0)),.0034,.0021)))))
         const wide=max(thick,point.mul(1.25)).toVar(),line=eye.xy.div(ahead).sub(then.xy.div(max(then.z.negate(),1))).add(vec2(1e-7,0)),along=normalize(line).toVar()
         const cap=select(s.lessThan(.001),1,select(s.greaterThan(.999),-1,0)) as unknown as F
         eye.xy.addAssign(vec2(along.y.negate(),along.x).mul(side.mul(wide)).add(along.mul(cap.mul(wide))))

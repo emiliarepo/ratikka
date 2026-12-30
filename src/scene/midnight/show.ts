@@ -20,7 +20,7 @@ export const powder=(t:number)=>smooth(t/600)*(1-smooth((t-2100)/2400))
 
 /** The picture of the night: rockets, and the light that they throw. */
 export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:Sky,level:Level,ground:Ground,land:{relief(x:number,z:number):number|undefined}){
-  const height=(x:number,z:number)=>Math.max(0,land.relief(x,z)??0),fire=createFire(level,height),glow=createGlow(sky),far=createFar(level,ground,height,fire.u),smoke=createSmoke(level,height),lit=new Firelight()
+  const height=(x:number,z:number)=>Math.max(0,land.relief(x,z)??0),fire=createFire(level,height),glow=createGlow(sky),far=createFar(level,ground,height,fire.u),smoke=createSmoke(level,ground,height),lit=new Firelight()
   fire.group.add(far.mesh,smoke.mesh)
   scene.add(fire.group)
   return {
@@ -30,9 +30,10 @@ export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:
       fire.group.visible=t!==undefined&&open>.01
       if(t===undefined)return
       // The eye gets used to fire in the sky, as slowly as the town begins and ends.
-      display.toneMappingExposure*=mix(1,DIM,smooth(busy(t)*1.6)*open*share)
+      const full=smooth(busy(t)*1.6)*open*share
+      display.toneMappingExposure*=mix(1,DIM,full)
       // Worked out anew by the sky in every frame. A wind takes most of it away.
-      const thicker=1+1.1*powder(t)*(1-.7*Math.min(1,wind))*share
+      const thicker=1+.6*powder(t)*(1-.7*Math.min(1,wind))*share
       sky.u.haze.value*=thicker
       if(scene.fog&&'density' in scene.fog)(scene.fog as FogExp2).density*=thicker
       const blows={x:WAY[0]*GALE*wind,z:WAY[1]*GALE*wind}
@@ -40,9 +41,9 @@ export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:
       far.update(eye)
       fire.u.gain.value=GAIN*share
       lit.step(fire.flying,t,dt,eye,height,calm)
-      glow.light(lit,t,eye,height,open*share)
+      glow.light(lit,t,eye,height,open*share,full)
       const {r,g,b}=sky.u.horizon.value
-      smoke.update(fire.flying,lit,t,eye,blows,{r:r*.4,g:g*.4,b:b*.4},share)
+      smoke.update(fire.flying,lit,t,eye,blows,{r:r*.5,g:g*.5,b:b*.5},share)
     },
     dispose(){scene.remove(fire.group);fire.dispose();far.dispose();smoke.dispose()},
   }
