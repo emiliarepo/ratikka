@@ -27,7 +27,7 @@ node qa/phone.mjs --device UDID --runs 3
 
 ### The first ride and the next ones
 
-iOS keeps the shaders it has built. Only the first ride after an update builds them all, and Safari draws nothing meanwhile: on 30 December 2026 one ride waited 16 times for 0.5 to 1.2 s at 4×, and the next one on the same version not once. A player gets the first ride, so measure that one:
+iOS seems to keep the shaders it has built. The first ride after an update builds them all, and Safari draws nothing meanwhile: on 30 December 2026 one ride waited 16 times for 0.5 to 1.2 s at 4×, and the next one on the same version not once. A player gets the first ride, so measure that one:
 
 ```sh
 node qa/phone.mjs --device UDID --runs 1 --only outside --first
