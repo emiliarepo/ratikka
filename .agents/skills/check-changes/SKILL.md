@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
 | A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
 | A street in the shade of a cloud is almost black, with white dashes along its wires, as something reads the city before the light pass has taken the sun away | `tests/bounce.test.mts` asks the eye for a street before and after that pass, and the wire on Ultra for its mark in every sample of a point. |
 | All wheel tracks in the snow appear at once half a second after a ride starts or the camera changes, as their map is drawn a little in each picture | `tests/roads.test.mts` wants the whole map in the first picture after a cut, and more than a second for marks that come later. |
