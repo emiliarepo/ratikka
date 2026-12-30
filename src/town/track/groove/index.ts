@@ -163,7 +163,7 @@ function createFinish(){
   const material=new SheenMaterial(light=>{
     addLamplight(light,positionWorld,vec3(0,1,0))
     // On a wet street the true mirror shows the lamps already. Dry steel keeps its sun.
-    light.directSpecular.mulAssign(initialLevel.compact?gloss:gloss.mul(mix(1,select(showing.greaterThan(0),.2,1),wet)))
+    light.directSpecular.mulAssign(initialLevel.compact?gloss:gloss.mul(mix(1,select(showing.greaterThan(0),.2,1),smoothstep(0,.35,wet))))
     if(!initialLevel.compact){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
