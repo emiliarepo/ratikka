@@ -31,7 +31,7 @@ from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, X1, Z0, Z1, Feature, Layer
 from .height_owners import Ground
 from .layout import City, bridge_poly, main_surface
 from .objects import encode, footing
-from .relief import HALO, inland_level, pieces
+from .relief import HALO, Sea, pieces
 from .space import NO_PLANTS, Space, burned, paint
 from .terrain import smooth, survey_weight
 
@@ -142,6 +142,7 @@ class PackedLand:
         from .terrain import completed_water
         self.packed, self.lattice = packed, packed.h
         sea, self.skerries, self.obsolete = completed_water(ways)
+        self.marine = Sea(sea, ways)
         self.sea = pieces(sea)
         self.inland, self.culverts = {}, []
         self.bridges = paths['bridges']
@@ -193,7 +194,7 @@ class Refit:
                 dry = burned(culverts, h.shape, Affine.translation(a-.5, b-.5)).astype(bool) & wet
                 h[dry] = np.maximum(survey[dry], .34)
                 wet &= ~dry
-            level = inland_level(np.where(np.isfinite(survey), survey, -1.6), wet)
+            level = self.city.land.marine.inland(np.where(np.isfinite(survey), survey, -1.6), wet, a, b)
             h = np.where(np.isfinite(level), level, h)
         window = Window(h, wet, a, b, self.city.routes)
         raised_streets.apply(window, self.city.ways)
