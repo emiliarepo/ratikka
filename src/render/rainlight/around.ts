@@ -1,10 +1,9 @@
 import {DataTexture,HalfFloatType,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,bool,clamp,cross,dFdx,dFdy,dot,exp2,float,int,length,log2,max,min,mix,screenCoordinate,select,smoothstep,sqrt,vec2,vec3} from 'three/tsl'
-import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {number,pair,triple} from '../gpu/nodes.js'
 import {passPicture,pictureNode} from '../gpu/passes.js'
-import {ultraShare} from '../levels.js'
+import {initialLevel,ultraShare} from '../levels.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -119,7 +118,7 @@ export const pastAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 /** The most that the four pixels of a group hold. */
 const shared=(own:F)=>{
   // On Ultra the slopes lead to the next point of the screen, not to the next pixel of the picture. See `readFiner`.
-  const odd=screenCoordinate.xy.floor().mod(2).mul(-2).add(1).mul(rebuilt?1/ultraShare:1).toVar(),row=own.max(own.add(dFdx(own).mul(odd.x))).toVar()
+  const odd=screenCoordinate.xy.floor().mod(2).mul(-2).add(1).mul(initialLevel.passes===3?1/ultraShare:1).toVar(),row=own.max(own.add(dFdx(own).mul(odd.x))).toVar()
   return clamp(row.max(row.add(dFdy(row).mul(odd.y))),0,1)
 }
 /** Metres before a pane within which the mirror also finds people, posts and signs, and the steps to them. */
@@ -183,7 +182,6 @@ export const glassAround=(map:TextureNode)=>{
     })
     const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar()
     If(sure.greaterThan(0),()=>{image.assign(mix(image,curvedAt(map,there,spread(there,p,wide).max(1.4)),sure))})
-    if(rebuilt)mirrored.assign(select(sure.greaterThan(.5),hit.x,found.x))
     return image
   }
 }
