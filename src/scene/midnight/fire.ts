@@ -10,11 +10,11 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
-interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
+interface Tier {/** Only for the great willows at the end of the first minute, which find their places free. */gold?:true;rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4800,stars:20,pieces:1,from:0}]}
-const HIGH:Budget={reach:900,sea:3600,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
-const FEW:Budget={reach:480,sea:1500,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:5200,tiers:[{gold:true,rockets:36,stars:200,pieces:9,from:.13},{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4800,stars:20,pieces:1,from:0}]}
+const HIGH:Budget={reach:900,sea:3600,tiers:[{gold:true,rockets:24,stars:100,pieces:5,from:.13},{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
+const FEW:Budget={reach:480,sea:1500,tiers:[{gold:true,rockets:10,stars:56,pieces:3,from:.16},{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
@@ -98,7 +98,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
         // In the middle all of them lie on top of each other, and there each gives less, or they would melt into one white ball.
-        bright.assign(smoothstep(1,.72,share).mul(mix(select(is('palm').or(is('willow')),.34,.1) as unknown as F,1,smoothstep(.04,.34,length(here.sub(burstAt)).div(size)))))
+        bright.assign(smoothstep(1,.72,share).mul(mix(select(golden,.7,select(is('palm').or(is('willow')),.34,.1)) as unknown as F,1,smoothstep(.04,.34,length(here.sub(burstAt)).div(size)))))
         fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
@@ -110,7 +110,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           // The great ones open softly.
           bright.mulAssign(select(golden,smoothstep(0,.45,age).mul(1.5),1))
           // The end of a willow glitters.
-          bright.mulAssign(mix(1,select(hash(floor(u.t.mul(19)).add(n)).greaterThan(.45),1.5,.35) as unknown as F,smoothstep(.55,.9,share)))
+          bright.mulAssign(mix(1,select(hash(floor(u.t.mul(19)).add(n)).greaterThan(.45),1.5,.35) as unknown as F,smoothstep(select(golden,.4,.55) as unknown as F,.9,share)))
         })
         If(is('crossette'),()=>{bright.mulAssign(select(n.lessThan(64),1.7,0))})
         // A few dozen stars, so that there is dark between them from the side, too.
@@ -217,7 +217,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
     first+=row.rockets
     const mesh=tier(data,at,row,u)
     group.add(mesh)
-    return {...row,mesh,at,next:0}
+    return {...row,mesh,at,next:0,last:-Infinity}
   })
   /** Read from the plan already, and still on the ground. */
   let waiting:Rocket[]=[]
@@ -230,12 +230,14 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
   function launch(r:Rocket,t:number,eye:{x:number;y:number;z:number}){
     // The tail of a comet is what one sees of it.
     const seen=(r.kind==='comet'?r.up*.6:r.size)/Math.max(20,Math.hypot(r.x+r.dx-eye.x,r.up,r.z+r.dz-eye.z))
-    // When all places of its size are taken it gets a smaller one. There is so much gold in the sky at once that the finest places are for the nearest.
-    for(const row of rows)if(seen>=row.from*(row===rows[0]&&golden(r)?2:1))for(let n=0;n<row.rockets;n++){
+    // When all places of its size are taken it gets a smaller one.
+    const great=golden(r)
+    for(const row of rows)if(seen>=row.from&&(great||!row.gold))for(let n=0;n<row.rockets;n++){
       const slot=row.at+(row.next+n)%row.rockets
       if(until[slot]>t)continue
       row.next=(slot-row.at+1)%row.rockets
       write(slot,r,eye)
+      row.last=Math.max(row.last,until[slot])
       return true
     }
     return false
@@ -250,9 +252,12 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
       u.t.value=t
       u.busy.value=fullness(t)
       u.wind.value.set(wind.x,wind.z)
+      // Outside its minute one point of the gold is drawn, so that the chip has it ready and nothing waits for it.
+      for(const row of rows)if(row.gold)row.mesh.geometry.instanceCount=t<row.last?row.rockets*row.stars:1
       if(plan!==by||t<before||t-before>20){
         by=plan
         until.fill(-Infinity)
+        for(const row of rows)row.last=-Infinity
         flying.fill(undefined)
         values.fill(0)
         data.needsUpdate=true

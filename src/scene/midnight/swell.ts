@@ -44,7 +44,7 @@ export class Swell {
 interface Eye {x:number;y:number;z:number}
 interface Lit {r:Rocket;y:number;/** Its own strength now, as the smoke and the water see it. */now:number;/** How large it is from here. */near:number}
 /** How much of its light arrives. The eye makes little of a difference between strong lights, so a small near one still colours a house front. */
-const strengthOf=(r:Rocket,away:number)=>Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
+const strengthOf=(r:Rocket,away:number)=>golden(r)?1.6*Math.min(1,1600/away):Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
 const LIGHTS=8
 /** Seconds without any before the next burst lights the street. */
 const DARK=.35
@@ -61,12 +61,14 @@ export class Firelight {
   private begun=new Set<number>()
   /** Seconds since the last one went out. */
   private rest=DARK
-  private readonly swell=new Swell([1.6,2,2,2,3])
-  private readonly wanted=new Float64Array(5)
+  private readonly swell=new Swell([1.6,2,2,2,3,1])
+  private readonly wanted=new Float64Array(6)
   /** How strong the chosen one is. */
   get level(){return this.swell.now[0]}
   /** Whether light may rise steeply at this moment. */
   get quick(){return this.swell.quick}
+  /** How much of the light belongs to the gold at the end of the first minute, from 0 to 1. */
+  get gold(){return this.swell.now[5]}
   /** The colour of all of them together. */
   get town(){const {now}=this.swell;return [now[1],now[2],now[3]] as const}
   /** All of it, for the check that it never flickers. */
@@ -82,6 +84,7 @@ export class Firelight {
       if(!now&&held<.01)continue
       const x=r.x+r.dx-eye.x,z=r.z+r.dz-eye.z,away=Math.hypot(x,r.up,z)
       if((now>.02||held)&&away<4000)strongest.push({r,y:height(r.x,r.z)+r.up,now,near:r.size/(away+120)})
+      if(golden(r))wanted[5]+=now*Math.min(1,r.size*4/(away+120))
       if(!now)continue
       const got=strengthOf(r,away)
       // Rather another colour than the same one again.
@@ -91,6 +94,7 @@ export class Firelight {
       SALTS[r.salt].forEach((c,i)=>{wanted[1+i]+=c*share})
     }
     for(let i=1;i<4;i++)wanted[i]=Math.min(2,wanted[i])
+    wanted[5]=Math.min(1,wanted[5])
     // One that shines already keeps its place until it has faded, and it fades when enough stronger ones are there.
     const has=({r}:Lit)=>this.given.get(r.id)??0,weight=(one:Lit)=>one.near*Math.max(one.now,1.5*has(one))
     strongest.sort((a,b)=>weight(b)-weight(a))

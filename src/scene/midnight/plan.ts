@@ -336,12 +336,14 @@ export class Plan {
   }
   private gold(from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
     for(let i=Math.floor((x-reach)/FIELD);i<=(x+reach)/FIELD;i++)for(let k=Math.floor((z-reach)/FIELD);k<=(z+reach)/FIELD;k++){
-      const id=hash(this.night,i,k,11),next=random(id),up=mix(280,325,next()),rise=.86*Math.sqrt(2*up/9.81)
+      const id=hash(this.night,i,k,11),next=random(id),place=this.stand(i,k)
+      if(!place)continue
+      // Highest over the open water, where nothing stands under them.
+      const up=this.ground.water(...place)?mix(325,370,next()):mix(240,315,next()),rise=.86*Math.sqrt(2*up/9.81)
       // No two fields side by side share a moment.
       const at=GOLD.from+(mod(i+3*k,GOLD.moments)+next()*.3)*GOLD.apart-rise
       if(at<from||at>=to)continue
-      const place=this.stand(i,k)
-      if(place)add({...made({id,at,x:place[0],z:place[1]},'willow',GOLD.calibre,'charcoal','charcoal',up,mix(310,350,next()),next()*.03,next()*Math.PI*2,rise,next()),burn:mix(6.4,7,next())})
+      add({...made({id,at,x:place[0],z:place[1]},'willow',GOLD.calibre,'charcoal','charcoal',up,mix(310,350,next()),next()*.03,next()*Math.PI*2,rise,next()),burn:mix(6.4,7,next())})
     }
   }
 

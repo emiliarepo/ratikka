@@ -1,8 +1,11 @@
 import * as T from 'three'
 import {flares} from '../../render/flares.js'
 import type {Sky} from '../../render/weather.js'
-import {SALTS} from './plan.js'
+import {SALTS,golden} from './plan.js'
 import type {Firelight} from './swell.js'
+
+/** What a willow throws on the snow. */
+const GOLDEN=[1,.58,.17] as const
 
 /** What the rockets light. The strongest one takes the place of the moon, which has its shadows already, the strongest few lie in the water,
  * and all together light the sky, the haze and the open shade. */
@@ -20,7 +23,7 @@ export function createGlow(sky:Sky){
     fill.intensity=filled
   }
   /** After it. */
-  function light({chosen,level,strongest,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
+  function light({chosen,level,gold,strongest,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
     restore()
     lit=true
     for(const {value,own} of held)own.copy(value)
@@ -48,12 +51,14 @@ export function createGlow(sky:Sky){
     way.set(chosen.x+chosen.dx-eye.x,Math.max(12,height(chosen.x,chosen.z)+chosen.up-eye.y),chosen.z+chosen.dz-eye.z).normalize()
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
-    const [cr,cg,cb]=SALTS[chosen.salt]
+    // The great willows take over: all that lies under them turns gold, and what is left of the blue night goes.
+    const [cr,cg,cb]=golden(chosen)?GOLDEN:SALTS[chosen.salt],more=1+gold*.9
+    if(gold)for(const colour of [fill.color,fill.groundColor])colour.setRGB(colour.r,colour.g*(1-.18*gold),colour.b*(1-.6*gold))
     // Snow lies open to all of the sky and throws back more of it than a wall.
-    const snow=level*open*.42
+    const snow=level*open*.42*more
     fill.color.setRGB(fill.color.r+cr*snow,fill.color.g+cg*snow,fill.color.b+cb*snow)
     sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.14))
-    sun.intensity=level*open
+    sun.intensity=level*open*more
   }
   return {restore,light}
 }

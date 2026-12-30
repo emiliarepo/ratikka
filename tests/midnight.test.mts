@@ -56,7 +56,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
   const all=new Plan(town).launched(0,300,0,300,2500),shells=all.filter(r=>r.calibre>=75),shop=all.filter(r=>r.calibre<75)
   assert.ok(shells.length>20&&shop.length>1000)
   for(const r of shells){
-    assert.ok(r.up>74&&r.up<345&&(r.z>0||golden(r)),'a shell '+r.up+' m up')
+    assert.ok(r.up>74&&r.up<375&&(r.z>0||golden(r)),'a shell '+r.up+' m up')
     assert.ok(r.burst-r.at>2.5&&r.burst-r.at<8)
   }
   for(const r of shop){
@@ -220,7 +220,7 @@ test('the first minute ends in gold over the whole sky, wherever one looks, and 
     const all=new Plan(bay).launched(20,90,x,z,1300,5200),[from,quiet,until,over]=BREATH,rate=(a:number,b:number)=>all.filter(r=>!golden(r)&&r.burst>a&&r.burst<=b).length/(b-a)
     const gold=all.filter(golden).filter(r=>Math.hypot(r.x-x,r.z-z)<2200),sides=new Set(gold.map(r=>Math.floor(Math.atan2(r.z-z,r.x-x)/Math.PI*4)))
     assert.equal(sides.size,8,'gold to every side')
-    assert.ok(gold.every(r=>r.kind==='willow'&&r.burst>=GOLD.from&&r.burst<GOLD.from+4.6&&r.burst+r.burn>63&&r.up>=280))
+    assert.ok(gold.every(r=>r.kind==='willow'&&r.burst>=GOLD.from&&r.burst<GOLD.from+4.6&&r.burst+r.burn>63&&r.up>=240))
     assert.ok(rate(quiet,until)<.1*rate(45,from),rate(quiet,until)+' a second after '+rate(45,from))
     assert.ok(rate(over,over+8)>.3*rate(45,from),'it goes on')
   }
