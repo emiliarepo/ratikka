@@ -1,8 +1,9 @@
 import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
-import {deckFinish,studyWeather,underDeck} from './finish.js'
+import {barred,deckFinish,studyWeather,underDeck} from './finish.js'
 import {dress,painted} from '../../render/dress.js'
+import {initialLevel} from '../../render/levels.js'
 import {frosts,rimed} from '../../render/rime.js'
 import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
@@ -45,7 +46,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const materials={
     plain, fine:rail, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
-    fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
+    fins:initialLevel.passes>=2&&!initialLevel.compact?barred(material({alphaToCoverage:true,roughness:.49})):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower,
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),

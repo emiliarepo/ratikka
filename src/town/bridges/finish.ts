@@ -76,6 +76,22 @@ function brokenLine(s:F,pixel:F){
   return mix(stripeCoverage(min(d,float(6).sub(d)),3,pixel),.5,smoothstep(1,4,pixel))
 }
 
+/** Eight upright bars in 1.04 m of railing, each 39 mm wide, and how much of the railing they fill. */
+const BARS=8,FILLED=19/64
+/** The bars of a railing, evened out over each point of the picture. A picture of them went through a hard limit far away, and only dots were
+ * left. On High and Ultra a bar never gets thinner than half a point, and pales by as much as it gains. */
+export function barred(material:MeshStandardMaterial){
+  const at=uv().x.mul(BARS).toVar(),point=fwidth(at).max(1e-5).toVar()
+  // Metres from the middle of the nearest bar, in shares of the way to the next.
+  const off=abs(fract(at.sub(FILLED/2).add(.5)).sub(.5)),wide=max(point.mul(.5),FILLED).min(1).toVar()
+  const cover=clamp(wide.mul(.5).add(point.mul(.5)).sub(off).div(point),0,min(wide.div(point),1)).mul(float(FILLED).div(wide))
+  const share=mix(cover,FILLED,smoothstep(.45,.9,point)).toVar()
+  // The left half of a bar lies in its own shade.
+  const side=fract(at).div(FILLED),face=mix(mix(.33,.42,clamp(side.div(.55),0,1)),mix(.97,.87,clamp(side.sub(.62).div(.38),0,1)),smoothstep(.55,.62,side))
+  const tone=mix(face,.62,smoothstep(.1,.35,point))
+  return dress(material,{colorNode:vec4(painted.mul(tone),share)})
+}
+
 /** Kinds of ground that wheels roll on, with the tags of raised/index.ts. */
 const WHEELS=[7,8,13,22,24,25,31] as const
 

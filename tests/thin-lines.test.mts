@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,InstancedMesh,Mesh,MeshLambertMaterial,PerspectiveCamera,OrthographicCamera,type BufferGeometry} from 'three'
+
+import {startGraphics} from '../web/render/levels.js'
+
+// The rule holds on High and Ultra only.
+startGraphics(5)
+const {THICK,slimBlock}=await import('../web/render/slim.js'),{HALF,leastOf}=await import('../web/render/gpu/slender.js')
+const {Batch,linePose,paint}=await import('../web/render/mesh.js')
+const {vertexOf}=await import('./fixtures/shader-uniforms.mjs')
+
+const thinOf=(g:BufferGeometry)=>g.getAttribute('thin')
+const drawn=(draw:(b:InstanceType<typeof Batch>)=>void)=>{
+  const b=new Batch()
+  draw(b)
+  return b.mesh(paint(),'test')!.geometry
+}
+
+test('long thin parts know the way from their middle to each corner, and walls and blocks stay out',()=>{
+  const p=linePose(100,5,200,.7)
+  for(const draw of [(b:InstanceType<typeof Batch>)=>{b.axis(p,1,2,3,.04,.06,3,0xffffff)},(b:InstanceType<typeof Batch>)=>{b.beam([0,0,0],[3,1,2],.04,.06,0xffffff)}]){
+    const g=drawn(draw),thin=thinOf(g),run=g.getAttribute('run')
+    assert.equal(thin.count,g.attributes.position.count)
+    for(let i=0;i<thin.count;i++){
+      const o=[thin.getX(i),thin.getY(i),thin.getZ(i)].map(v=>v*THICK),w=[run.getX(i),run.getY(i),run.getZ(i)]
+      assert.ok(Math.abs(Math.hypot(...o)-Math.hypot(.02,.03))<.002)
+      assert.ok(Math.abs(o[0]*w[0]+o[1]*w[1]+o[2]*w[2])<.002)
+    }
+  }
+  assert.ok(thinOf(drawn(b=>{b.post([1,2,3],.05,4,0xffffff)})))
+  assert.ok(thinOf(drawn(b=>{b.wire([1,2,3],[5,2,3],.01,0xffffff)})))
+  assert.equal(thinOf(drawn(b=>{b.axis(p,0,0,0,4,3,.2,0xffffff);b.axis(p,0,0,9,.2,.2,.2,0xffffff);b.post([0,0,0],.4,9,0xffffff)})),undefined)
+})
+
+test('only the bars of a row draw lots, and the lots are spread evenly along it',()=>{
+  const g=drawn(b=>{
+    for(let i=0;i<40;i++)b.beam([i*.12,0,0],[i*.12,1,0],.02,.02,0xffffff)
+    for(const h of [0,1])b.beam([0,h,0],[4.8,h,0],.05,.05,0xffffff)
+    // The pieces of one cable are no row.
+    for(let i=0;i<9;i++)b.beam([i,3,0],[i+1,3,0],.03,.03,0xffffff)
+  }),thin=thinOf(g),x=g.attributes.position,lots:number[]=[]
+  for(let i=0;i<thin.count;i++){
+    if(i<40*24){if(i%24===0)lots.push(thin.getW(i));else assert.equal(thin.getW(i),lots.at(-1))}
+    else assert.equal(thin.getW(i),0,`${x.getX(i)}`)
+  }
+  assert.ok(lots.every(l=>l>0&&l<=1))
+  // Wherever half of them have gone, no gap is wider than three bars.
+  const left=lots.flatMap((l,i)=>l<.5?[i]:[])
+  assert.ok(left.length>15&&left.length<25)
+  assert.ok(left.every((n,i)=>!i||n-left[i-1]<=3))
+})
+
+test('the four samples of a point cannot miss a line of the least width',()=>{
+  // Where the card looks inside a point, for two and more directions of a line.
+  const spots=[[-.125,-.375],[.375,-.125],[-.375,.125],[.125,.375]]
+  const hits=(width:number,at:number)=>{let n=0;for(let i=-2;i<3;i++)for(const [x] of spots)if(Math.abs(i+x-at)<width/2)n++;return n}
+  const counts=(width:number)=>new Set(Array.from({length:97},(_,i)=>hits(width,i/97+.001)))
+  assert.deepEqual([...counts(2*HALF)],[2])
+  assert.ok(counts(.2).has(0))
+  const eye=new PerspectiveCamera(60,1.6,.1,100)
+  // A line at 50 m that is so wide covers as much of a picture of 1080 rows.
+  assert.ok(Math.abs(2*50*leastOf(eye,1080)-2*HALF*(2*50*Math.tan(Math.PI/6)/1080))<1e-9)
+  assert.equal(leastOf(new OrthographicCamera(),1080),0)
+})
+
+test('the shader widens what is thin, alone or as instances, and leaves the rest alone',()=>{
+  const material=paint(),shapes=[drawn(b=>{b.beam([0,0,0],[3,1,2],.04,.06,0xffffff)}),slimBlock(new BoxGeometry(.16,1,.16),.03)]
+  for(const [i,g] of shapes.entries()){
+    g.deleteAttribute('uv')
+    const mesh=i?new InstancedMesh(g,new MeshLambertMaterial(),2):new Mesh(g,material),code=vertexOf(mesh)
+    assert.match(code,/thin/)
+    assert.match(code,/cross/)
+  }
+  assert.doesNotMatch(vertexOf(new Mesh(new BoxGeometry(),new MeshLambertMaterial())),/cross/)
+})

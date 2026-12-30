@@ -104,7 +104,7 @@ export function deckIndex(){
 function decks(paths:ReturnType<typeof fittings>,routes:Routes,fitBridges:typeof import('../web/town/bridges/fit.js').fitBridges,deck:typeof import('../web/town/bridges/deck.js').deck){
   const index=deckIndex()
   for(const bridge of fitBridges(paths.bridges,routes)){
-    deck(bridge,{box(){},quad(a,b,c,d,color,map){
+    deck(bridge,{box(){},along(_a,_b,draw){draw()},quad(a,b,c,d,color,map){
       if(map!=='grain'&&map!=='pave'&&color!==0x79756e&&color!==0xa8a196)return
       index.triangle(a,b,c,bridge.way)
       index.triangle(a,c,d,bridge.way)
