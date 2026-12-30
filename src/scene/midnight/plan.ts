@@ -59,17 +59,15 @@ const BLOCK=192,BAY=768
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
 /** How many of each a busy block sends up in that time. */
-const SINGLE=.34,BATTERIES=.46
+const SINGLE=.72,BATTERIES=.62
 
-function hash(...parts:readonly number[]){
-  let h=0x9e3779b9
-  for(const p of parts){
-    h=Math.imul(h^p,0x85ebca6b)
-    h=Math.imul(h^h>>>13,0xc2b2ae35)
-    h^=h>>>16
-  }
-  return h>>>0
+const stir=(h:number,p:number)=>{
+  h=Math.imul(h^p,0x85ebca6b)
+  h=Math.imul(h^h>>>13,0xc2b2ae35)
+  return h^h>>>16
 }
+// Written out, as it is asked tens of thousands of times a second.
+const hash=(a:number,b:number,c=0,d=0,e=0)=>stir(stir(stir(stir(stir(0x9e3779b9,a),b),c),d),e)>>>0
 /** A whole number that is `mean` on average. */
 const some=(mean:number,roll:number)=>Math.floor(mean)+(roll<mean%1?1:0)
 const pick=<T>(from:readonly T[],roll:number)=>from[Math.min(from.length-1,Math.floor(roll*from.length))]
@@ -96,25 +94,36 @@ function shell(start:Start,calibre:number,kind:Kind,salt:Salt,second:Salt,next:(
   return made(start,kind,calibre,salt,second,up,mix(50,300,share),next()*.07,next()*Math.PI*2,.86*Math.sqrt(2*up/9.81),next())
 }
 
-/** Whether a night has rockets at all, and the last lonely one. */
+/** The last lonely one. */
 const lonely=(night:number)=>mix(4400,9600,random(hash(night,77))())
+/** The first number of `random(seed)`, without making one. Most blocks have nothing to say in most seconds. */
+const first=(seed:number)=>((Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+
+interface Block {readonly i:number;readonly k:number;readonly homes:number;/** Places in yards and parks, on land. Found when the first rocket goes up. */yards?:readonly (readonly [x:number,z:number])[]}
+/** A number for a square of the town, up to 4096 of them from the middle. */
+const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
 
 export class Plan {
-  private readonly blocks=new Map<string,readonly (readonly [x:number,z:number])[]>()
-  private readonly bays=new Map<string,readonly [x:number,z:number]|undefined>()
+  private readonly blocks=new Map<number,Block>()
+  private readonly bays=new Map<number,readonly [x:number,z:number]|undefined>()
   constructor(private readonly ground:Ground,readonly night=0){}
 
-  /** How densely people live in a block, with nobody out on the water. */
-  private yards(i:number,k:number){
-    const key=i+'_'+k,known=this.blocks.get(key)
+  private blockAt(i:number,k:number):Block{
+    const key=cell(i,k),known=this.blocks.get(key)
     if(known)return known
-    const next=random(hash(i,k,3)),yards=Array.from({length:4},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const).filter(([x,z])=>!this.ground.water(x,z))
-    this.blocks.set(key,yards)
-    return yards
+    const homes=this.ground.homes((i+.5)*BLOCK,(k+.5)*BLOCK),block={i,k,homes:homes??.25}
+    // Ask again while nobody knows.
+    if(homes!==undefined)this.blocks.set(key,block)
+    return block
+  }
+  private yardsOf(block:Block){
+    if(block.yards)return block.yards
+    const {i,k}=block,next=random(hash(i,k,3))
+    return block.yards=Array.from({length:4},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const).filter(([x,z])=>!this.ground.water(x,z))
   }
   /** The raft of a bay: a place with open water all round it, and people on a shore who look. */
   private raft(i:number,k:number){
-    const key=i+'_'+k
+    const key=cell(i,k)
     if(this.bays.has(key))return this.bays.get(key)
     const {ground}=this,next=random(hash(i,k,5)),ring=(x:number,z:number,far:number)=>Array.from({length:12},(_,n)=>[x+Math.cos(n*Math.PI/6)*far,z+Math.sin(n*Math.PI/6)*far] as const)
     let found:readonly [number,number]|undefined,unknown=false
@@ -130,62 +139,79 @@ export class Plan {
   }
 
   /** All rockets that leave the ground from `from` until before `to`, within `reach` metres of a place, in the order in which they do.
-   * The same ones come out for every eye and every step of the clock. */
-  launched(from:number,to:number,x:number,z:number,reach:number){
+   * `sea` is another reach for the great shells over the water, which are seen from afar. The same ones come out for every eye and every step of the clock. */
+  launched(from:number,to:number,x:number,z:number,reach:number,sea=reach){
     const out:Rocket[]=[]
     if(to<=EARLY||from>GONE||to<=from)return out
-    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&Math.hypot(r.x-x,r.z-z)<=reach)out.push(r)}
-    if(from<OVER+600)for(let i=Math.floor((x-reach)/BLOCK);i<=(x+reach)/BLOCK;i++)for(let k=Math.floor((z-reach)/BLOCK);k<=(z+reach)/BLOCK;k++){
-      if(Math.hypot((i+.5)*BLOCK-x,(k+.5)*BLOCK-z)>reach+BLOCK)continue
-      const homes=this.ground.homes((i+.5)*BLOCK,(k+.5)*BLOCK)??.25
-      if(homes>.02)this.block(i,k,homes,from,to,add)
+    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:sea)**2)out.push(r)}
+    if(from<OVER+600){
+      const wide=(reach+BLOCK)**2
+      // A battery that burned before may still go on.
+      const beats:(readonly [b:number,mean:number])[]=[],rows:(readonly [b:number,chance:number])[]=[]
+      for(let b=Math.floor(from/BEAT);b*BEAT<to;b++)if(busy((b+.5)*BEAT))beats.push([b,SINGLE*busy((b+.5)*BEAT)])
+      for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++)if(busy((b+.5)*BATTERY))rows.push([b,BATTERIES*busy((b+.5)*BATTERY)])
+      if(beats.length+rows.length)
+        for(let i=Math.floor((x-reach)/BLOCK);i<=(x+reach)/BLOCK;i++)for(let k=Math.floor((z-reach)/BLOCK);k<=(z+reach)/BLOCK;k++){
+          if(((i+.5)*BLOCK-x)**2+((k+.5)*BLOCK-z)**2>wide)continue
+          const block=this.blockAt(i,k),{homes}=block
+          if(homes<=.02)continue
+          for(const [b,mean] of beats)this.singles(block,b,mean*homes,from,to,add)
+          for(const [b,chance] of rows)this.battery(block,b,chance*homes,from,to,add)
+        }
     }
-    if(from<900&&to>-ACT)for(let i=Math.floor((x-reach)/BAY);i<=(x+reach)/BAY;i++)for(let k=Math.floor((z-reach)/BAY);k<=(z+reach)/BAY;k++)this.show(i,k,from,to,add)
+    if(from<900&&to>-ACT)for(let i=Math.floor((x-sea)/BAY);i<=(x+sea)/BAY;i++)for(let k=Math.floor((z-sea)/BAY);k<=(z+sea)/BAY;k++)this.show(i,k,from,to,x,z,sea,add)
     this.last(x,z,reach,add)
     return out.sort((a,b)=>a.at-b.at||a.id-b.id)
   }
 
-  private block(i:number,k:number,homes:number,from:number,to:number,add:(r:Rocket)=>void){
-    const {night}=this
-    for(let b=Math.floor(from/BEAT);b*BEAT<to;b++){
-      const mean=SINGLE*homes*busy((b+.5)*BEAT)
-      if(!mean)continue
-      const id=hash(night,i,k,b,1),next=random(id),count=some(mean,next())
-      if(!count)continue
-      const yards=this.yards(i,k)
-      if(yards.length)for(let n=0;n<count;n++){
-        const [x,z]=pick(yards,next())
-        add(rocket({id:hash(id,n),at:(b+next())*BEAT,x:x+next()*4,z:z+next()*4},next))
-      }
-    }
-    // One that burned before may still go on.
-    for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++){
-      const id=hash(night,i,k,b,2),next=random(id)
-      if(next()>=BATTERIES*homes*busy((b+.5)*BATTERY))continue
-      const yards=this.yards(i,k)
-      if(!yards.length)continue
-      const [x,z]=pick(yards,next()),shots=8+Math.floor(next()*18),every=mix(.45,1.3,next()),kind=pick(SHOTS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),start=(b+next())*BATTERY,fan=next()*Math.PI,wide=next()<.5?.42:.1
-      for(let n=0;n<shots;n++){
-        // A fan goes from side to side. The last five go at once.
-        const at=start+Math.min(n,shots-5)*every,side=wide*Math.sin(n*1.1),up=mix(24,42,next()),tint=n%2?second:salt
-        if(at-start<BATTERY)add(made({id:hash(id,n),at:at+next()*.06,x:x+n%5*.12,z},kind,20,tint,salt,up,mix(9,17,next()),Math.abs(side),side<0?fan+Math.PI:fan,.55+up/44,next()))
-      }
+  private singles(block:Block,b:number,mean:number,from:number,to:number,add:(r:Rocket)=>void){
+    const id=hash(this.night,block.i,block.k,b,1),count=some(mean,first(id))
+    if(!count)return
+    for(let n=0;n<count;n++){
+      const own=hash(id,n),at=(b+first(own))*BEAT
+      if(at<from||at>=to)continue
+      const yards=this.yardsOf(block)
+      if(!yards.length)return
+      const next=random(own)
+      next()
+      const [x,z]=pick(yards,next())
+      add(rocket({id:own,at,x:x+next()*4,z:z+next()*4},next))
     }
   }
 
-  private show(i:number,k:number,from:number,to:number,add:(r:Rocket)=>void){
-    const {night}=this,raft=this.raft(i,k)
-    if(!raft)return
-    // The flight of the largest shell takes less than one act.
-    for(let b=Math.floor(from/ACT)-1;b*ACT<to;b++){
-      const id=hash(night,i,k,b,4),next=random(id)
-      if(b<0||next()>=.9*busy((b+.5)*ACT)**1.5)continue
+  private battery(block:Block,b:number,chance:number,from:number,to:number,add:(r:Rocket)=>void){
+    const id=hash(this.night,block.i,block.k,b,2)
+    if(first(id)>=chance)return
+    const next=random(id)
+    next()
+    const start=(b+next())*BATTERY,shots=8+Math.floor(next()*18),every=mix(.45,1.3,next())
+    if(start>=to||start+shots*every+.1<from)return
+    const yards=this.yardsOf(block)
+    if(!yards.length)return
+    const [x,z]=pick(yards,next()),kind=pick(SHOTS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),fan=next()*Math.PI,wide=next()<.5?.42:.1
+    for(let n=0;n<shots;n++){
+      // A fan goes from side to side. The last five go at once.
+      const begun=start+Math.min(n,shots-5)*every
+      if(begun-start>=BATTERY||begun>=to||begun+.06<from)continue
+      const own=hash(id,n),roll=random(own),side=wide*Math.sin(n*1.1),up=mix(24,42,roll()),tint=n%2?second:salt
+      add(made({id:own,at:begun+roll()*.06,x:x+n%5*.12,z},kind,20,tint,salt,up,mix(9,17,roll()),Math.abs(side),side<0?fan+Math.PI:fan,.55+up/44,roll()))
+    }
+  }
+
+  private show(i:number,k:number,from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
+    const raft=this.raft(i,k)
+    if(!raft||(raft[0]-x)**2+(raft[1]-z)**2>(reach+100)**2)return
+    // The last shell of an act leaves before the next act is over.
+    for(let b=Math.max(0,Math.floor(from/ACT)-1);b*ACT<to;b++){
+      const id=hash(this.night,i,k,b,4),next=random(id)
+      if(next()>=.9*busy((b+.5)*ACT)**1.5)continue
       const largest=pick([125,150,200,200,250,300],next()),act=next(),kind=pick(SHELLS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI,count=act<.4?3:act<.8?7:13
       for(let n=0;n<count;n++){
         // One great shell after the other, a row at once, or a wall that climbs.
-        const along=(n-(count-1)/2)*(count>7?13:22),calibre=count===3?largest:count===7?Math.min(150,largest):mix(75,125,n%3/2)
-        const at=b*ACT+(count===3?n*3.1:count===7?next()*.12:n*.32)
-        add(shell({id:hash(id,n),at,x:raft[0]+Math.cos(way)*along,z:raft[1]+Math.sin(way)*along},calibre,kind,count===13&&n%2?second:salt,second,next))
+        const begun=b*ACT+(count===3?n*3.1:count===7?0:n*.32)
+        if(begun>=to||begun+.12<from)continue
+        const own=hash(id,n),roll=random(own),along=(n-(count-1)/2)*(count>7?13:22),calibre=count===3?largest:count===7?Math.min(150,largest):mix(75,125,n%3/2)
+        add(shell({id:own,at:begun+(count===7?roll()*.12:0),x:raft[0]+Math.cos(way)*along,z:raft[1]+Math.sin(way)*along},calibre,kind,count===13&&n%2?second:salt,second,roll))
       }
     }
   }

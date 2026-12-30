@@ -61,6 +61,8 @@ START = """async ([v,quality])=>{
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??quality,season:v.season,weather:v.weather,resolution:1,reduced:false,muted:false,volume:1,effects:1,captions:false,inspectors:false})
   s.resize()
+  // The night of rockets comes by lot. Here it is always on or off.
+  if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   if(v.mode==='walk'){

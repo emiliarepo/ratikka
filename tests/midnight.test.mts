@@ -31,7 +31,7 @@ test('every eye and every step of the clock gets the same rockets',()=>{
 
 test('thousands go up in the first minute, and few before',()=>{
   const plan=new Plan(town),first=plan.launched(0,60,0,0,6000).length,before=plan.launched(-900,-840,0,0,6000).length
-  assert.ok(first>8000&&first<45000,first+' rockets')
+  assert.ok(first>8000&&first<90000,first+' rockets')
   assert.ok(before>0&&before<first/20,before+' before')
 })
 
