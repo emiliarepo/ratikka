@@ -111,6 +111,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
+  const closed=near&&quality==='portrait'&&!part
   const rolled=quality==='portrait'&&look.legs&&look.top==='shirt'&&look.bare
   const plain=rolled?{...cuts.shirt,sleeve:.245}:cuts[look.top],young=look.age<12,skirt=look.bottom==='skirt'||look.bottom==='midi'||look.bottom==='gown'
   // A short top goes inside a skirt. A long one hides its upper part.
@@ -347,7 +348,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     }
     if(cut.collar==='lapel'){
       // What is worn under it shows in the opening.
-      const deep=look.top==='robe'?.2:.31,shirt=look.top==='robe'?skin:second
+      const buttoned=closed&&look.top==='coat'
+      const deep=look.top==='robe'?.2:buttoned?.4:.31,shirt=look.top==='robe'?skin:buttoned?shade(main,.56):second
       const ys=[.497,...along(.497,deep)],wide=(k:number)=>1-k/(ys.length-1)*.96
       tape(-.52,.52,ys,near?.006:.014,()=>shirt,wide)
       for(const side of [-1,1]){
@@ -359,8 +361,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         clay.sheet(rows,false)
       }
     }
-    const ys=along(cut.collar==='lapel'?.32:.49,low)
-    if(look.top==='jacket'&&look.gloves===undefined&&!look.vest&&look.pattern==='plain'){
+    const ys=along(cut.collar==='lapel'?closed&&look.top==='coat'?.414:.32:.49,low)
+    if(!closed&&look.top==='jacket'&&look.gloves===undefined&&!look.vest&&look.pattern==='plain'){
       // Fold the unzipped edges back over the lining, following the waist and hips.
       const levels=[.49,...ys],width=(y:number)=>.28+.24*ease((y-.26)/.22)+.1*ease((.1-y)/.15)
       tape(-1,1,levels,near?.009:.02,()=>second,k=>width(levels[k]))
