@@ -3,9 +3,12 @@ import type { Work } from '../../core/works.js';
 import { initialLevel } from '../../render/levels.js';
 import { strap, Straps } from '../straps.js';
 import type { Row, Opening } from '../saloon/layout.js';
+import type { Solid } from '../saloon/gather.js';
+import { WARM, WHITE, follows } from '../saloon/daylit.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 import { places, seat } from './seat.js';
+import { fittings } from './fittings.js';
 
 const alloy = 0xb3c2ca,
   trim = 0x46525c,
@@ -43,15 +46,31 @@ function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, 
   }, true);
   rod(0xad2417, [x, y, z + d * 0.042], [x, y, z + d * 0.052], 0.019, 'paint', 16);
 }
+/** The boxes that keep the daylight from the floor behind them: what each pair of seats stands on, their cushions, backs and headrests. */
+export function furniture(rows: Record<number, Row[]>): Solid[] {
+  const hide = [0.44, 0.26, 0.1] as const, grey = [0.42, 0.43, 0.43] as const;
+  return [-1, 1].flatMap((s) => rows[s].flatMap(([z, facing]) => {
+    const solid = (x: Vector2Tuple, y: Vector2Tuple, along: Vector2Tuple, ink: Solid['ink']): Solid => {
+      const [l, r] = x.map((v) => s * v).sort((a, b) => a - b), [n, m] = along.map((v) => z + facing * v).sort((a, b) => a - b);
+      return { from: [l, y[0], n], to: [r, y[1], m], ink };
+    };
+    return [
+      solid([0.32, 1.09], [0.36, 0.76], [-0.2, 0.2], grey), solid([0.3, 1.07], [0.76, 0.86], [-0.24, 0.15], hide),
+      solid([0.3, 1.07], [0.8, 1.41], [0.14, 0.27], hide), solid([0.34, 1.05], [1.43, 1.64], [0.18, 0.3], hide),
+    ];
+  }));
+}
 export function saloon(
   b: Batch, start: number, stop: number,
-  rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
+  rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean, end = false,
 ) {
   const { box, rod, strip, grid, surface } = b, cloth = classic ? 0x337894 : ochre;
   const z = (start + stop) / 2,
-    d = stop - start;
+    d = stop - start,
+    // The room is worked out here in full, so nothing needs a painted shade.
+    lit = follows() && !classic;
   surface(5);
-  box(0x555e68, 0, 0.353, z, 2.29, 0.014, d);
+  box(lit ? 0x2b2f33 : 0x555e68, 0, 0.353, z, 2.29, 0.014, d);
   box(0xe2e6e5, 0, 2.73, z, 2.26, 0.087, d);
   for (const s of [-1, 1]) {
     const cove = [
@@ -64,21 +83,23 @@ export function saloon(
     ];
     grid(shell, cove.length, 2, (i, j) => {
       const [x, y, tone] = cove[i];
-      return [s * x, y, j ? stop : start, tone];
+      return [s * x, y, j ? stop : start, lit ? 1 : tone];
     });
     for (const x of [0.885, 0.903, 0.921]) box(trim, s * x, 2.497, z, 0.01, 0.01, d);
     for (let i = 1; i <= 3; i++) {
       const p = start + (i * d) / 4;
-      rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
-      rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
+      if (!lit || !end) rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
+      if (!lit || !end) rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
-    box(trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
-    box(0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
+    box(lit ? 0x6b7478 : trim, s * 0.565, 2.672, z, lit ? 0.1 : 0.175, 0.038, d);
+    // A warm lamp shines up along the edge of the raised ceiling.
+    if (lit) box(0xffcf8c, s * WARM[0], 2.671, z, 2 * WARM[1], 0.016, d - 0.01, 'glow');
+    box(lit ? 0xf2dfc0 : 0xece6db, s * WHITE[0], 2.65, z, lit ? 2 * WHITE[1] : 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
-    rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
+    if (!lit || !end) rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
     for (const door of openings[s]) {
-      for (const t of [-1, 1]) {
+      if (!lit) for (const t of [-1, 1]) {
         const pos = door.z + t * (door.width / 2 + 0.065);
         rod(alloy, [s * 0.603, 0.36, pos], [s * 0.603, 2.197, pos], 0.021);
         rod(alloy, [s * 0.603, 2.197, pos], [s * 0.412, 2.383, pos], 0.021);
@@ -86,23 +107,25 @@ export function saloon(
         stopButton(b, s * 0.606, 1.408, pos, -t);
         surface(4);
       }
-      surface(3);
-      box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
+      surface(lit ? 5 : 3);
+      box(lit ? shell : trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
     }
     for (const [p, facing] of rows[s]) {
       const centre = s * 0.711;
       surface(5);
       // Kick space and soft penumbra beneath each cantilevered bank.
-      box(0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
-      box(0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
-      box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
-      box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
-      grid(0x555e68, 4, 4, (i, j) => [
-        centre + s * [-0.56, -0.39, 0.31, 0.42][i],
-        0.364,
-        p + [-0.369, -0.19, 0.19, 0.369][j],
-        i === 0 || j === 0 || j === 3 ? 1 : 0.16,
-      ]);
+      if (!lit) {
+        box(0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
+        box(0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
+        box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
+        box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
+        grid(0x555e68, 4, 4, (i, j) => [
+          centre + s * [-0.56, -0.39, 0.31, 0.42][i],
+          0.364,
+          p + [-0.369, -0.19, 0.19, 0.369][j],
+          i === 0 || j === 0 || j === 3 ? 1 : 0.16,
+        ]);
+      }
       for (const place of places) seat(b, cloth, s, place, p, facing);
       surface(4);
       const hand = (u: number, y: number): Vector3Tuple => [s * u, y, p + facing * (0.172 + 0.09 * (y - 0.74))];
@@ -116,11 +139,16 @@ export function saloon(
         [0.382, 1.367],
       ];
       for (let i = 1; i < bends.length; i++)
-        rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), 0.016, 'paint', 6);
+        rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), lit ? 0.0125 : 0.016, 'paint', lit ? 14 : 6);
+      if (lit) continue;
       surface(3);
       rod(trim, hand(0.27, 1.16), hand(0.271, 1.363), 0.021);
       rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.026);
     }
+    surface(5);
+  }
+  if (lit) {
+    fittings(b, start, stop, rows, openings, (x, y, z, d) => { stopButton(b, x, y, z, d); });
     surface(5);
   }
   for (const t of [-1, 1]) {
