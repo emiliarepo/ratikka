@@ -19,7 +19,7 @@ class Street extends AudioWorkletProcessor{
     engine.render()
     left.set(engine.left)
     right.set(engine.right)
-    for(const [i,[out]] of places.entries())out.set(engine.straight[i])
+    for(const [i,[out]] of places.entries())out.set(i<engine.straight.length?engine.straight[i]:engine.sky[i-engine.straight.length])
     return true
   }
 }
