@@ -19,7 +19,7 @@ function setup(){
     assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
     points+=size[0]*size[1]*size[2]/whole
   }}
-  const sky={u:skyUniforms(),sun:new DirectionalLight(),fill:new HemisphereLight()}
+  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight()}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
     {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])

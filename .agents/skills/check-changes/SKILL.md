@@ -60,6 +60,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | Something bright makes the whole picture flicker, which can set off a seizure | `tests/frost.test.mts` counts how often the arcs of a pantograph light the street in one second. More than three flashes over a quarter of the picture are too many. |
+| Ultra leaves out its own light, as a constant at the head of a file asked for the graphics step before it was set | `tests/tile-shaders.test.mts` builds the shaders of a wall, the ground, a leaf and the film on Ultra and on High and looks for the uniform of the traced light. Ask `initialLevel` inside the function that builds the material |
 | Lamps jump along wet stone a few times a second, as the view that holds them is seldom drawn anew | `tests/street-views.test.mts` counts the pictures until the view ahead has its turn again. Judge light that moves in a film at 60 Hz, never in a still |
 | Every window along the aisle turns dark brown by day, as a car without a cab counts as one with a driver | `tests/cab-glass.test.mts` asks each body of each vehicle for its cab. The fourth number of a new Three `Vector4` is one, so write all four |
 | Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
