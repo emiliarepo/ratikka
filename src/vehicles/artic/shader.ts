@@ -15,8 +15,8 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
-import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,toDoor} from '../saloon/daylit.js'
-import {carriedIn,fingered,grease,handled,satOn} from '../saloon/lived.js'
+import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,streaking,toDoor} from '../saloon/daylit.js'
+import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
@@ -434,8 +434,12 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      const brought=vec4(0).toVar(),bright=ruling(daylight).toVar()
-      If(floor.mul(followed).greaterThan(.5),()=>{brought.assign(carriedIn(toDoor()))})
+      const brought=vec4(0).toVar(),film=float(0).toVar(),bright=ruling(daylight).toVar()
+      If(floor.mul(followed).greaterThan(.5),()=>{
+        const door=toDoor().toVar()
+        brought.assign(carriedIn(door))
+        film.assign(trodden(door))
+      })
       If(surface.lessThan(2.5),()=>{
         const sat=satOn().toVar()
         sum.mulAssign(mix(vec3(1),EVENING_WORN,followed.mul(step(row.z,HIDE+.5))).mul(sat.x))
@@ -448,6 +452,8 @@ const saloon=seen((sum,light)=>{
         sum.addAssign(mirrored(lying.mul(.1).add(.1),one.sub(bright)).mul(glancing(.05,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
       })
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
+      // Wet rubber is darker, and shows the lamps and the doors in long soft streaks.
+      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(one.sub(bright)).mul(glancing(.07,1)).mul(film)))})
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
