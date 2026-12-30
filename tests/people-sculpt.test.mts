@@ -100,6 +100,19 @@ test('a headscarf or raised hood keeps the close face and covers both ears and t
     }
     assert.equal(first(new Ray(new Vector3(.012,1.88,-.036),new Vector3(0,-1,0))),material)
     assert.equal(first(new Ray(new Vector3(0,1.483+.066*look.head,-.4),new Vector3(0,0,1))),stuffs.skin)
+    // At the brow the arc rises from either temple to the centre.
+    const opening=(x:number)=>{
+      let low=.14,high=.2
+      for(let i=0;i<7;i++){
+        const h=(low+high)/2
+        const ray=new Ray(new Vector3(x*look.head,headPivot[1]+h*look.head,-.4),new Vector3(0,0,1))
+        if(first(ray,true)===stuffs.skin)low=h
+        else high=h
+      }
+      return low
+    }
+    const centre=opening(0)
+    assert.ok(centre>opening(-.032)&&centre>opening(.032))
     // Look past the far cheek with the renderer's backface culling.
     for(const side of [-1,1]){
       const direction=new Vector3(.36*side,0,1).normalize()
