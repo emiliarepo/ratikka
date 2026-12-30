@@ -205,6 +205,8 @@ People everywhere come from [`life/people/body`](../src/life/people/body/figure.
 
 The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. One texel of the 1024 map on compact steps is 15 cm wide. Its soft edge calms the walls of moving trams, and is narrower on level ground that stands still, or a person would cast no visible shadow. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
+A surface that the sun adds nothing to does not ask the map. The normal that takes the light decides (`normalView`), never the normal of the shape: a sheet seen from behind, a blade of grass and a wire have another one. A light model that lets the sun through from behind says so with `seesThrough` or `glows`.
+
 Compact steps update cars and people in every second frame. `src/life/people/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
 
 ## Checks

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,DoubleSide,FloatType,FrontSide,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Object3D,type Side} from 'three'
+import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,DoubleSide,FloatType,FrontSide,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Material,type Object3D,type Side} from 'three'
 import type {Node} from 'three/webgpu'
 import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
@@ -134,6 +134,33 @@ test('masked shadow passes preserve vertex displacement, transparent flag, and u
   assert.ok(displacedShadow,'masked transparent displaced material should keep positionNode and mask discard without colorNode')
   assert.ok(!/textureSample|textureLoad/.test(displacedShadow.fCode),'masked transparent material without alphaTest should drop colorNode textures')
   assert.ok(instancedShadow,'maskNode reading uv and instanceColor varying from positionNode should still work in the shadow pass')
+})
+
+test('what the sun lights asks its map from either side of a sheet, also when its shape is wound inwards',async()=>{
+  const {display,pipelines,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  createShadows(display,sun)
+  /** Whether a pixel asks when its shape looks towards the sun, 1, or away from it, -1. */
+  const asks=(material:Material)=>{
+    const scene=new Scene(),mesh=new Mesh(new BoxGeometry(),material)
+    mesh.receiveShadow=true
+    scene.add(sun,mesh)
+    reset()
+    display.beginFrame()
+    display.render(scene,cam)
+    const code=pipelines.find(p=>p.fCode.includes('textureSampleCompare'))!.fCode,way=/NORMAL_normalView = (.+);/.exec(code)![1]
+    const facing=/(\w+) = dot\( normalView, normalize\(/.exec(code)?.[1],before=code.slice(0,code.indexOf('textureSampleCompare(',code.indexOf('fn main')))
+    assert.ok(before.includes(`( ${facing} > 0.0 )`),'the normal that takes the light decides')
+    const seen=new Function('normalViewGeometry','isFront','return '+way.replace(/vec3<f32>|f32/g,'Number')) as (shape:number,front:boolean)=>number
+    return (shape:number,front:boolean)=>seen(shape,front)>0
+  }
+  const wall=asks(new MeshLambertMaterial()),sheet=asks(new MeshLambertMaterial({side:DoubleSide}))
+  assert.deepEqual([wall(1,true),wall(-1,true)],[true,false])
+  assert.deepEqual([sheet(1,true),sheet(-1,true)],[true,false])
+  assert.deepEqual([sheet(-1,false),sheet(1,false)],[true,false],'seen from behind')
 })
 
 test('the shadows of what moves are drawn over a copy of those that stand still',async()=>{
