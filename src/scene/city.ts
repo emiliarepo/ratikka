@@ -123,7 +123,7 @@ type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
 type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
   walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
-  far?:readonly AtPlatform[]}
+  far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
   tile:Tile
   level:Quality

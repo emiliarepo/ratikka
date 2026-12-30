@@ -1,8 +1,9 @@
 import {LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,mix,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
+import {number,triple} from '../gpu/nodes.js'
 import {FAR,HIGH,ROWS,WIDE,around,aroundEye,sheet,smooth,viewOf} from './around.js'
 
 type F=Node<'float'>
@@ -13,23 +14,37 @@ const TAPS=16,LEVELS=7
 /** How wide a streak is beside its height. */
 const SIDE=.35
 
+/** Seconds in which most of a new view has come in. */
+const COMES=.1
 /** The street around the eye unrolled into one long picture, and seven copies of it below each other, each smeared up and down over twice
  * as many rows as the one before, and a little aside. In rough wet stone a lamp is a long soft line.
+ * A view is several pictures old before its next turn, and the lamps of a tram would jump along the street. So the old view fades into the
+ * new one. The last picture of the eye would be newer, but it holds these very streaks, and the street would light itself until it burns.
  * `horizon` is the light of the sky low over the roofs. */
 export function createStreaks(horizon:V3){
-  const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
-  // Half as many points each way, as stone smears them anyway. They read the first smaller copy of the views, or lamps would flicker.
-  flat.setSize(WIDE/2,ROWS/2)
+  // Half as many points each way, as stone smears them anyway. They read a smaller copy of the views, or lamps would flicker.
+  const across=WIDE/2,make=()=>{
+    const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
+    flat.setSize(across,ROWS/2)
+    return flat
+  }
+  let flat=make(),old=make()
+  const before=pictureNode(old.texture),beforeEye=triple(),comes=number(1)
   const turn=place.x.mul(2).sub(1).mul(Math.PI),tilt=place.y.mul(HEIGHT).add(LOW),out=20
   const unroll=new Pass('Street unrolled',Fn(()=>{
-    const at=viewOf(aroundEye.add(vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).mul(out)),1),seen=smooth(around,at.xy,1).toVar(),light=seen.rgb
+    const way=vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).toVar()
+    const at=viewOf(aroundEye.add(way.mul(out)),1),seen=smooth(around,at.xy,1).toVar()
+    // Alpha is one over the metres along the ground.
+    const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar(),q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
+    const light=seen.rgb
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(.9)).sub(.2).max(0)
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
-    // Alpha is one over the metres along the ground.
-    return vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),seen.a.mul(at.z).div(cos(tilt).mul(out)))
+    const now=vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),near).toVar()
+    const back=q.sub(beforeEye).toVar(),turned=vec2(atan(back.z,back.x).div(2*Math.PI).add(.5),atan(back.y,length(back.xz)).sub(LOW).div(HEIGHT).oneMinus().clamp(1/ROWS,1-1/ROWS))
+    return mix(before.sample(turned).level(float(0)) as unknown as Node<'vec4'>,now,comes)
   })())
   const map=pictureNode(flat.texture),smear=new Pass('Streaks',Fn(()=>{
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
@@ -43,12 +58,21 @@ export function createStreaks(horizon:V3){
     return sum.div(TAPS)
   })())
   return {
-    draw(display:Display){
+    /** After a jump nothing old is worth keeping. */
+    draw(display:Display,seconds:number,jumped:boolean){
+      comes.value=jumped?1:1-Math.exp(-seconds/COMES)
+      ;[flat,old]=[old,flat]
+      before.value=old.texture
+      map.value=flat.texture
       unroll.draw(display,flat)
+      beforeEye.value.copy(aroundEye.value)
       sheet.viewport.set(0,2*HIGH,WIDE,ROWS)
       smear.draw(display,sheet)
     },
-    release(){flat.dispose()}
+    release(){
+      flat.dispose()
+      old.dispose()
+    }
   }
 }
 /** The copy that tells how far off the street is. */

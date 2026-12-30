@@ -1,6 +1,7 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {buildBag,dressFigure,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
+import {dressHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
 
 interface Part {
@@ -47,7 +48,7 @@ export function unpack(bytes:ArrayBuffer):Model {
   return parts
 }
 
-export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
+export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undefined{
   if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.vest||
     !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
     !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
@@ -236,6 +237,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const arch=(face.brow-.5)*.003*bump(Math.abs(x),.034,.014)
     clay.vertex(up(x,y+arch-eyeDrop*.6,z-.002*face.brow),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
   })
+  const sweep:XYZ[]=[]
+  const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
   if(look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
     // Rotate the parting around the oval of the crown. Sliding it
     // sideways would push the temple locks through the scalp.
@@ -275,7 +278,25 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       y-=temple*(wisp&&i%3===1?.01:.0035)
       x*=1+.018*temple
     }
+    if(locks&&look.hat==='none'){
+      const overBrow=ease((-z-.037)/.032)*ease((row-3)/5)
+      const wave=Math.sin(x*92+face.bridge*6)
+      // A low dome across the fan and its first rings. The long
+      // sweep has fewer rows at the back than over the forehead.
+      if(!wisp&&i<40){x*=1.8;z*=1.8}
+      const rise=ease((y-.184)/.048)
+      y=lerp(y,.24+.004*form-5.3*x*x-3.98*(z-.004)**2,rise)
+      if(!wisp&&i===40)y-=.0011
+      y-=overBrow*fringe*(look.hair==='buzz'?1-.31*wave:.73+.27*wave)
+      z-=overBrow*fringe*.38
+      // A bob or longer cut falls outside the rim of the ear.
+      if(!cropped)x*=1+.105*bump(y,.105,.053)*bump(z,.005,.056)
+      if(long&&y<0)y+=.012*ease(-y/.1)*Math.sin(x*155+z*85)
+    }
+    // Nine rings of forty. Skip the fan point after the first ring.
+    if(locks&&!wisp&&i<=360&&i!==40)sweep[i<40?i:i-1]=[x*tuck,y,z*tuck]
     const p=up(x*tuck,y,z*tuck)
+    const edge=locks&&!wisp&&row>=7&&row<=9?ease((row-6)/2)*.38:0
     const parting=!wisp&&column===22&&y>.17&&z<.035
     const light=wisp?.95:.89+.145*Math.sin(column*1.41)+.082*Math.cos(column*2.2)
     const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
@@ -287,8 +308,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       clay.of('cloth',()=>clay.vertex(p,shade(roots,.49),root))
       return
     }
-    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,Math.max(wisp?.12:.29*nape*nape,temple*(wisp?.37:.5)))
-    clay.comb(v,[x*12,Math.max(0,y-.15)*14+(long?2*ease((.012-y)/.087):0),z*10])
+    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,Math.max(edge,wisp?.12:.29*nape*nape,temple*(wisp?.37:.5)))
+    clay.comb(v,scalpNormal(x,y,z,long))
   })
   if(look.hat!=='none'&&!helmet)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
     const row=Math.floor(i/40)
@@ -564,6 +585,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     })
     clay.sheet(rows.reverse(),true)
   })
+  if(sweep.length)dressHair(clay,look,sweep,fringe)
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
     // The rolled shoulder of the coat is higher than the plain trunk.
     // Keep the strap clear of the hip until it reaches its fastening.
@@ -589,5 +611,5 @@ export const loadSculptor=async()=>{
   const response=await fetch(new URL('../../../people.mesh',import.meta.url))
   if(!response.ok)throw Error('Missing close passenger model')
   const model=unpack(await response.arrayBuffer())
-  return (look:Look,seated:boolean)=>sculpt(model,look,seated)
+  return (look:Look,seated:boolean,locks=true)=>sculpt(model,look,seated,locks)
 }

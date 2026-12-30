@@ -42,6 +42,19 @@ test('distant stations are left out of a draw and restored afterwards',()=>{
   assert.equal(s.root.visible,true)
 })
 
+test('mirrors in the street show no platform at the foot of the stairs',()=>{
+  const s=station(),draw=nearbyStations([s])
+  const seen=(y:number,onTrack=false)=>{
+    let flags:boolean[]=[]
+    draw({x:3,y,z:0},()=>{flags=[s.hall.visible,s.platform.visible]},onTrack,false,false,true)
+    return flags
+  }
+  assert.deepEqual(seen(11.7),[true,false])
+  assert.deepEqual(seen(-8),[true,true],'from the platform itself')
+  assert.deepEqual(seen(11.7,true),[true,true],'from a train')
+  assert.equal(s.platform.visible,true)
+})
+
 test('on a phone, buried rooms wait until the player is close to a door',()=>{
   const s=station(),draw=nearbyStations([s],true)
   const platform=(x:number,y:number,onTrack=false,aboard=false)=>{
