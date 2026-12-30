@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {float,vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
-import {away,lampWay,left,seen,thrown} from '../web/render/gpu/panes.js'
+import {away,behind,lampWay,left,seen,thrown} from '../web/render/gpu/panes.js'
 import {MOVING,WINDOW} from '../web/render/gpu/lamplight.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {saloonLight} from '../web/scene/saloon-light.js'
@@ -43,8 +43,8 @@ test('the light of a long window fades from its nearest point',()=>{
 
 /** The patch on the ground `out` metres before a window that faces -z, `u` metres to the side of its middle. */
 function patch(u:number,out:number,[wide,tall,middle,parts]:readonly [number,number,number,number]){
-  const delta=vec3(-u,middle,out),turn=float(Math.PI),before=float(out)
-  return valueOf(thrown(delta,vec3(0,1,0),lampWay(delta,turn,float(tall),before),turn,float(wide),float(tall),float(parts),before))[0]
+  const delta=vec3(-u,middle,out),turn=float(Math.PI),before=float(out),row=behind(float(parts))
+  return valueOf(thrown(delta,vec3(0,1,0),lampWay(delta,turn,float(tall),before,row),turn,float(wide),float(tall),float(parts),before,row))[0]
 }
 test('a door throws a patch with an edge, and windows throw panes with dark posts in between',()=>{
   const door=[.65,.925,.925,1] as const,windows=[2.25,.6,1.4,3] as const
@@ -52,6 +52,7 @@ test('a door throws a patch with an edge, and windows throw panes with dark post
   assert.ok(patch(0,.5,door)>3*patch(0,3,door)&&patch(0,3,door)>0,'it fades within a few metres')
   assert.ok(patch(0,.3,windows)<.01,'the wall below a window keeps the ground beside the tram dark')
   assert.ok(patch(0,1.2,windows)>2*patch(.98,1.2,windows),'a post')
+  assert.ok(patch(1.1,3,door)>.3*patch(0,3,door)&&patch(1.1,.5,door)<.01,'the patch of a door widens')
   const contrast=(out:number)=>patch(0,out,windows)/patch(.75*(1+out/4),out,windows)
   assert.ok(contrast(1)>contrast(4),'further away the posts blur')
 })

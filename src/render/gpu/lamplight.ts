@@ -7,7 +7,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
-import {SHADES,away as gapTo,glossWay,lampWay,left as spared,seen,thrown,type Pane} from './panes.js'
+import {SHADES,away as gapTo,behind,glossWay,lampWay,left as spared,seen,thrown,type Pane} from './panes.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -322,12 +322,12 @@ export class Lamplight {
             const gap=gapTo(delta,turn,pane.x).toVar(),left=float(1).sub(gap.div(reach.mul(reach))).toVar()
             const before=delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).negate().toVar()
             If(left.greaterThan(0).and(before.greaterThan(0)),()=>{
-              const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,turn,pane.y,before).toVar(),free=float(1).toVar()
+              const parts=pane.w.mod(16),row=behind(parts).toVar(),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,turn,pane.y,before,row).toVar(),free=float(1).toVar()
               Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
                 const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
                 free.mulAssign(spared(way,one.xz.sub(p.xz),one.y.sub(p.y),floor(one.w).div(16),fract(one.w)))
               })
-              const lit=(n:V3)=>seen(delta,n,turn,pane.x,pane.y).mul(free.mul(.7).add(.3)).mul(FACE).add(thrown(delta,n,way,turn,pane.x,pane.y,parts,before).mul(free))
+              const lit=(n:V3)=>seen(delta,n,turn,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,turn,pane.x,pane.y,parts,before,row).mul(free))
               const part=lit(normalWorld).toVar()
               // Leaves glow on both sides.
               if(seesThrough)part.assign(max(part,lit(normalWorld.negate())))

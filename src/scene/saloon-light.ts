@@ -9,8 +9,8 @@ import {interior,type Stock} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 
 interface Car {stock:Stock;halfWidth:number;sections:readonly {group:T.Object3D;length:number}[]}
-/** How brightly the windows shine, a shut door with its narrower glass, and an open one that shows the ceiling lamps. */
-const FACE=9,SHUT=.6,OPEN=2
+/** How brightly an open door shines, which shows the ceiling lamps, and the share of that through tinted windows and through a shut door. */
+const FACE=25,GLASS=.2,SHUT=.18
 /** Metres that this light reaches, and the watts that a lamp needs to be as bright from afar as a square metre of such a window. */
 const REACH=9,WATT=1/(2.8*Math.PI)
 /** Metres of a window, of the cab at each end, which is dark, and of the wall between the last window and a door or a joint. */
@@ -40,10 +40,10 @@ export function saloonLight(list:Lamp[],{stock,halfWidth,sections}:Car,state:Doo
       let from=(i===0?CAB:WALL)-length/2
       for(const {z,half} of [...own,{z:length/2-(i===sections.length-1?CAB:WALL)+WALL,half:0}]){
         const to=z-half-WALL
-        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,1,Math.max(1,Math.round((to-from)/PITCH)))
+        if(to-from>.9)pane(side,from,to,sill+.8,sill+2,GLASS,Math.max(1,Math.round((to-from)/PITCH)))
         from=Math.max(from,z+half+WALL)
       }
-      for(const {z,half,step} of own)pane(side,z-half,z+half,step,step+1.85,side===open?SHUT+(OPEN-SHUT)*share:SHUT,1)
+      for(const {z,half,step} of own)pane(side,z-half,z+half,step,step+1.85,side===open?SHUT+(1-SHUT)*share:SHUT,1)
     }
   }
 }
