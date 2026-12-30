@@ -1,12 +1,12 @@
 import {drift,random} from '../../core/random.js'
 import {MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,rutSide} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
-import {CUT_LANES,DECK,open,streetsOf,type Street} from '../streets/roads/record.js'
+import {CUT_LANES,DECK,ONEWAY,open,streetsOf,type Street} from '../streets/roads/record.js'
 import {surfaceId,type Tile} from './spatial.js'
 
-/** What people have done to the asphalt of a street, in the order in which one lies on the other: new asphalt in a straight cut, bitumen over a
- * crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
-export const PATCH=1,SEAL=2,CRACK=3,LID=4,GULLY=5
+/** What years have done to the asphalt of a street, in the order in which one lies on the other: new asphalt in a straight cut, what engines
+ * drip where cars wait, bitumen over a crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
+export const PATCH=1,OIL=2,SEAL=3,CRACK=4,LID=5,GULLY=6
 export interface Mark {
   kind:number
   /** Its middle in the world, and the way along the street. */
@@ -77,6 +77,12 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
         const length=Math.min(room,9+17*rand())
         lay(PATCH,s,length,left+pitch/2,Math.min(pitch,3.4)-.1,rand()<.6?.8+.1*rand():1.08+.07*rand())
       }
+    }
+    // Cars wait at a stop line, and drip there.
+    for(const [,at,sign] of street.marks){
+      const {lines,centre=0}=lanes(street,street.at(at)),s=sign>0?at-13:at+1
+      if(s<a||s+12>b)continue
+      for(let l=0;l<lines.length-1;l++)if(street.flags&ONEWAY||l<centre===sign<0)lay(OIL,s,12,(lines[l]+lines[l+1])/2,1.1,.6+.25*rand())
     }
     // Where two strips of asphalt meet, the joint opens first. Frost breaks the rest across.
     for(let s=a+12*rand();s<b-6;s+=14+30*rand()){

@@ -1,7 +1,7 @@
 import type {Node} from 'three/webgpu'
 import {Break,If,Loop,abs,cos,dot,float,floor,fract,int,ivec2,length,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {MARK_CELL,MARK_SIDE,MARK_TEXELS,rutCentre,rutSide,wheelMarks} from '../../render/ruts.js'
-import {CRACK,LID,PATCH} from './repairs.js'
+import {CRACK,LID,OIL,PATCH} from './repairs.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -50,6 +50,11 @@ export function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
         smooth.assign(mix(smooth,own.oneMinus().mul(2).clamp(0,1),inside))
         tar.assign(mix(tar,0,inside))
         tar.assign(max(tar,seam))
+      }).ElseIf(kind.z.equal(OIL),()=>{
+        // It has no edge. Many small drops have run into one dark strip.
+        const soft=smoothstep(.1,1,abs(at.y).div(half.y)).oneMinus().mul(smoothstep(.3,1,abs(at.x).div(half.x)).oneMinus()).mul(near)
+        tone.mulAssign(soft.mul(smoothstep(.15,.65,rough)).mul(kind.w.div(-256)).add(1))
+        tar.assign(max(tar,soft.mul(.25)))
       }).ElseIf(kind.z.lessThanEqual(CRACK),()=>{
         const open=kind.z.equal(CRACK),phase=seed.mul(40)
         const bent=sin(at.x.mul(1.13).add(phase)).mul(.11).add(sin(at.x.mul(3.1).add(phase.mul(2.3))).mul(.05)).add(sin(at.x.mul(8.7).add(phase.mul(4.1))).mul(.018))

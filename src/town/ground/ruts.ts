@@ -1,5 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
-import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutRows,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutFresh,rutRows,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
 import {mix} from '../../core/route.js'
@@ -16,7 +16,7 @@ const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*rutRows*DEPTH)
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
-function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2|3){
+function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2){
   const j0=Math.max(0,Math.ceil(z-width-.5)),j1=Math.min(SIDE-1,Math.floor(z+width-.5))
   const i0=Math.max(0,Math.ceil(x-width-.5)),i1=Math.min(SIDE-1,Math.floor(x+width-.5))
   if(j0>j1||i0>i1)return
@@ -264,12 +264,6 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
           const width=2.24+.38*Math.sin(phase*.76+side)
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
         }
-        // Engines drip between the wheels, most of all where cars wait at a stop line.
-        if(initialLevel.passes===3&&s%.5===0){
-          const ahead=Math.min(...street.marks.filter(([,at,sign])=>sign===lane.towards&&(at-s)*sign>=0).map(([,at])=>Math.abs(at-s)))
-          const waits=smooth(1-ahead/26),drop=.5+.5*drift((west+a)/2.1,(north+b)/2.1)
-          stamp((a+p.nx*mid)*SCALE,(b+p.nz*mid)*SCALE,2.3+1.1*waits,ends*clear*(.34+.6*waits)*drop*(.6+.4*load),3)
-        }
       }
     }
     for(const p of paths){
@@ -423,19 +417,20 @@ const covered=(k:number)=>{data[k*DEPTH]=data[k*DEPTH+1]=255}
 /** Metres from the middle of a track within which no lid lies. */
 const TRACKSIDE=1.35
 /** The middle of every track around an eye, by the square of the ground, to ask how near one runs. */
-function besideRails(rails:Rails|undefined,x:number,z:number,radius:number){
+function* besideRails(rails:Rails|undefined,x:number,z:number,radius:number){
   const squares=new Map<number,{x:number;z:number;dx:number;dz:number}[]>(),square=(x:number,z:number)=>Math.floor(x/4)*65536+Math.floor(z/4)
   for(const {a,b} of rails?.(x,z,radius)??[]){
     const key=square(a.x,a.z),list=squares.get(key),one={x:a.x,z:a.z,dx:b.x-a.x,dz:b.z-a.z}
     if(list)list.push(one)
     else squares.set(key,[one])
+    yield
   }
   return ({x,z}:Mark)=>[-4,0,4].every(i=>[-4,0,4].every(k=>(squares.get(square(x+i,z+k))??[]).every(one=>{
     const t=fade(((x-one.x)*one.dx+(z-one.z)*one.dz)/(one.dx**2+one.dz**2||1))
     return Math.hypot(x-one.x-t*one.dx,z-one.z-t*one.dz)>TRACKSIDE
   })))
 }
-let hasTread=false,laid=new Map<string,Tile|undefined>()
+let laid=new Map<string,Tile|undefined>()
 /** Only Ultra shows what was repaired in the street, and only without snow on it. */
 const mended=(winter:boolean)=>initialLevel.passes===3&&!winter
 function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails){
@@ -443,7 +438,25 @@ function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails
   laid=new Map()
   for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++)
     laid.set(i+'_'+k,tiles.get(i+'_'+k))
-  yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,besideRails(rails,x,z,reach))
+  yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,yield* besideRails(rails,x,z,reach))
+}
+let hasTread=false
+/** Seconds in which marks appear that were not there before. */
+const APPEAR=1.3
+/** Note how much of each mark the eye has not seen yet, before this map takes the place of the last one. */
+function* unseen(x:number,z:number){
+  const last=ruts.image.data!,fresh=rutFresh.value,east=(x-rutCentre.value.x)*SCALE,south=(z-rutCentre.value.y)*SCALE
+  for(let j=0;j<SIDE;j++){
+    if(j%32===0)yield
+    const v=j+south,known=v>=0&&v<SIDE
+    for(let i=0,k=j*SIDE*DEPTH;i<SIDE;i++,k+=DEPTH){
+      const now=data[k]+data[k+1],u=i+east
+      // Half pressed marks would lie where a roof keeps the snow off.
+      if(!now||now===510)continue
+      const o=(v*SIDE+u)*DEPTH,was=known&&u>=0&&u<SIDE?(last[o]+last[o+1])*(1-last[o+3]/255*(1-fresh)):0
+      data[k+3]=255*Math.max(0,1-was/now)
+    }
+  }
 }
 function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Rails,walks?:Walks,levels?:Levels){
   const x=Math.round(eye.x),z=Math.round(eye.z),west=x-RADIUS,north=z-RADIUS
@@ -487,7 +500,9 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
     if(k%16384===0)yield
     if(layers[k]>>8)covered(k)
   }
+  if(DEPTH>3)yield* unseen(x,z)
   hasTread=winter
+  rutFresh.value=0
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
   ruts.needsUpdate=true
@@ -495,11 +510,21 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-/** The street comes from `tiles`, and the decks over it from `levels`. */
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,rails?:Rails,walks?:Walks,levels?:Levels){
+/** The eye may go this far from the middle of the map, in metres, before a new one is drawn. */
+const STRAY=12
+/** Where the eye was in the last picture. */
+let before={x:Infinity,z:Infinity}
+/** The street comes from `tiles`, and the decks over it from `levels`. `step` is the time since the last picture. Behind a cover the map is
+ * wanted `whole`, all of it in this very picture, and so it is after a cut. Otherwise it takes some, and what is new in it appears slowly. */
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,rails?:Rails,walks?:Walks,levels?:Levels,{step=0,whole=false}={}){
+  whole||=Math.hypot(eye.x-before.x,eye.z-before.z)>STRAY
+  before={x:eye.x,z:eye.z}
+  rutFresh.value=whole?1:Math.min(1,rutFresh.value+step/APPEAR)
+  // What was begun may be for the place before the cut. Begin anew.
+  if(whole&&pending){pending=undefined;loaded.clear()}
   if(!pending){
     const centre=rutCentre.value
-    if(Math.abs(eye.x-centre.x)<=12&&Math.abs(eye.z-centre.y)<=12&&loaded.size&&winter===hasTread){
+    if(Math.abs(eye.x-centre.x)<=STRAY&&Math.abs(eye.z-centre.y)<=STRAY&&loaded.size&&winter===hasTread){
       let changed=decks.some(({top,above})=>above!==isAbove(top,eye))
       for(const [key,tile] of laid)if(tiles.get(key)!==tile)changed=true
       for(const [key,{tile,doors,fronts}] of loaded)if(tiles.get(key)!==tile||
@@ -512,8 +537,9 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,
   do{
     if(pending.next().done){
       pending=undefined
+      if(whole)rutFresh.value=1
       return true
     }
-  }while(performance.now()<until)
+  }while(whole||performance.now()<until)
   return false
 }
