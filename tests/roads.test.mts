@@ -389,3 +389,10 @@ test('surveyed parking kerbs rise on the pavement side and stop at the bay ends'
   }
   assert.equal(points(value,2,'street furniture').length,0)
 })
+
+test('the line between the cycle lane and the carriageway is paint, with no raised stone',()=>{
+  const value=tile({cycleDashes:[[2000,4000,0,100,0,0]]})
+  assert.equal(points(value,0,'street furniture').length,0)
+  const paint=points(value,0,'crosswalks')
+  assert.ok(paint.length&&paint.every(([x,y,z])=>x>=20&&x<=21&&Math.abs(y-3.224)<.001&&Math.abs(z-40)<.051))
+})

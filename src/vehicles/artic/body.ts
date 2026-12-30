@@ -12,7 +12,7 @@ import { BEHIND, cab } from './cab.js';
 import { shell, type Shell } from './shell.js';
 import { modelled } from '../../render/models.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
-import { furniture, hangStraps, saloon } from './saloon.js';
+import { furniture, standing, hangStraps, saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
 const dark = 0x101923,
@@ -23,6 +23,8 @@ const dark = 0x101923,
 const TEAL = 0x0f424c,
   PALE = follows() ? 0xc9cac5 : 0xc5cfd1;
 const sides = [-1, 1];
+/** The sign in the first window. On Ultra it is as flat as its letters are drawn, and hangs right below the lintel, so that its blind is short. */
+const SIGN = follows() ? { low: 2.07, high: 0.235, long: 1.16 } : { low: 1.948, high: 0.297, long: 1.16 };
 
 export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
 export interface DoorMotion {
@@ -78,7 +80,7 @@ function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolea
     out.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
     if (fine) {
       b.surface(4);
-      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', 12);
+      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', follows() ? 28 : 12);
       b.surface(0);
     } else box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
@@ -192,19 +194,26 @@ export function* bodySteps(
     if (end) {
       // Behind the place where the open front door stands, or in the next window of the model, clear of its posts.
       const board = tip + (street ? 5.3 : 4.35);
-      b.box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
-      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign, out);
+      b.box(dark, s * 1.173, SIGN.low + SIGN.high / 2, board, 0.056, SIGN.high + 0.024, SIGN.long + 0.03);
+      side(0xffffff, 1.214, SIGN.low, board, SIGN.high, SIGN.long, sign, out);
       // The pane of the model lies further out than the one in the code.
-      if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
+      if (street) side(0xffffff, 1.2035, SIGN.low, board, SIGN.high, SIGN.long, sign, b, BEHIND);
       if (lined) {
         // A blind hides the back of the sign. It hangs from the lintel down to a rail of steel.
         b.surface(5);
-        const [low, high, x] = [1.918, 2.38, 1.112];
-        b.box(0xc9ceca, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
-        for (const t of sides) b.box(0xc9ceca, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
-        b.box(0xc9ceca, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        const [low, high, x] = [SIGN.low - 0.022, 2.38, 1.112];
+        b.box(0xa39f94, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
+        for (const t of sides) b.box(0xa39f94, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
+        b.box(0xa39f94, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        // The cloth has a hem and two seams, runs in a rail at each side and rolls into a box above.
+        for (const y of [low + 0.034, low + 0.17]) b.box(0x86827a, s * (x - 0.002), y, board, 0.002, 0.0024, 1.19);
+        for (const t of sides) {
+          b.box(0x777d7f, s * (x - 0.003), (low + high) / 2, board + t * 0.604, 0.016, high - low, 0.02);
+          for (const y of [low + 0.03, high - 0.05]) b.rod(0x4a5053, [s * (x - 0.01), y, board + t * 0.604], [s * (x - 0.0128), y, board + t * 0.604], 0.0048, 'paint', 12);
+        }
+        b.box(0xa5aaab, s * (x - 0.014), high - 0.012, board, 0.05, 0.052, 1.225);
         b.surface(4);
-        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 12);
+        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 16);
         b.surface(0);
       }
     }
@@ -339,7 +348,7 @@ export function* bodySteps(
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
     letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
-    if (street) yield* dayIn(root, { panes: lights, solids: furniture(rows), from: a, to: h, open: [!end, true] });
+    if (street) yield* dayIn(root, { panes: lights, solids: furniture(rows), close: standing(rows), from: a, to: h, open: [!end, true] });
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;

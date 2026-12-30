@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from qa.browser import PATIENCE, ROOT, chromium, serve, sync_playwright
+from qa.browser import PATIENCE, ROOT, chromium, link, serve, sync_playwright
 from qa.story import Story
 
 READY = 'window.__ratikkaSmoke?.startsWith("PASS")'
@@ -165,8 +165,8 @@ def main():
         if args.city:
             for file in web.iterdir():
                 if file.name != 'city':
-                    (Path(tmp)/file.name).symlink_to(file)
-            (Path(tmp)/'city').symlink_to(args.city.resolve())
+                    link(Path(tmp)/file.name, file)
+            link(Path(tmp)/'city', args.city.resolve())
             web = Path(tmp)
         path, *names = files(web)
         with serve(web) as base, (webkit if args.browser == 'webkit' else chromium)() as browser:
