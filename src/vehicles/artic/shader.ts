@@ -187,10 +187,14 @@ const coachLight=Fn(()=>{
 /** Where a point of a seat lies on its cover, in metres: across the seat and along the cloth. A face takes the cloth by the way it looks.
  * With one way for all, the grain of the others is drawn out into lines, as in wood. */
 const laid=(near:Node<'float'>)=>{
+  const {x,y,z}=place
   // A phone hands on no normal of the shape. It draws flat facets, so theirs will do.
-  const n=(initialLevel.compact?cross(dFdx(place),dFdy(place)):vec3(normalLocal)).toVar(),long=dot(n,n)
+  if(initialLevel.compact){
+    const flat=cross(dFdx(place),dFdy(place)).toVar()
+    return select(abs(flat.x).greaterThan(length(flat.yz)),vec2(z,y),vec2(near,y.add(z)))
+  }
   // The cloth goes over the edges of a seat. Where height and depth cancel out, it takes their difference.
-  return select(n.x.mul(n.x).greaterThan(long.mul(.52)),vec2(place.z,place.y),vec2(near,place.y.add(place.z.mul(select(n.y.mul(n.z).greaterThan(long.mul(.3)),-1,1)))))
+  return select(abs(normalLocal.x).greaterThan(.72),vec2(z,y),vec2(near,y.add(z.mul(select(normalLocal.y.mul(normalLocal.z).greaterThan(.3),-1,1)))))
 }
 /** The leather of the seats: its grain and creases, its seams, and the stitches beside them. */
 const hide=Fn(()=>{
@@ -328,7 +332,6 @@ const saloon=seen((sum,light)=>{
     })
     // What a surface is made of also shows in the light that is added to it further down.
     const skin=float(1).toVar(),shown=initialLevel.compact?rgb:rgb.mul(skin)
-    const cloth=threads
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
@@ -337,16 +340,15 @@ const saloon=seen((sum,light)=>{
         const covered=()=>{
           // The red parts of the X34 are smooth, and to a phone all leather cloth is.
           const red=calm.mul(step(rgb.g.mul(3),rgb.r)),smooth=(compact?max(red,float(hide)):red).toVar(),hem=calm.add(valmet).min(1)
-          sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel,.03),smooth))
           if(follows())sum.mulAssign(mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red))))
-          sum.mulAssign(mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem))
+          sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel,compact?0:.03),smooth).mul(mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem)))
           sum.addAssign(pile.mul(one.sub(smooth)))
           // Double-stitched side panels, measured from the nearest seat centre.
-          const x=abs(p.x),old=valmet.greaterThan(.5)
-          const u=min(abs(x.sub(select(old,.427,places[0][0]))),abs(x.sub(select(old,.857,places[1][0])))).toVar()
+          const old=valmet.greaterThan(.5)
+          const u=min(abs(aside.sub(select(old,.427,places[0][0]))),abs(aside.sub(select(old,.857,places[1][0])))).toVar()
           const a=abs(u.sub(select(old,.17,.131))).toVar()
           const seam=one.sub(smoothstep(.001,.0035,a))
-          const stitch=one.sub(smoothstep(.0006,.0017,abs(a.sub(.004)))).mul(smoothstep(-.4,.15,sin(cloth.y.mul(3.6))))
+          const stitch=one.sub(smoothstep(.0006,.0017,abs(a.sub(.004)))).mul(smoothstep(-.4,.15,sin(sewn.y.mul(619))))
           const edge=smoothstep(.13,.144,u).mul(one.sub(valmet))
           sum.mulAssign(max(valmet,one.sub(smoothstep(1.39,1.43,p.y))).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
         }
