@@ -19,12 +19,14 @@ const CREEP=.12,FALL=1.1
 export class Swell {
   readonly now:Float64Array
   private since=Infinity
+  /** Whether light may rise steeply in this step. */
+  quick=false
   constructor(private readonly full:readonly number[]){this.now=new Float64Array(full.length)}
   step(wanted:ArrayLike<number>,dt:number,calm:boolean){
     const {now,full}=this
     this.since+=dt
     if(!calm&&this.since>=APART&&full.some((f,i)=>wanted[i]-now[i]>.08*f))this.since=0
-    const quick=!calm&&this.since<QUICK
+    const quick=this.quick=!calm&&this.since<QUICK
     full.forEach((f,i)=>{
       const gap=wanted[i]-now[i]
       now[i]+=gap>0?Math.min(gap,quick?Math.max(gap*Math.min(1,dt*16),f*CREEP*dt):f*CREEP*dt):Math.max(gap,-f*FALL*(calm?.4:1)*dt)
@@ -33,7 +35,7 @@ export class Swell {
 }
 
 interface Eye {x:number;y:number;z:number}
-interface Lit {r:Rocket;y:number;/** Its own strength now. */now:number;/** What of it matters here. */got:number}
+interface Lit {r:Rocket;y:number;/** Its own strength now, as the smoke and the water see it. */now:number;/** How large it is from here. */near:number}
 /** How much of its light arrives. The eye makes little of a difference between strong lights, so a small near one still colours a house front. */
 const strengthOf=(r:Rocket,away:number)=>Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
 const LIGHTS=8
@@ -46,14 +48,16 @@ export class Firelight {
   chosen?:Rocket
   /** The strongest ones, for the smoke and the water. */
   readonly strongest:Lit[]=[]
-  /** By which their strengths count together. */
-  share=0
+  /** What each of them gives, by its number. A burst that opens takes nothing from the others at once, or their places in the water would flash. */
+  private given=new Map<number,number>()
   /** Seconds since the last one went out. */
   private rest=DARK
   private readonly swell=new Swell([1.6,2,2,2,3])
   private readonly wanted=new Float64Array(5)
   /** How strong the chosen one is. */
   get level(){return this.swell.now[0]}
+  /** Whether light may rise steeply at this moment. */
+  get quick(){return this.swell.quick}
   /** The colour of all of them together. */
   get town(){const {now}=this.swell;return [now[1],now[2],now[3]] as const}
   /** All of it, for the check that it never flickers. */
@@ -65,20 +69,26 @@ export class Firelight {
     strongest.length=0
     for(const r of flying){
       if(!r)continue
-      const now=shining(r,t)
+      const now=shining(r,t),held=this.given.get(r.id)??0
+      if(!now&&held<.01)continue
+      const x=r.x+r.dx-eye.x,z=r.z+r.dz-eye.z,away=Math.hypot(x,r.up,z)
+      if((now>.02||held)&&away<4000)strongest.push({r,y:height(r.x,r.z)+r.up,now,near:r.size/(away+120)})
       if(!now)continue
-      const x=r.x+r.dx-eye.x,z=r.z+r.dz-eye.z,away=Math.hypot(x,r.up,z),got=strengthOf(r,away)
+      const got=strengthOf(r,away)
       // Rather another colour than the same one again.
       const wins=got*(r.salt===this.chosen?.salt?.3:1)
       if(wins>first&&t-r.burst<r.burn*.35){first=wins;most=got;best=r}
       const share=now*Math.min(1,got)*.5+now*r.size*r.size/(away+500)**2*.6
       SALTS[r.salt].forEach((c,i)=>{wanted[1+i]+=c*share})
-      if(now>.02&&away<4000)strongest.push({r,y:height(r.x,r.z)+r.up,now,got:now*r.size/(away+120)})
     }
     for(let i=1;i<4;i++)wanted[i]=Math.min(2,wanted[i])
-    strongest.sort((a,b)=>b.got-a.got)
+    // One that shines already keeps its place until it has faded, and it fades when enough stronger ones are there.
+    const has=({r}:Lit)=>this.given.get(r.id)??0,weight=(one:Lit)=>one.near*Math.max(one.now,1.5*has(one))
+    strongest.sort((a,b)=>weight(b)-weight(a))
+    for(let i=LIGHTS;i<strongest.length;i++)strongest[i].now=0
+    strongest.sort((a,b)=>Number(has(b)>.02)-Number(has(a)>.02))
     if(strongest.length>LIGHTS)strongest.length=LIGHTS
-    const asked=strongest.reduce((sum,{got})=>sum+got,0)
+    const asked=strongest.reduce((sum,{now,near})=>sum+now*near,0)
     // What burns down takes its light along.
     swell.now[4]=Math.min(swell.now[4],asked)
     wanted[4]=Math.min(3,asked)
@@ -90,6 +100,12 @@ export class Firelight {
     this.rest=swell.now[0]<.06?this.rest+dt:0
     if(next&&this.rest>DARK){this.chosen=best;wanted[0]=most*shining(best!,t)}
     swell.step(wanted,clamp(dt,0,.1),calm)
-    this.share=asked?swell.now[4]/asked:0
+    const held=new Map<number,number>(),limit=Math.min(1,3/Math.max(asked,1e-6)),step=clamp(dt,0,.1)
+    for(const one of strongest){
+      const {id}=one.r,last=this.given.get(id)??0,gap=one.now*limit-last
+      one.now=last+(gap>0?Math.min(gap,swell.quick?Math.max(gap*Math.min(1,step*16),CREEP*step):CREEP*step):Math.max(gap,-FALL*(calm?.4:1)*step))
+      held.set(id,one.now)
+    }
+    this.given=held
   }
 }

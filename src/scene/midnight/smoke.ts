@@ -130,7 +130,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
   }
   return {
     mesh,
-    update(flying:readonly (Rocket|undefined)[],{strongest,share:gain}:Firelight,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
+    update(flying:readonly (Rocket|undefined)[],{strongest}:Firelight,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
       u.share.value=share
       if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear();born=Math.floor((t-FIRST-HANGS)/every)}
       // It is there already for whoever comes later.
@@ -161,7 +161,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
       for(let i=0;i<LIGHTS;i++){
         const one=strongest[i]
         if(!one){tints[i].set(0,0,0,0);continue}
-        const {r,y}=one,now=one.now*gain,[a,b,c]=SALTS[r.salt]
+        const {r,y}=one,now=one.now,[a,b,c]=SALTS[r.salt]
         spots[i].set(r.x+r.dx,y-2*(t-r.burst)**2*.5,r.z+r.dz,r.size*.75)
         tints[i].set((a*3.6+.25)*now,(b*3.6+.21)*now,(c*3.6+.17)*now,0)
       }

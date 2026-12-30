@@ -119,11 +119,12 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
    const all=plan.launched(from-12,to,eye.x,eye.z,900,3600).sort((a,b)=>a.burst-b.burst)
    for(const [hz,calm] of [[60,false],[15,false],[60,true]] as const){
     const light=new Firelight(),rises:number[]=[]
-    let burning:Rocket[]=[],n=0,last=0,steep=false,most=0
+    let burning:Rocket[]=[],n=0,last=0,steep=false,most=0,before=new Map<number,number>()
     for(let i=0;i<(to-from)*hz;i++){
       const t=from+i/hz
       while(n<all.length&&all[n].burst<=t)burning.push(all[n++])
-      burning=burning.filter(r=>r.burst+r.burn>t)
+      // As long as a rocket has its place in the picture.
+      burning=burning.filter(r=>r.burst+r.burn*1.25+.6>t)
       light.step(burning,t,1/hz,eye,()=>0,calm)
       // A tenth of the full strength in a tenth of a second, while creeping stays far below that.
       const quick=(light.all-last)*hz>1
@@ -131,6 +132,11 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
       if(quick&&!steep&&!(t-rises[rises.length-1]<.16))rises.push(t)
       steep=quick
       last=light.all
+      // The light of each in the water may flash no more than all of them together.
+      const lying=new Map(light.strongest.map(({r,now})=>[r.id,now]))
+      for(const [id,now] of lying)if((now-(before.get(id)??0))*hz>1.5&&!light.quick)assert.fail(`a light in the water jumps at ${t}`)
+      for(const [id,now] of before)if((now-(lying.get(id)??0))*hz>2.5&&now>.25)assert.fail(`a light in the water goes out at ${t}, from ${now}`)
+      before=lying
       most=Math.max(most,last)
     }
     for(let i=2;i<rises.length;i++)assert.ok(rises[i]-rises[i-2]>=1,`three rises from ${rises[i-2]} to ${rises[i]} at ${hz} Hz`)
@@ -179,7 +185,7 @@ test('one shell at a time lights the street, no longer than it burns, and the ne
 
 test('the light pillars of a frosty night stand in full until midnight, step back for the rockets and return',()=>{
   assert.equal(pillars(-.1),1)
-  for(const t of [0,30,600])assert.ok(Math.abs(pillars(t)-1/3)<1e-9)
+  for(const t of [0,30,600])assert.ok(Math.abs(pillars(t)-.1)<1e-9)
   assert.equal(pillars(OVER),1)
 })
 

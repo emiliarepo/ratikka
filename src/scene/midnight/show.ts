@@ -19,8 +19,10 @@ const GALE=8,WAY=[.91,-.41] as const
 /** What all the powder leaves between the houses, from 0 to 1: it gathers for ten minutes, lies there while the last ones go up, and clears. */
 export const powder=(t:number)=>smooth(t/600)*(1-smooth((t-2100)/2400))
 
+/** What is left of the light pillars while rockets fly. */
+const LEFT=.1
 /** What the light pillars of a deep frost keep at a time of the night. They stand in full until the first stroke, and again when the sky is quiet. */
-export const pillars=(t:number)=>t<0?1:mix(1/3,1,smooth((t-700)/800))
+export const pillars=(t:number)=>t<0?1:mix(LEFT,1,smooth((t-700)/800))
 /** Seconds in which they step back. */
 const STEP=3
 
@@ -36,7 +38,7 @@ export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:
       const {t}=night
       fire.group.visible=t!==undefined&&open>.01
       // Whoever comes later finds them as they are by then.
-      outshone.value=t===undefined?1:Math.abs(t-before)<2?approach(outshone.value,pillars(t),dt*2/3/STEP):pillars(t)
+      outshone.value=t===undefined?1:Math.abs(t-before)<2?approach(outshone.value,pillars(t),dt*(1-LEFT)/STEP):pillars(t)
       before=t??NaN
       if(t===undefined)return
       // The eye gets used to fire in the sky, as slowly as the town begins and ends.

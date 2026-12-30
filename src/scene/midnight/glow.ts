@@ -20,7 +20,7 @@ export function createGlow(sky:Sky){
     fill.intensity=filled
   }
   /** After it. */
-  function light({chosen,level,strongest,share,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
+  function light({chosen,level,strongest,town:[r,g,b]}:Firelight,t:number,eye:T.Vector3,height:(x:number,z:number)=>number,open:number,/** From 0 to 1, how much of the plain night the eye gives up for the fire. */black:number){
     restore()
     lit=true
     for(const {value,own} of held)own.copy(value)
@@ -32,7 +32,7 @@ export function createGlow(sky:Sky){
       if(!one){into.set(0,0,0,0);place.set(0,1e5,0,1);return}
       // White in the first instant, like the burst itself.
       // A small one far away leaves no pillar of light in the water.
-      const {r,y,now,got}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5*Math.min(1,got*13)
+      const {r,y,now,near}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*open*4.5*Math.min(1,near*13)
       place.set(r.x+r.dx,y-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       into.set(a*k,b*k,c*k,0)
     })
