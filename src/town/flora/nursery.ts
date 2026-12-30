@@ -1,5 +1,6 @@
 import {evergreenOutline,outline,profiles} from './crowns.js'
 import {grow,type Habit} from './grow.js'
+import {random} from '../../core/random.js'
 import {timber,type Leaves,type Needles,type Timber} from './timber.js'
 
 // What grows the trees, without Three and without the page, so that a worker can load it.
@@ -42,8 +43,26 @@ const aged=(habit:Habit,form:number):Habit=>{
   const [boughs,steep]=[[1,1],[1.12,.84],[.84,1.12]][form]
   return {...habit,boughs:Math.round(habit.boughs*boughs),spread:[habit.spread[0]*steep,habit.spread[1]*steep],trunk:habit.trunk*(2-boughs)}
 }
-/** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
-export function growTree(id:number,form=0):Timber{
-  const habit=aged(habits[id],form),reach=evergreen(id)?(y:number)=>evergreenOutline(id===2,y):(y:number)=>outline(profiles[id].width,habit.base,Math.min(1,y))
-  return timber(grow(habit,reach,41+id+form*97),id+form*5,coats[id])
+/** No crown is a ball. Here and there a bough has died or stayed behind, and the outline falls back by up to two fifths of the way to the trunk. */
+function dents(seed:number){
+  const r=random(seed*7+3),all=Array.from({length:11},(_,i)=>{
+    const a=i*2.4+r()*1.6,y=.34+.66*r()
+    return {x:Math.sin(a),z:Math.cos(a),y,deep:.16+.26*r(),wide:.3+.35*r(),high:.07+.08*r()}
+  })
+  return (y:number,x:number,z:number)=>{
+    const far=Math.hypot(x,z)||1
+    let least=1
+    for(const d of all){
+      const across=(1-(x*d.x+z*d.z)/far)*2/(d.wide*d.wide),up=((y-d.y)/d.high)**2
+      least=Math.min(least,1-d.deep*Math.exp(-across-up))
+    }
+    return least
+  }
 }
+/** The wood of one tree of a kind. */
+export function growWood(id:number,form=0){
+  const habit=aged(habits[id],form),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed)
+  return grow(habit,evergreen(id)?y=>evergreenOutline(id===2,y):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z),seed)
+}
+/** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
+export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coats[id])

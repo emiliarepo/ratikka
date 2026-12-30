@@ -97,7 +97,7 @@ export class LeafLight extends PhysicalLightingModel {
     const rim=low.mul(through).mul(thin).mul(2.8)
     const scatter=leaf.mul(mix(1,.38,needles)).mul(needled).mul(thin).mul(through.mul(through).mul(2.3).add(.32).add(rim))
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
-    const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
+    const caught=this.projected&&!initialLevel.compact?mix(facing,initialLevel.deep?facing.mul(.6).add(.18):facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
     if(this.blade){
       // The side that the sun shines on is a dull green, and the other one glows. So bright and dark leaves lie side by side.
@@ -446,6 +446,16 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     if(level===2&&!initialLevel.compact)If(beside.z.greaterThan(0),()=>{
       texel.assign(mix(texel,atlas.sample(beside.xy).grad(dx,dy),beside.z))
     })
+    if(level===2&&initialLevel.deep){
+      // The picture of a crown is too small for single leaves. As far as an eye still tells them apart, the first spray lends its own.
+      const near=smoothstep(95,190,distance(positionWorld,cameraPosition)).oneMinus().mul(step(cell,1).add(step(6.5,cell))).mul(u.broadleaf).toVar()
+      If(near.greaterThan(0),()=>{
+        const fold=fract(at.mul(64)).mul(2).sub(1).abs(),patch=atlas.sample(fold.mul(.101).add(vec2(.3245,.8245))).grad(dx.mul(12.93),dy.mul(12.93))
+        const leaf=smoothstep(.008,.045,texel.g.sub(texel.b)),light=clamp(mix(patch.g,patch.r,u.autumn).sub(mix(.095,.3,u.autumn)).mul(mix(6.6,4,u.autumn)),-.54,.72)
+        texel.rgb.mulAssign(float(1).add(light.mul(leaf).mul(near).mul(.8)))
+        texel.a.addAssign(light.mul(near).mul(texel.a.mul(texel.a.oneMinus())).mul(2.7))
+      })
+    }
     if(level===2&&initialLevel.compact){
       If(close.z.greaterThan(0),()=>{
         const detail=atlas.sample(close.xy).grad(dx.mul(2),dy.mul(2)).toVar()

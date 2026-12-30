@@ -10,11 +10,26 @@ const css=(rgb:readonly number[],snow=0)=>'rgb('+rgb.map((v,i)=>{
   const x=Math.min(1,(v+(SNOW[i]-v)*snow)/LIT)
   return Math.round(255*(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055))
 }).join(' ')+')'
+/** A leaf in the light is a dull green with some of the sky in it, as on the trees nearby. Autumn keeps its colours. */
+const dulled=([r,g,b]:readonly [number,number,number],season:Season)=>{
+  const grey=r*.3+g*.59+b*.11,share=season==='autumn'?.06:.3
+  return [r+(grey*1.08-r)*share,g+(grey-g)*share,b+(grey*.8-b)*share]
+}
 const SNOW=[.5,.53,.57] as const
 /** Needles are painted darker than wood, because the light of the distant picture is stronger on them. */
 const BRIGHT=1.6
 /** Pieces of wood that are drawn at once. Where two of them cross, the later ones cover more of the sky. */
 const PART=260
+
+/** From 0 to 1, in lumps as large as a tuft of leaves: `x`, `y` and `z` in the whole numbers are the corners of a lattice. */
+function lumps(x:number,y:number,z:number){
+  const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),smooth=(t:number)=>t*t*(3-2*t),u=smooth(x-i),v=smooth(y-j),w=smooth(z-k)
+  const at=(a:number,b:number,c:number)=>{const h=Math.imul(Math.imul(a+911,374761393)^Math.imul(b+577,668265263)^Math.imul(c+313,2147483647),1274126177);return ((h^h>>>15)>>>0)/4294967296}
+  const row=(b:number,c:number)=>at(i,b,c)*(1-u)+at(i+1,b,c)*u,sheet=(c:number)=>row(j,c)*(1-v)+row(j+1,c)*v
+  return sheet(k)*(1-w)+sheet(k+1)*w
+}
+/** Tufts to the height of a crown, and the share of them that is missing, so that the sky and the boughs show. */
+const TUFTS=15,GAPS=.27,TONES=6
 
 /** The picture of a tree far away, `angle` round from the front. It has every twig and leaf of the tree nearby, so the sky
  * shows through as much. */
@@ -73,18 +88,20 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
    * needles that see the sky are white in winter. */
   function green(behind:boolean){
     if(!index||!evergreen(id)&&snowy)return
-    const needles=evergreen(id),step=needles?3:12,size=needles?1:FULL[season][1]*FAR_FULL,own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
+    const needles=evergreen(id),step=needles?3:12,size=needles?1:FULL[season][1]*FAR_FULL,own=needles?NEEDLE[id===2?2:3]:dulled(leafColour(id,season),season)
     interface Blade {at:number;z:number;tone:number}
     const all:Blade[]=[]
     for(let i=userData.wood;i<index.count;i+=step){
       const a=index.getX(i),z=position.getZ(a)*cos-position.getX(a)*sin,sky=along(a)
       if(z<0!==behind||!needles&&rank(a)>fullness(season,position.getY(a)))continue
+      const x=position.getX(a)*TUFTS,y=position.getY(a)*TUFTS,deep=position.getZ(a)*TUFTS,tuft=needles?1:lumps(x,y,deep)
+      if(tuft<GAPS)continue
       const snow=needles&&snowy&&normal.getY(a)*.55+sky>.87
-      all.push({at:i,z,tone:snow?-1:Math.min(3,Math.floor((needles?sky:sky*.7+toneOf(around(a)/6*32767)*.3)*4))})
+      all.push({at:i,z,tone:snow?-1:Math.max(0,Math.min(TONES-1,Math.floor((needles?sky:sky*.55+toneOf(around(a)/6*32767)*.25+(tuft-lumps(x+.2,y+.55,deep+.1))*1.1+.08)*TONES)))})
     }
     all.sort((a,b)=>a.z-b.z)
     const SLICES=5
-    for(let k=0;k<SLICES;k++)for(let tone=-1;tone<4;tone++){
+    for(let k=0;k<SLICES;k++)for(let tone=-1;tone<TONES;tone++){
       c.beginPath()
       let some=false
       for(let n=Math.floor(all.length*k/SLICES);n<Math.floor(all.length*(k+1)/SLICES);n++){
@@ -101,7 +118,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
         else for(const j of [7,1,6])c.lineTo(...corner(j))
       }
       if(!some)continue
-      const colour=tone<0?css(SNOW):css(own.map((v,i)=>(season==='autumn'&&!needles?v+(LATE[i]-v)*Math.max(0,.75-tone*.4):v)*(.3+.7*(tone+.5)/4)*(needles?1:1.25)/BRIGHT))
+      const colour=tone<0?css(SNOW):css(own.map((v,i)=>(season==='autumn'&&!needles?v+(LATE[i]-v)*Math.max(0,.75-tone*(1.6/TONES)):v)*(needles?.3+.7*(tone+.5)/TONES:.2+.95*(tone+.5)/TONES)*(needles?1:1.25)/BRIGHT))
       if(needles){
         c.lineWidth=1.6*radius(index.getX(userData.wood))
         c.strokeStyle=colour
