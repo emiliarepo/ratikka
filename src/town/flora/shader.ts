@@ -52,6 +52,8 @@ const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 export const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
 export const wood=property('float','floraWood')
+/** How much of the sun gets down into the furrows of the bark. */
+export const sunk=property('float','floraSunk')
 /** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
 export const needled=property('float','floraNeedled')
 
@@ -105,6 +107,7 @@ export class LeafLight extends PhysicalLightingModel {
       const single=mix(THROUGH.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
       const crowd=vec3(facing.mul(.36).add(.3)).add(THROUGH.mul(through.mul(through).mul(.42)))
       lit.assign(mix(lit,mix(single,crowd,far),is))
+      if(initialLevel.deep&&this.sun===toLight)lit.mulAssign(sunk)
       // Only the upper side is glossy.
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))

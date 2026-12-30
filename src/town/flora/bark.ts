@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {float,floor,fract,min,mix,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {Break,If,Loop,clamp,float,floor,fract,max,min,mix,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {grit} from '../../render/grit.js'
 
 type F=Node<'float'>
@@ -12,38 +12,85 @@ const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.0
 const GRAIN:readonly Row[]=[[17,9,9],[34,4.5,15],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[13,7,16],[38,24,7]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
-const noise=(x:F,y:F)=>texture(grit,vec2(x,y).div(256)) as unknown as Node<'vec4'>
+type V2=Node<'vec2'>
 
 export interface Place {
   kind:F
-  /** Metres around the trunk from its seam, where the two halves meet as in a mirror, metres along it, and metres above the ground. */
+  /** Metres around the trunk, metres along it, and metres above the ground. */
   round:F;along:F;high:F
+  /** How far `round` and `along` move from one pixel to the next. Take them before any branch. */
+  right:V2;down:V2
   /** The height as a share of that of the tree, and the radius in metres. */
   share:F;radius:F
   /** How far the bark looks north, up to 1. */
   north:F
 }
 /** Bark by its kind: its colour, and how high it stands in metres. Moss and algae grow where the sun never comes, lichen where it does. */
-export function bark({kind,round,along,high,share,radius,north}:Place){
+type Lie=Pick<Place,'kind'|'round'|'along'|'right'|'down'>
+const reader=({round,along,right,down}:Omit<Lie,'kind'>)=>
+  /** `across` and `up` say how many cells there are to a metre around and along the trunk. */
+  (across:F|number,up:F|number,aside:F|number=0,above:F|number=0)=>{
+    const cells=vec2(across,up).div(256)
+    return texture(grit,vec2(round,along).mul(cells).add(vec2(aside,above).div(256))).grad(right.mul(cells),down.mul(cells)) as unknown as Node<'vec4'>
+  }
+/** Dark lines where a stretched noise passes its middle: they run up the trunk, part and join again. */
+function furrows(lie:Lie){
+  const noise=reader(lie),cells=byKind(GRAIN,lie.kind).toVar(),slow=noise(5,3.1).toVar()
+  const net=noise(cells.x,cells.y,slow.g.sub(.5).mul(1.5),slow.b.mul(2)).toVar()
+  return {slow,net,furrow:smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))).toVar()}
+}
+/** How deep the furrows of a kind are at most, in metres. Of a birch only the foot has any. */
+export const deepest=(kind:F,high:F)=>byKind(GRAIN,kind).z.mul(.001).mul(mix(smoothstep(1.4,.4,high),1,step(.5,kind)))
+const LOOKS=7,LIGHTS=4
+/** Looks into the furrows. `eye` and `sun` say how far one moves around and along the trunk for each metre that one comes out of the bark on
+ * the way there. Returns the place that one sees, and how much of the sun gets down to it. */
+export function relieved(lie:Lie,deep:F,eye:V2,sun:V2){
+  const place=vec2(lie.round,lie.along).toVar(),down=(at:V2)=>furrows({...lie,round:at.x,along:at.y}).furrow.oneMinus()
+  const at=float(0).toVar(),before=float(0).toVar(),bottom=float(0).toVar(),lit=float(1).toVar()
+  Loop(LOOKS,({i})=>{
+    at.assign(float(i).add(1).div(LOOKS))
+    const here=down(place.sub(eye.mul(deep.mul(at)))).toVar()
+    If(here.lessThanEqual(at),()=>{
+      const over=at.sub(here),under=bottom.sub(before)
+      at.assign(mix(before,at,clamp(under.div(max(over.add(under),.001)),0,1)))
+      Break()
+    })
+    before.assign(at)
+    bottom.assign(here)
+  })
+  place.subAssign(eye.mul(deep.mul(at)))
+  Loop(LIGHTS,({i})=>{
+    const up=at.mul(float(i).add(.7).div(LIGHTS)).toVar()
+    lit.assign(min(lit,smoothstep(.02,.3,at.sub(up).sub(down(place.add(sun.mul(deep.mul(up)))))).oneMinus()))
+  })
+  return {place,lit}
+}
+export function bark({kind,round,along,high,right,down,share,radius,north}:Place){
+  const lie={kind,round,along,right,down},noise=reader(lie)
   const is=(k:number)=>step(k-.5,kind).mul(step(kind,k+.5))
-  const cells=byKind(GRAIN,kind).toVar(),slow=noise(round.mul(5),along.mul(3.1)).toVar(),fine=noise(round.mul(170),along.mul(150)).toVar()
-  // Dark lines where a stretched noise passes its middle: they run up the trunk, part and join again.
-  const warp=slow.g.sub(.5).mul(1.5),net=noise(round.mul(cells.x).add(warp),along.mul(cells.y).add(slow.b.mul(2))).toVar()
-  const furrow=smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))).toVar()
+  const {slow,net,furrow}=furrows(lie),fine=noise(170,150).toVar()
   const height=furrow.mul(.82).add(fine.r.mul(.18)).toVar(),colour=mix(byKind(GROOVE,kind),byKind(RIDGE,kind),height.mul(slow.r.mul(.5).add(.72))).toVar()
 
-  // The skin of a birch is white and smooth, with short dashes across it. A dark arch stays where a bough was, and the foot is black and rough.
-  const birch=is(0).toVar(),dash=noise(round.mul(24),along.mul(150)).toVar()
-  const at=vec2(round.mul(2.1),along.mul(1.7)).toVar(),cell=floor(at),lot=noise(cell.x.mul(37).add(.5),cell.y.mul(53).add(.5)).toVar(),off=fract(at).sub(.5).sub(lot.rg.sub(.5).mul(.4)).toVar()
-  const arch=smoothstep(.02,.1,float(.15).sub(off.y.add(off.x.abs().mul(1.35)).abs()).sub(off.x.abs().mul(.22)).add(fine.g.sub(.5).mul(.05))).mul(step(.42,lot.b))
-  const foot=smoothstep(.25,1.5,high.add(net.r.sub(.5).mul(1.1)).add(slow.a.sub(.5).mul(.5))).toVar()
-  const skin=vec3(.64,.62,.58).mul(slow.r.mul(.22).add(.86)).mul(fine.b.mul(.1).add(.93)).toVar()
-  skin.mulAssign(smoothstep(.78,.86,dash.r).mul(smoothstep(.3,.6,dash.g)).mul(-.72).add(1))
+  // The skin of a birch is white and smooth, and all that is on it lies across: thin dark pores, grey bands, and strips of paper that peel.
+  // A dark arch stays where a bough was. The foot is black and rough, and on a thick trunk black diamonds break the white far above it.
+  const birch=is(0).toVar(),band=noise(2.4,21).toVar(),pores=noise(14,210).toVar(),small=noise(41,430).toVar(),paper=noise(2.7,9.5).a.mul(.72).add(noise(8,29).b.mul(.28)).toVar()
+  const at=vec2(round.mul(2.9),along.mul(2.1)).toVar(),cell=floor(at),lot=(texture(grit,cell.mul(vec2(37,53)).add(.5).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar(),off=fract(at).sub(.5).sub(lot.rg.sub(.5).mul(.4)).toVar()
+  const arch=smoothstep(.02,.1,float(.15).sub(off.y.add(off.x.abs().mul(1.1)).abs()).sub(off.x.abs().mul(.26)).add(fine.g.sub(.5).mul(.09))).mul(step(.58,lot.b))
+  const black=smoothstep(.6,.7,noise(6.5,2.3).g.add(smoothstep(4.2,.7,high).mul(.2)).add(net.r.sub(.5).mul(.3))).mul(smoothstep(4.4,2.6,high)).mul(smoothstep(.07,.13,radius))
+  const foot=smoothstep(.25,1.5,high.add(net.r.sub(.5).mul(1.1)).add(slow.a.sub(.5).mul(.5))).mul(black.oneMinus()).toVar()
+  const skin=vec3(.64,.62,.58).mul(slow.r.mul(.2).add(.87)).mul(fine.b.mul(.1).add(.93)).toVar()
+  skin.mulAssign(mix(vec3(1),vec3(.7,.655,.62),smoothstep(.5,.8,band.g)))
+  // Below the edge of a strip lies the young bark, which is the colour of skin, with the shade of the paper on it.
+  const bared=smoothstep(.565,.575,paper).mul(smoothstep(.62,.655,paper).oneMinus()).toVar(),curl=smoothstep(.55,.563,paper).mul(smoothstep(.566,.58,paper).oneMinus())
+  skin.assign(mix(skin,vec3(.52,.33,.215).mul(fine.r.mul(.3).add(.8)),bared.mul(.62)))
+  skin.mulAssign(curl.mul(-.62).add(1))
+  skin.mulAssign(smoothstep(.7,.8,pores.r.add(band.b.sub(.5).mul(.28))).mul(-.76).add(1))
+  skin.mulAssign(smoothstep(.76,.86,small.g).mul(-.4).add(1))
   skin.assign(mix(skin,vec3(.045,.039,.035).mul(fine.r.add(.6)),arch))
   // Young wood in the crown is brown.
   skin.assign(mix(vec3(.11,.062,.045),skin,smoothstep(.018,.05,radius)))
   colour.assign(mix(colour,mix(colour.mul(vec3(.22,.2,.2)),skin,foot),birch))
-  const stands=mix(height.mul(byKind(GRAIN,kind).z).mul(.001),mix(height.mul(.012),arch.mul(.004).add(.008),foot),birch)
+  const stands=mix(height.mul(byKind(GRAIN,kind).z).mul(.001),mix(height.mul(.012),arch.mul(.004).add(.008).sub(bared.mul(.0016)).add(small.r.mul(.0005)),foot),birch)
 
   // The upper half of a pine sheds its bark in thin orange flakes.
   const orange=is(6).mul(smoothstep(.24,.46,share.add(slow.g.sub(.5).mul(.16))))
@@ -51,7 +98,7 @@ export function bark({kind,round,along,high,share,radius,north}:Place){
   const gone=orange.mul(-.75).add(1)
 
   // Lichen in pale patches on old limes, maples and oaks, up to the first boughs.
-  const spots=smoothstep(.56,.68,slow.b.mul(.55).add(noise(round.mul(21),along.mul(19)).b.mul(.45))).mul(step(.5,kind)).mul(step(kind,3.5)).mul(smoothstep(.05,.12,radius))
+  const spots=smoothstep(.56,.68,slow.b.mul(.55).add(noise(21,19).b.mul(.45))).mul(step(.5,kind)).mul(step(kind,3.5)).mul(smoothstep(.05,.12,radius))
   colour.assign(mix(colour,vec3(.25,.275,.205).mul(fine.g.mul(.5).add(.7)),spots.mul(height).mul(.34)))
   const damp=smoothstep(5.6,.3,high.add(slow.a.mul(1.6))).toVar(),moss=smoothstep(-.1,.75,north.add(slow.g.sub(.5).mul(.7))).mul(damp).mul(foot.mul(birch).mul(-.75).add(1))
   colour.assign(mix(colour,vec3(.036,.056,.013).mul(fine.b.mul(.7).add(.65)),moss.mul(.88)))
