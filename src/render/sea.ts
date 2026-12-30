@@ -359,7 +359,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       ref.assign(normalize(ref))
       const angle=max(0,one.sub(dot(ref,sunDir))).toVar(),plain=gradient(ref).toVar()
       const above=mix(vec4(plain,1),cloudsOver(u,ref,plain),mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))
-      const sky=above.rgb.add(glow(angle).mul(.5).mul(above.a)).toVar(),free=float(1).toVar()
+      const sky=above.rgb.add(glow(angle).mul(.5).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
         // Each picture sends one ray, a little beside the last one, and the pictures before make up the rest. It goes on until it is behind something
@@ -376,6 +376,12 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
           const at=see(reach),there=axial(at.xy,depthAt(at.xy)).toVar()
           If(there.lessThan(at.z),()=>{q.assign(at);metres.assign(1);Break()})
           reach.mulAssign(4)
+        })
+        // What stands right behind this water in the mirror, or a hand's breadth beside it, is a wall, a pile or a hull in the water.
+        If(d.lessThan(90),()=>{
+          const aside=grain.sub(.5).mul(.44).toVar(),clip=from.add(mirrorClip.mul(vec4(ahead.y.negate().mul(aside),0,ahead.x.mul(aside),0))).toVar()
+          const at=clip.xy.div(max(.02,clip.w)).mul(.5).add(.5).toVar(),behind=axial(at,depthAt(at)).sub(clip.w).toVar()
+          gap.assign(select(behind.greaterThan(-.6),behind.max(0).add(aside.abs()),9))
         })
         const edge=min(q.xy,vec2(1).sub(q.xy)),there=select(metres.greaterThan(0),1,select(depthAt(q.xy).equal(empty),0,1))
         const held=smoothstep(0,.05,min(edge.x,edge.y)).mul(step(.02,q.z)).mul(there).mul(u.showMirror).mul(smoothstep(280,MIRROR_REACH,d).oneMinus()).toVar()
@@ -410,9 +416,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Foam is born where a crest breaks, stays in the water behind it and falls apart.
       const lace=noise(uv.mul(3.1).add(s.mul(2))).mul(.6).add(noise(uv.mul(11)).mul(.4)).toVar(),close=smoothstep(30,160,d).oneMinus()
       const born=foams.x.mul(a.x).add(foams.y.mul(a.y).mul(smoothstep(-.1,.5,up))).add(foams.z.mul(.35).mul(a.z)).clamp(0,1).toVar()
-      const white=mix(born,smoothstep(lace,lace.add(.22),born.mul(1.15)),close).mul(.86).toVar()
-      const streaks=smoothstep(.6,.8,noise(vec2(p.dot(air.way).mul(.021),p.x.mul(air.way.y).sub(p.y.mul(air.way.x)).mul(.55)))).mul(smoothstep(9,15,breeze(blow(p)))).mul(.2).mul(lace)
-      col.assign(mix(col,light.mul(vec3(.74,.77,.75)),max(max(white,streaks),wash.mul(.6)).mul(one.sub(freeze))))
+      const white=mix(born,smoothstep(lace.mul(.75),lace.mul(.75).add(.6),born.pow(.6).mul(1.1)),close).mul(.86).toVar()
+      // Along stone and piles a thin line of it comes and goes with the waves, and pale scum gathers where the water stands.
+      const swash=up.mul(.17).add(sin(u.t.mul(1.9).add(noise(p.mul(.7)).mul(19))).mul(.1)).add(.2).mul(smoothstep(1.5,6,breeze(strength)).mul(.8).add(.2)),scum=smoothstep(.56,.75,noise(p.mul(.21))).mul(.4)
+      const contact=smoothstep(swash.add(scum),swash.add(scum).mul(.25),gap.add(lace.sub(.5).mul(.42))).mul(smoothstep(.25,.6,lace.add(scum.mul(.5)))).mul(smoothstep(45,90,d).oneMinus()).toVar()
+      col.assign(mix(col,light.mul(vec3(.74,.77,.75)),max(white,max(wash.mul(.6),contact.mul(.72))).mul(one.sub(freeze))))
       If(freeze.greaterThan(0),()=>{frozen(col,{uv,d,sky,shade,fresnel,rime,freeze})})
       inAir(col,v,d)
       return vec4(col,1)

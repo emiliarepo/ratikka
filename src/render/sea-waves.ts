@@ -120,7 +120,7 @@ export function createWaves(){
     const one=cells.element(cell.add(z.mul(uint(N*N*2)))).toVar(),two=cells.element(cell.add(z.mul(uint(N*N*2)).add(uint(N*N)))).toVar()
     const east=two.z.add(1).toVar(),south=two.w.add(1).toVar(),room=east.mul(south).sub(one.w.mul(one.w)).toVar(),slope=two.xy.div(max(vec2(east,south),.35)).toVar()
     // A crest breaks where the water runs together. Only a fresh wind drives them so far.
-    const breaks=smoothstep(0,.16,mix(pick([.5,.3,.1],layer),pick([.84,.72,.5],layer),smoothstep(6,16,speed)).sub(room)).mul(smoothstep(6,8.5,speed))
+    const breaks=smoothstep(0,.2,mix(pick([.5,.3,.1],layer),pick([.87,.76,.5],layer),smoothstep(6,16,speed)).sub(room)).mul(smoothstep(6,8.5,speed))
     const old=foam.element(cell.add(z.mul(uint(N*N)))),white=max(old.mul(exp(dt.negate().div(pick(LASTS,layer)))),breaks).toVar()
     old.assign(white)
     const push=vec4(one.x,one.z,one.y,white).toVar(),lean=vec4(slope,slope.mul(slope)).toVar()
