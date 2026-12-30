@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/render/mesh.js'
+import {HEAD,SET} from '../web/core/rail.js'
 import {railHead,railPair} from '../web/town/track/groove/index.js'
 import {batch,frame} from '../web/town/bridges/mesh.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
@@ -70,7 +71,7 @@ test('street rails close both shoulders against the crown and walls on a graded 
       }
       assert.equal(corners(street,.429,-.013),2)
       assert.equal(corners(street,.594,-.011),2)
-      for(const r of [.510,.559])assert.equal(corners(street,r,.001),2)
+      for(const r of [.510,.559])assert.equal(corners(street,r,HEAD.y+SET),2)
     }
   }
   assert.equal(street.i.length,2*5*6)
@@ -81,7 +82,7 @@ test('a rail lies in the street: its head is a finger above the paving and its s
   railPair(street,linePose(0,0,0,0),linePose(1,0,0,0),0,1)
   const heights=Array.from({length:street.p.length/3},(_,i)=>street.p[i*3+1]),crown=Math.max(...heights)
   assert.ok(crown-paving>.01&&crown-paving<.022,`${crown-paving}`)
-  const shoulders=heights.filter(h=>h<crown-.008&&h>paving-.02)
+  const shoulders=heights.filter(h=>h<crown-.003&&h>paving-.02)
   assert.ok(shoulders.length&&shoulders.every(h=>h-paving<.007))
 })
 
@@ -99,6 +100,9 @@ test('a junction keeps the head of the line, and a blade narrows without leaving
   for(let i=0;i<blade.p.length;i+=3)if(blade.c[i]===559&&blade.c[i+1]===101)across.push(Math.abs((blade.p[i]-b.x)*-b.tz+(blade.p[i+2]-b.z)*b.tx))
   assert.ok(across.length===4&&across.every(d=>Math.abs(d-.51-.049*.2)<1e-6))
   assert.equal(blade.i.length,2*3*6)
+  // It lies a hair higher than the rail that it closes against, or the two flicker.
+  const top=(batch:Batch)=>Math.max(...batch.p.filter((_,i)=>i%3===1))
+  assert.ok(top(blade)-top(plain)>.0003&&top(blade)-top(plain)<.001)
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}
