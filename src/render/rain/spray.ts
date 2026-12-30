@@ -62,7 +62,9 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
             const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow(3).mul(2.4).add(.22)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(5)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
-          light.addAssign(lit.mul(u.night).mul(2.2))
+          // A cloud right before a lamp is as bright as paper, not as the lamp.
+          lit.mulAssign(2.2)
+          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(.9).add(1)).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })
@@ -76,7 +78,7 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
       // Torn in long shreds along its way, and in finer ones the longer it hangs.
       const broad=grain(at.mul(vec2(2.3,1.1)).add(lot)).toVar(),shred=grain(at.mul(mix(vec2(4.6,3.4),vec2(8.5,2.3),fine)).add(broad.xy.sub(.5).mul(1.4)).add(lot.yx)).toVar(),thread=grain(at.mul(mix(vec2(11,9),vec2(23,5),fine)).add(lot.mul(3))).x
       const torn=broad.x.mul(.45).add(shred.y.mul(.36)).add(thread.mul(.19)).toVar()
-      const water=body.mul(sqrt(body)).mul(smoothstep(spent.mul(.22).add(.26),.74,torn)).toVar()
+      const water=body.mul(sqrt(body)).mul(smoothstep(spent.mul(.24).add(.12),.8,torn)).toVar()
       // Only what lies before the things of the street counts. A cloud that reaches into a wall or the road ends there softly.
       const half=deep.mul(sqrt(body)).max(.02).toVar(),seen=clamp(over.rest(ahead).add(half).div(half.mul(2)),0,1)
       const cover=one.sub(exp(thick.mul(water).mul(seen).mul(-2.6))).toVar()

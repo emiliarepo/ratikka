@@ -149,7 +149,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       const drop=heavy.mul(lens?.0042:.0052).add(lens?.0022:.0034).mul(drip.mul(.6).add(1)).toVar(),wash=lens?max(0,one.sub(range.div(FOCUS))).mul(OPEN).toVar():undefined
       const thick=mix(wash?drop:min(drop,range.mul(.0016)),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
       if(wash)grown.assign(max(grown,mix(drop.add(wash).div(drop),1,flakes)))
-      alpha.divAssign(grown.pow(mix(lens?.6:.45,.35,flakes)))
+      alpha.divAssign(grown.pow(mix(lens?.7:.45,.35,flakes)))
       thick.mulAssign(grown)
       if(wash)blurred.assign(max(blurred,wash.div(wash.add(drop)).mul(flakes.oneMinus())))
       slim.assign(thick.div(long.add(thick)))
@@ -170,6 +170,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     // A streak with round ends. A flake that hardly moves is a dot.
     const off=vec2(across.x,max(0,abs(across.y).sub(.5).add(slim.mul(.5))).div(max(slim,.001))).toVar()
     const v=shown.mul(one.sub(smoothstep(mix(mix(.05,.15,flakes),0,blurred),.5,length(off)))).toVar()
+    // It comes into the look and leaves it: the ends of a streak are fainter.
+    if(behind)v.mulAssign(mix(smoothstep(mix(.3,.05,blurred),.5,abs(across.y)).oneMinus(),1,flakes))
     // A falling drop trembles, which leaves its streak in beads.
     v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(behind?blurred.oneMinus().mul(flakes.oneMinus()):flakes.oneMinus()).add(1))
     const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes)).toVar()

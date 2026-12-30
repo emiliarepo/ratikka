@@ -175,14 +175,14 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
   function drags(clock:number,dt:number,wet:number){
     const {half,wide,speed,tram,tall,last,dist}=w,fast=T.MathUtils.smoothstep(speed,2.5,15),far=T.MathUtils.smoothstep(dist,45**2,AFAR**2)
     const times=(rate:number)=>Math.floor(rate*dt*(1-.65*far)+rand()),when=()=>clock-dt*rand(),water=Math.min(1,wet*1.25)*(.35+.65*fast),grow=1+.35*far
-    for(let n=times((tram?34:46)*fast+6);n>0;n--){
+    for(let n=times((tram?60:80)*fast+8);n>0;n--){
       const side=rand()<.5?-1:1,axle=tram?half*(rand()*1.8-.9):rand()<.28?half*.6:-half*.62
-      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.25+1.15*rand())*(.35+fast),.34+.5*rand()+.4*fast,.16+.1*fast,(.55+.5*rand()+.75*fast)*grow,(.5+.35*rand())*water)
+      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.25+1.15*rand())*(.35+fast),.34+.5*rand()+.4*fast,.16+.1*fast,(.6+.5*rand()+.8*fast)*grow,(.3+.25*rand())*water)
     }
     if(!last)return
     const broad=tall?1.25:.85,high=tall?1.7:.7
-    for(let n=times((tall?30:19)*fast*fast);n>0;n--)
-      hang('veil',when(),-half-.2-.9*rand(),broad*(rand()*2-1),.2+high*rand()*rand(),.55-.3*rand(),(rand()-.5)*.9,.05+.3*rand(),1.5+2.3*rand()+fast,.7+.5*rand(),(1.9+1.5*rand())*(tall?1.2:.9)*grow,(.13+.12*rand())*water)
+    for(let n=times((tall?52:36)*fast*fast);n>0;n--)
+      hang('veil',when(),-half-.2-.9*rand(),broad*(rand()*2-1),.2+high*rand()*rand(),.55-.3*rand(),(rand()-.5)*.9,.05+.3*rand(),1.5+2.3*rand()+fast,.7+.5*rand(),(1.9+1.5*rand())*(tall?1.2:.9)*grow,(.3+.28*rand())*water)
   }
   function throws(clock:number,dt:number,wet:number,snow:boolean,autumn:boolean){
     const {half,wide,speed,tram,dist}=w,power=Math.sqrt(T.MathUtils.clamp((speed-2)/10,0,1))
@@ -226,7 +226,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       // It leaves the wheel as a low sheet that opens like a wing.
       for(let n=0;n<22*strength;n++){
         const up=rand()
-        hang('burst',clock+.16*rand(),front-rand()*.7,side*(wide+.1),.05,.35-.3*rand(),side*(1.2+3.6*rand())*strength,(.5+3*up*up)*strength,.55+.45*rand(),.2,.7+.8*rand(),.75)
+        hang('burst',clock+.16*rand(),front-rand()*.7,side*(wide+.1),.05,.35-.3*rand(),side*(1.2+3.6*rand())*strength,(.5+3*up*up)*strength,.4+.35*rand(),.2,.7+.8*rand(),.5)
       }
       return
     }
