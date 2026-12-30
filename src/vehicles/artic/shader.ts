@@ -445,13 +445,13 @@ const saloon=seen((sum,light)=>{
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
-    const face=abs(dot(normalView,positionViewDirection)).min(1).toVar()
+    const face=abs(dot(normalView,positionViewDirection)).toVar()
     const ray=paneRay()
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.
     // On Ultra the clear coat shows what stands there, and not only a brighter tone.
-    const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
+    const along=one.sub(face).abs(),wash=pow(along,4).mul(.71).add(.048)
     const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
@@ -475,7 +475,7 @@ const saloon=seen((sum,light)=>{
       return
     }
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
-    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
+    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(along,5).mul(.86).add(.06)).mul(openSky).toVar()
     // Sprayed paint is never as flat as glass.
     const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
     sum.assign(coated(street).add(street.mul(band)))
