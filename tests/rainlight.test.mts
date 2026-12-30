@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget,type Vector2} from 'three'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
-import {aroundEye,eyes,showing} from '../web/render/rainlight/around.js'
+import {aroundEye,eyes,sheet,showing} from '../web/render/rainlight/around.js'
 import {createSurroundings} from '../web/render/rainlight/views.js'
 import {floorBelow,reflectFloor,spread,type PolishedHall} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
@@ -214,21 +214,24 @@ test('a reflection takes on many new shapes over several pictures',()=>{
 })
 
 test('Ultra redraws one side of the street a frame, most often the one behind the eye, and all of them after a jump',()=>{
-  const drawn:Vector3[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[]
+  const drawn:Vector3[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[],shrunk:boolean[]=[]
   let target:RenderTarget|null=null
   const display={api:'WebGPU',reversedDepthBuffer:false,autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:false},rebind(){},initRenderTarget(){},getDrawingBufferSize:(out:Vector2)=>out.set(1280,720),
     getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},
     render(what:unknown,eye:PerspectiveCamera){
+      if(target===sheet)shrunk.push(sheet.texture.generateMipmaps&&sheet.texture.mipmapsAutoUpdate)
       if(what!==scene)return
       drawn.push(eye.getWorldDirection(new Vector3()))
       live.push(showing.value)
     }}
   const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1}})
   const step=(x:number)=>{
-    drawn.length=0
+    drawn.length=shrunk.length=0
     camera.position.set(x,2,0)
     camera.updateMatrixWorld()
     update(camera,true,0,[])
+    assert.equal(shrunk.indexOf(true),drawn.length-1,'a pane sees a new side with the blur of the old one')
+    assert.ok(!sheet.texture.mipmapsAutoUpdate&&shrunk.filter(Boolean).length===1,'the smaller copies are made twice a frame')
     return drawn.slice()
   }
   assert.equal(step(0).length,6)
