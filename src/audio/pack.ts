@@ -101,7 +101,7 @@ export class Packer{
   pack(frame:SoundFrame):Float32Array{
     const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
     const inside=view==='cab'?2:view==='saloon'?1:0,walk=view==='walk',step=dt>0&&dt<.5?dt:0,shell=shellOf(view,doors)
-    const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
+    const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,wide:20,walls:[],leaves:0}
     packet.fill(0)
     this.count=0
     packet[W.level]=muted||volume<=0?0:1
@@ -126,6 +126,7 @@ export class Packer{
     packet[W.tail]=room.tail
     packet[W.echo]=room.echo*(1-.45*snow)
     packet[W.dull]=room.dull*(1-.4*snow)
+    packet[W.wide]=room.wide
     const floor=snow>.4&&frame.floor!=='hall'?'snow':frame.floor??'stone'
     packet[W.floor]=floors.indexOf(floor)
     this.effort+=((walk&&!cycling?running:cycling?.pedalling?.25:0)-this.effort)*(1-Math.exp(-step/8))

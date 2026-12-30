@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import { attribute, fwidth, varying, vec4 } from 'three/tsl';
 import { steady } from '../../render/gpu/nodes.js';
+import { initialLevel } from '../../render/levels.js';
 import { hubs } from '../../render/optics/cinema.js';
-import { tones, windowSun } from '../../render/rainlight/shaders.js';
+import { tones } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
 import type { VehicleState } from './index.js';
@@ -215,19 +216,32 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
 }
 
+/** Strips of black rubber and steel before the glass, two points a row. A pixel has four samples, too few steps between black and a lamp behind it,
+ * so on a computer the edges fade over two pixels. */
+export function wiperMesh(positions: THREE.BufferAttribute) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+  // Black rubber takes its light from the street, so it is not grey at night.
+  const rubber = tones.horizon.mul(0.02);
+  if (initialLevel.compact) material.fragmentNode = vec4(rubber, 1);
+  else {
+    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(Float32Array.from({ length: positions.count }, (_, i) => (i % 2 ? 1 : -1)), 1));
+    const across = varying(attribute<'float'>('edge', 'float'));
+    const inside = across.abs().oneMinus().div(fwidth(across).max(1e-4)).mul(0.5).min(1);
+    material.fragmentNode = vec4(rubber, inside.oneMinus().pow(2.5).oneMinus());
+    material.transparent = true;
+    material.forceSinglePass = true;
+  }
+  return new THREE.Mesh(geometry, material);
+}
+
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at
 // each strip edge so even the long blades stay against the raked surface.
 export function wipers(parent: THREE.Group, tip: number) {
-  const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
-  positions.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', positions);
+  const mesh = wiperMesh(positions), { geometry } = mesh;
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
-  const material = steady(new MeshBasicNodeMaterial());
-  material.side = THREE.DoubleSide;
-  // Black rubber takes its light from the street, so it is not grey at night.
-  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
-  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
   parent.add(mesh);
@@ -265,5 +279,5 @@ export function wipers(parent: THREE.Group, tip: number) {
     if (!geometry.index) geometry.setIndex(indices);
     positions.needsUpdate = true;
   }
-  return { mesh, refresh, dispose: () => material.dispose() };
+  return { mesh, refresh, dispose: () => mesh.material.dispose() };
 }

@@ -13,6 +13,8 @@ interface Buffer {
   p: number[];
   c: number[];
   i: number[];
+  /** Triangles that are drawn after all the others. */
+  last: number[];
   uv: number[];
   color: THREE.Color;
   hasLivery: boolean;
@@ -51,7 +53,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
-      b = { p: [], c: [], i: [], uv: [], color: rgb(color), hasLivery: false };
+      b = { p: [], c: [], i: [], last: [], uv: [], color: rgb(color), hasLivery: false };
       buffers.set(type, b);
     } else b.color = rgb(color);
     return b;
@@ -107,13 +109,15 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1],
   ) {
     const b = buffer(color, type),
-      base = b.p.length / 3;
+      base = b.p.length / 3,
+      // The windscreen shows the driver, so the partition behind them goes before it.
+      order = type === 'windscreen' && !pane ? b.last : b.i;
     for (let i = 0; i < lower.length; i++) {
       const u = THREE.MathUtils.lerp(uv[0], uv[2], i / (lower.length - 1));
       point(b, ...lower[i], u, uv[1]);
       point(b, ...upper[i], u, uv[3]);
       const j = base + 2 * i;
-      if (i) b.i.push(j - 2, j, j - 1, j - 1, j, j + 1);
+      if (i) order.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
   }
   // Shared grid vertices give rounded forms continuous normals within the paint batch.
@@ -147,7 +151,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
         g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
         if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
         if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-        g.setIndex(b.i);
+        g.setIndex(b.last.length ? [...b.i, ...b.last] : b.i);
       }
       yield;
       g.computeVertexNormals();

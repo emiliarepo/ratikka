@@ -283,7 +283,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     root.userData.approach=parked.approach
   }
   yield
-  const spans=initialLevel.detail===2&&tile.lamps?new WireRibbons():undefined
+  const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
   hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)

@@ -140,8 +140,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
   daylit:number(),
-  /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
-  bounced:number(),unaided:number(),
+  /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
+  bounced:number(),
+  /** The clear day of a level without that grid. */
+  unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
@@ -310,7 +312,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=lighting?1-sunset:0
-      u.bounced.value=lighting?.eye?clearDay:0
+      u.bounced.value=lighting?.eye?smooth((h+.06)/.2):0
       u.unaided.value=lighting?.eye?0:clearDay*strength
       // An eye closes before a bright sky. Without one hold the sky back from the street, as a graduated filter does.
       u.held.value.setHex(0xffffff).lerp(HELD,u.unaided.value)
@@ -385,8 +387,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           const low=bright*(1-clearDay)
           fill.intensity*=1-.14*low
           sun.intensity*=1+.07*low
-          // Nor does light bounce there. Sunny ground lights the shaded side of trams and houses from below.
-          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(3.24,2.92,2.62),low*(1-grey)))
         }
 
         const dawn=grazing*(1-west)
@@ -411,9 +411,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // When the sun passes below the rooftops the west sky still lights the street.
         fill.groundColor.lerp(color(0xffba79),.67*rake)
         fill.color.lerp(color(0x86b4ff),.78*rake)
-        fill.intensity*=1+.48*rake
+        // The sky stands in for what the houses in the sun send back, unless the grid brings that. The street lies in their
+        // shade and sends up little.
+        fill.intensity*=1+(.48-.6*u.bounced.value)*rake
+        fill.groundColor.multiplyScalar(1-.5*rake*(1-u.bounced.value))
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
+        // The gold of a low sun belongs to the sun, so that walls, trams and people share it, and the grid carries it into the shade.
+        sun.color.multiply(color(0xffffff).setRGB(1+1.01*rake,1+.57*rake,1+.18*rake))
         fill.color.lerp(color(0xb9d8ff),.46*rake)
       }
       sun.intensity*=1-.8*lid
