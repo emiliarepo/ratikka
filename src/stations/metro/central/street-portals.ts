@@ -80,6 +80,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
   const fitTile=(tile:Tile)=>cutStreetShell(tile,{
     owner:sokosBuilding,tile:'-3_-1',sourceFaces:292,
     sourceSha256:'941944c96c59ba91af6e0b1e9ebcf4a96925f38bd225bbd91b370cb4c22ffa0a',
+    upright:{faces:569,sha256:'e0eb935a04da1c91b981c1741da7f678bb2e3f998cfe0f15652b838aef370e7b'},
     prisms:includeLasipalatsi?[...sokosApertures,...lasipalatsiSokosFootprints.map(sokosSlab)]:sokosApertures,
   })
   const doors=(['E','S'] as const).map((label):StreetPortal=>{

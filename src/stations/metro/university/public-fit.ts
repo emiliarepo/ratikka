@@ -59,6 +59,7 @@ export const universityB={
   toe:[86.525,y,-230.401] as Point,
   recessOwner:'b741008',shellTile:'0_-2',faces:104,
   sha256:'95d6452f3bb480af8e44838664f77c1d7f6558361b8935160c605591ad755758',
+    upright:{faces:138,sha256:'1d4f38a86e81d4e601bd545ada3d7886fe45ed06daa96df0439c8747a9215725'},
 } as const
 export const universityBThreshold={
   point:universityB.door,halfWidth:1.105,outward:Math.PI,corner:universityB.vuorikatu,
