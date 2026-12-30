@@ -946,21 +946,12 @@ export function createGround(u:GroundUniforms){
       // Where two kinds of paving meet, the saw left a straight cut with dirt in it.
       albedo.mulAssign(cutLine.mul(snow.oneMinus()).mul(-.62).add(1))
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
-<<<<<<< HEAD
       look.lean.assign(mix(look.lean,kerb.lean,kerb.stone))
-      look.flood.mulAssign(one.sub(kerb.stone))
-||||||| dccb15325
-      look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
-      look.flood.mulAssign(one.sub(kerb.stone))
-=======
-      look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
       // The stone hides what the paving behind it looks like.
       for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
->>>>>>> origin/main
       look.kerb.assign(kerb.stone)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
       look.soaked.mulAssign(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).oneMinus())
-      look.recess.mulAssign(kerb.stone.oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
