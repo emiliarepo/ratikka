@@ -56,6 +56,11 @@ RIDES = {
     'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
     'midnight-street': walk([94, -210], [182, -331], EVE, 'clear', 'winter', 20, midnight=True, up=.17),
+    # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.
+    'midnight-bell': drive('12-1', 3380, 23.9955, 'clear', 'winter', seconds=45, speed=9, midnight=True, bell=25),
+    'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
+    'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
+    'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
@@ -146,7 +151,7 @@ START = """async ([v,quality])=>{
   }
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
-    if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
+    if(v.bell!==undefined&&i===Math.round(v.bell*hz)){sound.bell();g.lastBellTime=s.ctx.time}
     // The timetable waits while the camera flies, so move the game here.
     if(path){g.advance(1/hz,input(clock));Object.assign(s.lens.free,lead(clock))}
     s.frame(1/hz,path?{}:input(clock))
