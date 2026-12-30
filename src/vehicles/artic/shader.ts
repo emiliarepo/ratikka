@@ -179,7 +179,7 @@ const saloon=seen((sum,light)=>{
     // The low-detail panes share the shader of every cab surface.
     // Keep the live side reflection on the separate close-up glass.
     const ray=paneRay(),street=vec3(0).toVar(),still=calm.greaterThan(.5)
-    If(frontFacing.or(still),()=>{street.assign(truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
+    If(frontFacing.or(still),()=>{street.assign(truly(ray,()=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
     const outside=falling(light).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,modelled()?lamps.mul(aglow):lamps))}).Else(()=>{
@@ -336,7 +336,7 @@ const saloon=seen((sum,light)=>{
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
     const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
     // Sprayed paint is never as flat as glass.
-    const street=truly(ray,image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03)).toVar()
+    const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03)).toVar()
     sum.assign(coated(street).add(street.mul(band)))
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.

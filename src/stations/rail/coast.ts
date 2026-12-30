@@ -230,13 +230,13 @@ export function* coastSteps(islands:readonly Deck[],m:StationBatch,root:Group,gl
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
       const points=climb(decks,line)
       strips.push({points,width})
-      if(rail)over.push({points,width,round:rail==='round'})
+      if(rail&&!steps)over.push({points,width,round:rail==='round'})
       if(steps){
         const rise=points[points.length-1][1]-points[0][1]
         let done=0
         for(let i=1;i<points.length;i++){
           const upTo=Math.round(steps*(points[i][1]-points[0][1])/rise)
-          links.push({id,points:[points[i-1],points[i]],width,steps:upTo-done,covered:false})
+          links.push({id,points:[points[i-1],points[i]],width,steps:upTo-done,covered:false,fullRails:!!rail})
           done=upTo
         }
       }else links.push({id,points,width,steps:0,covered:false})

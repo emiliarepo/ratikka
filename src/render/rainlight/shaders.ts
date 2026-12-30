@@ -224,7 +224,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     const way=reflect(view.negate(),facet).toVar()
     way.y.assign(max(way.y,.012))
     // Still water shows the street, and the stone that rises out of it only long lines of light.
-    const rough=smoothstep(.09,.4,grit).mul(mix(.95,1,step(.4,grit))).toVar(),mirror=groundMirror(world.add(vec3(0,.02,0)),normalize(way))
+    const rough=smoothstep(.09,.4,grit).mul(mix(.95,1,step(.4,grit))).toVar(),mirror=groundMirror(world.add(vec3(0,.02,0)),normalize(way),rough.greaterThanEqual(1))
     If(rough.lessThan(1),()=>{env.assign(mirror.light(grit.mul(grit).mul(.03).add(.004)).min(6))})
     If(rough.greaterThan(0),()=>{env.assign(mix(env,mirror.streak(grit.mul(.84).add(.03)),rough))})
   }).Else(()=>{
@@ -283,12 +283,14 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
 const dim=(ray:V3)=>mix(.35,1,smoothstep(-.29,.04,ray.y))
 /** Street and sky in the glass of a vehicle. `ray` leaves the pane at `world`. */
 export function glazing(ray:V3,world:V3){
-  const sky=vehicleView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
-  const face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
-  const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
-  // Sample the prefiltered mip level without world-space wobble so low-res
-  // planar street reflections stay steady on moving tram windows.
-  const planar=()=>mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  const planar=()=>{
+    const sky=vehicleView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
+    const face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
+    const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
+    // Sample the prefiltered mip level without world-space wobble so low-res
+    // planar street reflections stay steady on moving tram windows.
+    return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
   If(showing.greaterThan(0),()=>{out.assign(streetMirror(world.add(ray.mul(.06)),ray).light())}).Else(()=>{out.assign(planar())})

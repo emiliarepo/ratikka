@@ -1,6 +1,7 @@
 import {DataTexture,DataUtils,HalfFloatType,LinearFilter,LinearMipmapLinearFilter,RGBAFormat} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import type {Pane} from './panes.js'
 import {number,pair} from './nodes.js'
 
 type F=Node<'float'>
@@ -22,7 +23,7 @@ export const DEEP=[17,24] as const
 const SPREAD=2.6
 const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 
-export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number]
+export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number,pane?:Pane]
 /** Light over level ground, for a lamp at a height and a distance along the ground. */
 type Shape=(high:number,far:number,reach:number)=>number
 
