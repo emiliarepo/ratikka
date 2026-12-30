@@ -597,14 +597,14 @@ export function createGround(u:GroundUniforms){
           // After rain a street dries in patches: first where tyres carry the water off, then on high stones and below
           // the trees, and last in the joints and along the kerb. Below a roof it never got wet.
           const {mark,close,lee}=tyrePaths(p,across,down)
-          const shade=lee.add(speck.sub(.5).mul(.16)).toVar()
+          const shade=lee.add(speck.sub(.5).mul(initialLevel.compact?.16:.03)).toVar()
           // Each stone has its own time. When the wheels outweigh that, their tracks have straight edges and look painted.
-          const compact=initialLevel.compact,wheels=compact?smoothstep(.15,.6,mark).mul(close):mark.mul(close).mul(smoothstep(.25,.62,patina.add(mineral.g.sub(.5).mul(.5))))
-          const late=patina.sub(.5).mul(compact?.7:.45).add(speck.sub(.5).mul(compact?.3:.65)).sub(seen.w.sub(.6).mul(compact?.4:.7)).add(recess.mul(compact?.2:.35)).add(max(gutter,drainage).mul(.3)).sub(wheels.mul(compact?.58:.75)).add(compact?.74:select(asphalt,g.sub(.5).mul(.5),0).add(.83))
+          const compact=initialLevel.compact,wheels=compact?smoothstep(.15,.6,mark).mul(close):mark.mul(close).mul(smoothstep(.1,.8,patina.add(mineral.g.sub(.5).mul(.2))))
+          const late=patina.sub(.5).mul(compact?.7:.8).add(speck.sub(.5).mul(compact?.3:.12)).sub(compact?seen.w.sub(.6).mul(.4):select(sett,seen.w.sub(.6).mul(.7),seen.w.sub(.6).mul(.06).add(.12))).add(recess.mul(compact?.2:.35)).add(max(gutter,drainage).mul(.3)).sub(wheels.mul(compact?.58:.75)).add(compact?.74:select(asphalt,g.sub(.5).mul(.12),0).add(.83))
           const from=mix(late.clamp(.1,compact?.95:1.1),1.1,u.falling).sub(shade.mul(mix(.3,1.05,u.falling))),over=one.sub(rain).sub(from)
-          // A stone turns light slowly, and soon after the rain even the first ones are still damp.
-          const light=compact?smoothstep(-.05,.05,over):smoothstep(-.1,.28,over).mul(smoothstep(.25,.7,one.sub(rain)).mul(.5).add(.5))
-          look.dried.assign(max(light,smoothstep(.68,.8,shade)).mul(detail))
+          // A stone turns light slowly, and soon after the rain even the first ones are still damp. Fine noise here, or the grain of a scan without stones, would tear the edge of the damp into flakes.
+          const light=compact?smoothstep(-.05,.05,over):smoothstep(-.3,.42,over).mul(smoothstep(.25,.7,one.sub(rain)).mul(.5).add(.5))
+          look.dried.assign(max(light,smoothstep(compact?.68:.62,compact?.8:.86,shade)).mul(detail))
           // Until a place has dried it holds nearly all of its water, and is darker.
           look.held.assign(mix(rain,max(rain,.9),detail))
           albedo.mulAssign(one.sub(smoothstep(0,.35,one.sub(rain)).mul(water).mul(one.sub(look.dried)).mul(one.sub(snow)).mul(detail).mul(.5)))
@@ -623,7 +623,8 @@ export function createGround(u:GroundUniforms){
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
             const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018))
-            puddle.assign(smoothstep(0,.05,standing({patina,scatter,speck},low)))
+            // As it dries, its rim turns from a line into a damp border.
+            puddle.assign(smoothstep(0,one.sub(rain).mul(.3).add(.05),standing({patina,scatter,speck},low)))
           })
           look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
         })
