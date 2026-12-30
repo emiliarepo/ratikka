@@ -218,7 +218,8 @@ function createFinish(){
       // Fine scratches scatter the sky, so the steel shines pale and never as blue as the sky itself.
       const seen=steelReflection(ray),pale=mix(seen,luminance(seen).mul(vec3(1.03,1,.95)),.74)
       const along=smoothstep(.02,.17,ray.y).oneMinus(),sheen=pale.mul(mix(glancing.mul(.92).add(mix(.045,.2,lit)),along.mul(.6).add(.04),dull))
-      light.indirectSpecular.addAssign(sheen.mul(ribbon))
+      // Three gives metal the whole open sky, and houses hide most of that from a rail in the shade.
+      light.indirectSpecular.assign(light.indirectSpecular.mul(mix(.25,1,max(lit,dull))).add(sheen.mul(ribbon)))
     }
   })
   // The steel of porcelain(), whose vertex colours hold millimetres here.
