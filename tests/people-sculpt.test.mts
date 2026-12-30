@@ -1130,6 +1130,59 @@ test('folded and resting forearms stay in front of the waistband',()=>{
   }
 })
 
+test('a slim and a broad adult keep a gentle slope at the neck and taper from the elbow to the wrist',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look)!
+    const joint=shoulderOf(look),fore=limb(1,'fore'),upper=limb(1,'upper')
+    let base=0,throat=0,width=0,high=0
+    const sections=[.22,.265,.355,.518].map(at=>({at,front:1,back:-1}))
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1],z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.cloth&&x>.1&&y>.37&&y<.5){
+        width=Math.max(width,x)
+        high=Math.max(high,y)
+      }
+      if(color[i+3]!==stuffs.skin)continue
+      if(Math.abs(x)<.1&&Math.abs(z)<.08){
+        if(y>.505&&y<.525)base=Math.max(base,x)
+        if(y>.533&&y<.545)throat=Math.max(throat,x)
+      }
+      if(![skin[i],skin[i+1]].some(b=>b===fore||b===upper))continue
+      const down=(x-joint)*Math.sin(SPREAD)+(SHOULDER-y)*Math.cos(SPREAD)
+      for(const row of sections)if(Math.abs(down-row.at)<.004){
+        row.front=Math.min(row.front,z)
+        row.back=Math.max(row.back,z)
+      }
+    }
+    const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
+    // Keep the 3.15 shoulder line and a small rise above the armhole.
+    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
+    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
+  }
+})
+
+test('a change of stripe at the armhole keeps the same surface normal',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,normal}=sculpt(model,{...look,bag:'none',pattern:'stripes'})!
+    const points=new Map<string,number>()
+    let shared=0
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1]
+      if(color[i+3]!==stuffs.cloth||x<.118||y<.245||y>.47)continue
+      const key=p.subarray(i,i+3).join(),other=points.get(key)
+      if(other===undefined)points.set(key,i)
+      else{
+        assert.deepEqual(normal.subarray(i,i+3),normal.subarray(other,other+3))
+        shared++
+      }
+    }
+    assert.ok(shared>100)
+  }
+})
+
 test('a short sleeve hangs close around the upper arm and covers its outside',()=>{
   for(const id of [476,57,99,159,237]){
     const look=lookOf(id,'summer',{proportions:true})
