@@ -1,31 +1,65 @@
-import {BLOCK,Hits,Noise,db} from './dsp.js'
+import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
 
-/** What happens once at a place that somebody can see, and the beeper of a crossing. */
-export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves'] as const
+/** What happens once at a place that somebody can see, the beeper of a crossing, and rails that sing before a tram is there. */
+export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails'] as const
 export type Thing=typeof things[number]
 /** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
-export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66}
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:76}
 /** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
-export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97}
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:96,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97,rails:96}
 /** Seconds until it is over. */
-export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2}
+export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity}
 /** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */
 const LATE=.055
 /** Seconds from one tick of a crossing to the next while its lamp is red, and while it is green. */
 const WAIT=1.35,GO=.17
+
+/** Pitches at which a rail in a street sings while wheels roll somewhere on it, how sharply, and how loud. */
+const RAIL=[[410,9,1],[640,14,.9],[985,20,1],[1510,24,.8],[2290,26,.5],[3480,22,.24]] as const
+/** Steel carries what the wheels do far ahead of them: a thin singing that swells and sinks as they roll over good and bad places, over a soft hum. */
+class Rails{
+  private readonly bands:readonly Band[]
+  private readonly swell:readonly Drift[]
+  private readonly soft:Low
+  private hum=0
+  private loud=0
+  constructor(private readonly rate:number,private readonly noise:Noise){
+    this.bands=RAIL.map(([hz,q])=>new Band(rate,hz,q))
+    this.swell=RAIL.map((_,i)=>new Drift(noise,.9+.37*i))
+    this.soft=new Low(rate,190)
+  }
+  reset(){this.loud=0}
+  run(out:Float32Array,speed:number,level:number){
+    const {noise,bands,swell,rate,soft}=this,dt=BLOCK/rate,v=Math.abs(speed),was=this.loud
+    this.loud+=(level*Math.min(1.3,v/9)-was)*ease(dt,.12)
+    if(this.loud<1e-6&&was<1e-6)return
+    const slope=(this.loud-was)/BLOCK,step=53*v/rate
+    for(const [k,[hz,q,share]] of RAIL.entries()){
+      const wanders=swell[k].step(dt),loud=share*(1+.7*wanders)*Math.sqrt(q)
+      bands[k].to(hz*(1+.004*wanders),q)
+      let e=was
+      for(let i=0;i<BLOCK;i++)out[i]+=(e+=slope)*loud*bands[k].run(noise.next())
+    }
+    let e=was
+    for(let i=0;i<BLOCK;i++)out[i]+=(e+=slope)*(2.2*soft.run(noise.next())+.35*wave(this.hum+=step))
+    this.hum%=1
+  }
+}
 
 export class Things{
   private readonly out=new Float32Array(BLOCK)
   private readonly hits:Hits
   private begun=false
   private due=0
+  private rails?:Rails
   constructor(private readonly rate:number,private readonly noise:Noise){this.hits=new Hits(rate,noise,26)}
-  reset(){this.hits.clear();this.begun=false;this.due=0}
+  reset(){this.hits.clear();this.begun=false;this.due=0;this.rails?.reset()}
   /** `long` is how many seconds an arc burns or a bird flies, and `pace` how often its wings beat. The lamp of a crossing is `pace`: 1 for green. */
   render(type:number,long:number,pace:number){
     const {out,hits}=this,thing=things[type]
     out.fill(0)
     if(thing==='beeper')this.beep(pace)
+    else if(thing==='rails')(this.rails??=new Rails(this.rate,this.noise)).run(out,pace,db(loudest.rails))
     else if(!this.begun)this.start(thing,long,pace)
     this.begun=true
     hits.run(out)
@@ -39,7 +73,7 @@ export class Things{
     this.hits.add({hz:green?1180:860,level:db(loudest.beeper),seconds:.045,attack:.004})
     this.hits.add({hz:green?2360:1720,level:db(loudest.beeper-9),seconds:.03,attack:.004})
   }
-  private start(thing:Exclude<Thing,'beeper'>,long:number,pace:number){
+  private start(thing:Exclude<Thing,'beeper'|'rails'>,long:number,pace:number){
     const {noise:n,hits}=this,f=n.between(.88,1.14),loud=db(loudest[thing])
     if(thing==='splash'){
       // A sheet of water leaves the wheel, and falls on the street in drops.

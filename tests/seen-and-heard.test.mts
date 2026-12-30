@@ -41,7 +41,7 @@ function jump(x:Float32Array){
 }
 
 test('each thing sounds once, from its side, and begins without a tick',()=>{
-  for(const type of things)if(type!=='beeper'){
+  for(const type of things)if(type!=='beeper'&&type!=='rails'){
     const thing=(on:boolean):Placed[]=>on?[{id:7,kind:'thing',type,x:4,y:0,z:1,gain:1,cut:2e4,long:type==='wings'?1.4:.2,pace:5}]:[]
     const {left,right}=hear(4.5,t=>({view:'walk',placed:thing(t>=1&&t<4)}))
     const before=energy(right,.4,.9),during=energy(right,1,2),after=energy(right,3.5,4)

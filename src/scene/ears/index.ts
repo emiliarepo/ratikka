@@ -95,6 +95,8 @@ const HULLS:Partial<Record<string,readonly [half:number,wide:number,big:number]>
 const POURS=2.4,DRIPS=.12
 /** Metres from one foot to the next. */
 const STRIDE=.72
+/** Half the length of a tram and of the width of its floor, in metres, how far its passengers are heard through open doors, and their number among the crowds. */
+const HALF=12,ON=1.3,THROUGH=30,ABOARD=7e7
 /** Metres within which a crossing ticks, and a bird that takes off is heard. */
 const TICKS=17,WINGS=32
 /** How hard a bird beats its wings next to a pigeon, and how often in a second they are drawn to. */
@@ -225,7 +227,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(a.speed>.3&&d<FEET&&feet<PEOPLE){
         const sound=put('steps',a.id,a.x,a.y,a.z,false),row=remember(sound.id)
         feet++
-        sound.type=floor
+        const step=onStep(a)
+        sound.type=step?'wood':floor
         // Nobody walks in a wheelchair.
         if(a.aid!=='chair'&&lands(row,a,dt)){
           sound.foot=a.speed>2.2?1:0
@@ -296,6 +299,34 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.gain*=Math.min(1,crowd.share*4)
     sound.amount=crowd.share
     sound.seed=crowd.id*5
+  }
+  /** Whether somebody stands on the floor of a tram with open doors, which sounds hollow. */
+  function onStep({x,z}:Spot){
+    for(const {route,s,doors,far} of cast)if(doors>.3&&far<40){
+      const p=route.pose(s),along=(x-p.x)*p.tx+(z-p.z)*p.tz,near=route.pose(s+along)
+      if(Math.abs(along)<HALF&&Math.abs((x-near.x)*near.tz-(z-near.z)*near.tx)<ON)return true
+    }
+    return false
+  }
+  /** Those who sit in a tram are heard through its open doors, and softly behind whoever drives it. */
+  function riders({view,density}:Hearing){
+    const many=Math.min(1,.15+density*.7)
+    if(view==='cab'){
+      const sound=put('crowd',ABOARD,eye.x-ahead.x*3.5+right.x*.8,eye.y-.2,eye.z-ahead.z*3.5+right.z*.8,false)
+      sound.indoor=true
+      sound.gain=.2
+      sound.cut=900
+      sound.amount=.5*many
+      sound.seed=9
+      return
+    }
+    const tram=view==='saloon'?undefined:cast.find(({doors,far,speed})=>doors>.05&&far<THROUGH&&Math.abs(speed)<.1)
+    if(!tram)return
+    const {x,y,z,tx,tz}=tram.route.pose(tram.s),along=Math.max(-HALF,Math.min(HALF,(eye.x-x)*tx+(eye.z-z)*tz)),at=tram.route.pose(tram.s+along)
+    const sound=put('crowd',ABOARD+1,at.x,y+1.9,at.z,false)
+    sound.gain=.8*tram.doors
+    sound.amount=many
+    sound.seed=4
   }
   const waiting:Walker[]=[],crowd={x:Infinity,y:0,z:0,share:0,id:0}
   /** Crossings tick slowly while their lamp is red and fast while it is green, softer at night. */
@@ -438,7 +469,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         if(dist<170**2&&entry.uid!==(game.walking?undefined:game.controlled??'own'))
           cast.push({uid:entry.uid,stock,wheels:body.springs.car.spec,route:body.route,s:entry.s,speed:entry.speed,doors:entry.doors,flip:entry.flip,far:Math.sqrt(dist)})
       cast.sort((a,b)=>a.far-b.far)
-      trams(cast,view,dt)
+      trams(cast,view,dt,eye)
+      if(!deep)riders(now)
       if(!deep){
         traffic(now)
         people(now)
