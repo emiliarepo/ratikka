@@ -4,6 +4,7 @@ import {Fn,attribute,cameraProjectionMatrix,cameraViewMatrix,dot,exp,normalize,p
 import {rime} from '../../render/frost.js'
 import type {Trackbed} from '../../core/trackbed.js'
 import type {Lamp} from '../../render/optics/lamps.js'
+import {shoeOf} from '../../vehicles/shoe.js'
 import type {Puffs} from './puffs.js'
 
 interface Tram {group:T.Object3D}
@@ -31,7 +32,6 @@ const APART=2,BRIGHT=300
 const HEARD=160,AROUND=40
 /** The light of one, next to the 20 or 30 of a street lamp, and how far it reaches. */
 const WATT=560,REACH=75
-const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
 
 /** How white the wire still is after the pause of the night, from 0 to 1. */
 export const uncombed=(hour:number)=>T.MathUtils.smoothstep(hour,1.5,4)*(1-T.MathUtils.smoothstep(hour,5.3,6.5))
@@ -62,16 +62,6 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
   mesh.visible=false
   const lamps:Lamp[]=[],at=new T.Vector3(),seen=new T.Vector3()
   let burning:Arc[]=[],last=-1,before=new Map<Runner['uid'],{key:string;s:number;rest:number}>()
-  function shoeOf({group}:Tram){
-    let shoe=shoes.get(group)
-    if(shoe===undefined){
-      shoe=null
-      group.traverse(o=>{if(!shoe&&typeof o.userData.shoe==='number')shoe=o})
-      shoes.set(group,shoe)
-    }
-    if(!shoe)return group.getWorldPosition(at).setY(at.y+5.5)
-    return shoe.localToWorld(at.set(0,shoe.userData.height as number,shoe.userData.shoe as number))
-  }
   function inPicture(x:number,y:number,z:number,{matrixWorldInverse,projectionMatrix:{elements}}:T.Camera){
     seen.set(x,y,z).applyMatrix4(matrixWorldInverse)
     return Math.max(Math.abs(seen.x*elements[0]),Math.abs(seen.y*elements[5]))<-seen.z
@@ -89,7 +79,7 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
         const was=before.get(uid),fast=Math.abs(speed),one={key,s,rest:Math.max(0,(was?.rest??0)-fast*step)}
         here.set(uid,one)
         if(fast<1.5)continue
-        const {x,y,z}=shoeOf(train),far=Math.hypot(x-eye.x,z-eye.z)
+        const {x,y,z}=shoeOf(train,at),far=Math.hypot(x-eye.x,z-eye.z)
         if(far>SIGHT)continue
         for(const arc of burning)if(arc.uid===uid)Object.assign(arc,{x,y,z})
         // Hoarfrost comes off in flakes, and hangs in the light of whoever drives behind.
