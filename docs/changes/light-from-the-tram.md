@@ -1,0 +1,1 @@
+On Ultra, light falls out of a tram’s doors and windows onto the platform at dusk and at night, and people and bins throw long shadows in it. Headlamps light the road ahead, shop windows light the pavement in front of them, and street lamps burn in full before the last daylight is gone.
