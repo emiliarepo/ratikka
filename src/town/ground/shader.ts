@@ -20,7 +20,7 @@ import {cleared} from '../../render/winter-day.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
-import {carriageway} from './road.js'
+import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
@@ -228,10 +228,16 @@ export function createGround(u:GroundUniforms){
     across.assign(dFdx(p))
     down.assign(dFdy(p))
     // Stones and surfaces meet along lines that were traced as the tile loaded.
-    const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar()
+    const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar(),beside={away:float(-1).toVar(),along:float(0).toVar(),way:vec2(1,0).toVar()}
     if(lines&&kerb){
       const creep=grown(p,1.3).mul(.06).add(grown(p,41).sub(.4).mul(.07)).max(0)
-      cutLine.assign(settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep).joint)
+      const {joint,line}=settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep)
+      cutLine.assign(joint)
+      If(line.known.and(line.level.not()),()=>{
+        beside.away.assign(line.away)
+        beside.along.assign(line.along)
+        beside.way.assign(line.way)
+      })
     }
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
@@ -510,13 +516,15 @@ export function createGround(u:GroundUniforms){
         const blunt=(v:V2,metres:number)=>filled?widened(v,filled.mul(metres)):v
         If(sett,()=>{
           if(way){
-            const laid=layStones({way,p,x:across,y:down,speck,patina,small:select(id.equal(11),1,0),water,snow})
-            seen.assign(vec4(laid.colour,laid.height))
-            lean.assign(laid.lean)
-            recess.assign(laid.joint)
+            const iron=ironAmong(p,across,down,reach,speck),stone=one.sub(iron.plate).toVar()
+            const laid=layStones({way,p,x:across,y:down,speck,patina,small:select(id.equal(11),1,0),water,snow,kerb:lines&&beside,iron})
+            seen.assign(vec4(mix(iron.metal,laid.colour,stone),laid.height))
+            lean.assign(laid.lean.mul(stone))
+            recess.assign(laid.joint.mul(stone))
             look.tone.assign(laid.tone)
-            polish.assign(laid.polish)
-            look.even.assign(laid.even)
+            polish.assign(laid.polish.mul(stone))
+            look.even.assign(mix(vec3(1),laid.even,stone))
+            look.iron.assign(iron.plate)
             return
           }
           // Keep the narrow axis of a grazing footprint on the granite.
