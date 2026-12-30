@@ -162,23 +162,27 @@ const around=(p:V3,n:V3,dark:F)=>{
 const BOARD=[.465,2.344,2.535,.098] as const
 /** What a display shows at a place across it and up it, from 0 to 1. */
 export type Shown=(u:F,v:F)=>V3
-/** What a ray from `p` meets in the room: panes with the day behind them, lamps, panels and the floor. `rough` is how far a point of it spreads for each metre. */
+/** What a ray from `p` meets in the room: panes with the day behind them, lamps, panels and the floor. `rough` is how far a point of it spreads for each metre.
+ * The corner between a wall and the ceiling or the floor is as soft as all else, or it would cut a matt panel in two. */
 export const roomSeen=(p:V3,towards:V3,rough:F|number,dark:F=float(0),shown?:Shown)=>Fn(()=>{
   const way=towards.add(step(vec3(0),towards).mul(2).sub(1).mul(1e-4)).toVar()
   const side=shell.x.sub(p.x.mul(sign(way.x))).div(abs(way.x)).max(0).toVar()
   const end=select(way.y.greaterThan(0),shell.y,shell.z).sub(p.y).div(way.y).max(0).toVar(),far=min(min(side,end),9).toVar()
   const at=p.add(way.mul(far)).toVar(),soft=far.mul(rough).add(pixel).add(.004).toVar(),out=vec3(0).toVar()
-  If(side.lessThanEqual(end),()=>{
+  // How far below the ceiling, or above the floor, the ray meets the plane of the wall.
+  const high=p.y.add(way.y.mul(side)),wall=smoothstep(soft.negate(),soft,select(way.y.greaterThan(0),shell.y.sub(high),high.sub(shell.z))).toVar()
+  If(wall.greaterThan(.001),()=>{
     const inner=vec3(sign(way.x).negate(),0,0),panel=PANEL.mul(around(at,inner,dark))
     const leaves=leaving(p,way,shell.x).toVar(),open=smoothstep(soft.negate(),soft,clearance(leaves,paneAt(leaves,way)))
     // The street below the edge of the sky is darker than the sky.
     const street=day.mul(mix(.55,1.15,smoothstep(-.12,.3,way.y)))
-    out.assign(mix(panel,street,open))
-  }).ElseIf(way.y.greaterThan(0),()=>{
+    out.assign(mix(panel,street,open).mul(wall))
+  })
+  If(wall.lessThan(.999).and(way.y.greaterThan(0)),()=>{
     const aside=abs(at.x),strip=(x:F,half:F)=>smoothstep(soft.negate(),soft,half.sub(abs(aside.sub(x)))).mul(min(1,half.div(soft)))
     const ceiling=vec3(.72).mul(around(at,vec3(0,-1,0),dark))
-    out.assign(ceiling.add(vec3(2.4,2.05,1.6).mul(strip(lamps.x,lamps.y))).add(vec3(2.6,1.8,1).mul(strip(lamps.z,lamps.w))))
-  }).Else(()=>{out.assign(vec3(.055).mul(around(at,vec3(0,1,0),dark)))})
+    out.addAssign(ceiling.add(vec3(2.4,2.05,1.6).mul(strip(lamps.x,lamps.y))).add(vec3(2.6,1.8,1).mul(strip(lamps.z,lamps.w))).mul(one.sub(wall)))
+  }).ElseIf(wall.lessThan(.999),()=>{out.addAssign(vec3(.055).mul(around(at,vec3(0,1,0),dark)).mul(one.sub(wall)))})
   if(shown){
     const end=select(way.z.greaterThan(0),plan.w.sub(BOARD[3]),plan.y.add(BOARD[3])).sub(p.z).div(way.z).toVar(),q=p.add(way.mul(end)).toVar()
     If(artic.greaterThan(.5).and(end.greaterThan(0)).and(end.lessThan(far.add(.05))).and(abs(q.x).lessThan(BOARD[0])).and(q.y.greaterThan(BOARD[1])).and(q.y.lessThan(BOARD[2])),()=>{

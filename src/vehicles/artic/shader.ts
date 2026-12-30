@@ -272,8 +272,8 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     shine.assign(seen.mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.3,.95).mul(valmet.mul(-.88).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
-      // The rubber of the aisle has ribs along the car. That of the Valmet lies to one side.
-      const aisle=one.sub(smoothstep(valmet.mul(.09).add(.279),valmet.mul(.09).add(.283),abs(p.x.sub(valmet.mul(.2))))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0035,.0105,pixel))
+      // The rubber of the aisle has ribs along the car. The Valmet has them all over, but on its steps.
+      const steps=smoothstep(.5,.52,p.y).mul(one.sub(smoothstep(.87,.89,p.y))),aisle=mix(one.sub(smoothstep(.279,.283,abs(p.x))),one.sub(steps),valmet),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0035,.0105,pixel))
       rubber.mulAssign(mix(1,mix(.72,rib.mul(.95).add(.24),near),aisle))
       tone.assign(rubber.mul(mix(1.4,1,dark)))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
