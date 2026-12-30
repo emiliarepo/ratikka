@@ -208,7 +208,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     const way=reflect(view.negate(),facet).toVar()
     way.y.assign(max(way.y,.012))
     // Still water shows the street, and the stone that rises out of it only long lines of light.
-    const rough=smoothstep(.09,.4,grit).mul(mix(.95,1,step(.4,grit))).toVar(),mirror=groundMirror(world.add(vec3(0,.02,0)),normalize(way))
+    const rough=smoothstep(.09,.4,grit).mul(mix(.95,1,step(.4,grit))).toVar(),mirror=groundMirror(world.add(vec3(0,.02,0)),normalize(way),rough.greaterThanEqual(1))
     If(rough.lessThan(1),()=>{env.assign(mirror.light(grit.mul(grit).mul(.03).add(.004)).min(6))})
     If(rough.greaterThan(0),()=>{env.assign(mix(env,mirror.streak(grit.mul(.84).add(.03)),rough))})
   }).Else(()=>{
