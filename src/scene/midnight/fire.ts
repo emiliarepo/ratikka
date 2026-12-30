@@ -12,9 +12,9 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {/** Only for the great willows at the end of the first minute, which find their places free. */gold?:true;rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:1300,sea:5200,tiers:[{gold:true,rockets:48,stars:200,pieces:9,from:.17},{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4800,stars:20,pieces:1,from:0}]}
-const HIGH:Budget={reach:900,sea:3600,tiers:[{gold:true,rockets:32,stars:100,pieces:5,from:.17},{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
-const FEW:Budget={reach:480,sea:1500,tiers:[{gold:true,rockets:16,stars:56,pieces:3,from:.2},{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:5200,tiers:[{gold:true,rockets:76,stars:200,pieces:9,from:.19},{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4800,stars:20,pieces:1,from:0}]}
+const HIGH:Budget={reach:900,sea:3600,tiers:[{gold:true,rockets:76,stars:100,pieces:5,from:.19},{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
+const FEW:Budget={reach:480,sea:1500,tiers:[{gold:true,rockets:34,stars:56,pieces:3,from:.3},{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
