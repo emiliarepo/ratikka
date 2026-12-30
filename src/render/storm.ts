@@ -46,6 +46,8 @@ const BASE=560,BOW=16000,SHOULDER=1050,LEANS=1750,PLATE=165,TOP=8200
 const CURTAIN=390,THICK=430
 /** Metres along the back edge for each tower, the most round heads that stand on each other in one, and how far into the cloud they reach. */
 const TOWER=1050,HEADS=6,TOWERS=4400
+/** Metres from the back edge to the last rain, once that lies behind the towers. */
+const BEYOND=1700
 /** How far a view goes. */
 const FAR=24000
 /** Metres up to the roof of ice, and how far it runs before the edge. */
@@ -189,8 +191,10 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       // Shafts of rain hang from the base down to the ground, one behind another.
       const slope=dot(d.xz,way).negate().toVar(),leaves=dot(d.xz,storm.inward).toVar(),end=min(select(share.greaterThan(.5),at,FAR),float(BASE+180).div(up)).toVar(),start=float(0).toVar()
       const gap=storm.behind.sub(CURTAIN).toVar()
+      // Once it has passed, the last rain falls behind the towers, or it would stand before them like a wall.
+      const left=storm.left.sub(storm.clear.mul(BEYOND)).toVar()
       If(slope.greaterThan(0),()=>{start.assign(max(0,gap.negate().div(max(slope,.001))))}).Else(()=>{end.assign(min(end,max(0,gap).div(max(slope.negate(),.001))))})
-      If(leaves.lessThan(0),()=>{end.assign(min(end,max(0,storm.left).div(max(leaves.negate(),.001))))}).Else(()=>{start.assign(max(start,storm.left.negate().div(max(leaves,.001))))})
+      If(leaves.lessThan(0),()=>{end.assign(min(end,max(0,left).div(max(leaves.negate(),.001))))}).Else(()=>{start.assign(max(start,left.negate().div(max(leaves,.001))))})
       const clear=float(1).toVar()
       for(const [far,size,weight] of [[0,1500,1],[700,4000,1.2],[1900,4000,1.5]] as const){
         const from=start.add(float(far).div(max(abs(slope),.25))).toVar(),long=min(end.sub(from),900).toVar()
@@ -203,7 +207,7 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       const wet=clear.oneMinus().toVar()
       const colour=rainColour(u,up).add(vec3(...STRIKE).mul(within(d))).toVar()
       // Far under the cloud its base is lost in the rain that hangs from it.
-      rgb.assign(mix(rgb,colour,smoothstep(900,4200,at).mul(smoothstep(200,900,behindAt(d.xz.mul(at)))).mul(.85)))
+      rgb.assign(mix(rgb,colour,smoothstep(900,4200,at).mul(smoothstep(200,900,behindAt(d.xz.mul(at)))).mul(storm.clear.oneMinus()).mul(.85)))
       rgb.assign(mix(rgb.mul(share),colour,wet))
       // Drops that the sun reaches hang in the clear air behind the storm too.
       rgb.addAssign(u.sunlight.mul(rainbow(d,u.sunDir)).mul(storm.bow).mul(wet.mul(.8).add(.2)).mul(step(.004,up)))
