@@ -14,15 +14,15 @@ export const streetPool={reach:.71,power:1.68} as const
 const cone=(up:number)=>smooth(-.2,.52,up)*.9+.1
 
 /** Metres that a street lamp on Ultra lights a wall beyond its short pool, and how many times as strongly as the road below. */
-const WALL=12,WALLS=1.25
+const WALL=12,WALLS=1.4
 /** On Ultra a street lamp reaches past the next post, 25 to 35 m on, and is no brighter below than its short pool. */
 export function softPool(reach:number,watt:number){
   const down=Math.min(8,reach*.62)**2,left=(r:number)=>(1-down/(r*r))**2
-  return [reach*2+9,watt*.56*left(reach)/left(reach+WALL)] as const
+  return [reach*2+9,watt*.5*left(reach)/left(reach+WALL)] as const
 }
 /** The lantern of a street throws this many times as much light along the road as straight down, as otherwise the road
- * halfway to the next post would get a twentieth of what lies below one. Houses stand to the side of that, so walls, people and trams get what they had. */
-const THROWN=2.1,WIDEST=[.92,.45] as const,CUT=[.05,.3] as const
+ * halfway to the next post would get a twentieth of what lies below one. With more of it the pools would melt into an even band. Houses stand to the side of that, so walls, people and trams get what they had. */
+const THROWN=1.6,WIDEST=[.92,.45] as const,CUT=[.05,.3] as const
 export const along=(up:number)=>1+(THROWN-1)*smooth(...WIDEST,up)*smooth(...CUT,up)
 const alongNode=(up:F)=>smoothstep(...WIDEST,up).mul(smoothstep(...CUT,up)).mul(THROWN-1).add(1)
 /** What becomes of the plain falloff of a street lamp, `left` squared, at a distance whose square is `d`. `flat` is 1 for level ground. */

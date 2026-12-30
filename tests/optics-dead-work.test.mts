@@ -295,8 +295,9 @@ test('on Ultra a row of street lamps lights the whole road, and none glares belo
   for(const apart of [25,31,35]){
     const pools=row(far=>short(high,far,15*streetPool.reach),apart),even=row(far=>road(high,far,15),apart)
     assert.ok(Math.min(...pools)<mean(pools)*.05,'a short pool ends long before the next one')
-    assert.ok(Math.min(...even)>mean(even)*.45,`${apart} m apart: ${Math.min(...even)/mean(even)} of the mean between two`)
-    assert.ok(Math.max(...even)<short(high,0,15*streetPool.reach)*1.1,`${apart} m apart: ${Math.max(...even)/short(high,0,15*streetPool.reach)} of a short pool right below`)
+    assert.ok(Math.min(...even)>mean(even)*.35,`${apart} m apart: ${Math.min(...even)/mean(even)} of the mean between two`)
+    assert.ok(Math.max(...even)>Math.min(...even)*1.5,`${apart} m apart: ${Math.max(...even)/Math.min(...even)} times as bright by a post, so that its pool still shows`)
+    assert.ok(Math.max(...even)<short(high,0,15*streetPool.reach),`${apart} m apart: ${Math.max(...even)/short(high,0,15*streetPool.reach)} of a short pool right below`)
   }
   assert.equal(road(high,40,15),0)
   // A small lamp on a wall stays a small lamp.
@@ -307,7 +308,7 @@ test('on Ultra a row of street lamps lights the whole road, and none glares belo
     const d=high*high+far*far,up=high/Math.sqrt(d),left=1-d/(reach*reach),short=Math.max(0,1-d/(15*streetPool.reach+12)**2)
     const at=(flat:number)=>valueOf(roadLight({up:float(up),left:float(left),d:float(d),reach:float(reach),flat:float(flat)}).all)[0]*left*left
     assert.ok(Math.abs(at(1)-(1-(1-left)**2)**2*along(up))<1e-5,`the road ${far} m away`)
-    assert.ok(Math.abs(at(0)-1.25*short*short)<1e-5,`a wall ${far} m away`)
+    assert.ok(Math.abs(at(0)-1.4*short*short)<1e-5,`a wall ${far} m away`)
   }
 })
 

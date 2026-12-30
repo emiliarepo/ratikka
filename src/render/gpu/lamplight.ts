@@ -163,7 +163,7 @@ export class Lamplight {
   readonly car=four()
   readonly way=four()
   /** The street lamps beyond those. */
-  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.4,.8,lines)):new FarLamps(over(POWER,HEAD,EVEN))
+  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.45,.8,lines)):new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
