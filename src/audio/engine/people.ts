@@ -30,7 +30,7 @@ export class Steps{
   private n=0
   private scuffs=new Float64Array(8)
   private side=1
-  constructor(private readonly rate:number,private readonly noise:Noise,private readonly most=90){
+  constructor(private readonly rate:number,private readonly noise:Noise,private readonly most=120){
     this.heel=new Modes(rate,3)
     this.shoe=new Modes(rate,3)
     this.thuds=new Knocks(rate,8)
@@ -43,7 +43,7 @@ export class Steps{
   }
   reset(){this.n=0;this.scuffs.fill(0)}
   /** One foot comes down. Heel first, then the ball of the foot, then it pushes off. */
-  land(floor:number,run:number,force=1,wet=0){
+  land(floor:number,run:number,force=1,wet=0,cold=0){
     const c=contacts[floors[floor]],{noise}=this,f=force*(1+.8*run)*noise.between(.8,1.15),roll=.105*(1-.65*run)*noise.between(.85,1.15)
     this.heel.set([[88+noise.next()*9,3,1],[166+noise.next()*18,3.4,.6]])
     // One shoe is more worn than the other, and nobody walks like a clock.
@@ -61,7 +61,8 @@ export class Steps{
       this.slaps.add(late+roll+.004,wet*f*noise.between(.9,1.3),.0014)
     }
     this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f*(1+wet))
-    const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet))
+    const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet)),dry=c.grains>30?cold:0
+    if(dry>.02)this.creak(roll,f*dry)
     for(let i=0;i<count&&this.n<this.most;i++){
       const o=this.n++*GRAIN,u=noise.share(),early=c.grains>30?u:u*u
       const at=(i%3===0?roll:0)+early*c.spread
@@ -71,6 +72,23 @@ export class Steps{
       this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,c.grains>30?.006:.0024)))
       this.grains[o+4]=0
       this.grains[o+5]=noise.share()
+    }
+  }
+  /** From about ten degrees of frost a shoe melts nothing any more. The crystals stick and slip on each other, at an even pace, once as the
+   * weight comes down and once more as it leaves. */
+  private creak(roll:number,force:number){
+    const {noise,grains,rate}=this,pitch=noise.between(1450,2100)
+    for(const [from,seconds,share] of [[.012,.1,1],[roll+.1,.075,.6]] as const){
+      const pace=noise.between(.0042,.0056),count=Math.floor(seconds/pace)
+      for(let i=0;i<count&&this.n<this.most;i++){
+        const o=this.n++*GRAIN,u=(i+.5)/count
+        grains[o]=-(from+(i+noise.between(-.14,.14))*pace)*rate
+        grains[o+1]=pitch*(1+.28*u)*noise.between(.96,1.04)/rate
+        grains[o+2]=4.2*share*force*Math.sin(Math.PI*u)**.7*noise.between(.6,1)
+        grains[o+3]=Math.exp(-1/(rate*.0021))
+        grains[o+4]=0
+        grains[o+5]=0
+      }
     }
   }
   private scuff(delay:number,seconds:number,level:number){

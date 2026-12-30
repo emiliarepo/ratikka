@@ -54,6 +54,11 @@ RIDES = {
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
+    # A clear, still winter night over the sea, with ice in the air: up from the water to a tram that crosses the bridge.
+    'deep-frost': glide('12-0', 3780, 13, 22.3, 'clear', 'winter', 20, [
+        (0, (3880, 84, -19.2), (4060, 0, 16), 62), (8, (3900, 74, -12), (4050, 0, 10), 57),
+        (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)]),
+    'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -98,7 +103,7 @@ START = """async ([v,quality])=>{
   }
   let clock=0
   const sound=s.sound
-  for(const name of ['update','bell','antic']){
+  for(const name of ['update','bell','antic','crackle']){
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }
@@ -157,6 +162,7 @@ START = """async ([v,quality])=>{
     await new Promise(requestAnimationFrame)
   }
   if(path&&waited===long)throw Error('The street never came to rest')
+  if(v.speed)g.train.speed=v.speed
   heard.length=0
   if(v.night){
     const {Night}=await import('/scene/hours/index.js'),night=new Night(a),from=s.camera.matrixWorld.toArray()

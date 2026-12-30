@@ -4,8 +4,10 @@ import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,va
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {finite} from '../../../core/rc.js'
 import {frame,type Instance} from '../residential/place.js'
+import {frosts} from '../../../render/rime.js'
 import {roofTone} from '../index.js'
 import {DORMER,roofPlan,type RoofPlan} from './plan.js'
+import {createSteam} from './steam.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 
 type House=Building & {base:number;top:number;seed:number;kind:string}
@@ -96,14 +98,16 @@ export function createRoofs(city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),night=number(),snow=number()
   const solid=painted(snow),glass=glazing(night),color=new T.Color()
   const plans=new WeakMap<object,RoofPlan>()
+  let steam:ReturnType<typeof createSteam>|undefined
   function makeTile(tile:Tile,level:number){
     if(level>1||city.mobile)return null
-    const solids:Instance[]=[],panes:Instance[]=[]
+    const solids:Instance[]=[],panes:Instance[]=[],flues:number[]=[]
     for(const b of tile.buildings){
       if(!housed(b))continue
       let plan=plans.get(b.tri)
       if(!plan)plans.set(b.tri,plan=roofPlan(b))
       build(plan,b,tile.x+96,tile.z+96,level===0,solids,panes)
+      plan.chimneys.forEach(({x,y,z},i)=>flues.push(x+tile.x+96,y+1.25,z+tile.z+96,(b.seed*.618034+i*.377)%1))
     }
     if(!solids.length)return null
     const group=new T.Group(),meshes:T.InstancedMesh[]=[]
@@ -120,9 +124,18 @@ export function createRoofs(city:{readonly mobile?:boolean}={}){
       meshes.push(mesh)
       group.add(mesh)
     }
-    group.userData.dispose=()=>meshes.forEach(m=>m.dispose())
+    const smoking=flues.length&&frosts()?(steam??=createSteam()).over(flues):undefined
+    if(smoking)group.add(smoking)
+    group.userData.dispose=()=>{
+      meshes.forEach(m=>m.dispose())
+      smoking?.userData.dispose()
+    }
     return group
   }
-  return {makeTile,update(ctx:{night?:number;season?:string}){night.value=ctx.night??0;snow.value=ctx.season==='winter'?1:0},
-    dispose(){for(const item of [cube,plane,solid,glass])item.dispose()}}
+  return {makeTile,update(ctx:{night?:number;season?:string;time?:number}){
+    night.value=ctx.night??0
+    snow.value=ctx.season==='winter'?1:0
+    steam?.update(ctx.time??0)
+  },
+    dispose(){for(const item of [cube,plane,solid,glass,...steam?[steam]:[]])item.dispose()}}
 }

@@ -77,6 +77,29 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 - In winter snow lies on every plain surface that looks up, because models know nothing of winter (`snowCaps` in `render/gpu/lit.ts`). It stays at 0 in the street, where floors under a roof look up as well.
 - Every window lights and goes dark at a time of its own, from the tables in `render/lit-windows.ts`. The street uses the same times, so what is lit from above is lit from the pavement.
 
+## Deep frost
+
+What a clear, still winter night and morning look like is not an event. `temperature` in [frost.ts](../src/render/frost.ts) knows the air by season, hour, cloud and wind, and all of it hangs on two numbers that it gives. `frost` is ice in the air, from about 13 degrees of frost. `rime` is hoarfrost, from about 8. Snow, cloud and wind take both away, and tunnels have neither. Ask `temperature` for anything else that freezes, smokes, squeaks or thaws.
+
+| What | Where | Depends on |
+| --- | --- | --- |
+| Pillars of light over lamps, shops, signals and headlights | `src/render/optics/pillars.ts` | `frost`, after dark |
+| Glittering dust near the eye | `src/render/optics/dust.ts` | `frost`, lamps or low sun |
+| Halo, sun dogs, the arc on top and the pillar of the sun | `src/render/optics/halo.ts` | `frost`, sun |
+| Smoke on open water | `src/render/optics/smoke.ts` | `rime` |
+| White twigs, wires, railings and stays | `src/render/rime.ts` | `rime` |
+| Arcs of the pantograph and what falls off the wire | `src/life/winter/arcs.ts` | `rime` |
+| Ice and rime on the foot of a bridge tower in the sea | `src/town/bridges/floodlight.ts` | `rime` |
+| Steam over chimneys | `src/town/buildings/roofs/steam.ts` | `rime` |
+| Ice flowers on the windows of a saloon | `src/vehicles/saloon/flowers.ts` | `rime` |
+
+- A pillar is made of mirrors that hang halfway between the lamp and the eye. So lamps closer than about 100 m have hardly any, those a few hundred metres away have the brightest, and the pillar keeps its place when the eye turns. Each has its own height, strength and slow breath by the place of its lamp. Give what moves a number of its own, or its pillar flickers.
+- On Ultra, draw what has no motion of its own after the picture is put together, in `over.scene`. Before that step it leaves trails.
+- An eye that looks towards the low sun through ice closes further, and the glass in front of it glares less. Otherwise the sun burns out the third of the picture where the halo is.
+- An arc lights the street in one swell, and arcs within 300 m come at least half a second apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
+- Far sounds carry further in this air, and snow squeaks under shoes below about 10 degrees of frost.
+- Phones draw none of this. Films of it are `deep-frost` and `deep-frost-cab` in `qa.ride`.
+
 ## Lens effects on High
 
 `src/render/optics/cinema.ts` owns glare, rain beads and motion blur.
