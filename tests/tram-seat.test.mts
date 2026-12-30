@@ -28,21 +28,23 @@ test('the rubber of a tram window turns its corners in small steps',()=>{
   for(const ring of rings)assert(sharpest(ring)<=12,`${sharpest(ring)}`)
 })
 
-test('nothing but a soft bend runs down the middle of a seat back',()=>{
-  const group=new Group(),paint=new MeshBasicMaterial(),b=batch(group,{paint})
+test('no fold runs over the hollow back of a seat',()=>{
+  const group=new Group(),paint=new MeshBasicMaterial(),b=batch(group,{paint}),[middle,half]=places[0]
   seat(b,0xffffff,1,places[0],0,1)
   b.finish()
   const [mesh]=group.children
   assert(mesh instanceof Mesh)
-  const {position,normal}=mesh.geometry.attributes,met=new Map<string,Vector3>()
-  let shared=0
+  const {position,normal}=mesh.geometry.attributes,at=new Vector3(),n=new Vector3()
+  let face=0
   for(let i=0;i<position.count;i++){
-    const at=new Vector3().fromBufferAttribute(position,i),n=new Vector3().fromBufferAttribute(normal,i)
-    if(Math.abs(at.x-places[0][0])>1e-4||at.y<.95||at.y>1.3)continue
-    const spot=at.toArray().map(v=>v.toFixed(4)).join(),other=met.get(spot)
-    if(other)assert(n.angleTo(other)<.05,`${spot} bends by ${n.angleTo(other)}`)
-    met.set(spot,n)
-    shared++
+    at.fromBufferAttribute(position,i)
+    n.fromBufferAttribute(normal,i)
+    const u=at.x-middle
+    // The leather in front of the shell, inside of its round rim.
+    if(Math.abs(u)>half-.05||at.y<.9||at.y>1.35||at.z>.18)continue
+    assert(n.z<0,'the face looks backwards')
+    assert(Math.abs(n.x/n.z-.052*u/half**2)<.01,`${at.toArray()} faces ${n.toArray()}`)
+    face++
   }
-  assert(shared>3)
+  assert(face>8)
 })

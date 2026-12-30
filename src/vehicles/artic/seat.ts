@@ -1,4 +1,4 @@
-import type { Vector3Tuple } from 'three';
+import { Vector3, type Vector3Tuple } from 'three';
 import { initialLevel } from '../../render/levels.js';
 import type { Batch } from './geometry.js';
 
@@ -6,12 +6,13 @@ import type { Batch } from './geometry.js';
 export interface Pad { across: number; along: number; corner: number; thick: number; bends?: number }
 type Ring = readonly [inset: number, lift: number, shade: number];
 const fine = !initialLevel.compact;
+// Low sun through the windows shows every fold of a face.
+const sharp = initialLevel.passes === 3;
 const turns = fine ? 4 : 2;
 // From the back of a pad over its rim to the middle of its face.
 const padded: readonly Ring[] = fine
   ? [[0.012, 0, 0.42], [0.002, 0.2, 0.58], [0, 0.48, 0.82], [0.006, 0.75, 0.94], [0.019, 0.93, 1], [0.055, 1, 1],
-    // The back is hollow. Up close its face needs more than one flat strip on each side.
-    ...(initialLevel.passes === 3 ? ([[0.09, 1, 1], [0.13, 1, 1]] as const) : []), [1, 1, 1]]
+    ...(sharp ? ([[0.12, 1, 1]] as const) : []), [1, 1, 1]]
   : [[0.01, 0, 0.45], [0, 0.45, 0.84], [0.02, 0.95, 1], [1, 1, 1]];
 const moulded: readonly Ring[] = fine
   ? [[0.012, 0, 0.62], [0, 0.45, 0.84], [0.02, 1, 1], [1, 1, 1]]
@@ -40,13 +41,18 @@ function pad({ grid }: Batch, color: number, shape: Pad, rings: readonly Ring[],
   grid(color, rows[0].length, rings.length, (i, j) => {
     const [u, v] = rows[j][i], [, lift, shade] = rings[j];
     return [...place(u, v, lift * shape.thick), shade];
-  }, true);
+  }, true, fine ? (i, j) => {
+    const [u, v] = rows[j][i], near = 0.001;
+    if (rings[j][1] < 1) return;
+    const at = (a: number, b: number) => new Vector3(...place(u + a, v + b, shape.thick));
+    return at(near, 0).sub(at(-near, 0)).cross(at(0, near).sub(at(0, -near))).toArray();
+  } : undefined);
 }
 
 /** The seats by the aisle and by the window: how far their middle is from that of the car, and half their width. */
 export const places = [[0.495, 0.187], [0.904, 0.16]] as const;
 const shell = 0xa7aeb0;
-const back = 1.1025, top = 1.535, bends = fine ? 3 : 1;
+const back = 1.1025, top = 1.535, bends = sharp ? 5 : fine ? 3 : 1;
 /** How far behind the middle of its row the back of a seat is. */
 const lean = (y: number) => 0.197 + 0.095 * (y - 0.85);
 

@@ -110,10 +110,11 @@ export const indoors=(indirect:V3)=>{
 }
 
 /** On a sunny day an eye that sees the street sees the saloon dark, but for what the sun reaches. On Ultra this is the share that is
- * left of the light from around: most for what faces a pane or lies beside one, and least up in the middle of the ceiling. */
+ * left of the light from around: most for what faces a pane or lies beside one, and least for the back of a seat. Floor and ceiling
+ * get some of what the other throws back. */
 export const dim=Fn(()=>{
   const n=vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.toVar(),aside=smoothstep(.15,1.1,abs(place.x))
-  const share=abs(n.x).mul(.12).add(aside.mul(aside).mul(.3)).add(.27)
+  const share=abs(n.x).mul(.12).add(abs(n.y).mul(.2)).add(aside.mul(aside).mul(.3)).add(.3)
   return mix(1,share,windowSun.mul(openSky).mul(roofed))
 })()
 
