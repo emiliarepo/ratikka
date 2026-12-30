@@ -132,6 +132,7 @@ export const modelNow=(name:string)=>there.get(name)
  * or if `make` gives nothing. Gives a function that lets go of it. */
 export function bring<T extends Object3D>(parent:Object3D,name:string,make:(model:Model)=>Steps<T|undefined>,show:(made:T)=>void,least?:Least){
   let left=false
+  coming++
   void model(name,least).then(async found=>{
     if(!found||left)return
     const made=await during(()=>make(found))
@@ -142,7 +143,7 @@ export function bring<T extends Object3D>(parent:Object3D,name:string,make:(mode
     if(left)return
     made.visible=true
     show(made)
-  }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error))
+  }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error)).finally(()=>{coming--})
   return ()=>{left=true}
 }
 /** Put what `make` builds from a model in the place of `now`, between two pictures. Nothing changes if the model is missing, or if `make`
