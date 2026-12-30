@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {prepareSculptor} from '../web/life/people/crowd.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -31,6 +34,56 @@ const row=(fleet:Fleet,name:string)=>fleet.group.children.flatMap(m=>{
 })
 const car=(more={})=>({id:4,type:'car',x:3,y:0,z:-12,yaw:0,speed:8,d:153,...more})
 const show=(fleet:Fleet,time:number,a:ReturnType<typeof car>,night=0)=>{fleet.reset(time);fleet.add(a,eye,night);fleet.flush()}
+
+test('within ten metres a driver on Ultra has one moving head below the roof',async t=>{
+  const previous=levels.indexOf(initialLevel),document=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{
+    startGraphics(previous)
+    if(document)Object.defineProperty(globalThis,'document',document)
+    else Reflect.deleteProperty(globalThis,'document')
+  })
+  const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{}})
+  t.mock.method(globalThis,'fetch',async()=>new Response(Uint8Array.from(data)))
+  for(const level of [5,4]){
+    startGraphics(level)
+    let ready=false
+    const fleet=createFleet(undefined,parts=>ready||!parts.some(m=>m.name.startsWith('driver ')))
+    t.after(()=>fleet.dispose())
+    const picture=(id:number,d:number,time:number)=>{
+      show(fleet,time,car({id,x:0,y:0,z:0,d:d*d}))
+      const shown=fleet.group.children.filter((m):m is T.InstancedMesh=>m instanceof T.InstancedMesh&&m.count>0)
+      const bodies=shown.filter(m=>m.name.startsWith('car '))
+      assert.equal(bodies.length,1)
+      const heads=shown.filter(m=>m.name.startsWith('driver '))
+      assert.equal(heads.length,Number(level===5&&ready&&d<=10))
+      return {head:heads[0],car:bodies[0]}
+    }
+    const plain=picture(1,2,0).car
+    await prepareSculptor()
+    assert.equal(picture(1,2,1).car,plain)
+    ready=true
+    assert.equal(picture(1,10.01,2).car,plain)
+    const close=picture(1,10,3).car
+    if(level===4){assert.equal(close,plain);continue}
+    assert.equal(close.geometry.index,plain.geometry.index)
+    assert.ok(close.geometry.drawRange.count<plain.geometry.index!.count)
+    const checked=new Set<number>()
+    for(const id of [1,2,3,5,11,22,37]){
+      const shape=bodyOf(seed(id+311)>>>9),{roof,belt}=coachworks[shape]
+      checked.add(shape)
+      const head=picture(id,2,4).head
+      head.getMatrixAt(0,place)
+      head.geometry.computeBoundingBox()
+      const box=head.geometry.boundingBox!.clone().applyMatrix4(place)
+      assert.ok(box.max.y<roof-.04&&box.min.y>belt&&box.max.x<-.2)
+      const forward=new T.Vector3(0,0,-1).transformDirection(place)
+      picture(id,2,5).head.getMatrixAt(0,place)
+      assert.ok(forward.distanceTo(new T.Vector3(0,0,-1).transformDirection(place))>.001)
+    }
+    assert.equal(checked.size,coachworks.length)
+  }
+})
 
 test('a driven car has the size of the parked one, open windows and somebody inside',()=>{
   for(const shape of coachworks){

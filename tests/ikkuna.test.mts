@@ -11,7 +11,7 @@ import type {Stock} from '../web/vehicles/stock.js'
 import {Lens} from '../web/scene/lens.js'
 import {Fleet,aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/scene/fleet.js'
 import {x34Spec,sectionPoint} from '../web/vehicles/x34/spec.js'
-import {occupied} from '../web/vehicles/saloon/layout.js'
+import {lining,occupied} from '../web/vehicles/saloon/layout.js'
 import {valmet} from '../web/vehicles/valmet/interior.js'
 
 const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
@@ -297,5 +297,24 @@ test('Sm5 cushion sides stop at the upholstery on both facing banks',t=>{
     assert.equal(ray.intersectObject(group).length,1)
     ray.ray.origin.y+=.09
     assert.equal(ray.intersectObject(group).length,0)
+  }
+})
+
+test('readers and sleepers are spaced by occupied seats, even when a rider takes a seat',t=>{
+  for(const stock of ['x54','x34','valmet','sm5'] as const){
+    const {g,car}=setup(t,stock),fleet=new Fleet(g.routes)
+    t.after(()=>fleet.carriages.dispose())
+    for(const seat of [undefined,0,9,23]){
+      fleet.passengers.length=0
+      fleet.addPassengers(car,seat,false)
+      const riders=fleet.passengers
+      for(const rider of riders){
+        const place=car.seats[rider.id-car.fleetNumber*101-315]
+        assert.equal(rider.windowGap,lining[stock]-Math.abs(place.x))
+      }
+      const down=riders.map((p,i)=>p.reads||p.drowsy?i:-1).filter(i=>i>=0)
+      assert.ok(down.length<=riders.length/8)
+      for(let i=1;i<down.length;i++)assert.ok(down[i]-down[i-1]>=8)
+    }
   }
 })

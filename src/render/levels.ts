@@ -88,6 +88,8 @@ export const pavementBudget={
 // A lost graphics device can end a phone session. Limit both saved and new choices.
 export const coarsePointer=globalThis.matchMedia?.('(pointer:coarse)').matches??false
 export const limitedMemory=coarsePointer
+/** Distance in metres from the eye to a moving car with a separate driver's head. */
+export const driverReach=()=>initialLevel.deep?10:0
 /** Metres of detail left out of the shadow of a vehicle's body. A point of a phone's sun map is 15 cm wide. */
 export const shadowGrain=limitedMemory?.075:0
 export const liveTitle=!limitedMemory

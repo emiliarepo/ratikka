@@ -343,11 +343,11 @@ def auricle(mesh, s, side):
             d = -2 + width - 5*v + .34*relief
             loop.append(mesh.point(side*x, d, z))
         if last:
-            mesh.join(last, loop, True, side < 0)
+            mesh.join(last, loop, True, side > 0)
         else:
-            mesh.cap(loop, mesh.point(side*61, -2, 100), side > 0)
+            mesh.cap(loop, mesh.point(side*61, -2, 100), side < 0)
         last = loop
-    mesh.cap(last, mesh.point(side*63, 1, 98), side < 0)
+    mesh.cap(last, mesh.point(side*63, 1, 98), side > 0)
 
 
 def head(shape):
