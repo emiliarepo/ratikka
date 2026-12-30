@@ -37,7 +37,7 @@ Rules place what the city has no data for: fans and rain pipes on walls, birds i
 
 ### Trams
 
-Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest from 600 to 1600 Hz. Joints and points come from the [bed under the route](../src/core/trackbed.ts), which also shakes the car. One wheelset after the other hits them, at the place of its bogie.
+Rough wheels and rails shake each other, and the noise excites the modes of wheel, rail and ground. It grows by about 30 dB for ten times the speed. [Measurements on embedded tram track](https://eprints.soton.ac.uk/440880) peak between 500 and 1000 Hz, ours is strongest around 500 Hz and falls off above 1 kHz, as recordings of trams do. Joints and points come from the [bed under the route](../src/core/trackbed.ts), which also shakes the car. One wheelset after the other hits them, at the place of its bogie.
 
 Squeal follows the Tampere tram survey of 2024. Below about 20 km/h it is rare however tight the bend is, and from 40 km/h it is common. The flange hisses at 5 to 10 kHz and the tread sings at 1 to 5 kHz. Each bogie starts and stops by itself every few metres. Rain ends nearly all of it. No bogie sings on two stretches of rail in a row.
 
@@ -70,6 +70,31 @@ A phone does not look for corners and looks up for roofs only in the rain. Every
 What has no place of its own reaches the echo of the street through one entry, `answer` in [the engine](../src/audio/engine/engine.ts): the rockets, the own wheels, thunder. Pass a block and how loud it is at one metre. The shape of the street does the rest.
 
 Sounds in the cab need a look at their peak as well as their level. A sound of a few hundredths of a second starts 55 ms late, or it is over before its place has faded in. A seat that creaked 25 dB too loudly passed a test of levels and was found by the one that compares the loudest second with the bell.
+
+### Beside real recordings
+
+On 31 December 2026 we compared our rides with eight public recordings from [Freesound](https://freesound.org): seven from Helsinki ([a tram that passes](https://freesound.org/s/614003/), [one that arrives and turns](https://freesound.org/s/651257/), [Mäkelänkatu](https://freesound.org/s/651260/), [a ride inside](https://freesound.org/s/797673/), [three from passages](https://freesound.org/s/71116/)) and [one from inside a tram in Prague](https://freesound.org/s/340474/). They were only measured. Nothing of them is in the game or in Git. Their loudness is not known, so only shapes count, and each recorder has a bass of its own.
+
+| What | Recordings | Ours before | Ours now |
+| --- | --- | --- | --- |
+| 4 kHz below the loudest octave, dry street and tram outdoors | 15 to 25 dB | 7 to 9 dB | 14 to 16 dB |
+| 8 kHz, the same | 15 to 33 dB | 12 to 14 dB | 22 to 24 dB |
+| 63 Hz below the loudest octave on a seat | 0 to 5 dB | 8 dB | 0 dB |
+| 1 kHz, the same | 9 to 18 dB | 5 dB | 5 dB |
+| Hard cracks of steel in a second beside the track | 0.3 to 0.6 | 0 to 0.3 | 0.1 to 0.65 |
+| Loudness range of a ride on a seat | 7 to 8 LU | 10 LU | 13 LU |
+| Loudness range beside the track | 17 to 25 LU | 9 LU | 11 LU |
+
+Rules that came out of it, kept by [a test](../tests/like-recorded.test.mts):
+
+- White noise through one gentle filter still hisses. Whatever hums, rolls or blows gets a second pole.
+- A street is never one even noise. [What nobody sees](../src/audio/engine/beyond.ts) comes and goes streets away, and a lorry thuds there.
+- Gears lie in the noise of the wheels. Their pitch still tells the speed, but the note trembles as teeth do.
+- A gap in the rail cracks from the lowest to the highest tones. Loose things in the car rattle now and then.
+- Whatever has gone on for long fades out over a third of a second when it loses its place among the sounds.
+- The ear gets used to a loud place in seconds and not at once, so a tram that passes may be louder than the street.
+
+A seat still has too much between 500 Hz and 1 kHz, and a street still has less range than a recorded one. How long a street rings could not be compared, for no bang in the recordings stood far enough out of its street.
 
 ### A tram at a stop
 
