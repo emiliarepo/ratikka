@@ -92,6 +92,8 @@ function enamelled(use:Use){
     const cloud=grain3(p.mul(3.4)).toVar(),dust=grime(p,spot.w,marks).mul(cloud.mul(.7).add(.62)).toVar()
     // Wheels are as dull as the sills: they carry the dust of the road and of their own brakes.
     film.assign(mix(cloud.mul(.35).add(.38),dust,known).mul(mix(float(.7),1,enamel)).mul(cloth.oneMinus()))
+    // Rain and the wind of driving keep the paint above the sills clean, or no black car would be black.
+    film.mulAssign(mix(float(1),mix(1,.3,smoothstep(.3,.62,p.y)),enamel.mul(known)))
     // Dust settles where no wind reaches: in seams, round handles and under the edges of the glass.
     film.assign(max(film,open.oneMinus().mul(.4).mul(outside).mul(own.mul(.6).add(.4))))
     c.assign(mix(c,roadFilm(),film.mul(.8)))
@@ -106,7 +108,7 @@ function enamelled(use:Use){
     // The car itself keeps the sky from the road beside it, and what lies in a hollow sees little of anything.
     const low=smoothstep(.02,.5,p.y).mul(.36).add(smoothstep(.3,1.25,p.y).mul(.2)).add(.44)
     c.mulAssign(mix(float(1),mix(low,1,smoothstep(.45,.9,spot.w)),known).mul(mix(open.mul(open).mul(.8).add(.2),1,plate)))
-    c.assign(mix(c,plateInk(vec2(finish.z,finish.w),first,second).mul(film.mul(-.3).add(1)),plate.mul(known)))
+    c.assign(mix(c,plateInk(vec2(finish.z,finish.w),first,second,true).mul(film.mul(-.3).add(1)),plate.mul(known)))
     return c
   })()
   paint.roughnessNode=mix(finish.x,.9,film.mul(.85))
@@ -115,7 +117,7 @@ function enamelled(use:Use){
   // Lacquer is never quite flat. Its mirror ripples like the skin of an orange, which only shows from beside the car.
   paint.normalNode=Fn(()=>{
     const p=spot.xyz,ripple=(s:number)=>vec3(grain3(p.mul(s)),grain3(p.mul(s).add(17.3)),grain3(p.mul(s).add(41.7))).sub(.5)
-    const bend=ripple(210).mul(.011).mul(fading(.0008,.003,pixel)).add(ripple(9).mul(.007)).mul(enamel)
+    const bend=ripple(210).mul(.011).mul(fading(.0008,.003,pixel)).add(ripple(9).mul(.0025)).mul(enamel)
     return normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(bend,0)).xyz)).mul(faceDirection)
   })()
   return steady(paint,roofSnow,carRain)
@@ -140,8 +142,8 @@ function wiped(x:F,up:F){
 /** The windows and the covers of the lamps. Nobody keeps the windows of a parked car clean, and in winter they are white with frost. */
 function glazed(parked:boolean){
   const stain=varyingProperty('vec4','paneStain'),spot=varyingProperty('vec4','paneSpot'),marks=varyingProperty('vec3','paneMarks'),kinds=varyingProperty('vec4','paneKind')
-  const film=property('float','paneFilm'),through=property('float','paneThrough'),pixel=length(fwidth(spot.xyz)).toVar('panePixel')
-  const glass=new GlossMaterial(both(streetLight(),stainedGlass({through,film})))
+  const film=property('float','paneFilm'),through=property('float','paneThrough'),sky=property('float','paneSky'),pixel=length(fwidth(spot.xyz)).toVar('panePixel')
+  const glass=new GlossMaterial(both(streetLight(),stainedGlass({through,film,sky})))
   Object.assign(glass,{transparent:true,depthWrite:false,shininess:2600})
   glass.specular.setHex(0x263039)
   glass.positionNode=Fn(()=>{
@@ -157,7 +159,10 @@ function glazed(parked:boolean){
     const p=spot.xyz.toVar(),{dirt}=registered(marks),own=dirt.div(7).toVar(),cover=kinds.z,red=kinds.w,screen=kinds.x
     // Seats and drivers are shapes in the dark. The front lets in more light than the back.
     const front=smoothstep(.35,-.25,p.z)
-    through.assign(mix(mix(mix(float(.2),.4,front),.52,screen),.93,cover).mul(mix(1,.8,red)))
+    through.assign(mix(mix(mix(float(.24),.5,front),.74,screen),.93,cover).mul(mix(1,.8,red)))
+    // The upper half of a windscreen shows the sky over the roofs, and below their line one sees the seats.
+    const roofs=sin(p.x.mul(4.1).add(marks.x)).mul(.03).add(sin(p.x.mul(11.3).sub(marks.x)).mul(.014))
+    sky.assign(smoothstep(.3,.4,spot.w.add(roofs)).mul(screen.add(kinds.y.mul(.6))))
     const cloud=grain3(p.mul(4.3)).mul(.6).add(grain3(p.mul(vec3(17,6,17))).mul(.4)).toVar()
     const clean=screen.mul(wiped(p.x,spot.w)).toVar(),low=smoothstep(1.35,.75,p.y).toVar()
     const dust=cloud.mul(.2).add(low.mul(.16)).mul(own.mul(.7).add(.35)).mul(clean.mul(-.92).add(1)).toVar()

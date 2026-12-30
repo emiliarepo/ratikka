@@ -131,11 +131,9 @@ class Skin:
             t = (z-self.foot)/(self.tail-self.foot)
             line, swell = self.belt+self.style.get('wedge', .03)*smooth(t), .035
         k = clamp(abs(x)/self.w)
-        # Two folds of the bonnet run from the pillars to the lamps.
-        fold = self.style.get('fold', .008)*math.exp(-((abs(x)-self.w*.56)/.05)**2) if z < self.foot else 0
         # Over the rear wheel the shoulder rises like a muscle.
         haunch = self.style.get('haunch', 0)*math.exp(-((z-self.axles[1]+.05)/.42)**2)
-        return line+haunch+swell*(1-k**2.4)-.012+fold
+        return line+haunch+swell*(1-k**2.4)-.012
 
     def creases(self, z):
         """The two lines of the side at a Z, as shares of its height: the sharp one under the windows, and the soft one over the sill."""
@@ -156,14 +154,16 @@ class Skin:
         line, foot = self.creases(z)
         # Over the sharp line the side leans in. Under it lies a shallow plane that darkens, and the door runs flat to the soft line.
         lean = style.get('lean', .05)*(crease((k-line)/.26, style.get('soft', .02))+(k-line)/.26)/2
-        plane = style.get('groove', .012)*smooth((line-k)/.05)*smooth((k-line+.44)/.4)
-        plane += style.get('groove', .012)*.8*smooth((k-foot)/.06)*smooth((foot+.42-k)/.36)
-        flare = style.get('flare', .02)
+        plane = style.get('groove', .02)*smooth((line-k)/.05)*smooth((k-line+.44)/.4)
+        plane += style.get('groove', .02)*.8*smooth((k-foot)/.06)*smooth((foot+.42-k)/.36)
+        # Nose and tail are smooth.
+        plane *= smooth((self.l-abs(z)-.12)/.4)
+        flare = style.get('flare', .034)
         out = 0
         for a, flare in zip(self.axles, (flare, flare+style.get('hips', 0))):
             d = math.hypot(z-a, y-self.r)
             out += flare*math.exp(-((d-self.arch)/.075)**2) if d > self.arch else flare
-        return max(0, under+lean+plane+style.get('flare', .02)*.75-out)
+        return max(0, under+lean+plane+style.get('flare', .034)*.75-out)
 
     def end(self, y, top, rear):
         """How far the nose or the tail lies behind the tip of its bumper."""

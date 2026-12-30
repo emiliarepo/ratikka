@@ -33,24 +33,24 @@ LOOKS = {
 STYLES = [
     # A small hatchback: round eyes, a rising waist, a stub of a tail under a spoiler.
     dict(line=.7, rise=.13, p=5, narrow=.23, wedge=.075, haunch=.012, hips=.012, fall=.05, spoiler=.07, spokes=7, face='round', lid=.78,
-         windows=dict(kick=.2, start=.55, fall=.04, lean=.02), chin=.42, rake=.1),
+         windows=dict(kick=.2, start=.55, fall=.04, lean=.02), size=dict(roof=-.04, belt=-.01, nose=-.03, foot=.05, front=.04, w=.012), chin=.42, rake=.1),
     # The tall one: upright, square shoulders, black cladding.
-    dict(line=.8, rise=.0, p=6, q=7, flare=.034, narrow=.19, clad=True, arch=.07, spokes=5, twin=True, face='tall', mirror='gloss', fall=.02, spoiler=.05,
-         windows=dict(kick=.0, lean=.05, wrap=True), size=dict(foot=.08, front=-.09, nose=.03), rake=.03, chin=.6, wedge=.01),
+    dict(line=.8, rise=.0, p=6, q=7, flare=.042, narrow=.19, clad=True, arch=.07, spokes=5, twin=True, face='tall', mirror='gloss', fall=.02, spoiler=.05,
+         windows=dict(kick=.0, lean=.05, wrap=True), size=dict(foot=.1, front=-.05, nose=-.01, roof=-.05, w=.012), rake=.03, chin=.6, wedge=.01),
     # A long saloon with a sharp fold from lamp to lamp and bright window frames.
     dict(line=.78, rise=.06, p=5.4, lean=.056, narrow=.26, wedge=.05, haunch=.016, hips=.01, spokes=10, face='slim', fall=.045, lid=.62, bright=True,
-         windows=dict(kick=.12, start=.72, fall=.1, lean=.3), size=dict(nose=-.02, front=.03), rake=.12, chin=.44),
+         windows=dict(kick=.12, start=.72, fall=.1, lean=.3), size=dict(nose=-.045, front=.07, foot=.06, belt=-.01, roof=-.01, w=.015), rake=.12, chin=.44),
     # A quick estate whose roof falls to a raked tailgate.
     dict(line=.68, rise=.1, p=5.6, narrow=.22, wedge=.055, haunch=.02, hips=.014, spokes=5, face='angular', box=True, bar=True, fall=.055, spoiler=.1,
-         windows=dict(kick=.14, start=.6, fall=.06, lean=.16), size=dict(back=-.2)),
+         windows=dict(kick=.14, start=.6, fall=.06, lean=.16), size=dict(back=-.2, roof=-.07, belt=-.02, nose=-.05, foot=.1, front=.08, w=.015)),
     dict(line=.66, p=4.6, q=8, narrow=.15, lean=.02, groove=.005, wedge=.0, spokes=0, face='van', mirror='trim', shoulder=.05, fall=.0),
     # The estate of a taxi firm: long flat roof, upright tail, one straight line from end to end.
     dict(line=.84, rise=-.02, p=5.8, q=7, narrow=.2, wedge=.0, spokes=10, face='blade', fall=.0, bright=True, lid=.8,
-         windows=dict(kick=.0, lean=-.02, wrap=True), size=dict(front=-.07, back=.05, belt=-.02), rake=.04, chin=.55),
-    dict(line=.62, p=9, q=10, lean=.028, groove=.004, fold=.0, bonnet=1.25, wedge=.01, narrow=.23, spokes=0, face='old', mirror='trim', shoulder=.034, hatch=.02, rake=.03, flare=.012, fall=.01),
+         windows=dict(kick=.0, lean=-.02, wrap=True), size=dict(front=.0, foot=.08, back=.05, belt=-.03, roof=-.06, nose=-.045, w=.015), rake=.04, chin=.55),
+    dict(line=.62, p=9, q=10, lean=.028, groove=.004, bonnet=1.25, wedge=.01, narrow=.23, spokes=0, face='old', mirror='trim', shoulder=.034, hatch=.02, rake=.03, flare=.012, fall=.01),
     # The electric crossover: a smooth nose without a grille, a black roof that seems to float, strong hips.
-    dict(line=.66, rise=.08, p=4.8, q=5, flare=.036, hips=.016, narrow=.26, clad=True, spokes=5, swirl=.55, face='electric', mirror='gloss', wedge=.05, haunch=.03, fall=.13, spoiler=.09,
-         float=True, windows=dict(kick=.24, start=.5, fall=.1, lean=.3), size=dict(back=-.28, roof=-.05), rake=.13, chin=.4),
+    dict(line=.66, rise=.08, p=4.8, q=5, flare=.044, hips=.016, narrow=.26, clad=True, spokes=5, swirl=.55, face='electric', mirror='gloss', wedge=.05, haunch=.03, fall=.13, spoiler=.09,
+         float=True, windows=dict(kick=.24, start=.5, fall=.1, lean=.3), size=dict(back=-.28, roof=-.1, belt=-.03, nose=-.04, foot=.08, front=.06, w=.012), rake=.13, chin=.4),
 ]
 GAP = .0022
 #: What throws shade on a part without belonging to it, by level.
@@ -69,12 +69,12 @@ def mirrored(o):
 #: The lamps, from the end near the middle (0) to the end at the side (1): the height of the upper and of the lower edge over the middle.
 #: `inner` is the share of the width where they begin.
 EYES = {
-    'round': (.52, ((0, .028, -.012), (.12, .046, -.038), (.4, .068, -.058), (.75, .078, -.05), (1, .06, .0))),
+    'round': (.54, tuple((.5-.5*math.cos(math.pi*i/12), .006+.052*math.sin(math.pi*i/12)**.8+.012*i/12, -.066*math.sin(math.pi*i/12)**.8+.012*i/12) for i in range(13))),
     'tall': (.55, ((0, .05, -.055), (.56, .054, -.055), (.6, .055, -.012), (1, .06, .004))),
     'slim': (.4, ((0, .006, -.026), (.3, .016, -.034), (.65, .034, -.028), (1, .06, .012))),
     'angular': (.46, ((0, .024, -.004), (.18, .03, -.05), (.7, .046, -.042), (1, .066, .02))),
     'blade': (.5, ((0, .036, -.062), (.3, .036, -.05), (.7, .034, -.016), (1, .034, .004))),
-    'electric': (.5, ((0, .012, -.012), (.5, .018, -.016), (1, .034, .006))),
+    'electric': (.5, ((0, .016, -.022), (.5, .026, -.03), (.8, .036, -.022), (1, .046, .004))),
     'van': (.55, ((0, .04, -.11), (.3, .055, -.12), (.75, .1, -.08), (1, .13, -.01))),
     'old': (.52, ((0, .055, -.065), (1, .055, -.065))),
 }
@@ -93,7 +93,7 @@ TAILS = {
 GRILLES = {'round': (.032, .062, .88, 'mesh', True), 'tall': (.07, .15, .86, 'upright', True), 'slim': (.045, .125, .72, 'mesh', True), 'angular': (.05, .1, .88, 'upright', True),
            'blade': (.045, .085, 1, 'mesh', True), 'van': (.03, .115, .92, 'upright', True), 'old': (.055, .07, 1, 'upright', True)}
 #: Lamps with a black chamber. The others have a bright one, as older cars do.
-DARK = ('tall', 'slim', 'electric')
+DARK = ('electric',)
 
 
 def between(shape, t, k):
@@ -143,7 +143,7 @@ class Car:
         into = self.body if into is None else into
         # A panel over the middle of the car is made whole, and its right half is kept.
         half = not both and into is self.body
-        o = plate(skin, outline, material, holes, out, bevel, max(1, self.level.segments), depth if self.level.near else 0, bends or self.bends(outline), flush=flush, half=half, drawn=drawn if self.level.near else ())
+        o = plate(skin, outline, material, holes, out, bevel, max(1, self.level.segments), depth if self.level.near else 0, bends or self.bends(outline), flush=flush, half=half, drawn=drawn)
         into.append(o)
         if both or half:
             into.append(mirrored(o))
@@ -184,11 +184,20 @@ class Car:
                 before = x, z, None
         return out
 
-    def folds(self, outline):
-        """Both lines of the side, each as the two edges of its bend, so that a highlight breaks exactly there."""
-        us = [p[0] for p in outline]
-        a, b = min(us)-.02, max(us)+.02
-        return [[(u, self.skin.crease_v(u, which)+way) for u in span(a, b, .16)] for which, wide in ((0, .009), (1, .022)) for way in (-wide, wide)]
+    def flow(self, outline):
+        """The bends and the drawn lines of a panel in the side. All rows run with the two lines of the side, so that a highlight does as well."""
+        us, vs = [p[0] for p in outline], [p[1] for p in outline]
+        a, b = min(us), max(us)
+        if not self.level.near:
+            return dict(bends=self.bends(outline, self.rows+[self.skin.rim((a+b)/2)+k for k in (0, .05)]))
+        s, across = self.skin, self.turns(a, b)
+        points = [a-.02, *across, b+.02]
+        def heights(u):
+            sharp, soft, rim = s.crease_v(u, 0), s.crease_v(u, 1), s.rim(u)
+            return [mix(s.clear, soft, .5), soft-.02, soft+.02, mix(soft, sharp, .3), mix(soft, sharp, .62), sharp-.035, sharp-.007, sharp+.007, sharp+.025,
+                    mix(sharp+.025, rim, .6), *(rim+k for k in (0, .025, .055, .085, .12))]
+        lines = [[(u, v) for u, v in zip(points, row)] for row in zip(*(heights(u) for u in points))]
+        return dict(bends=(across, []), drawn=[line for line in lines if any(min(vs)-.02 < v < max(vs)+.02 for _, v in line)])
 
     # Places on the lower skin.
 
@@ -225,7 +234,7 @@ class Car:
         meet = max(s.r+.07, guard+.04)
         rim_at = lambda axle, way: (u(axle+way*math.sqrt(s.arch**2-(meet-s.r)**2)), meet)
         ahead = [rim_at(f, -1), *(p for p in front_arch if p[0] > u(f) or p[1] > meet+.02)]
-        self.panel(s.lower, [(u(f+s.arch)+.004, sill), (U, sill), *top(joint_f+GAP, U, bonnet), (joint_f+GAP, meet), *ahead], bends=self.bends([(joint_f, 0), (U, 1.4)], rows((joint_f+U)/2)), drawn=self.folds([(joint_f, 0), (U, 0)]))
+        self.panel(s.lower, [(u(f+s.arch)+.004, sill), (U, sill), *top(joint_f+GAP, U, bonnet), (joint_f+GAP, meet), *ahead], **self.flow([(joint_f, 0), (U, 1.4)]))
         # Doors.
         if self.van:
             doors = [(hinge, post)]
@@ -240,7 +249,7 @@ class Car:
                 # The rear door gives way to the wheel.
                 foot = [p for p in reversed(rear_arch) if p[0] < B-.01]
                 out = [(A, sill), *foot, (B, over_wheel(b-GAP)), *top(A, B)]
-            self.panel(s.lower, out, bends=self.bends(out, rows((A+B)/2)), drawn=self.folds(out))
+            self.panel(s.lower, out, **self.flow(out))
         # Rear side, round the corner as far as the lamps go.
         lid = s.low.across(s.w*(.8 if self.van else self.style.get('lid', .74)), rear=True)
         A, B = u((post if self.van else end)+GAP), lid-GAP
@@ -251,7 +260,7 @@ class Car:
         start = [(A, sill), (first[0][0]-.002, sill)] if first[0][0]-A > .02 and first[0][1] < sill+.05 else [(A, over_wheel(end+GAP))]
         side = [*start, *first, (joint_r-GAP, meet), (joint_r-GAP, ledge_rear), (B, ledge_rear), *top(A, B, ledge)]
         lamp = self.tail_lamp(lid)
-        self.panel(s.lower, side, holes=[lamp[0]], bends=self.bends(side, rows((A+B)/2)), flush=True, drawn=self.folds([(A, 0), (B, 0)]))
+        self.panel(s.lower, side, holes=[lamp[0]], **self.flow(side), flush=True)
         # Bumpers. They take the stones, so the lowest part is bare plastic.
         end_u = s.low.long
         nose_top = [(at, self.over_shoulder(at, bonnet)) for at in reversed(span(-joint_f, joint_f, .08 if near else .25))]
@@ -325,8 +334,8 @@ class Car:
                 if not clean or math.hypot(x-clean[-1][0], z-clean[-1][1]) > .015:
                     clean.append((x, z))
             around = [(-x, z) for x, z in clean]+[(x, z) for x, z in reversed(clean) if x > .01]
-            # Lines along the two folds, and few on the flat between them.
-            xs = sorted({k*q for k in (-1, 1) for q in ((0, .17, .34, .43, .5, .57, .7) if near else (0, .5))})
+            # The bonnet is one smooth sheet with even lines.
+            xs = sorted({k*q for k in (-1, 1) for q in ((0, .16, .32, .46, .58, .7) if near else (0, .5))})
             self.panel(s.lid, around, bends=(xs, span(-s.l, s.l, self.level.step*1.7)), both=False)
         base = s.foot-.02
         lid(-s.l+.3, base, 'bonnet')
@@ -356,8 +365,8 @@ class Car:
         a = s.low.across(s.w*inner)
         # They reach round the corner, and up to where the shoulder begins to roll.
         b = min(limit-.04, s.low.across(s.w*.97)+.17) if kind != 'old' else s.low.across(s.w*.965)
-        grow = dict(van=1.15, old=1.35, electric=1.9, slim=2.1).get(kind, 2)
-        shape = [(t, min(grow*high, s.rim(mix(a, b, t))+.045-y), grow*low) for t, high, low in shape]
+        grow = dict(van=1.15, old=1.35, electric=1.9, slim=2.1, round=1.55).get(kind, 2)
+        shape = [(t, min(grow*high, s.rim(mix(a, b, t))+.022-y), grow*low) for t, high, low in shape]
         lamp = ring_of(shape, a, b, y)
         left = [(-u, v) for u, v in reversed(lamp)]
         g, grille = a-.022, None
@@ -403,13 +412,13 @@ class Car:
     def lights(self, face, tail):
         s, near = self.skin, self.level.near
         f = face
-        self.hollow(s.lower, f['lamp'], .1, 'gloss' if f['kind'] in DARK else 'chrome', self.body)
+        self.hollow(s.lower, f['lamp'], .055 if f['kind'] == 'angular' else .08, 'gloss' if f['kind'] in DARK else 'chrome', self.body)
         self.panel(s.lower, f['lamp'], 'clear', out=-.001, bevel=0, depth=0, into=self.glass)
         from kit import outward
         from mathutils import Vector
         steps = 20 if near else 8
         place = lambda t, k: (mix(f['a'], f['b'], t), f['y']+between(f['shape'], t, k))
-        for share, most in ((.2, .066), (.46, .056)):
+        for share, most in {'tall': ((.2, .066), (.52, .058)), 'slim': ((.38, .062), (.68, .056)), 'electric': ((.4, .05), (.72, .05)), 'round': ((.32, .068), (.7, .056))}.get(f['kind'], ((.22, .066), (.6, .058))):
             (u, v0), (_, v1) = place(share, 0), place(share, 1)
             v, size = (v0+v1)/2, min(most, (v1-v0)*.41)
             p = Vector(self.sunk(s.lower, u, v, .04))
@@ -449,7 +458,7 @@ class Car:
             half = lambda v: max(us)*mix(foot, 1, (v-low)/(high-low))*.985
             def slat(points, wide, upright=False):
                 rows = [[self.sunk(s.lower, u+(k if upright else 0), v+(0 if upright else k), d) for u, v in points] for k, d in ((-wide, .024), (-wide*.8, .007), (wide*.8, .007), (wide, .024))]
-                self.body.append(sheet([row[::-1] for row in rows] if upright else rows, 'alloy' if kind == 'tall' else 'gloss'))
+                self.body.append(sheet([row[::-1] for row in rows] if upright else rows, 'gloss' if pattern == 'flat' else 'alloy'))
             if pattern != 'upright':
                 n = max(2, round((high-low)/{'flat': .022, 'broad': .04, 'mesh': .024}[pattern]))
                 for i in range(1, n):
@@ -468,8 +477,12 @@ class Car:
         for i in range(1, 4):
             v = mix(min(vs), max(vs), i/4)
             row = span(-s.w*.52, s.w*.52, .12)
-            self.body.append(sheet([[self.sunk(s.lower, u, v+k, d) for u in row] for k, d in ((-.005, .03), (-.004, .01), (.004, .01), (.005, .03))], 'trim'))
-        self.hollow(s.lower, f['slot'], .03, 'trim', self.body)
+            self.body.append(sheet([[self.sunk(s.lower, u, v+k, d) for u in row] for k, d in ((-.007, .03), (-.006, .008), (.006, .008), (.007, .03))], 'disc'))
+        # A fog lamp sits in the lower corner, or only a dark slot.
+        fog = kind in ('round', 'angular', 'blade')
+        self.hollow(s.lower, f['slot'], .03, 'chrome' if fog else 'trim', self.body)
+        if fog:
+            self.panel(s.lower, f['slot'], 'clear', out=-.002, bevel=0, depth=0, into=self.glass)
         # Tail lamps: a red glass over a tray with a bright bar, and the end of it amber.
         ring, a, b, y, shape = tail
         self.hollow(s.lower, ring, .045, 'red', self.body)
@@ -743,6 +756,21 @@ class Car:
             filled = max(top[j][i], sum(around)/len(around))
             x, z = xs[i], zs[j]
             depth[j, i] = (x+.012*uneven(z, x), filled+(.004 if count < 4 else mix(.022, .062, clamp(full*1.6-.6))+.009*uneven(x*1.3, z)), z+.012*uneven(x+2, z))
+        # The rim runs smoothly: each of its corners moves to the middle of its neighbours, and lies on what is under it there.
+        rim = {}
+        for corners in tiles:
+            for a, b in zip(corners, corners[1:]+corners[:1]):
+                rim[frozenset((a, b))] = rim.get(frozenset((a, b)), 0)+1
+        beside = {}
+        for a, b in (tuple(edge) for edge, count in rim.items() if count == 1):
+            beside.setdefault(a, []).append(b)
+            beside.setdefault(b, []).append(a)
+        for _ in range(3):
+            moved = {c: [(depth[c][k]+sum(depth[o][k] for o in others)/len(others))/2 for k in (0, 2)] for c, others in beside.items()}
+            for c, (x, z) in moved.items():
+                hit = below.ray_cast(Vector((x, 4, z)), Vector((0, -1, 0)))[0]
+                y = hit.y+.004 if hit and abs(hit.y-depth[c][1]) < .08 else depth[c][1]
+                depth[c] = (x, y, z)
         order = {c: k for k, c in enumerate(depth)}
         return [mesh(list(depth.values()), [tuple(order[c] for c in reversed(corners)) for corners in tiles], 'snow')]
 
