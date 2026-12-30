@@ -105,6 +105,8 @@ export interface Wet {
   setts?:F
   /** Which way water runs off there, and how much of it, up to 1. */
   run?:V2
+  /** Metres along the kerb that way, and metres from it. */
+  course?:V2
   /** How much wheels have polished a carriageway here, and below zero where none drive. */
   worn?:F
 }
@@ -360,7 +362,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   return wet
 }
 /** Water on its way: how much of it a tyre has pushed aside, how its surface leans while it tosses and runs, and how white it is where it runs fast. */
-function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run}:Wet,pool:ReturnType<F['toVar']>,film:ReturnType<F['toVar']>,footprint:F){
+function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run,course}:Wet,pool:ReturnType<F['toVar']>,film:ReturnType<F['toVar']>,footprint:F){
   const track=cutAt(street.image,p).toVar(),cut=track.x.mul(film).toVar(),toss=vec2(0).toVar(),stream=float(0).toVar(),near=smoothstep(.02,.1,footprint).oneMinus().toVar()
   const at=(q:V2)=>grains.sample(q.div(256)).level(float(0)) as unknown as Node<'vec4'>
   If(track.y.greaterThan(.02),()=>{
@@ -374,13 +376,14 @@ function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run}:Wet,pool
   })
   pool.mulAssign(cut.mul(.85).oneMinus())
   film.mulAssign(cut.mul(.4).oneMinus())
-  if(run)If(length(run).mul(rain).greaterThan(.02),()=>{
+  if(run&&course)If(length(run).mul(rain).greaterThan(.02),()=>{
     // Threads as long as an arm and as wide as a finger. Two sets at their own speeds, or they would slide past like a printed band.
-    const strong=length(run).toVar(),way=run.div(strong).toVar(),q=vec2(dot(p,way),p.x.mul(way.y).sub(p.y.mul(way.x))).toVar(),flow=strong.mul(rain).toVar()
+    const strong=length(run).toVar(),way=run.div(strong).toVar(),q=course,flow=strong.mul(rain).toVar()
     const thread=(speed:number,wide:number,shift:number)=>at(vec2(q.x.mul(2.1).sub(t.mul(speed*2.1)),q.y.mul(wide)).add(shift)).toVar(),one=thread(.55,17,3.7),two=thread(.38,29,41.3)
     const side=vec2(way.y,way.x.negate()),lean=one.x.sub(.5).add(two.y.sub(.5).mul(.8)).toVar()
     toss.addAssign(side.mul(lean).mul(.42).add(way.mul(one.z.sub(.5)).mul(.12)).mul(flow).mul(near))
-    pool.assign(max(pool,flow.mul(.85)))
+    // It is shallow, and the stones of the gutter show through.
+    pool.assign(max(pool,flow.mul(.5)))
     film.assign(max(film,flow))
     stream.assign(smoothstep(.6,.86,one.w.mul(.6).add(two.z.mul(.4))).mul(flow).mul(falling.mul(.8).add(.2)).mul(near))
   })
