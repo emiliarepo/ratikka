@@ -9,7 +9,7 @@ import {clamp,screenUV,vec2,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
-import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {cinemaUniforms,createCinema,type CinemaFrame,type CinemaUniforms} from './cinema.js'
 import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
 import {createCells} from './cells.js'
@@ -18,6 +18,8 @@ import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
+import {createPanes} from '../rain/panes.js'
+import {rainfall} from '../wetness.js'
 import {createSpace} from './space.js'
 import {createSmoke} from './smoke.js'
 import {frost,rime} from '../frost.js'
@@ -62,7 +64,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // The sun map appears with the first lit shader. Until then nothing is read of this one.
   const noSun=lightMap(display).depthTexture
   const space=createSpace(hdr.texture,range.texture),metres=pair()
-  const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
+  const rivers=initialLevel.passes===3&&display.api==='WebGPU'?createPanes():undefined
+  const glass:CinemaUniforms={...cinemaUniforms(),rivers},u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
   const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer}):undefined
@@ -281,6 +284,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
       const continuous=cinema.update(ctx,camera,film,smear)
+      rivers?.update(display,ctx.time,tier===3&&film&&ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?rainfall(ctx):0,glass.pace.value)
       if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
@@ -365,6 +369,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     cells?.dispose()
     cover?.dispose()
     const passes=[smoke,visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
+    rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
   return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,render,warmStreet,resize,again,whole,release,dispose}
