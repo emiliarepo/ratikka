@@ -83,8 +83,9 @@ def main():
         until('step is back after a good spell', 'd.detail===full.detail&&d.width===full.width&&d.shadow===1', 40)
 
         # What the player chooses is drawn at once. The guard then starts over.
+        # Both steps are equally sharp on a small phone. Only the frame rate takes pixels away.
         page.evaluate("ratikka.setting('graphics',1)")
-        until('a lower choice is drawn at once', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 3)
+        until('a lower choice is drawn at once', 'd.detail<full.detail&&d.width===full.width&&d.shadow===1', 3)
         page.evaluate("load=1;ratikka.setting('graphics',2)")
         until('a higher choice is drawn at once', 'd.detail===full.detail&&d.width===full.width&&d.shadow===1', 3)
         until('and slows down to step 1 again', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 25)
