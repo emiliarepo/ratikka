@@ -54,3 +54,18 @@ test('a door that names the plan of its shell opens at any height, and no other 
   }
   await assert.rejects(cutStreetShell(tile(wall(2600,310)),opening),/revision changed: mall/)
 })
+
+test('a door opens in the coarse and in the finest survey of its house, each by its own faces',async()=>{
+  const face=(z:number)=>[0,0,z, 0,300,z, 300,0,z]
+  const coarse=Int16Array.from([...face(0),...face(400)]),finest=Int16Array.from([...face(400),...face(500),...face(0)])
+  const sha=(tri:Int16Array)=>createHash('sha256').update(new Uint8Array(tri.buffer)).digest('hex')
+  const opening={owner:'house',tile:'0_0',sourceFaces:2,sourceSha256:sha(coarse),faceIds:[0],
+    upright:{faces:3,sha256:sha(finest),faceIds:[2]},boxes:[[[.2,.2,-.2],[1,1,.2]]] as const}
+  const tile=(tri:Int16Array)=>({key:'0_0',x:-96,z:-96,buildings:[{id:'house',rings:[],tri}]}) as unknown as Tile
+  for(const [tri,front] of [[coarse,0],[finest,2]] as const){
+    const [cut]=(await cutStreetShell(tile(tri),opening)).buildings,rows=[...cut.renderSource!]
+    assert.ok(rows.filter(f=>f===front).length>1)
+    assert.equal(rows.filter(f=>f!==front).length,tri.length/9-1)
+  }
+  await assert.rejects(cutStreetShell(tile(Int16Array.from([...face(400),...face(500),...face(1)])),opening),/revision changed: house/)
+})

@@ -14,7 +14,7 @@ from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register, shared
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
-from .leikkaus import CROOKED, collapsed, distant, leaning, named, replacement, straighter
+from .leikkaus import CROOKED, admitted, collapsed, distant, leaning, named, replacement, straighter
 
 CUSTOM = {73877:'paanu',73878:'paanu',324:'station',401:'ateneum',310:'teatteri'}
 
@@ -193,7 +193,9 @@ class Buildings:
                     # Cuts name faces of the detailed mesh.
                     row[8:]=[far['tri'],row[9],'wide' in far]
 
-    def add(self,f,tri):
+    def add(self,f,tri,simplified=False):
+        """Pack one house. `simplified` keeps leaning walls, for a client that can draw nothing else."""
+        counts=self.city.counts.copy() if f.id in named() else None
         x,z=f.g.centroid.coords[0]
         i,k=tile_key(np.clip(x,X0,X1-1),np.clip(z,Z0,Z1-1))
         origin = np.array([i*T+T/2,0,k*T+T/2])
@@ -226,12 +228,10 @@ class Buildings:
                 else:
                     self.city.issue(f,'refinedShell','Replaced collapsed shell with finer municipal LoD2')
                     mesh = fine
-            elif (f.id not in SPECIAL and f.id not in RENDER_EXCLUDED and f.id not in named()
-                  and f.get('ratu') not in FITTED and f.get('ratu') not in CUSTOM
+            elif (not simplified and f.id not in SPECIAL and f.id not in RENDER_EXCLUDED and f.get('ratu') not in CUSTOM
                   and not f.get('soffit') and not f.get('trimmed') and leaning(mesh) > CROOKED):
-                fine = replacement(f)
+                fine = replacement(f,mesh)
                 if fine is not None and straighter(mesh, fine):
-                    self.city.issue(f,'refinedShell','Replaced leaning walls with finer municipal LoD2')
                     mesh = fine
                     far = self.distant[f.id] = building_data(distant(mesh), origin)
             base = float(mesh[:,:,1].min())
@@ -293,6 +293,13 @@ class Buildings:
         if custom:
             item['landmark']=custom
         self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)
+        if far:
+            if not admitted(f.id,item['tri']):
+                del self.distant[f.id]
+                self.city.counts.clear()
+                self.city.counts.update(counts)
+                return self.add(f,tri,simplified=True)
+            self.city.issue(f,'refinedShell','Replaced leaning walls with finer municipal LoD2')
         # Fit uses the original style to decide whether to shift a buried plinth.
         finish = USE_FINISH.get(f.get('tyyppi'))
         if (item['kind'] not in ('small', 'station') and not custom and item['ratu'] not in FITTED

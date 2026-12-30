@@ -16,6 +16,8 @@ interface ExactMesh {
   regionalSha256?:string
   /** The hash with every height at zero, for a shell that the compiler may make lower or taller. */
   planSha256?:string
+  /** The same house by the finest survey, whose faces have other numbers. */
+  upright?:{faces:number;sha256:string;faceIds?:readonly number[]}
   boxes?:readonly Box[]
   prisms?:readonly Prism[]
   faceIds?:readonly number[]
@@ -116,10 +118,15 @@ export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:num
   }
 }
 
-export async function cutStreetShell(tile:Tile,opening:ExactMesh):Promise<Tile>{
-  if(tile.key!==opening.tile)return tile
-  const source=tile.buildings.find(b=>b.id===opening.owner)
-  if(!source)throw Error('Missing public door shell: '+opening.owner)
+export async function cutStreetShell(tile:Tile,door:ExactMesh):Promise<Tile>{
+  if(tile.key!==door.tile)return tile
+  const source=tile.buildings.find(b=>b.id===door.owner)
+  if(!source)throw Error('Missing public door shell: '+door.owner)
+  const {upright,...coarse}=door
+  const opening:Omit<ExactMesh,'upright'>=source.tri.length===(upright?.faces??0)*9&&upright
+    ?{owner:door.owner,tile:door.tile,boxes:door.boxes,prisms:door.prisms,screens:door.screens,
+      sourceFaces:upright.faces,sourceSha256:upright.sha256,faceIds:upright.faceIds??door.faceIds}
+    :coarse
   let count=source.tri.length/9
   const corners=opening.planSha256?source.tri.map((n,i)=>i%3===1?0:n):source.tri
   let bytes=new Uint8Array(corners.buffer,corners.byteOffset,corners.byteLength)

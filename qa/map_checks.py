@@ -55,6 +55,8 @@ CHECKS = {
     'house-cuts': Check(('python', 'scripts/house_cuts.py', '{city}'), ('scripts/house_cuts.py',), unread=('kartta.rc', 'map.webp')),
     'wall-openings': Check(('python', 'qa/wall_openings.py', '{city}'), ('qa/wall_openings.py',), sources=True),
     'rail-clearance': Check(('node', 'qa/rail-clearance.mjs', '{city}'), ('qa/rail-clearance.mts',)),
+    'leaning-fronts': Check(('node', 'qa/leaning_fronts.mjs', '{city}', '{out}/report.json'), ('qa/leaning_fronts.mts',),
+                            compare=('python', 'qa/leaning_fronts.py', '{new}/report.json', '{old}/report.json')),
     # One walk gives both, so two jobs would each do all of the work.
     'ways': world('get through', 'vehicle clearance'),
     'land': world('height', 'structure', 'looks'),

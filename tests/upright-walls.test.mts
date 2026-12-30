@@ -74,3 +74,11 @@ test('an upright half of a front that stands in the wrong plane follows onto the
   assert.deepEqual(open(wall),open(survey))
   for(const f of corners(wall))for(const [x,y,z] of f)assert.ok(y===H||Math.abs(z+x*180/L)<=1)
 })
+
+test('a spire slopes on every side, and a wall that leans alone does not pass for one',()=>{
+  const ring:P[]=[[-600,0,-600],[600,0,-600],[600,0,600],[-600,0,600]],top:P=[0,4000,0]
+  const sides=ring.map((p,i)=>[p,top,ring[(i+1)%4]])
+  assert.equal(slant(flat(...sides)).area,0)
+  assert.equal(upright(flat(...sides)).length,36)
+  assert.ok(slant(flat(...sides.slice(0,2))).area>40,'two sides are a leaning corner')
+})

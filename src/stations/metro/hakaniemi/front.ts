@@ -24,6 +24,7 @@ const liftX=201.23,liftZ=-1053.18
 const marketShell=(tile:Tile)=>cutStreetShell(tile,{
   owner:'b741113',tile:'0_-6',sourceFaces:114,
   sourceSha256:'628e2d679c0197f30c69c86f56d71eb41a07a286db96b0a90cdcf60f47e4b7e7',
+    upright:{faces:161,sha256:'98534a89434a0a7f75519a7d39ff03e044decdaef7af067e1eb482433afaa9e4'},
   boxes:[
     [[202.22,2.88,-1049.24],[203.48,5.51,-1045.32]],
     [[194.10,2.16,-1061.25],[200.12,2.22,-1051.9]],
