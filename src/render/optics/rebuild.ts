@@ -1,6 +1,6 @@
 import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
 import {metresBeyond} from '../gpu/beyond.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
@@ -91,36 +91,35 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const seen=abs(pick(past,from,screen).a).toVar()
     const known=keep.greaterThan(0).and(min(rim.x,rim.y).greaterThan(0))
       .and(seen.greaterThan(m.z.mul(.97).sub(.06))).and(seen.lessThan(m.w.mul(1.03).add(.06))).toVar()
-    // A point drawn now speaks for the points of the screen close to it. Without a past it speaks for all around.
-    const share=select(known,min(screen.x.div(inner.x),1.99),1).toVar()
-    const sum=vec3(0).toVar(),weight=float(0).toVar(),mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(0).toVar(),hi=vec3(0).toVar()
-    const first=vec4(0).toVar(),middle=vec3(0).toVar()
-    for(const [i,[x,y]] of AROUND.entries()){
-      const q=tap.add(vec2(x,y)).toVar(),raw=read(source,q).toVar(),c=pack(raw.rgb).toVar()
-      const d=at.sub(q).sub(.5).sub(beside).mul(share).toVar(),d2=dot(d,d).toVar(),taper=max(0,d2.mul(.25).oneMinus()).toVar()
-      const w=d2.oneMinus().mul(taper.mul(taper)).mul(taper).toVar()
-      if(i){
-        lo.assign(min(lo,c))
-        hi.assign(max(hi,c))
-      }else{
-        first.assign(raw)
-        middle.assign(c)
-        lo.assign(c)
-        hi.assign(c)
-      }
-      sum.addAssign(c.mul(w))
-      weight.addAssign(w)
+    const mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(1e4).toVar(),hi=vec3(-1e4).toVar(),speed=length(m.xy.mul(screen)).toVar()
+    const raws=AROUND.map(([x,y])=>read(source,tap.add(vec2(x,y))).toVar()),around=raws.map(raw=>{
+      const c=pack(raw.rgb).toVar()
+      lo.assign(min(lo,c))
+      hi.assign(max(hi,c))
       mean.addAssign(c)
       square.addAssign(c.mul(c))
+      return c
+    })
+    // A point drawn now speaks for the points of the screen close to it. Without a past it speaks for all around, and so it does at the
+    // strong edge of a rail or a wire that moves: read more sharply, that edge would show the steps of the smaller picture.
+    const share=select(known,min(screen.x.div(inner.x),1.99),1).toVar()
+    const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,1,strong).toVar()
+    const sum=vec3(0).toVar(),weight=float(0).toVar()
+    for(const [i,[x,y]] of AROUND.entries()){
+      const d=at.sub(tap).sub(vec2(x+.5,y+.5)).sub(beside).mul(narrow).toVar(),d2=dot(d,d).toVar(),taper=max(0,d2.mul(.25).oneMinus()).toVar()
+      const w=d2.oneMinus().mul(taper.mul(taper)).mul(taper).toVar()
+      sum.addAssign(around[i].mul(w))
+      weight.addAssign(w)
     }
     mean.divAssign(9)
-    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),middle).toVar(),print=first.a.greaterThan(1.3)
+    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3)
     If(known,()=>{
-      const speed=length(m.xy.mul(screen)).toVar(),old=before(from).toVar()
+      const old=before(from).toVar()
       // Only colours that are still around here may stay.
       const wide=sqrt(max(square.div(9).sub(mean.mul(mean)),0)).mul(mix(1.35,.95,clamp(speed.div(12),0,1))).add(.002)
       const off=old.sub(mean).toVar(),out=abs(off).div(wide).toVar(),beyond=max(out.x,max(out.y,out.z)).toVar()
-      old.assign(mean.add(off.div(max(beyond,1))))
+      // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
+      old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       const fresh=max(weight,0).mul(share).mul(share).mul(.1).add(clamp(speed.div(40),0,1).mul(.10)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
       now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
