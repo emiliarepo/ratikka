@@ -44,14 +44,20 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,
   const last=new Vector3()
   const profile:Lighting&{tunnel:number}={post:false,cover:0,tunnel:0,adaptation:0}
   let active=false,deck=0,lined=0
-  /** The share of the places around the eye that lie under something, so that the light changes softly at its edge. */
-  const share=({x,y,z}:Vector3,under:(x:number,y:number,z:number)=>number)=>{
+  /** The share of the places around the eye that lie under something, so that the light changes softly at its edge. What falls into a cab
+   * comes in through the windscreen: it returns as soon as the `glass` is out from under a roof, and all of it once the driver is. */
+  const share=({x,y,z}:Vector3,under:(x:number,y:number,z:number)=>number,glass?:Vector3)=>{
+    if(glass){
+      let total=0
+      for(let i=.5;i<8;i++)total+=under(x+(glass.x-x)*i/8,y+(glass.y-y)*i/8,z+(glass.z-z)*i/8)
+      return total/8
+    }
     let total=under(x,y,z)*4
     for(const d of [-3,-1.5,1.5,3])total+=under(x+d,y,z)+under(x,y,z+d)
     return total/12
   }
-  /** `metro` is how far the Metro knows itself in a tunnel, from 0 to 1. */
-  return function lighting(eye:Vector3,dt:number,poster=false,metro=0):Lighting|undefined{
+  /** `metro` is how far the Metro knows itself in a tunnel, from 0 to 1, and `glass` is where the windscreen stands before a driver. */
+  return function lighting(eye:Vector3,dt:number,poster=false,metro=0,glass?:Vector3):Lighting|undefined{
     const level=current()
     if(poster){
       active=false
@@ -60,8 +66,8 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,
     const distance=last.distanceToSquared(eye)
     const cut=!active||distance>12**2
     if(cut||distance>.25**2){
-      deck=share(eye,(x,y,z)=>roofAt(ground,x,y,z))
-      lined=roofed?share(eye,(x,y,z)=>Number(roofed({x,y,z}))):0
+      deck=share(eye,(x,y,z)=>roofAt(ground,x,y,z),glass)
+      lined=roofed?share(eye,(x,y,z)=>Number(roofed({x,y,z})),glass):0
       last.copy(eye)
     }
     active=true

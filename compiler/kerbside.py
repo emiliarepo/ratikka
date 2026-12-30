@@ -518,7 +518,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             places.extend(parking_rows(f, tags[f.id]))
     # Existing bays and lanes have first pick. A strip must not move any of them.
     areas = source.with_name('parking.json')
-    surfaces, strips = {}, {}
+    surfaces, strips = {}, []
     if areas.is_file():
         # The area register is two-dimensional. Where a road bridge crosses
         # the bay it cannot tell us which level the space belongs to.
@@ -571,7 +571,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             if patch is None:
                 report['parking strip apart from road'] += 1
                 continue
-            strips.setdefault(key.rsplit(':', 1)[0], []).append((*patch, surfaces[key]))
+            strips.append((*patch, surfaces[key]))
         occupied_bays.setdefault((i, k), []).append((shape, aisle))
         street.cars.add(*p)
         # Most face the way that traffic on their side goes, and some do not.

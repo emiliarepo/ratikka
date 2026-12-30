@@ -16,7 +16,8 @@ import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
 import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
 import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
 import {createLansi,blocks as portBlocks,replacedIds as port} from './lansi/index.js'
-import type {Camera,Group} from 'three'
+import {Mesh,type Camera,type Group} from 'three'
+import {packPiece} from '../../render/packed.js'
 import type {Ground} from '../ground/spatial.js'
 import type {StationParts} from './station-parts.js'
 import {createKallio,replacedIds as church} from './kallio/index.js'
@@ -39,6 +40,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   // Only the terminals have level-aware geometry. A separate deck must
   // remain walkable above a ground-only hospital footprint.
   ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&(hospitalBlocks(x,z)||monumentBlocks(x,z)))
+  const pack=({group}:Building)=>{if(mobile)group.traverse(o=>{if(o instanceof Mesh)packPiece(o)})}
   function site<T extends Building>(x:number,z:number,radius:number,build:()=>T,
       update:(b:T,ctx:Light,camera:Position)=>void){
     let model:T|undefined
@@ -61,6 +63,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
       if(!model){
         if(!allowBuild)return
         model=build()
+        pack(model)
         root.add(model.group)
       }
       model.group.visible=true
@@ -71,6 +74,8 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   }
   // The two churches are also distant skyline features.
   const cathedral=createTuomiokirkko(quality,sun),church=createKallio()
+  pack(cathedral)
+  pack(church)
   root.add(cathedral.group,church.group)
   const sites=[
     site(-777.3,-561.3,1650,()=>createKansallinen(mobile?0:quality),(b,c)=>b.update(c.night)),
