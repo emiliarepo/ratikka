@@ -108,8 +108,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const up=(x:number,y:number,z:number):XYZ=>[head*x,headPivot[1]+y*head,headPivot[2]+z*head]
   // The blood showing through cold cheeks follows the depth of the
   // complexion. A fixed pale tint would wash out darker faces.
-  const warm:Ink=[skin[0]*(.94+.13*child),skin[1]*(1.025-.014*child),skin[2]*(1.135-.17*child)]
-  const rose:Ink=[warm[0]*1.09,warm[1]*.91,warm[2]*.97]
+  const warm:Ink=[skin[0]*(1.064+.006*child),skin[1]*(1.063-.052*child),skin[2]*(.99-.025*child)]
+  const rose:Ink=[warm[0]*(1.043+.047*child),warm[1]*(.942-.032*child),warm[2]*.97]
   // The lips share the surrounding pigment, with less green in
   // the thin skin and a cooler lower lip.
   const lip:Ink=[skin[0]*.99,skin[1]*.61,skin[2]*.83]
@@ -199,15 +199,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const philtrum=bump(a,0,.0036)*bump(y,.062,.007)
     // Ambient light reaches less of the temples under a brim, the
     // sockets under the brow and the underside of the jaw.
-    const cap=(brim||helmet)?.24*ease((y-.105)/.053):0
+    const cap=(brim||helmet)?.15*ease((y-.105)/.053):0
     const jaw=ease((.043-y)/.038)
     const brow=old&&y>.135&&y<.165?old*bump(a,.016,.03)*(
-      .32*bump(y,.144,.0024)+.24*bump(y,.155,.0023)):0
+      .14*bump(y,.144,.0024)+.1*bump(y,.155,.0023)):0
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
-    const value=1-(.31-.28*child)*orbit-.18*grown*bridge+.04*lower-.25*jaw-cap-brow-(.58-.27*child)*nostril-
-      (.095*grown+.53*old)*fold-.33*old*hollow-.19*grown*corners-.21*grown*philtrum
+    // Keep the shallow creases in the same complexion as the hands.
+    // The contact pass already darkens the hollows under the brow and nose.
+    const value=1-(.14-.11*child)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.46-.15*child)*nostril-
+      (.055*grown+.15*old)*fold-.12*old*hollow-.115*grown*corners-.12*grown*philtrum
     const front=ease((.01-z)/.079)
-    let paint=shade(colour,lerp(.86-.16*jaw-cap,value,front)),bone=onHead
+    let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(group==='skin'&&mouth>.001&&z<-.04){
       const lift=mouth*corner*ease((.042-a)/.016)
       bone=[bones.head,smile,lift*(x<0?.85:1)]
@@ -226,9 +228,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         bone=[bones.head,gazing.lids,arc*(layer===2?.4:layer===3?.71:1)]
       }
       if(layer===4&&upper&&i%32>=2&&i%32<=13)lashes.push({p,bone})
-      if(layer===0&&!upper)paint=shade(paint,1-.33*old)
+      if(layer===0&&!upper)paint=shade(paint,1-.12*old)
       if(layer===1)paint=shade(paint,upper?1.03:1+.08*old)
-      if(layer===2)paint=shade(paint,lerp(upper?.53:.74,.97,child))
+      if(layer===2)paint=shade(paint,lerp(upper?.69:.85,.97,child))
       if(layer===5)paint=upper?shade(blend(ink(look.browInk),ink(0x33231f),.5),.44+.22*child):shade(rose,.7+.19*child)
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58+.18*child)
     }
@@ -237,17 +239,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
       const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
       const shaved=look.beard==='stubble'
-      stubble=coverage*(shaved?.095:.16)
-      paint=blend(paint,beardInk,coverage*(shaved?.13:full?.97:.9))
+      stubble=coverage*(shaved?.05:.115)
+      paint=blend(paint,beardInk,coverage*(shaved?.08:full?.97:.9))
     }
-    const freckles=group==='skin'&&z<-.054?((freckled?.17:0)*grown*bump(y,.084,.013)+
-      .24*old*bump(y,.109,.063))*ease((.065-a)/.017):0
+    const freckles=group==='skin'&&z<-.054?Math.max((freckled?.105:0)*grown*bump(y,.084,.013),
+      .065*old*bump(y,.109,.063))*ease((.065-a)/.017):0
     // Let the broad planes of a young cheek carry the light through
     // the small folds at the wing of the nose and under the eye.
-    const soft=group==='skin'?front*bump(y,.079,.035)*(.24+.76*child):0
+    const soft=group==='skin'?front*bump(y,.079,.035)*(.51+.49*child):0
     const outer=soft*ease((a-.021)/.032)
     if(soft)paint=shade(paint,1+.11*child*soft+.06*outer)
-    const v=clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.25,lips*.1)+soft*.23)
+    const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.78:Math.max(nose*.25,lips*.1)+soft*.23)
     if(group.startsWith('eye')&&i<64&&i%32>16){
       // Carry the cheek normal part way through the tear trough where
       // the narrow lower lid meets the wider triangles of the cheek.

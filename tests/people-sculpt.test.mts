@@ -359,6 +359,24 @@ function landmark(x:number,y:number){
   return 4*v
 }
 
+test('the folds beside the nose and the stubble stay close to the colour of the hand',()=>{
+  for(const id of [52,65,170]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {color,grain,skin}=sculpt(model,{...look,gloves:undefined,beard:'stubble'})!
+    const hand=skin.findIndex((bone,i)=>i%4===0&&bone===limb(1,'hand')&&color[i+3]===stuffs.skin)
+    assert.ok(hand>=0)
+    // Colour stores the square root of the linear channel. A cheek
+    // may blush, but the crease should not look like different skin.
+    for(const v of [landmark(43,78),landmark(23,61),landmark(32,32)]){
+      const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
+      assert.ok(red>.91&&red<1.105&&blue<1.06,`${id} red ${red}, blue ${blue}`)
+      assert.ok(red/blue>.97)
+      // The material multiplies the pigment mark by up to four.
+      assert.ok(grain[v/2]*4<.44)
+    }
+  }
+})
+
 test('a child’s cheek shades gradually into the temple on both sides',()=>{
   const look=lookOf(144,'summer',{stage:'child',proportions:true})
   const {color,index,position}=sculpt(model,look)!
