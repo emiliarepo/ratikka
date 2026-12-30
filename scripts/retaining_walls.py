@@ -22,7 +22,8 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, grey_opening, label, map_coordinates, maximum_filter, maximum_filter1d
+from scipy.ndimage import (binary_closing, binary_opening, distance_transform_edt, grey_opening, label, map_coordinates,
+                           maximum_filter, maximum_filter1d, minimum_filter)
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
@@ -41,9 +42,9 @@ from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.rail_profile import BANK  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
-from compiler.retaining import (GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses,  # noqa: E402
-                                cut_teeth, face, flatten_specks, ledges, pull_teeth, rail_verge, straighten, trim,
-                                tuck_corners, whole_drop, within)
+from compiler.retaining import (GAP, TRIANGLES, HALO, LIP, PAVED, SUNK, Lines, align_face, bank_cover, build, clear_houses,  # noqa: E402
+                                cut_teeth, distinct_points, face, flatten_specks, ledges, pull_teeth, rail_verge,
+                                straighten, trim, tuck_corners, whole_drop, within)
 from compiler.relief import lawn_banks, quay_apron, quay_walks  # noqa: E402
 from compiler.steps import ground_way  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
@@ -1119,6 +1120,16 @@ def finish(stage, i, k, returns=None):
     return encode(dx[inner], dz[inner]), rows, blocks, ground, fresh[HALO-2:2-HALO, HALO-2:2-HALO]
 
 
+def deck_levels(stage, points, reach):
+    """Lowest deck within reach of each point, or infinity in the open."""
+    at, pieces = stage.decks.query(sh.points(points), predicate='dwithin', distance=reach)
+    ceiling = np.full(len(points), np.inf)
+    for n in np.unique(pieces):
+        ids = at[pieces == n]
+        ceiling[ids] = np.minimum(ceiling[ids], grade(stage.axes[n], points[ids]))
+    return ceiling
+
+
 def meet_paving(stage, tile):
     """Fit the ground to the finished wall pieces, after the openings have been cut."""
     i, k = tile['i'], tile['k']
@@ -1152,11 +1163,7 @@ def meet_paving(stage, tile):
     z, x = np.nonzero((deck | (rail & ((dx != 0) | (dz != 0)))) & ~fixed)
     if len(x):
         points = np.column_stack((x, z))+origin[:2]
-        at, pieces = stage.decks.query(sh.points(points), predicate='dwithin', distance=1.5)
-        ceiling = np.full(len(x), np.inf)
-        for n in np.unique(pieces):
-            ids = at[pieces == n]
-            ceiling[ids] = np.minimum(ceiling[ids], grade(stage.axes[n], points[ids]))
+        ceiling = deck_levels(stage, points, 1.5)
         # The first fit already moved some points out of the rail margin.
         # Limit the next move to the spare distance at their actual position.
         moved = points+np.column_stack((dx[z, x], dz[z, x]))
@@ -1777,6 +1784,239 @@ def seams(city, names, jobs, keep=()):
     return out
 
 
+def path_fins(stage, h, free, origin, old):
+    """A narrow finger between two paths can survive both of their ground fits.
+
+    Look for one or two rows without a shelf of their own. Follow a finger
+    from a path at the lower level, never through an approach or a wall.
+    """
+    low = grey_opening(h, size=3)
+    z, x = np.nonzero(free & (h-low > EVEN) & (h-low < REACH))
+    if not len(x):
+        return
+    pts = np.column_stack((x, z))+origin
+    points = sh.points(pts)
+    ways = stage.ways
+    path, lines = ways.tree.query(points, predicate='dwithin', distance=NARROW+SKIRT)
+    touch = np.zeros(len(x), bool)
+    for n in np.unique(lines):
+        if ways.stairs[n] or ways.half[n] >= NARROW:
+            continue
+        ids = path[lines == n]
+        line = ways.tree.geometries[n]
+        p = sh.get_coordinates(line.interpolate(line.project(points[ids])))-origin
+        at = map_coordinates(h, p.T[::-1], order=1, mode='nearest')
+        touch[ids] |= (sh.distance(points[ids], line) <= ways.half[n]+SKIRT) & (abs(at-low[z[ids], x[ids]]) < EVEN)
+    # Keep the ground where it meets a deck and at the back of a real wall.
+    ceiling = deck_levels(stage, pts, REACH)
+    take = (ceiling-h[z, x] >= DEEP) | ((h[z, x]-ceiling > EVEN) & (abs(ceiling-low[z, x]) < 1.))
+    take &= ~np.isfinite(stage.tram.query(pts, distance_upper_bound=TRACK)[0])
+    if not old.is_empty:
+        take &= ~sh.dwithin(points, old, FRONT+BACK)
+    tips = np.zeros_like(free)
+    tips[z, x] = touch & take & (h[z, x]-low[z, x] > LAND)
+    if not tips.any():
+        return
+    # Include the rest of that same finger, leaving other ridges alone.
+    connected = np.zeros_like(free)
+    connected[z, x] = take
+    groups, _ = label(connected, np.ones((3, 3), bool))
+    take &= np.isin(groups[z, x], groups[tips]) & maximum_filter(tips, 5)[z, x]
+    h[z[take], x[take]] = low[z[take], x[take]]
+
+
+def under_faces(stage, h, fixed, deck, origin, old):
+    """An abrupt step beside a way below a bridge can have turf at the top.
+
+    Follow the two rows of the actual drop. Only the lower path can give
+    the wall its extent. A deck by itself says nothing about the bank.
+    """
+    ways = stage.ways
+    for wall in ledges(h, None, ~fixed):
+        world = wall[:, :2]+origin
+        x, z = np.rint(wall[:, :2]).astype(int).T
+        # A continuous drop can run out from beneath the abutment.
+        # Stop at the end of the step or an opening.
+        if not deck[z, x].any():
+            continue
+        above = deck_levels(stage, world, REACH)
+        below = (above-wall[:, 2] > DEEP+SUNK) & (abs(above-wall[:, 3]) < DEEP)
+        use = (below | ~np.isfinite(above)) & (wall[:, 3]-wall[:, 2] > LAND+SUNK+LIP)
+        points = sh.points(world)
+        if not old.is_empty:
+            use &= ~sh.dwithin(points, old, .65)
+        if not use.any():
+            continue
+        beside = np.zeros(len(points), bool)
+        for way, half, entrance in ways.corridors(sh.LineString(world), ways.widest+SKIRT):
+            distance = sh.distance(points, way)
+            use &= distance > max(MIDDLE, half-FRONT)
+            if not entrance:
+                near = np.flatnonzero(distance < half+SKIRT)
+                if len(near):
+                    at = sh.get_coordinates(way.interpolate(way.project(points[near])))-origin
+                    ground = map_coordinates(h, at.T[::-1], order=1, mode='nearest')
+                    beside[near] |= abs(ground-wall[near, 2]-SUNK) < EVEN
+        use &= beside & ~np.isfinite(stage.tram.query(world, distance_upper_bound=TRACK)[0])
+        wall[:, 3] = np.minimum(wall[:, 3], above-UNDER)
+        keep = np.flatnonzero(use)
+        for ids in np.split(keep, np.flatnonzero(np.diff(keep) > 1)+1):
+            if len(ids) < 3 or np.linalg.norm(world[ids[-1]]-world[ids[0]]) < 5:
+                continue
+            part = wall[ids]
+            if np.max(abs(np.diff(part[:, 2]))) > EVEN:
+                continue
+            placed = part+[*origin, 0, 0]
+            if not stage.decks.query(sh.LineString(world[ids]), predicate='intersects').size:
+                continue
+            if not ways.through(placed, np.inf) and not ways.openings(placed):
+                yield part
+
+
+def under_corners(stage, walls, h, free, origin):
+    """Close the gap where two arms of a wall end in the same cell under a deck."""
+    if len(walls) < 2:
+        return
+    ends = cKDTree([row[0, :2] for row in walls])
+    for left in walls:
+        a = left[-1]
+        for n in ends.query_ball_point(a[:2], 1):
+            right = walls[n]
+            b = right[0]
+            gap = b[:2]-a[:2]
+            if np.linalg.norm(gap) <= FRONT or np.max(abs(a[2:]-b[2:])) > EVEN or a[3]-a[2] < DEEP:
+                continue
+            if gap@(a-left[-2])[:2] <= 0 or gap@(right[1]-b)[:2] <= 0:
+                continue
+            # The lone intermediate vertex in front of the joint belongs
+            # to the lower shelf. Back both triangles up to the new face.
+            x, z = np.rint((a[:2]+b[:2])/2).astype(int)
+            if not (0 < x < T and 0 < z < T and free[z, x] and a[2]+1 < h[z, x] < a[3]-1):
+                continue
+            if (np.array([x, z])-a[:2])@np.array([gap[1], -gap[0]]) >= 0:
+                continue
+            line = sh.LineString([a[:2]+origin, b[:2]+origin])
+            if not stage.decks.query(line, predicate='intersects').size or stage.ways.open.query(line, predicate='dwithin', distance=STAIR).size:
+                continue
+            shelf = h[z-1:z+2, x-1:x+2]
+            below = shelf[abs(shelf-a[2]-SUNK) < EVEN]
+            if len(below) >= 3:
+                h[z, x] = np.median(below)
+                yield np.stack((a, b))
+
+
+def bridge_edges(stage, walls, h, dx, dz, origin, paint, free, verge):
+    """Keep the two shelves behind the masonry where a bridge passes close by."""
+    if not walls:
+        return
+    lines = Lines([r[:, :2] for r in walls])
+    levels = np.concatenate(walls)
+    # A moved upper corner can stick out over the coping. Keep a supported
+    # shelf or a landing. A lone tip outside the deck can meet the coping.
+    rise = h-minimum_filter(h, 3)
+    z, x = np.nonzero(verge & ((dx != 0) | (dz != 0)) & (rise > DEEP))
+    if len(x):
+        p = np.column_stack((x+dx[z, x], z+dz[z, x]))
+        _, _, at, distance = lines.nearest(p)
+        lip = levels[at, 3]
+        gap = h[z, x]-lip
+        close = (distance < FRONT) & (gap > LIP) & (gap < EVEN)
+        points = sh.points(p+origin)
+        close[stage.decks.query(points, predicate='dwithin', distance=FRONT)[0]] = False
+        for line, half, _ in stage.ways.corridors(sh.MultiPoint(points), stage.ways.widest+CLEAR):
+            close &= ~sh.dwithin(points, line, half+CLEAR)
+        close &= ~np.isfinite(stage.tram.query(p+origin, distance_upper_bound=TRACK)[0])
+        if close.any():
+            shelf = grey_opening(h, size=2)[z, x]
+            level = np.maximum(shelf, lip-LIP)
+            close &= h[z, x]-level > LOST
+            h[z[close], x[close]] = level[close]
+
+    # A diagonal can still reach across the path in the last interior cell.
+    drop = maximum_filter(h, 3)-h
+    rise = h-minimum_filter(h, 3)
+    feet = free & (drop > 1) & (rise < EVEN)
+    z, x = np.nonzero(feet & maximum_filter(np.isin(paint, WALKED), 3))
+    if not len(x):
+        return
+    pts = np.column_stack((x, z))
+    above = deck_levels(stage, pts+origin, LAND)-h[z, x]
+    _, _, at, distance = lines.nearest(pts)
+    foot, top = levels[at, 2:].T
+    near = (distance < 1.65) & np.isfinite(above)
+    near &= ~np.isfinite(stage.tram.query(pts+origin, distance_upper_bound=TRACK)[0])
+    low = near & (above >= DEEP) & (top-foot >= SURE) & (drop[z, x] > SURE) & (rise[z, x] < EASY)
+    # A cycle ramp can meet its deck at the foot of the wall. Close a
+    # short gap in an existing row only where the paving meets that foot.
+    gap = near & ((above >= DEEP) | (abs(above) < EVEN)) & (abs(h[z, x]-foot-SUNK) < EVEN)
+    gap &= maximum_filter(paint == CYCLE, 5)[z, x] & maximum_filter((dx != 0) | (dz != 0), 3)[z, x]
+    if not (low | gap).any():
+        return
+    slide = np.zeros_like(h)
+    slide[z, x] = np.where(low | gap, 1.5, 0)
+    tuck_corners(walls, h, dx, dz, free, np.ones_like(free), slide=slide, margin=0)
+    # A corner or a pair can belong to a turn across the path.
+    moved = free & ((dx != 0) | (dz != 0))
+    groups, _ = label(moved, np.ones((3, 3), bool))
+    short = moved & (np.bincount(groups.ravel())[groups] < 3)
+    short[z[gap], x[gap]] = False
+    dx[short] = dz[short] = 0
+
+
+def bridge_banks(stage, tile):
+    """Fit the lower shelf beside a bridge without moving its upper approach."""
+    i, k = tile['i'], tile['k']
+    origin = np.array([i*T, k*T])
+    area = sh.box(i*T, k*T, i*T+T, k*T+T)
+    spans = stage.decks.query(area, predicate='intersects')
+    if not len(spans) or tile.get('splitGround') or (i, k) in stage.keep:
+        return
+    grid = layers(tile)
+    h, dx, dz = grid.transpose(2, 0, 1)/100
+    _, paint, solid, *_ = stage.tile(i, k)
+    block = [*stage.doors, *stage.keep.values(), *solid]
+    for tree in (stage.rails, stage.berths, stage.rail_landings):
+        block.extend(tree.geometries[n] for n in tree.query(area, predicate='intersects'))
+    block.extend(w.buffer(half) for w, half, end in stage.ways.corridors(area, STAIR) if end)
+
+    def mask(shapes):
+        return burned(shapes, i, k)[HALO:-HALO, HALO:-HALO]
+
+    fixed = mask([q.buffer(1.5) for q in block if q.dwithin(area, 1.5)])
+    fixed |= np.isin(paint, (QUAY, ROCK, TRAM)) | (h <= 0)
+    fixed[[0, -1]] = fixed[:, [0, -1]] = True
+    deck = mask([stage.decks.geometries[n].buffer(REACH) for n in spans])
+    landings = mask([stage.landings.geometries[n].buffer(1.5) for n in stage.landings.query(area)])
+    free = ~fixed & (dx == 0) & (dz == 0)
+    fixed[:3] = fixed[-3:] = fixed[:, :3] = fixed[:, -3:] = True
+    clear = deck & free & ~fixed
+    rows = [np.reshape(r[1], (-1, 4)) for r in tile.get('retaining', ())]
+    old = sh.MultiLineString([r[:, :2] for r in rows])
+    offset = np.r_[origin, 0, 0]
+    local = [r-offset for r in distinct_points(rows)]
+    path_fins(stage, h, clear & ~landings, origin, old)
+    bridge_edges(stage, local, h, dx, dz, origin, paint, free & deck, deck & ~fixed & ~landings)
+    walls = list(under_faces(stage, h, fixed, deck, origin, old))
+    walls.extend(under_corners(stage, local, h, clear & ~landings, origin))
+    ground = np.rint(h*100).astype('<i2')
+    # Only the foot can draw back. A collision outline here would also
+    # block the way on the deck above.
+    tuck_corners(walls, h, dx, dz, free, np.ones_like(deck), slide=free*1.5)
+    shift = encode(dx, dz)
+    if not np.array_equal(ground, grid[..., 0]):
+        move(tile, ground)
+    elif not walls and shift == (tile.get('shift') or ''):
+        return
+    if shift:
+        tile['shift'] = shift
+    length = 0.
+    for wall in walls:
+        part = straighten(wall, .08)+offset
+        tile.setdefault('retaining', []).append([0, part.round(2).ravel().tolist()])
+        length += sh.LineString(part[:, :2]).length
+    return length
+
+
 def paved_faces(stage, names):
     """Catch the paved drops whose upper row was too near a road for the bank fitter.
 
@@ -1795,6 +2035,8 @@ def paved_faces(stage, names):
         old = [sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in tile.get('retaining', ())]
         return grid[..., 0], paint, (grid[..., 1:] != 0).any(2), old
 
+    bridges = set()
+
     def candidates(i, k):
         tile = load(i, k)
         if tile is None or (i, k) in stage.keep:
@@ -1802,6 +2044,8 @@ def paved_faces(stage, names):
         y = tile[0].astype(int)
         if max(np.abs(np.diff(y, axis=n)).max() for n in (0, 1)) <= 100:
             return
+        if stage.decks.query(sh.box(i*T, k*T, i*T+T, k*T+T), predicate='intersects').size:
+            bridges.add((i, k))
         h = np.full((SIZE, SIZE), WET, '<i2')
         paint = np.zeros_like(h, 'u1')
         occupied = np.zeros_like(h, bool)
@@ -1853,11 +2097,13 @@ def paved_faces(stage, names):
         chosen.append(line)
         for key in tiles:
             parts.setdefault(key, []).append(wall)
-    for (i, k), walls in parts.items():
+    for i, k in sorted(parts.keys() | bridges):
         name = f'{i}_{k}'
         tile = read(stage.city/f'tiles/{name}.rc')
-        length = fit_faces(tile, walls)
-        yield name, packed(tile), length
+        length = fit_faces(tile, parts[i, k]) if (i, k) in parts else 0.
+        more = bridge_banks(stage, tile) if (i, k) in bridges else None
+        if (i, k) in parts or more is not None:
+            yield name, packed(tile), length+(more or 0.)
 
 
 def fit_faces(tile, walls):
