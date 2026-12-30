@@ -12,7 +12,7 @@ import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlig
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
-import {HIDE,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
+import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
 import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,toDoor} from '../saloon/daylit.js'
@@ -20,6 +20,7 @@ import {carriedIn,fingered,grease,handled,satOn} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
+import {lying} from '../../render/materials.js'
 import {grain} from '../../render/gpu/grain.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
@@ -199,7 +200,9 @@ const hide=Fn(()=>{
 const woven=()=>{
   const {rgb}=diffuseColor,p=place,aside=abs(p.x).toVar(),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y)).toVar()
   const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),red=calm.mul(step(rgb.g.mul(3),rgb.r)).toVar()
-  return {tone:mix(cover(sewn,row.z,pixel),leather(sewn,pixel,.03),red),ink:mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red)))}
+  // The red is woven too, and turns dark where it is drawn round the edge of a pad.
+  const edge=one.sub(smoothstep(.135,.182,abs(near)).mul(.42).mul(red))
+  return {tone:cover(sewn,mix(row.z,TWILL,red),pixel).mul(edge),ink:mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red)))}
 }
 /** The displays, as smooth panels mirror them. */
 const board=(u:Node<'float'>,v:Node<'float'>)=>(atlas.sample(vec2(u,v.mul(.25))) as unknown as {level(l:Node<'float'>):Node<'vec4'>}).level(float(2)).rgb.mul(1.6)
@@ -258,7 +261,7 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
       tone.mulAssign(water.mul(-.5).add(1))
       // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
-      shine.assign(mirrored(mix(.16,.22,water)).mul(mix(1,filmed,water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
+      shine.assign(mirrored(mix(.16,.22,water)).mul(mix(1,filmed.mul(lying.mul(-1.4).add(2.4)),water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
       dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })

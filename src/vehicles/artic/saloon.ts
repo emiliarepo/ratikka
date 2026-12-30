@@ -28,24 +28,24 @@ export function* strapsAt(root: Group, finishes: Parameters<typeof batch>[1], pl
   if (!places.length) return;
   const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), height), b = batch(straps, finishes), { surface, rod, finishing } = b;
   root.add(straps);
-  if (follows() && !colour) {
-    // A loop of black rubber hangs from a clamp round the rail. Both its strands leave the clamp side by side.
+  if (follows()) {
+    const ink = colour ?? rubber, thick = colour ? 0.0062 : 0.0078;
+    // A loop of rubber hangs from a clamp round the rail. Both its strands leave the clamp side by side.
     for (const { x, z, length, turn } of straps.straps) {
       const at = (u: number, down: number): Vector3Tuple => [x + u * Math.sin(turn), height - down, z + u * Math.cos(turn)];
       surface(3);
-      rod(rubber, at(-0.024, 0), at(0.024, 0), 0.0255, 'paint', 18);
-      rod(rubber, at(0, 0.012), at(0, 0.062), 0.0165, 'paint', 14);
+      rod(ink, at(-0.024, 0), at(0.024, 0), 0.0255, 'paint', 18);
+      rod(ink, at(0, 0.012), at(0, 0.062), 0.0165, 'paint', 14);
       const strand = [[0.008, 0.05], [0.011, 0.1], [0.03, 0.2], [0.05, length - 0.05], [0.044, length - 0.008], [0.018, length]] as const;
-      pipe(b, curved([...strand.map(([u, d]) => at(-u, d)), ...strand.toReversed().map(([u, d]) => at(u, d))]), 0.0078, rubber, 10);
+      pipe(b, curved([...strand.map(([u, d]) => at(-u, d)), ...strand.toReversed().map(([u, d]) => at(u, d))]), thick, ink, 10);
     }
     yield* finishing();
     straps.settle();
     return;
   }
-  const fine = follows();
   straps.draw((from, to, part) => {
     surface(part === 'band' || colour ? 3 : 4);
-    rod(colour ?? (part === 'band' ? trim : alloy), from, to, part === 'band' ? 0.014 : fine ? 0.0095 : 0.012, 'paint', fine ? 12 : 8);
+    rod(colour ?? (part === 'band' ? trim : alloy), from, to, part === 'band' ? 0.014 : 0.012, 'paint', 8);
   });
   yield* finishing();
   straps.settle();

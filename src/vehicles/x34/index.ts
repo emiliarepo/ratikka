@@ -115,7 +115,7 @@ export function* x34Steps({
     if (!low && follows()) {
       yield* dayIn(part, hall(i, panes), roomLook);
       room(b, i);
-      yield* strapsAt(part, materials, strapPlaces(i), RAIL[1], 40 * i, 0x9c1c27);
+      yield* strapsAt(part, materials, strapPlaces(i), RAIL[1], 40 * i, 0x8c1d25);
     } else if (!low) saloon(b, i);
     yield* b.finishing();
     yield;

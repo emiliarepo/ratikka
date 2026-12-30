@@ -15,7 +15,7 @@ import { seam, tip, x34Nose } from './ends.js';
 /* The saloon of the short Artic on Ultra: grey cloth with red lines, white boxes on black steps, bent poles, and light that comes out of
  * two gaps beside the raised ceiling. */
 
-const steel = 0xb3bbbf, black = 0x202326, wall = 0xcbc6bd, lining = 0xd6d6d1, grey = 0x596165, cloth = 0x59626d, red = 0x8a3035;
+const steel = 0xb3bbbf, black = 0x202326, wall = 0xcbc6bd, lining = 0xd6d6d1, grey = 0x40484c, cloth = 0x59626d, red = 0x8a3035;
 const sides = [-1, 1];
 /** The gap that the warm light comes from, and the lamp beside it, as X and half the width. */
 const GAP = [0.375, 0.024] as const, LAMP = [0.53, 0.025] as const;
@@ -37,7 +37,7 @@ function chair(b: Batch, x: number, y: number, z: number, f: number) {
   const rear = (middle: number, out: number) => (u: number, v: number, w: number): Vector3Tuple =>
     [x + f * u * narrow(middle + v), y + middle + v, z + f * (back(middle + v) + out + w - 0.012 * (u / half) ** 2)];
   b.surface(5);
-  pad(b, grey, { across: half + 0.006, along: 0.33, corner: 0.05, thick: 0.03, bends: 5 }, moulded, rear(0.73, -0.012));
+  pad(b, grey, { across: half + 0.013, along: 0.335, corner: 0.05, thick: 0.03, bends: 5 }, moulded, rear(0.73, -0.012));
   b.box(grey, x, y + 0.383, z + f * 0.01, 0.33, 0.03, 0.34);
   b.surface(2);
   pad(b, cloth, { across: half - 0.004, along: 0.315, corner: 0.045, thick: 0.052, bends: 5 }, padded, front(0.735));
@@ -149,6 +149,16 @@ function ceiling(b: Batch, from: number, to: number) {
 
 /** The end of a step close to `z`, where its pole stands. */
 const stepEnd = (i: number, z: number) => spec.bogies.flatMap((pivot) => sides.map((t) => pivot - centres[i] + t * END)).find((end) => Math.abs(end - z) < 0.3);
+/** The wall around a joint leaves an opening with slanted corners. */
+function portal(b: Batch, z: number) {
+  b.surface(5);
+  const corner = [[0.826, 2.13], [0.6, 2.372], [0.826, 2.372]] as const;
+  for (const s of sides) {
+    const at = (k: number, out: number): Vector3Tuple => [s * corner[k][0], corner[k][1], z + out * 0.0275];
+    for (const out of sides) for (const order of [[0, 1], [1, 0]]) b.grid(0xc2c3be, 2, 2, (i, j) => at(j ? 2 : order[i], out));
+    for (const order of [[0, 1], [1, 0]]) b.grid(0xc2c3be, 2, 2, (i, j) => at(order[i], j ? 1 : -1));
+  }
+}
 /** Everything that riders see of one body, but for its walls and its floor. */
 export function room(b: Batch, i: number) {
   const half = spec.lengths[i] / 2 - jointHalf, start = i === 0 ? seam : -half, stop = i === 2 ? -seam : half;
@@ -180,6 +190,8 @@ export function room(b: Batch, i: number) {
       block(b, wall, [beside(x), z - facing * 0.055], [0.176, 0.125], 0.04, 0.36, 0.74);
     chair(b, beside(x), floor, z, facing);
   }
+  if (i > 0) portal(b, start + 0.027);
+  if (i < 2) portal(b, stop - 0.027);
   folded(b, i);
   ceiling(b, i === 0 ? -3.1 : start, i === 2 ? 3.86 : stop);
   for (const { section, z: at, width } of spec.doors) if (section === i) {
