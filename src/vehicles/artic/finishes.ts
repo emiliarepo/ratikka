@@ -19,8 +19,8 @@ const saloonBehind: Behind = {
   fittings: { glass: 1.15, ceiling: 2.66, driver: 2.87, strip: [0.565, 0.063, 2.2], rail: [0.412, 2.383, 1.66], light: 0xfff0d2 },
   row: [places[0][0], places[1][0], HIDE],
 };
-/** The same with the slim lamps of the Artic on Ultra. */
-export const slimLamps: Behind = { ...saloonBehind, fittings: { ...saloonBehind.fittings, strip: [WHITE[0], WHITE[1], 2.2] } };
+/** The same with the slim lamps of the Artic on Ultra, which are weaker in the panes at night. */
+export const slimLamps: Behind = { ...saloonBehind, fittings: { ...saloonBehind.fittings, strip: [WHITE[0], WHITE[1], 2.2], light: 0xa89c86 } };
 
 // Shared by all trams, like every shader of theirs. The step of the graphics is not known yet when this file loads.
 const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = lampCover(mirror.strip);

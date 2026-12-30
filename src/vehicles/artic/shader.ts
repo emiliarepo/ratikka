@@ -204,7 +204,9 @@ const coved=()=>{
   for(let i=1;i<COVE.length;i++)tone=mix(tone,COVE[i][1],x.sub(COVE[i-1][0]).div(COVE[i][0]-COVE[i-1][0]).clamp(0,1))
   return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed))
 }
-const WORN=vec3(.7,.77,1.05)
+const WORN=vec3(.58,.71,1.5)
+/** The same leather under the lamps, which are warmer and nearer than the windows. */
+const EVENING_WORN=vec3(.46,.6,1.6)
 /** The panels below the windows are a darker grey than those above. */
 const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
 /** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
@@ -219,8 +221,8 @@ const byDay=(floor:Node<'float'>)=>Fn(()=>{
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
-    matt.assign(.5)
-    shine.assign(mirrored(.24).mul(rgb).mul(brushing).mul(.72))
+    matt.assign(.24)
+    shine.assign(mirrored(.11).mul(rgb).mul(brushing).mul(vec3(1,.96,.9)))
   }).Else(()=>{
     const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
@@ -380,7 +382,7 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor),followed))})
+      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),EVENING_WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor),followed))})
       const bright=ruling(daylight).toVar()
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
     }

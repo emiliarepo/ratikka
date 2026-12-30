@@ -121,7 +121,7 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
       tube(b, at, [foot, ...bend(foot, knee, top, 0.16), top], 0.0175);
       b.rod(steel, [s * 0.336, 2.662, at], [s * 0.336, 2.69, at], 0.036, 'paint', 20);
       surface(3);
-      press(s * 0.5, 1.72, at, 1);
+      press(s * 0.5, 1.66, at, 1);
     }
     // One plinth carries two seats back to back, over the wheel below them.
     surface(5);

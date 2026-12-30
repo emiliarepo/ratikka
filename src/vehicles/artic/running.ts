@@ -34,11 +34,11 @@ export function bogie(b: Batch, z: number, low: boolean) {
         [0.334, 0.359],
       ];
       const edge = (x: number): THREE.Vector3Tuple[] => arch.map(([u, y]) => [s * x, y, p + u]);
-      strip(follows() ? 0xabb7bb : 0x687782, edge(0.403), edge(0.624));
+      strip(follows() ? 0x1b1f22 : 0x687782, edge(0.403), edge(0.624));
       for (const x of [0.403, 0.624]) {
         const side = edge(x);
         strip(
-          follows() ? 0xabb7bb : 0x88949a,
+          follows() ? 0x1b1f22 : 0x88949a,
           side.map(([x, , z]) => [x, 0.356, z]),
           side,
         );
