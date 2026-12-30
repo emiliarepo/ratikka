@@ -100,7 +100,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
         storm.churn.value=mod(-CLIMBS*t,REPEATS)
         storm.rain.value=grown*(1-.62*smooth((b-EASES)/900))
         storm.clear.value=plan.cleared(t,x,z)
-        storm.bow.value=lots.bow?storm.clear.value:0
+        storm.bow.value=plan.bow?storm.clear.value:0
         const dip=plan.dip(t)
         storm.dip.value.set(dip?.x??0,dip?.z??0,dip?.reach??1,dip?.lost??0)
       }
