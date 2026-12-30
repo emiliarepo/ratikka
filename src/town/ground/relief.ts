@@ -19,8 +19,9 @@ export function sightline(world:V3){
 export interface Edge {raised:Node<'bool'>;close:Node<'bool'>;off:F;towards:V2}
 
 /** Follow the sight down to a street with raised pavements. `look` reads the edge map. It moves `p` to the place that the eye really sees. */
-export function stepUp(p:Node<'vec2'>&{assign(v:V2):void},run:V2,reach:F,chip:F,look:(p:V2)=>Edge){
-  const high=smoothstep(20,34,reach).oneMinus().mul(KERB).toVar(),face=float(0).toVar(),rise=float(0).toVar()
+export function stepUp(p:Node<'vec2'>&{assign(v:V2):void},run:V2,reach:F,chip:F,snow:F,look:(p:V2)=>Edge){
+  // Snow fills the channel, so less of the stone stands out.
+  const high=smoothstep(20,34,reach).oneMinus().mul(snow.mul(.6).oneMinus()).mul(KERB).toVar(),face=float(0).toVar(),rise=float(0).toVar()
   If(high.greaterThan(.001),()=>{
     const over=p.sub(run.mul(high)).toVar(),top=look(over)
     If(select(top.close,top.off.add(chip).greaterThan(0),top.raised),()=>{p.assign(over)}).Else(()=>{

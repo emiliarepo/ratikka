@@ -207,7 +207,7 @@ export function createGround(u:GroundUniforms){
     const still=deep?p.toVar():p,foot=deep?length(fwidth(still)).toVar():null,run=deep?sightline(world):vec2(0),stone=deep&&kind==='edges'?(()=>{
       const chip=noise(p.mul(17)).sub(.5).mul(.022).add(noise(p.mul(61)).sub(.5).mul(.012)).toVar()
       const edge=(at:V2)=>kerbLine(land,edges,clamp(at.sub(origin.xy).mul(origin.z),vec2(0),dim.sub(2)))
-      const step=stepUp(p,run,reach,chip,edge)
+      const step=stepUp(p,run,reach,chip,snow,edge)
       return {...step,...edge(p)}
     })():null
     const rawUV=p.sub(origin.xy).mul(origin.z).toVar()
@@ -1052,13 +1052,14 @@ export function createGround(u:GroundUniforms){
       look.face.assign(face)
       // The foot of the stone and the channel beside it see half of the sky.
       look.contact.mulAssign(select(face.greaterThan(0),mix(.42,.9,rise),select(street,mix(1,smoothstep(-.02,.2,off.negate()).mul(.5).add(.5),full),1)))
-      // Going towards the sun, the pavement stands in the way if its edge is nearer than its shadow is long.
+      // Going towards the sun, the pavement stands in the way if its edge is nearer than its shadow is long. The edge map knows the kerb for
+      // half a metre only, so the long shadow of a low sun fades out before that.
       const sun=u.sunDir.xz,facing=dot(sun,towards).toVar()
       look.sunlit.assign(select(face.equal(0).and(street).and(facing.greaterThan(.02)),
-        smoothstep(-.012,.02,off.negate().div(facing.max(.02)).sub(high.div(u.sunDir.y.max(.05)))),1))
+        max(smoothstep(-.012,.02,off.negate().div(facing.max(.02)).sub(high.div(u.sunDir.y.max(.05)))),smoothstep(.12,.42,off.negate())),1))
       // The rim is rounded and chipped, and the front looks across the street.
       const rim=smoothstep(0,.022,off).oneMinus().mul(select(street,0,1)).mul(face.oneMinus()).mul(full).mul(.9)
-      look.lean.subAssign(towards.mul(face.mul(3).add(rim)))
+      look.lean.subAssign(towards.mul(face.mul(mix(3,.6,snow)).add(rim)))
       look.flood.mulAssign(face.oneMinus())
       look.soaked.mulAssign(face.oneMinus())
     })
