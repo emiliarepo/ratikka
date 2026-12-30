@@ -45,7 +45,7 @@ const BASE=560,BOW=16000,SHOULDER=1050,LEANS=1750,PLATE=165,TOP=8200
 /** Metres behind the edge at which the curtain of rain stands, and those in which it takes most of a view. */
 const CURTAIN=390,THICK=430
 /** Metres along the back edge for each tower, the most round heads that stand on each other in one, and how far into the cloud they reach. */
-const TOWER=1050,HEADS=6,TOWERS=3400
+const TOWER=1050,HEADS=6,TOWERS=4400
 /** How far a view goes. */
 const FAR=24000
 /** Metres up to the roof of ice, and how far it runs before the edge. */
@@ -112,7 +112,7 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       const n=float(i).toVar(),tower=floor(n.div(HEADS).add(.01)).toVar(),k=n.sub(tower.mul(HEADS)).toVar(),cell=mine.add(tower).sub(1).toVar()
       const lot=(of:F|number)=>fract(sin(cell.mul(127.1).add(float(of as F).mul(311.7))).mul(43758.5453)),there=lot(5).mul(3.6).add(2.6).sub(k).toVar()
       If(there.greaterThan(0),()=>{
-        const beside=c.sub(cell.add(lot(1).mul(.6)).add(.2).mul(TOWER)).sub(lot(k.add(20)).sub(.5).mul(520)),deep=l.sub(lot(2).mul(620)).sub(620).sub(lot(k.add(30)).sub(.5).mul(420)).sub(k.mul(30))
+        const beside=c.sub(cell.add(lot(1).mul(.6)).add(.2).mul(TOWER)).sub(lot(k.add(20)).sub(.5).mul(520)),deep=l.sub(lot(2).mul(1500)).sub(560).sub(lot(k.add(30)).sub(.5).mul(420)).sub(k.mul(85))
         most.assign(max(most,lot(k.add(7)).mul(190).add(k.mul(42)).add(400).mul(min(there,1).sqrt()).sub(length(vec3(beside,y.sub(k.mul(470)),deep)))))
       })
     })
@@ -129,8 +129,8 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
     // Behind the lip the base is a high rough vault, and shreds hang along its edge.
     const vault=smoothstep(60,1300,a).mul(400),rough=mid.r.sub(.42).mul(mix(45,210,smoothstep(150,900,a))).add(broad.r.sub(.4).mul(mix(90,170,smoothstep(150,900,a)))),floor=y.sub(vault).add(rough).toVar()
     const top=storm.grown.mul(TOP).sub(p.y).add(broad.r.mul(1300)),hem=mid.r.sub(.42).mul(150).mul(smoothstep(380,40,y.abs()))
-    // The back is a row of towers, with smaller heads on them, and the body of the cloud behind.
-    const left=leftAt(p.xz).toVar(),back=left.sub(1500).sub(broad.r.sub(.4).mul(350)).mul(.7).toVar()
+    // The back is a row of towers, with smaller heads on them, and the body of the cloud behind, which leans back as it rises.
+    const left=leftAt(p.xz).toVar(),back=left.sub(1900).sub(max(y.sub(900),0).mul(.95)).sub(broad.r.sub(.4).mul(900)).mul(.6).toVar()
     If(left.lessThan(TOWERS).and(storm.clear.greaterThan(0)),()=>{back.assign(max(back,towers(p).sub(storm.clear.oneMinus().mul(1500))))})
     back.addAssign(mid.r.sub(.42).mul(330))
     const inside=min(min(front,floor).add(hem),min(top,back)).toVar()
@@ -171,14 +171,14 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
         const n=normalize(grad.negate().add(vec3(0,-.0001,0))).toVar(),a=behindAt(p.xz).toVar(),y=p.y.sub(BASE).toVar()
         const shaded=exp(max(0,field(p.add(u.sunDir.mul(170)),false)).mul(mix(-.02,-.009,storm.clear)).sub(max(0,field(p.add(u.sunDir.mul(520)),false)).mul(mix(.008,.0035,storm.clear)))).toVar()
         // Once it has passed, its back stands in the full sun: white where that reaches, and blue-grey in the folds.
-        const rear=smoothstep(3600,700,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-1.1,.1,n.y).mul(.65).add(.35)).toVar()
+        const rear=smoothstep(4400,1500,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-1.1,.1,n.y).mul(.65).add(.35)).toVar()
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         const under=above.mul(above).mul(.17).add(.16).add(face.mul(.15)).mul(deep.mul(.35).oneMinus()).mul(storm.level)
-        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.3).add(.3),rear)))
+        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.36).add(.42),rear)))
         // Between two heads it is blue and grey.
-        const churned=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)),folds=smoothstep(-.02,.34,shape(churned,1500).r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.75).add(.25)
-        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.66,rear)))
+        const churned=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)),folds=smoothstep(-.02,.34,shape(churned,1500).r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.65).add(.35)
+        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),1.3,rear)))
         // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
         const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
         rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,vec3(.21,.72,.07))).mul(green).mul(storm.level).mul(1.1))

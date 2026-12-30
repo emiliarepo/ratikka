@@ -7,6 +7,7 @@ import {pair} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {particles} from '../particles.js'
 import type {Over} from '../showers.js'
+import {storm} from '../storm.js'
 import type {Sky} from '../weather.js'
 import {airDrift} from './air.js'
 
@@ -49,7 +50,8 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         at.assign(corner.xy.mul(2))
         mv.xy.addAssign(along.mul(corner.y).mul(drawn).add(vec2(along.y.negate(),along.x).mul(corner.x)).mul(size))
         // It comes at once and thins as it spreads. Right before the eye it would only be a flash of grey.
-        thick.assign(shape.w.mul(smoothstep(0,.07,f)).mul(one.sub(f)).mul(one.sub(f.mul(.55))).mul(smoothstep(1,5,ahead)).mul(u.night.mul(.4).oneMinus()))
+        // A cloudburst beats most of it down again.
+        thick.assign(shape.w.mul(smoothstep(0,.07,f)).mul(one.sub(f)).mul(one.sub(f.mul(.55))).mul(smoothstep(1,5,ahead)).mul(u.night.mul(.4).oneMinus()).mul(storm.pour.mul(.65).oneMinus()))
         const sight=normalize(p.sub(cameraPosition)).toVar(),sky=mix(u.skyMid,u.horizon,.45)
         // The open sky lights it from above, and the street below is dark.
         light.assign(sky.mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))
