@@ -3,6 +3,7 @@ import {Break,Fn,If,Loop,abs,cameraPosition,cameraWorldMatrix,clamp,distance,dot
 import type {Node} from 'three/webgpu'
 import type {Object3D,Vector3} from 'three'
 import {openSky} from '../../render/gpu/lit.js'
+import {speckle} from '../../render/optics/space.js'
 import {initialLevel} from '../../render/levels.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {truly} from '../../render/rainlight/lacquer.js'
@@ -136,8 +137,8 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
   const t=max(max(first.x,first.y),max(first.z,0)).toVar(),end=min(last.x,min(last.y,last.z)).toVar()
   const hidden=front.greaterThan(.99).or(flat.greaterThan(.5).and(low.lessThan(t)))
   const visible=end.greaterThan(t).and(hidden.not()).and(distance(cameraPosition,positionWorld).lessThan(FAR))
-  // On transparent tram glass a seated person takes over from the painted driver.
-  If(alone?visible.and(room.w.lessThan(.5)):visible,()=>{
+  // The seated figure draws speckle() < fade in skin.ts. Paint only the other pixels on the windscreen.
+  If(alone?visible.and(speckle().greaterThanEqual(room.w)):visible,()=>{
     const gap=float(1).toVar()
     Loop(STEPS,()=>{
       gap.assign(figure(from.add(d.mul(t))).x)

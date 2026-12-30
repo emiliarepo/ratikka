@@ -151,3 +151,35 @@ test('the street sees one seated driver close to the active tram cab, never in t
     }
   }finally{tram.dispose()}
 })
+
+test('on approach the cab glass gives the seated driver the same share of every view that the body draws',()=>{
+  const tram=createTram({detail:'high'})
+  try{
+    startGraphics(maximum)
+    tram.group.rotation.y=1.3
+    for(const reverse of [false,true]){
+      tram.update({reverse})
+      tram.group.updateMatrixWorld(true)
+      const [{body,seat,room}]=manned(tram.group)
+      for(const angle of [0,.5,-1.2]){
+        let previous=0
+        for(let i=0;i<=24;i++){
+          const distance=5.2-i*.1
+          const eye=body.localToWorld(new Vector3(seat.x+distance*Math.sin(angle),seat.y,seat.z-distance*Math.cos(angle)))
+          const driver=cabDriver(body,eye,12)
+          const share=driver?driver.fade??1:0
+          assert.equal(room.w,share)
+          assert.ok(share>=previous&&share-previous<.08,`at ${distance} m the driver went from ${previous} to ${share}`)
+          if(i===0)assert.equal(share,0)
+          if(i===24)assert.equal(share,1)
+          previous=share
+        }
+      }
+      assert.equal(cabDriver(body,undefined,12),undefined)
+      assert.equal(room.w,0)
+    }
+  }finally{
+    startGraphics(recommended)
+    tram.dispose()
+  }
+})
