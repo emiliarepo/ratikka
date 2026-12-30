@@ -1,5 +1,5 @@
 import {Batch,xyz,type Ink,type LinePose} from '../../../render/mesh.js'
-import {railFinish,railHead} from '../groove/index.js'
+import {JOINT,railFinish,railHead} from '../groove/index.js'
 import {finite,list} from '../../../core/rc.js'
 import {complete,type Work} from '../../../core/works.js'
 import type {BufferGeometry,Material,Mesh} from 'three'
@@ -45,13 +45,14 @@ function head(m:Batch,a:RailFrame,b:RailFrame,side:number,from:number,to:number,
     m.quad(at(a,l),at(a,r),at(b,r),at(b,l),c)
   }
   railHead(m,a,b,side,from,to,a.blade<1||b.blade<1?BLADE:BRANCH,near)
+  const {inner,outer,top,head}=JOINT
   if(a.wing||b.wing){
-    band(p=>.612,p=>.612+.078*p.wing,-.011,0x403936)
-    band(p=>.612+.008*p.wing,p=>.612+.048*p.wing,-.002,0x5b544c)
+    band(()=>outer,p=>outer+.078*p.wing,top,0x403936)
+    band(p=>outer+.008*p.wing,p=>outer+.048*p.wing,head,0x5b544c)
   }
   if(a.check||b.check){
-    band(p=>.413-.095*p.check,p=>.413,-.011,0x393434)
-    band(p=>.413-.086*p.check,p=>.413-.046*p.check,-.002,0x6d675e)
+    band(p=>inner-.095*p.check,()=>inner,top,0x393434)
+    band(p=>inner-.086*p.check,p=>inner-.046*p.check,head,0x6d675e)
   }
 }
 
