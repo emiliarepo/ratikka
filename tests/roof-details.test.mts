@@ -85,6 +85,14 @@ test('a roof ladder follows its pitch and stops at the ridge',()=>{
   }
 })
 
+test('the same few chimneys steam every time',()=>{
+  const steam=createSteam(),flues=Array.from({length:400},(_,i)=>[i*7,20,0,i*.618034%1]).flat()
+  const warm=()=>[...steam.over(flues)!.geometry.getAttribute('flue').array]
+  const first=warm()
+  assert.ok(Math.abs(first.length/flues.length-.24)<.01,String(first.length/flues.length))
+  assert.deepEqual(warm(),first)
+})
+
 // Three frees every row that is still on a shape when it goes, also those that other shapes draw with.
 test('chimneys that are left behind keep their hands off the quad of the others',()=>{
   const steam=createSteam(),[left,kept]=[0,40].map(x=>{
@@ -103,4 +111,6 @@ test('chimneys that are left behind keep their hands off the quad of the others'
   left.userData.dispose()
   assert.equal(gone,1)
   assert.ok(quad.index&&quad.attributes.position)
+  // The shader has multiplied the colour by its share already. Once more, and the steam stands dark before a dawn.
+  assert.ok(!Array.isArray(kept.material)&&!kept.material.premultipliedAlpha)
 })

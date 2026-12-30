@@ -34,8 +34,8 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
       If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
         const veil=shape.z.equal(1),drag=select(veil,.75,1.7).toVar(),slowed=exp(age.mul(drag).negate()).toVar()
         const p=born.xyz.add(motion.xyz.mul(one.sub(slowed)).div(drag)).toVar()
-        // Mist sinks as slowly as it spreads.
-        p.y.subAssign(age.mul(age).mul(.035))
+        // Mist off a street is coarse and settles within seconds.
+        p.y.subAssign(age.mul(age).mul(.12))
         p.xz.addAssign(airDrift.mul(TAKES))
         own.assign(fract(born.w.mul(5.3).add(motion.x.mul(7.31)).add(motion.y.mul(31.7))))
         spent.assign(f)

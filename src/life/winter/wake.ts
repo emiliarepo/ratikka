@@ -9,7 +9,7 @@ import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
 import {among} from '../../render/gpu/nodes.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
-import {wetness} from '../../render/wetness.js'
+import {rainfall,wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {StreetVehicle} from '../people/index.js'
 import {drift} from '../../core/random.js'
@@ -174,20 +174,22 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     spray?.add(kind,clock,x+tx*along-tz*side,y+rise,z+tz*along+tx*side,tx*speed*follow-tz*out,up,tz*speed*follow+tx*out,life,from,to,density)
   }
   /** What a vehicle on a wet street drags behind it: fans of water from each wheel, and in the still air behind its body a grey veil that closes
-   * over the road. The faster it goes the finer the water, and the longer that hangs. */
-  function drags(clock:number,dt:number,wet:number){
+   * over the road. How much goes with the water that lies there and with the square of the speed. A car in town leaves a low, thin veil on a
+   * damp street, gone within a second or so. Only a downpour, a puddle or 60 km/h make a cloud of it. */
+  function drags(clock:number,dt:number,wet:number,pours:number){
     const {half,wide,speed,tram,tall,last,dist}=w,fast=T.MathUtils.smoothstep(speed,2.5,15),far=T.MathUtils.smoothstep(dist,45**2,AFAR**2)
-    const times=(rate:number)=>Math.floor(rate*dt*(1-.65*far)+rand()),when=()=>clock-dt*rand(),water=Math.min(1,wet*1.25)*(.35+.65*fast),grow=1+.35*far
+    const times=(rate:number)=>Math.floor(rate*dt*(1-.65*far)+rand()),when=()=>clock-dt*rand(),grow=1+.35*far
+    const lies=Math.min(1,wet*wet*(.2+.8*pours)+puddle(w.x,w.z,wet)*.3),pace=Math.min(1,speed/17),water=lies*pace,cloud=lies*pace*pace
     for(let n=times((tram?60:80)*fast+8);n>0;n--){
       const side=rand()<.5?-1:1,axle=tram?half*(rand()*1.8-.9):rand()<.28?half*.6:-half*.62
-      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.25+1.15*rand())*(.35+fast),.34+.5*rand()+.4*fast,.16+.1*fast,(.6+.5*rand()+.8*fast)*grow,(.16+.16*rand())*water)
+      hang('fan',when(),axle-.2,side*(wide+.12*rand()),.08+.14*rand(),.62-.28*rand(),side*(.9*rand()-.25)*(.6+fast),(.25+1.15*rand())*(.35+fast),.34+.5*rand()+.4*fast,.16+.1*fast,(.6+.5*rand()+.8*fast)*grow,(.18+.18*rand())*water)
     }
     if(!last)return
     const broad=tall?1.25:.85,high=tall?1.7:.7
     for(let n=times((tall?52:36)*fast*fast);n>0;n--)
-      hang('veil',when(),-half-.2-.9*rand(),broad*(rand()*2-1),.2+high*rand()*rand(),.55-.3*rand(),(rand()-.5)*.9,.05+.3*rand(),1.5+2.3*rand()+fast,.7+.5*rand(),(1.9+1.5*rand())*(tall?1.2:.9)*grow,(.3+.28*rand())*water)
+      hang('veil',when(),-half-.2-.9*rand(),broad*(rand()*2-1),.15+high*(.3+.7*cloud)*rand()*rand(),.55-.3*rand(),(rand()-.5)*.9,.05+.3*rand()*cloud,.6+.7*rand()+2.2*cloud,.45+.35*rand()+.4*cloud,(.9+.8*rand()+1.7*cloud)*(tall?1.2:.9)*grow,(.32+.28*rand())*cloud)
   }
-  function throws(clock:number,dt:number,wet:number,snow:boolean,autumn:boolean){
+  function throws(clock:number,dt:number,wet:number,pours:number,snow:boolean,autumn:boolean){
     const {half,wide,speed,tram,dist}=w,power=Math.sqrt(T.MathUtils.clamp((speed-2)/10,0,1))
     if(!power)return
     const times=(rate:number)=>Math.floor(rate*dt+rand()),when=()=>clock-dt*rand(),near=dist<CLOSE*CLOSE
@@ -205,7 +207,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     }else if(wet>.12){
       // At speed the water no longer falls back at once. It fills the wake of the vehicle and hangs there.
       const gale=T.MathUtils.smoothstep(speed,8,18)
-      if(spray?.live)drags(clock,dt,wet)
+      if(spray?.live)drags(clock,dt,wet,pours)
       else for(let n=times((tram?26:15)*power*wet*(1+1.8*gale));n>0;n--){
         const tail=rand()<.5*gale
         put('mist',when(),tail?-half-1.5*rand():axle(),either()*wide*(tail?rand():1+.3*gale),.12+.1*rand(),.55-.3*gale+.2*rand(),(rand()-.5)*(1.5+gale),.3+(.8+.7*gale)*rand()*power,.55+.5*rand()+.5*gale,.2+.2*gale,.8+.9*power+.8*gale,(.12+.12*power+.16*gale)*wet)
@@ -248,11 +250,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     update(clock:number,step:number,ctx:Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number},from:T.Vector3,cars:Iterable<StreetVehicle>,trams:Iterable<Tram>,own?:Tram){
       eye.copy(from)
       near.length=0
-      const flows=step>0&&step<.5,wet=wetness(ctx),snow=ctx.season==='winter'||ctx.weather==='snow',autumn=ctx.season==='autumn'
+      const flows=step>0&&step<.5,wet=wetness(ctx),pours=rainfall(ctx),snow=ctx.season==='winter'||ctx.weather==='snow',autumn=ctx.season==='autumn'
       if(flows&&(snow||autumn||wet>.12)){
         for(const {id,x,y,z,yaw,speed,type='car'} of cars){
           const body=BODY[type]
-          if(body&&turn(id,x,y,z,-Math.sin(yaw),-Math.cos(yaw),speed,body[0],body[1],false,type!=='car'))throws(clock,step,wet,snow,autumn)
+          if(body&&turn(id,x,y,z,-Math.sin(yaw),-Math.cos(yaw),speed,body[0],body[1],false,type!=='car'))throws(clock,step,wet,pours,snow,autumn)
         }
         const tram=({entry:{uid,key,s,speed},train:{sections}}:Tram)=>{
           const route=routes[key],way=Math.sign(speed)
@@ -262,7 +264,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
           // Follow the bend: each half throws from its own place.
           for(const part of [-.5,.5]){
             const {x,y,z,tx,tz}=route.pose(s+part*half,0,pose)
-            if(turn(uid+(part<0?'a':'b'),x,y,z,tx*way,tz*way,Math.abs(speed),half/2,.72,true,true,part*way<0))throws(clock,step,wet,snow,autumn)
+            if(turn(uid+(part<0?'a':'b'),x,y,z,tx*way,tz*way,Math.abs(speed),half/2,.72,true,true,part*way<0))throws(clock,step,wet,pours,snow,autumn)
           }
         }
         for(const one of trams)tram(one)
