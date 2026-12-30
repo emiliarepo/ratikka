@@ -57,7 +57,8 @@ export function createGlow(sky:Sky){
     flares.places.forEach((place,i)=>{
       const one=mirrored[i],tint=flares.tints[i]
       if(!one){tint.set(0,0,0,0);place.set(0,1e5,0,1);return}
-      const {r}=one,[a,b,c]=SALTS[r.salt],age=t-r.burst,now=shining(r,t)*open*4.5
+      // White in the first instant, like the burst itself.
+      const {r}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),now=shining(r,t)*open*4.5
       place.set(r.x+r.dx,height(r.x,r.z)+r.up-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       tint.set(a*now,b*now,c*now,0)
     })

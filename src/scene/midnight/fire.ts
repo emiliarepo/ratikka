@@ -33,7 +33,7 @@ export const GAIN=2.9
 /** Seconds of the plan that are read at once. */
 const AHEAD=.25
 /** A rocket that leaves the ground this near to the eye shows no way up. Nobody lights one beside a driver. */
-const CLOSE=45
+const CLOSE=25
 /** What all rockets share. */
 export interface Clock {t:F;wind:Node<'vec2'>;gain:F;busy:F}
 
@@ -96,7 +96,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         here.assign(past(long.mul(s)))
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
-        bright.assign(smoothstep(1,.72,share).mul(mix(1.5,1,smoothstep(0,.3,age))))
+        bright.assign(smoothstep(1,.72,share).mul(mix(.45,1,smoothstep(0,.5,age))))
         fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
@@ -127,7 +127,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           // The powder of the burst itself.
           here.assign(burstAt.add(vec3(0,s.sub(.5).mul(.02),0)))
           before.assign(here.sub(vec3(0,.01,0)))
-          thick.assign(size.mul(select(is('salute'),.9,.34)))
+          thick.assign(min(14,size.mul(select(is('salute'),.5,.12))))
           bright.assign(exp(age.mul(-15)).mul(select(is('salute'),1.5,.4)))
           colour.assign(vec3(1,.9,.74))
           fade.assign(1)
@@ -164,6 +164,8 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         const eye=cameraViewMatrix.mul(vec4(here,1)).xyz.toVar(),then=cameraViewMatrix.mul(vec4(before,1)).xyz.toVar(),far=length(eye).toVar(),ahead=max(eye.z.negate(),1).toVar()
         // Metres that one point of the picture covers there.
         const point=ahead.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
+        // A grain is small. What makes it large is its glare, and that is as wide in the eye wherever it burns.
+        thick.assign(min(thick,max(.09,ahead.mul(.0021)).mul(select(star.equal(int(0)),99,1))))
         const wide=max(thick,point.mul(1.25)).toVar(),line=eye.xy.div(ahead).sub(then.xy.div(max(then.z.negate(),1))).add(vec2(1e-7,0)),along=normalize(line).toVar()
         const cap=select(s.lessThan(.001),1,select(s.greaterThan(.999),-1,0)) as unknown as F
         eye.xy.addAssign(vec2(along.y.negate(),along.x).mul(side.mul(wide)).add(along.mul(cap.mul(wide))))

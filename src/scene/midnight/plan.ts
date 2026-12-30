@@ -69,8 +69,10 @@ const BEAT=2,BATTERY=32,ACT=12
 const LOW=2400
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
+/** Places in the streets of a block from which rockets go up. */
+const STREETS=4
 /** How many of each a busy block sends up in that time. */
-const SINGLE=4.5,BATTERIES=1.3
+const SINGLE=3.4,BATTERIES=1
 
 const stir=(h:number,p:number)=>{
   h=Math.imul(h^p,0x85ebca6b)
@@ -113,7 +115,8 @@ const first=(seed:number)=>((Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 
 /** Its place, the largest shell for which the water is wide enough, and how many people live around it, from 0 to 1. */
 type Raft=readonly [x:number,z:number,limit:number,crowd:number]
-interface Block {readonly i:number;readonly k:number;readonly homes:number;/** Places in yards and parks, on land. Found when the first rocket goes up. */yards?:readonly (readonly [x:number,z:number])[]}
+type Place=readonly [x:number,z:number]
+interface Block {readonly i:number;readonly k:number;readonly homes:number;/** Places in yards and parks, on land. Found when the first rocket goes up. */yards?:readonly Place[]}
 /** A number for a square of the town, up to 4096 of them from the middle. */
 const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
 
@@ -133,11 +136,9 @@ export class Plan {
   private yardsOf(block:Block){
     if(block.yards)return block.yards
     const {i,k}=block,next=random(hash(i,k,3))
-    // Two of three go up from a street, so that a street full of houses has some of its own above it.
-    return block.yards=Array.from({length:6},(_,n)=>{
-      const x=(i+next())*BLOCK,z=(k+next())*BLOCK
-      return (n%3&&this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next()))||[x,z] as const
-    }).filter(([x,z])=>!this.ground.water(x,z))
+    // The first ones are in streets where there are any, so that a street full of houses has some of its own above it.
+    const streets=Array.from({length:STREETS},()=>this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next())).filter(place=>place!==undefined)
+    return block.yards=[...streets,...Array.from({length:3},()=>[(i+next())*BLOCK,(k+next())*BLOCK] as const)].filter(([x,z])=>!this.ground.water(x,z))
   }
   /** The raft of a bay: a place with water all round it, and people on a shore who look. The wider the water, the greater its shells. */
   private raft(i:number,k:number){
@@ -177,7 +178,7 @@ export class Plan {
           const block=this.blockAt(i,k),{homes}=block
           if(homes<=.02)continue
           for(const [b,mean] of beats)this.singles(block,b,mean*homes,from,to,add)
-          for(const [b,chance] of rows)this.battery(block,b,chance*homes,from,to,add)
+          for(const [b,chance] of rows)for(let n=0;n<2;n++)this.battery(block,b,n,chance*homes,from,to,add)
         }
     }
     if(from<900&&to>-ACT)for(let i=Math.floor((x-sea)/BAY);i<=(x+sea)/BAY;i++)for(let k=Math.floor((z-sea)/BAY);k<=(z+sea)/BAY;k++)this.show(i,k,from,to,x,z,sea,add)
@@ -200,8 +201,8 @@ export class Plan {
     }
   }
 
-  private battery(block:Block,b:number,chance:number,from:number,to:number,add:(r:Rocket)=>void){
-    const id=hash(this.night,block.i,block.k,b,2)
+  private battery(block:Block,b:number,which:number,chance:number,from:number,to:number,add:(r:Rocket)=>void){
+    const id=hash(this.night,block.i,block.k,b,2+which*4)
     if(first(id)>=chance)return
     const next=random(id)
     next()
@@ -209,13 +210,14 @@ export class Plan {
     if(start>=to||start+shots*every+.1<from)return
     const yards=this.yardsOf(block)
     if(!yards.length)return
-    const [x,z]=pick(yards,next()),kind=pick(SHOTS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),fan=next()*Math.PI,wide=next()<.5?.42:.1
+    // A box of shots needs a firm and open place.
+    const [x,z]=yards[Math.floor(next()*Math.min(STREETS,yards.length))],kind=pick(SHOTS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),fan=next()*Math.PI,wide=next()<.5?.42:.1
     for(let n=0;n<shots;n++){
       // A fan goes from side to side. The last five go at once.
       const begun=start+Math.min(n,shots-5)*every
       if(begun-start>=BATTERY||begun>=to||begun+.06<from)continue
-      const own=hash(id,n),roll=random(own),side=wide*Math.sin(n*1.1),up=mix(24,42,roll()),tint=n%2?second:salt
-      add(made({id:own,at:begun+roll()*.06,x:x+n%5*.12,z},kind,20,tint,salt,up,mix(9,17,roll()),Math.abs(side),side<0?fan+Math.PI:fan,.55+up/44,roll()))
+      const own=hash(id,n),roll=random(own),side=wide*Math.sin(n*1.1),up=mix(30,54,roll()),tint=n%2?second:salt
+      add(made({id:own,at:begun+roll()*.06,x:x+n%5*.12,z},kind,20,tint,salt,up,mix(12,22,roll()),Math.abs(side),side<0?fan+Math.PI:fan,.55+up/44,roll()))
     }
   }
 

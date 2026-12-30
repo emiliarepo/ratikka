@@ -55,7 +55,7 @@ RIDES = {
     # Through midnight on a winter night with rockets: from the cab on the bridge to the city, a seat, and a pavement.
     'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
-    'midnight-street': walk([94, -210], [182, -331], EVE, 'clear', 'winter', 20, midnight=True, up=.17),
+    'midnight-street': walk([90, -214], [198, -319], EVE, 'clear', 'winter', 20, midnight=True, up=.2),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
