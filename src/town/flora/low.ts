@@ -6,6 +6,7 @@ import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {byKind,type Row} from './bark.js'
 import {LOW_FADE,LeafLight,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
@@ -169,6 +170,10 @@ export function createLow(u:FloraUniforms){
       // A bush sways as one, and every shoot of it trembles.
       const blows=blow(root.xz).toVar(),tall=p.y.max(0).mul(grown),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
       at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall).mul(shake).mul(weeds?.7:.42))
+      if(stirs()){
+        const gale=rush(root.xz).toVar()
+        at.xz.addAssign(lays(gale).mul(tall).mul(weeds?.8:.6).mul(sin(u.time.mul(own.mul(5).add(11)).add(own.mul(70))).mul(gale.z.min(3).mul(.22)).add(1)))
+      }
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())

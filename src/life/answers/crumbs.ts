@@ -1,0 +1,66 @@
+import * as T from 'three'
+import {NodeMaterial,type Node} from 'three/webgpu'
+import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,fract,length,max,mix,positionGeometry,select,sin,smoothstep,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {particles} from '../../render/particles.js'
+import type {Over} from '../../render/showers.js'
+import type {Sky} from '../../render/weather.js'
+
+/** What a wire lets go of when a wave runs through it: pieces of the crust of snow, the powder that comes off with them, and drops of rain. */
+const kinds=['crust','flour','drop'] as const
+/** Metres ahead of a shoe in which the wire lets go, pieces a second there, and metres from the eye. */
+const AHEAD=24,EACH=16,REACH=60
+interface Shoe {x:number;y:number;z:number;east:number;south:number;moves:number}
+
+export function createCrumbs({u}:Pick<Sky,'u'>,over:Over){
+  const at=varyingProperty('vec2','crumbAt'),alpha=varyingProperty('float','crumbAlpha'),kind=varyingProperty('float','crumbKind'),ahead=varyingProperty('float','crumbAhead'),own=varyingProperty('float','crumbOwn'),one=float(1)
+  const pool=particles('Langalta putoava',kinds,420,time=>{
+    const material=new NodeMaterial()
+    Object.assign(material,{name:'Crumbs',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
+    material.vertexNode=Fn(()=>{
+      const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),look=attribute<'vec4'>('look','vec4'),corner=positionGeometry
+      const age=time.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar(),place=vec4(2,2,2,1).toVar()
+      If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
+        kind.assign(look.z)
+        const airy=look.z.equal(1),fast=select(airy,.7,select(look.z.equal(0),7,9)).toVar(),fallen=fast.mul(age.sub(one.sub(exp(age.mul(-9.8).div(fast))).mul(fast).div(9.8)))
+        const p=born.xyz.add(motion.xyz.mul(age)).sub(vec3(0,fallen,0)).toVar(),mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),z=mv.z.negate().toVar()
+        const size=mix(look.x,look.y,f).toVar(),wide=max(size,z.mul(.0011)).toVar(),long=select(look.z.equal(2),wide.mul(3.5),wide)
+        ahead.assign(z)
+        own.assign(fract(born.x.mul(7.3).add(born.w.mul(5.1))))
+        at.assign(corner.xy.mul(2))
+        alpha.assign(look.w.mul(size.div(wide)).mul(select(airy,one.sub(f).mul(smoothstep(0,.1,f)),1)))
+        mv.xy.addAssign(corner.xy.mul(vec2(wide,long)))
+        place.assign(cameraProjectionMatrix.mul(mv))
+      })
+      return place
+    })()
+    material.fragmentNode=Fn(()=>{
+      const r=length(at).toVar(),turn=at.x.mul(own.mul(5).add(2)).add(at.y.mul(4)).add(own.mul(40)),air=mix(u.skyMid,u.horizon,.45) as unknown as Node<'vec3'>
+      const lump=smoothstep(.95,.7,r.add(sin(turn).mul(.16))),soft=max(0,one.sub(dot(at,at))).pow(2)
+      const shape=select(kind.equal(1),soft,lump),tone=select(kind.equal(2),1.05,at.y.mul(.16).add(1.05))
+      return vec4(air.mul(tone).add(u.sunlight.mul(u.sunBright).mul(select(kind.equal(2),.1,.5))),alpha.mul(shape).mul(over.clear(ahead)))
+    })()
+    return material
+  })
+  over.scene.add(pool.mesh)
+  const rand=Math.random
+  return {
+    /** `crust` says how much snow the wires carry, and `wet` how many drops. */
+    update(clock:number,step:number,night:number,eye:T.Vector3,shoes:Iterable<Readonly<Shoe>>,crust:number,wet:number){
+      if(step>0&&step<.5&&crust+wet>.05)for(const {x,y,z,east,south,moves} of shoes){
+        if(Math.hypot(x-eye.x,z-eye.z)>REACH+AHEAD)continue
+        for(let n=Math.floor(step*moves*EACH*(crust>0?crust:wet*2)+rand());n>0;n--){
+          const far=AHEAD*rand()*rand()+.6,px=x+east*far,pz=z+south*far,slow=()=>(rand()-.5)*.35,when=clock-step*rand()
+          if(crust>0){
+            // A piece as long as a finger, or a whole string of them, and its flour hangs behind.
+            for(let k=1+Math.floor(rand()*rand()*6);k>0;k--)
+              pool.add('crust',when,px+east*k*.05,y+.03,pz+south*k*.05,slow(),-.1*rand(),slow(),1.15,.02+.035*rand(),.02,.95)
+            pool.add('flour',when,px,y-.05,pz,slow(),0,slow(),1.6+rand(),.08,.55,.4)
+          }else pool.add('drop',when,px,y-.01,pz,0,0,0,1.05,.007+.004*rand(),.008,.7)
+        }
+      }
+      pool.update(clock,night)
+    },
+    clear(){pool.clear()},
+    dispose(){pool.dispose()}
+  }
+}

@@ -4,12 +4,13 @@ import {groundTint} from '../ground/colours.js'
 import {trodden} from '../ground/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
+import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {blow,wind} from '../../render/wind.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
@@ -71,7 +72,14 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept))
     // A gust lays the grass down where it runs over it. Every blade trembles in its own time.
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
-    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12)))
+    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
+    // The wake of a tram lays it down for a moment, and its tips whip.
+    const flat=float(0).toVar()
+    if(stirs()){
+      const gale=rush(p).toVar(),whip=sin(t.mul(own.mul(6).add(13)).add(own.mul(90))).mul(gale.z).mul(.2)
+      lean.addAssign(lays(gale).add(across.mul(whip)))
+      flat.assign(length(lays(gale)).mul(.5).min(.7))
+    }
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
     const base=groundTint(kind.y).toVar()
@@ -97,7 +105,7 @@ function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
     colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
     tip.assign(top)
     // A leaf rests on the grass, so it stands at the height of the mown tips and hardly rises.
-    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(.22))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
+    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(flat.add(.22)))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
     out.addAssign(vec2(across.y.negate(),across.x).mul(fallen).mul(up).mul(.055))
     return vec3(p.x.add(out.x),root.y.add(rise).sub(.012),p.y.add(out.y))
   })()
