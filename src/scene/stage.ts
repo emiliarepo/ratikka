@@ -50,6 +50,7 @@ import {trackbeds} from '../travel/trackbeds.js'
 import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {createWinter} from '../life/winter/index.js'
+import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
 import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
@@ -697,7 +698,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
     return new Neighbours(city,routes,paths,await loadStreets(traffic),walkers,metroTracks)
   })()
-  const ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed,routes})
+  const happenings=new Happenings(),ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed,routes,happenings,stands:()=>[...upright,...stopSolids(track.furniture).map(({x,y,z,r,dx,dz})=>({x,y,z,top:y+2.6,r:Math.max(r,Math.hypot(dx,dz))}))]})
   game.roads=life.traffic??undefined
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
@@ -754,8 +755,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
-  const arcs=createArcs({puffs:winter.puffs,bed,crackle:(metres,seconds)=>sound.crackle(metres,seconds)})
-  const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps)
+  const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
+  const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
@@ -1038,6 +1039,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     winter.reset()
     wake.clear()
     arcs.clear()
+    happenings.clear()
     spells.reset()
     damp.reset()
     passing.reset()
@@ -1139,6 +1141,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     winter.reset()
     wake.clear()
     arcs.clear()
+    happenings.clear()
     spells.reset()
     thunder.reset()
     passing.reset()
@@ -1439,6 +1442,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)
     // A train opens its own cabs, and the Metro does it for its own.
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
+    fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // A phone loads a cab, and makes the inside of a commuter train, when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,indoors))return

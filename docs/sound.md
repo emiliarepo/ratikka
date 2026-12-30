@@ -49,6 +49,50 @@ Each stock has its own steps, gears, fans, chime and state of repair in [`nature
 
 A car is so small that its echoes come back within 3 to 10 ms. If their lengths share a step, they agree on one pitch and the car sings it over everything. Ours once did at 1600 Hz. The lengths in [`cabin`](../src/audio/engine/room.ts) come from a search for the most even echo, and a test keeps any pitch of it within 8 dB of its neighbours.
 
+### The city around the ears
+
+| What one hears | Where it is made | Rule |
+| --- | --- | --- |
+| A sound behind a house comes from the corner of that house | `bend` in [survey.ts](../src/scene/ears/survey.ts) | The shortest way round within 70 m decides direction and loss. Only the direction moves, for a new distance would bend the pitch |
+| A bridge or gateway overhead | `cover` in [survey.ts](../src/scene/ears/survey.ts) | On foot, where [the search for roofs](../src/scene/ears/overhead.ts) finds stone |
+| The street from inside a car | [flank.ts](../src/audio/engine/flank.ts) | Walls throw the own wheels back at the windows, each on its side. The cab is 1 to 3 dB louder between houses than in the open, and nearly 5 dB in a tunnel |
+| Open doors | `through` in [the ears](../src/scene/ears/index.ts) | More comes from the side of the doors |
+| Tyres | [road.ts](../src/audio/engine/road.ts) | Wet for as long as the street is, setts from the ground, snow that packs, and studs in winter on two cars of three |
+| People who wait | `Crowd` in [people.ts](../src/audio/engine/people.ts) | From four who stand within 5 m of each other. No words, nobody in particular |
+| Whoever drives | [driver.ts](../src/audio/engine/driver.ts) | A sleeve at the lever and the bell, a seat that creaks at a joint harder than the last ones. Breath only while the tram stands, and clear only when the night is quiet: doors shut, no rain, and the fans slowed down after five seconds |
+| What rushes past the window | [rush.ts](../src/scene/ears/rush.ts) | Masts, signs, trees, shelters, piers and vehicles within 5.5 m of the car. A short push of air, deeper from something big and higher at speed, on the side where it stands. A bridge overhead gives one at each end |
+| Relays, contactors, the valve of the compressor | [tram.ts](../src/audio/engine/tram.ts) | Relays with doors and brakes. Contactors only in the old cars, one after the other as they start |
+| Sand and slipping wheels | [tram.ts](../src/audio/engine/tram.ts) | From the front wheels, for as long as the train says so |
+| A train far away | [long-distance](../src/vehicles/long-distance/index.ts) | Up to 900 m, where houses and the noise of the day leave something of it |
+
+A phone does not look for corners and looks up for roofs only in the rain. Everything else is the same.
+
+What has no place of its own reaches the echo of the street through one entry, `answer` in [the engine](../src/audio/engine/engine.ts): the rockets, the own wheels, thunder. Pass a block and how loud it is at one metre. The shape of the street does the rest.
+
+Sounds in the cab need a look at their peak as well as their level. A sound of a few hundredths of a second starts 55 ms late, or it is over before its place has faded in. A seat that creaked 25 dB too loudly passed a test of levels and was found by the one that compares the loudest second with the bell.
+
+### Seen and heard
+
+What somebody sees happen, they hear: at that place, in the same step, and as strong as it looks. Whoever draws it tells [the happenings](../src/scene/ears/happenings.ts), which the ears read in the same step. `at` may move on, and the sound goes with it. [things.ts](../src/audio/engine/things.ts) makes the sounds. Do not give the ears a timer of their own for something that is drawn, or a sound without a picture ticks like a fault.
+
+| What | Told by | Where one hears it | On a whole ride on line 12 |
+| --- | --- | --- | ---: |
+| A wheel in the middle of a puddle or of slush | [wake.ts](../src/life/winter/wake.ts) | Everywhere | 3 a minute under the own tram on a soaked street |
+| An arc on a frosty wire | [arcs.ts](../src/life/winter/arcs.ts) | Everywhere, and softly | 0 to 3, at most 5 on a frosty morning. The same tram gets 2.1 km of rest after each |
+| Keys on their band | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | up to 5 |
+| Coffee that goes over | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | 4 with a brisk driver, none with a gentle one |
+| A hand strap that swings far out | [straps.ts](../src/vehicles/straps.ts) | Saloon | 19 |
+| A bird that takes off | [the ears](../src/scene/ears/index.ts) | On foot | |
+| A crossing, slow on red and fast on green | the drawn lamp | On foot, within 17 m | |
+| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 13 m | |
+| The blade of a snow tractor | the vehicle | Everywhere | |
+| Leaves behind the wheels | [wake.ts](../src/life/winter/wake.ts) | Everywhere but under the own cab, which covers them | |
+| A suitcase, which clatters on setts | the passenger at the central station | On foot | |
+| A stick with every other step | the walker | On foot, near | |
+| The brake of a bicycle, more often in rain | the cyclist who slows down | On foot, within 26 m | |
+
+Wheels find some water all the time, so only the deepest part of a puddle is heard, and the same wheels not again for ten seconds. Count a new sound over a whole ride before it goes in.
+
 ### Traffic, weather and people
 
 Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [wet road](https://www.trl.co.uk/uploads/trl/documents/LR601.pdf) it gains most above 1 kHz. Some cars and buses are electric and hum below 25 km/h. Rain is a wash of thousands of small drops, and the few that stand out of it are soft and much alike. Light rain has smaller drops and not fewer. Drops that spring out of silence, or that only one ear hears, crackle like a loose wire. On the windscreen right before the driver there are so many small bright ticks that they hiss between 2 and 8 kHz, louder with more rain and more speed. In dry weather air hisses past the seams of the cab. A fifth of the energy in a rainy cab lies above 2 kHz, and a twentieth on a dry day. Wind whistles only in strong gusts. Houses all around take half of the wind. Snow dampens the street and its echo, and crunches louder than a step on stone, or a storm would cover it. A drop, a dent in the rail or a joint pushes for as long as a drop needs to flatten or a wheel to roll over it. Anything that begins within one sample ticks like a broken loudspeaker. That goes for the bubbles of the sea too: they swell in, and gurgle only under a wave that breaks. Chips on a rail crack only within 32 m of the ears. Steps have a heel, a sole and the grit of the floor, and slap on wet ground. On stone they stand 8 dB or more above the street between 1.5 and 9 kHz, also by day. Talk has the rhythm and vowels of speech and no words.
@@ -94,12 +138,13 @@ Every source has the level that it has in real life. `db(94)` stands for about 9
 | Artic at 6 m, standing with its fans on | 55 |
 | Cab, standing and at 45 km/h | 52 and 68 |
 | Heavy rain in the street | 61 |
+| Gull at 31 m | 64 |
 
 The engine bends what goes above 0.6 of full scale and lets nothing past 0.98. Inside a car the bell, the doors and the joints together reach 0.88, also when somebody rings as fast as the button allows. The bell hangs outside, so whoever sits inside hears it 6 dB softer. There is no horn.
 
 [`tests/street-sound.test.mts`](../tests/street-sound.test.mts) runs the engine in Node: every vehicle starts and stops without clipping, a passing car changes sides, and the ears meet the same joints as the springs. `python3 qa/turn.py browser .venv/bin/python -m qa.audio` plays the same through a real browser, for a computer and a phone, at 15 and 60 steps a second. `python -m qa.flaws FILE.wav` looks in any recording for what an ear would mind: clicks, crackle, a hiss that ducks after loud moments, tones that stand still for over a second and patterns that come again after 1 to 20 seconds. For the sound of a whole ride use [`qa.ride`](../qa/ride.py) with `--sound-only`.
 
-Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 54 kB, or 22 kB compressed. The search for roofs runs only on foot in the rain, for 0.2 ms of a frame until it is done, and starts again every 24 m.
+Measured on an Apple silicon Mac in December 2026: finding all sounds, the echo and the packet takes 0.1 ms of a step. The thread takes 1 to 7% of one core with the settings of a phone and up to 11% with those of a computer. No node is made while the game runs. The thread is one file of 54 kB, or 22 kB compressed. The search for roofs runs only on foot, and on a phone only in the rain, for 0.2 ms of a frame until it is done, and starts again every 24 m.
 
 A block lasts 2.67 ms. With the settings of a phone half of the blocks take under 0.04 ms in an empty street in the rain, 0.08 ms in a busy one and 0.13 ms in a saloon in the rain, with all 10 places in use. On a processor four times slower that is 6 to 19% of the time there is, and the slowest of a hundred blocks takes up to 58%. When the page is 100 ms late the thread goes on by itself: everything keeps moving as it last did for 120 ms, so there is no gap, click or repeat, and the pitch of whatever passes at 11 m/s is off by 27 cents at most for a moment.
 

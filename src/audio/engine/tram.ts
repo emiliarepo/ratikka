@@ -31,6 +31,8 @@ interface Nature {
   /** Strokes of the compressor a second. */
   pump:number
   chime:'soft'|'bell'|'none'
+  /** Up to how many contactors close one after the other while an old car starts. */
+  notches?:number
 }
 
 // Rubber inside the wheels of a new tram keeps them from ringing. `tone` is how much of the bell is left.
@@ -48,9 +50,9 @@ export const natures={
   x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:.8,fan:[205,760,.9],pump:27,
     drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:87,body:2300,buzz:0}},
   valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.6,fan:[236,900,1.25],air:true,pump:18.6,
-    drive:{turn:9,free:302,until:400,steps:[],level:82,body:880,buzz:1},chime:'bell'},
-  sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[960,1490,2260,3390],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none'},
-  sm2:{...train,roll:1.5,mesh:36,growl:1.6,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:76,body:300,buzz:1}},
+    drive:{turn:9,free:302,until:400,steps:[],level:82,body:880,buzz:1},chime:'bell',notches:8},
+  sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[960,1490,2260,3390],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none',notches:14},
+  sm2:{...train,notches:12,roll:1.5,mesh:36,growl:1.6,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:76,body:300,buzz:1}},
   sm4:{...train,drive:{turn:3.4,free:640,until:18,steps:[[33,30],[21,52],[11,90],[5,170]],level:86,body:1200,buzz:.15}},
   sm5:train,
   sm7:{...train,roll:1.1,rattle:.2,fan:[163,560,1.1],drive:{turn:3.2,free:2000,until:36,steps:[[45,55],[27,85]],level:83,body:2400,buzz:0}},
@@ -75,6 +77,11 @@ export interface Motion {
   bridge:[number,number,number]
   /** The ears are in this one, with its roof above them. */
   indoor:boolean
+  /** Sand falls before the front wheels, and the wheels slip, from 0 to 1. */
+  sand:number
+  slip:number
+  /** It waits in the cool of the night and needs little air. */
+  rests:boolean
 }
 
 /** The wheels of one or two bogies. */
@@ -162,6 +169,8 @@ class Truck{
 
 /** Slots in a motor that pass a pole in one electric turn. */
 const SLOTS=22
+/** Seconds at a red light at night until the fans slow down. */
+const LULL=5
 const PARTIALS=4
 /** A bogie in a bend. Its wheels are dragged sideways, and now and then one of them sticks and slips at the pitch of
  * one of its modes. The flange that rubs along the rail hisses far above that. Both come and go with every few metres
@@ -246,9 +255,12 @@ class Song{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false,sand:0,slip:0,rests:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
+  /** Relays have a chance of their own, so that the rest of a tram sounds as it did. */
+  private readonly clicks:Hits
+  private readonly luck=new Noise(5501)
   private readonly fan:Band
   private readonly breeze:Low
   private readonly brakes:Band
@@ -256,6 +268,9 @@ export class Tram{
   private readonly vent:Band
   private readonly arc:Band
   private readonly pump:Band
+  private readonly grain:Band
+  private readonly pipe:Band
+  private readonly skid:Band
   private readonly idle:Drift
   private readonly wander:Drift
   private readonly jitter:Drift
@@ -285,9 +300,15 @@ export class Tram{
   private creak=0
   private before=[0,0,0,0]
   private stopped=0
+  private notch=0
+  private pouring=0
+  private lull=0
+  private skids=0
+  private chatter=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.trucks=[0,1,2].map(()=>new Truck(rate,noise))
     this.hits=new Hits(rate,noise,20)
+    this.clicks=new Hits(rate,this.luck,12)
     this.fan=new Band(rate)
     this.breeze=new Low(rate,900)
     this.brakes=new Band(rate,620,1.6)
@@ -295,6 +316,9 @@ export class Tram{
     this.vent=new Band(rate,4300,.6)
     this.arc=new Band(rate,3600,.8)
     this.pump=new Band(rate,420,1.1)
+    this.grain=new Band(rate,5200,.6)
+    this.pipe=new Band(rate,1500,1.2)
+    this.skid=new Band(rate,480,1.3)
     this.idle=new Drift(noise,.4)
     this.wander=new Drift(noise,1.3)
     this.jitter=new Drift(noise,45)
@@ -304,7 +328,7 @@ export class Tram{
   }
   get nature():Nature{return natures[machines[this.motion.type]]}
   /** Another vehicle took over this place. */
-  reset(){this.type=-1;this.doors=NaN;this.torque=this.sliding=this.blow=this.rub=0;this.charge=.55+.45*this.noise.share();this.hits.clear()}
+  reset(){this.type=-1;this.doors=NaN;this.pouring=this.skids=this.torque=this.sliding=this.blow=this.rub=0;this.charge=.55+.45*this.noise.share();this.hits.clear();this.clicks.clear()}
   impact(part:number,force:number,delay:number){
     this.trucks[part]?.hit(force,delay)
     // Whatever is loose in the body answers.
@@ -323,6 +347,14 @@ export class Tram{
       [[712,1,2.8],[715.4,.55,2.3],[1093,.65,1.9],[1851,.45,1.1],[2834,.24,.6],[4176,.14,.3]])
       hits.add({hz,level:loud*level*noise.between(.92,1.05),seconds,attack:.0012})
   }
+  /** A relay in the cupboard behind the driver: the armature strikes, and bounces once. */
+  private relay(level=72,delay=0){
+    const {clicks:hits,luck}=this,f=luck.between(.9,1.12)
+    for(const [at,share] of [[0,1],[luck.between(.012,.02),.4]] as const){
+      hits.add({hz:2700*f,q:2.6,level:db(level)*share,seconds:.022,delay:delay+at,attack:.0008})
+      hits.add({hz:640*f,q:1.8,level:db(level-3)*share,seconds:.035,delay:delay+at,attack:.0012})
+    }
+  }
   private lead(){
     const {motion:m,nature,hits,noise}=this,v=Math.abs(m.speed)
     if(this.type!==m.type){
@@ -335,6 +367,7 @@ export class Tram{
     const delta=m.doors-this.doors,way=Math.abs(delta)<1e-5?0:Math.sign(delta)
     this.doors=m.doors
     if(way&&way!==this.sliding){
+      if(m.indoor)this.relay(70)
       this.charge-=.09
       this.swing(way)
     }
@@ -354,10 +387,17 @@ export class Tram{
       hits.add({hz:old?1350:2300,q:2.2,level:db(old?79:71),seconds:.035,attack:.0008})
       hits.add({hz:old?190:310,end:old?120:240,level:db(old?77:69),seconds:.07,delay:.002,attack:.001})
     }
+    // An old car climbs through its resistors, one contactor after the other.
+    if(nature.notches&&!m.far&&m.power>.12&&v<nature.notches*.75){
+      const at=Math.floor(v/.75)
+      if(at>this.notch)this.relay(m.indoor?93:95)
+      this.notch=at
+    }else this.notch=Math.floor(v/.75)
     // At rest the brake grips. It lets go before the first turn of the wheels.
     const held=v<.03
     if(held!==this.held){
       this.held=held
+      if(m.indoor)this.relay(68,.04)
       if(held){
         this.charge-=.14
         if(nature.air)this.blow=1
@@ -406,10 +446,11 @@ export class Tram{
     const [front,middle,rear,body]=parts
     for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
     this.motors(m.far?front:middle,front,rear,body,nature,m,v,dt)
-    // The fans on the roof never stop, and the air they move is most of what they say.
+    // The fans on the roof slow down after a while where nobody needs them. Otherwise they never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(m.indoor?72:77)*level*(1+.12*lazy),tone=loud*.022
+    this.lull+=(Number(m.rests&&this.stopped*dt>LULL)-this.lull)*ease(dt,this.lull<.99&&m.rests?2.2:.5)
+    const loud=db(m.indoor?72:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
@@ -417,7 +458,9 @@ export class Tram{
     this.blade%=6
     this.compressor(body,nature,m,v,dt,lazy)
     this.valves(body,middle,m,v,dt)
+    this.grit(parts,m,v,dt)
     this.hits.run(body)
+    this.clicks.run(body)
     this.jolt.fill(0)
     this.shake.run(this.jolt)
     this.panels.run(this.jolt,middle,db(92))
@@ -486,10 +529,19 @@ export class Tram{
       this.hum%=1
     }
   }
+  private toggle(){
+    this.pumping=this.pumping?0:1
+    const {hits,motion:{far}}=this
+    if(far)return
+    // The motor jerks as it starts. When the tank is full, the valve lets the last stroke out.
+    if(this.pumping)hits.add({hz:92,end:58,level:db(77),seconds:.14,attack:.006})
+    else hits.add({hz:4600,end:2700,q:.6,level:db(79),seconds:.5,delay:.06,attack:.008})
+    if(this.motion.indoor)this.relay(69)
+  }
   /** It fills the tank at stops, until there is enough for the next doors and brakes. */
   private compressor(out:Float32Array,nature:Nature,m:Motion,v:number,dt:number,lazy:number){
     this.charge=Math.max(0,this.charge-dt*.0035)
-    if(this.pumping?this.charge>1:this.charge<.56&&v<.05&&this.stopped*dt>1.1)this.pumping=this.pumping?0:1
+    if(this.pumping?this.charge>1:this.charge<.56&&v<.05&&this.stopped*dt>1.1)this.toggle()
     if(this.pumping)this.charge+=dt*.055
     this.speedup+=(this.pumping-this.speedup)*ease(dt,this.pumping?.35:.5)
     if(this.speedup<.01)return
@@ -499,6 +551,35 @@ export class Tram{
       out[i]+=loud*(.05*wave(p)+.1*wave(2*p)+.2*wave(4*p+.1)+.2*wave(7*p)+15*kick*this.pump.run(this.noise.next()))
     }
     this.stroke%=1
+  }
+  /** Air blows sand through a pipe under the front wheels, which grind it. Without enough grip the wheels judder over the rail. */
+  private grit(parts:readonly Float32Array[],m:Motion,v:number,dt:number){
+    const {noise,rate}=this,[front,middle,rear,body]=parts,was=this.pouring,skid=this.skids
+    this.pouring+=(m.sand-was)*ease(dt,m.sand>was?.05:.16)
+    if(this.pouring>.002){
+      const loud=db(m.indoor?101:92),pipe=db(m.indoor?80:70),chance=5200/rate,slope=(this.pouring-was)/BLOCK
+      let e=was
+      for(let i=0;i<BLOCK;i++){
+        e+=slope
+        const x=noise.next()
+        front[i]+=loud*e*this.grain.run(.4*x+(noise.chance(chance)?3*noise.next():0))
+        body[i]+=pipe*e*this.pipe.run(x)
+      }
+    }else this.pouring=0
+    this.skids+=(m.slip*ramp(v,.2,1.5)-skid)*ease(dt,.07)
+    if(this.skids>.002){
+      const loud=db(103),slope=(this.skids-skid)/BLOCK,step=(24+1.6*v)/rate
+      this.skid.to(430+34*v,1.3)
+      let e=skid
+      for(let i=0;i<BLOCK;i++){
+        // It grips and lets go some thirty times a second.
+        const p=this.chatter+=step,x=loud*(e+=slope)*(.35+.65*Math.max(0,wave(p+.06*wave(p/7)))**2)*this.skid.run(noise.next())
+        front[i]+=x
+        middle[i]+=.6*x
+        rear[i]+=x
+      }
+      this.chatter%=7
+    }else this.skids=0
   }
   /** Air that is let go, blocks on the discs, leaves on their rails and the shoe on the wire. */
   private valves(body:Float32Array,middle:Float32Array,m:Motion,v:number,dt:number){

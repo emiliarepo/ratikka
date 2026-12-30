@@ -21,7 +21,7 @@ const dark = 0x101923,
   metal = 0xb9c7ce;
 /** The leaves of the doors and the panels of the walls, as a rider sees them. */
 const TEAL = 0x0f424c,
-  PALE = 0xc5cfd1;
+  PALE = follows() ? 0xc9cac5 : 0xc5cfd1;
 const sides = [-1, 1];
 
 export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
@@ -217,16 +217,16 @@ export function* bodySteps(
       band(start, stop, 0.554, 1.129, 1.207, 1.207);
       out.livery(false);
       b.surface(lining);
-      b.box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
+      b.box(PALE, s * 1.15, 0.841, z, 0.1, 0.575, l);
       b.box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
       b.box(frame, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) {
         b.surface(5);
         if (fine) {
-          b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
-          for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
-        } else b.box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+          b.grid(PALE, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
+          for (const t of sides) b.grid(PALE, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
+        } else b.box(PALE, s * 1.095, 0.74, z, 0.044, 0.791, l);
         b.surface(lining);
       }
       const n = Math.max(1, Math.round(l / 1.53));
@@ -234,7 +234,7 @@ export function* bodySteps(
         const p = start + 0.027 + ((l - 0.054) * j) / n;
         b.box(frame, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
         // The doorway is lined with the light panels of the saloon, up to the seal of the doors.
-        if (street && (j === 0 && start > a || j === n && stop < h)) b.box(0xc5cfd1, s * 1.128, 1.766, p + (j ? 0.0255 : -0.0255), 0.096, 1.22, 0.007);
+        if (street && (j === 0 && start > a || j === n && stop < h)) b.box(PALE, s * 1.128, 1.766, p + (j ? 0.0255 : -0.0255), 0.096, 1.22, 0.007);
         if (j < n) {
           const pitch = (l - 0.054) / n;
           gasket(out.strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022, low);
@@ -349,8 +349,7 @@ export function* bodySteps(
         section.seats.push({ section: i, x: x * s * flip, z: p * flip, facing: facing * flip });
       }
     }
-    // The ends of a real one have hoops and poles, and no rail.
-    if (!(street && follows() && end)) yield* hangStraps(root, finishes, openings, 40 * i);
+    yield* hangStraps(root, finishes, openings, 40 * i);
     saloon(b, a, h, rows, openings, classic, end);
   }
   yield* b.finishing();
