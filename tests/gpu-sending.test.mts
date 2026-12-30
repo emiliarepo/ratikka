@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {drawnPicture,shrink} from '../web/render/drawn.js'
 import {Sending,type Books} from '../web/render/gpu/sending.js'
 
 const MB=2**20
@@ -112,4 +113,39 @@ test('what is drawn once is asked four times a second to take in what had to wai
     sending.step(t)
   }
   assert.equal(asked,4)
+})
+
+test('painted pictures take turns, each for a second, however near they are',()=>{
+  const names={matchMedia:()=>({matches:true}),document:{createElement:()=>({width:300,height:150,getContext:()=>({drawImage(){}})})}}
+  for(const [name,value] of Object.entries(names))Object.defineProperty(globalThis,name,{configurable:true,value})
+  try{
+    const {sending,books,step}=setup(),sheet=()=>drawnPicture(1024,512,()=>{}),send=(map:T.Texture)=>books._textures.updateTexture(map)
+    step()
+    // One of 2 MB takes the room of three such: its canvas and two copies.
+    for(let i=0;i<2;i++){
+      const map=sheet()
+      assert.equal(sending.paint(map),false)
+      send(map)
+    }
+    const third=sheet()
+    assert.equal(sending.paint(third),true)
+    shrink(third,2)
+    assert.equal(sending.paint(third),false,'a small copy of it has room')
+    assert.equal(sending.paint(third,0),true,'but not when it is about to be sent in full')
+    assert.equal(sending.paint(drawnPicture(64,64,()=>{})),false,'a lamp or a sign is not worth a wait')
+    step(900)
+    assert.equal(sending.paint(third,0),true)
+    step(100)
+    assert.equal(sending.paint(third,0),false)
+    const large=drawnPicture(2048,2048,()=>{})
+    assert.equal(sending.paint(large),false,'one that is larger than all the room goes on its own')
+    send(large)
+    step(500)
+    assert.equal(sending.paint(third,0),true)
+    // It is painted again when it has changed. Then it takes the same room.
+    step(500)
+    large.needsUpdate=true
+    send(large)
+    assert.equal(sending.paint(third,0),true)
+  }finally{for(const name of Object.keys(names))Reflect.deleteProperty(globalThis,name)}
 })

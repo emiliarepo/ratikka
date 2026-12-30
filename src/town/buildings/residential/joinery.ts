@@ -84,8 +84,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
   const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,row.rgb)))) as unknown as V3
-  // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane.
-  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(.3)) as unknown as F
+  // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
+  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
+    beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.62).div(dot(under,under).mul(1.3).add(1))).add(.3)) as unknown as F
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
   const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
   const open=varying(baked.xy) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
@@ -136,7 +137,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     else If(flags.x.greaterThan(.5),()=>{
       const {dice,night,on}=tenant(),{colour,power}=homeLight(dice)
       // Cloth and leaves stand against the lamp of the room, so only a little of it comes through or round them.
-      out.assign(select(flags.w.greaterThan(.5),own.mul(night.mul(2.1).add(.12)),own.mul(colour).mul(power).mul(night).mul(on).mul(.5)))
+      out.assign(select(flags.w.greaterThan(.5),own.mul(night.mul(2.1).add(.12)),own.mul(colour).mul(power).mul(night).mul(on).mul(.85)))
       out.mulAssign(select(flags.w.greaterThan(.5),mix(.25,1,on),1))
     })
     // The lamp over a door burns all night.

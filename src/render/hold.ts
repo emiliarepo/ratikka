@@ -167,7 +167,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   function upload(o:Drawn,material:T.Material,end:number,hurry=true){
     display.sheets?.meet(o,camera)
     for(const map of missing(display,material)){
-      if(painting?.map!==map)painting={map,steps:paintAhead(map)}
+      if(painting?.map!==map){
+        // A tram never waits.
+        if(on&&!phone?.first?.(o)&&!phone?.unit?.(o)&&display.sending?.paint(map))return false
+        painting={map,steps:paintAhead(map)}
+      }
       while(!painting.steps.next().done)if(now()>end)return false
       if(now()>end||on&&!hurry&&display.sending?.picture(map))return false
       painting=undefined
