@@ -101,8 +101,9 @@ export class Driver{
     const u=this.phase,draws=u<.38,s=draws?Math.sin(Math.PI*u/.38)**1.5:u<.46?0:Math.sin(Math.PI*((u-.46)/.54)**.55)**1.4
     const loud=db(BREATH+9*this.deep)*still*Math.max(0,s)
     if(loud<1e-6)return
+    // One's own breath reaches the ear through the head, which keeps the hiss.
     this.throat.to(draws?1050:560,1.3)
-    this.nose.to(draws?2700:1700,1)
+    this.nose.to(draws?1350:950,1.2)
     for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]+=loud*((draws?.4:1.1)*this.throat.run(x)+this.nose.run(x))}
   }
 }
