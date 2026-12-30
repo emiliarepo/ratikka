@@ -166,16 +166,16 @@ test('Sm5 steps, offset aisle and door access stay aligned through all four sect
   for(const {z,side} of sm5.doors){
     assert.equal(floorAt(z),.6)
     const p=sm5.aisle(z),v={x:0,z:0}
-    for(let i=0;i<60;i++)sm5.stride(p,v,{right:side},1/60)
+    for(let i=0;i<90;i++)sm5.stride(p,v,{right:side},1/60)
     assert.equal(p.x,1.27*side)
-    for(let i=0;i<120;i++)sm5.stride(p,v,{forward:1},1/60)
+    for(let i=0;i<180;i++)sm5.stride(p,v,{forward:1},1/60)
     assert(p.z<z-.5)
     assert(Math.abs(p.x-lane)<.11)
   }
   for(const z of [-32,-17.55,0,17.55,32])assert(Math.abs(floorAt(z)-1.12)<.001)
   for(const hz of [15,60]){
     const p=sm5.aisle(33),v={x:0,z:0}
-    for(let i=0;i<32*hz;i++){
+    for(let i=0;i<49*hz;i++){
       sm5.stride(p,v,{forward:1},1/hz)
       assert.equal(p.x,lane)
       assert(sm5.seats.every(s=>Math.abs(p.x-s.x)>.48))

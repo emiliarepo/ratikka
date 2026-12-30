@@ -1,5 +1,9 @@
 export interface WalkPoint {x:number; y:number; z:number; blocked:boolean}
 export const replacedIds=['b740069','b743320']
+/** The brick house beside Kaisa House, and how high the wall is free for shops. */
+export const oldHouse={id:'b743320',top:10.3,ring:[[78.28,-159.04],[80.03,-156.92],[82.14,-156.93],[82.38,-151.69],
+  [80.18,-151.59],[81.56,-121.46],[69.39,-120.81],[69.31,-134.3],[67.31,-134.32],
+  [51.73,-121.88],[51.79,-119.87],[37.9,-119.13],[34.26,-124.94],[55.54,-140.16],[66.36,-148.77]]} satisfies {id:string;top:number;ring:[number,number][]}
 export const D=6.34, rise=3.92/24, top=D+24*rise
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(x,b))
 export const point=(u:number,h:number,v:number):[number,number,number]=>[87.16+u+.05*v,h,-160.26+v-.05*u]

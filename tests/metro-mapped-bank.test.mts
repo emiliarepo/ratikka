@@ -15,7 +15,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60])test(`str
       const p={x,y,z,bearing:heading+(dir>0?0:Math.PI),pitch:.31}
       const yaw=p.bearing,walker=new StationWalkSurface(geometry.contact,{x:0,z:0})
       let previous=centralBankLocal([p.x,p.y,p.z]),finished=false
-      for(let i=0;i<42*hz;i++){
+      for(let i=0;i<60*hz;i++){
         if(!(i%3))geometry.update(i/hz)
         // Briefly stop and back away after getting onto the flight.
         const time=i/hz
@@ -86,7 +86,7 @@ test('nobody walks through the rails beside the ticket readers',()=>{
     ]){
       const [x,y,z]=centralBankWorld([from[0],rise,from[1]]),[tx,,tz]=centralBankWorld([to[0],rise,to[1]])
       const p={x,y,z,bearing:Math.atan2(tx-x,z-tz),pitch:0},walker=new StationWalkSurface(mapped.contact,{x:0,z:0})
-      for(let i=0;i<3*hz;i++){
+      for(let i=0;i<4.5*hz;i++){
         walker.step(p,{forward:1},1/hz)
         assert.ok(Math.abs(p.y-y)<.1,'climbed the lower tube')
       }
@@ -95,7 +95,7 @@ test('nobody walks through the rails beside the ticket readers',()=>{
       // The gap to the next rail stays open.
       const [gx,gy,gz]=centralBankWorld([end+3,rise,rail+.9])
       const q={x:gx,y:gy,z:gz,bearing:heading+Math.PI,pitch:0}
-      for(let i=0;i<2*hz;i++)walker.step(q,{forward:1},1/hz)
+      for(let i=0;i<3*hz;i++)walker.step(q,{forward:1},1/hz)
       assert.ok(centralBankLocal([q.x,q.y,q.z])[0]<end+.1,'the gap is closed')
     }
   }finally{mapped.dispose()}

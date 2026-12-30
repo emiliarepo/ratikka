@@ -1,0 +1,99 @@
+import type {IUniform,Texture} from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,cos,cross,dot,float,floor,fwidth,length,max,min,mix,normalLocal,normalWorldGeometry,normalize,positionGeometry,property,select,sign,sin,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {SheenMaterial} from '../../render/gpu/lit.js'
+import {steady} from '../../render/gpu/nodes.js'
+import {addLamplight} from '../../render/lamplight.js'
+import {SNOW} from '../../render/materials.js'
+import {streetFill} from '../../render/street-sky.js'
+import {snowFill} from '../../render/street-snow.js'
+import type {SkyUniforms} from '../../render/weather.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+/** The sky over the snow, and the noise of the city. */
+export type Winter=SkyUniforms&{grains:IUniform<Texture>}
+/** Where a bank ends on the side of the plough and behind it, in parts of its width. */
+export const FOOT=-1,BACK=1.9
+// Snow that was pushed aside slumps on both sides, further behind than towards the blade.
+const FRONT=1.15,REAR=1.7
+const hump=(x:number)=>1-(1-Math.min(1,Math.max(0,x)))**2
+/** Corners across the heap: the place and how much of the full height the snow has there. */
+export const heaped:readonly (readonly [number,number])[]=[FOOT,-.82,-.64,-.46,-.26,-.04,.2,.46,.74,1.05,1.4,BACK].map(z=>[z,hump((z-FOOT)/FRONT)*hump((BACK-z)/REAR)])
+/** Metres across the lumps: the corners carry the first, the light shows the others. */
+const LUMPS=[.42,.17,.062] as const
+
+/** Broken crust for graphics with corners to spare: lumps of all sizes, white on top and gritty along the road. Between the two distances of
+ * `reach` it settles into `roof`, the three corners that are left of it from afar. */
+export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:readonly (readonly [number,number])[]){
+  const one=float(1),grains=texture(u.grains.value),at=varyingProperty('vec3','snowAt'),rise=varyingProperty('float','snowRise')
+  const read=(uv:V2)=>grains.sample(uv) as unknown as Node<'vec4'>
+  /** Lumps side by side, each broken along a face of its own. XY is the slope, and Z the height: 0 in the hollows and at most 1 on top. */
+  const lumps=(p:V2,size:number)=>{
+    const q=p.div(size).toVar(),corner=floor(q.sub(.5)).toVar(),top=vec3(0).toVar()
+    for(const x of [0,1])for(const y of [0,1]){
+      const cell=corner.add(vec2(x,y)),own=(grains.sample(cell.add(.5).div(256)).level(float(0)) as unknown as Node<'vec4'>).toVar()
+      const off=q.sub(cell).sub(own.xy.mul(.6).add(.2)).toVar(),r=own.z.mul(.42).add(.28).toVar(),face=own.yw.sub(.5)
+      const round=r.sub(dot(off,off).div(r)).toVar(),flat=dot(off,face).add(r.mul(.35)).toVar(),high=min(round,flat)
+      If(high.greaterThan(top.z),()=>{top.assign(vec3(select(round.lessThan(flat),off.mul(-2).div(r),face),high))})
+    }
+    return top.div(vec3(.7*size,.7*size,.7)).toVar()
+  }
+  const crown=varyingProperty('float','snowCrown'),clean=property('float','snowClean'),shade=property('float','snowShade'),facing=property('vec3','snowFacing')
+  const positionNode=Fn(()=>{
+    const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
+    const along=positionGeometry.x,across=positionGeometry.z
+    const away=smoothstep(reach.x,reach.y,length(mix(from,to,along).xz.sub(cameraPosition.xz))).toVar()
+    const rounded=(x:F)=>one.sub(one.sub(x.clamp(0,1)).pow2())
+    // Everything comes from the place, so neighbouring steps meet without a seam. W is the height of the lump.
+    const spot=(t:F,z:F)=>{
+      const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),t),crest=mix(from,to,t).toVar()
+      // At a free end the plough leaves a rounded cap. Its slope is
+      // horizontal at the join and steeper where it runs into the ground.
+      const cap=select(from.w.equal(0).or(to.w.equal(0)),from.w.add(to.w).mul(t).mul(one.sub(t)),0)
+      const heap=mix(rounded(z.sub(FOOT).div(FRONT)).mul(rounded(float(BACK).sub(z).div(REAR))),min(z.sub(left).div(top-left),float(right).sub(z).div(right-top)).max(0).mul(peak),away).toVar()
+      const p=vec4(crest.xyz.add(vec3(side.x,0,side.y).mul(z).mul(mix(form.z,form.w,t))),0).toVar()
+      p.w.assign(mix(lumps(p.xz,LUMPS[0]).z,.6,away))
+      const lump=p.w.sub(mix(.5,.3,heap)).mul(.3).mul(min(1,crest.w.mul(5))).mul(one.sub(away))
+      p.y.addAssign(crest.w.add(cap).add(.12).mul(heap).sub(.12).sub(one.sub(heap).pow2().mul(.1)).add(lump))
+      return p
+    }
+    const here=spot(along,across).toVar()
+    const up=normalize(cross(spot(along,across.add(.15)).sub(here).xyz,spot(along.add(.08),across).sub(here).xyz)).toVar()
+    normalLocal.assign(up.mul(sign(up.y)))
+    at.assign(here.xyz)
+    crown.assign(here.w)
+    // Grit is thrown at the foot, on the side of the road only.
+    rise.assign(here.y.sub(mix(from.y,to.y,along)).add(smoothstep(-.65,.35,across).mul(.3)))
+    return here.xyz
+  })()
+  const colorNode=Fn(()=>{
+    const smooth=normalize(normalWorldGeometry).toVar()
+    const p=at.xz,pixel=length(fwidth(p)).toVar()
+    const coarse=read(p.mul(.072)).toVar(),fine=read(p.mul(.3)).toVar(),old=read(p.mul(.0116)).z
+    // Lumps thinner than two pixels give way to their mean.
+    const clods=(place:V2,size:number)=>mix(vec3(0,0,.4),lumps(place,size),one.sub(smoothstep(.2,.55,pixel.div(size)))).toVar()
+    // Snow breaks along a ragged line, never along a circle.
+    const torn=(large:V2,small:V2)=>p.add(large.sub(.5).mul(.08)).add(small.sub(.5).mul(.03))
+    const lump=clods(torn(coarse.yw,fine.zw).add(3),LUMPS[1]),crumb=clods(torn(coarse.wx,fine.wz),LUMPS[2])
+    const slope=lump.xy.mul(.08).add(crumb.xy.mul(.026)).add(fine.xz.sub(.5).mul(.25))
+    facing.assign(normalize(smooth.sub(vec3(slope.x,0,slope.y))))
+    // A white heap under a white sky shows its form only by its own shade: little light reaches the hollows, and one side faces the sun.
+    const hollow=smoothstep(-.05,.42,crown.mul(.4).add(lump.z.mul(.35)).add(crumb.z.mul(.25)))
+    shade.assign(hollow.mul(.42).add(.6).mul(facing.y.mul(.45).add(.6)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.45).add(1)).mul(fine.y.mul(.1).add(.95)))
+    const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.75)
+    const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.6)
+    const dirt=max(low,specks).toVar()
+    clean.assign(one.sub(dirt))
+    return mix(vec3(...SNOW),vec3(.2,.175,.15).mul(coarse.x.mul(.7).add(.62)),dirt)
+  })()
+  const material=new SheenMaterial(light=>{
+    // As on the street beside it: the share of the sky, the lamps, and the shade of the form over both.
+    light.indirectDiffuse.mulAssign(streetFill(u,at))
+    snowFill(light,clean,u)
+    addLamplight(light,at,vec3(0,1,0))
+    light.indirectDiffuse.mulAssign(shade)
+    light.directDiffuse.mulAssign(shade)
+  })
+  return steady(Object.assign(material,{roughness:.9,metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
+}

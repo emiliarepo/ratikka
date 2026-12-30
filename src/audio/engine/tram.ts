@@ -314,8 +314,9 @@ export class Tram{
     }
   }
   bell(){
-    const {hits,noise}=this,old=this.motion.type===machines.indexOf('sparakoff')
-    const loud=db(old?94:93)
+    const {hits,noise,motion:{type,indoor}}=this,old=type===machines.indexOf('sparakoff')
+    // It hangs outside, under the floor of the cab.
+    const loud=db((old?94:93)-(indoor?6:0))
     hits.add({hz:2600,level:loud*.9,seconds:.05,q:.9,attack:.0008})
     for(const [hz,level,seconds] of old?[[538,1,2.6],[541.5,.55,2.2],[876,.62,1.7],[1415,.46,1.2],[2254,.27,.6],[3190,.12,.3]]:
       [[712,1,2.8],[715.4,.55,2.3],[1093,.65,1.9],[1851,.45,1.1],[2834,.24,.6],[4176,.14,.3]])
