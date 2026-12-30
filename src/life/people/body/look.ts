@@ -223,7 +223,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
       look.girth+=.125*heavy**3
       look.belly+=.21*heavy**3
-      look.shoulders=.031*wide+.018*heavy**2-.009
+      look.shoulders=.036*wide+.021*heavy**2-.010
       look.legs=1+.088*length+.046*spread
       // Account for the new hip height before scaling the whole rig.
       const stature=1.76+.88*(look.legs-1)
