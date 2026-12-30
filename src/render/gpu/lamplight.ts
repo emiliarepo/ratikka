@@ -139,6 +139,8 @@ export function mirrors(dx:number,dz:number,ahead?:number){
 export class Lamplight {
   readonly lit=flag()
   readonly wet=number()
+  /** The same, but 0 under snow. */
+  readonly film=number()
   /** The car around the eye: its middle, and its direction and half length. Its roof keeps the lamps out. */
   readonly car=four()
   readonly way=four()
@@ -316,6 +318,8 @@ export class Lamplight {
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
                 shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.93,.998,aside).mul(level).mul(BEAM)))
+                // Much of the light that grazes a wet street stays on the water and runs on.
+                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const oldShine=shine.toVar()
