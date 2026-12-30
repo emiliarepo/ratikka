@@ -2,6 +2,7 @@ import './core/arrived.js'
 import {part,recovering} from './core/part.js'
 import {liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
+import {opening} from './core/browser.js'
 import type {MetroStart} from './travel/metro/journey.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
 import {answerLongPress} from './ui/long-press.js'
@@ -349,9 +350,8 @@ async function boot(shell?:BootShell){
 }
 
 export const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
-const navigation=performance.getEntriesByType('navigation')[0]
-const type=typeof PerformanceNavigationTiming!=='undefined'&&navigation instanceof PerformanceNavigationTiming?navigation.type:'navigate'
-trace.step('page opened · '+(type==='back_forward'?'back':type))
+const {type,hop}=opening()
+trace.step('page opened · '+(type==='back_forward'?'back':type)+(hop===undefined?'':`, new process after ${hop} ms`))
 document.addEventListener('visibilitychange',()=>trace.end(document.hidden?'background':'open'))
 window.addEventListener('pagehide',()=>trace.end('closed'))
 window.addEventListener('pageshow',()=>trace.end(document.hidden?'background':'open'))
