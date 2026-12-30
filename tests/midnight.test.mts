@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
+import {BREATH,EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
 import {pillars} from '../web/scene/midnight/show.js'
@@ -206,4 +206,14 @@ test('people come out where they live, and all of a corner look at the same burs
   at(10.5)
   assert.equal(party.brightest(20,-290),first)
   assert.equal(at(1900)?.crowd(0,-300),0)
+})
+
+test('the first minute ends with crowns over the water, and then the sky goes quiet for a moment',()=>{
+  const bay:Ground={water:(x,z)=>Math.hypot(x,z)<500,homes:(x,z)=>Math.hypot(x,z)<500?0:1}
+  const all=new Plan(bay).launched(20,90,0,900,2500),[from,quiet,until,over]=BREATH,rate=(a:number,b:number)=>all.filter(r=>r.burst>a&&r.burst<=b).length/(b-a)
+  const crown=all.filter(r=>r.calibre>300&&r.burst>from-3)
+  assert.ok(crown.length>=3&&crown.every(r=>r.burst<quiet+.5),crown.map(r=>r.burst).join())
+  assert.ok(crown.some(r=>r.kind==='willow'))
+  assert.ok(rate(quiet,until)<.1*rate(50,from),rate(quiet,until)+' a second after '+rate(50,from))
+  assert.ok(rate(over,over+8)>.3*rate(50,from),'it goes on')
 })

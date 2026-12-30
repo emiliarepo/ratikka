@@ -55,6 +55,8 @@ RIDES = {
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
     # Through midnight on a winter night with rockets: from the cab on the bridge to the city, a seat, and a pavement.
     'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
+    # The end of the first minute, with its last great shells and the quiet after them.
+    'midnight-crown': drive('12-1', 3300, 46/3600, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
     'midnight-street': walk([93.6, -220.2], [182, -328.4], EVE, 'clear', 'winter', 20, midnight=True, up=.27),
     # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.

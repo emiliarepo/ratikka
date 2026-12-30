@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,cameraFar,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
-import {SALTS,busy,type Kind,type Plan,type Rocket} from './plan.js'
+import {SALTS,fullness,type Kind,type Plan,type Rocket} from './plan.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -154,8 +154,10 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         before.assign(fell(s.mul(.05).add(.004)))
         bright.assign(select(old.greaterThan(0).and(old.lessThan(life)),float(1).sub(old.div(life)).mul(select(shell,.5,.7)),0))
         thick.assign(.12)
-        colour.assign(mix(vec3(1,.62,.26),vec3(1,.3,.07),old.div(life)))
-        If(is('comet'),()=>{colour.assign(mix(one.rgb,colour,old.div(life)));bright.mulAssign(1.7)})
+        // The head of a rocket flies on for longer than a spark lives.
+        const cooled=clamp(old.div(life),0,1).toVar()
+        colour.assign(mix(vec3(1,.62,.26),vec3(1,.3,.07),cooled))
+        If(is('comet'),()=>{colour.assign(mix(one.rgb,colour,cooled));bright.mulAssign(1.7)})
         If(star.equal(int(0)),()=>{
           here.assign(path(flown.sub(s.mul(.03))))
           before.assign(path(flown.sub(s.mul(.03)).sub(.004)))
@@ -241,7 +243,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
     update(plan:Plan,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number}){
       const before=u.t.value
       u.t.value=t
-      u.busy.value=busy(t)
+      u.busy.value=fullness(t)
       u.wind.value.set(wind.x,wind.z)
       if(plan!==by||t<before||t-before>20){
         by=plan

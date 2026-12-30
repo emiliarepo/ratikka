@@ -5,7 +5,7 @@ import {random} from '../../core/random.js'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
 import {edge} from './fire.js'
-import {SALTS,busy,type Ground,type Rocket} from './plan.js'
+import {SALTS,fullness,type Ground,type Rocket} from './plan.js'
 import type {Firelight} from './swell.js'
 
 type V3=Node<'vec3'>
@@ -116,7 +116,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
   const seen=new Set<number>(),every=HANGS/veils
   /** One more veil over a quarter where people live, or over the water beside it. The more of them, the more smoke. */
   function veil(n:number,eye:{x:number;z:number}){
-    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=bornAt(n,every),full=busy(since)
+    const roll=random(Math.imul(n+1,0x9e3779b1)),slot=puffs+(n%veils+veils)%veils,since=bornAt(n,every),full=fullness(since)
     let x=0,z=0,homes=0
     for(let k=0;k<8;k++){
       const way=roll()*Math.PI*2,far=700+(TOWN-700)*roll()**.8
@@ -136,7 +136,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
       // It is there already for whoever comes later.
       for(;bornAt(born,every)<=t;born++)veil(born,eye)
       filled=t
-      u.busy.value=Math.min(1,busy(t)*1.4)
+      u.busy.value=Math.min(1,fullness(t)*1.4)
       u.t.value=t
       u.wind.value.set(wind.x,wind.z)
       u.air.r.value=air.r;u.air.g.value=air.g;u.air.b.value=air.b
