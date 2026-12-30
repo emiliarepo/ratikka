@@ -6,7 +6,7 @@ import {complete,type Finished} from '../../core/works.js';
 import {keepDry} from '../../render/dry.js';
 import {cabIn} from '../saloon/cab-glass.js';
 import {driverSeat} from '../desk/console.js';
-import { buildDesk, type DeskState } from './desk.js';
+import { buildDeskSteps, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
 import { buildCar, buildGangway } from './model.js';
 
@@ -102,7 +102,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const first = body === cars[3].body, turned = first || shell !== body;
     cabIn(shell, {eye: {x: cab.cabX, y: cab.cabY, z: turned ? cab.cabZ : -cab.cabZ}, desk: 2.02, top: stock === 'M200' ? 2.84 : 3.2, crew: 7}, first);
   }
-  const cabs = near ? buildDesk(cars[3].body, cars[0].body, stock) : undefined;
+  const cabs = near ? yield* buildDeskSteps(cars[3].body, cars[0].body, stock) : undefined;
   /** What the driver sees. `darkness` is how dark it is around the screens. */
   function desk(state: DeskState, darkness = 0) {
     cabs?.update(state, line, fi, darkness);

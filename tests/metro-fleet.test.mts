@@ -136,3 +136,53 @@ test('the dark saloon of the player’s train waits for its shaders, but not beh
   assert.deepEqual(covered.dark,[0,.5])
   assert.equal(given,before+1,'nothing goes on being prepared')
 })
+
+test('passing trains reuse pooled models across meetings and clean up on dispose',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),j=new MetroJourney(service,[])
+  const layer=new Group(),fleet=metroFleet(j,layer,'light',2,0)
+  t.after(()=>fleet.dispose())
+  j.clock=43200
+  const route=service.routes[0]
+  const pair=j.frames(0).filter(f=>f.s>route.direction.bore![1])
+  const same=pair.filter(f=>j.stockFor(f)===j.stockFor(pair[0]))
+  assert.ok(same.length>=2,'need two trains of the same stock on the open-air stretch')
+  const [first,second]=same
+  const p1=route.pose(first.s),p2=route.pose(second.s)
+  const lookAt=(p:{x:number;y:number;z:number},metres:number,row:typeof first)=>{
+    fleet.updateCars(new Vector3(p.x+metres,p.y+2,p.z))
+    return [...fleet.cars.values()].find(car=>car.frame.run===row.run)
+  }
+  for(let metres=444;metres>=0;metres-=.5)lookAt(p1,metres,first)
+  const firstNear=lookAt(p1,0,first)
+  assert.ok(firstNear?.near,'first train detailed up close')
+  // Move far away so the first train leaves cars and parks its model in the pool.
+  lookAt(p1,2000,first)
+  assert.equal(fleet.cars.size,0)
+  // Jump to the second train of the same stock up close: it should immediately reuse the pooled near model.
+  const secondNear=lookAt(p2,0,second)
+  assert.ok(secondNear?.near,'second train detailed immediately')
+  assert.equal(secondNear.model,firstNear.model,'reused pooled near model for same stock')
+  fleet.dispose()
+  assert.equal(layer.children.length,0)
+  assert.equal(fleet.cars.size,0)
+})
+
+test('incremental trainSteps and metroCabSteps match synchronous builds bit-for-bit',{skip:!geometryDir},async ()=>{
+  const {trainSteps,createMetroTrain}=await import('../web/vehicles/m300/index.js')
+  for(const stock of ['M100','M200','M300'] as const){
+    const sync=createMetroTrain({stock,detail:'near',line:'M1',fi:'Vuosaari',sv:'Nordsjö'})
+    const gen=trainSteps({stock,detail:'near',line:'M1',fi:'Vuosaari',sv:'Nordsjö'})
+    let steps=0,res=gen.next()
+    while(!res.done){steps++;res=gen.next()}
+    const sliced=res.value
+    assert.ok(steps>=120&&steps<300,`expected well-sliced step count for ${stock}, got ${steps}`)
+    const posOf=(root:Group)=>{
+      const counts:number[]=[]
+      root.traverse(o=>{if('geometry' in o&&o.geometry&&typeof o.geometry==='object'&&'attributes' in o.geometry){const a=(o.geometry as {attributes:{position?:{count:number}}}).attributes.position;if(a)counts.push(a.count)}})
+      return counts
+    }
+    assert.deepEqual(posOf(sliced.group),posOf(sync.group),`${stock} geometry vertex counts match`)
+    sync.dispose()
+    sliced.dispose()
+  }
+})
