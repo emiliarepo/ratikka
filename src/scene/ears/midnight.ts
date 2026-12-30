@@ -22,7 +22,7 @@ export interface MidnightMoment {
   rang?:number
 }
 /** Metres a second at which a bang comes, metres within which a shell and a rocket from a shop are bangs of their own, and metres within which a rise is heard. */
-export const SOUND=330,REACH=4200,SHOP=3000,NEAR=320
+export const SOUND=330,REACH=4200,SHOP=2200,NEAR=320
 /** How long a rocket flies at most. */
 const FLIGHT=9
 /** Seconds after which the thunder of the farther city arrives. */
@@ -68,11 +68,10 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
   }
   function fetch({plan,t,eye,dt}:MidnightMoment){
     // A quarter of a second at a time, and each only once. Whoever has just arrived catches up within a second.
-    const to=Math.min(asked+Math.max(1,Math.ceil(dt*30)),Math.floor(t*4+1)/4)
+    const to=Math.min(asked+Math.max(.5,Math.ceil(dt*15)),Math.floor(t*4+1)/4)
     if(to<=asked)return
-    for(const r of plan.launched(asked,to,eye.x,eye.z,REACH)){
+    for(const r of plan.launched(asked,to,eye.x,eye.z,SHOP,REACH)){
       const away=Math.hypot(r.x-eye.x,r.z-eye.z)
-      if(away>SHOP&&r.calibre<75)continue
       const y=eye.y,burst={x:r.x+r.dx,y:y+r.up,z:r.z+r.dz}
       coming.push({r,what:BURST,at:r.burst,...burst})
       if(away>NEAR*(r.calibre>=75?3:1.2))continue

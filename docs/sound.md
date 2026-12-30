@@ -59,7 +59,7 @@ The hiss of heavy rain covers a shoe from 1 kHz on, and the speaker of a phone d
 
 ### The night of the rockets
 
-[The plan](../src/scene/midnight/plan.ts) decides whether a winter night has rockets, and names each one. [The ears](../src/scene/ears/midnight.ts) fetch it a quarter of a second at a time and keep every burst until its sound arrives, at 330 m/s in frost. So each bang belongs to a flash. Rockets from a shop count within 3 km, shells over water within 4.2 km. On all other nights none of this exists: no thread memory, no bearings for the browser, no voices.
+[The plan](../src/scene/midnight/plan.ts) decides whether a winter night has rockets, and names each one. [The ears](../src/scene/ears/midnight.ts) fetch it a quarter of a second at a time and keep every burst until its sound arrives, at 330 m/s in frost. So each bang belongs to a flash. Rockets from a shop count within 2.2 km, shells over water within 4.2 km. On all other nights none of this exists: no thread memory, no bearings for the browser, no voices.
 
 [The thread](../src/audio/engine/midnight.ts) gives a bang within 700 m a place of its own, 18 on a computer and 7 on a phone: the push of the charge, its echo from the ground, the hiss of the stars, the crackle and the sizzle of a willow. A farther one is written ahead as a few soft pushes, because it arrives on several ways at once. A rocket of 40 mm has the 120 dB at 15 m that the European norm allows. Air takes 6 dB at 1 kHz after 1 km, at 2.9 kHz after 250 m and at 340 Hz after 4 km. A roof in the way bends the sound, and the longer the way round is, the duller it gets.
 

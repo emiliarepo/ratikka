@@ -14,7 +14,7 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.36,SKY=8,THROUGH=.5
+const LOUDEST=.36,ECHO=.55,SKY=8,THROUGH=.5
 /** A windscreen keeps out less of a bang than the steel keeps out of the street. */
 const PANE=2.4
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
@@ -264,7 +264,10 @@ export class Engine{
     for(const s of sky)s.fill(0)
     if(!midnight)return
     const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.5,shell*PANE)
-    midnight.render(now,LOUDEST/Math.max(.05,this.volume*Math.max(pane,.55)))
+    const most=LOUDEST/Math.max(.05,this.volume*Math.max(pane,.55))
+    midnight.render(now,most)
+    // Many walls answer one bang, and all of them together must not outdo it.
+    for(let i=0;i<BLOCK;i++)midnight.all[i]=ECHO*most*Math.tanh(midnight.all[i]/ECHO/most)
     if(inside){
       const lean=1-LEAN*inside*unit(w[W.rockets]*1.6)
       for(let i=0;i<BLOCK;i++){left[i]*=lean;right[i]*=lean;indoors[i]*=lean}
