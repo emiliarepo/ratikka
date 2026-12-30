@@ -262,8 +262,8 @@ def curtain(side, level=0, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
     for j in range(rows + 1):
         v = j / rows
         y = high + .02 - v * (high - .03)
-        # Tied back at a third of its height, or simply hanging.
-        reach = share * wide * (1 - .55 * math.exp(-((v - .62) / .2) ** 2) if tied else 1 + .1 * v)
+        # Tied back to the side at a third of its height, from where it falls straight, or simply hanging.
+        reach = share * wide * ((1 - .62 * min(1, v / .6) ** 2.2 + .12 * max(0, v - .6)) if tied else 1 + .1 * v)
         row = []
         for i in range(columns + 1):
             u = i / columns

@@ -257,7 +257,11 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     box(x,y+3.01,.26,w,.59,.22,paint)
     panel(x,y+3.27,.266,w,.029,bronze)
     panel(x,y+2.75,.266,w,.029,bronze)
+    // It stays in its place, but loses its ground to the board of the model.
+    const {ink}=atlas.label(sign,paint,food)
+    ink.with(real&&{place:real,back:0})
     text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
+    ink.with()
     if(near&&awning){
       const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
       for(let j=0;j<stripes;j++){

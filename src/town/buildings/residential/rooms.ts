@@ -18,7 +18,7 @@ export function homeLight(own:V3){
   const chance=fract(own.z.mul(37.7)).toVar()
   const kind=select(own.z.greaterThan(.69),select(chance.lessThan(.36),TABLE,select(chance.lessThan(.58),CORNER,select(chance.lessThan(.84),KITCHEN,DESK))),
     select(chance.lessThan(.48),DARK,select(chance.lessThan(.66),HALL,select(chance.lessThan(.8),TELEVISION,CORNER)))).toVar()
-  const colour=pick(kind,vec3(1,.61,.29),vec3(1,.47,.16),vec3(1,.85,.63),vec3(.78,.9,1),vec3(.33,.55,1),vec3(1,.7,.4),vec3(1,.6,.3)).toVar()
+  const colour=pick(kind,vec3(1,.71,.42),vec3(1,.57,.26),vec3(1,.89,.74),vec3(.8,.91,1),vec3(.36,.57,1),vec3(1,.75,.49),vec3(1,.7,.4)).toVar()
   return {kind,colour,power:from(kind,1,.62,1.25,.9,.42,.3,.012).mul(own.y.mul(.5).add(.75)).toVar()}
 }
 /** A television changes its picture every second or so, and with it the light in the room. */
