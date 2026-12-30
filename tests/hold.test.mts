@@ -608,8 +608,8 @@ test('a phone that moves builds what it is about to reach, but not for a street 
   const s=setup(()=>false,()=>false,()=>undefined,{still:()=>still,spare:o=>o.name==='scene'},{speed:10})
   s.hold.begin(0)
   s.mesh('near')
-  s.mesh('scene')
-  s.mesh('far').position.x=500
+  s.mesh('scene',new T.MeshLambertMaterial())
+  s.mesh('far',new T.MeshPhongMaterial()).position.x=500
   s.scene.updateMatrixWorld()
   const asked=()=>s.orders.flatMap(({shapes})=>shapes.map(({name})=>name))
   for(let i=0;i<5;i++)s.frame()
@@ -620,4 +620,16 @@ test('a phone that moves builds what it is about to reach, but not for a street 
   still=true
   for(let i=0;i<5;i++)s.frame()
   assert.deepEqual(asked().sort(),['far','near','scene'])
+})
+
+test('a phone that moves does not hold back what has the shader of something that is there',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>false},{speed:10}),paint=()=>new T.MeshBasicMaterial({color:Math.floor(Math.random()*0xffffff)})
+  s.hold.begin(0)
+  s.mesh('near',paint())
+  for(let i=0;i<3;i++){s.frame();for(const order of s.orders)order.done=true}
+  s.mesh('new street',paint()).position.x=500
+  s.mesh('new kind',new T.MeshLambertMaterial()).position.x=500
+  s.scene.updateMatrixWorld()
+  for(let i=0;i<5;i++){s.frame();for(const order of s.orders)order.done=true}
+  assert.deepEqual(s.frame(),['near','new street'])
 })

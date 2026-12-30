@@ -115,3 +115,17 @@ test('a shader that had been built before costs no rest',()=>{
   step()
   assert.equal(orders.length,2)
 })
+
+test('once the phone turns out to have kept its shaders, none counts as slow',()=>{
+  const all=Array.from({length:8},(_,i)=>named('m'+i,i+1)),{orders,calm,step}=setup(all),other=new T.MeshBasicMaterial({name:'other'})
+  step()
+  assert.equal(calm.slow(other,''),true,'nobody knows yet')
+  for(let i=0;i<6;i++){orders.at(-1)!.order.done=true;step()}
+  assert.equal(calm.slow(other,''),false)
+  step(400)
+  orders.at(-1)!.order.done=true
+  step()
+  assert.equal(calm.slow(other,''),true)
+  calm.add(other,'')
+  assert.equal(calm.slow(other,''),false)
+})

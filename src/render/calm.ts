@@ -17,6 +17,8 @@ const REST=150,SHARE=1.5
 const PAGE=60,PART=.5
 /** A shader that is there after so many milliseconds had been built before. */
 const QUICK=40
+/** Of so many shaders, one that took longer than this tells that the phone has not kept them. */
+const RECENT=6,SLOW=100
 /** Milliseconds of a frame for the walk through the scene. */
 const LOOK=.5
 
@@ -108,6 +110,7 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
   const built=new Set<string>()
   // Three forgets a shader when the last shape with it goes.
   const kept:T.Mesh[]=[]
+  const takes:number[]=[]
   let late:Late[]=[],walk:Iterator<undefined>|undefined,place:T.Vector3|undefined,rest=0,under:{order:Order;began:number}|undefined
   function* look():Generator<undefined,void>{
     const found=new Map<string,Late>(),stack:T.Object3D[]=[scene]
@@ -138,11 +141,17 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
     get left(){return late.length},
     get done(){return kept.length},
     still,
+    /** This shader is there now. */
+    add(material:T.Material,key:string){built.add(name(material,key))},
+    /** Would this shader stop the picture? Not when the phone has kept those of the last ride, or when another material has it. */
+    slow:(material:T.Material,key:string)=>(takes.length<RECENT||takes.some(took=>took>SLOW))&&!built.has(name(material,key)),
     step(eye:T.Vector3,unseen=false){
       const from=now()
       if(under){
         if(!under.order.done)return
         const took=from-under.began
+        takes.push(took)
+        if(takes.length>RECENT)takes.shift()
         rest=took<QUICK?from:from+(unseen?Math.max(PAGE,PART*took):Math.max(REST,SHARE*took))
         under=undefined
       }

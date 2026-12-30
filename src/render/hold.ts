@@ -191,6 +191,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     // Its street was left. Whoever needs this shader next asks again.
     if(item.order?.dropped(item.o))return true
     add(compiled,material,key)
+    calm?.add(material,key)
     if(item.seen)add(known,material,key)
     return true
   }
@@ -237,12 +238,14 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     eye.setFromMatrixPosition(view.matrixWorld)
     // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
     working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
+    const halt=!calm||!display.sending||calm.still()
     // Many at once would delay the frames behind them.
     while(queue.length&&now()<end){
-      const item=queue.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
-      if(some.length>=4||phone&&some.some(item=>item.order))break
       // On a phone that moves, only what the player is about to reach is worth a stop of the picture. The rest is built at the next halt.
-      if(calm&&display.sending&&!calm.still()&&!hurry)break
+      const ready=halt?queue:queue.filter(item=>soon(item)||!calm!.slow(item.material,item.key))
+      if(!ready.length)break
+      const item=ready.reduce((a,b)=>before(b,a)<0?b:a),hurry=soon(item),some=lane(hurry)
+      if(some.length>=4||phone&&some.some(item=>item.order))break
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
