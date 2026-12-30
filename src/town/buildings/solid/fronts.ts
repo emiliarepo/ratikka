@@ -47,22 +47,23 @@ export function occupiedBays(p:BayPlane,rows:readonly FrontRow[]|null|undefined,
 
 /** From the pavement to the top of the board over a shop. */
 export const BOARD=3.31
-/** Whether a window sticks out from behind a shop. One that the shop hides as a whole may stay, for the streets too far
- * away to get their shops. The corners of the window are places in the city, because the wall of a shop can be a short piece
- * at a slight angle to the wall of the house, and the pavement can lie several floors above the lowest one. */
-export function behindShop(rows:readonly FrontRow[],[ax,az]:readonly [number,number],[bx,bz]:readonly [number,number],bottom:number,top:number){
-  return rows.some(({wall:[x,z,u,v],shops})=>{
+/** How high the shops reach that cut into a window, or nothing if none does. A window that a shop hides as a whole may stay,
+ * for the streets too far away to get their shops. The corners of the window are places in the city, because the wall of a shop
+ * can be a short piece at a slight angle to the wall of the house, and the pavement can lie several floors above the lowest one. */
+export function shopsInFrontOf(rows:readonly FrontRow[],[ax,az]:readonly [number,number],[bx,bz]:readonly [number,number],bottom:number,top:number){
+  let reach:number|undefined
+  for(const {wall:[x,z,u,v],shops} of rows){
     const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length,window=Math.hypot(bx-ax,bz-az)
     // The same side of the house, and the same line of its wall.
-    if(((bx-ax)*dx+(bz-az)*dz)/window<.97)return false
+    if(((bx-ax)*dx+(bz-az)*dz)/window<.97)continue
     const lo=(ax-x)*dx+(az-z)*dz,hi=(bx-x)*dx+(bz-z)*dz
-    return shops.some(({x:middle,width,y})=>{
-      if(!finite(y)||bottom>y+BOARD-.1||top<y+.1)return false
+    for(const {x:middle,width,y} of shops){
       const left=middle-width/2,right=middle+width/2
-      if(hi<left+.02||lo>right-.02)return false
+      if(!finite(y)||bottom>y+BOARD-.1||top<y+.1||hi<left+.02||lo>right-.02)continue
       const at=(Math.max(lo,left)+Math.min(hi,right))/2,share=(at-lo)/(hi-lo)
-      if(Math.abs((ax+(bx-ax)*share-x)*dz-(az+(bz-az)*share-z)*dx)>.6)return false
-      return lo<left-.02||hi>right+.02||top>y+BOARD+.05
-    })
-  })
+      if(Math.abs((ax+(bx-ax)*share-x)*dz-(az+(bz-az)*share-z)*dx)>.6)continue
+      if(lo<left-.02||hi>right+.02||top>y+BOARD+.05)reach=Math.max(reach??-Infinity,y+BOARD)
+    }
+  }
+  return reach
 }

@@ -1,5 +1,5 @@
 import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type Triangle} from './solid/openings.js'
-import {behindShop,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
+import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {shopsOf} from './shopfronts/model.js'
 import type {Tile} from '../ground/spatial.js'
 import {sashFlag} from './stone/survey.js'
@@ -798,9 +798,15 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
         // The frame of a window in plaster reaches 16 cm beyond the glass.
         const seen=paneOf(typ,b.seed,i,j,width,sill,head,rhythm)
         const edge=seen.width*pitch+(trim||typ===7?.16:.04),[l,r]=[center-edge,center+edge].map(u=>spot(p,cx,cz,u,y+seen.sill*step))
-        if(behindShop(shops,[l.x,l.z],[r.x,r.z],y+seen.sill*step,y+seen.head*step)){
-          atlas.push(0,0,0,0)
-          continue
+        const reach=shopsInFrontOf(shops,[l.x,l.z],[r.x,r.z],y+seen.sill*step,y+seen.head*step)
+        if(reach!==undefined){
+          // Most of a window upstairs may lie above the shop. Then it only starts higher.
+          sill=Math.ceil(((reach+.05-y)/step+(trim?.085:.03))*255)/255
+          if((head-sill)*step<.9){
+            atlas.push(0,0,0,0)
+            continue
+          }
+          if(balcony||rhythm===BALCONY)rhythm=85
         }
       }
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
