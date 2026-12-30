@@ -15,13 +15,13 @@ import {iceIn,type Spell} from './frost.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
-import {createClouds,type Clouds} from './clouds.js'
+import {createClouds,heavyOf,type Clouds} from './clouds.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
 import {openSky,snowCaps} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
-import {createDome,hazeTowards} from './sky.js'
-import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
+import {THIN,createDome,hazeTowards,thinAbove} from './sky.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome,whiteSky} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -69,6 +69,10 @@ export interface SkyTime {
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const pi=Math.PI
+const tune:Record<string,number|undefined>=(globalThis as unknown as {tune:Record<string,number|undefined>}).tune??={}
+/** Clouds that move so many seconds in one picture are in a hurry. */
+const HURRY=.4
+const tint=new T.Color()
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
@@ -150,6 +154,12 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   wide:colour(),close:colour(),
   /** What is left of `open` in the shade. */
   shaded:colour(),
+  /** The even light of a closed sky, how much more of it comes from overhead than from the horizon, and how much from before the sun. */
+  vault:colour(),rise:number(),pale:number(),
+  /** How far a closed sky has gathered for rain. */
+  heavy:number(),
+  /** Where the eye stands in the slow waves of a closed sky, and how many stops they make. */
+  thin:triple(0,0,THIN),
   /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
   heavens:number(),arcs:number(),
   /** How far the light is that of a clear day, in the proportions of nature. */
@@ -323,8 +333,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
-      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
-      if(lid>0){
+      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth(clouds?(h+.06)/.12:(h+.03)/.2),heavy=u.heavy.value=heavyOf(cloud)
+      if(lid>0&&!clouds){
         air.top.lerp(color(0xacb4ba),lid)
         air.mid.lerp(color(0xc3c8cb),lid)
         air.away.lerp(color(0xd0d2d3),lid)
@@ -428,7 +438,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.cloudLight.value.copy(air.cloudLight)
         const rake=u.raking.value
         const dust=strength*look.open*(1-night)*(.00114+.00087*rake)
-        u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
+        u.air.value=dust+strength*(.00018+.0025*mist*(1-(clouds?.7*lid:0))+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
       }
       if(webGPU(renderer)){
@@ -494,11 +504,13 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const shade=lid*(season==='winter'?.24:1)
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
-        // Clouds with a body have light and heavy parts of their own. Flat ones are only a white sheet.
-        // The air in front of them is no brighter than they are, or far houses would shine before them.
         if(clouds){
-          u.cloudShade.value.multiplyScalar(1-.35*shade)
-          for(const {value} of [u.horizon,u.sunside])value.multiplyScalar(1-.24*shade)
+          // What one sees up there is what lights the street, and the air in front of it is no brighter than it is.
+          fill.intensity*=1-.25*heavy*lid
+          whiteSky(fill,u,u.vault.value).multiplyScalar(1/pi)
+          const rise=u.rise.value=tune.rise??(season==='winter'?.36:.6)
+          u.pale.value=(tune.pale??.3)*(1-heavy)*smooth(h/.2)
+          for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.skyMid,.35],[u.skyTop,.9]] as const)value.lerp(tint.copy(u.vault.value).multiplyScalar(1+(y-2/3)*rise),lid)
         }else{
           u.horizon.value.multiplyScalar(1+.98*shade)
           u.sunside.value.multiplyScalar(1+.98*shade)
@@ -517,7 +529,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.hazeTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.13+.58*openAir)
       u.hazeTint.value.multiplyScalar(1-.24*openAir)
       fog.color.copy(u.hazeTint.value)
-      let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
+      // The air under a grey sky is clear until the rain falls.
+      const dry=clouds?lid:0,damp=mist*(1-.7*dry)
+      let density=mix(.00052+.00063*high+.00046*grey,tune.haze??.0006,dry)+.00548*damp+.00017*night+.00039*amber
       density*=1-.15*daylight-.16*broad
       // In HDR a near-ground layer takes over some of the distance fog.
       // Keep the full single layer for direct output and unsupported GPUs.
@@ -560,8 +574,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)
-    u.film.value=film*open*iris
-    renderer.toneMappingExposure=exposure*(lighting?.post?1:open*iris)
+    // A thinner place in the clouds passes, and the street brightens with the sky.
+    const thinner=clouds?thinAbove(u,camera.position,u.cloudPhase.value)*u.thin.value.z*u.lid.value*(1-Math.max(below,roof)):0,taken=open*iris*2**thinner
+    // Not where hours pass in seconds, or the city would flicker.
+    u.thin.value.z+=((cloudSeconds<HURRY?THIN:0)-u.thin.value.z)*.05
+    u.film.value=film*taken
+    renderer.toneMappingExposure=exposure*(lighting?.post?1:taken)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.

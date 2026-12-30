@@ -221,13 +221,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
     // A clear noon gets the film of a camera: the shade falls and the sky burns, as they do in a photograph of such a street.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,noon,sunDir}=sky.u,now=performance.now()
+    const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
-    const dull=known*bounced.value*noon.value,clear=known*daylit.value*noon.value
+    const closed=known*street*lid.value,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear,.27+.15*dull-.14*clear,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    const tune=(globalThis as unknown as {tune?:Record<string,number|undefined>}).tune??{}
+    loadFilm(filmOf(1.55-.05*dull+.35*clear+((tune.contrast??1.55)-1.55)*closed,.27+.15*dull-.14*clear+((tune.meet??.27)-.27)*closed,.88*clear+(tune.bend??0)*closed,balanceOf(sky.sun.color,.9*clear)))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -257,7 +258,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
-      u.exposure.value=display.toneMappingExposure*(1-.4*ice)
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(tune.key??1)**closed
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.distant.value=active?reach:0

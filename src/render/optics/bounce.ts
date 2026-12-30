@@ -7,7 +7,8 @@ import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
-import {createAir} from '../sky.js'
+import {whiteSky} from '../daylight.js'
+import {createAir,vaultAt} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import {LEAF} from './lumps.js'
@@ -43,13 +44,6 @@ const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
  * `hidden`. That pass leaves nothing on the other levels and before its first picture. */
 export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(lit.lessThan(drawn)),mix(drawn,lit,hidden),drawn)
 
-/** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
- * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
-export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:T.Color){
-  const {r,g,b}=color,plain=.2126*r+.7152*g+.0722*b
-  const veil=.85*Math.max(T.MathUtils.smoothstep(cloud.value,.44,1),Math.min(mist.value,1))*(1-night.value)
-  return out.setRGB(r+(plain-r)*veil,g+(plain-g)*veil,b+(plain-b)*veil).multiplyScalar(intensity)
-}
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
@@ -110,10 +104,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return west.add(skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))).add(rim)
   }
 
-  /** The clear sky as it is painted, without the sun itself: pale low down, deep blue overhead, where a street sees it. Its light on a
-   * surface is pi times what the eye sees of it. */
+  /** The sky as it is painted, without the sun itself: a clear one pale low down and deep blue overhead, where a street sees it, and a
+   * closed one brightest there. Its light on a surface is pi times what the eye sees of it. */
   const domeAt=(d:V3)=>{
     const seen=skyAt(d).toVar()
+    If(sky.u.lid.greaterThan(0),()=>{seen.assign(mix(seen,vaultAt(sky.u,d).mul(Math.PI),sky.u.lid))})
     if(initialLevel.passes===3)If(painted.greaterThan(0),()=>{
       seen.assign(mix(seen,air.gradient(d).add(air.glow(float(1).sub(dot(d,sunDir)).max(0))).mul(Math.PI),sky.u.daylit.mul(painted)))
     })
@@ -261,7 +256,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(.55).add(1)).toVar()
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x and the number of its places in y.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
@@ -355,7 +350,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
-    skyLight(even,sky.u,skyFill.value)
+    whiteSky(even,sky.u,skyFill.value)
     sunClip.value.copy(sun.shadow.matrix)
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.

@@ -2,8 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material} from 'three'
 import {float,texture} from 'three/tsl'
-import {createBounce,measured,skyLight} from '../web/render/optics/bounce.js'
+import {whiteSky} from '../web/render/daylight.js'
+import {createBounce,measured} from '../web/render/optics/bounce.js'
 import {THIN,thin} from '../web/render/gpu/beyond.js'
+||||||| parent of 07c1b627c (wip: a closed sky as bright as the light it gives)
+import {Color,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture} from 'three'
+import {texture} from 'three/tsl'
+import {createBounce,skyLight} from '../web/render/optics/bounce.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -105,7 +110,7 @@ test('a map waits only so long for a shape whose shader is lost',()=>{
 test('a cream wall stays cream in the shade under a grey sky',()=>{
   const u=skyUniforms(),fill=new HemisphereLight(0xb8cedd,0xffffff,2),light=(cloud:number,mist:number,night=0)=>{
     Object.assign(u.cloud,{value:cloud});Object.assign(u.mist,{value:mist});Object.assign(u.night,{value:night})
-    return skyLight(fill,u,new Color())
+    return whiteSky(fill,u,new Color())
   }
   for(const [cloud,mist] of [[1,0],[0,1]] as const){
     const wall=new Color(0xe4d9c0).multiply(light(cloud,mist))
