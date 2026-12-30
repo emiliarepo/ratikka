@@ -37,7 +37,15 @@ const reader=({round,along,right,down}:Omit<Lie,'kind'>)=>
 function furrows(lie:Lie){
   const noise=reader(lie),cells=byKind(GRAIN,lie.kind).toVar(),slow=noise(5,3.1).toVar()
   const net=noise(cells.x,cells.y,slow.g.sub(.5).mul(1.5),slow.b.mul(2)).toVar()
-  return {slow,net,furrow:smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))).toVar()}
+  // The cracks of an old birch and a pine run up the trunk. Two sets of them lean across each other, so that they fork and leave long pointed plates.
+  const upright=step(lie.kind,.5).add(step(5.5,lie.kind).mul(step(lie.kind,6.5))).toVar(),many=mix(16,12,step(1,lie.kind)).toVar()
+  const sway=noise(3.5,4.6,31,7).toVar(),jag=noise(26,34,5,61).toVar(),bend=jag.b.sub(.5).mul(.2)
+  const line=(at:F)=>fract(at).sub(.5).abs().mul(2),one=line(lie.round.mul(many).add(sway.r.mul(2.3)).add(bend)),two=line(lie.round.mul(many).mul(.82).sub(sway.g.mul(2.5)).add(bend))
+  // Some of them heal and end in a point.
+  const thin=line(lie.round.mul(many).mul(2.3).add(sway.b.mul(3.1)).add(jag.g.sub(.5).mul(.5))).mul(1.5).add(smoothstep(.35,.65,jag.a).mul(.3)).add(.13)
+  const crack=min(min(one.add(smoothstep(.55,.85,sway.b).mul(.3)),two.add(smoothstep(.4,.75,sway.a).mul(.42))),thin).toVar()
+  const wide=lie.right.x.abs().add(lie.down.x.abs()).mul(many).toVar(),plates=mix(smoothstep(.04,.46,crack.add(jag.r.sub(.5).mul(.16))),.74,smoothstep(.3,.8,wide))
+  return {slow,net,furrow:mix(smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))),plates,upright).toVar()}
 }
 /** How deep the furrows of a kind are at most, in metres. Of a birch only the foot has any. */
 export const deepest=(kind:F,high:F)=>byKind(GRAIN,kind).z.mul(.001).mul(mix(smoothstep(1.4,.4,high),1,step(.5,kind)))
