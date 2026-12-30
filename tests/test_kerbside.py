@@ -256,3 +256,56 @@ def test_cycleway_edge_leaves_only_the_room_inside_the_marked_bay(tmp_path):
     shape = kerbside.footprint((x, z), yaw)
     assert sh.box(50, 102.8, 56.2, 105.4).covers(shape)
     assert shape.bounds[3] < 105.
+
+
+def strip(ident, x, z, length, depth=2.1):
+    return [ident, bay(ident, x, z, length, depth)[3][0]]
+
+
+def test_a_parking_strip_fills_an_unmarked_kerb_without_taking_a_marked_bay(tmp_path):
+    marked = [bay(1, 30, 103.7, 12), bay(2, 60, 103.7, 12, use='Taxi')]
+    _, before = city(tmp_path, bays=marked)
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 84)]))
+    _, after = city(tmp_path, bays=marked, again=2)
+    assert [p for p in after if not p[6].startswith('bay:ylre-')] == before
+    added = [p for p in after if p[6].startswith('bay:ylre-18:')]
+    assert added and all(45 < p[1] < 57 or p[1] > 75 for p in added)
+    assert len({p[6] for p in added}) == len(added)
+
+
+def test_a_parking_strip_keeps_a_hydrant_clear_and_does_not_fill_a_wide_lot():
+    areas = [strip(77, 30, 103.7, 48), strip(81, 80, 103.7, 48, 12)]
+    hydrant = sh.Point(54, 105)
+    cars = list(kerbside.parking_strips(areas, [], [hydrant.coords[0]]))
+    assert cars and all(key.startswith('bay:ylre-77:') for _, _, key, _ in cars)
+    assert all(kerbside.footprint(p, yaw).distance(hydrant) > 3 for p, yaw, *_ in cars)
+
+
+def test_a_parking_strip_cannot_block_a_driveway_or_a_crossing(tmp_path):
+    driveway = Feature('w34', sh.LineString([(55, 100), (55, 111)]), dict(highway='service'))
+    crossing = Feature('n42', sh.Point(82, 100), dict(highway='crossing'))
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 84)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE, FOOTWAY, driveway), nodes=[crossing])
+    assert cars
+    for _, x, _, z, yaw, *_ in cars:
+        shape = kerbside.footprint((x, z), yaw)
+        assert shape.distance(driveway.g) > 1.5
+        assert shape.distance(crossing.g) > kerbside.CROSSING
+
+
+def test_parking_areas_respect_the_side_of_a_ban_and_the_direction_of_the_street():
+    roads = Layer([ROAD_LINE])
+    tags = {'w1': {'parking:right': 'no'}}
+    assert not kerbside.along_street(roads, tags, [55., 105.], 0.)
+    assert kerbside.along_street(roads, tags, [55., 95.], 0.)
+    assert not kerbside.along_street(roads, tags, [55., 95.], np.pi/2)
+
+
+def test_parking_register_requires_complete_simple_polygons():
+    from compiler.sources.kerbside.parking import rows
+    ring = strip(81, 80, 103.7, 48)[1]
+    plain = dict(properties=dict(osan_id=81), geometry=dict(type='Polygon', coordinates=[ring]))
+    island = dict(properties=dict(osan_id=82), geometry=dict(type='Polygon', coordinates=[ring, ring]))
+    assert rows(dict(numberMatched=2, features=[plain, island])) == [[81, ring]]
+    with pytest.raises(ValueError, match='truncated'):
+        rows(dict(numberMatched=2, features=[plain]))

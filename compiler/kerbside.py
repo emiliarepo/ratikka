@@ -53,10 +53,12 @@ def parking_tags(pbf):
     """The extent's reduced street records omit side restrictions. Join the same PBF by way ID."""
     import osmium
     from .sources.osm.extract import TO_GK
-    result, doors = {}, []
+    result, doors, hydrants = {}, [], []
     stream = osmium.FileProcessor(pbf, osmium.osm.NODE | osmium.osm.WAY)
-    for way in stream.with_filter(osmium.filter.KeyFilter('highway', 'amenity', 'entrance', 'railway')):
+    for way in stream.with_filter(osmium.filter.KeyFilter('highway', 'amenity', 'entrance', 'railway', 'emergency')):
         if way.is_node():
+            if way.tags.get('emergency') == 'fire_hydrant':
+                hydrants.append(TO_GK.transform(way.location.lon, way.location.lat))
             if way.tags.get('entrance') not in (None, 'no') or way.tags.get('railway') == 'subway_entrance':
                 doors.append(TO_GK.transform(way.location.lon, way.location.lat))
             continue
@@ -64,7 +66,7 @@ def parking_tags(pbf):
             result['w'+str(way.id)] = dict(way.tags)
         elif tags := {k: v for k, v in way.tags if k.startswith('parking:')}:
             result['w'+str(way.id)] = tags
-    return result, xz(doors) if doors else []
+    return result, xz(doors) if doors else [], xz(hydrants) if hydrants else []
 
 
 def allowed(tags, side):
@@ -73,6 +75,10 @@ def allowed(tags, side):
     value = next((tags[k] for k in keys if k in tags), None)
     if value not in ('yes', 'parallel', 'lane', 'street_side', 'inline', 'on_street'):
         return False
+    return unrestricted(tags, side)
+
+
+def unrestricted(tags, side):
     for key, v in tags.items():
         fields = key.split(':')
         if ('left' if side == 'right' else 'right') in fields:
@@ -185,6 +191,46 @@ def stalls(ident, setting, polygon):
         p = middle+along*(n-(count-1)/2)*(length/count)
         heading = atan2(along[1], along[0])+(pi/2 if right_angle else 0)
         yield p, heading, f'bay:{ident}:{n}'
+
+
+def along_street(roads, tags, p, heading):
+    """Match the strip to the correct side of the nearest street."""
+    if not roads:
+        return False
+    point = sh.Point(p)
+    road = roads.nearest(point)
+    if road.g.distance(point) > 10:
+        return False
+    at = road.g.project(point)
+    a, b = points_at(road.g, [max(0., at-1), min(road.g.length, at+1)])
+    dx, dz = b-a
+    # A row across the street, or at a sharp bend, needs a marked direction.
+    if abs(dx*cos(heading)+dz*sin(heading)) < .95*np.hypot(dx, dz):
+        return False
+    side = 'right' if (p[1]-a[1])*dx > (p[0]-a[0])*dz else 'left'
+    return unrestricted(tags.get(road.id, {}), side)
+
+
+def parking_strips(areas, register, hydrants):
+    """Only long, narrow parking areas can stand in for parallel bays.
+
+    An empty marked bay can be a loading place or a deliberate gap. Leave
+    the entire marked register alone, including places without a car.
+    """
+    marked = sh.STRtree([sh.Polygon(xz(ring)).buffer(0) for *_, parts in register for ring in parts])
+    hydrant_tree = sh.STRtree([sh.Point(p) for p in hydrants])
+    for ident, ring in areas:
+        polygon = sh.Polygon(xz(ring)).buffer(0)
+        if polygon.is_empty:
+            continue
+        paint = polygon.buffer(.25)
+        for p, heading, key in stalls(f'ylre-{ident}', '', polygon):
+            if digest(key) % 8 >= FULL:
+                continue
+            shape = footprint(p, heading)
+            if (paint.covers(shape) and not marked.query(shape, predicate='dwithin', distance=.5).size
+                    and not hydrant_tree.query(shape, predicate='dwithin', distance=3.).size):
+                yield p, heading, key, 0
 
 
 def within_bay(lines, paint, p, heading):
@@ -431,9 +477,10 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             [kind, round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), round(yaw, 3), 1., ident])
         report[kind] += 1
 
+    hydrants = []
     if tags is None:
         pbf = GEODATA/'osm/Helsinki.osm.pbf'
-        tags, doors = parking_tags(pbf) if source == SOURCE and pbf.is_file() else ({}, [])
+        tags, doors, hydrants = parking_tags(pbf) if source == SOURCE and pbf.is_file() else ({}, [], [])
         for x, z in doors:
             street.doors.add(x, z)
     places, reserved, parallel = [], [], {}
@@ -466,8 +513,15 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             places.extend(lane_places(f, tags[f.id]))
         elif f.get('amenity') == 'parking':
             places.extend(parking_rows(f, tags[f.id]))
+    # Existing bays and lanes have first pick. A strip must not move any of them.
+    places.sort(key=lambda r: (*order(r[0]), r[2]))
+    areas = source.with_name('parking.json')
+    if areas.is_file():
+        strips = parking_strips(read(areas), register['bays'], hydrants)
+        places.extend(sorted((r for r in strips if along_street(street.road, tags, r[0], r[1])),
+                             key=lambda r: (*order(r[0]), r[2])))
     occupied_bays = {}
-    for p, heading, key, sign in sorted(places, key=lambda r: (*order(r[0]), r[2])):
+    for p, heading, key, sign in places:
         if sign:
             p = at_edge(street, p, heading, sign)
             if p is None:
