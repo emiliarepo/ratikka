@@ -188,6 +188,11 @@ test('all tracks are there in the first picture after a cut, and later ones appe
   assert.ok(whole>100)
   assert.ok(steps[59]<whole*.9,'a second is not enough')
   assert.ok(steps.every((v,i)=>v-(steps[i-1]??0)<whole*.03),'and it never jumps')
+  // A cover comes down while another street is being drawn.
+  tiles.set('0_0',street())
+  assert.ok(!walk({x:104,z:70},{step:1/60}))
+  assert.ok(walk({x:104,z:70},{whole:true}))
+  assert.equal(seen(120.82),0,'the street that is gone leaves no tracks')
 })
 
 test('brake dust follows both rails and leaves the winter footpath channel clear',()=>{
