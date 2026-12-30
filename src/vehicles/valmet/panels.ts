@@ -4,6 +4,7 @@ import type { Materials as TramMaterials } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, threshold, type Batch } from '../artic/geometry.js';
 import type { Opening } from '../saloon/sunlight.js';
+import { follows } from '../saloon/daylit.js';
 
 export type { CarSection };
 export type Materials = TramMaterials & {
@@ -27,7 +28,7 @@ export const green = 0x007245,
 // u runs to the viewer's right when looking at the exterior.
 export function pane(
   b: Batch, point: Point, width: number, bottom: number, top: number, low: boolean,
-  margin = 0.05, r = 0.105, paint = yellow, glazing: 'glass' | 'windscreen' = 'glass',
+  margin = 0.05, r = 0.105, paint = yellow, glazing: 'glass' | 'windscreen' | undefined = 'glass',
 ) {
   const w = width / 2;
   const contour = (inset: number, radius: number) => {
@@ -56,6 +57,7 @@ export function pane(
     inner = contour(margin + 0.028, Math.max(0.01, r - 0.024));
   b.strip(paint, contour(0, 0), lip);
   b.strip(seal, lip, inner);
+  if (!glazing) return inner;
   const mid = point(0, (bottom + top) / 2);
   b.strip(
     glass,
@@ -63,6 +65,7 @@ export function pane(
     inner.map(() => mid),
     glazing,
   );
+  return inner;
 }
 
 export function doors(
@@ -75,6 +78,11 @@ export function doors(
   const n = plug ? 2 : 4,
     w = width / n;
   b.box(yellow, 1.119, (h + 3.03) / 2, z, 0.06, 3.03 - h, width);
+  if (!low && follows()) {
+    b.surface(5);
+    b.box(lining, 1.08, (h + 3.03) / 2, z, 0.016, 3.03 - h, width);
+    b.surface(0);
+  }
   for (const t of [-1, 1]) {
     b.box(seal, 1.123, (h + sill) / 2, z + t * (width / 2 + jambCentre), 0.064, h - sill, jambWidth);
     if (!low && Math.abs(z + (t * width) / 2) < 4) {
@@ -166,10 +174,17 @@ export function wall(
     lights.push({ side, left: a + 0.08, right: entry - 0.08, base: sill + 0.08, top: 2.935 });
     if (!low) {
       b.surface(5);
+      if (follows()) {
+        // From inside, the panel around a window and the rubber that runs back to its glass.
+        const near: Point = (u, y) => { const [, h, p] = point(u, y); return [side * 1.098, h, p]; };
+        const edge = pane(b, near, d, sill, 3.015, low, 0.052, 0.118, 0xc7cac4, undefined);
+        b.strip(seal, edge, edge.map(([, h, p]): T.Vector3Tuple => [side * 1.149, h, p]));
+      }
       b.box(lining, side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);
-      b.surface(0);
+      b.surface(follows() ? 3 : 0);
       b.box(dark, side * 1.072, sill + 0.017, z, 0.081, 0.042, d);
       if (deep) b.rod(dark, [1.077 * side, 1.72, a], [1.077 * side, 1.72, entry], 0.021);
+      b.surface(0);
       if (!deep && d > 1.3 && Math.abs(z) > 0.8 && !(index === 0 && z < -1)) {
         b.box(steel, side * 1.151, 2.767, z, 0.018, 0.036, d - 0.146);
         b.box(seal, side * 1.154, 2.812, z, 0.023, 0.039, 0.127);

@@ -83,8 +83,8 @@ export const toDoor=Fn(()=>{
   const own=mix(doors.zw,doors.xy,step(0,place.x)).toVar()
   return min(abs(place.z.sub(own.x)),abs(place.z.sub(own.y)))
 })()
-/** 1 where the daylight of the room is known. */
-export const followed=step(0,plan.x)
+/** 1 where the daylight of the room is known. A cab that is built as one with the saloon keeps its own light. */
+export const followed=step(0,plan.x).mul(max(artic,step(plan.y.sub(.02),place.z).mul(step(place.z,plan.w.add(.9)))))
 
 /** The share of the open sky that reaches a face at `p` that looks along `n`, with the colours of all that it was thrown back by. */
 export const reaching=(p:V3,n:V3)=>{

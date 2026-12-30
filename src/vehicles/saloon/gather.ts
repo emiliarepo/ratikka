@@ -4,9 +4,11 @@ import type {Opening} from './sunlight.js'
 type Three=readonly [number,number,number]
 /** A box in metres of the car body, and how much light it throws back. */
 export interface Solid {from:Three;to:Three;ink:Three}
+/** An end that leads on into the next body, one with a window in it, or the black wall of a cab. */
+export type End=boolean|'glass'
 /** What decides how daylight spreads in one car body: where its panes are, what stands in it, and its two ends. An end that is
  * `open` leads on into the next body, and the other one is the wall of a cab. */
-export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [boolean,boolean];shape?:Shape}
+export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [End,End];shape?:Shape}
 /** The cross-section of a room: half its width, its lowest floor, the edge of the ceiling, and its middle, which is higher as far as `raised` from the middle of the car. */
 export interface Shape {half:number;floor:number;edge:number;top:number;raised:number}
 
@@ -85,7 +87,9 @@ export function* gather({panes,solids,from:start,to:end,open,shape:{half:HALF,fl
         let glow=-1
         if(ink===0&&face<2&&through(u,hy,hz))glow=outside(v)
         else if(ink===0&&face>3){
-          if(open[w>0?1:0])glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
+          const end=open[w>0?1:0]
+          if(end==='glass')glow=hy>1.46?outside(v):-1
+          else if(end)glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
           else{
             if(hy>1.36&&hy<2.55)glow=CAB
             ink=3

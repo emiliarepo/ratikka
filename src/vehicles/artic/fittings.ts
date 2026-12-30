@@ -59,6 +59,16 @@ export function doorButtons(b: Batch, s: number, x: number, y: number, z: number
     b.rod(0x2b3234, at(h, 0.018), at(h, 0.0205), 0.0165, 'paint', 24);
   }
 }
+/** Cut the corners of a line twice, for a bar that bends. */
+export function curved(line: readonly Vector3Tuple[]) {
+  let own = [...line];
+  for (let turn = 0; turn < 2; turn++) own = own.flatMap((a, i) => {
+    const b = own[i + 1], at = (t: number): Vector3Tuple => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    return !b ? [a] : i ? [at(0.25), at(0.75)] : [a, at(0.75)];
+  });
+  return own;
+}
+
 /** A round bar along points anywhere in the car. */
 export function pipe({ grid }: Batch, line: readonly Vector3Tuple[], radius: number, colour = steel, n = 12) {
   const last = line.length - 1, minus = (a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

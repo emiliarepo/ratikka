@@ -6,7 +6,10 @@ import { green, yellow, seal, steel, seam, end } from './ends.js';
 import { centres, floorHeight, x34Spec as spec } from './spec.js';
 import { jointHalf } from './interior.js';
 import { letIn, type Opening } from '../saloon/sunlight.js';
+import { follows } from '../saloon/daylit.js';
 
+/** Whether the daylight is followed through the room, which needs all that a rider sees to have a finish of the saloon. */
+const lit = follows(), lining = lit ? 5 : 0;
 type Door = (typeof spec.doors)[number];
 export type Move = (open: number) => void;
 
@@ -80,20 +83,26 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
     gasket(b.strip, s, 1.186, (left + right) / 2, right - left, 1.29, 2.538, 0.014, low);
     lights.push({ side: s, left: left + 0.05, right: right - 0.05, base: 1.34, top: 2.488 });
     if (!low) {
-      b.box(0xd0d5d4, s * 1.091, 1.238, (u + v) / 2, 0.093, 0.092, v - u - 0.005);
-      b.box(0xb4bdbe, s * 1.082, 2.579, (u + v) / 2, 0.104, 0.09, v - u - 0.005);
+      b.surface(lining);
+      b.box(lit ? 0xc9cac5 : 0xd0d5d4, s * 1.091, 1.238, (u + v) / 2, 0.093, 0.092, v - u - 0.005);
+      b.box(lit ? 0xcfd0cb : 0xb4bdbe, s * 1.082, 2.579, (u + v) / 2, 0.104, 0.09, v - u - 0.005);
+      b.surface(0);
     }
   }
   for (let j = 0; j <= count; j++) {
     const pos = j === 0 ? a + 0.046 : j === count ? c - 0.046 : a + (w * j) / count;
     b.box(seal, s * 1.15, 1.914, pos, 0.1, 1.248, j === 0 || j === count ? 0.092 : 0.114);
-    if (!low) b.box(0xb9c2c2, s * 1.089, 1.917, pos, 0.045, 1.21, 0.083);
+    if (low) continue;
+    b.surface(lining);
+    b.box(lit ? 0x4a5053 : 0xb9c2c2, s * 1.089, 1.917, pos, 0.045, 1.21, 0.083);
+    b.surface(0);
   }
   if (!low) {
     b.surface(5);
-    panel(0xe4e9e7, 0.373, 1.194, 1.087, 0.041);
-    b.surface(0);
+    panel(lit ? 0xc9cac5 : 0xe4e9e7, 0.373, 1.194, 1.087, 0.041);
+    b.surface(lining);
     panel(0x243239, 0.379, 0.523, 1.055, 0.028);
+    b.surface(0);
   }
 }
 
@@ -168,10 +177,12 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
   for (const t of [-1, 1]) {
     if ((i === 0 && t < 0) || (i === 2 && t > 0)) continue;
     const z = t * (half - 0.027);
-    for (const s of [-1, 1]) b.box(0x899397, s * 0.964, 1.444, z, 0.28, 2.18, 0.054);
-    b.box(0x748389, 0, 2.503, z, 1.675, 0.265, 0.054);
+    if (!low) b.surface(lining);
+    for (const s of [-1, 1]) b.box(lit ? 0xc2c3be : 0x899397, s * 0.964, 1.444, z, 0.28, 2.18, 0.054);
+    b.box(lit ? 0xc2c3be : 0x748389, 0, 2.503, z, 1.675, 0.265, 0.054);
+    b.surface(0);
   }
-  if (low) return;
+  if (low) return lights;
   letIn(parent, 1.164, lights, i === 1 ? 0 : i === 0 ? start : stop);
   // Split precisely at the four slope breaks of each bogie.
   const cuts = [start, stop];
@@ -187,8 +198,8 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
       c = cuts[j];
     const edge = (x: number): T.Vector3Tuple[] =>
       [a, c].map((z) => [x, Math.abs(z) === half ? 0.353 : floorHeight(i, x, z), z]);
-    b.strip(0x55595c, edge(-1.088), edge(1.088));
-    for (const s of [-1, 1]) {
+    b.strip(lit ? 0x2b2f33 : 0x55595c, edge(-1.088), edge(1.088));
+    if (!lit) for (const s of [-1, 1]) {
       const strip = (x: number): T.Vector3Tuple[] => edge(s * x).map(([x, y, z]) => [x, y + 0.003, z]);
       b.strip(0x777e81, strip(0.204), strip(0.219));
     }
@@ -202,4 +213,5 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
     }
   }
   b.surface(0);
+  return lights;
 }
