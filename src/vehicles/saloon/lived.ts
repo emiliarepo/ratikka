@@ -31,13 +31,13 @@ const wall=vec2(p.x.add(p.z),p.y),near=one.sub(smoothstep(.0008,.0032,pixel))
 
 /** Steel that hands and buckles have met. `shine` is what it mirrors: scratches light up where that is bright, and a film of grease
  * spreads it where hands hold on, which is about `floor` metres and 1.3 more. */
-export const handled=(shine:V3,floor:F)=>Fn(()=>{
+export const handled=(shine:V3,floor:F,worn:F=one)=>Fn(()=>{
   const seen=shine.toVar(),bright=grey(seen).toVar(),y=p.y.sub(floor)
   const held=smoothstep(.55,.95,y).mul(one.sub(smoothstep(1.35,1.75,y)))
   const film=smoothstep(.42,.8,grain(wall.mul(vec2(17,11)).add(whose))).mul(held.mul(.75).add(.12)).mul(grain(wall.mul(vec2(310,46))).mul(.5).add(.6))
-  seen.assign(mix(seen,vec3(bright.mul(.72).add(.015)),film.mul(.5)))
+  seen.assign(mix(seen,vec3(bright.mul(.72).add(.015)),film.mul(.5).mul(worn)))
   const cuts=scratches(.043,2.7,.0003,.62).add(scratches(.019,9.1,.0002,.5).mul(.6)).mul(near)
-  return seen.add(vec3(cuts.mul(bright).mul(smoothstep(.12,.7,bright)).mul(.55)))
+  return seen.add(vec3(cuts.mul(bright).mul(smoothstep(.12,.7,bright)).mul(.55).mul(worn)))
 })()
 
 /** The grey rim that fingers leave on yellow plastic, as a share of its colour. */

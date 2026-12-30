@@ -15,7 +15,7 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
-import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
+import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleaming,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
@@ -264,7 +264,7 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
     matt.assign(valmet.mul(.3).add(dark.mul(.12)).add(.24))
     // The sheets of the old tram are dull, and thirty years have scratched them.
-    shine.assign(handled(mirrored(valmet.mul(.12).add(.14),dark),foot).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
+    shine.assign(handled(mirrored(.27,dark).add(gleaming(dark)),foot,valmet.mul(.7).add(.3)).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
   }).Else(()=>{
     const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor(),foot).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(windows.y.sub(.03))).and(abs(normalLocal.y).lessThan(.1)),()=>{
@@ -280,8 +280,8 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
-      const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
-      rubber.mulAssign(mix(1,mix(.83,rib.mul(.6).add(.5),near),aisle))
+      const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0035,.0105,pixel))
+      rubber.mulAssign(mix(1,mix(.72,rib.mul(.95).add(.24),near),aisle))
       tone.assign(rubber.mul(mix(1.4,1,dark)))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
       tone.mulAssign(water.mul(-.68).add(1))
@@ -291,6 +291,8 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
   })
+  // The foot of a wall gets the least of the lamps.
+  light.mulAssign(mix(mix(.58,1,smoothstep(.02,.75,p.y.sub(foot))),1,floor))
   const shown=mix(rgb.mul(tone).mul(worn),dirt.xyz,dirt.w).toVar(),beams=shown.mul(sunBeam).toVar()
   // Dust and grease gather where no cloth gets to.
   const grime=one.sub(close).mul(grain(vec2(p.x.add(p.z),p.y).mul(vec2(9,13))).mul(.75).add(.3)).mul(step(2.5,surface)).mul(.34)

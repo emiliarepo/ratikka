@@ -144,7 +144,7 @@ export const nestled=()=>Fn(()=>{
     const free=(texture3D(things(),vec3(q.x.div(ACROSS),q.y.div(UP),q.z.clamp(.2,plan.z.sub(.2)).add(plan.x).div(DEEP)),float(0)) as unknown as Node<'vec4'>).r.mul(AWAY)
     shade.addAssign(one.sub(free.div(far*.86)).clamp(0,1).mul(weight))
   }
-  return exp(shade.mul(-1.15))
+  return exp(shade.mul(-1.4))
 })()
 
 /** Two slim lamps and the warmer lines of light beside them, as X and half the width. */
@@ -192,6 +192,12 @@ export const mirrored=(rough:F|number,dark?:F,shown?:Shown)=>{
   const view=normalize(sight)
   return roomSeen(place.add(facing.mul(.004)),view.sub(facing.mul(dot(view,facing).mul(2))),rough,dark,shown)
 }
+/** The lamps in brushed steel: one long soft line for each row, however round the bar is. */
+export const gleaming=(dark:F)=>Fn(()=>{
+  const view=normalize(sight),way=view.sub(facing.mul(dot(view,facing).mul(2))).toVar(),up=way.y.max(.03),far=shell.y.sub(place.y).div(up).min(9).toVar()
+  const off=abs(place.x.add(way.x.mul(far))).sub(lamps.x).div(far.mul(.1).add(.05)).toVar()
+  return vec3(1,.86,.66).mul(exp(off.mul(off).negate())).mul(smoothstep(.02,.3,way.y)).mul(dark.mul(.3).add(.35))
+})()
 /** The room in a wet floor. The film has small waves, which draw each lamp and pane out towards the eye and a little to its sides, more where the film is
  * thin. A tube is far
  * brighter than what else is in the room, so it keeps most of its light on the way. Where one lamp ends and the next begins the streak has a

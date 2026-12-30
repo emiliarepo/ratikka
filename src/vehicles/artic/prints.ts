@@ -37,7 +37,7 @@ function line(c: Pen, name: string, stops: readonly StopName[]) {
   c.fillStyle = teal;
   c.fillRect(0, 10, WIDE, 9);
   c.fillRect(0, MAP - 19, WIDE, 9);
-  const y = 560, from = 214, to = WIDE - 930, at = (i: number) => from + ((to - from) * i) / Math.max(1, stops.length - 1);
+  const y = 470, from = 214, to = WIDE - 930, at = (i: number) => from + ((to - from) * i) / Math.max(1, stops.length - 1);
   c.beginPath();
   c.roundRect(48, y - 42, 98, 84, 12);
   c.fill();
@@ -52,7 +52,7 @@ function line(c: Pen, name: string, stops: readonly StopName[]) {
   c.moveTo(from, y);
   c.lineTo(to, y);
   c.stroke();
-  const pitch = (to - from) / Math.max(1, stops.length - 1), size = Math.min(40, 0.42 * pitch);
+  const pitch = (to - from) / Math.max(1, stops.length - 1), size = Math.min(22, 0.3 * pitch);
   stops.forEach(({ fi, sv }, i) => {
     const end = i === 0 || i === stops.length - 1;
     c.fillStyle = 'white';
