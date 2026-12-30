@@ -8,16 +8,25 @@ import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
+import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** Where the wind blows, as for the blades of grass. */
 const WIND=vec2(.862,.507)
+/** High and Ultra grow the bare trees of winter twig by twig. */
+export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
+/** Metres from the eye to where a flat picture takes the place of a bare tree. In a dense wood it does so earlier. */
+export const bareReach=()=>initialLevel.deep?80:52
+/** Neighbours do not change at once. */
+export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+  /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
+  reach:number(bareReach()),sparing:number(sparing()),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -32,7 +41,7 @@ const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 /** How bright the leaves are painted here, before their tint. */
 const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
-const wood=property('float','floraWood')
+export const wood=property('float','floraWood')
 /** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
 const needled=property('float','floraNeedled')
 
@@ -43,7 +52,7 @@ export const needleShade=(share:F,open:F,depth:F)=>
   mix(vec3(1),vec3(4.4,4.6,2.5),depth.mul(max(open.oneMinus(),.2)).mul(share)).mul(mix(vec3(1),vec3(1.07,1.1,.84),share))
 
 /** Leaves let some of the sun through and take most of the sky from above. */
-class LeafLight extends PhysicalLightingModel {
+export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
   private sun:V3|undefined
   constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
@@ -137,7 +146,7 @@ class LeafLight extends PhysicalLightingModel {
 }
 
 /** The alpha that crowns leave in the picture. */
-const MARK=.01
+export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
   private _fine=false
@@ -194,6 +203,14 @@ export function leafColour(rgb:V3,green:F){
   return rgb.mul(mix(vec3(1),vec3(.92,.95,.80),smoothstep(.14,.46,rgb.g).mul(green)))
 }
 
+/** Gusts run over the town with the wind. The trunk gives way slowly, and no two neighbours in step. */
+export function gale(u:FloraUniforms,origin:V3,phase:F,tall:F,height:F){
+  const front=dot(origin.xz,WIND).mul(.043).sub(u.time.mul(.34)).toVar()
+  const gust=saturate(sin(front).mul(.5).add(sin(front.mul(2.7).add(phase)).mul(.34)).add(.5)).toVar()
+  const sway=WIND.mul(u.wind.mul(tall).mul(height.mul(height)).mul(gust.mul(.013).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(gust.mul(.0052).add(.0022))))).toVar()
+  return {gust,sway}
+}
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
@@ -204,12 +221,8 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
-    const phase=dot(origin.xz,vec2(.43,.29)).toVar(),y2=position.y.mul(position.y).toVar()
-    // Gusts run over the town with the wind. The trunk gives way slowly, and no two neighbours in step.
-    const front=dot(origin.xz,WIND).mul(.043).sub(u.time.mul(.34)).toVar()
-    const gust=saturate(sin(front).mul(.5).add(sin(front.mul(2.7).add(phase)).mul(.34)).add(.5)).toVar()
-    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
-    const sway=WIND.mul(u.wind.mul(tall).mul(y2).mul(gust.mul(.013).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(gust.mul(.0052).add(.0022))))).toVar()
+    const phase=dot(origin.xz,vec2(.43,.29)).toVar()
+    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{gust,sway}=gale(u,origin,phase,tall,position.y)
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
@@ -380,7 +393,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(pair?treeTransition(travel,packed.z):travel)
+    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),step(bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

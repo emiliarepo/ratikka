@@ -35,7 +35,7 @@ interface Profile {
 }
 const broad:Profile={width:.84,base:.2,trunk:1,boughs:12,rise:.3,arch:.6,hang:.1,spray:.146}
 const slim:Profile={...broad,base:.36,rise:.27,spray:.118}
-const profiles:Record<number,Profile>={
+export const profiles:Record<number,Profile>={
   0:{...broad,width:.64,base:.17,trunk:.7,boughs:11,rise:.27,arch:.8,hang:.6,spray:.124},
   1:broad,
   7:{...broad,width:.86,base:.18,trunk:1.15,boughs:11,rise:.34,arch:.4,hang:.02,spray:.15},
@@ -49,7 +49,7 @@ const profiles:Record<number,Profile>={
   15:{...slim,width:.68,trunk:1.35,boughs:11,rise:.26,arch:.3,hang:.03,spray:.13}
 }
 /** How far a crown may reach at a height. compiler/crowns.json holds the same limits, and keeps trees clear of trains. */
-function outline(width:number,base:number,y:number){
+export function outline(width:number,base:number,y:number){
   const t=(y-base)/(1-base)
   if(t<=0)return 0
   return .455*width*Math.min(1,(t/.34)**.6)*(t<.38?1:1-.84*((t-.38)/.62)**1.8)
