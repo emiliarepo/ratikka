@@ -115,6 +115,23 @@ Three drops a shader with its last material. So what a tile draws anew at anothe
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
 
+## Close passengers on Ultra
+
+On 30 December 2026 we compared `ee2fb4c1d` (before #2346) with `6079fe280` (through #2360) in Chromium 160 with WebGPU on a Mac. We held line 12 towards Laajasalo at 12:30 in clear winter weather, at 1,500 m in the aisle with all 68 seats occupied and at 245 m outside with 28 people along the platform. Ten people used close models inside and eight outside. The picture was 1,280 × 800.
+
+After the streets and shaders settled, we alternated the two builds five times at each camera. Each sample used 25 warm-up frames and 80 timed frames. Times are milliseconds. The first two columns give the median of each build’s five medians. The last two use the differences within each pair, so the change can differ from subtracting the first two columns.
+
+| View and timer | Before | After | Median change | Range of changes |
+| --- | ---: | ---: | ---: | ---: |
+| Saloon script | 22.4 | 22.6 | +0.7 | 0 to +0.9 |
+| Saloon GPU | 19.07 | 19.60 | +0.72 | +0.33 to +0.85 |
+| Stop script | 22.3 | 22.7 | 0 | 0 to +0.9 |
+| Stop GPU | 15.86 | 16.06 | +0.26 | −0.07 to +0.53 |
+
+GPU time rose in all five saloon pairs. The 95th percentile of the gap between frames was 33.4 ms throughout. At the stop the largest increases in a pair’s 95th percentiles were 3.4 ms of script and 3.34 ms of GPU time. Script and graphics work overlap.
+
+This measures the whole scene. The browser ran alone in the queue, but the processor sampled 0% idle at the start. Saloon sunlight and winter trees changed between builds, and the number of triangles drawn across the scene varied between samples. The passenger meshes and pose tables occupied the same space in both builds, 11,605,492 bytes inside and 9,333,236 outside.
+
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
