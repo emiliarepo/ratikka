@@ -30,10 +30,10 @@ export interface Film<V=Share,C=Three|V3>{
 }
 const part=.21,KNEE=.3
 export const filmOf=(contrast:number,meet=.27,bend=0,balance?:Three):Film<number,Three>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,bend,balance})
-/** A camera set to the light of the sun. With a `share` below one, some of its warmth stays. */
+/** A camera set to the light of the sun, from warm to cold only. More green too would turn cream plaster in the shade into mint. */
 export function balanceOf({r,g,b}:Color,share:number):Three{
-  const light=.2126*r+.7152*g+.0722*b
-  return [(light/r)**share,(light/g)**share,(light/b)**share]
+  const cold=((r+g)/2/b)**share,rest=1/(1+.0722*(cold-1))
+  return [rest,rest,cold*rest]
 }
 const plain=filmOf(1.55)
 /** Ultra changes its film with the light. Nobody else does, so there the numbers are written into the shaders. */

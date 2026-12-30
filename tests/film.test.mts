@@ -15,7 +15,7 @@ test('the film curve of a phone rises evenly from black to nearly white',()=>{
   }
 })
 
-const plain=filmOf(1.55),sun=new Color(15.7,14.7,12.5),clear=filmOf(1.85,.28,.88,balanceOf(sun,.7))
+const plain=filmOf(1.55),sun=new Color(15.7,14.7,12.5),clear=filmOf(1.85,.28,.88,balanceOf(sun,.9))
 test('signs keep their own colours through the film',()=>{
   for(const film of [plain,clear])for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.18,.21,.23],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
     const seen=valueOf(develop(exposedBeforeFilm(vec3(r,g,b),film),film))
@@ -57,7 +57,12 @@ test('on a clear day shade is blue next to the sun, and cream plaster keeps its 
   // Grey setts at noon: the sun on them, and what the sky and a cream wall across the street give them in its shade.
   const [red,,blue]=steps([.605,.557,.474]),[r,g,b]=steps([.12,.124,.125])
   assert.ok(Math.abs(red-blue)<12,`${red} and ${blue}`)
-  assert.ok(b-r>12&&b-g>7,`${[r,g,b]}`)
+  assert.ok(b-r>10&&b-g>7,`${[r,g,b]}`)
+  // Cream walls in the shade, measured on a north side at noon, low and high up. They are grey or a little blue, and never mint.
+  for(const wall of [[.153,.157,.13],[.219,.226,.193],[.276,.28,.234]]){
+    const [r,g,b]=steps(wall)
+    assert.ok(g-Math.min(r,b)<=3,`${wall} becomes ${[r,g,b]}`)
+  }
   const plaster=steps([1.42,1.3,.97])
   assert.ok(plaster[0]>220&&plaster[0]<244,String(plaster[0]))
   assert.ok(plaster[0]-plaster[2]>11,String(plaster))

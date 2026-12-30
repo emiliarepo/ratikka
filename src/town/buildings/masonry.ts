@@ -94,6 +94,8 @@ interface Weather {
   /** Which way the wall faces, and 0 to 1 for how old its coat is. */
   n:V3;worn:F
 }
+/** Where a wall never dries: on its side away from the sun, a hand's breadth above the wet ground and below the gutter. */
+export const algae=(n:V3,foot:F,under:F)=>smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.08,.3,foot)),exp(under.mul(-7))))
 /** Where water and wheels leave their marks: spray and salt in the lowest metre, soot run down from the eaves,
  * and algae on the side that never dries. */
 export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
@@ -101,7 +103,7 @@ export function weathering({p,grains,foot,head,n,worn}:Weather):V3{
   const low=foot.add(b.x.sub(.5).mul(.55)).toVar()
   const spray=one.sub(smoothstep(.02,.75,low)).mul(b.y.mul(.5).add(.5)),salt=smoothstep(.3,.5,low).mul(one.sub(smoothstep(.5,.95,low))).mul(smoothstep(.45,.8,b.z))
   const run=smoothstep(.5,.84,a.x.mul(.65).add(a.y.mul(.35))).mul(exp(max(0,head).mul(-.55)).mul(.85).add(.06))
-  const damp=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,2.1,low)),exp(max(0,head).mul(-1.4)))).mul(smoothstep(.35,.75,b.w))
+  const damp=algae(n,low,max(0,head)).mul(smoothstep(.35,.75,b.w))
   return mix(vec3(1),vec3(.62,.57,.5),spray.mul(.75)).mul(mix(vec3(1),vec3(1.22,1.2,1.17),salt.mul(.5)))
     .mul(vec3(1).sub(vec3(.42,.44,.47).mul(run.mul(worn)))).mul(mix(vec3(1),vec3(.68,.8,.55),damp.mul(worn).mul(.7)))
 }
@@ -116,7 +118,7 @@ export function history({p,grains,foot,head,n,worn}:Weather):{paint:V3;faded:F;r
   const soot=exp(max(0,foot).mul(-.3)).mul(cloud.z.mul(.5).add(.6)).toVar()
   // Water comes over the gutter in a few places and dries on its way down.
   const run=smoothstep(.5,.8,long.x.mul(.62).add(thread.x.mul(.38))).mul(exp(under.mul(-.2)).mul(.9).add(.07)).toVar(),eaves=exp(under.mul(-1.5)).mul(thread.y.mul(.5).add(.5))
-  const green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,2.4,foot.add(hand.x.sub(.5)))),exp(under.mul(-1.2)))).mul(smoothstep(.35,.75,hand.w))
+  const green=algae(n,foot.add(hand.x.sub(.5).mul(.2)),under).mul(smoothstep(.35,.75,hand.w))
   // A repair is as wide as the arm of the mason on his plank, and its paint never quite matches.
   const place=p.div(vec2(3.7,2.3)).add(cloud.xy.mul(.012)).toVar(),own=(grains(floor(place).add(.5)) as TextureNode).level(float(0)).toVar()
   const inside=abs(fract(place).sub(.5)).mul(vec2(3.7,2.3)).sub(own.yz.mul(vec2(1.1,.7)).add(vec2(.35,.25))).toVar()
