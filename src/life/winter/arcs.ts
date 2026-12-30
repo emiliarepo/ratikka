@@ -18,7 +18,7 @@ const OWN=.34,OTHERS=.2
 /** So many times in a second the spark itself flickers. What it lights only swells once, as a whole street that flickers can set off a seizure. */
 const FLICKER=75
 /** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
-const APART=.5,BRIGHT=300
+const APART=2,BRIGHT=300
 /** A crackle without a light sounds like a broken loudspeaker. So one hears an arc in the picture from so many metres, and one behind the back only
  * where its light falls all around. */
 const HEARD=160,AROUND=40
