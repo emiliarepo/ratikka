@@ -201,6 +201,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | Rendering accepts the regional relief without importing the town loader, even for types | `python3 qa/check_layers.py` and `tests/test_layers.py` check imports before merging. |
+| People looked cross and cyclists lost their close faces | The lip landmarks in `tests/people-sculpt.test.mts` check the resting corners against the centre. Children, cyclists and drivers must retain moving lids and fingers. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
 | A cab check shows the same commuter train under four names | Use R for Sm2, Sm4 and Sm7 and I for Sm5. Assert the session stock before taking each picture. `tests/commuter-types.test.mts` checks the choices by line. |
 | The cab seat hides the footrest or a raised floor covers the mat | `tests/tram.test.mts` checks the space for both boots in the two Artics, whose cab floors differ by ten centimetres. |

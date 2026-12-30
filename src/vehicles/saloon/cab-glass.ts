@@ -135,7 +135,9 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
   const first=min(near,away).toVar(),last=max(near,away).toVar()
   const t=max(max(first.x,first.y),max(first.z,0)).toVar(),end=min(last.x,min(last.y,last.z)).toVar()
   const hidden=front.greaterThan(.99).or(flat.greaterThan(.5).and(low.lessThan(t)))
-  If(end.greaterThan(t).and(hidden.not()).and(distance(cameraPosition,positionWorld).lessThan(FAR)),()=>{
+  const visible=end.greaterThan(t).and(hidden.not()).and(distance(cameraPosition,positionWorld).lessThan(FAR))
+  // On transparent tram glass a seated person takes over from the painted driver.
+  If(alone?visible.and(room.w.lessThan(.5)):visible,()=>{
     const gap=float(1).toVar()
     Loop(STEPS,()=>{
       gap.assign(figure(from.add(d.mul(t))).x)

@@ -51,9 +51,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.vest||
     !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
     !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
-    !['none','beanie','pompom','sunhat','cap','beret'].includes(look.hat))return
+    !['none','beanie','pompom','earflaps','sunhat','cap','beret','helmet'].includes(look.hat))return
   const lightClothes=['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
-  const brim=look.hat==='cap'||look.hat==='sunhat'
+  const brim=look.hat==='cap'||look.hat==='sunhat',helmet=look.hat==='helmet'
   const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
   const child=ease((17-look.age)/10),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
   const axes=[form*(1-.45*child),old,mass,(face.width-1)*6,(face.bridge-.5)*1.1,(face.cheek-.5)*1.25]
@@ -62,8 +62,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   const fullness=(face.round-.54)*(1-child)
   const length=(.105*(face.chin-.5)-.14*fullness-.45*(face.width-1))*(1-child)
   const eyeSpacing=.017*(face.eyes-1)*(1-child)
-  const lipWidth=1.09+1.12*(face.mouth-1)
-  const lipHeight=face.lips*(1-.18*old)
+  const lipWidth=1.17+1.2*(face.mouth-1)
+  const lipHeight=face.lips*(1.09-.15*old)
   const freckled=look.beard==='none'&&face.lids>.71
   const full=look.beard==='full',trimmed=look.beard==='short'
   // Hair length is independent of the shape of the skull.
@@ -106,8 +106,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const a=Math.abs(x),ear=group.startsWith('ear')
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
-    const seam=y-.0475-.00055*corner
-    const width=ease((.026-a)/.006)
+    const seam=y-.0475-.0003*corner
+    const width=ease((.028-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
     const lips=width*bump(seam,0,.0068*fullnessAtLip)
     const beardLine=ease((.038+.05*ease((a-.011)/.056)-y)/.006)*ease((.078-a)/.014)
@@ -136,7 +136,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
         // Widen the lip loops together. Keep the line of contact level
         // while the upper and lower lobes fill out on either side.
         x*=1+(lipWidth-1)*mouth
-        y+=mouth*(.00125*(face.smile+.9)*corner+seam*(fullnessAtLip-1)*width)
+        const atRest=.0013+.0018*(face.smile+.9)
+        const part=.0014*face.parted*Math.tanh(seam/.0018)
+        y+=mouth*(atRest*corner+(seam*(fullnessAtLip-1)+part)*width)
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -155,7 +157,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks))
     const line=width*bump(seam,0,.0013+.0007*face.parted)
-    const colour=shade(blend(flush,lip,lips*.82),1-.32*line)
+    const colour=shade(blend(flush,lip,lips*.68),1-.21*line)
     const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.35*(.071-y),.004)*bump(y,.06,.021)
@@ -198,7 +200,15 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.vertex(up(x,y+arch,z-.002*face.brow),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
   })
   if(look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
-    const volume=curls?(look.hair==='afro'?.27:.1):look.hair==='buzz'?-.045:0
+    // Rotate the parting around the oval of the crown. Sliding it
+    // sideways would push the temple locks through the scalp.
+    if(!cropped&&!curls){
+      const theta=(face.bridge-.5)*.54*ease((y-.132)/.058)*ease((.04-z)/.08)
+      const c=Math.cos(theta),s=Math.sin(theta),across=x*c-.82*z*s
+      z=z*c+x*s/.82
+      x=across
+    }
+    const volume=curls?(look.hair==='afro'?.27:.1):look.hair==='buzz'?-.012:0
     const cap=ease((y-.081+.16*z-.055*x)/.052)
     const tuck=1+volume-(look.hat==='none'?0:(.12+volume)*cap)
     if(long){
@@ -213,7 +223,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     if(look.hair==='thinning'||look.hair==='receding')y+=.03*bump(y,.166,.046)*ease(-z/.08)
     const p=up(x*tuck,y,z*tuck)
     const wisp=group==='wisps',column=i%40
-    const parting=!wisp&&column===22&&y>.17
+    const parting=!wisp&&column===22&&y>.17&&z<.035
     const light=wisp?.95:.89+.145*Math.sin(column*1.41)+.082*Math.cos(column*2.2)
     const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
     const colour=shade(roots,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
@@ -221,7 +231,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14+(long?2*ease((.012-y)/.087):0),z*10])
   })
-  if(look.hat!=='none')part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
+  if(look.hat!=='none'&&!helmet)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
     const row=Math.floor(i/40)
     if(look.hat==='beret'){
       const crown=ease((y-.155)/.085),flared=.26*bump(y,.205,.048)
@@ -390,7 +400,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
   })
   if(!lightClothes&&look.scarf!==undefined){
-    const scarf=ink(look.scarf)
+    const scarf=blend(ink(look.scarf),ink(0x777e89),.055)
     part('scarf','knit',(x,y,z,group,i)=>{
       const fringe=group==='fringe',end=group==='end'||fringe,row=Math.floor((i-1)/16)
       const colour=fringe?shade(scarf,.78+.22*(i%2)):end&&(row===2||row===4)?blend(scarf,knit,.54):scarf
@@ -405,7 +415,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
         y-=edge*.014
       }
       const fold=end?.96+.072*Math.sin(y*173):[.7,.77,1.15,.88,.62,.65,1.07,1.14,1,.76,.62][Math.floor(i/32)]
-      clay.vertex([x,y,z],shade(colour,fold),[bones.torso,bones.neck,weight],.024,end?.27:0)
+      const ridge=Math.sin(y*135+x*39+z*13)
+      z+=.0025*ridge
+      clay.vertex([x,y,z],shade(colour,fold*(1+.14*ridge)),[bones.torso,bones.neck,weight],.024,end?.27:0)
     })
   }
   if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes')
@@ -456,6 +468,30 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       return clay.vertex(up(x,y,z),shade(cloth,[.62,1,1.3,.52,.33][j]),onHead)
     }))
     clay.sheet(rows,!cap)
+  })
+  if(helmet)clay.of('hard',()=>{
+    // Recess the longitudinal vents into the shell above a thin foam rim.
+    const shell=ink(look.hatInk),foam=ink(0x282b30)
+    const rows=[[.14,.25],[.34,.248],[.56,.239],[.78,.218],[.93,.19],[.99,.17],[1,.151],[1,.147],[.72,.147]]
+    const cap=rows.map(([radius,h],row)=>Array.from({length:32},(_,i)=>{
+      const a=i*Math.PI/16,front=Math.cos(a),s=Math.sin(a)
+      const vent=i%4===2&&row>=1&&row<=4
+      const r=radius-(vent?.066:0),rise=radius*radius*(.029*front-.011)
+      const p=up(.097*r*s,h+rise-(vent?.01:0),.015-.118*r*front)
+      return clay.vertex(p,vent||row>=7?foam:shade(shell,row===6?.66:1),onHead)
+    }))
+    clay.sheet(cap,true)
+    clay.lid(cap[0],up(0,.251,.015),shell,onHead,true)
+  })
+  if(helmet||look.hat==='earflaps')clay.of(helmet?'shell':'knit',()=>{
+    for(const side of [-1,1]){
+      const strap=helmet?ink(0x313135):ink(look.hatInk)
+      const path=helmet?[[.09,.159,-.035,.007],[.09,.092,-.041,.006],[.075,.045,-.048,.006],[.051,.012,-.051,.006],[.026,-.003,-.05,.006],[0,-.006,-.05,.006]]:
+        [[.094,.162,0,.052],[.098,.114,-.002,.048],[.096,.074,-.005,.038],[.088,.055,-.008,.021]]
+      clay.sheet(path.map(([x,y,z,w])=>[-1,0,1].map(u=>
+        clay.vertex(up(side*(x+(u?0:.003)),y,z+w*u*side),shade(strap,u?.68:1),onHead)
+      )),false)
+    }
   })
   if(look.hat==='pompom')clay.of('knit',()=>{
     const cap=ink(look.hatInk)
