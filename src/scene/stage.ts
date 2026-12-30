@@ -52,6 +52,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import type {MovingCar} from '../render/optics/velocity.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
@@ -142,7 +143,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  cars?:CinemaFrame['cars']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
+  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
   ride?:Ride
@@ -483,6 +484,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
     /** How near the eye is to a platform, from 0 to 1. */
     platform:0,roof:0,
+    /** The detailed trains around the eye, the player's own first. */
+    trains:[] as readonly MovingCar[],
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -656,7 +659,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
   const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
   // Phones keep the few drops of old.
-  const weatherFX=showers(scene,sky,display,optics.cover,compact,dryHalls)
+  const weatherFX=showers(scene,sky,display,optics.cover,compact,dryHalls,optics.over)
   const lamplight=compact?createLamplight(display,city,sky.u.haze):undefined
   if(lamplight)scene.add(lamplight.halos,lamplight.dots)
   if(optics.dots)scene.add(optics.dots)
@@ -1321,6 +1324,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
+    if(passes===3&&inMetro)ctx.cars=metroNetwork?.trains
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
@@ -1520,7 +1524,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
     ctx.hours=!!lapse
     ctx.road=passes===3?life.roadUsers:undefined
-    ctx.cars=passes===3?fleet.visible:undefined
+    ctx.people=passes===3&&!inMetro?life.people:undefined
+    if(passes===3&&!inMetro)ctx.cars=fleet.visible
+    ctx.tram=passes===3&&!inMetro?fleet.player:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null

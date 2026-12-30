@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,materialEmissive,output,smoothstep,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
+import {rebuilt,withBeyond} from '../../../render/gpu/beyond.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
@@ -352,7 +353,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
     if(glass)print.maskNode=pane.there
-    else{
+    if(rebuilt&&glass)print.outputNode=withBeyond
+    if(!glass){
       print.outputNode=inkOutput
       // On a board with a shape and paint of its own only the letters are left.
       if(shift)print.maskNode=shift.real.lessThan(.5).or(drawing.g.greaterThan(.52))

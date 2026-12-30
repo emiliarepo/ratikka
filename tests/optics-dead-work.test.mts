@@ -6,7 +6,7 @@ import * as T from 'three'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
-import {four,number,triple} from '../web/render/gpu/nodes.js'
+import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
@@ -60,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -86,7 +86,7 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const light=compile(new Pass('Light',steps.composite(6,false,true,'light'))),lens=compile(new Pass('Lens',steps.composite(6,false,true,'lens')))
   const lit=compile(new Pass('Extract from the lit picture',steps.extract(true)))
   const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
-  assert.ok(taps(lit)<taps(extractCode),'the lit picture has its lamps already')
+  assert.ok(taps(lit)<=taps(extractCode),'the lit picture has its lamps already, and looks for rain instead')
   assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
@@ -282,7 +282,7 @@ test('temporal edges read the last frame and discard it on reset or resize',asyn
   const {createHistory}=await import('../web/render/optics/history.js')
   const {display,shaders}=await makeDisplay()
   const raw=passPicture(),range=passPicture(),space=createSpace(raw.texture,range.texture)
-  const history=createHistory(raw.texture,space,cinemaUniforms())
+  const history=createHistory(raw.texture,space,cinemaUniforms(),{depth:pictureNode(range.texture),metres:pair(),reversed:true})
   history.resize(64,64)
   const frame=()=>{
     display.beginFrame()
@@ -304,6 +304,58 @@ test('temporal edges read the last frame and discard it on reset or resize',asyn
   raw.dispose()
   range.dispose()
   display.dispose()
+})
+
+test('Ultra puts its picture together from smaller ones and starts anew after a reset',async()=>{
+  const {createHistory}=await import('../web/render/optics/history.js')
+  const {display,shaders}=await makeDisplay()
+  const raw=passPicture(),range=passPicture(),space=createSpace(raw.texture,range.texture)
+  const history=createHistory(raw.texture,space,cinemaUniforms(),{depth:pictureNode(range.texture),metres:pair(),reversed:true})
+  history.resize(96,64,{x:64,y:43})
+  const frame=()=>{
+    display.beginFrame()
+    history.gather(display,true,raw.texture,new T.Vector2(96,64))
+    return history.picture as T.Texture&{image:{width:number}}
+  }
+  const first=frame(),second=frame()
+  assert.notEqual(first,second)
+  assert.equal(first,frame())
+  assert.equal(first.image.width,96)
+  // The four samples of a point and of the four at its corners, and how far behind the nearest its image lies.
+  assert.ok(shaders.some(text=>text.split('textureLoad(').length===22))
+  history.reset()
+  assert.equal(history.picture,raw.texture)
+  display.setRenderTarget(null)
+  history.dispose()
+  raw.dispose()
+  range.dispose()
+  display.dispose()
+})
+
+test('the shaken lens shows each point the place that the rebuilt picture expects',async()=>{
+  const {createHistory}=await import('../web/render/optics/history.js')
+  const {besideAt,STEPS}=await import('../web/render/optics/rebuild.js')
+  const raw=passPicture(),space=createSpace(raw.texture,raw.texture)
+  const history=createHistory(raw.texture,space,cinemaUniforms(),{depth:pictureNode(raw.texture),metres:pair(),reversed:true})
+  const camera=new T.PerspectiveCamera(60,1.5,.1,100),w=60,h=40,plain=camera.projectionMatrix.clone(),back=camera.projectionMatrixInverse.clone()
+  const at=(v:T.Vector3)=>{const q=v.clone().applyMatrix4(camera.projectionMatrix);return [(q.x+1)/2*w,(1-q.y)/2*h]}
+  const point=new T.Vector3(1.3,-.7,-6),[x,y]=at(point),sum=[0,0]
+  for(let i=0;i<STEPS;i++){
+    const [dx,dy]=besideAt(i)
+    history.shake(camera,w,h)
+    const [u,v]=at(point)
+    // What lies `beside` the middle of a point is drawn in its middle.
+    assert.ok(Math.abs(u-(x-dx))<1e-9&&Math.abs(v-(y-dy))<1e-9)
+    history.straight(camera)
+    assert.ok(camera.projectionMatrix.equals(plain))
+    assert.ok(Math.max(...camera.projectionMatrixInverse.elements.map((e,k)=>Math.abs(e-back.elements[k])))<1e-9)
+    assert.ok(Math.abs(dx)<=.5&&Math.abs(dy)<=.5)
+    sum[0]+=dx
+    sum[1]+=dy
+  }
+  assert.ok(Math.abs(sum[0]/STEPS)<.04&&Math.abs(sum[1]/STEPS)<.04)
+  history.dispose()
+  raw.dispose()
 })
 
 test('ordinary finishes read one roughness level of the sky and keep the street light for diffuse shade',async()=>{
@@ -355,6 +407,29 @@ test('each passing section contributes its own displacement only across consecut
   }
 })
 
+test('the far end of a body that turns is found where it was',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  camera.position.set(3,2,4)
+  camera.rotation.set(-.1,.7,0,'YXZ')
+  camera.updateMatrixWorld()
+  const group=new T.Group(),train={sections:[{group,length:14}],halfWidth:1.22},tail=new T.Vector3(.9,1.5,6.5)
+  group.position.set(1,0,-3)
+  group.updateMatrixWorld()
+  update(camera,[],1/60,[],train)
+  assert.equal(count.value,0)
+  const before=group.localToWorld(tail.clone()).applyMatrix4(camera.matrixWorldInverse)
+  group.position.x+=.12
+  group.rotation.set(.0008,.006,0)
+  group.updateMatrixWorld()
+  update(camera,[],1/60,[],train)
+  assert.equal(count.value,1)
+  const now=group.localToWorld(tail.clone()).applyMatrix4(camera.matrixWorldInverse)
+  const [at,,,moved,turned]=rows.map(({x,y,z})=>new T.Vector3(x,y,z)),q=now.clone().sub(at)
+  assert.ok(now.clone().add(moved).distanceTo(before)>.03)
+  assert.ok(now.clone().add(moved).add(turned.cross(q)).distanceTo(before)<2e-4)
+})
+
 test('road motion tracks each passing body across changes of order and drops stale poses',async()=>{
   const {carMotion}=await import('../web/render/optics/velocity.js')
   const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
@@ -374,4 +449,18 @@ test('road motion tracks each passing body across changes of order and drops sta
     update(camera,[],1/hz,[{...car,x:10}])
     assert.equal(count.value,0)
   }
+})
+
+test('whoever walks close by keeps their past, but not those far off, standing or on board',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  const people=(step:number)=>[{id:1,x:9,y:0,z:-9},{id:2,x:step,y:0,z:-6,pose:'cycle'},{id:3,x:0,y:0,z:-3-step},{id:4,x:step,y:0,z:-30},{id:5,x:step,y:0,z:-4,aboard:true}]
+  const see=(step:number,dt=1/60)=>{update(camera,[],dt,[],undefined,people(step));return count.value}
+  assert.equal(see(0),0)
+  assert.equal(see(.05),2)
+  // The nearest comes first, and each looks where they go.
+  assert.deepEqual([rows[3].z,rows[8].x].map(v=>Math.round(v*1000)/1000),[.05,-.05])
+  assert.ok(Math.abs(Math.abs(rows[1].z)-1)<1e-6&&Math.abs(Math.abs(rows[6].x)-1)<1e-6&&rows[5].w>rows[0].w)
+  update(camera,[],1/60,[],undefined,[])
+  assert.equal(see(.1),0)
 })
