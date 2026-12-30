@@ -977,6 +977,18 @@ export class CityView {
       await pause()
     }
   }
+  /** Build the tiles nearest to this place while a page covers the city, a few milliseconds at a time. `rest` waits between
+   * them and says whether to go on. The next place that is asked for takes over. */
+  async approach(p:Heading,rest:()=>Promise<boolean>){
+    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+    const {generation}=this,near=[...this.desired.values()].filter(r=>r.distance<255)
+    while(near.some(r=>!this.active.has(r.key)&&!this.failed.has(r.key))){
+      if(!await rest()||this.generation!==generation)return
+      this.process(8,true)
+      // The next one is still on its way here.
+      if(!this.job&&!this.busy)await pause(30)
+    }
+  }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
     this.preparing=true

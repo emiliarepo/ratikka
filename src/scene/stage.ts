@@ -233,7 +233,7 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>,planning?:()=>boolean,cautious=false){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>,planning?:()=>boolean,cautious=false,begins?:()=>{key:string;index:number}|undefined){
   deferAdverts(true)
   try{
   // Do not keep a GPU context resident while large mobile startup bundles
@@ -1724,10 +1724,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
+  /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */
+  async function waitThere(begins:()=>{key:string;index:number}|undefined){
+    let last=''
+    while(idle){
+      const choice=begins(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index],name=choice?choice.key+' '+choice.index:last
+      if(!route||!stop||name===last){
+        await new Promise(resolve=>setTimeout(resolve,400))
+        continue
+      }
+      last=name
+      await settleDown()
+      const same=()=>{const now=begins();return !!idle&&now?.key===choice!.key&&now.index===choice!.index}
+      await city.approach(route.pose(stop.s),async()=>{await idle?.();return same()})
+      if(!same())last=''
+      else story?.step('the first streets are ready')
+    }
+  }
   // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
   await settleDown()
   if(idle&&launch)await Promise.race([launch,prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error))])
   await settleDown()
+  if(idle&&launch&&begins)await Promise.race([launch,waitThere(begins)])
   if(launch)await launch
   resize()
   progress(.65)

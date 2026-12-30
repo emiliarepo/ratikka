@@ -27,6 +27,7 @@ export interface BootShell {
   readonly light:ReturnType<typeof menuLight>
   readonly launch?:Promise<void>
   planning():boolean
+  /** The stop where the journey on the trip page would begin. */ begins():{key:string;index:number}|undefined
   readonly metroDeparture?:MetroStart&{shift?:boolean}
   departMetro(options:MetroStart&{shift?:boolean}):void
   readonly pending:string|undefined
@@ -246,6 +247,7 @@ function mountShell():BootShell{
   const shell:BootShell={
     today,light,share:0,launch,
     planning:()=>root.hidden&&trip?.type==='trip',
+    begins:()=>trip?.type==='trip'?trip.trip.begins:undefined,
     get metroDeparture(){return metroDeparture},
     departMetro(options){
       if(!active||pending)return

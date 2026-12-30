@@ -259,6 +259,11 @@ export class Trip{
     this.start()
     return true
   }
+  /** The stop on the streets where the chosen journey would begin, if that is known before it starts. */
+  get begins(){
+    const {key,index,spot,trips}=this.form
+    return this.job||spot||trips||this.direction.metro?undefined:{key,index}
+  }
   /** The choice and the view as plain data, for a page that starts again. */
   get kept(){
     const {mode,key,index,time,real,trips,trouble,spot}=this.form,{sub,query,before}=this
