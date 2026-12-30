@@ -1,6 +1,6 @@
-import {LinearFilter,RepeatWrapping,Vector4} from 'three'
-import type {Node} from 'three/webgpu'
-import {Fn,If,Loop,abs,acos,cameraPosition,clamp,cos,dot,equirectDirection,equirectUV,exp,float,sin,fract,floor,length,max,min,mix,normalize,positionWorld,renderGroup,select,smoothstep,step,texture,uniformArray,vec2,vec3,vec4} from 'three/tsl'
+import {ClampToEdgeWrapping,HalfFloatType,LinearFilter,NoColorSpace,RGBAFormat,RepeatWrapping,Vector4,type Data3DTexture} from 'three'
+import {Storage3DTexture,type Node} from 'three/webgpu'
+import {Break,Fn,If,Loop,abs,acos,cameraPosition,clamp,cos,dot,equirectDirection,equirectUV,exp,float,floor,globalId,hash,length,max,min,mix,normalize,positionWorld,renderGroup,select,smoothstep,step,texture,texture3D,textureStore,uint,uniformArray,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
@@ -45,7 +45,7 @@ const BASE=560,BOW=16000,SHOULDER=1050,LEANS=1750,PLATE=165,TOP=8200
 /** Metres behind the edge at which the curtain of rain stands, and those in which it takes most of a view. */
 const CURTAIN=390,THICK=430
 /** Metres along the back edge for each tower, the most round heads that stand on each other in one, and how far into the cloud they reach. */
-const TOWER=1050,HEADS=6,TOWERS=4400
+const TOWER=1050,HEADS=6,TOWERS=4400,/** Over how many metres two heads melt together. */MELT=260
 /** Metres from the back edge to the last rain, once that lies behind the towers. */
 const BEYOND=1700
 /** How far a view goes. */
@@ -103,23 +103,46 @@ export function rainVeil(u:SkyUniforms,point:V3=positionWorld as unknown as V3){
   return {amount,colour:rainColour(u,max(d.y,0)).add(u.sunlight.mul(rainbow(d,u.sunDir)).mul(storm.bow))}
 }
 
-/** The cloud, the rain below it and the bow before it along a view: light, and in the fourth channel the share of the sky that they hide. */
-export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:number){
-  const {way,aside,shift,churn}=storm
-  /** Metres that a place lies inside one of the round heads that the towers along the back are made of. */
-  const towers=(p:V3)=>{
-    const most=float(-1e5).toVar(),l=leftAt(p.xz).toVar(),c=storm.along.add(p.z.mul(storm.inward.x)).sub(p.x.mul(storm.inward.y)).toVar(),y=p.y.sub(BASE+190).toVar(),mine=floor(c.div(TOWER)).toVar()
-    // Three towers, one head after the other.
+/** Towers until they come again along the edge, and the texels of the volume that keeps them: along the edge, up, and into the cloud. */
+const ROW=12,GRID=[192,64,64] as const
+/** Metres that the volume covers up and into the cloud, from which height and depth, and the most metres that it counts beside a tower. */
+const TALL=3800,DEEP=4600,FOOT=BASE+190-800,FRONT=-200,MOST=1000
+/** The towers along the back, made once of round heads. To count the heads at each step of each view would cost ten times as much as all the rest of the storm. */
+export function createTowers(){
+  const grid=Object.assign(new Storage3DTexture(...GRID),{name:'Storm towers',format:RGBAFormat,type:HalfFloatType,colorSpace:NoColorSpace,generateMipmaps:false,minFilter:LinearFilter,magFilter:LinearFilter,wrapS:RepeatWrapping,wrapT:ClampToEdgeWrapping,wrapR:ClampToEdgeWrapping})
+  const build=Fn(()=>{
+    const p=vec3(globalId).add(.5).div(vec3(...GRID)).toVar(),c=p.x.mul(ROW*TOWER).toVar(),y=p.y.mul(TALL).sub(800).toVar(),l=p.z.mul(DEEP).add(FRONT).toVar(),mine=floor(c.div(TOWER)).toVar(),most=float(-1e4).toVar()
+    // Three towers, one head after the other. They melt into each other, as a sharp crease between two that stand in line would be a line up the sky.
     Loop(3*HEADS,({i}:{i:Node<'int'>})=>{
-      const n=float(i).toVar(),tower=floor(n.div(HEADS).add(.01)).toVar(),k=n.sub(tower.mul(HEADS)).toVar(),cell=mine.add(tower).sub(1).toVar()
-      const lot=(of:F|number)=>fract(sin(cell.mul(127.1).add(float(of as F).mul(311.7))).mul(43758.5453)),there=lot(5).mul(3.6).add(2.6).sub(k).toVar()
+      const k=i.mod(HEADS).toVar(),n=float(k).toVar(),cell=mine.add(float(i.div(HEADS))).sub(1).toVar(),seed=uint(cell.add(ROW)).mod(uint(ROW)).add(uint(512)).mul(uint(64)).toVar()
+      const lot=(of:number,each=false)=>hash(seed.add(each?uint(k.add(of)):uint(of))),there=lot(5).pow(1.5).mul(5).add(1.3).sub(n).toVar()
       If(there.greaterThan(0),()=>{
-        const beside=c.sub(cell.add(lot(1).mul(.6)).add(.2).mul(TOWER)).sub(lot(k.add(20)).sub(.5).mul(520)),deep=l.sub(lot(2).mul(1500)).sub(560).sub(lot(k.add(30)).sub(.5).mul(420)).sub(k.mul(85))
-        most.assign(max(most,lot(k.add(7)).mul(190).add(k.mul(42)).add(400).mul(min(there,1).sqrt()).sub(length(vec3(beside,y.sub(k.mul(470)),deep)))))
+        const beside=c.sub(cell.add(lot(1).mul(.6)).add(.2).mul(TOWER)).sub(lot(20,true).sub(.5).mul(480)),deep=l.sub(lot(2).mul(1700)).sub(780).sub(lot(30,true).sub(.5).mul(380)).sub(n.mul(190))
+        const one=lot(7,true).mul(170).add(n.mul(25)).add(380).mul(min(there,1).sqrt()).sub(length(vec3(beside,y.sub(n.mul(430)),deep))).toVar(),close=max(0,abs(most.sub(one)).div(MELT).oneMinus()).toVar()
+        most.assign(max(most,one).add(close.mul(close).mul(MELT/4)))
       })
     })
-    return most
+    textureStore(grid,uvec3(globalId),vec4(max(most,-MOST),0,0,1)).toStack()
+  })().compute([GRID[0]/8,GRID[1]/8,GRID[2]/4] as unknown as number,[8,8,4])
+  build.setName('Storm towers')
+  const volume=texture3D(grid as unknown as Data3DTexture) as unknown as {sample(at:V3):{level(l:F):V4}}
+  let built=false
+  return {
+    /** Metres that a place lies inside one of the heads, below zero outside. */
+    look:Fn(([p]:[V3])=>{
+      const place=vec2(p.y.sub(FOOT),leftAt(p.xz).sub(FRONT)).toVar(),inside=place.clamp(vec2(0),vec2(TALL,DEEP)).toVar(),along=storm.along.add(p.z.mul(storm.inward.x)).sub(p.x.mul(storm.inward.y))
+      // Outside the volume its last texels go on, and the noise would grow columns out of them.
+      return volume.sample(vec3(along.div(ROW*TOWER),inside.x.div(TALL),inside.y.div(DEEP))).level(float(0)).r.sub(length(place.sub(inside)))
+    }) as unknown as (p:V3)=>F,
+    build(display:Display){if(!built){built=true;display.compute(build)}},
+    dispose(){grid.dispose();build.dispose()},
   }
+}
+export type Towers=ReturnType<typeof createTowers>
+
+/** The cloud, the rain below it and the bow before it along a view: light, and in the fourth channel the share of the sky that they hide. */
+export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,towers:Towers['look'],steps:number){
+  const {way,aside,shift,churn}=storm
   /** Metres that a place lies inside the cloud, below zero outside. */
   const field=(p:V3,fine:boolean)=>{
     const a=behindAt(p.xz).toVar(),y=p.y.sub(BASE).toVar(),at=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)).toVar()
@@ -154,11 +177,12 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       const up=d.y.toVar(),t=float(180).div(max(up,.012)).toVar(),before=float(0).toVar(),best=float(-1e5).toVar(),at=t.toVar(),done=float(0).toVar(),eye=vec3(0,cameraPosition.y,0)
       const soften=(t:F)=>t.mul(.009).add(60),seen=(t:F)=>eye.add(d.mul(t))
       Loop(steps,()=>{
-        If(done.lessThan(.5).and(t.lessThan(FAR)),()=>{
-          const inside=field(seen(t),false).toVar()
-          If(inside.greaterThan(best),()=>{best.assign(inside);at.assign(t)})
-          If(inside.greaterThan(0),()=>{done.assign(1)}).Else(()=>{before.assign(t);t.addAssign(max(t.mul(.006).add(16),inside.mul(-.72).div(select(leftAt(seen(t).xz).lessThan(TOWERS),1,up.add(.42).min(1)))))})
-        })
+        If(t.greaterThanEqual(FAR),()=>{Break()})
+        const inside=field(seen(t),false).toVar()
+        If(inside.greaterThan(best),()=>{best.assign(inside);at.assign(t)})
+        If(inside.greaterThan(0),()=>{done.assign(1);Break()})
+        before.assign(t)
+        t.addAssign(max(t.mul(.006).add(16),inside.mul(-.72).div(select(leftAt(seen(t).xz).lessThan(TOWERS),1,up.add(.42).min(1)))))
       })
       const share=smoothstep(soften(at).negate(),0,best).toVar(),rgb=vec3(0).toVar()
       If(share.greaterThan(.004),()=>{
@@ -173,14 +197,15 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
         const n=normalize(grad.negate().add(vec3(0,-.0001,0))).toVar(),a=behindAt(p.xz).toVar(),y=p.y.sub(BASE).toVar()
         const shaded=exp(max(0,field(p.add(u.sunDir.mul(170)),false)).mul(mix(-.02,-.009,storm.clear)).sub(max(0,field(p.add(u.sunDir.mul(520)),false)).mul(mix(.008,.0035,storm.clear)))).toVar()
         // Once it has passed, its back stands in the full sun: white where that reaches, and blue-grey in the folds.
-        const rear=smoothstep(4400,1500,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-1.1,.1,n.y).mul(.65).add(.35)).toVar()
+        // Its foot goes over into the grey of the base, and the base is lit from the open side.
+        const churned=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)),lumps=shape(churned,1500).toVar(),rear=smoothstep(4400,1500,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-80,620,y.add(lumps.b.sub(.5).mul(500)))).toVar(),low=smoothstep(6500,1200,leftAt(p.xz)).mul(storm.clear)
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         const under=above.mul(above).mul(.17).add(.16).add(face.mul(.15)).mul(deep.mul(.35).oneMinus()).mul(storm.level)
-        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.32).add(.36),rear)))
+        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under.add(low.mul(.2)),above.mul(.3).add(.38),rear)))
         // Between two heads it is blue and grey.
-        const churned=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)),folds=smoothstep(-.02,.34,shape(churned,1500).r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.65).add(.35)
-        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.62,rear)))
+        const folds=smoothstep(-.02,.34,lumps.r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.65).add(.35)
+        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.7,rear)))
         // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
         const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
         rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,vec3(.21,.72,.07))).mul(green).mul(storm.level).mul(1.1))
@@ -214,8 +239,12 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       out.assign(vec4(rgb,share.mul(clear).add(wet)))
       // The top spreads out far ahead of the storm, as a smooth grey roof of ice above the lip.
       const roof=d.xz.mul(float(ANVIL).div(max(up,.05))).toVar(),ahead=behindAt(roof).add(AHEAD).toVar(),veined=shape(vec3(roof.x.add(shift.x),0,roof.y.add(shift.y)).mul(.31),4000).toVar()
-      const ice=smoothstep(0,3600,ahead.add(veined.b.sub(.5).mul(2600))).mul(smoothstep(-600,1800,leftAt(roof).sub(storm.clear.mul(3*BEYOND)).add(veined.r.sub(.4).mul(1500)))).mul(storm.grown).mul(.96).mul(smoothstep(.03,.12,up)).toVar()
-      const grey=u.cloudShade.mul(vec3(.86,.96,1.05)).mul(mix(storm.level,.8,storm.clear)).mul(mix(1.9,.8,smoothstep(600,6500,ahead)).mul(veined.a.sub(.5).mul(.35).add(1))).add(vec3(...STRIKE).mul(struck(d.mul(2600),1500,4500)).mul(.4))
+      // Behind the storm it thins out in long threads, white in the sun.
+      const beyond=leftAt(roof).toVar(),threads=shape(vec3(beyond.mul(.22),0,storm.along.add(roof.y.mul(storm.inward.x)).sub(roof.x.mul(storm.inward.y))),4000).r
+      const ends=mix(smoothstep(-600,1800,beyond.add(veined.r.sub(.4).mul(1500))),smoothstep(-2600,3800,beyond.add(threads.sub(.4).mul(5200))).mul(.83),storm.clear)
+      const ice=smoothstep(0,3600,ahead.add(veined.b.sub(.5).mul(2600))).mul(ends).mul(storm.grown).mul(.96).mul(smoothstep(.03,.12,up)).toVar()
+      const dark=u.cloudShade.mul(vec3(.86,.96,1.05)).mul(storm.level).mul(mix(1.9,.8,smoothstep(600,6500,ahead))),bright=u.cloudShade.mul(.55).add(u.cloudLight.mul(.45))
+      const grey=mix(dark,bright,storm.clear).mul(veined.a.sub(.5).mul(.35).add(1)).add(vec3(...STRIKE).mul(struck(d.mul(2600),1500,4500)).mul(.4))
       out.addAssign(vec4(grey,1).mul(ice).mul(out.a.oneMinus()))
     })
     return out
@@ -228,7 +257,7 @@ export const REPEATS=12000
 /** Texels of the picture of the storm that the sea, wet ground, panes and, below High, the sky itself read. */
 const ACROSS=768
 /** The same storm in a small picture of all directions, for everything that needs no more. */
-export function createStormMap(display:Display,look:StormSky){
+export function createStormMap(display:Display,look:StormSky,towers?:Towers){
   const map=passPicture({minFilter:LinearFilter,wrapS:RepeatWrapping}),draw=new Pass('Storm all around',Fn(()=>look(equirectDirection(place) as unknown as V3))())
   map.setSize(ACROSS,ACROSS/2)
   let turn=0,drawn=false
@@ -239,6 +268,7 @@ export function createStormMap(display:Display,look:StormSky){
       const lit=places.some(({w})=>w>0)
       if(drawn&&(!storm.on.value||!lit&&turn++%2))return
       drawn=true
+      towers?.build(display)
       const target=display.getRenderTarget()
       try{draw.draw(display,map)}
       finally{display.setRenderTarget(target)}

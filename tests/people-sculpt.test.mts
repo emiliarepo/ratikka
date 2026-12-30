@@ -391,9 +391,9 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
   }
 })
 
-test('the two school cuts and the grey fringe have separate, tapering tips across the brow',()=>{
-  for(const id of [108,144,14]){
-    const look=lookOf(id,'summer',{stage:id===14?undefined:'child',proportions:true})
+test('the school cuts, grey fringe and straight bobs have separate, tapering tips across the brow',()=>{
+  for(const id of [108,144,14,1486,263,88,300]){
+    const look=lookOf(id,'summer',{stage:id===108||id===144?'child':undefined,proportions:true})
     look.bag='none'
     const plain=sculpt(model,look,false,false)!,form=sculpt(model,look)!
     const tips:number[]=[]
@@ -409,6 +409,24 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
     const repeat=sculpt(model,look)!
     assert.deepEqual(repeat.position,form.position)
     assert.deepEqual(repeat.grain,form.grain)
+  }
+})
+
+test('a bob falls beside both cheeks and closes the gap above the collar',()=>{
+  for(const id of [88,1486,263,619,300]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.equal(look.hair,'bob')
+    const first=firstMaterial(sculpt(model,look,false,false)!)
+    for(const side of [-1,1])for(const y of [.005,.035]){
+      // Follow a row of rays out from the neck. The main surface
+      // should reach the jaw even without the individual strands.
+      for(let x=45;x<=65;x+=4){
+        const origin=new Vector3(side*x*.001*look.head,headPivot[1]+y*look.head,-.4)
+        const hit=first(new Ray(origin,new Vector3(0,0,1)),true)
+        assert.ok(hit===stuffs.skin||hit===stuffs.hair,`${id} gap at ${side*x},${y}`)
+        if(x===65)assert.equal(hit,stuffs.hair)
+      }
+    }
   }
 })
 
@@ -454,6 +472,27 @@ test('the rim and inner fold of each ear stand out in the shade of a window',()=
       const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
       // Follow a cross-section at mid-height from the helix into the bowl.
       assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
+  }
+})
+
+test('a cheek cannot show through the hollow of either ear',()=>{
+  const head=model.get('head')!,start=head.groups.find(g=>g.name.startsWith('ear'))!.start
+  for(const id of [600001,108,37,434]){
+    const look=lookOf(id,'summer',{stage:id===600001||id===108?'child':undefined,proportions:true})
+    const form=sculpt(model,look)!,{position,index}=form
+    const points=Array.from({length:head.rest.length/3},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const side of [-1,1])for(const y of [.096,.099,.102])for(const z of [-.002,0,.002]){
+      const ray=new Ray(new Vector3(side*.3,headPivot[1]+y*look.head,headPivot[2]+z*look.head),new Vector3(-side,0,0))
+      let cheek=0,ear=0
+      for(let i=0;i<head.triangles.length;i+=3){
+        const a=index[i]
+        if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+        if(a>=start)ear=Math.max(ear,side*hit.x)
+        else cheek=Math.max(cheek,side*hit.x)
+      }
+      assert.ok(cheek>0&&ear>cheek,`${id} ear at ${side}, ${y}, ${z}`)
     }
   }
 })
