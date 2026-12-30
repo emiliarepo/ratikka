@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {normalWorldGeometry} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
@@ -93,6 +94,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   const hall=b.ratu===2112,fluted=b.ratu===289||b.ratu===295||b.ratu===362
   const wall=new T.Color().fromArray(p.wall)
   const trim=wall.clone().lerp(new T.Color(cream),hall?.89:classic?.75:stone?.32:early?.56:jugend?.47:.39)
+  // Piers age with their wall. Cream ones beside a worn wall flicker like a fence as a tram goes by.
+  if(modelled()&&!hall)trim.lerp(wall,.95).multiplyScalar(.86)
   const shade=wall.clone().multiplyScalar(dark),shadow=initialLevel.compact?0x62574c:shade
   const frame=jugend||office?iron:classic?0xd4c4a4:0xbcb5a7
   // Without a streetfront manifest, leave the entire shop storey alone.
@@ -132,7 +135,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     belt(line+h-.135,line+h+.135,.25,trim)
     belt(line+h-.235,line+h-.135,.18,shade)
   }else{
-    belt(line-.05,line+.14,office?.14:.29,office?iron:trim)
+    belt(line-.05,line+.14,office?.14:.29,office?modelled()?wall.clone().multiplyScalar(.72):iron:trim)
     belt(line-.138,line-.055,.18,shadow)
   }
   const pier=hall||fluted||stone||classic&&i%3===0||early&&i%4===0
@@ -300,7 +303,7 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
   const cube=new T.BoxGeometry()
-  const material=sky?Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),carved(sky.grains.value)):new T.MeshLambertMaterial()
+  const material=sky?steady(Object.assign(new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)),carved(sky.grains.value)),sky.grains.value):new T.MeshLambertMaterial()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     let measured=cache.get(tile)

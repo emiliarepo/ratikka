@@ -1,13 +1,15 @@
 """Small synthetic shells, no survey or network required."""
-from types import SimpleNamespace
+from base64 import b64decode
 from collections import Counter
+import hashlib
+from types import SimpleNamespace
 
 import numpy as np
 from shapely import Polygon, box
 
 from compiler import leikkaus
 from compiler.geo import Feature
-from compiler.objects import Buildings, prism
+from compiler.objects import Buildings, building_data, prism
 
 
 def keep(folder, identity, mesh):
@@ -90,6 +92,41 @@ def test_replace_leaning_walls_only_with_matching_survey(tmp_path, monkeypatch):
     # A house that stands upright keeps its own mesh.
     keep(tmp_path, [1, None, None], np.concatenate((fine, fine[:2])))
     assert packed(fine) == expected
+
+
+def test_a_house_with_a_station_door_stands_upright_once_the_client_knows_that_shell(tmp_path, monkeypatch):
+    monkeypatch.setattr(leikkaus, 'DETAIL', tmp_path)
+    monkeypatch.setattr('compiler.objects.named', lambda: {'b1'})
+    monkeypatch.setattr(leikkaus, 'named', lambda: {'b1'})
+    g = box(0, 0, 20, 20)
+    fine = prism(g, 4, 36)
+    coarse = fine.copy()
+    coarse[(coarse[:, :, 1] == 4) & (coarse[:, :, 0] == 0), 0] = 3
+    f = Feature('b1', g, dict(mesh_start=0, mesh_count=len(coarse), high=32, ratu=1))
+    keep(tmp_path, [1, None, None], fine)
+
+    def packed(pins):
+        monkeypatch.setattr(leikkaus, 'pins', lambda: pins)
+        blocks, issues = Buildings.__new__(Buildings), []
+        blocks.city = SimpleNamespace(counts=Counter(), issue=lambda f, kind, *_: issues.append(kind))
+        blocks.colour = {}
+        blocks.by_tile, blocks.skyline, blocks.distant = {(0, 0): []}, {(0, 0): []}, {}
+        blocks.add(f, coarse)
+        assert blocks.city.counts['mesh'] == len(blocks.by_tile[0, 0]) == 1
+        assert bool(blocks.distant) == bool(issues)
+        return blocks.by_tile[0, 0][0]['tri'], issues
+
+    middle = [96, 0, 96]
+    published, upright = (building_data(mesh, middle)['tri'] for mesh in (coarse, fine))
+    assert packed(set()) == (published, [])
+    assert packed({hashlib.sha256(b64decode(upright)).hexdigest()}) == (upright, ['refinedShell'])
+
+
+def test_an_outdated_footprint_does_not_refuse_the_finer_survey():
+    registered, built = box(0, 0, 20, 20), prism(box(0, 0, 24, 20), 0, 12)
+    assert not leikkaus.compatible(registered, built)
+    assert leikkaus.compatible(registered, built, built[:, ::-1])
+    assert not leikkaus.compatible(registered, built, prism(registered, 0, 12))
 
 
 def test_steep_roofs_and_low_plinths_do_not_lean():

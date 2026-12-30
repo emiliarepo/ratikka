@@ -43,6 +43,13 @@ export const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 export const ease=(t:number)=>{const u=Math.min(1,Math.max(0,t));return u*u*(3-2*u)}
 export const bump=(x:number,at:number,width:number)=>Math.exp(-(((x-at)/width)**2))
 
+/** Start the close face, hands and exposed limbs with the same pigment.
+ * Take some red out of the lit skin while keeping its luminance. */
+export function complexion(hex:number):Ink{
+  const c=ink(hex),grey=.213*c[0]+.715*c[1]+.072*c[2]
+  return blend(c,[grey*1.04,grey,grey*.88],.03+.13*ease((c[0]-.058)/.16)-.05*ease((c[0]-.3)/.38))
+}
+
 /** From one bone to the next through the joint between them. `t` counts from the joint. */
 export function joint(t:number,reach:number,from:number,half:number,to:number):Skin{
   if(t<=-reach)return [from,half,0]
@@ -79,6 +86,8 @@ export const UNIT=8192
 export interface Fit {
   /** Height of the front of the thigh above its bone when seated. */
   lap:number
+  /** Centre of the backpack strap on the chest, relative to the hips. */
+  strap?:XYZ
   /** Pivot for the arc that the two irises follow, behind the chin. */
   eyePivot:number
   /** Travel down and out over the cornea at a full blink. */
@@ -88,7 +97,7 @@ export interface Fit {
 
 export interface Form {
   fit?:Fit
-  /** Shares of `UNIT` metres, and one unused value. */
+  /** Shares of `UNIT` metres. On close skin the last component holds the base red and skin transmission, negated under facial hair. */
   position:Int16Array
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */
@@ -195,7 +204,10 @@ export class Clay {
       else this.face(m,a,b)
     }
   }
-  form():Form{
+  form(complexion=0,transmission=0):Form{
+    // Nine bits of linear pigment and four bits for the amount of
+    // warm light returned by thin skin. Leave the sign for facial hair.
+    const pigment=Math.round(complexion*512)*16+Math.round(transmission*15)
     const {points:n,corners}=this
     sum.fill(0,0,n*3)
     for(let i=0;i<corners;i+=3){
@@ -221,6 +233,7 @@ export class Clay {
         position[i*4+j]=Math.round(at[i*3+j]*UNIT)
         color[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,paint[i*3+j])))*255)
       }
+      if(complexion&&kinds[i]===stuffs.skin)position[i*4+3]=pigment
       color[i*4+3]=kinds[i]
       skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
     }

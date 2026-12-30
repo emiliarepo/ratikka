@@ -1,4 +1,6 @@
-import {rutCentre,rutDepth as DEPTH,rutFresh,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {initialLevel} from '../../render/levels.js'
+import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutFresh,rutRows,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {cleared} from '../../render/winter-day.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
 import {mix} from '../../core/route.js'
@@ -7,11 +9,13 @@ import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,ground,streetsOf,type Street} from '../streets/roads/record.js'
 import {deckTops,type DeckTop} from './deck-tops.js'
+import {drips,packMarks,slabs,type Mark} from './repairs.js'
 import {shelters} from './shelter.js'
+import {packWays,trackWays} from './ways.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
-const data=new Uint8Array(SIDE*SIDE*DEPTH)
+const data=new Uint8Array(SIDE*rutRows*DEPTH)
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
 function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2){
@@ -93,6 +97,8 @@ interface Path {x:number;z:number;nx:number;nz:number;width:number}
 const fade=(d:number)=>Math.min(1,Math.max(0,d))
 /** Metres over which the lanes of a street move from where they meet others to their own places. */
 const EASE=24
+/** Samples from the middle of a trodden path to its edge. Where pavements are cleared a machine as wide as they are goes along them. */
+const WALK=cleared?8:5.75
 const smooth=(t:number)=>{const k=fade(t);return k*k*(3-2*k)}
 
 /** How much of the traffic each lane gets in snow, from the right. Cars follow each other, so one lane each way is worn through. */
@@ -150,13 +156,15 @@ function* joinStreets(roads:readonly Road[]){
 interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
 function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
   const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
-  // Where few drive, both directions share the middle of the street.
-  let mid=middle*(rank<3?.7:1)+.9*(wave(1+r,41)-.5)+.3*(wave(5+r,11)-.5)
+  // Where few drive, both directions share the middle of the street. On a cleared one the wheels keep to two bare tracks.
+  let mid=middle*(rank<3?.7:1)+(cleared?.4:.9)*(wave(1+r,41)-.5)+(cleared?.08:.3)*(wave(5+r,11)-.5)
   // Now and then a lane closes up with the busier one beside it.
-  if(r)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
+  if(r&&!cleared)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
   const flow=wave(13+r,29),fresh=smooth((wave(17+r,26)-.1)*2)
   const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
-  return {mid,gauge:.72+.14*wave(21+r,23),left:use*(.8+.35*wave(25+r,19)),right:use*(.8+.35*wave(29+r,19)),bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
+  const left=use*(.8+.35*wave(25+r,19)),right=use*(.8+.35*wave(29+r,19))
+  if(cleared)return {mid,gauge:.77+.05*wave(21+r,23),left,right,bed:use*(.1+.1*wave(33+r,13)),wide:.44+.14*wave(37+r,15)}
+  return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
 }
 const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
   bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t)})
@@ -198,10 +206,12 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       }
       return clear
     }
+    // A short street has room for each of its ends only up to its middle, or its tracks would miss those of the next one.
+    const ease=Math.min(EASE,street.length/2)
     const running=(s:number,p:ReturnType<Street['at']>)=>lanesOf(street,p).map((lane,l)=>{
       // Outside winter wheels keep to the painted lanes of a street.
       for(const joint of joints)if(winter||joint.over){
-        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/EASE)
+        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/ease)
         if(there&&near)lane={...lane,mid:mix(lane.mid,there.mid,near),follow:mix(lane.follow,there.follow,near)}
       }
       return lane
@@ -221,7 +231,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+(p.walk??1.35)+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.75+.55*Math.sin(phase*.67),ends*.96,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,WALK+.55*Math.sin(phase*.67),ends*.96,1)
           // Footfalls just outside the packed path. Stagger them and
           // let the softer margin swallow some of the impressions.
           const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
@@ -262,6 +272,8 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
           const width=2.24+.38*Math.sin(phase*.76+side)
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
         }
+        // Engines drip between the wheels. Elsewhere so faint a mark in this channel shows nothing.
+        if(mended(winter))stamp((a+p.nx*mid)*SCALE,(b+p.nz*mid)*SCALE,1.95,.35*load*ends*(.8+.2*Math.sin(phase*.31)),1)
       }
     }
     for(const p of paths){
@@ -412,6 +424,43 @@ function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,nort
 }
 /** In winter there are two channels for all, and wheels and feet at full pressure at once stand for a roof. */
 const covered=(k:number)=>{data[k*DEPTH]=data[k*DEPTH+1]=255}
+/** Metres from the middle of a track within which no lid lies. */
+const TRACKSIDE=1.35
+/** The middle of every track around an eye, by the square of the ground, to ask how near one runs. */
+function* besideRails(rails:Iterable<{a:Point;b:Point}>){
+  const squares=new Map<number,{x:number;z:number;dx:number;dz:number}[]>(),square=(x:number,z:number)=>Math.floor(x/4)*65536+Math.floor(z/4)
+  for(const {a,b} of rails){
+    const key=square(a.x,a.z),list=squares.get(key),one={x:a.x,z:a.z,dx:b.x-a.x,dz:b.z-a.z}
+    if(list)list.push(one)
+    else squares.set(key,[one])
+    yield
+  }
+  return ({x,z}:Mark)=>[-4,0,4].every(i=>[-4,0,4].every(k=>(squares.get(square(x+i,z+k))??[]).every(one=>{
+    const t=fade(((x-one.x)*one.dx+(z-one.z)*one.dz)/(one.dx**2+one.dz**2||1))
+    return Math.hypot(x-one.x-t*one.dx,z-one.z-t*one.dz)>TRACKSIDE
+  })))
+}
+let laid=new Map<string,Tile|undefined>()
+/** Only Ultra knows the stones of a street and what was repaired in it. The second lies below the snow. */
+const mended=(winter:boolean)=>initialLevel.passes===3&&!winter
+function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails,stops:Walks['stops']=[]){
+  const reach=MARK_CELL*MARK_SIDE/2
+  laid=new Map()
+  for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++)
+    laid.set(i+'_'+k,tiles.get(i+'_'+k))
+  const near=[...rails?.(x,z,reach)??[]]
+  yield
+  const streets=Array.from(laid.values()).filter(tile=>tile!==undefined)
+  yield* packWays(data,streets,x,z,trackWays(near))
+  if(winter)return
+  const track=[...slabs(near)]
+  for(const {d} of stops){
+    const [px,,pz]=d.points[0]??[Infinity,0,0]
+    if(Math.hypot(px-x,pz-z)<reach*1.5+80)track.push(...drips(d.points))
+  }
+  yield
+  yield* packMarks(data,streets,x,z,yield* besideRails(near),track)
+}
 let hasTread=false
 /** Seconds in which marks appear that were not there before. */
 const APPEAR=1.3
@@ -466,6 +515,8 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
       })
     }
   })
+  if(initialLevel.passes===3)yield* layMarks(tiles,x,z,winter,rails,walks?.stops)
+  else laid.clear()
   if(layers)for(let k=0;k<layers.length;k++){
     if(k%16384===0)yield
     if(layers[k]>>8)covered(k)
@@ -496,6 +547,7 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,
     const centre=rutCentre.value
     if(Math.abs(eye.x-centre.x)<=STRAY&&Math.abs(eye.z-centre.y)<=STRAY&&loaded.size&&winter===hasTread){
       let changed=decks.some(({top,above})=>above!==isAbove(top,eye))
+      for(const [key,tile] of laid)if(tiles.get(key)!==tile)changed=true
       for(const [key,{tile,doors,fronts}] of loaded)if(tiles.get(key)!==tile||
         winter&&tile&&(walks?.entrances.get(tile)!==doors||walks?.fronts.get(tile)!==fronts))changed=true
       if(!changed)return true

@@ -4,9 +4,11 @@ The game runs at a fixed step, whatever the computer manages, and takes the same
 Every call to the soundscape is kept and played again into a file afterwards, so the sound fits the picture to the frame.
 Add --web OLD for the same ride in an older build, and --list for the rides. --seconds cuts them short.
 `--sound-only` skips the pictures of a ride whose sound alone changed.
+`--log` keeps what the ears found, and `node qa/replay.mjs` makes sound of it without a browser.
 """
 import argparse
 import base64
+import gzip
 import json
 from pathlib import Path
 import subprocess
@@ -38,6 +40,10 @@ RIDES = {
         (0, (322, -.6, .32), (285, .2, 1.5), 44), (6, (320, -.3, .42), (287, .3, 1.6), 44), (10, (315.5, 1.5, 1), (290, .6, 1.7), 47),
         (13, (308, 5.6, 1.7), (288, 1.4, 1.8), 50), (16, (299.5, 7.8, 1.75), (283, 3.2, 1.8), 50),
         (18.2, (293.5, 9.2, 1.7), (283.5, 10.5, 1.75), 48), (20, (290.3, 10.3, 1.65), (284.6, 14.4, 1.6), 46)], wet=.75),
+    # From the platform with the eyes shut: the tram comes, people get off and on, and it goes again.
+    'stop-dusk': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 27, [
+        (0, (291, 4.4, 1.65), (262, .4, 1.6), 58), (5, (291, 4.4, 1.65), (270, .6, 1.6), 58), (9, (291, 4.4, 1.65), (280, 1, 1.6), 60),
+        (19, (291, 4.4, 1.65), (284, 1, 1.6), 60), (27, (291, 4.4, 1.65), (312, .2, 1.6), 58)], wet=.75, dwell=5),
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
@@ -71,6 +77,10 @@ RIDES = {
     'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
     'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
     'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
+    # Along a row of limes with the sun behind: gusts that run down it, the tram that stirs the leaves in autumn, and crowns that come near from the cab.
+    'row-june': glide('4-1', 862, 8, 14.5, 'clear', 'summer', 16, [(0, (819, 7.4, 1.6), (862, 6.6, 4.8), 58), (16, (824, 7.4, 1.7), (867, 6.6, 5), 58)]),
+    'row-october': glide('4-1', 780, 8, 14.5, 'clear', 'autumn', 16, [(0, (819, 7.2, 1.1), (850, 6, 2.8), 58), (16, (824, 7.2, 1.2), (855, 6, 3), 58)], wet=.3),
+    'row-cab': drive('4-1', 760, 12.5, seconds=14, speed=10),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
@@ -80,6 +90,13 @@ RIDES = {
         (0, (3880, 84, -19.2), (4060, 0, 16), 62), (8, (3900, 74, -12), (4050, 0, 10), 57),
         (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)], frost=True),
     'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13, frost=True),
+    # A summer thunderstorm from the first sight of the cloud to the rainbow. `storm` is its second at which the ride begins.
+    'storm-shelf': drive('5-1', 4560, 17.8, seconds=10, speed=7, storm=141),
+    'storm-gust': walk([-1070, -1392], [-1052, -1330], 18.7, seconds=10, storm=197, up=.1),
+    'storm-curtain': drive('4-1', 4420, 18.7, seconds=10, speed=7, storm=227),
+    'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=244, wet=.8),
+    'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
+    'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -90,6 +107,8 @@ START = """async ([v,quality])=>{
   s.resize()
   // The night of rockets comes by lot. Here it is always on or off.
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
+  // So does a thunderstorm. A ride can begin at any second of one.
+  if(s.thunder)s.thunder.lots.fixed=v.storm??false
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
@@ -256,7 +275,7 @@ HEAR = """async seconds=>{
 }"""
 
 
-def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
+def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M', log=False):
     began = monotonic()
     first = page.evaluate(START, [ride, quality])
     count = round(ride['seconds']*hz)
@@ -271,6 +290,8 @@ def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
             break
         if pictures:
             encoder.stdin.write(base64.b64decode(frame))
+    if log:
+        (out/f'{name}.heard.json.gz').write_bytes(gzip.compress(page.evaluate('()=>JSON.stringify(window.heard)').encode(), 4))
     if pictures:
         encoder.stdin.close()
         if encoder.wait():
@@ -305,6 +326,7 @@ def main():
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--sound-only', action='store_true')
+    parser.add_argument('--log', action='store_true', help='keep every call to the soundscape for qa/replay.mjs')
     parser.add_argument('--list', action='store_true')
     args = parser.parse_args()
     if args.list:
@@ -321,7 +343,7 @@ def main():
             page = open_game(browser, url, errors, phone=args.phone, level=ride.get('graphics', level), **shape)
             if args.height:
                 page.set_viewport_size(dict(width=args.width, height=args.height))
-            film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M')
+            film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M', args.log)
             page.close()
 
 

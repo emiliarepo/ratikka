@@ -1,6 +1,7 @@
 import {Color,Vector3} from 'three'
 import {int,renderGroup,uniformArray} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {initialLevel} from '../../render/levels.js'
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -10,10 +11,20 @@ export const groundPalette:readonly number[]=[
   0x9c9188,0x7c736c,0xaaa69e,0x8e8b83,0x786e62,0xa89176,0x716f6c,
   0x92918e,0x6d6a66,0x938f89
 ]
-/** The same colours as light. */
-export const groundColours:readonly (readonly number[])[]=groundPalette.map(v=>new Color(v).toArray())
+/** What decades of soles and soot leave of a colour. Beside a photograph the plain swatches are bright and blue, so Ultra mixes this in. */
+const WORN:Readonly<Record<number,readonly number[]>>={
+  6:[.52,.485,.425],10:[.51,.475,.425],11:[.28,.25,.235],13:[.25,.2,.16],16:[.62,.59,.54],17:[.34,.31,.285],19:[.6,.57,.51],22:[.42,.335,.285],23:[.88,.855,.82],25:[.54,.5,.44]
+}
+/** The same colours as light. Ask once the step of the graphics is known. */
+export const groundColours=():readonly (readonly number[])[]=>
+  groundPalette.map((v,i)=>new Color(v).toArray().map((part,k)=>part*(initialLevel.passes===3?WORN[i]?.[k]??1:1)))
 
 // Keep the 32 swatches in uniforms. A texture here would leave no slot for the sky on WebGPU.
-const colours=Array.from({length:32},(_,i)=>new Vector3().fromArray(groundColours[i]??[0,0,0]))
-const swatches=uniformArray(colours,'vec3').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec3'>}
-export const groundTint=(id:Node<'float'>)=>swatches.element(int(id))
+let swatches:{element(i:Node<'int'>):Node<'vec3'>}|undefined
+export function groundTint(id:Node<'float'>){
+  if(!swatches){
+    const light=groundColours()
+    swatches=uniformArray(Array.from({length:32},(_,i)=>new Vector3().fromArray(light[i]??[0,0,0])),'vec3').setGroup(renderGroup) as unknown as NonNullable<typeof swatches>
+  }
+  return swatches.element(int(id))
+}

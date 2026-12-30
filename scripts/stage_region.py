@@ -33,10 +33,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
+from compiler import bridge_stairs, far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
-from compiler.leikkaus import RESIZED  # noqa: E402
+from compiler.leikkaus import RESIZED, admitted, straighter  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
@@ -206,6 +206,14 @@ def refresh_deck_lines(tile, fresh):
         tile.pop('streets', None)
 
 
+def refresh_houses(tile, fresh):
+    """A kept tile takes the houses of the new bake that stand upright at last. Returns their ids."""
+    new = {b['id']: b for b in fresh['buildings']}
+    taken = {b['id'] for b in tile['buildings'] if b['id'] in new and 'sompa' not in b and righted(b, new[b['id']])}
+    tile['buildings'] = [new[b['id']] if b['id'] in taken else b for b in tile['buildings']]
+    return taken
+
+
 def refresh_props(tile, fresh):
     """A kept tile takes the lamps and parked cars of the new bake, stood on its own ground."""
     before, after = (unpack_heights(t['hPlanes'])/100. for t in (fresh, tile))
@@ -240,11 +248,21 @@ def sills(tile, known, fresh, doors):
     return np.rint(fresh+(known.astype(int)-fresh)*hold).astype('<i2')
 
 
+def righted(old, new):
+    """Whether the published walls lean, the new ones stand and the client can draw them."""
+    return (bool(old.get('mesh') and new.get('mesh')) and admitted(new['id'], new['tri'])
+            and straighter(*(shell(b).reshape(-1, 3, 3)/100 for b in (old, new))))
+
+
 def same_shell(old, new, doors):
     """Whether a building keeps its published record. Station doors and shop fronts were fitted to the exact walls."""
     if old['id'] in RESIZED:
         return False
-    if old['id'] in house_feet.named() or 'sompa' in old:
+    if 'sompa' in old:
+        return True
+    if righted(old, new):
+        return False
+    if old['id'] in house_feet.named():
         return True
     a, b = shell(old), shell(new)
     if a.shape == b.shape and np.abs(a-b).max(initial=0) <= SHELL:
@@ -450,7 +468,7 @@ def assemble(folders, live, output, doors, restore_from=None):
             tile = read(folder, key)
             return None if tile is None else unpack_heights(tile['hPlanes'])
         return load
-    tiles, decks = {}, paths['crossings']
+    tiles, decks, upright = {}, paths['crossings'], set()
     for group in clusters(FROZEN):
         for key, after in ease(group, grid(live), grid(output)).items():
             tile = read(output, key)
@@ -461,12 +479,13 @@ def assemble(folders, live, output, doors, restore_from=None):
             cell = f'{key[0]}_{key[1]}'
             approaches(tile, fresh, decks, beside(doors, cell), beds.get(cell))
             dig(tile, fresh, decks)
+            upright |= refresh_houses(tile, fresh)
             refresh_props(tile, fresh)
             refresh_deck_lines(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.
     owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}
-    kept |= owned
+    kept = (kept | owned)-upright
     for key in sorted(set().union(*map(near, FROZEN))-FROZEN):
         tile = tiles.get(key) or read(output, key)
         if tile and any(b['id'] in owned for b in tile['buildings']):
@@ -506,6 +525,9 @@ def assemble(folders, live, output, doors, restore_from=None):
     files = json.loads((output/'release.json').read_bytes())['files']
     far_view.record(city, files)
     wire_anchors.apply(city, files)
+    paths = retaining_walls.read(city/'paths.rc')
+    if bridge_stairs.open_station_links(paths['crossings']):
+        put('paths.rc', packed_json(paths))
     short_paths.save(city, files)
     (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()

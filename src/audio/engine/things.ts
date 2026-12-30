@@ -1,0 +1,132 @@
+import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
+
+/** What happens once at a place that somebody can see, the beeper of a crossing, and rails that sing before a tram is there. */
+export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails'] as const
+export type Thing=typeof things[number]
+/** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66}
+/** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:100,beeper:90,keys:82,spill:82,strap:99,rush:120,stick:102,brake:93,leaves:97,rails:81}
+/** Seconds until it is over. */
+export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity}
+/** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */
+const LATE=.055
+/** Seconds from one tick of a crossing to the next while its lamp is red, and while it is green. */
+const WAIT=1.35,GO=.17
+
+/** Pitches at which a rail in a street sings while wheels roll somewhere on it, how sharply, and how loud. */
+const RAIL=[[410,9,1],[640,14,.9],[985,20,1],[1510,24,.8],[2290,26,.5],[3480,22,.24]] as const
+/** Steel carries what the wheels do far ahead of them: a thin singing that swells and sinks as they roll over good and bad places, over a soft hum. */
+class Rails{
+  private readonly bands:readonly Band[]
+  private readonly swell:readonly Drift[]
+  private readonly soft:Low
+  private hum=0
+  private loud=0
+  constructor(private readonly rate:number,private readonly noise:Noise){
+    this.bands=RAIL.map(([hz,q])=>new Band(rate,hz,q))
+    this.swell=RAIL.map((_,i)=>new Drift(noise,.9+.37*i))
+    this.soft=new Low(rate,190)
+  }
+  reset(){this.loud=0}
+  run(out:Float32Array,speed:number,level:number){
+    const {noise,bands,swell,rate,soft}=this,dt=BLOCK/rate,v=Math.abs(speed),was=this.loud
+    this.loud+=(level*Math.min(1.3,v/9)-was)*ease(dt,.12)
+    if(this.loud<1e-6&&was<1e-6)return
+    const slope=(this.loud-was)/BLOCK,step=53*v/rate
+    for(const [k,[hz,q,share]] of RAIL.entries()){
+      const wanders=swell[k].step(dt),loud=share*(1+.7*wanders)*Math.sqrt(q)
+      bands[k].to(hz*(1+.004*wanders),q)
+      let e=was
+      for(let i=0;i<BLOCK;i++)out[i]+=(e+=slope)*loud*bands[k].run(noise.next())
+    }
+    let e=was
+    for(let i=0;i<BLOCK;i++)out[i]+=(e+=slope)*(2.2*soft.run(noise.next())+.35*wave(this.hum+=step))
+    this.hum%=1
+  }
+}
+
+export class Things{
+  private readonly out=new Float32Array(BLOCK)
+  private readonly hits:Hits
+  private begun=false
+  private due=0
+  private rails?:Rails
+  constructor(private readonly rate:number,private readonly noise:Noise){this.hits=new Hits(rate,noise,26)}
+  reset(){this.hits.clear();this.begun=false;this.due=0;this.rails?.reset()}
+  /** `long` is how many seconds an arc burns or a bird flies, and `pace` how often its wings beat. The lamp of a crossing is `pace`: 1 for green. */
+  render(type:number,long:number,pace:number){
+    const {out,hits}=this,thing=things[type]
+    out.fill(0)
+    if(thing==='beeper')this.beep(pace)
+    else if(thing==='rails')(this.rails??=new Rails(this.rate,this.noise)).run(out,pace,db(loudest.rails))
+    else if(!this.begun)this.start(thing,long,pace)
+    this.begun=true
+    hits.run(out)
+    return out
+  }
+  private rush(hz:number,level:number,seconds:number,delay=0,q=.6,end=hz,attack=.01){this.hits.add({hz,level,seconds,delay,q,end,attack})}
+  private beep(green:number){
+    this.due-=BLOCK/this.rate
+    if(this.due>0)return
+    this.due=green?GO:WAIT
+    this.hits.add({hz:green?1180:860,level:db(loudest.beeper),seconds:.045,attack:.007})
+    this.hits.add({hz:green?2360:1720,level:db(loudest.beeper-9),seconds:.03,attack:.007})
+  }
+  private start(thing:Exclude<Thing,'beeper'|'rails'>,long:number,pace:number){
+    const {noise:n,hits}=this,f=n.between(.88,1.14),loud=db(loudest[thing])
+    if(thing==='splash'){
+      // A sheet of water leaves the wheel, and falls on the street in drops.
+      this.rush(640*f,loud,.34,0,.5,380,.022)
+      this.rush(3000*f,.75*loud,.55,.015,.45,1900,.05)
+      for(let i=0;i<9;i++)this.rush(n.between(1500,4200),loud*n.between(.1,.26),n.between(.03,.07),n.between(.22,.75),1.3,1300,.004)
+    }else if(thing==='slush'){
+      // Heavier and duller than water, and it lands in lumps.
+      this.rush(330*f,loud,.24,0,.7,210,.018)
+      this.rush(1250*f,.6*loud,.34,.01,.5,700,.035)
+      for(let i=0;i<5;i++)this.rush(n.between(380,900),loud*n.between(.15,.35),n.between(.05,.09),n.between(.2,.5),1.1,300,.006)
+    }else if(thing==='arc'){
+      // Dry snaps over a rough hum, for as long as it burns.
+      this.rush(410*f,.3*loud,long+.05,0,1.1,240,.004)
+      for(let i=Math.ceil(Math.min(22,long*70));i>0;i--)this.rush(n.between(2100,5400),loud*n.between(.3,1),n.between(.008,.026),n.share()*long,1.3,1700,.0018)
+    }else if(thing==='wings'){
+      // Every stroke pushes air down. The first ones are the hardest, and a small bird only whirrs.
+      const small=pace>8,big=pace<4,most=Math.min(12,Math.floor(Math.min(long,lasts.wings-.2)*pace))
+      for(let i=0;i<most;i++){
+        const at=(i+.5)/pace,force=loud*Math.max(.25,.86**i)*n.between(.8,1.1)
+        this.rush((small?2300:big?520:900)*f,force*(small?.3:1),small?.04:big?.17:.085,at,.7,small?1700:big?330:560,big?.03:.012)
+        // Pigeons clap their wings together as they leave the ground.
+        if(!small&&!big&&i<5)this.rush(2100*f,.5*force,.025,at+.01,1.2,1500,.003)
+      }
+    }else if(thing==='keys')for(let i=0;i<5;i++)
+      hits.add({hz:n.between(3100,6900),level:loud*n.between(.25,.7),seconds:n.between(.05,.16),delay:n.share()*.1,attack:.002})
+    else if(thing==='spill'){
+      this.rush(900*f,.8*loud,.1,0,.8,520,.01)
+      for(let i=0;i<4;i++)hits.add({hz:n.between(500,900),end:1250,level:loud*n.between(.15,.4),seconds:.045,delay:.12+i*.1+n.share()*.05,attack:.005})
+    }else if(thing==='rush'){
+      // A thin thing says little for its strength, so it gets some more. Air is pressed against the glass and let go. What is wide pushes slowly and low, and what is long keeps the air busy until its end has passed.
+      const first=Math.min(.5,.09+.35*long),low=Math.max(70,Math.min(330,48+20*pace))*f,push=loud*(1+pace/18)
+      this.rush(low,push,first+.1,LATE,.7,low*.6,first*.42)
+      this.rush(low*4.2,.3*push,first,LATE+first*.2,.6,low*2.2,first*.45)
+      if(long>.55){
+        for(let at=LATE+first*.6;at<long;at+=.19)this.rush(n.between(260,420),loud*n.between(.2,.34),.42,at,.5,240,.16)
+        this.rush(low*.8,.7*loud,.42,LATE+long,.7,low*.45,.12)
+      }
+    }else if(thing==='stick'){
+      hits.add({hz:1350*f,end:980,level:.5*loud,seconds:.032,delay:LATE,attack:.0016})
+      hits.add({hz:390*f,end:300,level:.6*loud,seconds:.05,delay:LATE,attack:.002})
+      this.rush(2600*f,.35*loud,.018,LATE,1.4,1700,.0015)
+    }else if(thing==='brake'){
+      // A pad sticks and slips on the rim, and the note sinks as the wheel slows down.
+      for(const [ratio,share] of [[1,.6],[1.008,.35],[2.02,.18]] as const)hits.add({hz:2350*f*ratio,end:1900*f*ratio,level:share*loud,seconds:long+.15,attack:.12})
+      this.rush(1500*f,.5*loud,long+.1,0,.8,900,.06)
+    }else if(thing==='leaves'){
+      this.rush(3300*f,.6*loud,.8,0,.5,2300,.16)
+      for(let i=0;i<12;i++)this.rush(n.between(2200,6200),loud*n.between(.12,.4),n.between(.012,.035),.05+n.share()*.7,1.2,2000,.003)
+    }else{
+      // The band gives, and the hard handle taps its neighbour.
+      for(let i=0,at=0;i<5;i++){this.rush(n.between(520,760)*f,loud*n.between(.4,.8),.035,at,4,640*f,.006);at+=n.between(.02,.034)}
+      this.rush(1500*f,.6*loud,.02,.05,2,1200,.003)
+    }
+  }
+}

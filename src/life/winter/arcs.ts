@@ -4,13 +4,14 @@ import {Fn,attribute,cameraProjectionMatrix,cameraViewMatrix,dot,exp,normalize,p
 import {rime} from '../../render/frost.js'
 import type {Trackbed} from '../../core/trackbed.js'
 import type {Lamp} from '../../render/optics/lamps.js'
+import {shoeOf} from '../../vehicles/shoe.js'
 import type {Puffs} from './puffs.js'
 
 interface Tram {group:T.Object3D}
 /** A tram that is drawn, where on its route its middle is and how fast it goes. */
 export interface Runner {uid:number|string;train:Tram;key:string;s:number;speed:number}
 interface Arc {uid:Runner['uid'];from:number;until:number;seed:number;strong:number;/** Whether it lights up the street. */bright:boolean;x:number;y:number;z:number}
-interface Parts {puffs:Puffs;bed(key:string):Pick<Trackbed,'visit'>;crackle(metres:number,seconds:number):void}
+interface Parts {puffs:Puffs;bed(key:string):Pick<Trackbed,'visit'>;happen(type:'arc',at:Readonly<{x:number;y:number;z:number}>,strong:number,how:{long:number;own:boolean}):void}
 
 /** Arcs that burn at once, and the metres from which one can be seen. */
 const MOST=8,SIGHT=900
@@ -20,6 +21,8 @@ const STRIKES=.07
 /** The first trams of the morning meet a wire that has grown white all night. They strike so many times more, and this share of theirs lights up the
  * street. */
 const FIRST=3,BRIGHTER=.2
+/** Metres that a tram goes after an arc before it can strike another. On the longest line that leaves five at most. */
+const CLEAN=2100
 /** So many times in a second the spark itself flickers. What it lights only swells once, as a whole street that flickers can set off a seizure. */
 const FLICKER=75
 /** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
@@ -29,13 +32,12 @@ const APART=2,BRIGHT=300
 const HEARD=160,AROUND=40
 /** The light of one, next to the 20 or 30 of a street lamp, and how far it reaches. */
 const WATT=560,REACH=75
-const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
 
 /** How white the wire still is after the pause of the night, from 0 to 1. */
 export const uncombed=(hour:number)=>T.MathUtils.smoothstep(hour,1.5,4)*(1-T.MathUtils.smoothstep(hour,5.3,6.5))
 /** Frost on the wire lifts the shoe of a pantograph off the copper, and the current jumps the gap: a small blue spark with a snap. On the first tram
  * of the morning it can be an arc that lights the whole street for a blink. What the shoe scrapes off falls behind the tram as powder. */
-export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.random){
+export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.random){
   const g=new T.InstancedBufferGeometry(),rows=new T.InstancedBufferAttribute(new Float32Array(MOST*4),4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
@@ -59,17 +61,7 @@ export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.rand
   mesh.renderOrder=21
   mesh.visible=false
   const lamps:Lamp[]=[],at=new T.Vector3(),seen=new T.Vector3()
-  let burning:Arc[]=[],last=-1,before=new Map<Runner['uid'],{key:string;s:number}>()
-  function shoeOf({group}:Tram){
-    let shoe=shoes.get(group)
-    if(shoe===undefined){
-      shoe=null
-      group.traverse(o=>{if(!shoe&&typeof o.userData.shoe==='number')shoe=o})
-      shoes.set(group,shoe)
-    }
-    if(!shoe)return group.getWorldPosition(at).setY(at.y+5.5)
-    return shoe.localToWorld(at.set(0,shoe.userData.height as number,shoe.userData.shoe as number))
-  }
+  let burning:Arc[]=[],last=-1,before=new Map<Runner['uid'],{key:string;s:number;rest:number}>()
   function inPicture(x:number,y:number,z:number,{matrixWorldInverse,projectionMatrix:{elements}}:T.Camera){
     seen.set(x,y,z).applyMatrix4(matrixWorldInverse)
     return Math.max(Math.abs(seen.x*elements[0]),Math.abs(seen.y*elements[5]))<-seen.z
@@ -79,15 +71,15 @@ export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.rand
     lamps,
     /** One frame, after the trams have moved. */
     update(now:number,step:number,hour:number,camera:T.Camera,runners:Iterable<Runner>){
-      const eye=camera.position,here=new Map<Runner['uid'],{key:string;s:number}>()
+      const eye=camera.position,here=new Map<Runner['uid'],{key:string;s:number;rest:number}>()
       lamps.length=0
       burning=burning.filter(arc=>now<arc.until&&now>=arc.from)
       const share=rime.value,white=uncombed(hour)
       if(step>0&&step<1&&share>.02)for(const {uid,train,key,s,speed} of runners){
-        const was=before.get(uid),fast=Math.abs(speed)
-        here.set(uid,{key,s})
+        const was=before.get(uid),fast=Math.abs(speed),one={key,s,rest:Math.max(0,(was?.rest??0)-fast*step)}
+        here.set(uid,one)
         if(fast<1.5)continue
-        const {x,y,z}=shoeOf(train),far=Math.hypot(x-eye.x,z-eye.z)
+        const {x,y,z}=shoeOf(train,at),far=Math.hypot(x-eye.x,z-eye.z)
         if(far>SIGHT)continue
         for(const arc of burning)if(arc.uid===uid)Object.assign(arc,{x,y,z})
         // Hoarfrost comes off in flakes, and hangs in the light of whoever drives behind.
@@ -99,12 +91,14 @@ export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.rand
         bed(key).visit(Math.min(s,was.s),Math.max(s,was.s),({kind})=>{
           if(kind==='points'||kind==='crossing')strikes||=random()<STRIKES*share*(1+(FIRST-1)*white)
         })
-        if(!strikes||burning.length>=MOST)continue
+        if(!strikes||one.rest||burning.length>=MOST)continue
+        one.rest=CLEAN
         const bright=random()<BRIGHTER*white&&!(far<BRIGHT&&now>=last&&now<last+APART)
         const seconds=bright?.2+random()**2*.42:.05+random()*.09
-        burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:bright?.45+random()*.75:.12+random()*.16,bright,x,y,z})
+        const arc:Arc={uid,from:now,until:now+seconds,seed:random()*97,strong:bright?.45+random()*.75:.12+random()*.16,bright,x,y,z}
+        burning.push(arc)
         if(bright&&far<BRIGHT)last=now
-        if(far<AROUND||far<HEARD&&inPicture(x,y,z,camera))crackle(far,seconds)
+        if(far<AROUND||far<HEARD&&inPicture(x,y,z,camera))happen('arc',arc,Math.min(1,arc.strong),{long:seconds,own:uid==='own'})
       }
       before=here
       let n=0

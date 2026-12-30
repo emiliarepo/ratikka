@@ -8,7 +8,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
-import {AGES,type Age} from './sashes.js'
+import {AGES,BLINDS,CURTAINS,OFFICE_BLINDS,type Age} from './sashes.js'
 import {LANES,REACH,SEEDS,given,joinery,lanes,packed,taken} from './joinery.js'
 
 /** A part of a house that has a model as long as the camera is close. */
@@ -66,7 +66,7 @@ export const comesIn=(now:number,{tried,lacking,unseen}:{tried:boolean;lacking:b
 /** How many of one part there is room for. A street corner has 1,100 windows within reach, but few of them so close that they
  * have all their profiles or show what stands on the board. */
 const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300},NEAR=300
-const PANE=-1.6,PLUG=-1.2
+const ROOMS=-3,PANE=-1.6,PLUG=-1.2
 /** The share of a window that the model of a blind covers. */
 const BLIND=.45
 const dyes=CLOTHS.map(rgb=>new Color(...rgb)),slate=new Color(.4,.41,.42),raise=new Matrix4()
@@ -82,8 +82,8 @@ const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.20
 /** Lime that has stood in the street for years. Fresh white would outshine the wall by three. */
 const pale=new Color(.72,.67,.58)
 
-/** The colour of what is moulded in plaster on a wall of this paint. */
-export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.5)
+/** The colour of what is moulded in plaster on a wall of this paint. It is about as worn as the wall, or it flickers beside it as a tram goes by. */
+export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.95).multiplyScalar(.84)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
@@ -192,7 +192,7 @@ export function createUnits(u:SkyUniforms){
     // It follows the camera, so there is nothing to gain from a look at its bounds.
     mesh.frustumCulled=false
     mesh.renderOrder=order
-    mesh.receiveShadow=order<=-4
+    mesh.receiveShadow=order<=ROOMS
     into.add(mesh)
     piles.set(name,{mesh,count:0,drawn,room})
   }
@@ -207,7 +207,7 @@ export function createUnits(u:SkyUniforms){
         pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family])
       })
     }
-    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
+    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,ROOMS,window,ROOM[family])
     // The shell of a house comes at -1, its shops at -3 and -2.
     pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
     // The simple shapes stand until the graphics card can draw all of these, or a street would lose its shops for a moment.
@@ -235,15 +235,16 @@ export function createUnits(u:SkyUniforms){
   function furnish(unit:Unit,far:number){
     const [column,row,seed,extra]=unit.bay,x=column+seed+extra,y=row+seed+extra,{size:[w,h]}=unit
     const own=dice(x+27,y+27),tint=dice(x+53,y+53),glass=dice(x,y),coat=dyes[clothOf(glass)]
-    if(own<.46)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
-    else if(own>.7){
+    const office=!!unit.kind?.office
+    if(own<CURTAINS&&!office)put((tint>.5?'gathered':'curtain')+(far<CLOTH?' 0':' 1'),{...unit,coat:own<.14?dyes[0]:coat})
+    else if(own>(office?OFFICE_BLINDS:BLINDS)){
       // It is let down as far as the wall paints it, and its model covers the upper BLIND of a window.
       const down=1-Math.min(.95,Math.max(0,tint-.3)*1.3),high=down*h/BLIND
       put('blind 0',{...unit,matrix:unit.matrix.clone().multiply(raise.makeTranslation(0,h-high,0)),size:[w,high],coat:glass>.8?slate:dyes[0]})
     }
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
-    if(thing<6)put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
+    if(thing<(office?3:6))put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for

@@ -1,12 +1,14 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
-import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
+import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
 import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,step,varying,vec4} from 'three/tsl'
 import {rime} from '../../../render/frost.js'
+import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
+import {lift} from './lift.js'
 
 type Route={key:string,step:number,length:number,points:{readonly length:number},pose(s:number):LinePose}
 type Routes=Readonly<Partial<Record<string,Route>>>
@@ -115,7 +117,10 @@ function suspension(m:Batch,lamps:Batch,span:Batch,pose:LinePose,contacts:Point[
   const hang=(pt:Point,a:Point,b:Point)=>{
     const dx=b[0]-a[0],dz=b[2]-a[2]
     const t=((pt[0]-a[0])*dx+(pt[2]-a[2])*dz)/(dx*dx+dz*dz)
-    m.beam(pt,lerp3(a,b,t),.032,.032,iron)
+    const top=lerp3(a,b,t)
+    // Where wires move, a hanger is one of them.
+    if(moving&&span instanceof WireRibbons)span.wire(pt,top,.04,iron)
+    else m.beam(pt,top,.032,.032,iron)
   }
   if(!anchors&&bases.length===2){
     const [a,b]=bases.map(p=>level(p,y))
@@ -218,11 +223,13 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
 // its edge. Its centre stays on the contact points of the pantograph.
 // A real contact wire is 12 mm thick. A phone draws it wider, or it would be lost on the small screen.
 const THICK=initialLevel.compact?1:.4
+/** On High and Ultra trams move the wires. They bend only where a ribbon has a corner, so it gets one every so many metres. */
+const moving=initialLevel.detail===2,PIECE=initialLevel.deep?3:5
 /** The radius of the wire that carries the current. The shoes of the trams scrape it clean, so no frost stays on it. */
 const CONTACT=.016
 function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
-  const sight=cameraPosition.sub(positionGeometry)
+  const place=moving?positionGeometry.add(lift(positionGeometry)).toVar():positionGeometry,sight=cameraPosition.sub(place)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
   // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
@@ -238,7 +245,9 @@ function wireMaterial(){
   // adjacent pixel even when the centre line crosses a sample.
   m.transparent=true
   m.forceSinglePass=true
-  m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
+  // The light pass has to know where a wire hangs, however little of the point it covers.
+  if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
+  m.positionNode=place.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   m.normalNode=positionViewDirection
   if(frosts()){
     m.vertexColors=false
@@ -261,8 +270,14 @@ export class WireRibbons extends Batch {
   override wire(a:Point,b:Point,r:number,colour:number){
     const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
     if(x===0&&y===0&&z===0)return
-    this.quad(a,b,b,a,colour)
-    this.edges.push(x,y,z,-r,x,y,z,-r,x,y,z,r,x,y,z,r)
+    const n=moving?Math.max(1,Math.round(Math.hypot(x,z)/PIECE)):1
+    let from=a
+    for(let i=1;i<=n;i++){
+      const to=i<n?lerp3(a,b,i/n):b
+      this.quad(from,to,to,from,colour)
+      this.edges.push(x,y,z,-r,x,y,z,-r,x,y,z,r,x,y,z,r)
+      from=to
+    }
   }
   finish(name:string){
     const mesh=batchMesh(this,ribbon??=wireMaterial(),name)

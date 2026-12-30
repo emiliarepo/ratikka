@@ -1,8 +1,8 @@
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
-import {ceiling,heater,moulded,moulding,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
+import {ceiling,heater,moulded,moulding,scratched,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
@@ -12,13 +12,17 @@ import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlig
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
-import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
+import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
-import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
-import {daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet} from '../saloon/daylit.js'
+import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
+import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,streaking,toDoor} from '../saloon/daylit.js'
+import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
+import {lying} from '../../render/materials.js'
+import {flowing,rivulets} from '../../render/rain/walls.js'
+import {grain} from '../../render/gpu/grain.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -74,6 +78,14 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
       const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
       a.assign(share.mul(.62).add(.38))
       sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
+      // Rain on the outside of the pane: round drops and rivers before the lit saloon.
+      if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(18)),()=>{
+        const {flat,along}=onWall(normalLocal,place),at=along.toVar(),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),bare=sum.toVar(),run=rivulets(at,place.y,pixel)
+        If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,place,at,flat))})
+        sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
+        // Water holds back a little of what lies behind it.
+        a.assign(max(a,smoothstep(.01,.12,length(sum.sub(bare))).mul(.62)))
+      })
     })
   })
 }
@@ -106,7 +118,7 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
       diffuseColor.a.assign(film.w)
     })
   }
-  if(!modelled()||stable)street()
+  if(!modelled()||stable&&!follows())street()
   else If(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)).lessThan(.001),()=>{
     const clear=vec4(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)),.08)
     if(follows()){
@@ -114,7 +126,7 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
       const dark=one.sub(ruling(daylight)).toVar(),way=reflect(normalize(sight),normalFacing).toVar()
       const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
       // Its frame, the band above the door and the posts beside it are black right through.
-      const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),frame=max(max(step(2.27,place.y),step(1.0,aside)),post)
+      const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),flat=max(max(step(2.27,place.y),step(1.0,aside)),post),frame=stable?step(2.3,place.y):flat
       const share=glancing(.12,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
       const own=mix(inside,clear,outdoorsNow).toVar()
       sum.assign(own.xyz)
@@ -158,11 +170,10 @@ const gleam=Fn(()=>{
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 // A phone lets the sun in through an even row of windows, one after another along the car.
-const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
 const evenSun=Fn(()=>{
-  const side=abs(localSun.x).max(.06)
-  const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
-  const at=place.yz.add(localSun.yz.mul(travel))
+  const side=abs(toSun.x).max(.06)
+  const travel=float(1.13).sub(place.x.mul(sign(toSun.x))).div(side).toVar()
+  const at=place.yz.add(toSun.yz.mul(travel))
   const reach=smoothstep(3,6,travel).oneMinus().mul(smoothstep(.06,.32,side))
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
   return vec3(2.9,2.38,1.64).mul(sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky))
@@ -183,10 +194,22 @@ const coachLight=Fn(()=>{
   const night=modelled()?mix(1.09,LIT,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
   return vec3(.6,.79,1).mul(sky).add(LAMPS.mul(tube).mul(night))
 })
+/** Where a point of a seat lies on its cover, in metres: across the seat and along the cloth. A face takes the cloth by the way it looks.
+ * With one way for all, the grain of the others is drawn out into lines, as in wood. */
+const laid=(near:Node<'float'>)=>{
+  const {x,y,z}=place
+  // A phone hands on no normal of the shape. It draws flat facets, so theirs will do.
+  if(initialLevel.compact){
+    const flat=cross(dFdx(place),dFdy(place)).toVar()
+    return select(abs(flat.x).greaterThan(length(flat.yz)),vec2(z,y),vec2(near,y.add(z)))
+  }
+  // The cloth goes over the edges of a seat. Where height and depth cancel out, it takes their difference.
+  return select(abs(normalLocal.x).greaterThan(.72),vec2(z,y),vec2(near,y.add(z.mul(select(normalLocal.y.mul(normalLocal.z).greaterThan(.3),-1,1)))))
+}
 /** The leather of the seats: its grain and creases, its seams, and the stitches beside them. */
 const hide=Fn(()=>{
   const p=place,aside=abs(p.x).toVar(),inner=abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))).toVar(),near=select(inner,aside.sub(row.x),aside.sub(row.y)).toVar()
-  const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),half=select(inner,places[0][1],places[1][1])
+  const sewn=laid(near).toVar(),half=select(inner,places[0][1],places[1][1])
   const back=near.div(one.sub(p.y.sub(TAPER.from).div(TAPER.to-TAPER.from).clamp(0,1).mul(TAPER.by)))
   // One more seam runs across the back below the shoulders.
   const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
@@ -194,6 +217,14 @@ const hide=Fn(()=>{
   // It is new and smooth, with a grain that only shows from close by.
   return mix(1,leather(sewn,pixel,.012),.35).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
 })
+/** The woven covers of the X34 and the Valmet: their shade, and their colour with the red lines on it. */
+const woven=()=>{
+  const {rgb}=diffuseColor,p=place,aside=abs(p.x).toVar(),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y)).toVar()
+  const sewn=laid(near).toVar(),red=calm.mul(step(rgb.g.mul(3),rgb.r)).toVar()
+  // The red is woven too, and turns dark where it is drawn round the edge of a pad.
+  const edge=one.sub(smoothstep(.135,.182,abs(near)).mul(.42).mul(red))
+  return {tone:cover(sewn,mix(row.z,TWILL,red),pixel).mul(edge),ink:mix(vec3(1),vec3(2.6,.34,.3),routes(sewn,pixel).mul(calm).mul(one.sub(red)))}
+}
 /** The displays, as smooth panels mirror them. */
 const board=(u:Node<'float'>,v:Node<'float'>)=>(atlas.sample(vec2(u,v.mul(.25))) as unknown as {level(l:Node<'float'>):Node<'vec4'>}).level(float(2)).rgb.mul(1.6)
 /** Until the walls and the ceiling are lit by what comes in, their cove is painted darker towards the panes. */
@@ -202,44 +233,64 @@ const coved=()=>{
   const x=abs(place.x)
   let tone:Node<'float'>=float(COVE[0][1])
   for(let i=1;i<COVE.length;i++)tone=mix(tone,COVE[i][1],x.sub(COVE[i-1][0]).div(COVE[i][0]-COVE[i-1][0]).clamp(0,1))
-  return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed))
+  return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed).mul(artic))
 }
 const WORN=vec3(.58,.71,1.5)
 /** The same leather under the lamps, which are warmer and nearer than the windows. */
 const EVENING_WORN=vec3(.46,.6,1.6)
 /** The panels below the windows are a darker grey than those above. */
 const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
+/** The sun on a worn grey floor lights the seats and panels above it from below. */
+const floorLight=()=>vec3(1,.96,.9).mul(windowSun).mul(openSky).mul(exp(place.y.sub(.36).max(0).mul(-1.1))).mul(normalFacing.y.mul(-.5).add(.55)).mul(.34)
 /** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
-const byDay=(floor:Node<'float'>)=>Fn(()=>{
-  const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
+const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
+  const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).add(floorLight()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
+  const foot=windows.y.sub(.81),dirt=vec4(0).toVar()
   If(surface.lessThan(2.5),()=>{
-    tone.assign(hide())
-    worn.assign(WORN)
-    shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone))
+    const sat=satOn().toVar()
+    If(row.z.lessThan(HIDE+.5),()=>{
+      tone.assign(hide())
+      worn.assign(WORN)
+    }).Else(()=>{
+      const {tone:own,ink}=woven()
+      tone.assign(own)
+      worn.assign(ink)
+    })
+    tone.mulAssign(sat.x)
+    worn.assign(mix(worn,vec3(dot(worn.mul(rgb),vec3(.2126,.7152,.0722)).mul(1.25)).div(max(rgb,vec3(.02))),sat.z))
+    shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone).mul(sat.y))
   }).ElseIf(surface.lessThan(3.5),()=>{
-    tone.assign(moulding.sub(1).mul(.08).add(1))
+    tone.assign(moulding.sub(1).mul(.08).add(1).mul(fingered(rgb)))
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
-    matt.assign(.24)
-    shine.assign(mirrored(.11).mul(rgb).mul(brushing).mul(vec3(1,.96,.9)))
+    matt.assign(valmet.mul(.3).add(.24))
+    // The sheets of the old tram are dull, and thirty years have scratched them.
+    shine.assign(handled(mirrored(valmet.mul(.15).add(.11)),foot).mul(rgb).mul(brushing.add(scratched.mul(valmet).mul(.7))).mul(vec3(1,.96,.9)))
   }).Else(()=>{
-    const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
-    If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
+    const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor(),foot).toVar()
+    If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(windows.y.sub(.03))).and(abs(normalLocal.y).lessThan(.1)),()=>{
+      side.assign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
+    })
     // Between its lamps the ceiling is a light grey, so that their edges show.
-    tone.assign(side.mul(mix(1,.6,smooth)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(shady(floor)))
+    tone.assign(side.mul(mix(1,artic.mul(-.25).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
-    shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
+    shine.assign(mirrored(mix(.2,valmet.mul(.3).add(.008),smooth),undefined,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.88).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
       const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
-      rubber.mulAssign(mix(1,mix(.72,rib.mul(.9).add(.27),near),aisle))
-      tone.assign(rubber.mul(.75))
-      shine.assign(mirrored(.16).mul(glancing(.04,.9)).mul(rubber))
+      rubber.mulAssign(mix(1,mix(.83,rib.mul(.6).add(.5),near),aisle))
+      tone.assign(rubber.mul(1.4))
+      const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
+      tone.mulAssign(water.mul(-.68).add(1))
+      // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
+      shine.assign(mirrored(mix(.16,.22,water)).mul(mix(1,filmed,water)).mul(mix(glancing(.03,.32),glancing(.07,.9),water)).mul(mix(rubber,1.35,water)))
+      dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
+      shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
   })
-  const shown=rgb.mul(tone).mul(worn).toVar(),beams=shown.mul(sunBeam).toVar()
+  const shown=mix(rgb.mul(tone).mul(worn),dirt.xyz,dirt.w).toVar(),beams=shown.mul(sunBeam).toVar()
   return shown.mul(light).mul(matt).add(shine).add(beams.div(beams.mul(.3).add(1)))
 })()
 /** The share of even light that is left between the lamps at night. */
@@ -296,25 +347,26 @@ const saloon=seen((sum,light)=>{
     })
     // What a surface is made of also shows in the light that is added to it further down.
     const skin=float(1).toVar(),shown=initialLevel.compact?rgb:rgb.mul(skin)
-    const cloth=threads
     If(surface.lessThan(3.5),()=>{
       const clarity=resolved
       If(surface.lessThan(2.5),()=>{
         const aside=abs(p.x).toVar(),near=select(abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))),aside.sub(row.x),aside.sub(row.y)).toVar()
-        const compact=initialLevel.compact,hide=row.z.lessThan(HIDE+.5),along=vec2(near,p.y.add(p.z))
-        const sewn=(compact?along:select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),along)).toVar()
+        const compact=initialLevel.compact,hide=row.z.lessThan(HIDE+.5),sewn=laid(near).toVar()
         const covered=()=>{
           // The red parts of the X34 are smooth, and to a phone all leather cloth is.
           const red=calm.mul(step(rgb.g.mul(3),rgb.r)),smooth=(compact?max(red,float(hide)):red).toVar(),hem=calm.add(valmet).min(1)
-          sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel),smooth))
-          sum.mulAssign(mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem))
-          sum.addAssign(pile.mul(one.sub(smooth)))
+          const seamed=mix(1,piping(float(.206).sub(abs(near)),sewn.y,pixel),hem)
+          if(follows()){
+            const {tone,ink}=woven()
+            sum.mulAssign(ink.mul(tone).mul(seamed))
+          }else sum.mulAssign(mix(cover(sewn,row.z,pixel),leather(sewn,pixel,compact?0:.03),smooth).mul(seamed))
+          sum.addAssign(follows()?pile:pile.mul(one.sub(smooth)))
           // Double-stitched side panels, measured from the nearest seat centre.
-          const x=abs(p.x),old=valmet.greaterThan(.5)
-          const u=min(abs(x.sub(select(old,.427,places[0][0]))),abs(x.sub(select(old,.857,places[1][0])))).toVar()
+          const old=valmet.greaterThan(.5)
+          const u=min(abs(aside.sub(select(old,.427,places[0][0]))),abs(aside.sub(select(old,.857,places[1][0])))).toVar()
           const a=abs(u.sub(select(old,.17,.131))).toVar()
           const seam=one.sub(smoothstep(.001,.0035,a))
-          const stitch=one.sub(smoothstep(.0006,.0017,abs(a.sub(.004)))).mul(smoothstep(-.4,.15,sin(cloth.y.mul(3.6))))
+          const stitch=one.sub(smoothstep(.0006,.0017,abs(a.sub(.004)))).mul(smoothstep(-.4,.15,sin(sewn.y.mul(619))))
           const edge=smoothstep(.13,.144,u).mul(one.sub(valmet))
           sum.mulAssign(max(valmet,one.sub(smoothstep(1.39,1.43,p.y))).mul(edge.mul(-.13).add(clarity.mul(stitch.mul(.32).sub(seam.mul(.36))))).add(1))
         }
@@ -382,9 +434,26 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),EVENING_WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor).mul(smoothstep(2.4,2.5,p.y).mul(-.3).add(1)),followed))})
-      const bright=ruling(daylight).toVar()
-      If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
+      const brought=vec4(0).toVar(),film=float(0).toVar(),bright=ruling(daylight).toVar()
+      If(floor.mul(followed).greaterThan(.5),()=>{
+        const door=toDoor().toVar()
+        brought.assign(carriedIn(door))
+        film.assign(trodden(door))
+      })
+      If(surface.lessThan(2.5),()=>{
+        const sat=satOn().toVar()
+        sum.mulAssign(mix(vec3(1),EVENING_WORN,followed.mul(step(row.z,HIDE+.5))).mul(sat.x))
+        sum.assign(mix(sum,vec3(dot(sum,vec3(.2126,.7152,.0722)).mul(1.2)).mul(vec3(1.05,1,.9)),sat.z.mul(followed)))
+      }).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor).mul(smoothstep(2.4,2.5,p.y).mul(-.3).add(1)),followed.mul(artic)))})
+      If(brought.x.add(brought.y).add(brought.z).add(brought.w).greaterThan(.01).and(bright.lessThan(.99)),()=>{
+        // The lamps lie in the puddles after dark.
+        const dry=max(brought.y.mul(.42),max(brought.z.mul(.85),brought.w)).toVar()
+        sum.assign(mix(sum.mul(brought.x.mul(-.45).add(1)),vec3(.15,.13,.1),dry))
+        sum.addAssign(mirrored(lying.mul(.1).add(.1),one.sub(bright)).mul(glancing(.05,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
+      })
+      If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
+      // Wet rubber is darker, and shows the lamps and the doors in long soft streaks.
+      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(one.sub(bright)).mul(glancing(.07,1)).mul(film)))})
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
@@ -428,9 +497,11 @@ const saloon=seen((sum,light)=>{
     const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
   })
-  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(9)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
-    const {flat,along}=onWall(normalLocal,p)
-    sum.assign(beaded(sum,skyAt(tones,vec3(0,1,0)).mul(openSky),p,along.toVar(),flat))
+  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(22)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
+    const {flat,along}=onWall(normalLocal,p),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),at=along.toVar()
+    If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,p,at,flat))})
+    const run=rivulets(at,p.y,pixel)
+    sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
   })
 })
 

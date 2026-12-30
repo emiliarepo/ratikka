@@ -29,12 +29,14 @@ export interface Host {
 const NONE=0,ALL=2
 /** Metres along a side of the squares that are recorded together. */
 const CELL=200
-/** The same for shapes with a set order. They are few and large, such as the houses of a tile. */
+/** The same for large shapes, such as the far ground, and for those with a set order, such as the houses of a tile. They are few. */
 const WIDE=600
-/** Fewer than this many draws are not worth a recording. */
-const FEW=4
+/** Fewer than this many draws are not worth a recording. With `spare`, a recording outlives what passes the edge of the view, so it pays sooner. */
+const few=(spare:unknown)=>spare?2:4
 /** Pictures that a shape has to stay as it is before it is recorded. */
 const CALM=8
+/** What a recorded shape that is out of view costs, as a share of a draw that Three prepares. */
+const UNSEEN=.25
 
 interface Rest {
   /** Pictures since Three last had to prepare the shape again. Negative after a change. */
@@ -43,36 +45,55 @@ interface Rest {
   wait:number
   cell:string
   /** The order it had when it got its square. */
-  order:string
+  groupOrder:number
+  renderOrder:number
 }
 interface Copy {object:Item['object'];material:Material;group:object|null;clippingContext:object|null;count:number|undefined;instances:number|undefined}
 interface Cell {
-  items:Copy[];drawn:Drawn[];groups:Map<object,unknown>;bundle:object|undefined
-  /** The picture that last asked for these same shapes. */
+  key:string
+  items:Copy[];drawn:Drawn[]
+  /** Interleaved [bindingGroup, gpuGroup] pairs checked by `fits`. */
+  groups:unknown[]
+  /** Interleaved [vertexCount, instanceCount] cached at record time (-1 when null). */
+  counts:number[]
+  bundle:object|undefined
+  /** The picture that last asked for shapes from here. */
   asked:number;next:Item[]
+  /** What the recording has cost since it was made because the view has moved on, in draws. */
+  owed:number
 }
 /** Lights and fog as a number, for shapes without shadows on them and with. They are the same for a whole picture. */
 type Keys=[number|undefined,number|undefined]
 interface View {lights:object;rests:WeakMap<Object3D,Rest>;cells:Map<string,Cell>;turn:number}
 
 const at=new Sphere(),{onBeforeRender,onAfterRender}=Object3D.prototype
-function cellOf({geometry,object,groupOrder,renderOrder}:Item,order:string){
-  const size=groupOrder||renderOrder?WIDE:CELL
+function cellOf({geometry,object,groupOrder,renderOrder}:Item){
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
-  const {x,z}=at.copy(geometry.boundingSphere!).applyMatrix4(object.matrixWorld).center
-  return order+' '+Math.floor(x/size)+' '+Math.floor(z/size)
+  const {center:{x,z},radius}=at.copy(geometry.boundingSphere!).applyMatrix4(object.matrixWorld),size=groupOrder||renderOrder||radius>CELL/2?WIDE:CELL
+  return `${groupOrder} ${renderOrder} ${size} ${Math.floor(x/size)} ${Math.floor(z/size)}`
 }
 /** Can a recording hold this at all? A set order may be there for a shape that ignores depth, so that stays with Three. */
 const recordable=({object,material:m,groupOrder,renderOrder}:Item)=>(!groupOrder&&!renderOrder||m.depthTest&&m.depthWrite)&&!m.transparent&&!m.transmission&&!m.stencilWrite&&m.blending!==CustomBlending
   &&!object.isBatchedMesh&&!object.occlusionTest&&object.onBeforeRender===onBeforeRender&&object.onAfterRender===onAfterRender
 const byShape=(a:Item,b:Item)=>a.object.id-b.object.id
+const byZ=(a:Item,b:Item)=>a.z-b.z
 const sameShape=(a:Copy,b:Item)=>a.object===b.object&&a.material===b.material&&a.group===b.group
   &&a.clippingContext===b.clippingContext&&a.count===b.object.count&&a.instances===b.geometry.instanceCount
+/** Whether a recorded shape that Three did not list is only out of view or behind a house, where nobody can tell that it is drawn. */
+function stands({object,material,count,instances}:Copy,camera:Camera,scene:Scene){
+  const {layers}=object
+  if(object.count!==count||(object.geometry as Item['geometry']|undefined)?.instanceCount!==instances||!material.visible||layers.mask&&!layers.test(camera.layers))return false
+  let at:Object3D|null=object
+  for(;at&&at!==scene;at=at.parent)if(!at.visible)return false
+  return at===scene
+}
 
 /** Three prepares and encodes every draw again in every picture. This records the
  * draws of what stands still, a square of the city at a time, and lets WebGPU
  * repeat them. Three still decides what is in view, so nothing has to be told
  * when a tile comes, goes or hides: the square is then simply recorded again.
+ * A shape that only leaves the view stays in the recording, and one that comes
+ * into view is drawn beside it, until a new recording is cheaper than that.
  * Three's own `BundleGroup` draws all around the eye, misses such changes, and
  * is drawn after the glass, which then disappears. */
 export class Recorder {
@@ -82,6 +103,13 @@ export class Recorder {
   on=true
   private readonly views=new WeakMap<Scene,WeakMap<Camera,WeakMap<object,View>>>()
   private readonly sorted:Item[]=[]
+  private readonly firstBuf:Item[]=[]
+  private readonly nearBuf:Cell[]=[]
+  private readonly readyBuf:object[]=[]
+  private readonly dueBuf:Cell[]=[]
+  private readonly moreBuf:Item[]=[]
+  private readonly keysBuf:Keys=[undefined,undefined]
+  private depth=0
   /** Records that Three has ended, with their buffers. Another view may still have them in a recording. */
   private readonly ended=new WeakSet<Drawn>()
   constructor(private readonly host:Host){}
@@ -110,88 +138,145 @@ export class Recorder {
     const view=this.views.get(scene)?.get(camera)?.get(context),cell=view?.rests.get(object)?.cell
     if(cell)view.cells.delete(cell)
   }
-  /** Draw a sorted list. `direct` draws the way Three does. */
-  draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void){
+  /** Draw a sorted list. `direct` draws the way Three does. `spare` allows shapes that the list lacks because they are out of view. */
+  draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void,spare=false){
     const {host}=this
     if((camera as ArrayCamera).isArrayCamera){
       // For several eyes in one, Three throws away what the recordings of other eyes read.
       this.views.delete(scene)
       return direct(list)
     }
-    if(!this.on||list.length<FEW||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
+    if(!this.on||list.length<few(spare)||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn
-    const keys:Keys=[undefined,undefined]
-    // Three has sorted by order. What has the same one is drawn together, before the next.
-    for(let from=0,to=0;from<list.length;from=to){
-      const {groupOrder,renderOrder}=list[from]
-      while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
-      this.drawOrder(list,from,to,camera,view,context,keys,direct)
+    const nested=this.depth++>0
+    const keys:Keys=nested?[undefined,undefined]:this.keysBuf
+    keys[0]=undefined;keys[1]=undefined
+    try{
+      // Three has sorted by order. What has the same one is drawn together, before the next.
+      for(let from=0,to=0;from<list.length;from=to){
+        const {groupOrder,renderOrder}=list[from]
+        while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
+        this.drawOrder(list,from,to,camera,view,context,keys,direct,spare?scene:undefined,nested)
+      }
+      if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
+    }finally{
+      this.depth--
     }
-    if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
   }
   /** Draw the part of a list that has one order. */
-  private drawOrder(list:readonly Item[],from:number,to:number,camera:Camera,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void){
-    const {host}=this,{turn}=view,order=list[from].groupOrder+' '+list[from].renderOrder
-    const first:Item[]=[],near:Cell[]=[]
-    for(let i=from;i<to;i++){
-      const item=list[i]
-      if(!recordable(item)){first.push(item);continue}
-      let rest=view.rests.get(item.object)
-      if(!rest)view.rests.set(item.object,rest={calm:-CALM,wait:CALM,cell:'',order})
-      if(rest.order!==order){rest.order=order;rest.cell=''}
-      if(++rest.calm<=0){rest.cell='';first.push(item);continue}
-      const key=rest.cell||=cellOf(item,order)
-      let cell=view.cells.get(key)
-      if(!cell)view.cells.set(key,cell={items:[],drawn:[],groups:new Map(),bundle:undefined,asked:0,next:[]})
-      if(!cell.next.length)near.push(cell)
-      cell.next.push(item)
-    }
-    const ready:object[]=[],due:Cell[]=[],own=first.length,{sorted}=this
-    for(const cell of near){
+  private drawOrder(list:readonly Item[],from:number,to:number,camera:Camera,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void,spare:Scene|undefined,nested:boolean){
+    const {host}=this,{turn}=view
+    const {groupOrder,renderOrder}=list[from]
+    const sorted:Item[]=nested?[]:this.sorted
+    const first:Item[]=nested?[]:this.firstBuf
+    const near:Cell[]=nested?[]:this.nearBuf
+    const ready:object[]=nested?[]:this.readyBuf
+    const due:Cell[]=nested?[]:this.dueBuf
+    const moreBuf:Item[]=nested?[]:this.moreBuf
+    first.length=0;near.length=0;ready.length=0;due.length=0
+    try{
+      for(let i=from;i<to;i++){
+        const item=list[i]
+        if(!recordable(item)){first.push(item);continue}
+        let rest=view.rests.get(item.object)
+        if(!rest)view.rests.set(item.object,rest={calm:-CALM,wait:CALM,cell:'',groupOrder,renderOrder})
+        if(rest.groupOrder!==groupOrder||rest.renderOrder!==renderOrder){rest.groupOrder=groupOrder;rest.renderOrder=renderOrder;rest.cell=''}
+        if(++rest.calm<=0){rest.cell='';first.push(item);continue}
+        const key=rest.cell||=cellOf(item)
+        let cell=view.cells.get(key)
+        if(!cell)view.cells.set(key,cell={key,items:[],drawn:[],groups:[],counts:[],bundle:undefined,asked:0,next:[],owed:0})
+        if(!cell.next.length)near.push(cell)
+        cell.next.push(item)
+      }
+      const own=first.length
+      for(let ni=0;ni<near.length;ni++){
+        const cell=near[ni],next=cell.next,nLen=next.length
+        sorted.length=nLen
+        let ordered=true,prevId=-Infinity
+        for(let i=0;i<nLen;i++){
+          const it=next[i],id=it.object.id
+          sorted[i]=it
+          if(id<prevId)ordered=false
+          prevId=id
+        }
+        if(!ordered){
+          if(nLen<=16){
+            for(let a=1;a<nLen;a++){
+              const cur=sorted[a],cid=cur.object.id
+              let b=a-1
+              while(b>=0&&sorted[b].object.id>cid){sorted[b+1]=sorted[b];b--}
+              sorted[b+1]=cur
+            }
+          }else sorted.sort(byShape)
+        }
+        const more=this.lacks(cell,sorted,camera,view,spare,moreBuf),{bundle}=cell,held=cell.items.length
+        // What only passes the edge of the view would be recorded for nothing.
+        const stays=(spare||more?.length===0)&&cell.asked===turn-1&&nLen>=few(spare)
+        cell.asked=turn
+        if(more)cell.owed+=more.length+UNSEEN*(held+more.length-nLen)
+        const dear=cell.owed>held
+        if(bundle&&more&&!dear&&this.refresh(cell,camera,keys)){
+          due.push(cell)
+          for(let mi=0;mi<more.length;mi++)first.push(more[mi])
+          continue
+        }
+        cell.bundle=undefined
+        cell.owed=0
+        const copies:Copy[]=new Array(nLen)
+        for(let i=0;i<nLen;i++){
+          const {object,material,group,clippingContext,geometry}=sorted[i]
+          copies[i]={object,material,group,clippingContext,count:object.count,instances:geometry.instanceCount}
+        }
+        cell.items=copies
+        if(stays&&(dear||!bundle))due.push(cell)
+        else for(let i=0;i<nLen;i++)first.push(next[i])
+      }
       sorted.length=0
-      for(let i=0;i<cell.next.length;i++)sorted.push(cell.next[i])
-      sorted.sort(byShape)
-      let same=sorted.length===cell.items.length
-      if(same)for(let i=0;i<sorted.length;i++)if(!sameShape(cell.items[i],sorted[i])){same=false;break}
-      if(!same){
-        cell.items=sorted.map(({object,material,group,clippingContext,geometry})=>
-          ({object,material,group,clippingContext,count:object.count,instances:geometry.instanceCount}))
-        cell.bundle=undefined
+      // Near ones first, so that they hide what is behind them.
+      if(first.length>own)first.sort(byZ)
+      if(first.length)direct(first)
+      for(let di=0;di<due.length;di++){
+        const cell=due[di]
+        if(cell.bundle)this.count(cell)
+        const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
+        if(bundleGPU)ready.push(bundleGPU)
       }
-      // What only passes the edge of the view would be recorded for nothing.
-      const stays=same&&cell.asked===turn-1&&sorted.length>=FEW
-      cell.asked=turn
-      if(cell.bundle&&this.refresh(cell,camera,keys))due.push(cell)
-      else if(stays&&!cell.bundle)due.push(cell)
-      else{
-        cell.bundle=undefined
-        first.push(...cell.next)
+      if(ready.length)this.repeat(context,ready)
+    }finally{
+      for(let ni=0;ni<near.length;ni++)near[ni].next.length=0
+      if(!nested){
+        sorted.length=0;first.length=0;near.length=0;ready.length=0;due.length=0;moreBuf.length=0
       }
     }
-    sorted.length=0
-    // Near ones first, so that they hide what is behind them.
-    if(first.length>own)first.sort((a,b)=>a.z-b.z)
-    if(first.length)direct(first)
-    for(const cell of due){
-      if(cell.bundle)this.count(cell)
-      const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
-      if(bundleGPU)ready.push(bundleGPU)
+  }
+  /** Which of these shapes are not among those of the square. Undefined if a shape of the square is not to be drawn, or not as it was. */
+  private lacks({key,items}:Cell,sorted:readonly Item[],camera:Camera,view:View,spare:Scene|undefined,more:Item[]){
+    more.length=0
+    let i=0
+    for(let j=0;j<items.length;j++){
+      const own=items[j],ownId=own.object.id
+      while(i<sorted.length&&sorted[i].object.id<ownId)more.push(sorted[i++])
+      if(i<sorted.length&&sorted[i].object===own.object){
+        if(!sameShape(own,sorted[i++]))return
+      }else if(!spare||view.rests.get(own.object)?.cell!==key||!stands(own,camera,spare))return
     }
-    for(const cell of near)cell.next.length=0
-    if(ready.length)this.repeat(context,ready)
+    while(i<sorted.length)more.push(sorted[i++])
+    return spare||!more.length?more:undefined
+  }
+  private fits(groups:readonly unknown[]){
+    const {backend}=this.host
+    for(let i=0;i<groups.length;i+=2)if((backend.get(groups[i] as object) as {group?:unknown}).group!==groups[i+1])return false
+    return true
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */
   private refresh({drawn,groups}:Cell,camera:Camera,keys:Keys){
-    const {_nodes,_geometries,_bindings,backend}=this.host
-    const fits=()=>{
-      for(const [group,own] of groups)if((backend.get(group) as {group?:unknown}).group!==own)return false
-      return true
-    }
+    const {_nodes,_geometries,_bindings}=this.host
     // The bindings of what was disposed of are gone.
-    if(!fits())return false
+    if(!this.fits(groups))return false
     let touched=false
-    for(const d of drawn){
+    for(let i=0;i<drawn.length;i++){
+      const d=drawn[i]
       if(this.ended.has(d))return false
       const {object}=d
       // Views with the same kind of target share these records, such as the street and its mirror in the sea.
@@ -212,7 +297,7 @@ export class Recorder {
       // Its buffers may be others now.
       if(need===ALL)return false
     }
-    return !touched||fits()
+    return !touched||this.fits(groups)
   }
   /** Record a square and return it for this picture. It is kept only if it holds every shape. */
   private record(cell:Cell,context:object,direct:(items:readonly Item[])=>void){
@@ -232,13 +317,28 @@ export class Recorder {
     if(made.version!==0||made.renderObjects.length!==cell.next.length)return bundle
     cell.bundle=bundle
     cell.drawn=made.renderObjects
-    cell.groups=new Map(cell.drawn.flatMap(d=>d.getBindings()).map(group=>[group,(backend.get(group) as {group?:unknown}).group]))
+    const seen=new Set<object>(),groups:unknown[]=[],counts:number[]=[]
+    for(let i=0;i<cell.drawn.length;i++){
+      const d=cell.drawn[i],bindings=d.getBindings()
+      for(let j=0;j<bindings.length;j++){
+        const g=bindings[j]
+        if(seen.has(g))continue
+        seen.add(g)
+        groups.push(g,(backend.get(g) as {group?:unknown}).group)
+      }
+      const size=d.getDrawParameters()
+      if(size)counts.push(size.vertexCount,size.instanceCount)
+      else counts.push(-1,0)
+    }
+    cell.groups=groups
+    cell.counts=counts
     return bundle
   }
-  private count({drawn}:Cell){
-    for(const d of drawn){
-      const size=d.getDrawParameters()
-      if(size)this.host.info.update(d.object,size.vertexCount,size.instanceCount)
+  private count({drawn,counts}:Cell){
+    const {info}=this.host
+    for(let i=0;i<drawn.length;i++){
+      const vc=counts[i*2]
+      if(vc>=0)info.update(drawn[i].object,vc,counts[i*2+1])
     }
     this.repeated+=drawn.length
   }

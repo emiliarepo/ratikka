@@ -20,6 +20,11 @@ import { seats } from './interior.js';
 import { seal, steel, tip, wiper, x34Nose } from './ends.js';
 import { body, type Move } from './body.js';
 import { saloon } from './saloon.js';
+import { RAIL, ROW, hall, look as roomLook, room, strapPlaces } from './room.js';
+import { dayIn, follows } from '../saloon/daylit.js';
+import { leftBehind } from '../saloon/leftbehind.js';
+import { namesake } from '../saloon/lived.js';
+import { strapsAt } from '../artic/saloon.js';
 
 export { x34Spec, x34Sections, floorHeight } from './spec.js';
 
@@ -37,6 +42,8 @@ const behind: Behind = {
   fittings: { glass: 1.14, ceiling: 2.62, driver: 3.05, strip: [0.479, 0.041, 2.6], rail: [0.445, 2.35, 1.65], light: 0xffecd0 },
   row: [0.495, 0.926, DASHES],
 };
+/** The same with the lamps and the seats of Ultra. */
+const rebuilt: Behind = { ...behind, fittings: { ...behind.fittings, strip: [roomLook.lamps[0][0], roomLook.lamps[0][1], 2.6], rail: [0.3, 2.6, 1.65], light: 0xa89c86 }, row: [...ROW, DASHES] };
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -83,7 +90,7 @@ export function* x34Steps({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, setLamps, daylight, look } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  const { materials, map, setService, setNext, setLamps, daylight, look } = finishes(line, destination, number, low, { mark: 0xffffff }, true, follows() ? rebuilt : behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -102,10 +109,14 @@ export function* x34Steps({
     part.name = 'X34 ' + 'ACB'[i];
     part.position.z = centres[i];
     const b = batch(part, materials);
-    body(b, i, part, materials, low, moves);
+    const panes = body(b, i, part, materials, low, moves);
     yield;
     seating(part,seats.filter(s=>s.section===i));
-    if (!low) saloon(b, i);
+    if (!low && follows()) {
+      yield* dayIn(part, hall(i, panes), roomLook);
+      room(b, i);
+      yield* strapsAt(part, materials, strapPlaces(i), RAIL[1], 40 * i, 0x8c1d25);
+    } else if (!low) saloon(b, i);
     yield* b.finishing();
     yield;
     const leaves = part.children.filter(o => o.name === 'Door');
@@ -113,6 +124,8 @@ export function* x34Steps({
     sections.push({ length, group: part });
   }
   yield;
+  namesake(sections, number);
+  const strew = !low && follows() ? leftBehind(sections[1].group, materials, { from: -0.62, to: 0.62, aside: 0.4, floor: 0.3605 }, number) : undefined;
   const a = sections[0].group;
   const wire = collector(a, materials, spec.collector.z, false);
   const joints = [
@@ -126,7 +139,7 @@ export function* x34Steps({
   function cab() {
     const desk = articCab(x34Nose, {
       rake: 0.107, bow: 0.156, width: 0.95, blade: { x: 0, y: 1.375, radius: 0.96, from: 0.755, to: 1.665, most: 0.688 },
-    }, 1.39);
+    }, 1.39, 'posts-x34');
     desk.position.z = tip;
     a.add(desk);
     return { desk, screen: dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
@@ -168,6 +181,8 @@ export function* x34Steps({
       destination = to;
       setService(line, destination);
     }
+    setNext(state.nextStop);
+    strew?.(state.season);
     const reverse = state.reverse ?? state.direction === -1;
     setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);

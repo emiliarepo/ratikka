@@ -1,4 +1,5 @@
 import {placing} from './coast-frame.js'
+import {liftLandingWidth} from './walk-rails.js'
 import type {CoastStation} from './coast-plan.js'
 import type {Finish} from './passages.js'
 
@@ -38,7 +39,7 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     {id:'w1545216867',line:[spot(62.6,-20.1,23.85),at(51,-20)],width:2.4,steps:22},
     {id:'east-4',line:[at(-44.3,-19),at(-44.3,-17.3)],width:2.4,rail:true},
     {id:'west-4',line:[at(43.8,-19),at(43.8,-17.2)],width:2.4,rail:true},
-    {id:'w1545216861',line:[at(-18.8,-18.7),at(-18.8,-17.3)],width:1.8,rail:true},
+    {id:'w1545216861',line:[at(-18.8,-18.7),at(-18.8,-17.3)],width:liftLandingWidth,rail:true},
     // The mapped platform leaves out the stairs. Its paving goes on over their lower half and up to the walls of the rest.
     ...([[-38.1,-31.02],[33.78,41]] as const).map(([from,to])=>({id:'over-stairs',line:[at(from,-.2),at(to,-.2)] as const,width:3.62})),
     ...([[-46,-38.35],[41.25,48.7]] as const).map(([from,to])=>({id:'beside-stairs',line:[at(from,-1.75),at(to,-1.75)] as const,width:.5})),

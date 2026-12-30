@@ -5,7 +5,7 @@ import {seen} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {filmReflection} from '../../render/rainlight/shaders.js'
 import {lying,MEAN,rutAt,scan,scanEdition,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,cameraPosition,cameraViewMatrix,If,cameraWorldMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalView,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraViewMatrix,If,cameraWorldMatrix,dFdx,dFdy,float,floor,fract,fwidth,Fn,length,normalView,normalize,positionWorld,property,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3,vec4} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -13,6 +13,8 @@ import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
 import {dress,lampHead,painted} from '../../render/dress.js'
+import {clearedSnow,layCleared} from '../../render/cleared-snow.js'
+import {cleared} from '../../render/winter-day.js'
 import {rimed} from '../../render/rime.js'
 import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
@@ -117,11 +119,14 @@ const stone=attribute<'vec3'>('color','vec3').mul(tint).mul(face).mul(float(1).a
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
 const drift=smoothstep(.17,.79,abs(walk).add(trampled.sub(.5).mul(.43))).mul(.58).add(.26)
+/** On Ultra the platform is swept and sanded. What the plough leaves lies behind the people who wait and in the corners, and none falls below
+ * the roof. */
+const swept=property('float','platformSwept')
 const cover=mix(.22,drift.add(joint.mul(.17)).sub(border.mul(.17)),smoothstep(-.1,0,pitch))
 
 /** The street in the wet slabs. The front of the platform is wet too, but water runs off it. */
 const wetSlabs=seen((sum,{indirectSpecular})=>{
-  const wet=film.mul(lying.oneMinus()).mul(smoothstep(.5,.9,normalWorldGeometry.y)).toVar()
+  const wet=film.mul(cleared?swept:lying.oneMinus()).mul(smoothstep(.5,.9,normalWorldGeometry.y)).toVar()
   If(wet.greaterThan(.004),()=>{
     // No two slabs lie quite level, so each mirrors another part of the street.
     const lies=vec3(speck(floor(paving).add(7)).sub(.5),0,speck(floor(paving).add(53)).sub(.5)).mul(.05).mul(strip.oneMinus())
@@ -134,7 +139,9 @@ const wetSlabs=seen((sum,{indirectSpecular})=>{
 
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
-  let concrete=stone
+  // Beside worn granite, clean concrete looks like plaster. Its edge is the granite of the kerbs, SAWN in ground/stones.ts.
+  const worn=initialLevel.passes===3?stone.mul(mix(vec3(.5,.465,.41),vec3(.235,.21,.205),kerb)):stone
+  let concrete=worn
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
@@ -155,17 +162,23 @@ function platformFinish(){
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
-      concrete=stone.mul(mix(vec3(1),weathered,use))
+      concrete=worn.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(front.mul(1.4).add(1.35)))
       steady(platform,scanEdition)
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
-    platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
+    platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(cleared?swept:lying.oneMinus())))
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
-  platform.colorNode=finish.mul(ribs.mul(strip).add(1))
+  platform.colorNode=cleared?Fn(()=>{
+    const p=positionWorld.xz,out=concrete.toVar(),feet=mix(.55,.02,smoothstep(1.3,2.5,pitch.add(trampled.sub(.5).mul(.9))))
+    const found=clearedSnow({p,across:dFdx(p),down:dFdy(p),reach:length(cameraPosition.sub(positionWorld)),pavement:float(1),trodden:mix(.4,feet,smoothstep(-.1,0,pitch))})
+    const {bare}=layCleared(out,found,lying.mul(roofed.oneMinus()).mul(smoothstep(.6,.9,normalWorldGeometry.y)))
+    swept.assign(bare)
+    return out.mul(ribs.mul(strip).mul(bare).add(1))
+  })():finish.mul(ribs.mul(strip).add(1))
   return platform
 }
 

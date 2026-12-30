@@ -3,9 +3,10 @@ import {Axles,partAt,type Bed,type Wheels} from '../../audio/axles.js'
 import {floorOf} from '../../audio/pack.js'
 import type {Placed,SoundFrame,TramVoice} from '../../audio/index.js'
 import type {Put} from './index.js'
+import type {Spot} from './survey.js'
 
 /** A tram as the ears take it: where it is on its route and what its driver does. */
-export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;far:number}
+export interface Heard {uid:string;stock:TramVoice;wheels:Wheels;route:Route;s:number;speed:number;doors:number;flip?:boolean;traction?:number;brake?:number;/** Sand that falls and wheels that slip, from 0 to 1. */sand?:number;slip?:number;far:number}
 /** One of the few trams that have a sound of their own. */
 class Machine{
   uid=''
@@ -30,8 +31,14 @@ class Machine{
     this.brake=approach(this.brake,clamp(brake===undefined?change<-.05?.15-change/1.5:0:Math.max(brake,-(pull??0)),0,1),dt*5)
   }
 }
+/** How far the rails carry a tram, in metres, how near to them one has to stand, and how far apart the places are at which they are looked for. */
+const CARRIES=135,BESIDE=15,APART=6
+/** Metres of rail in which its singing falls to a third. */
+const FADES=40
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
+/** The number of the singing rails among the things. */
+const RAILS=4.9e8
 
 /** Metres from the ears to the player's own tram. They are in it, unless they follow it from outside, and that can be from across the water. */
 export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'],route:Route,s:number){
@@ -44,9 +51,38 @@ export function awayFrom(eye:{x:number;y:number;z:number},view:SoundFrame['view'
 export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
   const machines=Array.from({length:MOST},()=>new Machine()),pose={} as Pose
   let runs=0
+  const rail={uid:'',s:0,seen:0,far:Infinity,x:Infinity,z:Infinity}
+  /** The place on the way of this tram that is nearest to the ears. It stays where it is until they walk on. */
+  function besides({uid,route,s}:Heard,eye:Spot){
+    if(rail.uid===uid&&(rail.x-eye.x)**2+(rail.z-eye.z)**2<1&&(rail.far<BESIDE||Math.abs(rail.seen-s)<APART))return rail
+    Object.assign(rail,{uid,seen:s,far:Infinity,x:eye.x,z:eye.z})
+    const look=(from:number,to:number,step:number)=>{
+      for(let at=from;at<=to;at+=step){
+        const p=route.pose(at,0,pose),far=Math.hypot(p.x-eye.x,p.y+1.5-eye.y,p.z-eye.z)
+        if(far<rail.far){rail.far=far;rail.s=at}
+      }
+    }
+    look(Math.max(0,s-CARRIES),Math.min(route.length,s+CARRIES),APART)
+    look(Math.max(0,rail.s-APART),Math.min(route.length,rail.s+APART),1)
+    return rail
+  }
+  /** Whoever stands beside the track hears the steel before the tram is there, and after it has gone. */
+  function sings(tram:Heard,eye:Spot){
+    if(Math.abs(tram.speed)<.4)return false
+    const {s,far}=besides(tram,eye),away=Math.abs(s-tram.s)-14
+    if(far>BESIDE||away>CARRIES-14)return false
+    const p=route(tram,s),sound=put('thing',RAILS,p.x,p.y+.1,p.z,false)
+    sound.type='rails'
+    sound.pace=tram.speed
+    // Right beside the wheels one hears them, and not the rail.
+    sound.gain=Math.exp(-Math.max(0,away)/FADES)*clamp((away+14)/26,0,1)
+    return true
+  }
+  const route=(tram:Heard,s:number)=>tram.route.pose(s,0,pose)
   /** `list` has the nearest one first, or the one that the ears are in. */
-  return (list:readonly Heard[],view:SoundFrame['view'],dt:number)=>{
+  return (list:readonly Heard[],view:SoundFrame['view'],dt:number,eye:Spot)=>{
     const near=list.slice(0,MOST)
+    if(view!=='cab'&&view!=='saloon')near.some(tram=>sings(tram,eye))
     for(const m of machines)m.used=near.some(({uid})=>uid===m.uid)
     for(const [n,tram] of near.entries()){
       const {uid,stock,wheels,route,s,speed,doors}=tram,facing=tram.flip?-1:1
@@ -71,6 +107,8 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         sound.speed=speed*facing
         sound.power=m.power
         sound.brake=m.brake
+        sound.sand=tram.sand
+        sound.slip=tram.slip
         sound.bend=p.curvature
         sound.doors=doors
         sound.setts=route.bridgeAt(s+facing*at)?1:0
@@ -82,6 +120,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
           sound.cut=cut
           // The floor carries the wheels at the other end better than the air does.
           if(part<3)sound.z*=.45,sound.x*=.45
+          else if(view==='cab')sound.x=-.55,sound.y=.15,sound.z=.8
           else sound.x=sound.z=0,sound.y=1.1
         }
       }

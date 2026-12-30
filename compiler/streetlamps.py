@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 
 from .geo import CACHE, OUT, T, Layer, compact, osm, pack, parts, points_at, read, registry, write, xz
-from .layout import (ASPHALT_CYCLE, CAST_ROAD, CYCLE, FLOWERS, GRASS, ROAD, ROADSETTS, ROAD_WIDTH, SHRUB,
+from .layout import (ASPHALT_CYCLE, CAST_ROAD, CYCLE, FLOWERS, GRASS, PATH_WIDTH, ROAD, ROADSETTS, ROAD_WIDTH, SHRUB,
                      SOIL, STOP, TRAM, WOOD, main_surface)
 from .spread import spread
 
@@ -42,6 +42,9 @@ KERB_SIZE = 1.15      # A 9 m pole, where an ordinary street has 8 m.
 MAST_RISE = 1.2       # Lantern above the tram mast, clear of its stay wires.
 MAST_ARM = 1.7
 SAME = 8.             # Metres between two surveys of one lamp.
+ASIDE = 3.            # A registered post without a free place where it was surveyed moves this far at most.
+BEHIND = .3           # It then stands so far behind the kerb, and
+WALKING = .6          # so far from the line that people walk along.
 UNLIT = 22.           # An estimated lamp needs this much dark street around it.
 PITCH = 26.
 HEIGHTS = np.arange(8., 11.01, .5)  # City of Helsinki lighting guide: 7 to 11 m.
@@ -318,21 +321,25 @@ class City:
         anchors = [np.array([wall[0], y+.15, wall[1]])]
         return (lamp, anchors) if self.clear(near, lamp, anchors) else None
 
-    def pole(self, x, z):
-        """Stand a pole on clear pavement. Allow extra room to get past a shelter roof."""
+    def pole(self, x, z, walk=None):
+        """Stand a pole on clear pavement. Allow extra room to get past a shelter roof.
+
+        Our carriageway or a low wall can cover the place of a real post. With the lines that people
+        `walk` along it moves on to the nearest pavement that is free.
+        """
         key = floor(x/T), floor(z/T)
-        block = self.block(key)
-        if not block:
+        if not self.block(key):
             return None
         near = self.around(key)
-        reaches = (0, .35, .7, 1.05)
-        if self.roofs.query(sh.Point(x, z), predicate='intersects').size:
-            reaches += tuple(np.arange(1.4, 7.1, .35))
-        for reach in reaches:
-            for heading in COMPASS[::9] if reach else COMPASS[:1]:
+        roof = self.roofs.query(sh.Point(x, z), predicate='intersects').size
+        farther = np.arange(1.4, 7.1 if roof else ASIDE, .35) if roof or walk is not None else ()
+        for reach in (0, .35, .7, 1.05, *farther):
+            aside = reach > 1.05 and not roof
+            for heading in COMPASS[::3 if aside else 9] if reach else COMPASS[:1]:
                 # Check the packed position. A centimetre can cross a kerb.
                 p = np.round(np.array([x, z])+heading*reach, 2)
-                if (floor(p[0]/T), floor(p[1]/T)) != key:
+                block = self.block((floor(p[0]/T), floor(p[1]/T)))
+                if not block:
                     continue
                 y, slope, material, blocked = block.at(*p)
                 if material in CARRIAGEWAY or blocked or y < .35 or slope > .45 or self.covered(p):
@@ -345,9 +352,11 @@ class City:
                         closer(near.trees[:, :2], p, .85) or closer(near.other, p, .5) or
                         len(self.rails(near, p, 2.4))):
                     continue
+                if aside and (walk.touches(spot, WALKING) or
+                              any(block.at(*(p+way*BEHIND))[2] in CARRIAGEWAY for way in COMPASS[::9])):
+                    continue
                 return p, y
         return None
-
 
     def enclosed(self, p):
         """Whether buildings at least 8 m high close off enough of the horizon for a city street."""
@@ -426,7 +435,7 @@ class Spots:
                    for u, v in self.grid.get((i+a, k+b), ()))
 
 
-def merge(city, lights, register, nodes, report):
+def merge(city, lights, register, nodes, walk, report):
     """Place registered lamps. OSM poles already in the city keep their position and ID."""
     poles, rows, replaced = {}, [], set()
     lit = Spots()
@@ -472,7 +481,7 @@ def merge(city, lights, register, nodes, report):
         if known and known.query((x, z))[0] < SAME:
             report[mount+' already mapped'] += 1
             continue
-        spot = city.pole(x, z) if mount in ('pole', 'unknown') else None
+        spot = city.pole(x, z, walk) if mount in ('pole', 'unknown') else None
         if spot:
             poles[ident] = spot
             lit.add(*spot[0])
@@ -574,7 +583,7 @@ def avenues(city, ways, streets, lit, report):
     return rows, poles
 
 
-def parks(city, register, lit, report):
+def parks(city, register, walk, lit, report):
     """Stand registered park lamps on clear ground. Paths without a registered lamp stay dark."""
     poles = {}
     register = sorted(register, key=lambda r: (floor(r[2]/T/4), floor(r[3]/T), floor(r[2]/T), r[0]))
@@ -583,7 +592,7 @@ def parks(city, register, lit, report):
             report['park lamp outside the baked tiles or on a wire'] += 1
         elif lit.within(x, z, SAME):
             report['park lamp already mapped'] += 1
-        elif spot := city.pole(x, z):
+        elif spot := city.pole(x, z, walk):
             poles[f'ylre:{ident}'] = spot
             lit.add(*spot[0])
             report['park lamp as pole'] += 1
@@ -656,7 +665,8 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     lamps = [f for f in nodes.near(area) if f.get('highway') == 'street_lamp' and
              f.get('indoor', 'no') == 'no' and main_surface(f)]
     city = City(root, cells, paths)
-    poles, rows, replaced, lit = merge(city, lights, register, lamps, report)
+    walk = Layer(f for f in ways.near(area) if f.get('highway') in PATH_WIDTH and main_surface(f))
+    poles, rows, replaced, lit = merge(city, lights, register, lamps, walk, report)
     rows += estimate(city, ways, streets, lit, report)
     placed = Spots()
     for x, z in [*((p[0][0], p[0][1]) for p in poles.values()), *((r[2][0], r[2][2]) for r in rows)]:
@@ -669,7 +679,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     rows += masts
     poles.update(kerbs)
     # Last, so that a lamp on a park path never stands in for a street lamp.
-    paths_lit = parks(city, green, lit, report)
+    paths_lit = parks(city, green, walk, lit, report)
     poles.update(paths_lit)
     roads = Layer(f for f in ways.near(area) if f.get('highway') in ROAD_WIDTH and main_surface(f))
     report['placed'] = len(poles)+len(rows)

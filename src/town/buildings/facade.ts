@@ -3,6 +3,7 @@ import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../render/rainlight/shaders.js'
+import {mainsAt} from '../../render/storm.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
@@ -11,15 +12,16 @@ import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp
 import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
-import {beyond,mirrored,rebuilt,withBeyond} from '../../render/gpu/beyond.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {ashlar,concrete,cut,evening,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
-import {CLOTHS,HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
+import {darkened,soaked} from '../../render/rain/walls.js'
+import {ashlar,concrete,cut,evening,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
+import {cornerCrack,lived,soiled} from './soot.js'
+import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
-import {clothOver,diceOf,leafOf,mouldingOf,nicheOver,postOf,sillOf,woodOf} from './residential/sashes.js'
+import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
 
@@ -102,7 +104,7 @@ export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
 export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false){
   // The same house mesh and shader survive both resident tile changes.
   const extended=deep&&initialLevel.deep,aged=deep&&modelled()
-  const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,snow,high,lowSun}=u
+  const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,falling,snow,high,lowSun}=u
   // Metres to a bay and to a storey, from just before the windows of the wall.
   const baySize=(first:Node<'int'>)=>{
     const l=openingAt(table,first.sub(1)).toVar()
@@ -206,7 +208,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const glass=select(shop,vec3(.05,.047,.04),vec3(.028,.03,.032)).mul(shelf.mul(.8).add(.6))
           const pane=inner.mul(one.sub(mullion)).toVar()
           const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.69,hash(cell.add(seed))).mul(.25))
-          if(rebuilt)beyond.assign(mirrored.mul(step(.5,pane)))
           glow.assign(reflected.mul(gloss).add(vec3(1,.82,.55).mul(lampShare(u,SHOP).mul(u.shutter)).mul(lit)).mul(pane))
           wall.assign(mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane))
         })
@@ -345,7 +346,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // A repair follows one lift of the scaffold and ends at a bay.
           const lift=vec2(wp.x.mul(.5),wp.y.add(.07)).add(wash.mul(.05)),patch=smoothstep(.76,.8,hash(floor(lift).add(seed))).mul(worn)
           const tone=mix(vec3(1),vec3(luminance(lime.rgb)).div(MEAN),scanned.mul(.7)).mul(patch.mul(.1).add(1))
-          wear({paint:face.paint.mul(tone),lean:face.lean.add(scanSlope(float(PLASTER),at,a,b).mul(scanned).mul(.75)),rough:face.rough},1)
+          wear({paint:face.paint.mul(tone),lean:face.lean.add(scanSlope(float(PLASTER),at,a,b).mul(scanned).mul(aged?.35:.75)),rough:face.rough},1)
         })
         const foot=rise.mul(3.2).toVar()
         If(foot.lessThan(2.6).and(office.or(wood).not()).and(dist.lessThan(70)),()=>{
@@ -357,13 +358,24 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         })
         const marks={p:metres.add(seed.mul(3.7)),grains:grit,foot,head:headRoom.mul(3.2),n,worn},share=strength.mul(select(newbuild,.6,1))
         if(aged){
-          const past=history(marks),told=share.mul(select(brick,.75,1)).toVar()
-          wall.assign(mix(wall,vec3(luminance(wall)).mul(1.14),past.faded.mul(told).mul(.32)).mul(mix(vec3(1),past.paint,told)))
+          const past=lived({...marks,pixel,rendered:select(brick.or(wood).or(office),.25,select(homes.and(era.greaterThanEqual(2)),.5,1))}),told=share.mul(select(brick,.75,1)).toVar()
+          // Many old houses have a darker coat on the street floor, which hides what the street throws at it.
+          const dado=select(ground.and(brick.or(wood).or(newbuild).not()).and(hash(vec2(seed,37)).lessThan(.5)),1,0)
+          wall.mulAssign(mix(vec3(1),vec3(.7,.66,.62),dado.mul(share)))
+          wall.assign(mix(wall,vec3(luminance(wall)).mul(1.1),past.faded.mul(told)).mul(mix(vec3(1),past.paint,told)))
+          relief.addAssign(past.lean.mul(told))
           rough.addAssign(past.rough.mul(told))
         }else wall.mulAssign(mix(vec3(1),weathering(marks),share))
-        const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
-        wall.mulAssign(one.sub(damp.mul(.34)))
-        rough.subAssign(damp.mul(.36))
+        if(aged)If(rain.mul(one.sub(snow)).greaterThan(.01),()=>{
+          const {dark,film}=soaked({p:marks.p,grains:grit,foot,head:marks.head,n,wet:rain.mul(one.sub(snow)),falls:falling})
+          wall.assign(darkened(wall,dark.mul(strength)))
+          rough.subAssign(dark.mul(.12).add(film.mul(.34)).mul(strength))
+        })
+        else{
+          const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
+          wall.mulAssign(one.sub(damp.mul(.34)))
+          rough.subAssign(damp.mul(.36))
+        }
       })
     }
     // Each house took its stone from one quarry: red, grey or nearly black.
@@ -551,6 +563,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         })
       })
       const bare=held(wall),base=held(float(0)),stoneTop=held(float(-9))
+      /** Metres below the nearest edge that sheds its rain on this place, how much of it, and what no opening has taken of the wall. */
+      const drain=aged?headRoom.mul(size.y).max(0).toVar():float(0),gush=aged?float(.45).toVar():float(0),bared=aged?float(1).toVar():float(0)
+      const shed=(when:Yes,down:F,much:F)=>If(when.and(down.greaterThan(0)).and(down.lessThan(drain)),()=>{drain.assign(down);gush.assign(much)})
       if(deep){
         If(detailed.and(grounded.not()).and(known).and(occupied.not()),()=>{
           // A base of granite or darker render, with a sloping top that throws a line of shade.
@@ -650,9 +665,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(deep?-1.1:-1.48)))).mul(deep?.5:.86)))
         if(deep)relief.y.addAssign(line(abs(down.sub(.012)),.012,fine.y).sub(line(abs(below.add(.012)),.012,fine.y)).mul(.6).mul(along))
         // A surveyed house has the ledge itself in stone, so only its shade is painted.
-        if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
+        if(aged){
+          // Sheet metal covers the top of it, and folds a finger's width down over the edge.
+          if(!built)wall.assign(mix(wall,mix(colour.mul(smoothstep(0,tall,down).mul(-.3).add(1)),vec3(.105,.11,.115),line(down,.026,fine.y)),face))
+          shed(along.greaterThan(.5),below,out.mul(3.6).clamp(.35,1))
+        }else if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
       }
-      const stucco=held(mix(vec3(.94,.895,.807),wall,deep?.61:.38))
+      const stucco=held(aged?mix(vec3(.72,.67,.58),wall,.8).mul(.9):mix(vec3(.94,.895,.807),wall,deep?.61:.38))
       const surveyed=held(detailed.and(abs(flag).greaterThan(1.5)))
       if(deep){
         If(detailed.and(known).and(grounded.not()).and(wood.not()),()=>{
@@ -838,7 +857,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(recess.mul(side.mul(.25).add(y.mul(.18)).add(.31)).mul(one.sub(fade))))
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
-          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):mix(vec3(.72,.67,.58),wall,.5)).toVar()
+          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.95).mul(.84):mix(vec3(.72,.67,.58),wall,.5)).toVar()
           const moulded=plaster.or(wood).or(funz.and(plain.not()))
           If(joined?select(joined,rim.x.mul(size.x).greaterThan(.1),moulded):moulded,()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))
@@ -903,7 +922,19 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               ledge(sill.sub(y).mul(size.y),float(.14),float(.16),stucco,line(x,halfW.add(float(.155).div(size.x)),dd.x).mul(one.sub(fade)),true)
             })
           }
-          if(deep)If(dist.lessThan(91).and(y.lessThan(sill)).and(shop.or(entry).or(balcony).or(office).not()),()=>{
+          if(aged)If(dist.lessThan(150).and(shop.or(entry).or(balcony).not()),()=>{
+            // Rain leaves a sill at its two ends, and runs on down to the head of the window below.
+            const lower=y.greaterThan(lintel).toVar(),down=select(lower,sill.add(one.sub(y)),sill.sub(y)).mul(size.y).toVar()
+            const ends=one.sub(smoothstep(.03,.17,abs(x.sub(halfW).mul(size.x).sub(.05)))),much=max(ends,line(x,halfW,dd.x).mul(.42)).toVar()
+            shed(much.greaterThan(.04).and(y.lessThan(sill).or(lower.and(headRoom.add(y).greaterThan(1.3)))),down,much.mul(1.15))
+            If(dist.lessThan(40).and(brick.or(wood).not()),()=>{
+              // A house settles, and its plaster breaks from the corners of the windows.
+              const top=y.greaterThan(lintel.sub(.02)),lot=fract(glassID.mul(select(uv.x.greaterThan(.5),13.7,29.3)).add(select(top,0,.31))).toVar()
+              const crack=cornerCrack(grit,vec2(x.sub(halfW).mul(size.x),select(top,y.sub(lintel),sill.sub(y)).mul(size.y)),lot,max(metre.x,metre.y)).mul(step(lot,.24)).mul(smoothstep(28,40,dist).oneMinus())
+              wall.mulAssign(one.sub(crack.mul(.72)))
+            })
+          })
+          else if(deep)If(dist.lessThan(91).and(y.lessThan(sill)).and(shop.or(entry).or(balcony).or(office).not()),()=>{
             // Rain runs off the two ends of the sill and takes the soot along.
             const down=sill.sub(y).mul(size.y).toVar(),off=abs(x.sub(halfW).mul(size.x).sub(.05).add(wash.mul(.12)))
             const run=one.sub(smoothstep(.01,fine.x.add(.13),off)).add(line(x,halfW,dd.x).mul(.3)),reach=glassID.mul(1.1).add(.5)
@@ -951,11 +982,24 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const setback=select(balcony,.84,select(entry,.32,select(shop,.2,.13)))
             const shallow=shop.or(entry).or(balcony).or(surveyed).not()
             const closeFrame=one.sub(smoothstep(34,63,dist)).mul(select(shallow,1,0)).toVar()
-            const depth=mix(.09,setback,nearby).toVar()
-            const inset=vec2(uv.x,y).sub(ang.mul(depth).div(size)).toVar()
+            const depth=mix(.09,setback,nearby).toVar(),slant=ang.toVar()
+            if(joined)If(joined,()=>{
+              // Whoever looks along the wall sees no glass, only the side of the opening in the light of the lamp.
+              slant.mulAssign(max(.21,dot(v,n)).div(max(.07,dot(v,n))))
+              depth.assign(depthOf(age))
+            })
+            const inset=vec2(uv.x,y).sub(slant.mul(depth).div(size)).toVar()
             const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
             const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
-            if(deep)pane.assign(mix(pane,.82,far))
+            const frames=joined&&panesOf(),free=frames&&freeOf({...frames,at:frames.on},age,slant)
+            const seen=float(.82).toVar()
+            if(joined&&frames&&free)If(joined,()=>{
+              reveal.x.assign(frames.half.sub(abs(frames.at.x)).div(size.x))
+              const clear=smoothstep(fine.negate(),fine,free.gap)
+              pane.assign(clear.x.mul(clear.y))
+              seen.mulAssign(free.share)
+            })
+            if(deep)pane.assign(mix(pane,seen,far))
             const room=hash(address.add(27)).toVar()
             // Each casement hangs in its own frame, so the picture in the glass breaks at the bar between two.
             const across=inset.x.sub(.5).toVar()
@@ -963,7 +1007,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const right=across.greaterThan(bar).toVar(),leaf=max(.02,select(right,halfW.sub(bar),halfW.add(bar)).mul(.5)).toVar()
             const at=vec2(across.sub(select(right,bar.add(leaf),bar.sub(leaf))).div(leaf),inset.y.sub(sill).div(max(.1,level.sub(sill))).mul(2).sub(1)).clamp(-1,1).toVar()
             const leaning=held(select(right,vec3(tint,glassID,room),vec3(room,tint,glassID))),drawn=held(select(historic.or(civic).or(wood),1,select(old,.7,.1)))
-            const frames=joined&&panesOf()
             if(joined&&frames)If(joined,()=>{
               const leaf=leafOf(frames)
               at.assign(leaf.at)
@@ -971,10 +1014,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               drawn.assign(select(frames.post.greaterThan(0),.1,1))
             })
             const by=lean({at,own:leaning,old:drawn,metres}).mul(one.sub(fade)).toVar()
-            /** The window in metres. A pair of them has a pier of the wall between, and each a post of its own. */
+            /** The window in metres, where the eye meets the wall and where it meets the glass. A pair of them has a pier of the wall between, and each
+             * a post of its own. */
             function panesOf(){
-              const paired=rhythm.greaterThan(.8),pier=.041
-              return {at:vec2(select(paired,abs(across).sub(halfW.add(pier).mul(.5)).mul(sign(across)),across).mul(size.x),inset.y.sub(sill).mul(size.y)).toVar(),
+              const paired=rhythm.greaterThan(.8),pier=.041,middle=select(paired,halfW.add(pier).mul(.5).mul(sign(uv.x.sub(.5))),0)
+              const on=vec2(uv.x.sub(.5).sub(middle),y.sub(sill)).mul(size).toVar()
+              return {on,at:on.sub(slant.mul(depth)).toVar(),
                 half:select(paired,halfW.sub(pier).mul(.5),halfW).mul(size.x).toVar(),high:level.sub(sill).mul(size.y).toVar(),post:postOf(age).toVar()}
             }
             // A ventilation light that stands ajar sees more of the sky. Its lower edge is hinged to the frame.
@@ -991,12 +1036,18 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 return reflected
               }))
             })
+            if(aged)reflected.assign(throughGlass(reflected))
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
             const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
-            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
+            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
             const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+            if(aged)If(shop.not(),()=>{
+              const seen=roomLamp(u).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
+              lit.mulAssign(seen.div(lamplit.max(.0001)))
+              lamplit.assign(seen)
+            })
             const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
               own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
             const drape=(deep?mix(hung.share,.24,far):hung.share).toVar(),cloth=hung.paint.toVar()
@@ -1007,13 +1058,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const {colour,power}=homeLight(vec3(tint,room,glassID),office)
               warmth.assign(colour)
               lit.assign(power.mul(lamplit).mul(on).mul(.62))
-              drape.assign(mix(clothOver({...frames,at:frames.at.sub(ang.mul(.245)),own:vec3(tint,room,glassID),pixel:fine}),.24,far))
-              const white=room.lessThan(.14).or(room.greaterThan(.7).and(glassID.lessThan(.8)))
-              cloth.assign(mix(mix(dyeOf(glassID),vec3(.4,.41,.42),step(.7,room)),vec3(...CLOTHS[0]),select(white,1,0)))
+              drape.assign(mix(clothOver({...frames,at:frames.at.sub(ang.mul(.245)),own:vec3(tint,room,glassID),office,pixel:fine}),.24,far))
+              const blind=room.greaterThan(BLINDS).or(office).toVar(),white=select(blind,glassID.lessThan(.8),room.lessThan(.14))
+              cloth.assign(mix(mix(dyeOf(glassID),vec3(.4,.41,.42),select(blind,1,0)),vec3(...CLOTHS[0]),select(white,1,0)))
             })
             // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
             const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
-            const inward=rebuilt?float(0).toVar():float(0)
             if(rooms)If(shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)),()=>{
               const bay=deep?size:baySize(offset).toVar()
               const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
@@ -1022,21 +1072,24 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 open:hash(inShop).add(.004).greaterThan(u.closed),time:u.t})
               const share=one.sub(fade)
               inside.assign(mix(inside,goods.day,share))
-              if(rebuilt)inward.assign(goods.deep)
               lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
             })
             // The daylight that comes back out of the room.
-            const deepDay=joined&&vec3(0).toVar()
-            if(joined&&frames&&deepDay)If(joined,()=>{
+            const deepDay=joined&&vec3(0).toVar(),sunIn=joined&&float(SUNLIT).toVar()
+            if(joined&&frames&&deepDay&&sunIn)If(joined,()=>{
               inside.assign(vec3(0))
               deepDay.assign(vec3(.027))
               const near=smoothstep(66,92,dist).oneMinus().toVar()
               If(near.greaterThan(0).and(inner.mul(pane).greaterThan(.01)),()=>{
                 const own=vec3(tint,room,glassID),spot=frames.at.sub(ang.mul(.47)).toVar(),pixel=max(metre.x,metre.y)
-                const view=homeRoom({at:spot,size:vec2(frames.half.mul(2),frames.high),slope:ang,own,office,time:u.t,pixel}),beside=nicheOver(spot,frames.half,frames.high,pixel).toVar()
+                const view=homeRoom({at:spot,size:vec2(frames.half.mul(2),frames.high),slope:ang,own,office,time:u.t,pixel,
+                  sun:vec3(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y,dot(sunDir,n))}),beside=nicheOver(spot,frames.half,frames.high,pixel).toVar()
                 deepDay.assign(mix(deepDay,mix(view.day,vec3(.05),beside),near))
+                sunIn.assign(mix(SUNLIT,view.sunny.add(BOUNCED),near))
                 lamps.assign(mix(lamps,mix(view.lamps.mul(lamplit).mul(on),warmth.mul(lit).mul(vec3(.62,.6,.55)).mul(1.37),beside),near))
               })
+              deepDay.mulAssign(roomShare(u))
+              inside.assign(deepDay)
               lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
             })
             If((joined?entry.not().and(joined.not()):entry.not()).and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
@@ -1046,7 +1099,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const view=streetRoom(vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),ang.mul(select(ground,1,.54)),fullRow,cell.x,
                 office.or(ground.and(historic.or(funz))),max(pixel.x,pixel.y),ground.not(),glassID)
               inside.assign(mix(view.day,inside,roomFade))
-              if(rebuilt)inward.assign(mix(view.deep.mul(span.x).mul(size.x).mul(select(ground,1,.54)),inward,step(.5,roomFade)))
               lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
             })
             lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),joined?select(joined,0,drape):drape))
@@ -1133,7 +1185,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),shine=float(1).toVar()
             If(dist.lessThan(extended?260:182),()=>{
               // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
-              const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
+              const over=lintel.sub(inset.y),under=inset.y.sub(sill),ends=vec2(halfW).add(vec2(1,-1).mul(inset.x.sub(.5))).toVar()
+              if(joined&&frames)If(joined,()=>{ends.assign(vec2(frames.half).add(vec2(1,-1).mul(frames.at.x)).div(size.x))})
+              const left=ends.x,right=ends.y,least=min(min(over,under),min(left,right)).toVar()
               const bed=mix(mix(trim,wall,.4).mul(1.13),vec3(.74,.78,.84),snow)
               const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.83).add(.23))
               lining.assign(mix(lining,select(least.equal(over),wall.mul(deep?.3:.17),select(least.equal(under),bed,jamb)),nearby))
@@ -1152,8 +1206,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               shaded.assign(one.sub(exp(max(head,0).div(deepest)).mul(.6)).mul(one.sub(exp(max(aside,0).div(deepest)).mul(.35))))
               shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
             })
-            // Cloth hangs so deep that the wall keeps the sun off it.
-            if(joined)sunShare.mulAssign(one.sub(aperture.mul(select(joined,1,0))))
+            // Cloth hangs so deep that the sun reaches it only where the opening lets it in, and both panes keep a fifth of it.
+            if(joined&&sunIn)If(joined,()=>{
+              const from=inset.sub(ang.mul(.115).div(size)).add(ray.mul(.245).div(size)).toVar()
+              const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),level.sub(from.y))))
+              sunShare.mulAssign(mix(1,mix(sunIn,open.mul(4.2),drape),aperture))
+            })
             if(!rooms){
               const under=sill.sub(y).mul(size.y)
               const width=line(x,halfW.add(.049),dd.x)
@@ -1194,13 +1252,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               result.assign(mix(result,vec3(.044,.04,.031),open))
             }
             const image=reflected.mul(gloss).mul(shine)
-            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(skyMid).mul(1.7).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
-            if(rebuilt)beyond.assign(select(image.g.greaterThan(lamps.g.mul(clear).add(glass.g.mul(skyMid.g))),mirrored,
-              select(drape.greaterThan(.5),0,inward.mul(length(vec3(ang,1))))).mul(step(.5,aperture)))
+            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(throughGlass(skyMid)).mul(SKYLIT).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
             if(deep){
               // At night the opening lights the return and the sill.
               const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))
-              glow.addAssign(lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).mul(mix(.09,.42,inner)))
+              const spilled=lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).toVar(),beside=spilled.mul(mix(.09,.42,inner)).toVar()
+              if(joined&&free)If(joined,()=>{
+                const side=wall.mul(warmth).mul(lit).mul(1.6).mul(mix(sideLit(free.out),.3,far))
+                beside.assign(mix(spilled.mul(.09),side.mul(one.sub(pane)),inner))
+              })
+              glow.addAssign(beside)
             }
             return {result,aperture,reflected,gloss,lamplit,painted}
           }
@@ -1221,6 +1282,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             return out
           }
           const {result,aperture,reflected,gloss,lamplit,painted}=deep?whereGlazed():glazing()
+          if(aged)bared.assign(one.sub(max(inner,select(balcony.or(shop.and(y.greaterThan(sill))),1,0))))
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
@@ -1337,6 +1399,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(wall,zinc,line(abs(d),radius,aa.x)))
         })
         wall.assign(mix(before,wall,visible))
+      })
+      if(aged)If(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(dist.lessThan(190)),()=>{
+        wall.assign(soiled(wall,{p:metres,pixel:max(metre.x,metre.y),grains:grit,worn,foot:rise.mul(size.y),down:drain,gush,pipe:min(wp.x,field.w.sub(wp.x)).mul(size.x).sub(.3),
+          share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.5,1))}))
       })
     })
     // A wall near the pavement sees little open sky. The side facing
@@ -1487,7 +1553,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     relief.assign(vec2(0))
     sunShare.assign(cloudSun(surface))
     glassShare.assign(0)
-    if(rebuilt)beyond.assign(0)
     If(house.x.greaterThanEqual(0),()=>{walls(colour)}).ElseIf(house.x.equal(deck),()=>{paving(colour)}).ElseIf(house.x.lessThan(-2.5),()=>{
       // Matt plaster. A ceiling sees the ground and never mirrors the sky.
       colour.mulAssign(mix(.93,1.04,noise(surface.xz.mul(.8))))
@@ -1529,7 +1594,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.normalNode=raisedWall
     m.roughnessNode=rough
     m.emissiveNode=glow
-    if(rebuilt)m.outputNode=withBeyond
     m.userData.panes=true
     Object.assign(m,{receivedShadowNode:receive})
     return steady(m,scanEdition,m.shadowWeight)

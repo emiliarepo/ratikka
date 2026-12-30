@@ -6,7 +6,7 @@ import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
 import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {pixel} from './wear.js'
+import {inCar,pixel} from './wear.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -68,9 +68,9 @@ export const patch=(at:V3,opening:V4,blur:F)=>{
 /** Line of the windows, the way from the middle to the glass, and where a cab begins. */
 const plan=uniform(nowhere,'vec3').onObjectUpdate(({object})=>planOf(object))
 
-const place=varying(positionGeometry)
+const place=inCar
 /** The way to the sun in the frame of the car. */
-const toSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
+export const toSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
 const windows=(at:V3,way:V3,line:F)=>{
   const cell=floor(at.x.div(CELL)).add(WIDE/2).clamp(0,WIDE-1).toVar(),z=cell.add(.5-WIDE/2).mul(CELL)
   const {x,y,z:base,w:top}=texture(sheet).load(ivec2(int(cell),int(line.add(step(0,way.x)))))

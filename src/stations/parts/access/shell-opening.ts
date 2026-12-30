@@ -12,9 +12,12 @@ interface ExactMesh {
   tile:string
   sourceFaces:number
   sourceSha256?:string
+  distinctFacesSha256?:string
   regionalSha256?:string
   /** The hash with every height at zero, for a shell that the compiler may make lower or taller. */
   planSha256?:string
+  /** The same house by the finest survey, whose faces have other numbers. */
+  upright?:{faces:number;sha256:string;faceIds?:readonly number[]}
   boxes?:readonly Box[]
   prisms?:readonly Prism[]
   faceIds?:readonly number[]
@@ -115,14 +118,30 @@ export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:num
   }
 }
 
-export async function cutStreetShell(tile:Tile,opening:ExactMesh):Promise<Tile>{
-  if(tile.key!==opening.tile)return tile
-  const source=tile.buildings.find(b=>b.id===opening.owner)
-  if(!source||source.tri.length!==opening.sourceFaces*9)throw Error('Unexpected public door shell: '+opening.owner)
+export async function cutStreetShell(tile:Tile,door:ExactMesh):Promise<Tile>{
+  if(tile.key!==door.tile)return tile
+  const source=tile.buildings.find(b=>b.id===door.owner)
+  if(!source)throw Error('Missing public door shell: '+door.owner)
+  const {upright,...coarse}=door
+  const opening:Omit<ExactMesh,'upright'>=source.tri.length===(upright?.faces??0)*9&&upright
+    ?{owner:door.owner,tile:door.tile,boxes:door.boxes,prisms:door.prisms,screens:door.screens,
+      sourceFaces:upright.faces,sourceSha256:upright.sha256,faceIds:upright.faceIds??door.faceIds}
+    :coarse
+  let count=source.tri.length/9
   const corners=opening.planSha256?source.tri.map((n,i)=>i%3===1?0:n):source.tri
-  const digest=await globalThis.crypto.subtle.digest('SHA-256',new Uint8Array(corners.buffer,corners.byteOffset,corners.byteLength))
+  let bytes=new Uint8Array(corners.buffer,corners.byteOffset,corners.byteLength)
+  if(opening.distinctFacesSha256){
+    // Volume cuts ignore repeated triangles. A numbered cut still needs the exact face order.
+    if(opening.faceIds)throw Error('Numbered cuts require an ordered shell')
+    const faces=new Set<string>()
+    for(let i=0;i<corners.length;i+=9)faces.add(corners.subarray(i,i+9).join(','))
+    count=faces.size
+    bytes=new TextEncoder().encode([...faces].sort().join(';'))
+  }
+  if(count!==opening.sourceFaces)throw Error('Unexpected public door shell: '+opening.owner)
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes)
   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-  if(hash!==opening.sourceSha256&&hash!==opening.regionalSha256&&hash!==opening.planSha256)throw Error('Public door shell revision changed: '+opening.owner)
+  if(hash!==opening.distinctFacesSha256&&hash!==opening.sourceSha256&&hash!==opening.regionalSha256&&hash!==opening.planSha256)throw Error('Public door shell revision changed: '+opening.owner)
   const cut=subtractShellVolumes(source,opening.boxes??[],tile.x+96,tile.z+96,opening.prisms,opening.faceIds,opening.screens)
   return {...tile,buildings:tile.buildings.map(b=>b===source?cut:b)}
 }

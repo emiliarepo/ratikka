@@ -1,3 +1,4 @@
+import {galeAt,type Storm} from '../core/storm.js'
 import {movers} from '../life/winter/movers.js'
 import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
@@ -9,6 +10,7 @@ import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead,painted} from '../render/dress.js'
 import {rimed} from '../render/rime.js'
+import {drainWater} from '../render/rain/drains.js'
 import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -23,14 +25,15 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import type {Hold} from '../render/hold.js'
-import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {createSwinging,type Hung} from '../town/streets/swing.js'
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
@@ -68,6 +71,8 @@ const pore=lampLit(),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
+/** The lamps over the streets around the eye. */
+export const swingingLamps=()=>createSwinging(hangingLamp,pore,lamp)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
@@ -179,6 +184,20 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   }
 }
 
+/** The water that a gully drinks: a sheet over the road around it, a few millimetres high. Its colour holds how far each corner lies from the
+ * middle of the grate, aside and along the kerb. */
+function gulp(p:LinePose,m:Batch,tile:Tile){
+  const wide=.31,long=.375
+  for(let i=-2;i<2;i++)for(let k=-4;k<4;k++){
+    const first=m.p.length/3
+    for(const [x,z] of [[i,k],[i+1,k],[i+1,k+1],[i,k+1]] as const){
+      const [u,,v]=xyz(p,x*wide,0,z*long)
+      m.vertex([u,localSurface(tile,u,v).y+.026,v],{r:x*wide,g:z*long,b:0})
+    }
+    m.i.push(first,first+1,first+2,first,first+2,first+3)
+  }
+}
+
 function bollard(p:LinePose,m:Batch){
   m.post(xyz(p,0,-.08),.089,.797,dark,.073)
   m.post(xyz(p,0,.717),.073,.148,0xe9e6dc)
@@ -237,7 +256,7 @@ export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,lev
 /** The same in steps. */
 export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stripe=markings??=roadPaint()
-  const props=new Batch(),lanterns=new Batch(),paint=new Batch()
+  const props=new Batch(),lanterns=new Batch(),paint=new Batch(),water=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
     if(!tile.streets&&!tile.barriers)return null
@@ -272,6 +291,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bin')bin(p,props)
       if(type==='cabinet')cabinet(p,props)
       if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
+      if(type==='gully'&&initialLevel.passes===3)gulp(p,water,tile)
       if(type==='bollard')bollard(p,props)
     }
   }
@@ -307,7 +327,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   }else shade.add(root,contact,'contact shade')
   yield
   const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
-  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
+  // Close by they swing in the wind, and one draw has them all.
+  const hung:Hung[]|undefined=initialLevel.detail===2&&level===0&&tile.lamps?[]:undefined
+  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans,hung)
+  root.userData.hung=hung
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)
   leonkatu(tile,level,root,props,paint)
@@ -317,7 +340,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   kaarlenkatu(tile,level,props)
   yield
   markSetts(paint,tile)
-  for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
+  for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps
     if(mesh)root.add(mesh)
@@ -499,6 +522,9 @@ export class Neighbours{
   /** The signals that are lit now, as lamps. */
   get signalled(){return this.lamps.glows}
 
+  /** How often a drawn shoe of this person has come down, once the crowd tells. Nothing before they are drawn. */
+  footfalls(id:number){return this.life.footfalls(id)}
+
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
@@ -670,6 +696,7 @@ export class Neighbours{
       focus,
       forward:fwd,
       season:ctx.season??'summer',
+      gale:ctx.storm&&galeAt(ctx.storm,focus),
       detail:this.detail,
       mobile:this.mobile,
       fronts:this.shops?.fronts,

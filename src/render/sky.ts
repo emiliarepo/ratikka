@@ -4,7 +4,9 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {MOON} from './clouds.js'
 import {flatClouds,flatShade} from './flat-clouds.js'
+import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
+import {rainVeil,storm} from './storm.js'
 import {initialLevel} from './levels.js'
 
 export const moonPos=vec3(...MOON)
@@ -33,8 +35,11 @@ export function clearAir(path:Node<'float'>){
   return square.div(square.add(1.48))
 }
 
+/** Only computers draw a thunderstorm in the sky. On a phone the sky just turns dark. */
+export const stormy=()=>!!initialLevel.sky
+
 /** The haze in front of everything that is far away. Cheap, because each material mixes it in. */
-export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze'|'sunBright'|'mist',Node<'float'>>)=>{
+export const hazeTowards=(u:SkyUniforms)=>{
   const side=facing(u,positionWorld.sub(cameraPosition))
   // Exponential fog loses virtually all contrast by the far side of
   // a bay. Keep its near falloff but let clear air thin out over distance.
@@ -53,7 +58,10 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
   const air=mix(tint,u.horizon,layer)
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
-  return fog(mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),depth)
+  const colour=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun))
+  if(!stormy())return fog(colour,depth)
+  const {amount,colour:rain}=rainVeil(u),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar()
+  return fog(mix(colour,rain,amount.div(both)),both)
 }
 
 /** The clouds before the sky `behind` them, and in the fourth channel what they leave of it. The sky, the sea and the
@@ -69,10 +77,20 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
       out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
     }
     const {sunny,open,share}=clouds.look(up)
-    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus()))
+    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()
+    If(u.lid.greaterThan(0),()=>{
+      const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open))
+      tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
+    })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
-    const near=exp(clouds.away(up).negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    const near=exp(far.negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
+    // The storm stands lower than all other clouds, or before them.
+    const gale=u.storm.value
+    if(gale)If(storm.on.greaterThan(0),()=>{
+      const over=(wide&&initialLevel.detail===2?gale.close:gale.kept)(d).toVar()
+      out.assign(vec4(out.rgb.mul(over.a.oneMinus()).add(over.rgb),out.a.mul(over.a.oneMinus())))
+    })
   })
   return out
 }

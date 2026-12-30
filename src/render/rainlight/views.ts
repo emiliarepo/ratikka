@@ -3,8 +3,8 @@ import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
 import {ultraShare} from '../levels.js'
-import {FAR,HIGH,LAST,MARGIN,SIZES,STARTS,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
-import {street,tones} from './shaders.js'
+import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
+import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
 
@@ -31,7 +31,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   // The left half waits here for the right one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, left half',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
   let begun:View|undefined
-  const streaks=createStreaks(tones.horizon),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
+  const streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
   const views=[0,1].flatMap(row=>[0,1,2].map((axis):View=>{
@@ -60,24 +60,24 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   function again(){showing.value=0}
 
   function draw(one:View){
-    const {axis,row,cameras}=one,size=SIZES[axis],half=size/2,right=begun===one,camera=cameras[right?1:0]
+    const {axis,row,cameras}=one,half=HIGH/2,right=begun===one,camera=cameras[right?1:0]
     if(!right)from.copy(here)
     camera.position.copy(from)
     camera.updateMatrixWorld()
-    view.viewport.set(0,0,half,size)
+    view.viewport.set(0,0,half,HIGH)
     display.setRenderTarget(view)
     display.autoClear=true
     display.render(scene,camera)
     display.autoClear=false
     metresOf(camera,metres.value)
-    side.value.set(half,size)
+    side.value.set(half,HIGH)
     begun=right?undefined:one
     if(!right){
-      left.viewport.set(0,0,half,size)
+      left.viewport.set(0,0,half,HIGH)
       keep.draw(display,left)
       return
     }
-    sheet.viewport.set(STARTS[axis]+half,row*HIGH,half,size)
+    sheet.viewport.set(axis*HIGH+half,row*HIGH,half,HIGH)
     keep.draw(display,sheet)
     sheet.viewport.x-=half
     join.draw(display,sheet)
@@ -93,7 +93,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     }
     display.getDrawingBufferSize(screen)
     // The last picture needs no more points than the city is drawn with. A ray takes a step for so many of them.
-    const w=Math.round(Math.min(WIDE,screen.x)*ultraShare),h=Math.round(w*screen.y/screen.x)
+    const w=Math.round(Math.min(LONG,screen.x)*ultraShare),h=Math.round(w*screen.y/screen.x)
     if(!open||last.size.value.x!==w||last.size.value.y!==h){
       open=true
       last.size.value.set(w,h)

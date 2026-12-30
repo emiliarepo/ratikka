@@ -18,7 +18,7 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {outputMode} from './beyond.js'
+import {outputMode} from './marks.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
@@ -455,9 +455,12 @@ export class Display extends WebGPURenderer {
     this.lost=undefined
     this.gone=true
     const {backend}=this as unknown as {backend:{device?:GPUDevice;gl?:WebGL2RenderingContext}}
+    // A canvas that is set up for drawing keeps its pictures, apart from all that the device made.
+    if(backend.device)(this.domElement.getContext('webgpu') as GPUCanvasContext|null)?.unconfigure()
     backend.device?.destroy()
     backend.gl?.flush()
     backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    this.domElement.width=this.domElement.height=1
   }
   /** Three colours every shadow to find holes in it, with the whole paint of a
    * house. Only what tests alpha or transmits light needs that; a mask node alone
@@ -502,7 +505,8 @@ export class Display extends WebGPURenderer {
     this.idlePictures?.drawn(list,pass?undefined:camera)
     this.sheets?.drawn(list)
     const seen=pass||scene.overrideMaterial?list:this.behind?.clear(list,camera)??list
-    if(this.recorder&&!pass)this.recorder.draw(seen,camera,scene,lights,direct)
+    // A phone has no room for the points of what is out of view, and a filter leaves out what is in view.
+    if(this.recorder&&!pass)this.recorder.draw(seen,camera,scene,lights,direct,!this.limitedMemory&&!this.culling.keep)
     else direct(seen)
   }
   /** Give the picture that the canvas is made from back to the graphics card. The next frame makes it anew. */

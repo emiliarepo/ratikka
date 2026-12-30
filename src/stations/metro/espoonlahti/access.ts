@@ -148,8 +148,8 @@ export async function open({stations,quality,ground,reader,onApproach}:Site){
   const fits:StreetFit[]=[],cuts:ReturnType<typeof footprint>[]=[]
   const prisms:{vertices:[number,number][];y:[number,number]}[]=[]
   const terminalCuts:typeof prisms=[]
-  const fitTower=(tile:Tile)=>cutStreetShell(tile,{tile:tower,owner:'bw1047713696',sourceFaces:20,
-    sourceSha256:'9fc416c64abcba515398140f5b3415deed26de7220274eb5cf584fcc9fe78633',prisms:terminalCuts})
+  const fitTower=(tile:Tile)=>cutStreetShell(tile,{tile:tower,owner:'bw1047713696',sourceFaces:14,
+    distinctFacesSha256:'562959ed5111e6e47b81319ba42339fa52c035f970939f33f721676338feea01',prisms:terminalCuts})
   for(const approach of approaches){
     const {point:[x,y,z],outward}=approach
     const tile=tiles.find(t=>t.x<=x&&x<t.x+192&&t.z<=z&&z<t.z+192)

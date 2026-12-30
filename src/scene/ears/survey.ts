@@ -34,6 +34,40 @@ export function shade(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out:{ga
   out.cut=[2e4,2600,1200,720][hidden]
 }
 
+/** The way of a sound round the corner that is nearest to it. */
+export interface Bend {gain:number;cut:number;/** Where it seems to come from: one metre of the way from the ears to that corner. */bent:boolean;wx:number;wz:number}
+/** Metres between two places where a corner is looked for, and metres that a way round may be longer than the straight one. */
+const CORNER=5,DETOUR=70
+/** Whether no house stands between two places. The line climbs from one to the other. */
+function clear(roofs:RoofMap,ax:number,ay:number,az:number,bx:number,by:number,bz:number){
+  const n=Math.ceil(Math.hypot(bx-ax,bz-az)/CELL)
+  for(let i=1;i<n-1;i++)if(roofs.at(ax+(bx-ax)*i/n,az+(bz-az)*i/n)>ay+(by-ay)*i/n+.5)return false
+  return true
+}
+/** Behind a house a sound comes round its corner, from there and not through the wall. The longer the way round, the less is left of it. `gaps` are the metres to
+ * the walls in every direction from the ears. */
+export function bend(roofs:RoofMap,from:Spot,gaps:ArrayLike<number>,x:number,y:number,z:number,out:Bend){
+  const far=Math.hypot(x-from.x,z-from.z),turn=2*Math.PI/gaps.length
+  let best=far+DETOUR
+  out.bent=false
+  for(let i=0;i<gaps.length;i++){
+    const ux=Math.sin(i*turn),uz=-Math.cos(i*turn)
+    for(let d=CORNER;d<gaps[i]-1;d+=CORNER){
+      const px=from.x+ux*d,pz=from.z+uz*d,way=d+Math.hypot(x-px,z-pz)
+      if(way>=best||!clear(roofs,px,from.y,pz,x,y,z))continue
+      best=way
+      out.bent=true
+      out.wx=ux
+      out.wz=uz
+    }
+  }
+  if(!out.bent)return
+  const more=best-far
+  // The walls of the side street carry it along, so it falls more slowly than behind a lone screen.
+  out.gain=Math.max(out.gain,.62/(1+.3*more)**.6)
+  out.cut=Math.max(out.cut,5200/(1+.9*more)**.6)
+}
+
 /** What a roof leaves of a bang above the city. Sound bends over its edge, and the longer the way round is, the less comes of what is high. */
 export function overRoofs(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out:{gain:number;cut:number}){
   const dx=x-from.x,dy=y-from.y,dz=z-from.z,far=Math.hypot(dx,dz),n=Math.min(90,Math.ceil(far/CELL))
@@ -70,7 +104,9 @@ export class Survey{
   /** How much of the horizon houses close off, from 0 to 1. */
   closed=0
   private readonly walls:Wall[]=[]
-  private readonly gaps=new Float32Array(RAYS)
+  private readonly open={tail:0,echo:0,dull:0,wide:0}
+  /** Metres to the first wall in each direction, clockwise from the north. */
+  readonly gaps=new Float32Array(RAYS)
   private readonly tops=new Float32Array(RAYS)
   constructor(private readonly roofs:RoofMap){}
   /** `leafy` is how much of their leaves the trees have. */
@@ -102,6 +138,16 @@ export class Survey{
     this.green(eye,tile,leafy)
     this.hung(eye)
     room.dull=5400-2400*room.leaves
+    this.keep()
+  }
+  private keep(){const {tail,echo,dull,wide}=this.room;Object.assign(this.open,{tail,echo,dull,wide})}
+  /** Under a bridge or in a gateway the stone overhead throws every step back at once. `share` is how much of it is there. */
+  cover(share:number){
+    const {room,open}=this
+    room.tail=mix(open.tail,Math.max(open.tail,1.15),share)
+    room.echo=mix(open.echo,Math.max(open.echo,.21),share)
+    room.dull=mix(open.dull,3900,share)
+    room.wide=mix(open.wide,9,share)
   }
   /** A wall sends a sound back where it faces the ears, and there it is nearer than to both sides of that. */
   private face(){
@@ -160,6 +206,7 @@ export class Survey{
     room.dull=tunnel?2700:3600
     room.wide=tunnel?5.2:18
     room.leaves=0
+    this.keep()
     for(const [x,z] of [[1,0],[-1,0]])walls.push({x,y:0,z,gap:tunnel?2.6:9,share:.85})
   }
   /** Where the walls are from ears at `x`, `z` that look ahead, since the last look around at `from`. */

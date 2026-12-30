@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {Box3,InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {playerId} from '../web/town/ground/solids.js'
 import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
@@ -13,6 +13,7 @@ import {umbrellaOf} from '../web/life/people/umbrella.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {BONE,rooms} from '../web/life/people/skin.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
@@ -63,6 +64,39 @@ test('an id is one person in every season and scene',()=>{
     }
     assert.deepEqual(lookOf(id,'winter'),lookOf(id,'winter'))
   }
+})
+
+test('older men keep a light cut in every season and most have thin or open crowns',()=>{
+  let men=0,thin=0
+  const cuts=new Set<string>()
+  for(let id=1;id<=400;id++){
+    const role={stage:'old',proportions:true} as const
+    const {hair,form}=lookOf(id,'summer',role)
+    assert.equal(hair,lookOf(id,'winter',role).hair)
+    if(form>.5)continue
+    men++
+    cuts.add(hair)
+    if(hair==='bald'||hair==='thinning')thin++
+  }
+  assert.deepEqual(cuts,new Set(['buzz','receding','thinning','bald']))
+  assert.ok(men>150&&thin>men/2)
+})
+
+test('the drawn walker exposes one count per half stride without advancing on a read',()=>{
+  const life=createLife()
+  try{
+    assert.equal(life.footfalls(37),undefined)
+    const counts=new Set<number>()
+    for(let i=0;i<60;i++){
+      const time=i/30
+      life.update({time,people:[person(37,{z:-1.4*time,speed:1.4,pose:'walk'})],eye:null})
+      const steps=life.footfalls(37)
+      assert.ok(steps!==undefined&&Number.isInteger(steps))
+      assert.equal(life.footfalls(37),steps)
+      counts.add(steps)
+    }
+    assert.ok(counts.size>=4&&counts.size<=7)
+  }finally{life.dispose()}
 })
 
 test('a crowd is varied in age, size, skin, hair and clothes',()=>{
@@ -330,6 +364,23 @@ test('bystanders leave the room that a scene asks for, and come back after it',(
   keepClear([])
   life.dispose()
 })
+test('summer jersey dyes stay on T-shirts and leave prescribed colours alone',()=>{
+  let dyed=0
+  for(let id=1;id<=500;id++){
+    const plain=lookOf(id,'summer'),close=lookOf(id,'summer',{proportions:true})
+    if(plain.topInk===close.topInk)continue
+    assert.equal(close.top,'tee')
+    assert.equal(plain.top,'tee')
+    assert.equal(close.pattern,plain.pattern)
+    const prescribed=lookOf(id,'summer',{proportions:true,dress:{top:plain.topInk}})
+    assert.equal(prescribed.topInk,plain.topInk)
+    const wet=lookOf(id,'summer',{proportions:true,rain:true})
+    if(wet.top==='raincoat')assert.equal(wet.topInk,plain.topInk)
+    dyed++
+  }
+  assert.ok(dyed>70)
+})
+
 test('a scene decides height and colours, and never the person',()=>{
   for(let id=1;id<200;id++){
     const free=lookOf(id,'winter',{tall:1}),asked=lookOf(id,'winter',{tall:1,dress:{top:0x123456,bottom:0x654321,cap:0xffffff,kind:'work'}})
@@ -423,6 +474,32 @@ test('rain changes outerwear without changing the person or replacing winter clo
     }
   }
   assert.ok(coats>0&&coats<64)
+})
+
+test('a commuter lowers the umbrella beside the leg under a roof and keeps the tip off the ground',()=>{
+  const previous=levels.indexOf(initialLevel)
+  startGraphics(5)
+  const life=createLife()
+  try{
+    const watch={x:1,y:2,z:5}
+    for(const covered of [false,true]){
+      life.update({time:11,season:'autumn',rain:true,people:[person(510002,{watch,covered})],eye:{x:0,y:1.6,z:2}})
+      const props=new Box3()
+      for(const m of life.group.children)if(m instanceof InstancedMesh&&m.visible&&m.count){
+        m.computeBoundingBox()
+        props.union(m.boundingBox!)
+        if(!covered&&m.boundingBox!.max.x-m.boundingBox!.min.x>.95){
+          const p=m.geometry.getAttribute('position')
+          for(let i=0;i<p.count;i++)if(p.getY(i)>.16)
+            assert.ok(Math.hypot(p.getX(i),p.getZ(i))<.00364,'daylight shows around the shaft')
+        }
+      }
+      if(covered){
+        assert.ok(props.min.y>0&&props.min.y<.2&&props.max.y<1.2)
+        assert.ok(props.min.x>.12&&props.max.x<.34)
+      }else assert.ok(props.max.y>1.8&&props.max.x-props.min.x>.95)
+    }
+  }finally{life.dispose();startGraphics(previous)}
 })
 
 test('people open an umbrella when it starts to rain, in the hand that holds it, and keep their clothes',()=>{

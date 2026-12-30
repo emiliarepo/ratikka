@@ -1,6 +1,6 @@
 {
   "name": "ratikka",
-  "version": "3.11.0",
+  "version": "3.15.0",
   "description": "A Helsinki tram and metro simulator and offline city compiler",
   "license": "MIT",
   "private": true,

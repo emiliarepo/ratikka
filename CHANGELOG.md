@@ -1,5 +1,41 @@
 # RATIKKA changelog
 
+## 3.15.0 · 2026-12-30
+
+- Trees down the street on Ultra have broken outlines, gaps with sky, and light and dark leaves.
+- Sunny days are closer to a photo on Ultra. Paving in the shade is grey instead of violet, white trams are white, and faces and white shirts keep their shape in the midday sun.
+- At night the ceiling lights of trams and trains shape the faces of passengers on Ultra. Jackets have raised collars and a zip that opens at the throat, and T-shirts fall in folds.
+- On an iPhone the game no longer crashes when you reload it or open it a second time in the same tab. When you ride fast on a phone, the houses beside the line are there in time.
+- Many paths and bridges are open or smoother. The bridges on Hakamäentie have railings past their ramps, you can walk and cycle under Veturitie both ways, and the path under Lentoasemantie meets Parkkitie level.
+- The X34 tram has a new interior on Ultra, with woven seats and long lights in the ceiling. Rain no longer falls onto the seats and floors inside trams.
+
+## 3.14.0 · 2026-12-30
+
+- Winter streets on Ultra are cleared as in Helsinki. Pavements are dark, wet stone, wheels keep the road bare with brown slush between them, and a low bank of trodden snow lies along the kerb. Parks, roofs and parked cars stay white.
+- Heavy rain fills the street on Ultra. Wheels throw up spray, water runs along kerbs and rails into the drains, lamps break up on the ripples, and autumn trees glow gold under the street lamps.
+- The desk of the Artic looks like the real one on Ultra, with rows of small lit keys, toggles and deep screens behind glass. In every cab the driver’s fingers now close around the lever.
+- Streets and house fronts look used on Ultra, with patches, sealed cracks, worn kerbs, soot under the sills and mended plaster. Bright fronts and distant windows no longer flicker as you pass.
+- Passengers near you on Ultra cast fine shadows in the sun, down to a chin on a collar. Beards end in strands, and hair sweeps back into a bun or a ponytail.
+- At Kauniainen the stairs have full handrails, and the way out of the lift is clear. On phones the yellow tram seats look like cloth, not wood.
+
+## 3.13.0 · 2026-12-30
+
+- Passengers near you on Ultra look like people you might really meet on a tram. They smile with their eyes, have proper haircuts and age gradually. They scroll on their phones, hold a coffee or lean towards the window.
+- In heavy rain, rivers creep down the windows of a waiting tram on Ultra. Once it moves, they tremble and lean back. At the stops people stand under umbrellas, or in the shelter with a folded one that drips.
+- A grey day has the soft, bright sky that one knows from Helsinki. Shops and some homes keep their lamps on under it, and cars and trams drive with theirs.
+- Trees near you have real leaves on real twigs. Gusts run down the rows, and in autumn leaves gather along the kerbs until a tram stirs them up.
+- You hear more of what you see: tyres hiss on wet streets and rattle with studs in winter, a tram sounds from the corner that it will come round, tunnels roar, and people murmur at the stop. On a quiet night a red light lets you hear the driver breathe.
+- The Artic looks used on Ultra, with scratched steel, worn seats and wet floors by the doors. Windows on long house fronts, such as Unioninkatu 45, no longer lean.
+
+## 3.12.0 · 2026-12-30
+
+- Daylight on Ultra now travels through the street as it does outdoors. A sunlit wall lights the houses across, shade is blue under the open sky, and gateways, balconies and the ground below cars are dark.
+- On a clear day Ultra exposes the picture like a camera, with deep shade beside warm walls and a sky that pales above the end of the street. Streets under a passing cloud are no longer almost black.
+- Passengers on Ultra have more varied faces, and age shows in them. Wool coats have rolled lapels, down jackets puff out between the seams, and passengers keep their detailed faces under a headscarf or a rain hood. Faces and hands look natural in shade and under street lamps.
+- The saloon of the Artic is bright by day on Ultra. Light from the windows spreads over seats and floor, steel hoops stand by the doors, maps show every stop of the line, and the driver sits behind a wall of black glass.
+- Wheel tracks in the snow are there from the first moment of a ride. On the skerries the wind packs the snow into drifts, and spray freezes on the bare rock.
+- Some winter nights are worth staying up for. Drive over midnight, and turn the sound up.
+
 ## 3.11.0 · 2026-12-30
 
 - One winter ride in four has a deep frost on High and Ultra. Trees and wires turn white, the open sea smokes, ice flowers grow on the tram windows, and now and then a pantograph throws a small blue spark.

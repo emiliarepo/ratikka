@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {flushCover} from '../web/life/encounters/clearing.js'
 import {pitches,trading,occupied} from '../web/town/landmarks/halli/market.js'
 
 test('outdoor market observes Helsinki service week and half-open trading hours',()=>{
@@ -23,6 +24,13 @@ test('canopies and counters have world-space collision and an open central aisle
   for(let z=-1056;z< -1034;z+=.1)for(let x=284;x<=288;x+=.5)assert.ok(!occupied(x,z))
 })
 
+test('only a flush utility cover may share a market plot',()=>{
+  const [x,z]=pitches[0],level=()=>0
+  assert.ok(flushCover(['cover',x,.03,z,0,1,'a'],level))
+  assert.ok(!flushCover(['cover',x,.031,z,0,1,'b'],level))
+  assert.ok(!flushCover(['cabinet',x,0,z,0,1,'c'],level))
+})
+
 const tile=new URL('../web/city/tiles/1_-6.rc',import.meta.url)
 test('market plots stay on dry unoccupied setts, clear of mapped traffic and furniture',{skip:!existsSync(tile)},()=>{
   const t=hydrate(JSON.parse(gunzipSync(readFileSync(tile)).toString()))
@@ -33,7 +41,7 @@ test('market plots stay on dry unoccupied setts, clear of mapped traffic and fur
       const p=localSurface(t,x+i,z+j)
       assert.ok(!p.blocked&&p.id===11&&p.y>2.5&&Math.abs(p.y-y)<.15)
     }
-    for(const [,u,,v] of t.props)assert.ok(Math.hypot(u-x,v-z)>6)
+    for(const prop of t.props)assert.ok(Math.hypot(prop[1]-x,prop[3]-z)>6||flushCover(prop,(a,b)=>localSurface(t,a,b).y))
     for(const [u,,v] of t.plants)assert.ok(Math.hypot(u-x,v-z)>6)
     type SurveyedLine = [unknown,[number,number,number][]]
     const lines=[...t.paths as SurveyedLine[],...t.rails as SurveyedLine[],...t.roads as SurveyedLine[]]

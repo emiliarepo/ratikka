@@ -1,5 +1,6 @@
 import type {Route} from '../core/route.js'
-import {streetPool,type LightCity} from '../render/optics/lamps.js'
+import {streetPool} from '../render/gpu/street-pool.js'
+import type {LightCity} from '../render/optics/lamps.js'
 import {falling} from '../render/wetness.js'
 import type {SkyTime} from '../render/weather.js'
 

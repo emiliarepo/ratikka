@@ -1,8 +1,9 @@
 import type {Node} from 'three/webgpu'
 import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
+import {ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {skinTint,strands,type Flesh} from './flesh.js'
+import {darkHair,hairRoll,skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -10,9 +11,9 @@ type V3=Node<'vec3'>
 /** Phones and the lower steps keep one plain surface for all of a person. Ask when the material is made. */
 export const fine=()=>!initialLevel.compact
 
-/** Where a point is on the body at rest, and how sharply it is bent there. Folds keep their place as the body moves. */
+/** Where a point is on the body at rest, and how sharply it is bent there, or minus the base red on close skin. Folds keep their place as the body moves. */
 export const rest=varyingProperty('vec4','personRest')
-/** The number of the stuff, and a number for the person, so that no two coats fold alike. */
+/** The material and a seed for fabric folds. Skin ranges from −¼ under facial hair to +¼ on the most translucent skin. */
 export const kind=varyingProperty('vec2','personKind')
 
 /** Tilt the surface by how a height in metres changes along the body at rest and across the strands of hair.
@@ -86,7 +87,10 @@ export function surface(){
 
   // Locks, strands and single hairs. Where some are missing, the finest show first.
   const far=broad.mul(seen(.02)).toVar(),mid=small.mul(seen(.0055)).toVar(),thin=fleck.mul(seen(.0022)).toVar()
-  const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
+  // At arm’s length, let the fine strands carry more of the colour.
+  // Keep the broad pattern for fur and leave the coverage unchanged.
+  const bundle=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17))
+  const strand=(close?mix(far.mul(.22).add(mid.mul(.53)).add(thin.mul(.25)),bundle,fur):bundle).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
   // A long coat is locks that lie over each other like tiles, each dark at the root. Single hairs fray their tips,
   // because clean ones look like scales. Those that a pixel can still hold have to do it.
@@ -107,22 +111,32 @@ export function surface(){
     shave.mul(.94).sub(pores.mul(.22)).clamp(0,.95),jaw):shave
   const shaved=mark.mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
-  const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
-  const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
-    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.17:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+  const fold=lit.clamp(-.5,.7)
+  const rubbed=denim.mul(fold.mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
+  // In direct sunlight the skylight fills most of the shadow in a fold.
+  // Keep the contrast in the cloth where it actually bunches up.
+  const tone=(close?fold.mul(.93):lit.mul(.42)).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
+    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.23:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
-  const blush=(close?vec3(.1,-.068,-.074):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
+  const blush=(close?vec3(.054,-.031,-.032):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
-  const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
-  const bumps=pores.mul(close?.000103:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  const combed=cos(strands.x.mul(close?1460:840).add(broad.mul(9))).mul(close?.22:.4).mul(seen(close?.0043:.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
+  const bumps=pores.mul(close?.000135:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  // Under the nose and around the lips, light comes through the soft
+  // tissue from either side. Use the rest pose so it follows the smile.
+  const mouth=close?smoothstep(1.51,1.53,at.y).mul(smoothstep(1.555,1.58,at.y).oneMinus())
+    .mul(smoothstep(.021,.046,abs(at.x)).oneMinus()).mul(smoothstep(.073,.104,at.z.negate())):undefined
+  const locks=hair.sub(fur)
+  const hairLight=close?hairRoll(ink.g,locks):undefined
+  const warmth=close?stuff.mul(4).clamp(0,1).mul(skin).toVar():undefined
   return {
     tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
     roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,warmth,mouth,hairLight,darkHair:close?darkHair(ink.g,locks).toVar():undefined,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

@@ -4,7 +4,7 @@ import {Fn,abs,exp,float,mix,normalize,positionGeometry,smoothstep,varying,vec2,
 import {openSky} from '../../render/gpu/lit.js'
 import {grain} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
-import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,windowSun} from '../../render/rainlight/shaders.js'
 import {eye,lampLight} from './light.js'
 
 /** Half the width of the picture of the steam and its height, in metres. */
@@ -18,7 +18,7 @@ const wisps=Fn(()=>{
   const off=at.x.sub(bend).toVar(),wide=mix(.015,.026,up)
   const threads=grain(vec2(off.mul(150).add(up.mul(3)),up.mul(5).sub(risen.mul(1.5)))).mul(.65).add(grain(vec2(off.mul(330).add(40),up.mul(9).sub(risen.mul(2.1)))).mul(.35))
   const much=exp(off.div(wide).pow(2).negate()).mul(smoothstep(.28,.76,threads)).mul(smoothstep(0,.12,up)).mul(float(1).sub(up).pow(1.3)).mul(smoothstep(WIDE,WIDE*.7,abs(at.x)))
-  const light=mix(vec3(tones.horizon),vec3(tones.horizon.y),.6).mul(.21).add(vec3(.22,.18,.13).mul(windowSun)).mul(mix(.04,1,openSky)).add(lampLight().mul(.014)).add(.003)
+  const light=mix(vec3(skyIn),vec3(skyIn.y),.6).mul(.21).add(vec3(.22,.18,.13).mul(windowSun)).mul(mix(.04,1,openSky)).add(lampLight().mul(.014)).add(.003)
   return light.mul(much).mul(heat)
 })
 

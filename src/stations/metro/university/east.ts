@@ -84,6 +84,7 @@ export const universityEastHallWalk=[
 const source={
   owner:'b740978',tile:'0_-2',sourceFaces:250,
   sourceSha256:'03c48f038e1695da7f891f3b5c140f0de9df098a49e06e9943ded0f263bff059',
+    upright:{faces:476,sha256:'a02d31e2d8b0ecb46a8c382f0ba51ed2f0d66f210acf78a580e2c49255e12da6'},
 } as const
 const notch=(s:number,w:number)=>xy(outer(s,w,0))
 const slabCut=(i:number,end:number)=>{
