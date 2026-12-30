@@ -57,6 +57,26 @@ On foot the rain swells and eases within seconds, by about 5 LU. About ten drops
 
 The hiss of heavy rain covers a shoe from 1 kHz on, and the speaker of a phone does not play its thud at 100 Hz. So the slap of a sole on wet ground lies at 430 to 600 Hz. With it a step on wet stone is about 4 dB louder than on dry stone, and the loudest reaches 62 dB(A).
 
+### The night of the rockets
+
+[The plan](../src/scene/midnight/plan.ts) decides whether a winter night has rockets, and names each one. [The ears](../src/scene/ears/midnight.ts) fetch it a quarter of a second at a time and keep every burst until its sound arrives, at 330 m/s in frost. So each bang belongs to a flash. Rockets from a shop count within 1.3 km, and beyond that they are part of the thunder. Great shells over water count within 6.5 km, as far as they are seen. On all other nights none of this exists: no thread memory, no bearings for the browser, no voices.
+
+[The thread](../src/audio/engine/midnight.ts) gives a bang within 700 m a place of its own if it is as loud as the last one, or the ear has had a moment to forget that. There are 12 such places on a computer and 6 on a phone: the push of the charge, its echo from the ground, the hiss of the stars, the crackle and the sizzle of a willow. All others belong to the bed. They wait in a short row, one or two are written ahead per block as a few soft pushes, and the faintest is dropped when the row is full. When the thread needs over 0.3 of its time, the row and the places shrink until it needs less than half. After a near bang the bed steps back by 9 dB for half a second, as it does in an ear. A rocket of 40 mm has the 120 dB at 15 m that the European norm allows. Air takes 6 dB at 1 kHz after 1 km, at 2.9 kHz after 250 m and at 340 Hz after 4 km. A roof in the way bends the sound, and the longer the way round is, the duller it gets.
+
+The sky has six bearings that stand still over the city while the head turns. On a computer the browser turns them, on a phone and in a car the thread does. Walls that face each other throw a bang to and fro six times, besides the echo of the street. Beneath it rolls what is too far to stand out. A guard looks one block ahead, so that nothing passes 0.42 of full scale before the echo, or 0.5 where the browser turns the bearings. In the cab the windscreen lets in more of a bang than of the street, and the own tram steps back by up to 6 dB, or nobody would hear the sky on the move. A shell from 75 mm on also shakes the car: what it has below 120 Hz comes through wheels and floor, and its crack does not.
+
+The cathedral strikes twelve from its own place. Ships lie at the terminals and where a hull keeps a passage open in the ice, two in each harbour, and blow four to six seconds at a time in different keys. The pitches of bell and horns are our own choice. All trams within 650 m ring, and up to five answer the player one after another. Now and then a dog barks 300 m away behind the houses, and gulls leave the nearest harbour.
+
+Compared with ten field recordings of midnight on New Year’s Eve from Freesound and radio aporee (Berlin, Athens, Bytom, Regensburg and others), which were only analysed. dB in each octave against the loudest one, and how far the loud moments of 50 ms stand above the middle:
+
+| | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | loudest 10% | loudest 1% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recordings, middle of ten | −14 | −6 | 0 | −1 | −6 | −10 | −17 | −30 | 8.6 | 15 |
+| Street, 5 to 23 s after midnight | −3 | 0 | 0 | −4 | −9 | −10 | −15 | −21 | 8.9 | 13.5 |
+| Bridge | −1 | 0 | −3 | −7 | −12 | −11 | −17 | −24 | 8.5 | 11.6 |
+
+Recorders cut low tones, so 63 Hz says little. In the game, where 25 rockets a second burst within 300 m of a street, its loudest 1% stands about 10 dB above the middle. For that the houses throw less to and fro the busier the night is. A block of 2.67 ms takes 0.17 ms with the settings of a phone and 0.18 ms with those of a computer, and the slowest 0.24 ms, on a Mac without the time that other programs take. The ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-walk`, `midnight-doors`, `midnight-bell`, `midnight-late` and `night-rockets` of `qa.ride` run through it in the game.
+
 ### Checks and costs
 
 Every source has the level that it has in real life. `db(94)` stands for about 94 dB(A) at one metre, less what the filters of a source take away. The engine then lowers loud places and lifts quiet ones, as ears do, and turns the cab up by 4 dB. Set a new source by its real level, not by how it fits into the mix. A test keeps a passing car above the city behind it, and a tram above the car.

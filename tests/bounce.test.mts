@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture} from 'three'
-import {texture} from 'three/tsl'
-import {createBounce,skyLight} from '../web/render/optics/bounce.js'
+import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material} from 'three'
+import {float,texture} from 'three/tsl'
+import {createBounce,measured,skyLight} from '../web/render/optics/bounce.js'
+import {THIN,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
+import {MARK} from '../web/town/flora/shader.js'
+import {WireRibbons} from '../web/town/track/wires/index.js'
+import {valueOf} from './tsl-value.mjs'
 
 type Given=Parameters<typeof createBounce>
 const whole=WIDE*WIDE*HIGH/64
@@ -19,10 +24,10 @@ function setup(){
     assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
     points+=size[0]*size[1]*size[2]/whole
   }}
-  const sky={u:skyUniforms(),sun:new DirectionalLight(),fill:new HemisphereLight()}
+  const sky={u:{...skyUniforms(),grains:{value:new Texture()}},sun:new DirectionalLight(),fill:new HemisphereLight()}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
-    {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
+    {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,lit:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
   return {surroundings,city,eye,display,bounce,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
@@ -109,4 +114,28 @@ test('a cream wall stays cream in the shade under a grey sky',()=>{
   const clear=light(0,0),dark=light(1,0,1)
   assert.ok(clear.b>clear.r*1.3,'a clear sky is blue')
   assert.ok(dark.b>dark.r*1.3,'and so is the night')
+})
+
+test('the eye measures a street after a cloud has taken the sun, and a sunny one as it is drawn',()=>{
+  const eye=(drawn:number,lit:number,hidden:number)=>valueOf(measured(float(drawn),float(lit),float(hidden)))[0]
+  assert.equal(eye(.75,.25,1),.25)
+  assert.equal(eye(.75,.25,0),.75,'in the sun nothing changes, whatever else the light pass did')
+  assert.equal(eye(.75,.25,.5),.5)
+  assert.equal(eye(.75,0,1),.75,'before the light pass has drawn anything')
+})
+
+test('on Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
+  const before=levels.indexOf(initialLevel)
+  try{
+    startGraphics(5)
+    const ribbon=new WireRibbons()
+    ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
+    const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
+    assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
+  }finally{startGraphics(before)}
+  const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
+  // One wire or three, in one of the four samples of a point or in all, as the picture rounds it.
+  for(const wires of [1,2,3])for(const samples of [1,2,4])assert.ok(seen(1-samples/4*(1-THIN**wires)+half),`${wires} wires in ${samples} samples`)
+  // Plain walls, print, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
+  for(const mark of [1,1-half,1.28,2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
 })

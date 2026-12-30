@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,min,mix,mx_noise_float,positionGeometry,screenSize,smoothstep,sqrt,step,varying,vec2,vec3,vec4} from 'three/tsl'
-import {frost} from '../frost.js'
+import {frost,outshone} from '../frost.js'
 import {number} from '../gpu/nodes.js'
 
 type F=Node<'float'>
@@ -64,7 +64,7 @@ export function createPillars(haze:F,/** Room for so many of them. */most:number
   const vLight=varying(attribute<'vec3'>('lampLight','vec3').mul(light.mul(clear))),vAcross=varying(positionGeometry.x)
   material.fragmentNode=Fn(()=>{
     const x=vAcross.mul(2.6)
-    return vec4(vLight.mul(exp(x.mul(x).mul(-.5))).mul(night.pow(3)).mul(frost),1)
+    return vec4(vLight.mul(exp(x.mul(x).mul(-.5))).mul(night.pow(3)).mul(frost).mul(outshone),1)
   })()
   Object.assign(material,{name:'Light pillars',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})

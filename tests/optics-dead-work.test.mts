@@ -88,6 +88,8 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
   assert.ok(taps(lit)<=taps(extractCode),'the lit picture has its lamps already, and looks for rain instead')
   assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
+  const icy=compile(new Pass('Light in frost',steps.composite(6,false,true,'light',false,true)))
+  assert.ok(taps(icy)>taps(light)+3,'only frosty air has smoke in front of the picture')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.

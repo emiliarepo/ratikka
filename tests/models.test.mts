@@ -129,7 +129,15 @@ test('the Artic from the model comes in place of the outside in the code, and ne
   const tram=createTram({detail:'high'}),beside=new Vector3(3.2,1.65,-16),{group}=tram
   group.updateMatrixWorld(true)
   const code=corners(shown(group))
-  const all=(root:Object3D)=>corners(shown(root).filter(m=>m.name!=='Bellows'&&m.name!=='Wipers'&&m.parent?.name!=='Collector'))
+  // The saloon has more in it on Ultra, so only what lies in the skin of the car counts, or above its roof.
+  const all=(root:Object3D)=>shown(root).filter(m=>m.name!=='Bellows'&&m.name!=='Wipers'&&m.parent?.name!=='Collector').reduce((n,{geometry:{index,drawRange:{start,count},attributes:{position}},matrixWorld})=>{
+    for(let i=start;i<Math.min(index!.count,start+count);i++){
+      const {x,y}=new Vector3().fromBufferAttribute(position,index!.getX(i)).applyMatrix4(matrixWorld)
+      if(Math.abs(x)>1.19||y>2.95)n++
+    }
+    return n
+  },0)
+  plain.group.updateMatrixWorld(true)
   assert.ok(Math.abs(all(group)/all(plain.group)-1)<.02,'until then the shape in the code shows all of it')
   await ride(()=>{
     tram.look(beside)

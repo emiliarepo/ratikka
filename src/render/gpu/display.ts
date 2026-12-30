@@ -502,7 +502,8 @@ export class Display extends WebGPURenderer {
     this.idlePictures?.drawn(list,pass?undefined:camera)
     this.sheets?.drawn(list)
     const seen=pass||scene.overrideMaterial?list:this.behind?.clear(list,camera)??list
-    if(this.recorder&&!pass)this.recorder.draw(seen,camera,scene,lights,direct)
+    // A phone has no room for the points of what is out of view, and a filter leaves out what is in view.
+    if(this.recorder&&!pass)this.recorder.draw(seen,camera,scene,lights,direct,!this.limitedMemory&&!this.culling.keep)
     else direct(seen)
   }
   /** Give the picture that the canvas is made from back to the graphics card. The next frame makes it anew. */

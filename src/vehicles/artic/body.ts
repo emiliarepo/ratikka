@@ -1,6 +1,7 @@
 import {initialLevel} from '../../render/levels.js'
 import {seating} from '../saloon/portraits.js'
 import {letIn,type Opening as Light} from '../saloon/sunlight.js'
+import {dayIn,follows} from '../saloon/daylit.js'
 import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
@@ -11,13 +12,16 @@ import { BEHIND, cab } from './cab.js';
 import { shell, type Shell } from './shell.js';
 import { modelled } from '../../render/models.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
-import { hangStraps, saloon } from './saloon.js';
+import { furniture, hangStraps, saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
 
 const dark = 0x101923,
   black = 0x060b11,
   steel = 0x8e9ba2,
   metal = 0xb9c7ce;
+/** The leaves of the doors and the panels of the walls, as a rider sees them. */
+const TEAL = 0x0f424c,
+  PALE = 0xc5cfd1;
 const sides = [-1, 1];
 
 export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
@@ -36,13 +40,15 @@ export interface DoorMotion {
 function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolean) {
   const { box } = b;
   // A model brings its own face and rubber, and the frame behind them is of bare metal.
-  const solid = modelled(), frame = solid ? 0xa3adb3 : dark, deep = solid ? 0.05 : 0.066, from = solid ? 1.168 : 1.176;
+  const solid = modelled(), teal = follows(), frame = teal ? TEAL : solid ? 0xa3adb3 : dark, deep = solid ? 0.05 : 0.066, from = solid ? 1.168 : 1.176;
+  if (teal) b.surface(3);
   box(frame, s * from, 0.482, z, deep, 0.235, solid ? w - 0.008 : w);
   box(frame, s * from, 2.33, z, deep, 0.189, solid ? w - 0.008 : w);
   for (const t of sides)
     if (solid) box(frame, s * from, 1.41, z + t * (w / 2 - 0.026), deep, 1.733, 0.044);
     else box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
-  box(black, s * 1.176, 1.153, z, 0.066, 0.056, w);
+  box(teal ? TEAL : black, s * 1.176, 1.153, z, 0.066, 0.056, w);
+  b.surface(0);
   for (const [a, d] of [
     [0.595, 1.129],
     [1.178, 2.237],
@@ -148,7 +154,11 @@ export function* bodySteps(
         uv,
         shade,
       );
-    b.box(dark, s * 1.165, 2.577, mid, 0.083, 0.32, d);
+    // Where the light of the day is followed through the room, all that a rider sees has a finish of the saloon.
+    const lined = !!street && follows(), lining = lined ? 5 : 0, frame = lined ? PALE : dark;
+    b.surface(lining);
+    b.box(frame, s * 1.165, 2.577, mid, 0.083, 0.32, d);
+    b.surface(0);
     // One circle in the side elevation, measured aft from either nose.
     const radius = 1.395,
       cy = 1.53,
@@ -186,6 +196,17 @@ export function* bodySteps(
       side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign, out);
       // The pane of the model lies further out than the one in the code.
       if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
+      if (lined) {
+        // A blind hides the back of the sign. It hangs from the lintel down to a rail of steel.
+        b.surface(5);
+        const [low, high, x] = [1.918, 2.38, 1.112];
+        b.box(0xc9ceca, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
+        for (const t of sides) b.box(0xc9ceca, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
+        b.box(0xc9ceca, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        b.surface(4);
+        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 12);
+        b.surface(0);
+      }
     }
     function wall(start: number, stop: number) {
       const l = stop - start,
@@ -195,9 +216,10 @@ export function* bodySteps(
       out.livery(end && !classic);
       band(start, stop, 0.554, 1.129, 1.207, 1.207);
       out.livery(false);
+      b.surface(lining);
       b.box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
       b.box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
-      b.box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
+      b.box(frame, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) {
         b.surface(5);
@@ -205,12 +227,12 @@ export function* bodySteps(
           b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
           for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
         } else b.box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
-        b.surface(0);
+        b.surface(lining);
       }
       const n = Math.max(1, Math.round(l / 1.53));
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;
-        b.box(dark, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
+        b.box(frame, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
         // The doorway is lined with the light panels of the saloon, up to the seal of the doors.
         if (street && (j === 0 && start > a || j === n && stop < h)) b.box(0xc5cfd1, s * 1.128, 1.766, p + (j ? 0.0255 : -0.0255), 0.096, 1.22, 0.007);
         if (j < n) {
@@ -219,6 +241,7 @@ export function* bodySteps(
           lights.push({ side: s, left: p + 0.075, right: p + pitch - 0.075, base: 1.217, top: 2.317 });
         }
       }
+      b.surface(0);
       out.strip(
         0x1b3746,
         [
@@ -308,12 +331,15 @@ export function* bodySteps(
     }
     for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) {
       box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.067);
-      if (street) b.box(dark, s * 1.16, 1.75, p, 0.088, 3.142, 0.067);
+      b.surface(lining);
+      if (street) b.box(frame, s * 1.16, 1.75, p, 0.088, 3.142, 0.067);
+      b.surface(0);
     }
   }
   seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
     letIn(root, 1.17, lights, end ? tip + 1.84 : 0);
+    if (street) yield* dayIn(root, { panes: lights, solids: furniture(rows), from: a, to: h, open: [!end, true] });
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.
     const flip = rear ? -1 : 1;
@@ -323,8 +349,9 @@ export function* bodySteps(
         section.seats.push({ section: i, x: x * s * flip, z: p * flip, facing: facing * flip });
       }
     }
-    yield* hangStraps(root, finishes, openings, 40 * i);
-    saloon(b, a, h, rows, openings, classic);
+    // The ends of a real one have hoops and poles, and no rail.
+    if (!(street && follows() && end)) yield* hangStraps(root, finishes, openings, 40 * i);
+    saloon(b, a, h, rows, openings, classic, end);
   }
   yield* b.finishing();
   if (!street) return undefined;

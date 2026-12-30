@@ -1,3 +1,7 @@
+import type {Midnight} from '../../core/midnight.js'
+import {createSkywatch,type Glance} from './skywatch.js'
+import {initialLevel} from '../../render/levels.js'
+import {smallCrowd} from './budget.js'
 import {sofaShape} from './sofa.js'
 import type {Shoe} from '../../core/gait.js'
 import type {Matrix4} from 'three'
@@ -55,6 +59,10 @@ export interface StreetPerson extends MovingActor {
   look?:readonly [turn:number,nod:number]
   /** The same for something they have noticed, and how much of it shows over idle glances, from 0 to 1. */
   heed?:readonly [turn:number,nod:number,share:number,eyes?:number]
+  /** The burst they have stopped to watch. */
+  sky?:Glance
+  /** One person draws the others’ attention to the light. */
+  pointing?:boolean
   /** Whoever they walk with, and how much they talk to them just now, from 0 to 1. */
   mate?:Position
   talks?:number
@@ -102,6 +110,8 @@ export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
 export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;signal?:-1|0|1;pitch?:number;type?:string}
 interface LifeFrame {
+  midnight?:Midnight
+  clock?:number
   sofa?:Position & {yaw:number}
   time:number
   season?:string
@@ -131,14 +141,21 @@ export function createLife(glide?:Glide,light?:Shape) {
   let couch:Instance|undefined
   const people=createPeople(group,pool.part,glide,light)
   const pedestrians=group.children.slice(),car=vehicles(pool.part)
+  const skywatch=createSkywatch()
   const steps=odometer(), wheels=odometer()
   return {
     group,pedestrians,
-    update({time,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
+    footfalls:people.footfalls,
+    update({time,clock=time,midnight,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
       people.begin(night,rain,time)
-      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
+      const watching=skywatch.begin(initialLevel.deep&&!smallCrowd()?midnight:undefined,clock)
+      for(const actor of actors)if(!cleared(actor.x,actor.y,actor.z)){
+        const heed=watching&&actor.windowSide&&skywatch.windowLook(actor)
+        const person=heed?{...actor,heed}:actor
+        people.draw(glide?.place('person',person)??person,time,season,steps.advance(actor,time),eye,unseen?.(actor))
+      }
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()

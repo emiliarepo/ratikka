@@ -125,6 +125,8 @@ export class LeafLight extends PhysicalLightingModel {
     // side of the crown as well. Keep the sky on bark and evergreen needles.
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
+    // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
+    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
     if(this.projected&&u.sky&&!initialLevel.compact){
       // Distant stands lose contrast behind the first wooded headland.
       // The denser air at the foot of the trees leaves the crown in sun.

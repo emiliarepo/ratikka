@@ -1,4 +1,4 @@
-import {rutCentre,rutDepth as DEPTH,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {rutCentre,rutDepth as DEPTH,rutFresh,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
 import {mix} from '../../core/route.js'
@@ -413,6 +413,23 @@ function* approaches(tiles:ReadonlyMap<string,Tile>,walks:Walks,west:number,nort
 /** In winter there are two channels for all, and wheels and feet at full pressure at once stand for a roof. */
 const covered=(k:number)=>{data[k*DEPTH]=data[k*DEPTH+1]=255}
 let hasTread=false
+/** Seconds in which marks appear that were not there before. */
+const APPEAR=1.3
+/** Note how much of each mark the eye has not seen yet, before this map takes the place of the last one. */
+function* unseen(x:number,z:number){
+  const last=ruts.image.data!,fresh=rutFresh.value,east=(x-rutCentre.value.x)*SCALE,south=(z-rutCentre.value.y)*SCALE
+  for(let j=0;j<SIDE;j++){
+    if(j%32===0)yield
+    const v=j+south,known=v>=0&&v<SIDE
+    for(let i=0,k=j*SIDE*DEPTH;i<SIDE;i++,k+=DEPTH){
+      const now=data[k]+data[k+1],u=i+east
+      // Half pressed marks would lie where a roof keeps the snow off.
+      if(!now||now===510)continue
+      const o=(v*SIDE+u)*DEPTH,was=known&&u>=0&&u<SIDE?(last[o]+last[o+1])*(1-last[o+3]/255*(1-fresh)):0
+      data[k+3]=255*Math.max(0,1-was/now)
+    }
+  }
+}
 function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Rails,walks?:Walks,levels?:Levels){
   const x=Math.round(eye.x),z=Math.round(eye.z),west=x-RADIUS,north=z-RADIUS
   loaded.clear()
@@ -453,7 +470,9 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
     if(k%16384===0)yield
     if(layers[k]>>8)covered(k)
   }
+  if(DEPTH>3)yield* unseen(x,z)
   hasTread=winter
+  rutFresh.value=0
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
   ruts.needsUpdate=true
@@ -461,11 +480,21 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-/** The street comes from `tiles`, and the decks over it from `levels`. */
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,rails?:Rails,walks?:Walks,levels?:Levels){
+/** The eye may go this far from the middle of the map, in metres, before a new one is drawn. */
+const STRAY=12
+/** Where the eye was in the last picture. */
+let before={x:Infinity,z:Infinity}
+/** The street comes from `tiles`, and the decks over it from `levels`. `step` is the time since the last picture. Behind a cover the map is
+ * wanted `whole`, all of it in this very picture, and so it is after a cut. Otherwise it takes some, and what is new in it appears slowly. */
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,rails?:Rails,walks?:Walks,levels?:Levels,{step=0,whole=false}={}){
+  whole||=Math.hypot(eye.x-before.x,eye.z-before.z)>STRAY
+  before={x:eye.x,z:eye.z}
+  rutFresh.value=whole?1:Math.min(1,rutFresh.value+step/APPEAR)
+  // What was begun may be for the place before the cut. Begin anew.
+  if(whole&&pending){pending=undefined;loaded.clear()}
   if(!pending){
     const centre=rutCentre.value
-    if(Math.abs(eye.x-centre.x)<=12&&Math.abs(eye.z-centre.y)<=12&&loaded.size&&winter===hasTread){
+    if(Math.abs(eye.x-centre.x)<=STRAY&&Math.abs(eye.z-centre.y)<=STRAY&&loaded.size&&winter===hasTread){
       let changed=decks.some(({top,above})=>above!==isAbove(top,eye))
       for(const [key,{tile,doors,fronts}] of loaded)if(tiles.get(key)!==tile||
         winter&&tile&&(walks?.entrances.get(tile)!==doors||walks?.fronts.get(tile)!==fronts))changed=true
@@ -477,8 +506,9 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter=false,
   do{
     if(pending.next().done){
       pending=undefined
+      if(whole)rutFresh.value=1
       return true
     }
-  }while(performance.now()<until)
+  }while(whole||performance.now()<until)
   return false
 }

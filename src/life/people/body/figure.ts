@@ -92,6 +92,20 @@ export interface Omit {head?:boolean;hands?:boolean;feet?:boolean;bag?:boolean}
 export const sleeveFolds=(t:number)=>.12+.95*bump(t,UPPER,.075)+.75*bump(t,.53,.045)+.55*bump(t,.08,.06)
 const legFolds=(t:number)=>.07+.6*bump(t,.12,.06)+.75*bump(t,THIGH+.01,.07)+1.1*bump(t,.8,.065)
 export const trunkFolds=(a:number,y:number)=>.05+.8*bump(y,.08,.07)*(.45+.55*Math.abs(Math.sin(a)))+.75*bump(y,.31,.09)*Math.abs(Math.sin(a))**3+.25*bump(y,-.05,.05)
+
+/** Metres of cloth gathering above the waistband. A strap pulls up one
+ * side. When seated the front bunches up and the back stretches flat.
+ * The pocket, facing and outer layer all follow the same fold. */
+export function gathers(look:Look,seated:boolean){
+  const hip=Math.max(-.05,Math.min(.05,(look.legs??1)-1))
+  const slope=look.bag==='tote'?.054:look.bag==='crossbody'?(look.bagInk%2?-.054:.054):hip*.7
+  const waist=.073+hip*.45+(seated?.032:0),slack=1-.55*ease((look.girth-.93)/.32)
+  return (a:number,y:number)=>{
+    const side=Math.sin(a),front=Math.cos(a),u=y-waist-slope*side-.043*side*side
+    const fold=.014*bump(u,0,.043)-.008*bump(u,.047,.028)+.006*bump(u,.091,.036)
+    return slack*fold*(seated?1+front:.52+.48*Math.abs(side))*ease((.32-y)/.08)
+  }
+}
 const stuffOf:Partial<Record<Look['top'],Stuff>>={sweater:'knit',hoodie:'knit',robe:'knit',towel:'knit',jacket:'shell',puffer:'shell',parka:'shell',raincoat:'shell',uniform:'shell',coat:'wool',blazer:'wool'}
 
 /** The whole person as one mesh, standing straight with the arms a little out. A `spare` one leaves out what nobody sees on the screen of a phone. */
@@ -103,11 +117,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,qu
 
 /** Light clothing needs open sleeves, bare legs or a skirt. Use the same
  * cuts and hanging folds over the close rig as on the rest of the street. */
-export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'shoes'){
-  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait',part)
+export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'shoes',wrist:(side:number)=>number){
+  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait',part,wrist)
 }
 
-function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes'){
+function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes',wrist?:(side:number)=>number){
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
@@ -124,6 +138,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   // Down stands off the body, and what is tight has nothing to fold.
   const limp=furry||look.top==='towel'?0:look.top==='puffer'?.035:look.top==='shirt'||look.top==='raincoat'?.12:look.top==='blazer'?.06:look.top==='sweater'?.08:.1
   const lean=look.age<18?.88:1,joints=shoulderOf(look)
+  const gather=part==='clothes'?gathers(look,seated):undefined
   // Creases die out before the zip and fan out from the side seam.
   const tuck=(a:number,y:number)=>{
     const side=Math.sin(a),slope=.052*side+.024*Math.sin(2*a+girth)
@@ -145,8 +160,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       p[2]-=Math.cos(a)*fold
     }
     // Cloth gathers diagonally where the torso bends over the waistband.
-    if(near&&!furry&&!cut.quilt&&y>.03&&y<.25){
-      const pleat=flat*(.012*bump(y,.095,.082)*Math.sin(72*y+2.6*Math.sin(a)+girth)+.013*Math.max(0,tuck(a,y)))
+    if(near&&!furry&&!cut.quilt&&(gather?y>-.09&&y<.32:y>.03&&y<.25)){
+      const pleat=flat*(gather?gather(a,y):.012*bump(y,.095,.082)*Math.sin(72*y+2.6*Math.sin(a)+girth)+.013*Math.max(0,tuck(a,y)))
       p[0]+=Math.sin(a)*pleat
       p[2]-=Math.cos(a)*pleat
     }
@@ -155,7 +170,9 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     if(y>-.09)return p
     // A skirt or a coat below the hips.
     const drop=-.09-y,flare=look.top==='dress'||skirt?.3:.13
-    const b=trunk(look,a,-.09,cut.ease+lift)
+    // The hanging panels of a dress start at the hips and widen towards the hem.
+    const fluting=gather&&look.top==='dress'?.016*ease(drop/.35)*Math.sin(8*a+drop*3+look.girth*5):0
+    const b=trunk(look,a,-.09,cut.ease+lift+fluting)
     return [b[0]*(1+drop*flare),TORSO+y+edge,b[2]*(1+drop*flare)+(b[2]>0?-.01:0)] as XYZ
   }
   const striped=(y:number)=>look.pattern==='stripes'&&y<.41&&y>-.05&&Math.floor((y+1)/.045)%2===0
@@ -168,7 +185,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
     const seam=Math.abs(Math.sin(a)),turn=near?.19*seam**4:0
-    const wrinkle=near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
+    const wrinkle=gather?gather(a,y)*8:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
     return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }
@@ -217,12 +234,16 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const a=side*Math.PI/2+k*2*Math.PI/count,out=side*Math.sin(a)
     const cloth=extra>0&&!furry
     const edge=cloth?(.01*Math.sin(2*a+.5)-.013*out)*bump(t,cut.sleeve,.047):0
-    const slant=t+edge,s=armWidth(-t)
+    // The hem falls away from the upper arm. A rolled shirt sleeve
+    // has a thicker turned edge than the stitching on a T-shirt.
+    const short=gather&&cloth&&cut.sleeve<.3
+    const slant=t+edge+(short?ease(t/cut.sleeve)*(.008-.014*out):0),s=armWidth(-t)
     const bulk=lerp(1,girth,.7)*lean*(1+.07*bump(t,.18,.1)+.05*bump(t,.39,.07)),r=s[0]*bulk+extra,d=s[1]*bulk+extra
     // The sleeve bunches a little on the inside of the elbow and above the wrist.
     const crease=cloth?(.005*bump(t,.32,.05)*Math.max(0,-Math.cos(a))+.005*bump(t,.49,.048))*Math.sin(139*t+2*Math.cos(a))
       +.004*Math.sin(4*a+11*t)*bump(t,cut.sleeve,.08):0
-    const x=Math.sin(a)*(r+crease),z=-Math.cos(a)*(d+crease)+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
+    const rim=short?ease(t/cut.sleeve)*(.005+(rolled?.006:0)*bump(t,cut.sleeve-.013,.012)):0
+    const x=Math.sin(a)*(r+crease+rim),z=-Math.cos(a)*(d+crease+rim)+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
     const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side
     return [side*joints+c*x+q*slant,TORSO+SHOULDER+q*x-c*slant,z]
   }
@@ -265,7 +286,16 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // A bare elbow has fewer rows than a sleeve. Spread its bend as
       // far as the next full rows on the upper arm and forearm.
       const bend=near?.122:.055
-      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend)))),true))
+      clay.of('skin',()=>{
+        const first=wrist?.(side)
+        const rows=bare.map(t=>ring.map((_,k)=>{
+          // Stitch the forearm to the eight points around the same wrist.
+          // Repeated indices make triangles where two edges meet one.
+          if(first!==undefined&&t===.577)return first+(10+side*Math.round(8*k/count))%8
+          return clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend))
+        }))
+        clay.sheet(rows,true)
+      })
     }
   }
 
@@ -358,9 +388,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // Broad at the neck, turned over a ridge, pointed above the chest.
       for(const side of [-1,1]){
         const rows=[[.507,.08,1.39,.015],[.478,.12,1.15,.023],[.449,.29,.88,.017],[.41,.56,.58,.008]].map(([y,lo,hi,lift])=>{
+          const level=part?.51-(.51-y)*.77:y
           const row=spread(lo,hi,6).map((a,i)=>{
-            const p=surface(side*a,y,lift+.006*Math.sin(i*Math.PI/5))
-            return clay.vertex(p,shade(main,[.54,1.21,1.09,1,.85,.56][i]),skinAt(p[0],y))
+            const p=surface(side*a,level,lift+.006*Math.sin(i*Math.PI/5))
+            return clay.vertex(p,shade(main,[.54,1.21,1.09,1,.85,.56][i]),skinAt(p[0],level))
           })
           return side<0?row.reverse():row
         })
@@ -463,10 +494,13 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
 
   function neck(){
     const m=near?12:detail?8:6,w=lerp(.054,.044,look.age<18?.75:look.form)*lerp(1,girth,.6)
-    const rows=[.59,...near?[.55]:[],.52,.49,.45].map(y=>Array.from({length:m},(_,i)=>{
-      const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.1*bump(t,.08,.28)-.09*bump(t,.58,.3)+.08*bump(t,.99,.25))
+    const mature=part==='clothes'?ease((look.age-48)/27):0
+    const portrait=part==='clothes'
+    const rows=[...portrait?[.623]:[],.59,...near?[.55]:[],.52,.49,.45].map(y=>Array.from({length:m},(_,i)=>{
+      const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.1*bump(t,.08,.28)-.09*bump(t,.58,.3)+(portrait?-.22*ease((y-.54)/.08):.08*bump(t,.99,.25)))
       const apple=look.form<.5&&look.age>15?.005*bump(y,.515,.012)*bump(Math.sin(a),0,.3)*Math.max(0,Math.cos(a)):0
-      return clay.vertex([r*Math.sin(a),TORSO+y,-(r+apple)*Math.cos(a)*1.04+lerp(.01,-.016,Math.min(1,t))],shade(skin,y>.53?.72:.9),
+      const slack=mature*bump(y,.55,.045)*Math.max(0,Math.cos(a))
+      return clay.vertex([r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,portrait?-.032:-.016,Math.min(1,t))],shade(skin,y>.53?.72:.9),
         joint(y-.505,.045,bones.torso,bones.neck,bones.head))
     }))
     clay.sheet(rows,true)
@@ -857,15 +891,27 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
     const fastened=sculpted&&ends&&bag!=='tote'
     if(fastened){pts[0]=ends[0];pts[pts.length-1]=ends[1]}
     else if(ends){pts.unshift(ends[0]);pts.push(ends[1]);fine.unshift(fine[0]);fine.push(fine[fine.length-1])}
+    // The stiff webbing arches over the shoulder in one curve. Following
+    // each change in the sleeve width would kink it at the armhole.
+    const pack=fastened&&(bag==='backpack'||bag==='school')
+    if(pack){
+      const last=pts.length-1,front=pts[last-8][0],back=pts[last][0]
+      for(let j=1;j<8;j++){
+        const i=last-8+j,[,y,z]=pts[i],t=j/8
+        pts[i]=[lerp(front,back,t)+Math.sign(front)*.035*Math.sin(t*Math.PI),y,z-.009*ease(1-Math.abs(j-2)/2)]
+      }
+    }
     const rows=pts.map((p,i)=>{
       const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
       // Flat on the cloth, across the way it runs. On the shoulder the cloth faces up.
-      const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*out,nz=-Math.cos(fine[i][0])*out
+      const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*(out+(pack?.38*up:0)),nz=-Math.cos(fine[i][0])*out
       const ux=dy*nz-dz*up,uy=dz*nx-dx*nz,uz=dx*up-dy*nx,l=wide/(Math.hypot(ux,uy,uz)||1),skin=ends?rigid:skinAt(0,Math.min(y,.4))
       // The edges go down into the cloth.
       return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):y>.214&&y<.244?shade(strapInk,.35):strapInk,skin))
     })
-    clay.sheet(rows,false)
+    // The top four spans stand free when the shoulder swings down.
+    // Use the row from the flat back pocket to close the underside.
+    clay.sheet(rows,!!pack,(r,c)=>c===3&&(r<rows.length-7||r>=rows.length-3))
     if(ends&&!fastened)clay.sheet([...rows].reverse(),false)
   }
   const back=trunk(look,Math.PI,.25,cut.ease)[2]
@@ -875,7 +921,7 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
     if(near)box([[.452,.05,.026,0,z-.036],[.436,.088,.042,0,z-.026],[.408,.112*k,d*.72,0,z-.016],[.37,.124*k,d*.85,0,z-.008],[.352,.127*k,d*.9,0,z-.005],[.344,.123*k,d*.87,0,z-.006],[.335,.129*k,d*.93,0,z-.003],
       [.27,.134*k,d,0,z+.001],[.17,.14*k,d*1.06,0,z+.005],[.09,.139*k,d*1.02,0,z+.003],[.052,.128*k,d*.9,0,z],[.036,.108*k,d*.72,0,z-.004]],colour)
     else box([[.445,.075,.036,0,z-.03],[.405,.114*k,d*.74,0,z-.014],[.3,.132*k,d*.97,0,z],[.13,.14*k,d*1.05,0,z+.004],[.045,.12*k,d*.8,0,z]],colour)
-    if(detail)box([[.262,.086,.012,0,z+d*.9],[.24,.099,.028,0,z+d*.95],[.17,.107,.037,0,z+d],[.105,.106,.034,0,z+d],[.078,.093,.022,0,z+d*.96]],panel)
+    if(detail)box([[.262,.086,.012,0,z+d*.9],[.24,.099,.028,0,z+d*.95],...sculpted?[]:[[.17,.107,.037,0,z+d] as const],[.105,.106,.034,0,z+d],[.078,.093,.022,0,z+d*.96]],panel)
     if(near){
       box([[.2465,.1,.031,0,z+d*.95],[.241,.101,.032,0,z+d*.95]],seam)
       for(const side of [-1,1])box([[.2,.012,d*.5,side*.136*k,z+.012],[.17,.02,d*.62,side*.139*k,z+.012],[.09,.022,d*.62,side*.14*k,z+.01],[.06,.012,d*.5,side*.134*k,z+.01]],shade(colour,.8))

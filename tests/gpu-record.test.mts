@@ -67,11 +67,11 @@ function setup(){
   }
   return {recorder,scene,camera,moved,shared,eyes,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
     /** Draw these once and tell what the card was asked for. */
-    frame(items:readonly Item[],eye=camera){
+    frame(items:readonly Item[],eye=camera,spare=false){
       log.length=0
       recorder.repeated=0
       looking=eye
-      recorder.draw(items,eye,scene,lights,direct)
+      recorder.draw(items,eye,scene,lights,direct,spare)
       return log.join(' ')
     }}
 }
@@ -137,6 +137,72 @@ test('a shape whose shader is not ready is asked for again in every picture',()=
   assert.equal(s.frame(still),'[ground house kerb lamp]')
   assert.equal(s.frame(still),'[ground house kerb lamp]')
   assert.equal(s.recorder.repeated,4)
+})
+
+/** A square of the street in the scene, and a picture that lists only those shapes of it that are in view. */
+function passing(){
+  const s=setup(),row=['a','b','c','d','e','f','g','h'].map(name=>s.item(name))
+  s.scene.add(...row.map(({object})=>object))
+  const look=(names:string)=>s.frame(row.filter(({object})=>names.includes(object.name)),s.camera,true)
+  return {s,row,look,settle(names:string){for(let i=0;i<20;i++)look(names)}}
+}
+test('a shape that leaves the view stays in the recording, and one that comes is drawn beside it',()=>{
+  const {look,settle}=passing()
+  settle('abcdefg')
+  assert.equal(look('bcdefg'),'[a b c d e f g]')
+  assert.equal(look('cdefgh'),'h [a b c d e f g]')
+  assert.equal(look('abcdefg'),'[a b c d e f g]')
+})
+
+test('a square is recorded anew once that is cheaper',()=>{
+  const {look,settle}=passing()
+  settle('abcdef')
+  let pictures=0
+  while(look('cdefgh')!=='[c d e f g h]')assert.ok(++pictures<14)
+  assert.ok(pictures>1)
+  // What is out of view leaves the recording in the end. Two shapes are worth one of their own, a single one is not.
+  for(let i=0;i<20;i++)look('cd')
+  assert.equal(look('cd'),'[c d]')
+  for(let i=0;i<20;i++)look('c')
+  assert.equal(look('c'),'c')
+})
+
+test('a square in which something new is seen in every picture is recorded all the same',()=>{
+  const s=setup(),row=Array.from({length:60},(_,i)=>s.item(String(i)))
+  s.scene.add(...row.map(({object})=>object))
+  for(let i=0;i<20;i++)s.frame(row,s.camera,true)
+  let slow=0
+  for(let i=0;i<30;i++)slow+=s.frame(row.slice(i,i+30),s.camera,true).replace(/\[.*?\]/,'').split(' ').filter(Boolean).length
+  assert.ok(slow<90,slow+' of 900 draws were prepared')
+})
+
+test('a recording is not used once a shape in it is hidden, taken away, moved or another',()=>{
+  const change:Record<string,(row:Item[],s:ReturnType<typeof setup>)=>void>={
+    hidden:([a])=>{a.object.visible=false},
+    'hidden with its tile':([a],{scene})=>{const tile=new Scene();scene.add(tile);tile.add(a.object);tile.visible=false},
+    'taken away':([a])=>{a.object.removeFromParent()},
+    moved:([a],s)=>{s.moved.add(a.object)},
+    'in another number':([a])=>{a.object.count=3},
+    'without its material':([a])=>{a.material.visible=false},
+    'in another order':([a,...rest],s)=>{a.renderOrder=2;s.frame([...rest,a],s.camera,true)},
+  }
+  for(const [what,apply] of Object.entries(change)){
+    const {s,row,look,settle}=passing()
+    settle('abcdefg')
+    apply(row,s)
+    assert.equal(look('bcdefg'),'b c d e f g',what)
+    look('bcdefg')
+    assert.equal(look('bcdefg'),'[b c d e f g]',what)
+  }
+})
+
+test('a shape that a house hides stays in the recording',()=>{
+  const {row,look,settle}=passing()
+  settle('abcdefg')
+  row[0].object.layers.mask=0
+  assert.equal(look('bcdefg'),'[a b c d e f g]')
+  row[0].object.layers.set(3)
+  assert.equal(look('bcdefg'),'b c d e f g','it is for other cameras now')
 })
 
 test('glass, hooks and shadow passes are left to Three',()=>{
@@ -362,4 +428,43 @@ test('a picture that is thrown away lets go of its records, and one of a new siz
   both(1,1)
   assert.deepEqual(display.built,[],'the shaders are still there when it comes back')
   display.setRenderTarget(null)
+})
+
+test('repeated recordings cache draw counts and keep exact order for shuffled small and large squares',()=>{
+  const s=setup()
+  const small=Array.from({length:6},(_,i)=>s.item('s'+i))
+  const large=Array.from({length:20},(_,i)=>s.item('l'+i,800))
+  const all=[...small,...large]
+  settle(s,all)
+  const expected=s.frame(all)
+  let paramCalls=0
+  for(const d of s.drawn.values()){
+    const orig=d.getDrawParameters
+    d.getDrawParameters=()=>{paramCalls++;return orig()}
+  }
+  const beforeCounted=s.counted
+  // Shuffling input order must reuse both recorded squares without re-querying getDrawParameters.
+  assert.equal(s.frame([...small].reverse().concat([...large].reverse())),expected)
+  assert.equal(paramCalls,0)
+  assert.equal(s.counted,beforeCounted+all.length)
+})
+
+test('a nested draw inside direct (such as a mirror) does not clobber the outer recorded bundles',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera(),water=s.item('water')
+  water.object.onBeforeRender=()=>{}
+  settle(s,[water,...still])
+  let outerLog=''
+  const origDraw=s.recorder.draw.bind(s.recorder)
+  // Run a nested Recorder.draw for another camera during the outer direct(first) pass.
+  let entered=false
+  s.recorder.draw=(items,eye,scene,lights,direct,spare)=>origDraw(items,eye,scene,lights,batch=>{
+    if(!entered&&eye===s.camera){
+      entered=true
+      origDraw(still,mirror,scene,lights,direct,spare)
+    }
+    direct(batch)
+  },spare)
+  outerLog=s.frame([water,...still])
+  assert.equal(entered,true)
+  assert.ok(outerLog.includes('[ground house kerb lamp]'),'outer recording must still execute: '+outerLog)
 })

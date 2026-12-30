@@ -387,9 +387,9 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   const atlas=makeAtlas()
   const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
   // Beside models it takes the light as they do.
-  const solid=shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
+  const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
     {side:T.DoubleSide,roughness:.55,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:shift.place,maskNode:shift.kept.or(shift.moves)})
-    :new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+    :new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
   const shut=number(),pane=shopPane(sheetColour,drawing.a,shut,sky,shift?.real)

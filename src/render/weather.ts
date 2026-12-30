@@ -158,6 +158,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   daylit:number(),
   /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
   bounced:number(),
+  /** One where rays find the light on every surface, so that a wall has no need to guess what stands above and in front of it. */
+  traced:number(),
+  /** How far the eye is out in a street at noon: none in the evening, on a winter day and in the saloon of a tram. */
+  noon:number(),
   /** The clear day of a level without that grid. */
   unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */

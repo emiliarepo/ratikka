@@ -3,15 +3,17 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
+import {thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
+import type {Cells} from './cells.js'
 import {initialLevel} from '../levels.js'
 import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
-import {cinemaNodes,type CinemaUniforms} from './cinema.js'
+import {cinemaNodes,inOwnCar,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
 import {speckle,type Space} from './space.js'
 
@@ -34,8 +36,6 @@ export const opticsUniforms=()=>({
   distantTexel:number(),
   /** Does rain or snow fall over the picture? */
   over:number(),
-  /** Does the sea smoke? */
-  smoky:number(),
   /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
   turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
@@ -67,7 +67,7 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,frosty=false){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
   const spill=picture('spill'),halo=createHalo(space,sky,u)
@@ -241,6 +241,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
       const seed=fract(float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).add(u.turn)).toVar()
       const light=vec3(0).toVar(),open=float(0).toVar(),total=float(1e-4).toVar()
+      const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
+      const traced=vec4(0).toVar(),fine=float(1e9).toVar()
+      if(cells)If(cells.share.greaterThan(0).and(inOwnCar(p,far,cinema).not()),()=>{
+        traced.assign(cells.at(at,up,far).mul(cells.share))
+        // The cells know all that is larger than they are.
+        fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
+      })
       // A tram or a house goes on behind the side that the picture shows. A twig does not.
       const thick=z.mul(.02).add(.55).toVar()
       Loop(LINES,({i})=>{
@@ -261,7 +268,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const first=uint(clamp(low.mul(PARTS),0,PARTS-1)).toVar(),some=uint(clamp(ceil(high.sub(low).mul(PARTS)),0,PARTS)).toVar()
           const mask=select(some.greaterThan(uint(0)),uint(0xffffffff).shiftRight(uint(PARTS).sub(some)).shiftLeft(first),uint(0)).toVar()
           const fresh=mask.bitAnd(taken.bitNot()).toVar()
-          If(fresh.greaterThan(uint(0)),()=>{
+          If(fresh.greaterThan(uint(0)).and(dot(d,d).lessThan(fine.mul(fine))),()=>{
             light.addAssign(min(pick(small,q,sizes.small).rgb,vec3(4)).mul(float(countOneBits(fresh) as unknown as Node<'uint'>)).mul(size.div(PARTS)))
             taken.assign(taken.bitOr(mask))
           })
@@ -272,6 +279,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const fade=one.sub(smoothstep(100,170,z)).toVar()
       open.assign(mix(1,open.div(total),fade))
       light.mulAssign(fade.mul(Math.PI).div(total))
+      const close=open.toVar(),beside=float(1).toVar()
       // By day both count for more than the picture can measure. It misses what lies behind and beside, and the finest joints.
       const contrast=mix(1.9,1.2,night).toVar()
       open.assign(pow(open,contrast))
@@ -279,14 +287,19 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // A vertical panel sees half the sky and half the street.
         const fill=luminance(u.skyFill.add(u.groundFill)).mul(.5)
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
-        open.assign(min(open,bodies.open(p,n,sun,contrast)))
+        beside.assign(bodies.open(p,n,sun,contrast))
+        open.assign(min(open,beside))
       }
       light.mulAssign(mix(1.7,1,night))
       if(around){
-        const even=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)),at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar()
+        const even=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5))
         const all=around.light(at,up,even).toVar()
         all.assign(max(all,vec3(luminance(all).mul(.35).add(.02))))
         light.assign(min(light.div(all),vec3(mix(2.2,1,night))))
+        If(traced.w.greaterThan(0),()=>{
+          light.assign(mix(light,min(traced.rgb.div(traced.w).div(all),vec3(4)).mul(close.mul(beside)),traced.w))
+          open.assign(mix(open,0,traced.w))
+        })
       }
       out.assign(vec4(light,open))
     })
@@ -351,7 +364,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const atmosphere=(c:ReturnType<V3['toVar']>,z:F)=>{
     const v=ray(place).mul(z).toVar(),reach=length(v).toVar()
     const shadow=one.sub(smoothstep(.055,.32,dot(c,vec3(.21,.72,.07)))).toVar()
-    c.mulAssign(adaptation.mul(.18).mul(smoothstep(2,6,reach)).mul(shadow).mul(one.sub(smoothstep(16,40,reach))).add(1))
+    c.mulAssign(adaptation.mul(one.sub(sky.traced)).mul(.18).mul(smoothstep(2,6,reach)).mul(shadow).mul(one.sub(smoothstep(16,40,reach))).add(1))
     If(z.lessThanEqual(2600).and(reach.greaterThanEqual(5)),()=>{
       const rise=dot(v,u.vertical),height=max(vec2(0),u.height.add(rise.mul(vec2(.211325,.788675))))
       // Clear air leaves the nearest streets their full contrast. Only mist starts at the eye.
@@ -366,14 +379,14 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // Share of the light left where a building outside the detailed sun map
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
   const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
-  const farShade=Fn(([p,z]:[V3,F])=>{
+  const farShade=Fn(([p,z,at]:[V3,F,V2])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
     const part=one.sub(smoothstep(0,select(sea,.13,.085),gap)).toVar()
     If(part.greaterThan(0),()=>{
-      const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
+      const n=normalAt(p,at).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{
         const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar(),edge=min(s,vec3(1).sub(s)).toVar()
         const valid=smoothstep(0,.05,min(edge.x,edge.y)).mul(step(0,edge.z)).toVar()
@@ -393,9 +406,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // Read the same four depths over a wider patch for the share of direct
   // light. Opposite slopes balance on a curve. At a silhouette keep
   // only the neighbour at the depth of the surface.
-  const receiver=(p:V3,z:F)=>{
+  const receiver=(p:V3,z:F,at:V2=place)=>{
     if(!initialLevel.deep){
-      const n=normalAt(p,place).toVar()
+      const n=normalAt(p,at).toVar()
       return {n,facing:max(0,dot(n,u.sunEye)).toVar()}
     }
     // A radius of 21 mm reaches across the fold under the eye. Taper
@@ -406,7 +419,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const reach=max(.000001,span.mul(metres).mul(2.6).mul(close)).toVar()
     const slope=(step:V2)=>{
       const offset=step.mul(span)
-      const a=eyeAt(place.add(offset)).sub(p).toVar(),b=p.sub(eyeAt(place.sub(offset))).toVar()
+      const a=eyeAt(at.add(offset)).sub(p).toVar(),b=p.sub(eyeAt(at.sub(offset))).toVar()
       return sunSlope(a,b,reach)
     }
     const normal=cross(slope(vec2(pixel.x,0)),slope(vec2(0,pixel.y))).toVar()
@@ -415,8 +428,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
-  const sunShare=Fn(([p,z]:[V3,F])=>{
-    const {n,facing}=receiver(p,z),free=float(1).toVar(),sea=onSea(p,z,.25)
+  const sunShare=Fn(([p,z,at]:[V3,F,V2])=>{
+    const {n,facing}=receiver(p,z,at),free=float(1).toVar(),sea=onSea(p,z,.25)
     If(facing.greaterThan(0),()=>{
       const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
       // Still water shades itself in the detailed map, so ask no map about water.
@@ -432,7 +445,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
   // The rebuilt picture holds the metres in its fourth channel.
   const open=around?.open??one
-  const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole',surrounded=false)=>Fn(()=>{
+  const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole',surrounded=false,icy=false)=>Fn(()=>{
     const z=(part==='lens'?abs(look(image,place).a):rangeAt(place)).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar(),c=vec3(0).toVar(),fx=vec3(0).toVar()
     if(part!=='light')If(film.greaterThan(0).and(aboard),()=>{
@@ -459,9 +472,22 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.assign(exposed(smear,moving,true)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))))
       rained(c,uv)
     }else{
+    /** Where the light on this point is looked up. */
+    const lies=place.toVar()
+    // What shows through a wire takes the shade of the wall or the sky beside it. In the shade of the wire itself the wall shone in full sun
+    // while a cloud darkened all around, and a dark band lay before a bright sky.
+    if(part==='light')If(thin(look(image,place).a),()=>{
+      const found=float(0).toVar()
+      for(const far of [2.5,5,8])for(const way of [[0,1],[0,-1],[1,0],[-1,0]] as const)If(found.lessThan(.5),()=>{
+        const q=place.add(vec2(...way).mul(pixel).mul(far)).toVar()
+        If(inwards(q).greaterThan(0).and(thin(look(image,q).a).not()),()=>{lies.assign(q);found.assign(1)})
+      })
+      z.assign(rangeAt(lies))
+      p.assign(ray(lies).mul(z))
+    })
     // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
     If(surrounded?u.sunny.greaterThan(0).and(z.lessThanEqual(112)):z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
-      const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
+      const lighting=picture('lighting'),size=sizes.lighting,at=lies.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
         const q=base.add(vec2(x,y)).toVar(),s=look(lighting,q.add(.5).div(size)).toVar()
         const dz=s.z.sub(z).div(z.mul(.036).add(.012)).toVar(),d=abs(q.sub(at)).toVar(),rest=float(1.5).sub(d)
@@ -471,13 +497,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
     c.assign((part==='light'?look(image,place).rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies))})
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
     If(initialLevel.compact?far:far.and(seated.not()),()=>{
-      sunny.assign(sunShare(p,z))
+      sunny.assign(sunShare(p,z,lies))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
         c.mulAssign(one.sub(hidden))
@@ -489,7 +515,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     if(!surrounded)c.mulAssign(one.sub(fx.x.mul(one.sub(sunny)).mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
-      const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
+      const indirect=picture('indirect'),size=sizes.near,at=lies.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
       // A twig before the sky finds none of these at its own depth. It stands in the open.
       const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
@@ -500,6 +526,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       near.divAssign(total)
       // The own car has light of its own, which knows its windows and its roof.
+      // The eye that drives is used to its cab, and a camera is not.
+      if(surrounded)If(aboard.and(z.lessThan(2.4)),()=>{c.mulAssign(sky.traced.mul(sky.noon).mul(.8).add(1))})
       if(surrounded)c.mulAssign(mix(max(near.rgb.add(near.a),vec3(select(aboard.and(z.lessThan(2.4)),.6,0))),vec3(1),sunny))
       else{
       // On a clear day the grid of bounced light has most of this already.
@@ -517,7 +545,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
-    if(frosty)If(u.smoky.greaterThan(0),()=>{
+    // Other air has a shader without all this, as even a branch that is never taken makes it slower.
+    if(icy){
       // Smoke that ends at a pier must not bleed over it, so take the looks that went as far as this one.
       const smoke=picture('smoke'),size=sizes.smoke,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
       // The mean of exactly three by three points, which their pattern fills.
@@ -529,8 +558,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       sum.divAssign(total)
       c.assign(c.mul(sum.a).add(sum.rgb))
-    })
-    if(frosty)If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
+      If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
+    }
     }
     const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
     if(part==='light'){

@@ -195,6 +195,12 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
   return raindrops
 }
 
+/** Is a place part of the tram that the eye rides in? `away` is how far it is. The driver only sees the cab. */
+export const inOwnCar=(p:V3,away:F,{carSide,carUp,pane,blade}:CinemaUniforms)=>{
+  const height=dot(p,carUp).add(pane.w)
+  return carSide.w.lessThan(50).and(away.lessThan(2.4).or(blade.w.lessThan(.5).and(away.lessThan(16)).and(abs(dot(p,carSide.xyz).add(carSide.w)).lessThan(pane.z)).and(height.greaterThan(.25)).and(height.lessThan(3.9))))
+}
+
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
   const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
   return vec4(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985),sign(across).negate())

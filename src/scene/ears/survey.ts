@@ -34,6 +34,20 @@ export function shade(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out:{ga
   out.cut=[2e4,2600,1200,720][hidden]
 }
 
+/** What a roof leaves of a bang above the city. Sound bends over its edge, and the longer the way round is, the less comes of what is high. */
+export function overRoofs(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out:{gain:number;cut:number}){
+  const dx=x-from.x,dy=y-from.y,dz=z-from.z,far=Math.hypot(dx,dz),n=Math.min(90,Math.ceil(far/CELL))
+  let detour=0
+  for(let i=1;i<n;i++){
+    // Near the ears and near the burst a house counts most, so look there more closely.
+    const u=n*CELL<far?.5-.5*Math.cos(i/n*Math.PI):i/n,above=roofs.at(from.x+dx*u,from.z+dz*u)-from.y-dy*u
+    if(above>0)detour=Math.max(detour,above*above/2*(1/(far*u)+1/(far*(1-u))))
+  }
+  // Even in the deepest shadow the wall across the street still sees the bang, and throws it down.
+  out.gain=detour?Math.max(.5,.85-.1*detour):1
+  out.cut=detour?Math.max(1500,Math.min(2e4,330/detour)):2e4
+}
+
 export interface Spot {x:number;y:number;z:number}
 interface Wall extends Spot {gap:number;share:number}
 /** A thing that stands still in the city and is heard, like a fan in a wall. */

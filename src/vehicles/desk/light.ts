@@ -113,7 +113,8 @@ export function reading(from:V3,n:V3){
   const pool=smoothstep(.3,.92,ray.y).mul(2).add(.5).mul(smoothstep(.76,1,from.z).mul(.65).add(.35))
   return vec3(1,.88,.7).mul(pool).mul(dot(n,ray).mul(.85).add(.15).max(0)).div(far.add(.15)).mul(openSky.oneMinus())
 }
-export const lampLight=()=>lampColour.mul(cabGlow.w.mul(1.25).min(4)).mul(dusk)
+/** The street lamps in the cab. Right below one it bends off instead of stopping at a limit, or a hand and a white cuff burn out like paper. */
+export const lampLight=()=>lampColour.mul(cabGlow.w.mul(1.25).div(cabGlow.w.mul(.95).add(1))).mul(dusk)
 /** Times `windowSun`, where the street lets the sun through. */
 export const sunLight=()=>vec3(6.4,4.9,3.1).mul(openSky)
 /** Houses, masts and trees shade the desk too. Two metres towards the sun a ray has left the vehicle. */
