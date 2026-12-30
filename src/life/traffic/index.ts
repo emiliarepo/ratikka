@@ -63,6 +63,7 @@ interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
 interface Actor extends RouteState {
+  conflict?:number[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   /** Metres to the stop they are committed to, and to the end of the road they looked at when they chose it. */
@@ -1841,6 +1842,10 @@ function besides(p:RoadSample,b:Foreign){
 function blocksReturn(p:RoadSample,b:Foreign){
   const dx=p.x-b.x,dz=p.z-b.z
   if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
+  // A driver already in a bend cannot leave it if an opposing rider
+  // returns inside the remaining turn, even with room to brake now.
+  if(b.turn&&b.through&&b.id!==undefined&&dx*dx+dz*dz<=(b.turn+b.h+p.h+2)**2&&
+    b.through(b.id).some(q=>q.tx*p.tx+q.tz*p.tz<-.7&&overlaps(p,q,.35)))return true
   if(!b.speed||dx*b.tx+dz*b.tz<=0)return false
   // On a bend the driver may already be committed to the rider’s lane.
   // Leave both of them room to stop, including the rider's front wheel
@@ -1873,6 +1878,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   // disappears every other tick and the rider inches into its bonnet.
   const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
+  a.actor.conflict=undefined
   for(const b of others){
     const dx=b.x-p.x,dz=b.z-p.z
     const radius=reach+p.h+b.h+2+Math.max(b.turn??0,brakingRange(b.speed))
@@ -1887,11 +1893,13 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const extra=across?2*p.h+1:0
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
+    let bypass=-1
     let through:Box[]|undefined
     if(b.id!==undefined&&across&&b.through&&(b.turn||crossesBody(a.actor,body,margin))){
       // Even the first rider in a queue must leave room if the car
       // itself already blocks the far side of the crossing.
       const draining=b.waitingFor!==undefined&&!crossesBody(a.actor,body,margin)
+      bypass=Number(draining)
       const path=b.through(b.id,draining?a.actor.id:undefined)
       // If the rider already occupies the lane, the driver cannot
       // clear it first. Keep checking the body while the rider leaves.
@@ -1915,6 +1923,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       a.reason='body'
       a.blocker=undefined
       a.actor.outside=b.id
+      a.actor.conflict=[d,a.exit,stop,b.x,b.y,b.z,b.tx,b.tz,b.h,b.w,b.speed,q.x,q.z,q.tx,q.tz,margin,Number(overlaps(q,body,margin)),Number(!!through),b.turn??0,b.waitingFor??0,bypass]
       break
     }
   }
@@ -2322,7 +2331,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
-        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant})=>({
+        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant,s,seed,remaining,stop,conflict})=>({
+          s,seed,remaining,stop,conflict,route:path.map(q=>[q.dest?0:q.w,q.length,q.start,q.end,id===12000026||id===12000028||id===12000235?Array.from(q.points.subarray(q.start,q.end+4)):undefined]),
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
           blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),
