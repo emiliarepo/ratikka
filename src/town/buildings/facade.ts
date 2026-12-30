@@ -17,9 +17,9 @@ import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {ashlar,concrete,cut,evening,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
-import {CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,throughGlass,thrown,twoPanes} from './glass.js'
+import {CLOTHS,HOME,SHOP,SKYLIT,clothSun,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomShare,sunlit,throughGlass,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
-import {clothOver,diceOf,leafOf,mouldingOf,nicheOver,postOf,sillOf,woodOf} from './residential/sashes.js'
+import {clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
 
@@ -973,11 +973,24 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const setback=select(balcony,.84,select(entry,.32,select(shop,.2,.13)))
             const shallow=shop.or(entry).or(balcony).or(surveyed).not()
             const closeFrame=one.sub(smoothstep(34,63,dist)).mul(select(shallow,1,0)).toVar()
-            const depth=mix(.09,setback,nearby).toVar()
-            const inset=vec2(uv.x,y).sub(ang.mul(depth).div(size)).toVar()
+            const depth=mix(.09,setback,nearby).toVar(),slant=ang.toVar()
+            if(joined)If(joined,()=>{
+              // Whoever looks along the wall sees no glass, only the side of the opening in the light of the lamp.
+              slant.mulAssign(max(.21,dot(v,n)).div(max(.07,dot(v,n))))
+              depth.assign(depthOf(age))
+            })
+            const inset=vec2(uv.x,y).sub(slant.mul(depth).div(size)).toVar()
             const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
             const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
-            if(deep)pane.assign(mix(pane,.82,far))
+            const frames=joined&&panesOf(),free=frames&&freeOf({...frames,at:frames.on},age,slant)
+            const seen=float(.82).toVar()
+            if(joined&&frames&&free)If(joined,()=>{
+              reveal.x.assign(frames.half.sub(abs(frames.at.x)).div(size.x))
+              const clear=smoothstep(fine.negate(),fine,free.gap)
+              pane.assign(clear.x.mul(clear.y))
+              seen.mulAssign(free.share)
+            })
+            if(deep)pane.assign(mix(pane,seen,far))
             const room=hash(address.add(27)).toVar()
             // Each casement hangs in its own frame, so the picture in the glass breaks at the bar between two.
             const across=inset.x.sub(.5).toVar()
@@ -985,7 +998,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const right=across.greaterThan(bar).toVar(),leaf=max(.02,select(right,halfW.sub(bar),halfW.add(bar)).mul(.5)).toVar()
             const at=vec2(across.sub(select(right,bar.add(leaf),bar.sub(leaf))).div(leaf),inset.y.sub(sill).div(max(.1,level.sub(sill))).mul(2).sub(1)).clamp(-1,1).toVar()
             const leaning=held(select(right,vec3(tint,glassID,room),vec3(room,tint,glassID))),drawn=held(select(historic.or(civic).or(wood),1,select(old,.7,.1)))
-            const frames=joined&&panesOf()
             if(joined&&frames)If(joined,()=>{
               const leaf=leafOf(frames)
               at.assign(leaf.at)
@@ -993,10 +1005,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               drawn.assign(select(frames.post.greaterThan(0),.1,1))
             })
             const by=lean({at,own:leaning,old:drawn,metres}).mul(one.sub(fade)).toVar()
-            /** The window in metres. A pair of them has a pier of the wall between, and each a post of its own. */
+            /** The window in metres, where the eye meets the wall and where it meets the glass. A pair of them has a pier of the wall between, and each
+             * a post of its own. */
             function panesOf(){
-              const paired=rhythm.greaterThan(.8),pier=.041
-              return {at:vec2(select(paired,abs(across).sub(halfW.add(pier).mul(.5)).mul(sign(across)),across).mul(size.x),inset.y.sub(sill).mul(size.y)).toVar(),
+              const paired=rhythm.greaterThan(.8),pier=.041,middle=select(paired,halfW.add(pier).mul(.5).mul(sign(uv.x.sub(.5))),0)
+              const on=vec2(uv.x.sub(.5).sub(middle),y.sub(sill)).mul(size).toVar()
+              return {on,at:on.sub(slant.mul(depth)).toVar(),
                 half:select(paired,halfW.sub(pier).mul(.5),halfW).mul(size.x).toVar(),high:level.sub(sill).mul(size.y).toVar(),post:postOf(age).toVar()}
             }
             // A ventilation light that stands ajar sees more of the sky. Its lower edge is hinged to the frame.
@@ -1058,6 +1072,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 deepDay.assign(mix(deepDay,mix(view.day,vec3(.05),beside),near))
                 lamps.assign(mix(lamps,mix(view.lamps.mul(lamplit).mul(on),warmth.mul(lit).mul(vec3(.62,.6,.55)).mul(1.37),beside),near))
               })
+              deepDay.mulAssign(roomShare(u))
               inside.assign(deepDay)
               lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
             })
@@ -1154,7 +1169,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),shine=float(1).toVar()
             If(dist.lessThan(extended?260:182),()=>{
               // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
-              const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
+              const over=lintel.sub(inset.y),under=inset.y.sub(sill),ends=vec2(halfW).add(vec2(1,-1).mul(inset.x.sub(.5))).toVar()
+              if(joined&&frames)If(joined,()=>{ends.assign(vec2(frames.half).add(vec2(1,-1).mul(frames.at.x)).div(size.x))})
+              const left=ends.x,right=ends.y,least=min(min(over,under),min(left,right)).toVar()
               const bed=mix(mix(trim,wall,.4).mul(1.13),vec3(.74,.78,.84),snow)
               const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.83).add(.23))
               lining.assign(mix(lining,select(least.equal(over),wall.mul(deep?.3:.17),select(least.equal(under),bed,jamb)),nearby))
@@ -1177,7 +1194,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             if(joined)If(joined,()=>{
               const from=inset.sub(ang.mul(.115).div(size)).add(ray.mul(.245).div(size)).toVar()
               const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),level.sub(from.y))))
-              sunShare.mulAssign(mix(1,mix(SUNLIT,open.mul(4.2),drape),aperture))
+              sunShare.mulAssign(mix(1,mix(sunlit(u),clothSun(u,open),drape),aperture))
             })
             if(!rooms){
               const under=sill.sub(y).mul(size.y)
@@ -1223,7 +1240,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             if(deep){
               // At night the opening lights the return and the sill.
               const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))
-              glow.addAssign(lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).mul(mix(.09,.42,inner)))
+              const spilled=lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).toVar(),beside=spilled.mul(mix(.09,.42,inner)).toVar()
+              if(joined&&free)If(joined,()=>{
+                const side=wall.mul(warmth).mul(lit).mul(1.6).mul(mix(sideLit(free.out),.3,far))
+                beside.assign(mix(spilled.mul(.09),side.mul(one.sub(pane)),inner))
+              })
+              glow.addAssign(beside)
             }
             return {result,aperture,reflected,gloss,lamplit,painted}
           }

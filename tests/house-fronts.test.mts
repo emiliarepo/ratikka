@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
-import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
+import {CLOTHS,clothOf,roomShare,sunlit} from '../web/town/buildings/glass.js'
 import {given,lanes} from '../web/town/buildings/residential/joinery.js'
 import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
-import {AGES,clothOver,diceOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
+import {AGES,clothOver,diceOf,freeOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
 import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {BoxGeometry,Color,MeshBasicMaterial} from 'three'
@@ -112,6 +112,24 @@ test('the wall paints the bars of a window where its model has them',()=>{
   // Two equal leaves, or a wide one beside a narrow one.
   assert.ok(covered('classic',0,.3)>.9&&covered('functional',0,.3)<.1&&covered('functional',.65*.49,.3)>.9)
   assert.ok(covered('jugend',-.2,1.8*.66)>.9&&covered('modern',-.2,1.8*.66)<.1)
+})
+
+test('who looks along a wall sees the glass of a deep window neither as paint nor as a model',()=>{
+  const at=vec2(property('float','x'),.9),free=freeOf({at,half:float(.35),high:float(1.8)},property('float','age'),vec2(property('float','along'),0))
+  const seen=(name:typeof AGES[number],along:number,x=0)=>{const given={x,along,age:AGES.indexOf(name)+1};return {share:valueOf(free.share,given)[0],gap:valueOf(free.gap,given)[0]}}
+  assert.ok(seen('classic',0).share>.99&&seen('classic',0).gap>.3)
+  for(const x of [-.34,0,.34])for(const along of [-4,4]){
+    assert.equal(seen('classic',along,x).share,0)
+    assert.ok(seen('classic',along,x).gap<0)
+  }
+  // The window of a newer house lies nearer to the wall and still shows half of its glass.
+  assert.ok(seen('timber',4).share>.5&&seen('timber',4).gap>0)
+})
+
+test('a room under a closed sky gets no sun and is far darker than its wall, and a sunny one stays as bright as it was',()=>{
+  const light=(lid:number)=>[valueOf(sunlit({lid:float(lid)}))[0],valueOf(roomShare({lid:float(lid)}))[0]]
+  assert.deepEqual(light(0),[4,1])
+  assert.ok(light(1)[0]<=1&&light(1)[1]<.5)
 })
 
 test('both leaves of a window hang by dice of their own',()=>{
