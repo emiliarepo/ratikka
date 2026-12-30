@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 
 await MeshoptSimplifier.ready
 // Leave room on the ordinary close page for glasses, bags and hats.
-const limits:Record<string,number>={head:3650,neck:280,hair:940,beanie:500,sweater:2430,facing:630,trousers:1280,hands:980,shoes:1100,scarf:660}
+const limits:Record<string,number>={head:3650,neck:280,beanie:500,sweater:2430,facing:630,trousers:1280,hands:980,shoes:1100,scarf:660}
 interface Part {name:string;positions:number[];indices:number[];shape:number[];locks:number[]}
 const result:Record<string,number[]>={}
 for(const {name,positions,indices,locks,shape} of JSON.parse(readFileSync(0,'utf8')) as Part[]){
