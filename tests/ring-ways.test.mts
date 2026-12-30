@@ -159,6 +159,26 @@ function world(){
   return {rata,ground,open,west}
 }
 
+test('street lights and retaining walls stay outside the west Vantaa stairs and ramps',{skip},()=>{
+  const {rata}=world()
+  const south=hydrate(read('tiles/-27_-63')),north=hydrate(read('tiles/-27_-64'))
+  // A wall that crosses the top step, and an identical one well below it.
+  const span=[-5165.5,-11939.61,33.33,39.2,-5163.85,-11939.42,33.24,39.21]
+  const below=[0,span.map((v,i)=>i%4===3?35:v),2]
+  south.retaining=[[0,span,2],below]
+  north.props=[
+    ['light',-5137.5,35.73,-12206.79,1.63,1,'ramp'],
+    ['light',-5137.84,37.4,-12190.78,1.73,1,'upper ramp'],
+    ['light',-5137.5,40,-12206.79,1.63,1,'above'],
+    ['light',-5141,35.73,-12206.79,1.63,1,'beside']]
+  for(const tile of [south,north]){
+    rata.inTheWay(tile)
+    rata.fitGround(tile)
+  }
+  assert.deepEqual(south.retaining,[below])
+  assert.deepEqual(north.props.map(p=>p[6]),['above','beside'])
+})
+
 test('the ground clears both Huopalahti tram stair feet and stays under the tracks between them',{skip},()=>{
   const {rata}=world()
   const tile=hydrate(read('tiles/-16_-29'))

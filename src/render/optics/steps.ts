@@ -10,6 +10,7 @@ import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
 import {initialLevel} from '../levels.js'
+import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
@@ -546,6 +547,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
       const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()
+      // The maps of the street miss the shade of an arm or a chin. Whoever stands close has it from a finer one, and losing the
+      // sun twice would take the light of the sky.
+      if(initialLevel.deep)If(blocked.greaterThan(0),()=>{blocked.mulAssign(closeSun(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(normalAt(p,lies),0)).xyz))})
       c.mulAssign(one.sub(blocked))
       sunny.assign(sunny.sub(blocked).div(one.sub(blocked)))
     })

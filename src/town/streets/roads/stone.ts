@@ -1,13 +1,13 @@
 import {BufferAttribute,BufferGeometry,Mesh} from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,cameraViewMatrix,dFdx,dFdy,float,floor,length,min,mix,normalWorldGeometry,normalize,positionWorld,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
-import {lampLit,nightLight} from '../../../render/lamplight.js'
+import {lampLit,nightLight,sunWay} from '../../../render/lamplight.js'
 import {grain} from '../../../render/gpu/grain.js'
 import {grit} from '../../../render/grit.js'
 import {SNOW,lying,surfaceWater} from '../../../render/materials.js'
 import type {Tile} from '../../ground/spatial.js'
 import {cornered,kerbRuns,lengthOf} from '../../ground/edges/runs.js'
-import {STONE,stoneOf,uprightLean} from '../../ground/kerb.js'
+import {STONE,behindFront,stoneOf,uprightLean} from '../../ground/kerb.js'
 import {ground} from './record.js'
 
 type V2=Node<'vec2'>
@@ -67,6 +67,9 @@ function granite(){
   // The upright side gets the light of the street as the painted stones do.
   const lean=uprightLean(nightLight()??float(0)),n=normalWorldGeometry,tilted=normalize(n.add(vec3(0,float(1).div(lean),0).mul(n.y.clamp(0,1).oneMinus())))
   material.normalNode=cameraViewMatrix.transformDirection(tilted)
+  // As the front looks up, the sun behind the stone would reach it.
+  const sun=sunWay(),front=sun&&behindFront(n.xz.negate(),sun).mul(smoothstep(.3,.7,n.y).oneMinus())
+  if(front)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>shadow.mul(front.oneMinus())})
   return material
 }
 export function kerbstones(tile:StoneTile){

@@ -1,4 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
+import {packPiece} from '../../render/packed.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {seen} from '../../render/gpu/lit.js'
@@ -452,7 +453,9 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     }
     for(let i=1;i<points.length;i++)lines.wire(points[i-1],points[i],.016,wire)
     const [x,,z]=via[0]
-    block(lines.mesh(wireFinish,'turnback contact',initialLevel.detail===2),wireLayer,{x,z},472)
+    const contact=lines.mesh(wireFinish,'turnback contact',initialLevel.detail===2)
+    if(contact&&initialLevel.compact)packPiece(contact)
+    block(contact,wireLayer,{x,z},472)
   }
   // These scene meshes share the same residency rules.
   const scenery:Scenery[]=[]

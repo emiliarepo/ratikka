@@ -90,6 +90,8 @@ export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
 }
 /** How far night has come, for what is painted by the light of the street. Ask while a shader is built. */
 export const nightLight=()=>daylight?.night
+/** The way to the sun. */
+export const sunWay=()=>daylight?.sunDir
 /** For fittings of the street. */
 export const fitting=(light:Light)=>{
   addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)

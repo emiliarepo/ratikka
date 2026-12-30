@@ -1,10 +1,10 @@
-import {paintedWalls} from '../index.js'
+import type {paintedWalls} from '../index.js'
 import {gateways,type Mouth} from '../solid/gateways.js'
-import {streetRows} from '../shopfronts/model.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
 import {clearance,frame,LAMP,type Instance} from './place.js'
 import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
+import {socketBeside} from '../../streets/flags/places.js'
 import {doorPaint,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
 
@@ -12,19 +12,19 @@ type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
 /** What lies in front of a gateway on a street: the asphalt of a pavement, road setts or a square. A driveway in a yard has none of them. */
 const STREET:Readonly<Record<number,number>>={23:2,24:2,22:1,11:1,10:.5,25:1}
-const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
+export const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
 
 /** Steps, surrounds and canopies at the street doors of a house, and the frames, gates and lamps of its gateways.
  * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
-export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number,plates?:Plate[],fitter?:Fitter){
+export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:Tile,shops:boolean,solids:Instance[],stone:number,plates?:Plate[],fitter?:Fitter){
   const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind),age=fitter&&typeof b.kind==='string'?ageOf(b.kind,typeof b.year==='number'?b.year:null):undefined
   for(const {ceiling,mouths,length} of gateways(b.tri,b.base)){
     // One gate for each passage, at the end on the street.
     const score=mouths.map(front),best=Math.max(...score),street=best<2?-1:score.indexOf(best)
     mouths.forEach((m,i)=>mouth(m,ceiling,i===street,i===0,mouths.length>1?length:6))
   }
-  if(streetRows(fronts).length)return
-  const painted=paintedWalls(shell,cx,cz,fronts,tile.h),number=plates&&houseNumber(b.address)
+  if(shops)return
+  const number=plates&&houseNumber(b.address)
   if(painted)for(const wall of painted.walls)if(wall.upright&&wall.hi-wall.lo>5)for(const {left,right,bottom,top,door} of wall.openings)if(door){
     const w=right-left,{x,z}=wall.at((left+right)/2,bottom),{dx,dz}=wall
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
@@ -52,7 +52,7 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     }
     if(fitter&&age){
       if(w>1.2&&top-bottom>1.9&&top-bottom<3.4)fitter.fit('door-'+age,[x,bottom,z,dx,dz],[w,top-bottom],{coat:doorPaint(b.seed),trim:stone,bay:[0,0,b.seed%251,wall.room],opening:'square'})
-      const u=(left+right)/2,belt=b.base+painted.storey,wanted=ground+2.75,low=Math.abs(wanted-belt)<.24?belt+.3:wanted,pole=-(w/2+(old?.6:.4))
+      const u=(left+right)/2,belt=b.base+painted.storey,{low,aside}=socketBeside(ground,belt,old),pole=-(w/2+aside)
       /** Whether nothing but plain wall lies there, clear of the mouldings of the windows. */
       const plain=(at:number,half:number,low:number,high:number)=>wall.covers(u+at-half,u+at+half,low,high)&&!wall.openings.some(o=>o.left-.14<u+at+half&&o.right+.14>u+at-half&&o.bottom-.06<high&&o.top+.12>low)
       const side=[1,-1].map(s=>s*(w/2+(old?.52:.3))).find(at=>plain(at,.12,top-.58,top-.08))

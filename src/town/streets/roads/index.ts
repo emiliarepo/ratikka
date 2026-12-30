@@ -7,7 +7,7 @@ import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,r
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
-type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown}
+type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown;cycleDashes?:unknown}
 type Sink=Pick<Batch,'quad'>
 const white=0xe2dfd1,kerb=0xb9b3a8,zinc=0x9aa3a6,post=0x737c80,panel=0x8a8f7f,frame=0x5f665f
 const paved=new Set([7,22,25])
@@ -283,8 +283,28 @@ function surveyedKerbs(tile:RoadTile,solid:Sink){
   }
 }
 
+// A painted dash is level with the cycle lane, even where it meets a raised kerb.
+function cycleDashes(tile:RoadTile,paint:Sink){
+  if(!Array.isArray(tile.cycleDashes))return
+  for(const row of tile.cycleDashes){
+    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
+    let x=row[0],z=row[1]
+    for(let i=3;i<row.length;i+=3){
+      const dx=row[i],dz=row[i+1],length=Math.hypot(dx,dz)
+      if(!length||Math.min(x,z,x+dx,z+dz)<0||Math.max(x,z,x+dx,z+dz)>19200)break
+      const at=(d:number):Vertex=>{
+        const u=x*.01-dz*d/length,v=z*.01+dx*d/length
+        return [tile.x+u,ground(tile,u,v)+.024,tile.z+v]
+      }
+      const a=at(-.05),b=at(.05)
+      x+=dx;z+=dz
+      paint.quad(a,b,at(.05),at(-.05),white)
+    }
+  }
+}
+
 export function roads(tile:RoadTile,level:number,paint:Sink,solid:Pick<Batch,'quad'|'beam'>){
-  if(level<2)surveyedKerbs(tile,solid)
+  if(level<2){surveyedKerbs(tile,solid);cycleDashes(tile,paint)}
   for(const street of readStreets(tile.streets)){
     paintStreet(tile,street,level,paint)
     if(level<2)castings(tile,street,paint)
