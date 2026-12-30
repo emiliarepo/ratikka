@@ -1,7 +1,8 @@
-import {Mesh} from 'three'
+import {Mesh,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
   step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {complete,type Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
@@ -91,12 +92,11 @@ function surface(at:V3,facing:V3){
 }
 const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace)
 
-/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. */
-export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
+function assembleCab(geometry:BufferGeometry,kit:CabKit,opening:Opening,eye:Point){
   const material=new CabMaterial(opening)
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
-  return new Cab(kit.build(),steady(material,streetSun.edition),{controls,fitted,resting,loosened,shifted},eye,()=>{
+  return new Cab(geometry,steady(material,streetSun.edition),{controls,fitted,resting,loosened,shifted},eye,()=>{
     const skin=new CabMaterial(opening),arm=new Mesh(arms(),steady(skin,streetSun.edition)),seen=initialLevel.compact?[]:[cabPane(opening),new Steam()]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
@@ -112,4 +112,16 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
     })
     return [arm,...seen]
   })
+}
+
+/** A cab with its light worked out from the panes. `eye` is where the driver's eye is while nothing moves. */
+export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]){
+  return complete(cabMeshSteps(kit,opening,eye))
+}
+
+/** The same cab, built in steps. */
+export function* cabMeshSteps(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z]):Work<Cab>{
+  const geometry=yield* kit.building()
+  yield
+  return assembleCab(geometry,kit,opening,eye)
 }
