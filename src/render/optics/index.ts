@@ -22,7 +22,7 @@ import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 const GRADES=[
   {drawn:1,scale:3,taps:5,steps:8,windows:false,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
   {drawn:1,scale:2.5,taps:6,steps:9,windows:true,far:0,gather:14,reach:5.2,near:4,smear:6},
-  {drawn:ultraShare,scale:1.6,taps:16,steps:24,windows:true,far:16,gather:34,reach:9,near:2,smear:16}] as const
+  {drawn:ultraShare,scale:1.6,taps:12,steps:24,windows:true,far:16,gather:20,reach:9,near:2,smear:16}] as const
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -101,7 +101,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     if(!own){
       const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2),apart=tier===3&&!!history
       graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
-        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
+        gather:new Pass('Bounce',steps.gather(g.gather,g.reach,apart)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light')):undefined,
         finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole'))})
     }
@@ -217,6 +217,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
       rebuilt?.shake(camera,hdr.width,hdr.height)
+      u.turn.value=(u.turn.value+.618034)%1
       try{display.render(scene,camera)}
       finally{
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])

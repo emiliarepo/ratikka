@@ -28,7 +28,9 @@ export const opticsUniforms=()=>({
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number(),
   /** Does rain or snow fall over the picture? */
-  over:number()})
+  over:number(),
+  /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
+  turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
 export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
@@ -159,7 +161,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       return beam
     }
     return Fn(()=>{
-      const uv=snapped(),p=eyeAt(uv).toVar(),seed=speckle().toVar(),surface=contact(uv,p,seed).toVar()
+      const uv=snapped(),p=eyeAt(uv).toVar(),seed=(apart?fract(speckle().add(u.turn)):speckle()).toVar(),surface=contact(uv,p,seed).toVar()
       return vec4(surface.x,steps?shafts(p,seed):0,p.z.negate(),surface.y)
     })()
   }
@@ -176,13 +178,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // RGB is sunlit colour seen from the receiver and alpha is the blocked sky.
   // A 4 x 4 rotation pattern matches the resolve below, so the pattern cancels
   // without a history buffer.
-  const gather=(taps:number,reach:number)=>Fn(()=>{
+  const gather=(taps:number,reach:number,turning=false)=>Fn(()=>{
     const small=picture('small'),uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar()
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(reach,metres.mul(.31).div(pixel.y)).toVar()
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
-      const seed=float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).toVar()
+      const own=float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16),seed=(turning?fract(own.add(u.turn)):own).toVar()
       const angle=seed.mul(TURN).toVar(),dir=vec2(cos(angle),sin(angle)).toVar()
       Loop(taps,({i})=>{
         const f=float(i).add(fract(seed.mul(7).add(.3))).div(taps).toVar()

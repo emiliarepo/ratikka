@@ -32,6 +32,8 @@ const unpack=(c:V3)=>{
   const k=float(1).sub(min(c.x.div(KNEE),.999))
   return max(vec3(c.x.add(c.y).sub(c.z),c.x.add(c.z),c.x.sub(c.y).sub(c.z)),0).div(k)
 }
+/** A point and the four at its corners. */
+const CORNERS=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]] as const
 const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const
 
 /** Puts the picture together at the size of the screen from what was drawn now and from the pictures before.
@@ -45,7 +47,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
    * the farthest one, at that time. An edge moves with what stands in front. */
   const motion=Fn(()=>{
     const at=floor(uv().mul(inner)).toVar(),near=float(reversed?-1:2).toVar(),far=float(reversed?2:-1).toVar(),where=at.toVar()
-    for(const [x,y] of AROUND){
+    for(const [x,y] of CORNERS){
       const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
       // A wire may lie between the points, but one of the four samples of a point meets it.
       const [a,b,c,d]=[0,1,2,3].map(i=>depth.load(ivec2(q)).level(int(i)).r as unknown as F)
