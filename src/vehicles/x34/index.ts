@@ -5,6 +5,7 @@ import { complete, type Work } from '../../core/works.js';
 import { joinShut } from '../artic/shut.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
@@ -179,6 +180,7 @@ export function* x34Steps({
   }
   update();
   const { x, y, z } = spec.driver;
+  cabIn(a, { eye: spec.driver, desk: 1.45, top: 2.64, crew: number });
   const driverEye = { section: 0, position: new T.Vector3(x, y, z), yaw: 0, pitch: driverSeat.pitch };
   const passenger = seats.find((s) => s.section === 0 && s.x > 0.8 && s.facing === 1)!;
   return {

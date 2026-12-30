@@ -11,6 +11,8 @@ export interface NoseShape {
   tip: number;
   /** How far the windscreen leans back, per square metre of height. */
   rake: number;
+  /** How much higher the driver sits than in the other trains, seen from outside through a windscreen that starts high. */
+  seat?: number;
   /** How much the body narrows at a height above the eaves. */
   shoulder(y: number): number;
   /** Depth of the nose from the front (0 rad) round to the side (a right angle), 1 to 0. */

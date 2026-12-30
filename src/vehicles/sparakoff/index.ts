@@ -16,6 +16,7 @@ import {
 import { dials } from "../desk/dials.js";
 import { wheel } from "../wheel.js";
 import { cabPlace, pubCab, pubPanel } from "./console.js";
+import { cabIn } from "../saloon/cab-glass.js";
 import { saloon } from "./inside.js";
 import type { Service, Vehicle } from "../artic/index.js";
 import type { Route } from "../../core/route.js";
@@ -614,6 +615,7 @@ export function createTram({
     group.updateMatrixWorld(true);
     return parts;
   }
+  cabIn(body, { eye: spec.driver, desk: 1.64, top: 2.72, crew: 175 });
   const driverEye = {
     section: 0,
     position: new T.Vector3(spec.driver.x, spec.driver.y, spec.driver.z),

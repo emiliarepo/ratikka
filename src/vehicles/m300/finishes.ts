@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import type {MetroStock} from '../metro-stock.js'
-import {glassShape,liningColour,litLining,paneColour,stationLit,tunnel} from './shades.js'
+import {farShape,glassShape,liningColour,litLining,paneColour,stationLit,tunnel} from './shades.js'
 import {roomOf,type Behind} from '../saloon/glass.js'
 import {dress,painted} from '../../render/dress.js'
 
@@ -65,7 +65,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   paint.userData.stationLamps = lamps;
   // The door seals share a plane with the paint. Keep only the upper panel at each overlap.
   paint.userData.panels = true;
-  dress(paint, {}, stationLit);
+  dress(paint, {}, near ? stationLit : farShape);
   const glass = near
     ? new T.MeshStandardMaterial({
         ...attrs,
