@@ -43,6 +43,13 @@ export const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 export const ease=(t:number)=>{const u=Math.min(1,Math.max(0,t));return u*u*(3-2*u)}
 export const bump=(x:number,at:number,width:number)=>Math.exp(-(((x-at)/width)**2))
 
+/** Start the close face, hands and exposed limbs with the same pigment.
+ * Take some red out of the lit skin while keeping its luminance. */
+export function complexion(hex:number):Ink{
+  const c=ink(hex),grey=.213*c[0]+.715*c[1]+.072*c[2]
+  return blend(c,[grey*1.04,grey,grey*.88],.03+.13*ease((c[0]-.058)/.16)-.05*ease((c[0]-.3)/.38))
+}
+
 /** From one bone to the next through the joint between them. `t` counts from the joint. */
 export function joint(t:number,reach:number,from:number,half:number,to:number):Skin{
   if(t<=-reach)return [from,half,0]

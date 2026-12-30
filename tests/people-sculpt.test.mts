@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -664,6 +664,26 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
       seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }
     for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
+  }
+})
+
+test('a bare arm darkens at the elbow and knuckles and lightens inside the palm',()=>{
+  for(const id of [693,488,434,206]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look,true)!
+    const elbow:number[]=[],arm:number[]=[],palm:number[]=[],knuckles:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]<limb(1,'upper')||p[i]/UNIT<.115)continue
+      const x=p[i]/UNIT-shoulderOf(look),y=1.362-p[i+1]/UNIT
+      const t=x*Math.sin(SPREAD)+y*Math.cos(SPREAD),out=x*Math.cos(SPREAD)-y*Math.sin(SPREAD)
+      const h=(t-.577)/handSize(look)
+      if(t>.293&&t<.33)elbow.push(color[i])
+      if(t>.37&&t<.48)arm.push(color[i])
+      if(h>.03&&h<.079&&out<-.008)palm.push(color[i])
+      if(h>.06&&h<.089&&out>.008)knuckles.push(color[i])
+    }
+    const mean=(values:number[])=>values.reduce((sum,c)=>sum+c,0)/values.length
+    assert.ok(mean(arm)>1.05*mean(elbow)&&mean(palm)>1.05*mean(knuckles))
   }
 })
 

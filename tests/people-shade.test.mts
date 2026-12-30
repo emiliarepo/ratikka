@@ -6,7 +6,7 @@ import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
 import {ceilingLight,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
-import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
+import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
 
@@ -47,7 +47,7 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
     [vec3(.12,.106,.1),.001,.13],
   ] as const
   for(const deep of [false,true])for(const hex of tones){
-    const base=ink(hex),pigment=vec3(...base).mul(skinTint(float(1)))
+    const base=deep?complexion(hex):ink(hex),pigment=vec3(...base).mul(skinTint(float(1)))
     const {sky,sheen,sun}=skinLight(float(1),pigment.r,deep)
     for(const [fill,reflection,key] of scenes){
       const light=pigment.mul(fill.mul(sky).add(key)).add(sheen.mul(reflection)).add(sun.mul(key*.017))
