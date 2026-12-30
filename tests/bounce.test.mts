@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material} from 'three'
 import {float,texture} from 'three/tsl'
-import {createBounce,measured,skyLight} from '../web/render/optics/bounce.js'
-import {THIN,thin} from '../web/render/gpu/beyond.js'
+import {whiteSky} from '../web/render/daylight.js'
+import {createBounce,measured} from '../web/render/optics/bounce.js'
+import {THIN,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -105,7 +106,7 @@ test('a map waits only so long for a shape whose shader is lost',()=>{
 test('a cream wall stays cream in the shade under a grey sky',()=>{
   const u=skyUniforms(),fill=new HemisphereLight(0xb8cedd,0xffffff,2),light=(cloud:number,mist:number,night=0)=>{
     Object.assign(u.cloud,{value:cloud});Object.assign(u.mist,{value:mist});Object.assign(u.night,{value:night})
-    return skyLight(fill,u,new Color())
+    return whiteSky(fill,u,new Color())
   }
   for(const [cloud,mist] of [[1,0],[0,1]] as const){
     const wall=new Color(0xe4d9c0).multiply(light(cloud,mist))
@@ -124,14 +125,16 @@ test('the eye measures a street after a cloud has taken the sun, and a sunny one
   assert.equal(eye(.75,0,1),.75,'before the light pass has drawn anything')
 })
 
-test('on Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
+test('on High and Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
   const before=levels.indexOf(initialLevel)
   try{
-    startGraphics(5)
-    const ribbon=new WireRibbons()
-    ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
-    const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
-    assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
+    for(const level of [4,5]){
+      startGraphics(level)
+      const ribbon=new WireRibbons()
+      ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
+      const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
+      assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
+    }
   }finally{startGraphics(before)}
   const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
   // One wire or three, in one of the four samples of a point or in all, as the picture rounds it.
