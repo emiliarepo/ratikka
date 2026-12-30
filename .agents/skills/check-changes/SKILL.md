@@ -218,6 +218,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
+| The game does not start, as it imports a part of Three that is not shipped. Node finds it, so the tests pass | `python3 qa/check_layers.py` compares the imports with `scripts/vendor.mts`. |
 | Rendering accepts the regional relief without importing the town loader, even for types | `python3 qa/check_layers.py` and `tests/test_layers.py` check imports before merging. |
 | People looked cross and cyclists lost their close faces | The lip landmarks in `tests/people-sculpt.test.mts` check the resting corners against the centre. Children, cyclists and drivers must retain moving lids and fingers. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |

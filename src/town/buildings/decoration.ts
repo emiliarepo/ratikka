@@ -71,6 +71,8 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<type
         if(kit===quays)base.userData.quay=detail
         // The lamps look for the light of shop windows on the tile itself.
         if(detail.userData.shops)base.userData.shops=detail.userData.shops
+        // The flags look for their poles there.
+        if(detail.userData.masts)base.userData.masts=detail.userData.masts
       }
       if(excluded.has(sites.sello.id)&&tile.buildings.some(b=>b.id===sites.sello.id)){
         if(!base)base=group('Ranta '+tile.key)
