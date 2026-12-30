@@ -66,6 +66,7 @@ import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
+import {pane as windowPane} from '../render/rainlight/shaders.js'
 import {createSurroundings} from '../render/rainlight/views.js'
 import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
@@ -897,7 +898,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(limitedMemory){
     // Not the Metro itself, whose trains move.
     const {terrain,...standing}=city.layers,roof=new T.Vector3()
-    display.behind=createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),[...Object.values(standing),city.terrain.distant,eastern?.scenery.group,...[...halls,...components,...westRooms].map(({group})=>group)],undefined,()=>display.domElement.height,key=>city.horizon?.skyline(key))
+    const behind=(height:()=>number)=>createBehind(city.active,(x,z)=>city.cover(roof.set(x,0,z)),[...Object.values(standing),city.terrain.distant,eastern?.scenery.group,...[...halls,...components,...westRooms].map(({group})=>group)],undefined,height,key=>city.horizon?.skyline(key))
+    display.behind=behind(()=>display.domElement.height)
+    display.aside=behind(()=>windowPane.target.height)
   }
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
