@@ -50,10 +50,19 @@ export function unpack(bytes:ArrayBuffer):Model {
 export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.bare||look.vest||
     !['jacket','puffer','sweater','parka','coat','work','raincoat'].includes(look.top)||!['wide','slim','jeans','work'].includes(look.bottom)||
-    !['none','beanie','pompom'].includes(look.hat)||look.beard==='full')return
+    !['none','beanie','pompom'].includes(look.hat))return
   const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
   const child=ease((17-look.age)/10),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
   const axes=[form*(1-.45*child),old,mass,(face.width-1)*6,(face.bridge-.5)*1.1,(face.cheek-.5)*1.25]
+  // Shape the lower face below the orbits. Eyes, lids and glasses keep
+  // their common frame even at the two ends of the range.
+  const fullness=(face.round-.54)*(1-child)
+  const length=(.105*(face.chin-.5)-.14*fullness-.45*(face.width-1))*(1-child)
+  const eyeSpacing=.017*(face.eyes-1)*(1-child)
+  const lipWidth=1.09+1.12*(face.mouth-1)
+  const lipHeight=face.lips*(1-.18*old)
+  const freckled=look.beard==='none'&&face.lids>.71
+  const full=look.beard==='full',trimmed=look.beard==='short'
   // Hair length is independent of the shape of the skull.
   const cropped=['short','buzz','side','thinning','undercut','receding'].includes(look.hair)
   const curls=look.hair==='afro'||look.hair==='curls'
@@ -88,42 +97,67 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   // complexion. A fixed pale tint would wash out darker faces.
   const warm:Ink=[skin[0]*1.12,skin[1]*1.04,skin[2]*.99]
   const rose=blend(warm,ink(0xe65c4a),Math.min(.33,.56*skin[0]))
-  const lip=blend(ink(0x753936),ink(0xdf7067),Math.min(1,skin[0]*1.3))
+  const lip=blend(ink(0x70342e),ink(0xd76760),Math.min(1,skin[0]*1.3))
+  const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.63)
+  const tufts:XYZ[]=[]
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
-    const mouth=bump(y,.048,.016)*ease((.031-a)/.009)
-    const corner=mouth*ease(a/.024)*(.00125+.00115*face.smile)
+    const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
+    const corner=ease(a/.025)
+    const seam=y-.0475-.00055*corner
+    const width=ease((.026-a)/.006)
+    const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
+    const lips=width*bump(seam,0,.0068*fullnessAtLip)
+    const beardLine=ease((.038+.05*ease((a-.011)/.056)-y)/.006)*ease((.078-a)/.014)
+    const whiskers=group==='skin'&&z<-.011&&look.beard!=='none'?beardLine:0
+    const beard=full||trimmed?whiskers:0
+    if(z<-.035)x+=Math.sign(x)*eyeSpacing*ease((a-.004)/.009)*ease((.065-a)/.012)*ease((y-.084)/.015)*ease((.144-y)/.016)
     if(group==='skin'){
       const jaw=ease((.087-y)/.064)
       const cheek=bump(y,.082,.027)*ease((a-.029)/.023)
       x*=1+jaw*(face.jaw-1)*.71+(.13*child+.082*(face.width-1)*6+.05*round)*cheek
-      x*=1+child*.095*jaw
-      y+=.016*jaw*child+corner
-      x*=1+.76*(face.wings-1)*bump(y,.077,.009)*bump(x,0,.019)
+      x*=1+(.095*child+.17*fullness)*jaw
+      x*=1+.067*fullness*cheek
+      z-=.007*fullness*cheek
+      y+=.016*jaw*child
+      const tip=bump(x,0,.015)*bump(y,.08,.019)
+      y+=.006*(face.wings-face.nose)*tip
+      const bridge=bump(x,0,.019)*bump(y,.083,.019)
+      x*=1+1.23*(face.wings-1)*bridge
+      z-=.009*(face.bridge-.5)*bump(x,0,.012)*bump(y,.1,.017)
       z-=.0038*(face.cheek-.5)*cheek
       z-=.002*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
       z+=.005*child*bump(y,.082,.022)*bump(x,0,.013)
       z-=.007*(face.chin-.5)*jaw*bump(x,0,.03)
-      z-=.014*(face.nose-1)*bump(x,0,.012)*bump(y,.082,.014)
-      x*=1+.72*(face.mouth-1)*bump(y,.048,.013)*bump(a,.02,.018)
+      z-=.019*(face.nose-1)*bump(x,0,.013)*bump(y,.082,.015)
+      if(z<-.04&&mouth>.001){
+        // Widen the lip loops together. Keep the line of contact level
+        // while the upper and lower lobes fill out on either side.
+        x*=1+(lipWidth-1)*mouth
+        y+=mouth*(.00125*(face.smile+.9)*corner+seam*(fullnessAtLip-1)*width)
+        z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
+      }
     }
-    const p=up(x,y,z)
+    const down=Math.max(0,.097-y)
+    const growth=beard*ease((.049-y)/.048)
+    const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.009:.0025)
+    const p=up(x+depth*x*13,y-down*length-growth*(full?.016+.011*face.chin:.004),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
       if(i===22)eyes.push(p)
       const white=blend(ink(0xbbaea6),skin,.18)
       clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.51:i<30?.94:.8),onHead))
       return
     }
-    const lips=(1-ease((a-.012)/.014))*bump(y-corner,.047+.0016*ease(a/.023),.0056*face.lips)
     const cheeks=bump(a,.043,.022)*bump(y,.078,.022)
     const nose=bump(a,0,.015)*bump(y,.08,.012)
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks))
-    const line=mouth*bump(y-corner,.047,.0018+.001*face.parted)
-    const colour=shade(blend(flush,lip,lips*.73),1-.16*line)
+    const line=width*bump(seam,0,.0013+.0007*face.parted)
+    const colour=shade(blend(flush,lip,lips*.82),1-.32*line)
     const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
-    const value=1.12-.035*orbit+.41*lower-.065*ease((.04-y)/.038)-.6*nostril
+    const fold=bump(a,.019+.35*(.071-y),.004)*bump(y,.06,.021)
+    const value=1.12-.035*orbit+(.43-.18*old)*lower-.065*ease((.04-y)/.038)-.6*nostril-.18*old*fold
     let paint=shade(colour,z<-.034?value:.86),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -138,14 +172,34 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
     }
     let stubble=0
-    if(group==='skin'&&look.beard!=='none'&&z<-.016){
-      const chin=ease((.047+.66*a-y)/.022)*ease((.071-a)/.016)
-      const lip=bump(y,.056,.006)*ease((.029-a)/.007)
-      const coverage=Math.max(look.beard==='moustache'?0:chin,lip)*(1-lips)
-      stubble=coverage*.26
-      paint=blend(paint,hair,coverage*(look.beard==='stubble'?.14:.76))
+    if(group==='skin'&&look.beard!=='none'&&z<-.011){
+      const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
+      const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
+      const shaved=look.beard==='stubble'
+      if((full||trimmed)&&whiskers>.35&&(a>.032||y<.01)&&z<-.031)tufts.push(p)
+      stubble=coverage*(shaved?.095:.16)
+      paint=blend(paint,beardInk,coverage*(shaved?.13:full?.97:.9))
     }
-    clay.vertex(p,paint,bone,stubble,ear?.78:nose*.42)
+    const freckles=freckled&&group==='skin'&&z<-.054?.23*bump(y,.084,.013)*ease((.057-a)/.015):0
+    clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.25))
+  })
+  // Break the line of the beard where short hairs leave the cheek
+  // and turn under the jaw. Keep room on the page for a bag and glasses.
+  if(tufts.length)clay.of('hair',()=>{
+    const count=Math.min(72,tufts.length)
+    for(let i=0;i<count;i++){
+      const [x,y,z]=tufts[Math.floor(i*tufts.length/count)]
+      const lean=x*11,w=.0011+.00045*Math.cos(23*i)
+      const length=.003+.0016*Math.sin(13*i)
+      const point=(u:number,v:number)=>{
+        const across=w*u-lean*v*.001
+        const colour=shade(beardInk,.79+.21*Math.cos(11*i)+.1*u)
+        const n=clay.vertex([x+across,y-v*length,z+lean*across-.00075],colour,onHead,.09+x+across,.04)
+        return clay.comb(n,[lean,-.2,-1])
+      }
+      clay.face(point(-1,0),point(1,0),point(0,1))
+    }
+    base+=count*3
   })
   clay.of('hard',()=>{
     for(const {p:[x,y,z],bone} of lashes){
@@ -172,8 +226,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     if(look.hair==='thinning'||look.hair==='receding')y+=.03*bump(y,.166,.046)*ease(-z/.08)
     const p=up(x*tuck,y,z*tuck)
     const wisp=group==='wisps',column=i%40
+    const parting=!wisp&&column===22&&y>.17
     const light=wisp?.95:.87+.064*Math.sin(column*1.41)+.049*Math.cos(column*2.2)
-    const colour=shade(hair,light*(1-(look.hat==='none'?0:.32*cap)))
+    const colour=shade(hair,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])

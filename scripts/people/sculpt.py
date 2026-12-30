@@ -164,7 +164,7 @@ def skin(s, x, h):
         z += ((.07*f-.11*age)*(h-47.5)-.8*bell(a, 0, 5))*extent*bell(h, 48, 8)
         d += section(LIPS, h)[0]*(.95+.17*f-.06*age)*extent
         d -= .55*bell(h, 47.5, 1.3)*bell(a, 19, 6)
-        z += 2.7*bell(a, 22, 10)*bell(h, 48, 10)
+        z += .55*ramp(a, 0, 25)*ramp(a, 42, 27)*bell(h, 48, 10)
     # The masseter ends at a palpable angle below the ear. Width falls away
     # quickly below that line. The jaw is narrower behind the ramus.
     angle = 33-27*ramp(d, 1, 74)
