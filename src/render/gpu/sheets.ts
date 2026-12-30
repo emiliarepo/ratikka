@@ -73,7 +73,7 @@ export function measure({attributes,index}:BufferGeometry,wide:number,high:numbe
 }
 
 /** Three's part of it: whether a picture is on the card, and how it is sent there anew. */
-export interface Card {/** As it is now. */holds(map:Texture):boolean;/** In any form. */has(map:Texture):boolean;renew(map:Texture):void;height():number}
+export interface Card {/** As it is now. */holds(map:Texture):boolean;/** In any form. */has(map:Texture):boolean;renew(map:Texture):void;height():number;/** Must it wait before it is painted? */waits?(map:Texture,halvings:number):boolean}
 
 /**
  * Keeps large painted sheets, such as all the signs of a station, small on the graphics card of a phone while nobody is
@@ -174,7 +174,7 @@ export class Sheets {
     if(this.frame%EVERY||!this.look(camera))return
     const now=this.now()
     this.pace(now)
-    let next:{map:Texture;halvings:number}|undefined
+    let next:{map:Texture;halvings:number}|undefined,most=0
     for(const [map,sheet] of this.sheets){
       if(!this.card.holds(map)){
         this.sheets.delete(map)
@@ -183,14 +183,19 @@ export class Sheets {
       const {halvings}=shrunk(map),{users}=sheet,larger=this.fits(users,map,this.lead)
       if(larger<halvings){
         sheet.full=now
-        next={map,halvings:larger}
-        break
+        // The one that lacks most is nearest, or largest in the picture.
+        if(halvings-larger>most){
+          most=halvings-larger
+          next={map,halvings:larger}
+        }
+        continue
       }
       const smaller=halvings<HALVINGS?this.fits(users,map,this.lead+LATER):halvings
       if(smaller<=halvings)sheet.full=now
       else if(now-sheet.full>REST*1000)next??={map,halvings:smaller}
     }
-    if(next)this.work={...next,steps:paintAhead(next.map),painted:false}
+    // The one on the card stays in view until then.
+    if(next&&!this.card.waits?.(next.map,next.halvings))this.work={...next,steps:paintAhead(next.map),painted:false}
   }
   /** Paint in one frame, and send in another. */
   private paint(){
