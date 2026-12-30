@@ -3,41 +3,65 @@ import {frame} from '../../../town/places/junatie/surface.js'
 import {close,type Net} from './net.js'
 import type {Site} from './lanes.js'
 
-type Cars=readonly (readonly [x:number,z:number,cos:number,sin:number])[]
 const PAVEMENT=10,SQUARE=4
 // Metres along a parked car and to its side: to stand clear of it, and to drive past it and the gap in front.
 // Match the largest bumpers and body in coachwork.ts. Passing traffic also clears the mirrors.
 const STAND=[2.43,.95] as const,PASS=[3.2,1.125] as const,REACH=Math.hypot(...PASS)+.01
-const parked=new WeakMap<object,ReadonlyMap<number,Cars>>(),square=(i:number,j:number)=>i*1e5+j
+const parked=new WeakMap<object,ReadonlyMap<number,Float64Array>|null>(),square=(i:number,j:number)=>i*1e5+j
+let lastTile:object|undefined,lastCars:ReadonlyMap<number,Float64Array>|null|undefined
+let lastSq=NaN,lastNear:Float64Array|undefined
 /** Whether a car placed at the kerb stands within these metres. Roads ask this every few decimetres, so each square
  * of the tile knows the cars that can reach into it. */
 function taken(tile:{kerbParking?:boolean;props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number,[along,side]:typeof STAND|typeof PASS){
-  let cars=parked.get(tile)
-  if(!cars){
-    const rows=new Map<string,{seat:number;x:number;z:number;c:number;s:number}[]>()
-    for(const [kind,x,,z,yaw,,id] of tile.props??[])if(kind==='parked_car'&&(id.startsWith('bay:')||tile.kerbParking===true&&id.startsWith('offroute-car:'))){
-      const cut=id.lastIndexOf(':'),row=id.slice(0,cut),car={seat:+id.slice(cut+1),x,z,c:Math.cos(yaw),s:Math.sin(yaw)}
-      rows.get(row)?.push(car)??rows.set(row,[car])
-    }
-    const all:(readonly [number,number,number,number])[]=[]
-    for(const row of rows.values()){
-      row.sort((a,b)=>a.seat-b.seat)
-      for(const [i,{x,z,c,s}] of row.entries()){
-        all.push([x,z,c,s])
-        // An empty bay between two cars is no way through either.
-        const next=row[i+1],gap=next?Math.hypot(next.x-x,next.z-z):0
-        if(gap<20)for(let d=1.5;d<gap;d+=1.5)all.push([x+(next.x-x)*d/gap,z+(next.z-z)*d/gap,c,s])
+  let cars:ReadonlyMap<number,Float64Array>|null|undefined
+  if(tile===lastTile){
+    cars=lastCars
+  }else{
+    cars=parked.get(tile)
+    if(cars===undefined){
+      const rows=new Map<string,{seat:number;x:number;z:number;c:number;s:number}[]>()
+      for(const [kind,x,,z,yaw,,id] of tile.props??[])if(kind==='parked_car'&&(id.startsWith('bay:')||tile.kerbParking===true&&id.startsWith('offroute-car:'))){
+        const cut=id.lastIndexOf(':'),row=id.slice(0,cut),car={seat:+id.slice(cut+1),x,z,c:Math.cos(yaw),s:Math.sin(yaw)}
+        rows.get(row)?.push(car)??rows.set(row,[car])
       }
+      const all:number[]=[]
+      for(const row of rows.values()){
+        row.sort((a,b)=>a.seat-b.seat)
+        for(const [i,{x,z,c,s}] of row.entries()){
+          all.push(x,z,c,s)
+          // An empty bay between two cars is no way through either.
+          const next=row[i+1],gap=next?Math.hypot(next.x-x,next.z-z):0
+          if(gap<20)for(let d=1.5;d<gap;d+=1.5)all.push(x+(next.x-x)*d/gap,z+(next.z-z)*d/gap,c,s)
+        }
+      }
+      if(!all.length){
+        cars=null
+      }else{
+        const raw=new Map<number,number[]>(),at=(v:number)=>Math.floor(v/SQUARE)
+        for(let q=0;q<all.length;q+=4){
+          const cx=all[q],cz=all[q+1],cc=all[q+2],cs=all[q+3]
+          for(let i=at(cx-REACH);i<=at(cx+REACH);i++)for(let j=at(cz-REACH);j<=at(cz+REACH);j++){
+            const key=square(i,j),list=raw.get(key)
+            if(list)list.push(cx,cz,cc,cs)
+            else raw.set(key,[cx,cz,cc,cs])
+          }
+        }
+        const packed=new Map<number,Float64Array>()
+        for(const [key,list] of raw)packed.set(key,Float64Array.from(list))
+        cars=packed
+      }
+      parked.set(tile,cars)
     }
-    const squares=new Map<number,Cars[number][]>(),at=(v:number)=>Math.floor(v/SQUARE)
-    for(const car of all)for(let i=at(car[0]-REACH);i<=at(car[0]+REACH);i++)for(let j=at(car[1]-REACH);j<=at(car[1]+REACH);j++){
-      const key=square(i,j)
-      squares.get(key)?.push(car)??squares.set(key,[car])
-    }
-    parked.set(tile,cars=squares)
+    lastTile=tile;lastCars=cars;lastSq=NaN;lastNear=undefined
   }
-  const near=cars.get(square(Math.floor(x/SQUARE),Math.floor(z/SQUARE)))
-  if(near)for(const [u,v,c,s] of near)if(Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side)return true
+  if(!cars)return false
+  const sq=square(Math.floor(x/SQUARE),Math.floor(z/SQUARE))
+  if(sq!==lastSq){lastSq=sq;lastNear=cars.get(sq)}
+  const near=lastNear
+  if(near)for(let i=0;i<near.length;i+=4){
+    const dx=x-near[i],dz=z-near[i+1],c=near[i+2],s=near[i+3]
+    if(Math.abs(dx*c+dz*s)<along&&Math.abs(dz*c-dx*s)<side)return true
+  }
   return false
 }
 

@@ -31,7 +31,8 @@ export function createGlow(sky:Sky){
       const one=strongest[i],into=flares.tints[i]
       if(!one){into.set(0,0,0,0);place.set(0,1e5,0,1);return}
       // White in the first instant, like the burst itself.
-      const {r,y,now}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5
+      // A small one far away leaves no pillar of light in the water.
+      const {r,y,now,got}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5*Math.min(1,got*6)
       place.set(r.x+r.dx,y-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       into.set(a*k,b*k,c*k,0)
     })
@@ -39,7 +40,7 @@ export function createGlow(sky:Sky){
     for(const colour of [u.horizon.value,u.skyMid.value,u.skyTop.value])colour.multiplyScalar(1-.62*black)
     u.hazeTint.value.multiplyScalar(1-.45*black)
     const soft=open/(1+Math.max(r,g,b)*.35)
-    for(const [value,by] of [[fill.color,.15],[fill.groundColor,.09],[u.horizon.value,.012],[u.hazeTint.value,.025],[u.sunside.value,.02],[u.townLight.value,.12]] as const){
+    for(const [value,by] of [[fill.color,.2],[fill.groundColor,.09],[u.horizon.value,.012],[u.hazeTint.value,.025],[u.sunside.value,.02],[u.townLight.value,.12]] as const){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
@@ -48,7 +49,7 @@ export function createGlow(sky:Sky){
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
     const [cr,cg,cb]=SALTS[chosen.salt]
-    sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.24))
+    sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.14))
     sun.intensity=level*1.9*open
   }
   return {restore,light}

@@ -79,30 +79,33 @@ export class Bird{
 
 /** Bubbles that close in water, each with a pitch that rises as it shrinks. */
 class Bubbles{
-  private readonly b=new Float64Array(14*4)
+  private readonly b=new Float64Array(14*5)
   constructor(private readonly rate:number,private readonly noise:Noise){}
   add(low:number,high:number,level:number){
     const {b,noise}=this
-    for(let j=0;j<b.length;j+=4)if(b[j+1]<.004){
+    for(let j=0;j<b.length;j+=5)if(b[j+1]<.004){
       const hz=low*(high/low)**noise.share()
       b[j]=hz/this.rate
       b[j+1]=1
-      b[j+2]=noise.share()
+      b[j+2]=0
       b[j+3]=level
+      b[j+4]=0
       return
     }
   }
   run(out:Float32Array){
     const {b}=this
-    for(let j=0;j<b.length;j+=4){
-      let e=b[j+1],p=b[j+2],hz=b[j]
+    for(let j=0;j<b.length;j+=5){
+      let e=b[j+1],p=b[j+2],hz=b[j],risen=b[j+4]
       if(e<.004)continue
       // Small ones are higher and die sooner.
-      const fall=Math.exp(-(.02+hz*.9)*hz*3),level=b[j+3]
-      for(let i=0;i<out.length;i++){out[i]+=level*e*wave(p+=hz);e*=fall;hz*=1.00006}
+      const fall=Math.exp(-(.02+hz*.9)*hz*3),level=b[j+3],swell=hz*.6
+      // One that is there at once is a tick, and a sea of them crackles like a loose wire.
+      for(let i=0;i<out.length;i++){out[i]+=level*risen*e*wave(p+=hz);risen+=(1-risen)*swell;e*=fall;hz*=1.00006}
       b[j]=hz
       b[j+1]=e
       b[j+2]=p%1
+      b[j+4]=risen
     }
   }
 }
@@ -131,7 +134,8 @@ export class Water{
     this.wash.to(480+900*a,.55)
     const loud=db(76)
     for(let i=0;i<BLOCK;i++)out[i]=loud*(a*1.5*this.wash.run(noise.next())+2.6*up*this.slap.run(noise.next()))
-    if(noise.chance(dt*(4+40*up)))this.bubbles.add(380,1700,loud*noise.between(.15,.7)*(.3+a))
+    // They gurgle under a wave that breaks, softer than its wash. Between the waves the stone is quiet.
+    if(noise.chance(dt*90*up))this.bubbles.add(210,760,loud*noise.between(.1,.4)*a)
     this.bubbles.run(out)
     return out
   }

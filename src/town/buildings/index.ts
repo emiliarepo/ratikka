@@ -3,6 +3,8 @@ import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow}
 import {shopsOf} from './shopfronts/model.js'
 import type {Tile} from '../ground/spatial.js'
 import {sashFlag} from './stone/survey.js'
+import {AGES,ageOf} from './residential/sashes.js'
+import {modelled} from '../../render/models.js'
 import * as T from 'three'
 import {shareShaders} from '../../render/gpu/forget.js'
 import {clamp} from '../../core/route.js'
@@ -958,7 +960,7 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
       at:(u,y)=>spot(p,cx,cz,u,y)})
   }
-  return {walls,storey,levels,paint:known?.facade??swatch(b)}
+  return {walls,storey,levels,office:typ===11,paint:known?.facade??swatch(b)}
 }
 
 /** The light of each shop on the pavement in front. A shop has three bays, as the
@@ -1019,6 +1021,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   // Above the ground-line and cornice flags, reserve two bits for the
   // construction period. Zero keeps an undated elevation unclassified.
   const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
+  // Windows that have models close by are painted as those are. The part of the style after the point says how old they look.
+  const age=deep&&modelled()?ageOf(b.kind,b.year):undefined,look=typ+(age?AGES.indexOf(age)+1:0)/8
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined
@@ -1066,7 +1070,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+2]=plane?plane.top-y:0
         dst.field[it+3]=ribbed?1:0
       }
-      dst.type[it]=p?typ:finish
+      dst.type[it]=p?look:finish
       dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)+(p?.drain??0)*16384
       dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)+room
       slot++

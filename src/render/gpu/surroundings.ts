@@ -1,6 +1,6 @@
 import {HalfFloatType,LinearFilter,NoColorSpace,RGBAFormat,RepeatWrapping,type Data3DTexture} from 'three'
-import {Storage3DTexture as Grid,type Node} from 'three/webgpu'
-import {If,clamp,float,floor,max,min,mix,select,smoothstep,texture3D,vec3,vec4} from 'three/tsl'
+import {Storage3DTexture as Grid,type Node,type NodeBuilder} from 'three/webgpu'
+import {Fn,If,clamp,float,floor,max,min,mix,select,smoothstep,texture3D,vec3,vec4} from 'three/tsl'
 import {number,triple} from './nodes.js'
 
 type F=Node<'float'>
@@ -58,3 +58,11 @@ export class Surroundings {
     return out
   }
 }
+
+/** The light that comes to `p` from the way `n`, spread wide as rough stone mirrors it, and in W how far it is known. */
+export const lightFrom=Fn(([p,n]:[V3,V3],{renderer}:NodeBuilder)=>{
+  const around='surroundings' in renderer&&renderer.surroundings
+  if(!(around instanceof Surroundings))return vec4(0)
+  const seen=around.at(p,n).toVar()
+  return vec4(seen.rgb.div(max(seen.w,.05).mul(Math.PI)),seen.w.mul(around.share))
+})

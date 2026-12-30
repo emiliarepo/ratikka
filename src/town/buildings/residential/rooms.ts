@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {If,abs,dot,float,floor,fract,length,max,min,mix,normalize,select,sign,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {If,abs,bool,dot,float,floor,fract,length,max,min,mix,normalize,select,sign,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {daylightAt} from '../glass.js'
 
@@ -14,10 +14,10 @@ const TABLE=0,CORNER=1,KITCHEN=2,DESK=3,TELEVISION=4,HALL=5,DARK=6
 const pick=(n:F,...of:readonly V3[]):V3=>of.reduceRight((rest,own,i)=>select(n.lessThan(i+.5),own,rest) as unknown as V3)
 const from=(n:F,...of:readonly number[]):F=>of.slice(0,-1).reduceRight<F>((rest,own,i)=>select(n.lessThan(i+.5),own,rest),float(of[of.length-1]))
 /** The lamp of the room with these dice, its colour and how strong it is. */
-export function homeLight(own:V3){
+export function homeLight(own:V3,office:Node<'bool'>=bool(false)){
   const chance=fract(own.z.mul(37.7)).toVar()
-  const kind=select(own.z.greaterThan(.62),select(chance.lessThan(.38),TABLE,select(chance.lessThan(.62),CORNER,select(chance.lessThan(.88),KITCHEN,DESK))),
-    select(chance.lessThan(.34),DARK,select(chance.lessThan(.48),HALL,select(chance.lessThan(.58),TELEVISION,select(chance.lessThan(.8),CORNER,TABLE))))).toVar()
+  const kind=select(office,DESK,select(own.z.greaterThan(.62),select(chance.lessThan(.38),TABLE,select(chance.lessThan(.62),CORNER,select(chance.lessThan(.88),KITCHEN,DESK))),
+    select(chance.lessThan(.34),DARK,select(chance.lessThan(.48),HALL,select(chance.lessThan(.58),TELEVISION,select(chance.lessThan(.8),CORNER,TABLE)))))).toVar()
   const colour=pick(kind,vec3(1,.6,.29),vec3(1,.5,.2),vec3(1,.82,.6),vec3(.84,.92,1),vec3(.36,.57,1),vec3(1,.64,.35),vec3(1,.6,.3)).toVar()
   return {kind,colour,power:from(kind,1.05,.8,1.1,.9,.42,.4,.012).mul(own.y.mul(.5).add(.75)).toVar()}
 }
@@ -33,14 +33,15 @@ interface Look {
   /** How far the view moves along the wall and up for every metre into the room, towards the camera. */
   slope:V2
   own:V3
+  office?:Node<'bool'>
   time:F
   /** Metres to a pixel. */
   pixel:F
 }
 /** The room behind a window with a depth of its own: walls, floor, ceiling and furniture where they truly are, lit by a lamp that hangs
  * or stands somewhere in it. */
-export function homeRoom({at,size,slope,own,time,pixel}:Look){
-  const {kind,colour,power}=homeLight(own),is=(n:number)=>kind.greaterThan(n-.5).and(kind.lessThan(n+.5))
+export function homeRoom({at,size,slope,own,office,time,pixel}:Look){
+  const {kind,colour,power}=homeLight(own,office),is=(n:number)=>kind.greaterThan(n-.5).and(kind.lessThan(n+.5))
   const dice=(n:number)=>speck(own.xy.mul(211).add(n)).toVar()
   const a=dice(1),b=dice(2),c=dice(3),d=dice(4)
   const day=vec3(0).toVar(),lamps=vec3(0).toVar()

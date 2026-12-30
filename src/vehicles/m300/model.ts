@@ -5,6 +5,7 @@ import {m300CabLayout as cabLayout} from './cab-layout.js';
 import {bogies,coupler} from './gear.js';
 import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
+import type { Work } from '../../core/works.js';
 import { batch, gasket, type Batch } from '../artic/geometry.js';
 import { letIn, type Opening } from '../saloon/sunlight.js';
 
@@ -34,7 +35,7 @@ export function seatShell(strip:Batch['strip'],x:number,z:number,dir:number,w:nu
   }
 }
 
-function saloon(kit: Batch, doors: number[], start: number, end: number) {
+function* saloon(kit: Batch, doors: number[], start: number, end: number): Work {
   const { box, rod, strip } = kit;
   const mid = (start + end) / 2,
     len = end - start;
@@ -42,6 +43,7 @@ function saloon(kit: Batch, doors: number[], start: number, end: number) {
   box(0xe4e1d8, 0, 3.29, mid, 3.05, 0.05, len - 0.01, 'glow');
   box(0xaca298, 0, 3.258, mid, 1.16, 0.014, len, 'glow');
   for (const side of sides) {
+    yield;
     const screen = side === 1 ? end - 0.22 : start + 0.22;
     box(0xe4e1d8, 0, 3.144, screen, 1.38, 0.24, 0.072, 'glow');
     box(rubber, 0, 3.148, screen, 0.716, 0.141, 0.088, 'glow');
@@ -235,6 +237,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         }
       }
   yield* finishing();
+  yield;
   return doorMotion(moving, doors);
 }
 
@@ -286,6 +289,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
   if (near) for (let k = -6; k <= 6; k++) box(0xb73919, k * 0.191, 3.696, mid, 0.016, 0.016, len);
   bogies(kit,7.85,1,near);
   for (const side of sides) {
+    yield;
     grid(orange, 7, 2, (i, j) => {
       const a = (i * Math.PI) / 12;
       return [side * (1.334 + 0.254 * Math.cos(a)), 3.401 + 0.299 * Math.sin(a), j ? end : start];
@@ -383,13 +387,17 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
     }
   }
   yield;
-  if (near) saloon(kit, doors, cabEnd === -1 ? -8.14 : start, cabEnd === 1 ? 8.14 : end);
+  if (near) yield* saloon(kit, doors, cabEnd === -1 ? -8.14 : start, cabEnd === 1 ? 8.14 : end);
   yield;
   if (cabEnd) cab(kit, cabEnd, near);
+  if (near && cabEnd) yield;
   const partition=near&&cabEnd?cabPartition(body,materials,cabEnd):undefined;
   yield* kit.finishing();
   const open = yield* slidingDoors(body, materials, near, doors, lights);
-  if (near) letIn(body, 1.531, lights);
+  if (near) {
+    yield;
+    letIn(body, 1.531, lights);
+  }
   return { body, shell: body, partition, open };
 }
 

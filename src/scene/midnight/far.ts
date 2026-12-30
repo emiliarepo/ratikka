@@ -35,11 +35,13 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
     light.assign(vec3(0));across.assign(positionGeometry.xy)
     // Each has its own luck in every round.
     If(roll(1).lessThan(u.busy.mul(.82)),()=>{
-      const big=roll(2).greaterThan(.93),size=select(big,float(130),mix(18,34,roll(3))) as unknown as F,burn=mix(1.5,3.1,roll(4)).toVar()
-      const up=select(big,float(190),mix(34,72,roll(3))),drag=select(big,1.3,2.4) as unknown as F
+      const big=roll(2).greaterThan(.93),luck=roll(8).toVar(),size=select(big,mix(80,170,roll(3)),mix(11,46,roll(3).pow(2.2))) as unknown as F,burn=mix(1.5,3.1,roll(4)).toVar()
+      // A third goes off behind the roofs and trees, and a few twice as high as the others.
+      const up=select(big,mix(110,260,roll(9)),select(luck.lessThan(.34),mix(6,24,luck.mul(2.94)),select(luck.greaterThan(.9),mix(85,150,roll(9)),mix(26,78,roll(9)))))
+      const drag=select(big,1.3,2.4) as unknown as F
       const h=float(1).sub(n.add(.5).div(stars).mul(2)).toVar(),q=n.mul(2.399963).add(own).toVar(),flat=sqrt(max(0,float(1).sub(h.mul(h)))).toVar()
       const gone=float(1).sub(exp(age.mul(drag).negate())).toVar(),fall=age.sub(gone.div(drag)).mul(9.81).div(drag)
-      const at=vec3(s.x.add(roll(5).sub(.5).mul(320)),s.y.add(up).sub(fall),s.z.add(roll(6).sub(.5).mul(320))).add(vec3(cos(q).mul(flat),h,sin(q).mul(flat)).mul(size.mul(.5).mul(gone))).toVar()
+      const at=vec3(s.x.add(roll(5).sub(.5).mul(150)),s.y.add(up).sub(fall),s.z.add(roll(6).sub(.5).mul(150))).add(vec3(cos(q).mul(flat),h,sin(q).mul(flat)).mul(size.mul(.5).mul(gone))).toVar()
       const share=age.div(burn),bright=smoothstep(1,.55,share).mul(smoothstep(0,.05,age)).mul(exp(age.mul(-6)).mul(2).add(1)).toVar()
       If(bright.greaterThan(.004),()=>{
         const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar(),ahead=eye.z.negate()
@@ -77,9 +79,9 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
         const u=(a+.5)*step,v=(b+.5)*step,away=Math.hypot(u-x,v-z)
         if(away<reach||away>TO)continue
         const homes=ground.homes(u,v)??.25
-        if(homes<.05||ground.water(u,v))continue
+        if(homes<.14||ground.water(u,v))continue
         // They stand no closer in the picture far away than near.
-        const weight=homes*reach/away
+        const weight=homes**1.6*reach/away
         found.push(u,v,weight,drift(a*.731+.5,b*.917+.5))
         sum+=weight
       }

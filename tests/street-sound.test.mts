@@ -3,9 +3,10 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
-import {Band,Noise,db} from '../web/audio/engine/dsp.js'
+import {BLOCK,Band,Noise,db} from '../web/audio/engine/dsp.js'
 import {Hall,cabin,street} from '../web/audio/engine/room.js'
-import {machines} from '../web/audio/engine/tram.js'
+import {Tram,machines} from '../web/audio/engine/tram.js'
+import {Water} from '../web/audio/engine/nature.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -381,4 +382,40 @@ test('a cabin has no pitch of its own',()=>{
   for(let b=32;b<64;b++){hall.run(x);out.set(hall.left,b*128);x[0]=0}
   const loudest=Math.max(...tones(out))
   assert.ok(loudest<8,`${loudest}`)
+})
+
+/** Four milliseconds that stand far out of the fifth of a second around them, between 400 and 1800 Hz. Ears take a few in a second for a loose wire. */
+function crackles(seconds:number,next:()=>Float32Array){
+  const band=new Band(RATE,850,.7),part=RATE*.004,parts:number[]=[]
+  let sum=0,count=0
+  for(let i=0;i<RATE*seconds;)for(const v of next()){
+    sum+=band.run(v)**2
+    if(++i%part===0){parts.push(sum);sum=0}
+  }
+  for(let i=0;i+50<=parts.length;i+=50){
+    const around=parts.slice(i,i+50),middle=around.toSorted((a,b)=>a-b)[25]
+    count+=around.filter((v,k)=>v>middle*8&&(around[k-1]??0)<=middle*8).length
+  }
+  return count
+}
+
+test('waves wash against a quay without ticking',()=>{
+  // Each bubble once began at full strength, some five times a second.
+  const water=new Water(RATE,new Noise(5)),n=crackles(20,()=>water.shore(.24))
+  assert.ok(n<20,`${n} ticks in 20 seconds`)
+})
+
+test('a tram across the street or the bay rolls without ticking',()=>{
+  // Chips on the rail crack beside it. From afar nothing covered them, and a quiet evening crackled.
+  for(const type of machines.keys())for(const speed of [6,13.5]){
+    const tram=new Tram(RATE,new Noise(7)),all=new Float32Array(BLOCK)
+    Object.assign(tram.motion,{type,speed,power:.3,far:true})
+    const n=crackles(8,()=>{
+      tram.render()
+      all.fill(0)
+      for(const part of tram.parts)for(let i=0;i<BLOCK;i++)all[i]+=part[i]
+      return all
+    })
+    assert.ok(n<8,`${n} ticks in 8 seconds of tram ${type} at ${speed} m/s`)
+  }
 })
