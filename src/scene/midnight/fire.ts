@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,cameraFar,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
-import {SALTS,busy,type Kind,type Plan,type Rocket} from './plan.js'
+import {SALTS,fullness,type Kind,type Plan,type Rocket} from './plan.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -12,7 +12,7 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4300,stars:20,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:4800,stars:20,pieces:1,from:0}]}
 const HIGH:Budget={reach:900,sea:3600,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2900,stars:8,pieces:1,from:0}]}
 const FEW:Budget={reach:480,sea:1500,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:1000,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
@@ -154,8 +154,10 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         before.assign(fell(s.mul(.05).add(.004)))
         bright.assign(select(old.greaterThan(0).and(old.lessThan(life)),float(1).sub(old.div(life)).mul(select(shell,.5,.7)),0))
         thick.assign(.12)
-        colour.assign(mix(vec3(1,.62,.26),vec3(1,.3,.07),old.div(life)))
-        If(is('comet'),()=>{colour.assign(mix(one.rgb,colour,old.div(life)));bright.mulAssign(1.7)})
+        // The head of a rocket flies on for longer than a spark lives.
+        const cooled=clamp(old.div(life),0,1).toVar()
+        colour.assign(mix(vec3(1,.62,.26),vec3(1,.3,.07),cooled))
+        If(is('comet'),()=>{colour.assign(mix(one.rgb,colour,cooled));bright.mulAssign(1.7)})
         If(star.equal(int(0)),()=>{
           here.assign(path(flown.sub(s.mul(.03))))
           before.assign(path(flown.sub(s.mul(.03)).sub(.004)))
@@ -241,7 +243,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
     update(plan:Plan,t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number}){
       const before=u.t.value
       u.t.value=t
-      u.busy.value=busy(t)
+      u.busy.value=fullness(t)
       u.wind.value.set(wind.x,wind.z)
       if(plan!==by||t<before||t-before>20){
         by=plan

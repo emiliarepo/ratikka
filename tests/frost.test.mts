@@ -127,7 +127,7 @@ test('A sheet of ice flowers has thin needles, a film around them, and no seam',
   assert.ok(seam<inside*2+SIDE,`${seam} ${inside}`)
 })
 
-test('Arcs never flash the street more than three times in a second, however many trams there are',()=>{
+test('Arcs never flash the street more than once in a second, however many trams there are',()=>{
   const puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs']
   let state=11
   const arcs=createArcs({puffs,crackle(){}},()=>(state=state*16807%2147483647)/2147483647)
@@ -148,5 +148,6 @@ test('Arcs never flash the street more than three times in a second, however man
   // A flash is a rise after a fall.
   const flashes=watts.flatMap((now,n)=>n>1&&now>watts[n-1]!&&watts[n-1]!<=watts[n-2]!?[n]:[])
   assert.ok(flashes.length>20)
-  for(const [k,n] of flashes.entries())assert.ok((flashes[k+3]??Infinity)-n>=60,`four flashes after ${n/60} s`)
+  // One is as much as an arc may add to what passes a window on a bridge anyway.
+  for(const [k,n] of flashes.entries())assert.ok((flashes[k+1]??Infinity)-n>=60,`two flashes after ${n/60} s`)
 })

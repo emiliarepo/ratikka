@@ -35,6 +35,7 @@ import {cityRevision,cityProducer} from '../core/city-url.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../stations/metro/admission/contract.js'
 import {canSharpen,createCadence,drawingRatio} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
+import {awake} from '../render/lit-windows.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
 import {markets} from './market.js'
 import {pavement} from './pavement.js'
@@ -115,7 +116,7 @@ import {showers} from '../render/showers.js'
 import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import type {TrafficData} from '../life/traffic/index.js'
-import {clearSky,createMidnight,homesOf} from './midnight/index.js'
+import {clearSky,createMidnight,homesOf,homesUp} from './midnight/index.js'
 import {budgetOf} from './midnight/fire.js'
 import {createShow,type MidnightShow} from './midnight/show.js'
 import type {Midnight} from '../core/midnight.js'
@@ -1356,6 +1357,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const other=preview?mod(ctx.hour*3600-game.clock+43200,86400)-43200:0
       midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,elapsed,below<.5&&roof<.5,lapse?.rockets)
       ctx.midnight=midnight.now
+      if(midnight.up)sky.u.awake.value.x=homesUp(awake(ctx.hour)[0],midnight.up)
       // Nothing of it exists before the first night that has it.
       if(midnight.t!==undefined)show??=createShow(scene,display,sky,initialLevel,town,far.land)
       show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced,lapse?.rockets?.share)

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
+import {BREATH,EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
 import {pillars} from '../web/scene/midnight/show.js'
-import {clearSky,clearing} from '../web/scene/midnight/index.js'
+import {clearSky,clearing,createMidnight,homesUp,vigil} from '../web/scene/midnight/index.js'
 import {LOOKS} from '../web/render/passing.js'
 import {heapsOf} from '../web/render/clouds.js'
+import {awake} from '../web/render/lit-windows.js'
 
 /** A town north of an open sea. */
 const town:Ground={water:(_,z)=>z>0,homes:(_,z)=>z>0?0:.9}
@@ -55,7 +56,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
   const all=new Plan(town).launched(0,300,0,300,2500),shells=all.filter(r=>r.calibre>=75),shop=all.filter(r=>r.calibre<75)
   assert.ok(shells.length>20&&shop.length>1000)
   for(const r of shells){
-    assert.ok(r.up>74&&r.up<320&&r.z>0,'a shell '+r.up+' m up')
+    assert.ok(r.up>74&&r.up<345&&r.z>0,'a shell '+r.up+' m up')
     assert.ok(r.burst-r.at>2.5&&r.burst-r.at<8)
   }
   for(const r of shop){
@@ -154,6 +155,10 @@ test('where many people live around the water, the town sends up great shells cl
   const seen=Array.from({length:40},(_,n)=>open(12+n)).sort((a,b)=>a-b)
   assert.ok(seen[20]>=6,seen[20]+' at once')
   assert.ok(all.some(r=>r.kind==='willow'&&r.up>210&&r.burst<16),'no willow high over the water in the first seconds')
+  // The first picture ends higher and wider than it began.
+  const before=all.filter(r=>r.burst<11),crown=all.filter(r=>r.calibre>=300&&r.burst>11&&r.burst<15)
+  assert.ok(crown.length>=3&&crown.every(r=>r.size>=300),crown.length+' in the crown')
+  assert.ok(Math.max(...crown.map(r=>r.up))>Math.max(...before.map(r=>r.up)))
 })
 
 test('one shell at a time lights the street, no longer than it burns, and the next one has another colour more often than not',()=>{
@@ -176,4 +181,39 @@ test('the light pillars of a frosty night stand in full until midnight, step bac
   assert.equal(pillars(-.1),1)
   for(const t of [0,30,600])assert.ok(Math.abs(pillars(t)-1/3)<1e-9)
   assert.equal(pillars(OVER),1)
+})
+
+test('about twice as many homes as usual have light around midnight, and no lamp jumps on',()=>{
+  const lit=(t:number)=>homesUp(awake(24+t/3600)[0],vigil(t))
+  assert.ok(lit(0)>1.8*awake(24)[0]&&lit(0)<2.5*awake(24)[0],lit(0)+' at midnight')
+  for(let t=-3*3600;t<4*3600;t+=60){
+    assert.ok(Math.abs(lit(t+60)-lit(t))<.02,'a jump at '+t)
+    assert.ok(lit(t)>=awake(24+t/3600)[0])
+  }
+  for(const t of [-3000,3*3600])assert.equal(vigil(t),0)
+})
+
+test('people come out where they live, and all of a corner look at the same burst for a while',()=>{
+  const lots={on:()=>true},night=createMidnight({...town,height:()=>4},null,()=>{},2500)
+  Object.assign(night.lots,lots)
+  const at=(t:number)=>{for(const now of [t-.1,t])night.update({clock:86400+now,season:'winter'},{x:0,z:-300},1/60,true);return night.now?.party}
+  assert.equal(at(-900)?.crowd(0,-300),0)
+  const party=at(10)!
+  assert.ok(party.crowd(0,-300)>.8)
+  assert.equal(party.crowd(0,300),0,'nobody stands on the water')
+  const first=party.brightest(10,-300)
+  assert.ok(first&&first.y>20)
+  at(10.5)
+  assert.equal(party.brightest(20,-290),first)
+  assert.equal(at(1900)?.crowd(0,-300),0)
+})
+
+test('the first minute ends with crowns over the water, and then the sky goes quiet for a moment',()=>{
+  const bay:Ground={water:(x,z)=>Math.hypot(x,z)<500,homes:(x,z)=>Math.hypot(x,z)<500?0:1}
+  const all=new Plan(bay).launched(20,90,0,900,2500),[from,quiet,until,over]=BREATH,rate=(a:number,b:number)=>all.filter(r=>r.burst>a&&r.burst<=b).length/(b-a)
+  const crown=all.filter(r=>r.calibre>300&&r.burst>from-3)
+  assert.ok(crown.length>=3&&crown.every(r=>r.burst<quiet+.5),crown.map(r=>r.burst).join())
+  assert.ok(crown.some(r=>r.kind==='willow'))
+  assert.ok(rate(quiet,until)<.1*rate(50,from),rate(quiet,until)+' a second after '+rate(50,from))
+  assert.ok(rate(over,over+8)>.3*rate(50,from),'it goes on')
 })

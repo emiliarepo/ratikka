@@ -8,7 +8,7 @@ import {createFar} from './far.js'
 import {createGlow} from './glow.js'
 import {createSmoke} from './smoke.js'
 import {Firelight} from './swell.js'
-import {busy,type Ground} from './plan.js'
+import {fullness,type Ground} from './plan.js'
 import {approach,mix,smooth} from '../../core/route.js'
 
 /** How much of its light the picture keeps while the sky is full. */
@@ -40,7 +40,7 @@ export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:
       before=t??NaN
       if(t===undefined)return
       // The eye gets used to fire in the sky, as slowly as the town begins and ends.
-      const full=smooth(busy(t)*1.6)*open*share
+      const full=smooth(fullness(t)*1.6)*open*share
       display.toneMappingExposure*=mix(1,DIM,full)
       // Worked out anew by the sky in every frame. A wind takes most of it away.
       const thicker=1+.6*powder(t)*(1-.7*Math.min(1,wind))*share

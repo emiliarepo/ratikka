@@ -16,14 +16,21 @@ export const nightOf=(clock:number)=>Math.floor((clock+DAY/2)/DAY)
 const POINTS=[[EARLY,0],[-1500,.012],[-600,.022],[-90,.05],[-12,.1],[-2,.32],[3,1],[70,1],[180,.8],[420,.5],[900,.2],[1500,.07],[2100,.02],[OVER,.008],[3000,0]] as const
 /** After the first wall of them it comes in waves, with room to breathe between. */
 const WALL=55,WAVE=38
-/** How busy the night is, from 0 to 1. Clocks in kitchens do not agree, so it takes a few seconds to go off. */
-export function busy(t:number){
+/** The seconds in which the sky goes quiet after the crowns at the end of the wall: from when it falls, until when it is quiet, and when it is as before. */
+export const BREATH=[59.4,62,64.4,67.5] as const
+/** What it leaves of the rockets that burst at a time, from 0 to 1. */
+export const breath=(t:number)=>1-.96*smooth((t-BREATH[0])/(BREATH[1]-BREATH[0]))*(1-smooth((t-BREATH[2])/(BREATH[3]-BREATH[2])))
+/** How full the hour is, from 0 to 1. Clocks in kitchens do not agree, so it takes a few seconds to go off. */
+export function fullness(t:number){
   for(let i=1;i<POINTS.length;i++){
     const [a,from]=POINTS[i-1],[b,to]=POINTS[i]
     if(t<b)return t<a?0:mix(from,to,smooth((t-a)/(b-a)))*(t<WALL?1:1-.25*(1-Math.cos((t-WALL)/WAVE*Math.PI*2)))
   }
   return 0
 }
+
+/** How busy the sky is, from 0 to 1. */
+export const busy=(t:number)=>fullness(t)*breath(t)
 
 /** What burns. The colour is that of the light it gives. */
 export const SALTS={
@@ -73,6 +80,8 @@ const LOW=2400
 const RISE=5
 /** From this many people around the water on, the town itself pays for the show. It has the great shells, and in the first minute three times as many. */
 const TOWN=.4
+/** Seconds after the first shell of an act at which its crown leaves, and between the three of it. */
+const CROWN=9.6,NEXT=.8
 /** Places in the streets of a block from which rockets go up. */
 const STREETS=8
 /** How many of each a busy block sends up in that time. */
@@ -175,13 +184,15 @@ export class Plan {
   launched(from:number,to:number,x:number,z:number,reach:number,sea=reach){
     const out:Rocket[]=[]
     if(to<=EARLY||from>GONE||to<=from)return out
-    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:r.calibre<140?Math.min(sea,Math.max(reach,LOW)):sea)**2)out.push(r)}
+    // Only the crowns themselves burst into the quiet that follows them.
+    const quiet=(r:Rocket)=>r.burst>BREATH[0]&&r.burst<BREATH[3]&&r.calibre<=300&&first(hash(r.id,8))>breath(r.burst)
+    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:r.calibre<140?Math.min(sea,Math.max(reach,LOW)):sea)**2)if(!quiet(r))out.push(r)}
     if(from<OVER+600){
       const wide=(reach+BLOCK)**2
       // A battery that burned before may still go on.
       const beats:(readonly [b:number,mean:number])[]=[],rows:(readonly [b:number,chance:number])[]=[]
-      for(let b=Math.floor(from/BEAT);b*BEAT<to;b++)if(busy((b+.5)*BEAT))beats.push([b,SINGLE*busy((b+.5)*BEAT)])
-      for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++)if(busy((b+.5)*BATTERY))rows.push([b,BATTERIES*busy((b+.5)*BATTERY)])
+      for(let b=Math.floor(from/BEAT);b*BEAT<to;b++)if(fullness((b+.5)*BEAT))beats.push([b,SINGLE*fullness((b+.5)*BEAT)])
+      for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++)if(fullness((b+.5)*BATTERY))rows.push([b,BATTERIES*fullness((b+.5)*BATTERY)])
       if(beats.length+rows.length)
         for(let i=Math.floor((x-reach)/BLOCK);i<=(x+reach)/BLOCK;i++)for(let k=Math.floor((z-reach)/BLOCK);k<=(z+reach)/BLOCK;k++){
           if(((i+.5)*BLOCK-x)**2+((k+.5)*BLOCK-z)**2>wide)continue
@@ -250,7 +261,7 @@ export class Plan {
     let place:Place|undefined
     for(let b=Math.floor(from/BATTERY)-1;b*BATTERY<to;b++){
       const id=hash(this.night,i,k,b,7)
-      if(first(id)>=.95*busy((b+.5)*BATTERY)**1.5)continue
+      if(first(id)>=.95*fullness((b+.5)*BATTERY)**1.5)continue
       place??=this.corner(i,k)
       if(!place)return
       const next=random(id)
@@ -274,7 +285,7 @@ export class Plan {
     // The last shell of an act leaves before the next act is over.
     for(let b=Math.max(0,Math.floor((from+RISE)/ACT)-1);b*ACT-RISE<to;b++){
       const id=hash(this.night,i,k,b,4),next=random(id)
-      if(next()>=.95*busy((b+.5)*ACT))continue
+      if(next()>=.95*fullness((b+.5)*ACT))continue
       const largest=Math.min(limit,pick([200,250,300,300],next())),salt=pick(LIT,next()),other=pick(LIT,next()),way=next()*Math.PI,low=next()
       const send=(n:number,after:number,make:(start:Start,roll:()=>number)=>Rocket)=>{
         const begun=b*ACT-RISE+after,own=hash(id,n)
@@ -288,6 +299,9 @@ export class Plan {
         const willow=town&&!b&&n===7+id%5
         send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),willow?limit:largest*mix(town?.5:.78,1,roll()),willow?'willow':pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
       }
+      // The first act and the last one of the wall close with a crown: three of the greatest, one after another, higher and wider than all before.
+      if(town&&(!b||b===Math.floor(WALL/ACT)))for(let n=0;n<3;n++)
+        send(140+n,CROWN+n*NEXT+first(id)*.5,(start,roll)=>shell(beside(start,(n-1)*(120+roll()*30)),mix(302,322,roll()),n>1?'willow':n?'chrysanthemum':'peony',n?other:salt,'titanium',roll))
       // Smaller ones to all sides under them. The more people look, the more there are.
       for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.

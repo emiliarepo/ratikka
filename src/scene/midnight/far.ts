@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import type {Level} from '../../render/levels.js'
 import {drift} from '../../core/random.js'
-import {SALTS,type Ground} from './plan.js'
+import {BREATH,SALTS,type Ground} from './plan.js'
 import {budgetOf,edge,type Clock} from './fire.js'
 
 type F=Node<'float'>
@@ -33,8 +33,10 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
     const clock=u.t.div(ROUND).add(s.w.mul(977)).toVar(),turn=floor(clock).toVar(),age=clock.sub(turn).mul(ROUND).toVar()
     const own=s.w.mul(8191).add(turn.mul(13.7)).toVar(),roll=(k:number)=>hash(own.add(k*311.7)) as unknown as F
     light.assign(vec3(0));across.assign(positionGeometry.xy)
-    // Each has its own luck in every round.
-    If(roll(1).lessThan(u.busy.mul(.82)),()=>{
+    // Each has its own luck in every round. What is open burns down before the sky goes quiet, as with the near ones.
+    const since=u.t.sub(age).toVar(),[from,quiet,until,over]=BREATH
+    const held=float(1).sub(smoothstep(from,quiet,since).mul(float(1).sub(smoothstep(until,over,since))).mul(.96))
+    If(roll(1).lessThan(u.busy.mul(held).mul(.82)),()=>{
       const big=roll(2).greaterThan(.93),luck=roll(8).toVar(),size=select(big,mix(80,170,roll(3)),mix(11,46,roll(3).pow(2.2))) as unknown as F,burn=mix(1.5,3.1,roll(4)).toVar()
       // A third goes off behind the roofs and trees, and a few twice as high as the others.
       const up=select(big,mix(110,260,roll(9)),select(luck.lessThan(.34),mix(6,24,luck.mul(2.94)),select(luck.greaterThan(.9),mix(85,150,roll(9)),mix(26,78,roll(9)))))
