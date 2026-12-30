@@ -9,8 +9,8 @@ import {truly} from '../../render/rainlight/lacquer.js'
 import {skyIn,skyAt,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {place,sight} from './glass.js'
 
-// What the street sees of a cab: dark glass that mirrors it, and behind that the driver at the desk. The figure is worked
-// out where a ray from the eye meets it, so no vehicle carries a body, and nobody meets it from inside the cab.
+// An opaque windscreen shows the driver at the desk where a ray from the street meets the glass.
+// On Ultra a tram with a furnished saloon has clear glass and a seated driver instead.
 type F=Node<'float'>
 type V3=Node<'vec3'>
 type At=readonly [x:number,y:number,z:number]
@@ -108,9 +108,8 @@ const clothes=(at:V3)=>{
 
 const STEPS=18,FAR=110
 const sunward=varying(seated(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz))
-/** The cab along the way from the eye. `day` is what falls on the pane from outside, and `lamp` the light of the saloon.
- * `alone` takes how much of the driver shows there, where the walls and the seat of the cab are real. */
-const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
+/** Light from the street falls on the pane and light from the saloon comes through the door. */
+const cabBehind=(day:V3,lamp:V3)=>Fn(()=>{
   const d=normalize(seated(sight)).toVar(),[desk,top]=[room.x,room.y]
   d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
   const from=here.toVar()
@@ -136,8 +135,7 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
   const t=max(max(first.x,first.y),max(first.z,0)).toVar(),end=min(last.x,min(last.y,last.z)).toVar()
   const hidden=front.greaterThan(.99).or(flat.greaterThan(.5).and(low.lessThan(t)))
   const visible=end.greaterThan(t).and(hidden.not()).and(distance(cameraPosition,positionWorld).lessThan(FAR))
-  // On transparent tram glass a seated person takes over from the painted driver.
-  If(alone?visible.and(room.w.lessThan(.5)):visible,()=>{
+  If(visible,()=>{
     const gap=float(1).toVar()
     Loop(STEPS,()=>{
       gap.assign(figure(from.add(d.mul(t))).x)
@@ -156,26 +154,13 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
         .mul(dot(n,sunward).max(0)).mul(windowSun).mul(openSky)
       const screens=vec3(0,-.42,-.78).sub(p).toVar(),glow=dot(n,normalize(screens)).max(0).div(dot(screens,screens).add(.2)).mul(lamp.g)
       const lit=day.mul(sky).add(vec3(1.5,1.24,.9).mul(sun)).add(vec3(.17,.24,.32).mul(glow)).add(lamp.mul(.03))
-      // The bright saloon lights the edges of the hair and the shoulders from behind, and the pale wall of the cab throws its
-      // light back on one side of the face. The screens light the face, the collar and the hands from below.
-      const wall=dot(n,vec3(.78,.12,-.61)).mul(.5).add(.5).max(0)
-      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(3).add(wall.mul(wall).mul(1.25)).add(.3))).add(vec3(.62,.8,1).mul(glow).mul(1.5)):lit))
-      alone?.assign(step(near.y,near.z))
+      out.assign(ink.mul(lit))
     })
   })
-  if(alone){
-    alone.mulAssign(flat.oneMinus().mul(front.oneMinus()))
-    return out
-  }
   out.assign(mix(out,wood.mul(smoothstep(-1.5,-.7,table)),flat))
   return mix(out,wood.mul(.55),front)
 })()
 
-/** The driver alone, as a colour and how much of it covers what is behind. */
-export const driverIn=(day:V3,lamp:V3)=>{
-  const shown=float(0).toVar(),colour=cabBehind(day,lamp,shown).toVar()
-  return vec4(colour,shown)
-}
 /** The glass of a cab from outside, over what is behind it. It is the same by day and by night, near and far. */
 export const cabGlass=(day:V3,lamp:V3)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
