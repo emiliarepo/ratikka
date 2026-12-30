@@ -8,6 +8,7 @@ import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach} from '../web/town/flora/shader.js'
 import {paintBare} from '../web/town/flora/silhouette.js'
+import {grainOf} from '../web/town/flora/timber.js'
 import {outline,profiles,species} from '../web/town/flora/trees.js'
 
 // Ultra, where the trees of winter have every twig.
@@ -42,12 +43,12 @@ test('every stem grows out of its parent and is no thicker',()=>{
 test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
   const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   for(const id of kinds){
-    const {position,grain}=bareTree(id)[0].attributes,name=species[id]
+    const [tree]=bareTree(id),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
       assert.ok(y>=0&&y<=1,`${name} ends at ${y}`)
       // The trunk leans a little, and no list of crowns holds it.
-      if(y<habits[id].base+.05||grain.getX(i)>.004)continue
+      if(y<habits[id].base+.05||radius(i)>.004)continue
       assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)
     }
   }
