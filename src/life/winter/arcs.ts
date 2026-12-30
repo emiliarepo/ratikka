@@ -15,10 +15,12 @@ interface Parts {puffs:Puffs;crackle(metres:number,seconds:number):void}
 const MOST=8,SIGHT=900
 /** Arcs in a second under a wire that is white with frost, for the own tram and for each other one. */
 const OWN=.34,OTHERS=.2
-/** So many times in a second an arc goes out and strikes again. */
+/** So many times in a second the spark itself flickers. What it lights only swells once, as a whole street that flickers can set off a seizure. */
 const FLICKER=75
+/** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
+const APART=.5,BRIGHT=300
 /** The light of one, next to the 20 or 30 of a street lamp, and how far it reaches. */
-const WATT=780,REACH=75
+const WATT=560,REACH=75
 const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
 
 /** Frost on the wire lifts the shoe of a pantograph off the copper, and the current jumps the gap: a blue-white arc that lights the whole street
@@ -47,7 +49,7 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
   mesh.renderOrder=21
   mesh.visible=false
   const lamps:Lamp[]=[],at=new T.Vector3()
-  let burning:Arc[]=[]
+  let burning:Arc[]=[],last=-1
   function shoeOf({group}:Tram){
     let shoe=shoes.get(group)
     if(shoe===undefined){
@@ -75,17 +77,20 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
         // Hoarfrost comes off in flakes, and hangs in the light of whoever drives behind.
         if(far<150)for(let n=Math.floor(step*fast*share*1.5+random());n>0;n--)
           puffs.add('spray',now-step*random(),x+(random()-.5)*.8,y-.05,z+(random()-.5)*.8,(random()-.5)*.5,-.35,(random()-.5)*.5,1.5+random(),.05,.34,.3)
-        if(burning.length<MOST&&random()<step*share*T.MathUtils.smoothstep(fast,1.5,8)*(own?OWN:OTHERS)){
-          const seconds=.07+random()**2*.5
+        const waits=far<BRIGHT&&now>=last&&now<last+APART
+        if(!waits&&burning.length<MOST&&random()<step*share*T.MathUtils.smoothstep(fast,1.5,8)*(own?OWN:OTHERS)){
+          const seconds=.12+random()**2*.5
+          if(far<BRIGHT)last=now
           burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:.45+random()*.75,x,y,z})
           crackle(far,seconds)
         }
       }
       let n=0
-      for(const {from,seed,strong,x,y,z} of burning){
-        const beat=Math.sin(Math.floor((now-from)*FLICKER)*12.9898+seed)*43758.5453,pulse=beat-Math.floor(beat),light=pulse<.2?0:strong*(.35+.65*pulse)
-        rows.setXYZW(n++,x,y,z,light)
-        if(light)lamps.push([x,y-.3,z,REACH,light*WATT,.5,.72,1.5])
+      for(const {from,until,seed,strong,x,y,z} of burning){
+        const beat=Math.sin(Math.floor((now-from)*FLICKER)*12.9898+seed)*43758.5453,pulse=beat-Math.floor(beat),long=until-from
+        const light=strong*T.MathUtils.smoothstep(now-from,-.01,.035)*(1-T.MathUtils.smoothstep(now-from,long*.3,long))
+        rows.setXYZW(n++,x,y,z,light*(.4+.8*pulse))
+        if(light>.002)lamps.push([x,y-.3,z,REACH,light*WATT,.5,.72,1.5])
         if(random()<step*50)puffs.add('spark',now,x,y-.05,z,(random()-.5)*2.6,random()*1.2,(random()-.5)*2.6,.35+random()*.4,.035,.015,1)
       }
       g.instanceCount=n

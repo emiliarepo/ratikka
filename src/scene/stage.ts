@@ -1533,7 +1533,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)
       farTrains.lamps(tramLamps,beam)
-      if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps,...arcs.lamps)
+      if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps,...settings.reduced?[]:arcs.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)

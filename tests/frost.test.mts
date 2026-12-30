@@ -108,3 +108,26 @@ test('A sheet of ice flowers has thin needles, a film around them, and no seam',
   }
   assert.ok(seam<inside*2+SIDE,`${seam} ${inside}`)
 })
+
+test('Arcs never flash the street more than three times in a second, however many trams there are',()=>{
+  const puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs']
+  let state=11
+  const arcs=createArcs({puffs,crackle(){}},()=>(state=state*16807%2147483647)/2147483647)
+  const trams:Runner[]=Array.from({length:12},(_,uid)=>{
+    const group=new Group()
+    group.position.set(uid*20,0,10)
+    group.updateMatrixWorld(true)
+    return {uid,train:{group},speed:12,own:true}
+  })
+  freeze({season:'winter',weather:'clear',hour:3})
+  const watts:number[]=[]
+  for(let n=0;n<60*60;n++){
+    arcs.update(n/60,1/60,new Vector3(),trams)
+    watts.push(arcs.lamps.reduce((sum,lamp)=>sum+lamp[4],0))
+  }
+  arcs.dispose()
+  // A flash is a rise after a fall.
+  const flashes=watts.flatMap((now,n)=>n>1&&now>watts[n-1]!&&watts[n-1]!<=watts[n-2]!?[n]:[])
+  assert.ok(flashes.length>20)
+  for(const [k,n] of flashes.entries())assert.ok((flashes[k+3]??Infinity)-n>=60,`four flashes after ${n/60} s`)
+})
