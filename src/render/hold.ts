@@ -71,7 +71,7 @@ const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.se
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined;still?():boolean|undefined;idle?():boolean}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined;still?():boolean|undefined;spare?(o:T.Object3D):boolean}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -111,8 +111,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(!boundingSphere)return o.getWorldPosition(at).distanceTo(eye)
     return at.copy(boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(eye)-boundingSphere.radius
   }
-  /** Does the player reach this within three seconds? */
-  const close=(o:Drawn)=>distance(o)<30+3*(display.sending?.speed??0)
+  /** Does the player reach this within three seconds? What is `spare`, such as a street scene that comes up by chance, is never worth a stop. */
+  const close=(o:Drawn)=>!phone?.spare?.(o)&&distance(o)<30+3*(display.sending?.speed??0)
   const soon=(item:Wanted)=>!!display.sending&&(!!item.soon||close(item.o))
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
@@ -351,8 +351,6 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
     finally{if(own)display.patient=false}
-    // Nobody rides yet, so what the ride will need can be built. Behind a loading cover it would only be in the way.
-    if(own&&!on&&phone?.idle?.())calm?.step(eye.setFromMatrixPosition(view.matrixWorld))
     if(!own||!on)return
     if(after>0)after--
     else step(view)
@@ -422,6 +420,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   return {
     gather,
     calm,
+    /** Call in every frame in which a page covers the city, so that nobody sees a wait. */
+    unseen(){calm?.step(eye.setFromMatrixPosition(camera.matrixWorld),true)},
     /** Prepare a stand-in outside the scene, using the target of the street pass. */
     preview:(shape:T.Mesh)=>display.ahead(scene,camera,[shape],target),
     /** Whether something in view is still left out. A paused game must keep drawing. */

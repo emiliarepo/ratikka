@@ -1151,6 +1151,7 @@ export class Player{
         train:!g.walking&&this.stage.routes[g.key]?.vehicle==='sm5'})
     }
     if(!this.loading){
+      if(this.resting&&!document.hidden)this.stage.hold.unseen()
       if(!this.playing&&g.mode==='menu')this.idle(dt)
       if(this.playing){
         this.riding+=dt

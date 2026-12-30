@@ -32,7 +32,7 @@ test('while the tram stands, shaders are built one at a time, the nearest first 
   step()
   assert.equal(orders.length,1,'the next one waits for it')
   orders[0].order.done=true
-  step()
+  step(50)
   step()
   assert.equal(orders.length,1,'the picture goes on for a moment')
   step(200)
@@ -106,4 +106,12 @@ test('pictures that are not on the card are not painted for it',()=>{
   assert.equal(own.emissiveMap,own.map)
   assert.equal(own.roughnessMap,there)
   assert.equal(blank({holds:()=>true},material),material)
+})
+
+test('a shader that had been built before costs no rest',()=>{
+  const {orders,step}=setup([named('one',5),named('two',9)])
+  step()
+  orders[0].order.done=true
+  step()
+  assert.equal(orders.length,2)
 })

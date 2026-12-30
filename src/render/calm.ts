@@ -13,6 +13,8 @@ export const STILL=.5
 const FAR=100
 /** Milliseconds between two shaders, and that as a share of what the last one took, so that the picture goes on in between. */
 const REST=150,SHARE=1.5
+/** A shader that is there after so many milliseconds had been built before. */
+const QUICK=40
 /** Milliseconds of a frame for the walk through the scene. */
 const LOOK=.5
 
@@ -98,7 +100,8 @@ export interface Calm {
 }
 
 /** Builds the shaders of all that is in the scene while the tram stands: one at a time, the nearest first, with a rest after
- * each. Hidden things count too. Call `step` in every frame that has nothing else to build. */
+ * each. Hidden things count too. Call `step` in every frame that has nothing else to build, with `unseen` while a page covers
+ * the city. */
 export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,distance,still,order}:Calm,now=()=>performance.now()){
   const built=new Set<string>()
   // Three forgets a shader when the last shape with it goes.
@@ -133,14 +136,15 @@ export function createCalm(display:Pick<Display,'holds'>,{scene,has,name,skips,d
     get left(){return late.length},
     get done(){return kept.length},
     still,
-    step(eye:T.Vector3){
+    step(eye:T.Vector3,unseen=false){
       const from=now()
       if(under){
         if(!under.order.done)return
-        rest=from+Math.max(REST,SHARE*(from-under.began))
+        const took=from-under.began
+        rest=unseen||took<QUICK?from:from+Math.max(REST,SHARE*took)
         under=undefined
       }
-      if(!still()||from<rest)return
+      if(!unseen&&!still()||from<rest)return
       if(!walk&&(!place||place.distanceTo(eye)>FAR)){
         place=eye.clone()
         walk=look()

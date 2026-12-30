@@ -7,12 +7,13 @@ import {chill,isPacked} from '../web/render/cold.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined,more:{still?():boolean|undefined;idle?():boolean}={}){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined,more:{still?():boolean|undefined;spare?(o:T.Object3D):boolean}={},sending?:{speed:number}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
+    ...sending&&{sending:{...sending,bytes:()=>0,shape:()=>false,picture:()=>false,paint:()=>false,travelled(){}}},
     api:'WebGPU',missed:0,preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
@@ -593,13 +594,30 @@ test('a phone that moves builds nothing for what is out of view, and hidden thin
   assert.equal(s.orders.length,1)
 })
 
-test('what a ride will need is built in the menu, but not behind a loading cover',()=>{
-  let idle=false
-  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>true,idle:()=>idle})
+test('while a page covers the city, what a ride will need is built although a tram moves behind it',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>false})
   s.mesh('hidden').visible=false
   for(let i=0;i<5;i++)s.frame()
-  assert.equal(s.orders.length,0,'the cover is up')
-  idle=true
-  for(let i=0;i<5;i++)s.frame()
+  assert.equal(s.orders.length,0)
+  for(let i=0;i<5;i++)s.hold.unseen()
   assert.equal(s.orders.length,1)
+})
+
+test('a phone that moves builds what it is about to reach, but not for a street scene that came up by chance',()=>{
+  let still=false
+  const s=setup(()=>false,()=>false,()=>undefined,{still:()=>still,spare:o=>o.name==='scene'},{speed:10})
+  s.hold.begin(0)
+  s.mesh('near')
+  s.mesh('scene')
+  s.mesh('far').position.x=500
+  s.scene.updateMatrixWorld()
+  const asked=()=>s.orders.flatMap(({shapes})=>shapes.map(({name})=>name))
+  for(let i=0;i<5;i++)s.frame()
+  assert.deepEqual(asked(),['near'])
+  for(const order of s.orders)order.done=true
+  for(let i=0;i<5;i++)s.frame()
+  assert.deepEqual(asked(),['near'])
+  still=true
+  for(let i=0;i<5;i++)s.frame()
+  assert.deepEqual(asked().sort(),['far','near','scene'])
 })
