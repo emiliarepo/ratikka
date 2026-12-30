@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import fields
 from math import dist
+from pathlib import Path
 
 from scripts.people.sculpt import Shape, head
 
@@ -49,3 +50,17 @@ def test_no_folds_across_the_face():
             x, _, z = points[0]
             for (bx, _, bz), (cx, _, cz) in zip(points[1:], points[2:]):
                 assert (bx-x)*(cz-z) > (cx-x)*(bz-z), (shape, face)
+
+
+def test_swept_hair_has_no_free_points(monkeypatch):
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[1] / 'scripts' / 'people')
+    from scripts.people.groom import hair
+    for shape in [Shape(), Shape(feminine=1), Shape(weight=1, breadth=.55)]:
+        mesh = hair(shape)
+        start = mesh.parts['wisps']
+        shell = [face for face in mesh.faces if max(face) < start]
+        edges = Counter((a, b) for face in shell for a, b in zip(face, face[1:]+face[:1]))
+        assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
+        # Both sides of every loose lock meet the main sweep, including at the ends.
+        for point in mesh.vertices[start:]:
+            assert min(dist(point, q) for q in mesh.vertices[:start]) < 8
