@@ -6,6 +6,7 @@ import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
 import { aglow, glowing, tramMaterials } from './shader.js';
 import { modelled } from '../../render/models.js';
+import { headlit } from '../../render/overcast.js';
 import { ownNumber } from '../../render/gpu/nodes.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
@@ -151,7 +152,7 @@ export function finishes(
   if (lamplit) materials.print.color.setScalar(LAMPS_SHINE);
   if (low) materials.glass = paint;
   function setLamps(reverse: boolean, night: number) {
-    const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
+    const lit = THREE.MathUtils.smoothstep(headlit(night), 0.04, 0.45);
     const { head, tail } = materials;
     // A model has a small light in a bowl, and dazzles as much as the large disc.
     (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (lamplit ? 30 : 15) * lit);

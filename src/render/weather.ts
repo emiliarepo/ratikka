@@ -21,7 +21,7 @@ import {skyLight} from './sky-light.js'
 import {openSky,snowCaps} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
-import {SWING,closeSky,foldsOf,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
+import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -334,6 +334,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
       const hung=clouds?skyClosed(cloud,h):0,lid=u.lid.value=clouds?Math.max(hung,mistClosed(mist,h)):smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      greyDay.value=clouds?lid:0
+      // The camera of a clear noon would paint white mist blue.
+      if(clouds)u.daylit.value*=1-lid
       u.folds.value=foldsOf(cloud,u.deck.value)
       u.vault.value.setScalar(0)
       // Rain leaves the air of a closed sky clearer than falling snow does.

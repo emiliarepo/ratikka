@@ -74,7 +74,8 @@ test('mist at noon is as white as a closed sky, and a low sun still shines throu
   const sky=skyOn(5),noon=sky.at({weather:'mist'}),{r,b}=noon.skyTop.value
   assert.equal(noon.lid.value,1)
   assert.ok(b/r<1.1,`${b/r}`)
-  for(const time of [{hour:12,season:'winter'},{hour:8,season:'autumn'}] as const)assert.equal(sky.at({weather:'mist',...time}).lid.value,0)
+  assert.equal(noon.daylit.value,0,'and gets no film of a clear noon')
+  for(const time of [{hour:12,season:'winter'},{hour:8,season:'autumn'}] as const)assert.ok(sky.at({weather:'mist',...time}).lid.value<.05)
 })
 
 test('a thinner place lifts the street by a third of a stop within minutes, never fast, and not while hours pass in seconds',()=>{

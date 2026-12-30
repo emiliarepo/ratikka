@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {dot,exp,exp2,float,max,mix,sin,vec2} from 'three/tsl'
 import {mix as between,smooth} from '../core/route.js'
 import {whiteSky} from './daylight.js'
+import {number} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
 
 /* The closed sky of a grey day, and the light that comes from it, on every level whose clouds have a body. The street, the dome,
@@ -26,6 +27,10 @@ export const SWING=.19
 /** Clouds that move so many seconds in one picture are in a hurry, and such places would flicker. */
 const HURRY=.4
 const tint=new Color()
+/** How far a grey day closes the sky, for what has no air of its own to ask: steel, and the lamps of what drives. */
+export const grey=number()
+/** Everybody drives with lamps on, and on a grey day one sees them. `night` goes from 0 to 1. */
+export const headlit=(night:number)=>Math.max(night,.15*grey.value)
 
 /** How far a deck has gathered for rain, with dark folds hanging out of it. An ordinary grey day has none. */
 export const gathered=(cloud:number)=>smooth((cloud-.94)/.05)

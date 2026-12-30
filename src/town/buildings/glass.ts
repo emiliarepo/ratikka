@@ -1,7 +1,8 @@
 import type {Node} from 'three/webgpu'
 import type {MeshLambertMaterial} from 'three'
-import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
+import {initialLevel} from '../../render/levels.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -14,12 +15,16 @@ const one=float(1)
 
 /** How many lux on the street drown a lamp indoors by half. A shop burns far brighter ones than a home. */
 export const HOME=300,SHOP=2200
+/** On a grey day people light their rooms as if the street never had more than so many lux, as a power of ten. One home in six burns a lamp at noon then,
+ * and every shop shines. */
+const GREY=3.15
 /** What a lamp indoors is worth in a picture that is exposed for the street: all of it at night, almost nothing at noon.
  * The street has 80 000 lux in summer sun, 400 as the sun sets and 4 when its afterglow ends. A closed cloud takes four fifths. */
 export function lampShare({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},lamps:number|F){
   const up=max(0,sunDir.y),down=max(0,sunDir.y.negate())
   const magnitude=one.sub(exp(up.mul(-9))).mul(2.35).sub(down.mul(20)).add(2.6).sub(smoothstep(.45,1,cloud).mul(.7))
-  return one.div(pow(float(10),magnitude).div(lamps).add(1))
+  const lux=initialLevel.sky?min(magnitude,mix(6,GREY,smoothstep(.82,.93,cloud))):magnitude
+  return one.div(pow(float(10),lux).div(lamps).add(1))
 }
 /** Share of the street's light on something `metres` behind the glass. A room has a few hundredths of it. */
 export const daylightAt=(metres:F|number)=>{
