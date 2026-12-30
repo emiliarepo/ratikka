@@ -1,4 +1,4 @@
-import {ruts,rutDepth} from '../web/render/ruts.js'
+import {ruts,rutCentre,rutDepth,rutFresh} from '../web/render/ruts.js'
 import {wheelTracks} from '../web/town/ground/ruts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -153,6 +153,43 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
   assert.ok(ruts.image.data!.every(v=>v===0))
 })
 
+test('all tracks are there in the first picture after a cut, and later ones appear in more than a second',()=>{
+  const at={x:90,z:70},far={x:2000,z:70},street=()=>tile({streets:[row(4,0,2,1,50,320,320)]})
+  const tiles=new Map<string,Tile>([['0_0',street()],['10_0',{...street(),key:'10_0',i:10,x:1920}]])
+  /** What the eye sees of the wheels at a place. See `rutAt`. */
+  const seen=(x:number)=>{
+    const k=rutDepth*(256*512+Math.floor(256+4*(x-rutCentre.value.x))),data=ruts.image.data!
+    return data[k]*(1-data[k+3]/255*(1-rutFresh.value))
+  }
+  const walk=(eye:{x:number;z:number},options:{step?:number;whole?:boolean})=>wheelTracks(tiles,eye,true,undefined,undefined,undefined,options)
+  assert.ok(walk(at,{whole:true}),'a cut waits for the whole map')
+  const near=seen(90.82)
+  assert.ok(near>150)
+  // A ride goes on from a map that is still being drawn, and another cut comes in the middle of it.
+  for(let x=92;x<=104;x+=4)walk({x,z:70},{step:1/60})
+  assert.ok(walk(far,{step:1/60}),'a change of camera waits for it too')
+  assert.equal(rutFresh.value,1)
+  assert.ok(seen(2010.82)>100)
+  assert.ok(walk(at,{whole:true}))
+  assert.equal(seen(90.82),near)
+  // The next street arrives while the tram goes on.
+  tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320),[4,0,2,1,50,0,[12000,2000,320,320,0,10000,0,0]]]}))
+  for(let i=0;i<400;i++)walk({x:Math.min(104,90+i/4),z:70},{step:0})
+  assert.ok(rutCentre.value.x>90,'the map has moved on')
+  assert.ok(Math.abs(seen(90.82)-near)<2,'what was there stays as it is')
+  assert.equal(seen(120.82),0)
+  const steps:number[]=[]
+  for(let i=0;i<120;i++){
+    walk({x:104,z:70},{step:1/60})
+    steps.push(seen(120.82))
+    assert.ok(Math.abs(seen(90.82)-near)<2)
+  }
+  const whole=steps[119]
+  assert.ok(whole>100)
+  assert.ok(steps[59]<whole*.9,'a second is not enough')
+  assert.ok(steps.every((v,i)=>v-(steps[i-1]??0)<whole*.03),'and it never jumps')
+})
+
 test('brake dust follows both rails and leaves the winter footpath channel clear',()=>{
   const at={x:360,z:70},tiles=new Map<string,Tile>()
   const rails=()=>[{a:{x:360,z:60},b:{x:360,z:80},s:0}]
@@ -165,7 +202,7 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
     assert.equal(sample(5),0)
   }
   for(let i=0;i<100&&!wheelTracks(tiles,at,true,rails);i++){}
-  assert.ok(ruts.image.data!.every((v,i)=>i%rutDepth===0||v===0))
+  assert.ok(ruts.image.data!.every((v,i)=>i%rutDepth%3===0||v===0))
   const pressure=(n:number)=>ruts.image.data![rutDepth*(256*512+256+n)]
   for(const n of [-3,-2,1,2])assert.ok(pressure(n)>128)
   for(const n of [-5,-1,0,4])assert.ok(pressure(n)<16)
