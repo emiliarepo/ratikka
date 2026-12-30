@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,Vector3} from 'three'
 import {createWake,puddle} from '../web/life/winter/wake.js'
+import {random} from '../web/core/random.js'
 import {skyUniforms} from '../web/render/weather.js'
 
 type Weather=Parameters<ReturnType<typeof createWake>['update']>[2]
@@ -20,7 +21,8 @@ function thrown(speed:number,weather:Weather,z=0){
   return {count,shown}
 }
 
-test('wheels throw up more water the faster they roll, and none from a dry street',()=>{
+test('wheels throw up more water the faster they roll, and none from a dry street',t=>{
+  t.mock.method(Math,'random',random(42))
   const town=thrown(8,rain),fast=thrown(17,rain)
   assert(town.shown&&town.count>15,String(town.count))
   assert(fast.count>town.count*1.3,`${fast.count} at speed, ${town.count} in town`)

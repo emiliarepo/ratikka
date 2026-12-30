@@ -67,6 +67,7 @@ export class Press {
   /** Where a point lies on a number plate, or 3 and how far across the gap between two panels. Everything else has -1. */
   private readonly u:number[]=[]
   private readonly i:number[]=[]
+  get corners(){return this.i.length}
   private readonly ink=new T.Color()
   /** A sheet through rows of points, smooth all over. A square may be left out. It still bends its neighbours, unless they are `alone`. */
   sheet(rows:readonly (readonly P[])[],color:number,keep:(column:number,row:number)=>boolean=()=>true,alone=false,across?:readonly number[]){
@@ -233,9 +234,40 @@ export function coachGlass(car:Coachwork){
   m.pair(cabinRows(car),white,(k,row)=>k!==DOOR&&!pillar(k,row),true)
   return m.geometry()
 }
+const seats=({w,foot,front,belt,roof}:Coachwork)=>({
+  seat:Math.max(foot+.98,front+.4),low:belt+.05,high:Math.min(.42,roof-belt-.14),x:w*.44,
+})
+/** The face sits forward of the headrest, clear of the roof even in the coupe. */
+export function driverPlace(car:Coachwork){
+  const {seat,low,high,x}=seats(car)
+  return {x:-x,z:seat-.213,y:low+high*.71,h:Math.min(.124,high*.31)}
+}
+function driverHead(m:Press,car:Coachwork){
+  const {z,y,h,x}=driverPlace(car),skin=driverSkin
+  const oval=(up:number,r:number,d:number,forward=0)=>Array.from({length:9},(_,i):P=>{
+    const a=i*Math.PI/4
+    return [x-r*Math.sin(a),y+h*up,z+d*Math.cos(a)-forward]
+  })
+  m.sheet([oval(.76,.074,.079),oval(.16,.095,.102),oval(-.48,.083,.086,.013),
+    oval(-.85,.052,.059,.03),oval(-.93,.047,.05),oval(-1.6,.062,.059)],skin)
+  const hair=car.roof<1.47?0x694837:0x342825
+  m.sheet([oval(1.09,0,0),oval(.92,.077,.085),oval(.54,.101,.109),
+    oval(.25,.099,.098,-.009).map(([u,v,w]):P=>[u,v+.061*Math.cos((w-z)*14+1.4),w])],hair)
+  for(const s of [-1,1]){
+    const line=(up:number,r:number,t:number,colour:number)=>{
+      const point=(u:number,v:number):P=>[x+s*.036+u,y+h*up+v,z-.104+s*.36*u]
+      m.face([point(-r,-t),point(-r,t),point(r,t),point(r,-t)],colour)
+    }
+    line(.09,.016,.005,0x352220)
+    line(.23,.021,.004,hair)
+    m.face([[x+s*.015,y-.018,z-.104],[x,y+.018,z-.106],[x,y-.024,z-.126]],0xc28b6c)
+  }
+  m.face([[x-.021,y-h*.39,z-.098],[x,y-h*.345,z-.106],[x+.021,y-h*.39,z-.098],[x,y-h*.42,z-.106]],0x774035)
+}
+
 /** What the windows show: the dashboard, the seats, and the driver on the left. */
-function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:boolean){
-  const seat=Math.max(foot+.98,front+.4),low=belt+.05,high=Math.min(.42,roof-belt-.14),x=w*.44
+function inside(m:Press,car:Coachwork,driven:boolean){
+  const {w,roof,foot,front,tail,back}=car,{seat,low,high,x}=seats(car)
   // The shelf shows its top and the ceiling its underside. Their light leans a little, because rain makes everything level gleam like the street.
   const flat=(y:number,from:number,to:number,half:number,up:number,color:number)=>
     m.laid([from,to].map(z=>[-half,half].map((x):Spot=>[[x,y,z],[0,up*.86,-.5]])),color)
@@ -271,27 +303,6 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork,driven:bool
     m.box(-x+s*.15,hub+.063,seat-.34,.088,.085,.31,shirt)
     m.ball(-x+s*.15,hub+.075,seat-.531,.038,.053,.046,skin)
   }
-  // The face sits forward of the headrest, clear of the roof even in the coupe.
-  const z=seat-.213,y=low+high*.71,h=Math.min(.124,high*.31)
-  const oval=(up:number,r:number,d:number,forward=0)=>Array.from({length:9},(_,i):P=>{
-    const a=i*Math.PI/4
-    return [-x-r*Math.sin(a),y+h*up,z+d*Math.cos(a)-forward]
-  })
-  m.sheet([oval(.76,.074,.079),oval(.16,.095,.102),oval(-.48,.083,.086,.013),
-    oval(-.85,.052,.059,.03),oval(-.93,.047,.05),oval(-1.6,.062,.059)],skin)
-  const hair=roof<1.47?0x694837:0x342825
-  m.sheet([oval(1.09,0,0),oval(.92,.077,.085),oval(.54,.101,.109),
-    oval(.25,.099,.098,-.009).map(([u,v,w]):P=>[u,v+.061*Math.cos((w-z)*14+1.4),w])],hair)
-  for(const s of [-1,1]){
-    const line=(up:number,r:number,t:number,colour:number)=>{
-      const point=(u:number,v:number):P=>[-x+s*.036+u,y+h*up+v,z-.104+s*.36*u]
-      m.face([point(-r,-t),point(-r,t),point(r,t),point(r,-t)],colour)
-    }
-    line(.09,.016,.005,0x352220)
-    line(.23,.021,.004,hair)
-    m.face([[-x+s*.015,y-.018,z-.104],[-x,y+.018,z-.106],[-x,y-.024,z-.126]],0xc28b6c)
-  }
-  m.face([[-x-.021,y-h*.39,z-.098],[-x,y-h*.345,z-.106],[-x+.021,y-h*.39,z-.098],[-x,y-h*.42,z-.106]],0x774035)
   // Diagonal belt from the driver's left shoulder down to the centre buckle.
   m.sheet([[-.17,.41,-.239],[-.103,.36,-.279],[.1,.04,-.3]].map(([u,v,q])=>
     [-.022,.022].map((k):P=>[-x+u+k,low+high*v+k*.6,seat+q])),rubber)
@@ -546,5 +557,23 @@ export function coachwork(car:Coachwork,driven=false){
     if(car.rails)m.box(s*(w-.3),roof+.03,(front+back)/2,.03,.03,back-front-.35,chrome)
   }
   expression(m,car,sections)
-  return m.geometry()
+  // Keep the head last. A driver looking around can then use the same
+  // car buffers with just this final run of triangles left out.
+  const body=m.corners
+  if(driven)driverHead(m,car)
+  const geometry=m.geometry()
+  if(driven)geometry.userData.bodyCorners=body
+  return geometry
+}
+
+
+/** Share all vertex and index data with the ordinary moving car. */
+export function separateDriver(body:T.BufferGeometry){
+  const g=new T.BufferGeometry()
+  for(const [name,attribute] of Object.entries(body.attributes))g.setAttribute(name,attribute)
+  g.setIndex(body.index)
+  const count:unknown=body.userData.bodyCorners
+  if(typeof count!=='number')throw Error('Missing driver in the car')
+  g.setDrawRange(0,count)
+  return g
 }
