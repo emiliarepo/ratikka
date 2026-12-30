@@ -6,6 +6,30 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.15.0',
+    date:'2026-12-30',
+    notes:[
+      'Trees down the street on Ultra have broken outlines, gaps with sky, and light and dark leaves.',
+      'Sunny days are closer to a photo on Ultra. Paving in the shade is grey instead of violet, white trams are white, and faces and white shirts keep their shape in the midday sun.',
+      'At night the ceiling lights of trams and trains shape the faces of passengers on Ultra. Jackets have raised collars and a zip that opens at the throat, and T-shirts fall in folds.',
+      'On an iPhone the game no longer crashes when you reload it or open it a second time in the same tab. When you ride fast on a phone, the houses beside the line are there in time.',
+      'Many paths and bridges are open or smoother. The bridges on Hakamäentie have railings past their ramps, you can walk and cycle under Veturitie both ways, and the path under Lentoasemantie meets Parkkitie level.',
+      'The X34 tram has a new interior on Ultra, with woven seats and long lights in the ceiling. Rain no longer falls onto the seats and floors inside trams.'
+    ]
+  },
+  {
+    version:'3.14.0',
+    date:'2026-12-30',
+    notes:[
+      'Winter streets on Ultra are cleared as in Helsinki. Pavements are dark, wet stone, wheels keep the road bare with brown slush between them, and a low bank of trodden snow lies along the kerb. Parks, roofs and parked cars stay white.',
+      'Heavy rain fills the street on Ultra. Wheels throw up spray, water runs along kerbs and rails into the drains, lamps break up on the ripples, and autumn trees glow gold under the street lamps.',
+      'The desk of the Artic looks like the real one on Ultra, with rows of small lit keys, toggles and deep screens behind glass. In every cab the driver’s fingers now close around the lever.',
+      'Streets and house fronts look used on Ultra, with patches, sealed cracks, worn kerbs, soot under the sills and mended plaster. Bright fronts and distant windows no longer flicker as you pass.',
+      'Passengers near you on Ultra cast fine shadows in the sun, down to a chin on a collar. Beards end in strands, and hair sweeps back into a bun or a ponytail.',
+      'At Kauniainen the stairs have full handrails, and the way out of the lift is clear. On phones the yellow tram seats look like cloth, not wood.'
+    ]
+  },
+  {
     version:'3.13.0',
     date:'2026-12-30',
     notes:[

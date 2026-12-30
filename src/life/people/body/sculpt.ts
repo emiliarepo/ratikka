@@ -382,9 +382,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(lift>.001)bone=[bones.head,smile,lift*(x<0?.9:1)]
     }
     if(ear){
-      // The bowl is in shade inside the rolled lip.
-      const bowl=bump(z,.003,.008)*bump(y,.099,.016)
-      paint=shade(blend(skin,rose,.22),.89-.29*bowl)
+      // The outer helix catches light even on the side turned away
+      // from the window. A second, smaller ridge crosses the bowl.
+      // The cap at 20 closes the back of the first twenty-point ring.
+      const ring=i<21?0:1+Math.floor((i-21)/20)
+      const relief=[.79,1.04,1.2,.82,.62,1.03,.86,.54,.48][ring]
+      const lobe=ease((.088-y)/.016)
+      paint=shade(blend(skin,rose,.27),lerp(relief,1.05,lobe))
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -565,12 +569,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const light=row<2?.58:row===6?1.21:row===7||row===8?.54:1
     clay.vertex(up(x,y,z),shade(ink(look.hatInk),light*rib),onHead)
   })
+  const shell=!lightClothes&&look.age>=18&&(look.top==='jacket'||look.top==='puffer')
   if(!lightClothes)part('neck','skin',(x,y,z)=>{
     const t=ease((y+.05)/.11)
     const bone:Skin=y<-.05?[bones.torso,bones.neck,ease((y+.12)/.07)]:[bones.neck,bones.head,t]
     // The neck widens into shoulders below the collar. Keep that flare
     // inside the cloth even when the head turns away from the torso.
     const fit=(1-.17*child)*(1-.824*ease((.006-y)/.102))
+    if(shell&&look.scarf===undefined)x*=1+.17*bump(y,-.031,.03)
     const throat=bump(y,-.012,.013)*ease((.029-z)/.043)
     const slack=mature*bump(y,-.008,.032)*ease(-z/.032)
     clay.vertex(up(x*fit,y-.003*slack,z*fit-.004*slack),shade(warm,.77-.24*throat),bone)
@@ -590,7 +596,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const fastened=!wool&&(look.second>>>3)%5!==0
   const gather=gathers(look,seated)
   const buttons:{p:XYZ;bone:Skin}[]=[]
-  const knit=ink(look.second),teeth=blend(knit,ink(0x838182),.64)
+  const knit=ink(look.second),teeth=shell?blend(top,ink(0x635f5d),.63):blend(knit,ink(0x838182),.64)
+  // The slider is the last part of the facing. Follow the actual depth
+  // of the teeth even on a quilted front and over a full chest.
+  let slideBase=0,slideTop=0
   const garment=(x:number,y:number,z:number,group:string,i:number)=>{
     let crease=0,hang=0
     const side=Math.sign(x),sleeve=group.startsWith('sleeve')
@@ -610,9 +619,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const add=i>=32*32?-.5:along*(padded?(.06+.22*quilt)*(1-ease((t-.50)/.04)):.07)
       x+=add*(x-side*(jointAt+t*Math.sin(SPREAD)));z*=1+add
       if(work&&t>.39&&t<.45)colour=ink(0xc9cfbc)
-      if(padded)colour=shade(colour,.59+.48*quilt)
+      if(padded)colour=shade(colour,shell?.74+.33*quilt:.59+.48*quilt)
     }else{
-      if(fastened&&group.startsWith('front')){
+      if(shell&&fastened&&group.startsWith('front')){
+        // Keep the teeth together up to the slider. Above it the two
+        // tapes part towards the ends of the collar, even on a broad chest.
+        const k=i%10,open=ease((y-1.304)/.126)
+        const half=.001+.036*open
+        const reach=k<3?half*k*.5:half+[0,.002,.0035,.005,.009,.014,.026][k-3]
+        z-=Math.max(0,Math.abs(x)-reach)*.17
+        x=side*reach
+      }else if(fastened&&group.startsWith('front')){
         // Draw both edges together over the chest. Keep the width of
         // the raised seam, with room for a small opening at the throat.
         const k=i%10,open=ease((y-1.15)/.26),close=open*(1-.45*ease((y-1.362)/.051))
@@ -632,7 +649,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const quilt=padded?.5+.5*Math.cos((y-.91)*69+.8*Math.cos(2*angle)):0
       const parka=look.top==='parka'
       const fold=padded?0:gather(angle,y-.961)*(coat?.45:1)
-      const padding=share*(padded?.052+.147*quilt:coat?.09:.015)
+      const down=shell?.058+.096*lerp(.96,quilt,ease(Math.abs(angle)/.44)):.052+.147*quilt
+      const padding=share*(padded?down:coat?.09:.015)
         +(parka?.28*ease((y-1.355)/.089)-.106*bump(y,1.08,.053):0)
         +fold/.15
       x*=1+padding;z*=1+padding
@@ -660,7 +678,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(y<.84)bone=[z<0?drape.front:drape.back,limb(side,'thigh'),ease((Math.abs(x)-.042)/.115)]
       else if(y<.94)bone=joint(.91-y,.082,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
       else bone=joint(y-.961,.11,bones.pelvis,bones.waist,bones.torso)
-      if(padded)colour=shade(colour,.53+.55*quilt)
+      if(padded)colour=shade(colour,shell?.7+.38*quilt:.53+.55*quilt)
       if(work&&y>.999&&y<1.064)colour=ink(0xc9cfbc)
       if(look.pattern==='block'&&y>1.24&&y<1.35)colour=knit
       crease=(padded?.021:wool?.032:.061)*trunkFolds(angle,y-.961)
@@ -668,8 +686,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       colour=shade(colour,1-.28*bump(y,1.25,.094)*Math.sin(angle)**4-.16*bump(y,.892,.023)+fold*12)
       if(group.startsWith('front')){
         const k=i%10
+        if(i===174)slideBase=z
+        if(i===184)slideTop=z
         crease=0
-        if(k<=2)colour=shade(fastened?top:knit,[.86,.75,.49][k])
+        if(shell&&fastened&&k<=2)colour=shade(blend(top,knit,.19),[.54,.48,.28][k])
+        else if(k<=2)colour=shade(fastened?top:knit,[.86,.75,.49][k])
         else if(wool){
           colour=shade(top,k===3?.48:k===6?1.38:.97)
           if(k===4&&[5,8,11,14].includes(Math.floor(i/10))&&(x>0||look.second%2)){
@@ -680,15 +701,32 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         else colour=shade(top,k===3||k===6?.44:k===7?1.55:1)
       }
       if(group.startsWith('welt'))colour=shade(top,[.55,.79,.16,1.62,.92,.6][i%6])
-      if(group==='slider')colour=ink(i%3===1?0xb7b4af:0x787777)
+      if(group==='slider'){
+        if(shell&&fastened){
+          const tip=i<3
+          x=side*(tip?.004:.006)
+          y=tip?1.293:1.316
+          z=tip?slideBase-.004:slideTop-.001
+          colour=ink(tip?0x555252:0xaaa49c)
+        }else colour=ink(i%3===1?0xb7b4af:0x787777)
+      }
       if(group==='collar')colour=shade(top,.72)
       if(group==='lining')colour=shade(top,.21)
     }
     if(y>1.19){
       // Shape both sides of the stitched seam together.
       const slope=ease((Math.abs(x)-.055)/.119)*ease((y-1.19)/.17)
-      y-=(.013-.007*bump(Math.abs(x),.147,.026))*slope
-      x*=1-.063*slope
+      if(shell){
+        // The shoulder rises over the joint before rounding into the sleeve.
+        const cap=bump(Math.abs(x),jointAt+.016,.052)*ease((y-1.265)/.112)
+        y+=.014*cap-.005*slope
+        x*=1-.022*slope
+        const seam=bump(Math.abs(x),jointAt-.008,.01)*ease((y-1.24)/.11)
+        colour=shade(colour,1-.21*seam-.25*bump(y,1.255,.067)*bump(Math.abs(x),jointAt+.005,.04))
+      }else{
+        y-=(.013-.007*bump(Math.abs(x),.147,.026))*slope
+        x*=1-.063*slope
+      }
     }
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
     // The edge rolls into the lining. Keep the outside normal facing
@@ -778,6 +816,31 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes',side=>
     handStart+model.get('hands')!.groups.find(g=>g.name==='palm '+side)!.start)
   if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
+    if(shell){
+      // A folded stand, open over the placket. The return is darker
+      // where it turns away from the lamps and runs inside the coat.
+      const rows=[[1.398,.07,.057,.56],[1.477,.084,.085,1.07],[1.479,.073,.075,1.4],[1.424,.055,.057,.31]].map(([h,w,d,light],j)=>
+        Array.from({length:15},(_,i)=>{
+          const end=Math.min(i,14-i),a=.39+(2*Math.PI-.78)*i/14
+          const c=Math.cos(a),tip=end===0
+          const y=h-.024*c-(tip?.008:0)
+          return clay.vertex([w*Math.sin(a),y,-.014-d*c],shade(top,light*(tip?.72:1)),[bones.torso,bones.neck,j===0?0:.15])
+        }))
+      for(const i of [0,14]){
+        const [a,b,c,d]=rows.map(r=>r[i])
+        if(i){clay.face(a,b,c);clay.face(a,c,d)}
+        else{clay.face(a,c,b);clay.face(a,d,c)}
+      }
+      clay.sheet(rows.reverse(),false)
+      // The inner layer closes the neckline when the head turns.
+      const neck=[1.436,1.421].map((h,j)=>Array.from({length:5},(_,i)=>{
+        const a=i*2*Math.PI/5
+        return clay.vertex([.062*Math.sin(a),h-.015*Math.cos(a),-.021-.066*Math.cos(a)],shade(top,j?.46:.59),upper)
+      }))
+      clay.sheet(neck,true)
+      clay.lid(neck[0],[0,1.428,-.02],shade(top,.27),upper,true)
+      return
+    }
     const rows=[[1.414,.078,.062,.92],[1.45,.063,.059,1.03],[1.457,.059,.058,1.15],[1.45,.043,.041,.59]].map(([h,w,d,light])=>
       Array.from({length:18},(_,i)=>{
         const a=i*Math.PI/9

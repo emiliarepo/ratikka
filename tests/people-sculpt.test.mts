@@ -67,6 +67,50 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
+  for(const id of [64755,37,308])for(const top of ['jacket','puffer'] as const){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,top,second:0x89989a,scarf:undefined,bag:'none',bottom:'jeans'},true)!
+    let rim=0
+    const centre=new Set<number>()
+    for(let i=0;i<p.length;i+=4){
+      const x=Math.abs(p[i])/UNIT,y=p[i+1]/UNIT,z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.knit&&x<.109&&z<-.05&&y>1.44&&y<1.53)rim++
+      if(color[i+3]===stuffs.cloth&&x<.01&&z<-.11&&y>1.21&&y<1.319)centre.add(Math.round(y*100))
+    }
+    assert.ok(rim>=8&&centre.size>=5)
+  }
+})
+
+test('a pale T-shirt has stronger shading in the waist folds with the same cut and straight hem',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  const shirt=(topInk:number)=>{
+    const {position:p,color}=sculpt(model,{...look,topInk})!
+    const dye=255*Math.sqrt(ink(topInk)[1])
+    let hollow=1,ridge=0,hem=0
+    const shaded=new Set<number>()
+    for(let i=0;i<p.length;i+=4){
+      const y=p[i+1]/UNIT
+      if(color[i+3]!==stuffs.cloth||p[i+2]/UNIT>-.06||Math.abs(p[i])/UNIT>.118)continue
+      if(y>.856&&y<.906)hem=Math.max(hem,-p[i+2]/UNIT)
+      if(y<.945||y>1.135)continue
+      const light=color[i+1]/dye
+      if(light<.8)shaded.add(Math.round(p[i]/UNIT/.04))
+      hollow=Math.min(hollow,light)
+      ridge=Math.max(ridge,light)
+    }
+    assert.ok(hem>.12&&hem<.133&&ridge>.98&&hollow>.54&&hollow<.75)
+    assert.ok(shaded.size>=4)
+    return {p,hollow}
+  }
+  const pale=shirt(0xc4beb1)
+  for(const dye of [0x356a9c,0x767a7f]){
+    const dark=shirt(dye)
+    assert.deepEqual(pale.p,dark.p)
+    assert.ok(pale.hollow<dark.hollow-.08)
+  }
+})
+
 test('a seated passenger gathers cloth in front of the waist while the back lies flat',()=>{
   const look=lookOf(37,'winter',{proportions:true})
   for(const top of ['tee','jacket','hoodie'] as const){
@@ -347,6 +391,20 @@ test('hair leaves room for a school bag on both a heavy coat and a light outfit 
     }
     const bald={...look,hair:'bald'} as const
     assert.deepEqual(sculpt(model,bald),sculpt(model,bald,false,false))
+  }
+})
+
+test('the rim and inner fold of each ear stand out in the shade of a window',()=>{
+  const head=model.get('head')!
+  for(const id of [600001,64755,37]){
+    const look=lookOf(id,'summer',{proportions:true,stage:id===600001?'child':undefined})
+    const {color}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const start=head.groups.find(g=>g.name==='ear '+side)!.start
+      const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
+      // Follow a cross-section at mid-height from the helix into the bowl.
+      assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
   }
 })
 

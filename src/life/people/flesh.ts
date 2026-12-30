@@ -45,6 +45,13 @@ export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>,
   return mix(float(1),above.mul(.37).add(.65).add(bounce),skin.mul(smoothstep(.22,.54,fill)))
 }
 
+// A passenger sees light from strips overhead and a weaker return
+// from the seats and floor. Leave the low daytime fill alone.
+export function ceilingLight(level:Node<'float'>,up:Node<'float'>){
+  const above=smoothstep(-.86,.94,up)
+  return mix(float(1),above.mul(1.08).add(.3),smoothstep(.2,.7,level))
+}
+
 // Light passing through a cheek travels further in red than blue.
 // The upper lip receives some of that light from both sides.
 export function warmShade(plane:Node<'float'>,warmth:Node<'float'>,mouth:Node<'float'>){

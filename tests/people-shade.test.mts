@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {ceilingLight,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -58,6 +58,14 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
       assert.ok(saturation>(base[0]<.2?.38:.1),note)
     }
   }
+})
+
+test('ceiling strips light the cheek above the jaw while daytime fill stays even',()=>{
+  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up)))[0]
+  for(const up of [-1,0,1])assert.equal(receive(.19,up),1)
+  const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
+  assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
+  assert.ok(receive(.45,-.55)>jaw&&receive(.45,.55)<brow)
 })
 
 test('skin lighting leaves the reflections of eyes and clothing alone',()=>{

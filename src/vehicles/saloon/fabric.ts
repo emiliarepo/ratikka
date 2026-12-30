@@ -82,14 +82,14 @@ export const buttoned=(at:V2,pixel:F)=>{
 
 /** Tram lines that run and bend across a grey cover, with a stop here and there. 1 on a line. */
 export const routes=(at:V2,pixel:F)=>Fn(()=>{
-  const soft=pixel.mul(.6).toVar(),shown=one.sub(smoothstep(.0035,.012,pixel)).toVar(),drawn=float(0).toVar()
+  const soft=pixel.mul(.6).toVar(),shown=one.sub(smoothstep(.006,.022,pixel)).toVar(),drawn=float(0).toVar()
   const run=(along:F,across:F,pitch:number,seed:number)=>{
     const row=floor(across.div(pitch)).toVar(),own=speck(vec2(row,seed)).toVar(),u=along.div(.19).add(own.mul(7)).toVar()
     const bend=abs(fract(u).sub(.5)).mul(4).sub(1).clamp(-.45,.45).mul(pitch*.42)
     const off=fract(across.div(pitch)).sub(.5).mul(pitch).sub(bend).toVar(),part=along.div(.083).add(own.mul(11)).toVar()
     const there=step(.42,speck(vec2(floor(part),row.add(seed)))).toVar()
     const stop=length(vec2(fract(part).sub(.5).mul(.083),off))
-    return max(line(off,.0009,soft),one.sub(smoothstep(.0028,float(.0028).add(soft),stop)).mul(step(.5,own))).mul(there)
+    return max(line(off,.0017,soft),one.sub(smoothstep(.0048,float(.0048).add(soft),stop)).mul(step(.5,own))).mul(there)
   }
   If(shown.greaterThan(0),()=>{drawn.assign(max(run(at.x,at.y,.058,3),run(at.y,at.x,.071,29)).mul(shown))})
   // From farther away the lines are a warmer grey.

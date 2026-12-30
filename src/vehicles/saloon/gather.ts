@@ -19,7 +19,7 @@ const ARTIC:Shape={half:1.09,floor:.36,edge:2.5,top:2.69,raised:.68}
 /** As many things as this can stand in one car. */
 const MOST=250
 const RAYS=96,BOUNCES=3
-const PANEL:Three=[.62,.64,.64],CEILING:Three=[.74,.74,.72],RUBBER:Three=[.05,.052,.055],BLACK:Three=[.02,.02,.022]
+const PANEL:Three=[.62,.64,.64],CEILING:Three=[.74,.74,.72],RUBBER:Three=[.13,.133,.136],BLACK:Three=[.02,.02,.022]
 export const slices=({from,to}:Pick<Hall,'from'|'to'>)=>Math.ceil((to-from)/CELL)+2
 
 const rays=Array.from({length:RAYS},(_,i):Three=>{
