@@ -64,13 +64,20 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
   })
 }
 const glass=(stable:boolean)=>seen(sum=>{
-  outer(sum,stable)
-  If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
-    const dark=one.sub(smoothstep(.04,.58,daylight))
-    const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
-    sum.assign(film.xyz)
-    diffuseColor.a.assign(film.w)
-  })
+  const street=()=>{
+    outer(sum,stable)
+    If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
+      const dark=one.sub(smoothstep(.04,.58,daylight))
+      const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
+      sum.assign(film.xyz)
+      diffuseColor.a.assign(film.w)
+    })
+  }
+  if(!modelled()||stable)street()
+  else If(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)).lessThan(.001),()=>{
+    sum.assign(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)))
+    diffuseColor.a.assign(.08)
+  }).Else(street)
 })
 const liveGlass=glass(false),stableGlass=glass(true)
 
@@ -285,8 +292,9 @@ const saloon=seen((sum,light)=>{
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    const skirt=smoothstep(.16,1.08,p.y).mul(.68).add(.32)
-    const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
+    // A model brings its own shade, and the water of the wheels is in its dirt.
+    const skirt=modelled()?smoothstep(.1,.62,p.y).mul(.3).add(.7):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
+    const spray=modelled()?float(0):one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
     sum.assign(mix(paint,surroundings(ray,.046),share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72))))

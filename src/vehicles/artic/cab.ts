@@ -6,6 +6,7 @@ import { steady } from '../../render/gpu/nodes.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
+import { CLEAR } from '../saloon/glass.js';
 import type { VehicleState } from './index.js';
 import { sign, type AtlasRegion } from './finishes.js';
 import type { Batch, Finish } from './geometry.js';
@@ -219,9 +220,11 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     return;
   }
   room(dark, 0, 0.79, tip + 1.69, 2.246, 1.19, 0.079);
-  room(dark, 0, 2.49, tip + 1.69, 2.3, 0.28, 0.08);
-  for (const x of [-1.12, -0.36, 0.36, 1.12]) room(dark, x, 1.85, tip + 1.69, 0.062, 1.06, 0.08);
-  room(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
+  // On Ultra the pane goes up to the ceiling and is clear, so that the lamps of the saloon show from the street ahead.
+  const open = modelled(), lintel = open ? 2.55 : 2.35;
+  room(dark, 0, (lintel + 2.63) / 2, tip + 1.69, 2.3, 2.63 - lintel, 0.08);
+  for (const x of [-1.12, -0.36, 0.36, 1.12]) room(dark, x, (1.32 + lintel + 0.03) / 2, tip + 1.69, open ? 0.045 : 0.062, lintel + 0.03 - 1.32, 0.08);
+  room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
 }
 
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at

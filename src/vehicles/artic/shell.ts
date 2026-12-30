@@ -29,6 +29,8 @@ function coats(body: Body, livery: Livery): Coats {
     glass: { finish: 'glass', color: 0x1b3746 },
     screen: { finish: 'glass', color: 0x304656 },
     rubber: { finish: 'paint', color: 0x0c1218 },
+    // Lighter than the seals, so that the light shows how round it is.
+    edge: { finish: 'paint', color: 0x343a40 },
     dark: { finish: 'paint', color: 0x141c24 },
     plastic: { finish: 'paint', color: 0x1a232c },
     lens: { finish: 'paint', color: 0x101923, surface: BLACK },
@@ -40,7 +42,7 @@ function coats(body: Body, livery: Livery): Coats {
     case: { finish: 'paint', color: 0xaab6bc },
     steel: { finish: 'paint', color: 0xb9c7ce, surface: METAL },
     // The bowl around the light shines with it.
-    mirror: { finish: lit, color: 0x5c5c5a, shaded: true },
+    mirror: { finish: lit, color: 0x3c3c3b, shaded: true },
     reflector: { finish: 'paint', color: 0xf07a22 },
     amber: { finish: 'glow', color: 0xfc8a26 },
     green: { finish: 'glow', color: 0x70ed9d },

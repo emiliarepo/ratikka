@@ -17,21 +17,29 @@ const edges = [[2.905, 0.22, 0.4], [2.38, 0.16, 0.22], [1.143, 0.5, 0.46], [0.56
 
 /** What wind, water and wheels leave on the paint. `p` is a place on the body and `along` how far it is along the wall there. */
 export function streaked(paint: V3, p: V3, along: F, flat: F) {
-  // Water runs in the same few places again and again, so the marks are narrow and go straight down.
-  const wander = grain(vec2(along.mul(3.1), p.y.mul(2.2))).sub(0.5).mul(0.05);
+  // Water finds the same few places again and again: a screw, the end of a joint, a handle. Each run has a width, a length and a strength of its own.
+  const wander = grain(vec2(along.mul(3.1), p.y.mul(2.2))).sub(0.5).mul(0.03);
   const at = along.add(wander).toVar();
-  const lines = smoothstep(0.52, 0.94, grain(vec2(at.mul(31), p.y.mul(0.55)))).mul(0.8)
-    .add(smoothstep(0.6, 0.97, grain(vec2(at.mul(97), p.y.mul(0.9)))).mul(0.2)).toVar();
-  const long = grain(vec2(at.mul(9.7), 4.3)).mul(0.9).add(0.35).toVar();
   let marks: F = float(0);
-  for (const [height, reach, most] of edges) {
+  for (const [row, [height, reach, most]] of edges.entries()) {
     const down = float(height).sub(p.y).toVar();
-    marks = max(marks, step(0, down).mul(smoothstep(0, long.mul(reach), down).oneMinus()).mul(most));
+    for (const [every, share] of [[0.83, 0.62], [0.31, 0.3]] as const) {
+      const cell = at.div(every).add(row * 3.7).toVar(), id = vec3(floor(cell), row * 5 + 2, every * 100);
+      const luck = speckAt(id).toVar(), other = speckAt(id.zxy.add(11)).toVar(), third = fract(other.mul(23)).toVar();
+      const wide = luck.mul(luck).mul(0.045).add(0.004).toVar();
+      const aside = abs(fract(cell).sub(other.mul(0.6).add(0.2))).mul(every).toVar();
+      const long = third.mul(third).mul(1.5).add(0.3).mul(reach).toVar(), far = down.div(long).clamp(0, 1).toVar();
+      // It leaves the edge at its full width, and dries out in a narrow end.
+      const run = smoothstep(wide.mul(0.35), wide, aside.add(far.mul(wide).mul(0.4))).oneMinus();
+      marks = max(marks, step(0, down).mul(step(fract(luck.mul(37)), share)).mul(run).mul(far.oneMinus()).mul(third.mul(0.6).add(0.5)).mul(most * 1.35));
+    }
+    // A thin film right under the edge joins them.
+    marks = max(marks, step(0, down).mul(smoothstep(0, 0.035, down).oneMinus()).mul(grain(vec2(at.mul(13), row * 3.1))).mul(most * 0.8));
   }
   // The wheels throw their water behind the bogies, and it dries in clouds.
   const clouds = grain(vec2(along.mul(1.7), p.y.mul(3.3))).mul(0.6).add(grain(vec2(along.mul(6.1), p.y.mul(11))).mul(0.4)).toVar();
   const low = smoothstep(0.2, 1.15, p.y.add(clouds.mul(0.4)).sub(0.2)).oneMinus();
-  const share = marks.mul(lines).add(low.mul(clouds.mul(0.5).add(0.12))).add(clouds.mul(0.035)).mul(flat).clamp(0, 0.75)
+  const share = marks.add(low.mul(clouds.mul(0.5).add(0.12))).add(clouds.mul(0.035)).mul(flat).clamp(0, 0.75)
     // Rain washes the thin film away and darkens the rest.
     .mul(carRain.mul(-0.35).add(1)).toVar();
   const light = max(paint.x, max(paint.y, paint.z));

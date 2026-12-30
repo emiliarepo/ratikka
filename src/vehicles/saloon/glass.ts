@@ -52,6 +52,8 @@ const plan=uniform(0,'float').onObjectUpdate(({object})=>Number(object?.parent?.
 const fleet=ownNumber<Own>(m=>m.room.fleet)
 const atlas=texture(profiles)
 export const saloonLoad=number(1)
+/** The colour of a pane inside a vehicle, which shows no street. The shader knows it by its black. */
+export const CLEAR=0x000000
 /** The saloon is clearest straight on. At grazing angles the street takes over. */
 export const saloonReflection=(rim:F)=>rim.mul(.54).add(.22)
 

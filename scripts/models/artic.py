@@ -5,7 +5,7 @@ from artic_skin import EDGE, HALF, STRAIGHT, TURN, along, narrow, nose, side
 from kit import box, copy, drape, lathe, mesh, mirrored, move, outward, patch, plate, rect, rounded, sheet, span, tube
 
 REACH = .5
-GREYS = {'white': (.8, .4), 'glass': (.05, .12), 'black': (.025, .15), 'rubber': (.03, .7), 'grey': (.35, .4), 'dome': (.42, .35),
+GREYS = {'white': (.8, .4), 'glass': (.05, .12), 'black': (.025, .15), 'rubber': (.03, .7), 'edge': (.05, .6), 'grey': (.35, .4), 'dome': (.42, .35),
          'steel': (.5, .25), 'mirror': (.8, .15), 'light': (.9, .3), 'amber': ((.9, .35, .03), .3), 'dark': (.04, .5), 'fin': (.3, .4), 'lower': ((.0, .42, .4), .35), 'belt': ((.0, .42, .4), .35), 'green': ((.2, .9, .4), .3), 'screen': (.05, .12), 'plastic': (.03, .4),
          'reflector': ((.8, .25, .02), .3), 'metal': (.25, .4), 'deck': (.3, .5), 'case': (.45, .4)}
 SIDE = (.9, .75, -.45)
@@ -55,13 +55,13 @@ def headlamp(steps):
     rim = lathe([(r, h+.009) for r, h in ring(.081, .0065)], 'steel', out, steps=steps)
     # Steps in the bowl catch the light of the lamp one after the other.
     bowl = [(.0745, .009)]
-    for i in range(5):
-        r, h = .0725-.0075*i, -.001-.0085*i
-        bowl += [(r, h), (r-.0016, h-.0048), (r-.0058, h-.0066)]
-    bowl += [(.031, -.045), (.0285, -.046)]
+    for i in range(3):
+        r, h = .0725-.0075*i, -.001-.014*i
+        bowl += [(r, h), (r-.0016, h-.009), (r-.0058, h-.0115)]
+    bowl += [(.0475, -.0445), (.0465, -.046)]
     mirror = lathe(bowl, 'mirror', out, steps=steps)
-    holder = lathe([(.0285, -.046), (.0285, -.036), (.0262, -.0335)], 'steel', out, steps=steps)
-    glow = lathe([(.0262, -.0335), (.022, -.0282), (.0145, -.0246), (.0065, -.023), (0, -.0226)], 'light', out, steps=steps)
+    holder = lathe([(.0465, -.046), (.0465, -.034), (.0435, -.0315)], 'steel', out, steps=steps)
+    glow = lathe([(.0435, -.0315), (.0365, -.0235), (.0245, -.0175), (.011, -.0148), (0, -.0142)], 'light', out, steps=steps)
     return [seat, rim, mirror, holder, glow]
 
 
@@ -82,6 +82,18 @@ def brow(u):
 def swelling(u):
     """What stands out in front of the skin comes back to it at the corners."""
     return smooth((EDGE+.035-abs(u))/.34)
+
+
+#: Where the bumper is in two: a joint over its lower edge.
+SPLIT = .612
+
+
+def bumper(u, y):
+    """The bumper is round from the lamps down to the joint, and its lower edge draws back to the apron."""
+    top = sill(u)-.006
+    k = min(1, max(0, (y-SPLIT)/(top-SPLIT)))
+    over = .054+.03*math.sin(math.pi*min(1, k*1.12+.06))**.8-.036*k**3 if y > SPLIT else .054-.012*smooth((SPLIT-y)/.06)
+    return .004+over*swelling(u)
 
 
 def hood(u, y):
@@ -142,8 +154,10 @@ def front(level):
     s.panel([(end, 1.139, .02), (-end, 1.139, .02), *edge], 'white', out=hood, bevel=.007, depth=.07, vs=more)
     s.panel([(end, .71), (end, .95), (-end, .95), (-end, .71)], 'black', () if level.far else sockets(level), out=.002, bevel=0, depth=0)
     lip = [(u, sill(u)-.006) for u in reversed(span(-end, end, .09 if level.bevel else .3))]
-    s.panel([(-end, .552, .004), (end, .552, .004), *lip], 'grey', out=lambda u, y: .004+.05*swelling(u), bevel=.012, depth=.07)
-    s.panel([(-end, .5), (end, .5), (end, .6), (-end, .6)], 'rubber', out=lambda u, y: -.006+.018*swelling(u), bevel=0, depth=0)
+    s.panel([(-end, SPLIT+.0035, .004), (end, SPLIT+.0035, .004), *lip], 'grey', out=bumper, bevel=.009, depth=.07, vs=() if level.far else span(SPLIT, .78, .0135 if level.bevel else .05))
+    s.panel([(-end, .552, .004), (end, .552, .004), (end, SPLIT-.0035, .004), (-end, SPLIT-.0035, .004)], 'grey', out=bumper, bevel=.007, depth=.07,
+            vs=span(.552, SPLIT, .015) if level.bevel else ())
+    s.panel([(-end, .5), (end, .5), (end, .64), (-end, .64)], 'rubber', out=lambda u, y: -.006+.018*swelling(u), bevel=0, depth=0)
     s.made += apron(level, end)
     if not level.far:
         # A plain round badge.
@@ -527,11 +541,15 @@ def leaf(level, w, side):
     for hole in (upper, under):
         d.panel(hole, 'glass', out=0, bevel=0, depth=0)
     for z in (a-.006, b+.006):
-        # Rubber lips along both edges.
-        def lip(u, y, z=z):
-            k = math.pi*u
-            return HALF-.006+.009*math.sin(k), y, z-.0075*math.cos(k)
-        d.made.append(patch(lip, [i/8 for i in range(9)] if level.bevel else [0, .5, 1], [low, high], 'rubber'))
+        # A thick rubber edge with a groove, soft enough for fingers. It goes round to the frame behind the glass.
+        way = 1 if z > 0 else -1
+
+        def lip(u, y, z=z, way=way):
+            t = min(1, max(0, u if way > 0 else 1-u))
+            k = math.pi*t
+            round_ = min(1, 2.2*max(0, math.sin(k)))**.6
+            return HALF+.003-.034*t, y, z+way*(round_*(.0095+.008*abs(math.sin(2*k))**.6)-.0075)
+        d.made.append(patch(lip, [i/20 for i in range(21)] if level.bevel else [0, .5, 1] if level.far else [0, .15, .5, .85, 1], [low, high], 'edge'))
     steps = 32 if level.bevel else 12
     at = (HALF, 1.15, side*(w/2-.1))
     out = (1, 0, 0)

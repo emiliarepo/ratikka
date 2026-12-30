@@ -37,7 +37,10 @@ function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolea
   const { box } = b;
   box(dark, s * 1.176, 0.482, z, 0.066, 0.235, w);
   box(dark, s * 1.176, 2.33, z, 0.066, 0.189, w);
-  for (const t of sides) box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
+  // A model brings its own thick rubber, and the frame behind it is of grey metal.
+  for (const t of sides)
+    if (modelled()) box(0x66717a, s * 1.1555, 1.41, z + t * (w / 2 - 0.026), 0.028, 1.733, 0.044);
+    else box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
   box(black, s * 1.176, 1.153, z, 0.066, 0.056, w);
   for (const [a, d] of [
     [0.595, 1.129],
