@@ -200,3 +200,21 @@ def test_move_a_pole_out_of_a_stop_roof_but_keep_the_next_pole(tmp_path, side):
     assert (100-p[0])*side > 1.35+3.66+.15
     q, _ = street.pole(100-side*7, 105.)
     np.testing.assert_array_equal(q, [100-side*7, 105.])
+
+
+@pytest.mark.parametrize('x,z,paths,stands', [
+    (60, 100.6, (), True),      # In our carriageway, 1.4 m from the pavement.
+    (98, 100.6, (), True),      # The same beside the tram track at x=100.
+    (60, 141.6, (), True),      # Inside the wall behind the pavement.
+    (60, 100.6, (102.9,), False),  # The free strip is where people walk.
+    (60, 99., (), False),       # In the middle of the road.
+])
+def test_a_post_that_has_no_place_moves_to_the_nearest_free_pavement(tmp_path, x, z, paths, stands):
+    ways = WAY, *(Feature(f'p{n}', sh.LineString([(4, at), (188, at)]), dict(highway='footway')) for n, at in enumerate(paths))
+    _, tile = city(tmp_path, wide=30, ways=ways, register=[(31, 'Valaisinpylväs', x, z)])
+    posts = [p for p in tile['props'] if p[0] == 'light' and p[6] == 'ylre:31']
+    assert len(posts) == stands
+    for _, u, _, w, *_ in posts:
+        assert np.hypot(u-x, w-z) <= streetlamps.ASIDE
+        assert 102+streetlamps.BEHIND <= w <= 140-.55, 'behind the kerb and clear of the wall'
+        assert abs(u-100) >= 2.4, 'clear of the tram'
