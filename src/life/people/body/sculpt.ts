@@ -73,7 +73,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const cropped=['short','buzz','side','thinning','undercut','receding'].includes(look.hair)
   const curls=look.hair==='afro'||look.hair==='curls'
   const long=['waves','long','braids'].includes(look.hair)
-  const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk),hair=ink(look.hairInk)
+  const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk)
+  // Silver hair returns a broad highlight in sunlight. Leave some room
+  // for it in the pigment of both the fitted hair and the loose ends.
+  const dye=ink(look.hairInk)
+  const hair=blend(dye,[dye[0]*.37,dye[1]*.41,dye[2]*.47],1-look.hairLeft)
   const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
   let base=0
@@ -117,7 +121,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
-    const seam=y-.0475+.0018*old*corner-.0003*corner
+    const seam=y-.0475-.00024*corner
     const width=ease((.028-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
     const lips=width*bump(seam,0,.0068*fullnessAtLip)
@@ -153,9 +157,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         // Widen the lip loops together. Keep the line of contact level
         // while the upper and lower lobes fill out on either side.
         x*=1+(lipWidth-1)*mouth
-        const atRest=.00094+.00088*(face.smile+.9)-.0007*old
         const part=.00067*face.parted*Math.tanh(seam/.0018)
-        y+=mouth*(atRest*corner+(seam*(fullnessAtLip-1)+part)*width)
+        y+=mouth*(seam*(fullnessAtLip-1)+part)*width
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -196,7 +199,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       .32*bump(y,.144,.0024)+.24*bump(y,.155,.0023)):0
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     const value=1-.31*orbit-.18*grown*bridge+.04*lower-.25*jaw-cap-brow-(.58-.51*child)*nostril-
-      (.095+.53*old)*fold-.33*old*hollow-.41*corners-.21*grown*philtrum
+      (.095+.53*old)*fold-.33*old*hollow-.32*corners-.21*grown*philtrum
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.86-.16*jaw-cap,value,front)),bone=onHead
     if(group==='skin'&&mouth>.001&&z<-.04){
@@ -258,10 +261,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   part('brows','hair',(x,y,z,group,i)=>{
     const fade=ease((Math.abs(x)-.038)/.014)
-    const arch=(face.brow-.5)*.0015*bump(Math.abs(x),.034,.014)
     const strand=group==='strays',edge=!strand&&i%3!==1
-    const dye=blend(ink(look.browInk),skin,(edge?.32:.04)+.18*fade)
-    clay.vertex(up(x,y+arch-eyeDrop*.6,z-.002*face.brow),shade(dye,strand?.54:.92),onHead,
+    const fibre=blend(ink(look.browInk),skin,(edge?.32:.04)+.18*fade)
+    clay.vertex(up(x,y-eyeDrop*.6,z-.002*face.brow),shade(fibre,strand?.48:.78),onHead,
       Math.abs(x)+.004*(i%3),.07+.2*fade+(edge?.28:0))
   })
   const sweep:XYZ[]=[]
@@ -618,7 +620,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     })
     clay.sheet(rows.reverse(),true)
   })
-  if(sweep.length)dressHair(clay,look,sweep,fringe)
+  if(sweep.length)dressHair(clay,look,sweep,fringe,hair)
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
     // The rolled shoulder of the coat is higher than the plain trunk.
     // Keep the strap clear of the hip until it reaches its fastening.

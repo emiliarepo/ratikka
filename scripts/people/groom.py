@@ -95,7 +95,7 @@ def brows(s):
             a = (12+40*u)*side
             # A broad, nearly level inner third under the frontal ridge.
             # The tail thins and turns down past the outside of the eye.
-            mid = 128.3+2.2*sin(3.6*u)-1.9*ramp(u, .7, 1)+.46*side*u+1.2*s.feminine
+            mid = 127.6+1.95*sin(pi*u)+.27*side*u+1.2*s.feminine
             radius = (3.15-.7*s.feminine+.67*s.age)*(1-.88*u**2)*(.51+.49*ramp(u, 0, .14))
             row = []
             for v in [-1, 0, 1]:

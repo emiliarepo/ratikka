@@ -392,6 +392,25 @@ test('the extra facial joint stays out of the phone and High pose textures',()=>
   }finally{startGraphics(level);setSmallCrowd(small)}
 })
 
+test('the close face stays neutral at rest and leaves room for light on silver hair',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const form=sculpt(model,look)!
+  const other=sculpt(model,{...look,face:{...look.face,smile:-.9}})!
+  // The street face has its own smile. A speaking pose supplies the
+  // expression on the sculpt, so changing that smile must have no effect.
+  for(const x of [-22,0,22]){
+    const i=landmark(x,48)
+    assert.equal(form.position[i+1],other.position[i+1])
+  }
+  let points=0,light=0
+  for(let i=0;i<form.vertices*4;i+=4){
+    if(form.color[i+3]!==stuffs.hair||form.position[i+1]/UNIT<headPivot[1]+.17)continue
+    light+=form.color[i]
+    points++
+  }
+  assert.ok(points>100&&light/points<160)
+})
+
 test('the upper lids follow the pupils down and a reply moves the lip corners without moving the chin',()=>{
   const id=184,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
   const b=new Float32Array(poseSize),corner=landmark(22,48)/4,chin=landmark(0,20)/4
