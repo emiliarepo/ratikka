@@ -13,6 +13,6 @@ type Rods={rod(color:number,a:Vector3Tuple,b:Vector3Tuple,radius:number,finish:'
 export function wheel({rod}:Rods,side:number,r:number,z:number,low:boolean){
   const y=r+HEAD.y,disc=(color:number,a:number,b:number,radius:number,n:number)=>rod(color,[side*a,y,z],[side*b,y,z],radius,'paint',n)
   if(initialLevel.compact)return disc(STEEL,.49,.565,r,low?10:24)
-  disc(TREAD,.497,.565,r,32)
+  disc(TREAD,.485,.565,r,32)
   disc(STEEL,.472,.497,r+DEEP,32)
 }
