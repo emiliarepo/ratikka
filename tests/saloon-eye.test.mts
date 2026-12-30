@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Vector3} from 'three'
-import {outside} from '../web/scene/fleet.js'
+import {onRiders,outside} from '../web/scene/fleet.js'
 
 test('a free camera inside a saloon has eyes used to its light, and one in the street has not',()=>{
   const sections=[0,1].map(i=>{
@@ -20,4 +20,18 @@ test('a free camera inside a saloon has eyes used to its light, and one in the s
   for(const [x,y,z] of [[0,1.8,6],[2.4,1.7,0],[0,4,0]])assert.equal(at(x,y,z),1)
   const door=at(1.5,1.7,0)
   assert.ok(door>0&&door<1,'the eyes get used to it on the way in')
+})
+
+test('riders see each other as before, and from the street the lamps above light them, not an even glow',()=>{
+  assert.deepEqual(onRiders(1),{even:1,above:0})
+  const street=onRiders(3.7)
+  // Even light once was as strong as the whole saloon there, and pale faces turned white.
+  assert.ok(street.even<.6,`${street.even}`)
+  assert.ok(street.above>4*street.even,`${street.above}`)
+  let last=0
+  for(let glow=1;glow<=3.7;glow+=.1){
+    const {above}=onRiders(glow)
+    assert.ok(above>=last,'it comes in without a jump')
+    last=above
+  }
 })
