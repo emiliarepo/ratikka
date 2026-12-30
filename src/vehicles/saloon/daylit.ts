@@ -4,7 +4,7 @@ import type {Node} from 'three/webgpu'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {openSky} from '../../render/gpu/lit.js'
-import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {ACROSS,CELL,UP,corner,gather,slices,type Hall} from './gather.js'
 import {place,sight} from './glass.js'
 import {LAMPS,clearance,leaving,paneAt} from './sunlight.js'
@@ -68,7 +68,7 @@ export const reaching=(p:V3,n:V3)=>{
 const grey=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** The day outside of the windows. The eye of a rider is used to the room, so the room is brighter than a camera set for the street has it. */
 const GAIN=3.7
-const outdoors=vec3(tones.horizon).mul(.6).add(vec3(tones.skyMid).mul(.4)).toVar()
+const outdoors=vec3(skyIn).mul(.6).add(vec3(tones.skyMid).mul(.4)).toVar()
 /** The sky without most of its blue, which streets and walls take out of it. */
 export const day=mix(vec3(grey(outdoors)),outdoors,.35).mul(openSky).mul(windowSun.mul(.12).add(1)).toVar()
 

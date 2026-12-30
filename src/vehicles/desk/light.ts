@@ -5,7 +5,7 @@ import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple,triple} from '../../render/gpu/nodes.js'
-import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
 export type V3=Node<'vec3'>
@@ -93,8 +93,8 @@ export function daylight(from:V3,n:V3){
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
   const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
-  const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
-  const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
+  const above=vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
+  const street=vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
   // By day the street is far brighter than the cab, and the seat and the walls hand on some of it to the faces that look away from every
   // pane. The desk looks up to the sky and gains less. A phone has its own share in trim.ts.

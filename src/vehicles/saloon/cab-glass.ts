@@ -6,7 +6,7 @@ import {openSky} from '../../render/gpu/lit.js'
 import {initialLevel} from '../../render/levels.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {truly} from '../../render/rainlight/lacquer.js'
-import {skyAt,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,skyAt,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {place,sight} from './glass.js'
 
 // What the street sees of a cab: dark glass that mirrors it, and behind that the driver at the desk. The figure is worked
@@ -122,7 +122,7 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
   const beside=step(far.add(.001),back).max(step(d.z,0)).mul(pane).mul(smoothstep(-.02,.02,q.z).oneMinus())
   // A door with a small window leads to the saloon.
   const door=smoothstep(.24,.27,abs(q.x.add(seat.x).add(.3))).oneMinus().mul(smoothstep(-.2,-.16,q.y)).mul(smoothstep(.2,.24,q.y).oneMinus()).mul(beside.oneMinus())
-  const out=mix(day.mul(.011),day.mul(.2).add(tones.horizon.mul(openSky).mul(.12)),beside).add(lamp.mul(door).mul(.11)).toVar()
+  const out=mix(day.mul(.011),day.mul(.2).add(skyIn.mul(openSky).mul(.12)),beside).add(lamp.mul(door).mul(.11)).toVar()
   // The top of the desk, and the hood over its screens.
   const low=desk.sub(from.y).div(d.y.min(-1e-4)).toVar(),table=from.z.add(d.z.mul(low)).toVar()
   const hood=float(-.72).sub(from.z).div(d.z).toVar(),h=from.add(d.mul(hood)).toVar()
