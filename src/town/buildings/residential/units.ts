@@ -1,3 +1,4 @@
+import {GREY,RED,SAWN} from '../../ground/stones.js'
 import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
@@ -83,12 +84,18 @@ const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.20
 const pale=new Color(.72,.67,.58)
 
 /** The colour of what is moulded in plaster on a wall of this paint. It is about as worn as the wall, or it flickers beside it as a tram goes by. */
-export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.95).multiplyScalar(.84)
+export const moulded=(paint:number)=>limed(pale,new Color(paint))
+const light=(c:Color)=>c.r*.2126+c.g*.7152+c.b*.0722
+/** Some of the colour of lime in that of a wall, and at most a tenth lighter than it. */
+export function limed(lime:Color,wall:Color){
+  const out=lime.clone().lerp(wall,.72)
+  return out.multiplyScalar(Math.min(.9,1.1*light(wall)/light(out)))
+}
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
   const from=dice(seed,19)
-  return from<.42?new Color(.35,.25,.2):from<.8?new Color(.33,.3,.263):new Color(.2,.184,.165)
+  return from<.42?new Color(...RED).multiplyScalar(SAWN*1.1):new Color(...GREY).multiplyScalar(SAWN*(from<.8?1.25:.7))
 }
 /** The paint or varnish of the street doors. */
 export const doorPaint=(seed:number)=>oaks[Math.floor(seed/7)%oaks.length]
