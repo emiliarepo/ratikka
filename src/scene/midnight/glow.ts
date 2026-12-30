@@ -32,7 +32,7 @@ export function createGlow(sky:Sky){
       if(!one){into.set(0,0,0,0);place.set(0,1e5,0,1);return}
       // White in the first instant, like the burst itself.
       // A small one far away leaves no pillar of light in the water.
-      const {r,y,now,got}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5*Math.min(1,got*6)
+      const {r,y,now,got}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5*Math.min(1,got*13)
       place.set(r.x+r.dx,y-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       into.set(a*k,b*k,c*k,0)
     })
@@ -49,6 +49,9 @@ export function createGlow(sky:Sky){
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
     const [cr,cg,cb]=SALTS[chosen.salt]
+    // Snow lies open to all of the sky and throws back more of it than a wall.
+    const snow=level*open*.42
+    fill.color.setRGB(fill.color.r+cr*snow,fill.color.g+cg*snow,fill.color.b+cb*snow)
     sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.14))
     sun.intensity=level*open
   }
