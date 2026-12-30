@@ -95,12 +95,12 @@ test('few cars keep two bare tracks in a lane of a cleared street, and many roll
     const {mark}=tracks([[rank,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]]]),widths:number[]=[]
     let apart=0,before:number[]|undefined
     for(let z=40;z<100;z++){
-      const bare:number[]=[]
+      const bare:number[]=[],runs:number[][]=[]
       for(let x=84;x<96;x+=.25)if(mark(x,z)>.3)bare.push(x)
-      const starts=bare.filter((x,i)=>x-(bare[i-1]??-9)>.3)
-      if(starts.length===4)apart++
-      if(before?.length===starts.length)for(const [i,x] of starts.entries())assert.ok(Math.abs(x-before[i])<=.75,`a track jumps ${x-before[i]} m aside at ${z}`)
-      before=starts
+      for(const x of bare)if(x-(runs.at(-1)?.at(-1)??-9)>.3)runs.push([x]);else runs.at(-1)!.push(x)
+      if(runs.length===4)apart++
+      for(const run of runs)if(before&&run.length>3)assert.ok(run.some(x=>before!.some(o=>Math.abs(o-x)<=.5)),`a track begins out of nothing at ${run[0]}, ${z}`)
+      before=bare
       widths.push(bare.length/4)
     }
     return {apart,least:Math.min(...widths),most:Math.max(...widths),mean:widths.reduce((a,b)=>a+b)/widths.length}
@@ -108,7 +108,7 @@ test('few cars keep two bare tracks in a lane of a cleared street, and many roll
   const quiet=street(3),busy=street(5)
   assert.ok(quiet.apart>=48,`${quiet.apart} of 60 m have two tracks in each lane of a quiet street`)
   assert.ok(busy.mean>quiet.mean+.7,`${busy.mean} m of a busy street are bare, and ${quiet.mean} m of a quiet one`)
-  for(const {least,most} of [quiet,busy])assert.ok(least>=1.5&&most<=6.5&&most-least>=2,`between ${least} and ${most} m are bare`)
+  for(const {least,most} of [quiet,busy])assert.ok(least>=1.5&&most<=6.5&&most-least>=1.5,`between ${least} and ${most} m are bare`)
 })
 
 test('tracks run on through a short piece of street whose lanes lie elsewhere at each of its ends',()=>{

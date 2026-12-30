@@ -443,6 +443,12 @@ export function createGround(u:GroundUniforms){
           road.lay({base,p,x:across,y:down,reach,speck,patina,scatter,drift:mineral.gb,fines,gutter,water,snow,night:u.night,tyres:select(id.equal(7),1,0)})
           polish.assign(road.polish)
           look.iron.assign(road.iron)
+          if(swept){
+            const left=smoothstep(.35,.6,road.warm).oneMinus()
+            swept.cover.mulAssign(left)
+            swept.high.assign(mix(-.03,swept.high,left))
+            look.cover.assign(swept.cover.mul(u.snow))
+          }
           albedo.assign(road.albedo)
           // Chewing gum lies on every pavement, trodden flat and black.
           If(id.equal(23).and(reach.lessThan(18)).and(snow.lessThan(.1)),()=>{
@@ -930,7 +936,7 @@ export function createGround(u:GroundUniforms){
     if(initialLevel.passes===3&&swept)If(paved.and(swept.high.greaterThan(.008)).and(reach.lessThan(15)),()=>{
       const wide=max(length(across),length(down)).toVar(),trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
       const dents=steps(vec2(.8,.6),3.1,wide).add(steps(vec2(.28,-.96),3.7,wide)).add(steps(vec2(-.97,.24),4.3,wide))
-      look.drift.mulAssign(one.add(dents.mul(trail).mul(smoothstep(.008,.03,swept.high))))
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(walked.mul(.7).add(.8)).mul(smoothstep(.008,.03,swept.high))))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.

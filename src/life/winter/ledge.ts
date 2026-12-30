@@ -5,7 +5,7 @@ import {steady} from '../../render/gpu/nodes.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {streetFill} from '../../render/street-sky.js'
-import {crushed} from '../../render/cleared-snow.js'
+import {crushed,lumps} from '../../render/cleared-snow.js'
 import {snowFill} from '../../render/street-snow.js'
 import {fresh} from '../../render/winter-day.js'
 import type {Winter} from './crust.js'
@@ -18,8 +18,8 @@ export const KERB=-.58
 const STEP=.13
 /** How far the snow has risen over one side of the ledge, from its foot at `a` to its crown at `b`: a quarter of a round loaf. */
 const round=(a:number,b:number,x:number)=>{const t=1-Math.min(1,Math.max(0,(x-a)/(b-a)));return 1-t*t}
-// The blade leaves a full round face to the road. Towards the houses it is trodden down and runs out.
-const CUT=[-1.1,-.1] as const,TAIL=[1.95,.15] as const
+// The blade cuts a steep face to the road. Towards the houses it is trodden down and runs out.
+const CUT=[-1.02,-.46] as const,TAIL=[1.95,.15] as const
 /** Corners across the ledge and how much of its height it has there. The outer ones carry only lumps that rolled clear of it. */
 export const ledge:readonly (readonly [number,number])[]=[-1.8,-1.55,-1.35,-1.2,-1.08,-.98,-.89,-.8,-.71,-.62,-.52,-.4,-.26,-.12,.02,.16,.3,.45,.6,.75,.9,1.06,1.22,1.4,1.6,1.82,2.05,2.3]
   .map(z=>[z,round(...CUT,z)*round(...TAIL,z)])
@@ -62,7 +62,7 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
       const body=face.mul(rise(TAIL,z)).mul(high).mul(broad.x.mul(.4).add(.8)).toVar()
       const roof=min(z.sub(left).div(top-left),float(right).sub(z).div(right-top)).max(0).mul(peak).mul(high)
       // It hides the kerb, so its face runs on down to the road.
-      const lies=body.add(mound.x.sub(.5).mul(.07).add(mound.y.sub(.5).mul(broad.z).mul(.05)).mul(min(1,body.mul(9)))).add(drop.sub(one.sub(face).mul(STEP)).mul(live)).add(fresh.mul(.03).mul(live))
+      const lies=body.add(mound.x.sub(.5).mul(.09).add(lumps(place).mul(smoothstep(-.4,1.2,z).mul(-1.1).add(1.9))).add(mound.y.sub(.5).mul(broad.z).mul(.05)).mul(min(1,body.mul(9)))).add(drop.sub(one.sub(face).mul(STEP)).mul(live)).add(fresh.mul(.03).mul(live))
       return vec4(place.x,crest.y.sub(drop).add(mix(lies.sub(.02),roof.sub(.05),away)),place.y,mix(lies.sub(.02),roof.sub(.05),away))
     }
     const here=spot(along,across).toVar(),up=normalize(cross(spot(along,across.add(.1)).sub(here).xyz,spot(along.add(.045),across).sub(here).xyz)).toVar()
@@ -94,7 +94,11 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.86,.95,read(p.mul(150/256)).x.add(old.z.sub(.5).mul(.12))).mul(smoothstep(.002,.008,pixel).oneMinus())
     // What each plough brought lies in streaks along the road, and the dirt sinks between the lumps.
     const streak=smoothstep(.45,.62,read(vec2(lie.y.mul(4.3).add(old.x.mul(3)),old.w.mul(9)).div(256)).x.mul(.55).add(old.z.mul(.45))).mul(smoothstep(-.1,1.2,lie.y).oneMinus().mul(.8).add(.2))
-    const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
+    // Every snowfall and every load of sand left a layer, and the blade cut through them.
+    const face=smoothstep(-.6,-.34,lie.y.add(old.y.sub(.5).mul(.16))).oneMinus().mul(smoothstep(.72,.92,smooth.y).oneMinus()).mul(close).toVar()
+    const layer=smoothstep(.44,.58,read(vec2(p.x.add(p.y).mul(1.3),lie.w.mul(31).add(old.z.mul(5))).div(256)).x).mul(face).toVar()
+    shade.mulAssign(layer.mul(-.2).add(1))
+    const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.42)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
     clean.assign(one.sub(dirt.mul(.8)))
     return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt)
   })()

@@ -9,7 +9,7 @@ import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,ground,streetsOf,type Street} from '../streets/roads/record.js'
 import {deckTops,type DeckTop} from './deck-tops.js'
-import {drips,packMarks,slabs,type Mark} from './repairs.js'
+import {LID,drips,packMarks,slabs,type Mark} from './repairs.js'
 import {shelters} from './shelter.js'
 import {packWays,trackWays} from './ways.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
@@ -151,11 +151,13 @@ function* joinStreets(roads:readonly Road[]){
   }
 }
 
-/** The two paths of a lane in snow at one place, in metres from the street's line: how hard wheels press there, and how wide. The strip
- * between them is rubbed grey. All of it hangs on the place alone, so it runs on where a street is cut, and no two streets are alike. */
 /** How much of the traffic of the busiest street each rank has. */
 const LOAD=[.25,.33,.47,.65,.88,1]
-interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
+/** The two paths of a lane in snow at one place, in metres from the street's line: how hard wheels press there, and how wide. The strip
+ * between them is rubbed grey. All of it hangs on the place alone, so it runs on where a street is cut, and no two streets are alike. */
+interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number;broad:number
+  /** A second pair of paths: how far beside the first, and how hard. Some keep closer to the kerb, and some change lanes. */
+  aside:number;few:number}
 function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
   const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
   // Where few drive, both directions share the middle of the street. On a cleared one the wheels keep to two bare tracks.
@@ -166,19 +168,23 @@ function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[
   const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
   const left=use*(.8+.35*wave(25+r,19)),right=use*(.8+.35*wave(29+r,19))
   if(cleared){
-    // The more cars, the wider they roll it bare, until only slush is left between their wheels. How wide changes every few metres, on each
+    // Wheels roll it bare, and between them only low slush is left, on a busy street hardly that. How wide changes every few metres, on each
     // side for itself, as no two cars take quite the same line.
-    const busy=LOAD[rank]??1,broad=smooth((wave(33+r,17)-.22)*1.8),loose=wave(37+r,9)
-    return {mid,gauge:.77+.09*(wave(21+r,14)-.5),left:Math.min(1.1,left*1.15),right:Math.min(1.1,right*1.15),bed:use*(.07+(.1+.42*busy)*broad),wide:.46+.2*busy+(.2+.3*busy)*loose}
+    const busy=LOAD[rank]??1,loose=(k:number)=>.35+.08*busy+(.26+.28*busy)*wave(k+r,5),bare=smooth((wave(33+r,17)-.22)*1.8)
+    mid+=.4*(wave(53+r,6)-.5)
+    return {mid,gauge:.77+.16*(wave(21+r,8)-.5),left:Math.min(1.1,left*1.15),right:Math.min(1.1,right*1.15),bed:use*(.2+.02*busy+(.1+.1*busy)*bare),wide:loose(37),broad:loose(49),
+      aside:5*(wave(41+r,31)-.5),few:use*(.2+.6*busy)*smooth((wave(45+r,21)-.3)*2.5)}
   }
-  return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
+  return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15),broad:.55+.35*wave(37+r,15),aside:0,few:0}
 }
 const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
-  bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t)})
+  bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t),broad:mix(a.broad,b.broad,t),aside:mix(a.aside,b.aside,t),few:mix(a.few,b.few,t)})
 
 // Let a through street keep its wheel marks. Where other traffic crosses it,
 // several turns share the snow and leave only a shallow trace.
-function* draw(roads:Road[],winter:boolean,west:number,north:number){
+function* draw(roads:Road[],winter:boolean,west:number,north:number,stops:Walks['stops']=[]){
+  // Cars wait, turn out and pass where a tram stands, so their paths blur there.
+  const halts=cleared&&winter?stops.flatMap(({d:{points}})=>[points[0],points[points.length>>1],points[points.length-1]]).filter(p=>p).map(p=>({x:p[0]-west,z:p[2]-north})).filter(({x,z})=>Math.min(x,z)>-16&&Math.max(x,z)<rutSpan+16):[]
   const busy=new Map<number,Path[]>()
   const cell=(x:number,z:number)=>Math.floor(x/16)+32*Math.floor(z/16)
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
@@ -201,6 +207,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       if(a< -16||b< -16||a>rutSpan+16||b>rutSpan+16||!shown(s,p))return 1
       paths.push({x:a,z:b,nx:p.nx,nz:p.nz,width})
       let clear=1
+      for(const h of halts)clear=Math.min(clear,.5+.5*fade((Math.hypot(a-h.x,b-h.z)-7)/8))
       const key=cell(a,b)
       for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
         const others=busy.get(key+i+32*j)
@@ -261,11 +268,16 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
           laid=last
         }
         for(const [i,wear] of behind.entries()){
-          const {mid,gauge,left,right,bed,wide}=between(wear,ahead[i]??wear,t)
+          const {mid,gauge,left,right,bed,wide,broad,aside,few}=between(wear,ahead[i]??wear,t)
           const press=(d:number,radius:number,share:number)=>stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,radius*SCALE,Math.min(1,pressure*share),0)
           if(s%.5===0)press(mid,1.65*Math.sqrt(smear),bed*smear+mixed)
           press(mid-gauge,wide*smear,left)
-          press(mid+gauge,wide*smear,right)
+          press(mid+gauge,broad*smear,right)
+          if(cleared&&few>.04){
+            // Some drive over what lies between two lanes, so it is thinner there as well.
+            if(s%.5===0)press(mid+aside,1.9,few*.45)
+            for(const side of [-gauge,gauge])press(mid+aside+side,.42*smear,few)
+          }
         }
         continue
       }
@@ -460,7 +472,14 @@ function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boole
   yield
   const streets=Array.from(laid.values()).filter(tile=>tile!==undefined)
   yield* packWays(data,streets,x,z,trackWays(near))
-  if(winter)return
+  if(winter){
+    // Of all that lies in the asphalt only the lids of warm pipes show.
+    if(cleared){
+      const free=yield* besideRails(near)
+      yield* packMarks(data,streets,x,z,free,[],LID)
+    }
+    return
+  }
   const track=[...slabs(near)]
   for(const {d} of stops){
     const [px,,pz]=d.points[0]??[Infinity,0,0]
@@ -510,7 +529,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
   for(const top of tops)for(const street of top.streets)roads.push({street,x:-west,z:-north,joints:[]})
   yield
   yield* joinStreets(roads)
-  yield* draw(roads,winter,west,north)
+  yield* draw(roads,winter,west,north,walks?.stops)
   if(winter&&walks)yield* approaches(tiles,walks,west,north)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
   if(winter)yield* trackWear(true,junctions,x,z,tiles)

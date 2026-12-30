@@ -193,11 +193,12 @@ export function drips(line:readonly (readonly number[])[]){
 
 /** Metres that a mark reaches past its own box, with the soaked asphalt around it. */
 const HEM=.3
-/** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. `clear` says where a lid may lie. */
-export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean,track:readonly Mark[]=[]){
+/** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. `clear` says where a lid may lie, and `only` leaves out all other kinds. */
+export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean,track:readonly Mark[]=[],only=0){
   const west=x-SPREAD/2,north=z-SPREAD/2,{squares,free,put,word,place}=shelf(data,0,x,z),near=[...track]
   for(const tile of tiles){
     for(const mark of repairs(tile)){
+      if(only&&mark.kind!==only)continue
       const reach=Math.hypot(mark.long,mark.wide)+HEM
       if(mark.x+reach>west&&mark.z+reach>north&&mark.x-reach<west+SPREAD&&mark.z-reach<north+SPREAD&&(mark.kind<LID||clear(mark)))near.push(mark)
     }
