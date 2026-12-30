@@ -385,6 +385,12 @@ green waiting boxes below. The frames go on without glass to the eastern
 stair. The footbridge is a glazed truss with a green ceiling, the stairs
 have slatted sides, and green glass towers hold the lifts.
 
+At Vantaankoski and Leinelä, walk along both sides of each bridge.
+The rail stops at the stairs. The separate street lift on the western
+bridge at Leinelä also has an opening. At Vehkala the glass beside the
+two stairwells ends at the lift shafts. The exit boards above the stairs
+give each street name in Finnish and Swedish.
+
 ### Kivistö
 
 The July 2026 sheet places track 1 to the northwest of the island
@@ -571,6 +577,11 @@ The [exit check](#can-passengers-get-out) covers both ends and both cars.
 The onward pavement and bus connections still need checking.
 
 ### Ilmala access on the regional city
+
+The lower flight from tracks 3 and 4 passes through the abutment
+of bridge w1578063477. The bridge and stair share the plan of
+w724036619 so the opening follows the width and grade of the steps.
+Check the foot of the stairs from Ilmalanrinne in both directions.
 
 The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Four stairs lead out, as in the survey: two at the lift, one at each end. The northern one (way 28520542, 69 steps) climbs in a tower to the pavement of Hakamäentie. Its two flights stand side by side in the opposite order to OSM, because the bridge in the map leaves the pavement open on that side. Braced steel frames with dark mesh and glass roofs stand over the stairs, grey setts and white slabs cover the platform, and there is no yellow line. Door orientation and the lower landing bypass are estimates. The southeast footbridge (way 1443966365) is level with Televisiokatu in the east. In the west it turns north and runs down beside the tracks as way 23309343, to the path at 23.9 m. Its heights are fitted between those two ends. Ilmalanrinne passes under Hakamäentie in an opening cut into the terrain, with a footway that climbs to the lower door of the lift.
 
