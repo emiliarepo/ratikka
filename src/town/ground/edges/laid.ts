@@ -1,15 +1,13 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cos,dot,float,floor,fract,ivec2,max,normalize,select,sin,smoothstep,uint,uvec4,vec2} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
-import {BELOW,LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
+import {BELOW,LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
 import {verge} from './shader.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type Four=Node<'vec4'>
 
-/** How high a lowered stone stands, as a share of a full one. */
-const LOW=.18
 const CORNERS=[[0,0],[1,0],[0,1],[1,1]] as const
 const isRoad=(id:F)=>among(id,7,22,25)
 
@@ -52,11 +50,11 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
     If(known,()=>{
       for(const c of four){
         // The far side of an island has a line of its own. Both sides of a sharp corner count, or the stone would break off there.
-        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=brought(c).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
+        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=brought(c).toVar(),what=bits(c.v,20,2).toVar(),between=bits(c.v,0,1).equal(1).toVar(),kind=select(map,NOTHING,select(between,RAISED,what)).toVar()
         sum.addAssign(w)
         away.addAssign(w.mul(c.away))
         way.addAssign(c.way.mul(w))
-        tall.addAssign(w.mul(select(map,bits(c.v,24,8).div(255),select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0)))))
+        tall.addAssign(w.mul(select(map,bits(c.v,24,8).div(255),select(between,what.add(1).mul((1-LOW)/5).add(LOW),select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0))))))
         laid.addAssign(w.mul(select(kind.equal(NOTHING),0,1)))
         mapped.addAssign(w.mul(select(map,1,0)))
         level.addAssign(w.mul(select(kind.equal(LEVEL),1,0)))
