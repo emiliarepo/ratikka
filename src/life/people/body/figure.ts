@@ -151,7 +151,6 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   // and above the hem. Taper each fold out before it reaches a seam.
   const adultTee=!!gather&&look.age>=18&&look.top==='tee'
   const jersey=!!gather&&look.top==='tee'&&!tucked
-  const slimNeck=adultTee?ease((1.05-girth)/.21):0
   const drapeAt=(a:number,y:number,shadow=false)=>{
     if(y<=cut.hem||y>=.326)return 0
     const side=Math.sin(a),s=Math.abs(side),reach=ease((y-cut.hem)/.049)*ease((.326-y)/.07)
@@ -161,7 +160,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     // Light falls off across the whole hollow. Where the folds cross,
     // the same patch of cloth shields both from the sky.
     const roll=(u:number,w:number)=>shadow?bump(u,-1.34*w,1.06*w):bump(u,0,w)-.83*bump(u,-1.34*w,.83*w)
-    const arm=roll(high,adultTee?.049:.041)*s,belt=roll(waist,adultTee?.039:.032)*(.78+.18*side),hip=roll(low,adultTee?.033:.026)*(.6-.34*side)
+    const arm=roll(high,.041)*s,belt=roll(waist,.032)*(.78+.18*side),hip=roll(low,.026)*(.6-.34*side)
     const folds=shadow?Math.max(arm,belt,hip):Math.max(-1,Math.min(1,arm+belt+hip))
     return reach*(1-.64*s**6)*folds
   }
@@ -176,12 +175,12 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
     if(stand&&y>.438)fitCollar(p,a,y)
     if(cut.collar==='round'&&y>.385){
-      const dip=adultTee?.019+.048*Math.max(0,Math.cos(a)):.021+.046*Math.max(0,Math.cos(a))
+      const dip=.021+.046*Math.max(0,Math.cos(a))
       if(gather){
         // Keep the ribbing outside the neck on the broadest builds.
         const rim=ease((y-.439)/.068)
-        p[0]*=1+rim*((adultTee?.39-.12*slimNeck:.065)+.36*Math.max(0,girth-1))
-        p[2]-=rim*(.005+(adultTee?.018:.013)*Math.max(0,Math.cos(a)))
+        p[0]*=1+rim*(.065+.36*Math.max(0,girth-1))
+        p[2]-=rim*(.005+.013*Math.max(0,Math.cos(a)))
       }
       p[1]-=dip*ease((y-.385)/.122)
     }
@@ -192,23 +191,19 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // Keep a small rise where the clavicle ends above the armhole.
       p[1]-=(.012*side-.006*bump(Math.abs(p[0]),.143,.029))*rise
       p[0]*=1-(.075+.22*Math.max(0,girth-1))*side*rise
-      if(adultTee){
-        const x=Math.abs(p[0]),front=Math.max(0,Math.cos(a))
-        // From the hollow at the throat the clavicle climbs to a
-        // small bony point before the sleeve rounds over the arm.
-        const bone=.423+.028*ease((x-.023)/.108)
-        const trap=ease((y-.37)/.104)
-        p[1]+=trap*(.009+.004*ease((x-.084)/.057))+.004*bump(x,.127,.05)*bump(y,.436,.038)+.0055*side*bump(y,.448,.014)
-        p[2]-=front*(.01*bump(y,bone,.02)*bump(x,.081,.065)+.009*bump(y,.37,.056))
-        // A soft diagonal pull from the armhole, fading over the ribs.
-        const u=x-.116-.21*(y-.32)
-        p[2]-=front*(.008*bump(u,0,.026)-.004*bump(u,-.033,.025))*bump(y,.314,.11)
-      }
+    }
+    if(adultTee&&y>.19&&y<.413){
+      // Two shallow folds fan out from the front of the armhole.
+      // Let them fade into the chest before the centre of the shirt.
+      const x=Math.abs(p[0]),front=Math.max(0,Math.cos(a))
+      const pull=bump(x,.104,.062)*bump(y,.301,.091)*front
+      const u=y-.32-.47*(x-.122)
+      p[2]-=pull*(.008*bump(u,0,.022)-.006*bump(u,-.033,.021)+.005*bump(u,-.061,.016))
     }
     // What is tucked in lies flat under the waistband, and a jacket lies flat under a vest.
     const flat=tucked?ease((y-.05)/.1):look.vest||look.top==='uniform'?.35:1
     if(!furry&&y>-.09&&y<.39){
-      const fold=flat*(adultTee?.47:1)*((near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y))
+      const fold=flat*((near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y))
       p[0]+=Math.sin(a)*fold
       p[2]-=Math.cos(a)*fold
     }
@@ -219,7 +214,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       p[2]-=Math.cos(a)*pleat
     }
     if(jersey){
-      const fold=(adultTee?.0074:.0095)*drapeAt(a,y)
+      const fold=.0095*drapeAt(a,y)
       p[0]+=Math.sin(a)*fold
       p[2]-=Math.cos(a)*fold
     }
@@ -276,7 +271,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const rows=ys.map((y,r)=>cols.map((a,k)=>{
       const p=surface(a,y),armpit=y<=high&&y>=low&&Math.abs(Math.abs(Math.sin(a))-1)<.13
       const dye=tones?tones[Math.max(0,r-1)][k]:cloth(a,y)
-      return clay.vertex(p,dye,armpit?[bones.torso,limb(Math.sign(p[0]),'shoulder'),.3]:skinAt(p[0],y,p[2]),limp*trunkFolds(a,y)*(adultTee?.22:1),ease((-.06-y)/.12))
+      return clay.vertex(p,dye,armpit?[bones.torso,limb(Math.sign(p[0]),'shoulder'),.3]:skinAt(p[0],y,p[2]),limp*trunkFolds(a,y),ease((-.06-y)/.12))
     }))
     const right=cols.findIndex(a=>Math.abs(a-Math.PI/2)<.01),left=n-right
     // Reuse the lower edge of each band. Only its other colour needs a second ring.
@@ -339,9 +334,8 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     if(adultTee){
       // Carry the cap of the deltoid round the front and back of
       // the shoulder, fading to the arm before the sleeve ends.
-      const arc=Math.sin(u*Math.PI),cap=arc*over
-      p[0]+=side*.008*cap
-      p[1]+=.004*cap
+      const arc=Math.sin(u*Math.PI)
+      p[1]+=.002*arc*over
       p[2]+=.009*arc*Math.sin(2*Math.PI*k/count)*side
     }
     return p
@@ -365,7 +359,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         const under=near&&!furry?(.5-.5*Math.cos(bend))*bump(t,.15,.23):0
         const puff=near&&cut.quilt?.145*Math.sin(t*70):0
         const seam=adultTee?.075*bump(t,.019,.018)+.1*bump(t,.132,.03)*Math.cos(bend)**2:0
-        return clay.vertex(t<ARM?dome(side,k,count,t/ARM,holes[k],loose):arm(side,k,count,t,loose),shade(colour,1-.3*pinch-.32*cuff-.32*under+puff-seam),armSkin(side,t),limp*sleeveFolds(t)*(adultTee?.22:1))
+        return clay.vertex(t<ARM?dome(side,k,count,t/ARM,holes[k],loose):arm(side,k,count,t,loose),shade(colour,1-.3*pinch-.32*cuff-.32*under+puff-seam),armSkin(side,t),limp*sleeveFolds(t))
       }),last=rings[rings.length-1]
       if(look.pattern!=='plain'||look.top==='work')clay.sheet([last.map(i=>clay.dye(i,colour)),next],true)
       else clay.sheet([last,next],true)
@@ -460,7 +454,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       else if(adultTee)clay.of('skin',()=>{
         // Join the collar to the throat in a single surface. The two
         // muscles run down from behind the ears to the notch at the front.
-        const width=lerp(.054,.044,look.form)*lerp(1,girth,.55)*(1-.066*slimNeck)
+        const width=lerp(.054,.044,look.form)*lerp(1,girth,.6)
         const edge=bind(.94,.014,shade(skin,.77))
         // The throat has half as many points around it as the binding.
         const angles=cols.filter((_,i)=>i%2===0)
@@ -472,11 +466,11 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
             const back=ease((.563-y)/.066)*(1-.54*front)
             const tendon=bump(Math.abs(side),.31+.64*ease((y-.491)/.065),.22)*nose
             const pit=bump(side,0,.24)*nose*bump(y,.479,.017)
-            const r=width*(1-.2*ease((y-.538)/.081))
-            const t=Math.min(1,(h-.465)/.07)**.77
-            const x=lerp(x0,r*side*(1+.21*back),t)
+            const r=width*(1-.07*bump(y,.519,.03)-.22*ease((y-.54)/.08))
+            const t=Math.min(1,(h-.465)/.07)**.7
+            const x=lerp(x0,r*side*(1+.058*back),t)
             const z=lerp(z0,-r*front-.031,t)+.008*back*Math.max(0,-front)
-            const p:XYZ=[x,TORSO+y,z-.006*tendon-.002*front+.006*pit]
+            const p:XYZ=[x,TORSO+y,z-.004*tendon-.002*front+.004*pit]
             const tone=.87-.14*ease((y-.51)/.058)+.11*tendon-.36*pit
             const v=clay.vertex(p,shade(skin,tone),joint(y-.505,.045,bones.torso,bones.neck,bones.head))
             return clay.comb(v,[side,0,-front],ease((.54-y)/.026)*ease(front))

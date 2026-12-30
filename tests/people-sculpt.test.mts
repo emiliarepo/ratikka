@@ -1130,16 +1130,20 @@ test('folded and resting forearms stay in front of the waistband',()=>{
   }
 })
 
-test('a slim and a broad adult flare at the neck and taper from the elbow to the wrist',()=>{
+test('a slim and a broad adult keep a gentle slope at the neck and taper from the elbow to the wrist',()=>{
   for(const id of [488,434]){
     const look=lookOf(id,'summer',{proportions:true})
     const {position:p,color,skin}=sculpt(model,look)!
     const joint=shoulderOf(look),fore=limb(1,'fore'),upper=limb(1,'upper')
-    let base=0,throat=0
+    let base=0,throat=0,width=0,high=0
     const sections=[.22,.265,.355,.518].map(at=>({at,front:1,back:-1}))
     for(let i=0;i<p.length;i+=4){
-      if(color[i+3]!==stuffs.skin)continue
       const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1],z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.cloth&&x>.1&&y>.37&&y<.5){
+        width=Math.max(width,x)
+        high=Math.max(high,y)
+      }
+      if(color[i+3]!==stuffs.skin)continue
       if(Math.abs(x)<.1&&Math.abs(z)<.08){
         if(y>.505&&y<.525)base=Math.max(base,x)
         if(y>.533&&y<.545)throat=Math.max(throat,x)
@@ -1152,7 +1156,9 @@ test('a slim and a broad adult flare at the neck and taper from the elbow to the
       }
     }
     const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
-    assert.ok(throat>.04&&base>throat+.016)
+    // Keep the 3.15 shoulder line and a small rise above the armhole.
+    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
+    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
     assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
   }
 })
