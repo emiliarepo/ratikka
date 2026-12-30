@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutRows,rutSide} from '../web/render/ruts.js'
+import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,listTexels,rutRows,rutSide} from '../web/render/ruts.js'
 import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SLAB,drips,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -65,7 +65,7 @@ test('a deck has no repairs, and iron stays on asphalt',()=>{
 })
 
 test('the map holds every repair whole or not at all',()=>{
-  const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+firstMark*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
+  const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+listTexels*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
   const crowded=tile(0,streets)
   assert.ok(rows+MARKS*MARK_TEXELS*4<=data.length)
   data.fill(7)

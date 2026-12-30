@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,float,materialEmissive,normalWorldGeometry,output,positionWorld,select,smoothstep,vec4} from 'three/tsl'
+import {attribute,float,materialEmissive,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {withSwap} from '../../../render/gpu/marks.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
@@ -21,6 +21,8 @@ import {HEAD,fitOut,houseDoor,type Cut,type Place} from './fitout.js'
 import {masonryLight} from '../facade.js'
 import {evening} from '../masonry.js'
 import {addLamplight} from '../../../render/lamplight.js'
+import {dress} from '../../../render/dress.js'
+import {billow} from './cloth.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -47,12 +49,19 @@ const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
  * also counts the panes of the shop, 64 m apart. */
 interface Room {x0:number;x1:number;y0:number;y1:number;width:number;code:number}
 const noRoom:Room={x0:0,x1:0,y0:0,y1:0,width:1,code:-1}
-function batch(moving=false){
+/** How much of a point is the middle of a sheet of cloth, and how much its loose edge. */
+type Flow=readonly [belly:number,hem:number]
+const firm:Flow=[0,0]
+/** On High and Ultra awnings are cloth in the wind. */
+const flies=()=>initialLevel.detail===2
+function batch(moving=false,cloth=false){
+  const flows:number[]=[]
   const slides:number[]=[],stands:number[]=[]
   /** What is drawn next comes and goes with the real front of a shop: it moves back by so many metres, or vanishes. */
   let own:{place:Place;back?:number}|undefined
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],shuts:number[]=[],rooms:number[]=[],indices:number[]=[],color=new T.Color()
-  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],shut=1,room?:Room){
+  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],shut=1,room?:Room,low=firm,high=firm){
+    if(cloth)flows.push(...low,...low,...high,...high)
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
@@ -81,6 +90,7 @@ function batch(moving=false){
       g.setAttribute('slide',new T.Float32BufferAttribute(slides,3))
       g.setAttribute('stand',new T.Float32BufferAttribute(stands,4))
     }
+    if(cloth)g.setAttribute('cloth',new T.Float32BufferAttribute(flows,2))
     if(panes){
       g.setAttribute('shuts',new T.Float32BufferAttribute(shuts,1))
       g.setAttribute('room',new T.Float32BufferAttribute(rooms,4))
@@ -122,6 +132,15 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid,shuts?:number,room?:Room){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
     dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture,shuts,room)
+  }
+  /** A stripe of an awning, from the bar at `out` and `high` up to the wall at `d` and `top`, with an edge that hangs down from the bar by `drop`. */
+  function stripe(a:number,b:number,[out,high]:Flow,[d,top]:Flow,drop:number,paint:number){
+    const rows=flies()?4:1,at=(t:number):Flow=>[out+(d-out)*t,high+(top-high)*t],belly=(t:number):Flow=>[Math.sin(Math.PI*t),0]
+    for(let i=0;i<rows;i++){
+      const [s,t]=[i/rows,(i+1)/rows],[d0,y0]=at(s),[d1,y1]=at(t)
+      solid.quad(pt(a,y0,d0),pt(b,y0,d0),pt(b,y1,d1),pt(a,y1,d1),paint,undefined,undefined,undefined,belly(s),belly(t))
+    }
+    solid.quad(pt(a,high-drop,out),pt(b,high-drop,out),pt(b,high,out),pt(a,high,out),paint,undefined,undefined,undefined,[0,1],firm)
   }
   function box(x:number,y:number,d:number,w:number,h:number,depth:number,paint:number){
     panel(x,y,d,w,h,paint)
@@ -172,8 +191,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const [high,out]=[y+HEAD-.42,1.27],stripes=11
     for(let j=0;j<stripes;j++){
       const a=x-w/2+j*w/stripes,b=a+w/stripes,cloth=j%2?linen:paint
-      solid.quad(pt(a,high,out),pt(b,high,out),pt(b,y+HEAD,.27),pt(a,y+HEAD,.27),cloth)
-      panel((a+b)/2,high-.095,out,b-a,.19,cloth)
+      stripe(a,b,[out,high],[.27,y+HEAD],.19,cloth)
     }
     for(const s of [-1,1]){
       const u=x+s*(w/2-.07)
@@ -314,11 +332,10 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
-        solid.quad(pt(a,y+AWNING.high,AWNING.out),pt(b,y+AWNING.high,AWNING.out),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
-        panel((a+b)/2,y+2.38,1.21,b-a,.22,col)
+        stripe(a,b,[AWNING.out,y+AWNING.high],[.22,y+2.74],.22,col)
       }
       panel(x,y+2.48,1.215,w,.06,iron)
-      panel(x,y+2.28,1.22,w,.035,bronze)
+      solid.quad(pt(left,y+2.262,1.22),pt(left+w,y+2.262,1.22),pt(left+w,y+2.298,1.22),pt(left,y+2.298,1.22),bronze,undefined,undefined,undefined,[0,1],[0,.86])
       if(detailed)for(const side of [-1,1]){
         const end=x+side*(w*.5-.09)
         solid.quad(pt(end,y+2.12,.2),pt(end,y+2.16,.2),pt(end,y+2.49,1.22),pt(end,y+2.45,1.22),iron)
@@ -386,10 +403,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
 export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<typeof createUnits>){
   const atlas=makeAtlas()
   const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
+  // The bars of an awning stand, and its cloth moves.
+  const rests=shift?.place??positionGeometry,flow=attribute<'vec2'>('cloth','vec2'),out=normalGeometry
+  const place=flies()&&sky?rests.add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),flow.x,flow.y,out)):undefined
   // Beside models it takes the light as they do.
   const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
-    {side:T.DoubleSide,roughness:.55,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:shift.place,maskNode:shift.kept.or(shift.moves)})
-    :new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+    {side:T.DoubleSide,roughness:.55,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
+    :dress(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),place?{positionNode:place}:{}))
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
   const shut=number(),pane=shopPane(sheetColour,drawing.a,shut,sky,shift?.real)
@@ -430,7 +450,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units),b=batch(!!units),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,serif){
       const {page,...place}=labels.label(name,bg,serif)
