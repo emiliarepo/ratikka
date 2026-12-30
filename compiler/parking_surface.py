@@ -50,47 +50,65 @@ def join(street, p, heading, length, roads, paving):
 def finish(street, places, roads, paving):
     """Continue through neighbouring spaces. Turn back only on clear pavement."""
     tiles = {}
-    for group in places.values():
-        ends = sh.STRtree([sh.Point(q) for _, lip, _ in group for q in lip.coords])
-        for index, (shape, lip, material) in enumerate(group):
-            corners = np.array(shape.exterior.coords[:4])
-            a, b, c, d = corners
-            along, out = (b-a)/lip.length, (a-d)/np.linalg.norm(a-d)
-            taper = [True, True]
-            for i, sign in ((0, -1), (1, 1)):
-                q = corners[i]
-                # Meet the neighbouring place halfway, including rounding of its centre.
-                hits = ends.query(sh.Point(q), predicate='dwithin', distance=.85)
-                nearby = [ends.geometries[j] for j in hits if j//2 != index]
-                if nearby:
-                    taper[i] = False
-                    move = (np.array(nearby[0].coords[0])-q)/2
-                    corners[i] += move
-                    corners[3-i] += move
-                    continue
-                # A return must stop before it reaches the moving lane. If the
-                # footway doesn't wrap around the bay, lower the end instead.
-                depth = 0.
-                for t in np.arange(.1, np.linalg.norm(a-d)+.05, .1):
-                    probe = q-t*out+sign*.25*along
-                    block = street.block(probe)
-                    if block is None:
-                        break
-                    _, slope, kind, blocked = block.at(*probe)
-                    if blocked or slope > .13 or kind not in paving or kind in roads:
-                        break
-                    depth = t
-                if depth >= .8:
-                    taper[i] = False
-                    end = q-depth*out
-                    # Runs record the front edge. Carry the return across
-                    # the full 20 cm top of the long stone to close the corner.
-                    back = q+.20*out
-                    distribute(tiles, None, sh.LineString([end, back] if not i else [back, end]), material,
-                               (not i, bool(i)))
-            # The face is continuous where adjacent stalls meet.
-            lip = sh.LineString(corners[:2])
-            distribute(tiles, sh.Polygon(corners), lip, material, taper)
+
+    def on_road(q):
+        block = street.block(q)
+        return block is not None and block.at(*q)[2] in roads
+
+    group, directions = [], []
+    for shape, lip, material in places:
+        a, b, _, d = np.array(shape.exterior.coords[:4])
+        out = (a-d)/np.linalg.norm(a-d)
+        # A bay entirely within asphalt needs its surface but no raised
+        # edge in the traffic lane. Check behind both mirrors and the middle.
+        if all(on_road(p+depth*out) for p in (a, (a+b)/2, b) for depth in (.4, 1.2)):
+            distribute(tiles, shape, sh.LineString(), material, (False, False))
+            continue
+        group.append((shape, lip, material))
+        directions.append((b-a)/lip.length)
+    ends = sh.STRtree([sh.Point(q) for _, lip, _ in group for q in lip.coords])
+    for index, (shape, lip, material) in enumerate(group):
+        corners = np.array(shape.exterior.coords[:4])
+        a, b, c, d = corners
+        along, out = (b-a)/lip.length, (a-d)/np.linalg.norm(a-d)
+        taper = [True, True]
+        for i, sign in ((0, -1), (1, 1)):
+            q = corners[i]
+            # Meet the neighbouring place halfway, including rounding of its centre.
+            hits = ends.query(sh.Point(q), predicate='dwithin', distance=.85)
+            # Adjacent records may describe the same row. Only meet the
+            # opposite end of an aligned bay on the same side of the road.
+            nearby = [ends.geometries[j] for j in hits if j%2 != i and j//2 != index
+                      and along@directions[j//2] > .98]
+            if nearby:
+                taper[i] = False
+                move = (np.array(nearby[0].coords[0])-q)/2
+                corners[i] += move
+                corners[3-i] += move
+                continue
+            # A return must stop before it reaches the moving lane. If the
+            # footway doesn't wrap around the bay, lower the end instead.
+            depth = 0.
+            for t in np.arange(.1, np.linalg.norm(a-d)+.05, .1):
+                probe = q-t*out+sign*.25*along
+                block = street.block(probe)
+                if block is None:
+                    break
+                _, slope, kind, blocked = block.at(*probe)
+                if blocked or slope > .13 or kind not in paving or kind in roads:
+                    break
+                depth = t
+            if depth >= .8:
+                taper[i] = False
+                end = q-depth*out
+                # Runs record the front edge. Carry the return across
+                # the full 20 cm top of the long stone to close the corner.
+                back = q+.20*out
+                distribute(tiles, None, sh.LineString([end, back] if not i else [back, end]), material,
+                           (not i, bool(i)))
+        # The face is continuous where adjacent stalls meet.
+        lip = sh.LineString(corners[:2])
+        distribute(tiles, sh.Polygon(corners), lip, material, taper)
     return tiles
 
 
