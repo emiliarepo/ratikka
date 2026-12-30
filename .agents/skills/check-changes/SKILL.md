@@ -66,6 +66,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The city check finds a signal or a sign on tracks that are clear in the game | `tests/world-check.test.mts` checks posts at three points on line 13 using the packed routes and signal heads. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
 | A reused railway bridge keeps the street below it open | `tests/test_rail_passages.py` checks the lower street, the high bank and the track bed beyond the span. `tests/test_retaining_stage.py` checks the last step onto the bridge under a higher road. |
+| Fitting a wall pulls the seabed across a paved walk | `tests/test_relief.py` checks the shifted triangles beside the path and keeps the water side of the wall submerged. |
 | Quay paths stay dry across tile edges | `tests/test_retaining_stage.py` checks both packed edges and leaves steps and a raised path alone. `tests/test_relief.py` keeps natural shores unchanged. |
 | An earlier crossing replaces the tram check but leaves its later turn granted | `tests/crossing-order-protocol.test.mts` delays a driver between two tram decisions, then checks the moving tram’s path and the other driver’s progress. |
 | Cars float over a dip in a long junction | `tests/region-traffic.test.mts` checks both the road through the dip and a lower street that the turn must stay above. |
