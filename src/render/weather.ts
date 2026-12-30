@@ -61,6 +61,8 @@ export interface SkyTime {
   wind?:number
   /** The front of a storm that is on its way over the city. */
   squall?:Squall
+  /** The way that the wind blows, where it is not the usual one. */
+  towards?:readonly [east:number,south:number]
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
   /** A thunderstorm, while there is one. */

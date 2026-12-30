@@ -4,13 +4,12 @@ import {clamp,mix,mod,smooth} from '../../core/route.js'
 import type {Level} from '../../render/levels.js'
 import type {Look,Turning} from '../../render/passing.js'
 import {LOOKS} from '../../render/passing.js'
-import {blows,calmAgain} from '../../render/showers.js'
 import {stormy} from '../../render/sky.js'
 import {REPEATS,storm} from '../../render/storm.js'
 import {sunPosition,type Sky,type SkyTime} from '../../render/weather.js'
 import {createBolts} from './bolt.js'
 import {createLitter} from './litter.js'
-import {EASES,FALL,LENGTH,RISE,StormLots,StormPlan,shine} from './plan.js'
+import {EASES,GUST,FALL,LENGTH,RISE,StormLots,StormPlan,shine} from './plan.js'
 
 /** The sky of a storm for all that knows only of weathers. */
 const UNDER:Readonly<Look>={cloud:1,mist:.34,fall:1,fair:0,open:0,wind:.86,air:.0009}
@@ -18,6 +17,8 @@ const UNDER:Readonly<Look>={cloud:1,mist:.34,fall:1,fair:0,open:0,wind:.86,air:.
 const CLIMBS=3.2,SIGHT=45
 /** What a strike keeps for somebody who wants no flashes: a soft glow in the cloud. */
 const SOFT=.3
+/** What the first gust adds to the wind behind its front, and which way the wind of a fair day goes. */
+const SQUALL=.9,FAIR=[.912,-.411] as const
 
 type Frame=SkyTime&{night:number}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the plan says. */away:boolean}
@@ -25,12 +26,11 @@ export interface Rules {/** The sky that the player has chosen, and whether it i
 /** A thunderstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
 export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{height(x:number,z:number):number|undefined}){
   const lots=new StormLots(),drawn=stormy(),bolts=drawn?createBolts(scene,sky,ground):undefined,litter=drawn?createLitter(scene,sky,level.deep?1:.5,ground):undefined
-  let plan:StormPlan|undefined,t=NaN,ridden=0,chosen='',on=false
+  let plan:StormPlan|undefined,t=NaN,ridden=0,chosen='',on=false,placed=false
   function rest(){
     if(on){
       storm.on.value=storm.pour.value=storm.bow.value=storm.dip.value.w=0
       for(const place of storm.places)place.w=0
-      calmAgain()
       bolts?.clear()
       litter?.clear()
     }
@@ -46,11 +46,15 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       plan=undefined
       ridden=0
       chosen=''
+      placed=false
     },
     /** Before everything else that asks for the weather. */
     step(ctx:Frame,eye:Vector3,dt:number,{weather,live,away}:Rules){
       ctx.storm=undefined
+      ctx.towards=FAIR
       if(away)return rest()
+      // The eye of the first picture is still where the last journey ended.
+      if(!placed){placed=true;return rest()}
       ridden+=dt
       const own=ctx.season+' '+weather+live
       if(chosen&&chosen!==own)lots.end()
@@ -63,6 +67,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       plan.strike(t,eye)
       const {x,z}=eye,{way,aside,inward,aim}=plan,b=plan.behind(t,x,z),left=plan.left(t,x,z),gloom=plan.gloom(t,x,z),wind=plan.wind(t,x,z),lead=plan.lead(t),grown=plan.grown(t)
       ctx.storm={...plan.news(t),...gloom} satisfies StormNow
+      storm.pour.value=gloom.pour
       if(drawn){
         storm.on.value=1
         storm.eye.value.set(x,z)
@@ -78,7 +83,6 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
         storm.churn.value=mod(-CLIMBS*t,REPEATS)
         storm.rain.value=grown*(1-.62*smooth((b-EASES)/900))
         storm.bow.value=plan.bow(t,x,z)
-        storm.pour.value=gloom.pour
         const dip=plan.dip(t)
         storm.dip.value.set(dip?.x??0,dip?.z??0,dip?.reach??1,dip?.lost??0)
       }
@@ -88,10 +92,11 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       const look=(key:keyof Look)=>mix(base[key],UNDER[key],over)
       ctx.weather=rain>0?'rain':over>.6?'overcast':base.weather
       ctx.turning={cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:rain>0?Math.min(1,rain):base.fall,weather:ctx.weather}
+      // The gust front is a line in the city, and all that bends asks the one wind how hard it blows there.
+      const line=b+GUST
       ctx.wind=mix(ctx.wind??.5,wind.strength,wind.share)
-      calmAgain()
-      const u=mix(blows.x,wind.x,wind.share),v=mix(blows.z,wind.z,wind.share),long=Math.hypot(u,v)||1
-      Object.assign(blows,{x:u/long,z:v/long,pour:gloom.pour})
+      if(line>-900&&line<1400)ctx.squall={x:x+way.x*line,z:z+way.z*line,east:way.x,south:way.z,force:SQUALL}
+      ctx.towards=[mix(FAIR[0],wind.x,wind.share),mix(FAIR[1],wind.z,wind.share)]
     },
     /** Before the sky works out its own light. */
     restore(){bolts?.restore()},

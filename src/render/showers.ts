@@ -12,6 +12,7 @@ import type {Sky,SkyTime} from './weather.js'
 import {falling} from './wetness.js'
 import {behindAt,storm} from './storm.js'
 import {stormy} from './sky.js'
+import {blowAt,wind as gusts} from './wind.js'
 
 /** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
 const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
@@ -21,18 +22,8 @@ const NEAR=30,WIDE=84
 const HELD=.028,FLAKE=.007
 /** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
 const DROPS=90,WALL=400
-/** Metres a second of a strong wind between houses, and which way it blows. */
-const GALE=5.2,WAY=[.91,-.41] as const
-
-/** Which way it blows, from 0 to 1 the way of a thunderstorm, and how hard that pours. Whoever has a storm writes it here in every frame. */
-export const blows={x:WAY[0] as number,z:WAY[1] as number,pour:0}
-export const calmAgain=()=>Object.assign(blows,{x:WAY[0],z:WAY[1],pour:0})
-
-/** The wind a drop feels, in gusts of some seconds. */
-export function gustAt(time:number,wind:number){
-  const swell=.5+.5*Math.sin(time*.41+1.7*Math.sin(time*.13)),puff=Math.max(0,Math.sin(time*1.27+2.1*Math.sin(time*.29)))
-  return GALE*wind*(.34+.5*swell+.42*puff*puff*swell)
-}
+/** Metres a second of a strong wind between houses. */
+const GALE=5.6
 
 /** How the rain goes past the eye: metres a second in the world, how far it has fallen that way, and how hard it rains. */
 export const rainPast={way:new T.Vector3(0,-7,0),gone:0,amount:0}
@@ -186,10 +177,11 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   const before=new T.Vector3(),way=new T.Vector3()
   let last=NaN
   /** Follow the wind and the camera. After a cut, drops fall as if it stood still. */
-  function drift(time:number,strength:number,eye?:T.Camera){
-    const dt=time-last,gust=gustAt(time,strength)
+  function drift(time:number,eye?:T.Camera){
+    // Without an eye it is the wind of the middle of the city.
+    const dt=time-last,gust=GALE*(eye?blowAt(eye.position.x,eye.position.z):gusts.strength.value)
     last=time
-    wind.value.set(blows.x*gust,blows.z*gust)
+    wind.value.copy(gusts.way.value).multiplyScalar(gust)
     const flows=dt>0&&dt<.5
     if(flows)blown.value.set((blown.value.x+wind.value.x*dt)%8192,(blown.value.y+wind.value.y*dt)%8192)
     if(!eye)return
@@ -220,9 +212,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       rain.material=apart&&above?above:mat
     }
     sunk.value=ctx.below??0
-    pour.value=blows.pour
+    pour.value=storm.pour.value
     lampShare.value=quality<2&&!phone?0:ctx.night*.9
-    drift(ctx.time,ctx.wind??.6,eye)
+    drift(ctx.time,eye)
     // Seconds of the day are too coarse for a card. Whoever sees the drops jump once in an hour has good eyes.
     tm.value=ctx.time%4096
     night.value=ctx.night

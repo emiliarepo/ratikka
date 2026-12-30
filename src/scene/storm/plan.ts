@@ -16,7 +16,7 @@ export const DROPS=90,WALL=420,EASES=1700
 /** Metres from edge to edge where it passes over the place it was aimed at. */
 const DEEP=3300
 /** Metres before the edge at which the gust front runs, and over which it dies down again. */
-const GUST=620,BLOWS=1700
+export const GUST=620,BLOWS=1700
 /** How far its back edge is turned towards the sun, so that the light comes in under the cloud and the last rain stands opposite. */
 const TURNED=42*Math.PI/180
 /** The way it comes, from the way to the sun: its edge passes beside the sun, and the houses before it stay lit. */

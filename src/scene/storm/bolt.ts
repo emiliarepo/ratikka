@@ -24,7 +24,7 @@ export function createBolts(scene:T.Scene,sky:Sky,ground:{height(x:number,z:numb
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,0,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
-  const [from,to]=['from','to'].map(name=>{
+  const [from,to]=['boltFrom','boltTo'].map(name=>{
     const row=new T.InstancedBufferAttribute(new Float32Array(MOST*4),4).setUsage(T.DynamicDrawUsage)
     g.setAttribute(name,row)
     return row
@@ -35,7 +35,7 @@ export function createBolts(scene:T.Scene,sky:Sky,ground:{height(x:number,z:numb
   Object.assign(mat,{name:'Lightning',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   mat.vertexNode=Fn(()=>{
-    const a=attribute<'vec4'>('from','vec4'),b=attribute<'vec4'>('to','vec4'),s=positionGeometry.x,out=vec4(2,2,2,1).toVar()
+    const a=attribute<'vec4'>('boltFrom','vec4'),b=attribute<'vec4'>('boltTo','vec4'),s=positionGeometry.x,out=vec4(2,2,2,1).toVar()
     If(now.greaterThan(0),()=>{
       const p=mix(a.xyz,b.xyz,s).toVar(),q=mix(b.xyz,a.xyz,s).toVar(),one=cameraViewMatrix.mul(vec4(p,1)).toVar(),two=cameraViewMatrix.mul(vec4(q,1)).toVar()
       const away=max(one.z.negate(),1).toVar(),pixel=away.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
