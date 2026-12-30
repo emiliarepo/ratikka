@@ -523,6 +523,18 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('the whites have shade near both corners and under the upper lid',()=>{
+  for(const id of [693,1486,434,206]){
+    const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
+      const light=(v:number)=>color[4*(root+v)+1]
+      assert.ok(light(22)>light(7)*1.3)
+      assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
+    }
+  }
+})
+
 test('both irises stay in front of the whites during a sideways glance',()=>{
   for(const id of [144,184,-16898,-16899]){
     const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look)

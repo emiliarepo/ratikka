@@ -1,1 +1,1 @@
-On Ultra, faces and bare arms have softer colours in daylight, with lighter palms and darker knuckles and elbows.
+On Ultra, eyes are softer in daylight, skin colours vary more across the face and arms, and palms are lighter than the knuckles.

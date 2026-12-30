@@ -333,8 +333,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const p=up(x+depth*x*7,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.014+.007*face.chin:.003),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
       if(i===22)eyes.push(p)
-      const white=blend(ink(0xa69b95),skin,.19)
-      clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.34:i<30?.74:.67),onHead))
+      // The whites sit under the upper lid and turn into shadow at
+      // both corners. Keep the small corneal glint brighter than either.
+      const centre=Math.sin((i%15+1)*Math.PI/16)
+      const white=blend(ink(0xa4968b),skin,.25)
+      const light=(i<15?.25:i<30?.62:.53)*(.5+.5*centre)
+      clay.of('wet',()=>clay.vertex(p,shade(white,light),onHead))
       return
     }
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
