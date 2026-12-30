@@ -20,7 +20,7 @@ export const LONG=2560
 /** Rows of the sheet below the views for `streaks`, and where the last picture of the eye starts below them. */
 export const ROWS=512,LAST=2*HIGH+ROWS
 /** A corner of the sheet that no view needs, and how many texels it has each way. The tracks of tyres in the water lie there. */
-export const SPARE=[STARTS[1],SIZES[1]] as const,SPARE_SIDE=512
+export const SPARE=[LONG,2*HIGH] as const,SPARE_SIDE=512
 const LOOKS=8,END=210
 /** Stands in for the grid while nobody needs it. */
 export const nothing=new DataTexture(new Uint16Array(4),1,1,undefined,HalfFloatType)
