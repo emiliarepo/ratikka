@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {upright,slant} from '../web/town/buildings/upright.js'
+import {stand,upright,slant} from '../web/town/buildings/upright.js'
 
 type P=readonly [x:number,y:number,z:number]
 const flat=(...faces:(readonly P[])[])=>new Int16Array(faces.flat(2))
@@ -9,7 +9,9 @@ const corners=(tri:ArrayLike<number>)=>Array.from({length:tri.length/9},(_,i)=>[
 function open(tri:ArrayLike<number>){
   const count=new Map<string,number>()
   for(const f of corners(tri))for(const [i,p] of f.entries()){
-    const a=p.join(),b=f[(i+1)%3].join(),forward=a<b,k=forward?a+'|'+b:b+'|'+a
+    const a=p.join(),b=f[(i+1)%3].join()
+    if(a===b)continue
+    const forward=a<b,k=forward?a+'|'+b:b+'|'+a
     count.set(k,(count.get(k)??0)+(forward?1:-1))
   }
   return [...count].filter(([,n])=>n).sort()
@@ -46,4 +48,19 @@ test('upright walls, mansards and battered walls keep every byte',()=>{
   assert.equal(upright(mansard),mansard)
   const battered=flat([A,B,[L,H,-300]],[A,[L,H,-300],[0,H,-300]])
   assert.equal(upright(battered),battered)
+})
+
+test('a house that shares a wall is drawn upright and keeps what its neighbour draws',()=>{
+  const E:P=[2500,H,-95],end=[[L,0,0],[L,0,-1200],[L,H,0]] as const,tri=flat([A,B,D],[D,B,E],[E,B,C],end)
+  const piece=[[L,0,-600.5],[L,0,-1200],[L,H/2,-600.5]].flat()
+  const house={id:'b1',rings:[[[[0,0],[60,0],[60,-12],[0,-12]]]] as const,tri,
+    renderTri:Float64Array.from([...tri.slice(0,27),...piece]),renderSource:Uint32Array.from([0,1,2,3])}
+  const upper=stand(house,0,0)
+  assert.equal(slant(upper.tri).area,0)
+  assert.equal(slant(upper.renderTri).area,0)
+  assert.deepEqual([...upper.renderTri.slice(27,36)],piece)
+  assert.equal(upper.renderSource.length,upper.renderTri.length/9)
+  for(const [i,source] of upper.renderSource.entries())if(source!==3)
+    assert.deepEqual([...upper.renderTri.slice(i*9,i*9+9)],[...upper.tri.slice(source*9,source*9+9)])
+  assert.equal(stand({...house,tri:flat([A,B,C],[A,C,D]),renderTri:undefined,renderSource:undefined},0,0).tri.length,18)
 })

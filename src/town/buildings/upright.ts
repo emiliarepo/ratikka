@@ -60,6 +60,22 @@ export function slant(tri:ArrayLike<number>){
   return {sum,area,worst}
 }
 
+/** Leaves out new faces that lie back to back with another one, and folds an old one of such a pair into a point. */
+function cancel(all:Face[],added:readonly Face[],cut:ReadonlySet<number>){
+  const name=(f:Face)=>{
+    const k=f.map(key),i=k.indexOf([...k].sort()[0])
+    return [k[i],k[(i+1)%3],k[(i+2)%3]].join('|')
+  }
+  const old=new Map(all.map((f,i)=>[name(f),i] as const).filter(([,i])=>!cut.has(i))),kept=new Map<string,Face>()
+  for(const f of added){
+    const back=name([f[2],f[1],f[0]]),i=old.get(back)
+    if(kept.delete(back))continue
+    if(i===undefined)kept.set(name(f),f)
+    else{all[i]=[f[0],f[0],f[0]];old.delete(back)}
+  }
+  return [...kept.values()]
+}
+
 type Outline=readonly (readonly [x:number,z:number])[]
 /** Tells whether the foot of a wall may move from one line to another: when it stays within 50 cm, or comes no further off the outline. */
 function footing(outline:Outline,cx:number,cz:number){
@@ -180,7 +196,34 @@ export function upright<A extends Int16Array|Int32Array>(tri:A,cut:ReadonlySet<n
     changed=true
   }
   if(!changed)return tri
-  const out=new (tri.constructor as new(length:number)=>A)((all.length+added.length)*9)
-  out.set([...all,...added].flat(2))
+  const more=cancel(all,added,cut)
+  const out=new (tri.constructor as new(length:number)=>A)((all.length+more.length)*9)
+  out.set([...all,...more].flat(2))
   return out
+}
+
+interface Shell {tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>;renderTri?:Float64Array<ArrayBuffer>;renderSource?:Uint32Array<ArrayBuffer>;rings:readonly (readonly Outline[])[]}
+/** The same house with its leaning fronts upright, also in the part of its walls that is drawn. */
+export function stand<B extends Shell>(b:B,cx:number,cz:number):B{
+  const {renderTri,renderSource,rings}=b,outline=rings[0]?.[0]
+  if(!renderTri||!renderSource){
+    const tri=upright(b.tri,undefined,outline,cx,cz)
+    return tri===b.tri?b:{...b,tri}
+  }
+  // A face is whole when one piece of it is drawn, and that piece has its corners.
+  const at=new Map<number,number>(),cut=new Set(Array.from({length:b.tri.length/9},(_,i)=>i))
+  for(const [piece,i] of renderSource.entries()){
+    if(at.has(i))cut.add(i)
+    else if(b.tri.subarray(i*9,i*9+9).every((v,k)=>v===renderTri[piece*9+k]))cut.delete(i)
+    at.set(i,piece)
+  }
+  const tri=upright(b.tri,cut,outline,cx,cz)
+  if(tri===b.tri)return b
+  const drawn=new Float64Array(renderTri.length+tri.length-b.tri.length),source=new Uint32Array(drawn.length/9)
+  drawn.set(renderTri)
+  drawn.set(tri.subarray(b.tri.length),renderTri.length)
+  source.set(renderSource)
+  for(let i=renderSource.length;i<source.length;i++)source[i]=b.tri.length/9+i-renderSource.length
+  for(const [i,piece] of at)if(!cut.has(i))drawn.set(tri.subarray(i*9,i*9+9),piece*9)
+  return {...b,tri,renderTri:drawn,renderSource:source}
 }

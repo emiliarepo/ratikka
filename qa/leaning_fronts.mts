@@ -4,7 +4,8 @@
 //   node qa/leaning_fronts.mjs NEW/city LIVE/city   fails when a house leans more than in the live city
 //
 // `drawn` is what the game shows, after src/town/buildings/upright.ts, and `survey` what the map holds. Both are square
-// metres of wall times the sine of their lean. Mansards and battered walls do not count. It takes half a minute.
+// metres of wall times the sine of their lean. Mansards, battered walls and
+// houses with a model of their own do not count. Close by, a house with a station doorway keeps its survey. It takes ten seconds.
 import {fork} from 'node:child_process'
 import {readFileSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -13,6 +14,7 @@ import {gunzipSync} from 'node:zlib'
 import {finite,list,record} from '../web/core/rc.js'
 import {slant,upright} from '../web/town/buildings/upright.js'
 import {bytes,cutRows} from '../web/town/ground/spatial.js'
+import {replacements} from '../web/town/landmarks/replacements.js'
 
 interface Lean {id:string;address:string;survey:number;drawn:number;x:number;y:number;z:number;tram:number}
 const unpack=(path:string):unknown=>JSON.parse(gunzipSync(readFileSync(path)).toString())
@@ -34,7 +36,7 @@ function* scan(city:string,part:number):Generator<Lean>{
     if(!record(tile)||!finite(tile.i)||!finite(tile.k)||!list(tile.buildings))continue
     const cx=tile.i*192+96,cz=tile.k*192+96
     for(const b of tile.buildings){
-      if(!record(b)||!b.mesh||typeof b.id!=='string'||typeof b.tri!=='string')continue
+      if(!record(b)||!b.mesh||typeof b.id!=='string'||replacements.has(b.id)||typeof b.tri!=='string')continue
       const tri=b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array),survey=slant(tri)
       if(survey.worst===undefined)continue
       const [parts]=list(b.rings)?b.rings:[],outline=list(parts)&&list(parts[0])?parts[0].filter((p):p is [number,number]=>list(p)&&p.length===2&&p.every(finite)):[]

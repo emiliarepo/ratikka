@@ -45,6 +45,8 @@ export interface Building extends Record<string,unknown> {
   rings:Polygon[]
   tri:Int16Array<ArrayBuffer>|Int32Array<ArrayBuffer>
   wide?:boolean
+  /** Part of a front leans, and `stand` puts it upright before the house is drawn. */
+  leans?:boolean
   renderTri?:Float64Array<ArrayBuffer>
   renderSource?:Uint32Array<ArrayBuffer>
   // Runtime-only cuts can remove generated decorative instances that would
@@ -158,9 +160,9 @@ function decodeBuilding(b:unknown,cx:number,cz:number):b is Building {
   if(!record(b)||typeof b.id!=='string'||!list(b.rings)||!b.rings.every(polygon)||typeof b.tri!=='string')return false
   if(b.wide!==undefined&&typeof b.wide!=='boolean')return false
   const repair=!b.wide&&legacyKurviShell(b.id,b.tri,cx,cz)
-  const survey=repair?bytes(KURVI_SHELL,Int16Array):b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
-  if(survey.length%9)return false
-  const tri=repair?survey:upright(survey,cutRows(b.cuts),b.rings[0]?.[0],cx,cz)
+  const tri=repair?bytes(KURVI_SHELL,Int16Array):b.wide?bytes(b.tri,Int32Array):bytes(b.tri,Int16Array)
+  if(tri.length%9)return false
+  if(!repair&&upright(tri,cutRows(b.cuts),b.rings[0]?.[0],cx,cz)!==tri)b.leans=true
   if(b.renderTri!==undefined||b.renderSource!==undefined)return false
   if(repair){
     b.top=52.39
