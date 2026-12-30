@@ -12,6 +12,7 @@ import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
+import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -1080,8 +1081,15 @@ export function createGround(u:GroundUniforms){
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
-    const low=u.horizon.mul(above.w)
-    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
+    const low=u.horizon.mul(above.w).toVar(),known=float(0).toVar()
+    // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it, the strip of sky
+    // and for one half the stones before it.
+    if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
+      const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
+      known.assign(seen.w)
+      low.assign(mix(low,seen.rgb.mul(.5),known))
+    })
+    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7)).max(known)),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
