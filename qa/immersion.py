@@ -256,14 +256,22 @@ def graphics_step(quality, phone=False):
     return 1 if phone or quality == 0 else quality+2
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None):
-    """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step."""
+# Rain on a window, birds and passers-by draw lots. With --day they draw the same ones every time.
+LOTS = """{let n=1;Math.random=()=>{n=n+0x6d2b79f5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}"""
+
+
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None, day=None):
+    """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step.
+    With `day` the calendar stands still there, because posters and forgotten things change with the date."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    if day:
+        page.clock.set_fixed_time(day+'T12:00:00+02:00')
+        page.add_init_script(LOTS)
     if level is not None:
         start_on(page, level)
     expose_player(page)
@@ -298,6 +306,8 @@ def main():
     parser.add_argument('--hz', type=int, default=60)
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
+    parser.add_argument('--height', type=int, help='Otherwise five eighths of the width')
+    parser.add_argument('--day', help='Hold the calendar and the lots, such as 2026-12-30, to compare two computers by numbers')
     parser.add_argument('--screen', action='store_true', help='Pictures and times of 2560 x 1440, as a screen of that size gets them')
     parser.add_argument('--motion', action='store_true')
     parser.add_argument('--view', action='append', default=[], type=custom)
@@ -321,8 +331,8 @@ def main():
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
-        shape = dict(width=args.width, scale=2, height=720) if args.screen else dict(width=args.width)
-        page = open_game(browser, url, errors, phone=args.phone, level=graphics_step(quality, args.phone), **shape)
+        shape = dict(width=args.width, scale=2, height=720) if args.screen else dict(width=args.width, height=args.height)
+        page = open_game(browser, url, errors, phone=args.phone, level=graphics_step(quality, args.phone), day=args.day, **shape)
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
