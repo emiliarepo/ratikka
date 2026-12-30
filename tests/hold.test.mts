@@ -612,3 +612,27 @@ test('a sign that waits to be painted does not keep back what stands behind it, 
     assert.equal(s.frame().length,8)
   }finally{Object.assign(globalThis,{document,matchMedia})}
 })
+
+test('a sign that waited to be painted goes before nearer ones that came later',()=>{
+  const {document,matchMedia}=globalThis
+  Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>({})})},matchMedia:()=>({matches:false})})
+  try{
+    const s=setup(()=>false,()=>false,()=>undefined)
+    let room=false
+    const sign=(name:string,z:number)=>{
+      const map=drawnPicture(1024,512,()=>{})
+      s.mesh(name,new T.MeshBasicMaterial({map})).position.z=z
+      s.scene.updateMatrixWorld()
+      return map
+    }
+    Object.assign(s.display,{sending:{speed:0,bytes:()=>0,shape:()=>false,picture:()=>false,travelled(){},paint:()=>!room}})
+    const stop=sign('stop',-90)
+    s.hold.begin(0)
+    const step=()=>{s.frame();for(const order of s.orders)order.done=true}
+    for(let i=0;i<3;i++)step()
+    for(let i=0;i<6;i++){sign('nearer '+i,-80+i);step()}
+    room=true
+    for(let i=0;i<8;i++)step()
+    assert.equal(s.uploaded[0],stop)
+  }finally{Object.assign(globalThis,{document,matchMedia})}
+})

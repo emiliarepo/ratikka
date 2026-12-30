@@ -53,10 +53,12 @@ interface Wanted {
   near:number;seen:boolean;first:boolean;order?:Order;patience:number;follow?:boolean
   /** It belongs to what the player soon reaches. */
   soon?:boolean
+  /** Its place among those that wait until the page may paint their pictures. */
+  waited?:number
 }
 
-/** What the player soon reaches goes first, then what is seen now, the ground, and what is near. */
-const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
+/** What the player soon reaches goes first, then what is seen now, the ground, what waited to be painted, and what is near. */
+const before=(a:Wanted,b:Wanted)=>Number(!!b.soon)-Number(!!a.soon)||Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||(a.waited??Infinity)-(b.waited??Infinity)||a.near-b.near
 
 /** Pixels of a painted picture that never waits. */
 const SIGN=2**13
@@ -183,13 +185,18 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     return true
   }
   /** One that is needed more waits for its turn to be painted, so those after it do not take the room that it waits for. */
-  let turn=false
+  let turn=false,waiters=0
   /** Has this to wait until the page may paint its picture? That can take seconds, so the others go on meanwhile. */
-  function waitsToBePainted({o,material}:Wanted){
+  function waitsToBePainted(item:Wanted){
+    const {o,material}=item
     if(!on||!display.sending||!phone||phone.first?.(o)||phone.unit?.(o))return false
     for(const map of missing(display,material)){
       const size=drawnSize(map)??0
-      if(painting?.map!==map&&(turn&&size>SIGN||display.sending.paint(map)))return turn=true
+      if(painting?.map!==map&&(turn&&size>SIGN||display.sending.paint(map))){
+        // It keeps its place, or the stop beside the tram waits for every sign that comes nearer.
+        item.waited??=++waiters
+        return turn=true
+      }
     }
     return false
   }
