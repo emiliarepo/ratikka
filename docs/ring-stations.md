@@ -471,7 +471,11 @@ and heights are judged from the photographs. On a phone the station costs about
 18,000 more triangles than before and the same time for a frame.
 
 Two mapped platforms often share one island. `joinIslands` leaves out the kerb
-and the yellow line wherever the next platform goes on within 0.35 m.
+and the yellow line wherever the next platform goes on within 0.35 m. For the
+remaining edges, [`plainSides`](../src/stations/rail/platform-edge.ts)
+checks for a parallel track before painting the warning line. At Martinlaakso,
+face the stairs to the buses. The line should run along each track and leave
+the turn to the stairs and the lift clear.
 
 The [access plan](../src/stations/rail/airport-plan.ts) follows OpenStreetMap in the
 local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
