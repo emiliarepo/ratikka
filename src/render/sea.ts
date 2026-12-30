@@ -90,14 +90,13 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const shallows=smoothstep(.008,.22,amount).mul(smoothstep(.22,.74,amount.div(max(.045,edge.r)))).toVar()
     const rime=noise(uv.mul(1.7)).mul(.38).add(noise(uv.mul(.36)).mul(.62)).toVar()
     // The outer belt breaks into individual floes before open water.
-    const freeze=float(0).toVar(),inland=float(1).toVar()
+    const freeze=float(0).toVar()
     If(u.snow.greaterThan(0),()=>{
       const field=protection().add(noise(uv.mul(.036)).sub(.5).mul(.08)).toVar()
       const floes=noise(uv.mul(.17)).add(rime.mul(.23))
       const solid=smoothstep(ICE_COVER-.046,ICE_COVER,field)
       const broken=smoothstep(.71,.81,floes).mul(smoothstep(.29,.44,field))
       freeze.assign(max(solid,broken))
-      if(relief)inland.assign(max(smoothstep(ICE_COVER,ICE_COVER+.035,field),smoothstep(.81,.9,floes).mul(broken)))
     })
     const swell=slope(uv.mul(.017).add(vec2(.006,-.027).mul(phase))).toVar()
     // A second wave direction breaks up parallel, repeating crests.
@@ -246,13 +245,6 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The water pass already resolved the houses and lamps at this
       // angle. Keep their luminance in the dark polished ice.
       const ice=mix(vec3(.045,.062,.093).mul(light),sky,mix(.37,.84,fresnel)).toVar()
-      if(relief){
-        // Wind packs the snow into long low ridges. Along the edge of a floe the water soaks it, and dark wet ice is left.
-        const along=turn(uv,.97,.243),pack=noise(along.mul(vec2(.07,.34)).add(folds.mul(.5))).toVar()
-        const ridges=pack.mul(.6).add(noise(along.mul(vec2(.27,1.5)).add(pack.mul(.7))).mul(.4))
-        powder.mulAssign(mix(1,smoothstep(.32,.68,ridges).mul(.42).add(.74),smoothstep(520,90,d)))
-        snow.mulAssign(smoothstep(.25,.6,inland.add(rime.sub(.5).mul(.6))).mul(.85).add(.15))
-      }
       If(d.lessThan(230),()=>{
         const grain=noise(uv.mul(16))
         const near=one.sub(smoothstep(24,205,d)).toVar()
