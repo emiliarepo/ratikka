@@ -1,0 +1,49 @@
+import {evergreenOutline,outline,profiles} from './crowns.js'
+import {grow,type Habit} from './grow.js'
+import {timber,type Leaves,type Needles,type Timber} from './timber.js'
+
+// What grows the trees, without Three and without the page, so that a worker can load it.
+const linden:Habit={trunk:.0135,twig:.00019,base:.17,boughs:30,spread:[66,20],gap:[.026,.017,.0125],share:[.44,.46,.5],angle:[44,42,44],bare:[.2,.14,.1],
+  crook:[.09,.14,.18,.2],rise:[.5,.34,.2,.3]}
+const birch:Habit={trunk:.0098,twig:.00013,base:.14,boughs:28,spread:[52,24],gap:[.026,.018,.0175],share:[.44,.6,.8],angle:[40,40,34],bare:[.22,.12,.08],
+  crook:[.1,.15,.12,.08],rise:[.5,-.1,-1.6,-2.6]}
+const maple:Habit={trunk:.0155,twig:.00028,base:.17,fork:[.36,5,34],boughs:14,spread:[66,44],gap:[.05,.036,.027],share:[.42,.42,.46],angle:[42,42,44],bare:[.3,.18,.12],
+  crook:[.1,.14,.17,.18],rise:[.75,.55,.5,.5],pairs:true}
+const oak:Habit={trunk:.023,twig:.00024,base:.15,fork:[.44,5,44],boughs:17,spread:[80,50],gap:[.038,.027,.02],share:[.46,.46,.48],angle:[54,54,52],bare:[.24,.14,.1],
+  crook:[.3,.36,.36,.32],rise:[.42,.34,.3,.3]}
+// Boughs of a pine are crooked and low ones die, so the crown sits high. A spruce keeps its boughs, and the shoots hang from them.
+const pine:Habit={even:true,trunk:.0115,twig:.00028,base:.46,boughs:26,spread:[92,38],gap:[.022,.0125,.0085],share:[.46,.42,.55],angle:[52,50,46],bare:[.42,.3,.15],
+  crook:[.26,.3,.3,.2],rise:[.55,.6,.8,1]}
+const spruce:Habit={even:true,trunk:.0115,twig:.0002,base:.045,boughs:92,spread:[106,46],gap:[.0095,.0085,.02],share:[.42,.46,.4],angle:[56,50,50],bare:[.1,.06,.1],
+  crook:[.06,.1,.12,.1],rise:[.35,-.4,-.9,-.4]}
+/** Trees that keep their needles in winter. */
+export const evergreen=(id:number)=>id===2||id===3
+const coats:Readonly<Record<number,Needles|Leaves>>={
+  2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
+  3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
+  0:{size:.0044,wide:.8,apart:.0062,hang:.9},1:{size:.0074,wide:.95,apart:.005,hang:.35},7:{size:.0092,wide:1.05,apart:.0066,hang:.3},8:{size:.0078,wide:.62,apart:.005,hang:.15},
+  9:{size:.0085,wide:.45,apart:.0085,hang:.3},10:{size:.0105,wide:.26,apart:.0125,hang:1.2},11:{size:.0098,wide:.6,apart:.01,hang:.4},
+  12:{size:.0052,wide:.8,apart:.0058,hang:.9},13:{size:.0086,wide:.95,apart:.0054,hang:.35},14:{size:.0105,wide:1.05,apart:.0068,hang:.3},15:{size:.0086,wide:.62,apart:.0052,hang:.15}}
+/** Pruned for the traffic: no low boughs, and a slim crown. */
+const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
+  ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
+/** How the trees of Helsinki grow, by the row of `species`. */
+export const habits:Readonly<Record<number,Habit>>={
+  0:birch,1:linden,2:pine,3:spruce,7:maple,8:oak,
+  9:{...linden,trunk:.0105,twig:.00022,boughs:26,spread:[50,22],gap:[.022,.015,.012]},
+  10:{...birch,trunk:.015,boughs:26,spread:[62,30],share:[.5,.8,1],rise:[.5,-.4,-2.4,-3]},
+  11:{...linden,trunk:.014,twig:.00024,fork:[.3,4,38],boughs:9,spread:[74,46],gap:[.034,.022,.016]},
+  12:street(birch),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
+}
+/** How many different trees there are of a kind. Those along the streets have the most, as each takes eight megabytes. */
+export const formsOf=(id:number,many:number)=>Math.min(many,id>11?3:id<2||id===7?2:1)
+/** The second is slender, with steep boughs, and the third old and wide open. The first one is also in the picture for far away. */
+const aged=(habit:Habit,form:number):Habit=>{
+  const [boughs,steep]=[[1,1],[1.12,.84],[.84,1.12]][form]
+  return {...habit,boughs:Math.round(habit.boughs*boughs),spread:[habit.spread[0]*steep,habit.spread[1]*steep],trunk:habit.trunk*(2-boughs)}
+}
+/** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
+export function growTree(id:number,form=0):Timber{
+  const habit=aged(habits[id],form),reach=evergreen(id)?(y:number)=>evergreenOutline(id===2,y):(y:number)=>outline(profiles[id].width,habit.base,Math.min(1,y))
+  return timber(grow(habit,reach,41+id+form*97),id+form*5,coats[id])
+}

@@ -1,6 +1,6 @@
-import {BARK,NEEDLE,TWIG,bareTree,evergreen,kindOf} from './habits.js'
-import {grainOf} from './timber.js'
-import {FULL,leafColour} from './seasons.js'
+import {BARK,NEEDLE,TWIG,bareTree,evergreen,grainOf,kindOf} from './habits.js'
+import {toneOf} from './timber.js'
+import {FULL,LATE,fullness,leafColour} from './seasons.js'
 import type {Season} from './atlas.js'
 import {widthOf} from './trees.js'
 
@@ -73,14 +73,14 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
    * needles that see the sky are white in winter. */
   function green(behind:boolean){
     if(!index||!evergreen(id)&&snowy)return
-    const needles=evergreen(id),step=needles?3:12,[share,size]=needles?[2,1]:FULL[season],own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
+    const needles=evergreen(id),step=needles?3:12,size=needles?1:FULL[season][1],own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
     interface Blade {at:number;z:number;tone:number}
     const all:Blade[]=[]
     for(let i=userData.wood;i<index.count;i+=step){
       const a=index.getX(i),z=position.getZ(a)*cos-position.getX(a)*sin,sky=along(a)
-      if(z<0!==behind||rank(a)>share)continue
+      if(z<0!==behind||!needles&&rank(a)>fullness(season,position.getY(a)))continue
       const snow=needles&&snowy&&normal.getY(a)*.55+sky>.87
-      all.push({at:i,z,tone:snow?-1:Math.min(3,Math.floor((needles?sky:sky*.7+(around(a)-4)*.3)*4))})
+      all.push({at:i,z,tone:snow?-1:Math.min(3,Math.floor((needles?sky:sky*.7+toneOf(around(a)/6*32767)*.3)*4))})
     }
     all.sort((a,b)=>a.z-b.z)
     const SLICES=5
@@ -92,15 +92,16 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
         if(blade.tone!==tone)continue
         some=true
         const corner=(j:number)=>{
-          const v=index.getX(blade.at+j),long=needles?j===2?1:0:radius(v)*size
+          const v=needles?index.getX(blade.at+j):index.getX(blade.at)+j,long=needles?0:radius(v)*size
           return [(position.getX(v)+(needles?0:normal.getX(v)*long))*cos+(position.getZ(v)+(needles?0:normal.getZ(v)*long))*sin,position.getY(v)+(needles?0:normal.getY(v)*long)] as const
         }
         c.moveTo(...corner(0))
         if(needles)c.lineTo(...corner(2))
-        else for(const j of [1,2,5,8,11])c.lineTo(...corner(j))
+        // A leaf goes by its widest places on both sides and its tip.
+        else for(const j of [7,1,6])c.lineTo(...corner(j))
       }
       if(!some)continue
-      const colour=tone<0?css(SNOW):css(own.map(v=>v*(.3+.7*(tone+.5)/4)*(needles?1:1.25)/BRIGHT))
+      const colour=tone<0?css(SNOW):css(own.map((v,i)=>(season==='autumn'&&!needles?v+(LATE[i]-v)*Math.max(0,.75-tone*.4):v)*(.3+.7*(tone+.5)/4)*(needles?1:1.25)/BRIGHT))
       if(needles){
         c.lineWidth=1.6*radius(index.getX(userData.wood))
         c.strokeStyle=colour

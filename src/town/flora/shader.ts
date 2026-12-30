@@ -11,15 +11,18 @@ import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
-import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** High and Ultra grow the bare trees of winter twig by twig. */
 export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
-/** Metres from the eye to where a flat picture takes the place of a bare tree. In a dense wood it does so earlier. */
-export const bareReach=()=>initialLevel.deep?80:52
+/** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
+export const sparing=()=>initialLevel.deep?1:1.5
+/** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
+export const bareReach=()=>initialLevel.deep?110:52
+/** Over so many metres before that the leaves go one by one, while the picture comes in. */
+export const TRADE=16
 /** Neighbours do not change at once. */
 export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
@@ -54,11 +57,26 @@ export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(
 export const needleShade=(share:F,open:F,depth:F)=>
   mix(vec3(1),vec3(4.4,4.6,2.5),depth.mul(max(open.oneMinus(),.2)).mul(share)).mul(mix(vec3(1),vec3(1.07,1.1,.84),share))
 
+/** A leaf that is drawn as one. */
+export interface Blade {
+  /** 1 on a leaf, and 0 on wood and needles. */
+  is:F
+  /** Out of its glossy side, as the eye sees it, and 1 or -1 by whether that is the side one looks at. */
+  upper:V3
+  seen:F
+  /** From 0 nearby to 1 where a leaf is too small to have a side. */
+  far:F
+  /** 1 on a vein, which lets hardly any light through. */
+  vein:F
+}
+/** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
+const THROUGH=vec3(1.95,1.85,.36)
+
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:F){super()}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:Blade){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -78,9 +96,14 @@ export class LeafLight extends PhysicalLightingModel {
     const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
     if(this.blade){
-      // A leaf of its own reflects the sun on one side, and glows on the other.
-      const turned=dot(normalView,toLight)
-      lit.assign(mix(lit,vec3(saturate(turned)).add(vec3(1.05,1.15,.34).mul(saturate(turned.negate())).mul(.85)).add(vec3(.08,.1,.035)),this.blade))
+      // The side that the sun shines on is a dull green, and the other one glows. So bright and dark leaves lie side by side.
+      const {is,upper,seen,far,vein}=this.blade,slant=dot(upper,toLight).toVar(),front=step(0,slant.mul(seen)).toVar()
+      const single=mix(THROUGH.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
+      const crowd=vec3(facing.mul(.36).add(.3)).add(THROUGH.mul(through.mul(through).mul(.42)))
+      lit.assign(mix(lit,mix(single,crowd,far),is))
+      // Only the upper side is glossy.
+      const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
+      ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
@@ -402,7 +425,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),step(bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
+    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),smoothstep(bareEnd(u,phase).sub(TRADE),bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

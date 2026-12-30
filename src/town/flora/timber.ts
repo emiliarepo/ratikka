@@ -1,32 +1,36 @@
-import {BufferAttribute,BufferGeometry,Sphere,Uint32BufferAttribute,Vector3} from 'three'
 import {random} from '../../core/random.js'
-import {initialLevel} from '../../render/levels.js'
+import {Point} from './point.js'
 import type {Stem} from './grow.js'
 
 /** Wood thinner than this share of the height is drawn flat, and turns to the eye. */
 const FLAT=.0011
 /** Half the width in pixels that a twig keeps at a distance in metres, and what that grows by in each metre. The fewer of them are drawn. */
 export const LINE=[.42,.0035] as const
-/** Metres from which the second and the third copy of a tree serve, and the angle of a pixel that they are cut for. The last one
+/** Metres from which each further copy of a tree serves, and the angle of a pixel that they are cut for. The last one
  * only throws shadows, and always looks as if it stood that far away. */
-export const RINGS=[0,15,36,80] as const
+export const RINGS=[0,15,36,70,80] as const
 export const PIXEL=.00062
-/** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
-export const sparing=()=>initialLevel.deep?1:1.5
 const TALL=15
 /** What one stands for in each part of `grain`, which is packed like the rest: 20 bytes for a point. */
-export const GRAIN=[.05,1,2,6] as const
+export const GRAIN=[.07,1,2,6] as const
 
-/** The radius of a point of a grown tree, and the other parts of its grain. */
-export const grainOf=({attributes:{grain}}:BufferGeometry)=>({radius:(i:number)=>grain.getX(i)*GRAIN[0],rank:(i:number)=>grain.getY(i),
-  along:(i:number)=>grain.getZ(i)*GRAIN[2],around:(i:number)=>grain.getW(i)*GRAIN[3]})
+/** A tree as numbers, which a worker can hand over. `position`, `normal` and `grain` have four parts to a point. `rings` lists the triangles of
+ * each copy: first the twigs that leaves hide in summer, then the rest of the wood, and leaves or needles last. */
+export interface Timber {
+  position:Int16Array<ArrayBuffer>;normal:Int8Array<ArrayBuffer>;grain:Int16Array<ArrayBuffer>
+  rings:{index:Uint32Array<ArrayBuffer>;twigs:number;wood:number}[]
+}
+/** A corner of a leaf says in one number which of eight greens the leaf has, how far along it lies, and how far to a side. */
+export const LEAF={first:21846,tones:8,along:33,across:41,from:-.15,long:1.25} as const
+const leafCode=(tone:number,u:number,v:number)=>LEAF.first+(Math.min(LEAF.tones-1,Math.floor(tone*LEAF.tones))*LEAF.along+Math.round((u-LEAF.from)/LEAF.long*(LEAF.along-1)))*LEAF.across+Math.round((v+1)/2*(LEAF.across-1))
+/** The green of a leaf, from 0 to 1. */
+export const toneOf=(code:number)=>Math.floor((code-LEAF.first)/(LEAF.along*LEAF.across))/(LEAF.tones-1)
 
 /** The needles of a conifer: how long and how thick they are, how far apart along a shoot, at which angle they stand off it,
  * and how long the part of a shoot is that still has them. */
 export interface Needles {long:number;thick:number;apart:number;angle:number;young:number;order:number}
-/** The leaves of a broadleaf: how long and how wide they are, how far apart along a twig, and how much they hang. `edge` is
- * where two corners of each side lie along the leaf, and how far out as a share of its width. */
-export interface Leaves {size:number;wide:number;apart:number;hang:number;edge:readonly [first:number,out:number,second:number,out:number]}
+/** The leaves of a broadleaf: how long and how wide they are, how far apart along a twig, and how much they hang. */
+export interface Leaves {size:number;wide:number;apart:number;hang:number}
 /** Far leaves are drawn this much larger with each metre, and as many fewer as keep the crown as full. */
 export const SPREAD=.024
 /** Far needles are drawn this much thicker with each metre, and fewer. */
@@ -37,16 +41,15 @@ export const COARSE=.028
  * Every vertex is a point on the middle line of a stem. `normal` points out of round wood and along flat wood. `grain`
  * holds the radius, the rank of the twig among those that thin out, how far it is from the root of its stem, and where
  * it lies around the stem: from -.9 to .9 on round wood, and -1 or 1 on the edges of flat wood. A needle has -2 and 2 at
- * its root and 3 at its tip, and says how much of the sky it sees instead of how far along it is. A leaf has 4 to 5, by its
- * shade of green. `normal` points from its stalk to its corner, and the radius is how far that is. */
-export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):BufferGeometry[]{
+ * its root and 3 at its tip, and says how much of the sky it sees instead of how far along it is. A leaf has its code from 4 on. `normal` points from its stalk to its corner, and the radius is how far that is. */
+export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):Timber{
   let position=new Int16Array(1<<18),grain=new Int16Array(1<<18),normal=new Int8Array(1<<18),count=0
   const index:number[][]=RINGS.map(()=>[]),fine:number[][]=RINGS.map(()=>[])
-  const r=random(seed),axis=new Vector3(),right=new Vector3(),side=new Vector3(),n=new Vector3()
+  const r=random(seed),axis=new Point(),right=new Point(),side=new Point(),n=new Point()
   const least=RINGS.map(d=>d*PIXEL*(LINE[0]+LINE[1]*d)/TALL)
   const short=(v:number)=>Math.round(Math.max(-1,Math.min(1,v))*32767)
   const larger=<A extends Int8Array|Int16Array>(old:A,all:A)=>{all.set(old);return all}
-  const vertex=(p:Vector3,way:Vector3,radius:number,rank:number,along:number,around:number)=>{
+  const vertex=(p:Point,way:Point,radius:number,rank:number,along:number,around:number)=>{
     const i=count*4
     if(i===grain.length){
       position=larger(position,new Int16Array(i*2))
@@ -59,13 +62,13 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
     return count++
   }
   const quad=(to:number[],a:number,b:number,c:number,d:number)=>{to.push(a,b,c,c,b,d)}
-  for(const {points,radii,order} of stems){
-    const last=points.length-1,rank=r()
+  for(const stem of stems){
+    const {points,radii,order}=stem.order?stem:rooted(stem),last=points.length-1,rank=r()
     const course=(i:number)=>axis.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize()
     let round=0,along=0
     while(round<last&&radii[round]>FLAT)round++
     if(round){
-      const sides=order?radii[0]>.0035?8:6:12
+      const sides=order?radii[0]>.0035?8:6:20
       course(0)
       right.set(0,1,0).addScaledVector(axis,-axis.y)
       if(right.lengthSq()<.02)right.set(0,0,1)
@@ -79,7 +82,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
           const a=k/sides*Math.PI*2
           n.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a))
           // Roots spread the foot of the trunk. A bough has a collar where it leaves the trunk.
-          const foot=order?1+.35*Math.exp(-along/.012):1+(.34+.2*Math.sin(a*5+seed))*Math.exp(-y/.014)+.05*Math.sin(2*a+y*19+seed)
+          const foot=order?1+.35*Math.exp(-along/.012):rootsAt(a,y,seed)
           vertex(points[i],n,radii[i]*foot,0,along,(k/sides*2-1)*.9)
         }
         if(i)for(const [ring,to] of index.entries()){
@@ -114,21 +117,12 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
   const wood=index.map(list=>list.length)
   if(coat&&'size' in coat)leaf(stems,coat)
   else if(coat)clothe(stems,coat)
-  const shared={position:new BufferAttribute(position.slice(0,count*4),4,true),normal:new BufferAttribute(normal.slice(0,count*4),4,true),grain:new BufferAttribute(grain.slice(0,count*4),4,true)}
-  return index.map((list,ring)=>{
-    const g=new BufferGeometry()
-    // Six indices for each piece of wood, and then three for each needle.
-    g.userData.wood=wood[ring]
-    g.userData.twigs=twigs[ring]
-    for(const [name,data] of Object.entries(shared))g.setAttribute(name,data)
-    g.setIndex(new Uint32BufferAttribute(list,1))
-    g.boundingSphere=new Sphere(new Vector3(0,.5,0),.8)
-    return g
-  })
+    return {position:position.slice(0,count*4),normal:normal.slice(0,count*4),grain:grain.slice(0,count*4),
+    rings:index.map((list,ring)=>({index:new Uint32Array(list),twigs:twigs[ring],wood:wood[ring]}))}
 
   /** Brushes of needles on the young shoots. */
   function clothe(stems:readonly Stem[],{long,thick,apart,angle,young,order:from}:Needles){
-    const shoots=stems.filter(({order})=>order>=from),open=lightIn(shoots),root=new Vector3(),tip=new Vector3()
+    const shoots=stems.filter(({order})=>order>=from),open=lightIn(shoots.map(({points})=>points[points.length-1]),30,.42),root=new Point(),tip=new Point()
     for(const {points} of shoots){
       const last=points.length-1
       let length=0
@@ -155,17 +149,20 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
     }
   }
 
-  /** Leaves along the last twigs, with a fold along the middle. Further away each is a kite between its widest corners. */
-  function leaf(stems:readonly Stem[],{size,wide,apart,hang,edge:[u,a,v,b]}:Leaves){
-    const shoots=stems.filter(({order})=>order>=3),open=lightIn(shoots),root=new Vector3(),dir=new Vector3(),face=new Vector3(),across=new Vector3()
-    for(const {points,order} of shoots){
+  /** Leaves along the last twigs, each a box around its outline with a fold along the middle. The outline is cut out as it is drawn.
+   * Further away each is a kite. */
+  function leaf(stems:readonly Stem[],{size,wide,apart,hang}:Leaves){
+    interface Leaf {root:Point;dir:Point;face:Point;long:number;rank:number;tone:number}
+    const all:Leaf[]=[]
+    for(const {points,order} of stems){
+      if(order<3)continue
       const last=points.length-1
       let length=0
       for(let i=1;i<=last;i++)length+=points[i].distanceTo(points[i-1])
-      const sky=open(points[last]),many=Math.max(1,Math.round((order===3?length*.45:length)/apart))
+      const many=Math.max(1,Math.round((order===3?length*.45:length)/apart))
       for(let k=0;k<many;k++){
-        const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),rank=r(),tone=4+r()*.95,long=size*(.7+.6*r())
-        root.copy(points[at]).lerp(points[at+1],t*last-at)
+        const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),rank=r(),tone=r(),long=size*(.7+.6*r())
+        const root=points[at].clone().lerp(points[at+1],t*last-at),dir=new Point(),face=new Point()
         axis.copy(points[at+1]).sub(points[at]).normalize()
         side.set(axis.z,0,-axis.x)
         if(side.lengthSq()<.02)side.set(1,0,0)
@@ -173,37 +170,62 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):B
         side.normalize().multiplyScalar((k%2?1:-1)*(.6+.7*r()))
         dir.copy(axis).multiplyScalar(k?.45:1).add(side.multiplyScalar(k?1:.3))
         dir.y-=hang*(.5+r())
-        dir.x+=(r()-.5)*.7
-        dir.z+=(r()-.5)*.7
+        dir.x+=(r()-.5)*.6
+        dir.z+=(r()-.5)*.6
         dir.normalize()
-        face.set((r()-.5)*1.3,1,(r()-.5)*1.3).addScaledVector(dir,-face.dot(dir)).normalize()
-        across.crossVectors(dir,face).normalize()
+        // Leaves of one twig lie in a layer that looks up and out of the crown, like tiles. Between two layers it is dark.
+        const out=.55/Math.max(.03,Math.hypot(root.x,root.z))
+        face.set(root.x*out+(r()-.5)*.8,1,root.z*out+(r()-.5)*.8).addScaledVector(dir,-face.dot(dir)).normalize()
         root.addScaledVector(dir,long*.3)
-        const corner=(u:number,v:number,w:number)=>{
-          n.copy(dir).multiplyScalar(u).addScaledVector(across,v).addScaledVector(face,w)
-          const far=n.length()||1
-          return vertex(root,n.multiplyScalar(1/far),far*long,rank,sky,tone)
-        }
-        const stalk=corner(0,0,0),tip=corner(1,0,-.1),left=corner(u,-wide*a,.26*a),front=corner(v,-wide*b,.26*b),right=corner(u,wide*a,.26*a),far=corner(v,wide*b,.26*b)
-        for(const [ring,to] of index.entries()){
-          if(!ring)to.push(stalk,left,front,stalk,front,tip,stalk,tip,far,stalk,far,right)
-          else if(1/(1+SPREAD*RINGS[ring])**2>=rank*.85)to.push(stalk,a>b?left:front,tip,stalk,tip,a>b?right:far)
-        }
+        all.push({root,dir,face,long,rank,tone})
+      }
+    }
+    const open=lightIn(all.map(({root})=>root),40,.3),across=new Point()
+    for(const {root,dir,face,long,rank,tone} of all){
+      const sky=open(root)
+      across.crossVectors(dir,face).normalize()
+      const corner=(u:number,v:number)=>{
+        n.copy(dir).multiplyScalar(u).addScaledVector(across,v*wide*.5).addScaledVector(face,.13*Math.abs(v)-.1*u*u)
+        const far=n.length()||1
+        return vertex(root,n.multiplyScalar(1/far),far*long,rank,sky,leafCode(tone,u,v)/32767*GRAIN[3])
+      }
+      const base=corner(-.11,0),tip=corner(1.02,0),low=corner(-.11,-1),top=corner(1.02,-1),low2=corner(-.11,1),top2=corner(1.02,1),left=corner(.42,-1),right=corner(.42,1)
+      // They run against the clock around whoever sees the upper side.
+      for(const [ring,to] of index.entries()){
+        if(!ring)to.push(base,low2,top2,base,top2,tip,base,tip,top,base,top,low)
+        else if(1/(1+SPREAD*RINGS[ring])**2>=rank*.85)to.push(base,right,tip,base,tip,left)
       }
     }
   }
 }
 
-/** How much light gets to a place in a crown: from 1 on top to 0 far inside. It depends on how many shoots end above and
- * outside of it, in cells of a thirtieth of the height. */
-function lightIn(shoots:readonly Stem[]){
-  const CELL=30,full=new Map<number,number>(),cell=(x:number,y:number,z:number)=>Math.floor(x*CELL+40)+Math.floor(y*CELL)*100+Math.floor(z*CELL+40)*10_000
-  for(const {points} of shoots){const {x,y,z}=points[points.length-1],k=cell(x,y,z);full.set(k,(full.get(k)??0)+1)}
-  const mean=shoots.length/Math.max(1,full.size)
-  return ({x,y,z}:Vector3)=>{
-    const out=1/(CELL*Math.max(.02,Math.hypot(x,z)))
+/** More points at the foot of a trunk, where the roots spread, and one below the ground for a tree on a bank. */
+function rooted({points,radii,...stem}:Stem):Stem{
+  const [a,b]=points,[p,q]=radii,at=[0,.08,.18,.34,.6]
+  return {...stem,points:[a.clone().addScaledVector(b.clone().sub(a),-.35),...at.map(t=>a.clone().lerp(b,t)),...points.slice(1)],radii:[p,...at.map(t=>p+(q-p)*t),...radii.slice(1)]}
+}
+/** How much thicker a trunk is on one side at a height: four to six roots run out of it, and further up it is not quite round. */
+function rootsAt(a:number,y:number,seed:number){
+  const h=Math.max(0,y),many=4+seed%3,root=(.5+.5*Math.cos(many*a+seed+.6*Math.sin(a+seed)))**3*(.75+.25*Math.sin(a*2+seed*1.7))
+  return 1+.26*Math.exp(-h/.03)+1.35*root*Math.exp(-h/.0105)+.05*Math.sin(2*a+y*19+seed)+.03*Math.sin(5*a+y*41)
+}
+
+/** How much light gets to a place in a crown: from 1 on top to 0 far inside. It depends on how many of `ends` lie above and
+ * outside of it, in `cells` cells to the height. */
+function lightIn(ends:readonly Point[],cells:number,thick:number){
+  const side=cells*2+8,full=new Uint16Array(side*side*(cells+6))
+  const cell=(x:number,y:number,z:number)=>{
+    const i=Math.floor(x*cells)+cells+4,j=Math.floor(y*cells),k=Math.floor(z*cells)+cells+4
+    return i<0||k<0||i>=side||k>=side||j<0||j>=cells+6?0:i+side*(k+side*j)
+  }
+  let some=0
+  for(const {x,y,z} of ends)if(!full[cell(x,y,z)]++)some++
+  full[0]=0
+  const mean=ends.length/Math.max(1,some)
+  return ({x,y,z}:Point)=>{
+    const out=1/(cells*Math.max(.02,Math.hypot(x,z)))
     let over=0
-    for(let i=1;i<5;i++)over+=(full.get(cell(x,y+i/CELL,z))??0)+.5*(full.get(cell(x*(1+i*out),y+i*.4/CELL,z*(1+i*out)))??0)
-    return Math.exp(-over/mean*.42)
+    for(let i=1;i<6;i++)over+=full[cell(x,y+i/cells,z)]+.5*full[cell(x*(1+i*out),y+i*.4/cells,z*(1+i*out))]
+    return Math.exp(-over/mean*thick)
   }
 }

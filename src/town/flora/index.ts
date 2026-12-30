@@ -64,7 +64,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const near=floraMaterial(leaves,0,uniforms,'out')
   const proxy=floraMaterial(leaves,2,uniforms,'in')
   const small=floraMaterial(leaves,2,uniforms,'shrub')
-  const timber=grows()?new WoodMaterial(leaves,uniforms):undefined,grove=timber&&createGrove(timber,uniforms)
+  const timber=grows()?new WoodMaterial(uniforms):undefined,close=grows()?new WoodMaterial(uniforms,true):undefined,grove=timber&&close&&createGrove(timber,close,uniforms)
   const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
@@ -240,7 +240,6 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     leaves.value=map=sheet
     uniforms.sheet.value++
     for(const material of materials)material.wear(sheet)
-    timber?.wear(sheet)
     old.dispose()
   }
 
@@ -284,6 +283,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
     grove?.dispose()
     timber?.dispose()
+    close?.dispose()
   }
   return {makeTile,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

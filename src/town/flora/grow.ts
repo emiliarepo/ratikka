@@ -1,8 +1,8 @@
-import {Vector3} from 'three'
+import {Point} from './point.js'
 import {random} from '../../core/random.js'
 
 /** A trunk, bough, branch or twig from its parent to its tip. `node` is the point of the parent that it grows from. */
-export interface Stem {points:Vector3[];radii:number[];order:number;parent?:Stem;node:number}
+export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number}
 /** How a species grows. Lengths are shares of the height of the tree, and angles are degrees. Rows go by order: boughs, branches, shoots, twigs. */
 export interface Habit {
   /** Radius of the trunk above its foot, and of the last twigs. */
@@ -32,14 +32,14 @@ const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012]
 
 /** Grow a tree one unit high that stays within `reach` of its trunk at each height. The same seed gives the same tree. */
 export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
-  const r=random(seed),stems:Stem[]=[],side=new Vector3(),lift=new Vector3(),up=new Vector3(0,1,0)
+  const r=random(seed),stems:Stem[]=[],side=new Point(),lift=new Point(),up=new Point(0,1,0)
   const near=(spread:number)=>1+(r()+r()-1)*spread
   /** Buds in the shade of the crown do not last, so twigs stand near its outside. */
-  const lit=(p:Vector3)=>{
+  const lit=(p:Point)=>{
     const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y)),.92*(p.y-habit.base)/(1-habit.base))
     return r()<(out-.2)/.5
   }
-  function stem(start:Vector3,way:Vector3,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
+  function stem(start:Point,way:Point,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
     const n=Math.max(2,Math.min(22,Math.round(length/STEP[order]))),step=length/n,points=[start],dir=way.clone().normalize()
     const crook=order?habit.crook[order-1]:.1,rise=order?habit.rise[order-1]:0
     // A bough turns this way and that about its course, and does not wander off.
@@ -86,10 +86,10 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
       }
     }
   }
-  const top=habit.fork?.[0]??.965,trunk=stem(new Vector3(),new Vector3((r()-.5)*.03,1,(r()-.5)*.03),top,0)!,last=trunk.points.length-1
+  const top=habit.fork?.[0]??.965,trunk=stem(new Point(),new Point((r()-.5)*.03,1,(r()-.5)*.03),top,0)!,last=trunk.points.length-1
   const bough=(y:number,yaw:number,tilt:number,length:number)=>{
     const node=Math.max(1,Math.min(last,Math.round(y/top*last)))
-    const limb=stem(trunk.points[node],new Vector3(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node)
+    const limb=stem(trunk.points[node],new Point(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node)
     if(limb)divide(limb,length)
   }
   const [low,high]=habit.spread,count=habit.boughs,yaw=r()*6.28
