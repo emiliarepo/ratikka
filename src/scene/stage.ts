@@ -113,6 +113,7 @@ import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import type {TrafficData} from '../life/traffic/index.js'
 import {createMidnight,homesOf} from './midnight/index.js'
+import {createShow,type MidnightShow} from './midnight/show.js'
 import type {Midnight} from '../core/midnight.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
@@ -735,7 +736,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await pendingStreet
   }
   let homes:ReturnType<typeof homesOf>=()=>undefined
-  const midnight=createMidnight({water:(x,z)=>sky.land.open(x,z),homes:(x,z)=>homes(x,z),height:(x,z)=>far.land.relief(x,z)},getItem('midnight'),memory=>putItem('midnight',memory))
+  const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>homes(x,z),height:(x:number,z:number)=>far.land.relief(x,z)}
+  const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory))
+  let show:MidnightShow|undefined
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
   let storyRoute:string|undefined
@@ -1321,6 +1324,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const overhead=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
     ctx.roof=roof
+    show?.restore()
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     if(menu)ctx.midnight=undefined
     else{
@@ -1328,6 +1332,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const other=preview?mod(ctx.hour*3600-game.clock+43200,86400)-43200:0
       midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,step,below<.5&&roof<.5)
       ctx.midnight=midnight.now
+      // Nothing of it exists before the first night that has it.
+      if(midnight.t!==undefined)show??=createShow(scene,sky,initialLevel,town,far.land)
+      show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced)
     }
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value

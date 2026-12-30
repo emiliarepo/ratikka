@@ -212,8 +212,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
-  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
+  // The chest follows the chin and settles before the next step.
+  const watching=actor.sky&&heed?ease((time-actor.sky.from)/.85)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45):0
+  const forwardLean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
+  const lean=lerp(forwardLean,.085+.025*own,watching)
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
@@ -409,7 +412,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       goal=[bar.x,bar.y,bar.z];curl=.62;elbowOut=.9;elbowBack=-.6
     }else if(talks&&s===bias&&!load){
       // Whoever talks shows it with a hand, in bursts.
-      share=talks*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
+      share=talks*(1-watching)*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
       goal=[s*(.15+.05*Math.sin(time*2.9+beat))*h,(hipY+.17+.05*Math.sin(time*4.3+beat))*h,(-.3-.04*Math.sin(time*3.7))*h];palm=1.1;curl=.5
     }else if(behind){goal=[s*.035*h,(hipY+(s===bias?.05:.015))*h,(.135*look.girth+.02*Number(s===bias))*h];palm=2.6;curl=.7;elbowOut=.55}
     else if(!load&&!robe&&!officer&&!costume&&!cycling&&pockets&&(idle||deep)){
@@ -430,6 +433,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
+    }
+    if(fit&&actor.sky&&actor.mate&&a%3===0&&s===actor.sky.side&&!air.umbrella){
+      // Start from the hand as it is, even in a pocket or mid-conversation.
+      const {from,until}=actor.sky
+      const lift=ease((time-from-.65)/.55)*ease((until-time-.25)/.72)
+      if(lift){
+        const e=fore[i].elements
+        const reach=(k:0|1|2,to:number)=>{
+          const rest=e[12+k]-.318*e[4+k]
+          return lerp(goal?lerp(rest,goal[k],share):rest,to*h,lift)
+        }
+        goal=[reach(0,s*.2-.46*Math.sin(turn)),reach(1,hipY+SHOULDER+.27),reach(2,-.46*Math.cos(turn))]
+        palm=lerp(palm,.3,lift);curl=lerp(curl,.32,lift)
+        elbowOut=lerp(elbowOut,.45,lift);elbowBack=lerp(elbowBack,.35,lift)
+        share=1;pocket*=1-lift
+      }
     }
     if(waiting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
       const t=(time+beat)%(21+b%13)
