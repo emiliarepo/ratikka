@@ -617,3 +617,50 @@ test('a material that asks for the sun at a place of its own is heard',async()=>
   const reads=own[0].split('\n').filter(line=>new RegExp(`\\b${place}\\b(?! [=:])`).test(line))
   assert.ok(reads.length>0,'the lookup reads the place of the curtain')
 })
+
+test('only Ultra draws nearby people together for the sunlight that gets through',async()=>{
+  const {initialLevel,levels,startGraphics}=await import('../web/render/levels.js')
+  const {portraitPage}=await import('../web/render/people-sun.js')
+  const previous=levels.indexOf(initialLevel),{display}=await setup()
+  const view=new PerspectiveCamera(50,1,.05,200),sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(128,128)
+  const scene=new Scene(),group=new Group()
+  scene.add(sun,group)
+  let draws=0
+  const rider=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  rider.position.z=-2
+  rider.receiveShadow=true
+  rider.onBeforeShadow=()=>{draws++}
+  group.add(rider)
+  const forget=portraitPage(rider,centre=>centre.distanceTo(rider.position)<4)
+  try{
+    startGraphics(4)
+    assert.equal(createShadows(display,sun).people,undefined)
+    startGraphics(5)
+    const shadows=createShadows(display,sun)
+    shadows.moving.add(group)
+    const frame=(day:number)=>{
+      draws=0
+      view.updateMatrixWorld()
+      shadows.people!.prepare(view,day)
+      display.beginFrame()
+      display.render(scene,view)
+      assert.equal(rider.castShadow,false)
+      return draws
+    }
+    assert.equal(frame(.1),0)
+    assert.equal(frame(1),1)
+    group.visible=false
+    assert.equal(frame(1),0)
+    group.visible=true
+    view.position.z=12
+    assert.equal(frame(1),0)
+    view.position.z=0
+    assert.equal(frame(1),1)
+    forget()
+    assert.equal(frame(1),0)
+  }finally{
+    forget()
+    startGraphics(previous)
+  }
+})

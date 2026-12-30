@@ -146,7 +146,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // Silver hair returns a broad highlight in sunlight. Leave some room
   // for it in the pigment of both the fitted hair and the loose ends.
   const dye=ink(look.hairInk)
-  const silver:Ink=[dye[0]*.37,dye[1]*.41,dye[2]*.47]
+  const silver:Ink=[dye[0]*.46,dye[1]*.39,dye[2]*.32]
   const pale=ease((skin[0]-.36)/.27),transmission=pale*(1-ease((look.age-32)/27))
   const hair=look.hairLeft===1?dye:blend(silver,ink(look.hairBase),look.hairLeft)
   const onHead:Skin=[bones.head,bones.torso,0]
@@ -330,7 +330,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.66*cheeks))
+    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.48*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
@@ -349,12 +349,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
     const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.55-.19*child)*nostril-
-      (.318*old)*fold-.225*old*hollow-(.083+.14*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
+      (.318*old)*fold-.12*old*hollow-(.083+.14*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
       const flush=(.22*cheeks+.47*nose*(1-.5*pale))*ease((-.01-z)/.044)
-      const trough=grown*(.35+.65*old)*bump(y,.097,.007)*bump(a,.031,.019)
+      const trough=.5*grown*(.35+.65*old)*bump(y,.097,.007)*bump(a,.031,.019)
       const shadeOfBeard=look.beard==='none'||look.beard==='moustache'?0:ease((.044+.05*ease((a-.014)/.05)-y)/.033)*ease((.073-a)/.026)*(1-lips)*front
       paint=[paint[0]*(1+.114*flush-.18*trough-.061*shadeOfBeard),
              paint[1]*(1-.108*flush-.1*trough-.056*shadeOfBeard),
@@ -451,7 +451,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  const fitted=look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
+  const capped=brim&&(cropped||curls||look.hair==='fringe')
+  const fitted=capped||look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
   if(look.hat==='none'&&(long||look.hair==='bob')){
     const before=clay.freeVertices
     clay.of('hair',()=>looseHair(clay,look,hair,sweep))
@@ -673,6 +674,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(group==='collar')colour=shade(top,.72)
       if(group==='lining')colour=shade(top,.21)
     }
+    if(y>1.19){
+      // Shape both sides of the stitched seam together.
+      const slope=ease((Math.abs(x)-.055)/.119)*ease((y-1.19)/.17)
+      y-=(.013-.007*bump(Math.abs(x),.147,.026))*slope
+      x*=1-.063*slope
+    }
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
     // The edge rolls into the lining. Keep the outside normal facing
     // out instead of averaging it with the underside of the coat.
@@ -761,10 +768,10 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes',side=>
     handStart+model.get('hands')!.groups.find(g=>g.name==='palm '+side)!.start)
   if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
-    const rows=[[1.418,.077,.074,.62],[1.466,.059,.055,.87],[1.47,.056,.052,1.12],[1.462,.041,.039,.49]].map(([h,w,d,light])=>
+    const rows=[[1.414,.078,.062,.92],[1.45,.063,.059,1.03],[1.457,.059,.058,1.15],[1.45,.043,.041,.59]].map(([h,w,d,light])=>
       Array.from({length:18},(_,i)=>{
         const a=i*Math.PI/9
-        return clay.vertex([w*Math.sin(a),h-.015*Math.cos(a),-.013-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
+        return clay.vertex([w*Math.sin(a),h-.017*Math.cos(a),-.014-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
       }))
     clay.sheet(rows.reverse(),true)
   })
@@ -899,7 +906,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
   })
   if(roots.length)growBeard(clay,look,roots,beardInk)
-  if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
+  if(locks&&!capped&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
   // A paper cup and a rolled lid take less room than a lap bag. Build
   // both in the hand frame so they follow the wrist without another draw.
   if(seated&&look.cup&&look.bag==='none')clay.of('shell',()=>{
@@ -923,6 +930,15 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Keep the strap clear of the hip until it reaches its fastening.
     const extra=look.bag==='crossbody'?.016*ease((.15-y)/.08):0
     const point=trunk(look,a,y,lift+extra+(lightClothes?.015:padded?.042:.032))
+    if(look.bag==='backpack'){
+      // Tuck the return inside the sleeve. The shoulder arches
+      // over the armhole, but the strap lies flat against the chest.
+      point[0]*=1-(lightClothes?.113:.06)*ease((.29-y)/.11)*Math.abs(Math.sin(a))**4
+      const chest=ease((y-.19)/.15)*ease((.458-y)/.049)*ease(-point[2]/.08)
+      const inset=(lightClothes?.013:padded?.007:.024)*chest
+      point[0]-=inset*Math.sin(a)
+      point[2]+=inset*Math.cos(a)
+    }
     // A child's shoulder is narrower than the adult outerwear cut.
     // Bring the webbing in over the chest, clear of the collar.
     if(child&&look.bag==='school'&&!lightClothes){

@@ -11,7 +11,7 @@ test('only vehicles on a wet street drag spray, and one that stands has none',t=
   t.mock.method(Math,'random',random(3))
   const hung=(speed:number,wet:number,z=0)=>{
     const over={scene:new Scene,veil:new Scene,clear:()=>float(1),rest:()=>float(1),eyeAt:()=>vec3(0),picture:()=>vec3(0)},sky={u:{...skyUniforms(),grains:{value:new DataTexture(new Uint8Array(4),1,1)}}}
-    const spray=createSpray(sky,over),wake=createWake(new Map,{},sky,undefined,spray),life=spray.mesh.geometry.getAttribute('motion')
+    const spray=createSpray(sky,over),wake=createWake(new Map,{},sky,undefined,undefined,spray),life=spray.mesh.geometry.getAttribute('motion')
     spray.update(0,0,true)
     for(let i=1;i<=30;i++)wake.update(i/30,1/30,{weather:wet?'rain':'clear',wet,season:'autumn',night:0},new Vector3,[{id:1,x:0,y:0,z,yaw:0,speed}],[])
     let count=0

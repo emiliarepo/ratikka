@@ -203,5 +203,5 @@ function* createPlatforms(group: Group,data: TerminusData | null | undefined,cro
     for(const {sm5} of stock)sm5.dispose()
     for(const item of models){item.group.removeFromParent();item.dispose()}
   }
-  return {group,models,update,blocks,stock,surface,dispose,travellers:travellers?.group}
+  return {group,models,update,blocks,stock,surface,dispose,travellers:travellers?.group,rolling:travellers?.rolling}
 }

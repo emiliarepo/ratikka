@@ -28,6 +28,8 @@ const COUNT=1400
 const REACH=75,CLOSE=38
 /** The same for clouds of spray, which hang over a whole street. */
 const AFAR=130
+/** How deep a puddle is that splashes loudly enough to hear, and the seconds until the same wheels are heard again. */
+const DEEP=.9,AGAIN=10
 /** Half the length and half the track of the vehicles on a street. */
 export const BODY:Readonly<Record<string,readonly [number,number]>>={car:[2.2,.76],van:[2.6,.84],lorry:[4.6,1.02],bus:[5.9,1.05],artic:[8.6,1.05]}
 
@@ -134,9 +136,10 @@ const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(drift(x*.19+31,z*.19)*.72+drift(x*.61,z*.61+17)*.28,.5,.72)
 
 /** Spray, slush, powder and leaves behind all vehicles near the eye. */
-export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,spray?:Spray){
+export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Spray){
   const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
-  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>()
+  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
+  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
   /** The vehicle, or half of a tram, that throws now. */
   const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
   /** Leaves lie where a tree stands within some ten metres. */
@@ -157,6 +160,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
   function turn(id:string|number,x:number,y:number,z:number,tx:number,tz:number,speed:number,half:number,wide:number,tram:boolean,tall=tram,last=true){
     w.dist=(x-eye.x)**2+(z-eye.z)**2
     if(speed<2||w.dist>(spray?.live?AFAR:REACH)**2||Math.abs(y-eye.y)>25)return false
+    if(w.dist<=REACH*REACH)near.push({x,z,speed,half,dist:w.dist})
     w.id=id;w.x=x;w.y=y;w.z=z;w.tx=tx;w.tz=tz;w.speed=speed;w.half=half;w.wide=wide;w.tram=tram;w.tall=tall;w.last=last
     return true
   }
@@ -212,6 +216,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         put('bead',when(),axle(),side*wide,.04,.25+.35*rand(),side*(.1+1.1*rand()),.5+1.9*rand()*rand()*(.4+power),.5,.004+.006*rand()*rand(),.005,.75)
       }
     }
+    const whole=tram?String(w.id).slice(0,-1):w.id
+    if(autumn&&near&&power>.4&&clock-(rustled.get(whole)??-99)>AGAIN&&leafy(w.x,w.z)){
+      rustled.set(whole,clock)
+      happen?.('leaves',{x:w.x-w.tx*half,y:w.y+.1,z:w.z-w.tz*half},power*(1-.7*wet),{own:whole==='own'})
+    }
     if(autumn&&near&&leafy(w.x,w.z))for(let n=times((tram?16:9)*power*(1-.8*wet));n>0;n--)
       put('leaf',when(),half*(rand()*1.6-1.3),either()*(wide+.8*rand()),.015,.15+.35*rand(),either()*rand()*1.1,.3+1.5*rand()*power,8+5*rand(),.075+.05*rand(),.09,1)
     // The first wheel into deep water throws it aside all at once.
@@ -220,6 +229,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     const strength=puddle(x,z,snow?.8:wet)*power
     if(strength<.35)return
     splashed.set(w.id,clock)
+    // Wheels find some water all the time. Only the middle of a puddle is worth a sound, or a wet ride would never stop splashing.
+    if(clock-(heard.get(whole)??-99)>AGAIN&&power>.5&&puddle(x,z,1)>DEEP){
+      heard.set(whole,clock)
+      happen?.(snow?'slush':'splash',{x,y:w.y+.1,z},power*(snow?.8:wet),{own:whole==='own'})
+    }
     if(near)for(let n=0;n<26*strength;n++)
       put(snow?'lump':'bead',clock+.12*rand(),front-rand()*.8,side*wide,.04,.2+.3*rand(),side*(.8+3.4*rand()*strength),1+2.6*rand()*strength,snow?1.4:.75,snow?.03+.05*rand():.008+.012*rand(),snow?.05:.012,snow?1:.8)
     if(!snow&&spray?.live){
@@ -235,8 +249,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
   }
   return {
     mesh:pool.mesh,
+    /** What drove past the eye in the last picture, the nearest first. */
+    near,
     update(clock:number,step:number,ctx:Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number},from:T.Vector3,cars:Iterable<StreetVehicle>,trams:Iterable<Tram>,own?:Tram){
       eye.copy(from)
+      near.length=0
       const flows=step>0&&step<.5,wet=wetness(ctx),snow=ctx.season==='winter'||ctx.weather==='snow',autumn=ctx.season==='autumn'
       if(flows&&(snow||autumn||wet>.12)){
         for(const {id,x,y,z,yaw,speed,type='car'} of cars){
@@ -256,11 +273,12 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         }
         for(const one of trams)tram(one)
         if(own)tram(own)
-        if(splashed.size>400)splashed.clear()
+        if(splashed.size>400){splashed.clear();heard.clear();rustled.clear()}
       }
+      near.sort((a,b)=>a.dist-b.dist)
       pool.update(clock,ctx.night)
     },
-    clear(){pool.clear();splashed.clear()},
+    clear(){pool.clear();splashed.clear();heard.clear();rustled.clear()},
     dispose(){pool.dispose()}
   }
 }

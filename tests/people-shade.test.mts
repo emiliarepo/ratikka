@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -74,6 +74,18 @@ test('full sun leaves more headroom on pale skin without dimming clothes or shad
   assert.equal(sun(1,.2,4),sun(1,.2,4,false))
   assert.ok(sun(1,.7,4)<.9*sun(1,.7,4,false))
   assert.ok(sun(1,.7,4)>sun(1,.7,2))
+})
+
+test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{
+  const receive=(sun:number,dye:number,texture=1)=>{
+    const roll=sunDivisor(float(0),float(0),float(sun),true,undefined,hairRoll(float(Math.sqrt(dye)),float(1)))
+    return sun*dye*texture/valueOf(roll)[0]
+  }
+  assert.equal(receive(.8,.45),.8*.45)
+  const bright=receive(4,.45)
+  assert.ok(bright<3*.45&&bright>receive(2,.45))
+  assert.ok(Math.abs(receive(4,.45,.75)/bright-.75)<1e-6)
+  assert.ok(receive(4,.02)>.95*4*.02)
 })
 
 test('bright sky fill leaves room for sunlight on a pale cheek and keeps the response under lamps',()=>{

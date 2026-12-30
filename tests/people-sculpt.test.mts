@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {shoulderOf} from '../web/life/people/body/figure.js'
+import {hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -368,6 +368,22 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
   }
 })
 
+test('a close cut follows the scalp under a cap, from the temple to the nape',()=>{
+  for(const id of [310,390,476,144]){
+    const look=lookOf(id,'summer',{stage:id===144?'child':undefined,proportions:true})
+    const first=firstMaterial(sculpt(model,{...look,hat:'cap'})!)
+    for(const side of [-1,1]){
+      const across=(y:number,z:number)=>first(new Ray(new Vector3(side*.22,
+        headPivot[1]+y*look.head,headPivot[2]+z*look.head),new Vector3(-side,0,0)),true)
+      // The ear is lower than the first strip of hair. An old cut
+      // shrank into the head and left holes right up to the cap.
+      for(const z of [-.032,-.018,.012,.026,.038,.05])assert.equal(across(.134,z),stuffs.hair)
+      assert.equal(across(.151,.05),stuffs.cloth)
+      assert.equal(across(.085,-.04),stuffs.skin)
+    }
+  }
+})
+
 test('the helmet covers the upper forehead and keeps hair under the recessed vents',()=>{
   for(const id of [144,184,4801]){
     const look=lookOf(id,'summer',{cycling:true,proportions:true}),h=look.head
@@ -602,6 +618,19 @@ test('the folds beside the nose and the stubble stay close to the colour of the 
   }
 })
 
+test('the shadow under an older passengerâ€™s eyes keeps the colour of the face',()=>{
+  const forehead=landmark(16,151),{groups}=model.get('head')!
+  for(const id of [390,43,170,308]){
+    const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    const warmth=(i:number)=>color[i]/color[i+2]
+    for(const side of [-1,1]){
+      const eye=groups.find(g=>g.name==='eye '+side)!.start
+      const trough=4*(eye+24)
+      assert.ok(warmth(trough)>.94*warmth(forehead))
+    }
+  }
+})
+
 test('a sunlit complexion keeps the folds of an older face and a pinker cheek than forehead',()=>{
   const look=lookOf(170,'summer',{proportions:true})
   const cheek=landmark(43,78),fold=landmark(23,61),brow=landmark(16,144),forehead=landmark(16,151)
@@ -646,8 +675,23 @@ test('the extra facial joint stays out of the phone and High pose textures',()=>
   }finally{startGraphics(level);setSmallCrowd(small)}
 })
 
+test('grey comes in gradually and persists across seasons',()=>{
+  let older=0,silver=0
+  for(let id=0;id<512;id++){
+    const role={proportions:true},look=lookOf(id,'summer',role)
+    assert.equal(look.hairLeft,lookOf(id,'winter',role).hairLeft)
+    if(look.age<50)assert.ok(look.hairLeft>.8)
+    if(look.age>=70){
+      older++
+      if(look.hairLeft<.5)silver++
+    }
+  }
+  assert.ok(silver>older/2&&silver<older)
+})
+
 test('the close face stays neutral at rest and leaves room for light on silver hair',()=>{
-  const look=lookOf(37,'summer',{proportions:true})
+  const look=lookOf(43,'summer',{proportions:true})
+  assert.ok(look.hairLeft<.2)
   const form=sculpt(model,look)!
   const other=sculpt(model,{...look,face:{...look.face,smile:-.9}})!
   // The street face has its own smile. A speaking pose supplies the
@@ -656,13 +700,14 @@ test('the close face stays neutral at rest and leaves room for light on silver h
     const i=landmark(x,48)
     assert.equal(form.position[i+1],other.position[i+1])
   }
-  let points=0,light=0
+  let points=0,light=0,blue=0
   for(let i=0;i<form.vertices*4;i+=4){
     if(form.color[i+3]!==stuffs.hair||form.position[i+1]/UNIT<headPivot[1]+.17)continue
     light+=form.color[i]
+    blue+=form.color[i+2]
     points++
   }
-  assert.ok(points>100&&light/points<160)
+  assert.ok(points>100&&light/points<160&&light>blue)
 })
 
 test('the upper lids follow the pupils down and a reply moves the lip corners without moving the chin',()=>{
@@ -744,14 +789,14 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
 
 test('the two ends of each strap stay inside the moving bag',()=>{
   const b=new Float32Array(poseSize)
-  for(const id of [10,108,144]){
-    const school=id!==10
+  for(const id of [10,108,144,476,95,51,29]){
+    const school=id===108||id===144
     const look=lookOf(id,'summer',{stage:school?'child':undefined,proportions:true})
     if(school)look.bag='school'
     const form=sculpt(model,look)!,bare=sculpt(model,{...look,bag:'none'})!
     // Each sewn piece has its own connected triangles. Last come
     // the straps, four points across, outer face in the middle.
-    const count=school?2:1,starts:number[]=[]
+    const count=look.bag==='crossbody'?1:2,starts:number[]=[]
     let next=bare.vertices
     for(let i=bare.index.length;i<form.index.length;i+=3){
       const [a,b,c]=form.index.subarray(i,i+3)
@@ -760,6 +805,19 @@ test('the two ends of each strap stay inside the moving bag',()=>{
     }
     const first=starts[starts.length-count],length=(form.vertices-first)/count
     assert.ok(length>40&&length%4===0)
+    if(look.bag==='backpack'){
+      const point=(v:number)=>new Vector3().fromArray(form.position,4*v).divideScalar(UNIT)
+      for(let v=first;v<form.vertices;v+=length){
+        // The narrow webbing runs diagonally down the ribs, from the
+        // padded part over the chest to the lower corner of the pack.
+        const width=(row:number)=>point(v+4*row+1).distanceTo(point(v+4*row+2))
+        const centre=(row:number)=>point(v+4*row+1).lerp(point(v+4*row+2),.5)
+        assert.ok(width(4)<.025&&width(10)>.035)
+        assert.ok(centre(8).y-centre(4).y>.05)
+        assert.ok(centre(4).y-centre(0).y>.04)
+        assert.ok(centre(8).z<-.06&&centre(0).z>.1)
+      }
+    }
     if(id===144){
       const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
       // A ray from underneath the shoulder should hit the webbing
@@ -865,6 +923,52 @@ test('children have a short nose and larger, lower eyes than the same face when 
     assert.ok(young.eye<adult.eye-.004&&young.size>adult.size*1.08)
     assert.ok(young.tip>.09&&young.tip<.101,`${id} nose reaches ${young.tip} m`)
   }
+})
+
+test('a short sleeve hangs close around the upper arm and covers its outside',()=>{
+  for(const id of [476,57,99,159,237]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,{...look,bag:'none'})!
+    const joint=shoulderOf(look),upper=limb(1,'upper')
+    let front=Infinity,back=-Infinity,hem=0
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.cloth||skin[i]!==upper&&skin[i+1]!==upper)continue
+      const x=p[i]/UNIT-joint,y=hip[1]+SHOULDER-p[i+1]/UNIT,z=p[i+2]/UNIT
+      const down=x*Math.sin(SPREAD)+y*Math.cos(SPREAD)
+      if(down<.127||down>.212)continue
+      if(x*Math.cos(SPREAD)-y*Math.sin(SPREAD)>.035)hem=Math.max(hem,down)
+      front=Math.min(front,z)
+      back=Math.max(back,z)
+    }
+    assert.ok(hem>.174&&hem<.19)
+    assert.ok(back-front>.105&&back-front<.15)
+  }
+})
+
+test('the arm stays joined to the hem when the hands go behind the back',()=>{
+  for(const id of [129,476,57,99,159,237]){
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const arm=limb(side,'upper'),cloth=new Set<string>(),bare=new Set<string>()
+      for(let i=0;i<p.length;i+=4){
+        if(skin[i]!==arm&&skin[i+1]!==arm)continue
+        const seam=[p[i],p[i+1],p[i+2],skin[i],skin[i+1],skin[i+2]].join()
+        if(color[i+3]===stuffs.cloth)cloth.add(seam)
+        if(color[i+3]===stuffs.skin)bare.add(seam)
+      }
+      assert.equal([...bare].filter(v=>cloth.has(v)).length,18,`open sleeve on ${id}, side ${side}`)
+    }
+  }
+})
+
+test('a long lock follows the chest below the collar',()=>{
+  const look=lookOf(159,'summer',{proportions:true})
+  const {color,position:p}=sculpt(model,look)!
+  let front=Infinity
+  for(let i=0;i<p.length;i+=4){
+    if(color[i+3]===stuffs.hair&&p[i+1]/UNIT<1.46)front=Math.min(front,p[i+2]/UNIT)
+  }
+  assert.ok(front>-.16&&front<-.09)
 })
 
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
@@ -1290,6 +1394,20 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
     }
   }
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
+})
+
+test('the throat and the skin above a round collar face the sun together',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  const {color,normal,position}=sculpt(model,look)!
+  const neck:number[]=[]
+  for(let i=0;i<position.length;i+=4){
+    const x=position[i]/UNIT,y=position[i+1]/UNIT,z=position[i+2]/UNIT
+    if(Math.abs(x)>.005||z>-.03)continue
+    if(color[i+3]===stuffs.skin&&y>1.41&&y<1.48)neck.push(normal[i+1])
+  }
+  // Facing the same way at the chest and throat matters more than
+  // painting the join dark. The previous flare changed the slope by .34.
+  assert.ok(neck.length>=4&&Math.max(...neck)-Math.min(...neck)<.1*127)
 })
 
 test('the base of the neck stays inside the collar when the head turns',()=>{
