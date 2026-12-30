@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.11.0 · 2026-12-30
+
+- On Ultra, the Artic has a new outside with a curved front, deep lamps and drops of rain on its paint. Shop windows, cars and wet streets mirror the street that is really there, and lamps draw long soft lines on wet stone.
+- On computers the sky has real clouds that drift, change shape and darken the street below. Low sun and grey weather light walls, paving, cars and people alike, so a wall in the shade no longer glows.
+- Tram rails lie in the street instead of standing up as dark ridges. Trams, trains and the Metro have a driver behind the glass from Balanced graphics up.
+- On High and Ultra, ploughed snow lies in low, broken banks, and rain on the windscreen looks different in every shower. Snowflakes stick to the glass and melt.
+- In the cab the bell no longer drowns everything else. The echo follows the walls, and rain drums on the roof you stand under.
+- Shops no longer cut through the windows beside them. On a phone held upright, your tram is larger in the outside view. Rides past the eastern Metro stations pause less.
+
 ## 3.10.1 · 2026-12-30
 
 - The Metro no longer stops with an error when a train leaves its last station near you, such as Vuosaari, Mellunmäki or Kivenlahti.
