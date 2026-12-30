@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,type BufferGeometry} from 'three'
+import {Mesh,Vector3,type BufferGeometry} from 'three'
 import {complete} from '../web/core/works.js'
 import {thicketSteps} from '../web/town/flora/thicket.js'
 import {createLow} from '../web/town/flora/low.js'
@@ -73,4 +73,21 @@ test('a bed that is left behind keeps its hands off the leaves of the others',()
   })
   left.dispose()
   assert.equal(gone,left.group.children.length)
+})
+
+test('every leaf of a hedge and a weed can be seen',()=>{
+  const low=createLow(floraUniforms()),seen=new Set<number>()
+  // A street with a hedge, a lawn behind it and a wall at its foot.
+  const street=tile((_,z)=>z>29&&z<30.4?3:z<29?1:6),bed=complete(low.plant(street,2,2,[],()=>false))
+  assert.ok(bed)
+  for(const o of bed.group.children){
+    if(!(o instanceof Mesh)||!o.geometry.getAttribute('ink'))continue
+    const p=(o.geometry as BufferGeometry).getAttribute('position'),[a,b,c]=[0,1,2].map(()=>new Vector3())
+    seen.add(p.count)
+    for(let i=0;i<p.count;i+=3){
+      a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2)
+      assert.ok(b.sub(a).cross(c.sub(a)).length()>1e-7,`triangle ${i/3} of ${p.count/3} has no area`)
+    }
+  }
+  assert.ok(seen.size>1,'a hedge and at least one weed')
 })

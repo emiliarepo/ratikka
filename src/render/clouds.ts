@@ -6,6 +6,7 @@ import {ICE,createCirrus} from './cirrus.js'
 import type {Display} from './gpu/display.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {Level} from './levels.js'
+import {stormShade} from './storm.js'
 import type {SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -76,6 +77,8 @@ export interface Clouds {
   wisps(d:V3,wide:number):F
   /** Even grain from 0 to 1 that repeats after one unit. */
   grain(p:V3):F
+  /** The lumps that all clouds are cut from, repeated after `size` metres. */
+  shape(p:V3,size:number):V4
   /** The share of the sun that the clouds let through to a place in the city. */
   through(p:V2):F
   /** `open` is how far the eye is under the open sky, and `last` says whether a last pass follows. */
@@ -300,7 +303,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     }
     const share=one(youngFrom,youngAt).toVar()
     If(blend.lessThan(1),()=>{share.assign(mix(one(oldFrom,oldAt),share,blend))})
-    return share as unknown as F
+    return share.mul(stormShade(p)) as unknown as F
   }
 
   const places=[new Vector2(),new Vector2()],phases=[0,0],wind=new Vector2(...ALONG).multiplyScalar(PACE),fading=Math.max(1,Math.round(frames*FADE))
@@ -387,7 +390,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       shift.value.y+=eye.z-place.y
     }
   }
-  return {on,shading,bare,look,away,wisps,through,update,grain:(p:V3)=>shape(p,1).b,
+  return {on,shading,bare,look,away,wisps,through,update,shape,grain:(p:V3)=>shape(p,1).b,
     /** What is on show and what is being drawn. */
     now:{picture,oldAt,youngAt,blend,old,young,oldFrom,youngFrom},dispose(){for(const one of [shapes,plan,sky,carve,plant,draw,cirrus])one.dispose()}}
 }
