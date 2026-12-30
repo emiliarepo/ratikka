@@ -1,8 +1,9 @@
 import type {Node} from 'three/webgpu'
 import type {MeshLambertMaterial} from 'three'
-import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,luminance,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
+import {modelled} from '../../render/models.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -50,12 +51,19 @@ interface Sheet {
 }
 /** How a pane leans, in and up the wall. No pane hangs straight. The air between two sealed ones swells or
  * shrinks with the weather and bends them, and old glass was drawn by hand. A house 30 m away then bends in
- * the pane by a hand's width. Four times as much looks like a funfair. */
+ * the pane by a hand's width. Four times as much looks like a funfair. On Ultra it is about twice as much, as the picture in the pane is a true one,
+ * and there no two windows of a front show the same piece of the sky. */
 export function lean({at,own,old,metres}:Sheet):V2{
-  const tilt=own.xy.sub(.5).mul(vec2(.021,.026)),swell=at.mul(own.z.sub(.42)).mul(.0075).mul(one.sub(old.mul(.7)))
+  const more=modelled()?2.1:1,tilt=own.xy.sub(.5).mul(vec2(.021*more,.026*more)),swell=at.mul(own.z.sub(.42)).mul(.0075*more).mul(one.sub(old.mul(.7)))
   const p=metres.add(own.yz.mul(7)).toVar()
   const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002,.0015,old))
   return tilt.add(swell).add(waves)
+}
+/** Two sheets of glass take the blue out of what they mirror and let through, and leave a little green. Whatever is not blue keeps its colour. */
+export function throughGlass(light:V3){
+  if(!modelled())return light
+  const blue=light.b.sub(max(light.r,light.g)).div(light.b.max(.0001))
+  return mix(light,vec3(luminance(light)).mul(vec3(.93,1.03,.96)),smoothstep(0,.4,blue).mul(.72))
 }
 /** The ray that a pane facing `n` throws back, once it leans. */
 export const thrown=(v:V3,n:V3,by:V2)=>reflect(v.negate(),normalize(n.add(vec3(n.z.mul(by.x),by.y,n.x.mul(by.x).negate())))) as unknown as V3
@@ -66,11 +74,11 @@ const behind=(lamps:V3)=>{
   const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y),gloss=twoPanes(facing(v,n))
   const ray=thrown(v,n,lean({at:vec2(0),own:vec3(.5),old:float(.8),metres}))
   return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),
-    emissiveNode:lamps.add(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(gloss))}
+    emissiveNode:lamps.add(throughGlass(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)).mul(gloss))}
 }
-const plain=behind(materialEmissive as unknown as V3)
+let plain:ReturnType<typeof behind>|undefined
 /** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
-export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain)
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain??=behind(materialEmissive as unknown as V3))
 
 /** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
 export function grime(at:V2,dirt:F,run:F){

@@ -51,7 +51,7 @@ test('the fine work of a bridge goes only where it is far thinner than a pixel',
 })
 
 test('bridge profile swatches match terrain palette', () => {
-  const palette = groundColours.map(([r,g,b])=>new THREE.Color(r,g,b).getHex())
+  const palette = groundColours().map(([r,g,b])=>new THREE.Color(r,g,b).getHex())
   const terrainCycle = palette[8]
   const terrainAsphaltWalk = palette[23]
 

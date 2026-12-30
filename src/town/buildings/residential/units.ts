@@ -83,7 +83,7 @@ const creams=[new Color(.62,.54,.42),new Color(.6,.585,.54)],brown=new Color(.20
 const pale=new Color(.72,.67,.58)
 
 /** The colour of what is moulded in plaster on a wall of this paint. */
-export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.5)
+export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.75).multiplyScalar(.95)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
