@@ -24,6 +24,10 @@ export interface Swept {
   trodden?:F
 }
 
+/** How much of a layer this deep is slush. */
+const soaking=(depth:F)=>smoothstep(.026,.002,depth)
+const soaked=(clean:V3,soak:Node<'vec4'>,depth:F)=>mix(clean,soak.rgb,soaking(depth).mul(soak.a))
+
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
  * they pass, and it stays in lumps where nobody goes. So it has a thickness and a ragged rim, and never lies as a film. The ground, the decks
  * of bridges and the paint on the road all ask here. */
@@ -45,7 +49,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
     const road=mix(mix(.058,-.042,smoothstep(.05,.36,mark)),mix(.09,-.06,smoothstep(.16,.62,mark)),bed),walk=mix(.08,-.055,smoothstep(.02,.3,tread))
     const plain=mix(road,walk,pavement).add(loose).add(lumps.mul(mix(.05,.042,pavement))).toVar()
     // Near the stone it loses its thickness slowly, so its rim is no line but a strip of slush in patches.
-    const worked=old?plain.mul(min(abs(plain).div(.05),1).mul(.74).add(.26)).add(broken.mul(smoothstep(.004,.04,plain)).mul(.02)):plain
+    const worked=old?plain.mul(min(abs(plain).div(.05),1).mul(.74).add(.26)).add(broken.sub(.42).mul(smoothstep(-.03,.02,plain)).mul(.03)):plain
     // New snow lies on all of it, and the first wheels and feet press it down.
     return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),fresh)
   }
@@ -59,41 +63,45 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   const used=mix(mix(smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
   const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)),.04,1).mul(fresh.mul(.86).oneMinus()).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
-  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin)).toVar()
+  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
+    // Exhaust, grit and salt stain what lies for weeks, here more and there less. It has melted and frozen into grains as large as a pea.
+    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())).mul(at(143,.29).b.sub(.5).mul(smoothstep(.003,.009,pixel).oneMinus()).mul(.55).add(1)))
     // The last centimetre is slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it.
-    const wet=smoothstep(.026,.002,high).toVar(),thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
-    tone.assign(mix(tone,mix(vec3(.3,.285,.265),vec3(.115,.088,.062),thrown.mul(.85)).mul(fine.b.mul(.7).add(.65)),wet.mul(mix(.62,.9,thrown)).mul(fresh.oneMinus())))
-    // Exhaust, grit and salt stain what lies for weeks, here more and there less.
-    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())))
-    dirt.assign(max(dirt,wet.mul(.8)))
+    const thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
+    soak.assign(vec4(mix(vec3(.3,.285,.265),vec3(.115,.088,.062),thrown.mul(.85)).mul(fine.b.mul(.7).add(.65)),mix(.62,.9,thrown).mul(fresh.oneMinus())))
   }
+  const clean=tone.toVar()
+  if(old)tone.assign(soaked(clean,soak,high))
   // Nothing lies below a roof. The map marks one by wheels and feet at full pressure at once.
   const open=smoothstep(.985,.999,min(here.r,here.g)).mul(seen).oneMinus()
   const far=mix(mix(.44,.7,bed),.34,pavement),share=mix(far,cover,seen).mul(open).toVar()
   // Crushed stone against the ice: single grains close by, and further off only their colour.
   const grains=at(150,.73),laid=smoothstep(.3,.68,wide.a.mul(.6).add(wide.r.mul(.4))).mul(.7).add(.3)
   const single=smoothstep(.69,.77,grains.r.add(laid.mul(.1)).sub(.05)).mul(smoothstep(.003,.011,pixel).oneMinus())
-  return {/** Metres that it rises above the stone, and the share of the place where that is known. */high,known:seen.mul(open).toVar(),cover:share,tone:mix(slush(lump.mul(.2),mix(float(.5),.36,pavement)),tone,seen).toVar(),slope,dirt:mix(.45,dirt,seen).toVar(),
+  return {/** Metres that it rises above the stone, and the share of the place where that is known. */high,known:seen.mul(open).toVar(),/** What it looks like where it lies thick, and as slush, with the share of that. */clean,soak,cover:share,tone:mix(slush(lump.mul(.2),mix(float(.5),.36,pavement)),tone,seen).toVar(),slope,dirt:mix(.45,old?max(dirt,soaking(high).mul(soak.a)):dirt,seen).toVar(),
     /** Little light reaches the hollows and the foot of a rim. */
     shade:clamp(lump.mul(.55).add(1.03).sub(slope.length().min(1.4).mul(.2)),.45,1.3).mul(seen).add(seen.oneMinus()).toVar(),
     foot:smoothstep(-.035,.004,high).mul(cover.oneMinus()).mul(seen).toVar(),
     sand:vec4(mix(vec3(.17,.135,.1),vec3(.52,.45,.36),grains.b),max(single,laid.mul(.1)).mul(mix(.3,1,pavement)).mul(smoothstep(20,60,reach).oneMinus())).toVar()}
 }
-export type Cleared={[K in keyof ReturnType<typeof clearedSnow>]:Node<K extends 'high'|'known'|'cover'|'dirt'|'shade'|'foot'?'float':K extends 'slope'?'vec2':K extends 'tone'?'vec3':'vec4'>}
+export type Cleared={[K in keyof ReturnType<typeof clearedSnow>]:Node<K extends 'high'|'known'|'cover'|'dirt'|'shade'|'foot'?'float':K extends 'slope'?'vec2':K extends 'tone'|'clean'?'vec3':'vec4'>}
 /** A place that no plough has looked at yet, for a shader that finds out in a branch. */
-export const untouched=()=>({high:(float(0) as F).toVar(),known:(float(0) as F).toVar(),cover:(float(0) as F).toVar(),tone:(vec3(0) as V3).toVar(),slope:(vec2(0) as V2).toVar(),dirt:(float(0) as F).toVar(),shade:(float(1) as F).toVar(),
+export const untouched=()=>({high:(float(0) as F).toVar(),known:(float(0) as F).toVar(),cover:(float(0) as F).toVar(),tone:(vec3(0) as V3).toVar(),clean:(vec3(0) as V3).toVar(),soak:(vec4(0) as Node<'vec4'>).toVar(),slope:(vec2(0) as V2).toVar(),dirt:(float(0) as F).toVar(),shade:(float(1) as F).toVar(),
   foot:(float(0) as F).toVar(),sand:(vec4(0) as Node<'vec4'>).toVar()})
 export function sweep(into:ReturnType<typeof untouched>,place:Swept){
-  const {high,known,cover,tone,slope,dirt,shade,foot,sand}=clearedSnow(place)
-  into.high.assign(high);into.known.assign(known);into.cover.assign(cover);into.tone.assign(tone);into.slope.assign(slope);into.dirt.assign(dirt);into.shade.assign(shade);into.foot.assign(foot);into.sand.assign(sand)
+  const {high,known,cover,tone,clean,soak,slope,dirt,shade,foot,sand}=clearedSnow(place)
+  into.high.assign(high);into.known.assign(known);into.cover.assign(cover);into.tone.assign(tone);into.clean.assign(clean);into.soak.assign(soak);into.slope.assign(slope);into.dirt.assign(dirt);into.shade.assign(shade);into.foot.assign(foot);into.sand.assign(sand)
 }
 
-/** Once the stones are known, the high ones come through first, and in the joints it stays longest. `rise` is how far this place stands above
- * the middle of its stone, in metres, and `pixel` how wide a pixel is there. */
-export function sink({cover,high,known}:ReturnType<typeof untouched>,rise:F,pixel:F){
-  const soft=pixel.mul(.1).add(.003)
-  cover.assign(mix(cover,smoothstep(soft.negate(),soft,high.sub(rise)),known))
+/** The deepest joint between two stones, in metres. Snow stays in there where the stones beside it are bare. */
+export const JOINT=.046
+/** Once the stones are known, the high ones come through first, and in the joints it stays longest and cleanest. `rise` is how far this place
+ * stands above the middle of its stone, in metres, and `pixel` how wide a pixel is there. */
+export function sink({cover,high,known,tone,clean,soak}:ReturnType<typeof untouched>,rise:F,pixel:F){
+  const soft=pixel.mul(.1).add(.003),depth=high.sub(rise).toVar()
+  cover.assign(mix(cover,smoothstep(soft.negate(),soft,depth),known))
+  tone.assign(mix(tone,soaked(clean,soak,depth),known))
 }
 
 /** What still lies on the ledges, sills and cornices of a house: its colour, and how much of it there is. Here and there one has thawed. `up`
@@ -105,7 +113,7 @@ export function onLedges(p:V3,up:F){
 }
 
 /** Lays it over the colour of the stone. `snow` is how much of it is winter. */
-export function layCleared(albedo:VarNode<'vec3',V3>,{cover,tone,slope,dirt,shade,foot,sand}:Omit<Cleared,'high'|'known'>,snow:F){
+export function layCleared(albedo:VarNode<'vec3',V3>,{cover,tone,slope,dirt,shade,foot,sand}:Omit<Cleared,'high'|'known'|'clean'|'soak'>,snow:F){
   const lies=cover.mul(snow).toVar(),clean=dirt.oneMinus()
   albedo.assign(mix(albedo,sand.rgb,sand.a.mul(snow)))
   // Snow keeps its foot wet and in the dark.

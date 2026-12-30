@@ -14,7 +14,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
-import {sink,sweep,untouched} from '../../render/cleared-snow.js'
+import {JOINT,sink,sweep,untouched} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -619,7 +619,7 @@ export function createGround(u:GroundUniforms){
           }).Else(chips)
           else chips()
         })
-        if(way&&swept)If(swept.cover.greaterThan(0),()=>{
+        if(way&&swept)If(swept.high.greaterThan(-JOINT).and(swept.known.greaterThan(0)),()=>{
           sink(swept,select(sett,seen.w.sub(.62).mul(.075),recess.mul(-.012)),max(pixel.x,pixel.y))
           look.cover.assign(swept.cover.mul(u.snow))
           look.wetness.assign(u.rain.mul(look.cover.oneMinus()))
@@ -1192,7 +1192,7 @@ export function createGround(u:GroundUniforms){
     // tracks catch light from them as from the low sun.
     If(lies.greaterThan(.3),()=>{
       // The sky is brightest round a low sun. So a lump in the shade of a house still has a warm side and a blue one.
-      if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(vec3(1.25,.95,.5).mul(dot(look.lean,u.sunDir.xz).mul(1.7).clamp(-.55,.8)).mul(u.raking).mul(sunBright).add(1))
+      if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(vec3(.62,.45,.2).mul(dot(look.lean,u.sunDir.xz).clamp(-.45,.6)).mul(u.raking).mul(sunBright).add(1))
       light.indirectDiffuse.mulAssign(look.drift)
       light.directDiffuse.mulAssign(look.drift)
     })
