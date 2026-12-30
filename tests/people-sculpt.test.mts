@@ -247,6 +247,25 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('tied hair clears the neck and separates into fine ends below the tie',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  for(const hair of ['bun','ponytail','pigtails'] as const){
+    const {position:p,color,grain}=sculpt(model,{...look,hair,bag:'school'})!
+    let roots=0,ends=0
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const x=Math.abs(p[i])/UNIT/look.head,y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
+      if(x<.045&&z>.025&&z<.09&&y<.12){
+        assert.ok(y>.074)
+        roots++
+      }
+      if(y<-.01&&z>.094&&grain[i/2+1]>.5)ends++
+    }
+    assert.ok(roots>0)
+    assert.ok(hair==='bun'?ends===0:ends>6)
+  }
+})
+
 test('a fringe and the parting of loose hair follow the forehead in profile',()=>{
   for(const [id,y] of [[1148348330,.18],[16304914,.185],[1422555716,.18],[2026141170,.185]]){
     const look=lookOf(id,'summer',{proportions:true})
