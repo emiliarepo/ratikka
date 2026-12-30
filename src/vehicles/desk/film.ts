@@ -33,9 +33,9 @@ const room=Fn(([n]:[Node<'vec3'>])=>{
   const out=leaves(p,ray,float(.07)),day=(tones.horizon as unknown as Node<'vec3'>).mul(.34).add(vec3(.16,.13,.09).mul(windowSun)).mul(openSky)
   // Behind the driver the door to the saloon has a pane, and its light falls on the screens around the dark shape of whoever sits there.
   const back=float(2.12).sub(p.z).div(ray.z.max(.05)).toVar(),door=p.add(ray.mul(back)).toVar()
-  const pale=smoothstep(.62,.5,door.x.sub(.12).abs()).mul(smoothstep(1.28,1.42,door.y)).mul(smoothstep(2.32,2.16,door.y)).mul(smoothstep(.012,.03,door.x.sub(.12).abs())).mul(door.y.sub(1.3).mul(.5).add(.55))
+  const pale=smoothstep(.62,.5,door.x.sub(.12).abs()).mul(smoothstep(1.28,1.42,door.y)).mul(smoothstep(2.32,2.16,door.y)).mul(smoothstep(.005,.05,door.x.sub(.12).abs())).mul(door.y.sub(1.3).mul(.5).add(.55))
   const inside=day.mul(.8).add(vec3(.02,.017,.013)).mul(lining).mul(panel.mul(.5).add(1)).add(day.mul(2.1).mul(pale)).mul(head.mul(.8).add(.2)).mul(low.mul(.75).add(.25))
-  return inside.add(day.mul(2.6).mul(max(out.x,out.y)).mul(head)).mul(glass).mul(mix(1,2.7,skyLight.mul(openSky)))
+  return inside.add(day.mul(2.6).mul(max(out.x,out.y)).mul(head)).mul(glass).mul(mix(1,2,skyLight.mul(openSky)))
 })
 
 /** What light shows on the glass of the screens: a veil of dust, the marks of fingers, the trace of a cloth, and the shadow of all that stands before them. */

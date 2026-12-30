@@ -59,14 +59,14 @@ export const clearOf=Fn(([from,n]:[V3,V3])=>{
  * between switches it is dark, with a wide soft edge. */
 export const openTo=Fn(([from,n]:[V3,V3])=>{
   const open=float(1).toVar(),turned=n.dot(vec3(FRONT.x,FRONT.y,FRONT.z)).toVar()
-  If(here.mul(bySky).mul(turned).greaterThan(.08),()=>{
-    const metre=vec3(1/(2*HALF),1/(2*HALF),towards).toVar(),at=broadClip.mul(vec4(from.add(n.mul(.004)),1)).xyz.toVar()
+  If(here.mul(bySky).mul(turned).greaterThan(.22),()=>{
+    const metre=vec3(1/(2*HALF),1/(2*HALF),towards).toVar(),at=broadClip.mul(vec4(from.add(n.mul(.011)),1)).xyz.toVar()
     const face=broadClip.mul(vec4(n,0)).xyz.div(metre).toVar(),slope=face.xy.div(max(face.z,.3)).toVar(),sum=float(0).toVar(),taps=disc(14)
     for(const tap of taps){
       const off=tap.mul(ROUND).toVar()
       sum.addAssign(passes(broad,vec3(at.xy.add(off.mul(metre.xy)),at.z.add(slope.dot(off).negate().add(.004).mul(towards)))))
     }
-    open.assign(mix(1,sum.div(taps.length),turned.smoothstep(.08,.45)))
+    open.assign(mix(1,sum.div(taps.length),turned.smoothstep(.22,.62)))
   })
   return open
 })

@@ -6,7 +6,7 @@ import {UNDER} from './loose.js'
 /** Pale plastic around lit buttons and knobs, as real desks have it. */
 const PALE=0xb4b6af
 /** The plastic of a moulded desk. */
-export const MOULDED=0x505356
+export const MOULDED=0x434648,PLATE=0x323537
 export const BLACK=0x16181a,GREY=0x35383b,SEAL=0x0c0d0e,METAL=0x9aa0a2
 type Kit=CabKit
 

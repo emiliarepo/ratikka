@@ -114,8 +114,8 @@ function surface(at:V3,facing:V3,limb=false){
     // Corners of a model are dark because they see little of the panes.
     const open=initialLevel.deep?kind.sub(kind.add(.05).floor()).div(SHUT).clamp(0,1).oneMinus():one
     const around=deep?openTo(p,normalize(normal)).toVar():one,plastic=isKind(GRAINED).or(isKind(SMOOTH)).or(isKind(RUBBER)).select(1,0).toVar()
-    // The eye of whoever sits here is used to the cab by day, and sees the shape of a grey desk in it.
-    const got=soft.mul(open).mul(deep?around.mul(.78).add(.22).mul(mix(one,1.75,skyLight.mul(openSky).mul(plastic))):one).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
+    // Beside the bright street a grey desk stays dark, with soft light on what looks up.
+    const got=soft.mul(open).mul(deep?around.mul(.78).add(.22).mul(mix(one,.8,skyLight.mul(openSky).mul(plastic))):one).toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
     if(!deep)got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
     // Dust lies on what looks up, most of all where no cloth gets into a corner.
@@ -140,7 +140,7 @@ function surface(at:V3,facing:V3,limb=false){
     got.addAssign(lamps)
     if(deep)shine.addAssign(lamps.mul(highlight(n,view,lamp,hard,flat)))
     // Grey plastic is as grey in the sun as in the shade beside it. Only a trace of both colours is left.
-    if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))).mul(vec3(1.02,1,.98)),plastic.mul(.72)))
+    if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))).mul(vec3(1.02,1,.98)),plastic.mul(.85)))
     // Dark wool takes up little of the blue of the sky.
     if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))),isKind(CLOTH).select(.6,0)))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it. Eyes that are used to street lamps

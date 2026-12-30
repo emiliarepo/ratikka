@@ -1,6 +1,6 @@
 import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
 import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
-import {BLACK,GREY,MOULDED,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip,small,sticker,tape,toggle} from '../desk/fittings.js'
+import {BLACK,GREY,MOULDED,PLATE,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip,small,sticker,tape,toggle} from '../desk/fittings.js'
 import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {coffee,paperCup} from '../desk/cup.js'
 import {consoles} from '../desk/knees.js'
@@ -50,7 +50,7 @@ function denseSwitches(kit:CabKit,desk:Desk,push:Push){
   below(0,()=>{
     for(const [i,[colour,name]] of ([[white,'test'],[amber,'sand'],[green,'straight'],[0x5f8fc9,'cabin'],[white,'wash'],[amber,'horn'],[0xc0402c,'stop'],[white,'reset']] as const).entries())kit.on([(i-3.5)*.031,0,0],0,()=>round(kit,colour,.0068,pictogram(name,true)))
   })
-  for(const x of [-step/2,step/2])below(x,()=>{for(const [i,lean] of [.35,-.35].entries())kit.on([(i-.5)*.0142,.001,-.0036],0,()=>toggle(kit,lean))})
+  for(const x of [-step/2,step/2])below(x,()=>{for(const [i,lean] of [.95,-.95].entries())kit.on([(i-.5)*.0142,.001,-.0036],0,()=>toggle(kit,lean))})
   // The right wing, from its upper edge down.
   row(['up','down','couple','locked','reset'],{down:BLACK,up:BLACK},.0212,(x,key)=>desk.on(.6+x,.905,key))
   for(const [x,colour,sign,name] of [[.562,green,legend.open,'AUKI'],[.604,amber,undefined,'VARA'],[.646,red,legend.shut,'KIINNI']] as const){
@@ -65,7 +65,7 @@ function denseSwitches(kit:CabKit,desk:Desk,push:Push){
   named(.604,.4,.0212,'VALOT',.031)
   desk.on(.657,.4,()=>kit.control('emergency',{travel:[0,0,-.004]},()=>mushroom(kit)))
   row(['straight','bendLeft','bendRight','sand','horn','wash','test','park'],{sand:amber,park:0x3b6fae,horn:BLACK,wash:BLACK,test:BLACK},.0212,(x,key)=>desk.on(.628+x,.125,key))
-  for(const [i,lean] of [.35,.35,-.35,.35].entries())desk.on(.79+i*.021,.86,()=>toggle(kit,lean))
+  for(const [i,lean] of [.9,.9,-.9,.9].entries())desk.on(.79+i*.021,.86,()=>toggle(kit,lean))
   for(const [i,[sign,name]] of ([[legend.bell,'KELLO'],[legend.warn,'TURVA'],[legend.light,'OHJAAMO'],[legend.speak,'KUULUTUS'],[legend.heat,'LÄMMITYS'],[legend.sand,'HIEKKA']] as const).entries()){
     const x=.724+i%3*.034,v=i<3?.42:.62,draw=()=>key(kit,0x26292b,sign,.0205)
     if(i)desk.on(x,v,draw)
@@ -146,8 +146,8 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   const knees=consoles(kit,desk,grey,nose.floor)
   kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125],girth:.0205,tall:knees.frame(-.345,1.06,.1,.06)},()=>lever(kit,.125),
     // The scale beside the slot of the lever.
-    ()=>kit.on([.062,.017,deep?.0042:.0014],-.067,()=>{
-      kit.use(BLACK,GRAINED)
+    ()=>kit.on([.062,.017,deep?.0019:.0014],deep?0:-.067,()=>{
+      kit.use(deep?PLATE:BLACK,GRAINED)
       kit.print(0,0,.032,.1,.0006,legend.scale)
     },.237)),.1)
   // The arm lies on a pad on the left, behind a row of keys. On the right the keys for the stops are within reach of the hand.
