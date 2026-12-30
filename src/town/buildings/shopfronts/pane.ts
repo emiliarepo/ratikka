@@ -6,7 +6,7 @@ import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {beyond,mirrored,rebuilt} from '../../../render/gpu/beyond.js'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {initialLevel} from '../../../render/levels.js'
-import {SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
+import {SHOP,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
 import {shopRoom} from './room.js'
 
 type V3=Node<'vec3'>
@@ -60,7 +60,7 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     const share=gloss.mul(glazed).toVar()
     const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y)
     const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(own,3)),speck(vec2(own,19)),speck(vec2(own,41))),old:float(.12),metres}).toVar()
-    const street=()=>shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(share)
+    const street=()=>throughGlass(shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3))).mul(share)
     if(initialLevel.compact)return street()
     // Behind a real front, and on doors, nobody sees it. It is one of the dearest things on a wall.
     const image=vec3(0).toVar()

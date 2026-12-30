@@ -15,19 +15,24 @@ const two=(low:F,high:F)=>low.add(high.mul(256))
 /** The colour of cast iron, rusty in the hollows and rubbed bright by tyres. */
 const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
-const AGED=vec3(.63,.625,.59)
-const CONCRETE=vec3(.108,.094,.074),RUST=vec3(.07,.045,.028),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
+const AGED=vec3(.58,.575,.545)
+const CONCRETE=vec3(.091,.083,.0565),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
+/** Metres from the eye beyond which nobody can tell what lies in the road. */
+const FAR=112
 
-/** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
- * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
-function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
-  const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar()
-  const strip=float(0).toVar(),slab=vec3(0).toVar()
+interface Mark {
+  /** What it is, the number that says more about it, and one of its own from 0 to 1. */
+  kind:F;value:F;seed:F
+  /** Which way it lies and which way is across, half its size, and how far the place is from its middle along those two. */
+  t:V2;side:V2;half:V2;at:V2
+}
+/** Go through what `packMarks` wrote down for the square of a place. */
+function marksAt(p:V2,reach:F,visit:(mark:Mark)=>void){
   const cell=floor(p.sub(rutCentre).div(MARK_CELL).add(MARK_SIDE/2)).toVar()
-  If(reach.lessThan(112).and(min(cell.x,cell.y).greaterThanEqual(0)).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
-    const square=cell.y.mul(MARK_SIDE).add(cell.x).mul(CELL_MARKS/3).toVar(),list=row(square).toVar(),near=smoothstep(82,112,reach).oneMinus().toVar()
+  If(reach.lessThan(FAR).and(min(cell.x,cell.y).greaterThanEqual(0)).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
+    const square=cell.y.mul(MARK_SIDE).add(cell.x).mul(CELL_MARKS/3).toVar(),list=row(square).toVar()
     Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
       const n=mod(float(i),3).toVar()
       If(i.equal(3),()=>{list.assign(row(square.add(1)))})
@@ -38,76 +43,103 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       const turn=two(shape.x,shape.y).mul(Math.PI*2/65535).toVar(),t=vec2(cos(turn),sin(turn)).toVar(),side=vec2(t.y.negate(),t.x)
       const half=vec2(two(shape.z,shape.w),two(kind.x,kind.y)).div(1000).toVar()
       const from=p.sub(rutCentre).sub(vec2(two(place.x,place.y),two(place.z,place.w)).div(256).sub(MARK_CELL*MARK_SIDE/2)).toVar()
-      const at=vec2(dot(from,t),dot(from,side)).toVar()
-      /** How far the place moves in a pixel, along the mark and across it. */
-      const foot=max(vec2(abs(dot(x,t)).add(abs(dot(y,t))),abs(dot(x,side)).add(abs(dot(y,side)))),vec2(.002)).toVar()
-      /** The share of the pixel that lies within a box. */
-      const within=(half:V2,at:V2,foot:V2)=>{
-        const part=half.sub(abs(at)).div(foot).add(.5).clamp(vec2(0),min(half.mul(2).div(foot),vec2(1)))
-        return part.x.mul(part.y)
-      }
-      If(kind.z.equal(SLAB),()=>{
-        // The next slab goes on within the pixel, so only the sides are soft.
-        const inside=within(half.add(vec2(foot.x,0)),at,foot).mul(near).toVar(),off=abs(at.y).toVar()
-        const line=(middle:F|number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
-        // Rubber lies along the rails and bitumen in the joints. Brakes and wheels stain what is beside them, and grease drips between.
-        const joint=within(vec2(.011,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0))
-        const stain=smoothstep(.06,.46,abs(off.sub(.5))).oneMinus().mul(rough.mul(.6).add(.5)).min(.92),grease=smoothstep(.04,.34,off).oneMinus().mul(smoothstep(.15,.65,rough))
-        const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.44).add(1)).mul(grease.mul(-.38).add(1))
-        // Some slabs were broken up for a pipe and closed with asphalt.
-        const opened=within(vec2(half.x.mul(fract(seed.mul(5.3)).mul(.4).add(.25)),.4),at.sub(vec2(half.x.mul(fract(seed.mul(9.1)).sub(.5)),0)),foot).mul(select(fract(seed.mul(23.7)).greaterThan(.84).and(half.x.greaterThan(1.6)),1,0))
-        const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.63,.75,rough))
-        const whole=mix(mix(mix(mix(cast,RUST,stain),vec3(.047,.043,.039).mul(rough.mul(.5).add(.8)),opened.mul(.9)),BITUMEN,max(line(.5,.07),joint).mul(.88)),WEEDS,grown.mul(.6))
-        slab.assign(mix(whole,slab,strip.mul(inside.oneMinus())))
-        // Between the concrete and the road runs a joint that is filled again and again.
-        tar.assign(max(tar,within(half.add(vec2(foot.x,.05)),at,foot).mul(near).mul(smoothstep(.2,.4,rough))))
-        strip.assign(max(strip,inside))
-      }).ElseIf(kind.z.equal(PATCH),()=>{
-        const inside=within(half,at,foot).mul(near).toVar(),own=kind.w.div(128).toVar()
-        // Bitumen closes the cut. Tyres pull it off in places.
-        const wide=mix(.014,.045,seed.mul(seed)),seam=within(half.add(wide),at,foot).sub(within(half.sub(wide),at,foot)).mul(near).mul(smoothstep(.2,.42,rough.add(seed.mul(.3))))
-        // The roller leaves the edge a little proud, and the middle settles.
-        const edge=half.sub(abs(at)),slope=vec2(smoothstep(.02,.16,edge.x),smoothstep(.02,.16,edge.y)).oneMinus().mul(at.sign()).mul(inside).mul(.035)
-        lean.addAssign(t.mul(slope.x).add(side.mul(slope.y)))
-        tone.assign(mix(tone,own,inside))
-        smooth.assign(mix(smooth,own.oneMinus().mul(2).clamp(0,1),inside))
-        tar.assign(mix(tar,0,inside))
-        tar.assign(max(tar,seam))
-      }).ElseIf(kind.z.equal(OIL),()=>{
-        // It has no edge. Many small drops have run into one dark strip.
-        const soft=smoothstep(.1,1,abs(at.y).div(half.y)).oneMinus().mul(smoothstep(.3,1,abs(at.x).div(half.x)).oneMinus()).mul(near)
-        const dark=soft.mul(smoothstep(.15,.65,rough)).mul(kind.w.div(-256)).add(1).toVar()
-        tone.mulAssign(dark)
-        slab.mulAssign(dark)
-        tar.assign(max(tar,soft.mul(.25)))
-      }).ElseIf(kind.z.lessThanEqual(CRACK),()=>{
-        const open=kind.z.equal(CRACK),phase=seed.mul(40)
-        const bent=sin(at.x.mul(1.13).add(phase)).mul(.11).add(sin(at.x.mul(3.1).add(phase.mul(2.3))).mul(.05)).add(sin(at.x.mul(8.7).add(phase.mul(4.1))).mul(.018))
-        const ends=smoothstep(0,.9,half.x.sub(abs(at.x)))
-        const width=half.y.mul(sin(at.x.mul(2.3).add(phase)).mul(.3).add(1)).mul(select(open,.22,1)).mul(ends.mul(.6).add(.4))
-        // Along the line of sight a pixel is long, and the crack bends within it.
-        const band=within(vec2(half.x,width),at.sub(vec2(0,bent)),vec2(foot.x,foot.y.add(min(foot.x,.6).mul(.16)))).mul(near).mul(smoothstep(.12,.3,rough.add(seed.mul(.35))))
-        tar.assign(max(tar,select(open,0,band)))
-        tone.mulAssign(select(open,band.mul(-.62),0).add(1))
-      }).Else(()=>{
-        const round=kind.z.equal(LID),far=length(at).max(.01).toVar(),blur=dot(foot,abs(at)).div(far).max(.002).toVar(),fine=max(foot.x,foot.y)
-        const disc=(radius:number)=>float(radius).sub(far).div(blur).add(.5).clamp(0,1).mul(min(1,float(radius*2).div(fine)))
-        const plate=select(round,disc(.29),within(half,at,foot)).mul(near).toVar()
-        // Bitumen and wet dirt lie around the frame.
-        const ring=select(round,disc(.41),within(half.add(.1),at,foot)).mul(near).sub(plate).max(0)
-        tone.mulAssign(ring.mul(-.42).mul(rough.mul(.8).add(.6)).add(1))
-        tar.assign(max(mix(tar,0,plate),ring.mul(.4)))
-        // The pattern of a lid, and the slots of a grate. Further off they are one grey.
-        const clear=smoothstep(.012,.04,fine).oneMinus()
-        const stud=abs(fract(at.div(.062)).sub(.5)),knobs=smoothstep(.2,.32,max(stud.x,stud.y)).mul(select(far.lessThan(.235),1,0))
-        const slot=smoothstep(.24,.3,abs(fract(at.x.div(.062)).sub(.5))).oneMinus().mul(select(max(abs(at.x),abs(at.y)).lessThan(FRAME),1,0))
-        const relief=select(round,mix(.12,knobs.mul(-.45).add(smoothstep(.24,.25,far).mul(smoothstep(.262,.268,far).oneMinus()).mul(-.6)).add(.16),clear),mix(-.42,slot.mul(-.94).add(.1),clear))
-        metal.assign(mix(metal,IRON.mul(relief.add(1)).mul(rough.mul(.5).add(.75)),plate))
-        iron.assign(max(iron,plate))
-      })
+      visit({kind:kind.z,value:kind.w,seed,t,side,half,at:vec2(dot(from,t),dot(from,side)).toVar()})
+    })
+  })
+}
+
+/** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
+ * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
+function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
+  const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar()
+  const strip=float(0).toVar(),slab=vec3(0).toVar()
+  const near=smoothstep(82,FAR,reach).oneMinus().toVar()
+  marksAt(p,reach,({kind,value,seed,t,side,half,at})=>{
+    /** How far the place moves in a pixel, along the mark and across it. */
+    const foot=max(vec2(abs(dot(x,t)).add(abs(dot(y,t))),abs(dot(x,side)).add(abs(dot(y,side)))),vec2(.002)).toVar()
+    /** The share of the pixel that lies within a box. */
+    const within=(half:V2,at:V2,foot:V2)=>{
+      const part=half.sub(abs(at)).div(foot).add(.5).clamp(vec2(0),min(half.mul(2).div(foot),vec2(1)))
+      return part.x.mul(part.y)
+    }
+    If(kind.equal(SLAB),()=>{
+      // The next slab goes on within the pixel, so only the sides are soft.
+      const inside=within(half.add(vec2(foot.x,0)),at,foot).mul(near).toVar(),off=abs(at.y).toVar()
+      const line=(middle:F|number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
+      // Rubber lies along the rails and bitumen in the joints. Brakes and wheels stain what is beside them, and grease drips between.
+      const joint=within(vec2(.011,half.y),at.add(vec2(half.x,0)),foot).mul(select(value.greaterThan(0),1,0))
+      const stain=smoothstep(.06,.46,abs(off.sub(.5))).oneMinus().mul(rough.mul(.6).add(.5)).min(.92),grease=smoothstep(.04,.34,off).oneMinus().mul(smoothstep(.15,.65,rough))
+      const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.44).add(1)).mul(grease.mul(-.38).add(1))
+      // Some slabs were broken up for a pipe and closed with asphalt.
+      const opened=within(vec2(half.x.mul(fract(seed.mul(5.3)).mul(.4).add(.25)),.4),at.sub(vec2(half.x.mul(fract(seed.mul(9.1)).sub(.5)),0)),foot).mul(select(fract(seed.mul(23.7)).greaterThan(.84).and(half.x.greaterThan(1.6)),1,0))
+      const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(value.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.63,.75,rough))
+      const whole=mix(mix(mix(mix(cast,RUST,stain),vec3(.047,.043,.039).mul(rough.mul(.5).add(.8)),opened.mul(.9)),BITUMEN,max(line(.5,.07),joint).mul(.88)),WEEDS,grown.mul(.6))
+      slab.assign(mix(whole,slab,strip.mul(inside.oneMinus())))
+      // Between the concrete and the road runs a joint that is filled again and again.
+      tar.assign(max(tar,within(half.add(vec2(foot.x,.05)),at,foot).mul(near).mul(smoothstep(.2,.4,rough))))
+      strip.assign(max(strip,inside))
+    }).ElseIf(kind.equal(PATCH),()=>{
+      const inside=within(half,at,foot).mul(near).toVar(),own=value.div(128).toVar()
+      // Bitumen closes the cut. Tyres pull it off in places.
+      const wide=mix(.014,.045,seed.mul(seed)),seam=within(half.add(wide),at,foot).sub(within(half.sub(wide),at,foot)).mul(near).mul(smoothstep(.2,.42,rough.add(seed.mul(.3))))
+      // The roller leaves the edge a little proud, and the middle settles.
+      const edge=half.sub(abs(at)),slope=vec2(smoothstep(.02,.16,edge.x),smoothstep(.02,.16,edge.y)).oneMinus().mul(at.sign()).mul(inside).mul(.035)
+      lean.addAssign(t.mul(slope.x).add(side.mul(slope.y)))
+      tone.assign(mix(tone,own,inside))
+      smooth.assign(mix(smooth,own.oneMinus().mul(2).clamp(0,1),inside))
+      tar.assign(mix(tar,0,inside))
+      tar.assign(max(tar,seam))
+    }).ElseIf(kind.equal(OIL),()=>{
+      // It has no edge. Many small drops have run into one dark strip.
+      const soft=smoothstep(.1,1,abs(at.y).div(half.y)).oneMinus().mul(smoothstep(.3,1,abs(at.x).div(half.x)).oneMinus()).mul(near)
+      const dark=soft.mul(smoothstep(.15,.65,rough)).mul(value.div(-256)).add(1).toVar()
+      tone.mulAssign(dark)
+      slab.mulAssign(dark)
+      tar.assign(max(tar,soft.mul(.25)))
+    }).ElseIf(kind.lessThanEqual(CRACK),()=>{
+      const open=kind.equal(CRACK),phase=seed.mul(40)
+      const bent=sin(at.x.mul(1.13).add(phase)).mul(.11).add(sin(at.x.mul(3.1).add(phase.mul(2.3))).mul(.05)).add(sin(at.x.mul(8.7).add(phase.mul(4.1))).mul(.018))
+      const ends=smoothstep(0,.9,half.x.sub(abs(at.x)))
+      const width=half.y.mul(sin(at.x.mul(2.3).add(phase)).mul(.3).add(1)).mul(select(open,.22,1)).mul(ends.mul(.6).add(.4))
+      // Along the line of sight a pixel is long, and the crack bends within it.
+      const band=within(vec2(half.x,width),at.sub(vec2(0,bent)),vec2(foot.x,foot.y.add(min(foot.x,.6).mul(.16)))).mul(near).mul(smoothstep(.12,.3,rough.add(seed.mul(.35))))
+      tar.assign(max(tar,select(open,0,band)))
+      tone.mulAssign(select(open,band.mul(-.62),0).add(1))
+    }).Else(()=>{
+      const round=kind.equal(LID),far=length(at).max(.01).toVar(),blur=dot(foot,abs(at)).div(far).max(.002).toVar(),fine=max(foot.x,foot.y)
+      const disc=(radius:number)=>float(radius).sub(far).div(blur).add(.5).clamp(0,1).mul(min(1,float(radius*2).div(fine)))
+      const plate=select(round,disc(.29),within(half,at,foot)).mul(near).toVar()
+      // Bitumen and wet dirt lie around the frame.
+      const ring=select(round,disc(.41),within(half.add(.1),at,foot)).mul(near).sub(plate).max(0)
+      tone.mulAssign(ring.mul(-.42).mul(rough.mul(.8).add(.6)).add(1))
+      tar.assign(max(mix(tar,0,plate),ring.mul(.4)))
+      // The pattern of a lid, and the slots of a grate. Further off they are one grey.
+      const clear=smoothstep(.012,.04,fine).oneMinus()
+      const stud=abs(fract(at.div(.062)).sub(.5)),knobs=smoothstep(.2,.32,max(stud.x,stud.y)).mul(select(far.lessThan(.235),1,0))
+      const slot=smoothstep(.24,.3,abs(fract(at.x.div(.062)).sub(.5))).oneMinus().mul(select(max(abs(at.x),abs(at.y)).lessThan(FRAME),1,0))
+      const relief=select(round,mix(.12,knobs.mul(-.45).add(smoothstep(.24,.25,far).mul(smoothstep(.262,.268,far).oneMinus()).mul(-.6)).add(.16),clear),mix(-.42,slot.mul(-.94).add(.1),clear))
+      metal.assign(mix(metal,IRON.mul(relief.add(1)).mul(rough.mul(.5).add(.75)),plate))
+      iron.assign(max(iron,plate))
     })
   })
   return {tone,tar,smooth,iron,metal,lean,strip,slab}
+}
+
+/** The dirt of a track in setts: brown sand between the rails, and rust and brake dust along both. */
+export function trackDirt(albedo:V3,{p,reach,recess,speck,patina,fines,water}:{p:V2;reach:F;recess:F;speck:F;patina:F;fines:V3;water:F}){
+  const sand=float(0).toVar(),rust=float(0).toVar()
+  marksAt(p,reach,({kind,half,at})=>{
+    If(kind.equal(SLAB).and(abs(at.x).lessThan(half.x.add(.05))),()=>{
+      const off=abs(at.y).toVar()
+      sand.assign(max(sand,smoothstep(.44,.78,off).oneMinus()))
+      rust.assign(max(rust,smoothstep(.05,.36,abs(off.sub(.5))).oneMinus()))
+    })
+  })
+  const seen=smoothstep(82,FAR,reach).oneMinus(),grains=fines.r.sub(.5).mul(.5).add(speck.sub(.5).mul(.7)).toVar()
+  // It fills the joints first, and lies over the stones where no wheel and no broom gets at it.
+  const lies=sand.mul(smoothstep(.25,.75,patina.mul(.55).add(recess.mul(.6)).add(grains.mul(.5)).add(.08)).mul(.75).add(.15)),brown=rust.mul(grains.add(.62).clamp(0,.85))
+  const dirty=mix(mix(albedo,vec3(.1,.081,.054).mul(grains.mul(.6).add(1)).mul(water.mul(-.4).add(1)),lies),RUST.mul(1.25).mul(water.mul(-.35).add(1)),brown)
+  return mix(albedo,dirty,seen)
 }
 
 type Repaired=ReturnType<typeof repaired>
@@ -146,7 +178,7 @@ export function carriageway(){
     const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.4).add(speck.sub(.5).mul(.17))
     const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
     // Studs wear the tar off the stones, so the lanes turn pale. Water stands in them, and they turn dark.
-    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.4).sub(.1),clean).add(1))
+    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.38).sub(.1),clean).add(1))
     // What drips from engines makes one dark strip along the middle of the lane, in places.
     colour.mulAssign(oil.mul(lanes).mul(smoothstep(.12,.6,speck.mul(.3).add(scatter.mul(.7)))).mul(-.36).add(1))
     // Light stones stand in the road where the tar is gone. A new patch hides them all.

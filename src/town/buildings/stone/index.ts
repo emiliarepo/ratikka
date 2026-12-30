@@ -133,7 +133,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     belt(line+h-.135,line+h+.135,.25,trim)
     belt(line+h-.235,line+h-.135,.18,shade)
   }else{
-    belt(line-.05,line+.14,office?.14:.29,office?iron:trim)
+    belt(line-.05,line+.14,office?.14:.29,office?modelled()?wall.clone().multiplyScalar(.72):iron:trim)
     belt(line-.138,line-.055,.18,shadow)
   }
   const pier=hall||fluted||stone||classic&&i%3===0||early&&i%4===0

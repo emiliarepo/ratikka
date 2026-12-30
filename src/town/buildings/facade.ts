@@ -18,7 +18,7 @@ import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {ashlar,concrete,cut,evening,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
-import {CLOTHS,HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
+import {CLOTHS,HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,throughGlass,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
 import {clothOver,diceOf,leafOf,mouldingOf,nicheOver,postOf,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
@@ -1015,6 +1015,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 return reflected
               }))
             })
+            if(aged)reflected.assign(throughGlass(reflected))
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
             const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
@@ -1222,7 +1223,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               result.assign(mix(result,vec3(.044,.04,.031),open))
             }
             const image=reflected.mul(gloss).mul(shine)
-            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(skyMid).mul(1.7).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
+            glow.assign((deepDay?image.add(lamps.add(deepDay.mul(throughGlass(skyMid)).mul(1.7).mul(one.sub(drape))).mul(clear)):image.add(lamps.mul(clear))).mul(polish).mul(aperture))
             if(rebuilt)beyond.assign(select(image.g.greaterThan(lamps.g.mul(clear).add(glass.g.mul(skyMid.g))),mirrored,
               select(drape.greaterThan(.5),0,inward.mul(length(vec3(ang,1))))).mul(step(.5,aperture)))
             if(deep){

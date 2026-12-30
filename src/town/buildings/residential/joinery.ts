@@ -13,7 +13,7 @@ import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
-import {HOME,SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
+import {HOME,SHOP,facing,grime,lampShare,lean,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
 import {shopMirror} from '../shopfronts/pane.js'
@@ -194,7 +194,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   room.colorNode=Fn(()=>{
     const {slope}=across(),{dice,night,on}=tenant(),metres=vec2(at.x.sub(.5).mul(grown.x).mul(2),at.y.mul(grown.y)).toVar(),size=fwidth(metres)
     const view=homeRoom({at:metres,size:vec2(grown.x.mul(2),grown.y),slope,own:dice,office,time:u.t,pixel:max(size.x,size.y)})
-    return view.day.mul(u.skyMid).mul(1.7).add(view.lamps.mul(night).mul(on))
+    return view.day.mul(throughGlass(u.skyMid)).mul(1.7).add(view.lamps.mul(night).mul(on))
   })()
 
   solid.outputNode=room.outputNode=withSwap(shown)
@@ -213,7 +213,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     // Both sheets of glass together give back what `twoPanes` says.
     const inner=second,gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
     // The same street as in the paint of the wall, or a window would change its colour where the two meet.
-    const mirrored=(shut?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
+    const mirrored=throughGlass(shut?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)

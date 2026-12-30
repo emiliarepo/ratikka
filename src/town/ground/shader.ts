@@ -4,7 +4,7 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
+import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -17,8 +17,8 @@ import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
-import {carriageway} from './road.js'
-import {fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
+import {carriageway,trackDirt} from './road.js'
+import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -878,8 +878,11 @@ export function createGround(u:GroundUniforms){
         const dirt=smoothstep(.12,.42,blend.add(speck.sub(.5).mul(.3)).add(fines.g.sub(.5).mul(.3)))
         albedo.assign(mix(graniteOf(patina,fract(scatter.mul(9.7)),crystals,clouds),vec3(.05,.044,.036),dirt.mul(.7)).mul(water.mul(-.3).add(1)))
       })
-      If(kerb.flush.greaterThan(0).and(kerb.away.greaterThan(-.1)),()=>{
-        const setts=flushSetts({p,away:kerb.away,pixel,chance,crystals,clouds})
+      const strip=bool(false).toVar()
+      If(among(id,10,12).and(snow.lessThan(.1)).and(reach.lessThan(160)),()=>{strip.assign(dividing(land,groundUV,origin.z))})
+      If(among(id,13,22).and(snow.lessThan(.1)),()=>{albedo.assign(trackDirt(albedo,{p,reach,recess:look.recess,speck,patina,fines,water}))})
+      If(strip.or(kerb.flush.greaterThan(0).and(kerb.away.greaterThan(-.1))),()=>{
+        const setts=flushSetts({p,away:select(strip,.3,kerb.away),pixel,chance,crystals,clouds})
         albedo.assign(mix(albedo,setts.colour.mul(water.mul(-.35).add(1)),setts.covered))
         look.lean.assign(mix(look.lean,setts.lean,setts.covered))
       })

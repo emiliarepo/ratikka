@@ -59,6 +59,14 @@ export function flushSetts({p,away,pixel,chance,crystals,clouds}:{p:V2;away:F;pi
   const reach=away.add(lot.sub(.5).mul(.1).mul(seen)).toVar(),covered=smoothstep(pixel.negate().sub(.004),pixel.add(.004),reach)
   return {colour,covered,lean:from.mul(smoothstep(.006,.024,edge).oneMinus()).mul(seen).mul(.9)}
 }
+/** Whether stone lies as a strip between two lanes, about a metre wide at most. The map holds it in squares and has no distance to its edge. */
+export function dividing(land:TextureNode,uv:V2,factor:F){
+  const street=(x:number,y:number)=>{
+    const id=floor((land.load(ivec2(floor(uv.add(vec2(x,y).mul(factor)).add(1).max(vec2(0))))) as unknown as V4).r.mul(255).add(.5))
+    return id.equal(7).or(id.equal(13)).or(id.equal(22)).or(id.equal(25))
+  }
+  return ([[1.1,0],[0,1.1],[.78,.78],[.78,-.78]] as const).map(([x,y])=>street(x,y).and(street(-x,-y))).reduce((any,both)=>any.or(both))
+}
 /** The stones between street and pavement, 11 cm high. The ground is flat there, and everybody walks on it as it is. So this asks where the line
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
 export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,sun,speck,patina,crystals,clouds,chance}:{land:TextureNode;edges:TextureNode;uv:V2;origin:V3;p:V2;height:F

@@ -261,7 +261,9 @@ class LayeredShadow extends ShadowNode {
    * walls. This is the normal of the surface itself. */
   override setupShadowCoord(builder:NodeBuilder){
     const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
-    return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(positionWorld.add(off),1)))
+    // A curtain asks for the sun outside its window.
+    const at=(builder.material as Partial<{receivedShadowPositionNode:Node<'vec3'>|null}>).receivedShadowPositionNode??positionWorld
+    return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(at.add(off),1)))
   }
   /** Five looks around the place, turned from pixel to pixel, as Three does. Three compares them all at one depth. On a wall
    * that the sun only grazes, the depth changes a lot from one side of the ring to the other, so the wall shaded itself in a
