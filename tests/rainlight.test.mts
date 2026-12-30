@@ -257,7 +257,7 @@ test('Ultra redraws half a side of the street a frame, most often of the one beh
     drawn.length=written=shrunk=late=0
     camera.position.set(x,2,0)
     camera.updateMatrixWorld()
-    update(camera,true,0,[])
+    update(camera,true,0,[],1/60)
     assert.ok(shrunk===1&&!late&&!sheet.texture.mipmapsAutoUpdate,'the smaller copies are made once a frame, after the new side')
     return drawn.slice()
   }
@@ -279,6 +279,6 @@ test('Ultra redraws half a side of the street a frame, most often of the one beh
   assert.ok(share(0,0,1)>share(1,0,0)&&share(1,0,0)>share(0,1,0)&&share(0,1,0)>0&&share(0,0,-1)>0)
   assert.equal(step(60).length,12)
   assert.ok(live.every(value=>value===0),'a pane in the mirror looks into the mirror')
-  update(camera,false,0,[])
+  update(camera,false,0,[],1/60)
   assert.equal(showing.value,0)
 })
