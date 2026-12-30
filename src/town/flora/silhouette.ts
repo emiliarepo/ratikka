@@ -1,4 +1,5 @@
 import {BARK,NEEDLE,TWIG,bareTree,evergreen,kindOf} from './habits.js'
+import {grainOf} from './timber.js'
 import {FULL,leafColour} from './seasons.js'
 import type {Season} from './atlas.js'
 import {widthOf} from './trees.js'
@@ -19,17 +20,17 @@ const PART=260
  * shows through as much. */
 export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,season:Season){
   const snowy=season==='winter'
-  const [{attributes:{position,grain,normal},index,userData}]=bareTree(id),cos=Math.cos(angle),sin=Math.sin(angle),kind=kindOf(id),width=widthOf(id)
+  const [tree]=bareTree(id),{attributes:{position,normal},index,userData}=tree,{radius,rank,along,around}=grainOf(tree),cos=Math.cos(angle),sin=Math.sin(angle),kind=kindOf(id),width=widthOf(id)
   interface Piece {x:number;y:number;u:number;v:number;z:number;r:number;lie:number}
   const twigs:Piece[]=[],boughs:Piece[]=[]
   if(!index)return
   for(let i=0;i<userData.wood;i+=6){
-    const a=index.getX(i),round=grain.getW(a),b=index.getX(i+(round<-.95?1:2))
+    const a=index.getX(i),round=around(a),b=index.getX(i+(round<-.95?1:2))
     // One line for each piece of a stem: the first side of round wood, and one edge of flat wood.
     if(round>-.89)continue
     const x=position.getX(a),y=position.getY(a),z=position.getZ(a),p=position.getX(b),q=position.getY(b),s=position.getZ(b)
     const u=p*cos+s*sin,from=x*cos+z*sin,long=Math.hypot(p-x,q-y,s-z)||1
-    const piece={x:from,y,u,v:q,z:z*cos-x*sin,r:(grain.getX(a)+grain.getX(b))/2,lie:1-Math.abs(q-y)/long}
+    const piece={x:from,y,u,v:q,z:z*cos-x*sin,r:(radius(a)+radius(b))/2,lie:1-Math.abs(q-y)/long}
     ;(round>-.95?boughs:twigs).push(piece)
   }
   c.save()
@@ -76,10 +77,10 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
     interface Blade {at:number;z:number;tone:number}
     const all:Blade[]=[]
     for(let i=userData.wood;i<index.count;i+=step){
-      const a=index.getX(i),z=position.getZ(a)*cos-position.getX(a)*sin,sky=grain.getZ(a)
-      if(z<0!==behind||grain.getY(a)>share)continue
+      const a=index.getX(i),z=position.getZ(a)*cos-position.getX(a)*sin,sky=along(a)
+      if(z<0!==behind||rank(a)>share)continue
       const snow=needles&&snowy&&normal.getY(a)*.55+sky>.87
-      all.push({at:i,z,tone:snow?-1:Math.min(3,Math.floor((needles?sky:sky*.7+(grain.getW(a)-4)*.3)*4))})
+      all.push({at:i,z,tone:snow?-1:Math.min(3,Math.floor((needles?sky:sky*.7+(around(a)-4)*.3)*4))})
     }
     all.sort((a,b)=>a.z-b.z)
     const SLICES=5
@@ -91,7 +92,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
         if(blade.tone!==tone)continue
         some=true
         const corner=(j:number)=>{
-          const v=index.getX(blade.at+j),long=needles?j===2?1:0:grain.getX(v)*size
+          const v=index.getX(blade.at+j),long=needles?j===2?1:0:radius(v)*size
           return [(position.getX(v)+(needles?0:normal.getX(v)*long))*cos+(position.getZ(v)+(needles?0:normal.getZ(v)*long))*sin,position.getY(v)+(needles?0:normal.getY(v)*long)] as const
         }
         c.moveTo(...corner(0))
@@ -101,7 +102,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
       if(!some)continue
       const colour=tone<0?css(SNOW):css(own.map(v=>v*(.3+.7*(tone+.5)/4)*(needles?1:1.25)/BRIGHT))
       if(needles){
-        c.lineWidth=1.6*grain.getX(index.getX(userData.wood))
+        c.lineWidth=1.6*radius(index.getX(userData.wood))
         c.strokeStyle=colour
         c.stroke()
       }else{

@@ -7,7 +7,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {LeafLight,MARK,bareEnd,gale,needled,spray,wood,type FloraUniforms} from './shader.js'
 import {BARK,NEEDLE,TWIG} from './habits.js'
-import {COARSE,LINE,PIXEL,SPREAD,sparing} from './timber.js'
+import {COARSE,GRAIN,LINE,PIXEL,SPREAD,sparing} from './timber.js'
 
 type V3=Node<'vec3'>
 const byKind=(table:readonly (readonly [number,number,number,number?])[],kind:Node<'float'>)=>
@@ -22,7 +22,7 @@ export class WoodMaterial extends SheenMaterial {
     const u=_u,facing=varyingProperty('vec3','woodNormal'),lay=varyingProperty('vec4','woodLay'),kind=varyingProperty('vec2','woodKind'),thickness=varyingProperty('vec3','woodThickness'),needle=varyingProperty('float','woodNeedle'),blade=varyingProperty('vec4','woodBlade')
     this.positionNode=Fn(()=>{
       const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
-      const grain=attribute<'vec4'>('grain','vec4'),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
+      const grain=attribute<'vec4'>('grain','vec4').mul(vec4(...GRAIN)).toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
       instanceColor.assign(vec3(1))
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w)
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
