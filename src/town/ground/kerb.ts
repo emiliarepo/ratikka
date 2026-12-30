@@ -1,7 +1,7 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import type {Lines} from './edges/laid.js'
 import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,max,min,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
-import {DIRT,GREY,RED,SAWN} from './stones.js'
+import {GREY,RED,SAWN} from './stones.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -20,7 +20,7 @@ export interface Kerb {
   away:F
   /** The share of the pixel that is stone, and the share that is the upright face of it. */
   stone:F;face:F
-  /** The share of the sun that the stone keeps from the street beside it. */
+  /** The share of the sun that the stone keeps from the street beside it and from its own front. */
   shade:F
   colour:V3
   /** Which way the face looks. */
@@ -34,12 +34,14 @@ export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
 /** A stone of a kerb. Nearly all are grey. One in twelve is the red granite of the coast, so that few stand side by side. */
 export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.91,.97,lot),tone,crystals,clouds)
-/** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
- * foot to 1 at the top. */
+/** Street grime, which is as grey as the asphalt, and the rubber of tyres. */
+const GRIME=[.054,.051,.0475] as const,RUBBER=[.024,.0235,.023] as const
+/** What the street leaves on the upright side of a kerb: grime on its foot, and black rubber where tyres rub. `up` goes from 0 at the
+ * foot to 1 at the top. It stays the same granite, never a band of another colour. */
 export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
-  const splash=smoothstep(.1,.8,up.add(speck.sub(.5).mul(.5)).add(patina.sub(.5).mul(.35))).oneMinus()
+  const grime=smoothstep(.05,.75,up.add(speck.sub(.5).mul(.4)).add(patina.sub(.5).mul(.3))).oneMinus()
   const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
-  return mix(granite.mul(.86),vec3(...DIRT).mul(1.7),splash.mul(.66).max(rubbed.mul(.6)))
+  return mix(mix(granite.mul(.92),vec3(...GRIME),grime.mul(.5)),vec3(...RUBBER),rubbed.mul(.5))
 }
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
@@ -109,12 +111,15 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
     const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),wall=soiledFace(granite,up,speck,patina)
     colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.75).add(1)))
     // The front edge is worn round, so it takes light from the sky and from the street.
-    const round=smoothstep(0,.028,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4)),brow=smoothstep(.72,1,up)
-    // Street lamps stand behind it. At night all the light on its face comes back from the street, so it is painted as if it looked up a little.
-    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),mix(mix(7,1.2,night),1.3,brow),face.div(stone.max(.001)))))
+    const round=smoothstep(0,.028,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4))
+    // It is painted as if it looked up. An upright one would by day take nearly all its light from the warm street and glow tan below a grey top,
+    // and at night none from the lamps, which stand behind it.
+    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),mix(.7,1.2,night),face.div(stone.max(.001)))))
     // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the lines reach, so it fades out before that.
     const reached=away.add(dot(way,sun.xz).mul(HEIGHT).mul(tall).div(max(sun.y,.06)))
     shade.assign(share(reached).mul(share(away).oneMinus()).mul(smoothstep(-.88,-.6,away)))
+    // The sun behind the stone does not reach its front, though that looks up.
+    shade.assign(max(shade,face.mul(smoothstep(-.02,.1,dot(way,sun.xz)))))
   })
   return {away,stone,face,shade,colour,lean,flush}
 }

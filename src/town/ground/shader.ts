@@ -956,7 +956,7 @@ export function createGround(u:GroundUniforms){
       for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
       look.kerb.assign(kerb.stone)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
-      look.soaked.mulAssign(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).oneMinus())
+      look.soaked.mulAssign(max(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone),kerb.face).oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
