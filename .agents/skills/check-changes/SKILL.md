@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
 | The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
 | A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
 | The shade of a clear day is violet, or sunlit paving, faces and white cloth share one flat white, as the film is tuned against the last build instead of a photograph | `tests/film.test.mts` puts setts, white paint, a face, cloth and a cloud through the eye and the film, and holds their tints and tones to those of photographs of Helsinki streets |
@@ -206,6 +207,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Walkers keep clear of the Kera lift posts and Pasila's stair and ramp walls, lockers and columns | `tests/station-access.test.mts` tries to walk through the fittings and checks the clear way beside them. |
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
+| The railings and walls in west Vantaa stop walkers, and a lamp or bank wall stays out of the way | `tests/west-vantaa.test.mts` checks the rails, passage walls, open turn and lift approach. `tests/ring-ways.test.mts` fits the map to a stair and a ramp while keeping the street above. |
 | Main line stair and ramp walls, shelter rails and posts stop walkers while the landings stay open | `tests/ring-ways.test.mts` walks across the sides and past their ends at Tikkurila, Puistola, Hiekkaharju and Tapanila. |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | The eight Compass sign rods meet the mesh or beam without piercing it | `tests/metro-hangers.test.mts` checks both qualities to within a millimetre |
@@ -216,6 +218,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
+| The game does not start, as it imports a part of Three that is not shipped. Node finds it, so the tests pass | `python3 qa/check_layers.py` compares the imports with `scripts/vendor.mts`. |
 | Rendering accepts the regional relief without importing the town loader, even for types | `python3 qa/check_layers.py` and `tests/test_layers.py` check imports before merging. |
 | People looked cross and cyclists lost their close faces | The lip landmarks in `tests/people-sculpt.test.mts` check the resting corners against the centre. Children, cyclists and drivers must retain moving lids and fingers. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
