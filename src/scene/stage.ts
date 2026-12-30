@@ -168,7 +168,7 @@ const HOLD=500
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
 function seasonalWind(season:SkyTime['season'],{wind}:Pick<Look,'wind'>,t:number){
   const base=wind*SEASON_WIND[season]
-  return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
+  return Math.max(.15,Math.min(2.5,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
 }
 
 // Rail pose beside the eye. A long tram bends, so its centre is no guide here.

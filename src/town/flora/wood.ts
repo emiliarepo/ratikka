@@ -28,13 +28,13 @@ export class WoodMaterial extends SheenMaterial {
       instanceColor.assign(vec3(1))
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w)
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
-      const {gust,sway}=gale(u,origin,phase,tall,positionGeometry.y),bend=positionGeometry.toVar()
+      const {blows,sway}=gale(u,origin,phase,tall,positionGeometry.y),bend=positionGeometry.toVar()
       // Boughs give way before the trunk does, and the thin ones first of all.
-      const branch=sin(u.time.mul(2.3).add(phase).add(dot(positionGeometry,vec3(9,5,7)))).mul(gust.mul(.7).add(.3))
-      bend.y.addAssign(length(positionGeometry.xz).mul(branch).mul(u.wind).mul(.02))
+      const branch=sin(u.time.mul(2.3).add(phase).add(dot(positionGeometry,vec3(9,5,7)))).mul(blows)
+      bend.y.addAssign(length(positionGeometry.xz).mul(branch).mul(.02))
       const range=max(length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(u.sparing),step(own.z,-.5).mul(RINGS[3])).toVar()
       // Far leaves are larger and fewer, so that the crown stays as full. A leaf turns about its stalk in the wind.
-      const big=range.mul(SPREAD).add(1).toVar(),flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(grain.w.mul(90)).add(positionGeometry.x.mul(40))).mul(gust.mul(gust).add(.18)).mul(u.wind).mul(.22)
+      const big=range.mul(SPREAD).add(1).toVar(),flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(grain.w.mul(90)).add(positionGeometry.x.mul(40))).mul(blows.mul(.6).add(.25)).mul(blows).mul(.24)
       const stays=smoothstep(grain.y.mul(.85),grain.y,u.leaves.div(big.mul(big)))
       bend.addAssign(normalGeometry.add(vec3(normalGeometry.z,normalGeometry.x.abs(),normalGeometry.x.negate()).mul(flutter)).mul(grain.x).mul(big).mul(stays).mul(u.leafSize).mul(leaf))
       const p=matrix.mul(vec4(bend,1)).xyz.toVar()

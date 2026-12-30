@@ -17,7 +17,7 @@ import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
-export interface FloraFrame {time?:number;season?:Season;wind?:number}
+export interface FloraFrame {time?:number;season?:Season}
 
 const woody=(id:number)=>id<4||id>=7
 
@@ -218,9 +218,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     return group
   }
 
-  function update({time,season:next,wind}:FloraFrame={}) {
+  function update({time,season:next}:FloraFrame={}) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
-    if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.wind.value=wind
     if(!next)return
     if(packed)void load(next)
     else if(next!==season)turn(next)

@@ -10,6 +10,7 @@ import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import {falling,rainfall,wetness} from './wetness.js'
+import type {Squall} from './wind.js'
 import {awake,waking,wakes} from './lit-windows.js'
 import {iceIn,type Spell} from './frost.js'
 import {LOOKS,type Turning} from './passing.js'
@@ -56,6 +57,8 @@ export interface SkyTime {
   /** The sky while it moves from one weather to another. */
   turning?:Turning
   wind?:number
+  /** The front of a storm that is on its way over the city. */
+  squall?:Squall
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
