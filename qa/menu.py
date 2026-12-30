@@ -264,8 +264,13 @@ def check(browser, engine, url):
             page.emulate_media(color_scheme=theme)
             shot(f'{w}-trip-{theme}')
         page.wait_for_timeout(100)
-        bad=find('#page button,#page input').evaluate_all('''n=>n.filter(e=>{const r=e.getBoundingClientRect();
-            return r.left<0||r.right>innerWidth||r.height<40||r.width<32||e.matches('button')&&e.scrollWidth>e.clientWidth+1}).map(e=>e.outerHTML.slice(0,90))''')
+        # A line tile reaches for the finger with an empty box wider than itself, so its text is measured instead.
+        bad=find('#page button,#page input').evaluate_all('''n=>{const text=document.createRange(),wide=(e,r)=>{
+            if(!e.matches('button'))return false
+            if(!e.matches('.line-tile'))return e.scrollWidth>e.clientWidth+1
+            text.selectNodeContents(e);const t=text.getBoundingClientRect();return t.left<r.left-1||t.right>r.right+1}
+            return n.filter(e=>{const r=e.getBoundingClientRect();
+            return r.left<0||r.right>innerWidth||r.height<40||r.width<32||wide(e,r)}).map(e=>e.outerHTML.slice(0,90))}''')
         assert not bad,(w,bad)
         # The direction, the start and the vehicle need no scrolling.
         if h>=375 and w!=320:
