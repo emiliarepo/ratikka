@@ -38,6 +38,8 @@ export const behind=(parts:F):F=>select(parts.greaterThan(1.5),ROW,LONE)
 const POST=.11,LAMP=4.5
 /** The way from a surface to the lamps behind a window, in metres. */
 export const lampWay=(delta:V3,tall:F,row:F):V3=>vec3(delta.x.mul(delta.z.div(delta.z.add(row))),delta.y.add(tall.mul(1.15)),delta.z.add(DEEP))
+/** Whether a surface sees any part of a window or of the lamps behind it. `seen` and `thrown` are 0 for one that looks away. */
+export const facesWindow=(delta:V3,normal:V3,way:V3,wide:F)=>dot(normal,delta).add(abs(normal.x).mul(wide)).greaterThan(0).or(dot(normal,way).greaterThan(0))
 /** The patch that the lamps behind a window throw through it: sharp close to the glass and softer further away, with the posts dark in between. */
 export function thrown(delta:V3,normal:V3,way:V3,wide:F,tall:F,parts:F):F{
   const before=delta.z,soft=before.mul(.08).add(.04).toVar(),aside=delta.x.sub(way.x).toVar()

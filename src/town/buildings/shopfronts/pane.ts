@@ -51,9 +51,15 @@ export function shopPane(drawing:V3,ink:Node<'float'>,shut:Node<'float'>,sky?:Sk
     return day.mul(clear).add(vec3(.52,.49,.43).mul(dust))
   })()
   const mirror=Fn(()=>{
+    const share=gloss.mul(glazed).toVar()
     const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y)
     const by=lean({at:vec2(0,place.y.sub(1.52).div(1.19)),own:vec3(speck(vec2(own,3)),speck(vec2(own,19)),speck(vec2(own,41))),old:float(.12),metres}).toVar()
-    return shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(gloss).mul(glazed)
+    const mirrored=()=>shopMirror(thrown(eye(),n,by).toVar(),n,by.mul(1.3)).mul(share)
+    if(initialLevel.compact)return mirrored()
+    // Behind a real front, and on doors, nobody sees it. It is one of the dearest things on a wall.
+    const image=vec3(0).toVar()
+    If(share.greaterThan(0),()=>{image.assign(mirrored())})
+    return image
   })()
   // A shop that has shut keeps a dim light on.
   const trading=mix(1,closedLight,closed)

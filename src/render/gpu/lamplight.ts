@@ -7,7 +7,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
-import {SHADES,away as gapTo,behind,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
+import {SHADES,away as gapTo,behind,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -141,6 +141,8 @@ export function mirrors(dx:number,dz:number,ahead?:number){
 export class Lamplight {
   readonly lit=flag()
   readonly wet=number()
+  /** The same, but 0 under snow. */
+  readonly film=number()
   /** The car around the eye: its middle, and its direction and half length. Its roof keeps the lamps out. */
   readonly car=four()
   readonly way=four()
@@ -265,8 +267,9 @@ export class Lamplight {
   private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
   /** Mirrored lamps on wet ground. They lie on top of whatever the material makes of its light. */
   readonly gleam=property('vec3','lampGleam')
-  /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. */
-  private each(from:Node<'int'>,most:number,use:(place:V4,light:V4,size:()=>V4)=>void){
+  /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. The place of a lamp also says how far it
+   * reaches, so ask for its light only where that arrives. */
+  private each(from:Node<'int'>,most:number,use:(place:V4,light:()=>V4,size:()=>V4)=>void){
     const four=vec4(0).toVar()
     Loop(most,({i}:{i:Node<'int'>})=>{
       If(i.mod(PACK).equal(0),()=>{four.assign(this.at(from.add(i.div(PACK))))})
@@ -274,7 +277,7 @@ export class Lamplight {
       const id=i.mod(2).equal(0).select(mod(both,1024),floor(both.div(1024))).toVar()
       If(id.greaterThanEqual(NONE),()=>{Break()})
       const o=int(id).mul(2).add(FIRST*WIDE).toVar()
-      use(this.at(o).toVar(),this.at(o.add(1)).toVar(),()=>this.at(int(id).add(SIZES*WIDE)).toVar())
+      use(this.at(o).toVar(),()=>this.at(o.add(1)).toVar(),()=>this.at(int(id).add(SIZES*WIDE)).toVar())
     })
   }
   /** Find the square of a place in the world. Does nothing where there are no lamps. */
@@ -284,7 +287,7 @@ export class Lamplight {
     If(also?lit.and(also):lit,()=>run(int(square.y.mul(ACROSS).add(square.x)).mul(MOST/PACK).toVar()))
   }
   /** Look up the lamps that may reach a place in the world. */
-  around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,use))}
+  around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light)=>use(place,light())))}
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
@@ -301,13 +304,13 @@ export class Lamplight {
         const finish=builder.material&&'metalness' in builder.material?
           {metal:smoothstep(.15,.72,metalness).toVar(),rough:roughness.toVar(),shine:shine.toVar()}:null
         if(finish)roughness.assign(max(roughness,finish.metal.mul(.43)))
-        const lamp=(place:V4,light:V4)=>{
+        const lamp=(place:V4,read:()=>V4)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
             // A lamp behind a surface adds nothing to it, unless light passes through.
             If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(0)),()=>{
-              const shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
+              const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
               // A beam is wide to the sides, and cut off a little above the lamp.
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
@@ -318,6 +321,8 @@ export class Lamplight {
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
                 shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.93,.998,aside).mul(level).mul(BEAM)))
+                // Much of the light that grazes a wet street stays on the water and runs on.
+                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const oldShine=shine.toVar()
@@ -331,25 +336,27 @@ export class Lamplight {
             })
           })
         }
-        this.each(first,MOST,(place,light,size)=>{
-          if(initialLevel.passes<3)return lamp(place,light)
-          If(light.w.greaterThan(WINDOW),()=>{
-            const from=place.xyz.sub(p).toVar(),reach=floor(place.w).div(16).toVar()
-            // Most walls and roofs of a square are out of reach, so ask that before anything else.
-            If(dot(from,from).lessThan(reach.mul(reach)),()=>{
+        this.each(first,MOST,(place,read,size)=>{
+          if(initialLevel.passes<3)return lamp(place,read)
+          const from=place.xyz.sub(p).toVar(),reach=floor(place.w).div(16).toVar()
+          // Most walls and roofs of a square are out of reach, so ask that before anything else.
+          If(dot(from,from).lessThan(reach.mul(reach)),()=>{
+            const light=read()
+            If(light.w.greaterThan(WINDOW),()=>{
               const turn=light.w.sub(4+WINDOW),front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(from,front).toVar()
               // The wall around a window gets none of its light, nor does what lies behind it.
               If(delta.z.greaterThan(.04),()=>{
                 const pane=size(),gap=gapTo(delta,pane.x).toVar(),room=reach.sub(pane.x),left=float(1).sub(gap.div(room.mul(room))).toVar()
-                If(left.greaterThan(0),()=>{
-                  const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,pane.y,behind(parts)).toVar(),free=float(1).toVar()
+                const parts=pane.w.mod(16),way=lampWay(delta,pane.y,behind(parts)).toVar(),facing=turned(normalWorld,front).toVar()
+                // Leaves glow on both sides.
+                If(left.greaterThan(0).and(bool(seesThrough).or(facesWindow(delta,facing,way,pane.x))),()=>{
+                  const shades=floor(pane.w.div(16)).toVar(),free=float(1).toVar()
                   Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
                     const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
                     free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
                   })
                   const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free))
-                  const facing=turned(normalWorld,front).toVar(),part=lit(facing).toVar()
-                  // Leaves glow on both sides.
+                  const part=lit(facing).toVar()
                   if(seesThrough)part.assign(max(part,lit(facing.negate())))
                   // An awning and the edge above the glass keep the light off the houses opposite.
                   const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(dot(delta,delta)))).mul(.9).add(.1)
@@ -359,8 +366,8 @@ export class Lamplight {
                   sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(left).mul(left).mul(down).mul(part).mul(framed).div(Math.PI)))
                 })
               })
-            })
-          }).Else(()=>lamp(place,light))
+            }).Else(()=>lamp(place,()=>light))
+          })
         })
         if(finish){
           roughness.assign(finish.rough)
@@ -386,7 +393,7 @@ export class Lamplight {
     If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
       this.gleam.addAssign(streaksOn(positionWorld,flat,(ahead,use)=>{
         const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
-        this.each(way.add(CELLS*WIDE).toVar(),PACK,use)
+        this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
       }))
     })
   }

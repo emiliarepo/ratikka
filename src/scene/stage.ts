@@ -1475,7 +1475,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // drawn into the map every frame. See shadows.ts.
     const shadowStride=shadowSamePos?level.stillStride:level.shadowStride,shadowReach=level.shadowReach
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    const shaded=level.shadows&&!((sealed||atStation)&&deep),dark=level.compact&&!sky.u.sunBright.value
+    const shaded=level.shadows&&(level.compact||sky.sun.intensity>.005)&&!((sealed||atStation)&&deep),dark=level.compact&&!sky.u.sunBright.value
     if(dark!==shadows.dark){
       shadows.dark=dark
       if(!dark)startSun()
