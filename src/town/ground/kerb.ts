@@ -34,7 +34,8 @@ export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
 /** The same stone where it stands as a kerb. Beside setts in the sun it is a little lighter than they are, never white. */
 export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>{
   const stone=graniteOf(lot,tone,crystals,clouds)
-  return mix(vec3(stone.dot(vec3(.24,.62,.14))),stone,.35).mul(vec3(.7,.69,.655))
+  // Most are grey. A few in every row are the brown granite of older streets.
+  return mix(vec3(stone.dot(vec3(.24,.62,.14))).mul(vec3(1,.985,.945)),stone.mul(vec3(1.12,.97,.8)),smoothstep(.35,1,lot).mul(.85).add(.1)).mul(.7)
 }
 /** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
  * foot to 1 at the top. */
