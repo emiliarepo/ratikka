@@ -1,7 +1,8 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
-import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
+import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
 import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,step,varying,vec4} from 'three/tsl'
 import {rime} from '../../../render/frost.js'
+import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
@@ -238,6 +239,8 @@ function wireMaterial(){
   // adjacent pixel even when the centre line crosses a sample.
   m.transparent=true
   m.forceSinglePass=true
+  // The light pass of Ultra has to know where a wire hangs, however little of the point it covers.
+  if(initialLevel.passes===3)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
   m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   m.normalNode=positionViewDirection
   if(frosts()){
