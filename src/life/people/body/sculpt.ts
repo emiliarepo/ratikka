@@ -101,7 +101,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       y+=.016*jaw*child+corner
       x*=1+.76*(face.wings-1)*bump(y,.077,.009)*bump(x,0,.019)
       z-=.0038*(face.cheek-.5)*cheek
-      z-=.004*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
+      z-=.002*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
       z+=.005*child*bump(y,.082,.022)*bump(x,0,.013)
       z-=.007*(face.chin-.5)*jaw*bump(x,0,.03)
       z-=.014*(face.nose-1)*bump(x,0,.012)*bump(y,.082,.014)
@@ -157,12 +157,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   })
   part('brows','hair',(x,y,z,_,i)=>{
     const fade=ease((Math.abs(x)-.038)/.014)
-    const arch=face.brow*(.005*ease((Math.abs(x)-.016)/.025)-.001)
-    clay.vertex(up(x,y+arch,z-.003*face.brow),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
+    const arch=(face.brow-.5)*.003*bump(Math.abs(x),.034,.014)
+    clay.vertex(up(x,y+arch,z-.002*face.brow),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
   })
   if(look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
     const volume=curls?(look.hair==='afro'?.27:.1):look.hair==='buzz'?-.045:0
-    const cap=ease((y-.134)/.043)
+    const cap=ease((y-.081+.16*z-.055*x)/.052)
     const tuck=1+volume-(look.hat==='none'?0:(.12+volume)*cap)
     if(long){
       const fall=ease((.103-y)/.15)
@@ -170,9 +170,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       y-=.088*fall
     }
     if(look.hair==='thinning'||look.hair==='receding')y+=.03*bump(y,.166,.046)*ease(-z/.08)
-    const p=up(x*tuck,y,z*tuck),colour=shade(hair,group==='roots'?.74:.87+.087*Math.sin(Math.floor(i/27)*12))
+    const p=up(x*tuck,y,z*tuck)
+    const wisp=group==='wisps',column=i%40
+    const light=wisp?.95:.87+.064*Math.sin(column*1.41)+.049*Math.cos(column*2.2)
+    const colour=shade(hair,light*(1-(look.hat==='none'?0:.32*cap)))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
-    const v=clay.vertex(p,colour,root,group==='roots'?i%40*.009:i%3*.006,group==='locks'?.18:0)
+    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])
   })
   if(look.hat!=='none')part('beanie','knit',(x,y,z,_,i)=>{
