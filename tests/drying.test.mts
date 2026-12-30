@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {shelters} from '../web/town/ground/shelter.js'
+import {BoxGeometry,Group,Mesh,type BufferAttribute,MeshBasicMaterial,PlaneGeometry} from 'three'
+import {chill,isPacked} from '../web/render/cold.js'
 import {createOverhead} from '../web/scene/ears/overhead.js'
 
 const triangle=(y:number,down:boolean)=>down?[-900,y,-900,900,y,-900,-900,y,900]:[-900,y,-900,-900,y,900,900,y,-900]
@@ -55,6 +57,34 @@ test('the ears find the roof above them, and what it is made of',()=>{
   const tree=at(30.5,150)
   assert.ok(tree.share>.4&&tree.share<1&&tree.drum==='leaves')
   assert.equal(at(130,60).share,0)
+})
+test('the roof of a station is found in the shapes that it draws, and they stay packed',()=>{
+  const roof=(x:number,y:number,clear=false)=>{
+    const sheet=new Mesh(new PlaneGeometry(8,40,20,100),new MeshBasicMaterial({transparent:clear}))
+    sheet.rotation.x=Math.PI/2
+    sheet.position.set(x,y,0)
+    return sheet
+  }
+  const station=new Group(),hall=new Mesh(new BoxGeometry(8,1.2,40),new MeshBasicMaterial()),post=new Mesh(new BoxGeometry(.2,9,.2),new MeshBasicMaterial()),floor=roof(0,0)
+  hall.position.set(40,6,0)
+  station.add(roof(0,4),roof(20,4,true),hall,post,floor)
+  station.position.x=5
+  station.updateMatrixWorld(true)
+  station.traverse(o=>{if(o instanceof Mesh)(o as Mesh).geometry.computeBoundingSphere()})
+  for(const {geometry:g} of [floor,station.children[0]] as Mesh[]){chill(g.attributes.position as BufferAttribute,false,0);if(g.index)chill(g.index,true,0)}
+  const at=(x:number,y=1.7,z=3)=>{
+    const ears=createOverhead({tiles:new Map(),stops:[],fronts:{},stations:()=>[station]}),eye={x,y,z}
+    for(let i=0;i<2000;i++)ears.over(eye,1)
+    return {...ears.over(eye,1)}
+  }
+  assert.deepEqual(at(5),{share:1,drum:'metal'})
+  assert.deepEqual(at(25),{share:1,drum:'glass'})
+  assert.deepEqual(at(45),{share:1,drum:'stone'})
+  const edge=at(9).share
+  assert.ok(edge>.2&&edge<.9,`${edge}`)
+  assert.equal(at(12).share,0,'between two roofs')
+  assert.equal(at(5,5.7).share,0,'on the roof')
+  assert.ok(isPacked((station.children[0] as Mesh).geometry.attributes.position))
 })
 test('a roof that arrives with its tile is found without a step',()=>{
   const tiles=new Map<string,ReturnType<typeof tile>>(),ears=createOverhead({tiles,stops:[],fronts:{}}),eye={x:90,y:4.7,z:90}

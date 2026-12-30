@@ -13,7 +13,7 @@ const contacts:Record<Floor,Contact>={
   hall:{heel:.7,knock:1.35,ring:2050,sole:.8,rub:2700,grains:3,grain:[3000,5000],spread:.04},
   wood:{heel:1.3,knock:.7,ring:620,sole:.8,rub:1700,grains:5,grain:[1800,4000],spread:.05},
 }
-const GRAIN=6
+const GRAIN=6,SLAP=12
 /** One pair of shoes. */
 export class Steps{
   readonly out=new Float32Array(BLOCK)
@@ -22,6 +22,8 @@ export class Steps{
   private readonly beat=new Float32Array(BLOCK)
   private readonly thuds:Knocks
   private readonly knocks:Knocks
+  private readonly slaps:Knocks
+  private readonly palm:Band
   private readonly rub:Band
   private readonly cloth:Band
   private readonly grains:Float64Array
@@ -33,6 +35,8 @@ export class Steps{
     this.shoe=new Modes(rate,3)
     this.thuds=new Knocks(rate,8)
     this.knocks=new Knocks(rate,8)
+    this.slaps=new Knocks(rate,4)
+    this.palm=new Band(rate,510,1.5)
     this.rub=new Band(rate,2000,.7)
     this.cloth=new Band(rate,2800,.6)
     this.grains=new Float64Array(most*GRAIN)
@@ -51,6 +55,11 @@ export class Steps{
     this.knocks.add(late+roll,.42*c.knock*f*noise.between(.4,1.3),.0014)
     // On a wet floor the sole slaps the water and pulls some of it up again.
     this.scuff(late+roll,.075,c.sole*f*(1+.8*wet))
+    // The slap is as low as a cupped hand. There the hiss of heavy rain leaves room, and a small speaker still plays it.
+    if(wet&&c.knock>.1){
+      this.palm.to(noise.between(430,600),1.5)
+      this.slaps.add(late+roll+.004,wet*f*noise.between(.9,1.3),.0014)
+    }
     this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f*(1+wet))
     const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet))
     for(let i=0;i<count&&this.n<this.most;i++){
@@ -80,6 +89,9 @@ export class Steps{
     beat.fill(0)
     this.knocks.run(beat)
     this.shoe.run(beat,out,loud*8)
+    beat.fill(0)
+    this.slaps.run(beat)
+    for(let i=0;i<BLOCK;i++)out[i]+=loud*SLAP*this.palm.run(beat[i])
     this.rub.to(c.rub,.7)
     for(let j=0;j<8;j+=4)if(scuffs[j+2]){
       const length=scuffs[j+1]

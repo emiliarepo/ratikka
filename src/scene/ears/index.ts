@@ -23,6 +23,7 @@ interface Sources {
   /** Stops with a roof, and the shops of the city. */
   stops:Parameters<typeof createOverhead>[0]['stops']
   fronts:unknown
+  stations?:Parameters<typeof createOverhead>[0]['stations']
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
 }
@@ -67,9 +68,9 @@ const floorOf=(kind:string|undefined):Floor=>{
 }
 
 /** Finds everything around the ears that makes a sound, and how the street answers. The same few objects are filled again in every step. */
-export function createEars({city,fleet,life,stops,fronts,bed}:Sources){
+export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
-  const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts})
+  const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
   let time=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
   function remember(id:number){

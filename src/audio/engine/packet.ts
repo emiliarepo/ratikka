@@ -3,7 +3,7 @@ export const kinds=['none','tram','road','steps','talk','bird','shore','vent','g
 export type Kind=typeof kinds[number]
 export const VOICES=16,WALLS=4
 const index=<K extends string>(names:readonly K[])=>Object.fromEntries(names.map((name,i)=>[name,i])) as Record<K,number>
-const world=['level','inside','shell','muffle','rain','wind','snow','city','leaves','speed','wiper','sweep','tail','echo','dull','floor','effort','frost',
+const world=['level','inside','shell','muffle','rain','wind','snow','city','leaves','speed','wiper','sweep','tail','echo','dull','wide','floor','effort','frost',
   'pedalling','riding','setts','roof','drum','tin'] as const
 /** Where each number about the whole place stands. */
 export const W=index(world)
