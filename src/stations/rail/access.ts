@@ -7,12 +7,13 @@ import {glowing,StationBatch} from './station-batch.js'
 /** The stone of the platforms. */
 export const slab=0xb4afa4
 
-export interface Access {id:string,points:Point[],width:number,steps:number,covered:boolean}
+export interface Access {id:string,points:Point[],width:number,steps:number,covered:boolean,fullRails?:boolean}
 
 export function accessData(v:unknown):v is Access{
   if(!record(v)||typeof v.id!=='string'||!finite(v.width)||v.width<=0||
     !finite(v.steps)||!Number.isInteger(v.steps)||v.steps<0||v.steps>200||
-    typeof v.covered!=='boolean'||!list(v.points)||v.points.length<2)return false
+    typeof v.covered!=='boolean'||v.fullRails!==undefined&&typeof v.fullRails!=='boolean'||
+    !list(v.points)||v.points.length<2)return false
   let last:Point|undefined
   for(const p of v.points){
     if(!numbers(p)||p.length!==3||last&&Math.hypot(last[0]-p[0],last[2]-p[2])<.01)return false
@@ -21,7 +22,7 @@ export function accessData(v:unknown):v is Access{
   return !v.steps||v.points.length===2
 }
 
-export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:Lift){
+export function accessDeck({points,width,steps,id,covered,fullRails}:Access,m:Batch,lift?:Lift){
   const runs=points.slice(1).map((b,i)=>{
     const a=points[i],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),rise=b[1]-a[1]
     const p={x:a[0],y:a[1],z:a[2],tx:dx/len,tz:dz/len}
@@ -35,8 +36,9 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
       }
       // The way down starts with a riser below the edge of the floor.
       if(rise<0)m.axis(p,0,rise/steps/2-.01,-.02,width,-rise/steps,.04,stone)
-      // Leave space to turn across the bottom and the level tread at the head of the stairs.
-      const foot=Math.min(.35,len/4),head=Math.min(.35+run,len/4)
+      // A flight between landings can keep both handrails to the ends. Elsewhere,
+      // leave room to turn across the bottom and the level tread at the head.
+      const foot=fullRails?0:Math.min(.35,len/4),head=fullRails?0:Math.min(.35+run,len/4)
       const start=rise<0?head:foot,end=len-(rise<0?foot:head)
       const rails=m instanceof StationBatch?m.solid:m,count=Math.ceil((end-start)/1.6)
       for(const side of [-1,1]){

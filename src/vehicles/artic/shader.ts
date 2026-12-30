@@ -55,7 +55,7 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
     fromInside(sum)
   }).Else(()=>{
     const rim=pow(one.sub(clamp(facing,0,1)),3).toVar()
-    if(stable){
+    if(stable&&!modelled()){
       // The X34's long panes made a view-dependent Phong contribution
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
@@ -83,7 +83,7 @@ const lampsAt=()=>{
 }
 const glass=(stable:boolean)=>seen((sum,light)=>{
   const cab=()=>{
-    if(!modelled()||stable){
+    if(!modelled()){
       sum.assign(cabGlass(falling(light),lampsAt()))
       diffuseColor.a.assign(1)
       return
@@ -179,7 +179,7 @@ const saloon=seen((sum,light)=>{
     // The low-detail panes share the shader of every cab surface.
     // Keep the live side reflection on the separate close-up glass.
     const ray=paneRay(),street=vec3(0).toVar(),still=calm.greaterThan(.5)
-    If(frontFacing.or(still),()=>{street.assign(truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
+    If(frontFacing.or(still),()=>{street.assign(truly(ray,()=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
     const outside=falling(light).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,modelled()?lamps.mul(aglow):lamps))}).Else(()=>{
@@ -323,8 +323,8 @@ const saloon=seen((sum,light)=>{
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    // A model brings its own shade, and the water of the wheels is in its dirt.
-    const skirt=modelled()?smoothstep(.1,.62,p.y).mul(.3).add(.7):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
+    // A model brings its own shade, and the water of the wheels is in its dirt. The X34 and the old tram have none yet, so they turn darker towards the street.
+    const skirt=modelled()?mix(smoothstep(.1,.62,p.y).mul(.3).add(.7),smoothstep(.2,1,p.y).mul(.55).add(.45),max(valmet,calm)):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
     const spray=modelled()?float(0):one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
@@ -336,7 +336,7 @@ const saloon=seen((sum,light)=>{
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
     const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
     // Sprayed paint is never as flat as glass.
-    const street=truly(ray,image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03)).toVar()
+    const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03)).toVar()
     sum.assign(coated(street).add(street.mul(band)))
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.

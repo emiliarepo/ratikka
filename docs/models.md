@@ -29,3 +29,16 @@ A normal has 16 bits instead of 8, because lacquer that mirrors a street shows s
 - Paint with the materials of the game, so that rain, snow, dirt and lamps go on working. Vehicles use `coated` in [modelled.ts](../src/vehicles/modelled.ts), which gives a model the same lists of points as the shapes in the code. Then no new shader has to be built. Others can start from `geometryOf`, which has `open`, `wear` and the number of the material in the attribute `baked`.
 - Keep the simple shape as the one that throws the shadow.
 - `make` returns nothing if a part or a material is missing, for a page that is older than the file.
+
+## Fronts of houses
+
+On Ultra `windows`, `fronts` and `shops` replace the simple shapes of a front within 60 m of the eye. `residential/units.ts` draws each part once for all houses around the camera and chooses them anew every half metre, so a street costs one draw per part and level and not one per house. Farther off, and on every other step, the wall and its simple shapes stay as they were.
+
+- `createFitter` collects the parts of a tile. `fit(part, spot, size)` gives a list for the simple shapes that stand there while the part does not. They go on throwing its shadow.
+- A part grows to the size of its opening. Bars and mouldings keep theirs: `DRAWN` says how wide its rim is and where a post and a rail stand.
+- The wall keeps its shell whole. A sheet that nobody sees covers each opening, and the window with its room is drawn before the wall.
+- Old windows have a surround that stands 6 to 10 cm out, a small cornice and a bench under the sill. The bench is a part of its own, because a shop or a sign can hang there. The wall draws the shade in the corner beside them.
+- `evening` in `masonry.ts` lights the foot of a front from the street and leaves its eaves dark. The wall and the parts use the same one, or a part would stand out from its wall. A part gets its height above the pavement from `createFitter`.
+- The house models go before the other models, so a street has its fronts early in a ride.
+- `residential/rooms.ts` finds where the view meets the walls, the furniture and the lamp of a room. `homeLight` decides what burns in it, and the wall asks it too, so a window keeps its lamp from afar.
+- Everything that hangs on a front asks what is there already: shops and their boards, street signs, doors, lamps, balconies and windows. Keep that when you add a part. A pipe through a sign is seen at once.

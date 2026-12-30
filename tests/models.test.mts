@@ -6,7 +6,7 @@ import {Group,Mesh,Vector3,type BufferGeometry,type Material,type Object3D} from
 import type {MeshBasicNodeMaterial} from 'three/webgpu'
 import {complete,works} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
-import {geometryOf,model,modelNow,readModel,replace,rideBegun} from '../web/render/models.js'
+import {geometryOf,model,modelNow,modelsComing,readModel,replace,rideBegun} from '../web/render/models.js'
 
 const noop=()=>{}
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
@@ -90,7 +90,11 @@ test('phones and the steps up to High never ask for the model of the Artic, and 
   assert.deepEqual(asked,[])
   assert.ok(now.visible)
   rideBegun()
-  await ride(()=>!now.visible)
+  await ride(()=>{
+    assert.ok(!now.visible||modelsComing(),'a picture knows that the shape in the code is still there')
+    return !now.visible
+  })
+  await ride(()=>!modelsComing())
   assert.ok(modelNow('artic')&&fresh.visible&&fresh.parent===parent)
   assert.ok(gone.visible&&parent.children.length===3,'what was let go of meanwhile stays as it was')
   assert.deepEqual(asked,['artic.bin'])

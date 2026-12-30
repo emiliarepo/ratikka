@@ -4,6 +4,7 @@ import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {BOARD,type FrontRow} from '../solid/fronts.js'
+import {modelled} from '../../../render/models.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
@@ -96,6 +97,13 @@ export const AWNING={out:1.21,high:2.49}
 export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
   detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
 
+/** The glass door that a shop has on Ultra, by metres from the start of its wall: at one end, unless the house has a door right beside it. */
+export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:StreetRow['shops'][number]){
+  if(!modelled()||store||width<=2.1||doors.some(d=>Math.abs(d.x-x)<width/2+1.2))return
+  const wide=Math.min(1.15,width*.43),side=Number(id.slice(1))%5%2?1:-1
+  return {x:x+side*(width-wide)/2,wide,side}
+}
+
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */
@@ -122,10 +130,11 @@ export function streetSign(row:StreetRow){
   const {wall:[x,z,u,v],shops,street,doorway}=row
   if(!street)return
   const {right,fi,sv,y}=street,length=Math.hypot(u-x,v-z)
-  const width=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+  // Beside windows with sills of their own there is only room for a plate of the true size.
+  const size=modelled()?.64:1,width=Math.min(length-.3,(.14*Math.max(fi.length,sv.length)+.31)*size)
   const middle=right?length-width/2-.24:width/2+.24
   const shop=shops.some(s=>Math.abs(s.x-middle)<(s.width+width)/2)
-  return {x:middle,y:y+(shop||doorway?3.82:3.18),width,height:.55,out:.13}
+  return {x:middle,y:y+(shop||doorway?3.82:3.18),width,height:.55*size,out:.13}
 }
 
 function panel(value:unknown):value is DisplayPanel {

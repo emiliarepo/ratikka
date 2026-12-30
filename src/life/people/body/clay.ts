@@ -73,7 +73,16 @@ export function curve(rows:readonly (readonly number[])[]){
 /** Steps in a metre. */
 export const UNIT=8192
 
+/** Features of a close mesh that affect the pose, in metres. */
+export interface Fit {
+  /** Height of the front of the thigh above its bone when seated. */
+  lap:number
+  /** Pivot for the arc that the two irises follow, behind the chin. */
+  eyePivot:number
+}
+
 export interface Form {
+  fit?:Fit
   /** Shares of `UNIT` metres, and one unused value. */
   position:Int16Array
   normal:Int8Array
