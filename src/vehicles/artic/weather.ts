@@ -23,15 +23,15 @@ export function streaked(paint: V3, p: V3, along: F, flat: F) {
   let marks: F = float(0);
   for (const [row, [height, reach, most]] of edges.entries()) {
     const down = float(height).sub(p.y).toVar();
-    for (const [every, share] of [[0.83, 0.62], [0.31, 0.3]] as const) {
+    for (const [every, share, least] of [[0.83, 0.6, 0.022], [0.31, 0.26, 0.012]] as const) {
       const cell = at.div(every).add(row * 3.7).toVar(), id = vec3(floor(cell), row * 5 + 2, every * 100);
       const luck = speckAt(id).toVar(), other = speckAt(id.zxy.add(11)).toVar(), third = fract(other.mul(23)).toVar();
-      const wide = luck.mul(luck).mul(0.045).add(0.004).toVar();
+      const wide = luck.mul(luck).mul(0.05).add(least).toVar();
       const aside = abs(fract(cell).sub(other.mul(0.6).add(0.2))).mul(every).toVar();
       const long = third.mul(third).mul(1.5).add(0.3).mul(reach).toVar(), far = down.div(long).clamp(0, 1).toVar();
-      // It leaves the edge at its full width, and dries out in a narrow end.
-      const run = smoothstep(wide.mul(0.35), wide, aside.add(far.mul(wide).mul(0.4))).oneMinus();
-      marks = max(marks, step(0, down).mul(step(fract(luck.mul(37)), share)).mul(run).mul(far.oneMinus()).mul(third.mul(0.6).add(0.5)).mul(most * 1.35));
+      // It leaves the edge at its full width and dries out in a narrow end. Its sides are soft, or it would look like a joint.
+      const run = smoothstep(0, wide, aside.add(far.mul(wide).mul(0.4))).oneMinus();
+      marks = max(marks, step(0, down).mul(step(fract(luck.mul(37)), share)).mul(run).mul(far.oneMinus()).mul(third.mul(0.6).add(0.4)).mul(grain(vec2(at.mul(90), p.y.mul(7))).mul(0.6).add(0.6)).mul(most * 0.95));
     }
     // A thin film right under the edge joins them.
     marks = max(marks, step(0, down).mul(smoothstep(0, 0.035, down).oneMinus()).mul(grain(vec2(at.mul(13), row * 3.1))).mul(most * 0.8));

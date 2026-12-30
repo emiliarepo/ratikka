@@ -20,7 +20,7 @@ const saloonBehind: Behind = {
 };
 
 // Shared by all trams, like every shader of theirs.
-const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), modelled() ? lampCover(mirror.strip).mul(aglow.mul(1.6)) : lampCover(mirror.strip), 1));
+const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), modelled() ? lampCover(mirror.strip).mul(aglow.mul(aglow.sub(1).mul(0.25).add(1.6))) : lampCover(mirror.strip), 1));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
