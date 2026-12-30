@@ -49,7 +49,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
-  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
+  'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11
@@ -240,7 +240,7 @@ export function createUnits(u:SkyUniforms){
     if(far>THINGS)return
     const thing=Math.floor(dice(x+11,y+31)*13)
     if(thing<3)put(`plant-${thing} 0`,unit)
-    else if(thing===3)put('inside-lamp 0',unit)
+    else if(thing<6)put('inside-lamp 0',unit)
   }
 
   /** Choose the parts around the camera. Nothing happens while it stands still. */
