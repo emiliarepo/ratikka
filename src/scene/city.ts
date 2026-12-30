@@ -988,6 +988,12 @@ export class CityView {
       // The next one is still on its way here.
       if(!this.job&&!this.busy)await pause(30)
     }
+    const goes=async()=>await rest()&&this.generation===generation
+    while(await goes()&&!this.terminus.underground(p));
+    await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
+    if(!await goes())return
+    this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
+    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
