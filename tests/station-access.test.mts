@@ -232,3 +232,19 @@ test('no platform or other floor lies over a stair that people walk down',{skip}
   for(const [id,spots] of covered(rata.group,rata.surface,[0,0],1e5))faults.push(`${id}: ${spots.size} steps, such as ${[...spots][0]}`)
   assert.deepEqual(faults,[])
 })
+
+test('The bridge abutment at Ilmala opens across the lower flight and stays beside it',{skip},()=>{
+  const {rata}=stations()
+  const along=new Vector3(.695,0,Math.sqrt(1-.695**2)),across=new Vector3(-along.z,0,along.x)
+  const foot=new Vector3(-1383.35,19.96,-4221.3).addScaledVector(along,5).addScaledVector(across,-.3)
+  function wall(r:number){
+    const from=foot.clone().addScaledVector(across,r)
+    from.y+=1.2
+    return [1,-1].some(side=>{
+      const eye=from.clone().addScaledVector(along,side>0?0:1.2)
+      return new Raycaster(eye,along.clone().multiplyScalar(side),0,1.2).intersectObject(rata.group).length>0
+    })
+  }
+  for(const r of [-1,0,1])assert.ok(!wall(r),'clear to the landing')
+  for(const r of [-5,5])assert.ok(wall(r),'wall under the tracks')
+})
