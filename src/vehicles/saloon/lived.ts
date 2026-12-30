@@ -1,9 +1,9 @@
 import type {Object3D} from 'three'
-import {Fn,abs,cos,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,dot,exp,float,floor,fract,length,max,mix,normalLocal,select,sign,sin,smoothstep,step,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {number} from '../../render/gpu/nodes.js'
-import {lying,surfaceWater} from '../../render/materials.js'
+import {lying} from '../../render/materials.js'
 import {inCar,pixel,scratches} from './wear.js'
 
 /* What ten years of riders leave in a saloon. Only Ultra shows it. Each trace is rare and none repeats along a car. */
@@ -63,41 +63,13 @@ export const satOn=()=>Fn(()=>{
   return vec3(one.add(rubbed.mul(.1)).sub(sat.mul(cracks.mul(.3).add(.07))),one.sub(rubbed.mul(.45)).add(sat.mul(.5)),rubbed.mul(.3).add(sat.mul(.42)))
 })()
 
-/** The wet soles of whoever came in from the rain, 1 in a print. They walk along the aisle, and turn on the way out of a door. */
-const prints=(door:F,wet:F)=>Fn(()=>{
-  const at=p.xz.div(vec2(.23,.36)).add(whose).toVar(),cell=floor(at).toVar(),own=speck(cell).toVar(),lot=speck(cell.add(57)).toVar()
-  const turn=lot.sub(.5).mul(1.1).add(one.sub(smoothstep(.5,.9,door)).mul(1.4)).toVar(),c=cos(turn).toVar(),s=sin(turn).toVar()
-  const from=fract(at).sub(.5).mul(vec2(.23,.36)).sub(vec2(lot.sub(.5).mul(.05),own.sub(.5).mul(.07))).toVar()
-  const u=from.x.mul(c).sub(from.y.mul(s)).toVar(),v=from.x.mul(s).add(from.y.mul(c)).toVar()
-  const oval=(middle:number,wide:number,long:number)=>one.sub(smoothstep(.93,1.02,length(vec2(u.div(wide),v.sub(middle).div(long)))))
-  const sole=max(oval(-.045,.043,.078),oval(.083,.033,.04)),dried=smoothstep(.27,.33,grain(p.xz.mul(vec2(43,37)))),bars=smoothstep(.14,.24,abs(fract(v.div(.0135)).sub(.5))).mul(.55).add(.45)
-  // A sole leaves less with every step that it takes further in.
-  return sole.mul(dried).mul(bars).mul(exp(door.mul(-.42))).mul(step(one.sub(wet.mul(exp(door.mul(-.55))).mul(.62)),own))
-})()
-/** How deep the water of a few round puddles lies. Each is a disc in a square of its own, and where two come close they run together. */
-const puddles=(size:F)=>Fn(()=>{
-  // Only the four nearest squares can reach a point. A slow bend keeps the discs from being perfect.
-  const bent=p.xz.mul(1.75).add(whose).add(vec2(grain(p.xz.mul(5.3)),grain(p.xz.mul(5.3).add(31))).sub(.5).mul(.17)).sub(.5).toVar(),near=floor(bent).toVar(),deep=float(0).toVar()
-  for(const x of [0,1])for(const z of [0,1]){
-    const cell=near.add(vec2(x,z)),lot=speck(cell).toVar(),middle=vec2(speck(cell.add(17)),speck(cell.add(43))).mul(.4).sub(.2).add(vec2(x,z))
-    const far=fract(bent).sub(middle).toVar(),wide=size.mul(lot.mul(.45).add(.55)).mul(.78).toVar()
-    deep.addAssign(one.sub(dot(far,far).div(wide.mul(wide).max(1e-4))).max(0).pow(2).mul(step(.45,lot)))
-  }
-  return deep
-})()
-/** What shoes carry in, by the weather: X is water that lies on the floor, Y the salt at its edge, Z slush and W sand. `door` is how far away
+/** What shoes carry in, by the weather: X is the water of melted snow, Y the salt at its edge, Z slush and W sand. `door` is how far away
  * the middle of a door is. */
 export const carriedIn=(door:F)=>Fn(()=>{
   const at=p.xz,way=door.mul(1.35),reach=exp(way.mul(way).negate()).mul(smoothstep(-.1,.75,abs(p.x)).mul(.65).add(.35)).toVar()
   const shape=grain(at.mul(vec2(4.7,3.9)).add(whose)).mul(.6).add(grain(at.mul(vec2(13,11))).mul(.3)).add(grain(at.mul(41)).mul(.1)).toVar()
-  const wet=max(lying,smoothstep(.35,1,surfaceWater).mul(.75)).mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
-  const rain=smoothstep(.35,1,surfaceWater).mul(one.sub(lying)).toVar()
-  // Rain drips off coats into a few large, round puddles, and the floor around them is damp for some centimetres.
-  const deep=puddles(reach.mul(1.2).min(1)).toVar(),snowy=step(.02,lying)
-  // Soles drag a thin film along on the way to the door.
-  const drag=smoothstep(.5,.8,grain(at.mul(vec2(2.3,21)).add(whose))).mul(smoothstep(.3,.6,grain(at.mul(vec2(3.1,4.3)).add(whose)))).mul(reach).mul(.42)
-  const pool=max(max(smoothstep(.3,.33,deep),smoothstep(.02,.31,deep).mul(.36)),drag).mul(rain)
-  const water=max(mix(pool,smoothstep(edge,edge.add(lying.mul(.03).add(.015)),shape),snowy).mul(step(.02,wet)),prints(door,rain)).toVar()
+  const wet=lying.mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
+  const water=smoothstep(edge,edge.add(.045),shape).mul(step(.02,wet))
   const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
   // Slush falls off the shoes in crumbs, and half of it has melted.
   const lump=grain(at.mul(38).add(whose)).mul(.45).add(grain(at.mul(97)).mul(.33)).add(grain(at.mul(230)).mul(.22)),slush=smoothstep(.6,.76,lump).mul(smoothstep(.5,.9,reach)).mul(lying).mul(smoothstep(.55,.7,grain(at.mul(6.3)))).mul(.7)
