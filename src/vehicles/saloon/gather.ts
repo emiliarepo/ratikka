@@ -1,0 +1,142 @@
+import type {Work} from '../../core/works.js'
+import type {Opening} from './sunlight.js'
+
+type Three=readonly [number,number,number]
+/** A box in metres of the car body, and how much light it throws back. */
+export interface Solid {from:Three;to:Three;ink:Three}
+/** What decides how daylight spreads in one car body: where its panes are, what stands in it, and its two ends. An end that is
+ * `open` leads on into the next body, and the other one is the wall of a cab. */
+export interface Hall {panes:readonly Opening[];solids:readonly Solid[];from:number;to:number;open:readonly [boolean,boolean]}
+
+/** Points across the car, upwards and along it, metres between them, and where the first one lies. */
+export const ACROSS=12,UP=14,CELL=.18
+const LEFT=-ACROSS*CELL/2,FOOT=.27
+/** Half the width of the room, its floor, the edge of the ceiling, and its middle, which is higher. */
+const HALF=1.09,FLOOR=.36,EDGE=2.5,TOP=2.69,RAISED=.68
+const RAYS=96,BOUNCES=3
+const PANEL:Three=[.62,.64,.64],CEILING:Three=[.74,.74,.72],RUBBER:Three=[.05,.052,.055],BLACK:Three=[.02,.02,.022]
+export const slices=({from,to}:Pick<Hall,'from'|'to'>)=>Math.ceil((to-from)/CELL)+2
+
+const rays=Array.from({length:RAYS},(_,i):Three=>{
+  const y=1-2*(i+.5)/RAYS,r=Math.sqrt(1-y*y),a=i*2.399963
+  return [Math.cos(a)*r,y,Math.sin(a)*r]
+})
+/** The six ways that a face can look: right, left, up, down, back and ahead. */
+const facing=rays.map(([x,y,z])=>[x,-x,y,-y,z,-z].map(v=>Math.max(0,v)))
+const whole=facing.reduce((sum,own)=>sum.map((v,i)=>v+own[i]),[0,0,0,0,0,0])
+const BESIDE:readonly Three[]=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
+/** What a ray that leaves through a pane meets: the sky, the houses across the street below it, and the paving. 1 is the open sky. */
+const outside=(y:number)=>y<0?.5:.62+.38*Math.min(1,Math.max(0,(y-.15)/.5))
+/** The light behind the glass of a cab, and further down the car. */
+const CAB=.2,BEYOND=.17
+
+/** Follow the light that comes in through the panes, on its way over floor, seats, walls and ceiling. Gives RGB for each point and each
+ * way that a face can look, as a share of what the open sky would give. The six ways lie side by side across the car. */
+export function* gather({panes,solids,from:start,to:end,open}:Hall):Work<Float32Array>{
+  const deep=slices({from:start,to:end}),first=start-CELL,count=ACROSS*UP*deep,light=new Float32Array(count*18)
+  const cellAt=(x:number,y:number,z:number)=>{
+    const i=Math.min(ACROSS-1,Math.max(0,Math.floor((x-LEFT)/CELL))),j=Math.min(UP-1,Math.max(0,Math.floor((y-FOOT)/CELL)))
+    return (Math.min(deep-1,Math.max(0,Math.floor((z-first)/CELL)))*UP+j)*ACROSS+i
+  }
+  const through=(u:number,y:number,z:number)=>{
+    for(const p of panes)if(p.side*u>0&&z>p.left&&z<p.right&&y>p.base&&y<p.top)return true
+    return false
+  }
+  const free=new Uint8Array(count),known=new Float32Array(count*18)
+  if(solids.length>60)throw Error('Too much stands in this car')
+  // Every ray that ends on something remembers the point before it, the way that face looks, and its colour.
+  const met=new Int32Array(count*RAYS).fill(-1),inks=[PANEL,CEILING,RUBBER,BLACK,...solids.map(s=>s.ink)]
+  const box=Float64Array.from(solids.flatMap(({from,to})=>[...from,...to]))
+  for(let k=0;k<deep;k++){
+    for(let j=0;j<UP;j++)for(let i=0;i<ACROSS;i++){
+      const x=LEFT+(i+.5)*CELL,y=FOOT+(j+.5)*CELL,z=first+(k+.5)*CELL,cell=(k*UP+j)*ACROSS+i
+      if(Math.abs(x)>HALF||y<FLOOR||y>(Math.abs(x)<RAISED?TOP:EDGE)||z<start||z>end||solids.some(({from:a,to:b})=>x>a[0]&&x<b[0]&&y>a[1]&&y<b[1]&&z>a[2]&&z<b[2]))continue
+      free[cell]=1
+      for(let r=0;r<RAYS;r++){
+        const ray=rays[r],u=ray[0],v=ray[1],w=ray[2],a=1/u,b=1/v,c=1/w
+        let far=(u>0?HALF-x:-HALF-x)/u,face=u>0?1:0,ink=0
+        const up=v>0?(TOP-y)/v:(FLOOR-y)/v,along=((w>0?end:start)-z)/w
+        if(up<far){far=up;face=v>0?3:2;ink=v>0?1:2}
+        if(v>0){
+          // The ceiling comes down towards the windows.
+          const edge=Math.max(0,(EDGE-y)/v)
+          if(edge<far&&Math.abs(x+u*edge)>RAISED){far=edge;face=3;ink=1}
+        }
+        if(along<far){far=along;face=w>0?5:4;ink=0}
+        for(let s=0,o=0;s<solids.length;s++,o+=6){
+          // Most boxes stand in another row.
+          let near=((w>0?box[o+2]:box[o+5])-z)*c,last=((w>0?box[o+5]:box[o+2])-z)*c,side=w>0?5:4
+          if(near>=far||last<=0)continue
+          const nx=((u>0?box[o]:box[o+3])-x)*a
+          if(nx>near){near=nx;side=u>0?1:0}
+          last=Math.min(last,((u>0?box[o+3]:box[o])-x)*a)
+          if(near>=last)continue
+          const ny=((v>0?box[o+1]:box[o+4])-y)*b
+          if(ny>near){near=ny;side=v>0?3:2}
+          if(near<=0||near>=far||near>=last||near>=((v>0?box[o+4]:box[o+1])-y)*b)continue
+          far=near
+          ink=4+s
+          face=side
+        }
+        const hx=x+u*far,hy=y+v*far,hz=z+w*far
+        let glow=-1
+        if(ink===0&&face<2&&through(u,hy,hz))glow=outside(v)
+        else if(ink===0&&face>3){
+          if(open[w>0?1:0])glow=Math.abs(hx)<.83&&hy<2.38?BEYOND:-1
+          else{
+            if(hy>1.36&&hy<2.55)glow=CAB
+            ink=3
+          }
+        }
+        if(glow>=0){
+          for(let d=0;d<6;d++){
+            const share=glow*facing[r][d]/whole[d]
+            for(let c=0;c<3;c++)known[cell*18+d*3+c]+=share
+          }
+        }else{
+          const off=(face%2?-.5:.5)*CELL
+          met[cell*RAYS+r]=(cellAt(hx+(face<2?off:0),hy+(face>>1===1?off:0),hz+(face>3?off:0))*6+face)*64+ink
+        }
+      }
+    }
+    if(k%4===3)yield
+  }
+  /** Points inside a seat or a wall take the light of those beside them, or it would leak out dark. */
+  const spread=()=>{
+    const done=free.slice()
+    for(let turn=0;turn<3;turn++){
+      const before=done.slice()
+      for(let k=0;k<deep;k++)for(let j=0;j<UP;j++)for(let i=0;i<ACROSS;i++){
+        const cell=(k*UP+j)*ACROSS+i
+        if(before[cell])continue
+        let n=0
+        for(const [a,b,c] of BESIDE){
+          const x=i+a,y=j+b,z=k+c,from=(z*UP+y)*ACROSS+x
+          if(x<0||y<0||z<0||x>=ACROSS||y>=UP||z>=deep||!before[from])continue
+          for(let v=0;v<18;v++)light[cell*18+v]=(light[cell*18+v]*n+light[from*18+v])/(n+1)
+          n++
+        }
+        if(n)done[cell]=1
+      }
+    }
+  }
+  light.set(known)
+  for(let turn=0;turn<BOUNCES;turn++){
+    spread()
+    const next=known.slice()
+    for(let cell=0;cell<count;cell++)if(free[cell])for(let r=0;r<RAYS;r++){
+      const hit=met[cell*RAYS+r]
+      if(hit<0)continue
+      const ink=inks[hit&63],o=(hit>>6)*3,own=facing[r]
+      for(let d=0;d<6;d++)if(own[d])for(let c=0;c<3;c++)next[cell*18+d*3+c]+=light[o+c]*ink[c]*own[d]/whole[d]
+    }
+    light.set(next)
+    yield
+  }
+  spread()
+  return light
+}
+
+/** Where a point of the car lies in that grid, in cells from its corner. */
+export const cellOf=(x:number,y:number,z:number,start:number):Three=>[(x-LEFT)/CELL,(y-FOOT)/CELL,(z-start)/CELL+1]
+export const corner=[LEFT,FOOT] as const
