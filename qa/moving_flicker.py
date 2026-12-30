@@ -27,8 +27,10 @@ COMMON = dict(shadows=True, reflections=True, optics=True, resolution=1, reduced
 BRIDGE = dict(mode='drive', key='12-0', s=4385)
 # Line 11 crosses it too, with the older trams. The bar tram keeps to the city and Pitkäsilta.
 OLDER = dict(key='11-0', s=1825)
-RING = dict(x=-4120, y=18, z=-7219)
-ELSEWHERE = dict(mode='drive', key='15-0', s=11600, view='exterior')
+# Kehä I just west of the Ring Rail Line at Kannelmäki. Road traffic advances
+# around the player's vehicle, so start on P-0 within Light/Phone reach of it.
+RING = dict(x=-3520, y=18, z=-7195)
+ELSEWHERE = dict(mode='drive', key='P-0', s=8200, view='exterior')
 SEAT = dict(yaw=-2.45, pitch=.02)
 
 

@@ -264,3 +264,18 @@ def test_only_the_unmeasured_station_shell_around_the_whole_stair_is_replaced():
     assert shell(kind='Asuinrakennus') is None
     assert shell(mesh=32) is None
     assert shell(end=5) is None
+
+
+def test_station_landing_only_opens_its_own_guard_at_the_same_level():
+    links = {'walk': ((0, -2), (0, 1), 2, 10)}
+
+    def crossing(member, y, z):
+        return dict(source='road', members=[member], rim=[[-3, y, z, 1], [3, y, z, 0]])
+
+    way = crossing('walk', 10, 0)
+    others = [crossing('walk', 15, 0), crossing('road', 10, 0), crossing('walk', 10, 2)]
+    before = [q['rim'][:] for q in others]
+    for changed in (True, False):
+        assert bridge_stairs.open_station_links([way, *others], links) is changed
+        assert way['rim'] == [[-3, 10, 0, 1], [-1, 10, 0, 0], [1, 10, 0, 1], [3, 10, 0, 0]]
+        assert [q['rim'] for q in others] == before
