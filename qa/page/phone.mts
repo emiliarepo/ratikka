@@ -124,6 +124,9 @@ export function look(mark:string,take:boolean):Look{
     now:read('trace') as Report|null,past:Array.isArray(past)?past as Report[]:[]}
 }
 
+/** Is this the page of the game? A second game in a tab of an iPhone first waits and then comes back by way of another page. */
+export const settled=()=>!('passing' in window)&&!location.pathname.endsWith('/again/')
+
 /** Lay out a saved trip, if any, and the settings, so that every version begins at the same place with the same picture. */
 export function lay(trip:object|null,settings:object){
   for(const name of Object.keys(localStorage))if(name.startsWith('ratikka.'))localStorage.removeItem(name)

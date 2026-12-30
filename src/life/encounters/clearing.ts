@@ -17,6 +17,11 @@ spots.sort((a,b)=>a[0]**2+a[1]**2-b[0]**2-b[1]**2)
 
 /** How far a tree or bush keeps the plot from its trunk. Grass and flowers may stay. */
 export const crown=(height:number)=>height<.75?0:Math.min(3,.5+height*.2)
+// A utility cover sits in the paving. A raised cover or a post still takes space.
+export function flushCover([kind,x,y,z]:Tile['props'][number],height:(x:number,z:number)=>number){
+  return kind==='cover'&&Math.abs(y-height(x,z))<=.03
+}
+
 /** Whether a segment enters the plot, with a metre to pass. */
 export function crosses([ax,az,bx,bz]:Way,x:number,z:number,room=1){
   let from=0,to=1
@@ -47,7 +52,10 @@ export function* clearing(ground:Land,ways:Ways,x:number,z:number):Generator<und
       const r=crown(height)
       if(r&&Math.abs(u-x)<far&&Math.abs(v-z)<far)things.push([u,v,r])
     }
-    for(const [,u,,v] of tile?.props??[])if(Math.abs(u-x)<far&&Math.abs(v-z)<far)things.push([u,v,1])
+    for(const prop of tile?.props??[]){
+      const [,u,,v]=prop
+      if(Math.abs(u-x)<far&&Math.abs(v-z)<far&&!flushCover(prop,(a,b)=>ground.surface(a,b).y))things.push([u,v,1])
+    }
   }
   const heights=new Map<number,number>()
   const height=(i:number,k:number)=>{

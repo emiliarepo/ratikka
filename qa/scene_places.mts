@@ -7,7 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {openCity} from './landings.mjs'
 import {SIZE,cellKey,contains} from '../web/town/ground/spatial.js'
-import {crown} from '../web/life/encounters/clearing.js'
+import {crown,flushCover} from '../web/life/encounters/clearing.js'
 import {createSetPieces,landKinds,setPieceSites,type SetPieceSite} from '../web/life/encounters/setpieces.js'
 import {audience,luxSites,regionalLights} from '../web/life/encounters/lux.js'
 import {watchers} from '../web/life/encounters/winter.js'
@@ -111,7 +111,10 @@ export function cut({ground,routes}:City,index:Index,id:string,{high}:Space,plac
   const things:Patch['things']=[]
   for(const t of tiles){
     for(const [u,,v,h] of t.plants){const [a,b]=own(u,v),r=crown(h);if(r&&inside(a,b))things.push([round(a),round(b),round(Math.min(r,1.5))])}
-    for(const [,u,,v] of t.props){const [a,b]=own(u,v);if(inside(a,b))things.push([round(a),round(b),.5])}
+    for(const prop of t.props){
+      const [,u,,v]=prop,[a,b]=own(u,v)
+      if(inside(a,b)&&!flushCover(prop,(i,k)=>ground.surface(i,k).y))things.push([round(a),round(b),.5])
+    }
   }
   const ways=index.ways(x,z,reach).map(([a,b,p,q]):[number,number,number,number]=>{const [i,k]=own(a,b),[m,n]=own(p,q);return [round(i),round(k),round(m),round(n)]})
     .filter(([a,b,p,q])=>Math.max(a,p)>from[0]&&Math.min(a,p)<from[0]+size[0]&&Math.max(b,q)>from[1]&&Math.min(b,q)<from[1]+size[1])
