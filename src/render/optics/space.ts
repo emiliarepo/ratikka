@@ -25,7 +25,7 @@ export function createSpace(picture:Texture,ranges:Texture){
     const n=cross(slope(p,uv,vec2(pixel.x,0)),slope(p,uv,vec2(0,pixel.y))).toVar()
     return n.mul(inverseSqrt(max(dot(n,n),1e-18)))
   })
-  return {image,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt}
+  return {image,range,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt}
 }
 export type Space=ReturnType<typeof createSpace>
 

@@ -306,8 +306,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
-      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       measure.draw(display,range)
+      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       // Once in the first picture too, or its shader would be built in the middle of a ride, as the sun comes into view.
       if(glass.sunLens.value.z>0||!sunSeen){
         sunSeen=true
