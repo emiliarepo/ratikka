@@ -7,10 +7,9 @@ import {grit} from '../../render/grit.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {blow,wind,yields} from '../../render/wind.js'
-import type {Tile} from '../ground/spatial.js'
 import {byKind,type Row} from './bark.js'
 import {LOW_FADE,LeafLight,needled,spray,wood,type FloraUniforms} from './shader.js'
-import {herbs,thicketSteps,type Shoots} from './thicket.js'
+import {herbs,thicketSteps,type Ground,type Shoots} from './thicket.js'
 
 type F=Node<'float'>
 /** Metres from the eye to where shrubs have gone down and their pictures have come up, and to where weeds end. */
@@ -208,9 +207,9 @@ export function createLow(u:FloraUniforms){
   steady(body)
 
   /** Everything low in one cell, or nothing if none grows there. */
-  function* plant(tile:Tile,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Low|undefined>{
+  function* plant(tile:Ground,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Low|undefined>{
     const thicket=yield* thicketSteps(tile,i,k,near,taken),group=new Group(),own:[mesh:Mesh<InstancedBufferGeometry>,n:number,weed:boolean][]=[]
-    const middle=new Sphere(),geometries:BufferGeometry[]=[]
+    const middle=new Sphere(),leave:(()=>void)[]=[]
     middle.center.set(i*12+6,0,k*12+6)
     function add(shape:InstancedBufferGeometry,material:Material,{n,root,way,sort}:Shoots,small:boolean){
       if(!n)return
@@ -228,7 +227,11 @@ export function createLow(u:FloraUniforms){
       mesh.matrixAutoUpdate=false
       group.add(mesh)
       own.push([mesh,n,small])
-      geometries.push(g)
+      leave.push(()=>{
+        // Every patch in the city shares this shape. Disposing of it here would take it from the others too.
+        for(const name of Object.keys(shape.attributes))g.deleteAttribute(name)
+        g.dispose()
+      })
     }
     add(twig,shoots,thicket.shoots,false)
     thicket.weeds.forEach((rows,j)=>add(plants[j],weeds,rows,true))
@@ -243,9 +246,9 @@ export function createLow(u:FloraUniforms){
       mesh.castShadow=mesh.receiveShadow=true
       mesh.matrixAutoUpdate=false
       group.add(mesh)
-      geometries.push(g)
+      leave.push(()=>g.dispose())
     }
-    if(!geometries.length)return
+    if(!leave.length)return
     group.name='Low plants'
     return {group,
       update(eye){
@@ -258,7 +261,7 @@ export function createLow(u:FloraUniforms){
       },
       dispose(){
         group.removeFromParent()
-        for(const g of geometries)g.dispose()
+        for(const go of leave)go()
       }}
   }
   return {plant,
