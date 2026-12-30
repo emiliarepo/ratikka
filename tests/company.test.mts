@@ -22,7 +22,7 @@ function watch({hz,player,posts=[]}:{hz:number;player?:(t:number)=>{x:number;y:n
       // The path turns back on itself at its ends.
       if(p.aid||Math.abs(p.x)>62){bodies.delete(p.id);continue}
       let own=bodies.get(p.id)
-      if(!own)bodies.set(p.id,own={gait:new Gait(),x:p.x,z:p.z,yaw:p.yaw,walked:0})
+      if(!own)bodies.set(p.id,own={gait:new Gait({long:.86}),x:p.x,z:p.z,yaw:p.yaw,walked:0})
       own.walked+=Math.hypot(p.x-own.x,p.z-own.z)
       own.gait.follow(p,{walked:own.walked,time,speed:p.speed,run:0,chance:0})
       if(time>4&&Math.abs(p.x)<50){

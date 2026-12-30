@@ -153,3 +153,20 @@ test('a hall under the street waits while a tram rides over it, and is made read
   assert.deepEqual([door,near,far].map(o=>sent.includes(o)),[true,true,true])
   approach.dispose()
 })
+
+test('a painted picture of a platform waits until there is room for it',()=>{
+  const {primer,sight,drawn,far,renderer}=setup(),map=new T.Texture(),sent:T.Object3D[]=[]
+  let room=false
+  ;(far.material as T.MeshBasicMaterial).map=map
+  renderer.ahead=(_scene,_view,shapes)=>{sent.push(...shapes);return {done:true,ready:Promise.resolve(),dropped:()=>false}}
+  Object.assign(renderer,{sending:{paint:(one:T.Texture)=>one===map&&!room}})
+  primer.hide({...sight,streets:false})
+  drawn()
+  const steps=primer.catchUp()
+  for(let i=0;i<50;i++)steps.next()
+  assert.ok(!sent.includes(far))
+  room=true
+  for(const _ of steps);
+  assert.ok(sent.includes(far))
+  primer.dispose()
+})

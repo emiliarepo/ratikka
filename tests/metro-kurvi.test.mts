@@ -142,7 +142,8 @@ test('Kurvi A–E use the same hall, platform and sidewalk on the return walk',{
     assert.ok(dx*Math.sin(d.threshold.outward)-dz*Math.cos(d.threshold.outward)>.12)
     assert.ok(Math.hypot(dx,dz)<.74)
     const aisle=d.label==='B'?1.04:.75
-    w.walk([approach(d.threshold,.95,lateral),approach(d.threshold,.95,side*aisle),
+    // Along the wall first: beside C the walker has slid behind a post.
+    w.walk([approach(d.threshold,.4,lateral),approach(d.threshold,.95,lateral),approach(d.threshold,.95,side*aisle),
       approach(d.threshold,-.68,side*aisle),approach(d.threshold,1.3,side*aisle)])
     assert.deepEqual(w.crossings,['in '+d.label,'out '+d.label])
   }

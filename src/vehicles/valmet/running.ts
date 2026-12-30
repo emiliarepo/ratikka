@@ -4,6 +4,7 @@ import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
 import { dark, seal, steel } from './panels.js';
+import { wheel } from '../wheel.js';
 
 export function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -16,7 +17,7 @@ export function truck(parent: T.Group, materials: Materials, z: number, low: boo
     b.box(dark, s * 0.757, 0.34, 0, 0.192, 0.204, 2.24);
     for (const t of [-1, 1]) {
       const p = t * 0.9;
-      b.rod(steel, [s * 0.441, 0.36, p], [s * 0.559, 0.36, p], 0.36, 'paint', low ? 10 : 24);
+      wheel(b, s, 0.36, p, low);
       if (low) continue;
       b.rod(dark, [s * 0.564, 0.36, p], [s * 0.611, 0.36, p], 0.309, 'paint', 20);
       b.rod(steel, [s * 0.598, 0.36, p], [s * 0.887, 0.36, p], 0.154, 'paint', 12);
@@ -34,6 +35,25 @@ export function truck(parent: T.Group, materials: Materials, z: number, low: boo
   }
   b.finish();
   return g;
+}
+
+/** What hangs below the floor of an end car, or one would look right through under it. `t` is the end with a cab. */
+export function underframe(b: Batch, t: -1 | 1, low: boolean) {
+  const box = (colour: number, x: number, y: number, from: number, to: number, w: number, h: number) =>
+    b.box(colour, x, y, (t * (from + to)) / 2, w, h, to - from);
+  // The crossbeam behind the guard bar, and the apron that hangs from it.
+  box(seal, 0, 0.45, 4.1, 4.62, 1.72, 0.36);
+  box(seal, 0, 0.49, 2.76, 4.1, 1.3, 0.24);
+  box(seal, 0, 0.5, -3.4, 0, 0.62, 0.22);
+  if (low) return;
+  // Between the step wells hang the boxes of the motors, the air tank and the sand.
+  for (const s of [-1, 1]) {
+    box(0x2b3436, s * 0.68, 0.42, -1.2, -0.08, 0.6, 0.38);
+    box(dark, s * 0.68, 0.45, -1.96, -1.34, 0.56, 0.31);
+    for (const z of [-1.02, -0.64, -0.26]) box(seal, s * 0.986, 0.42, z - 0.13, z + 0.13, 0.014, 0.27);
+    b.rod(seal, [s * 0.36, 0.33, t * -2.1], [s * 0.36, 0.33, t * -3.3], 0.11, 'paint', 12);
+    b.rod(steel, [s * 0.5, 0.3, t * 2.9], [s * 0.5, 0.3, t * 4.1], 0.02);
+  }
 }
 
 export function roof(b: Batch, index: number, a: number, c: number, low: boolean) {

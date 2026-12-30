@@ -11,6 +11,9 @@ export interface Dress {
   /** Start from `materialEmissive` to keep the glow of the material. */
   emissiveNode?:Node<'vec3'>
   normalNode?:Node<'vec3'>
+  positionNode?:Node<'vec3'>
+  /** Where it stands for the sun, if that is somewhere else. */
+  castShadowPositionNode?:Node<'vec3'>
   roughnessNode?:Node<'float'>
   /** Where the surface is there at all. */
   maskNode?:Node<'bool'>
@@ -58,8 +61,8 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
 }
 
 /** Surface gradient of a height in metres. Use the already filtered height, so no extra texture reads are needed. */
-export function raised(height:Node<'float'>){
-  const n=normalViewGeometry,x=dFdx(positionView),y=dFdy(positionView)
+export function raised(height:Node<'float'>,n:Node<'vec3'>=normalViewGeometry){
+  const x=dFdx(positionView),y=dFdy(positionView)
   const a=cross(y,n).toVar(),b=cross(n,x),area=dot(x,a).toVar()
   const slope=a.mul(dFdx(height)).add(b.mul(dFdy(height))).mul(sign(area)).div(max(abs(area),1e-8))
   return normalize(n.sub(slope)) as Node<'vec3'>

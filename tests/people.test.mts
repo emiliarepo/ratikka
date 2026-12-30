@@ -6,7 +6,7 @@ import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
-import {boneCount,limb,stuffs,UNIT} from '../web/life/people/body/clay.js'
+import {boneCount,bones,gazing,limb,stuffs,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
 import {umbrellaOf} from '../web/life/people/umbrella.js'
@@ -89,6 +89,29 @@ for(const level of [0,1,2] as const)test(`every body at level ${level} is whole 
     low/=UNIT;high/=UNIT
     assert.ok(low>-.005&&low<.01&&high>1.68&&high<2.35,`${low} to ${high}`)
   }
+})
+
+test('High and Ultra only change the closest body and the lids cover the top of each iris',()=>{
+  const look=lookOf(285,'autumn')
+  for(const level of [0,1] as const)assert.deepEqual(buildFigure(look,level,{},false,'portrait'),buildFigure(look,level))
+  const form=buildFigure(look,2,{},false,'portrait')
+  for(const side of [-1,1]){
+    const heights=(bone:number)=>{
+      const ys:number[]=[]
+      for(let v=0;v<form.vertices*4;v+=4){
+        if(form.skin[v]!==bone||side*form.position[v]<=0)continue
+        if(bone!==bones.head||form.color[v+3]===stuffs.wet)ys.push(form.position[v+1]/UNIT)
+      }
+      assert.ok(ys.length)
+      return ys
+    }
+    const lids=heights(gazing.lids),eyes=heights(gazing.eyes),white=heights(bones.head)
+    assert.ok(Math.max(...white)<Math.max(...eyes)&&Math.min(...white)>Math.min(...eyes))
+    assert.ok(Math.max(...lids)<Math.max(...eyes))
+    assert.ok(Math.max(...lids)>(Math.max(...eyes)+Math.min(...eyes))/2)
+  }
+  const plain=buildFigure(look,2)
+  assert.ok(form.vertices<=plain.vertices&&form.index.length<=plain.index.length)
 })
 
 test('bare hands keep four separate fingertips in both street views',()=>{
@@ -528,9 +551,25 @@ test('near bodies stay light on a phone',()=>{
   // As many as version 3.8.0 drew. A phone has little memory for graphics, so details for computers must not reach it.
   const most={summer:9820,autumn:10100,winter:10170},looks=Array.from({length:60},(_,i)=>100+i*7)
   for(const season of ['summer','autumn','winter'] as const){
-    const bodies=looks.map(id=>buildFigure(lookOf(id,season,{}),2,{},false,true)),mean=(of:(f:typeof bodies[number])=>number)=>bodies.reduce((sum,f)=>sum+of(f),0)/bodies.length
+    const bodies=looks.map(id=>buildFigure(lookOf(id,season,{}),2,{},false,'spare')),mean=(of:(f:typeof bodies[number])=>number)=>bodies.reduce((sum,f)=>sum+of(f),0)/bodies.length
     const triangles=mean(f=>f.index.length/3),points=mean(f=>f.vertices)
     assert.ok(triangles<=most[season],`${triangles.toFixed(0)} triangles in ${season}`)
     assert.ok(points<=6070,`${points.toFixed(0)} points in ${season}`)
   }
+})
+
+test('the close street portrait reshapes the jaw without moving the eyes or adding triangles',()=>{
+  const look=lookOf(184,'winter')
+  const face=(chin:number)=>buildFigure({...look,face:{...look.face,chin}},2,{},false,'portrait')
+  const short=face(0),long=face(1)
+  assert.deepEqual(short.index,long.index)
+  const bottom=(form:typeof short)=>{
+    let chin=Infinity
+    for(let i=0;i<4*form.vertices;i+=4){
+      if(form.skin[i]===gazing.eyes)assert.deepEqual(short.position.subarray(i,i+3),long.position.subarray(i,i+3))
+      if(form.skin[i]===bones.head&&form.color[i+3]===stuffs.skin&&form.position[i+2]/UNIT<-.07)chin=Math.min(chin,form.position[i+1]/UNIT)
+    }
+    return chin
+  }
+  assert.ok(bottom(short)>bottom(long)+.006)
 })

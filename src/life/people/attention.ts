@@ -30,6 +30,8 @@ interface Mind {
   /** From when they look at anything at all, and how often they have done so. */
   idle:number;turns:number
   seen:number
+  /** Distance along the track on the last look, and progress through the step. */
+  arriving?:Notice;distance?:number;hold?:number;step?:number
 }
 /** How far a head turns, and from how far away anybody can see it turn. */
 const FAR=1.2,SEEN=46
@@ -112,6 +114,25 @@ export function createAttention(){
         }
       }
       const {what}=m
+      // Once the tram has stopped, let the passenger finish the glance.
+      // Its last position can otherwise hold the head for a full minute.
+      if(what?.waiting&&!notices.includes(what))m.until=Math.min(m.until,clock+.7)
+      if(p.watch&&!p.aid&&Math.abs(p.speed)<.04&&p.pose==='stand'){
+        if(what?.waiting&&clock>=m.from&&notices.includes(what)){
+          // Ignore trams on another level, on the far track and moving away.
+          const x=what.x-p.x,z=what.z-p.z,dx=p.watch.x-p.x,dz=p.watch.z-p.z
+          const length=Math.hypot(dx,dz)||1,along=(dx*x+dz*z)/length
+          if(m.arriving===what&&along<(m.distance??0)&&along>0&&along<8+lot%5&&
+            Math.abs(what.y-p.y-2)<1.4&&Math.abs(x*dz-z*dx)<4.2*length)m.hold=clock+1.55
+          m.arriving=what;m.distance=along
+        }
+        if(dt>0&&dt<=1&&(m.hold||m.step)){
+          const rate=clock<(m.hold??0)?1.44:-1.12
+          m.step=clamp((m.step??0)+dt*rate,0,1)
+          if(!m.step)m.hold=undefined
+        }
+        p.stepBack=m.step
+      }else if(m.step){m.step=0;m.hold=undefined}
       if(what?.mate&&p.mate)Object.assign(what,{x:p.mate.x,y:p.mate.y+1.5,z:p.mate.z})
       let turn=0,nod=0,on=false
       if(what&&clock>=m.from){

@@ -27,6 +27,7 @@ import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
+import type {Hold} from '../render/hold.js'
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
@@ -273,16 +274,35 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
   for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
-  const parked=level===0?parkedCars(tile,shade):null
-  shade.add(root,contact,'contact shade')
-  if(parked){
-    // The street lets go of its parts itself, and asks each of them.
-    parked.userData.dispose=parked.dispose
-    root.add(parked)
-    root.userData.approach=parked.approach
-  }
+  if(level===0&&tile.props.some(p=>p[0]==='parked_car')){
+    // Traffic may arrive after the street. Rebuild the shared contact shade
+    // only when the set of occupied bays changes, keeping the lamp footprints.
+    const lamps={p:shade.p.slice(),c:shade.c.slice(),i:shade.i.slice()}
+    let empty=tile.emptyBays,parked=parkedCars(tile,shade),shadow=shade.add(root,contact,'contact shade')
+    function install(){
+      if(parked){
+        parked.userData.dispose=parked.dispose
+        root.add(parked)
+      }
+      root.userData.parked=parked?.standing
+    }
+    install()
+    root.userData.parking=true
+    root.userData.approach=(...args:Parameters<NonNullable<typeof parked>['approach']>)=>{
+      if(empty!==tile.emptyBays){
+        empty=tile.emptyBays
+        parked?.removeFromParent();parked?.dispose()
+        shadow?.removeFromParent();shadow?.userData.dispose()
+        shade.p=lamps.p.slice();shade.c=lamps.c.slice();shade.i=lamps.i.slice()
+        parked=parkedCars(tile,shade)
+        shadow=shade.add(root,contact,'contact shade')
+        install()
+      }
+      parked?.approach(...args)
+    }
+  }else shade.add(root,contact,'contact shade')
   yield
-  const spans=initialLevel.detail===2&&tile.lamps?new WireRibbons():undefined
+  const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
   hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)
@@ -474,7 +494,7 @@ export class Neighbours{
   private readonly lamps=createLamps()
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     metro:readonly Line[]=[]){
     this.routes=routes
@@ -489,7 +509,7 @@ export class Neighbours{
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
-    this.fleet=createFleet(this.glide)
+    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true)
     this.group.add(this.fleet.group,this.lamps.mesh)
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)

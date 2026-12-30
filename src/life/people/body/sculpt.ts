@@ -1,0 +1,559 @@
+import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
+import {buildBag,dressFigure,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
+import {buildGlasses,headPivot} from './head.js'
+import type {Look} from './look.js'
+
+interface Part {
+  ordinals:Uint16Array
+  rest:Int16Array
+  keys:{axis:number;scale:number;offset:Int8Array}[]
+  triangles:Uint16Array
+  groups:{name:string;start:number}[]
+}
+const pieces=['head','neck','brows','hair','beanie','sweater','facing','trousers','hands','shoes','scarf'] as const
+type Model=Map<string,Part>
+
+/** Millimetres in sixteenths, then zero or one signed offset per shape key.
+ * Blender hands us X, up, back in game order. */
+export function unpack(bytes:ArrayBuffer):Model {
+  const view=new DataView(bytes),parts:Model=new Map(),decoder=new TextDecoder()
+  let at=0
+  const byte=()=>view.getUint8(at++)
+  const word=()=>{const v=view.getUint16(at,true);at+=2;return v}
+  const string=(length=byte())=>{const s=decoder.decode(new Uint8Array(bytes,at,length));at+=length;return s}
+  if(string(4)!=='RAT3')throw Error('Unknown passenger mesh')
+  while(at<bytes.byteLength){
+    const name=string(),count=word(),faces=word()
+    const groups=Array.from({length:word()},()=>({name:string(),start:word()}))
+    const ordinals=Uint16Array.from({length:count},word)
+    const rest=new Int16Array(count*3),triangles=new Uint16Array(faces*3),keys:Part['keys']=[]
+    for(let i=0;i<rest.length;i++)rest[i]=word()
+    for(let axis=0;axis<6;axis++){
+      const scale=byte()/127
+      if(!scale)continue
+      keys.push({axis,scale,offset:new Int8Array(bytes,at,rest.length)})
+      at+=rest.length
+    }
+    for(let i=0;i<triangles.length;i++){
+      const v=word()
+      if(v>=count)throw Error('Passenger vertex out of range')
+      triangles[i]=v
+    }
+    parts.set(name,{ordinals,rest,keys,triangles,groups})
+  }
+  for(const name of pieces){
+    if(!parts.has(name))throw Error('Missing passenger part '+name)
+  }
+  return parts
+}
+
+export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
+  if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.vest||
+    !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
+    !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
+    !['none','beanie','pompom','earflaps','sunhat','cap','beret','helmet'].includes(look.hat))return
+  const lightClothes=['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
+  const brim=look.hat==='cap'||look.hat==='sunhat',helmet=look.hat==='helmet'
+  const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
+  const child=ease((17-look.age)/7.5),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
+  const grown=1-child
+  const axes=[lerp(form,.62,child),old,mass,(face.width-1)*6,(face.bridge-.5)*1.1*grown,(face.cheek-.5)*1.25*grown]
+  // Shape the lower face below the orbits. Eyes, lids and glasses keep
+  // their common frame even at the two ends of the range.
+  const fullness=(face.round-.54)*(1-child)
+  const length=(.105*(face.chin-.5)-.14*fullness-.45*(face.width-1))*(1-child)
+  const eyeSpacing=.017*(face.eyes-1)*(1-child)
+  const lipWidth=lerp(1.17+1.2*(face.mouth-1),.92,child*.65)
+  const lipHeight=lerp(face.lips*(1.09-.15*old),.92,child*.62)
+  const eyeDrop=.007*child,eyeSize=1+.14*child
+  const freckled=look.beard==='none'&&face.lids>.71
+  const full=look.beard==='full',trimmed=look.beard==='short'
+  // Hair length is independent of the shape of the skull.
+  const cropped=['short','buzz','side','thinning','undercut','receding'].includes(look.hair)
+  const curls=look.hair==='afro'||look.hair==='curls'
+  const long=['waves','long','braids'].includes(look.hair)
+  const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk),hair=ink(look.hairInk)
+  const onHead:Skin=[bones.head,bones.torso,0]
+  const upper:Skin=[bones.torso,bones.neck,0]
+  let base=0
+  const eyes:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
+  function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
+    const part=model.get(name)!
+    const {rest,keys,triangles,groups}=part,points=new Float32Array(rest.length)
+    for(let i=0;i<rest.length;i++)points[i]=rest[i]/16
+    for(const {axis,scale,offset} of keys){
+      const amount=scale*(name==='hair'&&axis===0?(cropped?.04:long?1:form):axes[axis])
+      for(let i=0;i<rest.length;i++)points[i]+=amount*offset[i]
+    }
+    clay.of(stuff,()=>{
+      for(let g=0;g<groups.length;g++){
+        const {name,start}=groups[g],end=groups[g+1]?.start??rest.length/3
+        for(let v=start;v<end;v++){
+          const i=v*3
+          vertex(points[i]*.001,points[i+1]*.001,points[i+2]*.001,name,part.ordinals[v])
+        }
+      }
+    })
+    for(let i=0;i<triangles.length;i+=3)clay.face(base+triangles[i],base+triangles[i+1],base+triangles[i+2])
+    base+=rest.length/3
+  }
+  const up=(x:number,y:number,z:number):XYZ=>[head*x,headPivot[1]+y*head,headPivot[2]+z*head]
+  // The blood showing through cold cheeks follows the depth of the
+  // complexion. A fixed pale tint would wash out darker faces.
+  const warm:Ink=[skin[0]*1.03,skin[1],skin[2]*.98]
+  const rose:Ink=[warm[0]*1.055,warm[1]*.92,warm[2]*.94]
+  // The lips share the surrounding pigment, with less green in
+  // the thin skin and a cooler lower lip.
+  const lip:Ink=[skin[0]*1.025,skin[1]*.68,skin[2]*.81]
+  const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.63)
+  part('head','skin',(x,y,z,group,i)=>{
+    const a=Math.abs(x),ear=group.startsWith('ear')
+    const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
+    const corner=ease(a/.025)
+    const seam=y-.0475-.0003*corner
+    const width=ease((.028-a)/.009)
+    const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
+    const lips=width*bump(seam,0,.0068*fullnessAtLip)
+    const beardLine=ease((.038+.05*ease((a-.011)/.056)-y)/.006)*ease((.078-a)/.014)
+    const whiskers=group==='skin'&&z<-.011&&look.beard!=='none'?beardLine:0
+    const beard=full||trimmed?whiskers:0
+    if(z<-.035)x+=Math.sign(x)*eyeSpacing*ease((a-.004)/.009)*ease((.065-a)/.012)*ease((y-.084)/.015)*ease((.144-y)/.016)
+    if(group==='skin'){
+      const jaw=ease((.087-y)/.064)
+      const cheek=bump(y,.082,.027)*ease((a-.029)/.023)
+      x*=1+jaw*(face.jaw-1)*.71+(.082*(face.width-1)*6+.05*round)*cheek*grown
+      x*=1+(.055*child+.17*fullness)*jaw
+      x*=1+.067*fullness*cheek
+      z-=.007*fullness*cheek
+      // Full cheeks carry down towards the chin. A narrow bulge just
+      // under the outer corner of each eye would leave a pointed cheek.
+      x*=1+.105*child*bump(y,.065,.044)*ease((a-.02)/.039)
+      z-=.0038*child*bump(y,.069,.032)*bump(a,.038,.023)*ease(-z/.052)
+      y+=.016*jaw*child
+      const tip=bump(x,0,.015)*bump(y,.08,.019)
+      y+=.006*(face.wings-face.nose)*tip*grown
+      const bridge=bump(x,0,.019)*bump(y,.083,.019)
+      x*=1+1.23*(face.wings-1)*bridge
+      z-=.009*grown*(face.bridge-.5)*bump(x,0,.012)*bump(y,.1,.017)
+      z-=.0038*(face.cheek-.5)*cheek
+      z-=.002*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
+      // Compress the whole bridge towards the plane of the face.
+      // Moving just the tip left a shelf over the upper lip.
+      if(child&&z<-.064)z=lerp(z,-.084,.38*child*bump(x,0,.017)*bump(y,.086,.026))
+      z-=.007*(face.chin-.5)*jaw*bump(x,0,.03)
+      z-=.019*grown*(face.nose-1)*bump(x,0,.013)*bump(y,.082,.015)
+      if(z<-.04&&mouth>.001){
+        // Widen the lip loops together. Keep the line of contact level
+        // while the upper and lower lobes fill out on either side.
+        x*=1+(lipWidth-1)*mouth
+        const atRest=.0013+.0018*(face.smile+.9)
+        const part=.0014*face.parted*Math.tanh(seam/.0018)
+        y+=mouth*(atRest*corner+(seam*(fullnessAtLip-1)+part)*width)
+        z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
+      }
+    }
+    // Move the socket, lids and cornea together, including the shared
+    // vertices at their boundaries. Ease out into the upper cheek.
+    if(child&&z<-.035){
+      const orbit=ease((.065-a)/.015)*ease((a-.004)/.009)*ease((y-.081)/.018)*ease((.152-y)/.022)
+      x+=(x-Math.sign(x)*.031)*(eyeSize-1)*orbit
+      y+=((y-.1125)*(eyeSize-1)-eyeDrop)*orbit
+    }
+    const down=Math.max(0,.097-y)
+    const growth=beard*ease((.049-y)/.048)
+    const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.009:.0025)
+    const p=up(x+depth*x*13,y-down*length-growth*(full?.016+.011*face.chin:.004),z-depth*ease(-z/.052))
+    if(group.startsWith('globe')){
+      if(i===22)eyes.push(p)
+      const white=blend(ink(0xbbaea6),skin,.18)
+      clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.51:i<30?.94:.8),onHead))
+      return
+    }
+    const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
+    const nose=bump(a,0,.015)*bump(y,.08,.012)
+    const orbit=bump(a,.031,.023)*bump(y,.115,.013)
+    const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks)*(1-.8*child))
+    const line=width*bump(seam,0,.0013+.0007*face.parted)
+    const colour=shade(blend(flush,lip,lips*(.68-.28*skin[0])),1-.21*line)
+    const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
+    const lower=bump(a,.032,.024)*bump(y,.101,.012)
+    const fold=bump(a,.019+.35*(.071-y),.004)*bump(y,.06,.021)
+    // Ambient light reaches less of the temples under a brim, the
+    // sockets under the brow and the underside of the jaw.
+    const cap=(brim||helmet)?.24*ease((y-.105)/.053):0
+    const jaw=ease((.043-y)/.038)
+    const value=1-.15*orbit+(.13-.09*old)*lower-.23*jaw-cap-(.4-.34*child)*nostril-.18*old*fold
+    let paint=shade(colour,z<-.034?value:.86-.16*jaw-cap),bone=onHead
+    if(group.startsWith('eye')){
+      const layer=Math.floor(i/32),upper=i%32<=16
+      if(upper&&layer>=2){
+        // The corners stay put. Draw the upper lid over the whole curved
+        // opening, with more slack at the crease than at the lash line.
+        const arc=Math.sin((i%32)*Math.PI/16)**1.48
+        bone=[bones.head,gazing.lids,arc*(layer===2?.12:layer===3?.67:1)]
+      }
+      if(layer===4&&upper&&i%32>=2&&i%32<=13)lashes.push({p,bone})
+      if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(warm,1.22)
+      if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
+    }
+    let stubble=0
+    if(group==='skin'&&look.beard!=='none'&&z<-.011){
+      const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
+      const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
+      const shaved=look.beard==='stubble'
+      stubble=coverage*(shaved?.095:.16)
+      paint=blend(paint,beardInk,coverage*(shaved?.13:full?.97:.9))
+    }
+    const freckles=freckled&&group==='skin'&&z<-.054?.17*grown*bump(y,.084,.013)*ease((.057-a)/.015):0
+    // Let the broad planes of a young cheek carry the light through
+    // the small folds at the wing of the nose and under the eye.
+    const soft=child&&group==='skin'&&z<-.035?child*bump(y,.079,.031)*ease((.072-a)/.025):0
+    if(soft)paint=shade(paint,1+.11*soft)
+    const v=clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.1)+soft*.23)
+    if(soft>.01)clay.comb(v,[x*9,(y-.088)*5,-1],.54*soft)
+  })
+  clay.of('hard',()=>{
+    for(const {p:[x,y,z],bone} of lashes){
+      const base=shade(ink(look.browInk),.44)
+      const l=clay.vertex([x-.00061,y,z],base,bone),r=clay.vertex([x+.00061,y,z],base,bone)
+      clay.face(r,l,clay.vertex([x+.0012*Math.sign(x),y+.0016,z-.0028],base,bone))
+    }
+    base+=3*lashes.length
+  })
+  part('brows','hair',(x,y,z,_,i)=>{
+    const fade=ease((Math.abs(x)-.038)/.014)
+    const arch=(face.brow-.5)*.003*bump(Math.abs(x),.034,.014)
+    clay.vertex(up(x,y+arch-eyeDrop*.6,z-.002*face.brow),blend(ink(look.browInk),skin,.08+.18*fade),onHead,Math.abs(x)+.004*(i%3),.12+.18*fade+.09*(i%3))
+  })
+  if(look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
+    // Rotate the parting around the oval of the crown. Sliding it
+    // sideways would push the temple locks through the scalp.
+    if(!cropped&&!curls){
+      const theta=(face.bridge-.5)*.54*ease((y-.132)/.058)*ease((.04-z)/.08)
+      const c=Math.cos(theta),s=Math.sin(theta),across=x*c-.82*z*s
+      z=z*c+x*s/.82
+      x=across
+    }
+    const volume=curls?(look.hair==='afro'?.27:.1):look.hair==='buzz'?-.012:0
+    const cap=ease((y-.081+.16*z-.055*x)/.052)
+    const tuck=1+volume-(look.hat==='none'?0:(.12+volume)*cap)
+    if(long){
+      // A sweep hangs off the cheek and rolls back in at the shoulder.
+      // Keep neighbouring strands together through the last turn.
+      const fall=ease((.112-y)/.18),angle=Math.atan2(x,-z)
+      const curl=bump(y,-.013,.071),wave=look.hair==='waves'?Math.sin(y*49+2*angle):0
+      x+=Math.sin(angle)*(.021*fall+.016*curl+.008*wave*fall)
+      z+=fall*(.015+.009*wave)
+      y-=fall*(.055+.013*Math.cos(2*angle)+.005*Math.sin(5*angle))
+    }
+    if(look.hair==='thinning'||look.hair==='receding')y+=.03*bump(y,.166,.046)*ease(-z/.08)
+    const p=up(x*tuck,y,z*tuck)
+    const wisp=group==='wisps',column=i%40
+    const parting=!wisp&&column===22&&y>.17&&z<.035
+    const light=wisp?.95:.89+.145*Math.sin(column*1.41)+.082*Math.cos(column*2.2)
+    const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
+    const colour=shade(roots,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
+    const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
+    // The last ring folds inwards. Across the dark lining, the fan
+    // closing the sweep has no common grain to carry a hair highlight.
+    if(long&&!wisp&&i>=361){
+      clay.of('cloth',()=>clay.vertex(p,shade(roots,.49),root))
+      return
+    }
+    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
+    clay.comb(v,[x*12,Math.max(0,y-.15)*14+(long?2*ease((.012-y)/.087):0),z*10])
+  })
+  if(look.hat!=='none'&&!helmet)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
+    const row=Math.floor(i/40)
+    if(look.hat==='beret'){
+      const crown=ease((y-.155)/.085),flared=.26*bump(y,.205,.048)
+      clay.vertex(up(x*(1+flared)+.007*crown,.156+(y-.15)*.76+.14*x,z*(1+flared)-.028*crown),
+        shade(ink(look.hatInk),row<5?.67:1),onHead)
+      return
+    }
+    if(brim){
+      // Pull the slouch out of the knitted crown and flatten its cuff.
+      const rise=ease((y-.155)/.112)
+      clay.vertex(up(x-.017*rise,.159+(y-.146)*.78,z-.032*rise),shade(ink(look.hatInk),row<5?.74:1),onHead)
+      return
+    }
+    const rib=row<=6?(i%2?1.13:.76):1
+    const light=row<2?.58:row===6?1.21:row===7||row===8?.54:1
+    clay.vertex(up(x,y,z),shade(ink(look.hatInk),light*rib),onHead)
+  })
+  if(!lightClothes)part('neck','skin',(x,y,z)=>{
+    const t=ease((y+.05)/.11)
+    const bone:Skin=y<-.05?[bones.torso,bones.neck,ease((y+.12)/.07)]:[bones.neck,bones.head,t]
+    // The neck widens into shoulders below the collar. Keep that flare
+    // inside the cloth even when the head turns away from the torso.
+    const fit=1-.824*ease((.006-y)/.102)
+    clay.vertex(up(x*fit,y,z*fit),shade(skin,.77),bone)
+  })
+  const jointAt=shoulderOf(look),padded=look.top==='puffer',coat=look.top==='coat'||look.top==='parka'||look.top==='raincoat'
+  const extension=look.legs?jointAt-(.153-.021*form):0
+  const armDistance=(x:number,y:number)=>(Math.abs(x)-jointAt)*Math.sin(SPREAD)+(1.362-y)*Math.cos(SPREAD)
+  // At a right angle the hip bone carries the cloth through half the
+  // turn. Compress the material that would otherwise enter the seat.
+  const sitBack=(y:number,z:number,share:number)=>{
+    if(!seated||z<0||y>.94)return z
+    const half=(1-share)*Math.SQRT1_2
+    return Math.min(z,(.106-half*(.961-y))/(half+share))
+  }
+  const jacket=look.top!=='sweater'
+  const wool=look.top==='coat',work=look.top==='work'
+  const fastened=(look.second>>>3)%5!==0
+  const buttons:{p:XYZ;bone:Skin}[]=[]
+  const knit=ink(look.second),teeth=blend(knit,ink(0x838182),.64)
+  const garment=(x:number,y:number,z:number,group:string,i:number)=>{
+    let crease=0,hang=0
+    const side=Math.sign(x),sleeve=group.startsWith('sleeve')
+    let bone=upper,colour=top
+    if(sleeve){
+      x+=side*extension
+      const t=armDistance(x,y)
+      const arm=armSkin(side,t)
+      // The first row belongs to the stitched armhole. Ease the sleeve
+      // onto the arm over the next rows, especially under the armpit.
+      const along=ease((i/32+.75)/5)
+      bone=i<160?[bones.torso,arm[1],along*(arm[0]===bones.torso?arm[2]:.5+.5*arm[2])]:arm
+      crease=.052*sleeveFolds(t)
+      if(t>.54)colour=shade(top,.64)
+      const add=along*(padded?.15*(1-.5*ease((t-.50)/.04)):.07)
+      x+=add*(x-side*(jointAt+t*Math.sin(SPREAD)));z*=1+add
+      if(work&&t>.39&&t<.45)colour=ink(0xc9cfbc)
+      if(padded)colour=shade(colour,1-.34*bump(Math.sin(t*35),0,.19))
+    }else{
+      if(fastened&&group.startsWith('front')){
+        // Draw both edges together over the chest. Keep the width of
+        // the raised seam, with room for a small opening at the throat.
+        const k=i%10,open=ease((y-1.15)/.26),close=open*(1-.45*ease((y-1.362)/.051))
+        const width=.076-.027*ease((y-1.34)/.08)
+        const shift=Math.min(width*close,Math.max(0,Math.abs(x)-.001-.0036*Math.max(0,k-3)))
+        x-=Math.sign(x)*shift
+        z-=shift*(.26+.098*open)
+      }
+      const chest=ease((y-1.11)/.2)*ease((1.466-y)/.08)
+      x+=extension*chest*x/.16
+      const waist=round*bump(y,1.08,.165)
+      x*=1+.105*waist
+      z-=.028*waist*ease(-z/.12)
+      const share=ease((1.37-y)/.13)
+      // The down expands between the rows of stitching. A parka instead
+      // gathers at the waist and carries the roll of a hood at the neck.
+      const quilt=.5+.5*Math.cos((y-.91)*69)
+      const parka=look.top==='parka'
+      const padding=share*(padded?.105+.062*quilt:coat?.09:.015)
+        +(parka?.28*ease((y-1.355)/.089)-.052*bump(y,1.08,.053):0)
+      x*=1+padding;z*=1+padding
+      const hem=ease((1.09-y)/.22)
+      if(coat){
+        const extra=look.top==='parka'?.15:.26
+        y-=hem*extra*(seated?.12+.25*ease(-z/.12):1)
+        if(seated){
+          z*=1-.28*hem
+          z-=.025*ease((Math.abs(x)-.02)/.08)*hem
+        }
+      }
+      z=sitBack(y,z,Math.max(0,Math.min(1,(.91-y)/.082)))
+      if(y<.84)bone=[z<0?drape.front:drape.back,limb(side,'thigh'),ease((Math.abs(x)-.042)/.115)]
+      else if(y<.94)bone=joint(.91-y,.082,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
+      else bone=joint(y-.961,.11,bones.pelvis,bones.waist,bones.torso)
+      if(padded)colour=shade(colour,.71+.34*quilt)
+      if(work&&y>.999&&y<1.064)colour=ink(0xc9cfbc)
+      if(look.pattern==='block'&&y>1.24&&y<1.35)colour=knit
+      const angle=Math.atan2(x,-z)
+      crease=.061*trunkFolds(angle,y-.961)
+      hang=ease((.94-y)/.28)*.55
+      colour=shade(colour,1-.28*bump(y,1.25,.094)*Math.sin(angle)**4-.16*bump(y,.892,.023))
+      if(group.startsWith('front')){
+        const k=i%10
+        crease=0
+        if(k<=2)colour=shade(fastened?top:knit,[.86,.75,.49][k])
+        else if(wool){
+          colour=shade(top,k===3?.48:k===6?1.38:.97)
+          if(k===4&&[5,8,11,14].includes(Math.floor(i/10))&&(x>0||look.second%2)){
+            buttons.push({p:[x+side*.022,y,z-.003],bone})
+          }
+        }
+        else if(k===4||k===5)colour=shade(teeth,k===4?.96:.61)
+        else colour=shade(top,k===3||k===6?.44:k===7?1.55:1)
+      }
+      if(group.startsWith('welt'))colour=shade(top,[.55,.79,.16,1.62,.92,.6][i%6])
+      if(group==='slider')colour=ink(i%3===1?0xb7b4af:0x787777)
+      if(group==='collar')colour=shade(top,.72)
+      if(group==='lining')colour=shade(top,.58)
+    }
+    const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
+    clay.vertex([x,y,z],shade(colour,sheen),bone,crease,hang)
+  }
+  if(!lightClothes){
+    part('sweater',wool?'cloth':jacket?'shell':'knit',garment)
+    if(jacket)part('facing','cloth',garment)
+  }
+  if(!lightClothes)part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
+    const side=Math.sign(x),down=.961-y
+    const tuck=ease((.22-y)/.062)
+    x-=tuck*.49*(x-side*.092)
+    z*=1-.48*tuck
+    if(!seated){
+      // A coat hem follows the stride. Taper the covered waist inside it
+      // before the two legs start pulling in opposite directions.
+      const tucked=ease((y-(coat?.729:.83))/(coat?.119:.085))
+      x*=1-(.16+.045*form)*tucked
+      z*=1-(.21+.08*form)*tucked
+    }
+    if(seated&&y>.75){
+      // The seam slackens underneath the pelvis and the seat flattens the back.
+      z=sitBack(y,z,Math.max(0,Math.min(1,(down-.05)/.1)))
+      y+=.028*ease((.04-Math.abs(x))/.04)*bump(y,.81,.051)
+    }
+    const bone:Skin=down>.3?joint(down-.44,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin')):
+      Math.abs(x)<.023&&down<.11?[limb(-1,'hip'),limb(1,'hip'),ease((x+.023)/.046)]:
+      joint(down-.05,.10,bones.pelvis,limb(side,'hip'),limb(side,'thigh'))
+    clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone,.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07))
+  })
+  const gloves=look.gloves!==undefined
+  part('hands',gloves?'knit':'skin',(x,y,z,group)=>{
+    const side=Math.sign(x)
+    x+=side*extension
+    const t=armDistance(x,y)-.577
+    const bone:Skin=group.startsWith('thumb')?[limb(side,'hand'),limb(side,'thumb'),ease((t-.018)/.035)]:
+      group.startsWith('finger')?joint(t-.096,.029,limb(side,'hand'),limb(side,'fingers'),limb(side,'tips')):
+      [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
+    clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
+  })
+  if(!lightClothes&&look.shoes==='boots')part('shoes','hard',(x,y,z,group,i)=>{
+    const leather=ink(look.shoeInk),side=Math.sign(x)
+    const lace=group.startsWith('lace'),row=Math.floor(i/18)
+    const sole=blend(leather,ink(0x161717),.82)
+    const colour=lace?blend(leather,ink(0xc3b499),.54):row<=4?sole:row===5?shade(leather,1.52):
+      row===6||row>=21?shade(leather,.44):row===20?shade(leather,1.27):leather
+    const shaft=ease((y-.096)/.064)
+    clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
+  })
+  if(!lightClothes&&look.scarf!==undefined){
+    const scarf=blend(ink(look.scarf),ink(0x777e89),.055)
+    part('scarf','knit',(x,y,z,group,i)=>{
+      const fringe=group==='fringe',end=group==='end'||fringe,row=Math.floor((i-1)/16)
+      const colour=fringe?shade(scarf,.78+.22*(i%2)):end&&(row===2||row===4)?blend(scarf,knit,.54):scarf
+      const weight=end?.38*ease((y-1.355)/.07):.38
+      if(end){
+        z+=.013*ease((1.39-y)/.12)+.009*ease((1.23-y)/.096)
+        z-=(.02*mass+.025*round+(padded?.025:coat?.014:0))*ease((1.4-y)/.09)
+      }
+      if(!end){
+        const edge=ease((Math.abs(x)-.073)/.043)
+        x*=1-.12*edge
+        y-=edge*.014
+      }
+      const fold=end?.96+.072*Math.sin(y*173):[.7,.77,1.15,.88,.62,.65,1.07,1.14,1,.76,.62][Math.floor(i/32)]
+      const ridge=Math.sin(y*135+x*39+z*13)
+      z+=.0025*ridge
+      clay.vertex([x,y,z],shade(colour,fold*(1+.14*ridge)),[bones.torso,bones.neck,weight],.024,end?.27:0)
+    })
+  }
+  if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes')
+  if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
+    const rows=[[1.418,.077,.074,.62],[1.466,.059,.055,.87],[1.47,.056,.052,1.12],[1.462,.041,.039,.49]].map(([h,w,d,light])=>
+      Array.from({length:18},(_,i)=>{
+        const a=i*Math.PI/9
+        return clay.vertex([w*Math.sin(a),h-.015*Math.cos(a),-.013-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
+      }))
+    clay.sheet(rows.reverse(),true)
+  })
+  // A spherical iris and one small reflection follow the gaze bone.
+  for(const [x,y,z] of eyes)clay.of('wet',()=>{
+    const side=Math.sign(x),bone:Skin=[gazing.eyes,bones.head,0]
+    const disc=(cx:number,cy:number,r:number,d:number,ink0:Ink,n:number)=>{
+      const put=(u:number,v:number)=>{
+        const dx=(cx+u-side*.00035)*head*eyeSize,dy=(cy+v+.00022)*head*eyeSize
+        const height=z+.31*side*dx/eyeSize+(19*dx*dx+28*dy*dy)/(head*eyeSize*eyeSize)-d*head
+        return clay.vertex([x+dx,y+dy,height],shade(ink0,1-.42*ease(dy/.005)),bone)
+      }
+      const c=put(0,0),ring=Array.from({length:n},(_,i)=>put(r*Math.sin(2*Math.PI*i/n),r*Math.cos(2*Math.PI*i/n)))
+      for(let i=0;i<n;i++)clay.face(c,ring[i],ring[(i+1)%n])
+    }
+    disc(0,0,.00595,.00088,shade(ink(look.iris),.74),16)
+    disc(0,0,.00275,.00116,ink(0x100d0b),10)
+    disc(.0015,.0012,.00103,.00149,ink(0xe5eff8),6)
+  })
+  clay.of('hard',()=>{
+    for(const {p:[x,y,z],bone} of buttons){
+      // Sew the shank into the coat so that, from the side, a button
+      // does not float a few millimetres in front of the placket.
+      const ring=(r:number,back:number,c:Ink)=>Array.from({length:8},(_,i)=>
+        clay.vertex([x+r*Math.sin(i*Math.PI/4),y+r*Math.cos(i*Math.PI/4),z+back],c,bone))
+      const face=ring(.010,0,ink(0x53463c)),shank=ring(.005,.021,ink(0x211d1a))
+      clay.sheet([shank,face],true)
+      clay.lid(face,[x,y,z-.003],ink(0x27212a),bone)
+      clay.lid(shank,[x,y,z+.022],ink(0x211d1a),bone,true)
+    }
+    buildGlasses(clay,look,2,([x,y,z])=>up(x,y-eyeDrop,z-.005))
+  })
+  if(brim)clay.of('cloth',()=>{
+    const cap=look.hat==='cap',cloth=ink(look.hatInk),n=cap?16:28
+    const rows=[0,.92,1,.98,0].map((t,j)=>Array.from({length:cap?n+1:n},(_,i)=>{
+      const a=(2*i/n-1)*(cap?.99:Math.PI),c=Math.cos(a)
+      const reach=t*(cap?.069*(1-.88*Math.sin(a)**2):.056)
+      const x=(.085+reach)*Math.sin(a),z=.006-(.095+reach)*c
+      const y=.161+.015*c-.32*reach-(j>=3?.004:0)+(cap?-.016*Math.sin(a)**2:.007*Math.sin(3*a)*t)
+      return clay.vertex(up(x,y,z),shade(cloth,[.62,1,1.3,.52,.33][j]),onHead)
+    }))
+    clay.sheet(rows,!cap)
+  })
+  if(helmet)clay.of('hard',()=>{
+    // Lower the rim by 12 mm at the temples and brow, keeping the
+    // crown clear of the hair and the vents recessed into the shell.
+    const shell=ink(look.hatInk),foam=ink(0x282b30)
+    const rows=[[.14,.25],[.34,.248],[.56,.239],[.78,.218],[.93,.19],[.99,.164],[1,.139],[1,.135],[.72,.135]]
+    const cap=rows.map(([radius,h],row)=>Array.from({length:32},(_,i)=>{
+      const a=i*Math.PI/16,front=Math.cos(a),s=Math.sin(a)
+      const vent=i%4===2&&row>=1&&row<=4
+      const r=radius-(vent?.066:0),rise=radius*radius*(.029*front-.011)
+      const p=up(.097*r*s,h+rise-(vent?.01:0),.015-.118*r*front)
+      return clay.vertex(p,vent||row>=7?foam:shade(shell,row===6?.66:1),onHead)
+    }))
+    clay.sheet(cap,true)
+    clay.lid(cap[0],up(0,.251,.015),shell,onHead,true)
+  })
+  if(helmet||look.hat==='earflaps')clay.of(helmet?'shell':'knit',()=>{
+    for(const side of [-1,1]){
+      const strap=helmet?ink(0x313135):ink(look.hatInk)
+      const path=helmet?[[.09,.159,-.035,.007],[.09,.092,-.041,.006],[.075,.045,-.048,.006],[.051,.012,-.051,.006],[.026,-.003,-.05,.006],[0,-.006,-.05,.006]]:
+        [[.094,.162,0,.052],[.098,.114,-.002,.048],[.096,.074,-.005,.038],[.088,.055,-.008,.021]]
+      clay.sheet(path.map(([x,y,z,w])=>[-1,0,1].map(u=>
+        clay.vertex(up(side*(x+(u?0:.003)),y,z+w*u*side),shade(strap,u?.68:1),onHead)
+      )),false)
+    }
+  })
+  if(look.hat==='pompom')clay.of('knit',()=>{
+    const cap=ink(look.hatInk)
+    const rows=Array.from({length:6},(_,j)=>{
+      const h=Math.PI*(j+.16)/5.32
+      return Array.from({length:10},(_,i)=>{
+        const a=i*Math.PI/5,r=.036*Math.sin(h)*(.97+.08*Math.sin(13*i+7*j))
+        return clay.vertex(up(.018+r*Math.sin(a),.28-.031*Math.cos(h),.041-r*Math.cos(a)),shade(cap,1.3),onHead)
+      })
+    })
+    clay.sheet(rows.reverse(),true)
+  })
+  if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
+    // The rolled shoulder of the coat is higher than the plain trunk.
+    // Keep the strap clear of the hip until it reaches its fastening.
+    const extra=look.bag==='crossbody'?.016*ease((.15-y)/.08):0
+    const point=trunk(look,a,y,lift+extra+(lightClothes?.015:padded?.042:.032))
+    point[1]-=(lightClothes?.022:.006)*ease((y-.403)/.069)
+    return point
+  },true))
+
+  const result=clay.form()
+  result.fit={eyePivot:.022*head,blink:.0123*head*eyeSize,lap:.086*(1+.11*mass-.06*form)+(coat?.022:0)}
+  return result
+}
+
+export const loadSculptor=async()=>{
+  const response=await fetch(new URL('../../../people.mesh',import.meta.url))
+  if(!response.ok)throw Error('Missing close passenger model')
+  const model=unpack(await response.arrayBuffer())
+  return (look:Look,seated:boolean)=>sculpt(model,look,seated)
+}

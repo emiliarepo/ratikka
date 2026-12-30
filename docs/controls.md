@@ -102,11 +102,11 @@ Press **Space**, **A** on a gamepad or the camera button to save a PNG without t
 
 Photo mode is not available inside the Metro.
 
-## A day in a minute
+## A night in 15 seconds
 
-Choose **A day in a minute** in Pause or in Photo mode. The camera leaves through the window, rises over the roofs and shows the next 24 hours in 68 seconds. From Photo mode it starts and ends with your picture, in its season and weather. The journey stands still, and you are back in the same seat at the same second.
+Choose **A night in 15 seconds** in Pause or in Photo mode. Dusk falls, the camera leaves through the window and rises over the roofs, and the city passes from dusk to dawn below you. The clock counts the trams and trains on the move, and the blue line is the tram you sit in. The hours of darkness are those of your journey's season, or of today if the game follows the real one. The journey stands still, and you are back in the same seat at the same second. From Photo mode it starts and ends with your picture.
 
-**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the day as a video with the line, the stop and the date. It appears on computers whose browser can write films.
+**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the night as a video, upright on a phone and wide on a computer, small enough to send. It appears if your browser can write films.
 
 It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
 
@@ -115,6 +115,8 @@ It needs open sky, so Pause does not offer it in a tunnel, in a station below th
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 
 The chase view rides below the contact wire and up to 3.1 m to the right of the track, so that neither wires nor masts cross the tram. All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
+
+In an upright picture the outside eye stands 9.5 m from the nearer end of a vehicle, whatever its length, and the horizon lies 9% lower than the middle. The front then fills more than a third of the width and stands above the controls, with houses instead of paving in the rest of the picture. `orbit` and `sink` in `scene/lens.ts` hold these numbers for every tram and train, on foot and at a Metro platform. `tests/lens.test.mts` measures the picture for each vehicle.
 
 ## How input works
 
@@ -134,7 +136,7 @@ A turn uses the midpoint heading for travel. Forward and sideways input share on
 
 **On the track.** [`StepAside`](../src/travel/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
 
-**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. Steps are 0.8 m in a walk and 1.75 m in a run, or about three a second. The body has weight: the knees give at every step, the upper body stays back at a start and goes on at a stop, the eyes drop to a kerb or stair ahead, and after a long run the breath shows for about ten seconds. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
+**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. A walk goes at 1.8 m/s with steps of 0.84 m, about 129 a minute: the brisk walk of somebody with a train to catch. A run goes at 5.6 m/s with steps of 1.75 m. Between them, on a stick, a brisk walk ends at 2.2 m/s and the run begins. The body has weight: the knees give at every step, the upper body stays back at a start and goes on at a stop, the eyes drop to a kerb or stair ahead, and after a long run the breath shows for about ten seconds. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
 
 **Follow camera.** It stays back a little while the player sets off, turns or stops, and looks ahead along the walk for corners. Changing between the eyes and the camera behind takes 0.4 seconds, and the walk goes on.
 

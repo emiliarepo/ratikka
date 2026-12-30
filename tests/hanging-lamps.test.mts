@@ -13,7 +13,10 @@ function tile(extra:object={}){
 const span=['ylre:1','span',50,8.5,60,[50,9,50],[50,9,70]]
 const wall=['ylre:2','wall',80,5.5,51,[80,5.65,50]]
 
-test('a lamp hangs from both walls and lights the street below it',()=>{
+test('a lamp hangs from both walls and lights the street below it',t=>{
+  const before=levels.indexOf(initialLevel)
+  t.after(()=>startGraphics(before))
+  startGraphics(1)
   const near=streetScene(tile({lamps:[span,wall]}),0)
   assert.ok(near)
   const lamps:number[][]=near.userData.lamps
@@ -24,7 +27,7 @@ test('a lamp hangs from both walls and lights the street below it',()=>{
   furniture.geometry.computeBoundingBox()
   const box=furniture.geometry.boundingBox
   assert.ok(box.min.z<=50&&box.max.z>=70&&box.min.y>5,'wires reach the walls and nothing stands on the street')
-  // Both share the existing street furniture and lamp head batches.
+  // On a phone both share the existing street furniture and lamp head batches.
   assert.equal(near.children.length,2)
   assert.equal(streetScene(tile({lamps:[span]}),2),null)
 })
@@ -49,10 +52,10 @@ test('older city bundles have no lamp rows and malformed rows are rejected',()=>
     assert.throws(()=>streetScene(tile({lamps:bad}),0),/Bad RC hanging lamps/)
 })
 
-test('on High a continuous ribbon joins the lamp to both anchors',()=>{
+for(const step of [3,4])test(`on step ${step} a continuous ribbon joins the lamp to both anchors`,()=>{
   const before=levels.indexOf(initialLevel)
   try{
-    startGraphics(4)
+    startGraphics(step)
     const scene=streetScene(tile({lamps:[span,wall]}),0)
     const wires=scene?.getObjectByName('lamp wires')
     assert.ok(wires instanceof Mesh)

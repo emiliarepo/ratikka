@@ -4,10 +4,12 @@ import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
-import { tramMaterials } from './shader.js';
+import { aglow, glowing, tramMaterials } from './shader.js';
+import { modelled } from '../../render/models.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
 import { places } from './seat.js';
+import { LAMPS_SHINE, lampSign } from './matrix.js';
 import { dress, painted } from '../../render/dress.js';
 import { positionGeometry, select } from 'three/tsl';
 
@@ -17,8 +19,11 @@ const saloonBehind: Behind = {
   row: [places[0][0], places[1][0], HIDE],
 };
 
-// Shared by all trams, like every shader of theirs.
-const lampColour = painted.mul(select(positionGeometry.y.greaterThan(2.5), lampCover(mirror.strip), 1));
+// Shared by all trams, like every shader of theirs. The step of the graphics is not known yet when this file loads.
+const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = lampCover(mirror.strip);
+const lampColour = painted.mul(select(ceilingLamp, cover, 1));
+/** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
+const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -43,10 +48,13 @@ export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
 
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
 export function finishes(
-  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
+  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'> & { lamps?: boolean },
   stableGlazing = false, behind = saloonBehind,
 ) {
   const canvas = document.createElement('canvas');
+  // A sign of lamps is dark between them, so its material shines more, and other prints are darker by as much.
+  const lamplit = !!palette.lamps && !low;
+  const tone = (colour: string) => lamplit ? new THREE.Color(colour).multiplyScalar(1 / LAMPS_SHINE).getStyle() : colour;
   // A phone shows a metre of a sign on 550 pixels only when it is less than two metres away.
   const half = low || initialLevel.compact;
   canvas.width = half ? 512 : 1024;
@@ -62,7 +70,7 @@ export function finishes(
     c.font = 'bold ' + px + 'px Arial, sans-serif';
     c.fillText(String(s), x, y, w);
   };
-  const ink = '#133048';
+  const ink = tone('#133048');
   text(fleetNumber, 172, 270, 142, 320, ink);
   // The ink is a true area mask. Minified mips preserve fractional coverage,
   // even where a loop or the thin HRT strokes occupy less than one pixel.
@@ -81,25 +89,28 @@ export function finishes(
   function setService(line: string, destination: string) {
     c.fillStyle = '#080e14';
     c.fillRect(0, 0, 1024, 176);
-    text(line, 133, 91, 157, 225, '#fff5d9');
-    text(destination, 633, 92, 124, 740, '#fff8e6');
-    c.fillStyle = '#070c12';
-    for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
-    for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
-    c.fillStyle = '#0c2437';
+    if (!lamplit) {
+      text(line, 133, 91, 157, 225, '#fff5d9');
+      text(destination, 633, 92, 124, 740, '#fff8e6');
+      c.fillStyle = '#070c12';
+      for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
+      for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
+    } else lampSign(c, line, destination);
+    c.fillStyle = tone('#0c2437');
     c.fillRect(0, 384, 1024, 128);
-    text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
+    text(line + '   ' + destination, 512, 447, 94, 966, tone('#e1fbff'));
     map.needsUpdate = true;
   }
   setService(line, destination);
   const opts = { side: THREE.DoubleSide, vertexColors: true } satisfies THREE.MaterialParameters;
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
-  const daylight = { value: 1 };
+  const daylight = { value: 1 },
+    outdoors = { value: 1 };
   const room = roomOf(behind, fleetNumber);
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room);
-  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room });
-  dress(lamps, { colorNode: lampColour });
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors);
+  const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room, coat: { daylight, outdoors } });
+  dress(lamps, { colorNode: modelled() ? dazzling : lampColour });
   const materials = {
     paint,
     glass,
@@ -108,14 +119,22 @@ export function finishes(
     head: basic(),
     tail: basic(),
   };
+  if (lamplit) materials.print.color.setScalar(LAMPS_SHINE);
   if (low) materials.glass = paint;
   function setLamps(reverse: boolean, night: number) {
     const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
     const { head, tail } = materials;
-    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + 15 * lit);
+    // A model has a small light in a bowl, and dazzles as much as the large disc.
+    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (lamplit ? 30 : 15) * lit);
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
-  return { materials, daylight, map, setService, setLamps };
+  /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light.
+   * `outside` is 1 for the street and 0 in the saloon. Returns how much brighter it is, for the people who sit in it. */
+  const look = (eye?: unknown, outside = 1) => {
+    outdoors.value = eye ? outside : 0;
+    return modelled() ? glowing({ daylight, outdoors }) : 1;
+  };
+  return { materials, daylight, map, setService, setLamps, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

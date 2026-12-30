@@ -5,6 +5,8 @@ import {renderGroup,texture,uniform} from 'three/tsl'
 // A uniform of the whole picture. It is an ordinary `{value}` for the code that
 // sets it, and a node for the shaders that read it. Three uploads the group once
 // per pass and not once per object, so use it for all that is not of one object.
+// A list from `uniformArray` or `buffer` needs the group too. Without it Three sends the
+// whole list with every draw, and `drawMoved` cannot shorten the draw.
 export const number=(value=0)=>uniform(value,'float').setGroup(renderGroup)
 /** Typed as the plain vector it is in a shader, where Three's types part the two. */
 export const colour=(value=new Color())=>uniform(value,'color').setGroup(renderGroup) as unknown as UniformNode<'vec3',Color>

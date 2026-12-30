@@ -6,12 +6,15 @@ import type {Horizontal} from '../../core/stride.js'
 interface Place extends Horizontal {y:number}
 export interface VehicleBox extends Place {tx:number;tz:number;h:number;w:number}
 /** Something upright that a walker goes round: a point, or a line for a bench, with a radius. */
-export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox}
+export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox;
+  /** How high it is, unless it is higher than a person. */
+  high?:number}
 /** A solid as somebody on the way sees it: metres ahead and to the right, and half its size both ways. */
 export interface Upright {ahead:number;across:number;along:number;wide:number}
 /** Anybody else on foot or on a bicycle. */
 export interface Bystander extends Place {id:string|number;aboard?:boolean}
 export interface SolidTile {
+  emptyBays?:ReadonlySet<string>
   props?:readonly (readonly [kind:string,x:number,y:number,z:number,yaw:number,size:number,...rest:unknown[]])[]
   plants?:readonly (readonly [x:number,y:number,z:number,height:number,kind:string,...rest:unknown[]])[]
 }
@@ -46,19 +49,25 @@ const line=(x:number,y:number,z:number,yaw:number,half:number,r:number):Solid=>{
   return {x,y,z,r,dx:c,dz:s}
 }
 const indexed=new WeakMap<SolidTile,Cells>()
+export function updateParking(tile:SolidTile,empty:ReadonlySet<string>|undefined){
+  if(tile.emptyBays===empty)return
+  if(empty)tile.emptyBays=empty
+  else delete tile.emptyBays
+  indexed.delete(tile)
+}
 function solids(tile:SolidTile){
   let cells=indexed.get(tile)
   if(cells)return cells
   indexed.set(tile,cells=new Map())
-  for(const [kind,x,y,z,yaw] of tile.props??[]){
+  for(const [kind,x,y,z,yaw,,id] of tile.props??[]){
     if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
     else if(kind==='sign')file(cells,{x,y,z,r:.05})
     else if(kind==='cabinet')file(cells,line(x,y,z,yaw,.24,.2))
-    else if(kind==='bin')file(cells,{x,y,z,r:.2})
+    else if(kind==='bin')file(cells,{x,y,z,r:.2,high:.95})
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
-    else if(kind==='parked_car'){
+    else if(kind==='parked_car'&&!(typeof id==='string'&&tile.emptyBays?.has(id))){
       // Parked cars can turn and shift inside their surveyed bay.
       const car={x,y,z,tx:Math.cos(yaw),tz:Math.sin(yaw),h:2.43,w:.95}
       file(cells,{...line(x,y,z,yaw,1.35,.78),car})
@@ -106,6 +115,20 @@ export class Solids{
     const fixed=list.length
     if(this.pass<=0)for(const s of people)if(!s.aboard&&s.id!==playerId&&Math.abs(s.x-p.x)<1&&Math.abs(s.z-p.z)<1)take({x:s.x,y:s.y,z:s.z,r:person})
     return {list,fixed}
+  }
+  /** What stands within `reach` metres and is thick enough for a shadow in the light of a window. */
+  within({x,z}:Horizontal,reach:number){
+    const found=new Set<Solid>(),take=(s:Solid)=>{if(s.r>=.09&&s.dx===undefined&&Math.hypot(s.x-x,s.z-z)<reach)found.add(s)}
+    const tiles:SolidTile[]=[]
+    for(let i=Math.floor((x-reach)/SIZE);i<=(x+reach)/SIZE;i++)for(let k=Math.floor((z-reach)/SIZE);k<=(z+reach)/SIZE;k++){
+      const tile=this.ground.tiles?.get(i+'_'+k)
+      if(tile)tiles.push(tile)
+    }
+    for(let i=x-reach;i<=x+reach+CELL;i+=CELL)for(let k=z-reach;k<=z+reach+CELL;k+=CELL){
+      const key=cell(i,k)
+      for(const cells of [this.fixed,this.displays,...tiles.map(solids)])cells.get(key)?.forEach(take)
+    }
+    return found
   }
   /** Whether nothing stands here. */
   free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}

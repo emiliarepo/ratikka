@@ -1,6 +1,7 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector2,Vector3,Vector4,type Object3D} from 'three'
 import {Fn,If,Loop,abs,diffuseColor,dot,exp,faceDirection,float,floor,int,ivec2,length,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,select,sign,smoothstep,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {cabinSun} from '../../render/cabin-sun.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
@@ -63,6 +64,8 @@ export interface Place {x:number;localZ:number;facing:number;floor:number}
  * from `base` to `pan` that is `deep` to each side, and a back up to `top`. Some stand on a box, `foot` to each side of their middle. */
 export interface Bench {half:number;base:number;pan:number;deep:number;top:number;back:readonly [front:number,rear:number];foot?:readonly [across:number,along:number]}
 const SITS=1,STANDS=2
+/** Whether seats and riders keep the sun out by this table. On Ultra the player's car has a map of the sun for that, see render/cabin-sun.ts. */
+export const tabled=()=>initialLevel.detail===2&&initialLevel.passes!==3
 /** Two on each side of the aisle. No car has seats this far from its middle. */
 const between=.57
 export const laneOf=(x:number)=>x<-between?0:x<0?1:x<between?2:3
@@ -79,7 +82,7 @@ function places(line:number,all:readonly (Place & {kind:number})[]){
 }
 /** X of `lines` is where the seats of a body are, and Y where its people are, or -1. */
 interface Furniture {lines:Vector2;pan:Vector4;back:Vector4;foot:Vector2}
-/** These seats keep the sun and the light of the lamps from what is behind them. */
+/** These seats keep the light of the lamps from the floor below them, and on High the sun from what is behind them. */
 export function furnish(body:Object3D,seats:readonly Place[],{half,base,pan,deep,top,back:[front,rear],foot=[0,0]}:Bench){
   if(initialLevel.compact||!seats.length)return
   const line=claim(seats.map(({x,localZ,facing,floor})=>[x,localZ,facing,floor]),LANES,line=>{places(line,seats.map(seat=>({...seat,kind:SITS})))})
@@ -95,7 +98,7 @@ export interface Aboard {section:number;x:number;y:number;z:number;facing:number
 const manned=new Set<Furniture>(),seat=new Vector3()
 /** Whoever is aboard this car shades the sun too. Call it when somebody gets on, off or up. */
 export function crewIn(sections:readonly {group:Object3D}[],people:readonly Aboard[]){
-  if(initialLevel.detail<2)return
+  if(!tabled())return
   for(const other of manned)other.lines.y=-1
   manned.clear()
   for(const [i,{group}] of sections.slice(0,MOST).entries()){
@@ -218,16 +221,18 @@ const patchOf=(furnished:boolean)=>Fn(()=>{
     If(share.greaterThan(0),()=>{
       const out=at.z.add(float(.3).div(max(abs(way.x),.1)))
       share.mulAssign(sunReaches(positionWorld.add(vec3(tones.sunDir).mul(out))))
+      if(initialLevel.passes===3)share.mulAssign(cabinSun(positionWorld,normalWorldGeometry.mul(faceDirection)))
     })
   })
   return share
 })()
-const beamOf=(share:F)=>vec3(2.9,2.38,1.64).mul(share).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
+/** On Ultra a seat in the sun is several times as bright as one in the shade, as it is to a camera. */
+const beamOf=(share:F)=>vec3(2.9,2.38,1.64).mul(initialLevel.passes===3?2.1:1).mul(share).mul(facing.clamp(0,1)).mul(windowSun).mul(openSky)
 export const sunPatch=patchOf(false)
 /** What that gives a face which has the shadows of the street already and would lose the sun at every edge of its coarse map. */
 export const sunBeam=beamOf(sunPatch)
 /** The same in a car that knows its seats. */
-export const sunPastSeats=initialLevel.detail===2?beamOf(patchOf(true)):sunBeam
+export const sunPastSeats=tabled()?beamOf(patchOf(true)):sunBeam
 
 /** Whether the seats of this car stand on boxes. */
 export const footed=foot.x.greaterThan(0)
@@ -250,12 +255,21 @@ export const doorway=(low:F)=>{
 // The patches of the sun light up the room around them. Whatever lies beside a pane sees the most of the sky, above all from below.
 const upward=normalWorldGeometry.y.mul(faceDirection).clamp(0,1)
 const beside=smoothstep(plan.y.sub(.5),plan.y.sub(.06),abs(place.x)).mul(smoothstep(.95,1.35,place.y)).mul(upward.mul(.85).add(.22))
-const bounce=windowSun.mul(openSky).mul(.35).add(1).mul(beside.add(1))
+const bounce=windowSun.mul(openSky).mul(initialLevel.passes===3?.1:.35).add(1).mul(beside.add(1))
 /** A room sees the sky only through its windows, and past streets, walls and seats that take the blue out of it. */
 export const indoors=(indirect:V3)=>{
   const ink=max(diffuseColor.rgb,vec3(.001)),reach=indirect.div(ink).toVar()
   return mix(vec3(dot(reach,vec3(.2126,.7152,.0722))),reach,.3).mul(vec3(1.03,1,.93)).mul(ink).mul(bounce)
 }
+
+/** On a sunny day an eye that sees the street sees the saloon dark, but for what the sun reaches. On Ultra this is the share that is
+ * left of the light from around: most for what faces a pane or lies beside one, and least for the back of a seat. Floor and ceiling
+ * get some of what the other throws back. */
+export const dim=Fn(()=>{
+  const n=vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz.toVar(),aside=smoothstep(.15,1.1,abs(place.x))
+  const share=abs(n.x).mul(.12).add(abs(n.y).mul(.2)).add(aside.mul(aside).mul(.3)).add(.3)
+  return mix(1,share,windowSun.mul(openSky).mul(roofed))
+})()
 
 const bodies=Array.from({length:5},()=>({back:matrix(),room:four(-1,1,0,0)}))
 /** Everybody in this car sits behind its windows too. */

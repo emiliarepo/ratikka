@@ -49,12 +49,13 @@ test('a look over the city shows a dot for every lamp, also for those that stand
   const dots=()=>(distant.dots.geometry as InstancedBufferGeometry).instanceCount
   distant.update({x:0,z:0},1)
   assert.equal(dots(),0)
-  distant.update({x:0,z:-1200},1,{x:0,z:0,sight:2,shutter:3,iris:.7})
+  distant.update({x:0,z:-1200},1,{x:0,z:0,sight:2,shutter:3,iris:.7,above:1,pools:1.5,dim:1,arcs:0})
   assert.equal(dots(),2)
-  assert.equal(far.level.value,3)
+  assert.equal(far.level.value,1.5)
+  assert.equal(far.above.value,1,'pools stay apart')
   distant.update({x:0,z:0},1)
   assert.equal(dots(),0,'and none in the street again')
-  assert.equal(far.level.value,1)
+  assert.deepEqual([far.level.value,far.above.value],[1,0])
   distant.dispose()
 })
 
@@ -93,10 +94,10 @@ test('the list of all lamps gives the same light as the tile it was made from',(
   const kinds=[['post',1.15],['post',1],['span',1]]
   // In steps of 20 cm from the corner of the tile, west to east, with x and y as steps from the lamp before.
   const places=lampPlaces({version:1,tile:192,step:.2,turns:32,kinds,tiles:{'-1_1':[0,9,38,41,8, 2,451,7,290,0, 1,398,-51,959,0]}},shine)
-  const sorted=(lamps:readonly (readonly (number|undefined)[])[])=>[...lamps].sort((a,b)=>a[0]!-b[0]!)
+  const sorted=(lamps:readonly Lamp[])=>lamps.map(([x,y,z,reach,power,r,g,b])=>[x,y,z,reach,power,r,g,b]).sort((a,b)=>a[0]-b[0])
   const listed=sorted(places('-1_1')!),own=sorted(streetLights(tile))
   assert.equal(listed.length,3)
-  listed.forEach((lamp,i)=>lamp.forEach((n,k)=>assert.ok(Math.abs(n!-own[i][k]!)<1e-6,i+' '+k)))
+  listed.forEach((lamp,i)=>lamp.forEach((n,k)=>assert.ok(Math.abs(n-own[i][k])<1e-6,i+' '+k)))
   assert.deepEqual(places('5_5'),[])
   assert.throws(()=>lampPlaces({version:2},shine),/Bad RC lamp places/)
 })

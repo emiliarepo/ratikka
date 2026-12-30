@@ -21,9 +21,12 @@ const hash=(id:string|number)=>{
 
 /** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
  * On a phone it is as near as for those that drive. */
-const closeTo=()=>initialLevel.compact?35:60,KEEP=1.1
+const closeTo=()=>initialLevel.compact?35:initialLevel.deep?110:60,KEEP=1.1
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
+
+/** Cars that a mesh has room for. Three writes this number into the shader, so all have the same. */
+const PLACES=16
 
 interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 
@@ -31,7 +34,7 @@ interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
-    if(type!=='parked_car')continue
+    if(type!=='parked_car'||tile.emptyBays?.has(id))continue
     const h=hash(id),shape=bodyOf(h),{w,l,axles}=coachworks[shape]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.
@@ -51,7 +54,8 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const roll=(level?0:Math.atan2(b+d-a-c,4*half))+(((h>>>11)&31)/31-.5)*.009
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.atan(grade),Math.atan2(-tx,-tz),roll,'YXZ'))
       .setPosition(x,level?y:(a+b)/2+grade*front,z)
-    if(shade){
+    // On Ultra optics/bodies.ts knows what a car hides from the road.
+    if(shade&&initialLevel.passes!==3){
       footprint(shade,at,w+.59,l+.66,.74)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
@@ -66,10 +70,12 @@ export function parkedCars(tile:Tile,shade?:Batch){
   if(!rows.size)return null
   const group=new T.Group(),paint=paintwork(true),ink=new T.Color()
   group.name='parked cars'
-  const kinds=[...rows].map(([shape,cars])=>{
+  const kinds=[...rows].flatMap(([shape,all])=>Array.from({length:Math.ceil(all.length/PLACES)},(_,i)=>{
+    const cars=all.slice(i*PLACES,(i+1)*PLACES)
     const crowd=(geometry:T.BufferGeometry,name:string)=>{
-      const mesh=new T.InstancedMesh(geometry,paint,cars.length)
+      const mesh=new T.InstancedMesh(geometry,paint,PLACES)
       mesh.name=name
+      mesh.count=cars.length
       cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
       // It holds every car, whichever of them the mesh draws.
       mesh.computeBoundingSphere()
@@ -79,7 +85,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     }
     const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
     // The glass follows the same instances and the same distance cut as its body.
-    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),cars.length)
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),PLACES)
     panes.name='parked windows'
     panes.instanceMatrix=round.instanceMatrix
     panes.boundingSphere=round.boundingSphere
@@ -87,7 +93,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     round.add(panes)
     return {cars,round,panes,
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
-  })
+  }))
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
     cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
     mesh.count=cars.length
@@ -95,20 +101,19 @@ export function parkedCars(tile:Tile,shade?:Batch){
     mesh.instanceMatrix.needsUpdate=true
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  let from:{x:number;z:number}|undefined
-  /** Give the cars near a viewer their round bodies. */
-  function approach(x:number,z:number){
+  let from:{x:number;z:number}|undefined,waiting=false
+  /** Give the cars near a viewer their round bodies. They stay as they are until `able` says that the others can be drawn. */
+  function approach(x:number,z:number,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
     const close=closeTo()
-    if(from&&Math.hypot(x-from.x,z-from.z)<STEP)return
+    if(from&&!waiting&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
+    waiting=false
     for(const {cars,round,panes,light} of kinds){
-      let changed=first
-      for(const car of cars){
-        const near=Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)
-        if(near!==car.near){car.near=near;changed=true}
-      }
-      if(!changed)continue
+      const now=cars.map(car=>Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)),turned=cars.filter((car,i)=>car.near!==now[i])
+      if(!turned.length&&!first)continue
+      if(turned.some(car=>car.near)&&!able([light])||turned.some(car=>!car.near)&&!able([round,panes])){waiting=true;continue}
+      cars.forEach((car,i)=>{car.near=now[i]})
       fill(round,cars.filter(c=>c.near))
       panes.count=round.count
       fill(light,cars.filter(c=>!c.near))
@@ -116,5 +121,5 @@ export function parkedCars(tile:Tile,shade?:Batch){
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
+  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
 }

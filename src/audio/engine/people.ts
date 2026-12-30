@@ -5,15 +5,15 @@ export const floors=['stone','asphalt','grit','snow','grass','hall','wood'] as c
 export type Floor=typeof floors[number]
 interface Contact {heel:number;knock:number;ring:number;sole:number;rub:number;grains:number;grain:readonly [number,number];spread:number}
 const contacts:Record<Floor,Contact>={
-  stone:{heel:.8,knock:1,ring:1750,sole:.5,rub:3100,grains:3,grain:[2600,6200],spread:.05},
-  asphalt:{heel:1,knock:.5,ring:980,sole:.55,rub:1900,grains:4,grain:[2200,5200],spread:.06},
-  grit:{heel:.8,knock:.45,ring:1050,sole:.5,rub:2600,grains:20,grain:[2400,7800],spread:.13},
+  stone:{heel:.8,knock:1.1,ring:1750,sole:1.25,rub:3100,grains:10,grain:[2300,5600],spread:.06},
+  asphalt:{heel:1,knock:.6,ring:1150,sole:1.35,rub:2300,grains:13,grain:[2000,4800],spread:.07},
+  grit:{heel:.8,knock:.45,ring:1050,sole:1,rub:2600,grains:26,grain:[2400,7800],spread:.13},
   snow:{heel:.6,knock:0,ring:500,sole:.8,rub:900,grains:70,grain:[480,2600],spread:.2},
-  grass:{heel:.55,knock:.05,ring:420,sole:.8,rub:2100,grains:6,grain:[1200,3600],spread:.12},
-  hall:{heel:.7,knock:1.25,ring:2050,sole:.4,rub:2700,grains:1,grain:[3000,5000],spread:.04},
-  wood:{heel:1.3,knock:.7,ring:620,sole:.4,rub:1500,grains:2,grain:[1800,4000],spread:.05},
+  grass:{heel:.55,knock:.05,ring:420,sole:1.2,rub:2100,grains:6,grain:[1200,3600],spread:.12},
+  hall:{heel:.7,knock:1.35,ring:2050,sole:.8,rub:2700,grains:3,grain:[3000,5000],spread:.04},
+  wood:{heel:1.3,knock:.7,ring:620,sole:.8,rub:1700,grains:5,grain:[1800,4000],spread:.05},
 }
-const GRAIN=6
+const GRAIN=6,SLAP=12
 /** One pair of shoes. */
 export class Steps{
   readonly out=new Float32Array(BLOCK)
@@ -22,6 +22,8 @@ export class Steps{
   private readonly beat=new Float32Array(BLOCK)
   private readonly thuds:Knocks
   private readonly knocks:Knocks
+  private readonly slaps:Knocks
+  private readonly palm:Band
   private readonly rub:Band
   private readonly cloth:Band
   private readonly grains:Float64Array
@@ -33,6 +35,8 @@ export class Steps{
     this.shoe=new Modes(rate,3)
     this.thuds=new Knocks(rate,8)
     this.knocks=new Knocks(rate,8)
+    this.slaps=new Knocks(rate,4)
+    this.palm=new Band(rate,510,1.5)
     this.rub=new Band(rate,2000,.7)
     this.cloth=new Band(rate,2800,.6)
     this.grains=new Float64Array(most*GRAIN)
@@ -44,20 +48,26 @@ export class Steps{
     this.heel.set([[88+noise.next()*9,3,1],[166+noise.next()*18,3.4,.6]])
     // One shoe is more worn than the other, and nobody walks like a clock.
     const ring=c.ring*noise.between(.9,1.12)*(1+.07*(this.side=-this.side)),late=noise.share()*.022
-    this.shoe.set([[ring,5,1],[ring*2.37,7,.45],[ring*.46,4,.5]])
+    this.shoe.set([[ring,5,1],[ring*2.37,6,.8],[ring*.46,4,.5]])
     this.thuds.add(late,c.heel*f,.011)
     this.thuds.add(late+roll,.5*c.heel*f,.013)
     this.knocks.add(late+.001,c.knock*f*noise.between(.6,1.1),.0011)
     this.knocks.add(late+roll,.42*c.knock*f*noise.between(.4,1.3),.0014)
-    this.scuff(late+roll,.075,c.sole*f*(1+.5*wet))
-    this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f)
+    // On a wet floor the sole slaps the water and pulls some of it up again.
+    this.scuff(late+roll,.075,c.sole*f*(1+.8*wet))
+    // The slap is as low as a cupped hand. There the hiss of heavy rain leaves room, and a small speaker still plays it.
+    if(wet&&c.knock>.1){
+      this.palm.to(noise.between(430,600),1.5)
+      this.slaps.add(late+roll+.004,wet*f*noise.between(.9,1.3),.0014)
+    }
+    this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f*(1+wet))
     const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet))
     for(let i=0;i<count&&this.n<this.most;i++){
       const o=this.n++*GRAIN,u=noise.share(),early=c.grains>30?u:u*u
       const at=(i%3===0?roll:0)+early*c.spread
       this.grains[o]=-at*this.rate
       this.grains[o+1]=noise.between(...c.grain)/this.rate
-      this.grains[o+2]=(c.grains>30?2.6*(.25+.75*noise.share()):.75*noise.share()**2)*f*(1-u*.6)
+      this.grains[o+2]=(c.grains>30?2.6*(.25+.75*noise.share()):1.5*(.3+.7*noise.share()))*f*(1-u*.6)
       this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,c.grains>30?.006:.0024)))
       this.grains[o+4]=0
       this.grains[o+5]=noise.share()
@@ -79,6 +89,9 @@ export class Steps{
     beat.fill(0)
     this.knocks.run(beat)
     this.shoe.run(beat,out,loud*8)
+    beat.fill(0)
+    this.slaps.run(beat)
+    for(let i=0;i<BLOCK;i++)out[i]+=loud*SLAP*this.palm.run(beat[i])
     this.rub.to(c.rub,.7)
     for(let j=0;j<8;j+=4)if(scuffs[j+2]){
       const length=scuffs[j+1]

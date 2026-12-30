@@ -7,17 +7,19 @@ import type { CarSection, Materials, Move } from './panels.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
+import { initialLevel } from '../../render/levels.js';
 import { batch, type Batch } from '../artic/geometry.js';
 import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
 import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { end, blade } from './ends.js';
 import { bench, floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
 import { foldedUp, jointHalf, seats as layout } from './interior.js';
 import type { Behind } from '../saloon/glass.js';
-import { joint, roof, truck } from './running.js';
+import { joint, roof, truck, underframe } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
 type Options = Partial<Service> & { number?: number };
@@ -29,6 +31,8 @@ export interface Valmet extends Vehicle {
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
   update(state?: VehicleState): void;
+  /** Is told where the eye is, or nothing while it is inside, and how far it is out of the saloon, from 0 to 1. */
+  look(eye?: T.Vector3, outside?: number): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -130,6 +134,8 @@ export function sides(
   roof(b, i, start, end, low);
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
+    // On a phone its triangles are worth more elsewhere.
+    if (!initialLevel.compact) underframe(b, t, low);
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
     if (!low) {
       // The front footwell sits under the desk. Give it the same diffuse
@@ -175,7 +181,7 @@ export function* valmetSteps({
     seats: ValmetSeat[] = [],
     moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials: finishesByName, map, daylight, setService, setLamps } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService, setLamps, look } = finishes(line, destination, number, low, {
     mark: 0xffffff,
   }, false, behind);
   finishesByName.paint.userData.valmet = true;
@@ -294,6 +300,7 @@ export function* valmetSteps({
   }
   update();
   const driver = spec.driver;
+  cabIn(a.group, { eye: driver, desk: 1.76, top: 2.8, crew: number });
   const driverEye = {
     section: 0,
     position: new T.Vector3(driver.x, driver.y, driver.z),
@@ -303,6 +310,7 @@ export function* valmetSteps({
   const orientation = new T.Quaternion();
   return {
     group,
+    look,
     sections,
     length: spec.length,
     livery: 'valmet',

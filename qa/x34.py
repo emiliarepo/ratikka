@@ -106,7 +106,7 @@ SETUP = """async()=>{
     let boarded=0,left=0
     function cast(time){
       fleet.passengers.length=0
-      fleet.addPassengers(car,view==='seat'?3:null,!['cab','controls'].includes(view))
+      fleet.addPassengers(car,view==='seat'?3:null,!['cab','controls'].includes(view),eye.position)
       const people=tier==='high'?walkers.update({clock:28800+time,focus,trams}):[]
       boarded=people.filter(p=>p.id<600000&&p.aboard).length
       left=people.filter(p=>p.id>=600000&&!p.aboard).length

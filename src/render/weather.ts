@@ -10,12 +10,15 @@ import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import {falling,rainfall,wetness} from './wetness.js'
-import {awake} from './lit-windows.js'
+import {awake,waking,wakes} from './lit-windows.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
-import {createClouds} from './clouds.js'
+import type {Node} from 'three/webgpu'
+import {createClouds,type Clouds} from './clouds.js'
+import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky} from './gpu/lit.js'
+import {openSky,snowCaps} from './gpu/lit.js'
+import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
@@ -31,6 +34,14 @@ export interface Overlook {
   shutter:number
   /** The share of the sunlight that it lets in. */
   iris:number
+  /** How far the eye has left the street, from 0 to 1. */
+  above:number
+  /** So many times as much of the light of street lamps on the ground. */
+  pools:number
+  /** The share of all light that it lets in after dark, when only lamps are to be seen. */
+  dim:number
+  /** How far the stars draw arcs, as an angle. */
+  arcs:number
 }
 export interface SkyTime {
   time:number
@@ -81,43 +92,6 @@ export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
   return out.set(east,up,south).normalize()
 }
 
-// One periodic density field. Sampling along the ray gives the
-// cloud banks height without a full-resolution stack of weather textures.
-function cloudTexture(){
-  const size=64, field=new Float32Array(size**3)
-  let seed=3814
-  for(let n=4;n<=32;n*=2){
-    const grid=new Float32Array(n**3)
-    for(let i=0;i<grid.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)|0
-      grid[i]=(seed>>>0)/4294967296-.5
-    }
-    const ramp=Array.from({length:size},(_,i)=>{
-      const u=i*n/size,a=Math.floor(u)
-      return [a,(a+1)%n,smooth(u-a)]
-    })
-    let index=0
-    const weight=.69*(4/n)**.83
-    for(const [z,Z,f] of ramp)for(const [y,Y,g] of ramp){
-      const a=n*(y+n*z),b=n*(Y+n*z),c=n*(y+n*Z),d=n*(Y+n*Z)
-      for(let j=0;j<size;j++){
-        const x=ramp[j][0],X=ramp[j][1],h=ramp[j][2]
-        const lo=mix(mix(grid[a+x],grid[a+X],h),mix(grid[b+x],grid[b+X],h),g)
-        const hi=mix(mix(grid[c+x],grid[c+X],h),mix(grid[d+x],grid[d+X],h),g)
-        field[index++]+=weight*mix(lo,hi,f)
-      }
-    }
-  }
-  const map=new T.Data3DTexture(Uint8Array.from(field,x=>clamp(128+x*255,0,255)),size,size,size)
-  map.format=T.RedFormat
-  map.wrapS=map.wrapT=map.wrapR=T.RepeatWrapping
-  map.magFilter=T.LinearFilter
-  // Three has no mipmaps for a texture with depth on WebGPU. See sky.ts.
-  map.minFilter=T.LinearFilter
-  map.needsUpdate=true
-  return map
-}
-
 // Sum slopes of crossing wave trains with integer periods, so the tile
 // wraps and mip filtering integrates unresolved capillary waves.
 function waveTexture(){
@@ -157,20 +131,32 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 /** Everything about the sky that a shader may read. */
 export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   streetSky:{value:local},
+  /** Every cloud, and the shadow it throws. A level without a `sky` and WebGL have none. */
+  clouds:{value:undefined as Clouds|undefined},
+  /** The sky and its clouds along a mirrored ray, where there are such clouds. */
+  mirrored:{value:undefined as ((ray:Node<'vec3'>)=>Node<'vec3'>)|undefined},
   sunDir:triple(0,1,0),
   sunlight:colour(),
   /** What a white sheet on open, level ground gives back. */
   open:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
+  /** The light on the ice clouds high above, and what the lamps of the town throw up at the bases. */
+  iceLight:colour(),townLight:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
   /** The light that the haze throws forward around the sun, far and near. */
   wide:colour(),close:colour(),
+  /** What is left of `open` in the shade. */
+  shaded:colour(),
+  /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
+  heavens:number(),arcs:number(),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
   daylit:number(),
-  /** The same, split by who knows the shade: the grid of bounced light, or each surface for itself. */
-  bounced:number(),unaided:number(),
+  /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
+  bounced:number(),
+  /** The clear day of a level without that grid. */
+  unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
   t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
@@ -186,8 +172,6 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
-/** Only WebGPU on a computer walks through the clouds. */
-const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).lamps
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
@@ -206,14 +190,16 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.normalBias=.042
   sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.camera.layers.enable(SHADE)
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
-  const banks=cloudTexture(),clouds=bodied(renderer)?createClouds(renderer,u,banks):undefined,sky=createDome(u,u.grains.value,banks,clouds)
+  const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined,sky=createDome(u,u.grains.value)
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
+    if(clouds)u.mirrored.value=panorama.mirrored
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
@@ -294,7 +280,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -303,6 +289,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
       u.awake.value.set(...awake(hour))
+      waking.value=wakes(hour)
       const sunVec=sunPosition(hour,season,undefined,date)
       u.sunDir.value.copy(sunVec)
       const h=sunVec.y
@@ -324,6 +311,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       airAt(degrees,skyState,air)
+      if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
       const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
@@ -339,7 +327,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=lighting?1-sunset:0
-      u.bounced.value=lighting?.eye?clearDay:0
+      u.bounced.value=lighting?.eye?smooth((h+.06)/.2):0
       u.unaided.value=lighting?.eye?0:clearDay*strength
       // An eye closes before a bright sky. Without one hold the sky back from the street, as a graduated filter does.
       u.held.value.setHex(0xffffff).lerp(HELD,u.unaided.value)
@@ -353,10 +341,13 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.close.value.copy(air.close)
       u.cloudLight.value.copy(air.cloudLight)
       u.cloudShade.value.copy(air.cloudShade)
+      u.iceLight.value.copy(air.ice)
+      u.townLight.value.copy(air.town)
       u.rim.value.set(air.band*(1-mist),air.reach,air.climb)
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
-      sun.intensity=bright*mix(3.26,2.27,low)+moon*night
+      // Behind a closed cloud the moon throws no shadow.
+      sun.intensity=bright*mix(3.26,2.27,low)+moon*night*(1-grey)
       fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0xadbfdf),amber).lerp(color(0x779ada),night)
       fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
       // Diffuse, cool fill in open shade. Keep the warm sea at low sun angles.
@@ -393,7 +384,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
         u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing*(1-clearDay))
         // Glints and beams keep pace with the sun of a clear day.
-        u.sunlight.value.multiplyScalar(1+.35*clearDay)
+        u.sunlight.value.multiplyScalar(1+.35*clearDay*strength)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
         fill.color.lerp(light.sky,strength)
         fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
@@ -412,8 +403,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           const low=bright*(1-clearDay)
           fill.intensity*=1-.14*low
           sun.intensity*=1+.07*low
-          // Nor does light bounce there. Sunny ground lights the shaded side of trams and houses from below.
-          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(3.24,2.92,2.62),low*(1-grey)))
         }
 
         const dawn=grazing*(1-west)
@@ -438,9 +427,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // When the sun passes below the rooftops the west sky still lights the street.
         fill.groundColor.lerp(color(0xffba79),.67*rake)
         fill.color.lerp(color(0x86b4ff),.78*rake)
-        fill.intensity*=1+.48*rake
+        // The sky stands in for what the houses in the sun send back, unless the grid brings that. The street lies in their
+        // shade and sends up little.
+        fill.intensity*=1+(.48-.6*u.bounced.value)*rake
+        fill.groundColor.multiplyScalar(1-.5*rake*(1-u.bounced.value))
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
+        // The gold of a low sun belongs to the sun, so that walls, trams and people share it, and the grid carries it into the shade.
+        sun.color.multiply(color(0xffffff).setRGB(1+1.01*rake,1+.57*rake,1+.18*rake))
         fill.color.lerp(color(0xb9d8ff),.46*rake)
       }
       sun.intensity*=1-.8*lid
@@ -452,8 +446,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         sun.color.lerp(color(0xffda98),.58*gaps)
         sun.intensity*=1+.31*gaps
         fill.intensity*=1-.16*gaps
-        u.cloudShade.value.lerp(color(0x637b99),.53*gaps)
-        u.cloudLight.value.multiplyScalar(1+.57*gaps)
+        if(!clouds){
+          u.cloudShade.value.lerp(color(0x637b99),.53*gaps)
+          u.cloudLight.value.multiplyScalar(1+.57*gaps)
+        }
         u.skyMid.value.lerp(color(0x87b6d6),.42*gaps)
         // Morning mist scatters low sunlight, leaving only a soft shadow
         // nearby. Keep the sky above the mist cooler than the horizon.
@@ -470,6 +466,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.skyMid.value.lerp(color(0x426b9e),.7*blue)
         u.horizon.value.lerp(color(0x9caecb),.73*blue)
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
+        // Snow shows the true colour of that light, which is no deeper blue than about three parts to one of red.
+        fill.color.lerp(color(0x86a6d4),.88*blue)
         fill.intensity*=1+.39*blue
       }
       // Keep gaps between pools of light. Snow gives more light back to
@@ -487,14 +485,21 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const shade=lid*(season==='winter'?.24:1)
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
-        u.horizon.value.multiplyScalar(1+.98*shade)
-        u.sunside.value.multiplyScalar(1+.98*shade)
-        u.skyMid.value.multiplyScalar(1+.69*shade)
-        // White cloud light lifts the zenith without deepening its blue.
-        const zenith=u.skyTop.value
-        zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
-        u.cloudLight.value.multiplyScalar(1+.85*shade)
-        u.cloudShade.value.multiplyScalar(1+.54*shade)
+        // Clouds with a body have light and heavy parts of their own. Flat ones are only a white sheet.
+        // The air in front of them is no brighter than they are, or far houses would shine before them.
+        if(clouds){
+          u.cloudShade.value.multiplyScalar(1-.35*shade)
+          for(const {value} of [u.horizon,u.sunside])value.multiplyScalar(1-.24*shade)
+        }else{
+          u.horizon.value.multiplyScalar(1+.98*shade)
+          u.sunside.value.multiplyScalar(1+.98*shade)
+          u.skyMid.value.multiplyScalar(1+.69*shade)
+          // White cloud light lifts the zenith without deepening its blue.
+          const zenith=u.skyTop.value
+          zenith.addScalar((zenith.r*.3+zenith.g*.55+zenith.b*.15)*.49*shade)
+          u.cloudLight.value.multiplyScalar(1+.85*shade)
+          u.cloudShade.value.multiplyScalar(1+.54*shade)
+        }
       }
       // Nearby air takes its colour from the open sky. Only the far shore
       // reaches the much brighter horizon, even when looking into the sun.
@@ -532,7 +537,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)
       }
-      u.open.value.copy(fill.color).multiplyScalar(fill.intensity/pi).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
+      u.shaded.value.copy(fill.color).multiplyScalar(fill.intensity/pi)
+      u.open.value.copy(u.shaded.value).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),daylit)),strength),ROOM.develop,indoors)
@@ -544,17 +550,20 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
-    const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))
+    const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)
     u.film.value=film*open*iris
     renderer.toneMappingExposure=exposure*(lighting?.post?1:open*iris)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.
     const above=Math.max(0,camera.position.y-35)
+    snowCaps.value=u.snow.value*(over?.above??0)
     const sight=over?.sight??1
     fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)/sight
     u.air.value=streetAir/sight
     u.shutter.value=mix(1,over?.shutter??1,u.night.value)
+    u.heavens.value=hour*Math.PI/12
+    u.arcs.value=over?.arcs??0
     u.wind.value=wind
     const d=u.sunDir.value
     const aim=sun.target.position
@@ -582,7 +591,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,banks,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

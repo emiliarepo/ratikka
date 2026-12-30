@@ -1,0 +1,138 @@
+import {DataTexture,HalfFloatType,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Break,Fn,If,Loop,abs,bool,clamp,cross,dFdx,dFdy,dot,exp2,float,int,length,log2,max,min,mix,screenCoordinate,select,smoothstep,sqrt,vec2,vec3} from 'three/tsl'
+import {mirrored,rebuilt} from '../gpu/beyond.js'
+import {number,pair,triple} from '../gpu/nodes.js'
+import {passPicture,pictureNode} from '../gpu/passes.js'
+import {ultraShare} from '../levels.js'
+
+type F=Node<'float'>
+type V3=Node<'vec3'>
+// Fog and the size of a pane hide the rest of the city beyond this.
+export const FAR=420
+/** Texels to a side of the views along each axis, and where they start. Straight up and down there is little to see. */
+export const SIZES=[1024,512,1024] as const,STARTS=[0,1024,1536] as const,HIGH=1024
+/** Each view holds a bit more than its sixth, as the eye has moved on since. */
+export const MARGIN=1.12
+export const WIDE=STARTS[2]+SIZES[2]
+/** Rows of the sheet below the views for `streaks`, and where the last picture of the eye starts below them. */
+export const ROWS=512,LAST=2*HIGH+ROWS
+const LOOKS=8,END=210
+/** Stands in for the grid while nobody needs it. */
+export const nothing=new DataTexture(new Uint16Array(4),1,1,undefined,HalfFloatType)
+nothing.minFilter=nothing.magFilter=LinearFilter
+nothing.needsUpdate=true
+/** Six views in one picture, along x, y and z, and below them the other way. Alpha is one over the metres along the axis of each view:
+ * that runs evenly over a flat surface, so it may be blended. Each was drawn at its own moment, from its own place in `eyes`. The eye is at `aroundEye` now. */
+export const around=pictureNode(nothing),aroundEye=triple(),eyes=Array.from({length:6},()=>triple()),showing=number()
+/** 1 while one of the six views is drawn. Glass in there shows plain sky, as nobody can tell a mirror in a mirror. */
+export const viewing=number()
+around.mergeable=false
+/** All that mirrors look into lies in one picture, as a shader has room for so few: the six views, the streaks, and the last picture of the eye. */
+export const sheet=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),texel=pair()
+/** The sheet at a place counted in its texels from the upper left. */
+export const smooth=(map:TextureNode,at:Node<'vec2'>,level:number|Node<'float'>=0)=>map.sample(at.mul(texel)).level(typeof level==='number'?float(level):level) as unknown as Node<'vec4'>
+
+/** Which view holds a place in the world: the place in the grid counted from its upper left, and the distance along the axis of that view. */
+export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
+  const d=p.sub(aroundEye).toVar(),m=abs(d).toVar(),x=m.x.greaterThanEqual(m.y).and(m.x.greaterThanEqual(m.z)).toVar(),y=m.y.greaterThanEqual(m.z).toVar()
+  const way=select(select(x,d.x,select(y,d.y,d.z)).lessThan(0),-1,1).toVar(),of=(from:number)=>select(x,eyes[from],select(y,eyes[from+1],eyes[from+2]))
+  const q=p.sub(select(way.lessThan(0),of(3),of(0))).toVar(),reach=select(x,q.x,select(y,q.y,q.z)).mul(way).max(.02).toVar()
+  const at=select(x,vec2(q.z.mul(way),q.y),select(y,vec2(q.x.mul(way),q.z),vec2(q.x.mul(way).negate(),q.y)))
+  const size=select(x,float(SIZES[0]),select(y,float(SIZES[1]),float(SIZES[2]))).toVar()
+  const own=clamp(at.div(reach.mul(MARGIN)).mul(vec2(.5,-.5)).add(.5).mul(size),soft,size.sub(soft))
+  return vec3(own.add(vec2(select(x,float(STARTS[0]),select(y,float(STARTS[1]),float(STARTS[2]))),select(way.lessThan(0),float(HIGH),float(0)))),reach).toVar()
+}
+/** Where a reflection that starts at `p` meets the street, in metres along `r`. It looks which way the ray would end, sees how far the street is
+ * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
+ * It stays between the last place in front of the street and the last one behind it. Without that, a fifth of the pixels in a pane swung to and
+ * fro past the edges of things, and neighbours ended in different places. The second number is how far the street still lies off the ray at the
+ * end, as a share of the way from the eye. */
+export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
+  const t=float(14).toVar(),front=float(0).toVar(),behind=float(END).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
+  Loop(LOOKS,({i}:{i:Node<'int'>})=>{
+    const q=p.add(r.mul(t)).toVar(),v=viewOf(q),share=v.z.mul(smooth(map,v.xy).a).max(1e-4).toVar()
+    // At the end of the ray there is only the sky, or a house that the haze has.
+    off.assign(select(t.greaterThanEqual(END).and(share.lessThan(1)),0,abs(share.sub(1))))
+    If(off.lessThan(.003).or(i.equal(int(LOOKS-1))),()=>{Break()})
+    If(share.greaterThan(1),()=>{behind.assign(t)}).Else(()=>{front.assign(t)})
+    // Where the ray comes closest to what is seen that way.
+    const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()
+    t.assign(select(aim.greaterThan(front).and(aim.lessThan(behind).or(behind.equal(END))),aim,front.add(behind).mul(.5)))
+  })
+  return vec2(t,off)
+})
+/** Texels to a metre in a view, one metre away. */
+const FINE=HIGH/2/MARGIN
+/** How many texels of the views `wide` metres for each metre on the way from `p` to `q` cover there. */
+const spread=(q:V3,p:V3,wide:F)=>wide.mul(length(q.sub(p))).div(length(q.sub(aroundEye)).max(.3)).mul(FINE)
+/** The light at a place `q`, spread over so many texels. */
+const lightAt=(map:TextureNode,q:V3,texels:F)=>{
+  const blur=log2(max(1,texels)).min(5).toVar()
+  return smooth(map,viewOf(q,exp2(blur).mul(.5)).xy,blur).rgb
+}
+/** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
+ * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
+export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>lightAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)))
+/** The street along `r` as paint shows it: whole and soft. A few looks at a very smooth depth end in a place that turns slowly from one pixel
+ * to the next, so no outline of a thing can tear the picture. */
+export const softAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+  const t=float(14).toVar(),from=p.sub(aroundEye).toVar()
+  Loop(3,()=>{
+    const q=p.add(r.mul(t)).toVar(),v=viewOf(q,16),share=v.z.mul(smooth(map,v.xy,5).a).max(1e-4)
+    t.assign(mix(t,clamp(dot(q.sub(aroundEye).div(share).sub(from),r),.3,END),.85))
+  })
+  const q=p.add(r.mul(t)).toVar()
+  return lightAt(map,q,spread(q,p,wide).max(16))
+})
+/** The most that the four pixels of a group hold. */
+const shared=(own:F)=>{
+  // On Ultra the slopes lead to the next point of the screen, not to the next pixel of the picture. See `readFiner`.
+  const odd=screenCoordinate.xy.floor().mod(2).mul(-2).add(1).mul(rebuilt?1/ultraShare:1).toVar(),row=own.max(own.add(dFdx(own).mul(odd.x))).toVar()
+  return clamp(row.max(row.add(dFdy(row).mul(odd.y))),0,1)
+}
+/** Metres before a pane within which the mirror also finds people, posts and signs, and the steps to them. */
+const REACH=10,STEPS=8
+/** What stands close before a pane, in metres along `r`, and how sure that is. The steps are the same for all pixels, and each looks at a depth
+ * as smooth as it is long. So a thin wire is missed by all of them, and does not leave a comb. Behind the first thing the search ends. */
+const nearAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
+  const out=vec2(0).toVar(),from=p.sub(aroundEye).toVar(),aside=length(cross(r,from)).toVar(),before=float(0).toVar(),front=bool(true).toVar()
+  // The place at `t` metres as a share of the way to what is seen there, and the metres to it.
+  const past=(t:F,level:F)=>{const v=viewOf(p.add(r.mul(t)),exp2(level).mul(.5));return {share:v.z.mul(smooth(map,v.xy,level).a).max(1e-4).toVar(),away:v.z}}
+  Loop(STEPS,({i}:{i:Node<'int'>})=>{
+    const part=float(i).add(1).div(STEPS).toVar(),t=part.mul(sqrt(part)).mul(REACH).toVar(),long=t.sub(before).toVar(),q=from.add(r.mul(t)).toVar()
+    const level=log2(max(1,long.mul(aside).div(dot(q,q).max(.05)).mul(FINE/.8))).min(5).toVar(),{share,away}=past(t,level),now=share.lessThan(1).toVar()
+    // Further behind it than the step is long, the ray passes behind something.
+    If(front.and(now.not()).and(away.mul(share.reciprocal().oneMinus()).lessThan(long.add(.35))),()=>{
+      const lo=before.toVar(),hi=t.toVar()
+      Loop(4,({i:k}:{i:Node<'int'>})=>{
+        const mid=lo.add(hi).mul(.5).toVar()
+        If(past(mid,level.sub(float(k)).sub(1).max(0)).share.lessThan(1),()=>{lo.assign(mid)}).Else(()=>{hi.assign(mid)})
+      })
+      const end=past(hi,float(0))
+      out.assign(vec2(hi,smoothstep(.12,.45,abs(end.away.mul(end.share.reciprocal().oneMinus()))).oneMinus()))
+      Break()
+    })
+    front.assign(now)
+    before.assign(t)
+  })
+  return out
+})
+/** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
+ * outline, nobody knows what the mirror sees, and it fades into what paint would show there. Pixels that lie together share that doubt: when
+ * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
+export const glassAround=(map:TextureNode)=>{
+  const looked=lookAround(map),soft=softAround(map),near=nearAround(map)
+  return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
+    const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
+    const doubt=shared(max(smoothstep(.004,.05,found.y),smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))))).toVar()
+    const image=lightAt(map,q,spread(q,p,wide)).toVar()
+    If(doubt.greaterThan(0),()=>{image.assign(mix(image,soft(p,r,wide),doubt))})
+    const hit=vec2(0).toVar()
+    If(close.greaterThan(0),()=>{hit.assign(near(p,r))})
+    const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar(),there=p.add(r.mul(hit.x)).toVar()
+    If(sure.greaterThan(0),()=>{image.assign(mix(image,lightAt(map,there,spread(there,p,wide)),sure))})
+    if(rebuilt)mirrored.assign(select(sure.greaterThan(.5),hit.x,found.x))
+    return image
+  }
+}

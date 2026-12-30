@@ -48,8 +48,10 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 - **The signs of a tram have half the size on a phone.** That is 1 pixel of the sheet for each on the screen from two metres away. A sheet that is painted during the ride, such as this one, cannot follow the rule for far sheets.
 - **A gradient is one row of pixels.** The glow, the wash and the fins of the bridges change along one side only, and took 1.4 MB each as squares of 512 pixels. Each is now one row or column with the same values.
 - **Safari's graphics process has a limit of its own**, 300 MB on the same phone. On a Mac about 220 MB of it is the store that the driver keeps for the triangles and points of the busiest picture. It grows with what is inside the view, hidden behind houses or not, and is given back only when drawing stops. `footprint` shows it as owned and unmapped.
+- **Painted pictures take turns on a phone.** Safari keeps the canvas and about two more copies of what was sent for a second, so a sheet of 9.5 MB makes its graphics process grow by about 30 MB. `Sending.paint` in `src/render/gpu/sending.ts` lets the page keep about 16 MB like that at a time. Everybody who paints during a ride asks it first, however near the sign is: the street, sheets that are painted again, stations that are prepared, and the mirror in the panes of a tram, which draws a scene of its own. The old sheet stays until the new one is there. The trams themselves never wait (30 December 2026).
 - **Even ground takes large triangles.** `levelled` in `src/town/ground/level.ts` keeps a point of the ground grid only where leaving it out would move the surface by more than 1 cm or turn its light by more than 1°. A near tile falls from 75,264 to between 5,500 and 38,000 triangles. The borders of a tile, walls and openings stay whole. The points then sink, by 3 cm at most, until the ground stands nowhere above the surveyed height, because street paint lies only 4 mm over it. A test that needs the ground without openings makes its own `terrainKit`.
 - **A phone leaves out what is thinner than a pixel.** `createBehind` in `src/render/behind.ts` measures the sides of a large shape once and works out how many pixels they could fill at most from where the eye is. With fewer than one pixel for every 29 triangles, and no more than 260 in all, the shape is left out. That takes bridge decks and piers a kilometre away out of the picture without a distance for each place. What glows stays. The same file hides what stands behind the houses, up to 1.2 km away: near tiles and the houses of the skyline both hold the height of their roofs in squares of 4 m.
+- **What the panes of a tram mirror counts too.** That picture is 192 pixels wide on a phone, but its triangles need the same store. `display.aside` hides what stands behind houses from it, as `display.behind` does for the picture itself, and looks out from the glass. At Kaisaniemenkatu it drew all of the Central Station: 147,000 triangles, most of them 10,654 sleepers in one draw. Copies that never move say so with `userData.still`, or nothing can hide them. Lay long rows of them in shapes of 60 m.
 - **A phone draws a driver’s cab only for somebody inside the vehicle.** `enter` in `src/vehicles/desk/driver.ts` hides all others with their screens, so a ride that starts outside loads neither shape nor print nor shader. The two cabs of an X54 were 37,812 of the 68,054 triangles that the street saw of the whole tram, and 1.9 MB of its textures (29 December 2026). `tests/phone-cars.test.mts` counts both. The first look into the cab holds the last picture until the shaders are ready.
 - **Grass goes out in patches as small as its reach asks.** Blades end 6 to 15 m from the eye on a phone, and the shader takes those beyond down to nothing. The cells of 12 m are drawn there as nine patches of 4 m, and only those within reach and in view. At 5200 m of line 12 that takes a picture in summer from 1,240,000 to 799,000 triangles without changing a pixel.
 - **Long shapes are drawn in stretches.** `drawInStretches` in `src/render/stretches.ts` sorts the triangles of every bridge, viaduct and railing over 300 m along its length. Each eye then draws from the first to the last stretch of 60 m that it can see, in the same single draw. On a phone a stretch that is thinner than a pixel does not count. Keep parts of very different fineness, such as cables and railings, in shapes of their own, or the dense one takes the other with it.
@@ -109,9 +111,38 @@ A Metro ride does not see the streets until the train leaves the tunnel. `prepar
 
 Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
 
+**Reads that lie far apart want a small picture.** The light that surfaces hand to each other (`gather` in `src/render/optics/steps.ts`) takes 34 looks around every point, up to a third of the picture away and in another direction for each neighbour. In the whole picture of 2560 × 1440 nearly every look waited for memory: 8.3 ms on a rainy night. The same looks into a copy of a quarter of the width and height take 2.1 ms, and the copy 0.1 ms (30 December 2026). Keep the light at half precision and the metres in a picture of their own at full precision. Metres at half precision draw rings on the walls, and light and metres together in four channels of full precision take 2.75 ms to read. Contact shade (`field`) reads the same copies for every look farther than 16 points away, and falls from 2.1 to 0.8 ms. The point that looks still takes its own place from the whole picture.
+
+**Fewer points on Ultra.** Ultra draws three quarters of the points along each side and finds the rest in the pictures before (`optics/rebuild.ts`). GPU milliseconds for a picture of 2560 × 1440, measured alone, both builds on the main of 30 December 2026 (3d8809ef5). The new passes in the last row are `Rebuilt picture`, `Motion` and the smaller copies of the picture for mirrors, which the half views of the street need.
+
+| Scene | All points | 3/4 | 5/6 |
+| --- | ---: | ---: | ---: |
+| `street-rain-night` | 25.0 to 25.2 | 17.5 to 17.6 | 19.3 to 19.5 |
+| `hero` at 4 s | 23.1 | 16.5 | 18.2 to 18.4 |
+| `hero` at 9 s | 23.0 | 16.6 to 16.9 | 18.4 to 18.5 |
+| `hero` at 14 s | 24.5 | 17.4 to 18.0 | 19.3 to 19.6 |
+| New passes, rainy night | 0 | 1.4 to 1.7 | 1.5 to 1.7 |
+
 ## When the graphics context is lost
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
+
+## Close passengers on Ultra
+
+On 30 December 2026 we compared `ee2fb4c1d` (before #2346) with `6079fe280` (through #2360) in Chromium 160 with WebGPU on a Mac. We held line 12 towards Laajasalo at 12:30 in clear winter weather, at 1,500 m in the aisle with all 68 seats occupied and at 245 m outside with 28 people along the platform. Ten people used close models inside and eight outside. The picture was 1,280 × 800.
+
+After the streets and shaders settled, we alternated the two builds five times at each camera. Each sample used 25 warm-up frames and 80 timed frames. Times are milliseconds. The first two columns give the median of each build’s five medians. The last two use the differences within each pair, so the change can differ from subtracting the first two columns.
+
+| View and timer | Before | After | Median change | Range of changes |
+| --- | ---: | ---: | ---: | ---: |
+| Saloon script | 22.4 | 22.6 | +0.7 | 0 to +0.9 |
+| Saloon GPU | 19.07 | 19.60 | +0.72 | +0.33 to +0.85 |
+| Stop script | 22.3 | 22.7 | 0 | 0 to +0.9 |
+| Stop GPU | 15.86 | 16.06 | +0.26 | −0.07 to +0.53 |
+
+GPU time rose in all five saloon pairs. The 95th percentile of the gap between frames was 33.4 ms throughout. At the stop the largest increases in a pair’s 95th percentiles were 3.4 ms of script and 3.34 ms of GPU time. Script and graphics work overlap.
+
+This measures the whole scene. The browser ran alone in the queue, but the processor sampled 0% idle at the start. Saloon sunlight and winter trees changed between builds, and the number of triangles drawn across the scene varied between samples. The passenger meshes and pose tables occupied the same space in both builds, 11,605,492 bytes inside and 9,333,236 outside.
 
 ## Cab drives on a Mac
 

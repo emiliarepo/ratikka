@@ -25,7 +25,7 @@ const road=new Set([7,8,11,18,19,22,25])
 const surely=new Set([7,22,25])
 
 interface Axis {x:Float64Array;z:Float64Array;nx:Float64Array;nz:Float64Array;step:number}
-interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:Sides;trams?:Sides}
+interface Cross {divided:boolean;shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:Sides;trams?:Sides}
 type Sides=readonly [left:Float64Array,right:Float64Array]
 /** The surveyed cross-section of every road looked at so far. */
 export type Survey=Map<number,Axis&Cross>
@@ -33,7 +33,19 @@ export type Survey=Map<number,Axis&Cross>
 function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
   const lanes=net.forward[e]+net.back[e],n=x.length,shift=new Float64Array(n),width=new Float64Array(n),good=new Uint8Array(n)
   const usual=lanes*3.35,bridge=net.flags[e]&BRIDGE,one=net.flags[e]&ONEWAY
-  let seen=0,paved=0
+  // Check for a continuous stone divider with a full carriageway beyond.
+  // Grass can border a tram reservation that also looks paved.
+  function separator(i:number,q:number,side:number){
+    const across=(j:number)=>{
+      if(j<0||j>=n)return false
+      const at=(d:number)=>site.paving(x[j]+nx[j]*d,z[j]+nz[j]*d)??-1
+      const stone=(d:number)=>at(d)===4
+      return (stone(q)||stone(q-.5)||stone(q+.5))&&surely.has(at(q+side*usual))&&
+        surely.has(at(q+side*usual/2))&&surely.has(at(q-side*usual/2))
+    }
+    return across(i)&&(across(i+1)&&across(i+2)||across(i-1)&&across(i-2))
+  }
+  let seen=0,paved=0,divided=false
   for(let i=0;i<n;i++){
     width[i]=usual
     if(bridge){if(site.paving(x[i],z[i])!==undefined)seen++;continue}
@@ -48,8 +60,14 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
     for(const s of [-1,1]){
       let edge=from,gap=0
       for(let d=.5;d<17&&gap<1.5;d+=.5){
-        if(road.has(at(from+s*d)??-1)){edge=from+s*d;gap=0}
-        else gap+=.5
+        if(road.has(at(from+s*d)??-1)){
+          // The two missing samples are 0.5 and 1 m past the last road sample.
+          if(!one&&gap>=1&&Math.abs(edge)>=usual/2&&separator(i,edge+s*.75,s)){
+            divided=true
+            break
+          }
+          edge=from+s*d;gap=0
+        }else gap+=.5
       }
       if(s<0)a=edge
       else b=edge
@@ -82,7 +100,7 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
       out[i]=sum/m
     }
   }
-  return {shift,width,share:seen&&!bridge?paved/seen:1,whole:seen===n}
+  return {divided,shift,width,share:seen&&!bridge?paved/seen:1,whole:seen===n}
 }
 
 // The two directions of a divided road can end at one point, where the road goes
@@ -196,7 +214,8 @@ function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
     if(!next&&!fork)continue
     const other=next?survey(net,next.f,site,known):own,j=next?next.end?other.shift.length-1:0:i,sign=next?.end===last?-1:1
     // The line of the map is the better guide where the paving belongs to both.
-    const ds=fork?-own.shift[i]:(other.shift[j]*sign-own.shift[i])/2,dw=(other.width[j]-own.width[i])/2
+    const divide=own.divided!==other.divided
+    const ds=fork||divide?-own.shift[i]:(other.shift[j]*sign-own.shift[i])/2,dw=(other.width[j]-own.width[i])/2
     const lanes=!!next&&net.forward[e]+net.back[e]===net.forward[next.f]+net.back[next.f]
     for(let k=0;k*own.step<range&&k<n;k++){
       const f=k*own.step/range,ease=1-f*f*(3-2*f),at=last?n-1-k:k
@@ -369,8 +388,27 @@ export function laneLine(net:Net,e:number,c:Course,back:boolean,lane:number,head
   speeds(line,net.speed[e])
   return line
 }
+
+// A long junction can dip between the two lane ends. Keep the grade
+// between them if a tile is missing or the street belongs to another level.
+function turnHeights(line:Line,site:Site){
+  const y=line.y.slice(),last=y.length-1
+  for(let i=1;i<=last;i++){
+    const x=line.x[i],z=line.z[i]
+    if(i<last){
+      if(site.paving(x,z)===undefined)return
+      const floor=site.surface(x,z,y[i])
+      if(floor.blocked||floor.kind==='water'||!Number.isFinite(floor.y)||Math.abs(floor.y-y[i])>1.2)return
+      y[i]=floor.y
+    }
+    const step=Math.hypot(x-line.x[i-1],z-line.z[i-1])
+    if(Math.abs(y[i]-y[i-1])>.16*step+.1)return
+  }
+  line.y=y
+}
+
 // A cubic turn between the end of one lane and the start of another.
-export function turnLine(a:Line,b:Line,top:number):Line|undefined{
+export function turnLine(a:Line,b:Line,top:number,site?:Site):Line|undefined{
   const n=a.x.length-1
   let px=a.x[n],pz=a.z[n],qx=b.x[0],qz=b.z[0],d=Math.hypot(qx-px,qz-pz)
   let ux=px-a.x[n-1],uz=pz-a.z[n-1],vx=b.x[1]-qx,vz=b.z[1]-qz
@@ -410,6 +448,7 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
       line.z[i]=z[j]+(z[j+1]-z[j])*t
     }
   }
+  if(long&&site)turnHeights(line,site)
   speeds(line,top)
   return line
 }

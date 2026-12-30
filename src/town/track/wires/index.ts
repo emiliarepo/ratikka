@@ -1,8 +1,8 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
 import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {initialLevel} from '../../../render/levels.js'
+import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
@@ -144,7 +144,7 @@ function suspension(m:Batch,lamps:Batch,span:Batch,pose:LinePose,contacts:Point[
 
 export function buildSupports<Layer>(routes:Routes,records:unknown,block:ContactEmit<Layer>,layer:Layer,
     finish?:Material,lights?:Material,network?:unknown,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null,heads:Point[]=[]){
-  const point=network?networkWires(routes,network,block,layer,finish,clearances,defer):null
+  const point=network?networkWires(routes,network,block,layer,clearances,defer):null
   // Resolve the shared contact points and collision bases once. Only the
   // expanded render meshes can leave the scene.
   function supports(mid:LinePose,parts:PolePart[]){
@@ -152,7 +152,7 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     heads.push(...parts.flatMap(headsOf))
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
-      const spans=initialLevel.detail===2?new WireRibbons():m
+      const spans=initialLevel.compact?m:new WireRibbons()
       for(const part of parts)suspension(m,lamps,spans,...part)
       if(spans instanceof WireRibbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
       emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
@@ -214,13 +214,17 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
 // A crossed pair of strips turns edge-on and vanishes between samples.
 // Draw one ribbon normal to the sight line. The signed radius selects
 // its edge. Its centre stays on the contact points of the pantograph.
+// A real contact wire is 12 mm thick. A phone draws it wider, or it would be lost on the small screen.
+const THICK=initialLevel.compact?1:.4
 function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
   const sight=cameraPosition.sub(positionGeometry)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
-  const pixel=max(.00001,depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w),width=max(radius.div(pixel),1)
+  // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
+  const share=initialLevel.passes===3?ultraShare:1
+  const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
+  const radius=abs(wire.w).mul(THICK),width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
@@ -234,9 +238,10 @@ function wireMaterial(){
   const distance=abs(varying(sign(wire.w).mul(span)))
   const edge=distance.sub(varying(width))
   const coverage=smoothstep(-1,1,edge).oneMinus()
-  // Fade fine spans by projected area. Leave room for contrast
-  // restoration in the temporal pass before reaching full opacity.
-  const opacity=varying(radius.div(pixel.mul(width)).mul(.72))
+  // Fade fine spans by projected area. Leave room for contrast restoration in the temporal pass. A span
+  // wider than that shows no sky through it, or it would turn pale blue at noon.
+  const solid=initialLevel.compact?float(.72):mix(.8,1,smoothstep(.7,1.5,radius.div(pixel)))
+  const opacity=varying(radius.div(pixel.mul(width)).mul(solid))
   m.outputNode=vec4(output.rgb,coverage.mul(opacity))
   return m
 }
@@ -258,11 +263,10 @@ export class WireRibbons extends Batch {
 }
 
 // Keep queued wire batches independent of the temporary route lookup curves.
-function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<Layer>,layer:Layer,finish?:Material,defer?:ContactDefer<Layer>|null){
+function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<Layer>,layer:Layer,defer?:ContactDefer<Layer>|null){
   if(!segments.length)return
   function build(emit:ContactEmit<Layer>){
-    const fine=initialLevel.detail===2||initialLevel.compact
-    const lines=fine?new WireRibbons():new Batch()
+    const lines=new WireRibbons()
     const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
     for(let n=0;n<segments.length;n+=SEGMENT){
       const [ax,ay,az,bx,by,bz,i,j,messenger]=segments.slice(n,n+SEGMENT),a:Point=[ax,ay,az],b:Point=[bx,by,bz]
@@ -270,13 +274,9 @@ function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<
       if(!messenger)continue
       const u=high(a,i)
       lines.wire(u,high(b,j),.012,iron)
-      if(i%10===0){
-        if(fine)lines.wire(a,u,.008,pole)
-        else lines.beam(a,u,.016,.016,pole)
-      }
+      if(i%10===0)lines.wire(a,u,.008,pole)
     }
-    const mesh=lines instanceof WireRibbons?lines.finish('contact wire'):batchMesh(lines,finish,'contact wire')
-    emit(mesh,layer,mid,472)
+    emit(lines.finish('contact wire'),layer,mid,472)
   }
   if(defer)defer(mid,472,build)
   else build(block)
@@ -285,7 +285,7 @@ function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<
 // The compiler stores distances, including fractional joins and reversed runs.
 // Snap a branch to the owner's rendered chord, including its lateral stagger.
 export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactEmit<Layer>,layer:Layer,
-    finish?:Material,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null):PointAt{
+    clearances?:Clearance|null,defer?:ContactDefer<Layer>|null):PointAt{
   if(!record(network)||!shared(network.shared))throw new Error('Bad RC shared contact lines')
   const runsByRoute=network.shared,curves=new Map<string,Float64Array>()
   function point(key:string,s:number):Point{
@@ -327,7 +327,7 @@ export function networkWires<Layer>(routes:Routes,network:unknown,block:ContactE
         segments.push(...last.p,...p,last.i,i,!clearances?.covered(route.pose(s))&&!clearances?.covered(route.pose(last.s))?1:0)
       }
       if(i-start>=185||i===n){
-        wires(route.pose((start+i)*route.step/2),segments,block,layer,finish,defer)
+        wires(route.pose((start+i)*route.step/2),segments,block,layer,defer)
         segments=[]
         start=i
       }

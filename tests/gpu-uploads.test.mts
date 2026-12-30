@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
 import {BufferAttribute,DynamicDrawUsage} from 'three'
-import {coalesceUniformUploads,uploadChanges,type BindingUploader,type UniformBinding} from '../web/render/gpu/uploads.js'
+import {coalesceUniformUploads,sendChangedLists,uploadChanges,type BindingUploader,type UniformBinding} from '../web/render/gpu/uploads.js'
 
 /** Three's own rule, with a card that counts. */
 function setup(){
@@ -75,4 +76,32 @@ test('coalesceUniformUploads merges nearby UniformsGroup ranges with identical G
   assert.deepEqual(merged.gpu,plain.gpu,'coalesced writes produce bit-identical GPU buffer bytes')
   assert.deepEqual(plain.calls,[3,3,16,3,1,3,3])
   assert.deepEqual(merged.calls,[39,1,3,3],'nearby UniformsGroup ranges merge into one write while large gaps and non-groups stay split')
+})
+
+test('a list of a shader is sent when its numbers or its place on the card change',()=>{
+  const sent:number[][]=[],numbers=new Float32Array([1,2,3,4])
+  let card={} as GPUBuffer
+  const backend={get:()=>({buffer:card}),bindingUtils:{updateBinding({buffer}:UniformBinding){sent.push([...buffer as Float32Array])}}}
+  sendChangedLists(backend)
+  const lamps:UniformBinding={buffer:numbers,updateRanges:[]},draw=()=>{backend.bindingUtils.updateBinding(lamps)}
+  for(let i=0;i<3;i++)draw()
+  assert.deepEqual(sent,[[1,2,3,4]])
+  numbers[3]=5
+  for(let i=0;i<3;i++)draw()
+  assert.deepEqual(sent,[[1,2,3,4],[1,2,3,5]])
+  // Three lets go of what nobody looks at and makes it anew.
+  card={} as GPUBuffer
+  draw()
+  assert.equal(sent.length,3)
+  // The values of one shape carry marks of their own.
+  const own:UniformBinding={isUniformsGroup:true,buffer:numbers,updateRanges:[]}
+  backend.bindingUtils.updateBinding(own)
+  backend.bindingUtils.updateBinding(own)
+  assert.equal(sent.length,5)
+})
+
+test('a list in a shader belongs to the whole picture, so that no draw sends it again',()=>{
+  const wrong=(readdirSync('src',{recursive:true}) as string[]).filter(name=>name.endsWith('.ts')).filter(name=>
+    readFileSync('src/'+name,'utf8').split('\n').some(line=>/\buniformArray\(|\bbuffer\([^)]*,'\w*vec\d'/.test(line)&&!line.includes('.setGroup(renderGroup)')))
+  assert.deepEqual(wrong,[],'add .setGroup(renderGroup), see src/render/gpu/nodes.ts')
 })

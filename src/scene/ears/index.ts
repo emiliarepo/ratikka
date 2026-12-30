@@ -10,6 +10,7 @@ import type {Call,Floor,Placed,SoundFrame} from '../../audio/index.js'
 import {kinds} from '../../audio/engine/packet.js'
 import {shellOf} from '../../audio/pack.js'
 import {createEvents} from './events.js'
+import {createOverhead} from './overhead.js'
 import {createRoofs,shade,Survey,type Spot} from './survey.js'
 import {createTrams,type Heard} from './trams.js'
 
@@ -19,6 +20,10 @@ interface Sources {
   city:Pick<CityView,'active'|'horizon'|'ground'>
   fleet:Pick<Fleet,'visible'|'player'>
   life:Pick<Neighbours,'roadUsers'|'people'|'wildlife'>
+  /** Stops with a roof, and the shops of the city. */
+  stops:Parameters<typeof createOverhead>[0]['stops']
+  fronts:unknown
+  stations?:Parameters<typeof createOverhead>[0]['stations']
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
 }
@@ -63,9 +68,9 @@ const floorOf=(kind:string|undefined):Floor=>{
 }
 
 /** Finds everything around the ears that makes a sound, and how the street answers. The same few objects are filled again in every step. */
-export function createEars({city,fleet,life,bed}:Sources){
+export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
-  const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs)
+  const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
   let time=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
   function remember(id:number){
@@ -192,17 +197,24 @@ export function createEars({city,fleet,life,bed}:Sources){
       time+=dt
       placed.length=0
       roofs.renew()
-      const inside=view==='cab'||view==='saloon',deep=below>.5,moved=Math.hypot(eye.x-from.x,eye.y-from.y,eye.z-from.z)
+      const leafy=season==='winter'?.12:season==='autumn'?.6:1,inside=view==='cab'||view==='saloon',deep=below>.5,moved=Math.hypot(eye.x-from.x,eye.y-from.y,eye.z-from.z)
       shell=shellOf(view,doors)
       if(moved>12||time-looked>LOOK&&(moved>MOVED||time-looked>3)){
         looked=time
         Object.assign(from,eye)
         if(deep||hall)survey.enclose(deep?'tunnel':'hall')
-        else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),season==='winter'?.12:season==='autumn'?.6:1)
+        else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),leafy)
         const at=game.walker??eye,{kind}=city.ground.surface(at.x,at.z,at.y)
         floor=hall||deep?'hall':floorOf(kind)
       }
       survey.turn(from,eye,right,ahead)
+      if(weather==='rain'&&!inside){
+        const {room}=survey,{share,drum}=overhead.over(eye,leafy)
+        room.roof=share
+        if(share)room.drum=drum
+        room.tin=0
+        for(const {x,z} of survey.parked)room.tin=Math.max(room.tin,1.4-Math.hypot(x-eye.x,z-eye.z)/5)
+      }
       if(time-swept>10){
         swept=time
         for(const [id,{due,ring}] of known)if(due<time-10&&ring<time)known.delete(id)

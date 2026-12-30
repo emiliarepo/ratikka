@@ -1,7 +1,8 @@
 import type {Node} from 'three/webgpu'
 import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
-import {strands,type Flesh} from './flesh.js'
+import {smallCrowd} from './budget.js'
+import {skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -41,8 +42,17 @@ export function surface(){
   const down=mix(at.y,strands.y.mul(3),fur).toVar()
   const lock=(size:number,steps:number)=>vec3(number.div(size).add(sin(down.mul(23)).mul(.4)),down.mul(steps),kind.y)
   const broad=mx_noise_float(select(haired,lock(.0075,9),p.mul(mix(vec3(45),vec3(6.5,5,6.5),worn)))).toVar()
-  const small=mx_noise_float(select(haired,lock(.0019,14),p.mul(mix(vec3(820),vec3(17,12,17),worn)))).toVar()
-  const fleck=mx_noise_float(select(haired,lock(.0007,20),p.mul(mix(vec3(640),vec3(150,95,150),worn)))).toVar()
+  // The three existing noise fields also carry face detail on Ultra.
+  // Stretch the fine grain down the lip and beard, leaving the cheeks round.
+  const close=initialLevel.deep&&!smallCrowd()
+  const jaw=close?skin.mul(smoothstep(1.544,1.56,at.y).oneMinus()).toVar():float(0)
+  const detail=close?vec3(690,620,620):vec3(820)
+  const small=mx_noise_float(select(haired,lock(.0019,14),p.mul(mix(detail,vec3(17,12,17),worn)))).toVar()
+  // Keep the coordinates continuous at the change of scale. A rising
+  // frequency multiplied by an absolute coordinate aliases at the border.
+  const speck=p.mul(mix(close?vec3(360):vec3(640),vec3(150,95,150),worn))
+  const pigment=close?speck.sub(vec3(0,at.y.sub(1.558).min(0).mul(249).mul(skin),0)):speck
+  const fleck=mx_noise_float(select(haired,lock(.0007,20),pigment)).toVar()
 
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
   const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
@@ -78,7 +88,6 @@ export function surface(){
   const far=broad.mul(seen(.02)).toVar(),mid=small.mul(seen(.0055)).toVar(),thin=fleck.mul(seen(.0022)).toVar()
   const strand=far.mul(.5).add(mid.mul(.33)).add(thin.mul(.17)).mul(1.1).mul(hair).toVar()
   const cover=far.mul(.22).add(mid.mul(.45)).add(thin.mul(.33)).add(.53).sub(strands.y).mul(6).clamp(0,1)
-  // Pores, the shadow of a shave, and blood that is nowhere spread evenly.
   // A long coat is locks that lie over each other like tiles, each dark at the root. Single hairs fray their tips,
   // because clean ones look like scales. Those that a pixel can still hold have to do it.
   const wavy=strands.x.add(broad.mul(.005)).toVar(),fray=mid.mul(.7).add(thin.mul(.4)).toVar()
@@ -89,18 +98,29 @@ export function surface(){
   }
   const long=tiles(.0125,.075,1).mul(.26).add(tiles(.0068,.05,5).mul(.2)).add(mid.mul(.24)).add(thin.mul(.2)).add(far.mul(.1))
   const coat=mix(mid.mul(.14).add(thin.mul(.14)).add(far.mul(.05)),long,shaggy).mul(fur).toVar()
-  const pores=small.mul(skin).mul(seen(.0028)).toVar(),shaved=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1).mul(strands.x).mul(skin)
+  // Skin stores the amount of pigment in the same channel as stubble.
+  // Above the lip it breaks into sparse freckles across the nose and cheeks.
+  const grainOfSkin=close?mix(small,fleck,jaw.mul(strands.y.mul(3.2).clamp(0,1))):small
+  const pores=grainOfSkin.mul(skin).mul(seen(close?.0035:.0028)).toVar()
+  const shave=fleck.mul(seen(.0035)).mul(.9).add(.45).clamp(0,1)
+  const mark=close?mix(smoothstep(.39,.61,fleck).mul(seen(.006)).mul(.56),
+    shave.mul(.94).sub(pores.mul(.22)).clamp(0,.95),jaw):shave
+  const shaved=mark.mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
-    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.084:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+  // Leave room for sunlight on the lightest skin. The same pigment
+  // goes on exposed arms and hands as under the cap.
+  const portrait=initialLevel.crowd===2&&!smallCrowd()
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
+  const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
-  const bumps=pores.mul(.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  const bumps=pores.mul(close?.000078:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
-    tint:blush.add(tone),
+    tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
