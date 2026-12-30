@@ -26,11 +26,14 @@ export function cabIn(body:Object3D,{eye,desk,top,crew}:CabOf,manned=true){
   Object.assign(body.userData,{cabSeat:seat,cabRoom:room})
   return drive
 }
-const nobody=new Vector4()
-const own=(name:'cabSeat'|'cabRoom')=>uniform(new Vector4(),'vec4').onObjectUpdate(({object})=>{
-  const value:unknown=object?.parent?.userData[name]
+// The fourth number of a new Vector4 is one, and here that is a driver.
+const nobody=new Vector4(0,0,0,0)
+/** The seat or the room of the cab in the body around a pane, or zeros where it has none. */
+export const cabAround=(name:'cabSeat'|'cabRoom',pane?:Object3D|null)=>{
+  const value:unknown=pane?.parent?.userData[name]
   return value instanceof Vector4?value:nobody
-})
+}
+const own=(name:'cabSeat'|'cabRoom')=>uniform(new Vector4(0,0,0,0),'vec4').onObjectUpdate(({object})=>cabAround(name,object))
 const seat=own('cabSeat'),room=own('cabRoom')
 const ahead=sign(seat.z).negate()
 /** From the eye of the driver, who looks along -z at either end. */
