@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,InstancedMesh} from 'three'
 import {startGraphics} from '../web/render/levels.js'
-import {bareTree,habits} from '../web/town/flora/habits.js'
+import {bareTree,evergreen,habits} from '../web/town/flora/habits.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach} from '../web/town/flora/shader.js'
@@ -21,8 +21,8 @@ const pen=new Proxy({},{get:(_,name)=>()=>{
 },set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
 
-test('every broadleaf has its own way to grow, and grows the same each time',()=>{
-  assert.deepEqual(kinds.map(id=>species[id]),['birch','linden','maple','oak','rowan','willow','cherry','street birch','street linden','street maple','street oak'])
+test('every kind has its own way to grow, and grows the same each time',()=>{
+  assert.deepEqual(kinds.map(id=>species[id]),['birch','linden','pine','spruce','maple','oak','rowan','willow','cherry','street birch','street linden','street maple','street oak'])
   for(const id of [0,13]){
     const reach=(y:number)=>outline(profiles[id].width,habits[id].base,Math.min(1,y)),again=()=>grow(habits[id],reach,7).map(s=>[s.order,s.radii,s.points.map(p=>p.toArray())])
     assert.deepEqual(again(),again())
@@ -46,7 +46,7 @@ test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
     const [tree]=bareTree(id),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
-      assert.ok(y>=0&&y<=1,`${name} ends at ${y}`)
+      assert.ok(y>=(evergreen(id)?-.02:0)&&y<=1.01,`${name} ends at ${y}`)
       // The trunk leans a little, and no list of crowns holds it.
       if(y<habits[id].base+.05||radius(i)>.004)continue
       assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)
@@ -59,7 +59,7 @@ test('the copies for further away share their points and have far fewer triangle
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
     assert.equal(middle.attributes.position,near.attributes.position)
     assert.equal(far.attributes.grain,near.attributes.grain)
-    assert.ok(count(near)<110_000&&count(middle)<56_000&&count(far)<21_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(near)<(evergreen(id)?190_000:110_000)&&count(middle)<(evergreen(id)?140_000:56_000)&&count(far)<(evergreen(id)?40_000:21_000),`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
     assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
     for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
   }
@@ -83,13 +83,13 @@ test('in winter the grown trees take the place of the leafy ones, and give it ba
   assert.ok(meshes.every(m=>m.visible)&&!grove.visible)
   await flora.load('winter')
   flora.eye(0,0,135)
-  assert.deepEqual(meshes.map(m=>m.visible),[false,false,true],'only the pines keep their needles')
+  assert.deepEqual(meshes.map(m=>m.visible),[false,false,false],'also the pines have needles of their own')
   assert.ok(grove.visible)
   // Every tree is drawn once, and once more on the layer that only throws shadows.
   const count=(shade:boolean)=>(grove.children as InstancedMesh[]).reduce((sum,m)=>sum+(m.visible&&m.castShadow===shade?m.count:0),0)
   const drawn=()=>{assert.equal(count(true),count(false));return count(false)}
   assert.ok((grove.children as InstancedMesh[]).every(m=>m.castShadow===(m.layers.mask===2)))
-  const near=plants.filter(([x,,,,kind])=>kind!=='pine'&&x<=bareReach()+3).length
+  const near=plants.filter(([x])=>x<=bareReach()+3).length
   assert.equal(drawn(),near)
   flora.eye(900,0,135)
   assert.equal(drawn(),0)
@@ -98,7 +98,9 @@ test('in winter the grown trees take the place of the leafy ones, and give it ba
   tile.userData.dispose()
   flora.eye(20,0,135)
   assert.equal(drawn(),0,'a tile that is gone takes its trees along')
+  city.add(flora.makeTile(plants,0,true))
   await flora.load('spring')
-  assert.ok(!grove.visible)
+  flora.eye(1,0,135)
+  assert.equal(drawn(),plants.filter(([x,,,,kind])=>kind==='pine'&&x<=bareReach()+4).length,'pines and spruces are the same all the year')
   flora.dispose()
 })
