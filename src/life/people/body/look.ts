@@ -170,6 +170,8 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   }
   if(role.driving)Object.assign(look,{hat:'none',hairInk:aged?look.hairInk:natural,hairBase:natural,top:'jacket',topInk:0x233349,
     pattern:'plain',bottom:'slim',bottomInk:0x1d2634,shoes:'shoes',shoeInk:0x222326,gloves:undefined,scarf:undefined,bag:'none',bare:false})
+  // The simpler jacket shows its lining where the close one zips up.
+  if(role.driving&&role.proportions)look.second=look.topInk
   if(role.officer)Object.assign(look,{top:'uniform',topInk:0x1f2937,second:0x1f2937,pattern:'plain',bottom:'jeans',bottomInk:0x20242c,
     shoes:'boots',shoeInk:0x1f1f21,scarf:undefined,hatInk:0x18202c,bare:false})
   if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,

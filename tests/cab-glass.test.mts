@@ -4,6 +4,7 @@ import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,t
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {maximum,recommended,startGraphics} from '../web/render/levels.js'
+import {lookOf} from '../web/life/people/body/look.js'
 import {cabDriver} from '../web/scene/fleet.js'
 import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
@@ -175,5 +176,13 @@ test('on approach from the street the same seated driver stays at the controls o
   }finally{
     startGraphics(recommended)
     tram.dispose()
+  }
+})
+
+test('the approach shows the same navy front as the close driver jacket',()=>{
+  for(const number of [109,441,638,702])for(const season of ['summer','winter']){
+    const look=lookOf(number*101+314,season,{driving:true,tall:1,proportions:true})
+    assert.equal(look.top,'jacket')
+    assert.equal(look.second,look.topInk)
   }
 })
