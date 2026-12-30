@@ -370,6 +370,19 @@ test('the shutter closes at rest and discards the previous view after a cut',()=
   }
 })
 
+test('a slow zoom keeps the last picture, and a new lens does not',()=>{
+  const cinema=createCinema(sky,cinemaUniforms()),eye=new PerspectiveCamera(50,16/9,.1,1000)
+  let tick=0
+  const see=(fov:number,aspect=16/9)=>{
+    eye.fov=fov
+    eye.aspect=aspect
+    eye.updateProjectionMatrix()
+    return cinema.update({time:++tick/60,night:0,weather:'clear'},eye,true,true)
+  }
+  see(50)
+  assert.deepEqual([see(50),see(50.05),see(50.3),see(62),see(62),see(62,4/3)],[true,true,true,false,true,false])
+})
+
 test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
   sample(day,post)
   const run=(hz:number)=>{
