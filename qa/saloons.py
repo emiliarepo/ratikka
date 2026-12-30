@@ -63,6 +63,8 @@ TAKE = """async ([v,quality])=>{
     draw=()=>b.frame(performance.now(),0,{})
     seen={stock:j.stockFor(j.train),s:j.train.s}
   }else{
+    // Or the last view would hold the eye, and with it the streets, at its own place.
+    s.lens.operator=undefined
     await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.stands?'aisle':'saloon',stock:v.stock??undefined,number:v.number})
     g.seat=v.place==='seats'?v.across:v.seat
     if(g.seat>=g.interior.seats.length)throw Error('No such seat')
@@ -77,7 +79,7 @@ TAKE = """async ([v,quality])=>{
         lens.frame(fov)
         return true
       }}
-    }else s.lens.operator=undefined
+    }
     const seat=g.interior.seats[g.seat]
     s.lens.yaw=v.place==='glass'?0:v.place==='seats'?Math.sign(seat.x)*seat.facing:yaw
     s.lens.pitch=pitch

@@ -77,8 +77,8 @@ const prints=(door:F)=>Fn(()=>{
  * everybody walks. The next soles press it away, and it stands in the grooves of the door step. */
 export const trodden=(door:F)=>Fn(()=>{
   const at=p.xz,aside=abs(p.x),entry=exp(door.mul(door).mul(-1.15)).toVar(),lane=smoothstep(.2,.6,aside).oneMinus().mul(exp(door.mul(-.17)))
-  const worn=smoothstep(.22,.62,grain(at.mul(vec2(3.7,1.5)).add(whose)).mul(.62).add(grain(at.mul(vec2(9.1,5.3)).add(whose)).mul(.38)))
-  const film=max(entry,lane).mul(worn.mul(.45).add(.55)).mul(prints(door).mul(-.6).add(1)).toVar()
+  const worn=smoothstep(.3,.58,grain(at.mul(vec2(3.7,1.5)).add(whose)).mul(.62).add(grain(at.mul(vec2(9.1,5.3)).add(whose)).mul(.38)))
+  const film=max(entry,lane).mul(worn.mul(.78).add(.22)).mul(prints(door).mul(-.6).add(1)).toVar()
   const groove=smoothstep(.12,.3,abs(fract(aside.div(.016)).sub(.5))).oneMinus().mul(smoothstep(.9,.93,aside)).mul(smoothstep(.55,.75,door).oneMinus()).mul(one.sub(smoothstep(.003,.009,pixel)))
   return max(film,groove).mul(smoothstep(.35,1,surfaceWater)).mul(one.sub(lying))
 })()
