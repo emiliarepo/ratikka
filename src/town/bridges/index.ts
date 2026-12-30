@@ -33,16 +33,17 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   })
   const glow=texture('glow')
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
-  // The girders are warm from below, where the water is open. Railings and stays are thin, and turn white all around.
+  // The girders are warm from below, where the water is open. Stays are thin, and turn white all around. Trams shake most
+  // of it off the railing, which would stripe the view from a seat in white otherwise.
   const frosted=(share:number)=>frosts()?dress(material(),{colorNode:rimed(painted,share)}):undefined
-  const plain=frosted(.42)??material(),thin=frosted(.95)??plain
+  const plain=frosted(.42)??material(),thin=frosted(.95)??plain,rail=frosted(.45)??plain
   const tower=material({emissive:0xffd9ae,emissiveIntensity:0}),cable=bridges.find(b=>b.kind==='cable')
   if(cable){
     const at=frame(cable,pylon(cable)),[x,y,z]=at(0),[u,v,w]=at(0,0,1)
     floodlit(tower,y,[u-x,v-y,w-z])
   }
   const materials={
-    plain, fine:thin, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, fine:rail, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower,
