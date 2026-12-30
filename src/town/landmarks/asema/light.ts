@@ -54,7 +54,7 @@ const flood=Fn(()=>{
 const x=p.x.add(p.z),fromArch=abs(p.x.add(47.5))
 const vault=Fn(()=>{
   const hall=one.sub(smoothstep(5.5,6.35,fromArch))
-  const rake=abs(y.sub(12.31).sub(sqrt(max(0,one.sub(pow(fromArch.div(6.7),2)))).mul(4.9)))
+  const rake=abs(y.sub(12.31).sub(sqrt(max(0,one.sub(fromArch.div(6.7).pow2()))).mul(4.9)))
   return one.sub(hall.mul(one.sub(smoothstep(.17,.43,rake))).mul(step(-2,p.z)).mul(.6))
 })()
 const pane=painted.mul(mix(.67,1.22,smoothstep(.31,.77,fract(x.mul(.12).add(y.mul(.036)))))).mul(vault)

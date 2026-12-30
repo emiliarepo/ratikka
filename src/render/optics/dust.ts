@@ -52,7 +52,7 @@ export function createDust(clear?:(ahead:F)=>F){
       lit.mulAssign(night)
       If(shine.r.greaterThan(0),()=>{
         // The sun goes through them too. Most is hardly bent, much of it by the angle of the halo, and one gleams for a blink as it turns.
-        const away=acos(min(dot(eye,sun).negate(),1)).toVar(),round=away.sub(.385).div(.05)
+        const away=acos(dot(eye,sun).negate().clamp(-1,1)).toVar(),round=away.sub(.385).div(.05)
         lit.addAssign(shine.mul(sin(time.mul(pace.mul(.8)).add(phase.mul(29))).max(0).pow(140)).mul(exp(away.mul(-4.2)).add(exp(round.mul(round).negate()).mul(.3)).add(.012)))
       })
       const strength=max(lit.r,max(lit.g,lit.b))

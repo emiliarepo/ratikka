@@ -139,7 +139,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
       const again=fittings(place.add(view.mul(float(GAP).div(max(abs(view.x),.12)))),d,shown,blur)
       room.addAssign(again.xyz.mul(.42))
     }
-    const share=one.sub(abs(view.x)).pow(3).mul(.6).add(.15).mul(dark).toVar()
+    const share=one.sub(abs(view.x).min(1)).pow(3).mul(.6).add(.15).mul(dark).toVar()
     glow.assign(mix(glow,room.mul(share),dark))
     hidden.assign(mix(hidden,share.mul(.75).add(.06),dark))
   })
