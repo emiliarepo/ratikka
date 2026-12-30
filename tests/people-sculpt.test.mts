@@ -67,20 +67,90 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+test('a seated passenger gathers cloth in front of the waist while the back lies flat',()=>{
+  const look=lookOf(37,'winter',{proportions:true})
+  for(const top of ['tee','jacket','hoodie'] as const){
+    const outfit={...look,top,bag:'none' as const,scarf:undefined}
+    const standing=sculpt(model,outfit)!,sitting=sculpt(model,outfit,true)!
+    let front=0,back=0
+    for(let i=0;i<standing.position.length;i+=4){
+      const x=Math.abs(standing.position[i])/UNIT,y=standing.position[i+1]/UNIT,z=standing.position[i+2]/UNIT
+      // Above the jeans and clear of the zip, pocket and both sleeves.
+      if(x<.03||x>.1||y<1.02||y>1.17||Math.abs(z)<.08)continue
+      const shift=(sitting.position[i+2]-standing.position[i+2])/UNIT
+      if(z<0)front=Math.max(front,-shift)
+      else back=Math.max(back,shift)
+    }
+    assert.ok(front>.008&&back<.007,`${top} gathers ${front} m in front and ${back} m behind`)
+  }
+})
+
 function firstMaterial(form:Form){
+  return firstSurface(form,'material')
+}
+
+function firstSurface(form:Form,channel:'material'|'blue'){
   const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
-  return (ray:Ray)=>{
+  return (ray:Ray,cull=false)=>{
     const hit=new Vector3()
-    let nearest=Infinity,material
+    let nearest=Infinity,value
     for(let j=0;j<form.index.length;j+=3){
       const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
-      if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&ray.origin.distanceToSquared(hit)<nearest){
-        nearest=ray.origin.distanceToSquared(hit);material=form.color[4*a+3]
+      if(ray.intersectTriangle(points[a],points[b],points[c],cull,hit)&&ray.origin.distanceToSquared(hit)<nearest){
+        nearest=ray.origin.distanceToSquared(hit);value=form.color[4*a+(channel==='material'?3:2)]
       }
     }
-    return material
+    return value
   }
 }
+
+test('a headscarf or raised hood keeps the close face and covers both ears and the crown',()=>{
+  for(const [id,rain] of [[248,false],[49,false],[2,true],[4,true],[6,true]] as const){
+    const look=lookOf(id,rain?'spring':'summer',{rain,proportions:true})
+    assert.equal(look.hat,rain?'hood':'headscarf')
+    const form=sculpt(model,look)
+    assert.ok(form?.fit)
+    assert.ok(form.vertices<=rooms[2].vertices&&form.index.length<=rooms[2].faces*3)
+    const first=firstMaterial(form),material=rain?stuffs.shell:stuffs.cloth
+    for(const side of [-1,1])for(const h of [.082,.1,.118]){
+      const ray=new Ray(new Vector3(side*.3,1.483+h*look.head,-.036),new Vector3(-side,0,0))
+      assert.equal(first(ray),material)
+    }
+    assert.equal(first(new Ray(new Vector3(.012,1.88,-.036),new Vector3(0,-1,0))),material)
+    assert.equal(first(new Ray(new Vector3(0,1.483+.066*look.head,-.4),new Vector3(0,0,1))),stuffs.skin)
+    // At the brow the arc rises from either temple to the centre.
+    const opening=(x:number)=>{
+      let low=.14,high=.2
+      for(let i=0;i<7;i++){
+        const h=(low+high)/2
+        const ray=new Ray(new Vector3(x*look.head,headPivot[1]+h*look.head,-.4),new Vector3(0,0,1))
+        if(first(ray,true)===stuffs.skin)low=h
+        else high=h
+      }
+      return low
+    }
+    const centre=opening(0)
+    assert.ok(centre>opening(-.032)&&centre>opening(.032))
+    // Look past the far cheek with the renderer's backface culling.
+    for(const side of [-1,1]){
+      const direction=new Vector3(.36*side,0,1).normalize()
+      const at=new Vector3(.056*side,.06,-.065).multiplyScalar(look.head).add(new Vector3(...headPivot))
+      assert.equal(first(new Ray(at.addScaledVector(direction,-.4),direction),true),material)
+    }
+  }
+})
+
+test('the headscarf clears a dress neckline and a broad shirt collar at the nape',()=>{
+  for(const id of [248,21]){
+    const look=lookOf(id,'summer',{proportions:true})
+    // The scarf and shirt are both cloth. Give only the scarf a blue dye.
+    const form=sculpt(model,{...look,hatInk:0x0000ff,topInk:0x000000})
+    assert.ok(form)
+    const blue=firstSurface(form,'blue')
+    const ray=new Ray(new Vector3(0,headPivot[1]-.024*look.head,.4),new Vector3(0,0,-1))
+    assert.ok((blue(ray,true)??0)>100)
+  }
+})
 
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
@@ -111,6 +181,21 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
     const repeat=sculpt(model,look)!
     assert.deepEqual(repeat.position,form.position)
     assert.deepEqual(repeat.grain,form.grain)
+  }
+})
+
+test('the sweep behind the loose ends stays opaque beside the neck',()=>{
+  for(const id of [23,60,82]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look)!
+    const start=(model.get('head')!.rest.length+model.get('brows')!.rest.length)/3
+    let ends=0
+    for(let i=start;i<start+model.get('hair')!.groups[1].start;i++){
+      if(form.color[4*i+3]!==stuffs.hair||form.position[4*i+1]/UNIT>headPivot[1]+.015)continue
+      assert.ok(form.grain[2*i+1]<.04)
+      ends++
+    }
+    assert.ok(ends>8)
   }
 })
 
@@ -359,6 +444,37 @@ function landmark(x:number,y:number){
   return 4*v
 }
 
+test('the folds beside the nose and the stubble stay close to the colour of the hand',()=>{
+  for(const id of [52,65,170]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const {color,grain,skin}=sculpt(model,{...look,gloves:undefined,beard:'stubble'})!
+    const hand=skin.findIndex((bone,i)=>i%4===0&&bone===limb(1,'hand')&&color[i+3]===stuffs.skin)
+    assert.ok(hand>=0)
+    // Colour stores the square root of the linear channel. A cheek
+    // may blush, but the crease should not look like different skin.
+    const fold=landmark(23,61)
+    for(const v of [landmark(43,78),fold,landmark(32,32)]){
+      const red=color[v]/color[hand],blue=color[v+2]/color[hand+2]
+      const minimum=v===fold&&look.age>55?.87:.91
+      assert.ok(red>minimum&&red<1.105&&blue<1.06,`${id} red ${red}, blue ${blue}`)
+      assert.ok(red/blue>.97)
+      // The material multiplies the pigment mark by up to four.
+      assert.ok(grain[v/2]*4<.44)
+    }
+  }
+})
+
+test('a sunlit complexion keeps the folds of an older face and a pinker cheek than forehead',()=>{
+  const look=lookOf(170,'summer',{proportions:true})
+  const cheek=landmark(43,78),fold=landmark(23,61),brow=landmark(16,144),forehead=landmark(16,151)
+  const young=sculpt(model,{...look,age:20})!.color
+  const aged=sculpt(model,{...look,age:65})!.color
+  assert.ok(aged[brow]<.94*aged[forehead]&&young[brow]>.97*young[forehead])
+  assert.ok(aged[fold]<.94*young[fold]&&aged[fold]>.84*aged[cheek])
+  const blush=(v:number)=>aged[v]/aged[v+1]
+  assert.ok(blush(cheek)>1.05*blush(forehead))
+})
+
 test('a child’s cheek shades gradually into the temple on both sides',()=>{
   const look=lookOf(144,'summer',{stage:'child',proportions:true})
   const {color,index,position}=sculpt(model,look)!
@@ -508,6 +624,32 @@ test('the two ends of each strap stay inside the moving bag',()=>{
     assert.ok(length>40&&length%4===0)
     if(id===144){
       const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+      // A ray from underneath the shoulder should hit the webbing
+      // even with the outside faces culled.
+      for(let v=first;v<form.vertices;v+=length){
+        const top=v+4*18
+        const a=points[top].clone().lerp(points[top+3],.5)
+        const b=points[top+4].clone().lerp(points[top+7],.5)
+        const middle=a.lerp(b,.5)
+        const ray=new Ray(middle.clone().add(new Vector3(0,-.02,0)),new Vector3(0,1,0))
+        const hit=new Vector3()
+        let closed=false
+        for(let j=bare.index.length;j<form.index.length;j+=3){
+          const [i,k,l]=form.index.subarray(j,j+3)
+          if(i>=v&&i<v+length&&ray.intersectTriangle(points[i],points[k],points[l],true,hit)&&hit.distanceTo(middle)<.005)closed=true
+        }
+        assert.ok(closed)
+        // The collar must not cut across the inner edge at the crest.
+        for(const row of [17,18,19]){
+          const a=points[v+4*row+1],b=points[v+4*row+2]
+          const inside=Math.abs(a.x)<Math.abs(b.x)?a:b
+          const up=new Ray(inside,new Vector3(0,1,0))
+          for(let j=0;j<bare.index.length;j+=3){
+            const [i,k,l]=bare.index.subarray(j,j+3)
+            assert.ok(!up.intersectTriangle(points[i],points[k],points[l],false,hit)||hit.y>inside.y+.08)
+          }
+        }
+      }
       // At chest height the outer face of each strap should be a
       // webbing thickness outside the jumper.
       for(let v=first;v<form.vertices;v+=length)for(const row of [12,13,14]){
@@ -1126,4 +1268,31 @@ for(const hz of [15,60])test(`at ${hz} Hz a sky watcher finishes the step and st
     }
     assert.ok(landed&&watched>hz)
   }
+})
+
+test('the whole brow and both corners rise together for some of the people looking up',()=>{
+  const b=new Float32Array(poseSize)
+  const sky={from:15,until:25,again:30,side:1,target:{x:0,y:50,z:-65}}
+  const change=(id:number,child=false)=>{
+    const look=lookOf(id,'summer',{proportions:true,stage:child?'child':undefined})
+    const form=sculpt(model,look)!
+    const brow=form.color.findIndex((kind,i)=>i%4===3&&kind===stuffs.hair&&form.position[i-2]/UNIT>headPivot[1]+.12*look.head)
+    assert.ok(brow>=0)
+    const start=(brow-3)/4
+    const verts=[landmark(-22,48)/4,landmark(22,48)/4,start,start+15,landmark(0,20)/4]
+    const height=(watch:boolean)=>{
+      const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',heed:[0,.54,1],sky:watch?sky:undefined}
+      const local=strike(actor,look,18,0,b,0,undefined,undefined,form.fit).head.clone().invert()
+      return verts.map(i=>posedPoint(form,b,i).applyMatrix4(local).y)
+    }
+    const before=height(false)
+    return height(true).map((y,i)=>y-before[i])
+  }
+  for(const id of [184,144]){
+    const [left,right,inner,outer,chin]=change(id,id===144)
+    assert.ok(left>.001&&right>.001&&left<.01&&right<.01)
+    assert.ok(inner>.001&&outer>.001)
+    assert.ok(Math.abs(chin)<.0001)
+  }
+  assert.ok(change(37).every(d=>Math.abs(d)<.0001))
 })

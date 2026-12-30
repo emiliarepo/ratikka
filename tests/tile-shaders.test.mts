@@ -1,11 +1,18 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DataTexture,Scene,Texture,Vector3} from 'three'
+import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
+import {texture,vec3} from 'three/tsl'
 import {createFacade} from '../web/town/buildings/facade.js'
 import {createGround} from '../web/town/ground/shader.js'
 import {flag,number} from '../web/render/gpu/nodes.js'
 import {createSky} from '../web/render/weather.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {develop} from '../web/render/film.js'
+import {floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
+import {uniformsOf} from './fixtures/shader-uniforms.mjs'
 
+type V3=Node<'vec3'>
 const {u}=createSky(new Scene(),{toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},getRenderTarget:()=>null,setRenderTarget(){},render(){}})
 
 // Three takes two materials for one shader only if this key is the same. One node made for each tile is enough to part them.
@@ -20,4 +27,21 @@ test('all tiles of ground of a kind share a shader',()=>{
 test('all tiles of houses share a shader',()=>{
   const facade=createFacade(u,u.grains.value)
   assert.equal(facade(new Texture()).customProgramCacheKey(),facade(new Texture()).customProgramCacheKey())
+})
+
+// The step is known only after all files are read. A constant at the head of a file would hold the step that most players start with.
+test('only Ultra asks for the traced light in its walls, its ground and its leaves, and for another film',()=>{
+  const before=levels.indexOf(initialLevel)
+  const asks=(step:number)=>{
+    startGraphics(step)
+    const grey=(colour:V3)=>Object.assign(new MeshBasicNodeMaterial(),{colorNode:colour}),film=uniformsOf(grey(develop(vec3(.2)))).length-uniformsOf(grey(vec3(.2))).length
+    const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)})
+    const kinds={wall:createFacade(u,u.grains.value)(new Texture()),leaf:floraMaterial(texture(new Texture()),0,floraUniforms(u)),
+      ground:ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},null,false)}
+    return [...Object.values(kinds).map(kind=>uniformsOf(kind).includes(u.traced)),film>0]
+  }
+  try{
+    assert.deepEqual(asks(5),[true,true,true,true])
+    assert.deepEqual(asks(4),[false,false,false,false])
+  }finally{startGraphics(before)}
 })
