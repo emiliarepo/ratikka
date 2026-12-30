@@ -107,8 +107,11 @@ export function surface(){
     shave.mul(.94).sub(pores.mul(.22)).clamp(0,.95),jaw):shave
   const shaved=mark.mul(strands.x).mul(skin)
   // Denim is pale where it rubs, and wool and jersey are never one colour.
-  const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
-  const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
+  const fold=lit.clamp(-.5,.7)
+  const rubbed=denim.mul(fold.mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
+  // In direct sunlight the skylight fills most of the shadow in a fold.
+  // Keep the contrast in the cloth where it actually bunches up.
+  const tone=(close?fold.mul(.93):lit.mul(.42)).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
     .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.23:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
