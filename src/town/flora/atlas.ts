@@ -5,19 +5,13 @@ import {SRGBColorSpace,Vector3} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
 import {grows} from './shader.js'
-import {paintBare} from './silhouette.js'
+import {palettes} from './seasons.js'
+import {paintGrown} from './silhouette.js'
 
 /** Pixels along a side of the sheet. */
 export const SHEET=2048
 const size=SHEET/4,up=new Vector3(0,1,0)
 export type Season='summer'|'autumn'|'spring'|'winter'
-// Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
-const palettes:Record<Season,readonly string[]> = {
-  summer: ['5f743f','4f683a','586a45','435338','5a7140','84995a'],
-  autumn: ['c0952c','b28a2c','525a3b','3b472d','6d6430','bb984d'],
-  spring: ['8c9f40','7d9538','586142','43502f','71853a','8fb64f'],
-  winter: ['988067','8c755c','505944','3d4838','836849','ac9674']
-}
 
 function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string|CanvasGradient) {
   c.beginPath()
@@ -374,7 +368,7 @@ function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeMode
 interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
 function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
   const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>{
-    if(grows()&&(id<2?season==='winter':id<4))paintBare(c,model,turn,season==='winter')
+    if(grows()&&id<4)paintGrown(c,model,turn,season)
     else portrait(c,dab,turnCrown(models[model],turn),id,season,half)
   }
   const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}

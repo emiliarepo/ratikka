@@ -8,11 +8,11 @@ import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
 import {atlas,type Season} from './atlas.js'
-import { seasonal, growth } from './seasons.js'
+import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
 import {createGrove} from './grove.js'
-import {evergreen,habits} from './habits.js'
+import {habits} from './habits.js'
 import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
@@ -158,7 +158,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
         const winter=blend===true&&!initialLevel.compact&&season==='winter',always=blend===true&&!!grove
         for(let i=0;i<ids.length;i++){
           colour(seeds[i],ids[i],level,tint)
-          if(winter&&crown[ids[i]]<2||always&&evergreen(ids[i]))tint.b=-tint.b
+          if(winter&&crown[ids[i]]<2||always&&ids[i] in habits)tint.b=-tint.b
           // The two signs let the phone draw wood and distant portraits
           // with the same material and the same vertex layout.
           if(paired){
@@ -233,7 +233,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     season=next
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
-    if(grove)loading=grove.undress(next==='winter')
+    ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
+    if(grove)loading=grove.wear(next)
   }
   function wear(sheet:Texture){
     const old=map
@@ -248,7 +249,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
     if(!packed&&next!==season)turn(next)
-    else if(grove)loading=grove.undress(next==='winter')
+    else if(grove)loading=grove.wear(next)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{

@@ -24,6 +24,8 @@ export const bareEnd=(phase:F)=>float(bareReach()).sub(fract(phase).mul(12))
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+  /** The share of its leaves that a grown tree has, and how large they are. */
+  leaves:number(1),leafSize:number(1),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -52,7 +54,7 @@ export const needleShade=(share:F,open:F,depth:F)=>
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:F){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -71,6 +73,11 @@ export class LeafLight extends PhysicalLightingModel {
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
     const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
+    if(this.blade){
+      // A leaf of its own reflects the sun on one side, and glows on the other.
+      const turned=dot(normalView,toLight)
+      lit.assign(mix(lit,vec3(saturate(turned)).add(vec3(1.05,1.15,.34).mul(saturate(turned.negate())).mul(1.05)).add(vec3(.14,.17,.06)),this.blade))
+    }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.

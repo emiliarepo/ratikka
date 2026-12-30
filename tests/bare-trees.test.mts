@@ -7,7 +7,7 @@ import {bareTree,habits} from '../web/town/flora/habits.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach} from '../web/town/flora/shader.js'
-import {paintBare} from '../web/town/flora/silhouette.js'
+import {paintGrown} from '../web/town/flora/silhouette.js'
 import {outline,profiles,species} from '../web/town/flora/trees.js'
 
 // Ultra, where the trees of winter have every twig.
@@ -69,7 +69,7 @@ test('the picture of a tree far away has every twig of the tree nearby',()=>{
   const canvas=document.createElement('canvas').getContext('2d')
   assert.ok(canvas)
   lines=0
-  paintBare(canvas,id,0)
+  paintGrown(canvas,id,0,'winter')
   const pieces=stems.reduce((sum,s)=>sum+s.points.length-1,0)
   assert.ok(lines>=pieces&&lines<pieces*1.2,`${lines} lines for ${pieces} pieces of wood`)
 })
