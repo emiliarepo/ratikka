@@ -4,7 +4,7 @@ import type {Point} from '../../core/route.js'
 import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
-type Part='plain'|'fine'|'stay'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
+type Part='plain'|'fine'|'stay'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'|'strip'
 type Buffers={pos:number[];rgb:number[];tex:number[];lit:number[]}
 export type UV=[number,number,number,number,number,number,number,number]
 export type Lights=[number,number,number,number]
@@ -28,10 +28,10 @@ function sampleStops(stops:readonly (readonly [number,number,number,number])[],t
 
 // Repeatable metre-scale surface grain built directly into RGBA DataTextures
 // (avoiding 2D canvas getImageData and WebKit canvas backing-store limits).
-export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
+export function texture(kind:'glow'|'wash'|'strip'|'fins'|'grain'|'pave'|'stone') {
   const size=512
-  // These three change along one side only, so one row or column of pixels says it all.
-  const wide=kind==='wash'?1:size, high=kind==='glow'||kind==='fins'?1:size
+  // These change along one side only, so one row or column of pixels says it all.
+  const wide=kind==='wash'||kind==='strip'?1:size, high=kind==='glow'||kind==='fins'?1:size
   const data=new Uint8Array(wide*high*4)
   let seed=34140075
   function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
@@ -49,6 +49,9 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
       const [,r,g,b]=sampleStops(stops,(size-1-y)/(size-1))
       data.set([clampByte(r),clampByte(g),clampByte(b),255],y*4)
     }
+  } else if(kind==='strip'){
+    // The lowest 23 of the 74 millimetres that the rail is high. Far away its light spreads over the whole of it.
+    data.fill(255,-Math.round(size*23/74)*4)
   } else if(kind==='fins'){
     const stops=[[0,0x93,0x97,0x99],[.55,0xac,0xb0,0xb3],[.62,255,255,255],[1,0xee,0xee,0xee]] as const
     for(let band=0;band<8;band++)for(let dx=0;dx<19;dx++){

@@ -27,7 +27,7 @@ function rail(m:DeckBatch,a:Row,b:Row,sign:number,divider:boolean,wind:boolean) 
   const p=edge(a), q=edge(b)
   const lean=divider?0:wind?-.165:.115
   const top=divider?1.12:wind?1.48:1.28
-  function face(x:number,y:number,X:number,Y:number,color:number,key?:'fins'|'lamp',tex?:UV){
+  function face(x:number,y:number,X:number,Y:number,color:number,key?:'fins'|'strip',tex?:UV){
     m.quad(p(x,y),q(x,y),q(X,Y),p(X,Y),color,key,tex)
   }
   function bar(x:number,y:number,w:number,h:number,color:number) {
@@ -42,7 +42,7 @@ function rail(m:DeckBatch,a:Row,b:Row,sign:number,divider:boolean,wind:boolean) 
   face(lean*.71+blade,.96,lean,top,0xecefe9,'fins',uv(a.s/1.04,.7,b.s/1.04,1))
   bar(lean,top,.069,.046,0xb5b7b5)
   bar(lean*.71+blade-.043,.94,.05,.036,0xc0c4bf)
-  face(lean*.71+blade-.095,.902,lean*.71+blade-.095,.925,0xffdb9c,'lamp')
+  face(lean*.71+blade-.095,.902,lean*.71+blade-.095,.976,0xc0c4bf,'strip',uv(0,0,1,1))
   if(wind){
     face(0,.16,-.05,.44,0xaab3b7)
     bar(-.077,.38,.034,.036,0xc4a258)

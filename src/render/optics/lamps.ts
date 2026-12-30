@@ -515,7 +515,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const wet=wetness(ctx)
     count=found=0
     shared.spill.value=0
-    const air=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air:0
+    const air=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air*(1-.5*frost.value):0
     // Without light on surfaces, the soft glow in the air is left. When the air is dry or dark, nothing draws at all.
     const plain=!!display.lamps?.lit.value
     if(plain&&air<=0)return

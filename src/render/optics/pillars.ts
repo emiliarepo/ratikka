@@ -9,9 +9,9 @@ const STEPS=28
 /** How far plates of ice rock out of the level as they sink, in radians. */
 export const ROCK=.014
 /** Metres above the eye to which the air is full of them. */
-const DEEP=190
+const DEEP=270
 /** The light of one watt of a lamp in a pillar, a metre above it. */
-const SHARE=.12
+const SHARE=.16
 /** How far their colours are pulled apart. */
 const VIVID=1.7
 
@@ -50,7 +50,7 @@ export function createPillars(haze:F){
   const top=float(DEEP).mul(tall),density=exp(plates.div(top.mul(.3)).negate()).mul(smoothstep(top.mul(.5),top,plates).oneMinus()).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
   const pixel=float(1).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)).mul(2).mul(slant)
   const real=high.max(0).mul(ROCK).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
-  const light=mirrored.mul(density).mul(SHARE).div(e.add(far.mul(ROCK*.5)).add(.8)).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(60,380,far).pow(1.4).mul(.98).add(.02))
+  const light=mirrored.mul(density).mul(SHARE).div(e.add(far.mul(ROCK*.5)).add(.8)).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
   material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))

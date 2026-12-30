@@ -18,7 +18,7 @@ import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createSpace} from './space.js'
 import {createSmoke} from './smoke.js'
-import {rime} from '../frost.js'
+import {frost,rime} from '../frost.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
 /** Taps and sizes for each of the three grades of light. `drawn` is the share of the points of the screen, along each side,
@@ -235,14 +235,16 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       }
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
-      u.exposure.value=display.toneMappingExposure
       u.world.value.copy(camera.matrixWorld)
       u.vertical.value.set(world[1],world[5],world[9])
       u.height.value=world[13]
       const sunEye=u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
       const fade=T.MathUtils.smoothstep(-sunEye.z,.12,.58)
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
-      u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value):0
+      // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
+      const ice=frost.value*sky.u.sunBright.value*fade
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)
+      u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.distant.value=active?reach:0
       if(u.distant.value){

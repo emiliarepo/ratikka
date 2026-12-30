@@ -55,7 +55,7 @@ RIDES = {
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
     # A clear, still winter night over the sea, with ice in the air.
     'deep-frost': glide('12-0', 3868, 12, 22.3, 'clear', 'winter', 20, [
-        (0, (3850, 46, -20.3), (4030, -2, 10), 64), (20, (3925, 72, -17.5), (4080, 0, 16), 60)]),
+        (0, (3850, 46, -19.3), (4030, -2, 10), 64), (20, (3925, 72, -17.5), (4080, 0, 16), 60)]),
     'deep-frost-cab': drive('12-0', 3700, 22.3, 'clear', 'winter', 'cab', 14, speed=13),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
@@ -157,6 +157,7 @@ START = """async ([v,quality])=>{
     await new Promise(requestAnimationFrame)
   }
   if(path&&waited===long)throw Error('The street never came to rest')
+  if(v.speed)g.train.speed=v.speed
   heard.length=0
   if(v.night){
     const {Night}=await import('/scene/hours/index.js'),night=new Night(a),from=s.camera.matrixWorld.toArray()
