@@ -60,13 +60,13 @@ export interface Ground {
 }
 
 /** Metres along a block, and along a square of the sea that may have a raft with shells. */
-const BLOCK=192,BAY=768
+const BLOCK=192,BAY=576
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
 /** How many of each a busy block sends up in that time. */
-const SINGLE=1.5,BATTERIES=1.05
+const SINGLE=3,BATTERIES=1.3
 
 const stir=(h:number,p:number)=>{
   h=Math.imul(h^p,0x85ebca6b)
@@ -81,7 +81,9 @@ const pick=<T>(from:readonly T[],roll:number)=>from[Math.min(from.length-1,Math.
 
 const LIT:readonly Salt[]=['strontium','strontium','barium','barium','titanium','titanium','calcium','sodium','copper','violet','charcoal','charcoal']
 const HOME:readonly Kind[]=['peony','peony','peony','chrysanthemum','chrysanthemum','crackle','crackle','palm','willow','ring','salute']
-const SHELLS:readonly Kind[]=['peony','chrysanthemum','chrysanthemum','willow','willow','palm','ring','crackle']
+const SHELLS:readonly Kind[]=['peony','peony','peony','chrysanthemum','chrysanthemum','willow','palm','crackle']
+/** Those of a row or a wall under the great ones have colours. */
+const ROWS:readonly Kind[]=['peony','peony','chrysanthemum','ring','crackle']
 const SHOTS:readonly Kind[]=['comet','peony','crackle','palm','peony','salute']
 
 type Start=Pick<Rocket,'id'|'at'|'x'|'z'>
@@ -140,12 +142,15 @@ export class Plan {
     if(this.bays.has(key))return this.bays.get(key)
     const {ground}=this,next=random(hash(i,k,5)),ring=(x:number,z:number,far:number)=>Array.from({length:12},(_,n)=>[x+Math.cos(n*Math.PI/6)*far,z+Math.sin(n*Math.PI/6)*far] as const)
     let found:Raft|undefined,unknown=false
-    for(let n=0;n<14&&!found;n++){
-      const x=(i+next())*BAY,z=(k+next())*BAY,free=(far:number)=>ring(x,z,far).every(p=>ground.water(...p))
-      if(!ground.water(x,z)||!free(80))continue
+    // First look for a place that is wide enough for the greatest.
+    for(let n=0;n<24&&!found;n++){
+      const x=(i+next())*BAY,z=(k+next())*BAY,wide=n<14,far=wide?170:80
+      if(!ground.water(x,z)||!ring(x,z,far).every(p=>ground.water(...p)))continue
+      // Lamps over the water stand on a bridge.
+      if([[x,z] as const,...ring(x,z,far)].some(p=>ground.homes(...p)))continue
       const homes=[250,500,900,1300].flatMap(far=>ring(x,z,far).map(p=>ground.homes(...p)))
       unknown||=homes.includes(undefined)
-      if(homes.filter(h=>(h??0)>.1).length>=5)found=[x,z,free(170)?300:125]
+      if(homes.filter(h=>(h??0)>.1).length>=5)found=[x,z,wide?300:125]
     }
     if(!unknown)this.bays.set(key,found)
     return found
@@ -219,15 +224,15 @@ export class Plan {
     for(let b=Math.max(0,Math.floor((from+RISE)/ACT)-1);b*ACT-RISE<to;b++){
       const id=hash(this.night,i,k,b,4),next=random(id)
       if(next()>=.85*busy((b+.5)*ACT)**1.5)continue
-      const largest=Math.min(limit,pick([150,200,200,250,300],next())),wall=next()<.5,great=pick(SHELLS,next()),kind=pick(SHELLS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI
+      const largest=Math.min(limit,pick([200,250,300,300],next())),wall=next()<.5,great=pick(SHELLS,next()),kind=pick(ROWS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI
       const send=(n:number,after:number,along:number,calibre:number,what:Kind,tint:Salt)=>{
         const begun=b*ACT-RISE+after,own=hash(id,n)
         if(begun<to&&begun>=from)add(shell({id:own,at:begun,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along},calibre,what,tint,second,random(own)))
       }
       // Great ones, one after the other, high above a row that goes at once or a wall that climbs.
       for(let n=0;n<4;n++)send(n,n*2.9,(n%2-.5)*30,largest,n%2?kind:great,n%2?second:salt)
-      if(wall)for(let n=0;n<16;n++)send(8+n,1+n*.42,(n%8-3.5)*13,75,n%3?kind:'comet',n%2?second:salt)
-      else for(let n=0;n<14;n++)send(8+n,2+(n>6?5:0)+n%7*.03,(n%7-3)*Math.min(26,limit/8),Math.min(125,limit*.7),kind,n>6?second:salt)
+      if(wall)for(let n=0;n<16;n++)send(8+n,1+n*.42,(n%8-3.5)*(limit>200?40:22),75,n%3?kind:'comet',n%2?second:salt)
+      else for(let n=0;n<14;n++)send(8+n,2+(n>6?5:0)+n%7*.03,(n%7-3)*(limit>200?54:27),limit>200?100:75,kind,(n+(n>6?1:0))%2?second:salt)
     }
   }
 

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
+import {Fn,If,abs,cameraFar,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
 import {SALTS,busy,type Kind,type Plan,type Rocket} from './plan.js'
@@ -12,9 +12,9 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:2200,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
-const HIGH:Budget={reach:1500,sea:6500,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1100,stars:14,pieces:1,from:0}]}
-const FEW:Budget={reach:900,sea:3000,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:420,stars:8,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1600,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
+const HIGH:Budget={reach:1100,sea:6500,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1100,stars:14,pieces:1,from:0}]}
+const FEW:Budget={reach:650,sea:3000,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:420,stars:8,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
@@ -25,8 +25,10 @@ const WAYS:Record<Kind,{drag:number;tail:number;even:number}>={
   peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.25,tail:1.35,even:.45},palm:{drag:1.5,tail:.85,even:.8},
   ring:{drag:2.4,tail:.12,even:.98},crackle:{drag:2.5,tail:.12,even:.6},comet:{drag:3,tail:.2,even:.3},salute:{drag:5,tail:.05,even:.2},
 }
-/** Nothing is drawn beyond this. What is farther away stands there as small as it is. */
-export const EDGE=6800
+/** Nothing is drawn beyond this. What is farther away stands there as small as it is. The camera of a mirror sees less far than the eye. */
+export const edge=()=>cameraFar.mul(.85)
+/** How bright a star is beside the lamps of the town. */
+export const GAIN=1.9
 /** Seconds of the plan that are read at once. */
 const AHEAD=.25
 /** A rocket that leaves the ground this near to the eye shows no way up. Nobody lights one beside a driver. */
@@ -151,7 +153,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         const less=thick.div(wide)
         light.assign(colour.mul(bright).mul(fade).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?1.35:1))
         across.assign(vec2(side,cap))
-        eye.mulAssign(min(1,float(EDGE).div(far)))
+        eye.mulAssign(min(1,edge().div(far)))
         out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
       })
     })
@@ -174,7 +176,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
   const {tiers,reach,sea}=budgetOf(level),all=tiers.reduce((n,{rockets})=>n+rockets,0)
   const values=new Float32Array(all*WIDE*4),data=new T.DataTexture(values,WIDE,all,T.RGBAFormat,T.FloatType)
   data.needsUpdate=true
-  const u={t:number(),wind:pair(),gain:number(1.9),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
+  const u={t:number(),wind:pair(),gain:number(GAIN),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
   group.name='Midnight'
   let first=0
   const rows=tiers.map(row=>{

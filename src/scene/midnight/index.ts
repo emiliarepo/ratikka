@@ -1,4 +1,4 @@
-import type {Midnight} from '../../core/midnight.js'
+import type {Lapse,Midnight} from '../../core/midnight.js'
 import {clamp} from '../../core/route.js'
 import {Lots,Plan,busy,nightOf,sinceMidnight,EARLY,GONE,type Ground,type Rocket,type When} from './plan.js'
 
@@ -43,14 +43,17 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
       looked=burst=now=undefined
       seen=0
     },
-    /** Call once a frame, before life in the street. `outdoors` is whether anybody could see the sky. */
-    update(when:When,eye:{x:number;z:number},dt:number,outdoors:boolean){
+    /** Call once a frame, before life in the street. `outdoors` is whether anybody could see the sky. The night in fifteen seconds
+     * has a pace of its own for the rockets, `lapse`. */
+    update(when:When,eye:{x:number;z:number},dt:number,outdoors:boolean,lapse?:Lapse){
       const before=t
-      t=sinceMidnight(when.clock)
-      if(t<EARLY||t>GONE||!lots.on(when)){now=burst=looked=undefined;return}
-      const night=nightOf(when.clock)
+      t=lapse?lapse.t:sinceMidnight(when.clock)
+      // While the clock rushes past, nobody can follow a rocket.
+      const rushes=Math.abs(t-before)>Math.max(.5,dt*20)
+      if(rushes||t<EARLY||t>GONE||!lapse&&!lots.on(when)){now=burst=looked=undefined;return}
+      const night=nightOf(lapse?.clock??when.clock)
       if(plan.night!==night)plan=new Plan(town,night)
-      if(Math.abs(t-before)>5||t<before)looked=burst=undefined
+      if(t<before)looked=burst=undefined
       if(!looked||t-since>HOLD){
         const next=plan.brightest(t,eye.x,eye.z)
         if(next&&next.id!==looked?.id){

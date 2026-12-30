@@ -2,7 +2,7 @@ import type {Scene,Vector3} from 'three'
 import type {Level} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
 import type {MidnightNight} from './index.js'
-import {createFire} from './fire.js'
+import {GAIN,createFire} from './fire.js'
 import {createFar} from './far.js'
 import {createGlow} from './glow.js'
 import {createSmoke} from './smoke.js'
@@ -18,16 +18,17 @@ export function createShow(scene:Scene,sky:Sky,level:Level,ground:Ground,land:{r
   scene.add(fire.group)
   return {
     restore:glow.restore,
-    update(night:MidnightNight,eye:Vector3,dt:number,wind:number,open:number,calm:boolean){
+    update(night:MidnightNight,eye:Vector3,dt:number,wind:number,open:number,calm:boolean,share=1){
       const {t}=night
       fire.group.visible=t!==undefined&&open>.01
       if(t===undefined)return
       const blows={x:WAY[0]*GALE*wind,z:WAY[1]*GALE*wind}
       fire.update(night.plan,t,eye,blows)
       far.update(eye)
-      glow.light(fire.flying,t,dt,eye,height,open,calm)
+      fire.u.gain.value=GAIN*share
+      glow.light(fire.flying,t,dt,eye,height,open*share,calm)
       const {r,g,b}=sky.u.horizon.value
-      smoke.update(fire.flying,t,eye,blows,{r:r*.8,g:g*.8,b:b*.8},1)
+      smoke.update(fire.flying,t,eye,blows,{r:r*.8,g:g*.8,b:b*.8},share)
     },
     dispose(){scene.remove(fire.group);fire.dispose();far.dispose();smoke.dispose()},
   }
