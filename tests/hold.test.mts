@@ -386,7 +386,7 @@ test('a shader that never comes does not keep the loading cover up',async()=>{
 
 test('on a phone, a fast tram after a long picture has not jumped, and nothing is sent all at once',()=>{
   const s=setup(),travelled:number[]=[]
-  Object.assign(s.display,{sending:{speed:60,shape:()=>true,bytes:()=>1,picture:()=>false,travelled(metres:number){travelled.push(metres)}}})
+  Object.assign(s.display,{sending:{speed:60,shape:()=>true,bytes:()=>1,picture:()=>false,paint:()=>false,travelled(metres:number){travelled.push(metres)}}})
   const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined})
   s.mesh('tower').position.z=-5000
   const go=(ms:number,metres:number,degrees:number)=>{
