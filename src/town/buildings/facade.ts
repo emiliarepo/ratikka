@@ -1058,7 +1058,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
                 deepDay.assign(mix(deepDay,mix(view.day,vec3(.05),beside),near))
                 lamps.assign(mix(lamps,mix(view.lamps.mul(lamplit).mul(on),warmth.mul(lit).mul(vec3(.62,.6,.55)).mul(1.37),beside),near))
               })
-              inside.assign(deepDay.mul(SUNLIT))
+              inside.assign(deepDay)
               lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
             })
             If((joined?entry.not().and(joined.not()):entry.not()).and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
@@ -1177,7 +1177,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             if(joined)If(joined,()=>{
               const from=inset.sub(ang.mul(.115).div(size)).add(ray.mul(.245).div(size)).toVar()
               const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),level.sub(from.y))))
-              sunShare.mulAssign(mix(1,mix(1,open.mul(4.2),drape),aperture))
+              sunShare.mulAssign(mix(1,mix(SUNLIT,open.mul(4.2),drape),aperture))
             })
             if(!rooms){
               const under=sill.sub(y).mul(size.y)
