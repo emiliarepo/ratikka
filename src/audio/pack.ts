@@ -42,7 +42,8 @@ const carried=({x,y,z}:Placed,cold:number)=>1+1.3*cold*unit((Math.hypot(x,y,z)-3
 
 /** Half the size in metres of what is close to the ears. A car sounds from four wheels, so beside it nobody hears all of it from a hand's breadth away. */
 const sizeOf=({kind,type}:Placed)=>kind==='road'?type==='car'||type==='van'?1.9:type==='cycle'||type==='pram'||type==='chair'||type==='case'?.4:3:type==='beeper'?.9:0
-const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return size?r/Math.hypot(r,size):1}
+/** Beyond twice its size a sound is a point like any other. Closer than that the distance bends gently, and stops at its size. */
+const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return r<2*size?r/(size+r*r/(4*size)):1}
 
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26

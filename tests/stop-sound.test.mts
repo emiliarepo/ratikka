@@ -140,5 +140,5 @@ test('what brushes the ear is no click: a beeper and a car stay soft at half a m
     const frame={view:'walk',dt:1/HZ,time:0,city:0,wind:0,wet:0,placed:[{id:1,kind:type==='car'?'road':'thing',type,x,y:0,z:0,gain:1,cut:2e4,pace:1}],room:{tail:1,echo:0,dull:4e3,wide:20,leaves:0,walls:[]}} as unknown as SoundFrame
     return packer.pack(frame)[VOICE_AT+S.gain]
   }
-  for(const type of ['beeper','car'])assert.ok(gain(type,.5)<.55&&gain(type,12)>.98,`${type} ${gain(type,.5)} ${gain(type,12)}`)
+  for(const type of ['beeper','car'])assert.ok(gain(type,.5)<.55&&gain(type,4)===1,`${type} ${gain(type,.5)} ${gain(type,4)}`)
 })

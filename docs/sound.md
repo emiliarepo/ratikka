@@ -88,7 +88,7 @@ A strong falling note between 200 and 300 Hz and thuds of doors below 400 Hz are
 
 No chip on a rail may stand out by more than `CRACK`. At 22 the clicks of a tram that drew in were the loudest thing at the stop, 21 dB over its rolling. Cloth of the driver slides in and out within a tenth of a second and stays under the fans, or each notch of the lever hisses.
 
-Nothing is a point when it is close. `sizeOf` in [pack.ts](../src/audio/pack.ts) gives cars, lorries and the beeper of a crossing half their size in metres, and within that they grow no louder. Without it a beeper half a metre from the ear and a car beside the platform peaked at -4 dBFS.
+Nothing is a point when it is close. `sizeOf` in [pack.ts](../src/audio/pack.ts) gives cars, lorries and the beeper of a crossing half their size in metres, and within that they grow no louder. From twice their size on nothing changes. Without it a beeper half a metre from the ear and a car beside the platform peaked at -4 dBFS.
 
 In a car the wheels, the fan and the voices behind come from around the ears (`Around` in [room.ts](../src/audio/engine/room.ts)), and each window faces its own side of the street. What the ears share stays the same, so nothing is lost on one speaker.
 
