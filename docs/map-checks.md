@@ -25,6 +25,7 @@ gh workflow run map-checks.yml -f city=REVISION -f accept='bw1 bw2'   # houses t
 | `house-cuts` | `scripts/house_cuts.py` | the same |
 | `wall-openings` | `qa/wall_openings.py` | it names a wall that the other city does not have |
 | `rail-clearance` | `qa/rail-clearance.mjs` | it names a place that the other city does not have |
+| `leaning-fronts` | `qa/leaning_fronts.mjs` | the walls of a house lean more than in the other city |
 | `ways`, `land` | the groups of [`qa.world`](world-check.md) | its `--strict` fails |
 | `quality` | `qa.city_quality` | its `--strict` fails |
 | `streets` | [`qa.street_scan`](street-scan.md), on a Mac with Metal | something is new, other than a changed height |

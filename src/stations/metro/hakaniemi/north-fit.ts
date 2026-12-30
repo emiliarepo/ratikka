@@ -103,6 +103,7 @@ const northShells=[
     boxes:[[[194.15,5.57,-1275.9],[198.15,8.48,-1270.4]]]},
   {owner:'b879253',tile:'1_-7',sourceFaces:93,prisms:[stairSoffit(hakaniemiNorthBank[1],5.50)],
     sourceSha256:'f0d96dad907f2d46aaeb543e52d3a565f05db06d43e2aeb573de131f24ab7044',
+    upright:{faces:167,sha256:'ec4d5a3749494ed319406b33e6f6619848505cf1f0052286c26a073fc08e1654'},
     boxes:[[[214.65,5.82,-1275.72],[219.08,8.73,-1270.2]]]},
 ] as const
 export function fitHakaniemiNorthShell(tile:Tile,withStreetLift=false){

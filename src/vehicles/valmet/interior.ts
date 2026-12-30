@@ -38,7 +38,7 @@ export function seatLayout() {
     for (let i = 0; i < 6; i++) row(section, first + i * .742, [-.857, -.427, .855]);
   }
   for (const s of [-1, 1]) {
-    row(1, s * 2.407, [-.862, -.429, .865], -s);
+    row(1, s * 2.31, [-.862, -.429, .865], -s);
     row(1, s * 1.211, [-.85, .85], s);
   }
   for (const z of [-.446, 0, .446]) row(1, z, [-.842], 1, true);

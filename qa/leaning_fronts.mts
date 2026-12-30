@@ -1,13 +1,13 @@
 // Finds house fronts with a part that leans out of them, where every window seems to lean too.
 //
-//   node qa/leaning_fronts.mjs web/city             the worst, those along the trams first
-//   node qa/leaning_fronts.mjs NEW/city LIVE/city   fails when a house leans more than in the live city
+//   node qa/leaning_fronts.mjs web/city               the worst, those along the trams first
+//   node qa/leaning_fronts.mjs web/city REPORT.json   also every house, for qa/leaning_fronts.py to compare two cities
 //
 // `drawn` is what the game shows, after src/town/buildings/upright.ts, and `survey` what the map holds. Both are square
-// metres of wall times the sine of their lean. Mansards, battered walls and
-// houses with a model of their own do not count. Close by, a house with a station doorway keeps its survey. It takes ten seconds.
+// metres of wall times the sine of their lean. Mansards, battered walls, spires
+// and houses with a model of their own do not count. Close by, a house with a station doorway keeps its survey. It takes ten seconds.
 import {fork} from 'node:child_process'
-import {readFileSync,readdirSync} from 'node:fs'
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
@@ -54,8 +54,8 @@ const measure=async(city:string)=>(await Promise.all(Array.from({length:PARTS},(
   child.on('exit',code=>code?fail(Error(`Could not read ${city}`)):done(found))
 })))).flat()
 
-const [city,live]=process.argv.slice(2)
-if(!city)throw Error('Usage: node qa/leaning_fronts.mjs CITY [LIVE]')
+const [city,report]=process.argv.slice(2)
+if(!city)throw Error('Usage: node qa/leaning_fronts.mjs CITY [REPORT.json]')
 if(process.send&&process.env.LEANING_PART!==undefined){
   for(const row of scan(city,Number(process.env.LEANING_PART)))process.send(row)
   process.disconnect()
@@ -68,10 +68,5 @@ if(process.send&&process.env.LEANING_PART!==undefined){
   const row=(l:Lean)=>`${l.id} ${l.address}: drawn ${l.drawn.toFixed(1)}, survey ${l.survey.toFixed(1)}, at ${l.x.toFixed(0)},${l.y.toFixed(0)},${l.z.toFixed(0)}, ${l.tram.toFixed(0)} m from a tram`
   const worst=(rows:Lean[])=>rows.sort((a,b)=>b.drawn-a.drawn).slice(0,15).map(row).join('\n')
   console.log(`\nWorst along the trams\n${worst(near)}\n\nWorst elsewhere\n${worst(found.filter(l=>l.tram>NEAR))}`)
-  if(live){
-    const before=new Map((await measure(live)).map(l=>[l.id,l.drawn])),grown=found.filter(l=>l.drawn>(before.get(l.id)??0)+1)
-    console.log(`\n${grown.length} houses lean more than in ${live}`)
-    for(const l of grown)console.log(row(l))
-    if(grown.length)process.exitCode=1
-  }
+  if(report)writeFileSync(report,JSON.stringify(found.sort((a,b)=>a.id<b.id?-1:1),undefined,1)+'\n')
 }
