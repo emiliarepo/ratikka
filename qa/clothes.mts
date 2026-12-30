@@ -68,7 +68,7 @@ export function faults({form,under,body}:{form:Form}&Layers,look:Look,actor:Part
   const pose=new Float32Array(poseSize),n=form.vertices,p=new Float32Array(n*3),q=new Float32Array(n*3)
   const person={id:41,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...actor} as StreetPerson,gait=gaitOf(41,look,person)
   if(person.pose!=='sit')gait.follow(person,{walked:0,time:0,speed:person.speed,run:person.speed>2?1:0,chance:distance})
-  strike(person,look,3,0,pose,0,person.pose==='sit'?undefined:stepping(gait,0))
+  strike(person,look,3,0,pose,0,person.pose==='sit'?undefined:stepping(gait,0),undefined,form.fit)
   for(let v=0;v<n;v++){
     const [x,y,z]=[0,1,2].map(k=>form.position[v*4+k]/UNIT),a=form.skin[v*4]*12,b=form.skin[v*4+1]*12,t=form.skin[v*4+2]/65535
     for(let r=0;r<3;r++){
