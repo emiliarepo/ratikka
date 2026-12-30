@@ -68,18 +68,36 @@ export class LampMap {
   }
   /** `tint` is what the single lamps of this device multiply their colour by. */
   add([x,y,z,reach,watt,red,green,blue]:Street,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
-    const r=red*tint[0],g=green*tint[1],b=blue*tint[2]
     const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=Math.max(reach,this.least)/texel
-    for(let j=Math.max(0,Math.ceil(v-wide));j<=Math.min(ACROSS-1,v+wide);j++)for(let i=Math.max(0,Math.ceil(u-wide));i<=Math.min(ACROSS-1,u+wide);i++){
-      const light=watt*this.shape(reach*HEIGHT,Math.hypot(i-u,j-v)*texel,reach)
-      if(light<=0)continue
-      const o=(j*ACROSS+i)*4
-      sum[o]+=r*light;sum[o+1]+=g*light;sum[o+2]+=b*light;sum[o+3]+=r*light*y
+    const j0=Math.max(0,Math.ceil(v-wide)),j1=Math.min(ACROSS-1,Math.floor(v+wide))
+    const i0=Math.max(0,Math.ceil(u-wide)),i1=Math.min(ACROSS-1,Math.floor(u+wide))
+    if(j0>j1||i0>i1)return
+    const r=red*tint[0],g=green*tint[1],b=blue*tint[2],high=reach*HEIGHT,wide2=(wide+1e-6)*(wide+1e-6)
+    for(let j=j0;j<=j1;j++){
+      const dj=j-v,dj2=dj*dj
+      if(dj2>wide2)continue
+      const row=j*ACROSS
+      for(let i=i0;i<=i1;i++){
+        const di=i-u
+        if(di*di+dj2>wide2)continue
+        const light=watt*this.shape(high,Math.hypot(di,dj)*texel,reach)
+        if(light<=0)continue
+        const o=(row+i)*4,rl=r*light
+        sum[o]+=rl;sum[o+1]+=g*light;sum[o+2]+=b*light;sum[o+3]+=rl*y
+      }
     }
   }
   end(){
     const {sum,data}=this
-    for(let o=0;o<sum.length;o++)data[o]=sum[o]?DataUtils.toHalfFloat(sum[o]):0
+    data.fill(0)
+    for(let o=0;o<sum.length;o+=4){
+      const s0=sum[o],s1=sum[o+1],s2=sum[o+2],s3=sum[o+3]
+      if(s0===0&&s1===0&&s2===0&&s3===0)continue
+      if(s0)data[o]=DataUtils.toHalfFloat(s0)
+      if(s1)data[o+1]=DataUtils.toHalfFloat(s1)
+      if(s2)data[o+2]=DataUtils.toHalfFloat(s2)
+      if(s3)data[o+3]=DataUtils.toHalfFloat(s3)
+    }
     this.middle.value.set(this.x,this.z)
     this.picture.needsUpdate=true
   }

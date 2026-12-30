@@ -246,6 +246,25 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('a fringe and the parting of loose hair follow the forehead in profile',()=>{
+  for(const [id,y] of [[1148348330,.18],[16304914,.185],[1422555716,.18],[2026141170,.185]]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position,color,index}=sculpt(model,look)!
+    const ray=new Ray(new Vector3(0,headPivot[1]+y*look.head,-.4),new Vector3(0,0,1))
+    const points=Array.from({length:position.length/4},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    let skin=0,hair=0
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i]
+      if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+      if(color[4*a+3]===stuffs.skin)skin=Math.max(skin,-hit.z)
+      if(color[4*a+3]===stuffs.hair)hair=Math.max(hair,-hit.z)
+    }
+    const depth=(hair-skin)/look.head
+    assert.ok(skin>0&&depth>.0005&&depth<.011,`${id} hair stands ${depth} m off the brow`)
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
@@ -422,7 +441,7 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
       if(skin[4*v]===gazing.eyes)irises.set(v,(irises.get(v)??0)+1)
       if(skin[4*v]===bones.head)whites.push(i)
     }
-    // The iris is the widest of the three fans on each eye.
+    // The iris has the widest fan on each eye.
     const centres=[...irises].filter(([,n])=>n===Math.max(...irises.values()))
     assert.equal(centres.length,2)
     for(const turn of [-.25,0,.25]){
@@ -974,6 +993,43 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.equal(bare.tufts,0)
   assert.ok(full.edge>10&&stubble.tufts>30&&full.tufts>90)
   assert.ok(full.mean>2*stubble.mean)
+  assert.ok(stubble.tufts<90&&full.tufts<220)
+})
+
+test('a short cut rounds off behind the ears and turns into the nape',()=>{
+  for(const id of [476,821,170,184]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
+    // Maximum depth in 20 mm bands, measured from the chin up.
+    const back=Array<number>(9).fill(0)
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const mm=(j:number)=>(p[i+j]/UNIT-headPivot[j])*1000/look.head
+      const band=Math.round((mm(1)-65)/20)
+      if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
+    }
+    const crown=Math.max(...back)
+    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-33)
+    assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
+    for(const z of back.slice(3,7))assert.ok(z>crown-10)
+    assert.ok(back[7]<back[6]&&back[8]<back[7])
+  }
+})
+
+test('a smile widens the mouth and carries both cheeks up with it',()=>{
+  const id=476,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,0]}
+  const b=new Float32Array(poseSize)
+  const sample=(smile:number)=>{
+    const face={...look.face,smile,lids:.7}
+    const local=strike(actor,{...look,face},18.16,0,b,0,undefined,undefined,form.fit).head.clone().invert()
+    const point=(x:number,y:number)=>posedPoint(form,b,landmark(x,y)/4).applyMatrix4(local)
+    return {width:point(22,48).x-point(-22,48).x,left:point(-43,78).y,right:point(43,78).y,tip:point(0,80).y}
+  }
+  const rest=sample(0),happy=sample(.92)
+  assert.ok(happy.width>rest.width+.001)
+  assert.ok(happy.left>rest.left+.0008&&happy.right>rest.right+.0008)
+  assert.ok(Math.abs(happy.tip-rest.tip)<.0005)
 })
 
 test('a smile softens the eyelids and fades when the passenger concentrates',()=>{
@@ -1076,6 +1132,94 @@ test('a seated passenger nods off with closed eyes, then wakes up',()=>{
   const asleep=head(24),awake=head(32)
   assert.ok(asleep.drop<awake.drop-.3)
   assert.ok(asleep.lids>.01&&awake.lids<.002)
+})
+
+test('the bare forearm shares the whole wrist with the hand on a backpack strap',()=>{
+  const look=lookOf(29,'summer',{proportions:true})
+  const body=sculpt(model,look)!,hands=model.get('hands')!
+  assert.ok(body.fit?.strap)
+  const thumb=body.skin.findIndex((v,i)=>i%4===1&&v===limb(-1,'thumb'))>>2
+  const start=thumb-hands.groups.find(g=>g.name==='thumb -1')!.start
+  for(const side of [-1,1]){
+    const first=start+hands.groups.find(g=>g.name==='palm '+side)!.start
+    const seam=new Set<number>()
+    for(let i=0;i<body.index.length;i+=3){
+      const tri=body.index.subarray(i,i+3)
+      if(!tri.some(j=>j>=start+hands.rest.length/3))continue
+      const ring=tri.filter(j=>j>=first&&j<first+8)
+      if(ring.length===2)seam.add((ring[1]-ring[0]+8)%8===1?ring[0]:ring[1])
+    }
+    assert.equal(seam.size,8)
+  }
+})
+
+test('the cup stays level as the rider sways and turns',()=>{
+  const id=113,look=lookOf(id,'summer',{proportions:true}),b=new Float32Array(poseSize)
+  const body=sculpt(model,{...look,cup:true},true)!
+  const cup:number[]=[]
+  for(let i=0;i<body.vertices;i++){
+    if(body.skin[4*i]===limb(1,'hand')&&body.color[4*i+3]===stuffs.shell)cup.push(i)
+  }
+  assert.ok(cup.length>0)
+  for(const bank of [-.08,0,.08]){
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,bank},
+      {...look,cup:true},18+bank,0,b,0,undefined,undefined,body.fit)
+    const heights=cup.map(i=>posedPoint(body,b,i).y)
+    const top=Math.max(...heights)
+    assert.ok(top-Math.min(...heights)>.09)
+    assert.ok(heights.filter(y=>top-y<.00025).length>=16)
+  }
+})
+
+test('a seated passenger leans to the window only when the glass is beside them',()=>{
+  const id=390,look=lookOf(id,'summer',{proportions:true}),b=new Float32Array(poseSize)
+  const {fit}=sculpt(model,look,true)!
+  function lean(windowGap:number,reads:boolean){
+    const {head,torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,windowGap,reads},
+      look,5.1,0,b,0,undefined,undefined,fit)
+    return head.elements[12]-torso.elements[12]
+  }
+  assert.ok(lean(.24,false)-lean(.65,false)>.015)
+  assert.ok(Math.abs(lean(.24,true)-lean(.65,true))<.001)
+})
+
+test('the fingers support the case and only the thumb reaches the display through a scroll',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [476,184,108,390]){
+    const look=lookOf(id,'summer',{proportions:true,stage:id===108?'child':undefined})
+    const body=sculpt(model,look)!
+    const digits:number[]=[],thumb:number[]=[],eyes:number[]=[]
+    for(let i=0;i<body.vertices;i++){
+      const a=body.skin[i*4],c=body.skin[i*4+1]
+      if(a===gazing.eyes)eyes.push(i)
+      if(c===limb(1,'thumb'))thumb.push(i)
+      else if(c===limb(1,'fingers')||a===limb(1,'fingers')||a===limb(1,'tips'))digits.push(i)
+    }
+    for(const pose of ['stand','sit'] as const){
+      const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose,reads:true}
+      let low=Infinity,high=-Infinity
+      for(let i=0;i<=60;i++){
+        const {phone,torso}=strike(actor,look,i/20,0,b,0,undefined,undefined,body.fit)
+        assert.ok(phone)
+        const eye=eyes.reduce((p,v)=>p.add(posedPoint(body,b,v)),new Vector3()).divideScalar(eyes.length)
+        const screen=new Vector3(0,.033,.005).applyMatrix4(phone)
+        const distance=eye.distanceTo(screen)
+        assert.ok(distance>=.30&&distance<=.35)
+        assert.ok(Math.abs(torso.elements[9])<.03)
+        const inverse=phone.clone().invert()
+        const onCase=(v:number[])=>v.map(j=>posedPoint(body,b,j).applyMatrix4(inverse))
+          .filter(p=>Math.abs(p.x)<.0365&&Math.abs(p.y-.033)<.0695)
+        // The case is 9 mm thick. Allow the pads to compress a little.
+        const back=Math.max(...onCase(digits).map(p=>p.z))
+        const front=Math.min(...onCase(thumb).map(p=>p.z))
+        assert.ok(back<-.0025&&back>-.007)
+        assert.ok(front>.0035&&front<.008)
+        const tip=posedPoint(body,b,thumb.at(-1)!).applyMatrix4(inverse)
+        low=Math.min(low,tip.x);high=Math.max(high,tip.x)
+      }
+      assert.ok(high-low>.004)
+    }
+  }
 })
 
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{
