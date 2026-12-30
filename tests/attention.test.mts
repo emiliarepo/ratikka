@@ -77,3 +77,22 @@ test('after the tram stops a reader can look back down at the phone',()=>{
   assert.ok(looked)
   assert.ok((reader.heed?.[2]??0)<.05)
 })
+
+for(const hz of [15,60])test(hz+' Hz: an incoming tram prompts a short step without moving the queue',()=>{
+  function step(track:number,motion:number){
+    const attend=createAttention(),person=crowd()[0],progress=[]
+    for(let i=0;i<8*hz;i++){
+      const t=i/hz,x=-26+5*t*motion
+      attend([person],{trams:[{uid:'a',x,y:0,z:track,speed:5}]},eye,t)
+      progress.push(person.stepBack??0)
+      assert.equal(person.x,0)
+      assert.equal(person.z,0)
+    }
+    return progress
+  }
+  const moving=step(-2.2,1)
+  assert.equal(Math.max(...moving),1)
+  assert.equal(moving.at(-1),0)
+  assert.equal(Math.max(...step(-8,1)),0)
+  assert.equal(Math.max(...step(-2.2,-1)),0)
+})
