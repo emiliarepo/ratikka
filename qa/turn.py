@@ -29,6 +29,9 @@ else:
 
 # How many run at once, always and while the computer has room.
 SLOTS = {'browser': (2, 3), 'heavy': (2, 3)}
+if WINDOWS:
+    # Measured with 12 GB on the card and 32 GB beside it. A fourth browser fills both and gains nothing.
+    SLOTS['browser'] = (3, 3)
 
 
 def home():

@@ -41,6 +41,7 @@ class Turns(unittest.TestCase):
         self.assertEqual(self.order, ['first', 'urgent', 'second', 'third'])
         self.assertEqual(list((self.folder / 'browser').iterdir()), [])
 
+    @mock.patch.dict(turn.SLOTS, browser=(2, 3))
     def test_more_run_side_by_side_only_with_room(self):
         leave = Event()
         for name in 'abc':
