@@ -8,9 +8,14 @@ export const rutSide=512,rutSpan=128
 /** Bytes to a sample. A phone goes without the third channel. */
 export const rutDepth=initialLevel.compact?2:4
 
+/** What was repaired in the street lies below that picture, in the same texture, as a shader has no place left for another one. There is a list
+ * for every square of so many metres, and then so many marks of a few texels each. See ground/repairs.ts. */
+export const MARK_CELL=2,MARK_SIDE=128,MARKS=1023,MARK_TEXELS=4
+export const rutRows=rutSide+(initialLevel.compact?0:Math.ceil((MARK_SIDE*MARK_SIDE+MARKS*MARK_TEXELS)/rutSide))
+
 // Red holds wheel pressure on the carriageway, green holds winter foot traffic or joints in the track bed,
-// and blue what keeps the rain off outside winter: 1 below a roof and up to .62 below a tree.
-export const ruts=new DataTexture(new Uint8Array(rutSide*rutSide*rutDepth),rutSide,rutSide,rutDepth===2?RGFormat:RGBAFormat)
+// and blue what keeps the rain off outside winter: 1 below a roof and up to .62 below a tree. Alpha holds the oil that engines drip on a lane.
+export const ruts=new DataTexture(new Uint8Array(rutSide*rutRows*rutDepth),rutSide,rutRows,rutDepth===2?RGFormat:RGBAFormat)
 ruts.magFilter=ruts.minFilter=LinearFilter
 ruts.needsUpdate=true
 export const wheelMarks=texture(ruts),rutCentre=pair()
