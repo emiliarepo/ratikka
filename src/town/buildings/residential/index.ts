@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {complete,type Work} from '../../../core/works.js'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
-import {Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
-  smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
+import {attribute,Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
+  smoothstep,step,uv,varying,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
-import {carved} from '../masonry.js'
+import {carved,evening} from '../masonry.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {generatedRows} from '../shopfronts/model.js'
@@ -191,17 +191,20 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const cast=grains&&carved(grains)
   const flashing=flashingGeometry(),trim=Object.assign(sillMaterial(),cast)
-  const surround=city.mobile?undefined:windowSurround(),casing=units?Object.assign(sillMaterial(units&&{ready:units.ready.windows,eye:units.eye}),cast):trim
+  const surround=city.mobile?undefined:windowSurround(),night=number()
+  /** The simple shapes on Ultra lie in the light of the evening like the parts that take over from them. */
+  const dusk=cast&&{...cast,colorNode:cast.colorNode.mul(varying(evening(night,attribute<'float'>('above','float')) as unknown as Node<'vec3'>))}
+  const casing=units?Object.assign(sillMaterial(units&&{ready:units.ready.windows,eye:units.eye}),dusk):trim
   // Smooth from close by.
   const drain=units?new T.CylinderGeometry(.5,.5,1,14,1,true):pipe
-  const night=number(),glass=glazing(night),numbers=grains&&!city.mobile?houseNumbers(night):undefined
+  const glass=glazing(night),numbers=grains&&!city.mobile?houseNumbers(night):undefined
   // Red over 1 marks a light. On balcony linings the pool of light
   // fades out towards the corners of each box face.
   const pool=uv().sub(.5)
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
   const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}
-  const finish=dressed(new T.MeshLambertMaterial(),look),yielding=units&&dressed(new T.MeshLambertMaterial(),{...look,...yields(units.ready.fronts,units.eye)})
+  const finish=dressed(new T.MeshLambertMaterial(),look),yielding=units&&dressed(new T.MeshLambertMaterial(),{...look,...dusk,...yields(units.ready.fronts,units.eye)})
   const color=new T.Color()
   let winter=false
   const seasonal=new Set<()=>void>()
@@ -280,11 +283,12 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
+    const own:T.BufferGeometry[]=[]
     const builtForWinter=winter
     for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
-      const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?drain:opaque?cube:plane
+      const geometry=batch===surrounds&&surround?units?surround.clone():surround:batch===frames?flashing:batch===tubes?drain:opaque?cube:plane
       const material=batch===frames?trim:batch===surrounds?casing:opaque?finish:glass
       const homes=batch===solids&&flats.length>0
       const extra=homes?furnish(flats,builtForWinter):[]
@@ -295,6 +299,10 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
       }
       batch.forEach(write)
+      if(geometry!==surround&&batch===surrounds){
+        geometry.setAttribute('above',new T.InstancedBufferAttribute(Float32Array.from(batch,([{elements:m}])=>Math.max(0,m[13]-localSurface(tile,m[12]+m[8],m[14]+m[10]).y)),1))
+        own.push(geometry)
+      }
       if(homes){
         // Keep seasonal furnishings at the end of the opaque batch.
         // On a change of season only that tail is rewritten.
@@ -327,6 +335,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(refresh)seasonal.delete(refresh)
       if(fitter)units?.drop(tile.key,fitter.units)
       meshes.forEach(m=>m.dispose())
+      own.forEach(g=>g.dispose())
       for(const stand of stands){stand.geometry.dispose();stand.dispose()}
       digits?.geometry.dispose()
     }

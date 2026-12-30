@@ -29,7 +29,7 @@ export interface Unit {
   opening?:'square'|'arched'
 }
 /** The simple shapes that stand for a part as long as the camera is not close. */
-export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number}
+export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number;above:number}
 
 /** The size at which the scripts draw a part, how much of its rim keeps its shape in another size, and where along it a post and
  * a rail stand that do so too. */
@@ -109,8 +109,9 @@ export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
   /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
   function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false}:Fit={}){
     const middle=new Vector3(x,y+size[1]/2,z),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
-    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),above:pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0,opening})
-    stands.push({boxes,round,middle,reach})
+    const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),above,opening})
+    stands.push({boxes,round,middle,reach,above})
     return boxes
   }
   return {units,stands,fit}
@@ -128,14 +129,16 @@ export function shifting(ready:Node<'float'>,eye:Node<'vec3'>){
 export function standing(shape:BufferGeometry,material:Material,stands:readonly Stand[]){
   const count=stands.reduce((sum,{boxes})=>sum+boxes.length,0)
   if(!count)return
-  const mesh=new InstancedMesh(shape.clone(),material,count),place=new InstancedBufferAttribute(new Float32Array(4*count),4),color=new Color()
+  const mesh=new InstancedMesh(shape.clone(),material,count),place=new InstancedBufferAttribute(new Float32Array(4*count),4),high=new InstancedBufferAttribute(new Float32Array(count),1),color=new Color()
   let i=0
-  for(const {boxes,round,middle:{x,y,z},reach} of stands)for(const [matrix,tint] of boxes){
+  for(const {boxes,round,middle:{x,y,z},reach,above} of stands)for(const [matrix,tint] of boxes){
     mesh.setMatrixAt(i,matrix)
     mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
+    high.setX(i,above)
     place.setXYZW(i++,x,y,z,round?-reach:reach)
   }
   mesh.geometry.setAttribute('stand',place)
+  mesh.geometry.setAttribute('above',high)
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }
