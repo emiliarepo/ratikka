@@ -1051,7 +1051,7 @@ test('folded and resting forearms stay in front of the waistband',()=>{
         return new Vector3(row(0),row(4),row(8)).normalize()
       }
       const upper=down('upper'),fore=down('fore')
-      assert.ok(Math.abs(upper.x)<.4&&upper.y<-.83&&fore.z<-.72,`${id} bows the arms out`)
+      assert.ok(Math.abs(upper.x)<.4&&upper.y<-.83&&fore.z<-.64,`${id} bows the arms out`)
       assert.ok(upper.angleTo(fore)>1,`${id} has a straight elbow`)
     }
     const points=Array.from({length:body.vertices},(_,i)=>posedPoint(body,b,i))
@@ -1063,15 +1063,19 @@ test('folded and resting forearms stay in front of the waistband',()=>{
         chest.push(new Triangle(points[v],points[index[i+1]],points[index[i+2]]))
     }
     const ray=new Ray(new Vector3(),new Vector3(0,0,-1)),hit=new Vector3()
-    let overlap=0
+    const fingers=[limb(-1,'fingers'),limb(1,'fingers')]
+    let overlap=0,gap=Infinity
     for(const [v,p] of points.entries()){
-      if(!arm.includes(skin[v*4])||Math.abs(p.x)>.165*look.height)continue
+      const folded=pose==='stand'&&fingers.includes(skin[v*4])
+      if((!folded&&!arm.includes(skin[v*4]))||Math.abs(p.x)>.165*look.height)continue
       ray.origin.set(p.x,p.y,.3)
       for(const {a,b,c} of chest)if(ray.intersectTriangle(a,b,c,false,hit)){
+        if(folded){gap=Math.min(gap,hit.z-p.z);continue}
         assert.ok(hit.z>=p.z-.002,`passenger ${id} arm is inside the shirt`)
         overlap++
       }
     }
+    if(pose==='stand')assert.ok(gap>=-.003&&gap<.016,`passenger ${id} finger gap ${gap}`)
     assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
   }
 })

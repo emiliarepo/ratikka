@@ -402,7 +402,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // The arm beside a window must stay tucked against the wall.
     const clearance=byWall&&s===side?0:broad
     const cup=fit&&sitting&&look.cup&&s===1
-    let pocket=0
+    let pocket=0,fold=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
     if(goal){
       // Things of an errand and a lead have a handle.
@@ -489,9 +489,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         if(fit){
           // Rest one hand over the other in front of the waistband.
           // Let the elbows clear the sides even when the torso turns.
-          const depth=.238+.106*look.belly+(outer?.026+.014*look.belly:0)
-          bar.set(s*.051,.044-.012*s*bias,-depth-.015*s*bias).applyMatrix4(torso)
-          goal=[bar.x,bar.y,bar.z];elbowOut=.225+.17*look.belly;elbowBack=.18
+          fold=share
+          const depth=.231+.121*look.belly+(outer?.03:0)
+          bar.set(s*.057,-.012+.068*look.belly-.013*s*bias,-depth-.018*s*bias).applyMatrix4(torso)
+          goal=[bar.x,bar.y,bar.z];elbowOut=.23+.21*look.belly;elbowBack=.13
         }else{
           goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];elbowOut=.2
         }
@@ -517,7 +518,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         goal=[reach(0,s*.2-.46*Math.sin(turn)),reach(1,hipY+SHOULDER+.27),reach(2,-.46*Math.cos(turn))]
         palm=lerp(palm,.3,lift);curl=lerp(curl,.32,lift)
         elbowOut=lerp(elbowOut,.45,lift);elbowBack=lerp(elbowBack,.35,lift)
-        share=1;pocket*=1-lift
+        share=1;pocket*=1-lift;fold*=1-lift
       }
     }
     if(waiting&&look.scarf!==undefined&&s===bias&&!hands&&!texting&&!calls&&!air.umbrella){
@@ -535,7 +536,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         // elbow as one that was hanging by the side.
         palm=lerp(palm,.52,adjust);curl=lerp(curl,1.18,adjust)
         elbowOut=lerp(elbowOut,.75,adjust);elbowBack=lerp(elbowBack,.4,adjust)
-        share=lerp(share,1,adjust);pocket*=1-adjust
+        share=lerp(share,1,adjust);pocket*=1-adjust;fold*=1-adjust
       }
     }
     if(goal){
@@ -563,6 +564,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       palm=s*Math.atan2(s*over(8),-s*over(0))
     }
     transform(fore[i],0,-FORE,0,-.95*pocket,s*palm,0,1,1,1,hand[i])
+    if(fold){
+      // Keep the wrist at the end of the forearm. Turn the fingers
+      // back across the waistband, thumb up, as the hands meet.
+      const m=hand[i].elements
+      const pitch=1.58-.52*look.belly-(outer?.12:0)
+      transform(torso,0,0,0,pitch,s*.42,-s*Math.PI/2,1,1,1,relaxed[0])
+      const r=relaxed[0].elements
+      for(let j=0;j<12;j++)m[j]=lerp(m[j],r[j],fold)
+    }
     if(cup){
       // Turn the wrist upright whatever angle the forearm makes to the lap.
       const e=hand[i].elements,yaw=Math.atan2(e[4],e[6])
