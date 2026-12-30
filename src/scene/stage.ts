@@ -165,6 +165,8 @@ type SceneFrame=SkyTime & {
   /** Only while rockets fly over the town. */ midnight?:Midnight
 }
 type StageStart=StartOptions|{mode:'menu'}
+/** Milliseconds between two collections while the city is built in the planner. */
+const TIDY=2500
 export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
 /** What stands this near to an arriving player, in metres, is ready before the loading cover goes. */
@@ -301,10 +303,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(idle)await idle()
     }
   }
-  /** After a heavy part of the build, let go of what it left behind before the next. Once somebody rides, nothing waits. */
+  /** Between the heavy parts of the build, let go of what they left behind, but not after each: Safari needs about half a
+   * second for it. Once somebody rides, nothing waits. */
+  let tidied=performance.now()
   const settleDown=async()=>{
     if(!idle)return
-    await tidy()
+    if(performance.now()-tidied>=TIDY){
+      await tidy()
+      tidied=performance.now()
+    }
     if(idle)await idle()
   }
   const start=idle?.()??launch
