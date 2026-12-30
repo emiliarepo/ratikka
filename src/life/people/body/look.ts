@@ -10,7 +10,7 @@ export type Hair='bald'|'buzz'|'short'|'side'|'curls'|'afro'|'bob'|'fringe'|'lon
 export type Hat='none'|'beanie'|'pompom'|'cap'|'headscarf'|'beret'|'sunhat'|'helmet'|'hardhat'|'towel'|'earflaps'|'hood'
 export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'towel'|'uniform'|'suit'|'blazer'
 export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'gown'|'work'
-export type Shoes='sneakers'|'boots'|'shoes'|'slippers'
+export type Shoes='sneakers'|'boots'|'shoes'|'slippers'|'sandals'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
 export interface Look {
   eyesClosed?:boolean
@@ -173,10 +173,27 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       scarf:undefined,gloves:undefined,glasses:'none',bag:'none',bare:true})
   }
   if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
-  if(role.proportions&&cold&&!grown&&!role.suit&&!role.wears&&!role.dress){
+  if(role.proportions&&!grown&&!role.suit&&!role.wears&&!role.dress){
     // Use the same build at every distance. The coat can change mesh,
     // but the height of the shoulders and the length of a step must agree.
     const build=dice(id,5),wide=build()-.5,length=build()-.5
+    // Keep the original wardrobe draw intact. A dry day needs low shoes
+    // even for somebody who picked boots in the street wardrobe.
+    if(!cold&&!role.rain){
+      const shoe=dice(id,6)
+      if(look.shoes==='boots'){
+        look.shoes=shoe()<.42?'shoes':'sneakers'
+        look.shoeInk=pick(shoe,look.shoes==='shoes'?leathers:trainers)
+      }
+      if(warm&&top!=='work'&&(bottom==='shorts'||bottom==='skirt'||bottom==='midi'||top==='dress')&&shoe()<.38){
+        look.shoes='sandals'
+        look.shoeInk=pick(shoe,leathers)
+      }
+    }
+    if(!aged&&dyed.includes(hairInk)){
+      look.hairBase=natural
+      look.hairInk=colour>.01?natural:mixHex(hairInk,natural,.46)
+    }
     if(age>=18){
       look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
       look.girth+=.125*heavy**3
@@ -185,6 +202,11 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.legs=1+.088*length+.046*spread
       // Account for the new hip height before scaling the whole rig.
       const stature=1.76+.88*(look.legs-1)
+      // The skull rises 229 mm above the pivot. Longer legs and a short
+      // chin can make a head too small for 7½ heads from crown to sole.
+      const jaw=.105*(face.chin-.5)-.14*(face.round-.54)-.45*(face.width-1)
+      const chin=.003-.094*jaw
+      look.head=Math.max(1,Math.min(1.09,(stature-.277)/(6.5*.229-7.5*chin)))
       look.height=Math.max(1.51/stature,Math.min(1.93/stature,look.height))
       if(look.manner.stoop>.08)look.manner.stoop+=.14*build()+.074*ease((age-60)/16)
     }else{

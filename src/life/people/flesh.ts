@@ -1,5 +1,7 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
 import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,normalView,normalize,positionView,positionViewDirection,sqrt,varyingProperty,vec3} from 'three/tsl'
+import {initialLevel} from '../../render/levels.js'
+import {smallCrowd} from './budget.js'
 import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
@@ -14,8 +16,13 @@ type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;li
 export class FleshLight extends ShapedSheen {
   constructor(private readonly of:Flesh,shape?:Shape){super(shape)}
   override direct(input:Direct,builder:NodeBuilder){
-    super.direct(input,builder)
-    const {lightDirection:to,lightColor,reflectedLight}=input,{skin,hair,strand}=this.of
+    const {lightDirection:to,reflectedLight}=input,{skin,hair,strand}=this.of
+    // Roll off strong direct light on skin. Keep the sky contribution
+    // and the colour of the cheeks in shade, at dusk and under lamps.
+    const close=initialLevel.deep&&!smallCrowd()
+    const direct=input.lightColor
+    const lightColor=close?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.34).add(1)).toVar():direct
+    super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
     const soft=vec3(1.15,.36,.16).mul(skin).add(hair.mul(.7)).mul(exp(lit.mul(-4.5))).mul(lit)
@@ -28,7 +35,7 @@ export class FleshLight extends ShapedSheen {
       const along=dot(normalize(way.add(n.mul(shift))),half)
       return sqrt(max(along.mul(along).oneMinus(),0)).pow(power)
     }
-    const near=band(strand.mul(.22).sub(.16),110).mul(.075),deep=diffuseColor.rgb.mul(band(strand.mul(.3).add(.06),26)).mul(.32)
+    const near=band(strand.mul(.22).sub(.16),110).mul(close?.029:.075),deep=diffuseColor.rgb.mul(band(strand.mul(.3).add(.06),26)).mul(.32)
     reflectedLight.directSpecular.addAssign(deep.add(near).mul(lightColor).mul(hair).mul(max(facing.add(.25),0)).mul(strand.mul(.9).add(.4)).mul(float(1/Math.PI)))
   }
 }
