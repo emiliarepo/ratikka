@@ -97,15 +97,15 @@ export function clearance(areas:readonly Area[]){
     }
     return on>=TOUCH&&on>=SHARE*all
   }
+  const clearAt=(x:number,y:number,z:number,reach:number)=>
+    !near.get(Math.floor(x/TILE)+'_'+Math.floor(z/TILE))?.some(({area,box:b})=>
+      x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&contains(x,z,area.outline)&&Math.abs(area.floor(x,z)-y)<reach)
   /** Whether something from this foot to this top stands on a floor. */
   const blocks=(floors:readonly {area:Area,box:Box}[],x:number,z:number,foot:number,top:number)=>floors.some(({area,box:b})=>{
     if(x<b[0]||x>b[1]||z<b[2]||z>b[3]||!contains(x,z,area.outline))return false
     const y=area.floor(x,z)
     return foot<y+HEAD&&top>y+KERB/2
   })
-  const clearAt=(x:number,y:number,z:number,reach:number)=>
-    !near.get(Math.floor(x/TILE)+'_'+Math.floor(z/TILE))?.some(({area,box:b})=>
-      x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&contains(x,z,area.outline)&&Math.abs(area.floor(x,z)-y)<reach)
   return {
     /** Walls that hold up the ground, without the parts that cross a way in. */
     retaining(tile:string,rows:readonly unknown[]):unknown[]{
