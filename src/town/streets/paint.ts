@@ -9,6 +9,7 @@ import {steady} from '../../render/gpu/nodes.js'
 import {clearedSnow} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {lampLit} from '../../render/lamplight.js'
+import type {Light} from '../../render/gpu/lit.js'
 import {localSurface} from '../ground/spatial.js'
 import {layStones,streetWay} from '../ground/stones.js'
 
@@ -81,7 +82,11 @@ const worn=Fn(()=>{
       Discard(cover.greaterThan(grit.w.mul(.23).add(.39)))
       paint.assign(mix(paint,mix(vec3(...SNOW),lie.tone,.85).mul(grit.w.mul(.12).add(.86)),cover))
       leans.mulAssign(cover.mul(.9).oneMinus())
-      if(cleared)water.mulAssign(cover.oneMinus())
+      if(cleared){
+        water.mulAssign(cover.oneMinus())
+        // Studs, salt and brown slush leave little of its white.
+        paint.mulAssign(mix(vec3(1),vec3(.74,.71,.66).mul(grit.w.mul(.4).add(.8)),lying.mul(cover.oneMinus())))
+      }
     })
   })
   if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(old?.4:.26)).add(1))
@@ -95,7 +100,9 @@ const leaning=Fn(()=>{
 
 /** Lines, zebras and arrows on the ground. */
 export function roadPaint(){
-  const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  // `wetMarking` knows the houses that a wet line mirrors. The sky of the material on top of it would turn every line white.
+  const single=initialLevel.passes===3?({indirectSpecular}:Light)=>{indirectSpecular.mulAssign(water.oneMinus())}:undefined
+  const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1},single)
   Object.assign(material,{colorNode:worn,normalNode:leaning,vertexColors:false})
   if(!initialLevel.compact){
     material.roughnessNode=mix(.72,wear.mul(-.23).add(.37),water)

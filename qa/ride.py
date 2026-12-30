@@ -12,6 +12,7 @@ import gzip
 import json
 from pathlib import Path
 import subprocess
+import sys
 from time import monotonic
 
 from qa.immersion import open_game
@@ -109,6 +110,8 @@ START = """async ([v,quality])=>{
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // So does a thunderstorm. A ride can begin at any second of one.
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
+  // And the day on which the houses put out their flags.
+  if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
@@ -282,7 +285,7 @@ def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M', log=F
     silent = out/f'{name}-silent.mp4'
     if pictures:
         encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(hz), '-i', '-',
-                                    '-c:v', 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
+                                    '-c:v', 'h264_nvenc' if sys.platform == 'win32' else 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
         if frame is False:

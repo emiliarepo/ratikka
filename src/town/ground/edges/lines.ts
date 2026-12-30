@@ -1,0 +1,355 @@
+import {list,numbers,record} from '../../../core/rc.js'
+import {decodeBase64} from './index.js'
+
+/** Texels in a metre of the picture of lines, and metres to either side of a line within which they know it. */
+export const LINE_SCALE=2,LINE_REACH=.9
+/** Texels along one side of a tile's picture, with one beyond each edge as in the map of materials. */
+export const LINE_SIDE=192*LINE_SCALE+2
+/** What stands on a line. */
+export const NOTHING=0,LOWERED=1,RAISED=2,LEVEL=3
+/** Metres after which the stones of a kerb repeat. */
+export const RUN=32
+
+const ROADS=new Set([7,22,25]),WALKS=new Set([6,10,11,12,23])
+const TRAMWAY=13,KERBSTONE=12,POND=31
+/** Metres between two points of a line, and how stiff it is. Bends shorter than about 4 m go. */
+const PITCH=.5,STIFF=3
+/** Metres that a line may leave the surveyed edge. */
+const SLACK=.3
+
+export interface LineTile {
+  factor:number;ground:Uint8Array;edges?:string|Uint8Array
+  /** The corner in metres, and what the tile says of its crossings. */
+  x?:number;z?:number;crosswalks?:unknown;props?:readonly unknown[]
+}
+/** A line in metres from the corner of the tile. The higher class lies to its right as one walks along it. */
+export interface Line {x:Float64Array;z:Float64Array;closed:boolean}
+type Cuts={across:Uint8Array;down:Uint8Array;near:Uint8Array}
+
+function unpack({factor,ground,edges}:LineTile):Cuts {
+  const n=factor*192+2,count=n*n,src=typeof edges==='string'?decodeBase64(edges):edges!
+  const across=new Uint8Array(count),down=new Uint8Array(count),near=new Uint8Array(count)
+  let pos=0
+  for(let i=0;i<count;i++)if((i+1)%n&&ground[i]!==ground[i+1])across[i]=src[pos++]
+  for(let i=0;i<count-n;i++)if(ground[i]!==ground[i+n])down[i]=src[pos++]
+  for(const to of [null,near])for(let i=0;i<count;){
+    const value=src[pos++],end=i+src[pos++]+1
+    if(to&&value)to.fill(value,i,end)
+    i=end
+  }
+  return {across,down,near}
+}
+
+/** Where between two samples the material changes from one class to the other. A strip between them has two edges. */
+function crossing(code:number,a:number,b:number,classOf:(id:number)=>number){
+  if(!code)return .5
+  if(code<34)return (code-.5)/33
+  const strip=code>=134?TRAMWAY:KERBSTONE,pair=(code-34)%100
+  return ((classOf(a)===classOf(strip)?pair%10:Math.floor(pair/10))+.5)/10
+}
+
+/** Follow every border between two classes of material. Where three meet, all of them end. */
+export function follow(classes:Uint8Array,n:number,factor:number,at:(cell:number,down:boolean)=>number):Line[]{
+  // A border crosses the links between neighbouring samples: 2i to the right of sample i and 2i+1 below it.
+  const next=new Map<number,number>(),last=new Set<number>(),ends:[number,number][]=[]
+  const join=(from:number,to:number)=>{next.set(from,to);last.add(to)}
+  for(let z=0;z<n-1;z++)for(let x=0;x<n-1;x++){
+    const i=z*n+x,a=classes[i],b=classes[i+1],c=classes[i+n+1],d=classes[i+n]
+    if(a===b&&b===c&&c===d)continue
+    const link=[2*i,2*(i+1)+1,2*(i+n),2*i+1],corner=[a,b,c,d]
+    const on=[a!==b,b!==c,d!==c,a!==d],cut=[0,1,2,3].filter(k=>on[k])
+    // Walking round the square, side k leads from corner k to corner k+1.
+    const lead=(p:number,q:number)=>{
+      // The higher class on the right: enter where the way round goes from high to low.
+      if(corner[p]>corner[(p+1)%4])join(link[p],link[q])
+      else join(link[q],link[p])
+    }
+    if(cut.length===2)lead(cut[0],cut[1])
+    else if(cut.length===4&&a===c&&b===d){
+      // Two corners touch. Let the higher class run through.
+      if(a>b){lead(0,1);lead(2,3)}else{lead(3,0);lead(1,2)}
+    }else for(const k of cut)ends.push([link[k],i])
+  }
+  const point=(key:number):[number,number]=>{
+    const i=key>>1,x=i%n,z=(i-x)/n,t=at(i,!!(key&1))
+    return [(x-.5+(key&1?0:t))/factor,(z-.5+(key&1?t:0))/factor]
+  }
+  const middle=new Map<number,number>()
+  for(const [link,cell] of ends)middle.set(link,cell)
+  const lines:Line[]=[]
+  const walk=(start:number)=>{
+    const keys=[start]
+    let key=start
+    for(;;){
+      const to=next.get(key)
+      next.delete(key)
+      if(to===undefined)break
+      keys.push(key=to)
+      if(to===start)break
+    }
+    const closed=keys.length>3&&keys[0]===keys[keys.length-1],points=keys.map(point)
+    // Lines that end at a junction meet in the middle of its square.
+    const heart=(link:number):[number,number]|undefined=>{
+      const cell=middle.get(link)
+      return cell===undefined?undefined:[(cell%n)/factor,Math.floor(cell/n)/factor]
+    }
+    if(!closed){
+      const head=heart(keys[0]),tail=heart(keys[keys.length-1])
+      if(head)points.unshift(head)
+      if(tail)points.push(tail)
+    }
+    lines.push({x:Float64Array.from(points,p=>p[0]),z:Float64Array.from(points,p=>p[1]),closed})
+  }
+  for(const start of [...next.keys()])if(next.has(start)&&!last.has(start))walk(start)
+  for(const start of [...next.keys()])if(next.has(start))walk(start)
+  return lines
+}
+
+/** Points at even steps along a line. */
+function even({x,z,closed}:Line):Line {
+  let length=0
+  for(let i=1;i<x.length;i++)length+=Math.hypot(x[i]-x[i-1],z[i]-z[i-1])
+  const count=Math.max(1,Math.round(length/PITCH)),step=length/count
+  const u=new Float64Array(count+1),v=new Float64Array(count+1)
+  let k=1,from=0
+  for(let i=0;i<=count;i++){
+    const s=i*step
+    let part=Math.hypot(x[k]-x[k-1],z[k]-z[k-1])
+    while(k<x.length-1&&from+part<s){from+=part;k++;part=Math.hypot(x[k]-x[k-1],z[k]-z[k-1])}
+    const t=part?Math.min(1,(s-from)/part):0
+    u[i]=x[k-1]+(x[k]-x[k-1])*t
+    v[i]=z[k-1]+(z[k]-z[k-1])*t
+  }
+  return {x:u,z:v,closed}
+}
+
+/** The stiff rod nearest to these values: the least sum of squares of the way to them and of its own second differences. */
+function rod(values:Float64Array,weight:Float64Array){
+  const n=values.length
+  if(n<3)return values
+  // Five diagonals, eliminated downwards and filled in upwards.
+  const d=new Float64Array(n),e=new Float64Array(n),f=new Float64Array(n),y=new Float64Array(n)
+  for(let i=0;i<n;i++){d[i]=weight[i];y[i]=weight[i]*values[i]}
+  for(let i=1;i<n-1;i++){
+    d[i-1]+=STIFF;d[i]+=4*STIFF;d[i+1]+=STIFF
+    e[i-1]-=2*STIFF;e[i]-=2*STIFF;f[i-1]+=STIFF
+  }
+  for(let i=0;i<n;i++){
+    if(i+1<n){
+      const m=e[i]/d[i]
+      d[i+1]-=m*e[i]
+      if(i+2<n)e[i+1]-=m*f[i]
+      y[i+1]-=m*y[i]
+    }
+    if(i+2<n){
+      const m=f[i]/d[i]
+      d[i+2]-=m*f[i]
+      y[i+2]-=m*y[i]
+    }
+  }
+  const out=new Float64Array(n)
+  for(let i=n-1;i>=0;i--)out[i]=(y[i]-(i+1<n?e[i]*out[i+1]:0)-(i+2<n?f[i]*out[i+2]:0))/d[i]
+  return out
+}
+
+/** Draw a line as a mason would lay it. It keeps its place at the edge of the tile, where the next tile goes on with it. */
+export function smooth(line:Line,slack=SLACK):Line {
+  const {x,z,closed}=even(line),n=x.length
+  // A ring goes round with some of its own points before and after.
+  const more=closed?Math.min(n-1,24):0,m=n+2*more
+  const u=new Float64Array(m),v=new Float64Array(m),weight=new Float64Array(m).fill(1)
+  for(let i=0;i<m;i++){
+    const j=closed?((i-more)%(n-1)+n-1)%(n-1):i
+    u[i]=x[j];v[i]=z[j]
+    if(Math.min(u[i],v[i])<.6||Math.max(u[i],v[i])>191.4)weight[i]=400
+  }
+  if(!closed)weight[0]=weight[m-1]=400
+  let p=rod(u,weight),q=rod(v,weight)
+  // A lone tooth pulls less than all the points of a straight edge.
+  for(let i=0;i<m;i++)if(weight[i]===1)weight[i]=1/(1+(Math.hypot(p[i]-u[i],q[i]-v[i])/.12)**2)
+  p=rod(u,weight);q=rod(v,weight)
+  for(let i=0;i<m;i++){
+    const away=Math.hypot(p[i]-u[i],q[i]-v[i])
+    if(away>slack){p[i]=u[i]+(p[i]-u[i])*slack/away;q[i]=v[i]+(q[i]-v[i])*slack/away}
+  }
+  const out={x:p.slice(more,more+n),z:q.slice(more,more+n),closed}
+  if(closed){out.x[n-1]=out.x[0];out.z[n-1]=out.z[0]}
+  return out
+}
+
+/** Every sample of `ground` that is a road gets the nearest other material. */
+function withoutRoads(ground:Uint8Array,n:number){
+  const out=ground.slice(),open:number[]=[]
+  for(let i=0;i<out.length;i++)if(ROADS.has(out[i]))out[i]=254;else open.push(i)
+  // Only the first metres beside a road matter.
+  for(let k=0,end=open.length,ring=0;ring<(n>200?7:3);ring++){
+    for(;k<end;k++){
+      const i=open[k],x=i%n
+      for(const j of [x?i-1:-1,x<n-1?i+1:-1,i-n,i+n])if(j>=0&&j<out.length&&out[j]===254){out[j]=out[i];open.push(j)}
+    }
+    end=open.length
+  }
+  return out
+}
+
+/** Where a thin strip runs askew to the samples, only crumbs of it are left. They go to what lies beside them most. A bed in the middle of one material stays. */
+function withoutCrumbs(ground:Uint8Array,n:number){
+  const out=ground.slice()
+  for(let z=1;z<n-1;z++)for(let x=1;x<n-1;x++){
+    const i=z*n+x,id=ground[i]
+    if(id===TRAMWAY||id>=254)continue
+    const l=ground[i-1]===id,r=ground[i+1]===id,u=ground[i-n]===id,d=ground[i+n]===id
+    if(u&&(l&&ground[i-n-1]===id||r&&ground[i-n+1]===id)||d&&(l&&ground[i+n-1]===id||r&&ground[i+n+1]===id))continue
+    let best=id,most=0,kinds=0
+    const around=[-n-1,-n,-n+1,-1,1,n-1,n,n+1].map(by=>ground[i+by]).filter(b=>b!==id&&b!==TRAMWAY&&b<254)
+    for(const b of new Set(around)){
+      const count=around.filter(a=>a===b).length
+      kinds++
+      if(count>most){most=count;best=b}
+    }
+    if(kinds>1)out[i]=best
+  }
+  return out
+}
+
+/** Metres from the bars of a crossing within which the kerb is lowered, and around its middle where the survey left the kerb out. */
+const DROP=1.6,LEFT_OUT=3.6
+/** Whether a kerb is lowered at a place, and whether it goes on there although the survey does not say so. */
+function crossings({x:left=0,z:top=0,crosswalks,props=[]}:LineTile){
+  const bars:[number,number,number,number][]=[],round:[number,number,number][]=[]
+  if(record(crosswalks))for(const row of Object.values(crosswalks))if(list(row)&&list(row[3]))for(const bar of row[3])if(numbers(bar)&&bar.length>=8)
+    bars.push([(bar[0]+bar[2])/200,(bar[1]+bar[3])/200,(bar[4]+bar[6])/200,(bar[5]+bar[7])/200])
+  for(const prop of props)if(list(prop)&&prop[0]==='zebra'&&typeof prop[1]==='number'&&typeof prop[3]==='number'&&typeof prop[5]==='number')
+    round.push([prop[1]-left,prop[3]-top,prop[5]/2+LEFT_OUT])
+  return {
+    lowered:(x:number,z:number)=>bars.some(([a,b,c,d])=>{
+      const u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
+      return Math.hypot(x-a-u*t,z-b-v*t)<DROP
+    }),
+    beside:(x:number,z:number)=>round.some(([a,b,r])=>Math.hypot(x-a,z-b)<r),
+  }
+}
+
+export interface Traced {
+  kerbs:Line[];kinds:Uint8Array[];seams:Line[]
+  /** The materials as if there were no road, and no crumbs of a single sample. */
+  rest:Uint8Array
+}
+/** The borders of the road and of everything beside it, as smooth lines. */
+export function trace(tile:LineTile):Traced {
+  const {ground,factor}=tile,n=factor*192+2,{across,down,near}=unpack(tile)
+  const material=(x:number,z:number)=>ground[Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))]
+  const isRoad=(id:number)=>ROADS.has(id)?0:1
+  const roads=Uint8Array.from(ground,isRoad)
+  const kerbs=follow(roads,n,factor,(i,below)=>crossing((below?down:across)[i],ground[i],ground[below?i+n:i+1],isRoad)).filter(line=>line.x.length>1).map(line=>smooth(line))
+  const {lowered,beside:left}=crossings(tile)
+  const kinds=kerbs.map(({x,z})=>{
+    const kind=new Uint8Array(x.length)
+    for(let i=0;i<x.length;i++){
+      const a=Math.max(0,i-1),b=Math.min(x.length-1,i+1),tx=x[b]-x[a],tz=z[b]-z[a],long=Math.hypot(tx,tz)||1
+      const ox=-tz/long,oz=tx/long,beside=(ahead:number,aside=0)=>material(x[i]+ox*ahead+tx/long*aside,z[i]+oz*ahead+tz/long*aside)
+      const own=beside(.72/factor+.02)
+      if(!WALKS.has(own)||!ROADS.has(beside(-.72/factor-.02)))continue
+      if(ROADS.has(beside(.95))||ROADS.has(beside(.45,.65))&&ROADS.has(beside(.45,-.65))){kind[i]=LEVEL;continue}
+      // The compiler measured the distance only where a kerb may stand: not at tracks, platforms, bridges and crossings. Only at crossings does the stone go on.
+      const u=Math.floor(x[i]*factor+.5),v=Math.floor(z[i]*factor+.5)
+      let known=false
+      for(const j of [v*n+u,v*n+u+1,v*n+n+u,v*n+n+u+1])if(near[j])known=true
+      kind[i]=lowered(x[i],z[i])?LOWERED:known||left(x[i],z[i])?RAISED:NOTHING
+    }
+    // A gap of one or two metres in the survey is no reason to break a row of stones.
+    for(let i=1,from=0;i<kind.length;i++)if(kind[i]===RAISED){
+      if(i-from>1&&i-from<=4&&kind[from]===RAISED)kind.fill(RAISED,from,i)
+      from=i
+    }
+    return kind
+  })
+  const rest=withoutCrumbs(withoutRoads(ground,n),n)
+  const seams=follow(rest,n,factor,(i,below)=>{
+    const j=below?i+n:i+1
+    return rest[i]===ground[i]&&rest[j]===ground[j]?crossing((below?down:across)[i],ground[i],ground[j],id=>id):.5
+  }).filter(line=>line.x.length>1).map(line=>smooth(line,.5))
+  return {kerbs,kinds,seams,rest}
+}
+
+/** Two numbers of 32 bits for each texel near a line, from the lowest bit:
+ * the distance (10 bits over twice the reach), the way across it (10 bits of a turn), then for a kerb what stands there (2 bits), the kind of road (2 bits, 0 for no line)
+ * and the metres along it (8 bits of a run of stones), and for a seam the materials before and behind it (6 bits each, one more than their number). */
+export function linePicture(tile:LineTile){
+  const {kerbs,kinds,seams,rest}=trace(tile),{factor,ground}=tile,n=factor*192+2,side=LINE_SIDE
+  const data=new Uint32Array(side*side*2),nearest=new Float32Array(side*side)
+  const sample=(x:number,z:number)=>Math.min(n-1,Math.max(0,Math.floor(x*factor)+1))+n*Math.min(n-1,Math.max(0,Math.floor(z*factor)+1))
+  const code=(id:number)=>id===255?POND+1:id===254?0:id+1
+  const lay=(layer:number,line:Line,along:boolean,tag:(i:number,t:number,s:number,texel:number,x:number,z:number,wx:number,wz:number)=>number)=>{
+    let length=0
+    const {x,z}=line
+    for(let i=0;i<x.length-1;i++){
+      const dx=x[i+1]-x[i],dz=z[i+1]-z[i],long=Math.hypot(dx,dz)
+      if(long<1e-6)continue
+      const from=(a:number,b:number)=>Math.max(0,Math.ceil((Math.min(a,b)-LINE_REACH)*LINE_SCALE+.5)),to=(a:number,b:number)=>Math.min(side-1,Math.floor((Math.max(a,b)+LINE_REACH)*LINE_SCALE+.5))
+      const x1=to(x[i],x[i+1]),z0=from(z[i],z[i+1]),z1=to(z[i],z[i+1])
+      for(let v=z0;v<=z1;v++)for(let u=from(x[i],x[i+1]);u<=x1;u++){
+        const px=(u-.5)/LINE_SCALE-x[i],pz=(v-.5)/LINE_SCALE-z[i],t=Math.min(1,Math.max(0,(px*dx+pz*dz)/(long*long)))
+        const ax=px-dx*t,az=pz-dz*t,away=Math.hypot(ax,az),texel=v*side+u
+        if(away>=LINE_REACH||away>=nearest[texel])continue
+        nearest[texel]=away
+        // Across, towards the right of the line. Past the end of a piece it points from that end, so round corners stay round.
+        const right=(px*-dz+pz*dx)/long,sign=right<0?-1:1
+        let wx=-dz/long,wz=dx/long
+        if(away>.02&&(t>0&&t<1||(i>0||t>0)&&(i<x.length-2||t<1))){wx=ax/away*sign;wz=az/away*sign}
+        const d=Math.round((away*sign/LINE_REACH*.5+.5)*1023),turn=Math.round(Math.atan2(wz,wx)/(2*Math.PI)*1024)&1023
+        data[2*texel+layer]=(d|turn<<10|tag(i,t,length+t*long,texel,x[i]+dx*t,z[i]+dz*t,-dz/long,dx/long)<<20)>>>0
+      }
+      if(along)length+=long
+    }
+  }
+  nearest.fill(9)
+  kerbs.forEach((line,k)=>lay(0,line,true,(i,t,s,_,x,z,wx,wz)=>{
+    let road=1
+    for(const step of [.72/factor,.4/factor,1.1/factor]){
+      const at=[7,22,25].indexOf(ground[sample(x-wx*step,z-wz*step)])
+      if(at>=0){road=at+1;break}
+    }
+    return kinds[k][t<.5?i:i+1]|road<<2|(Math.floor(s/RUN*256)&255)<<4
+  }))
+  const kerbed=nearest.map(away=>away<LINE_REACH?1:0)
+  nearest.fill(9)
+  for(const line of seams)lay(1,line,false,(i,t,s,_,x,z,wx,wz)=>{
+    const step=.72/factor
+    return code(rest[sample(x-wx*step,z-wz*step)])|code(rest[sample(x+wx*step,z+wz*step)])<<6
+  })
+  // Beside a kerb the material of the pavement has to be known even where no seam is near.
+  for(let v=0,texel=0;v<side;v++)for(let u=0;u<side;u++,texel++)if(kerbed[texel]&&!data[2*texel+1]){
+    const own=code(rest[sample((u-.5)/LINE_SCALE,(v-.5)/LINE_SCALE)])
+    data[2*texel+1]=(1023|(own|own<<6)<<20)>>>0
+  }
+  return {data,side}
+}
+
+/** The same without its empty stretches: how many numbers to skip, how many follow, and those. */
+export function packLines({data}:{data:Uint32Array}){
+  const out:number[]=[]
+  for(let i=0;i<data.length;){
+    const from=i
+    while(i<data.length&&!data[i])i++
+    const start=i
+    while(i<data.length&&(data[i]||data[i+1]))i++
+    out.push(start-from,i-start)
+    for(let k=start;k<i;k++)out.push(data[k])
+  }
+  return Uint32Array.from(out)
+}
+/** The map of edges with the lines below it, as one picture as wide as the map. */
+export function withLines(map:{data:Uint8Array;width:number},packed:Uint32Array){
+  const width=map.width,height=width+Math.ceil(LINE_SIDE*LINE_SIDE*2/width),data=new Uint8Array(width*height*4)
+  data.set(map.data)
+  const words=new Uint32Array(data.buffer,width*width*4)
+  for(let k=0,at=0;k<packed.length;){
+    at+=packed[k]
+    const count=packed[k+1]
+    words.set(packed.subarray(k+2,k+2+count),at)
+    at+=count
+    k+=2+count
+  }
+  return {data,width,height}
+}

@@ -23,7 +23,7 @@ import {
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
 import { initialLevel } from "../../render/levels.js";
-import { GlossMaterial, seen, type Shape } from "../../render/gpu/lit.js";
+import { GlossMaterial, seen, tunnelled } from "../../render/gpu/lit.js";
 import { cabGlass, glazed } from "../saloon/cab-glass.js";
 import { fromInside, mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
 import { windowFrom } from "../saloon/window.js";
@@ -67,11 +67,11 @@ const cabin = roofed
   .mul(step(0.86, place.y))
   .mul(step(place.y, 3));
 /** The saloon has the sun that its windows let in, and the outside that of the street. */
-const indoorSun: Shape = ({ directDiffuse, directSpecular, indirectDiffuse }) => {
+const indoorSun = tunnelled(({ directDiffuse, directSpecular, indirectDiffuse }) => {
   directDiffuse.assign(mix(directDiffuse, diffuseColor.rgb.mul(sunBeam), cabin));
   directSpecular.mulAssign(cabin.oneMinus());
   indirectDiffuse.assign(mix(indirectDiffuse, indoors(indirectDiffuse), cabin));
-};
+});
 
 export function finishes(low: boolean) {
   const canvas =

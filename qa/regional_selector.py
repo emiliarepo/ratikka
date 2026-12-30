@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from qa.browser import ROOT, chromium, serve
+from qa.browser import ROOT, chromium, link, serve
 from scripts.city_release_v3 import PRODUCER, reviewed
 
 
@@ -20,7 +20,7 @@ def admit(root, web, revision):
         (root / folder).unlink()
         (root / folder).mkdir()
         for path in (web / folder).iterdir():
-            (root / folder / path.name).symlink_to(path)
+            link(root / folder / path.name, path)
     (root / name).unlink()
     (root / name).write_text(text.replace(known, f"{known}'{revision}', "))
 
@@ -35,16 +35,16 @@ def pinned_city(stage, web, small=None, trial=False):
         root = Path(folder)
         for path in web.iterdir():
             if path.name not in {'city', 'index.html'} and not path.name.startswith('.'):
-                (root / path.name).symlink_to(path)
+                link(root / path.name, path)
         if trial:
             admit(root, web, revision)
         pin = root / 'city' / 'r' / revision
         pin.mkdir(parents=True)
         for path in (stage / 'city').iterdir():
-            (pin / path.name).symlink_to(path)
-        (pin / 'release.json').symlink_to(stage / 'release.json')
+            link(pin / path.name, path)
+        link(pin / 'release.json', stage / 'release.json')
         if small:
-            (pin / 'minimap.rc').symlink_to(small.resolve())
+            link(pin / 'minimap.rc', small.resolve())
         html = (web / 'index.html').read_text()
         if 'name="ratikka-city"' not in html:
             html = html.replace('<head>', f'<head><meta name="ratikka-city" content="{revision}">'

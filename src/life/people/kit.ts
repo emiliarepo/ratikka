@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import {diffuseColor,materialEmissive,positionGeometry,varying} from 'three/tsl'
 import {cloth,contactShade,dress} from '../../render/dress.js'
+import {onPhone} from './aboard.js'
+import {initialLevel} from '../../render/levels.js'
 import {both,carGlass,carPaint} from '../../render/rainlight/lacquer.js'
 import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -164,7 +166,7 @@ export function glideInstances(mesh:THREE.InstancedMesh,owners:readonly number[]
 
 /** With `light`, the materials take the lamplight of the street too. With `open`,
  * under the sky, paint and glass reflect it. */
-export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) {
+export function batches(group:THREE.Group,glide?:Glide,light:Shape|undefined=initialLevel.compact?onPhone:undefined,open=false) {
   const all:{reset():void;flush():void;step():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
   let shadows=true
   const materials={

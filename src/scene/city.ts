@@ -1,5 +1,5 @@
 import {updateParking} from '../town/ground/solids.js'
-import {overlooked,type Level} from '../render/levels.js'
+import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
@@ -12,17 +12,17 @@ import {eastShells,fitEastTile} from '../stations/metro/admission/masks.js'
 import {createMetrosilta} from '../town/bridges/metro/index.js'
 import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
-import {packSurface,shareVertices} from '../render/packed.js'
+import {packPiece,packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
-import {createRata} from '../stations/rail/index.js'
+import {createRata,trainTunnels} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
 import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
-import {addPassageLights} from '../town/places/jokeri/passages.js'
+import {addPassageLights,linedTunnels} from '../town/places/jokeri/passages.js'
 import {addKansi} from '../town/ground/decks/index.js'
 import {createHalli,hallContact,halliSteps} from '../town/landmarks/halli/index.js'
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
@@ -73,6 +73,7 @@ import {StreetChanges,streetLights} from './street.js'
 import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
+import {underRoof} from '../core/tunnel-sight.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -196,7 +197,8 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
       model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
       for(const mesh of meshes){
         yield
-        packSurface(mesh.geometry)
+        if(initialLevel.compact)packPiece(mesh)
+        else packSurface(mesh.geometry)
       }
       ready=model
       job=undefined
@@ -299,6 +301,8 @@ export class CityView {
   replacements:ReturnType<typeof cityReplacements>
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
+  /** Whether an eye is in a tunnel or a station below the ground, on any track but the Metro. */
+  roofed:ReturnType<typeof underRoof>
   redi?:ReturnType<typeof createRedi>
   tripla?:ReturnType<typeof createTripla>
   readonly scenery:readonly StationScenery[]
@@ -374,6 +378,7 @@ export class CityView {
     this.piers=base.piers
     this.ground=base.ground
     this.rata=base.rata
+    this.roofed=underRoof([...trainTunnels(paths),...linedTunnels(paths)])
     this.replacements=base.replacements
     this.eastAtlas=base.east?metro:undefined
     this.east=base.east
@@ -548,13 +553,13 @@ export class CityView {
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.skyline.group,this.jokeri.group,this.aalto.group,this.neighbours.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
-        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
+        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packPiece(obj)})
       }
     }
     if(mobile)this.orderTrees(true)
     const find=trackFinder(paths.routes??{},SIZE,options.signals)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
-    this.reader=new TileReader(this.trams)
+    this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -684,7 +689,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key))):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
