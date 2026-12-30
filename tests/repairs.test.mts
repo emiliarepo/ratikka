@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,rutRows,rutSide} from '../web/render/ruts.js'
+import {CRACK,GULLY,LID,OIL,PATCH,SEAL,packMarks,repairs} from '../web/town/ground/repairs.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+
+const DECK=32
+/** A straight street of 180 m that runs south at x = 90, 4 m to each kerb, on asphalt. */
+const row=(flags=0,...rest:unknown[])=>[5,flags,2,1,50,0,[9000,500,400,400,0,18000,0,0],...rest]
+function tile(i:number,streets:unknown[],surface=7):Tile{
+  return {version:1,i,k:0,edgePixels:null,buildings:[],plants:[],key:i+'_0',x:i*192,z:0,dim:194,factor:1,h:new Int16Array(193**2).fill(320),
+    ground:new Uint8Array(194**2).fill(surface),blocked:new Uint8Array(4657),walls:[],rails:[],props:[],streets}
+}
+const all=Array.from({length:60},(_,i)=>tile(i,[row()])),marks=all.flatMap(t=>repairs(t).map(mark=>({...mark,x:mark.x-t.x})))
+const kind=(...kinds:number[])=>marks.filter(mark=>kinds.includes(mark.kind))
+
+test('a street is mostly calm, and no two look the same',()=>{
+  const metres=60*180,area=kind(PATCH).reduce((sum,m)=>sum+4*m.long*m.wide,0)
+  const apart=metres/kind(PATCH).length
+  assert.ok(apart>20&&apart<60,`a patch every ${apart.toFixed()} m`)
+  assert.ok(area/(metres*8)<.12,`${(100*area/(metres*8)).toFixed()} % of the road is patched`)
+  assert.ok(kind(SEAL,CRACK).length/metres<.06)
+  const first=all.map(t=>JSON.stringify(repairs(t).map(m=>[m.kind,Math.round(m.z)])))
+  assert.equal(new Set(first).size,first.length)
+  // The same street is the same on every visit.
+  assert.deepEqual(repairs(tile(3,[row()])),repairs(all[3]))
+})
+
+test('repairs lie along or across the street and between its kerbs',()=>{
+  for(const m of marks){
+    assert.ok(Math.max(Math.abs(m.tx),Math.abs(m.tz))>.999)
+    const across=Math.abs(m.tx)*m.long+Math.abs(m.tz)*m.wide
+    assert.ok(Math.abs(m.x-90)+across<4.06,`${m.kind} at ${m.x}`)
+  }
+  for(const m of kind(GULLY))assert.ok(Math.abs(m.x-90)>3.5,'a gully lies at the kerb')
+  for(const m of kind(LID))assert.ok(Math.abs(Math.abs(m.x-90)-1.75)<.5,'a lid lies in the middle of a lane')
+})
+
+test('engines drip before a stop line, on the lanes that stop there',()=>{
+  // One stops at 90 m on the way south, on the right, which is towards the west.
+  const oil=repairs(tile(0,[row(0,[],[0,900,1])])).filter(m=>m.kind===OIL)
+  assert.equal(oil.length,1)
+  const [{x,z,long}]=oil
+  assert.ok(x<89&&z+long<95&&z+long>90,`${x} ${z}`)
+})
+
+test('a deck has no repairs, and iron stays on asphalt',()=>{
+  assert.deepEqual(repairs(tile(0,[row(DECK)])),[])
+  assert.ok(repairs(tile(0,[row()],13)).every(m=>m.kind<LID))
+})
+
+test('the map holds every repair whole or not at all',()=>{
+  const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+MARK_SIDE*MARK_SIDE*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
+  const crowded=tile(0,streets)
+  assert.ok(rows+MARKS*MARK_TEXELS*4<=data.length)
+  data.fill(7)
+  for(const _ of packMarks(data,[crowded],90,96,m=>m.kind!==LID)){}
+  assert.ok(data.subarray(0,lists).every(v=>v===7),'the wheel tracks stay as they are')
+  const word=(at:number)=>data[at]+256*data[at+1],found=new Map<number,number>()
+  for(let cell=0;cell<MARK_SIDE**2;cell++)for(let n=0;n<3;n++){
+    const id=data[lists+cell*4+n]+256*(data[lists+cell*4+3]>>n*2&3)
+    if(!id)continue
+    found.set(id,(found.get(id)??0)+1)
+    const at=rows+(id-1)*MARK_TEXELS*4,x=word(at)/256,z=word(at+2)/256,reach=Math.hypot(word(at+6),word(at+8))/1000+3
+    assert.ok(Math.hypot(x-(cell%MARK_SIDE+.5)*MARK_CELL,z-(Math.floor(cell/MARK_SIDE)+.5)*MARK_CELL)<reach)
+    assert.notEqual(data[at+10],LID)
+  }
+  assert.ok(found.size>40)
+  for(const [id,cells] of found){
+    const at=rows+(id-1)*MARK_TEXELS*4,x=word(at)/256-128,z=word(at+2)/256-128,own=repairs(crowded).filter(m=>Math.hypot(m.x-90-x,m.z-96-z)<.01&&m.kind===data[at+10])
+    assert.ok(own.length)
+    assert.ok(cells*MARK_CELL**2>=4*own[0].long*own[0].wide)
+  }
+})

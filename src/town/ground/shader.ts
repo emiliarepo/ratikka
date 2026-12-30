@@ -17,11 +17,12 @@ import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
+import {repaired} from './road.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,rutAt,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -57,12 +58,16 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),ice:hold('groundIce'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),dried:hold('groundDried'),held:hold('groundHeld'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
+  /** The share of cast iron, on the lids in a street. */
+  iron:hold('groundIron'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
   lean:property('vec2','groundLean'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact')}
 
 export function createGround(u:GroundUniforms){
+  /** Only Ultra shows what years do to a single street. */
+  const lived=initialLevel.passes===3
   const {rain,snow,sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // After rain the raised parts dry first, and water stays longest in the hollows.
   const water=smoothstep(0,.35,rain),dried=one.sub(look.held).mul(.45)
@@ -227,6 +232,7 @@ export function createGround(u:GroundUniforms){
     look.drift.assign(1)
     look.ice.assign(0)
     look.tar.assign(0)
+    look.iron.assign(0)
     look.flood.assign(0)
     look.dried.assign(0)
     look.held.assign(rain)
@@ -260,6 +266,8 @@ export function createGround(u:GroundUniforms){
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
     const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
+    // What wheels and repairs did to a carriageway: how it dips, how far stones or fresh tar show, and the colour of a lid.
+    const dip=vec2(0).toVar(),scour=float(0).toVar(),fresh=float(0).toVar(),plate=vec3(0).toVar()
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -346,7 +354,7 @@ export function createGround(u:GroundUniforms){
       }).ElseIf(asphalt,()=>{
         // A broad change in binder age, with millimetre chips in the surface.
         // Leave the red cycleways and the lighter paved footpaths distinct.
-        const road=among(id,7,24)
+        const road=lived?id.equal(24):among(id,7,24)
         If(road.and(scanned.greaterThan(0)).and(reach.lessThan(46)),()=>{
           const {mark,tread,close}=tyrePaths(p,across,down)
           const span=initialLevel.compact?max(close,dry):close
@@ -377,13 +385,36 @@ export function createGround(u:GroundUniforms){
         const scoured=select(id.equal(7),dry,0)
         const wheel=mix(polish.mul(-.61),smoothstep(.049,.54,polish).mul(.11),scoured)
         a.assign(grit.add(1).mul(wheel.add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        if(lived)If(id.equal(7),()=>{
+          const marks=rutAt(p).toVar(),wide=max(length(across),length(down)),away=distance(cameraPosition.xz,p)
+          const lanes=smoothstep(38,51,away).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(one.sub(snow)).toVar()
+          const wheel=smoothstep(.05,.6,marks.r).mul(lanes).toVar(),clean=one.sub(water)
+          const seen=repaired({p,x:across,y:down,reach,rough:speck.mul(.6).add(patina.mul(.4))})
+          polish.assign(marks.r.mul(lanes))
+          scour.assign(wheel.mul(one.sub(seen.smooth.mul(.7))))
+          // Studs wear the tar off the stones, so the lanes turn pale. Water stands in them, and they turn dark.
+          a.assign(grit.mul(.5).add(1).mul(mix(wheel.mul(-.32),wheel.mul(.3).sub(.07),clean).add(1)).mul(gutter.mul(speck.mul(.5).sub(.42)).add(1)))
+          // Trams run in a strip of concrete. It is paler than the road, brown with the dust of brakes and rails beside them.
+          const strip=smoothstep(.16,.35,marks.g).mul(lanes),grime=smoothstep(.52,.8,marks.g.add(speck.sub(.5).mul(.12)))
+          const concrete=mix(vec3(.168,.156,.138).mul(patina.mul(.3).add(.85)),vec3(.066,.05,.038),grime.mul(patina.mul(.35).add(.55)))
+          base.assign(mix(base,concrete.mul(mix(1,.6,water)),strip.mul(.85)))
+          a.mulAssign(mix(seen.tone,1,strip.mul(.85)))
+          look.tar.assign(seen.tar.mul(strip.mul(.7).oneMinus()))
+          a.mulAssign(look.tar.mul(-.78).add(1))
+          fresh.assign(seen.smooth)
+          look.iron.assign(seen.iron)
+          plate.assign(seen.metal)
+          // A rut is a finger deep. Its sides turn to a low sun, and away from it.
+          const beside=(x:number,z:number)=>rutAt(p.add(vec2(x,z))).r.sub(marks.r)
+          dip.assign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes).add(seen.lean))
+        })
         If(near.greaterThan(0),()=>{
           // The wear map includes sealed utility cuts. Keep both layers
           // inside carriageway asphalt and clear of the kerb profile.
           const age=smoothstep(.24,.56,scatter.mul(.7).add(patina.mul(.3)))
           const old=mix(age,age.mul(.31).add(.69),dry)
             .mul(one.sub(smoothstep(.01,.35,max(drainage,blend)))).toVar()
-          If(id.equal(7).and(old.greaterThan(.01)),()=>{
+          if(!lived)If(id.equal(7).and(old.greaterThan(.01)),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
             const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
@@ -517,9 +548,12 @@ export function createGround(u:GroundUniforms){
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
             const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(3.25).add(MEAN).max(.035)
-            seen.rgb.assign(vec3(mix(MEAN,grey,visible)))
+            // Where studs took the tar off, light stones stand in the road. A new patch hides them all.
+            const stones=lived?mix(MEAN,grey,fresh.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(scour).mul(.55).add(1)):grey
+            seen.rgb.assign(vec3(mix(MEAN,stones,visible)))
             lean.assign(scanSlope(layer,at,blunt(x,.0375),blunt(y,.0375)).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
           })
+          if(lived)lean.addAssign(dip)
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
           if(initialLevel.compact)If(dry.greaterThan(0),()=>{
@@ -563,7 +597,7 @@ export function createGround(u:GroundUniforms){
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
-            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(.08)).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15))
+            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(lived?.15:.08)).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15))
             puddle.assign(smoothstep(0,.05,standing({patina,scatter,speck},low)))
           })
           look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
@@ -772,13 +806,15 @@ export function createGround(u:GroundUniforms){
       // Loose road grit and windblown leaves settle along the kerb.
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
       If(border.greaterThan(.015),()=>{
-        const dust=border.mul(clear).mul(smoothstep(.26,.64,patina.add(speck.sub(.5).mul(.42))))
+        const dust=border.mul(clear).mul(smoothstep(.26,.64,patina.add(speck.sub(.5).mul(.42)))).toVar()
         const chip=fract(p.mul(6)).sub(.5)
         const litter=chance(floor(p.mul(6)))
         const leaf=length(vec2(chip.x.add(chip.y.mul(.43)),chip.y.mul(1.7))).sub(.31)
         const visibility=one.sub(smoothstep(.012,.049,width))
         const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility)
-        albedo.mulAssign(one.sub(dust.mul(.59)))
+        // The sand of last winter lies along the kerb of a dry street.
+        if(lived)albedo.assign(mix(albedo.mul(one.sub(dust.mul(.59))),vec3(.21,.178,.134).mul(speck.mul(.5).add(.75)),dust.mul(one.sub(water)).mul(smoothstep(.35,.7,scatter.mul(.5).add(fines.b.mul(.5)))).mul(.75)))
+        else albedo.mulAssign(one.sub(dust.mul(.59)))
         albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
@@ -854,6 +890,11 @@ export function createGround(u:GroundUniforms){
       const exposed=dry.mul(.36).add(chips).add(.13).add(grit.mul(1.6)).sub(shoulder)
       albedo.assign(mix(albedo,clean.mul(max(.28,mix(wear,exposed,road).add(1))),coat))
     })
+    if(lived)If(look.iron.greaterThan(0),()=>{
+      albedo.assign(mix(albedo,plate,look.iron))
+      look.lean.mulAssign(look.iron.oneMinus())
+      look.tar.mulAssign(look.iron.oneMinus())
+    })
     // A mown lawn ends in a cut edge a hand wide, with the earth bare beside the paving.
     // Where feet leave the path the straw reaches further in. Only broken tips cross onto it.
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
@@ -864,7 +905,7 @@ export function createGround(u:GroundUniforms){
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.
-    If(scanned.greaterThan(0).and(snow.lessThan(.01)).and(reach.lessThan(43)).and(among(id,0,1,7,13,22,25)),()=>{
+    If(scanned.greaterThan(0).and(snow.lessThan(.01)).and(reach.lessThan(43)).and(lived?among(id,0,1,13,22,25):among(id,0,1,7,13,22,25)),()=>{
       const {tread,close}=tyrePaths(p,across,down)
       const lawn=id.lessThan(1.5)
       const pressure=tread.add(speck.sub(.5).mul(.1)).toVar()
@@ -974,6 +1015,10 @@ export function createGround(u:GroundUniforms){
       const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
       rough.assign(mix(rough,mix(.8,.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
     })
+    if(lived){
+      rough.assign(mix(rough,.42,look.iron.mul(one.sub(look.flood))))
+      spec.assign(mix(spec,.8,look.iron))
+    }
     If(look.granite.greaterThan(0),()=>{
       const dry=one.sub(water).mul(one.sub(snow))
       rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(.08)),dry))

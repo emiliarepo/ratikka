@@ -18,7 +18,7 @@ export interface Mark {
   /** From 0 to 1, for what else differs from one to the next. */
   seed:number
 }
-type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'|'streets'>
+type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown}
 /** Asphalt of a carriageway, by the numbers of the compiler. */
 const CARRIAGEWAY=7
 /** The iron lid, and the gully with its frame, in metres from the middle. */
