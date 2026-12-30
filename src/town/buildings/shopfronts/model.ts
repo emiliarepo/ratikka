@@ -4,6 +4,7 @@ import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {BOARD,type FrontRow} from '../solid/fronts.js'
+import {modelled} from '../../../render/models.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
@@ -95,6 +96,13 @@ export const AWNING={out:1.21,high:2.49}
 /** Whether one hangs over the window of this shop. A small screen draws fewer. */
 export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
   detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+
+/** The glass door that a shop has on Ultra, by metres from the start of its wall: at one end, unless the house has a door right beside it. */
+export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:StreetRow['shops'][number]){
+  if(!modelled()||store||width<=2.1||doors.some(d=>Math.abs(d.x-x)<width/2+1.2))return
+  const wide=Math.min(1.15,width*.43),side=Number(id.slice(1))%5%2?1:-1
+  return {x:x+side*(width-wide)/2,wide,side}
+}
 
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.

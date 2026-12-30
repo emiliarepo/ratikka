@@ -31,7 +31,7 @@ export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:numb
 /** The size at which the scripts draw a part, how much of its rim keeps its shape in another size, and where along it a post and
  * a rail stand that do so too. */
 interface Drawn {wide:number;high:number;edge?:number;post?:number;rail?:number}
-const window={wide:1.3,high:1.8,edge:.09},door={wide:1.5,high:2.6,edge:.09},pane={wide:2.4,high:2.72,edge:.12},BAR=.04
+const window={wide:1.3,high:1.8,edge:.09},door={wide:1.5,high:2.6,edge:.09},pane={wide:2.4,high:2.72,edge:.12},stone={wide:2,high:.6},BAR=.04
 const DRAWN:Readonly<Record<string,Drawn>>={
   'window-jugend':{...window,post:.5,rail:.66},'window-classic':{...window,post:.5},'window-functional':{...window,post:.745},'window-modern':{...window,post:.7},
   'window-timber':{...window,post:.5,rail:.68},
@@ -42,7 +42,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'door-jugend':{...door,post:.5,rail:.79},'door-classic':{...door,post:.5,rail:.79},'door-timber':{...door,post:.5,rail:.79},'door-functional':{...door,post:.697},'door-modern':{...door,post:.697},
   'surround-jugend':{...door,edge:0},'surround-classic':{...door,edge:0},
   'balcony-jugend':{wide:2.2,high:.98},'balcony-classic':{wide:2.2,high:.98},'balcony-functional':{wide:2.2,high:.95},
-  jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':{wide:2,high:.6},'rock-1':{wide:2,high:.6},'slab-0':{wide:2,high:.6},'slab-1':{wide:2,high:.6},course:{wide:2,high:.165},plinth:{wide:2,high:.055},
+  jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},
   'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},

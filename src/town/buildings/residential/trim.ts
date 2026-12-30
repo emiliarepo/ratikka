@@ -48,48 +48,65 @@ function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right'
   return .01
 }
 
-/** The parts of a wall that shops and the doors between them take, from the pavement up. */
-function shopSides(wall:PaintedWall,rows:readonly StreetRow[]){
+/** The parts of a wall that shops and the doors between them take, from the pavement up. Their signs hang out a little `beside` them. */
+function shopSides(wall:PaintedWall,rows:readonly StreetRow[],beside=.06){
   const {x,z}=wall.at(wall.lo,wall.bottom),{dx,dz}=wall
   return rows.flatMap(({wall:[a,c,u,v],shops,doors})=>{
     const l=Math.hypot(u-a,v-c),ux=(u-a)/l,uz=(v-c)/l
     if(ux*dx+uz*dz<.9)return []
-    return [...shops.map(s=>({...s,half:s.width/2+.06,high:3.4})),...doors.map(d=>({...d,half:1.02,high:3.1}))].flatMap(({x:at,y,half,high})=>{
+    return [...shops.map(s=>({...s,half:s.width/2+beside,high:3.7})),...doors.map(d=>({...d,half:1.02,high:3.1}))].flatMap(({x:at,y,half,high})=>{
       const X=a+ux*at-x,Z=c+uz*at-z,middle=wall.lo+X*dx+Z*dz
       return Math.abs(X*dz-Z*dx)<1.35?[{left:middle-half,right:middle+half,bottom:y-1,top:y+high}]:[]
     })
   })
 }
 
-/** The granite foot of a house: blocks under a coping, from below the pavement up to `high` metres above it. On a slope it climbs in steps. */
+/** The granite foot of a house, up to `high` metres above the pavement. A course under a coping runs along the whole wall below the lowest
+ * sills, and where they are low another one fills the piers between the windows. On a slope it climbs in steps. */
 function stoneFoot({fit}:Fitter,tile:Tile,b:Residence,walls:readonly PaintedWall[],wall:PaintedWall,shops:readonly Opening[],high:number,part:'rock'|'slab',paint:Color){
-  // The stone frame of a door is wider than the door.
-  const openings=[...wall.openings.map(o=>o.door?{...o,left:o.left-.2,right:o.right+.2}:o),...shops],n=Math.max(1,Math.round((wall.hi-wall.lo)/2)),each=(wall.hi-wall.lo)/n
-  const {dx,dz}=wall,look={reach:40,trim:paint},spot=(u:number,y:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,dx,dz] as const}
-  let last:{right:number;top:number}|undefined
-  const close=()=>{if(last&&last.right<wall.hi-.01)fit('plinth-right',spot(last.right,last.top),[1,.055],{...look,deep:1.7,wide:.01})}
-  for(let i=0;i<n;i++){
-    const from=wall.lo+i*each,to=from+each,ground=[from,(from+to)/2,to].map(u=>{const [x,,z]=spot(u,b.base);return localSurface(tile,x-dz*.25,z+dx*.25).y})
-    const low=Math.min(...ground),street=Math.max(...ground),over=openings.filter(o=>o.left<to&&o.right>from&&o.bottom>street+.3)
-    const top=Math.min(Math.ceil((street+high)/.15)*.15,...over.map(o=>o.bottom-.14))
-    if(top-street<.2||street-low>1)continue
-    for(const [l,r] of clearRuns({openings},from,to,low,top)){
-      const [x,,z]=spot((l+r)/2,top)
-      if(!wall.covers(l+.02,r-.02,street+.05,top)||!inside(b,x+dz*.28,z-dx*.28)||inside(b,x-dz*.28,z+dx*.28))continue
-      const corner=(side:'left'|'right')=>mitre(walls,wall,side,top),ends=[l<wall.lo+.01?corner('left'):0,r>wall.hi-.01?corner('right'):0]
-      // Two walls push their blocks into each other at a corner, which shows one solid stone.
-      const left=l-(ends[0]>.1?.05:0),right=r+(ends[1]>.1?.05:0),foot=low-.12,count=Math.max(1,Math.round((top-foot)/.52)),tall=(top-foot)/count
-      for(let j=0;j<count;j++)fit(`${part}-${(i+j)%2}`,spot((left+right)/2,foot+j*tall),[right-left,tall],{...look,bay:[j*tall-.12,0,0,0]})
-      if(!last||last.top!==top||last.right<l-.01){
-        close()
-        if(l>wall.lo+.01)fit('plinth-left',spot(l,top),[1,.055],{...look,deep:1.7,wide:.01})
-      }
-      for(const [side,u,wide] of [['left',l,ends[0]],['right',r,ends[1]]] as const)if(wide)fit('plinth-'+side,spot(u,top),[1,.055],{...look,deep:1.7,wide})
-      fit('plinth',spot((l+r)/2,top),[r-l,.055],{...look,deep:1.7})
-      last={right:r,top}
+  const {dx,dz}=wall,look={reach:40,trim:paint},coping={...look,deep:1.7},spot=(u:number,y:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,dx,dz] as const}
+  const pavement=(u:number)=>{const [x,,z]=spot(u,b.base);return localSurface(tile,x-dz*.25,z+dx*.25).y}
+  const doors:Opening[]=[],windows:Opening[]=[]
+  let below=high
+  for(const o of wall.openings){
+    const sill=o.bottom-.13-pavement((o.left+o.right)/2)
+    if(o.door||o.cellar||sill<.14)doors.push({...o,left:o.left-.2,right:o.right+.2})
+    else{
+      windows.push({...o,left:o.left-.13,right:o.right+.13})
+      below=Math.min(below,sill)
     }
   }
-  close()
+  /** Blocks and their coping between two heights above the street, wherever `openings` leave room for them. */
+  const course=(from:number,to:number,openings:readonly Opening[],coped:boolean)=>{
+    const n=Math.max(1,Math.round((wall.hi-wall.lo)/2)),each=(wall.hi-wall.lo)/n
+    let last:{right:number;top:number}|undefined
+    const close=()=>{if(coped&&last&&last.right<wall.hi-.01)fit('plinth-right',spot(last.right,last.top),[1,.055],{...coping,wide:.01})}
+    for(let i=0;i<n;i++){
+      const start=wall.lo+i*each,ground=[start,start+each/2,start+each].map(pavement),low=Math.min(...ground),street=Math.floor(Math.max(...ground)/.08)*.08
+      const foot=from?street+from:low-.12,top=street+to
+      if(street-low>1)continue
+      for(const [l,r] of clearRuns({openings:openings.filter(o=>o.left<start+each&&o.right>start)},start,start+each,from?foot:low,top)){
+        const [x,,z]=spot((l+r)/2,top)
+        if(!wall.covers(l+.02,r-.02,street+.1,top)||!inside(b,x+dz*.28,z-dx*.28)||inside(b,x-dz*.28,z+dx*.28))continue
+        // Two walls push their blocks into each other at a corner, which shows one solid stone.
+        const ends=[l<wall.lo+.01?mitre(walls,wall,'left',top):0,r>wall.hi-.01?mitre(walls,wall,'right',top):0],left=l-(ends[0]>.1?.05:0),right=r+(ends[1]>.1?.05:0)
+        const rows=Math.max(1,Math.round((top-foot)/.52)),tall=(top-foot)/rows
+        for(let j=0;j<rows;j++)fit(`${part}-${right-left<1.2?2:(i+j+(from?1:0))%2}`,spot((left+right)/2,foot+j*tall),[right-left,tall],{...look,bay:[foot+j*tall-low,0,0,0]})
+        if(!coped)continue
+        if(!last||last.top!==top||last.right<l-.01){
+          close()
+          if(l>wall.lo+.01)fit('plinth-left',spot(l,top),[1,.055],{...coping,wide:.01})
+        }
+        for(const [side,u,wide] of [['left',l,ends[0]],['right',r,ends[1]]] as const)if(wide)fit('plinth-'+side,spot(u,top),[1,.055],{...coping,wide})
+        fit('plinth',spot((l+r)/2,top),[r-l,.055],coping)
+        last={right:r,top}
+      }
+    }
+    close()
+  }
+  const second=high-below>.18
+  if(below>.14)course(0,below,[...doors,...shops],!second)
+  if(second)course(below,high,[...doors,...shops,...windows],true)
 }
 
 // District plinths, courses and corner strips. They follow the floors and
@@ -106,7 +123,8 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   const {storey,levels}=painted,plaster=moulded(painted.paint)
   const age=fitter&&ageOf(b.kind,b.year),rows=fitter?streetRows(fronts):[]
   for(const wall of painted.walls){
-    if(wall.hi-wall.lo<3.2)continue
+    // A curved front is a row of narrow walls. The models meet at their corners.
+    if(wall.hi-wall.lo<(fitter?1:3.2))continue
     const strip=(left:number,right:number,bottom:number,top:number,out:number,depth:number,color:number,foot=bottom,solids=batch)=>{
       if(!wall.covers(left,right,bottom,top))return
       const {x,z}=wall.at((left+right)/2,(bottom+top)/2),{dx,dz}=wall
@@ -132,7 +150,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
-      for(const [from,to] of clearRuns(wall,wall.lo+.04,wall.hi-.04,y,y+high)){
+      for(const [from,to] of clearRuns({openings:[...wall.openings,...shopSides(wall,rows,.3)]},wall.lo+.04,wall.hi-.04,y,y+high)){
         const left=from<wall.lo+.05?wall.lo:from,right=to>wall.hi-.05?wall.hi:to,n=Math.max(1,Math.round((right-left)/2)),long=(right-left)/n
         const spot=(u:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,wall.dx,wall.dz] as const},middle=spot((left+right)/2)
         if(!wall.covers(from,to,y,y+high)||!inside(b,middle[0]+wall.dz*.28,middle[2]-wall.dx*.28)||inside(b,middle[0]-wall.dz*.28,middle[2]+wall.dx*.28))continue
@@ -144,7 +162,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       }
     }
     const kit=near&&wall.upright?fitter:undefined
-    if(profile.plinth.enabled&&wall.bottom<b.base+.2){
+    if(kit&&age&&profile.plinth.enabled){
+      if(wall.bottom<b.base+.2)stoneFoot(kit,tile,b,painted.walls,wall,shopSides(wall,rows),profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251))
+    }else if(profile.plinth.enabled&&wall.bottom<b.base+.2){
       // Stop under the shop windows and leave gaps for the doors.
       const sills=wall.openings.map(o=>o.bottom-b.base).filter(y=>y>.25)
       const height=Math.min(profile.plinth.height,...sills.map(y=>y-.05))
@@ -152,8 +172,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       // cover the block joints and damp course painted on the wall.
       const {depth}=profile.plinth
       if(height>.08){
-        if(kit&&age)stoneFoot(kit,tile,b,painted.walls,wall,shopSides(wall,rows),profile.plinth.height,age==='modern'||age==='functional'?'slab':'rock',age==='modern'?new Color(spec.plinthColor):quarry(b.seed%251))
-        else band(b.base+.08,b.base+height,depth/2+.02,depth,spec.plinthColor,b.base+height-.075)
+        band(b.base+.08,b.base+height,depth/2+.02,depth,spec.plinthColor,b.base+height-.075)
       }
     }
     if(spec.stringCourse&&levels>=2){
@@ -179,7 +198,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     // An iron grate for the air of the cellar, below some of the windows.
     if(kit&&levels>1&&spec.plinthColor)for(let i=b.seed%3;i<wall.spans;i+=3){
       const u=wall.lo+(i+.5)*wall.pitch,{x,z}=wall.at(u,b.base),y=localSurface(tile,x-wall.dz*.3,z+wall.dx*.3).y+.27
-      if(wall.covers(u-.15,u+.15,y-.1,y+.1)&&![...wall.openings,...shopSides(wall,rows)].some(o=>o.left<u+.2&&o.right>u-.2&&o.bottom<y+.14&&o.top>y-.1))
+      if(wall.covers(u-.15,u+.15,y-.1,y+.1)&&![...wall.openings,...shopSides(wall,rows)].some(o=>o.left<u+.42&&o.right>u-.42&&o.bottom<y+.14&&o.top>y-.1))
         kit.fit('vent',[x,y,z,wall.dx,wall.dz],[1,1],{reach:14,out:.075})
     }
 

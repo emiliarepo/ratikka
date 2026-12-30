@@ -51,10 +51,12 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     }
     if(fitter&&age){
       if(w>1.2&&top-bottom>1.9&&top-bottom<3.4)fitter.fit('door-'+age,[x,bottom,z,dx,dz],[w,top-bottom],{coat:doorPaint(b.seed),trim:stone,bay:[0,0,b.seed%251,wall.room],opening:'square'})
-      const side=w/2+(old?.52:.3),pole=-(w/2+(old?.6:.4)),low=ground+2.75
-      if(wall.covers((left+right)/2+pole-.1,(left+right)/2+pole+.1,low-.1,low+.2))fitter.fit('flag',[x+dx*pole,low,z+dz*pole,dx,dz],[1,1],{reach:16})
-      if(old&&!wall.covers(left-.24,right+.24,bottom+.1,top+.42))continue
-      frame(fitter.fit('lamp-'+(age==='jugend'?age:old?'classic':'functional'),[x+dx*side,top-.24,z+dz*side,dx,dz],[1,1],{reach:36}),x,z,dx,dz)(side,top-.35,.1,.14,.24,.16,LAMP)
+      const u=(left+right)/2,belt=b.base+painted.storey,wanted=ground+2.75,low=Math.abs(wanted-belt)<.24?belt+.3:wanted,pole=-(w/2+(old?.6:.4))
+      /** Whether nothing but plain wall lies there, clear of the mouldings of the windows. */
+      const plain=(at:number,half:number,low:number,high:number)=>wall.covers(u+at-half,u+at+half,low,high)&&!wall.openings.some(o=>o.left-.14<u+at+half&&o.right+.14>u+at-half&&o.bottom-.06<high&&o.top+.12>low)
+      const side=[1,-1].map(s=>s*(w/2+(old?.52:.3))).find(at=>plain(at,.12,top-.58,top-.08))
+      if(plain(pole,.08,low-.1,low+.2))fitter.fit('flag',[x+dx*pole,low,z+dz*pole,dx,dz],[1,1],{reach:16})
+      if(side!==undefined)frame(fitter.fit('lamp-'+(age==='jugend'?age:old?'classic':'functional'),[x+dx*side,top-.24,z+dz*side,dx,dz],[1,1],{reach:36}),x,z,dx,dz)(side,top-.35,.1,.14,.24,.16,LAMP)
     }
     if(old){
       // A stone surround with a small ledge above.

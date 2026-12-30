@@ -1,6 +1,7 @@
 import {Color,Vector3} from 'three'
 import {TRADES} from './room.js'
 import {eatery} from './model.js'
+import {BOARD} from '../solid/fronts.js'
 import {doorPaint,moulded,type Age,type Fitter,type Spot} from '../residential/units.js'
 
 /** Metres from the camera within which a shop has a real front. */
@@ -19,7 +20,9 @@ export interface ShopFront {
   spot:(along:number,up?:number)=>Spot
   width:number
   /** The panes between two mullions, as they are drawn far away. */
-  count:number;trade:number;kind:string;seed:number;paint:number;timber:boolean;awning:boolean;entrance:boolean
+  count:number;trade:number;kind:string;seed:number;paint:number;timber:boolean;awning:boolean
+  /** Its door, and at which end that is. */
+  door?:{wide:number;side:number}
   /** The share of shops that are shut when this one shuts. */
   shuts:number
 }
@@ -28,11 +31,11 @@ export interface Place {middle:Vector3;reach:number}
 
 /** Puts a real front on a shop: frames, glass and a door in the opening, a stage with goods and lamps behind the glass. The room
  * that the panes paint moves to the back of the stage. */
-export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,entrance,shuts}:ShopFront):Place{
+export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timber,awning,door:entry,shuts}:ShopFront):Place{
   const style=timber?'timber':'metal',coat=timber?new Color(paint):metals[seed%metals.length],canvas=new Color(paint)
   const [x,y,z]=spot(0),shop={reach:REACH,coat,trim:cloths[seed%cloths.length],bay:[seed%97,shuts,trade,0]} as const
-  // A door takes 1.15 m at one end, less in a narrow shop, and the panes share the rest.
-  const door=entrance&&width>2.1?Math.min(1.15,width*.43):0,left=seed%2,from=-width/2+(left?door:0),rest=width-door,n=Math.max(1,Math.min(count,Math.round(rest/1.3))),bay=rest/n
+  // The panes share what the door leaves.
+  const door=entry?.wide??0,left=(entry?.side??1)<0,from=-width/2+(left?door:0),rest=width-door,n=Math.max(1,Math.min(count,Math.round(rest/1.3))),bay=rest/n
   for(let i=0;i<n;i++)fit('bay-'+style,spot(from+(i+.5)*bay),[bay,HEAD],{...shop,opening:'square'})
   fit('stage-'+style,spot(from+rest/2),[rest,HEAD],shop)
   if(door){
@@ -40,7 +43,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     fit('entry-'+style,at,[door,HEAD],{...shop,opening:'square'})
     fit('lobby',at,[door,HEAD],shop)
   }
-  fit('fascia',spot(0,HEAD),[width,.69],{...shop,coat:canvas})
+  fit('fascia',spot(0,HEAD),[width,BOARD-HEAD],{...shop,coat:canvas})
   const floor=timber?.46:.29,near={...shop,reach:22},own=wares[TRADES[trade]??'clothes']
   // Something for each metre and a half of the stage, and a lamp above it.
   const places=Math.max(1,Math.round(rest/1.75)),each=rest/places
@@ -53,7 +56,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
   const spots=Math.max(2,Math.round(rest/.9))
   for(let i=0;i<spots;i++)fit('spot',spot(from+(i+.5)*rest/spots,HEAD-.035),[1,1],near)
   if(awning)fit('awning',spot(0,HEAD),[width,.6],{...shop,trim:canvas})
-  else if(timber||eatery(kind))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)fit('swan',spot(-width/2+(i+.5)*width/k,HEAD+.6),[1,1],shop)
+  else if(timber||eatery(kind))for(let i=0,k=Math.max(2,Math.round(width/1.6));i<k;i++)fit('swan',spot(-width/2+(i+.5)*width/k,HEAD+.5),[1,1],shop)
   return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH}
 }
 /** The street door of a house between its shops, with its frame and its lamp. */

@@ -77,15 +77,15 @@ function shopHere(rows:readonly StreetRow[],x:number,z:number){
 
 /** Rainwater pipes from the eaves to the pavement. They stand between the windows and keep off doors, shops,
  * balconies and gateways, because only a whole strip of plain wall carries one. `placed` holds those of the tile,
- * so that two houses in a row do not hang their pipes side by side. `from` is where the trim of this house starts. */
+ * so that two houses in a row do not hang their pipes side by side. `from` is where the trim of this house starts, and `built` its models. */
 export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fronts:unknown,
-  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][],compact=false,fitter?:Fitter){
+  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][],compact=false,fitter?:Fitter,built=0){
   const cx=tile.x+96,cz=tile.z+96
   const tone=[zinc,black,brown,zinc,cream,zinc,black][b.seed%7]
   if(roof&&!compact)gutters(roof.shape,cx,cz,tone,tubes)
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
   if(!painted)return
-  const before=placed.length,{storey,levels}=painted,rows=streetRows(fronts),others=tile.buildings.filter(o=>o.id!==b.id)
+  const fixed=fitter?.units.slice(built).filter(({part})=>/^(lamp|flag|door|surround|balcony)/.test(part))??[],before=placed.length,{storey,levels}=painted,rows=streetRows(fronts),others=tile.buildings.filter(o=>o.id!==b.id)
   for(const wall of painted.walls){
     const width=wall.hi-wall.lo
     if(!wall.upright||width<(roof?3.4:4.6)||wall.bottom>b.base+.6)continue
@@ -136,17 +136,19 @@ export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fr
     const pier=wall.lo+Math.round((target-wall.lo)/wall.pitch)*wall.pitch
     const tries=[target,pier]
     for(let s=.15;s<wall.pitch*1.1;s+=.15)tries.push(target-s,target+s)
-    for(const u of tries){
+    // The box at the top of a model is wider than the pipe, and so are the mouldings of the windows.
+    for(const room of fitter?[.28,CLEAR]:[CLEAR])for(const u of tries){
       if(u<wall.lo+.16||u>wall.hi-.16)continue
-      const spot=fit(wall,u)
+      const spot=fit(wall,u,room)
       if(spot)return spot
     }
   }
-  function fit(wall:PaintedWall,u:number){
-    const near=wall.openings.filter(o=>o.left<u+CLEAR&&o.right>u-CLEAR)
+  function fit(wall:PaintedWall,u:number,room:number){
+    const near=wall.openings.filter(o=>o.left<u+room&&o.right>u-room)
     if(near.length)return
     const {dx,dz}=wall,{x,z}=wall.at(u,b.base+1),X=x-dz*.5,Z=z+dx*.5
     if(placed.some(([a,c],i)=>Math.hypot(a-x,c-z)<(i<before?NEXT:OWN)))return
+    if(fixed.some(({part,middle:m,size:[w]})=>Math.abs((m.x-x)*dx+(m.z-z)*dz)<(/^(lamp|flag)/.test(part)?.26:w/2+.32)&&Math.abs((m.x-x)*dz-(m.z-z)*dx)<1))return
     const low=localSurface(tile,x-dz*.4,z+dx*.4).y
     if(low>b.base+storey||low<wall.bottom-.5)return
     if(X<tile.x-.5||Z<tile.z-.5||X>tile.x+192.5||Z>tile.z+192.5||inside(b,X,Z)||!inside(b,x+dz*.3,z-dx*.3))return

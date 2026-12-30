@@ -240,8 +240,8 @@ def flag():
     return s
 
 
-#: Where the joints of a course of stones are, over 2 m.
-COURSES = ((-1, .08, 1), (-1, -.42, .47, 1))
+#: Where the joints of a course of stones are, over 2 m. The last one is a single stone for a narrow pier.
+COURSES = ((-1, .08, 1), (-1, -.42, .47, 1), (-1, 1))
 
 
 def stones(course, detail=2, rough=True, out=.045, high=.6):

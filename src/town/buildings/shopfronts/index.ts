@@ -8,7 +8,7 @@ import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.j
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
 import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
-import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
+import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -157,7 +157,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const own=frontLights(row,shop),shuts=own[0][1]
     lights.push(...own)
     const real=fitter&&!shop.store&&w>1.5?fitOut(fitter,{width:w,count,trade:Math.floor(code),kind,seed:address%9973+seed,paint,timber,awning,shuts,
-      entrance:!row.doors.some(d=>Math.abs(d.x-x)<w/2+1.2),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
+      door:shopDoor(row,shop),spot:(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]}):undefined
     solid.with(real&&{place:real})
     print.with(real&&{place:real})
     panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
@@ -292,7 +292,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
   print.with()
   for(const {x,y,label} of row.doors){
     // The door of the house itself. Beside a tram it is a model of wood and glass in its stone frame.
-    const real=fitter&&house&&houseDoor(fitter,house,(u,up=0)=>[...pt(x+u,y+up,0),dx,dz])
+    // Where the map has a shop in its place, the plain door stands in front of the glass.
+    const real=fitter&&house&&!row.shops.some(s=>Math.abs(s.x-x)<s.width/2+.7)?houseDoor(fitter,house,(u,up=0)=>[...pt(x+u,y+up,0),dx,dz]):undefined
     solid.with(real&&{place:real})
     print.with(real&&{place:real})
     box(x,y+1.22,.092,1.67,2.66,.09,iron)

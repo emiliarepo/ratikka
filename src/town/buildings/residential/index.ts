@@ -216,7 +216,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const homes=b.decorationCut?undefined:flats
-      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length,standsLo=fitter?.stands.length
+      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length,standsLo=fitter?.stands.length,unitsLo=fitter?.units.length
       const kit=b.decorationCut?undefined:fitter
       const mapped=record(fronts)?fronts[b.id]:undefined
       const extra=mapped||!fronts?undefined:generatedRows(tile,b)
@@ -263,7 +263,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
           styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,
-          kit?[...solids.slice(lo),...kit.stands.slice(standsLo).flatMap(s=>s.boxes)]:solids,kit?0:lo,tubes,pipes,city.mobile,kit)
+          kit?[...solids.slice(lo),...kit.stands.slice(standsLo).flatMap(s=>s.boxes)]:solids,kit?0:lo,tubes,pipes,city.mobile,kit,unitsLo)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
