@@ -9,7 +9,7 @@ const SOUND=330
 export const BURST=0,RISE=1,LIFT=2
 /** In a busy night the whole sky steps back a little, and a burst that is a sound of its own comes forward. Recordings of streets at midnight have
  * their loudest hundredth 10 to 20 dB above the middle, and with 25 rockets a second within 300 m that needs help. */
-const BODY=.7,PUNCH=1.8
+const BODY=.7,PUNCH=2.2
 /** Seconds of far bangs that are written ahead, and pulses that one of them takes on its ways through the city. */
 const AHEAD=.6,WAYS=5
 /** Metres within which a burst can be a sound of its own, and seconds in which an ear is ready for one that is a third as loud as the last. All others
@@ -226,6 +226,8 @@ export class Midnight{
     this.bounces=Array.from({length:light?6:14},()=>new Bounce(rate))
   }
   private readonly dice=new Noise(271)
+  /** What houses still throw to and fro. A lone bang keeps all of its echo, but those of a full night would fill every gap between them. */
+  get echo(){return 1-.6*Math.min(1,this.busy*2)}
   /** Whether anything still sounds. */
   get still(){return this.rest<=0}
   /** The shots of one step. */
@@ -352,8 +354,8 @@ export class Midnight{
   }
   /** Up and down between the houses. Two walls that face each other throw a bang to and fro, and a lone one sends it back once. */
   rattle(now:Float32Array,left:Float32Array,right:Float32Array){
-    const {bounces,line,rate,all}=this,mask=line.length-1,dt=BLOCK/rate
-    for(let i=0;i<BLOCK;i++)line[this.to+i&mask]=all[i]
+    const {bounces,line,rate,all,echo}=this,mask=line.length-1,dt=BLOCK/rate
+    for(let i=0;i<BLOCK;i++)line[this.to+i&mask]=all[i]*echo
     let n=0
     const put=(way:number,share:number,side:number,order:number)=>{
       const b=bounces[n++]
