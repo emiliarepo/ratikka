@@ -60,7 +60,9 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
   function divide(parent:Stem,length:number){
     const order=parent.order+1
     if(order>4)return
-    const k=order-2,gap=habit.gap[k],n=Math.max(order===2?3:1,Math.round(length/gap)),last=parent.points.length-1
+    const k=order-2,last=parent.points.length-1,high=(parent.points[last].y-habit.base)/(1-habit.base)
+    // Low boughs have the most room around them, and many shoots.
+    const gap=habit.gap[k]/(k?1.35-.55*high:2.1-1.5*high),n=Math.max(order===2?3:1,Math.round(length/gap))
     let hand=r()<.5?-1:1
     for(let i=0;i<n;i++){
       const t=(i+.35+r()*.5)/n,s=habit.bare[k]+(1-habit.bare[k])*t
@@ -90,7 +92,7 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
   }
   const [low,high]=habit.spread,count=habit.boughs,yaw=r()*6.28
   for(let i=0;i<count;i++){
-    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**.9,tilt=(low+(high-low)*t)*RAD*near(.2)
+    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**1.15,tilt=(low+(high-low)*t)*RAD*near(.2)
     // As long as the crown lets it: out to the rim, or up to the top.
     const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
     bough(y,yaw+i*2.4+(r()-.5)*.7,tilt,Math.min(out*1.08,above)*(i%4===2?.55+.2*r():.82+.26*r()))
