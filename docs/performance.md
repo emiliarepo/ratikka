@@ -176,6 +176,12 @@ At 23:48 the same comparison used `e623ed77e` and the passenger changes through 
 
 All 40 samples had complete GPU timestamps and no missed draws. The High saloon had equal draw counts within each pair. The other views varied by up to 537 draws, so these numbers measure the whole scene. Frame gaps were not measured under load.
 
+### Loose hair on Ultra
+
+On 30 December 2026 we repeated the platform comparison in Chromium 160 with WebGPU on a Mac, from `b38bb92bd` to `78ea51edd`. We used clear summer weather at 12:30, 245 m along line 12 towards Laajasalo, with 28 people and the camera 3.64 m from the row at 1,280 × 800. Each of the eight close heads used the full 1,500 extra triangles. The six crowd pages and pose arrays took 9,333,236 bytes in both builds.
+
+We alternated five pairs, warming up for 25 frames and timing 80 each time. All 800 frames returned GPU times. The median GPU time went from 12.39 to 11.93 ms. The median paired change was −0.33 ms, ranging from −0.52 to 0 ms, within the +0.3 ms target. The paired change at the 95th percentile was −0.07 ms, with one increase of 2.95 ms. One frame gap exceeded 25 ms in the new build. Whole-scene draw counts varied by up to 196 within a pair, so this does not establish a speed gain.
+
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.

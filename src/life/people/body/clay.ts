@@ -99,7 +99,8 @@ export interface Form {
 }
 
 // Room to work in. One body is made at a time, and `form` copies it out.
-const MOST=9350
+export const portraitRoom={vertices:9350,faces:13800} as const
+const MOST=portraitRoom.vertices
 const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
 const grain=new Float32Array(MOST*2)
 const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
@@ -108,6 +109,8 @@ export class Clay {
   private kind:number=stuffs.cloth
   private points=0
   private corners=0
+  get freeVertices(){return portraitRoom.vertices-this.points}
+  get freeFaces(){return portraitRoom.faces-this.corners/3}
   /** Points that share their place and their shading with an earlier one. */
   private readonly twins:[number,number][]=[]
   /** Points with a direction of their own for the light. */
