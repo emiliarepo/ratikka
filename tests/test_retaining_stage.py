@@ -640,7 +640,7 @@ def test_trimming_a_rail_cut_leaves_the_road_up_to_its_bridge(stage):
     city = stage/'city'
     tile = tiles(stage)[0]
     h = unpack_heights(tile['hPlanes']).copy()
-    h[40:71, 54:57] = h[40:71, 64:67] = 1600
+    h[40:71, 54:57] = h[40:71, 59:62] = h[40:71, 64:67] = 1600
     tile['ground'] = b64encode(np.full((194, 194), rw.GRASS, 'u1').tobytes()).decode()
     tile['hPlanes'] = fold(h)
     (city/'tiles/0_0.rc').write_bytes(rw.packed(tile))
@@ -649,9 +649,12 @@ def test_trimming_a_rail_cut_leaves_the_road_up_to_its_bridge(stage):
     paths['crossings'] = [dict(way='d', outline=[[50, 70], [60, 70], [60, 90], [50, 90]],
                                axis=[55., 70., 0., 1., 20., 16., 16., 0.], faces=[])]
     (city/'paths.rc').write_bytes(rw.packed(paths))
-    ways = rw.Ways([sh.LineString([(55, 40), (55, 70)])], [3.])
+    approach = sh.LineString([(55, 40), (55, 70)])
+    beside = sh.LineString([(58, 68), (92, 68)])
+    ways = rw.Ways([approach, beside], [3., 2.])
     ground = rw.Stage(city, ways=ways).window(0, 0)[0][rw.HALO:-rw.HALO, rw.HALO:-rw.HALO]
     assert ground[67:71, 55] == pytest.approx(16)
+    assert ground[68, 60] == 10  # The street beside the approach keeps no fin.
     assert ground[70, 65] == 10
 
 
