@@ -11,7 +11,7 @@ import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,m
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {grain} from '../../render/gpu/grain.js'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
-import {seen,type Shape} from '../../render/gpu/lit.js'
+import {seen,tunnelled} from '../../render/gpu/lit.js'
 import {ink,painted} from '../../render/dress.js'
 
 type Paint=Node<'vec3'>
@@ -30,10 +30,10 @@ const grazing=dot(normalView,positionViewDirection).abs().oneMinus()
 
 const stationLamps=ownNumber<Material>(m=>(m.userData.stationLamps as {value:number}|undefined)?.value??0)
 /** The least light that the lamps of a platform give the train beside it. Each train has its own share. */
-export const stationLit:Shape=light=>{
+export const stationLit=tunnelled(light=>{
   const upward=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
   light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(upward.mul(.14).add(.45))))
-}
+})
 
 /** Dark from outside and clear from the saloon. */
 export const paneColour=vec4(painted,select(fromOutside,grazing.mul(.28).add(.67).div(materialOpacity),float(1)))
@@ -57,7 +57,7 @@ const inner=seen(sum=>{
 const cab=seen((sum,light)=>{
   sum.assign(cabGlass(light.indirectDiffuse.div(max(diffuseColor.rgb,vec3(.001))),vec3(.5,.48,.43).mul(tunnel.y.max(stationLamps).max(.12))))
 })
-export const glassShape:Shape=light=>{
+export const glassShape=tunnelled(light=>{
   stationLit(light)
   glazed(()=>{
     cab(light)
@@ -66,12 +66,12 @@ export const glassShape:Shape=light=>{
     outer(light)
     inner(light)
   })
-}
+})
 /** The light model has its panes in the paint. */
-export const farShape:Shape=light=>{
+export const farShape=tunnelled(light=>{
   stationLit(light)
   glazed(()=>cab(light),()=>{},attribute<'float'>('surfaceId','float').greaterThan(PANE-.5))
-}
+})
 
 const saloonShade=(()=>{
   const ambient=facing.y.mul(.13).add(.81).add(facing.x.mul(.08)),pool=at.z.mul(1.8).cos().mul(.08).add(.92)

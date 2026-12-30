@@ -754,6 +754,12 @@ function fitIslands(mapped:RataData,coast:boolean){
   return coast?coastIslands(islands).map(island=>
     island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands
 }
+/** Every roof over a railway track, however thin the ground on it is, by the middle of what it covers. */
+export function trainTunnels(paths:unknown):Point[][]{
+  if(!record(paths)||!rataData(paths.rata))return []
+  const {tunnels=[],airportTunnel:airport,rockStation,kivisto=[]}=paths.rata
+  return [...tunnels.map(({points})=>points),...airport?[...airport.tubes,airport.airport,airport.aviapolis]:[],...rockStation?[rockStation]:[],...kivisto]
+}
 export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const mapped=paths.rata

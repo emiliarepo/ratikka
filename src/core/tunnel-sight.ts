@@ -37,3 +37,21 @@ export function tunnelSight(bores:readonly Path[],mouths:readonly Mouth[],halls:
     within(at:Pick<Eye,'x'|'z'>){return [...bores,...halls].some(path=>near(path,at,14))}
   }
 }
+
+/** Half the width of the widest hall with tracks, and the height that a roof over them leaves an eye. */
+const HALF=12,TALL=6
+/** Whether an eye is under one of these roofs, each given by the middle of the track or the hall that it covers. A roof ends at its
+ * mouth, and what crosses above it lies in the open. */
+export function underRoof(roofs:readonly Path[]){
+  const spans=roofs.map(path=>{
+    const [x,z]=[0,2].map(k=>path.map(p=>p[k]))
+    return {path,x0:Math.min(...x)-HALF,x1:Math.max(...x)+HALF,z0:Math.min(...z)-HALF,z1:Math.max(...z)+HALF}
+  })
+  return ({x,y,z}:Eye)=>spans.some(({path,x0,x1,z0,z1})=>x>x0&&x<x1&&z>z0&&z<z1&&path.some(([bx,by,bz],i)=>{
+    if(!i)return false
+    const [ax,ay,az]=path[i-1],dx=bx-ax,dz=bz-az,along=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)
+    if(i===1&&along<0||i===path.length-1&&along>1)return false
+    const t=Math.min(1,Math.max(0,along)),h=y-ay-t*(by-ay)
+    return h>-2&&h<TALL&&Math.hypot(ax+t*dx-x,az+t*dz-z)<HALF
+  }))
+}

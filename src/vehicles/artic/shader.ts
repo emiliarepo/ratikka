@@ -7,7 +7,7 @@ import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,cross,d
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
-import {SheenMaterial,openSky,seen,shelter,type Light} from '../../render/gpu/lit.js'
+import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
@@ -137,7 +137,7 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
     }
   }).Else(street)
 })
-const liveGlass=glass(false),stableGlass=glass(true)
+const liveGlass=tunnelled(glass(false)),stableGlass=tunnelled(glass(true))
 
 // Apply the original at its native aspect ratio, before decals receive
 // lighting and shadows. Both sides read left to right from outside.
@@ -512,12 +512,12 @@ const finish=select(surface.lessThan(1.5),.38,select(surface.lessThan(2.5),.88,
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
 
-const interiorLight:typeof saloon=light=>{
+const interiorLight=tunnelled(light=>{
   const body=one.sub(step(1.5,surface))
   light.indirectSpecular.mulAssign(one.sub(body.mul(.89)))
   shelter(light,inside)
   saloon(light)
-}
+})
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
 export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
