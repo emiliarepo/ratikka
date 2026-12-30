@@ -17,10 +17,11 @@ export const JOINT={inner:.429,outer:.594,top:-.011-SET,head:-.002-SET}
 // Filter the groove and bevels in the shader on a continuous surface.
 // Separate millimetre-wide faces leave gaps and change normals within a
 // single pixel at grazing angles. Keep the running crown and seam heights.
+const CROWN=HEAD.y+SET
 const section = [
-  [JOINT.inner, HEAD.inner, -.013, -.007],
-  [HEAD.inner, HEAD.outer, -.007, -.007],
-  [HEAD.outer, JOINT.outer, -.007, -.011],
+  [JOINT.inner, HEAD.inner, -.013, CROWN],
+  [HEAD.inner, HEAD.outer, CROWN, CROWN],
+  [HEAD.outer, JOINT.outer, CROWN, -.011],
   [JOINT.inner, JOINT.inner, -.013, -.086],
   [JOINT.outer, JOINT.outer, -.086, -.011]
 ] as const
@@ -56,7 +57,7 @@ export function railHead(batch:Batch,a:LinePose&{blade:number},b:LinePose&{blade
   const lift=a.blade<1||b.blade<1?.0005:0
   const at=(end:'a'|'b',l:number)=>sign*(l>.51&&l<.6?.51+(l-.51)*(end==='a'?a:b).blade:l)
   for(const [l,r,y,h] of section)if(walls||l!==r)
-    face(batch,a,b,from,to,[l,r,y>0?y+lift:y,h>0?h+lift:h],l===r?WALL:worn(use),at)
+    face(batch,a,b,from,to,[l,r,y===CROWN?y+lift:y,h===CROWN?h+lift:h],l===r?WALL:worn(use),at)
 }
 
 function grain(){
