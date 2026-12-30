@@ -150,7 +150,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
     }
     const walk=kind==='PAVERS'?float(1):kind==='GRAIN'?step(2.5,strip):kind==='PITKA'?step(9.01,abs(lane.x)):select(among(id,...WHEELS),0,1)
     If(scanned.greaterThan(0).and(snow.greaterThan(0)),()=>{
-      const lain=streetSnow(albedo,{p,across,down,reach,detail:near,high:float(initialLevel.compact?0:1).greaterThan(0),snow,falling:u.falling,pavement:walk,
+      const lain=streetSnow(albedo,{p,across,down,reach,detail:near,high:float(initialLevel.compact?0:1).greaterThan(0),snow,falling:u.falling,sun:u,pavement:walk,
         own:kind==='GRAIN'?strip.equal(1):kind==='SECONDARY'?id.equal(25):float(0).greaterThan(0),joint:kind==='SECONDARY'?select(among(id,11,13),recess,0):undefined,speck,grain:g,grit:g})
       look.ice.assign(lain.ice)
       look.drift.assign(lain.shade)

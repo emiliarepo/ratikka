@@ -624,7 +624,7 @@ export function createGround(u:GroundUniforms){
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt).or(id.equal(25))).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
-        const lain=streetSnow(albedo,{p,across,down,reach,detail,high,snow,falling:u.falling,pavement:select(among(id,7,8,13,22,24,25),0,1),shared:id.equal(22),own:id.equal(25),
+        const lain=streetSnow(albedo,{p,across,down,reach,detail,high,snow,falling:u.falling,sun:u,pavement:select(among(id,7,8,13,22,24,25),0,1),shared:id.equal(22),own:id.equal(25),
           joint:select(sett,recess,0),bank:max(drainage,clamp(occlusion.mul(4),0,1)),speck,grain:g,grit:fines.r})
         look.ice.assign(lain.ice)
         look.drift.assign(lain.shade)

@@ -17,6 +17,7 @@ interface Street {
   /** Whether sharp relief is worth its price. */
   high:Node<'bool'>
   snow:F;falling:F
+  sun:Pick<SkyUniforms,'sunDir'|'sunBright'>
   /** 1 where people walk, 0 where wheels roll. */
   pavement:F
   /** Setts that serve both. Their worn edges run on until they meet wheels or rails. */
@@ -33,7 +34,7 @@ interface Street {
 
 /** Snow on whatever people walk and wheels roll on, laid over the colour so far. The ground and the decks of bridges share it, so it runs
  * on over a joint. Nothing below a roof is white. */
-export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail,high,snow,falling,pavement,shared,own,joint=float(0),bank=float(0),speck,grain,grit}:Street){
+export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail,high,snow,falling,sun,pavement,shared,own,joint=float(0),bank=float(0),speck,grain,grit}:Street){
   const slope=vec2(0).toVar(),walk=float(pavement).toVar(),shade=float(1).toVar(),ice=float(0).toVar(),powder=float(0).toVar()
   const lain=mix(...COVERED,walk).toVar(),tone=vec3(...MINGLED).toVar(),soiled=float(.5).toVar(),open=float(1).toVar()
   // Cars bring the grit. A track of its own stays white.
@@ -72,11 +73,14 @@ export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail
   // either side white. Use the same footprint the paint sees.
   const path=smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17))).oneMinus().mul(walk).mul(lies).mul(detail)
   albedo.assign(mix(albedo,vec3(.36,.295,.222).mul(grit.mul(.88).add(.45)),path.mul(.76)))
-  return {cover,ice,shade,slope:slope.mul(lies),powder,dirt,
+  // Light spreads inside snow, so small bumps soften when the sun is low. At full strength each one would throw its own shadow at winter noon,
+  // and the street would look knitted.
+  const soft=mix(1,sun.sunDir.y.mul(3.2).clamp(.25,1),sun.sunBright)
+  return {cover,ice,shade,slope:initialLevel.compact?slope.mul(lies):slope.mul(lies).mul(soft),powder,dirt,
     /** Snow that lies thick and clean enough to light up by itself. */
     packed:cover.mul(dirt.mul(max(soiled,kerb).mul(.45).add(.1)).oneMinus()),
-    /** How much of its own relief the surface below keeps. */
-    bare:cover.mul(mix(.97,.77,walk)).oneMinus()}
+    /** How much of its own relief the surface below keeps. Most of a cover fills every joint. */
+    bare:initialLevel.compact?cover.mul(mix(.97,.77,walk)).oneMinus():smoothstep(.2,.7,cover).oneMinus()}
 }
 
 /** The light on snow that lies `packed` thick. The sky sets the colour of its diffuse bounce. Keep the direct light, and let the fill fall away at dusk.
