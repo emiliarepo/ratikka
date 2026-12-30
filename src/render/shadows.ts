@@ -4,6 +4,7 @@ import {Fn,Loop,abs,cos,dot,float,floor,fract,interleavedGradientNoise,ivec2,lig
 import type {Display} from './gpu/display.js'
 import {number} from './gpu/nodes.js'
 import {numberPicture,Pass,pictureNode,place} from './gpu/passes.js'
+import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
 import {complete,type Work} from '../core/works.js'
 import {isNoShadowSubtree} from './gpu/still.js'
@@ -255,11 +256,18 @@ class LayeredShadow extends ShadowNode {
   private still:T.RenderTarget|undefined
   private drawnIn:unknown
   private readonly edges:ReturnType<typeof createEdges>|undefined
+  private readonly inside:ReturnType<typeof createCabinSun>|undefined
+  /** The car that the eye sits in, and all that casts in it as one. */
+  cabin?:Cabin
+  body?:T.Object3D
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
     private readonly actors:(rehearse:boolean)=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
     super(sun,sun.shadow)
-    if(initialLevel.passes===3)this.edges=createEdges(!!display.reversedDepthBuffer)
+    if(initialLevel.passes===3){
+      this.edges=createEdges(!!display.reversedDepthBuffer)
+      this.inside=createCabinSun(display)
+    }
     this.casters.matrixWorldAutoUpdate=false
   }
   private moves(object:T.Object3D){
@@ -396,6 +404,7 @@ class LayeredShadow extends ShadowNode {
           this.submitted('full moving')
         }
         this.report=undefined
+        this.inside?.draw(this.cabin,this.body,this.sun,this.casters,live)
       }finally{this.casters.children=[];this.display.casting=false}
       this.edges?.draw(this.display,liveDepth,width)
     },vsm?undefined:isNoShadowSubtree)
@@ -468,6 +477,11 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
         joined.delete(group)
         cast?.dispose()
       }
+    },
+    /** The car that the eye sits in. On Ultra its seats, poles and riders throw sharp shadows. */
+    set cabin(cabin:Cabin|undefined){
+      node.cabin=cabin
+      node.body=cabin&&joined.get(cabin.car)?.mesh
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},

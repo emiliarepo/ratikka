@@ -1,6 +1,7 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
 import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {cabinSun} from '../../render/cabin-sun.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {four,matrix} from '../../render/gpu/nodes.js'
 import {initialLevel} from '../../render/levels.js'
@@ -89,6 +90,7 @@ export const sunPatch=Fn(()=>{
     If(share.greaterThan(0),()=>{
       const out=at.z.add(float(.3).div(max(abs(way.x),.1)))
       share.mulAssign(sunReaches(positionWorld.add(vec3(tones.sunDir).mul(out))))
+      if(initialLevel.passes===3)share.mulAssign(cabinSun(positionWorld,normalWorldGeometry.mul(faceDirection)))
     })
   })
   return share
