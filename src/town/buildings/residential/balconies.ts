@@ -5,8 +5,9 @@ import {inside} from './layout.js'
 import {clearance,frame,type Instance} from './place.js'
 import type {Fitter} from './units.js'
 
-const slab=0xbcb7ad,iron=0x24282a,stone=0xa39c90
-const parapets=[0xd9d3c4,0xc4beb2,0xcfc4ab,0xb7b9b6,0x8b9392]
+const slab=0x928d84,iron=0x24282a,stone=0xa39c90
+// Render and concrete that stood outside for ninety years give back a third of the light, not two thirds.
+const parapets=[0xaba598,0x9d988d,0xb0a58f,0x969997,0x7c8382]
 /** Free height under a balcony over the ground, in metres. */
 const HEADROOM=4.2
 
