@@ -1042,6 +1042,18 @@ test('folded and resting forearms stay in front of the waistband',()=>{
     const body=sculpt(model,look,pose==='sit')!
     const {index,skin,color}=body,b=new Float32Array(poseSize)
     strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose,look:[.08,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    // Transform the two straight segments from the spread bind pose.
+    // The upper arm hangs near the ribs, the forearm reaches forward.
+    for(const side of [-1,1]){
+      const down=(part:'upper'|'fore')=>{
+        const i=12*limb(side,part)
+        const row=(k:number)=>side*Math.sin(SPREAD)*b[i+k]-Math.cos(SPREAD)*b[i+k+1]
+        return new Vector3(row(0),row(4),row(8)).normalize()
+      }
+      const upper=down('upper'),fore=down('fore')
+      assert.ok(Math.abs(upper.x)<.4&&upper.y<-.83&&fore.z<-.72,`${id} bows the arms out`)
+      assert.ok(upper.angleTo(fore)>1,`${id} has a straight elbow`)
+    }
     const points=Array.from({length:body.vertices},(_,i)=>posedPoint(body,b,i))
     const chest:Triangle[]=[],arm=[-1,1].flatMap(s=>[limb(s,'fore'),limb(s,'hand')])
     for(let i=0;i<index.length;i+=3){

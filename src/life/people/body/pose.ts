@@ -489,9 +489,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         if(fit){
           // Rest one hand over the other in front of the waistband.
           // Let the elbows clear the sides even when the torso turns.
-          const depth=.182*Math.sqrt(look.girth)+.087*look.belly+(outer?.025+.024*look.belly:0)
-          bar.set(s*.048,-.028-.012*s*bias,-depth-.015*s*bias).applyMatrix4(torso)
-          goal=[bar.x,bar.y,bar.z];elbowOut=.24+.21*look.belly;elbowBack=-.3
+          const depth=.238+.106*look.belly+(outer?.026+.014*look.belly:0)
+          bar.set(s*.051,.044-.012*s*bias,-depth-.015*s*bias).applyMatrix4(torso)
+          goal=[bar.x,bar.y,bar.z];elbowOut=.225+.17*look.belly;elbowBack=.18
         }else{
           goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];elbowOut=.2
         }
