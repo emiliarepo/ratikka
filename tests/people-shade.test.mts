@@ -2,7 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
-import {UNIT,type Form} from '../web/life/people/body/clay.js'
+import {float,vec3} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
+import {develop} from '../web/render/film.js'
+import {lampSpread,skinLight,skinTint} from '../web/life/people/flesh.js'
+import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
 
@@ -30,4 +34,62 @@ test('a body throws its shadow with a fifth of its triangles and is as large',()
     }
     console.log(level,'most',most,'made',Math.min(...counts),Math.max(...counts))
   }
+})
+
+test('all twelve skin tones keep their hue and saturation under blue sky and warm lamps',()=>{
+  const tones=new Set([34,14,44,50,184,219,88,109,28,2073,649,207].map(id=>lookOf(id,'summer').skin))
+  assert.equal(tones.size,12)
+  const srgb=(x:number)=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055
+  // Light incident on a cheek in sun, open shade and under a lamp.
+  const scenes=[
+    [vec3(.55,.65,.79),.027,.7],
+    [vec3(.56,.64,.76),.022,0],
+    [vec3(.12,.106,.1),.001,.13],
+  ] as const
+  for(const deep of [false,true])for(const hex of tones){
+    const base=ink(hex),pigment=vec3(...base).mul(skinTint(float(1)))
+    const {sky,sheen,sun}=skinLight(float(1),pigment,deep)
+    for(const [fill,reflection,key] of scenes){
+      const light=pigment.mul(fill.mul(sky).add(key)).add(sheen.mul(reflection)).add(sun.mul(key*.017))
+      const [r,g,b]=valueOf(develop(light)).map(srgb)
+      const hue=60*(g-b)/(r-b),saturation=(r-b)/r
+      const note=hex.toString(16)+' hue '+hue+' saturation '+saturation
+      assert.ok(r>g&&g>b&&hue>10&&hue<25,note)
+      assert.ok(saturation>(base[0]<.2?.38:.1),note)
+    }
+  }
+})
+
+test('skin lighting leaves the reflections of eyes and clothing alone',()=>{
+  const {sky,sheen,sun}=skinLight(float(0),vec3(.055,.032,.02),true)
+  assert.deepEqual(valueOf(sky),[1,1,1])
+  assert.deepEqual(valueOf(sheen),[1])
+  assert.deepEqual(valueOf(sun),[1])
+})
+
+test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{
+  let last=0
+  for(let i=-60;i<=100;i++){
+    const facing=i/100,lit=Math.max(0,facing)+valueOf(lampSpread(float(facing)))[0]
+    assert.ok(lit>=last&&lit-last<.02)
+    if(i===-60)assert.equal(lit,0)
+    if(i===0)assert.ok(lit>.25)
+    if(i===100)assert.equal(lit,1)
+    last=lit
+  }
+})
+
+test('the exposed neck inside a round collar takes the same light as the face',()=>{
+  const look={...lookOf(14,'summer',{proportions:true}),top:'tee' as const,scarf:undefined}
+  const {color,normal,position,vertices}=buildFigure(look,2,{},false,'portrait')
+  // At the inner rim, the neck continues vertically into the shirt.
+  let found=0
+  for(let i=0;i<vertices*4;i+=4){
+    const y=position[i+1]/UNIT
+    if(Math.abs(y-1.468)>.0001||Math.abs(position[i])/UNIT>.075)continue
+    assert.equal(color[i+3],stuffs.skin)
+    assert.ok(Math.abs(normal[i+1])<20)
+    found++
+  }
+  assert.ok(found>=12)
 })

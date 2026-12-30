@@ -140,3 +140,39 @@ test('a bridge section starting above the yard takes its height from the deck',(
   const line=laneLine(net,0,course(net,0,site),false,0,0,0)
   assert.ok(line.y.every(y=>y===28))
 })
+
+test('a narrow divider keeps the next carriageway out of both lanes',()=>{
+  const net=build([{p:[0,100,200,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,200,200])
+  const road=(other:boolean,side:number):Site=>({
+    surface:()=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,
+    paving:(_,z)=>Math.abs(z-100)<=4||other&&(z-100)*side>=5.25&&(z-100)*side<=13?7:4,
+  })
+  for(const side of [-1,1]){
+    const alone=course(net,0,road(false,side)),divided=course(net,0,road(true,side))
+    for(const back of [false,true]){
+      assert.deepEqual(laneLine(net,0,divided,back,0,0,0).z,laneLine(net,0,alone,back,0,0,0).z)
+    }
+  }
+})
+
+test('a short refuge does not split a two-way road into two carriageways',()=>{
+  const net=build([{p:[0,100,200,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,200,200])
+  const road=(refuge:boolean):Site=>({
+    surface:()=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,
+    paving:(x,z)=>z<96||z>113?6:refuge&&Math.abs(x-100)<3&&z>104&&z<105.25?4:7,
+  })
+  const clear=course(net,0,road(false)),island=course(net,0,road(true))
+  assert.deepEqual(island.width,clear.width)
+  assert.deepEqual(island.shift,clear.shift)
+})
+
+test('the mapped centre holds at the end of a stone divider',()=>{
+  const way={rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}
+  const net=build([{...way,p:[0,100,100,100]},{...way,rank:2,p:[100,100,200,100]}],[0,0,200,200])
+  const site:Site={
+    surface:()=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,
+    paving:(x,z)=>x<100?z>=94&&z<=104?7:6:z>=96&&z<=113?z>104&&z<105.25?4:7:6,
+  }
+  assert.equal(course(net,0,site).shift.at(-1),0)
+  assert.equal(course(net,1,site).shift[0],0)
+})

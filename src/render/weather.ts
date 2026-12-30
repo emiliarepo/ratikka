@@ -10,14 +10,14 @@ import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import {falling,rainfall,wetness} from './wetness.js'
-import {awake} from './lit-windows.js'
+import {awake,waking,wakes} from './lit-windows.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
 import {createClouds,type Clouds} from './clouds.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky} from './gpu/lit.js'
+import {openSky,snowCaps} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
@@ -34,6 +34,14 @@ export interface Overlook {
   shutter:number
   /** The share of the sunlight that it lets in. */
   iris:number
+  /** How far the eye has left the street, from 0 to 1. */
+  above:number
+  /** So many times as much of the light of street lamps on the ground. */
+  pools:number
+  /** The share of all light that it lets in after dark, when only lamps are to be seen. */
+  dim:number
+  /** How far the stars draw arcs, as an angle. */
+  arcs:number
 }
 export interface SkyTime {
   time:number
@@ -137,6 +145,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
   /** The light that the haze throws forward around the sun, far and near. */
   wide:colour(),close:colour(),
+  /** What is left of `open` in the shade. */
+  shaded:colour(),
+  /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
+  heavens:number(),arcs:number(),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
@@ -277,6 +289,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
       u.awake.value.set(...awake(hour))
+      waking.value=wakes(hour)
       const sunVec=sunPosition(hour,season,undefined,date)
       u.sunDir.value.copy(sunVec)
       const h=sunVec.y
@@ -453,6 +466,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.skyMid.value.lerp(color(0x426b9e),.7*blue)
         u.horizon.value.lerp(color(0x9caecb),.73*blue)
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
+        // Snow shows the true colour of that light, which is no deeper blue than about three parts to one of red.
+        fill.color.lerp(color(0x86a6d4),.88*blue)
         fill.intensity*=1+.39*blue
       }
       // Keep gaps between pools of light. Snow gives more light back to
@@ -522,7 +537,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)
       }
-      u.open.value.copy(fill.color).multiplyScalar(fill.intensity/pi).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
+      u.shaded.value.copy(fill.color).multiplyScalar(fill.intensity/pi)
+      u.open.value.copy(u.shaded.value).add(sun.color.clone().multiplyScalar(sun.intensity*Math.max(0,u.sunDir.value.y)/pi))
       panorama?.update()
       // A zero leaves exposure to the direct draw. The eye closes before sunlit ground. Without one, meter the ground itself.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(lighting?.eye?1:mix(1,metered(light),daylit)),strength),ROOM.develop,indoors)
@@ -534,17 +550,20 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
-    const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))
+    const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)
     u.film.value=film*open*iris
     renderer.toneMappingExposure=exposure*(lighting?.post?1:open*iris)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.
     const above=Math.max(0,camera.position.y-35)
+    snowCaps.value=u.snow.value*(over?.above??0)
     const sight=over?.sight??1
     fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)/sight
     u.air.value=streetAir/sight
     u.shutter.value=mix(1,over?.shutter??1,u.night.value)
+    u.heavens.value=hour*Math.PI/12
+    u.arcs.value=over?.arcs??0
     u.wind.value=wind
     const d=u.sunDir.value
     const aim=sun.target.position

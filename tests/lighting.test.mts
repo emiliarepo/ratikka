@@ -618,9 +618,20 @@ test('no light jumps while the sun crosses a clear day',()=>{
   }
 })
 
+test('snow at dusk and dawn is blue but no paint, and the ice of the bay gets the same light',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer)
+  for(const hour of [15,15.5,16,16.5,17,1,7.5,8,8.5,9,9.5,12]){
+    own.update({season:'winter',weather:'clear',hour,time:0},{position:driver},forward,post)
+    // At noon the low sun is warm, and only the shade is blue.
+    const {open,shaded}=own.u,{r,g,b}=(hour===12?shaded:open).value
+    assert.ok(b/r<4.3&&g>r&&b>g,`${(b/r).toFixed(1)} times as blue as red at ${hour}`)
+    for(const part of ['r','g','b'] as const)assert.ok(shaded.value[part]<=open.value[part]&&shaded.value[part]>.04,`shade at ${hour}`)
+  }
+})
+
 test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
   const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
-  const over={x:0,z:0,sight:2,shutter:3,iris:.7}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7,above:1,pools:1,dim:1,arcs:0}
   const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
   assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
   assert.equal(at(1,over)[2]>2,true)
@@ -629,6 +640,7 @@ test('a look over the city sees farther by day and takes in more light of its la
   const film=(hour:number,over?:SkyTime['over'])=>{at(hour,over);return u.film.value}
   assert.ok(Math.abs(film(13,over)/film(13)-.7)<.01)
   assert.ok(Math.abs(film(1,over)/film(1)-1)<.01)
+  assert.ok(Math.abs(film(1,{...over,dim:.4})/film(1)-.4)<.01,'and takes in less when only lamps are left')
 })
 
 test('the light on open ground follows the sun, and snow at night still has some',()=>{

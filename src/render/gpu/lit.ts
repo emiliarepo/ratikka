@@ -1,5 +1,5 @@
-import {MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
-import {float,vec3} from 'three/tsl'
+import {MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
+import {diffuseColor,float,mix,normalWorldGeometry,smoothstep,vec3} from 'three/tsl'
 import {number as uniformNumber} from './nodes.js'
 
 /** The light that has reached a surface, split as Three splits it. Assign to the parts. */
@@ -83,3 +83,26 @@ export class SheenMaterial extends MeshStandardNodeMaterial {
   override setupLightingModel(){return new ShapedSheen(this._shape)}
   override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
 }
+
+/** How deep the snow lies on the roofs of models that know nothing of winter. Only an eye above the roofs can see it, and in
+ * the street it stays at 0, because floors under a roof look up as well. */
+export const snowCaps=uniformNumber(0)
+type Capped=Pick<MeshStandardNodeMaterial,'transparent'>
+function settle(material:Capped,builder:NodeBuilder){
+  if(material.transparent||!builder.geometry?.hasAttribute('normal'))return
+  diffuseColor.rgb.assign(mix(diffuseColor.rgb,vec3(.835,.84,.85),snowCaps.mul(smoothstep(.45,.8,normalWorldGeometry.y))))
+}
+class CappedStandard extends MeshStandardNodeMaterial {
+  override setupDiffuseColor(builder:NodeBuilder){super.setupDiffuseColor(builder);settle(this,builder)}
+}
+class CappedPhysical extends MeshPhysicalNodeMaterial {
+  override setupDiffuseColor(builder:NodeBuilder){super.setupDiffuseColor(builder);settle(this,builder)}
+}
+class CappedLambert extends MeshLambertNodeMaterial {
+  override setupDiffuseColor(builder:NodeBuilder){super.setupDiffuseColor(builder);settle(this,builder)}
+}
+class CappedPhong extends MeshPhongNodeMaterial {
+  override setupDiffuseColor(builder:NodeBuilder){super.setupDiffuseColor(builder);settle(this,builder)}
+}
+/** What draws the plain materials of Three. */
+export const capped={MeshStandardMaterial:CappedStandard,MeshPhysicalMaterial:CappedPhysical,MeshLambertMaterial:CappedLambert,MeshPhongMaterial:CappedPhong}

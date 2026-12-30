@@ -472,13 +472,13 @@ export class Player{
       console.warn('Typed word unavailable',error)
     }
   }
-  /** A day of the whole city from where the player is, and back. Below the ground there is no way up. */
-  async watchDay(){
+  /** The city from dusk to dawn above the place where the player is, and back. Below the ground there is no way up. */
+  async watchNight(){
     const {journeys,stage}=this,{bird}=stage.lens
     if(this.loading||this.metro||!stage.skyAbove())return
     try{
-      const {Day}=await part(import('./scene/hours/index.js'))
-      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours)new Day(this,bird??undefined)
+      const {Night}=await part(import('./scene/hours/index.js'))
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours)new Night(this,bird??undefined)
     }catch(error){
       console.warn('Time-lapse unavailable',error)
     }
@@ -915,7 +915,7 @@ export class Player{
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
-    if(a==='day'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchDay()
+    if(a==='night'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchNight()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()

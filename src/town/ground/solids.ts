@@ -14,6 +14,7 @@ export interface Upright {ahead:number;across:number;along:number;wide:number}
 /** Anybody else on foot or on a bicycle. */
 export interface Bystander extends Place {id:string|number;aboard?:boolean}
 export interface SolidTile {
+  emptyBays?:ReadonlySet<string>
   props?:readonly (readonly [kind:string,x:number,y:number,z:number,yaw:number,size:number,...rest:unknown[]])[]
   plants?:readonly (readonly [x:number,y:number,z:number,height:number,kind:string,...rest:unknown[]])[]
 }
@@ -48,11 +49,17 @@ const line=(x:number,y:number,z:number,yaw:number,half:number,r:number):Solid=>{
   return {x,y,z,r,dx:c,dz:s}
 }
 const indexed=new WeakMap<SolidTile,Cells>()
+export function updateParking(tile:SolidTile,empty:ReadonlySet<string>|undefined){
+  if(tile.emptyBays===empty)return
+  if(empty)tile.emptyBays=empty
+  else delete tile.emptyBays
+  indexed.delete(tile)
+}
 function solids(tile:SolidTile){
   let cells=indexed.get(tile)
   if(cells)return cells
   indexed.set(tile,cells=new Map())
-  for(const [kind,x,y,z,yaw] of tile.props??[]){
+  for(const [kind,x,y,z,yaw,,id] of tile.props??[]){
     if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
     else if(kind==='sign')file(cells,{x,y,z,r:.05})
     else if(kind==='cabinet')file(cells,line(x,y,z,yaw,.24,.2))
@@ -60,7 +67,7 @@ function solids(tile:SolidTile){
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
-    else if(kind==='parked_car'){
+    else if(kind==='parked_car'&&!(typeof id==='string'&&tile.emptyBays?.has(id))){
       // Parked cars can turn and shift inside their surveyed bay.
       const car={x,y,z,tx:Math.cos(yaw),tz:Math.sin(yaw),h:2.43,w:.95}
       file(cells,{...line(x,y,z,yaw,1.35,.78),car})

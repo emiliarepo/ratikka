@@ -34,7 +34,7 @@ interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
-    if(type!=='parked_car')continue
+    if(type!=='parked_car'||tile.emptyBays?.has(id))continue
     const h=hash(id),shape=bodyOf(h),{w,l,axles}=coachworks[shape]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.

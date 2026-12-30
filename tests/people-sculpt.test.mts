@@ -172,8 +172,8 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
   }
 })
 
-test('the lids cover both irises at the bottom of a blink and lift clear again',()=>{
-  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+for(const stage of ['child',undefined] as const)test('the lids cover both irises at the bottom of a blink and lift clear again for '+(stage??'adult'),()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true,stage}),form=sculpt(model,look)
   assert.ok(form?.fit)
   const {index,skin}=form,b=new Float32Array(poseSize)
   const irises=new Set<number>(),lids:number[][]=[]
@@ -307,6 +307,88 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
   }
 })
 
+test('the two ends of each strap stay inside the moving bag',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [10,108,144]){
+    const school=id!==10
+    const look=lookOf(id,'summer',{stage:school?'child':undefined,proportions:true})
+    if(school)look.bag='school'
+    const form=sculpt(model,look)!,bare=sculpt(model,{...look,bag:'none'})!
+    // Each sewn piece has its own connected triangles. Last come
+    // the straps, four points across, outer face in the middle.
+    const count=school?2:1,starts:number[]=[]
+    let next=bare.vertices
+    for(let i=bare.index.length;i<form.index.length;i+=3){
+      const [a,b,c]=form.index.subarray(i,i+3)
+      if(Math.min(a,b,c)>=next)starts.push(next)
+      next=Math.max(next,a+1,b+1,c+1)
+    }
+    const first=starts[starts.length-count],length=(form.vertices-first)/count
+    assert.ok(length>40&&length%4===0)
+    for(const phase of [0,Math.PI/2,Math.PI]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:1,pose:'walk',footing:{phase,effort:.5}},look,20,0,b,0,undefined,undefined,form.fit)
+      const point=(v:number)=>posedPoint(form,b,v)
+      const middle=(v:number)=>point(v+1).lerp(point(v+2),.5)
+      const panels=[]
+      for(let j=bare.index.length;j<form.index.length;j+=3){
+        const [u,v,w]=form.index.subarray(j,j+3)
+        if(u<first)panels.push(new Triangle(point(u),point(v),point(w)))
+      }
+      for(let i=first;i<form.vertices;i+=length){
+        for(const v of [i,i+length-4])for(const side of [-1,1]){
+          const ray=new Ray(middle(v),new Vector3(0,side,0))
+          assert.ok(panels.some(t=>ray.intersectTriangle(t.a,t.b,t.c,false,new Vector3())),`bag ${id}, end ${v}, phase ${phase}`)
+        }
+        // Under the elbow the strap slopes down towards the bag.
+        if(school)assert.ok(middle(i+16).y>middle(i).y+.015)
+      }
+    }
+  }
+})
+
+test('schoolchildren swing both hands clear of their coat through the stride',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [108,144]){
+    const look=lookOf(id,'summer',{stage:'child',proportions:true})
+    look.bag='school'
+    const form=sculpt(model,look)!
+    assert.equal(look.manner.hands,'pockets')
+    for(let i=0;i<12;i++){
+      const footing={phase:i*Math.PI/6,effort:.5}
+      strike({id,x:0,y:0,z:0,yaw:0,speed:1,pose:'walk',routine:'school',look:[0,0],footing},look,20,0,b,0,undefined,undefined,form.fit)
+      for(const side of [-1,1]){
+        const bone=limb(side,'fingers')
+        let inside=Infinity
+        for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===bone)
+          inside=Math.min(inside,side*posedPoint(form,b,v).x/look.height)
+        assert.ok(inside>.15&&inside<.36,`${id} hand ${side} is ${inside} m from the centre at step ${i}`)
+      }
+    }
+  }
+})
+
+test('children have a short nose and larger, lower eyes than the same face when grown',()=>{
+  for(const id of [108,144,184,291]){
+    const look=lookOf(id,'summer',{stage:'child',proportions:true})
+    const measure=(age:number)=>{
+      const {position,skin,color}=sculpt(model,{...look,age})!
+      let low=Infinity,high=-Infinity,tip=0
+      for(let v=0;v<position.length;v+=4){
+        const x=position[v]/UNIT/look.head,y=(position[v+1]/UNIT-1.483)/look.head,z=(-position[v+2]/UNIT-.036)/look.head
+        if(skin[v]===gazing.eyes){
+          low=Math.min(low,y)
+          high=Math.max(high,y)
+        }
+        if(color[v+3]===stuffs.skin&&Math.abs(x)<.005&&y>.073&&y<.098)tip=Math.max(tip,z)
+      }
+      return {eye:(low+high)/2,size:high-low,tip}
+    }
+    const young=measure(look.age),adult=measure(30)
+    assert.ok(young.eye<adult.eye-.004&&young.size>adult.size*1.08)
+    assert.ok(young.tip>.09&&young.tip<.101,`${id} nose reaches ${young.tip} m`)
+  }
+})
+
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
   const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
   const broad=winter(189),short=winter(356),adult=winter(8449)
@@ -376,6 +458,13 @@ test('the lips can widen and fill out independently, with both corners at rest',
   }
   const left=landmark(-22,48),right=landmark(22,48),centre=landmark(0,47.5)
   const top=landmark(0,53),bottom=landmark(0,43)
+  // The lips and cheek stay close to the surrounding complexion.
+  for(const id of [10,14,207]){
+    const tone=lookOf(id,'summer').skin
+    const {color}=sculpt(model,{...look,skin:tone,beard:'none'})!
+    const red=(tone>>16)/255,base=((red+.055)/1.055)**1.2*255
+    for(const v of [top,bottom,landmark(43,78)])assert.ok(color[v]<base*1.1,`red ${color[v]} on ${base}`)
+  }
   const measure=(mouth:number,lips:number)=>{
     const face={...look.face,mouth,lips,smile:-.9}
     const {position:p}=sculpt(model,{...look,face})!

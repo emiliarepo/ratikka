@@ -1,3 +1,4 @@
+import {Parking} from './parking.js'
 import {stranded} from '../order.js'
 import {playerId} from '../../../town/ground/solids.js'
 import {awake,peak,share} from './day.js'
@@ -55,6 +56,7 @@ const wide=2.7        // two paths closer than this cannot be driven side by sid
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
 export class Flow{
+  readonly parking:Parking
   readonly links:Links
   readonly cars:Cars
   high=0            // one past the last car slot in use
@@ -155,6 +157,7 @@ export class Flow{
   constructor(readonly net:Net,readonly site:Site,public reach:Reach={fast:900,street:330},public strength=1.25){
     this.links={first:new Int32Array(0),count:new Int32Array(0),length:new Float32Array(0),
       x:new Float32Array(0),y:new Float32Array(0),z:new Float32Array(0),v:new Float32Array(0)}
+    this.parking=new Parking(this.links)
     this.cars={link:new Int32Array(0),s:new Float64Array(0),v:new Float64Array(0),next:new Float64Array(0),
       half:new Float32Array(0),top:new Float32Array(0),pull:new Float32Array(0),ahead:new Int32Array(0),
       cap:new Float32Array(0),brake:new Float32Array(0)}
@@ -382,6 +385,7 @@ export class Flow{
       for(let k=0;k<this.count(e,back);k++){
         const link=this.addLink(LANE,this.path(e,c,back,k,a,b)),lane=this.lane(e,back,k)
         this.owner[link]=lane;this.crossings(link);this.lanes.set(lane,link);links.push(link)
+        this.parking.set(link,this.widest(lane))
       }
     }
     return links
@@ -609,6 +613,13 @@ export class Flow{
   private departure(lane:number,m:number){
     const phase=this.net.rank[lane>>3]>2?0:.58*unit(hash(lane,0,9))
     return m+phase+.42*unit(hash(lane,m,2))
+  }
+  /** The widest body draw can put on this lane, without mirrors. */
+  private widest(lane:number){
+    const e=lane>>3,rank=this.net.rank[e],who=this.rights[e]>>(lane&4?1:0)&5
+    if(who===4)return flanks[4]
+    if(rank===5&&(lane&3)!==0)return flanks[1]
+    return flanks[who===5&&rank>1?4:rank===5?3:2]
   }
   private draw(lane:number,m:number){
     const e=lane>>3,rank=this.net.rank[e],h=hash(lane,m,1),r=unit(hash(h,7)),outer=(lane&3)===0||rank<5
@@ -888,6 +899,7 @@ export class Flow{
     for(const k of links){
       for(const t of [...this.turns[k],...this.entries[k]])this.dropLink(t)
       this.refit.delete(k)
+      this.parking.remove(k)
       this.lanes.delete(this.owner[k])
       this.dropLink(k)
     }
@@ -933,6 +945,7 @@ export class Flow{
       }
       // Most roads beside new ground lie where they lay. Their turns and crossings stay as they are.
       if(!changed)continue
+      this.parking.set(k,this.widest(lane))
       moved.add(k)
       for(const t of [...this.turns[k],...this.entries[k]])touched.add(t)
     }

@@ -49,12 +49,13 @@ test('a look over the city shows a dot for every lamp, also for those that stand
   const dots=()=>(distant.dots.geometry as InstancedBufferGeometry).instanceCount
   distant.update({x:0,z:0},1)
   assert.equal(dots(),0)
-  distant.update({x:0,z:-1200},1,{x:0,z:0,sight:2,shutter:3,iris:.7})
+  distant.update({x:0,z:-1200},1,{x:0,z:0,sight:2,shutter:3,iris:.7,above:1,pools:1.5,dim:1,arcs:0})
   assert.equal(dots(),2)
-  assert.equal(far.level.value,3)
+  assert.equal(far.level.value,1.5)
+  assert.equal(far.above.value,1,'pools stay apart')
   distant.update({x:0,z:0},1)
   assert.equal(dots(),0,'and none in the street again')
-  assert.equal(far.level.value,1)
+  assert.deepEqual([far.level.value,far.above.value],[1,0])
   distant.dispose()
 })
 

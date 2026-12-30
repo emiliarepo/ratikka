@@ -292,7 +292,7 @@ export class Lamplight {
   shine(builder:NodeBuilder,lights:LampsNode){
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
-    const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean}},seesThrough=!!lightingModel?.seesThrough
+    const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
       const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
@@ -309,7 +309,7 @@ export class Lamplight {
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
             // A lamp behind a surface adds nothing to it, unless light passes through.
-            If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(0)),()=>{
+            If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(lightingModel?.lampEdge??0)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
               // A beam is wide to the sides, and cut off a little above the lamp.
               If(light.w.greaterThan(0),()=>{
