@@ -332,26 +332,30 @@ export class Lamplight {
         this.each(first,MOST,(place,light,size)=>{
           if(initialLevel.passes<3)return lamp(place,light)
           If(light.w.greaterThan(WINDOW),()=>{
-            const turn=light.w.sub(4+WINDOW),front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(place.xyz.sub(p),front).toVar(),reach=floor(place.w).div(16).toVar()
-            // The wall around a window gets none of its light, nor does what lies behind it.
-            If(delta.z.greaterThan(.04).and(dot(delta,delta).lessThan(reach.mul(reach))),()=>{
-              const pane=size(),gap=gapTo(delta,pane.x).toVar(),room=reach.sub(pane.x),left=float(1).sub(gap.div(room.mul(room))).toVar()
-              If(left.greaterThan(0),()=>{
-                const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,pane.y,behind(parts)).toVar(),free=float(1).toVar()
-                Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
-                  const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
-                  free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
+            const from=place.xyz.sub(p).toVar(),reach=floor(place.w).div(16).toVar()
+            // Most walls and roofs of a square are out of reach, so ask that before anything else.
+            If(dot(from,from).lessThan(reach.mul(reach)),()=>{
+              const turn=light.w.sub(4+WINDOW),front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(from,front).toVar()
+              // The wall around a window gets none of its light, nor does what lies behind it.
+              If(delta.z.greaterThan(.04),()=>{
+                const pane=size(),gap=gapTo(delta,pane.x).toVar(),room=reach.sub(pane.x),left=float(1).sub(gap.div(room.mul(room))).toVar()
+                If(left.greaterThan(0),()=>{
+                  const parts=pane.w.mod(16),shades=floor(pane.w.div(16)).toVar(),way=lampWay(delta,pane.y,behind(parts)).toVar(),free=float(1).toVar()
+                  Loop(int(shades.mod(8)),({i}:{i:Node<'int'>})=>{
+                    const one=this.at(int(floor(shades.div(8))).add(i).add(UPRIGHT*WIDE)).toVar()
+                    free.mulAssign(spared(way,turned(one.xyz.sub(p),front),floor(one.w).div(16),fract(one.w)))
+                  })
+                  const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free))
+                  const facing=turned(normalWorld,front).toVar(),part=lit(facing).toVar()
+                  // Leaves glow on both sides.
+                  if(seesThrough)part.assign(max(part,lit(facing.negate())))
+                  // An awning and the edge above the glass keep the light off the houses opposite.
+                  const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(dot(delta,delta)))).mul(.9).add(.1)
+                  // The frame around the glass shades what lies right beside it.
+                  const framed=smoothstep(0,.35,delta.z.mul(inverseSqrt(gap))).mul(smoothstep(.04,.15,delta.z))
+                  const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
+                  sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(left).mul(left).mul(down).mul(part).mul(framed).div(Math.PI)))
                 })
-                const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free))
-                const facing=turned(normalWorld,front).toVar(),part=lit(facing).toVar()
-                // Leaves glow on both sides.
-                if(seesThrough)part.assign(max(part,lit(facing.negate())))
-                // An awning and the edge above the glass keep the light off the houses opposite.
-                const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(dot(delta,delta)))).mul(.9).add(.1)
-                // The frame around the glass shades what lies right beside it.
-                const framed=smoothstep(0,.35,delta.z.mul(inverseSqrt(gap))).mul(smoothstep(.04,.15,delta.z))
-                const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
-                sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(left).mul(left).mul(down).mul(part).mul(framed).div(Math.PI)))
               })
             })
           }).Else(()=>lamp(place,light))
