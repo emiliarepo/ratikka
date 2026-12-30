@@ -15,7 +15,7 @@ import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
-import {speckle,type Space} from './space.js'
+import {speckle,standsFor,type Space} from './space.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -39,7 +39,7 @@ export const opticsUniforms=()=>({
   /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
   turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over'|'smoke'|'marks',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over'|'smoke'|'marks',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode;farthest?:(at:V2)=>F}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1),smoke:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -69,12 +69,11 @@ const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
-  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
+  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'|'farthest'>)=>pictureNode(maps[name])
   const spill=picture('spill'),halo=createHalo(space,sky,u)
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
-  /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
-  const kept=(at:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
+  const kept=(at:V2)=>standsFor(at,pixel)
   const smallRange=picture('smallRange')
   /** Where the surface stands that the small picture has at `q`. */
   const eyeOf=(q:V2)=>ray(kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))).mul(pick(smallRange,q,sizes.small).r)
@@ -200,7 +199,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // A 4 x 4 rotation pattern matches the resolve below, so the pattern cancels
   // without a history buffer.
   const gather=(taps:number,reach:number)=>Fn(()=>{
-    const small=picture('small'),uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
+    const small=picture('small'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar()
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(reach,metres.mul(.31).div(pixel.y)).toVar()
@@ -234,7 +233,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // pole takes little and nothing gets a halo. The trams and cars around count as boxes, seen or not.
   const LINES=2,LOOKS=8,PARTS=32
   const surround=(reach:number)=>Fn(()=>{
-    const small=picture('small'),marks=picture('marks'),uv=snapped(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
+    const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
       // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
@@ -324,11 +323,19 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return out
   })()
-  const settle=Fn(()=>{
-    const near=picture('near'),z=rangeAt(place).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
+  /** How much a place in the picture belongs to the plane through `p`. A tyre and the snow below it stand equally far away, but its light is
+   * not theirs. Twigs have no plane, and there all count alike. */
+  const onPlane=(p:V3,n:V3,z:F)=>(at:V2,range:F)=>{
+    const off=dot(n,ray(at).mul(range).sub(p)).div(z.mul(pixel.y).mul(frustum.y).mul(6)).toVar()
+    return max(.03,one.div(off.mul(off).add(1)))
+  }
+  const settle=(byPlane:boolean)=>Fn(()=>{
+    const near=picture('near'),own=kept(place).toVar(),z=rangeAt(own).toVar(),sum=vec4(0).toVar(),total=float(0).toVar(),p=ray(own).mul(z).toVar()
+    const from=byPlane?onPlane(p,normalAt(p,own).toVar(),z):undefined
     for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
-      const q=place.add(vec2(x,y).div(sizes.near)).toVar(),dz=rangeAt(q).sub(z).div(z.mul(.05).add(.05)).toVar()
+      const q=place.add(vec2(x,y).div(sizes.near)).toVar(),at=kept(q).toVar(),range=rangeAt(at).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
       const w=float((Math.abs(x)===2?1:2)*(Math.abs(y)===2?1:2)).div(dz.mul(dz).mul(4).add(1)).toVar()
+      if(from)w.mulAssign(from(at,range))
       sum.addAssign(look(near,q).mul(w))
       total.addAssign(w)
     }
@@ -547,13 +554,30 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const indirect=picture('indirect'),size=sizes.near,at=lies.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
       // A twig before the sky finds none of these at its own depth. It stands in the open.
       const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
+      const from=surrounded?onPlane(p,normalAt(p,lies).toVar(),z):undefined
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
-        const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),dz=rangeAt(q).sub(z).div(z.mul(.05).add(.05)).toVar()
+        const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),seen=kept(q).toVar(),range=rangeAt(seen).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
         const w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).div(dz.mul(dz).mul(4).add(1)).toVar()
+        if(from)w.mulAssign(from(seen,range))
         near.addAssign(look(indirect,q).mul(w))
         total.addAssign(w)
       }
       near.divAssign(total)
+      // The edge of a dark car may share its pixel with snow in the shade below it, many times as bright. With the light on the car that snow
+      // would stay as a white line, so such a pixel takes the shade of what lies behind if that is deeper.
+      if(surrounded&&maps.farthest){
+        const back=maps.farthest(lies).toVar()
+        If(back.sub(z).greaterThan(z.mul(.05).add(.05)).and(back.lessThan(60)),()=>{
+          const behind=vec4(0,0,0,1e-4).toVar(),cell=floor(lies.mul(size)).toVar()
+          total.assign(1e-4)
+          for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+            const q=cell.add(vec2(x,y)).add(.5).div(size).toVar(),dz=rangeAt(kept(q)).sub(back).div(back.mul(.05).add(.05)).toVar(),w=one.div(dz.mul(dz).mul(40).add(1)).toVar()
+            behind.addAssign(look(indirect,q).mul(w))
+            total.addAssign(w)
+          }
+          near.assign(min(near,behind.div(total)))
+        })
+      }
       // The own car has light of its own, which knows its windows and its roof.
       // The eye that drives is used to its cab, and a camera is not.
       if(surrounded)If(aboard.and(z.lessThan(2.4)),()=>{c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).add(1))})

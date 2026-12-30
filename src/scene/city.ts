@@ -16,14 +16,14 @@ import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
-import {createRata} from '../stations/rail/index.js'
+import {createRata,trainTunnels} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
 import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
-import {addPassageLights} from '../town/places/jokeri/passages.js'
+import {addPassageLights,linedTunnels} from '../town/places/jokeri/passages.js'
 import {addKansi} from '../town/ground/decks/index.js'
 import {createHalli,hallContact,halliSteps} from '../town/landmarks/halli/index.js'
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
@@ -74,6 +74,7 @@ import {StreetChanges,streetLights} from './street.js'
 import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
+import {underRoof} from '../core/tunnel-sight.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -300,6 +301,8 @@ export class CityView {
   replacements:ReturnType<typeof cityReplacements>
   pasila?:ReturnType<typeof createPasilansilta>
   rata?:ReturnType<typeof createRata>
+  /** Whether an eye is in a tunnel or a station below the ground, on any track but the Metro. */
+  roofed:ReturnType<typeof underRoof>
   redi?:ReturnType<typeof createRedi>
   tripla?:ReturnType<typeof createTripla>
   readonly scenery:readonly StationScenery[]
@@ -375,6 +378,7 @@ export class CityView {
     this.piers=base.piers
     this.ground=base.ground
     this.rata=base.rata
+    this.roofed=underRoof([...trainTunnels(paths),...linedTunnels(paths)])
     this.replacements=base.replacements
     this.eastAtlas=base.east?metro:undefined
     this.east=base.east

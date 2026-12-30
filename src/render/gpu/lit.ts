@@ -1,4 +1,4 @@
-import {MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
+import {AnalyticLightNode,MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
 import {diffuseColor,float,mix,normalWorldGeometry,smoothstep,vec3} from 'three/tsl'
 import {number as uniformNumber} from './nodes.js'
 
@@ -8,6 +8,19 @@ export type Shape=(light:Light)=>void
 /** Share of the open sky at the eye. All finishes use the same roof, platform and tunnel transition.
  * A room in a moving vehicle also has its own roof, even in a picture taken from the street. */
 export const openSky=uniformNumber(1)
+/** What is left of the sun and moon that fall straight on a vehicle and everybody in it. In a tunnel they still shine on the street that
+ * shows in its mouth, and no map of shadows holds the ground above. */
+export const straight=uniformNumber(1)
+const inTunnels=new WeakSet<Shape>()
+/** Mark the finish of something that goes into tunnels. Down there it keeps its lamps and loses the sun. */
+export function tunnelled(shape:Shape){
+  inTunnels.add(shape)
+  return shape
+}
+type Direct=Parameters<PhysicalLightingModel['direct']>[0]&{lightColor:Node<'vec3'>}
+const below=(input:Direct,shape?:Shape):Direct=>
+  shape&&inTunnels.has(shape)&&input.lightNode instanceof AnalyticLightNode?{...input,lightColor:input.lightColor.mul(straight)}:input
+
 export function shelter(light:Light,roof:Node<'float'>=float(1)){
   light.indirectSpecular.mulAssign(roof.oneMinus())
   light.directSpecular.mulAssign(roof.mul(-.94).add(1))
@@ -29,6 +42,7 @@ export const seen=(change:(sum:VarNode<'vec3',Node<'vec3'>>,light:Light)=>void):
  * where the old shaders used `totalEmissiveRadiance`. */
 class ShapedLight extends PhongLightingModel {
   constructor(specular:boolean,private readonly shape?:Shape){super(specular)}
+  override direct(input:Direct,builder:NodeBuilder){super.direct(below(input,this.shape),builder)}
   override start(builder:NodeBuilder){
     super.start(builder)
     this.shape?.(lightOf(builder))
@@ -36,6 +50,7 @@ class ShapedLight extends PhongLightingModel {
 }
 export class ShapedSheen extends PhysicalLightingModel {
   constructor(private readonly shape?:Shape){super()}
+  override direct(input:Direct,builder:NodeBuilder){super.direct(below(input,this.shape),builder)}
   override start(builder:NodeBuilder){
     super.start(builder)
     this.shape?.(lightOf(builder))

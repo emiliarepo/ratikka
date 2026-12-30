@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,Object3D,PerspectiveCamera} from 'three'
-import {float,vec3} from 'three/tsl'
+import {float,vec2,vec3} from 'three/tsl'
 import {FACES,createBodies,faceShare,paintReturn,vehicleLight} from '../web/render/optics/bodies.js'
+import {standsFor} from '../web/render/optics/space.js'
 import {valueOf} from './tsl-value.mjs'
 
 type Three=readonly [number,number,number]
@@ -72,5 +73,16 @@ test('a painted flank gives light back to a face between trams but leaves the pa
   for(const height of [-.24,0,.1])for(const power of [1.9,1.2]){
     const pavement=light(.92,3,height,power)
     assert.ok(Math.abs(pavement-(1-.94*.92)**power)<1e-6)
+  }
+})
+
+test('the shade of a small picture belongs to one pixel, whether rows are counted from the top or from below',()=>{
+  for(const high of [720,1080,1081])for(const parts of [2,4]){
+    const rows=Math.floor(high/parts)
+    for(let row=0;row<rows;row+=7){
+      const middle=(row+.5)/rows,y=valueOf(standsFor(vec2(.5,middle),vec2(1/1920,1/high)))[1]
+      assert.equal(high-1-Math.floor((1-y)*high),Math.floor(y*high),`row ${row} of ${rows}`)
+      assert.ok(Math.abs(y-middle)*high<=1,`row ${row} of ${rows} stands for one far away`)
+    }
   }
 })
