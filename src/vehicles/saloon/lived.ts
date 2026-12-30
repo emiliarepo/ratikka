@@ -77,9 +77,9 @@ const prints=(door:F,wet:F)=>Fn(()=>{
 /** How deep the water of a few round puddles lies. Each is a disc in a square of its own, and where two come close they run together. */
 const puddles=(size:F)=>Fn(()=>{
   // Only the four nearest squares can reach a point. A slow bend keeps the discs from being perfect.
-  const bent=p.xz.mul(1.75).add(whose).add(vec2(grain(p.xz.mul(5.3)),grain(p.xz.mul(5.3).add(31))).sub(.5).mul(.3)).sub(.5).toVar(),near=floor(bent).toVar(),deep=float(0).toVar()
+  const bent=p.xz.mul(1.75).add(whose).add(vec2(grain(p.xz.mul(5.3)),grain(p.xz.mul(5.3).add(31))).sub(.5).mul(.17)).sub(.5).toVar(),near=floor(bent).toVar(),deep=float(0).toVar()
   for(const x of [0,1])for(const z of [0,1]){
-    const cell=near.add(vec2(x,z)),lot=speck(cell).toVar(),middle=vec2(speck(cell.add(17)),speck(cell.add(43))).mul(.4).add(.3).add(vec2(x,z))
+    const cell=near.add(vec2(x,z)),lot=speck(cell).toVar(),middle=vec2(speck(cell.add(17)),speck(cell.add(43))).mul(.4).sub(.2).add(vec2(x,z))
     const far=fract(bent).sub(middle).toVar(),wide=size.mul(lot.mul(.45).add(.55)).mul(.78).toVar()
     deep.addAssign(one.sub(dot(far,far).div(wide.mul(wide).max(1e-4))).max(0).pow(2).mul(step(.3,lot)))
   }
