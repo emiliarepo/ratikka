@@ -46,8 +46,8 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
     const known=best.greaterThan(0),sum=float(0).toVar(),away=float(0).toVar(),way=vec2(0).toVar(),tall=float(0).toVar(),laid=float(0).toVar(),level=float(0).toVar(),mapped=float(0).toVar(),more=float(0).toVar()
     If(known,()=>{
       for(const c of four){
-        // The far side of an island has a line of its own.
-        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(.3)),1,0)).toVar(),map=bits(c.v,22,2).equal(0).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
+        // The far side of an island has a line of its own. Both sides of a sharp corner count, or the stone would break off there.
+        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=bits(c.v,22,2).equal(0).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
         sum.addAssign(w)
         away.addAssign(w.mul(c.away))
         way.addAssign(c.way.mul(w))
