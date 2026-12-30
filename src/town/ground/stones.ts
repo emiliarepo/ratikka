@@ -51,13 +51,15 @@ export function streetWay(){
       // How far the place is from the row at either end.
       const ea=ahead.x.mul(na.y).sub(ahead.y.mul(na.x)).toVar(),eb=left.x.mul(nb.y).sub(left.y.mul(nb.x)).toVar()
       If(min(ea,eb).greaterThan(-.006),()=>{
-        const u=ea.div(max(ea.add(eb),.001)).clamp(0,1).toVar(),n=normalize(mix(na,nb,u)).toVar(),off=dot(from.sub(mix(a,b,u)),n).toVar()
+        const u=ea.div(max(ea.add(eb),.001)).clamp(0,1).toVar(),n=normalize(mix(na,nb,u)).toVar(),long=length(b.sub(a)).toVar()
+        // A piece is straight, and the street between its ends is an arc.
+        const off=dot(from.sub(mix(a,b,u)),n).add(long.mul(na.x.mul(nb.y).sub(na.y.mul(nb.x))).mul(u).mul(u.oneMinus()).mul(.5)).toVar()
         const rails=d.w.greaterThan(254.5),beyond=max(abs(off).sub(d.z.div(10)),0).toVar()
         If(beyond.lessThan(best.sub(.001)).and(rails.not().or(beyond.equal(0))),()=>{
           best.assign(beyond)
           side.assign(n)
           along.assign(vec2(n.y,n.x.negate()))
-          at.assign(vec2(off,two(d.x,d.y).div(1000).add(u.mul(length(b.sub(a))))))
+          at.assign(vec2(off,two(d.x,d.y).div(1000).add(u.mul(long))))
           track.assign(select(rails,1,0))
           red.assign(select(rails,.4,d.w.div(200)))
         })

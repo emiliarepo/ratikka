@@ -21,7 +21,7 @@ import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
 import {createPanes} from '../rain/panes.js'
 import {rainfall} from '../wetness.js'
-import {createSpace} from './space.js'
+import {createSpace,farthestOf} from './space.js'
 import {createSmoke} from './smoke.js'
 import {frost,rime} from '../frost.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
@@ -91,7 +91,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
-    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
+    farthest:above?farthestOf(depthOf(hdr),metres,space.size):undefined,sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
   if(over&&laying)over.scene.add(laying.mesh)
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
@@ -119,17 +119,17 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const visibility=new Pass('Visible sun',steps.visibility,T.NormalBlending)
   visibility.material.transparent=true
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
-  const shrink=new Pass('Picture, small',steps.shrink),shrinkRange=new Pass('Metres, small',steps.shrinkRange),settle=new Pass('Bounce, settled',steps.settle),denoise=new Pass('Shade, settled',steps.smooth)
+  const shrink=new Pass('Picture, small',steps.shrink),shrinkRange=new Pass('Metres, small',steps.shrinkRange),denoise=new Pass('Shade, settled',steps.smooth)
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
     spread:new Pass('Halo 1',steps.blur('glow',1.5,blurred.spread)),halo:new Pass('Halo 2',steps.blur('spread',1.5,blurred.halo))}
   // Most people stay at one grade, so the others are made when first asked for.
-  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass;/** `light`, or else `finish`, with smoke over the sea and a halo in air full of ice. */icy?:Pass}>()
+  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;settle:Pass;light?:Pass;highlight:Pass;finish:Pass;/** `light`, or else `finish`, with smoke over the sea and a halo in air full of ice. */icy?:Pass}>()
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
       const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2),apart=tier===3&&!!history,near=apart&&!!bounce
       graded.set(tier,own={surrounded:near,field:new Pass('Shade and beams',steps.field(near?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
-        gather:new Pass('Bounce',near?steps.surround(g.reach):steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
+        gather:new Pass('Bounce',near?steps.surround(g.reach):steps.gather(g.gather,g.reach)),settle:new Pass('Bounce, settled',steps.settle(near)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light',near)):undefined,
         finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole')),
         icy:smoke&&tier>=2?new Pass(apart?'Light in frost':'Film in frost',steps.composite(g.smear,fieldBeams,tier===3,apart?'light':'whole',near,true)):undefined})
@@ -337,7 +337,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         if(film){
           if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value)
           own.gather.draw(display,near)
-          settle.draw(display,indirect)
+          own.settle.draw(display,indirect)
         }
       }
       if(own.light&&history){
@@ -385,7 +385,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     bounce?.dispose()
     cells?.dispose()
     cover?.dispose()
-    const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
+    const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }

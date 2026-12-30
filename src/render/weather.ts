@@ -22,7 +22,7 @@ import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky,snowCaps} from './gpu/lit.js'
+import {openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
@@ -607,6 +607,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // Without the light pass, the shaders of a phone apply the curve themselves.
       exposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
+    straight.value=1-(lighting?.tunnel??0)
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)

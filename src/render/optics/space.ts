@@ -1,6 +1,6 @@
 import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,abs,cross,dot,float,fract,inverseSqrt,max,screenCoordinate,select,vec2,vec3} from 'three/tsl'
+import {Fn,abs,cross,dot,float,floor,fract,int,inverseSqrt,ivec2,max,min,screenCoordinate,select,vec2,vec3} from 'three/tsl'
 import {four,number,pair} from '../gpu/nodes.js'
 import {pick,pictureNode} from '../gpu/passes.js'
 
@@ -28,6 +28,21 @@ export function createSpace(picture:Texture,ranges:Texture){
   return {image,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt}
 }
 export type Space=ReturnType<typeof createSpace>
+
+/** The one pixel of the picture that a pixel of a smaller one stands for. The middle of a smaller pixel lies where four pixels meet. Some
+ * count rows from the top and some from below, and each takes another of the four, so ask here. Else the light on the side of a car lies as
+ * a white line on the snow below it. */
+export const standsFor=(at:V2,pixel:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
+
+/** The metres to the farthest of the four samples in a pixel. */
+export function farthestOf(depth:TextureNode,metres:V2,size:V2){
+  depth.mergeable=false
+  return (at:V2)=>{
+    const q=ivec2(vec2(at.x,at.y.oneMinus()).mul(size).clamp(vec2(0),size.sub(1))).toVar()
+    const [a,b,c,d]=[0,1,2,3].map(i=>min(metres.x.div((depth.load(q).level(int(i)).r as unknown as F).add(metres.y)),6e4).toVar())
+    return max(max(a,b),max(c,d))
+  }
+}
 
 /** A steady pattern that differs from pixel to pixel. */
 export const speckle=()=>fract(float(52.982).mul(fract(dot(screenCoordinate.xy,vec2(.06711056,.00583715)))))

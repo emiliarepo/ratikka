@@ -432,7 +432,7 @@ test('the player\'s own tram is far away when the camera is',()=>{
       heard.push(sound)
       return sound
     })
-    trams([{uid:'own',stock:'x54',wheels:{} as Wheels,route,s:0,speed:0,doors:0,far:awayFrom({x:away,y:0,z:0},view,route,0)}],view,1/60)
+    trams([{uid:'own',stock:'x54',wheels:{} as Wheels,route,s:0,speed:0,doors:0,far:awayFrom({x:away,y:0,z:0},view,route,0)}],view,1/60,{x:away,y:0,z:0})
     return heard.every(({other})=>other)
   }
   assert.equal(hears('exterior',120),true)
