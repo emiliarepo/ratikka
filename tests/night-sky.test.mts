@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {daysAt,moonWay,overCity,starWay,turnOf} from '../web/core/heavens.js'
-import {Nights,USUAL,tide} from '../web/core/nights.js'
+import {Nights,USUAL,silverShown,tide} from '../web/core/nights.js'
 import {listed} from '../web/render/night/stars.js'
 import {moonlight} from '../web/render/night/moon.js'
 import {momentOf} from '../web/render/helsinki.js'
@@ -57,6 +57,10 @@ test('northern lights and silver clouds stay rare',()=>{
   assert.ok(Math.abs(share({season:'summer',frost:0,month:5},'silver')-1/6)<.02)
   assert.equal(share({season:'summer',frost:0,month:7},'silver'),0)
   assert.equal(share(winter,'silver'),0)
+})
+test('silver clouds shine at a June midnight and never by day',()=>{
+  assert.ok(silverShown(sunPosition(1.3,'summer').y)>.95)
+  for(let hour=5;hour<=22;hour++)assert.equal(silverShown(sunPosition(hour,'summer').y),0)
 })
 test('a night stays what it is for the whole ride, and its light changes slowly',()=>{
   const nights=new Nights(()=>.01),first=nights.step(0,winter)

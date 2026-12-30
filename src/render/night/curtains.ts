@@ -16,8 +16,9 @@ const ALONG=1000,UP=10
 /** The magnetic field over Helsinki comes down at 73 degrees and leans to the south on its way up. */
 const FIELD=vec3(0,Math.sin(73*Math.PI/180),Math.cos(73*Math.PI/180))
 const LOW=93,HIGH=345,EARTH=6371
-/** Kilometres to the north of each curtain on a usual night and on a great one, its light, and how deep it folds. */
-const SHEETS=[[430,-95,1,1.15],[560,75,.85,.95],[730,220,.75,1.3],[375,-330,.3,.7],[930,400,.6,1]] as const
+/** Kilometres to the north of each curtain on a usual night and on a great one, its light, how deep it folds, and how far it breaks up into rays.
+ * One in three hardly does. */
+const SHEETS=[[430,-95,1,1.15,1],[560,75,1,.95,.12],[730,220,.75,1.3,.9],[375,-330,.3,.7,.8],[930,400,.7,1,.15]] as const
 /** The curtain is not quite thin: some sheets beside each other, in kilometres, and the share of the light of each. */
 const LEAVES=[[0,.34],[1.3,.27],[-1.5,.24],[3,.15]] as const
 
@@ -38,20 +39,20 @@ export function createCurtains(leaves:number){
   const at=(s:F|Node<'float'>)=>texture(rays,vec2(s.div(1024),.5)).x as unknown as F
   const places:number[]=[],kinds:number[]=[],index:number[]=[]
   const some=LEAVES.slice(0,leaves),whole=some.reduce((sum,[,part])=>sum+part,0)
-  for(const [which,[,,light,fold]] of SHEETS.entries())for(const [aside,share] of some){
+  for(const [which,[,,light,fold,rayed]] of SHEETS.entries())for(const [aside,share] of some){
     const from=places.length/3
     for(let i=0;i<=ALONG;i++)for(let j=0;j<=UP;j++){
       // More of the steps are low, where the light is bright and ends sharply.
       places.push(2*i/ALONG-1,(j/UP)**1.7,aside)
-      kinds.push(which,light*share/whole,fold)
+      kinds.push(which,light*share/whole,fold,rayed)
       if(i<ALONG&&j<UP){const a=from+i*(UP+1)+j,b=a+UP+1;index.push(a,b,a+1,a+1,b,b+1)}
     }
   }
   const shape=new BufferGeometry()
   shape.setAttribute('position',new BufferAttribute(new Float32Array(places),3))
-  shape.setAttribute('kind',new BufferAttribute(new Float32Array(kinds),3))
+  shape.setAttribute('kind',new BufferAttribute(new Float32Array(kinds),4))
   shape.setIndex(index)
-  const kind=attribute<'vec3'>('kind','vec3'),which=kind.x
+  const kind=attribute<'vec4'>('kind','vec4'),which=kind.x
   const from=SHEETS.map(([usual,great],i)=>which.sub(i).abs().lessThan(.5).select(mix(usual,great,near),0) as unknown as F).reduce((sum,part)=>sum.add(part) as unknown as F)
   const own=which.mul(2.399).add(seed.mul(1.713))
   /** Where the foot of a sheet stands. Three folds of different length pass through each other, and the deep ones overlap. */
@@ -93,12 +94,15 @@ export function createCurtains(leaves:number){
     const l=long.toVar(),own=phase.mul(37)
     // Bright stretches wander slowly along the curtain.
     const surge=smoothstep(.28,.78,at(l.div(95).add(own).add(age.mul(.012)))).toVar()
-    const broad=at(l.div(9).add(own).sub(age.mul(.035))),fine=at(l.div(1.9).add(own).add(age.mul(.05))),thin=at(l.div(.55).add(own).sub(age.mul(.04)))
-    const ray=broad.mul(.42).add(fine.mul(.36)).add(thin.mul(.22)).toVar(),streaks=smoothstep(.27,.72,ray).toVar()
+    // Rays crowd in some places and stand far apart in others, and between their bundles lies calm light.
+    const gather=l.add(at(l.div(27).add(own.mul(3)).add(age.mul(.008))).mul(34)).add(at(l.div(7.3).add(own.mul(7))).mul(9)).toVar()
+    const bundle=smoothstep(.36,.7,at(l.div(31).add(own.mul(5)).sub(age.mul(.015))).mul(.65).add(at(l.div(11).add(own.mul(11))).mul(.35))).toVar()
+    const broad=at(l.div(9).add(own).sub(age.mul(.035))),fine=at(gather.div(3.1).add(own).add(age.mul(.05))),thin=at(gather.div(.8).add(own).sub(age.mul(.04)))
+    const ray=broad.mul(.36).add(fine.mul(.44)).add(thin.mul(.2)).toVar(),torn=bundle.mul(part.w).toVar(),streaks=smoothstep(.3,.74,ray).mul(torn).toVar()
     // A strong ray reaches further up.
-    const tall=mix(.55,1.75,at(l.div(6).add(own.mul(2)).sub(age.mul(.02)))).mul(mix(.75,1.15,lights)).toVar(),h=height.toVar()
+    const tall=mix(1,mix(.55,1.9,at(gather.div(6).add(own.mul(2)).sub(age.mul(.02)))),torn.mul(.8).add(.2)).mul(mix(.75,1.15,lights)).toVar(),h=height.toVar()
     const above=max(0,h.sub(107)).div(tall)
-    const green=smoothstep(95,106,h).mul(exp(above.div(-27))).mul(mix(.3,1.75,streaks.mul(streaks)))
+    const green=smoothstep(95,106,h).mul(exp(above.div(-27))).mul(mix(at(l.div(38).add(own.mul(9))).mul(.6).add(.5),streaks.mul(streaks).mul(1.9).add(.28),torn))
     const red=smoothstep(135,235,h).mul(exp(max(0,h.sub(225)).div(-60))).mul(mix(.55,1.1,broad)).mul(.21)
     const violet=smoothstep(93,96,h).mul(smoothstep(106,99,h)).mul(streaks).mul(surge).mul(.36)
     const light=vec3(.24,1,.27).mul(green).add(vec3(1,.09,.2).mul(red)).add(vec3(.85,.16,.75).mul(violet))

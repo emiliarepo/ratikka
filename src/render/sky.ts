@@ -104,7 +104,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
     const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
     const seen=rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar()).toVar(),{value:aloft}=u.aloft
-    if(aloft)If(aloft.on.greaterThan(0),()=>{seen.addAssign(aloft.at(d))})
+    if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
     return seen
   })
   const glow=Fn(([v]:[Node<'float'>])=>{

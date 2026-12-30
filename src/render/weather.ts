@@ -610,6 +610,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       if(shone&&aloft){
         // Northern lights are a second sky. They stand in the north, and snow gives them back.
         const more=aloft.glow,snowy=season==='winter'?1:.6
+        // The eye gets used to them, and the blue of the night beside them pales.
+        fill.color.multiply(color(0xffffff).setRGB(1-.3*shone,1-.1*shone,1-.85*shone))
         fill.color.add(color(0xffffff).copy(more).multiplyScalar(1/Math.max(fill.intensity,.05)))
         fill.groundColor.add(color(0xffffff).copy(more).multiplyScalar(.5*snowy/Math.max(fill.intensity,.05)))
         fill.position.z-=.6*shone

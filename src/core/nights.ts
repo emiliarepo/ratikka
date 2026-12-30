@@ -34,6 +34,9 @@ export function tide(age:number,seed:number,great:boolean){
   return {lights:lights*(great?1:.8),near:great?mix(.35,1,smooth((age-20)/150)*(.72+.28*wave(at*.8))):.12*wave(at*.7)}
 }
 
+/** How far silver clouds stand out, by the sine of the height of the sun: not before it is three degrees down. */
+export const silverShown=(sun:number)=>1-smooth((sun+.1)/.05)
+
 export class Nights {
   /** Checks and films choose it themselves. */
   fixed?:Fixed

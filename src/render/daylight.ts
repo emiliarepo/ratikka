@@ -87,7 +87,7 @@ export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,squ
   sun.intensity+=.41*squall
   sun.color.lerp(tint.setHex(0xffe6c6),.58*squall)
 }
-const otherBeam=blankBeam(),TOWN=new Color()
+const otherBeam=blankBeam()
 /** Sun and shade with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function beamAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Beam){
   beam(OPEN,degrees,out)
@@ -173,14 +173,15 @@ export const metered=({ground,skyPower}:Beam,sunlit=1)=>Math.min(1,GROUND*(1.8-.
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
-const other=blankAir()
+const other=blankAir(),TOWN=new Color().setRGB(.128,.093,.034)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
   out.town.setRGB(.052,.034,.021).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
   // The lamps of the city stand in the low air on a clear night.
-  out.away.add(TOWN.setRGB(.078,.043,.008).multiplyScalar((1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)))
+  const lamps=.75*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)
+  for(const low of [out.away,out.near,out.belt])low.lerp(TOWN,lamps)
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
   return out

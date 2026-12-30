@@ -99,9 +99,13 @@ RIDES = {
     'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
     'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
     # Northern lights and silver clouds. `aloft` is what stands above the clouds, and `age` the seconds for which it has.
-    'lights-avenue': drive('4-0', 2600, 22.5, 'clear', 'winter', 'cab', 10, speed=8, frost=True, aloft={'lights': 1}),
-    'lights-bridge': drive('12-0', 3950, 22.5, 'clear', 'winter', 'cab', 20, speed=11, frost=True, aloft={'lights': 1, 'age': 150}),
-    'silver-bridge': drive('12-0', 3950, 1.2, 'clear', 'summer', 'cab', 10, speed=9, aloft={'silver': True}),
+    'lights-avenue': glide('4-0', 2572, 9, 22.5, 'clear', 'winter', 15, [
+        (0, (2598, -6, 2.4), (2640, -3, 13), 62), (6, (2602, -6, 2.4), (2642, -4, 16), 62), (15, (2612, -6, 2.6), (2650, -5, 21), 66)],
+        frost=True, aloft={'lights': 1, 'age': 95}),
+    'lights-bridge': glide('12-0', 4130, 14, 22.5, 'clear', 'winter', 20, [
+        (0, (4150, 46, 9), (4170, 0, 14.5), 60), (10, (4250, 44, 8.5), (4270, 0, 14), 60), (20, (4350, 42, 8), (4372, 0, 14), 60)],
+        frost=True, aloft={'lights': 1, 'age': 150}),
+    'silver-avenue': drive('4-0', 3380, 1.2, 'clear', 'summer', 'cab', 10, speed=8, aloft={'silver': True}),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
