@@ -23,6 +23,8 @@ const dark = 0x101923,
 const TEAL = 0x0f424c,
   PALE = follows() ? 0xc9cac5 : 0xc5cfd1;
 const sides = [-1, 1];
+/** The sign in the first window. On Ultra it is as flat as its letters are drawn, and hangs right below the lintel, so that its blind is short. */
+const SIGN = follows() ? { low: 2.07, high: 0.235, long: 1.16 } : { low: 1.948, high: 0.297, long: 1.16 };
 
 export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
 export interface DoorMotion {
@@ -192,19 +194,19 @@ export function* bodySteps(
     if (end) {
       // Behind the place where the open front door stands, or in the next window of the model, clear of its posts.
       const board = tip + (street ? 5.3 : 4.35);
-      b.box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
-      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign, out);
+      b.box(dark, s * 1.173, SIGN.low + SIGN.high / 2, board, 0.056, SIGN.high + 0.024, SIGN.long + 0.03);
+      side(0xffffff, 1.214, SIGN.low, board, SIGN.high, SIGN.long, sign, out);
       // The pane of the model lies further out than the one in the code.
-      if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
+      if (street) side(0xffffff, 1.2035, SIGN.low, board, SIGN.high, SIGN.long, sign, b, BEHIND);
       if (lined) {
         // A blind hides the back of the sign. It hangs from the lintel down to a rail of steel.
         b.surface(5);
-        const [low, high, x] = [1.918, 2.38, 1.112];
-        b.box(0xc9ceca, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
-        for (const t of sides) b.box(0xc9ceca, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
-        b.box(0xc9ceca, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        const [low, high, x] = [SIGN.low - 0.022, 2.38, 1.112];
+        b.box(0xa39f94, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
+        for (const t of sides) b.box(0xa39f94, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
+        b.box(0xa39f94, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
         // The cloth has a hem and two seams, runs in a rail at each side and rolls into a box above.
-        for (const y of [low + 0.034, low + 0.186, low + 0.322]) b.box(0xa9ada6, s * (x - 0.002), y, board, 0.002, 0.0024, 1.19);
+        for (const y of [low + 0.034, low + 0.17]) b.box(0x86827a, s * (x - 0.002), y, board, 0.002, 0.0024, 1.19);
         for (const t of sides) {
           b.box(0x777d7f, s * (x - 0.003), (low + high) / 2, board + t * 0.604, 0.016, high - low, 0.02);
           for (const y of [low + 0.03, high - 0.05]) b.rod(0x4a5053, [s * (x - 0.01), y, board + t * 0.604], [s * (x - 0.0128), y, board + t * 0.604], 0.0048, 'paint', 12);

@@ -4,7 +4,7 @@ import type { Batch } from './geometry.js';
 import { map, notice, plain, button, zone, poster, give, camera } from './prints.js';
 import { follows } from '../saloon/daylit.js';
 
-const steel = 0xb3bbbf, pale = 0xc9cac5, black = 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
+const steel = 0xb3bbbf, pale = 0xc9cac5, black = follows() ? 0x2b2e31 : 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
 const sides = [-1, 1];
 
 /** As many sides as a bar needs that somebody holds before their eyes. */
@@ -137,7 +137,7 @@ function plinth(b: Batch, s: number, from: number, to: number) {
   const centre: Vector2Tuple = [s * 0.7, (from + to) / 2], half = (to - from) / 2;
   const ring = (inset: number) => rounded(centre, [0.392 - inset, half - inset], 0.05);
   const [foot, low, high, rim] = [0.05, 0.024, 0, 0.012].map(ring);
-  b.grid(0x1f2224, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
+  b.grid(0x303336, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
   const rows = [[low, 0.488], [low, 0.5], [high, 0.77], [rim, 0.786], [rim, 0.79]] as const;
   b.grid(0xa6a8a5, low.length, rows.length + 1, (i, j) => {
     if (j === rows.length) return [centre[0], 0.79, centre[1]];

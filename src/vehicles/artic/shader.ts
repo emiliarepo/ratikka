@@ -15,7 +15,7 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
-import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor} from '../saloon/daylit.js'
+import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
@@ -219,7 +219,9 @@ const hide=Fn(()=>{
   const where=select(seat,.8,smoothstep(1.2,.92,p.y)).mul(one.sub(smoothstep(half.mul(.45),half.mul(.95),abs(near)))).mul(one.sub(smoothstep(.002,.011,pixel)))
   const creases=smoothstep(.0,.075,abs(fold.sub(.5))).oneMinus().mul(-.2).add(smoothstep(.05,.16,abs(fold.sub(.42))).oneMinus().mul(.07)).mul(where)
   const gap=smoothstep(.0,.0075,edge).mul(.55).add(.45)
-  return mix(1,leather(sewn,pixel,.05),.8).add(creases).mul(gap).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
+  return mix(1,leather(sewn,pixel,.05),.8).add(creases).mul(gap).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel.mul(.55)))
+    // From farther away the seam is still a soft line.
+    .mul(smoothstep(.001,.007,abs(edge.sub(SEAM))).oneMinus().mul(smoothstep(.0015,.004,pixel)).mul(-.3).add(1))
 })
 /** The woven covers of the X34 and the Valmet: their shade, and their colour with the red lines on it. */
 const woven=()=>{
@@ -269,9 +271,12 @@ const lived=(floor:Node<'float'>,brought:Node<'vec4'>,dark:Node<'float'>)=>Fn(()
       side.assign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
     })
     // Between its lamps the ceiling is a light grey, so that their edges show.
-    tone.assign(side.mul(mix(1,artic.mul(-.25).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
+    tone.assign(side.mul(mix(1,artic.mul(dark.mul(.17).sub(.25)).add(.85),smooth)).mul(greasy.mul(-.24).add(1)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)).mul(mix(1,shady(floor),artic.mul(.6).add(.4))))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
-    shine.assign(mirrored(mix(.2,max(valmet.mul(.3).add(.008),dark.mul(.55)),smooth),dark,board).mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.22,.75).mul(valmet.mul(-.88).add(1)),smooth)))
+    const seen=mirrored(mix(.2,max(valmet.mul(.3).add(.012),dark.mul(calm).mul(.55)),smooth),dark,board).toVar()
+    // The lacquer over the aisle also shows the seats below it.
+    If(smooth.mul(artic).greaterThan(.5),()=>{seen.assign(backs(seen,p,normalize(reflect(normalize(sight),normalFacing)).add(1e-4),mix(vec3(.3,.29,.27),vec3(.42,.36,.27),dark)))})
+    shine.assign(seen.mul(mix(glancing(.035,.45).mul(greasy.mul(2.2).add(1)),glancing(.3,.95).mul(valmet.mul(-.88).add(1)),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
@@ -434,13 +439,13 @@ const saloon=seen((sum,light)=>{
     if(follows()){
       const brought=vec4(0).toVar(),film=float(0).toVar(),dark=one.sub(smoothstep(.2,.75,daylight).mul(openSky)).toVar()
       If(floor.mul(followed).greaterThan(.5),()=>{
-        const door=toDoor().toVar()
-        brought.assign(carriedIn(door))
+        const door=toEntry().toVar()
+        brought.assign(carriedIn(door.y))
         film.assign(trodden(door))
       })
       If(followed.greaterThan(.5),()=>{sum.assign(lived(floor,brought,dark))})
       // Wet rubber is darker, and shows the lamps and the doors in long soft streaks.
-      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(dark).mul(glancing(.07,1)).mul(film)))})
+      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(dark,film).mul(glancing(.07,1)).mul(film)))})
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{

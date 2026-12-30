@@ -97,6 +97,13 @@ export const toDoor=()=>Fn(()=>{
   const own=mix(doors.zw,doors.xy,step(0,place.x)).toVar()
   return min(abs(place.z.sub(own.x)),abs(place.z.sub(own.y)))
 })()
+/** Metres along the car to the nearest door on either side, and how far away one is with the way across to it, which grows by degrees over the
+ * middle of the aisle. */
+export const toEntry=()=>Fn(()=>{
+  const away=abs(place.z.sub(doors)).toVar(),right=place.x.mul(-1).add(.85).max(0),left=place.x.add(.85).max(0)
+  const a=min(away.x,away.y).toVar(),b=min(away.z,away.w).toVar()
+  return vec2(min(a,b),min(a.mul(a).add(right.mul(right).mul(.45)),b.mul(b).add(left.mul(left).mul(.45))).sqrt())
+})()
 /** 1 where the daylight of the room is known. A cab that is built as one with the saloon keeps its own light. */
 export const followed=step(0,plan.x).mul(max(artic,step(plan.y.sub(.02),place.z).mul(step(place.z,plan.w.add(.9)))))
 
@@ -123,11 +130,11 @@ export const daylit=()=>reaching(place,facing).rgb.mul(day).mul(GAIN)
 /** The colour of the lamps to an eye that is used to them. */
 const LAMPLIGHT=vec3(1.13,.98,.75)
 /** What reaches even the narrowest gap, thrown back by coats, bags and glass that the grid does not know. */
-const AMID=.07
+const AMID=.17,AMID_BY_DAY=.04
 /** The same with the lamps. `dark` is how dark it is outside, from 0 to 1. */
 export const roomLight=(dark:F)=>{
   const all=reaching(place,facing).toVar()
-  return all.rgb.mul(day).mul(GAIN).add(LAMPLIGHT.mul(all.w.add(AMID)).mul(dark))
+  return all.rgb.add(AMID_BY_DAY).mul(day).mul(GAIN).add(LAMPLIGHT.mul(all.w.add(AMID)).mul(dark))
 }
 /** 1 in the open, and less where something is near: under a seat, in a corner, behind a panel. */
 export const nestled=()=>Fn(()=>{
@@ -137,7 +144,7 @@ export const nestled=()=>Fn(()=>{
     const free=(texture3D(things(),vec3(q.x.div(ACROSS),q.y.div(UP),q.z.clamp(.2,plan.z.sub(.2)).add(plan.x).div(DEEP)),float(0)) as unknown as Node<'vec4'>).r.mul(AWAY)
     shade.addAssign(one.sub(free.div(far*.86)).clamp(0,1).mul(weight))
   }
-  return exp(shade.mul(-1.45))
+  return exp(shade.mul(-1.15))
 })()
 
 /** Two slim lamps and the warmer lines of light beside them, as X and half the width. */
@@ -149,7 +156,7 @@ const EVENING=vec3(.62,.52,.37)
 /** Even light on the walls that a mirror shows. `dark` is how dark it is outside, from 0 to 1. */
 const around=(p:V3,n:V3,dark:F)=>{
   const all=reaching(p,n).toVar()
-  return all.rgb.mul(day).mul(GAIN).add(LAMPLIGHT.mul(all.w.add(AMID)).mul(dark))
+  return all.rgb.add(AMID_BY_DAY).mul(day).mul(GAIN).add(LAMPLIGHT.mul(all.w.add(AMID)).mul(dark))
 }
 /** The displays at both ends of a body, half as wide as they are, their lower and upper edge, and how far they hang before its end. */
 const BOARD=[.465,2.344,2.535,.098] as const
@@ -171,7 +178,7 @@ export const roomSeen=(p:V3,towards:V3,rough:F|number,dark:F=float(0),shown?:Sho
     const aside=abs(at.x),strip=(x:F,half:F)=>smoothstep(soft.negate(),soft,half.sub(abs(aside.sub(x)))).mul(min(1,half.div(soft)))
     const ceiling=vec3(.72).mul(around(at,vec3(0,-1,0),dark))
     out.assign(ceiling.add(vec3(2.4,2.05,1.6).mul(strip(lamps.x,lamps.y))).add(vec3(2.6,1.8,1).mul(strip(lamps.z,lamps.w))))
-  }).Else(()=>{out.assign(vec3(.03).mul(around(at,vec3(0,1,0),dark)))})
+  }).Else(()=>{out.assign(vec3(.055).mul(around(at,vec3(0,1,0),dark)))})
   if(shown){
     const end=select(way.z.greaterThan(0),plan.w.sub(BOARD[3]),plan.y.add(BOARD[3])).sub(p.z).div(way.z).toVar(),q=p.add(way.mul(end)).toVar()
     If(artic.greaterThan(.5).and(end.greaterThan(0)).and(end.lessThan(far.add(.05))).and(abs(q.x).lessThan(BOARD[0])).and(q.y.greaterThan(BOARD[1])).and(q.y.lessThan(BOARD[2])),()=>{
@@ -185,18 +192,21 @@ export const mirrored=(rough:F|number,dark?:F,shown?:Shown)=>{
   const view=normalize(sight)
   return roomSeen(place.add(facing.mul(.004)),view.sub(facing.mul(dot(view,facing).mul(2))),rough,dark,shown)
 }
-/** The room in a wet floor. The film has small waves, which draw each lamp and pane out towards the eye and hardly to its sides. A tube is far
+/** The room in a wet floor. The film has small waves, which draw each lamp and pane out towards the eye and a little to its sides, more where the film is
+ * thin. A tube is far
  * brighter than what else is in the room, so it keeps most of its light on the way. Where one lamp ends and the next begins the streak has a
  * gap, and a wide lamp behind a cover is less bright than a slim one. */
-export const streaking=(dark:F)=>Fn(()=>{
-  const view=normalize(sight).toVar(),out=vec3(0).toVar(),turn=float(.7).toVar(),apart=step(.01,tubes.x)
+export const streaking=(dark:F,film:F)=>Fn(()=>{
+  const view=normalize(sight).toVar(),out=vec3(0).toVar(),turn=float(.7).toVar(),aside=float(-1).toVar(),spread=film.mul(-.07).add(.1).toVar(),apart=step(.01,tubes.x)
   const met=place.z.add(view.z.div(abs(view.y).max(.02)).mul(shell.y.sub(place.y))).sub(tubes.y).div(tubes.x.max(.01)),off=float(.5).sub(abs(fract(met).sub(.5))).mul(tubes.x)
   const shines=mix(1,smoothstep(.05,.3,off),apart).toVar(),gain=mix(6,2.3,apart)
   Loop(8,()=>{
-    const one=roomSeen(place.add(vec3(0,.004,0)),normalize(vec3(view.x,abs(view.y).mul(turn),view.z)),.03,dark).toVar()
+    const one=roomSeen(place.add(vec3(0,.004,0)),normalize(vec3(view.x.add(aside.mul(spread)),abs(view.y).mul(turn),view.z)),.03,dark).toVar()
     const over=dot(one,vec3(.3,.5,.2)).sub(.8).max(0).toVar()
     out.addAssign(one.mul(mix(1,shines,smoothstep(0,.5,over))).add(vec3(1,.9,.76).mul(over).mul(gain).mul(shines)))
     turn.mulAssign(1.105)
+    // The other side, and each time a little nearer.
+    aside.mulAssign(-.86)
   })
   return out.div(8)
 })()
