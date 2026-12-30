@@ -115,6 +115,8 @@ START = """async ([v,quality])=>{
     }
     if(train.open||train.doors>0||train.interlock>0)return {brake:.4}
     const next=stops.find((stop,i)=>i!==served&&stop.s>train.s-.5)
+    // The signs along the line say km/h.
+    const allowed=s=>g.route.limitAt(s)/3.6
     // The brake builds up over a moment, so look at where the tram will be by then.
     const needed=(room,end)=>{
       const lead=speed*Math.max(0,.8*grip+Math.min(0,train.acceleration))/1.11*.4
@@ -123,11 +125,11 @@ START = """async ([v,quality])=>{
     const room=(next?.s??1e9)-train.s
     if(room<.35)return {brake:1}
     let slow=needed(room-.1,0)
-    for(let d=8;d<120;d+=8)slow=Math.max(slow,needed(d,g.route.limitAt(train.s+d)))
+    for(let d=8;d<120;d+=8)slow=Math.max(slow,needed(d,allowed(train.s+d)))
     // A hill takes from the brake or adds to it.
     const hill=9.81*g.route.pose(train.s).grade,best=1.35*grip+hill
     if(slow>(train.brake>0?.3:.67*best))return {brake:Math.max(.05,Math.min(1,(slow-hill)/(1.35*grip)))}
-    const limit=Math.min(g.route.limitAt(train.s),room<25?.6+room*.12:1e9)
+    const limit=Math.min(allowed(train.s),room<25?.6+room*.12:1e9)
     if(speed>limit)return room<25?{}:{brake:.15}
     // The pull fades as slowly as it grows, so let go of the power in time.
     const later=speed+Math.max(0,train.acceleration)**2/2.22
