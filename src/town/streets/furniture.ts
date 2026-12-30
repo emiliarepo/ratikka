@@ -6,7 +6,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
 import {complete,type Work} from '../../core/works.js'
-import {modelNow,replace,type Model} from '../../render/models.js'
+import {bring,modelNow,type Model} from '../../render/models.js'
 import {carRain,roofSnow} from '../../vehicles/cars/paintwork.js'
 
 /** Simple shapes that a model will replace, and what comes in their place. */
@@ -111,27 +111,34 @@ export function upright(p:LinePose,x=0,y=0,z=0){
   return new Matrix4().set(u,0,s,a,0,1,0,b,v,0,t,c,0,0,0,1)
 }
 
-/** Put the modelled furniture of a tile in the place of its simple shapes, once the model is here. */
-export function furnish(simple:Object3D,stands:readonly Stand[]){complete(furnishing(simple,stands))}
-/** The same in steps, for a whole tile. */
+function* fitted(model:Model,simple:Object3D,stands:readonly Stand[]):Work<Mesh|undefined>{
+  const geometry=yield* gathering(model,stands)
+  if(!geometry)return
+  const mesh=new Mesh(geometry,furnished())
+  mesh.name='street furniture'
+  mesh.castShadow=mesh.receiveShadow=true
+  // A stop stands still, and so do the places of all its parts.
+  mesh.matrixWorld.copy(simple.matrixWorld)
+  mesh.matrixAutoUpdate=simple.matrixAutoUpdate
+  mesh.matrixWorldAutoUpdate=simple.matrixWorldAutoUpdate
+  mesh.userData.dispose=()=>geometry.dispose()
+  return mesh
+}
+/** Put modelled furniture in the place of its simple shapes, once the model is here. */
 export function* furnishing(simple:Object3D,stands:readonly Stand[]):Work{
-  const here=modelNow('furniture'),early=here&&(yield* gathering(here,stands))
-  const release:unknown=simple.userData.dispose,leave=replace(simple,'furniture',model=>{
-    const geometry=early??complete(gathering(model,stands))
-    if(!geometry)return
-    const mesh=new Mesh(geometry,furnished())
-    mesh.name='street furniture'
-    mesh.castShadow=true
-    mesh.receiveShadow=true
-    // A stop stands still, and so do the places of all its parts.
-    mesh.matrixWorld.copy(simple.matrixWorld)
-    mesh.matrixAutoUpdate=simple.matrixAutoUpdate
-    mesh.matrixWorldAutoUpdate=simple.matrixWorldAutoUpdate
-    mesh.userData.dispose=()=>geometry.dispose()
-    return mesh
-  })
+  const {parent}=simple,here=modelNow('furniture')
+  if(!parent)return
+  if(here){
+    const mesh=yield* fitted(here,simple,stands)
+    if(!mesh)return
+    parent.add(mesh)
+    simple.visible=false
+    return
+  }
+  const release:unknown=simple.userData.dispose,leave=bring(parent,'furniture',model=>fitted(model,simple,stands),()=>{simple.visible=false})
   simple.userData.dispose=()=>{
     leave()
     if(typeof release==='function')release()
   }
 }
+export const furnish=(simple:Object3D,stands:readonly Stand[])=>complete(furnishing(simple,stands))
