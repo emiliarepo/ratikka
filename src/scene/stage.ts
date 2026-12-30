@@ -1236,6 +1236,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
     }
 
+    const lacking=display.missed>0
     display.beginFrame()
     spent.trams=spent.city=spent.picture=0
     const menu=game.mode==='menu'
@@ -1387,7 +1388,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)
-    details.units?.step(camera.position)
+    details.units?.step(camera.position,{lacking,unseen:display.unseen})
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)

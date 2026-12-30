@@ -21,5 +21,9 @@ export const mirrored=property('float','mirrored')
 const EACH=.04
 /** What a material with panes puts out. The mark stays below that of print, which is 2. */
 export const withBeyond=vec4(output.rgb,select(outputMode.lessThan(-1.5),log2(max(beyond,0).add(1)).mul(EACH).add(1).min(1.28),output.a))
+/** The mark of what comes or goes point by point while its `share` lies between 0 and 1. Paint and model then stand side by side as a fine mesh, and
+ * Ultra has to look at more points and more pictures to see the mean of both. No other mark lies below 0. */
+export const withSwap=(share:F)=>vec4(output.rgb,select(outputMode.lessThan(-1.5).and(share.lessThan(.999)),-1,output.a))
+export const swapping=(mark:F)=>mark.lessThan(-.2)
 /** The metres in a mark. */
 export const metresBeyond=(mark:F)=>select(mark.lessThan(1.3),exp2(max(mark.sub(1),0).div(EACH)).sub(1),float(0))

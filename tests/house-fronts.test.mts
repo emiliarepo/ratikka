@@ -4,7 +4,7 @@ import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
 import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
 import {lanes} from '../web/town/buildings/residential/joinery.js'
-import {createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
+import {comesIn,createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {AGES,clothOver,diceOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
 import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
@@ -136,4 +136,23 @@ test('all parts of a shop come and go together, and its simple front has the sam
   const bays=fitter.units.filter(u=>u.part==='bay-metal')
   assert.deepEqual(bays.map(u=>+(u.matrix.elements[12]-10).toFixed(3)),cuts.slice(1,-1).map((from,i)=>+((from+cuts[i+2])/2).toFixed(3)))
   assert.ok(bays.every(u=>u.size[1]===HEAD))
+})
+
+test('a front keeps its simple shape until its model can be drawn, and has the same colours at every distance',()=>{
+  let shown=0
+  const picture=(tried:boolean,lacking:boolean,unseen=false)=>shown=comesIn(shown,{tried,lacking,unseen})
+  assert.equal(picture(false,false),0,'nobody has asked the graphics card yet')
+  for(let i=0;i<50;i++)assert.equal(picture(true,true),0,'a shader is missing')
+  const steps=Array.from({length:40},()=>{const before=shown;return picture(true,false)-before})
+  assert.ok(steps.every(step=>step<.04)&&shown===1)
+  shown=0
+  assert.equal(picture(false,true,true),1,'behind the loading cover nothing has to fade')
+  for(const timber of [true,false])for(let seed=0;seed<8;seed++){
+    const paint=[0x293f56,0x7d2f2a,0x355342][seed%3],fitter=createFitter()
+    const {coat}=fitOut(fitter,{spot:(u,up=0)=>[u,up,0,1,0],width:6,count:3,trade:0,kind:'cafe',seed,paint,timber,awning:true,door:{wide:1.1,side:1},shuts:.5})
+    const of=(part:string)=>fitter.units.filter(u=>u.part.startsWith(part))
+    for(const unit of [...of('bay-'),...of('entry-')])assert.equal(unit.coat.getHex(),coat.getHex(),unit.part)
+    assert.deepEqual([of('fascia')[0].coat.getHex(),of('awning')[0].trim.getHex()],[paint,paint])
+    if(timber)assert.equal(coat.getHex(),paint)
+  }
 })

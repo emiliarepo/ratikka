@@ -57,6 +57,12 @@ const DRAWN:Readonly<Record<string,Drawn>>={
 const FINE=11
 /** Cloth in full folds and what stands on the board show from closer by than the window itself. */
 const CLOTH=16,THINGS=26
+/** Pictures in which models come in that arrive during a ride. */
+const COMES=30
+/** How much of the models shows in the next picture, after `now`. What stood for them must not go before the graphics card has once been
+ * asked for them (`tried`) and lacks nothing, or a street would lose its shops for a moment. */
+export const comesIn=(now:number,{tried,lacking,unseen}:{tried:boolean;lacking:boolean;unseen:boolean})=>
+  unseen?1:tried&&!lacking?Math.min(1,now+1/COMES):now
 /** How many of one part there is room for. A street corner has 1,100 windows within reach, but few of them so close that they
  * have all their profiles or show what stands on the board. */
 const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300},NEAR=300
@@ -170,11 +176,12 @@ function behind({matrix:{elements:m},middle}:Unit,at:Vector3){
 /** Parts of houses with a shape of their own, for the walls around the camera. One set serves the whole city. */
 export function createUnits(u:SkyUniforms){
   const group=new Group(),tiles=new Map<string,readonly Unit[]>(),piles=new Map<string,Pile>(),made=new Map<string,Made>()
-  /** 1 as soon as the models of a family are there. Until then the simple shapes stay. */
-  const ready={windows:number(),fronts:number(),shops:number()}
+  /** How much of the models of a family shows: nothing until the graphics card can draw them, and then a little more in every picture. What
+   * stands for them goes by the same number, so a house never lacks both. */
+  const ready={windows:number(),fronts:number(),shops:number()},shows=(family:Family)=>family==='shops'?ready.shops.min(ready.fronts):ready[family]
   /** Where the camera stood when the parts were chosen. All that hides or shows for them goes by this place. */
   const eye=triple(0,-1e4,0),shut=number(),last=new Vector3(Infinity)
-  const paints:Partial<Record<Family,ReturnType<typeof joinery>>>={}
+  const paints:Partial<Record<Family,ReturnType<typeof joinery>>>={},tried=new Set<Family>()
   let stale=false,left=false
   group.name='Windows'
 
@@ -190,7 +197,7 @@ export function createUnits(u:SkyUniforms){
     piles.set(name,{mesh,count:0,drawn,room})
   }
   async function build(family:Family,found:Model){
-    const paint=joinery(u,grit,eye,found.materials,family==='shops'?shut:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
+    const paint=joinery(u,grit,eye,found.materials,shows(family),family==='shops'?shut:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
     own.visible=false
     group.add(own)
     for(const [name,levels] of found.parts){
@@ -239,13 +246,15 @@ export function createUnits(u:SkyUniforms){
     if(thing<6)put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
-  /** Choose the parts around the camera. Nothing happens while it stands still. */
-  function step(at:Vector3){
+  /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
+   * its shader, and `unseen` that nobody sees the next. */
+  function step(at:Vector3,{lacking=false,unseen=false}={}){
+    for(const family of FAMILIES)if(paints[family])ready[family].value=comesIn(ready[family].value,{tried:tried.has(family),lacking,unseen})
     if(!made.size||!stale&&last.distanceToSquared(at)<.25)return
     last.copy(at)
     eye.value.copy(at)
     stale=false
-    for(const family of FAMILIES)ready[family].value=paints[family]?1:0
+    for(const family of FAMILIES)if(paints[family])tried.add(family)
     for(const own of piles.values())own.count=0
     for(const units of tiles.values())for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)

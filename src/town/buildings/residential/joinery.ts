@@ -3,6 +3,7 @@ import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAt
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
   referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {rebuilt,withSwap} from '../../../render/gpu/beyond.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning,occupied} from '../../../render/lit-windows.js'
@@ -78,8 +79,8 @@ const COAT:ReadonlySet<string>=new Set(['wood','putty','door','frame'])
 /** What has the second colour of its unit. */
 const TRIM:ReadonlySet<string>=new Set(['plaster','goods','canvas','granite'])
 
-/** `camera` is where the parts were chosen for. `shut` is the share of shops that are closed, for the fronts of shops. */
-export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],shut?:F){
+/** `camera` is where the parts were chosen for, and `ready` how much of them may show yet. `shut` is the share of shops that are closed, for the fronts of shops. */
+export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],ready:F,shut?:F){
   const seen=texture(grains),grit:Grains=p=>seen.sample(p.div(256)) as unknown as V4
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
@@ -95,7 +96,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
   const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shut?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w):0)
   // What it stands for comes back by the same distance.
-  const share=given(length(camera.sub(middle)),lane('trim').a),maskNode=taken(varying(share))
+  const share=given(length(camera.sub(middle)),lane('trim').a).mul(ready),shown=varying(share),maskNode=taken(shown)
   const place=(local:V3)=>select(share.greaterThan(0),matrix.mul(vec4(local,1)).xyz,middle)
 
   const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
@@ -175,6 +176,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     const view=homeRoom({at:metres,size:vec2(grown.x.mul(2),grown.y),slope,own:dice,office,time:u.t,pixel:max(size.x,size.y)})
     return view.day.mul(u.skyMid).mul(1.7).add(view.lamps.mul(night).mul(on))
   })()
+
+  if(rebuilt)solid.outputNode=room.outputNode=withSwap(shown)
 
   const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
   pane.positionNode=place(fitted)

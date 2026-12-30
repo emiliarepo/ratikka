@@ -2,7 +2,7 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
-import {metresBeyond} from '../gpu/beyond.js'
+import {metresBeyond,swapping} from '../gpu/beyond.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
@@ -24,6 +24,8 @@ export const besideAt=(i:number)=>[halton(i%STEPS+1,2)-.5,halton(i%STEPS+1,3)-.5
 
 /** Light above this weighs less and less, or one bright lamp would outweigh all the pictures without it. */
 const KNEE=6
+/** What a new picture counts at most where paint and its model stand side by side as a mesh. */
+const SWAP=.12
 // Brightness and two differences of colour. The colours of a neighbourhood lie close together in them.
 const pack=(c:V3)=>{
   const s=max(c,0).toVar(),y=dot(s,vec3(.25,.5,.25)).toVar()
@@ -105,7 +107,8 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     })
     // A point drawn now speaks for the points of the screen close to it. At the strong edge of a rail or a wire that moves it speaks for all
     // around: read more sharply, that edge would show the steps of the smaller picture. Without a past every edge would, so look wider still.
-    const share=select(known,min(screen.x.div(inner.x),1.99),.65).toVar()
+    const mesh=raws.reduce<Node<'bool'>>((any,raw)=>any.or(swapping(raw.a)),swapping(raws[0].a)).toVar()
+    const share=select(known.and(mesh.not()),min(screen.x.div(inner.x),1.99),.65).toVar()
     const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,min(share,1),strong).toVar()
     const sum=vec3(0).toVar(),weight=float(0).toVar()
     for(const [i,[x,y]] of AROUND.entries()){
@@ -136,7 +139,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
       // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
       If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
-      now.assign(mix(old,now,clamp(fresh,.02,1)))
+      now.assign(mix(old,now,clamp(fresh,.02,select(mesh,SWAP,1))))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
   })()
