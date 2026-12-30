@@ -76,7 +76,7 @@ test('every bang belongs to one rocket of the plan, once, at any number of steps
     // Whoever has just come needs a second to hear what burst before.
     for(let i=0;i<5*hz;i++)for(const {what,x,y,z} of at(20+i/hz).rockets!.shots)if(what===BURST&&i>=hz)heard.push([x,y,z].map(v=>v.toFixed(2)).join())
     assert.equal(new Set(heard).size,heard.length)
-    const known=new Set(plan.launched(-12,25,6,4,4200).map(r=>[r.x+r.dx-6,r.up,r.z+r.dz-4].map(v=>v.toFixed(2)).join()))
+    const known=new Set(plan.launched(-12,26,6,4,6500).map(r=>[r.x+r.dx-6,r.up,r.z+r.dz-4].map(v=>v.toFixed(2)).join()))
     for(const one of heard)assert.ok(known.has(one),one)
     return heard.length
   }

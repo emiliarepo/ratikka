@@ -22,7 +22,7 @@ export interface MidnightMoment {
   rang?:number
 }
 /** Metres a second at which a bang comes, metres within which a shell and a rocket from a shop are bangs of their own, and metres within which a rise is heard. */
-export const SOUND=330,REACH=4200,SHOP=2200,NEAR=320
+export const SOUND=330,REACH=6500,SHOP=2200,NEAR=320
 /** How long a rocket flies at most. */
 const FLIGHT=9
 /** Seconds after which the thunder of the farther city arrives. */
