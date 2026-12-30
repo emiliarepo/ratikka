@@ -14,6 +14,17 @@ export function complete<T>(steps:Steps<T>):T{
   }
 }
 
+/** Do all of it in slices of some milliseconds, and wait for `pause` between them. */
+export async function sliced<T>(work:Work<T>,pause?:()=>Promise<unknown>,ms=8):Promise<T>{
+  for(let end=performance.now()+ms;;){
+    const step=work.next()
+    if(step.done)return step.value
+    if(!pause||performance.now()<end)continue
+    await pause()
+    end=performance.now()+ms
+  }
+}
+
 type Eye={x:number;z:number}
 interface Job {
   opensRoom?:boolean

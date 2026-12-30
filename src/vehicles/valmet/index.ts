@@ -12,10 +12,14 @@ import { batch, type Batch } from '../artic/geometry.js';
 import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
-import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
+import { combineLeaves, wall, dark, steel, lined, seal } from './panels.js';
 import { cabIn } from '../saloon/cab-glass.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
+import { hall, look as roomLook, room } from './room.js';
+import { dayIn, follows } from '../saloon/daylit.js';
+import { leftBehind } from '../saloon/leftbehind.js';
+import { namesake } from '../saloon/lived.js';
 import { cab } from './cab.js';
 import { foldedUp, jointHalf, seats as layout } from './interior.js';
 import type { Behind } from '../saloon/glass.js';
@@ -38,7 +42,7 @@ export interface Valmet extends Vehicle {
 
 /** One section without its cab. Doors that never open need no `moves`. */
 export function sides(
-  b: Batch, section: CarSection, i: number, materials: Materials, low: boolean, moves?: Move[],
+  b: Batch, section: CarSection, i: number, materials: Materials, low: boolean, moves?: Move[], lights: Opening[] = [],
 ): [number, number] {
   const [a, c, d, e, f] = spec.doors;
   const start = i === 0 ? -4.18 : -section.length / 2 + 0.3,
@@ -53,7 +57,6 @@ export function sides(
     [-2.025, -0.76, d, 2.025, end],
     [-3.67, e, -0.477, 1.137, 2.75, f],
   ];
-  const lights: Opening[] = [];
   for (const s of [-1, 1]) {
     wall(b, section, i, s, start, end, s === 1 ? right[i] : left[i], materials, low, moves, lights);
     if (i === 1) {
@@ -141,7 +144,7 @@ export function sides(
       // The front footwell sits under the desk. Give it the same diffuse
       // light so a coarse moving shadow cannot sparkle along the lower edge.
       if (i === 0) b.surface(3);
-      b.box(i === 0 ? 0x383d3e : lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
+      b.box(i === 0 ? 0x383d3e : lined(), 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
       if (i === 0) b.surface(0);
     }
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);
@@ -149,8 +152,10 @@ export function sides(
   for (const t of [-1, 1]) {
     if ((i === 0 && t < 0) || (i === 2 && t > 0)) continue;
     const p = t * (section.length / 2 - 0.315);
-    for (const s of [-1, 1]) b.box(lining, s * 0.949, 1.956, p, 0.281, 2.107, 0.046);
-    b.box(lining, 0, 2.952, p, 1.62, 0.123, 0.051);
+    if (!low && follows()) b.surface(5);
+    for (const s of [-1, 1]) b.box(lined(), s * 0.949, 1.956, p, 0.281, 2.107, 0.046);
+    b.box(lined(), 0, 2.952, p, 1.62, 0.123, 0.051);
+    b.surface(0);
   }
   if (!low) floor(b, i, i === 0 ? start : -section.length / 2 + jointHalf, i === 2 ? end : section.length / 2 - jointHalf);
   return [start, end];
@@ -161,6 +166,9 @@ const behind: Behind = {
   fittings: { glass: 1.1, ceiling: 2.92, driver: 3.67, strip: [0, 0.076, 1.36], rail: [0.39, 2.743, 1.484], light: 0xffe3b4 },
   row: [0.427, 0.857, CORD],
 };
+
+/** The same with the lamps of Ultra, and without the rails that the old tram never had. */
+const rebuilt: Behind = { ...behind, fittings: { ...behind.fittings, strip: [0, 0.066, 1.36], rail: [0.39, 2.97, 1.484], light: 0xa8977a } };
 
 export function createValmet(options: Options = {}): Valmet {
   return complete(valmetSteps(options));
@@ -181,9 +189,9 @@ export function* valmetSteps({
     seats: ValmetSeat[] = [],
     moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials: finishesByName, map, daylight, setService, setLamps, look } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService, setNext, setLamps, look } = finishes(line, destination, number, low, {
     mark: 0xffffff,
-  }, false, behind);
+  }, false, follows() ? rebuilt : behind);
   finishesByName.paint.userData.valmet = true;
   finishesByName.glass.userData.valmet = true;
   const ctx = map.image.getContext('2d');
@@ -210,13 +218,16 @@ export function* valmetSteps({
     z += length;
     const b = batch(section.group, materials);
     const leaves: Move[] = [];
-    const [a, c] = sides(b, section, i, materials, low, leaves);
+    const panes: Opening[] = [], [a, c] = sides(b, section, i, materials, low, leaves, panes);
     yield;
     if (!low) moves.push(combineLeaves(section, materials, leaves));
     yield;
     if (i !== 1) end(b, i === 0, low);
     seating(section.group,layout.filter(s=>s.section===i&&!s.fold));
-    if (!low) saloon(b, i, a, c, seats, foldedUp(number));
+    if (!low && follows()) {
+      yield* dayIn(section.group, hall(i, a, c, panes), roomLook(i));
+      room(b, i, a, c, seats, foldedUp(number));
+    } else if (!low) saloon(b, i, a, c, seats, foldedUp(number));
     return { section, body: b };
   }
   const { section: a, body } = yield* buildSection(0);
@@ -236,6 +247,8 @@ export function* valmetSteps({
   const c = yield* finishSection(1), b = yield* finishSection(2);
   yield;
   const sections = [a, c, b];
+  namesake(sections, number);
+  const strew = !low && follows() ? leftBehind(c.group, finishesByName, { from: -1.3, to: 1.3, aside: 0.3, floor: 0.3905 }, number) : undefined;
   const joints = [joint(a, c, materials, low), joint(c, b, materials, low)];
   const trucks = [
     truck(a.group, materials, -1.37, low),
@@ -288,6 +301,8 @@ export function* valmetSteps({
       destination = to;
       setService(line, destination);
     }
+    setNext(state.nextStop);
+    strew?.(state.season);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     const reverse = state.reverse ?? state.direction === -1;
     setLamps(reverse, state.night ?? 0);

@@ -7,7 +7,7 @@ import {Bird,Event,Water} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
-import {Hall,Shell,cabin,street} from './room.js'
+import {Around,Hall,Shell,cabin,street} from './room.js'
 import {Things} from './things.js'
 import {Tram,machines} from './tram.js'
 import {Voice} from './voice.js'
@@ -22,6 +22,8 @@ const LOUDEST=.42,PLACED=1.19,ECHO=.47,SKY=11,THROUGH=.5
 const PANE=2
 /** How much of the own wheels fills the street around the car. */
 const ROLLS=1.4
+/** How much farther apart the two sides of the street are heard in a car, and how much the car itself surrounds the ears. */
+const ASIDE=.45,AROUND=.24
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -143,6 +145,7 @@ export class Engine{
   private readonly hall:Hall
   private readonly room:Hall
   private readonly shell:Shell
+  private readonly around:Around
   private readonly out=new Float32Array(BLOCK)
   private readonly indoors=new Float32Array(BLOCK)
   private readonly openLeft=new Float32Array(BLOCK)
@@ -177,6 +180,7 @@ export class Engine{
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
+    this.around=new Around(rate)
     this.deep=[new Low(rate,150),new Low(rate,150),new Low(rate,700),new Low(rate,700),new Low(rate,700),new Low(rate,700)]
     this.boom=[new Low(rate,80),new Low(rate,80)]
     this.body=[new Band(rate,46,1.6),new Band(rate,84,1.6)]
@@ -407,7 +411,15 @@ export class Engine{
       openRight[i]=.95*r+.31*l
     }
     const loud=w[W.shell]
-    if(inside>.02)shell.muffle(openLeft,openRight,w[W.muffle])
+    if(inside>.02){
+      shell.muffle(openLeft,openRight,w[W.muffle])
+      // Each window faces its own side of the street.
+      for(let i=0;i<BLOCK;i++){
+        const apart=ASIDE*inside*(openLeft[i]-openRight[i])
+        openLeft[i]+=apart
+        openRight[i]-=apart
+      }
+    }
     for(let i=0;i<BLOCK;i++){left[i]+=openLeft[i]*loud;right[i]+=openRight[i]*loud}
     if(inside>.02){
       weather.sheltered(left,right,air)
@@ -417,6 +429,7 @@ export class Engine{
         right[i]+=.34*room.right[i]*inside
       }
       shell.hum(indoors,left,right,.2*inside)
+      this.around.run(indoors,left,right,AROUND*inside)
     }
   }
   /** The ear gets used to a loud place and strains in a quiet one, and the volume has the last word. */

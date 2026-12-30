@@ -4,6 +4,7 @@ import {float,floor,int,ivec2,positionWorld,select,smoothstep,texture,vec4} from
 import {frustumOf} from './depth.js'
 import {smooth} from '../core/route.js'
 import {flag,four,pair} from './gpu/nodes.js'
+import {keepOutside,type Hollow} from './gpu/cut-map.js'
 import {openings,type Keep} from './gpu/openings.js'
 import {SIZE,type Bridge,type Tile} from '../town/ground/spatial.js'
 
@@ -266,10 +267,10 @@ export function createLand(level:number){
       const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
       return known.select(area,vec4(0))
     },
-    /** True where the sea stays, with the openings that stations ask for in `cuts`. */
-    sea(cuts:string):Keep{
-      const mask=openings()(cuts)
-      return mask?mask.and(above):above
+    /** True where the sea stays, with the openings that stations ask for in `cuts`, and outside `hollows`. */
+    sea(cuts:string,hollows:readonly Hollow[]=[]):Keep{
+      const masks=[openings()(cuts),hollows.length?keepOutside(hollows,level):null].filter(m=>m!==null)
+      return masks.reduceRight((rest,mask)=>mask.and(rest),above)
     },
     /** Call each frame. The map only changes when the eye or the city has moved on by a tile. */
     update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number,underground:boolean,sealed=false){
