@@ -11,6 +11,7 @@ import * as T from 'three'
 import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade} from '../../../render/dress.js'
+import {headlit} from '../../../render/overcast.js'
 import {driverReach,initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {register} from '../../../vehicles/cars/plates.js'
@@ -426,7 +427,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const litLens=T.MathUtils.smoothstep(night,.04,.45),dull=night<=.04&&!a.braking
+      const shone=headlit(night),litLens=T.MathUtils.smoothstep(shone,.04,.45),dull=shone<=.04&&!a.braking
       slim=.3+.7*litLens
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0

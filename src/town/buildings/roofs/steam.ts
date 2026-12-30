@@ -4,7 +4,7 @@ import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,c
 import {rime} from '../../../render/frost.js'
 import {number} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
-import {tones,windowSun} from '../../../render/rainlight/shaders.js'
+import {skyIn,tones,windowSun} from '../../../render/rainlight/shaders.js'
 
 type V2=Node<'vec2'>
 /** Metres to which the tallest columns stand, and metres that they rise in a second. */
@@ -50,7 +50,7 @@ export function createSteam(){
       const nx=clamp(r.mul(.8).add(big.b.sub(.5).mul(.7)).add(mid.b.sub(.5).mul(.7)).add(small.b.sub(.5).mul(.4)),-1,1).toVar(),toEye=normalize(cameraPosition.sub(place)).toVar(),out=sqrt(max(float(1).sub(nx.mul(nx)),0))
       const sun=vec3(tones.sunDir),turned=vec3(side.x.mul(nx),small.a.sub(.5).mul(.5),side.y.mul(nx)).add(vec3(toEye.x,0,toEye.z).mul(out)),facing=clamp(dot(turned,sun).mul(.6).add(.4),0,1).toVar()
       const before=max(dot(toEye,sun).negate(),0).pow(8),low=smoothstep(.5,.05,sun.y),gold=mix(vec3(1,.95,.88),vec3(1,.74,.47),low)
-      const colour=vec3(tones.horizon).mul(.85).add(.008).add(gold.mul(windowSun).mul(facing.mul(.85).add(before.mul(1.5).mul(thick.oneMinus().mul(.6).add(.4)))))
+      const colour=vec3(skyIn).mul(.85).add(.008).add(gold.mul(windowSun).mul(facing.mul(.85).add(before.mul(1.5).mul(thick.oneMinus().mul(.6).add(.4)))))
       look.assign(vec4(colour.mul(thick),thick))
     })
     return look

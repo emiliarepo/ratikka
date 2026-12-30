@@ -18,7 +18,7 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {outputMode} from './beyond.js'
+import {outputMode} from './marks.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'

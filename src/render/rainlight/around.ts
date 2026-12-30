@@ -1,20 +1,21 @@
 import {DataTexture,HalfFloatType,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,bool,clamp,cross,dFdx,dFdy,dot,exp2,float,int,length,log2,max,min,mix,screenCoordinate,select,smoothstep,sqrt,vec2,vec3} from 'three/tsl'
-import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {number,pair,triple} from '../gpu/nodes.js'
 import {passPicture,pictureNode} from '../gpu/passes.js'
-import {ultraShare} from '../levels.js'
+import {initialLevel,ultraShare} from '../levels.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 // Fog and the size of a pane hide the rest of the city beyond this.
 export const FAR=420
-/** Texels to a side of the views along each axis, and where they start. Straight up and down there is little to see. */
-export const SIZES=[1024,512,1024] as const,STARTS=[0,1024,1536] as const,HIGH=1024
+/** Texels to a side of each of the six views. */
+export const HIGH=1024
 /** Each view holds a bit more than its sixth, as the eye has moved on since. */
 export const MARGIN=1.12
-export const WIDE=STARTS[2]+SIZES[2]
+export const WIDE=3*HIGH
+/** How many of these the streaks and the last picture take across. */
+export const LONG=2560
 /** Rows of the sheet below the views for `streaks`, and where the last picture of the eye starts below them. */
 export const ROWS=512,LAST=2*HIGH+ROWS
 const LOOKS=8,END=210
@@ -39,9 +40,8 @@ export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
   const way=select(select(x,d.x,select(y,d.y,d.z)).lessThan(0),-1,1).toVar(),of=(from:number)=>select(x,eyes[from],select(y,eyes[from+1],eyes[from+2]))
   const q=p.sub(select(way.lessThan(0),of(3),of(0))).toVar(),reach=select(x,q.x,select(y,q.y,q.z)).mul(way).max(.02).toVar()
   const at=select(x,vec2(q.z.mul(way),q.y),select(y,vec2(q.x.mul(way),q.z),vec2(q.x.mul(way).negate(),q.y)))
-  const size=select(x,float(SIZES[0]),select(y,float(SIZES[1]),float(SIZES[2]))).toVar()
-  const own=clamp(at.div(reach.mul(MARGIN)).mul(vec2(.5,-.5)).add(.5).mul(size),soft,size.sub(soft))
-  return vec3(own.add(vec2(select(x,float(STARTS[0]),select(y,float(STARTS[1]),float(STARTS[2]))),select(way.lessThan(0),float(HIGH),float(0)))),reach).toVar()
+  const own=clamp(at.div(reach.mul(MARGIN)).mul(vec2(.5,-.5)).add(.5).mul(HIGH),soft,float(HIGH).sub(soft))
+  return vec3(own.add(vec2(select(x,0,select(y,1,2)),select(way.lessThan(0),1,0)).mul(HIGH)),reach).toVar()
 }
 /** Where a reflection that starts at `p` meets the street, in metres along `r`. It looks which way the ray would end, sees how far the street is
  * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
@@ -71,24 +71,54 @@ const lightAt=(map:TextureNode,q:V3,texels:F)=>{
   const blur=log2(max(1,texels)).min(5).toVar()
   return smooth(map,viewOf(q,exp2(blur).mul(.5)).xy,blur).rgb
 }
+/** The same for glass close by, where a texel covers many pixels. Four looks blend sixteen texels along a curve, and slanted edges show no steps. */
+const curvedAt=(map:TextureNode,q:V3,texels:F):V3=>{
+  const blur=log2(max(1,texels)).min(5).toVar(),size=exp2(blur).toVar(),at=viewOf(q,size.mul(1.5)).xy.div(size).sub(.5).toVar(),from=at.floor().toVar(),f=at.sub(from).toVar(),g=f.oneMinus().toVar()
+  const first=g.mul(g).mul(g).div(6).toVar(),last=f.mul(f).mul(f).div(6).toVar(),second=f.mul(f).mul(f.sub(2)).mul(.5).add(2/3).toVar(),third=float(1).sub(first).sub(second).sub(last).toVar()
+  const low=first.add(second).toVar(),high=third.add(last).toVar(),a=from.sub(.5).add(second.div(low)).toVar(),b=from.add(1.5).add(last.div(high)).toVar()
+  const look=(x:F,y:F)=>smooth(map,vec2(x,y).mul(size),blur).rgb
+  return look(a.x,a.y).mul(low.x).add(look(b.x,a.y).mul(high.x)).mul(low.y).add(look(a.x,b.y).mul(low.x).add(look(b.x,b.y).mul(high.x)).mul(high.y))
+}
 /** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
  * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
 export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>lightAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)))
-/** The street along `r` as paint shows it: whole and soft. A few looks at a very smooth depth end in a place that turns slowly from one pixel
- * to the next, so no outline of a thing can tear the picture. */
-export const softAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
-  const t=float(14).toVar(),from=p.sub(aroundEye).toVar()
+/** Ways from the eye past a thing that hides the street, as the cosine and sine of a turn to either side, and what each counts. */
+const PAST=([[0,1],[.42,.5],[-.42,.5],[.95,.2],[-.95,.2]] as const).map(([turn,count])=>[Math.cos(turn),Math.sin(turn),count] as const)
+/** The street along `r` where something close to the eye hides it. A street goes on to either side much as it is: paving below, then fronts,
+ * then the sky. So this shows what stands left and right of that thing, as high and as far away. Whatever is much nearer than the rest
+ * hides the street there too and hardly counts. */
+export const pastAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+  const t=float(14).toVar(),from=p.sub(aroundEye).toVar(),light=vec3(0).toVar()
+  /** The place at `t` metres as a share of the way to the street there. */
+  const look=(level:F)=>{
+    const d=from.add(r.mul(t)).toVar(),seen=PAST.map(([c,s])=>{
+      const v=viewOf(vec3(d.x.mul(c).sub(d.z.mul(s)),d.y,d.x.mul(s).add(d.z.mul(c))).add(aroundEye),16)
+      const {rgb,a}=smooth(map,v.xy,level).toVar()
+      return {rgb,share:v.z.mul(a).max(1e-4).toVar()}
+    })
+    const least=seen.reduce<F>((so,{share})=>min(so,share),float(1e4)).max(.8).toVar(),share=float(0).toVar(),total=float(0).toVar()
+    light.assign(vec3(0))
+    seen.forEach((one,i)=>{
+      const near=one.share.div(least).toVar(),square=near.mul(near).toVar(),counts=float(PAST[i][2]).div(square.mul(square).mul(square).add(1)).toVar()
+      light.addAssign(one.rgb.mul(counts))
+      share.addAssign(one.share.mul(counts))
+      total.addAssign(counts)
+    })
+    light.divAssign(total)
+    return share.div(total)
+  }
   Loop(3,()=>{
-    const q=p.add(r.mul(t)).toVar(),v=viewOf(q,16),share=v.z.mul(smooth(map,v.xy,5).a).max(1e-4)
-    t.assign(mix(t,clamp(dot(q.sub(aroundEye).div(share).sub(from),r),.3,END),.85))
+    const share=look(float(5)).toVar()
+    t.assign(mix(t,clamp(dot(from.add(r.mul(t)).div(share).sub(from),r),.3,END),.85))
   })
   const q=p.add(r.mul(t)).toVar()
-  return lightAt(map,q,spread(q,p,wide).max(16))
+  look(log2(spread(q,p,wide).max(16)).min(5)).toVar()
+  return light
 })
 /** The most that the four pixels of a group hold. */
 const shared=(own:F)=>{
   // On Ultra the slopes lead to the next point of the screen, not to the next pixel of the picture. See `readFiner`.
-  const odd=screenCoordinate.xy.floor().mod(2).mul(-2).add(1).mul(rebuilt?1/ultraShare:1).toVar(),row=own.max(own.add(dFdx(own).mul(odd.x))).toVar()
+  const odd=screenCoordinate.xy.floor().mod(2).mul(-2).add(1).mul(initialLevel.passes===3?1/ultraShare:1).toVar(),row=own.max(own.add(dFdx(own).mul(odd.x))).toVar()
   return clamp(row.max(row.add(dFdy(row).mul(odd.y))),0,1)
 }
 /** Metres before a pane within which the mirror also finds people, posts and signs, and the steps to them. */
@@ -118,21 +148,40 @@ const nearAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
   })
   return out
 })
+/** How much the street that a person or a tram close to the eye hides is missed at a place `q` beside it, seen from `p`. It fills half a window, and
+ * a texel of its outline is eight pixels there. So the picture begins to fade long before it. A thin post hides little, and has no such edge. */
+const besideGap=(map:TextureNode,q:V3,p:V3)=>{
+  const d=q.sub(aroundEye).toVar(),far=length(d).toVar(),flat=vec3(d.z.negate(),0,d.x).toVar(),aside=flat.mul(far.div(max(length(flat),1e-3))).toVar(),up=cross(aside,d).div(far.max(.01)).toVar()
+  // Turned that way and as far the other way. Over any flat surface the two together are as near as its middle.
+  const way=(x:number,y:number,level:number)=>{
+    const turn=aside.mul(x).add(up.mul(y)).toVar(),near=(at:V3)=>{const v=viewOf(at,2**(level-1));return v.z.mul(smooth(map,v.xy,level).a)}
+    return near(q.add(turn)).add(near(q.sub(turn))).sub(2).max(0)
+  }
+  const close=way(.07,0,5).add(way(0,.07,5)),wide=way(.16,0,6).add(way(0,.16,6)).toVar()
+  // How near that thing is cancels out, so the fade runs evenly.
+  return smoothstep(0,.9,close.div(wide.max(1e-3))).mul(smoothstep(15,60,wide.div(far.max(.3)).mul(length(p.sub(aroundEye))).mul(FINE/4)))
+}
 /** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
- * outline, nobody knows what the mirror sees, and it fades into what paint would show there. Pixels that lie together share that doubt: when
+ * outline, nobody knows what the mirror sees, and it fades into the street to either side. Pixels that lie together share that doubt: when
  * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
 export const glassAround=(map:TextureNode)=>{
-  const looked=lookAround(map),soft=softAround(map),near=nearAround(map)
+  const looked=lookAround(map),past=pastAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
     const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
-    const doubt=shared(max(smoothstep(.004,.05,found.y),smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))))).toVar()
-    const image=lightAt(map,q,spread(q,p,wide)).toVar()
-    If(doubt.greaterThan(0),()=>{image.assign(mix(image,soft(p,r,wide),doubt))})
-    const hit=vec2(0).toVar()
-    If(close.greaterThan(0),()=>{hit.assign(near(p,r))})
-    const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar(),there=p.add(r.mul(hit.x)).toVar()
-    If(sure.greaterThan(0),()=>{image.assign(mix(image,lightAt(map,there,spread(there,p,wide)),sure))})
-    if(rebuilt)mirrored.assign(select(sure.greaterThan(.5),hit.x,found.x))
+    const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
+    const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p))).toVar()
+    const image=curvedAt(map,q,spread(q,p,wide).max(1.4)).toVar()
+    If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
+    const hit=vec2(0).toVar(),there=p.toVar()
+    If(close.greaterThan(0),()=>{
+      hit.assign(near(p,r))
+      there.assign(p.add(r.mul(hit.x)))
+      // Its outline is soft too, over as many texels as the smaller copy blends.
+      const place=viewOf(there),body=smooth(map,place.xy).a.toVar(),rim=body.sub(smooth(map,place.xy,2).a).div(body.max(1e-4))
+      hit.y.mulAssign(smoothstep(.03,.3,rim).oneMinus())
+    })
+    const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar()
+    If(sure.greaterThan(0),()=>{image.assign(mix(image,curvedAt(map,there,spread(there,p,wide).max(1.4)),sure))})
     return image
   }
 }

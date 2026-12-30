@@ -5,6 +5,7 @@ import {Aboard} from '../core/balance.js'
 import type {Coffee} from '../core/coffee.js'
 import type {LooseThings} from './desk/loose.js'
 import {riding,Straps,type Stir} from './straps.js'
+import {Bottle} from './saloon/leftbehind.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
 import {x34Spec} from './x34/spec.js'
@@ -53,6 +54,7 @@ export class Springs{
   readonly aboard:Aboard
   private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
   private readonly straps:readonly (Straps|undefined)[]
+  private readonly bottles:readonly (Bottle|undefined)[]
   private moved=false
   private coffee?:Coffee
   /** Whoever hears what swings and spills in here. */
@@ -66,6 +68,10 @@ export class Springs{
       const hanging=group.getObjectByName('Straps')
       return hanging instanceof Straps?hanging:undefined
     })
+    this.bottles=sections.map(({group})=>{
+      const lying=group.getObjectByName('Bottle')
+      return lying instanceof Bottle?lying:undefined
+    })
   }
   /** What the wheels ran over in the last step, for whoever makes the sound of it. */
   get jolts():readonly Jolt[]{return this.car.jolts}
@@ -76,7 +82,12 @@ export class Springs{
     for(const frames of this.frames)for(const {object,rest} of frames)object.position.copy(rest)
   }
   /** Show the hand straps to whoever can see them. */
-  hang(shown:boolean){for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)}
+  hang(shown:boolean){
+    for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)
+    for(const [i,lying] of this.bottles.entries())lying?.show(shown,this.car,i)
+  }
+  /** What moves inside of the bodies, for a shadow map that knows only those. */
+  get loose():readonly Object3D[]{return [...this.straps,...this.bottles].filter(o=>o?.visible) as Object3D[]}
   /** Let what is loose in a cab feel the body that the cab is a part of. */
   shake(loose:LooseThings,cab:Object3D){
     loose.body=this.sections.findIndex(({group})=>{
@@ -123,6 +134,8 @@ export class Springs{
       }
       const hanging=this.straps[i]
       if(hanging?.visible)hanging.sway(dt,this.stir)
+      const lying=this.bottles[i]
+      if(lying?.visible)lying.roll()
     }
   }
   /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */

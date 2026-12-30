@@ -8,33 +8,64 @@ import { WARM, WHITE, follows } from '../saloon/daylit.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 import { places, seat } from './seat.js';
-import { fittings } from './fittings.js';
+import { curved, fittings, pipe } from './fittings.js';
 
-const alloy = 0xb3c2ca,
+const rubber = 0x1b1d1f,
+  alloy = 0xb3c2ca,
   trim = 0x46525c,
   shell = 0xd4dcdd,
   ochre = 0xe29b38,
   yellow = 0xffbc22;
 /** Height of the rails that the hand straps hang from, in metres. */
 const STRAP = 2.38;
-/** Three straps at each door. They swing, so they have a mesh of their own. */
-export function* hangStraps(root: Group, finishes: Parameters<typeof batch>[1], openings: Record<number, Opening[]>, first: number): Work {
-  const places = [-1, 1].flatMap((s) => openings[s].flatMap((door) => [-1, 0, 1].map((j) => [s * 0.412, door.z + j * 0.31] as const)));
+/** Three straps at each door. On Ultra they also hang in the bodies that have no door, where `first` tells one body from the next. */
+export function hangStraps(root: Group, finishes: Parameters<typeof batch>[1], openings: Record<number, Opening[]>, first: number): Work {
+  const doors = (s: number) => follows() ? (openings[s].length ? openings[s].filter((d) => !d.single).map((d) => d.z) : [0]) : openings[s].map((d) => d.z);
+  return strapsAt(root, finishes, [-1, 1].flatMap((s) => doors(s).flatMap((z) => [-1, 0, 1].map((j) => [s * 0.412, z + j * 0.31] as const))), STRAP, first);
+}
+/** Straps on rails at a height, as X and Z. They swing, so they have a mesh of their own. */
+export function* strapsAt(root: Group, finishes: Parameters<typeof batch>[1], places: readonly (readonly [x: number, z: number])[], height: number, first: number, colour?: number): Work {
   if (!places.length) return;
-  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), STRAP), { surface, rod, finishing } = batch(straps, finishes);
+  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), height), b = batch(straps, finishes), { surface, rod, finishing } = b;
   root.add(straps);
+  if (follows() && !colour) {
+    // A loop of black rubber hangs from a clamp round the rail. Both its strands leave the clamp side by side.
+    for (const { x, z, length, turn } of straps.straps) {
+      const at = (u: number, down: number): Vector3Tuple => [x + u * Math.sin(turn), height - down, z + u * Math.cos(turn)];
+      surface(3);
+      rod(rubber, at(-0.024, 0), at(0.024, 0), 0.0255, 'paint', 18);
+      rod(rubber, at(0, 0.012), at(0, 0.062), 0.0165, 'paint', 14);
+      const strand = [[0.008, 0.05], [0.011, 0.1], [0.03, 0.2], [0.05, length - 0.05], [0.044, length - 0.008], [0.018, length]] as const;
+      pipe(b, curved([...strand.map(([u, d]) => at(-u, d)), ...strand.toReversed().map(([u, d]) => at(u, d))]), 0.0078, rubber, 10);
+    }
+    yield* finishing();
+    straps.settle();
+    return;
+  }
+  const fine = follows();
   straps.draw((from, to, part) => {
-    surface(part === 'band' ? 3 : 4);
-    rod(part === 'band' ? trim : alloy, from, to, part === 'band' ? 0.014 : 0.012);
+    surface(part === 'band' || colour ? 3 : 4);
+    rod(colour ?? (part === 'band' ? trim : alloy), from, to, part === 'band' ? 0.014 : fine ? 0.0095 : 0.012, 'paint', fine ? 12 : 8);
   });
   yield* finishing();
   straps.settle();
 }
 /** The yellow stop button around a pole, which bulges towards the door on its side `d`. */
-function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, d: number) {
+export function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, d: number) {
   if (initialLevel.compact) {
     box(yellow, x, y, z, 0.075, 0.176, 0.073);
     box(0xad2417, x, y, z + d * 0.039, 0.049, 0.051, 0.011);
+    return;
+  }
+  if (follows()) {
+    // As wide as the pole needs it to be, with a flat face towards whoever stands there.
+    const count = 20, rows = [[-0.058, 0.45], [-0.055, 0.78], [-0.046, 0.95], [-0.03, 1], [0.03, 1], [0.046, 0.95], [0.055, 0.78], [0.058, 0.45], [0.058, 0.2]];
+    grid(0xf0b019, count, rows.length, (i, j) => {
+      const [h, w] = rows[j], a = (i / count) * 2 * Math.PI, r = 0.0245 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) ** 0.6;
+      return [x + r * w * Math.sin(a), y + h, z + d * (0.006 + r * w * Math.cos(a))];
+    }, true);
+    rod(0x5a1410, [x, y + 0.004, z + d * 0.03], [x, y + 0.004, z + d * 0.0325], 0.0155, 'paint', 20);
+    rod(0xb3241b, [x, y + 0.004, z + d * 0.032], [x, y + 0.004, z + d * 0.0365], 0.0125, 'paint', 20);
     return;
   }
   const count = 16, rows = [[-0.09, 0.55], [-0.085, 0.8], [-0.07, 0.95], [-0.042, 1], [0.042, 1], [0.07, 0.95], [0.085, 0.8], [0.09, 0.55], [0.09, 0.3]];
@@ -68,7 +99,8 @@ export function saloon(
   const z = (start + stop) / 2,
     d = stop - start,
     // The room is worked out here in full, so nothing needs a painted shade.
-    lit = follows() && !classic;
+    lit = follows() && !classic,
+    lining = lit ? 0xd8d8d3 : shell, portal = lit ? 0xc2c3be : 0x9ca7ac;
   surface(5);
   box(lit ? 0x2b2f33 : 0x555e68, 0, 0.353, z, 2.29, 0.014, d);
   box(0xe2e6e5, 0, 2.73, z, 2.26, 0.087, d);
@@ -81,7 +113,7 @@ export function saloon(
       [1.019, 2.497, 0.79],
       [1.119, 2.443, 0.45],
     ];
-    grid(shell, cove.length, 2, (i, j) => {
+    grid(lining, cove.length, 2, (i, j) => {
       const [x, y, tone] = cove[i];
       return [s * x, y, j ? stop : start, lit ? 1 : tone];
     });
@@ -98,6 +130,15 @@ export function saloon(
     box(lit ? 0xf2dfc0 : 0xece6db, s * WHITE[0], 2.65, z, lit ? 2 * WHITE[1] : 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
     if (!lit || !end) rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
+    // By a wide door hangs a short rail for the straps.
+    if (lit && end) for (const door of openings[s]) if (!door.single) {
+      const reach = 0.56, x = s * 0.412;
+      rod(alloy, [x, STRAP, door.z - reach], [x, STRAP, door.z + reach], 0.0165, 'paint', 16);
+      for (const t of [-1, 1]) {
+        rod(alloy, [x, STRAP - 0.0165, door.z + t * reach], [x, 2.69, door.z + t * reach], 0.0145, 'paint', 16);
+        rod(alloy, [x, 2.668, door.z + t * reach], [x, 2.69, door.z + t * reach], 0.032, 'paint', 20);
+      }
+    }
     for (const door of openings[s]) {
       if (!lit) for (const t of [-1, 1]) {
         const pos = door.z + t * (door.width / 2 + 0.065);
@@ -108,7 +149,7 @@ export function saloon(
         surface(4);
       }
       surface(lit ? 5 : 3);
-      box(lit ? shell : trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
+      box(lit ? lining : trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
     }
     for (const [p, facing] of rows[s]) {
       const centre = s * 0.711;
@@ -155,9 +196,9 @@ export function saloon(
     const p = z + t * (d / 2 - 0.055);
     box(trim, 0, 2.44, p, 1, 0.255, 0.082);
     for (const s of [-1, 1]) {
-      box(0x9ca7ac, s * 0.987, 1.5, p, 0.305, 2.277, 0.06);
-      box(0x9ca7ac, s * 0.574, 2.512, p, 0.578, 0.265, 0.06);
-      box(0x9ca7ac, s * 0.758, 2.315, p, 0.163, 0.208, 0.067);
+      box(portal, s * 0.987, 1.5, p, 0.305, 2.277, 0.06);
+      box(portal, s * 0.574, 2.512, p, 0.578, 0.265, 0.06);
+      box(portal, s * 0.758, 2.315, p, 0.163, 0.208, 0.067);
     }
     strip(
       0xffffff,

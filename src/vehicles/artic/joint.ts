@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CarSection } from './index.js';
 import { smoothNormals } from './pleats.js';
 import { modelled } from '../../render/models.js';
+import { follows } from '../saloon/daylit.js';
 
 /** Folds of the bellows, and the points along each where they are round. */
 const FOLDS = 9, ROUND = 6;
@@ -9,7 +10,7 @@ const FOLDS = 9, ROUND = 6;
 const shoulder = [[1.171, 2.9], [1.158, 3.07], [1.123, 3.19], [1.062, 3.27], [0.97, 3.305]] as const;
 
 // Loft each pleat between the independently posed section ends, including grade changes.
-export function joint(front: CarSection, back: CarSection, material: THREE.Material, low: boolean) {
+export function joint(front: CarSection & { shell?: THREE.Group }, back: CarSection, material: THREE.Material, low: boolean) {
   const round = !low && modelled(),
     count = low ? 2 : round ? FOLDS * ROUND : 16;
   const top: readonly (readonly [number, number])[] = round ? shoulder : [[1.171, 2.94], [1.072, 3.305]];
@@ -23,6 +24,8 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
     [-1.124, 0.197],
   ];
   const outside = profile.length;
+  /** On Ultra the daylight of the saloon reaches the tunnel, between folds of rubber and over a plate of its own on the floor. */
+  const lit = !low && follows(), plate = 9;
   /** How far a fold has risen, from its groove to its back. */
   const risen = (i: number) => round ? Math.sin((Math.PI * (i % ROUND)) / ROUND) ** 0.6 : i % 2;
   if (!low)
@@ -36,6 +39,7 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
       [0.834, 0.353],
       [-0.834, 0.353],
     );
+  if (lit) profile.push(null, [-0.79, 0.3545], [0.79, 0.3545]);
   const N = profile.length,
     geo = new THREE.BufferGeometry(),
     indices: number[] = [],
@@ -46,12 +50,13 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
   for (let i = 0; i <= count; i++)
     for (let j = 0; j < N; j++) {
       const k = i * N + j,
-        c = j > outside ? 0.19 : 0.036 + 0.067 * risen(i);
+        c = !lit || j < outside ? (j > outside ? 0.19 : 0.036 + 0.067 * risen(i)) : j >= outside + plate ? 0.03 : 0.17 - 0.125 * risen(i);
       colors.push(c, c * 1.1, c * 1.19);
       if (i && profile[j] && profile[j - 1]) indices.push(k - N - 1, k - N, k, k - N - 1, k, k - 1);
     }
   geo.setAttribute('position', positions);
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  if (lit) geo.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(Array.from({ length: (count + 1) * N }, (_, k) => (k % N > outside ? 5 : 0)), 1));
   geo.setIndex(indices);
   const normals = new THREE.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('normal', normals);
@@ -59,6 +64,7 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'Bellows';
   front.group.add(mesh);
+  if (lit) Object.assign(mesh.userData, front.shell?.userData ?? {});
   const previous = new THREE.Matrix4(),
     matrix = new THREE.Matrix4(),
     v = new THREE.Vector3(),

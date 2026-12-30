@@ -60,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke','marks']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke'|'marks',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -112,7 +112,7 @@ test('mist skips its 3D compute dispatch when scattering and low mist are both z
 
   // Clear noon looking away from the sun (scattering=0, mist=0, lowSun=0): no work needed.
   reset()
-  u.scattering.value=0;sky.mist.value=0;sky.lowSun.value=0;sky.night.value=0
+  u.scattering.value=0;sky.banks.value=0;sky.lowSun.value=0;sky.night.value=0
   assert.equal(mist.update(camera),false)
   assert.equal(computes(),0)
 
@@ -122,13 +122,13 @@ test('mist skips its 3D compute dispatch when scattering and low mist are both z
   assert.equal(computes(),0)
 
   // Misty night rain (scattering=0, mist=0.49): must run compute.
-  sky.mist.value=.49
+  sky.banks.value=.49
   assert.equal(mist.update(camera),true)
   assert.equal(computes(),1)
 
   // Clear day with visible sun scattering (scattering>0, mist=0): must run compute.
   reset()
-  sky.mist.value=0;sky.lowSun.value=0;sky.night.value=0;u.scattering.value=.2
+  sky.banks.value=0;sky.lowSun.value=0;sky.night.value=0;u.scattering.value=.2
   assert.equal(mist.update(camera),true)
   assert.equal(computes(),1)
 
@@ -343,8 +343,8 @@ test('Ultra puts its picture together from smaller ones and starts anew after a 
   assert.notEqual(first,second)
   assert.equal(first,frame())
   assert.equal(first.image.width,96)
-  // The four samples of a point and of the four at its corners, and how far behind the nearest its image lies.
-  assert.ok(shaders.some(text=>text.split('textureLoad(').length===22))
+  // The four samples of a point and of the four at its corners.
+  assert.ok(shaders.some(text=>text.split('textureLoad(').length===21))
   history.reset()
   assert.equal(history.picture,raw.texture)
   display.setRenderTarget(null)
