@@ -21,8 +21,8 @@ const LEAF=.075
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
 // As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long. These are what real leaves throw back.
-// Privet and lilac are darker than one thinks, and have a good deal of blue.
-const SUMMER:readonly Row[]=[[.045,.078,.029],[.056,.09,.031],[.064,.1,.038],[.032,.058,.025],[.062,.1,.043]]
+// Privet and lilac are darker than one thinks, and have more blue.
+const SUMMER:readonly Row[]=[[.046,.085,.026],[.056,.1,.028],[.063,.11,.034],[.033,.064,.025],[.061,.108,.038]]
 const AUTUMN:readonly Row[]=[[.17,.085,.022],[.23,.16,.032],[.2,.11,.032],[.17,.032,.022],[.125,.036,.035]]
 const SHAPE:readonly Row[]=[[.15,0,0],[.19,0,0],[.15,1,0],[.12,0,0],[.25,0,0]]
 
