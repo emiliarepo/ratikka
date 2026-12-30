@@ -6,7 +6,7 @@ import {addLamplight} from '../../../render/lamplight.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {blow,wind} from '../../../render/wind.js'
 import {masonryLight} from '../../buildings/facade.js'
-import {flagDay,type FlagDay} from './days.js'
+import {FlagLots,type FlagDay,type When} from './days.js'
 import {FLY,HOIST,POLE,type Mast} from './places.js'
 
 type F=Node<'float'>
@@ -91,7 +91,7 @@ function poleOf(u:SkyUniforms){
 }
 
 export interface FlagRow {props?:{visible:boolean;userData:{masts?:readonly Mast[]}}|null}
-export interface Now {date?:Date;hour:number}
+export interface Now extends When {hour:number}
 /** Whether the flag of a house is out at an hour of its day. */
 export const isOut=({roll}:Pick<Mast,'roll'>,day:FlagDay|undefined,hour:number)=>{
   if(!day||roll>=(day.official?KEEP.official:KEEP.customary))return false
@@ -102,7 +102,7 @@ export const isOut=({roll}:Pick<Mast,'roll'>,day:FlagDay|undefined,hour:number)=
 
 /** The flags on the houses around the eye. Without a flag day nothing of it exists. */
 export function createFlags(u:SkyUniforms,fine:boolean){
-  const group=new Group(),known=new WeakMap<readonly Mast[],Uint8Array>()
+  const group=new Group(),lots=new FlagLots(),known=new WeakMap<readonly Mast[],Uint8Array>()
   group.name='Flags'
   let day:FlagDay|undefined,last=NaN,made:{masts:InstancedBufferAttribute;walls:InstancedBufferAttribute;shapes:InstancedBufferGeometry[]}|undefined,tick=0,shown=0
   function make(){
@@ -121,16 +121,17 @@ export function createFlags(u:SkyUniforms,fine:boolean){
     return {masts,walls,shapes}
   }
   return {group,
-    /** Which day it is. A film sets its own. */
-    dayOf:({date}:Now)=>date&&flagDay(date),
+    lots,
+    /** A new ride begins: its day is another one, and every house is seen anew. */
+    reset(){lots.reset();last=NaN},
     get count(){return shown},
     /** Once a picture. `ahead` is where the eye looks. */
     update(now:Now,eye:{x:number;z:number},ahead:{x:number;z:number},tiles:Iterable<FlagRow>){
       // Another hour, as in the settings, changes every house at once.
-      const jumped=Math.abs(now.hour-last)>.2
+      const jumped=!(Math.abs(now.hour-last)<=.2)
       last=now.hour
       if(tick++%12&&!jumped)return
-      day=this.dayOf(now)
+      day=lots.on(now)
       if(!day&&!shown){
         group.visible=false
         return

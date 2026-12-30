@@ -1076,6 +1076,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     stories.reset(()=>0)
     midnight.reset()
     thunder.reset()
+    flags?.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1173,6 +1174,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     happenings.clear()
     spells.reset()
     thunder.reset()
+    flags?.reset()
     passing.reset()
     scenes.reset()
     yard.reset()
@@ -1475,7 +1477,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
-    flags?.update(ctx,camera.position,forward,city.active.values())
+    // Behind the menu too the calendar decides, if the game follows the real clock.
+    flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){
       pressWires(step,camera.position,runners())
       swinging?.update(step,camera.position,city.active.values(),settings.reduced)

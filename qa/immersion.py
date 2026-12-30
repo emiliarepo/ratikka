@@ -137,6 +137,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.
   s.midnight&&(s.midnight.lots.on=()=>!!v.midnight)
+  s.flags&&(s.flags.lots.fixed=v.flags?new Date(v.flags):false)
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
