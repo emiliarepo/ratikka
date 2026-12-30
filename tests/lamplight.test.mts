@@ -5,7 +5,7 @@ import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
-import {beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+import {FULL,beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
 import {cabBeams,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
@@ -230,6 +230,10 @@ test('headlights follow the leading section through a bend and up a hill',()=>{
   assert.ok(Math.abs(Math.hypot(lamps[0][0]-lamps[1][0],lamps[0][2]-lamps[1][2])-1.7)<1e-6&&Math.abs(lamps[0][0]-lamps[1][0])<1e-6,'one on each side of the nose')
   assert.equal(y,5.05)
   assert.ok(Math.abs(turn!+Math.PI/2)<1e-6)
+  const far=cabBeams([body],1,false,false,1).at(-1)!
+  assert.ok(far[3]>FULL&&Math.hypot(far[0]-3,far[2]+3)<1e-6,'the full beam burns in the middle')
+  assert.equal(cabBeams([body],1,true,false,1).length,1,'and not in the light map of a phone')
+  pooled(()=>assert.fail('it draws no glow in the air'))(...far)
   const reverse=cabBeams([body,{group:tram,length:12}],1,false,true)
   assert.ok(Math.abs(middle(reverse,0)-23)<1e-6)
   group.rotation.x=Math.asin(.04)

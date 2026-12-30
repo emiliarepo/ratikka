@@ -15,6 +15,8 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Squares of the ground, in metres, and how many there are along a side around the eye. */
 const SIDE=8,ACROSS=48
+/** A beam that reaches farther than this, in metres, is a full beam. */
+export const FULL=64
 /** Most lamps in one square, and in reach of the eye altogether. */
 const MOST=16,ALL=1000
 /** Four lamps to a point of the picture, as each number holds two of them. */
@@ -327,7 +329,10 @@ export class Lamplight {
                 // A dipped beam is brightest a few degrees below its lamp and faint before the nose. Little of it goes straight ahead, or a platform
                 // edge would be white along its whole length. It does not reach a station below.
                 const steep=max(l.y.sub(.03),0).div(.055).toVar()
-                const level=smoothstep(0,.08,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1)).mul(smoothstep(6,3,delta.y))
+                const dipped=smoothstep(0,.08,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1))
+                // A full beam goes straight ahead and a little above, so masts and trunks catch it far away and the track before the nose hardly.
+                const tilt=l.y.sub(.015).toVar(),across=tilt.div(select(tilt.greaterThan(0),.03,.07)).toVar(),high=across.mul(across).add(1).toVar()
+                const level=select(reach.greaterThan(FULL),float(1).div(high.mul(high)),dipped).mul(smoothstep(6,3,delta.y))
                 const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
