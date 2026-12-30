@@ -35,7 +35,7 @@ export const daylightAt=(metres:F|number)=>{
 
 /** A room gets its share of what falls on the front, and `SKYLIT` of the sky besides. Most of the sun lands on the floor, which nobody sees
  * from the street, and lights the walls from there. So `SUNLIT` times as much of it comes back out. Under a cloud a room is darker than its wall. */
-export const SKYLIT=.35,SUNLIT=3
+export const SKYLIT=.35,SUNLIT=4
 
 /** Two panes throw back light from four surfaces: a seventh of it straight on, all of it along the wall. */
 export function twoPanes(facing:F){
