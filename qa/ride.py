@@ -45,6 +45,11 @@ RIDES = {
     'drive-rain-night': drive('12-0', 234, 22.8, 'rain', 'autumn'),
     'drive-snow': drive('12-1', 1400, 12, 'snow', 'winter'),
     'saloon-rain': drive('12-0', 700, 21.5, 'rain', 'autumn', 'saloon'),
+    # From a seat and from the middle door towards the cab, by day and at night.
+    'seat-noon': drive('12-0', 120, 12.5, 'clear', 'summer', 'saloon', 20),
+    'seat-night': drive('12-0', 120, 22.5, 'clear', 'autumn', 'saloon', 20),
+    'door-noon': drive('12-0', 160, 12.5, 'overcast', 'winter', 'saloon', 10, stands=(7.75, 0, 1.72, 0, -.09, 62)),
+    'door-night': drive('12-0', 160, 22.5, 'clear', 'autumn', 'saloon', 10, stands=(7.75, 0, 1.72, 0, -.09, 62)),
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
     'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
@@ -95,6 +100,19 @@ START = """async ([v,quality])=>{
     g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=v.up??0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
   if(v.speed)g.train.speed=v.speed
+  if(v.stands){
+    // An eye that stands in the first body of the tram: metres from its nose, across, and above the rail, its turn and tip, and the field of view.
+    const [z,x,y,turned,tip,fov]=v.stands
+    s.lens.operator={place(lens){
+      const {group,length}=s.fleet.player.sections[0]
+      group.updateWorldMatrix(true,false)
+      group.localToWorld(lens.eye.position.set(x,y,z-length/2))
+      lens.eye.rotation.set(tip,turned,0,'YXZ')
+      lens.eye.quaternion.premultiply(group.quaternion)
+      lens.frame(fov)
+      return true
+    }}
+  }else s.lens.operator=undefined
   // The camera passes its points at their times and never jerks at one of them.
   const {path}=v,places=path?.map(([,...rest])=>rest.flat()),smooth=(t,k)=>{
     const i=Math.max(0,Math.min(path.length-2,path.findLastIndex(p=>p[0]<=t))),at=j=>places[j][k],when=j=>path[j][0]

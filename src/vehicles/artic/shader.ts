@@ -15,8 +15,8 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
-import {daylit,followed,follows,glancing,lampsByDay,mirrored,sheet} from '../saloon/daylit.js'
-import {places} from './seat.js'
+import {daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet} from '../saloon/daylit.js'
+import {headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -37,6 +37,7 @@ const GLOW=3
 export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
 export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
+const outdoorsNow=ownNumber<TramMaterial>(m=>m.coat.outdoors.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
 const one=float(1),surface=varying(attribute<'float'>('surfaceId','float'))
@@ -107,8 +108,19 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
   }
   if(!modelled()||stable)street()
   else If(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)).lessThan(.001),()=>{
-    sum.assign(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)))
-    diffuseColor.a.assign(.08)
+    const clear=vec4(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)),.08)
+    if(follows()){
+      // From the saloon the wall of the cab is black glass, which mirrors the room and shows the driver as a dark shape. From the street it stays clear.
+      const dark=one.sub(ruling(daylight)).toVar(),way=reflect(normalize(sight),normalFacing).toVar()
+      const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
+      const share=glancing(.085,1).toVar(),inside=vec4(room.mul(share).div(.62),.62)
+      const own=mix(inside,clear,outdoorsNow).toVar()
+      sum.assign(own.xyz)
+      diffuseColor.a.assign(own.w)
+    }else{
+      sum.assign(clear.xyz)
+      diffuseColor.a.assign(clear.w)
+    }
   }).Else(street)
 })
 const liveGlass=glass(false),stableGlass=glass(true)
@@ -173,10 +185,13 @@ const coachLight=Fn(()=>{
 const hide=Fn(()=>{
   const p=place,aside=abs(p.x).toVar(),inner=abs(aside.sub(row.x)).lessThan(abs(aside.sub(row.y))).toVar(),near=select(inner,aside.sub(row.x),aside.sub(row.y)).toVar()
   const sewn=select(abs(normalLocal.x).greaterThan(.72),vec2(p.z,p.y),vec2(near,p.y.add(p.z))).toVar(),half=select(inner,places[0][1],places[1][1])
+  // One more seam runs across the back below the shoulders.
   const edge=select(p.y.lessThan(.875),min(half.sub(abs(near)),abs(p.y.sub(.836)).add(SEAM)),select(p.y.greaterThan(1.42),
-    rim(vec2(near,p.y.sub(1.535)),vec2(.15,.1),.084),rim(vec2(near,p.y.sub(1.1025)),vec2(half,.3025),.07)))
-  return leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),1.535,1.1025)))).add(p.z),SEAM,pixel))
+    rim(vec2(near,p.y.sub(headrest.y)),vec2(.15,headrest.along),headrest.corner),min(rim(vec2(near,p.y.sub(1.1025)),vec2(half,.3025),.07),abs(p.y.sub(1.285).add(near.mul(near).mul(.7))).add(SEAM))))
+  return leather(sewn,pixel,.012).mul(stitched(edge,abs(near).sub(abs(p.y.sub(select(p.y.greaterThan(1.42),headrest.y,1.1025)))).add(p.z),SEAM,pixel))
 })
+/** The displays, as smooth panels mirror them. */
+const board=(u:Node<'float'>,v:Node<'float'>)=>(atlas.sample(vec2(u,v.mul(.25))) as unknown as {level(l:Node<'float'>):Node<'vec4'>}).level(float(2)).rgb.mul(1.6)
 /** Until the walls and the ceiling are lit by what comes in, their cove is painted darker towards the panes. */
 const COVE=[[.669,.63],[.696,1.14],[.738,1.1],[.819,.94],[1.019,.79],[1.119,.45]] as const
 const coved=()=>{
@@ -191,23 +206,26 @@ const byDay=(floor:Node<'float'>)=>Fn(()=>{
   If(surface.lessThan(2.5),()=>{
     tone.assign(hide())
     // Used leather is browner by day than under the warm lamps.
-    worn.assign(vec3(.74,.66,.8))
+    worn.assign(vec3(.6,.79,1.9))
     shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone))
   }).ElseIf(surface.lessThan(3.5),()=>{
     tone.assign(moulding)
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     matt.assign(.12)
-    shine.assign(mirrored(.06).mul(rgb).mul(brushing).mul(1.05))
+    shine.assign(mirrored(.05).mul(rgb).mul(brushing).mul(1.05))
   }).Else(()=>{
     const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
     tone.assign(side.mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
-    shine.assign(mirrored(mix(.2,.03,smooth)).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
+    shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
     If(floor.greaterThan(.5),()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
-      tone.assign(rubber.mul(.42))
+      // The rubber of the aisle has ribs along the car.
+      const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
+      rubber.mulAssign(mix(1,mix(.72,rib.mul(.9).add(.27),near),aisle))
+      tone.assign(rubber.mul(.75))
       shine.assign(mirrored(.16).mul(glancing(.04,.9)).mul(rubber))
     })
   })
@@ -354,7 +372,7 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      const bright=smoothstep(.2,.75,daylight).mul(followed).mul(openSky).toVar()
+      const bright=ruling(daylight).toVar()
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
     }
     if(modelled())sum.mulAssign(aglow)

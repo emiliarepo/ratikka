@@ -6,6 +6,7 @@ import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
 import { aglow, glowing, tramMaterials } from './shader.js';
 import { modelled } from '../../render/models.js';
+import { ownNumber } from '../../render/gpu/nodes.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
 import { places } from './seat.js';
@@ -25,7 +26,10 @@ const lampColour = painted.mul(select(ceilingLamp, cover, 1));
 /** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
 const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
+import { prints } from './prints.js';
+import { chartLight, follows } from '../saloon/daylit.js';
 export type Materials = ReturnType<typeof finishes>['materials'];
+const own = (get: (material: { coat: { daylight: { value: number } } }) => number) => ownNumber(get);
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
 
 // Only load a supplied original. Neither the mark nor the identity guide is
@@ -111,7 +115,13 @@ export function finishes(
   const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors);
   const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room, coat: { daylight, outdoors } });
   dress(lamps, { colorNode: modelled() ? dazzling : lampColour });
+  const chart: THREE.MeshBasicMaterial = Object.assign(new THREE.MeshBasicMaterial(opts), { room, coat: { daylight, outdoors } });
+  if (follows()) dress(chart, { colorNode: painted.mul(chartLight(own(({ coat }) => coat.daylight.value))).mul(aglow) });
+  /** Hang up the map of this line. */
+  const setStops = (line: string, stops: readonly string[]) => { if (follows()) chart.map = prints(line, stops); };
+  setStops(line, []);
   const materials = {
+    chart,
     paint,
     glass,
     print: basic({ map, alphaTest: 0.36 }),
@@ -134,7 +144,7 @@ export function finishes(
     outdoors.value = eye ? outside : 0;
     return modelled() ? glowing({ daylight, outdoors }) : 1;
   };
-  return { materials, daylight, map, setService, setLamps, look };
+  return { materials, daylight, map, setService, setLamps, setStops, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

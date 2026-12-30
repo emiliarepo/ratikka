@@ -20,6 +20,8 @@ import { modelled } from '../../render/models.js';
 export interface Service {
   line?: string;
   destination?: string;
+  /** The names of its stops, for the map above the doors. */
+  stops?: readonly string[];
   detail: 'high' | 'low';
 }
 export interface Instruments {
@@ -70,7 +72,8 @@ export function* tramSteps({
   livery = fleetFor(line, variant),
   fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
-}: Options = {}): Work<Vehicle & Seen & { livery: Livery }> {
+  stops = [],
+}: Options = {}): Work<Vehicle & Seen & { setStops(line: string, stops: readonly string[]): void;  livery: Livery }> {
   const palette = finishesByFleet[livery];
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
@@ -83,7 +86,8 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setLamps, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
+  const { materials, daylight, map, setService, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
+  setStops(line, stops);
   let z = -length / 2;
   const sections: BodySection[] = [];
   for (const [i, length] of lengths.entries()) {
@@ -181,6 +185,7 @@ export function* tramSteps({
       for (const shell of shells) shell.look(eye);
       return look(eye, outside);
     },
+    setStops,
     dispose,
     driverEye: { section: 0, position: new THREE.Vector3(0, driverSeat.y, tip + driverSeat.z), yaw: 0, pitch: driverSeat.pitch },
     passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },

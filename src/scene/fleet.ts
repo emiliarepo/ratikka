@@ -72,6 +72,7 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
+const namesOf=({stops}:Route)=>stops.map(s=>s.name??'')
 /** The views from inside the player's vehicle. */
 export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
@@ -85,7 +86,9 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
   if(!eye||seat.w!==1)return
   const p=body.worldToLocal(cabEye.set(eye.x,eye.y,eye.z))
   const dx=p.x-seat.x,dy=p.y-seat.y,dz=p.z-seat.z
-  if(dx*dx+dy*dy+dz*dz>25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3))return
+  // From the saloon their back is a dark shape behind the glass of the cab.
+  const behind=dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
+  if(!behind&&(dx*dx+dy*dy+dz*dz>25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3)))return
   room.w=1
   // Seat the driver a hand's breadth behind the controls, with the
   // right hand a little further forward on the lever.
@@ -125,7 +128,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
   const tram=isTrain(stock)?yield* runningTrainSteps(service,stock):stock==='x34'?yield* x34Steps(service):
     stock==='sparakoff'?restaurantCar({detail,destination}):
     stock==='valmet'&&kit?yield* kit.valmetSteps(service):
-    yield* tramSteps({line:route.line,destination,fleetNumber:number,detail})
+    yield* tramSteps({line:route.line,destination,stops:namesOf(route),fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
   for(const {group,length} of tram.sections)keepDry(group,length,isTrain(stock)?3.2:2.4)
   const springs=new Springs(tram.sections,stock)
@@ -168,7 +171,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
    * saloon is from there than to a rider. */
   const look=(eye?:T.Vector3)=>'look' in tram?tram.look(eye,eye&&outside(tram.sections,eye)):1
   return {...tram,look,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
-    get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
+    get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next);if('setStops' in tram)tram.setStops(next.line??'',namesOf(next))}}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false){
   if('cabView' in tram){

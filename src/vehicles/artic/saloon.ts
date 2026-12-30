@@ -8,6 +8,7 @@ import { WARM, follows } from '../saloon/daylit.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 import { places, seat } from './seat.js';
+import { fittings } from './fittings.js';
 
 const alloy = 0xb3c2ca,
   trim = 0x46525c,
@@ -61,7 +62,7 @@ export function furniture(rows: Record<number, Row[]>): Solid[] {
 }
 export function saloon(
   b: Batch, start: number, stop: number,
-  rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
+  rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean, end = false,
 ) {
   const { box, rod, strip, grid, surface } = b, cloth = classic ? 0x337894 : ochre;
   const z = (start + stop) / 2,
@@ -69,7 +70,7 @@ export function saloon(
     // The room is worked out here in full, so nothing needs a painted shade.
     lit = follows() && !classic;
   surface(5);
-  box(0x555e68, 0, 0.353, z, 2.29, 0.014, d);
+  box(lit ? 0x2b2f33 : 0x555e68, 0, 0.353, z, 2.29, 0.014, d);
   box(0xe2e6e5, 0, 2.73, z, 2.26, 0.087, d);
   for (const s of [-1, 1]) {
     const cove = [
@@ -87,8 +88,8 @@ export function saloon(
     for (const x of [0.885, 0.903, 0.921]) box(trim, s * x, 2.497, z, 0.01, 0.01, d);
     for (let i = 1; i <= 3; i++) {
       const p = start + (i * d) / 4;
-      rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
-      rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
+      if (!lit || !end) rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
+      if (!lit || !end) rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
     box(lit ? 0x8d979b : trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
@@ -96,9 +97,9 @@ export function saloon(
     if (lit) box(0xffdca8, s * WARM[0], 2.671, z, 2 * WARM[1], 0.016, d - 0.01, 'glow');
     box(0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
-    rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
+    if (!lit || !end) rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
     for (const door of openings[s]) {
-      for (const t of [-1, 1]) {
+      if (!lit) for (const t of [-1, 1]) {
         const pos = door.z + t * (door.width / 2 + 0.065);
         rod(alloy, [s * 0.603, 0.36, pos], [s * 0.603, 2.197, pos], 0.021);
         rod(alloy, [s * 0.603, 2.197, pos], [s * 0.412, 2.383, pos], 0.021);
@@ -114,11 +115,11 @@ export function saloon(
       const centre = s * 0.711;
       surface(5);
       // Kick space and soft penumbra beneath each cantilevered bank.
-      box(0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
-      box(0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
+      box(lit ? 0x08090b : 0x293640, centre, 0.418, p, 0.713, 0.115, 0.31);
+      box(lit ? 0x0c0e10 : 0x788791, centre, 0.473, p, 0.762, 0.036, 0.374);
       box(0xabb7bb, centre, 0.59, p, 0.781, 0.265, 0.362);
       box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
-      grid(0x555e68, 4, 4, (i, j) => [
+      if (!lit) grid(0x555e68, 4, 4, (i, j) => [
         centre + s * [-0.56, -0.39, 0.31, 0.42][i],
         0.364,
         p + [-0.369, -0.19, 0.19, 0.369][j],
@@ -142,6 +143,10 @@ export function saloon(
       rod(trim, hand(0.27, 1.16), hand(0.271, 1.363), 0.021);
       rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.026);
     }
+    surface(5);
+  }
+  if (lit) {
+    fittings(b, start, stop, rows, openings, (x, y, z, d) => { stopButton(b, x, y, z, d); });
     surface(5);
   }
   for (const t of [-1, 1]) {

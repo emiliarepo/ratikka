@@ -107,6 +107,18 @@ test('of a long-distance train only the vehicle in front has a driver',()=>{
   stock.dispose()
 })
 
+test('whoever stands in the saloon sees the back of the driver through the wall of the cab',()=>{
+  const tram=createTram({detail:'high'})
+  try{
+    tram.update({})
+    tram.group.updateMatrixWorld(true)
+    for(const {body,seat} of cabsOf(tram.group)){
+      const eye=body.localToWorld(new Vector3(0,1.7,seat.z+6))
+      assert.equal(!!cabDriver(body,eye,12),seat.w===1)
+    }
+  }finally{tram.dispose()}
+})
+
 test('the street sees one seated driver close to the active tram cab, never in the driving view',()=>{
   const tram=createTram({detail:'high'})
   try{

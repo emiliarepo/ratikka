@@ -198,7 +198,7 @@ export function* bodySteps(
       if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
       if (lined) {
         b.surface(5);
-        b.box(0xaeb8ba, s * 1.139, 2.096, board, 0.014, 0.337, 1.206);
+        b.box(0xaeb8ba, s * 1.139, 2.155, board, 0.014, 0.455, 1.206);
         b.surface(0);
       }
     }
@@ -343,8 +343,9 @@ export function* bodySteps(
         section.seats.push({ section: i, x: x * s * flip, z: p * flip, facing: facing * flip });
       }
     }
-    yield* hangStraps(root, finishes, openings, 40 * i);
-    saloon(b, a, h, rows, openings, classic);
+    // The ends of a real one have hoops and poles, and no rail.
+    if (!(street && follows() && end)) yield* hangStraps(root, finishes, openings, 40 * i);
+    saloon(b, a, h, rows, openings, classic, end);
   }
   yield* b.finishing();
   if (!street) return undefined;
