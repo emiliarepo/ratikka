@@ -281,7 +281,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Does nobody have to wait for the shader of this? */
   const free=(item:Wanted)=>shaders.has(item.shader??=shaderKey(item.material,item.key))
   /** While a ride opens, what needs no new shader goes first. The rest goes one at a time, so that pictures come between. */
-  const opens=(a:Wanted,b:Wanted)=>opening?Number(free(b))-Number(free(a))||before(a,b):before(a,b)
+  const opens=(a:Wanted,b:Wanted)=>opening?Number(free(b))-Number(free(a))||(a.spare&&b.spare&&a.seen&&b.seen&&a.soon===b.soon?looms(b.o)-looms(a.o)||before(a,b):before(a,b)):before(a,b)
+  /** How large this looks from here. People share a shape that says nothing about where they are, and may be close. */
+  function looms(o:Drawn){
+    const bounds=!o.frustumCulled?null:o instanceof T.InstancedMesh?o.boundingSphere:o.geometry.boundingSphere
+    return bounds?bounds.radius/Math.max(1,distance(o)):1
+  }
   /** Has this to wait, so that pictures come between the shaders that a ride began without? */
   function rests(item:Wanted){
     if(!opening||!item.spare||free(item))return false

@@ -657,6 +657,18 @@ test('a ride begins without what is hidden or tiny, and gets it afterwards, one 
   assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
 })
 
+test('of what is in view, the largest gets its shader first',()=>{
+  const s=setup(undefined,undefined,()=>undefined),street=s.mesh('street')
+  const sign=s.mesh('sign',new T.MeshLambertMaterial()),pavilion=s.mesh('pavilion',new T.MeshPhongMaterial())
+  sign.position.z=-10;pavilion.position.z=-40;pavilion.geometry=new T.BoxGeometry(40,8,8)
+  for(const o of [sign,pavilion]){o.geometry.computeBoundingSphere();o.updateMatrixWorld()}
+  s.hold.sift(new Map([[street,9000],[sign,20],[pavilion,20]]))
+  s.frame()
+  s.hold.begin(0)
+  s.frame();s.frame()
+  assert.deepEqual(s.orders.map(order=>order.shapes[0].name),['pavilion'])
+})
+
 test('after a turn of the head, what comes into view goes first',()=>{
   const s=setup(undefined,undefined,()=>undefined)
   const near=s.mesh('near',new T.MeshLambertMaterial()),far=s.mesh('far',new T.MeshPhongMaterial()),seen=s.mesh('street')
