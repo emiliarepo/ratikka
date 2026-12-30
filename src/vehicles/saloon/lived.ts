@@ -31,13 +31,13 @@ const wall=vec2(p.x.add(p.z),p.y),near=one.sub(smoothstep(.0008,.0032,pixel))
 
 /** Steel that hands and buckles have met. `shine` is what it mirrors: scratches light up where that is bright, and a film of grease
  * spreads it where hands hold on, which is about `floor` metres and 1.3 more. */
-export const handled=(shine:V3,floor:F)=>Fn(()=>{
+export const handled=(shine:V3,floor:F,worn:F=one)=>Fn(()=>{
   const seen=shine.toVar(),bright=grey(seen).toVar(),y=p.y.sub(floor)
   const held=smoothstep(.55,.95,y).mul(one.sub(smoothstep(1.35,1.75,y)))
   const film=smoothstep(.42,.8,grain(wall.mul(vec2(17,11)).add(whose))).mul(held.mul(.75).add(.12)).mul(grain(wall.mul(vec2(310,46))).mul(.5).add(.6))
-  seen.assign(mix(seen,vec3(bright.mul(.72).add(.015)),film.mul(.5)))
+  seen.assign(mix(seen,vec3(bright.mul(.72).add(.015)),film.mul(.5).mul(worn)))
   const cuts=scratches(.043,2.7,.0003,.62).add(scratches(.019,9.1,.0002,.5).mul(.6)).mul(near)
-  return seen.add(vec3(cuts.mul(bright).mul(smoothstep(.12,.7,bright)).mul(.55)))
+  return seen.add(vec3(cuts.mul(bright).mul(smoothstep(.12,.7,bright)).mul(.55).mul(worn)))
 })()
 
 /** The grey rim that fingers leave on yellow plastic, as a share of its colour. */
@@ -75,8 +75,8 @@ const prints=(door:F)=>Fn(()=>{
 })()
 /** Rain that shoes have spread over the floor, from 0 to 1: a thin film, all over at the doors and along the middle of the aisle further in, where
  * everybody walks. The next soles press it away, and it stands in the grooves of the door step. */
-export const trodden=(door:F)=>Fn(()=>{
-  const at=p.xz,aside=abs(p.x),entry=exp(door.mul(door).mul(-1.15)).toVar(),lane=smoothstep(.2,.6,aside).oneMinus().mul(exp(door.mul(-.17)))
+export const trodden=(entrance:Node<'vec2'>)=>Fn(()=>{
+  const door=entrance.x,at=p.xz,aside=abs(p.x),entry=exp(entrance.y.mul(entrance.y).mul(-1.15)).toVar(),lane=smoothstep(.2,.6,aside).oneMinus().mul(exp(door.mul(-.17)))
   const worn=smoothstep(.3,.58,grain(at.mul(vec2(3.7,1.5)).add(whose)).mul(.62).add(grain(at.mul(vec2(9.1,5.3)).add(whose)).mul(.38)))
   const film=max(entry,lane).mul(worn.mul(.78).add(.22)).mul(prints(door).mul(-.6).add(1)).toVar()
   const groove=smoothstep(.12,.3,abs(fract(aside.div(.016)).sub(.5))).oneMinus().mul(smoothstep(.9,.93,aside)).mul(smoothstep(.55,.75,door).oneMinus()).mul(one.sub(smoothstep(.003,.009,pixel)))

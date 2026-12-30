@@ -1,4 +1,4 @@
-from qa.check_layers import EXCEPTIONS, ROOT, check
+from qa.check_layers import EXCEPTIONS, ROOT, check, missing_addons
 
 
 def write(src, files):
@@ -25,6 +25,16 @@ def test_a_folder_imports_only_from_earlier_ones(tmp_path):
 
 def test_the_game_keeps_the_order():
     assert check(ROOT/'src', EXCEPTIONS) == []
+
+
+def test_the_game_ships_every_part_of_three_that_it_imports(tmp_path):
+    write(tmp_path, {
+        'render/scans.ts': "await import('three/addons/loaders/KTX2Loader.js')\n",
+        'town/flags.ts': "import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'\n",
+    })
+    vendor = (ROOT/'scripts/vendor.mts').read_text()
+    assert missing_addons(tmp_path, vendor) == [('town/flags.ts', 'utils/BufferGeometryUtils.js')]
+    assert missing_addons(ROOT/'src', vendor) == []
 
 
 def test_world_effects_do_not_stop_at_a_coordinate(tmp_path):
