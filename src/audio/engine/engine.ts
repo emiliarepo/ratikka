@@ -14,9 +14,9 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.42,ECHO=.47,SKY=11,THROUGH=.5
+const LOUDEST=.42,PLACED=1.19,ECHO=.47,SKY=11,THROUGH=.5
 /** A windscreen keeps out less of a bang than the steel keeps out of the street. */
-const PANE=2.4
+const PANE=2
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -271,7 +271,8 @@ export class Engine{
     for(const s of sky)s.fill(0)
     if(!midnight)return
     const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.5,shell*PANE)
-    const most=LOUDEST/Math.max(.05,this.volume*Math.max(pane,.55))
+    // Where the browser turns the bearings, it takes some of their peaks.
+    const most=LOUDEST*(this.turned||inside?1:PLACED)/Math.max(.05,this.volume*Math.max(pane,.55))
     midnight.spare=this.spare
     midnight.render(now,most)
     // Many walls answer one bang, and all of them together must not outdo it.
@@ -282,7 +283,7 @@ export class Engine{
     }
     // The echo of the street and the rattle of its walls. The street answers as loudly as to a sound that is near.
     // The longest waves of a great shell pass over a street and do not stay in it.
-    for(let i=0;i<BLOCK;i++){const x=midnight.all[i],y=x-boom[0].run(x);out[i]+=(y-boom[1].run(y))*SKY}
+    for(let i=0;i<BLOCK;i++){const x=midnight.all[i],y=x-boom[0].run(x);out[i]+=(y-boom[1].run(y))*SKY*midnight.echo}
     midnight.rattle(now,openLeft,openRight)
     if(!this.turned&&!inside)for(const [i,s] of sky.entries())s.set(midnight.sectors[i])
     else{
