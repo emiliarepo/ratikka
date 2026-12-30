@@ -1,4 +1,6 @@
 import {BLOCK,Band,Drift,Low,Modes,Noise,db,ease,wave} from './dsp.js'
+import type {Floor} from './people.js'
+import {Awning,Drops} from './rain.js'
 
 export interface Air {
   rain:number;wind:number;snow:number
@@ -9,6 +11,8 @@ export interface Air {
   inside:number
   /** The doors are closed, so nothing high gets in from the street. */
   shut:boolean
+  /** What the rain falls on around the ears, how much of it a roof keeps away and what that is made of, and how near a parked car stands. */
+  floor:Floor;roof:number;drum:number;tin:number
   /** Seconds since the wiper left its rest, or less than none, and how many it needs out and back. */
   wiper:number;sweep:number
 }
@@ -48,7 +52,7 @@ class Side{
     this.traffic=new Drift(noise,.17)
     this.drop=new Low(rate,2600)
   }
-  render(out:Float32Array,{rain,wind,snow,city,leaves,shut}:Air){
+  render(out:Float32Array,{wind,snow,city,leaves,shut,roof}:Air,rain:number){
     const {noise,rate}=this,dt=BLOCK/rate
     // Gusts come and go. What whistles does so only when they are strong.
     const g=Math.max(0,.55+.38*this.slow.step(dt)+.24*this.blow.step(dt)+.09*this.flicker.step(dt)),blow=wind*g
@@ -57,14 +61,14 @@ class Side{
     this.gap.to(400+470*blow,16)
     const low=db(82)*blow**1.6*2.4,mid=db(80)*blow**1.8*1.6,whistle=db(74)*Math.max(0,blow-.34)**2*9,rustle=db(76)*leaves*blow**1.4*1.7
     const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*(1-.5*snow)*pass
-    const chance=Math.min(.2,4200*rain/rate),thick=db(57)*rain,near=db(74.5)*Math.sqrt(rain),foliage=db(70.5)*leaves*rain
+    // Light rain has smaller drops and not fewer, for a few hard ones out of silence crackle.
+    const chance=4200*Math.max(1,rain)/rate,small=Math.min(1,Math.sqrt(rain)),thick=db(57)*rain*(1-.4*roof),near=db(73)*Math.sqrt(rain)*(1-.72*roof),foliage=db(70.5)*leaves*rain
     for(let i=0;i<BLOCK;i++){
       const x=noise.next(),y=noise.next()
       let s=low*this.rumble.run(x)+mid*this.gust.run(y)+rustle*this.rustle.run(y)+hum*(4.5*this.far.run(y)+2.2*this.farther.run(x)+.5*this.air.run(y))
       if(whistle>0)s+=whistle*this.gap.run(x)
       if(rain>0){
-        // Most drops are small and far away. Now and then a heavy one falls close by.
-        const drop=3*this.drop.run(noise.chance(chance)?noise.next()*1.1:0)
+        const drop=3*this.drop.run(noise.chance(chance)?noise.next()*1.1*small:0)
         s+=near*1.7*this.patter.run(drop)+foliage*2*this.leaf.run(drop)
         if(!shut)s+=near*1.5*this.splash.run(drop)+thick*this.sheet.run(x)*1.2
       }
@@ -87,6 +91,9 @@ export class Weather{
   private readonly soft:readonly [Band,Band]
   private readonly pane:readonly [Band,Band]
   private readonly veil:Drift
+  private readonly awning:Awning
+  private readonly drops:Drops
+  private readonly swell:readonly [Drift,Drift]
   private phase=0
   private rub=0
   private half=0
@@ -113,11 +120,20 @@ export class Weather{
     this.soft=both(()=>new Band(rate,900,.5))
     this.pane=[new Band(rate,3100,.9),new Band(rate,3700,.9)]
     this.veil=new Drift(noise,1.1)
+    this.awning=new Awning(rate,noise)
+    this.drops=new Drops(rate,noise)
+    this.swell=[new Drift(noise,.17),new Drift(noise,.6)]
   }
   /** What everybody in the street hears. */
   open(air:Air){
-    this.sides[0].render(this.left,air)
-    this.sides[1].render(this.right,air)
+    const {left,right,sides,swell:[slow,fast]}=this,dt=BLOCK/this.rate
+    // Rain comes in curtains. It swells within seconds, and eases again.
+    const rain=air.rain*10**(.21*slow.step(dt)+.15*fast.step(dt))
+    sides[0].render(left,air,rain)
+    sides[1].render(right,air,rain)
+    if(!rain||air.inside)return
+    if(air.roof>.02)this.awning.run(left,right,air.drum,rain,air.roof)
+    this.drops.run(left,right,air.floor,rain,air.roof,air.tin)
   }
   /** Drops on the roof and the windscreen right above, the wipers, and the air that a fast car pushes away. */
   sheltered(left:Float32Array,right:Float32Array,{rain,speed,inside,wiper,sweep}:Air){

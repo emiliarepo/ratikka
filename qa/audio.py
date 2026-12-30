@@ -12,8 +12,8 @@ with serve(ROOT) as url, chromium() as b:
  await s.suspend(); if(live.state!=='suspended')throw Error('pause');
  await s.resume();if(live.state!=='running')throw Error('resume');await s.dispose();await s.dispose(); await s.start();return [count,live.state]}"""))
  # Both rates render at the same time, once each soundscape has started.
- p.evaluate("""()=>{
- const rate=48000;
+ p.evaluate("""async()=>{
+ const rate=48000,{ownTram}=await import('/web/audio/pack.js');
  window.offline=async(duration,light)=>{
  const c=new OfflineAudioContext(2,rate*duration,rate),count={alive:0,loads:0,made:0};
  const decode=c.decodeAudioData.bind(c);
@@ -40,6 +40,22 @@ with serve(ROOT) as url, chromium() as b:
  const row={before:[power(0,2,3),power(1,2,3)],close:power(0,3.6,4.4),after:[power(0,5,6),power(1,5,6)],step:spent/(8*fps),made:count.made-made};
  if(!(row.before[0]>row.before[1]+2&&row.after[1]>row.after[0]+2&&row.close>row.before[0]+3&&row.step<.6&&row.made===0))throw Error(JSON.stringify(row));
  return row;
+ };
+ // The bell, moving doors and joints all at once, after the last stage of the browser.
+ window.together=async light=>{
+ const {c,s}=await offline(6,light),fps=30,views=['cab','saloon','exterior'];
+ let pending=c.suspend(.001),rendered=c.startRendering();
+ for(let i=0;i<6*fps;i++){
+ await pending;
+ const t=i/fps,view=views[Math.floor(t/2)],frame={time:t,dt:1/fps,stock:'x54',view,distance:1.5,speed:9,traction:1,doors:Math.abs(t%2-1)};
+ s.update({...frame,placed:ownTram(frame).map(part=>({...part,knocks:i%8?undefined:[.15,0]}))});
+ if(i%9===0)s.bell();
+ if(i+1<6*fps)pending=c.suspend((i+1)/fps);
+ await c.resume();
+ }
+ const audio=await rendered,peaks=views.map((_,k)=>Math.max(...[0,1].map(ch=>audio.getChannelData(ch).subarray(k*2*rate,(k+1)*2*rate).reduce((top,x)=>Math.max(top,Math.abs(x)),0))));
+ if(!peaks.every(peak=>peak>.05&&peak<1))throw Error('Too loud together: '+peaks);
+ return peaks;
  };
  window.ride=async(fps,{c,s,count})=>{
  const rate=48000,duration=54;
@@ -89,7 +105,7 @@ with serve(ROOT) as url, chromium() as b:
  };
  }""")
  for light in [False,True]:
-  print('phone' if light else 'computer',p.evaluate("light=>passing(light)",light))
+  print('phone' if light else 'computer',p.evaluate("light=>passing(light)",light),'together',p.evaluate("light=>together(light)",light))
  for row in p.evaluate("""async()=>{
  const starts=[];for(const fps of [15,60])starts.push([fps,await offline(54,false)]);
  return Promise.all(starts.map(([fps,start])=>ride(fps,start)));

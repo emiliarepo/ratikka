@@ -10,8 +10,8 @@ import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
 import {shopGlazing} from '../../render/rainlight/shaders.js'
-import {showing,streetSeen} from '../streets/furniture/shader.js'
-import {If,cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {trueMirror} from '../../render/rainlight/trace.js'
+import {cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
 import {ink as tintOf} from '../../render/dress.js'
 import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
@@ -59,10 +59,7 @@ const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
 const skyRim=seen(sum=>{
   const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
   const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
-  const image=shopGlazing(ray,positionWorld,n).toVar()
-  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
-    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
-  })
+  const image=trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n))
   // Intersect the ray in shelter coordinates with the two strips.
   // On the island each strip rises to the fold, then falls away.
   const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xyz.toVar()

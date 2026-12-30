@@ -10,6 +10,7 @@ import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
@@ -76,11 +77,17 @@ test('composite and extract branch around spill sampling, wet beads, and field b
     return shaders[shaders.length-1]??''
   }
 
-  const extractCode=compile(new Pass('Extract',steps.extract))
+  const extractCode=compile(new Pass('Extract',steps.extract()))
   // Four calls to lampLight must each sit inside an `if (...)` branch, never unconditional `select(...)`.
   assert.ok(extractCode.includes('if ('), 'extract should guard spill samples with an if branch')
   assert.equal((extractCode.match(/if \(/g)??[]).length>=4,true,'every extract tap guards spill sampling')
 
+  // Around the pass that settles the picture, the first half has all the light and the second all the glass.
+  const light=compile(new Pass('Light',steps.composite(6,false,true,'light'))),lens=compile(new Pass('Lens',steps.composite(6,false,true,'lens')))
+  const lit=compile(new Pass('Extract from the lit picture',steps.extract(true)))
+  const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
+  assert.ok(taps(lit)<taps(extractCode),'the lit picture has its lamps already')
+  assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
@@ -92,11 +99,10 @@ test('mist skips its 3D compute dispatch when scattering and low mist are both z
   const {display,computes,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
   const space=createSpace(hdr.texture,range.texture),{sky}=fakeSky(),u=opticsUniforms()
-  const banks=new T.Data3DTexture(new Uint8Array(64),4,4,4)
-  banks.needsUpdate=true
+  const clouds=createClouds(display,sky,{across:64,frames:8,cells:16})
   const depth=lightMap(display).depthTexture
   const loaded={sun:{value:depth} as never,distantSun:{value:depth} as never}
-  const mist=createMist(display,space,sky,u,banks,loaded)
+  const mist=createMist(display,space,sky,u,clouds,loaded)
   const camera=new T.PerspectiveCamera(50,16/9,.1,1000)
 
   // Clear noon looking away from the sun (scattering=0, mist=0, lowSun=0): no work needed.
