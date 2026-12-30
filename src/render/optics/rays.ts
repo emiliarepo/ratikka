@@ -11,9 +11,11 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Triangles and branches at most. The first branches tie the houses together. */
-const MOST=1_200_000,BRANCHES=768_000,TOP=256
+const MOST=1_200_000,BRANCHES=768_000,TOP=2048
 /** Metres from the eye at which a house comes in and goes out, and within which its light is wrong without it. */
 const NEAR=120,FAR=190,CLOSE=45
+/** A group of so many metres is no house. Its parts come and go with the eye, so each counts for itself. */
+const WIDE=400
 /** Numbers that go to the graphics card in one picture. */
 const PART=400_000
 
@@ -50,6 +52,7 @@ export function createRoom(from:number,size:number){
       },[])
     }}
 }
+const wide=({min,max}:Box3)=>Math.max(max.x-min.x,max.z-min.z)>WIDE
 const blank=(from:object,box:Box3):Kept=>({from,box:box.clone(),count:0,many:0,first:-1,branch:-1,sent:0,linked:false})
 interface Kept {from:object;box:Box3;grown?:Grown;count:number;many:number;first:number;branch:number;sent:number;linked:boolean;/** It has nothing that could stop a ray. */empty?:boolean}
 
@@ -61,7 +64,7 @@ export function createRays(city:CasterCity){
   const leaves=number(.65)
   const branches=tree.toReadOnly(),sides=shapes.toReadOnly(),rows=tree.value,corners=shapes.value,rowsArray=rows.array as Float32Array,cornersArray=corners.array as Float32Array
   const room={shapes:createRoom(0,MOST),branches:createRoom(TOP,BRANCHES-TOP)}
-  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,Box3>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true},ball=new Sphere()
+  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true},ball=new Sphere()
   let worker:Worker|undefined,busy=0,tick=0,settled=false
   function write(to:typeof rows,array:Float32Array,at:number,count:number){
     to.addUpdateRange(at,count)
@@ -69,22 +72,27 @@ export function createRays(city:CasterCity){
     return array.subarray(at,at+count)
   }
   function boxOf(root:Object3D){
-    let box=boxes.get(root)
-    if(!box){
-      box=new Box3()
-      root.traverseVisible(o=>{
-        if(!(o instanceof Mesh))return
-        const own=o instanceof InstancedMesh?o:o.geometry
-        if(!own.boundingSphere)own.computeBoundingSphere()
-        box!.union(ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld).getBoundingBox(new Box3()))
-      })
-      boxes.set(root,box)
-    }
+    const parts=root.children.length,known=boxes.get(root)
+    if(known&&(known.parts===parts||wide(known.box)))return known.box
+    const box=new Box3()
+    root.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      const own=o instanceof InstancedMesh?o:o.geometry
+      if(!own.boundingSphere)own.computeBoundingSphere()
+      box.union(ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld).getBoundingBox(new Box3()))
+    })
+    boxes.set(root,{box,parts})
     return box
+  }
+  function* housesOf(root:Object3D):Generator<Object3D>{
+    for(const child of root.children)if(child.visible){
+      if(child instanceof Mesh||!wide(boxOf(child)))yield child
+      else yield* housesOf(child)
+    }
   }
   /** Ties together what is on the graphics card. */
   function tie(){
-    const all=[...kept.values()].filter(k=>k.linked),out=write(rows,rowsArray,0,TOP*BRANCH*4)
+    const all=[...kept.values()].filter(k=>k.linked),out=write(rows,rowsArray,0,Math.max(1,kept.size)*BRANCH*4)
     let used=0
     const grow=(list:Kept[]):number=>{
       if(list.length===1)return list[0].branch
@@ -158,7 +166,7 @@ export function createRays(city:CasterCity){
     let news=send(eye)
     if(tick++%10&&settled)return settled&&!news
     const wanted:{name:string;from:object;box:Box3;far:number;lump:()=>Lump}[]=[]
-    for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of root.children)if(child.visible){
+    for(const root of [city.layers.buildings,city.layers.bridges,city.layers.landmarks])if(root instanceof Object3D&&root.visible)for(const child of housesOf(root)){
       const box=boxOf(child),name=child.uuid
       wanted.push({name,from:child,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(child)})})
     }
@@ -173,7 +181,7 @@ export function createRays(city:CasterCity){
     }
     const missing=wanted.filter(w=>w.far<NEAR&&!kept.has(w.name)).sort((a,b)=>a.far-b.far)
     for(const {name,from,box,lump} of missing){
-      if(busy>=2)break
+      if(busy>=2||kept.size>=TOP)break
       const work=lump()
       if('pieces' in work&&!work.pieces.length){
         kept.set(name,{...blank(from,box),empty:true})

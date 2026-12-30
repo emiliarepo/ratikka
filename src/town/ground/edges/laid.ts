@@ -119,5 +119,5 @@ export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;dra
       turf.assign(max(turf,lawn(line.away)))
     })
   })
-  return {joint}
+  return {joint,line}
 }

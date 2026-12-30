@@ -158,7 +158,7 @@ const coat = tunnelled(seen((sum, light) => {
   }, () => {
     const eye = positionViewDirection,
       ray = cameraWorldMatrix.mul(vec4(reflect(eye.negate(), normalView), 0)).xyz.toVar(),
-      rim = pow(one.sub(abs(dot(normalView, eye))), 3).toVar(),
+      rim = pow(one.sub(abs(dot(normalView, eye)).min(1)), 3).toVar(),
       block = floor(atan(ray.x, ray.z).mul(10)),
       roof = fract(sin(block).mul(152)).mul(0.13).add(0.08).toVar(),
       sky = mix(vec3(0.019, 0.032, 0.045), vec3(0.39, 0.55, 0.68), smoothstep(roof.sub(0.026), roof.add(0.026), ray.y))

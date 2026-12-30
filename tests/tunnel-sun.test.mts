@@ -56,9 +56,22 @@ test('at the mouth of a tunnel the light changes softly, and after a cut the fir
   for(const value of [...at(.5),...at(-.5)])assert.ok(value>.1&&value<.9,String(value))
 })
 
+test('in the cab the light comes back from the windscreen to the driver, and leaves in the same order',()=>{
+  // The driver sits a metre and a half behind the glass and drives out towards -x.
+  const light=createLighting(open,()=>initialLevel,true,true,undefined,({x})=>x>0),cabin=(x:number)=>light(new Vector3(x,8,0),.2,false,0,new Vector3(x-1.5,8,0))?.tunnel??NaN
+  const way=[3,1.6,1.1,.75,.4,-.1,-3],out=way.map(cabin),back=way.toReversed().map(cabin).reverse()
+  assert.equal(out[1],1,'dark while the glass is under the roof')
+  assert.ok(out[2]<.9&&out[3]<.6&&out[4]<.4,'it comes back over the length of the cab: '+out.join())
+  assert.ok(out[5]<.05,'all of it is there once the driver is out')
+  assert.ok(back[5]<.01&&back[2]>.5&&back[1]>.95,back.join())
+})
+
 test('a roof ends at its mouth, and a track above it lies in the open',()=>{
   const roofed=underRoof([[[0,0,0],[50,0,0],[100,1,20]],[[0,30,200],[90,30,200]]])
   assert.ok(roofed({x:3,y:2.4,z:2})&&roofed({x:80,y:3,z:14})&&roofed({x:40,y:32.4,z:208}))
+  // Short pieces of track do not carry the roof out of the mouth.
+  const bent=underRoof([[[0,0,0],[5,0,0],[10,0,0],[15,0,1]]])
+  assert.deepEqual([-3,-.5,.5,7,14,16,19].map(x=>bent({x,y:2.4,z:Math.max(0,(x-10)/5)})),[false,false,true,true,true,false,false])
   for(const [x,y,z] of [[-1,2.4,0],[106,3.4,22],[40,10.5,0],[40,2.4,20],[40,2.4,200]] as const)assert.ok(!roofed({x,y,z}),[x,y,z].join())
 })
 
