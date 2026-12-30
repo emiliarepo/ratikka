@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Color,Mesh} from 'three'
+import {mockCanvas} from './station-canvas.mjs'
 import {createRata} from '../web/stations/rail/index.js'
 import {roofWidth} from '../web/stations/rail/pasila.js'
 import {fitEdges,plainSides} from '../web/stations/rail/platform-edge.js'
@@ -14,6 +16,24 @@ test('a warning line needs a parallel track strictly inside the platform margin'
   assert.deepEqual(plainSides(deck,lines),[0,1,2,3])
   assert.deepEqual(plainSides(deck,lines,3.4),[1,2,3])
   assert.deepEqual(plainSides(deck,[...lines,[[200,0,9],[-100,0,9]]]),[0,1,3])
+})
+
+test('the yellow line follows both tracks and leaves the stair opening clear',()=>{
+  mockCanvas()
+  const points=[[0,1,0],[100,1,0],[100,1,4],[80,1,4],[80,1,6],[100,1,6],[100,1,10],[0,1,10],[0,1,0]]
+  const lines=[-1.8,11.8].map(z=>({points:[[-20,0,z],[120,0,z]]}))
+  const rail=createRata({rata:{lines,points:[],portals:[],spans:[],footbridge:[[1000,1,0],[1000,1,20]],
+    islands:[{ids:['deck'],points}]}},true)
+  assert(rail)
+  rail.update({},{x:45,y:1,z:5})
+  const ink=new Color(),edges=new Set<number>()
+  rail.group.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    const p=o.geometry.getAttribute('position'),colour=o.geometry.getAttribute('color')
+    if(!colour)return
+    for(let i=0;i<colour.count;i++)if(ink.fromBufferAttribute(colour,i).getHex()===0xe2c069)edges.add(Math.round(p.getZ(i)))
+  })
+  assert.deepEqual(edges,new Set([0,10]))
 })
 
 test('the side of a platform moves to its track, and the end stays',()=>{
