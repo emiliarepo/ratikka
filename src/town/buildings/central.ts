@@ -2,7 +2,7 @@ import {complete,type Work} from '../../core/works.js'
 import {Group, Mesh, type Frustum} from 'three'
 import {SIZE, type Ground} from '../ground/spatial.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
-import {packSurface} from '../../render/packed.js'
+import {packPiece} from '../../render/packed.js'
 
 type Point={x:number,z:number}
 type Eye=Point & {y:number}
@@ -70,7 +70,7 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
       item.group.traverse(o=>{if(o instanceof Mesh)meshes.push(o)})
       for(const mesh of meshes){
         yield
-        packSurface(mesh.geometry)
+        packPiece(mesh)
       }
     }
     for(const item of models)group.add(item.group)
@@ -129,7 +129,7 @@ export function campus(mobile:boolean,build:()=>Model){
   group.name='Vuorikatu 12 · Helsingin yliopisto'
   const detail=nearby(mobile,1650,function*(){
     const model=build()
-    if(mobile)model.group.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
+    if(mobile)model.group.traverse(o=>{if(o instanceof Mesh)packPiece(o)})
     group.add(model.group)
     return {update:(ctx:Frame)=>model.update(ctx),dispose(){
       model.group.removeFromParent()

@@ -10,6 +10,7 @@ import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
 import {initialLevel} from '../levels.js'
+import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
@@ -61,6 +62,10 @@ export function sunFacing(cosine:F,close:F){
   const edge=max(0,float(.36).sub(abs(cosine)))
   return max(0,cosine).add(edge.mul(edge).mul(close).div(4*.36))
 }
+
+/** The share of the light that a rough surface mirrors, for its normal and the way from the eye to it: the more, the flatter one looks
+ * along it. */
+export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
 
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
@@ -466,10 +471,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   /** The share of `light` that a rough surface mirrors from the sky. A road seen along its length sends back as much sky as sun,
    * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
-  const mirrors=(p:V3,z:F,n:V3,light:V3)=>{
-    const steep=max(0,dot(n,p).negate().div(max(z,.01))),back=one.sub(steep).pow(5).mul(.96).add(.04)
-    return min(.85,back.mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
-  }
+  const mirrors=(p:V3,n:V3,light:V3)=>min(.85,mirrored(n,p).mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
   const sunShare=Fn(([p,z,at,light]:[V3,F,V2,V3])=>{
@@ -484,7 +486,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
     const share=luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus()
-    return select(sea,.15,initialLevel.compact?share:share.mul(one.sub(mirrors(p,z,n,light))))
+    return select(sea,.15,initialLevel.compact?share:share.mul(one.sub(mirrors(p,n,light))))
   })
   // The last picture in one pass, or in two around the pass that rebuilds the picture over time: `light` is what reaches the
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
@@ -559,6 +561,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
       const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()
+      // The maps of the street miss the shade of an arm or a chin. Whoever stands close has it from a finer one, and losing the
+      // sun twice would take the light of the sky.
+      if(initialLevel.deep)If(blocked.greaterThan(0),()=>{blocked.mulAssign(closeSun(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(normalAt(p,lies),0)).xyz))})
       c.mulAssign(one.sub(blocked))
       sunny.assign(sunny.sub(blocked).div(one.sub(blocked)))
     })
@@ -593,8 +598,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       // The own car has light of its own, which knows its windows and its roof.
       // The eye that drives is used to its cab, and a camera is not.
-      if(surrounded)If(aboard.and(z.lessThan(2.4)),()=>{c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).add(1))})
-      if(surrounded)c.mulAssign(mix(max(near.rgb.add(near.a),vec3(select(aboard.and(z.lessThan(2.4)),.6,0))),vec3(1),sunny))
+      if(surrounded){
+        // A driver has only the desk close by. A rider has the whole saloon, and there it fades with the distance, or a line would cut the floor.
+        const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(2.4)),1,0)).toVar()
+        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(own).add(1))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),sunny))
+      }
       else{
       // On a clear day the grid of bounced light has most of this already.
       const day=sky.daylit,direct=mix(smoothstep(.22,.75,luminance(c)).mul(.62),0,day)

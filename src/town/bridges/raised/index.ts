@@ -7,7 +7,7 @@ import type {Node} from 'three/webgpu'
 import {dress} from '../../../render/dress.js'
 import {frosts,rimed} from '../../../render/rime.js'
 import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh.js'
-import {packSurface} from '../../../render/packed.js'
+import {packPiece} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
 import {groundPalette} from '../../ground/colours.js'
@@ -206,7 +206,7 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
       }else if(mesh===undefined&&distance<range+92){
         mesh=make()
         if(mesh){
-          if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
+          if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packPiece(o)})
           root.add(mesh)
           freezeStaticSubtree(mesh,{dynamicShadow:true})
         }

@@ -27,31 +27,40 @@ function uniforms(){
 }
 let patch:ReturnType<typeof uniforms>|undefined
 
-/** Only the direct light left by the buildings and trees can be intercepted.
- * Fade along all six faces of the map and before the detailed body changes. */
-export function personSun(skin:Node<'float'>,direct:Node<'float'>){
-  const {map,clip,strength,direction,eye}=patch??=uniforms()
+/** What the map leaves of the `sun` at a place, looked up over `radius` metres. It fades along all six faces of the map and before the
+ * detailed body changes. */
+function left(place:Node<'vec3'>,n:Node<'vec3'>,radius:Node<'float'>,sun:Node<'float'>){
+  const {map,clip,direction,eye}=patch??=uniforms()
   return Fn(()=>{
-    const share=float(1).toVar()
-    const sun=strength.mul(smoothstep(.03,.35,direct)).mul(smoothstep(2.4,3.5,length(positionWorld.sub(eye))).oneMinus()).toVar()
-    If(sun.greaterThan(0),()=>{
-      const n=normalWorldGeometry
+    const share=float(1).toVar(),near=sun.mul(smoothstep(2.4,3.5,length(place.sub(eye))).oneMinus()).toVar()
+    If(near.greaterThan(0),()=>{
       const lift=mix(.004,.001,smoothstep(0,.66,dot(n,direction)))
-      const at=clip.mul(vec4(positionWorld.add(n.mul(lift)).add(direction.mul(.0004)),1)).xyz.toVar()
+      const at=clip.mul(vec4(place.add(n.mul(lift)).add(direction.mul(.0004)),1)).xyz.toVar()
       const rim=min(at,at.oneMinus()),edge=min(min(rim.x,rim.y),rim.z).toVar()
       If(edge.greaterThan(0),()=>{
-        // A little light crosses the edge of a shadow inside the skin.
-        const radius=mix(.003,.005,skin).div(portraitSun.width).toVar()
+        const wide=radius.div(portraitSun.width).toVar()
         let lit:Node<'float'>=float(0)
         for(let i=0;i<9;i++){
           const a=i*2.399963,r=Math.sqrt(i/9)
-          lit=lit.add(passes(map,at.add(vec3(Math.cos(a)*r,Math.sin(a)*r,0).mul(radius))))
+          lit=lit.add(passes(map,at.add(vec3(Math.cos(a)*r,Math.sin(a)*r,0).mul(wide))))
         }
-        share.assign(mix(1,lit.div(9),smoothstep(0,.12,edge).mul(sun)))
+        share.assign(mix(1,lit.div(9),smoothstep(0,.12,edge).mul(near)))
       })
     })
     return share
   })()
+}
+
+/** Only the direct light left by the buildings and trees can be intercepted. */
+export function personSun(skin:Node<'float'>,direct:Node<'float'>){
+  const {strength}=patch??=uniforms()
+  // A little light crosses the edge of a shadow inside the skin.
+  return left(positionWorld,normalWorldGeometry,mix(.003,.005,skin),strength.mul(smoothstep(.03,.35,direct)))
+}
+/** The share of the sun that the close bodies let through to a place in the finished picture. */
+export function closeSun(place:Node<'vec3'>,n:Node<'vec3'>){
+  const {strength}=patch??=uniforms()
+  return left(place,n,float(.005),strength)
 }
 
 export const directSun=(day:number)=>.92*MathUtils.smoothstep(day,.23,.78)
