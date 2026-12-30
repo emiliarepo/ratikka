@@ -110,7 +110,9 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     const lower={...p,y:wing.center[1]}
     const start=1.86,run=len-start-1.08,rise=p.y-lower.y
     belts.add(wing.id,lower,-2.36,start,run,rise,'pair')
-    cuts.push({p,s:[-1.5,len],r:[-3.72,.92]})
+    // The survey cannot rely on the positions of moving treads and lift cars.
+    cuts.push({p,s:[-1.5,len],r:[-3.72,.92],floor:lower.y},
+      {p,s:[-3.61,-1.5],r:[-.92,.92],floor:lower.y})
     link(wing.id,xyz(lower,-2.36,0,.1),xyz(lower,-2.36,0,start),2.48)
     link(wing.id,xyz(p,-2.36,0,len-1.08),xyz(p,-2.36,0,len),2.48)
     link(wing.id,xyz(lower,0,0,-1.62),xyz(lower),1.8)

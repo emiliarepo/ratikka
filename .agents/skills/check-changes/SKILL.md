@@ -205,6 +205,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Walkers keep clear of the Kera lift posts and Pasila's stair and ramp walls, lockers and columns | `tests/station-access.test.mts` tries to walk through the fittings and checks the clear way beside them. |
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
+| The railings and walls in west Vantaa stop walkers, and a lamp or bank wall stays out of the way | `tests/west-vantaa.test.mts` checks the rails, passage walls, open turn and lift approach. `tests/ring-ways.test.mts` fits the map to a stair and a ramp while keeping the street above. |
 | Main line stair and ramp walls, shelter rails and posts stop walkers while the landings stay open | `tests/ring-ways.test.mts` walks across the sides and past their ends at Tikkurila, Puistola, Hiekkaharju and Tapanila. |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | The eight Compass sign rods meet the mesh or beam without piercing it | `tests/metro-hangers.test.mts` checks both qualities to within a millimetre |
