@@ -101,6 +101,8 @@ What a clear, still winter night and morning look like is not an event. `tempera
 - A tram every few minutes keeps the wire clean. So an arc strikes only over points and crossings, about twice on a ride along line 12, and lights nothing but itself. The first trams of the morning meet a white wire and strike about five, one of which may light the street.
 - Pillars are few and soft. One over every lamp turns the horizon into a barcode.
 - Far sounds carry further in this air, and snow squeaks under shoes below about 10 degrees of frost.
+- What only frosty air needs belongs in the `icy` shader of the light pass in `steps.ts`. A branch that is never taken still cost 0.15 ms on every summer day.
+- Rock below 4 m carries less snow the lower it lies (`windswept` in [the rock shader](../src/town/ground/rock/shader.ts)), as the sea and its wind reach it. Under even snow a skerry looks like an ice floe.
 - Phones draw none of this. Films of it are `deep-frost` and `deep-frost-cab` in `qa.ride`.
 
 ## Lens effects on High

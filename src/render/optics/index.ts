@@ -80,7 +80,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,
-    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,!!smoke)
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear}:undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
@@ -103,7 +103,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
     spread:new Pass('Halo 1',steps.blur('glow',1.5,blurred.spread)),halo:new Pass('Halo 2',steps.blur('spread',1.5,blurred.halo))}
   // Most people stay at one grade, so the others are made when first asked for.
-  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass}>()
+  const graded=new Map<number,{/** Does `surround` have the contact shade? */surrounded:boolean;field:Pass;gather:Pass;light?:Pass;highlight:Pass;finish:Pass;/** `light`, or else `finish`, with smoke over the sea and a halo in air full of ice. */icy?:Pass}>()
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
@@ -111,7 +111,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       graded.set(tier,own={surrounded:near,field:new Pass('Shade and beams',steps.field(near?0:g.taps,fieldBeams?g.steps:0,g.windows,g.far,apart)),
         gather:new Pass('Bounce',near?steps.surround(g.reach):steps.gather(g.gather,g.reach)),highlight:new Pass('Bright spots',steps.extract(apart)),
         light:apart?new Pass('Light',steps.composite(g.smear,fieldBeams,true,'light',near)):undefined,
-        finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole'))})
+        finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3,apart?'lens':'whole')),
+        icy:smoke&&tier>=2?new Pass(apart?'Light in frost':'Film in frost',steps.composite(g.smear,fieldBeams,tier===3,apart?'light':'whole',near,true)):undefined})
     }
     return own
   }
@@ -273,12 +274,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         finally{display.autoClear=autoClear}
       }
       const own=grade(tier)
-      u.smoky.value=smoke&&tier>=2&&rime.value>.004?1:0
+      // Once in the first picture of a winter too, like the sun.
+      const icy=own.icy&&rime.value>.004?own.icy:undefined,first=own.icy&&!icy&&!smokeSeen&&ctx.season==='winter'?own.icy:undefined
       const shade=()=>{
-        // Once in the first picture too, like the sun.
-        if(smoke&&tier>=2&&(u.smoky.value||!smokeSeen)){
+        if(icy||first){
           smokeSeen=true
-          smoke.draw(display,hanging)
+          smoke?.draw(display,hanging)
         }
         lights.draw(ctx,hdr.width,hdr.height)
         if(film||own.light){
@@ -300,7 +301,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // First all the light on the picture as it was drawn, so that its patterns settle over time with everything else.
         space.image.value=hdr.texture
         shade()
-        own.light.draw(display,lit)
+        first?.draw(display,lit)
+        ;(icy??own.light).draw(display,lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
@@ -323,7 +325,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         blur.spread.draw(display,spread)
         blur.halo.draw(display,halo)
       }
-      own.finish.finish(display)
+      if(!own.light)first?.finish(display)
+      ;(own.light?own.finish:icy??own.finish).finish(display)
     }finally{
       display.setRenderTarget(null)
     }
