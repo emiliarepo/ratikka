@@ -78,9 +78,9 @@ MEASURE = """async ([v, frames, warmup])=>{
 }"""
 
 
-def run_build(stage: Path, web: Path, names: list[str], frames: int, warmup: int, width: int, height: int):
+def run_build(stage: Path, web: Path, names: list[str], frames: int, warmup: int, width: int, height: int, trial: bool = False):
     results = {}
-    with pinned_city(stage.resolve(), web.resolve()) as url, chromium() as browser:
+    with pinned_city(stage.resolve(), web.resolve(), trial=trial) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': width, 'height': height}, device_scale_factor=1)
         page.set_default_timeout(180000)
         install(page)
@@ -183,6 +183,7 @@ def main():
     parser.add_argument('--height', type=int, default=1440)
     parser.add_argument('--top', type=int, default=25)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--trial', action='store_true', help='Open a stage that nobody has reviewed')
     args = parser.parse_args()
 
     builds = ([('before', args.before)] if args.before else []) + [('after', args.web)]
@@ -191,7 +192,7 @@ def main():
         order = builds if r % 2 == 0 else list(reversed(builds))
         for label, web in order:
             print(f'Round {r + 1}/{args.rounds} [{label}] load={os.getloadavg()[0]:.2f}', flush=True)
-            raw[label].append(run_build(args.stage, web, args.scenes, args.frames, args.warmup, args.width, args.height))
+            raw[label].append(run_build(args.stage, web, args.scenes, args.frames, args.warmup, args.width, args.height, args.trial))
 
     summaries = {label: summarize_rounds(rounds, args.scenes) for label, rounds in raw.items()}
     if 'before' in summaries:
