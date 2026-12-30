@@ -3,6 +3,7 @@ import {readFile,readdir} from 'node:fs/promises'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Group,Mesh,Vector3,type BufferGeometry,type Material,type Object3D} from 'three'
+import type {MeshBasicNodeMaterial} from 'three/webgpu'
 import {complete,works} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {geometryOf,model,modelNow,readModel,replace,rideBegun} from '../web/render/models.js'
@@ -28,6 +29,8 @@ test.after(()=>{
   globalThis.fetch=fetch
   startGraphics(before)
 })
+// The game loads its files before it knows the step of the graphics.
+const {createTram}=await import('../web/vehicles/artic/index.js'),{aglow}=await import('../web/vehicles/artic/shader.js')
 /** Let the ride go on until this is true. */
 async function ride(done:()=>boolean){
   for(let i=0;i<400&&!done();i++){
@@ -115,7 +118,6 @@ const shown=(root:Object3D)=>{
 }
 const corners=(list:Mesh<BufferGeometry>[])=>list.reduce((n,{geometry:{index,drawRange:{start,count}}})=>n+Math.min(index!.count-start,count),0)
 test('the Artic from the model comes in place of the outside in the code, and never for who sits inside',async()=>{
-  const {createTram}=await import('../web/vehicles/artic/index.js')
   const layout=({geometry:{attributes,index}}:Mesh<BufferGeometry>)=>Object.entries(attributes).map(([name,a])=>[name,a.itemSize,a.normalized,a.array.constructor.name]).sort().join()+!!index
   startGraphics(4)
   const plain=createTram({detail:'high'}),paint=shown(plain.group).find(m=>m.name==='paint')!
@@ -174,4 +176,15 @@ test('the Artic from the model comes in place of the outside in the code, and ne
   plain.dispose()
   tram.dispose()
   second.dispose()
+})
+
+test('from the street the ceiling lamps dazzle on Ultra, although the files loaded before the step was known',()=>{
+  for(const [step,wanted] of [[4,false],[5,true]] as const){
+    startGraphics(step)
+    const tram=createTram({detail:'high'}),lamps=shown(tram.group).find(m=>m.name==='glow')!.material as MeshBasicNodeMaterial
+    let dazzles=false
+    lamps.colorNode!.traverse(node=>{dazzles||=node===aglow})
+    assert.equal(dazzles,wanted,`step ${step}`)
+    tram.dispose()
+  }
 })
