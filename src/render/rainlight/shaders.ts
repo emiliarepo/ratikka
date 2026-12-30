@@ -2,7 +2,7 @@ import {initialLevel} from '../levels.js'
 import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode,VarNode} from 'three/webgpu'
-import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
+import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,luminance,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
@@ -303,13 +303,14 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
   If(pool.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
-  If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,.005,pool)).min(6),pool))})
+  If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,falling.mul(rain).mul(.022).add(.005),pool)).min(6),pool))})
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground.
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(dark)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(dark)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
   stone.mulAssign(cut.mul(.62).oneMinus())
   const shine=mix(stone,pow(one.sub(clamp(dot(view,up),0,1)),5).mul(.98).add(.02),pool).toVar()
   // Lamps graze the street, and part of their light stays on the water. Wet stone is dark in them too, but never black.
-  const wet=mix(dry.mul(mix(.94,mix(.56,.45,night).sub(pour.mul(.08)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(pool.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
+  // Water also takes the grey out of stone and leaves its colour.
+  const rich=mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4)),wet=mix(rich.mul(mix(.94,mix(.5,.43,night).sub(pour.mul(.12)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(pool.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
@@ -317,7 +318,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // Broken water is pale: the threads by the kerb, and the haze of all the splashes over a street seen along the ground.
   const pale=skyAt(tones,vec3(0,1,0)).mul(.32).add(env.mul(.25)).toVar()
   wet.assign(mix(wet,pale,stream.mul(.5)))
-  wet.assign(mix(wet,pale.mul(1.5),falling.mul(rain).mul(smoothstep(.03,.5,view.y).oneMinus()).mul(smoothstep(4,40,distance(world,cameraPosition))).mul(.16)))
+  wet.assign(mix(wet,pale.mul(1.5),falling.mul(rain).mul(smoothstep(.03,.5,view.y).oneMinus()).mul(smoothstep(4,40,distance(world,cameraPosition))).mul(.08)))
   return wet
 }
 /** Water on its way: how much of it a tyre has pushed aside, how its surface leans while it tosses and runs, and how white it is where it runs fast. */
@@ -327,6 +328,11 @@ function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run}:Wet,pool
   If(track.y.greaterThan(.02),()=>{
     const a=at(p.mul(9).add(vec2(t.mul(2.3),t.mul(-1.7)))).xy,b=at(p.mul(23).sub(vec2(t.mul(3.1),t.mul(4.3)))).yz
     toss.addAssign(a.add(b.mul(.7)).sub(.85).mul(track.y).mul(.34).mul(near))
+  })
+  // Drops that fall into it keep the water boiling, so what it shows is drawn out and broken.
+  If(falling.mul(near).mul(film).greaterThan(.02),()=>{
+    const beat=t.mul(7),turn=floor(beat).toVar(),stir=(k:F)=>at(p.mul(13).add(k.mul(vec2(.37,.71)))).xy.add(at(p.mul(31).add(k.mul(vec2(.53,.19)))).yz.mul(.6)).sub(.8)
+    toss.addAssign(mix(stir(turn),stir(turn.add(1)),fract(beat)).mul(falling).mul(rain).mul(near).mul(.13))
   })
   pool.mulAssign(cut.mul(.85).oneMinus())
   film.mulAssign(cut.mul(.4).oneMinus())

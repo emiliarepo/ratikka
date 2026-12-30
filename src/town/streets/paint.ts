@@ -19,6 +19,8 @@ export function markSetts({p,c}:Pick<Batch,'p'|'c'>,tile:Parameters<typeof local
 const leans=property('vec2','paintLean')
 const water=property('float','paintWater'),wear=property('float','paintWear')
 const worn=Fn(()=>{
+  // On Ultra a line has had some winters: studs have worn it down to the grains, and wet it is as grey as the road is dark.
+  const old=initialLevel.passes===3
   const raw=attribute<'vec3'>('color','vec3'),stony=raw.z.lessThan(raw.x.mul(.4)).toVar()
   // White paint has .845 of its red as blue. As a lower bound that also mends corners between marked and unmarked, and leaves zinc its blue.
   const paint=vec3(raw.xy,raw.z.max(raw.x.mul(.845))).toVar()
@@ -46,7 +48,7 @@ const worn=Fn(()=>{
       joint.assign(deep)
       bare.assign(seen.rgb.mul(.20/MEAN).mul(mix(1.12,.36,deep)))
       kept.assign(deep.mul(.9).oneMinus().mul(smoothstep(.62,.82,rub.add(seen.w.mul(.12))).mul(.55).oneMinus()))
-    }).Else(()=>{kept.assign(smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5).oneMinus())})
+    }).Else(()=>{kept.assign((old?smoothstep(.54,.78,rub.add(grit.w.sub(.5).mul(.42))).mul(.74):smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5)).oneMinus())})
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
       const lie=snowCover(place,px,py,{pavement:float(0)}),cover=max(lie.cover,joint.mul(.7)).mul(lying).toVar()
@@ -57,7 +59,7 @@ const worn=Fn(()=>{
       leans.mulAssign(cover.mul(.9).oneMinus())
     })
   })
-  if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(.26)).add(1))
+  if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(old?.4:.26)).add(1))
   return paint
 })()
 // Paint is seen from above, whichever way round its corners go.

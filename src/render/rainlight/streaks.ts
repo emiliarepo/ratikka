@@ -36,7 +36,9 @@ export function createStreaks(horizon:V3){
     const at=viewOf(aroundEye.add(way.mul(out)),1),seen=smooth(around,at.xy,1).toVar()
     // Alpha is one over the metres along the ground.
     const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar(),q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
-    const light=seen.rgb
+    // A lamp this close covers many points of a view. One that shines alone is a glint on a thing in a shop window, and would lie on the setts as a lamp.
+    const top=(c:V3)=>max(c.r,max(c.g,c.b)),about=smooth(around,at.xy,3).rgb.toVar(),glint=smoothstep(5,10,top(seen.rgb).div(top(about).max(.001))).mul(smoothstep(1/22,1/14,near))
+    const light=mix(seen.rgb,about,glint).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(.9)).sub(.2).max(0)
