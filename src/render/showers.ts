@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,length,max,min,mix,mod,positionGeometry,renderGroup,select,sin,smoothstep,step,
   uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dryRooms,MOST_BODIES} from './dry.js'
+import {airDrift} from './rain/air.js'
 import type {Display} from './gpu/display.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
@@ -31,7 +32,11 @@ export const rainPast={way:new T.Vector3(0,-7,0),gone:0,amount:0}
 
 /** Where rain and snow go when the city itself is put together from several pictures: a drop is somewhere else in each of them. `clear` tells
  * how much shows of what is so many metres along the view. */
-export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>}
+export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>
+  /** The metres from there to what the eye sees behind it, below 0 if that stands before it. */
+  rest(ahead:Node<'float'>):Node<'float'>
+  /** For soft clouds: drawn at half the size, under the drops of `scene`. */
+  veil:T.Scene}
 
 /** Rooms in one frame, turned from the axes of the city, where nothing falls. */
 export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly {u0:number;u1:number;v0:number;v1:number;top:number}[]}
@@ -178,6 +183,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     wind.value.set(WAY[0]*gust,WAY[1]*gust)
     const flows=dt>0&&dt<.5
     if(flows)blown.value.set((blown.value.x+wind.value.x*dt)%8192,(blown.value.y+wind.value.y*dt)%8192)
+    airDrift.value.copy(blown.value)
     if(!eye)return
     way.setFromMatrixPosition(eye.matrixWorld)
     const cut=!flows||before.distanceTo(way)>45*dt

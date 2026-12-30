@@ -20,21 +20,21 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
   depth.minFilter=depth.magFilter=T.NearestFilter
   const eye=new T.OrthographicCamera(-HALF,HALF,HALF,-HALF,0,UP+DOWN)
   eye.up.set(0,0,-1)
-  const middle=pair(),top=number(),ready=number(),reversed=!!display.reversedDepthBuffer
+  const middle=pair(),high=number(),ready=number(),reversed=!!display.reversedDepthBuffer
   let age=0,changed=-1,covered:number[]=[]
   /** Without `everywhere` the map is only drawn near a station, where rain and mist would get into its halls and lifts. */
   function update({position:p}:T.Camera,wanted:boolean,everywhere:boolean){
     const inside=wanted?rooms(p):[]
     if(!wanted||!everywhere&&!inside.length){ready.value=0;return}
-    const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-top.value)
+    const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-high.value)
     // Let streets arrive together, but cover a new station room at once.
     if(ready.value&&far<STEP&&level<15&&++age<240&&(age<30||changed===casters.changed)&&
        inside.length===covered.length&&inside.every((room,i)=>room.id===covered[i])&&!casters.due(map))return
     age=0
     middle.value.set(Math.round(p.x*4)/4,Math.round(p.z*4)/4)
-    top.value=p.y+UP
-    eye.position.set(middle.value.x,top.value,middle.value.y)
-    eye.lookAt(middle.value.x,top.value-1,middle.value.y)
+    high.value=p.y+UP
+    eye.position.set(middle.value.x,high.value,middle.value.y)
+    eye.lookAt(middle.value.x,high.value-1,middle.value.y)
     eye.updateMatrixWorld()
     display.adopt(eye)
     map.setSize(SIZE,SIZE)
@@ -47,10 +47,16 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
   function open(p:Node<'vec3'>){
     const at=p.xz.sub(middle).div(2*HALF).add(.5).toVar()
     const d=(pictureNode(depth).load(ivec2(at.mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar()
-    const down=reversed?float(1).sub(d):d,roof=top.sub(down.mul(UP+DOWN))
+    const down=reversed?float(1).sub(d):d,roof=high.sub(down.mul(UP+DOWN))
     const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
     return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)).and(p.y.lessThan(roof)),0,1) as unknown as Node<'float'>
   }
-  return {update,open,again(){ready.value=0},dispose(){map.dispose();depth.dispose()}}
+  /** How high the highest roof over a place lies, and far below everything where there is none. */
+  function top(p:Node<'vec2'>){
+    const at=p.sub(middle).div(2*HALF).add(.5).toVar(),d=(pictureNode(depth).load(ivec2(at.mul(SIZE).clamp(0,SIZE-1))) as unknown as Node<'vec4'>).r.toVar(),down=reversed?float(1).sub(d):d
+    const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
+    return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)),high.sub(down.mul(UP+DOWN)),-9999) as unknown as Node<'float'>
+  }
+  return {update,open,top,again(){ready.value=0},dispose(){map.dispose();depth.dispose()}}
 }
 export type Cover=ReturnType<typeof createCover>
