@@ -21,6 +21,7 @@ import {skyLight} from './sky-light.js'
 import {openSky,snowCaps} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
+import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -150,6 +151,15 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   wide:colour(),close:colour(),
   /** What is left of `open` in the shade. */
   shaded:colour(),
+  /** The mean light of a closed sky, by the share that is closed, how much more of it comes from overhead than from the horizon, and how much from before the
+   * sun. `overcast.ts` sets them. */
+  vault:colour(),rise:number(),pale:number(),
+  /** How far dark folds hang out of it. */
+  folds:number(),
+  /** Where the eye stands in its slow waves, and how many stops they make. */
+  thin:triple(0,0,SWING),
+  /** How much mist lies low on the ground and the water. */
+  banks:number(),
   /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
   heavens:number(),arcs:number(),
   /** How far the light is that of a clear day, in the proportions of nature. */
@@ -323,8 +333,16 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(clouds)air.cloudLight.copy(air.heap)
       // A low unbroken stratus layer lights the city from the whole sky.
       // Keep the gaps in broken cloud and the darker underside of rain clouds.
-      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
-      if(lid>0){
+      const hung=clouds?skyClosed(cloud,h):0,lid=u.lid.value=clouds?Math.max(hung,mistClosed(mist,h)):smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      greyDay.value=clouds?lid:0
+      // The camera of a clear noon would paint white mist blue.
+      if(clouds)u.daylit.value*=1-lid
+      u.folds.value=foldsOf(cloud,u.deck.value)
+      u.vault.value.setScalar(0)
+      // Rain leaves the air of a closed sky clearer than falling snow does.
+      const washed=hung*(1-u.deck.value+u.falling.value)
+      u.banks.value=mist*(1-.9*washed)
+      if(lid>0&&!clouds){
         air.top.lerp(color(0xacb4ba),lid)
         air.mid.lerp(color(0xc3c8cb),lid)
         air.away.lerp(color(0xd0d2d3),lid)
@@ -419,7 +437,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
 
       }
       if(lighting?.post&&strength>0){
-        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value):0
+        // A closed sky by day is one of its own.
+        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value)*(clouds?1-lid:1):0
         streetDome(air,sun,fill,squall)
         u.skyTop.value.copy(air.top)
         u.skyMid.value.copy(air.mid)
@@ -494,11 +513,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const shade=lid*(season==='winter'?.24:1)
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
-        // Clouds with a body have light and heavy parts of their own. Flat ones are only a white sheet.
-        // The air in front of them is no brighter than they are, or far houses would shine before them.
         if(clouds){
-          u.cloudShade.value.multiplyScalar(1-.35*shade)
-          for(const {value} of [u.horizon,u.sunside])value.multiplyScalar(1-.24*shade)
+          closeSky(u,fill,h)
         }else{
           u.horizon.value.multiplyScalar(1+.98*shade)
           u.sunside.value.multiplyScalar(1+.98*shade)
@@ -527,9 +543,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Retain distinct shores across a clear bay. Keep the existing
       // street layer through rain, mist, cloud and a low sun.
       streetHaze=mix(streetHaze,.00043,visibility)
+      const wet=hazeUnder(cloud,u.falling.value)
+      streetHaze=mix(streetHaze,wet.city,washed)
       // The ground mist pass ends at 2.6 km. On a clear day leave
       // distance scattering to the continuous fog shared by all surfaces.
-      if(lighting?.post)u.air.value*=1-.97*visibility
+      if(lighting?.post)u.air.value=mix(u.air.value*(1-.97*visibility),wet.street,washed)
       streetAir=u.air.value
       const indoors=Math.max(below,platform*night)
       // An eye used to the lamps of a room does not close for the day outside. Dim what gets in of that instead.
@@ -560,8 +578,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     const open=1+wider*(1-(lighting?.sunlit??1))
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)
-    u.film.value=film*open*iris
-    renderer.toneMappingExposure=exposure*(lighting?.post?1:open*iris)
+    // A thinner place in the clouds passes, and the street brightens with the sky.
+    const taken=open*iris*(clouds?mix(1,passThin(u,camera.position,u.cloudPhase.value,cloudSeconds),u.lid.value*(1-Math.max(below,roof))):1)
+    u.film.value=film*taken
+    renderer.toneMappingExposure=exposure*(lighting?.post?1:taken)
     // Above the rooftops only part of the sightline crosses the dense
     // street layer. Mist fills the whole view. The camera can climb while
     // the clock and the cached colour of the sky stay still.
