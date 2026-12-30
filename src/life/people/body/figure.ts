@@ -293,8 +293,11 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       else clay.sheet([last,next],true)
       rings.push(next)
     }
-    const end=rings[rings.length-1].map(i=>clay.copy(i,furry?limbTone(furry,1):shade(main,.5))),t=cut.sleeve-.02
-    clay.lid(end,arm(side,0,2,t,-.045),shade(main,.28),armSkin(side,t))
+    const hem=rings[rings.length-1]
+    if(!short){
+      const end=hem.map(i=>clay.copy(i,furry?limbTone(furry,1):shade(main,.5))),t=cut.sleeve-.02
+      clay.lid(end,arm(side,0,2,t,-.045),shade(main,.28),armSkin(side,t))
+    }
     // The arm under a short sleeve.
     if(cut.sleeve<.53){
       // Bare arms need the bend of the elbow but no rows for fabric folds.
@@ -305,7 +308,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const bend=near?.122:.055
       clay.of('skin',()=>{
         const first=wrist?.(side)
-        const rows=bare.map(t=>ring.map((_,k)=>{
+        const rows=bare.map((t,row)=>ring.map((_,k)=>{
+          // The bare arm starts at the same seam, with the same weights.
+          // Otherwise it pokes through when the hands go behind the back.
+          if(short&&!row)return clay.vertex(clay.place(hem[k]),shade(skin,.81),armSkin(side,cut.sleeve))
           // Stitch the forearm to the eight points around the same wrist.
           // Repeated indices make triangles where two edges meet one.
           if(first!==undefined&&t===.577)return first+(10+side*Math.round(8*k/count))%8

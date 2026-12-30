@@ -887,6 +887,22 @@ test('a short sleeve hangs close around the upper arm and covers its outside',()
   }
 })
 
+test('the arm stays joined to the hem when the hands go behind the back',()=>{
+  for(const id of [129,476,57,99,159,237]){
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const arm=limb(side,'upper'),cloth=new Set<string>(),bare=new Set<string>()
+      for(let i=0;i<p.length;i+=4){
+        if(skin[i]!==arm&&skin[i+1]!==arm)continue
+        const seam=[p[i],p[i+1],p[i+2],skin[i],skin[i+1],skin[i+2]].join()
+        if(color[i+3]===stuffs.cloth)cloth.add(seam)
+        if(color[i+3]===stuffs.skin)bare.add(seam)
+      }
+      assert.equal([...bare].filter(v=>cloth.has(v)).length,18,`open sleeve on ${id}, side ${side}`)
+    }
+  }
+})
+
 test('a long lock follows the chest below the collar',()=>{
   const look=lookOf(159,'summer',{proportions:true})
   const {color,position:p}=sculpt(model,look)!
