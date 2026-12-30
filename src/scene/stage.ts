@@ -1734,11 +1734,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         continue
       }
       last=name
-      await settleDown()
       const same=()=>{const now=begins();return !!idle&&now?.key===choice!.key&&now.index===choice!.index}
       await city.approach(route.pose(stop.s),async()=>{await idle?.();return same()})
-      if(!same())last=''
-      else story?.step('the first streets are ready')
+      if(!same()){
+        last=''
+        continue
+      }
+      story?.step('the first streets are ready')
+      // The streets of an earlier choice go now. A clean-up under way when a journey is pressed would hold it up for a second.
+      await settleDown()
     }
   }
   // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
