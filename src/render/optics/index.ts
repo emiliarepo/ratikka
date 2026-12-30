@@ -76,7 +76,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=sky.clouds?createMist(display,space,sky.u,u,sky.clouds,loaded,cover):undefined
-  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),range:pictureNode(range.texture)}):undefined
+  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),lit:pictureNode(lit.texture),range:pictureNode(range.texture)}):undefined
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)

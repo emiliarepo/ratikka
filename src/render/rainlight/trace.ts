@@ -7,7 +7,7 @@ import {mirrored,rebuilt} from '../gpu/beyond.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {LAST,around,glassAround,lightAround,lookAround,sheet,showing,smooth,softAround} from './around.js'
+import {LAST,around,glassAround,lightAround,lookAround,pastAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -77,7 +77,7 @@ export function groundMirrors(map:TextureNode){
 const NEAR=26
 const glass=glassAround(around)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
-export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=softAround(around)
+export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=pastAround(around)
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
  * compiles the way through them. */
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{
