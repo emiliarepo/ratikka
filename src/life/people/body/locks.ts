@@ -28,10 +28,10 @@ function scalp(h:number,a:number,width:number,lift:number):XYZ{
 }
 
 /** Bring the lower occiput into the nape, rounding the turn behind the ears. */
-export function napeDepth(y:number,z:number){
-  // Below the brow the back of the head slopes almost straight to the neck.
+export function napeDepth(y:number,z:number,grown:number){
+  // The child's skull stays round. Fit the hair and the scalp to the same slope.
   const taper=Math.min(1,Math.max(0,(.139-y)/.078))
-  return z*(1-ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
+  return z*(1-grown*ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
 }
 
 const crown:Skin=[bones.head,bones.neck,0]
@@ -40,11 +40,12 @@ function hairPoint(look:Look,[x,y,z]:XYZ):XYZ{
 }
 
 // Distance from the crown in rings of the fitted sweep.
-const tieRing=(hair:Look['hair'])=>hair==='bun'?3.2:5.1
+const tieRing=(hair:Look['hair'])=>hair==='bun'?3.2:hair==='pigtails'?3.6:5.1
+const tieSide=(hair:Look['hair'])=>hair==='pigtails'?3.6:0
 
 /** Keep the top open on a bald head. The band starts at one temple,
  * runs round the nape and ends at the other temple. */
-export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
+export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,locks=true){
   const {hair,face}=look,bald=hair==='bald',thin=hair==='thinning',high=hair==='receding'
   const tied=hair==='bun'||hair==='ponytail'||hair==='pigtails'
   const coils=hair==='afro',curly=coils||hair==='curls'
@@ -53,11 +54,15 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
   const capped=look.hat==='cap'||look.hat==='sunhat'
   const taper=!curly&&!tied&&!bald,receding=thin||high
-  const tie=tieRing(hair)
+  const tie=tieRing(hair),offset=tieSide(hair)
+  const radius=Math.hypot(offset,tie),direction=Math.atan2(offset,-tie)
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
     const u=i/(n-1),v=Math.min(j,8)/8
-    const a=bald?(u-.5)*4.06+Math.PI:(i-20)*Math.PI/20
+    // Bring the two columns beside the centre together to make a narrow parting between the ties.
+    const divide=hair==='pigtails'&&i===0?ease((.92-v)/.24):0
+    const column=hair==='pigtails'&&Math.min(i,n-i)===1?(i===1?.26:n-.26):i
+    const a=bald?(u-.5)*4.06+Math.PI:(column-20)*Math.PI/20
     const r=bald?Math.PI-Math.abs(a-Math.PI):Math.abs(a)
     const back=ease((r-1.51)/.39),front=ease((1.37-r)/.55)
     const temple=bump(r,.67,.33)
@@ -95,26 +100,30 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const earFade=tied?ease((r-.91)/.52)*(1-back)*ease((hem+37-h)/37):0
     const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(tied?2.4:taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     // The centre of the nape slopes back more steeply than the sides.
-    const inset=tied?2+4.8*ease((r-2.46)/.6):0
+    const inset=tied?2+1.6*ease((r-2.46)/.6):0
     const flatten=tied?3.1*earFade+lerp(2.7,inset,napeFade**2)*napeFade:0
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     // Let the last few millimetres lie flat against the forehead. The
     // turned edge beneath them has the same gaps between the strands.
     const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*(receding?ease((v-.52)/.48):end**3)
-    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)
+    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)-2*divide
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:lift-flatten)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+(tied?.009:.061)*around-(tied?.024:.115)*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+(tied?.009:.061)*around-(tied?.024:.115)*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z,grown)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
     const short=fade?.24*(1-top):thin?.32*top:0
     const rootFade=tied?Math.max(napeFade,earFade):0
-    const blendAtEdge=Math.min(.94,short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
-    const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
+    const blendAtEdge=Math.min(.94,.13*divide+short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const tone=shade(blend(colour,skin,blendAtEdge),(.91+(tied||fade?.042:.086)*wave)*(1-(part?.45:0)*split))
     // In the plan of the crown each comb line runs from the perimeter
     // towards the tie. Lines below it climb from the nape.
-    const along=tied?.061*Math.atan2(Math.abs(v*8*Math.sin(a)),tie+v*8*Math.cos(a)):.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
+    // Fold the angular coordinate along a column of the mesh. Folding
+    // it across triangles produces zigzags beside a pair of ties.
+    const delta=direction-r
+    const along=tied?.084*Math.atan2(Math.abs(v*8*Math.sin(delta)),radius-v*8*Math.cos(delta)):
+      (fade?.014:.011)*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
     const thinness=(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:.32)*hairline
     const point=clay.vertex(hairPoint(look,p),tone,crown,along,tied?lerp(thinness-.19*napeFade,.76,rootFade**3):thinness)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
@@ -175,6 +184,9 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
   const {hair,face}=look,bob=hair==='bob',wave=hair==='waves',plait=hair==='braids'
   const dir=face.bridge<.5?-1:1,part=parting(look),width=36*(face.width-1)
   const over=!bob&&!wave&&!plait&&face.cheek<.47
+  // The packed grain holds just over 30 cm. Unfold from the parting
+  // to the back along each side so both halves keep their fine strands.
+  const grain=(i:number)=>Math.min(i,40-i)*.0145
   const rows=Array.from({length:9},(_,j)=>Array.from({length:40},(_,i)=>{
     const a=(i-20)*Math.PI/20,r=Math.abs(a),v=j/8
     const front=ease((1.65-r)/.95),side=Math.sin(a)*dir
@@ -226,9 +238,11 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     }
     const p:XYZ=[x,y,z]
     sweep[40*j+i]=p
-    const tone=shade(colour,(.92+.16*strand)*(1-.52*split))
+    const tone=shade(colour,(.96+.095*strand)*(1-.38*split))
+    const fringe=ease((v-.78)/.22)*front
+    const thin=fringe*(.55+.18*strand)
     const skin:Skin=[bones.head,bones.neck,ease(-y/.1)]
-    return clay.comb(clay.vertex(hairPoint(look,p),tone,skin,i*.012,0),scalpNormal(x,y,z,true),.78)
+    return clay.comb(clay.vertex(hairPoint(look,p),tone,skin,grain(i),thin),scalpNormal(x,y,z,true),.85)
   }))
   clay.sheet(rows,true)
   clay.lid(rows[0],hairPoint(look,[0,.243,.004]),colour,crown,true)
@@ -240,7 +254,8 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
       const [x,y,z]=sweep[40*j+i],t=j===8?.935:.828
       const p=hairPoint(look,[x*t,y+.006,z*t])
       const ink=shade(colour,.82+.09*Math.sin(i*3.4))
-      const v=clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],i*.012,0)
+      const thin=j===8?.7*ease((y-.13)/.039):0
+      const v=clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],grain(i),thin)
       return clay.comb(v,[-x*8,.42,-.57-z*4],.68)
     }))
   }
@@ -267,7 +282,13 @@ export function knot(clay:Clay,look:Look,colour:Ink){
       const x=side*(56+j*5)+(pair?.68:1)*radius*Math.sin(a)+.11*(h-170)*(look.face.bridge-.5)
       const z=(pair?.74:1)*d-radius*Math.cos(a)
       const p=hairPoint(look,[x*.001,(h+2*Math.cos(a*3))*.001,z*.001])
-      return clay.vertex(p,shade(colour,.85+.15*Math.sin(i*2+j*.2)),[bones.head,bones.neck,.38*ease((.04-h*.001)/.09)],i*.011,.13)
+      // A soft bundle turns through the tie and tapers into loose ends.
+      // Fold the coordinate round the tail so the last face has the
+      // same strand spacing as the first one.
+      const narrow=ease((70-h)/107)
+      const tone=shade(colour,.89+.064*Math.sin(i*2+j*.2)-.17*bump(h,153,9))
+      const v=clay.vertex(p,tone,[bones.head,bones.neck,.38*ease((.04-h*.001)/.09)],Math.min(i,n-i)*.017,.13+.47*narrow)
+      return clay.comb(v,[Math.sin(a),-.19*narrow,-Math.cos(a)],bun?.22:.68)
     }))
     clay.sheet(rows,true)
     for(const j of [0,rolls.length-1]){
@@ -295,7 +316,7 @@ function tailEnds(clay:Clay,look:Look,colour:Ink){
         const t=j/4,h=89-reach*137*t
         const d=(pair?.74:1)*(146+17*t),r=(21+5*Math.sin(t*5)+7*wave-6*t*t)*thin
         const turn=a+.42*t+.38*wave
-        const width=thin*[2,6,5,3,0][j]
+        const width=thin*[1.8,4.2,3.8,1.7,0][j]
         const point=(sign:number)=>{
           const x=side*(78+t*18)+r*Math.sin(turn)+sign*width*Math.cos(turn)+wave*t*19
           const z=d-r*Math.cos(turn)+sign*width*Math.sin(turn)
@@ -387,13 +408,14 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const n=Math.floor(Math.min(78,(clay.freeVertices-bagVertices)/17,(clay.freeFaces-bagFaces)/15))
       for(let i=0;i<n;i++){
         const a=(i+.34*noise())*2*Math.PI/n
-        const hue=shade(colour,.94+.12*noise()),width=.039+.018*noise()
+        const hue=shade(colour,.94+.09*noise()),width=.023+.011*noise()
         const root=7.17+.28*noise(),target=tie+.22*noise()
+        const sideTie=Math.sign(Math.sin(a))*tieSide(hair)
         const rows=Array.from({length:9},(_,j)=>{
           const t=j/8,arc=Math.sin(t*Math.PI)
           const edge=(side:number)=>{
             const angle=a+side*width*(.1+.9*arc)
-            const x=root*Math.sin(angle)*(1-t),z=lerp(root*Math.cos(angle),-target,t)
+            const x=lerp(root*Math.sin(angle),sideTie,t),z=lerp(root*Math.cos(angle),-target,t)
             const [px,h,pz]=point(20+Math.atan2(x,z)*20/Math.PI,Math.min(8,Math.hypot(x,z)))
             const normal=scalpNormal(px,h,pz,false)
             const lift=(.00032+.0023*arc-.0021*(1-t)**5-.0016*t**8)/Math.hypot(...normal)
@@ -464,7 +486,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(clipped&&(!front||tight&&edge))return
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped||parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.27:fall):0
+    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.46:fall):0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -506,7 +528,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
   }
   clay.of(curly?'curls':'hair',()=>{
     // Allocate the silhouette first, even on a coat with every accessory.
-    const edge=Math.min(covered?40:77,limit)
+    const edge=Math.min(covered?40:parted?96:77,limit)
     for(let i=0;i<edge;i++){
       const u=(i+.5+noise()*.43)/edge
       const col=covered?(u*27+26.5)%40:u*40
