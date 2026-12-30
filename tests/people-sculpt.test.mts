@@ -67,6 +67,21 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+test('a raised collar turns back inside the jacket and the zip stays together below the chest',()=>{
+  for(const id of [64755,37,308])for(const top of ['jacket','puffer'] as const){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,top,second:0x89989a,scarf:undefined,bag:'none',bottom:'jeans'},true)!
+    let rim=0
+    const centre=new Set<number>()
+    for(let i=0;i<p.length;i+=4){
+      const x=Math.abs(p[i])/UNIT,y=p[i+1]/UNIT,z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.knit&&x<.109&&z<-.05&&y>1.44&&y<1.53)rim++
+      if(color[i+3]===stuffs.cloth&&x<.01&&z<-.11&&y>1.21&&y<1.319)centre.add(Math.round(y*100))
+    }
+    assert.ok(rim>=8&&centre.size>=5)
+  }
+})
+
 test('a pale T-shirt has stronger shading in the waist folds with the same cut and straight hem',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   const shirt=(topInk:number)=>{
