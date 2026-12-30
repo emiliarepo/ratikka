@@ -1,0 +1,86 @@
+import type { Node } from 'three/webgpu';
+import { abs, cameraPosition, cameraWorldMatrix, clamp, cross, dot, float, floor, fract, max, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import type { Object3D } from 'three';
+import { grain } from '../../render/gpu/grain.js';
+import { around } from '../../render/rainlight/around.js';
+import { streakAt } from '../../render/rainlight/streaks.js';
+import { tones } from '../../render/rainlight/shaders.js';
+import { carRain } from '../cars/paintwork.js';
+
+type F = Node<'float'>;
+type V3 = Node<'vec3'>;
+
+/** The number of a panel rides on top of its surface code, as a multiple of this. A card has no room for one more varying. */
+export const PANEL = 10;
+/** How many numbers there are. They and the code fit in a byte. */
+export const PANELS = 24;
+
+const told = (name: string, other: number) => uniform(other, 'float').onObjectUpdate(({ object }: { object?: Object3D | null }) => {
+  // A door hangs one step below its body.
+  for (let at = object?.parent; at; at = at.parent) {
+    const value: unknown = at.userData[name];
+    if (typeof value === 'number') return value;
+  }
+  return other;
+});
+/** Where the wheels of this body are, in metres from its middle, or far away where it has none. */
+export const axle = told('axle', 99);
+/** 1 where the body points along -z, and -1 where it is turned. */
+export const heading = told('heading', 1);
+
+/** A picture holds a lamp or a lit window hardly brighter than white, and in the street it is a hundred times as bright as paint.
+ * Lacquer gives back a twentieth of that, so it needs the light that the picture lost. */
+export const vivid = (light: V3, dark: F) => {
+  const over = max(light.x, max(light.y, light.z)).sub(0.3).max(0).toVar();
+  return light.mul(over.mul(mix(1.1, 7, dark)).min(9).add(1));
+};
+
+interface Coat {
+  /** How the surface faces, for the eye. */
+  normal: V3;
+  p: V3; along: F;
+  panel: F;
+  /** A river of water at this place: how far aside of its middle, and how much of the place it covers. */
+  run: Record<'lean' | 'cover', F>;
+}
+/** Which way lacquer sends the look of the eye. A panel is never quite flat, hangs a little askew, and is round at its edges: so what it
+ * mirrors wobbles, jumps at each joint, and draws out into a line along the shoulders. */
+export function bentRay({ normal, p, along, panel, run }: Coat) {
+  const face = normalize(cameraWorldMatrix.mul(vec4(normal, 0)).xyz).toVar(), eye = normalize(positionWorld.sub(cameraPosition)).toVar();
+  const luck = (n: number) => fract(sin(panel.mul(12.9898).add(n)).mul(43758.5453)).sub(0.5);
+  const at = vec2(along, p.y).add(panel.mul(3.7)).toVar();
+  const broad = vec2(grain(at.mul(vec2(1.7, 2.1))), grain(at.mul(vec2(1.9, 1.6)).add(31))).sub(0.5).mul(0.034);
+  const fine = vec2(grain(at.mul(vec2(7, 9))), grain(at.mul(vec2(8, 7)).add(17))).sub(0.5).mul(0.007);
+  // The film of rain runs down in long folds, which lean to the sides.
+  const folds = grain(vec2(along.mul(31), p.y.mul(1.7))).sub(0.5).mul(carRain).mul(0.03);
+  // The lower panels bulge a little, the belt under the roof is round, and each upper edge turns away to the sky.
+  const low = step(p.y, 1.16), belt = step(2.74, p.y).mul(step(p.y, 2.9));
+  const bulge = low.mul(p.y.sub(0.74).mul(0.21)).add(belt.mul(p.y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, p.y).pow(2).mul(0.5)));
+  const upright = smoothstep(0.5, 0.2, abs(face.y)).toVar();
+  const aside = normalize(cross(vec3(0, 1, 0), face).add(vec3(1e-4, 0, 0)));
+  const bent = normalize(face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(0.03)).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
+    .add(vec3(0, 1, 0).mul(broad.y.add(fine.y).add(luck(5).mul(0.03)).add(bulge)).mul(upright))).toVar();
+  const facing = clamp(dot(eye, face).negate(), 0, 1).toVar();
+  return { ray: normalize(reflect(eye, bent)).toVar(), facing };
+}
+/** The share of light that lacquer gives back: a twentieth straight on, and nearly all along the side. Water on it adds a little. */
+export const glossy = (facing: F) => pow(facing.oneMinus(), 3.4).mul(0.86).add(0.07).add(carRain.mul(0.022));
+
+/** The lamps in lacquer as long soft lines. The brushes of the washing hall turn on upright axles and scratch it along the car, and such
+ * scratches spread light up and down. Low panels look down on the road. While that is wet it is a rough mirror too, and sends them the
+ * lamps on the other side of it. `height` is that above the rails. */
+export function lines(ray: V3, height: F) {
+  const down = step(ray.y, 0).toVar(), there = positionWorld.add(ray.mul(height.max(0.05).div(ray.y.negate().max(0.03))).mul(down)).toVar();
+  const way = normalize(vec3(ray.x, abs(ray.y).max(0.012), ray.z)).toVar();
+  return streakAt(around, there, way, mix(0.07, 0.3, down)).min(14).mul(mix(0.3, carRain.mul(0.42), down));
+}
+
+/** The sun in the clear coat: a small bright core with a soft shine around it. `lit` is how much of the sun gets here. */
+export const sunIn = (ray: V3, lit: F) => {
+  const near = dot(ray, tones.sunDir).max(0).toVar();
+  return vec3(1, 0.88, 0.7).mul(pow(near, 1400).mul(26).add(pow(near, 90).mul(0.55))).mul(lit);
+};
+/** Where a drop that ran down here has come from: the wind of the ride drags it back. */
+export const dragged = (along: F, y: F, side: F, drag: F) => along.sub(float(2.9).sub(y).mul(drag).mul(side));
+/** Panels that the shapes in the code do not number. */
+export const evenPanel = (z: F) => floor(z.div(1.53)).add(40);
