@@ -1,7 +1,7 @@
 import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
-import {dressHair,scalpNormal} from './locks.js'
+import {crop,dressHair,growBeard,type Whisker,knot,looseHair,scalpNormal} from './locks.js'
 import type {Look} from './look.js'
 
 interface Part {
@@ -141,7 +141,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // Silver hair returns a broad highlight in sunlight. Leave some room
   // for it in the pigment of both the fitted hair and the loose ends.
   const dye=ink(look.hairInk)
-  const hair=blend(dye,[dye[0]*.37,dye[1]*.41,dye[2]*.47],1-look.hairLeft)
+  const silver:Ink=[dye[0]*.37,dye[1]*.41,dye[2]*.47]
+  const hair=look.hairLeft===1?dye:blend(silver,ink(look.hairBase),look.hairLeft)
   const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
   let base=0
@@ -175,7 +176,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // The lips share the surrounding pigment, with less green in
   // the thin skin and a cooler lower lip.
   const lip:Ink=[skin[0]*.99,skin[1]*.61,skin[2]*.83]
-  const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.63)
+  const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.24)
+  const roots:Whisker[]=[]
+  const browInk=blend(ink(look.browInk),beardInk,.55)
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
     // Keep the root embedded and let the rim and lobe clear the
@@ -194,8 +197,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const width=ease((.028-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
     const lips=width*bump(seam,0,.0068*fullnessAtLip)
-    const beardLine=ease((.038+.05*ease((a-.011)/.056)-y)/.006)*ease((.078-a)/.014)
-    const whiskers=group==='skin'&&z<-.011&&look.beard!=='none'?beardLine:0
+    let whiskers=0
+    if(group==='skin'&&z<-.011&&look.beard!=='none'&&y<.098){
+      const fringe=.0033*Math.sin(x*352+face.chin*9)+.0017*Math.cos(x*643)
+      whiskers=ease((.041+.051*ease((a-.011)/.056)+fringe-y)/.016)*ease((.078-a)/.017)*ease((-.011-z)/.02)
+    }
     const beard=full||trimmed?whiskers:0
     if(z<-.035)x+=Math.sign(x)*eyeSpacing*ease((a-.004)/.009)*ease((.065-a)/.012)*ease((y-.084)/.015)*ease((.144-y)/.016)
     if(group==='skin'){
@@ -241,7 +247,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
         x*=1+(lipWidth-1)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
-        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+.00125*child*corner*ease((.036-a)/.012))
+        y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.00125*child+.00115*grown)*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -320,12 +326,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58+.18*child)
     }
     let stubble=0
-    if(group==='skin'&&look.beard!=='none'&&z<-.011){
+    if(group==='skin'&&look.beard!=='none'&&z<-.011&&y<.098){
       const moustache=bump(y,.059-.006*ease(a/.028),.0058)*ease((.032-a)/.007)
       const coverage=Math.max(look.beard==='moustache'?0:whiskers,moustache)*(1-lips)
       const shaved=look.beard==='stubble'
-      stubble=coverage*(shaved?.05:.115)
-      paint=blend(paint,beardInk,coverage*(shaved?.08:full?.97:.9))
+      // A broken edge thins through stubble to skin, with the darkest
+      // growth under the jaw. Keep the centre of the lips clear.
+      const grain=Math.sin(x*413+y*773)*Math.cos(y*287-x*641)
+      stubble=coverage*(shaved?.067:.143)
+      const density=shaved?.05:(full?.948:.79)+.048*grain
+      paint=blend(paint,shade(beardInk,.86+.28*grain),coverage*density)
+      if(locks&&coverage>.17&&lips<.16)roots.push({p,bone,paint,coverage,lip:y>.046&&a<.031})
     }
     const freckles=group==='skin'&&z<-.054?Math.max((freckled?.105:0)*grown*bump(y,.084,.013),
       .065*old*bump(y,.109,.063))*ease((.065-a)/.017):0
@@ -352,18 +363,28 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     base+=3*lashes.length
   })
-  part('brows','hair',(x,y,z,group,i)=>{
+  // These fine ribbons lie flat against the skin. A hair highlight
+  // or a gap in their coverage can erase half a pale brow in sunlight.
+  part('brows','skin',(x,y,z,group,i)=>{
     const fade=ease((Math.abs(x)-.038)/.014)
     const strand=group==='strays',edge=!strand&&i%3!==1
-    const fibre=blend(ink(look.browInk),skin,(edge?.32:.04)+.18*fade+.39*child)
+    const fibre=blend(browInk,skin,(edge?.26:.03)+.14*fade+.19*child)
     // Let the tail rise with the arch, not just the inner end.
-    const rise:Skin=[bones.head,smile,.48+.34*ease((Math.abs(x)-.012)/.039)]
-    clay.vertex(up(x,y-eyeDrop*.6,z-.002*face.brow*grown),shade(fibre,strand?.48:.78),rise,
-      Math.abs(x)+.004*(i%3),.07+.2*fade+(edge?.28:0))
+    const arch=ease((Math.abs(x)-.012)/.039)
+    const rise:Skin=[bones.head,smile,(.48+.34*arch)*(x<0?.84:1)]
+    // Vary the resting sweep without tipping both inner ends down.
+    y+=grown*(.0028*(face.lids-.5)*arch+.0021*(face.chin-.5)*Math.sign(x)*bump(Math.abs(x),.031,.016))
+    clay.vertex(up(x,y-eyeDrop*.6+.0013*grown*ease((.039-Math.abs(x))/.024),z-.002*face.brow*grown),shade(fibre,strand?.44:.64),rise)
   })
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  if(!covered&&look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
+  const gathered=look.hair==='bun'||look.hair==='ponytail'||look.hair==='pigtails'
+  const fitted=look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
+  if(look.hat==='none'&&(long||look.hair==='bob')){
+    const before=clay.freeVertices
+    clay.of('hair',()=>looseHair(clay,look,hair,sweep))
+    base+=before-clay.freeVertices
+  }else if(!fitted&&!covered&&look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
     // Rotate the parting around the oval of the crown. Sliding it
     // sideways would push the temple locks through the scalp.
     if(!cropped&&!curls){
@@ -420,7 +441,6 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       z-=overBrow*fringe*.38
       // A bob or longer cut falls outside the rim of the ear.
       if(!cropped)x*=1+.105*bump(y,.105,.053)*bump(z,.005,.056)
-      if(long&&y<0)y+=.012*ease(-y/.1)*Math.sin(x*155+z*85)
     }
     // Nine rings of forty. Skip the fan point after the first ring.
     if(locks&&!wisp&&i<=360&&i!==40)sweep[i<40?i:i-1]=[x*tuck,y,z*tuck]
@@ -737,7 +757,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     clay.sheet(rows.reverse(),true)
   })
   if(covered)clay.of(look.hat==='headscarf'?'cloth':look.top==='raincoat'?'shell':'knit',()=>headCover(clay,look,up))
-  if(sweep.length)dressHair(clay,look,sweep,fringe,hair)
+  if(fitted)clay.of(curls?'curls':'hair',()=>{
+    crop(clay,look,hair,sweep)
+    if(gathered)knot(clay,look,hair)
+  })
+  if(roots.length)growBeard(clay,look,roots,beardInk)
+  if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
     // The rolled shoulder of the coat is higher than the plain trunk.
     // Keep the strap clear of the hip until it reaches its fastening.

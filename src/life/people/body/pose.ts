@@ -256,7 +256,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const doze=quiet&&actor.drowsy?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
   const outside=quiet?ease(1.7*Math.sin(time*(.31+.085*other)+beat)+.34)*(1-doze):Number(b%3===0&&!chat)
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
-  let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
+  // A look is a direction in the street. Counter the lean of the
+  // shoulders so that even a stooping passenger can see down the road.
+  const levelLook=fit&&rest&&!bow&&!actor.driving
+  const steady=levelLook?.018+.032*Math.cos(time+beat)+.28*chin-lean-.13*air.wet-.04*air.cold:free
+  let nod=gaze?gaze[1]-(levelLook?lean:0):cycling?.32:texting?lerp(steady,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):steady,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
   let answering=actor.mate?talks:0
   if(chat){
     // Share a pause, then take turns speaking and nodding in reply.
@@ -297,18 +301,23 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
+    // Concentrating on a phone or squinting in the cold softens a smile.
+    const expressive=!actor.sky&&!actor.driving
+    const focus=expressive?Math.max(reading,air.cold*(.73+.27*sway),hurry*stride):0
+    const pause=expressive?(1-doze)*(1-answering)*(1-focus):0
+    const tired=pause*ease((.32-look.face.lids)/.29)*(.63+.37*Math.sin(time*.84+beat))
+    const amused=pause*ease((75-look.age)/22)*ease((look.face.smile-.3)/.45)*(.55+.45*Math.sin(time*1.35+beat))
     // The upper lid follows the iris down. A blink covers what is still open.
-    const rest=.018+.073*(1-look.face.lids)+.15*lowered-.092*delight
+    const rest=.018+.073*(1-look.face.lids)+.15*lowered-.092*delight+.095*tired+.05*amused+.082*focus
     const shut=Math.max(doze,lerp(rest,1,(1-open)/1.7))
     transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
-  }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
-  put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
-  if(fit){
     // A passing reply lifts the mouth a little more on one side.
     const reply=answering?.0027*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
-    const lift=Math.max(reply,(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
+    const hint=.0016*pause*ease((look.face.smile-.36)/.39)+.0023*amused-.00073*tired-.00045*focus
+    const lift=(hint+reply+(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
     put(out,at,smile,head,headPivot[0],headPivot[1]-lift,headPivot[2])
-  }
+  }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
+  put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'

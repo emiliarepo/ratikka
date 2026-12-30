@@ -39,6 +39,9 @@ const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon. */
 const WIDER=1.3
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
+/** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
+ * `hidden`. That pass leaves nothing on the other levels and before its first picture. */
+export const measured=(drawn:F,lit:F,hidden:F)=>select(lit.greaterThan(0).and(lit.lessThan(drawn)),mix(drawn,lit,hidden),drawn)
 
 /** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
  * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
@@ -50,7 +53,7 @@ export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'inten
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
-export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode;range:TextureNode}){
+export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4;picture:TextureNode;lit:TextureNode;range:TextureNode}){
   const {surroundings,lamps}=display
   if(!surroundings||!city)return
   const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
@@ -261,10 +264,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(.55).add(1)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x and the number of its places in y.
+      const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
       const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
-        sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
+        const shown=measured(luminance(pick(maps.picture,at,size).rgb).toVar(),luminance(pick(maps.lit,at,size).rgb).toVar(),hidden)
+        sum.addAssign(vec2(log2(shown.clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
       })
       const seen=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,WIDER,sky.u.traced.mul(sky.u.noon)))
       wanted.assign(mix(wanted,seen,sky.u.daylit.mul(step(1,sum.y))))
