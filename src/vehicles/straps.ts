@@ -1,4 +1,4 @@
-import {BufferAttribute,DynamicDrawUsage,Group,Mesh,type Vector3Tuple} from 'three'
+import {BufferAttribute,DynamicDrawUsage,Group,Mesh,Vector3,type Object3D,type Vector3Tuple} from 'three'
 import {clamp} from '../core/route.js'
 import {Balance,type Posture} from '../core/balance.js'
 import type {Suspension} from '../core/suspension.js'
@@ -9,6 +9,16 @@ export interface Strap {x:number;z:number;length:number;turn:number}
 const LENGTH=.305,PENDULUM=.225
 /** How far one strap differs from another, as a share, and the most that one swings. */
 const SPREAD=.2,MOST=.5
+/** A strap that turns back so far out creaks on its rail, and the next one waits so many seconds. As far out as `FULL` it is as loud as it gets. */
+const CREAKS=.22,FULL=.5,APART=3
+/** Tells the ears what somebody aboard sees move, and how strongly. */
+export type Stir=(type:'strap'|'keys'|'spill',at:Readonly<{x:number;y:number;z:number}>,strong:number,how:{aboard:true})=>void
+const point=new Vector3()
+/** A place that rides along on something. */
+export function riding(on:Object3D,x:number,y:number,z:number){
+  const now=()=>point.set(x,y,z).applyMatrix4(on.matrixWorld)
+  return {get x(){return now().x},get y(){return now().y},get z(){return now().z}}
+}
 const lot=(n:number)=>Math.abs(Math.sin(n*12.9898)*43758.5453)%1
 
 /** A strap of its own, between a shorter and a longer one. No two next to each other hang alike. */
@@ -25,10 +35,14 @@ export class Straps extends Group{
   private readonly swings:readonly Balance[]
   private parts:{at:BufferAttribute;rest:Float32Array;each:number}[]=[]
   private car?:Suspension
+  /** How far out each one was, and whether it was on its way out. */
+  private readonly out:{far:number;rises:boolean}[]
+  private quiet=0
   constructor(readonly straps:readonly Strap[],private readonly height:number){
     super()
     this.name='Straps'
     this.swings=straps.map((s,n)=>new Balance(swingOf(s,n)))
+    this.out=straps.map(()=>({far:0,rises:false}))
   }
   /** Draws every strap with `rod`, from the rail down. */
   draw(rod:(from:Vector3Tuple,to:Vector3Tuple,part:'band'|'handle')=>void){
@@ -68,8 +82,24 @@ export class Straps extends Group{
   }
   /** The rear end is built the other way round. */
   private get way(){return Math.cos(this.parent?.rotation.y??0)}
+  /** The strap that turned back farthest out since the last time gives a creak. */
+  private creak(dt:number,stir:Stir){
+    this.quiet-=dt
+    let most=CREAKS,found=-1
+    for(const [n,{forward,right}] of this.swings.entries()){
+      const row=this.out[n],far=Math.hypot(forward,right)/(PENDULUM*this.straps[n].length/LENGTH)
+      if(row.rises&&far<row.far&&row.far>most){most=row.far;found=n}
+      row.rises=far>row.far
+      row.far=far
+    }
+    if(found<0||this.quiet>0)return
+    this.quiet=APART
+    const {x,z,length}=this.straps[found]
+    stir('strap',riding(this,x,this.height-length/2,z),Math.min(1,most/FULL),{aboard:true})
+  }
   /** Hang each where it has swung to. */
-  sway(){
+  sway(dt=0,stir?:Stir){
+    if(stir&&dt>0)this.creak(dt,stir)
     const {way,height,swings,straps}=this
     for(const {at,rest,each} of this.parts){
       const out=at.array

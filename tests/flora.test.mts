@@ -66,7 +66,7 @@ async function snapshot(plants:readonly Plant[]){
     assert.ok(count>=14)
     for(const season of ['winter','spring','autumn','summer'] as const){
       const {version}=map
-      flora.update({season,time:31.3,wind:.59})
+      flora.update({season,time:31.3})
       assert.equal(map.version,version+1)
       await upload()
     }

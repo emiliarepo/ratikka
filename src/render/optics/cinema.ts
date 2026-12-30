@@ -9,6 +9,7 @@ import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {falling,rainfall} from '../wetness.js'
+import type {Panes} from '../rain/panes.js'
 import {carMotion,type MovingCar,type Passer,type RoadBody} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
@@ -43,7 +44,7 @@ export const cinemaUniforms=()=>({
   run:pair(),pace:number(),
   // Where the pattern of this shower starts, so no two look alike, and how hard it snows.
   strewn:pair(),flaky:number()})
-export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
+export type CinemaUniforms=ReturnType<typeof cinemaUniforms>&{/** The rivers on the windows of the saloon, where they are drawn. */rivers?:Panes}
 
 const TURN=2*Math.PI,one=float(1)
 /** Glass that no blade has crossed for this many seconds is as wet as it gets. */
@@ -57,8 +58,8 @@ const stall=()=>initialLevel.compact?9.5:7
 /** How much of a place on the glass is white with snow. Only computers on High have it. */
 const flake=property('float','glassFlake'),ridge=property('float','glassRidge')
 /** Water on the glass of the own car, and the wiper that clears it. Without the `small` drops for a phone, where they are finer than a pixel. */
-export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strewn,flaky}:CinemaUniforms,grains:Texture,small=true){
-  const plain=initialLevel.compact,rich=small&&!plain,STALL=stall()
+export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strewn,flaky,rivers}:CinemaUniforms,grains:Texture,small=true){
+  const plain=initialLevel.compact,rich=small&&!plain,STALL=stall(),flowing=rivers?.at(grains)
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
   /** How much the air at speed stretches the drops. */
   const blown=property('float','glassBlown')
@@ -168,7 +169,12 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
   const raindrops=Fn(([p,width,side]:[V2,V2,F])=>{
     const texel=max(width.x,width.y).toVar(),wipe=wiped(p).toVar()
     if(rich)blown.assign(smoothstep(STALL,STALL*2,pace))
-    const c=runner(p,side,wipe).toVar(),eaten=one.sub(c.w)
+    const c=vec4(0).toVar(),eaten=one.sub(c.w)
+    if(flowing&&rivers)If(rivers.live.mul(abs(side)).greaterThan(.5),()=>{
+      c.assign(flowing(p,side))
+      c.z.mulAssign(smoothstep(.0045,.009,texel).oneMinus())
+    }).Else(()=>{c.assign(runner(p,side,wipe))})
+    else c.assign(runner(p,side,wipe))
     // Drop out layers whose drops would be smaller than a pixel.
     const a=beads(p,36,.66,wipe,eaten.mul(one.sub(smoothstep(.003,.008,texel))),texel,side)
     const drop=select(c.z.greaterThan(a.z),c.xyz,a).toVar()

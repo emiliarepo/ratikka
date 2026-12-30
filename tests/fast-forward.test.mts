@@ -89,8 +89,11 @@ function isApproach(value:unknown):value is Approach{
 // its route by identity even when all of the buckets are currently empty.
 function cachedApproaches(separation:Separation,key:string,s:number){
   const approach:unknown=Reflect.get(separation,'approaches')
-  if(typeof approach!=='function')throw Error('Missing approach cache')
-  const spans:unknown=Reflect.apply(approach,separation,[key,s])
+  const bucket:unknown=Reflect.get(separation,'group')
+  if(typeof approach!=='function'||typeof bucket!=='function')throw Error('Missing approach cache')
+  const own:unknown=Reflect.apply(bucket,separation,[key])
+  assert.ok(!!own&&typeof own==='object'&&'approaches' in own&&own.approaches instanceof Map)
+  const spans:unknown=Reflect.apply(approach,separation,[key,own.approaches,s])
   assert.ok(Array.isArray(spans)&&spans.every(isApproach))
   const keys=new Map<object,string>()
   const buckets:unknown=Reflect.get(separation,'groups')
