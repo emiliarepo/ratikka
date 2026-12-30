@@ -20,14 +20,27 @@ export function packSurface(geometry:BufferGeometry,least=1024){
   for(let i=0,j=0;i<n.length;i+=3,j+=8){
     for(let k=0;k<3;k++){
       const v=n[i+k],t=c[i+k]
-      if(!(v>=-1&&v<=1&&t>=0&&t<=1))return
-      values[j+k]=Math.round(v*32767)
+      // A unit normal can be a rounding error longer than one.
+      if(!(Math.abs(v)<=1.00001&&t>=0&&t<=1))return
+      values[j+k]=Math.round(Math.max(-1,Math.min(1,v))*32767)
       values[j+4+k]=Math.round(t*32767)
     }
   }
   const buffer=new InterleavedBuffer(values,8)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
   geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,4,true))
+}
+
+/** Give what a phone draws of a building or a bridge the same few shaders, since each costs a first ride 0.2 s. Another
+ * format of a corner needs another shader, so lit pieces are packed whatever their size. Unlit ones have no use for
+ * normals and stay as they are, but one of a single colour gets white corners, like those with colours of their own. */
+export function packPiece({geometry,material}:Mesh){
+  const unlit=[material].flat().filter(m=>m instanceof MeshBasicMaterial)
+  if(!unlit.length)return packSurface(geometry,0)
+  const {position,color}=geometry.attributes
+  if(color||material instanceof Array||!unlit.every(m=>!m.map&&!m.vertexColors&&!m.transparent))return
+  geometry.setAttribute('color',new BufferAttribute(new Float32Array(position.count*3).fill(1),3))
+  for(const m of unlit)m.vertexColors=true
 }
 
 // Share repeated vertices of flat-shaded scenery. Every float of every
@@ -77,7 +90,7 @@ export function packStationLighting(root:Object3D){
     const geometry:BufferGeometry=o.geometry
     const color=geometry.attributes.color
     if(!color||color instanceof InterleavedBufferAttribute||color.itemSize!==3||
-      color.count<512||color.normalized||color.usage!==StaticDrawUsage||
+      color.normalized||color.usage!==StaticDrawUsage||
       !(color.array instanceof Float32Array))return
     const values=color.array
     // A browser without halves keeps the numbers it has.
