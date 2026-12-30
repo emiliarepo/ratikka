@@ -18,6 +18,21 @@ for(const a of islands){
   assert.deepEqual(station.roofs,[a.roof])
   assert.ok(m.p.every(Number.isFinite))
   const p={...a,tx:a.dx,tz:-Math.sqrt(1-a.dx*a.dx)}
+  const atStreet=(r:number,s:number)=>{
+    const [x,y,z]=xyz(p,r,a.street-a.y,s)
+    return m.solid.meets(x,z,y)
+  }
+  for(const side of [-1,1]){
+    for(const r of [4,8,12,16]){
+      assert.ok(atStreet(side*r,-17.9),a.name+' passage back wall')
+      assert.ok(atStreet(side*r,-14.1),a.name+' passage front wall')
+    }
+    for(let r=0;r<=20;r+=.2)assert.ok(!atStreet(side*r,-16),a.name+' pavement to hall')
+    assert.ok(atStreet(side*2.83,-9),a.name+' stair hall wall')
+  }
+  assert.ok(atStreet(0,-17.96),a.name+' wall opposite the stairs')
+  assert.ok(!atStreet(-1.27,-14),a.name+' stair foot')
+  for(let s=-16;s<=-3.5;s+=.2)assert.ok(!atStreet(1.48,s),a.name+' lift approach')
   for(const hz of [15,60]){
     const [x,y,z]=xyz(p,1.48,0,-2.1),walker={x,y,z}
     assert.equal(station.canSave(walker),false)
@@ -42,7 +57,13 @@ const hall:Myyrmaki['hall']={id:'hall',center:[0,29,0],dir:[0,-1],width:18,lengt
 const my:Myyrmaki={hall,one:hall,two:hall,
   west:{...hall,id:'west',deck:34.8,stairs:[[-12,13],[-12,0]]},
   east:{...hall,id:'east',deck:34.9,stairs:[[12,-13],[12,0]]}}
-const station=westVantaa(new Set(),my,new StationBatch(),new Group(),(_x,_z,y)=>y,undefined)
+const batch=new StationBatch()
+const station=westVantaa(new Set(),my,batch,new Group(),(_x,_z,y)=>y,undefined)
+// Halfway up each Liesikuja ramp, the rails stop a sideways step but leave the centre clear.
+for(const [x,y,z] of [[-5051.04,33.22,-10320.07],[-5036.82,33.09,-10320.68]]){
+  assert.ok(!batch.solid.meets(x,z,y))
+  for(const side of [-1,1])assert.ok(batch.solid.stops([x,y,z],x+side,z),'Liesikuja ramp railing')
+}
 for(const side of [-1,1]){
   const walker={x:side*12,y:side<0?34.8:34.9,z:side*2.61}
   const top=walker.y
