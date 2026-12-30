@@ -38,7 +38,7 @@ const REGION=24000
 const FAR=42000
 /** Metres that the map of cloud shadows covers. */
 const WIDE=9000
-/** The moon always stands in the south-west. */
+/** Where the moon stands on a phone, which has no real one. */
 export const MOON=[-.681,.564,-.468] as const
 /** How far the sun has left the clouds, for the height of a unit vector to it: from the moment it touches the horizon until it is a degree below. */
 export const afterglow=(y:number)=>smooth((.002-y)/.02)
@@ -313,7 +313,11 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     const {x,y,z}=u.sunDir.value,cloud=u.cloud.value
     phases[writing]=now
     // From up there the sun is seen a little longer. It then lights the clouds from below. The moon takes over at night.
-    if(y<-.13)sun.value.set(...MOON)
+    if(y<-.13){
+      const moon=u.moon.value
+      if(moon.y>.05)sun.value.copy(moon)
+      else sun.value.set(0,1,0)
+    }
     else sun.value.set(x,Math.max(-.02,y+.02),z).normalize()
     // Within minutes of sunset no edge shines any more. The glow in the west still gives the clouds a dim side and a dark one.
     spent.value=y<-.13?0:afterglow(y)

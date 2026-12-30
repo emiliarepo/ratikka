@@ -87,7 +87,7 @@ export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,squ
   sun.intensity+=.41*squall
   sun.color.lerp(tint.setHex(0xffe6c6),.58*squall)
 }
-const otherBeam=blankBeam()
+const otherBeam=blankBeam(),TOWN=new Color()
 /** Sun and shade with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function beamAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Beam){
   beam(OPEN,degrees,out)
@@ -179,6 +179,8 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
   out.town.setRGB(.052,.034,.021).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
+  // The lamps of the city stand in the low air on a clear night.
+  out.away.add(TOWN.setRGB(.078,.043,.008).multiplyScalar((1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)))
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
   return out

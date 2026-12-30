@@ -110,6 +110,12 @@ A strike never flickers. Each is one smooth swell of 0.78 s, and at least 12 s l
 
 For checks, set `player.stage.thunder.lots.fixed` to the second of the storm at which the ride should be, or to `false` for none, or film the rides named `storm-…` with `qa.ride`.
 
+## Northern lights and silver clouds
+
+One clear winter night in 15 has northern lights, and one in five in a deep frost. Three of four such nights keep them low in the north. On the fourth they climb to the zenith within three minutes. One clear night of June and July in six has silver clouds in the north. The ride draws both once, and nothing in the interface tells about them.
+
+[`nights.ts`](../src/core/nights.ts) decides what a night has and how it rises and falls, always over more than a minute. The curtains, rays and folds in [`curtains.ts`](../src/render/night/curtains.ts) also drift slowly, so nothing in them can flash. For checks set `stage.nights.fixed`, for example `{lights:1}` for a great night, `{lights:.5}` for a usual one and `{silver:true}`. `year` picks the moon. The rides `lights-avenue`, `lights-bridge` and `silver-bridge` of `qa.ride` do so.
+
 ## Seasonal street scenes
 
 - In winter on line 12, look for a tram inside a snow globe at H0888 between 09:00 and 20:00. In autumn, look for a mushroom at H0883 between 08:00 and 17:00.
