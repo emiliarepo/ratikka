@@ -127,7 +127,8 @@ export class Night extends Bird {
     const {dusk,dawn}=nightAround(this.start,this.light),shift=game.walking?undefined:shiftFrom(stage.table,game.key,game.train.s,dusk)
     // The film begins when the player's own vehicle is where the camera leaves it.
     this.first=shift?.first??firstTram(stage.table,dusk)
-    this.pace=new Pace(shift?.clock??dusk,dawn,this.light,this.first)
+    const midnight=Math.round((dusk+dawn)/2/DAY)*DAY
+    this.pace=new Pace(shift?.clock??dusk,dawn,this.light,this.first,!!stage.midnight?.lots.on({clock:midnight,season,date}))
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,shift)
     this.way=this.compose({x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},dusk,dawn,shift?.keys)
     this.making=this.make()

@@ -77,24 +77,25 @@ export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
       hiss(2600+900*pace,air*pace*.022)
       // By day the chord opens upwards. In the night only its ground is left.
       const swell=air*(.35+.65*pace)
-      glide(pad.gain,1,.2)
+      glide(pad.gain,1-.65*unit(rolls),.12)
       for(const {a,b,hz,level,warm} of chord){
         const own=level*swell*(warm?.012+.04*light:.036-.012*light)
         a(hz*.9985,own)
         b(hz*1.0015*(warm&&light>.5?2:1),own*.8)
       }
+      glide(hum.input.gain,1-.6*unit(rolls),.12)
       glide(hum.cutoff,170+1500*busy**1.6,.25)
       drones.forEach((play,i)=>play(air*pace*busy*[.032,.032,.02,.014][i]))
       rolls=Math.max(rockets,rolls*Math.exp(-Math.max(0,t-last)/ROLLS))
       if(rockets>0)fire??=blaze()
       if(fire){
         const loud=air*rolls**.7
-        fire.thunder.forEach((play,i)=>play(150+60*Math.sin(t*(3.1+i)),loud*.34))
+        fire.thunder.forEach((play,i)=>play(150+60*Math.sin(t*(3.1+i)),loud*.5))
         fire.crackle(3400,loud*.03)
         for(const horn of fire.horns)horn(air*unit(rolls*1.6-.5))
         for(owed=Math.min(6,owed+BANGS*rolls**.8*Math.max(0,t-last));owed>=1;owed--){
           // From up here one hears them all, the near ones hard and the far ones dull.
-          const near=random()**2,hz=170+620*near,at=plucks[Math.floor(random()*plucks.length)],after=random()*.09,level=air*(.1+.26*near)
+          const near=random()**2,hz=170+620*near,at=plucks[Math.floor(random()*plucks.length)],after=random()*.09,level=air*(.2+.4*near)
           hit(at,hz,level,.16+.3*(1-near),after,.6,hz*.45)
           if(near>.45)hit(at,2600+1800*random(),level*.5,.09,after,.8)
         }

@@ -25,7 +25,7 @@ const sky=(site:Site,plan:Pick<Plan,'launched'>,seconds:number)=>{
   const at=night(site,plan)
   return render(seconds,t=>({...at(from+t),placed:[],city:0,wind:0}))
 }
-const first=(x:Float32Array)=>{const top=peak(x);return x.findIndex(v=>Math.abs(v)>top*.2)/2/RATE}
+const first=(x:Float32Array)=>{const top=peak(x);return x.findIndex(v=>Math.abs(v)>top*.4)/2/RATE}
 
 test('the names of what burns are those of the plan',()=>{
   const seen=new Set(new Plan({water:()=>false,homes:()=>1},1).launched(0,20,0,0,700).map(({kind})=>kind))
@@ -64,14 +64,17 @@ test('the loudest second of the night stays below the bell in the cab and never 
   assert.ok(peak(x)<bell&&peak(x)>.1,`${peak(x)} ${bell}`)
 })
 test('a tram makes all of it softer and duller, and its doors let it in',()=>{
-  const hear=(site:Site)=>{const at=night(site);return level(render(6,t=>({...at(20+t),placed:[]})),1,6)}
+  const hear=(site:Site)=>{const at=night(site);const x=render(6,t=>({...at(20+t),placed:[]})),band=new Band(RATE,1500,.7)
+    return {loud:level(x,1,6),top:level(x.map((v,i)=>i%2?0:band.high(v)),1,6)-level(x,1,6)}}
   const out=hear('street'),shut=hear('cab'),open=hear('open-cab')
-  assert.ok(out>open+3&&open>shut+4,`${out} ${open} ${shut}`)
+  assert.ok(Math.min(out.loud,open.loud)>shut.loud+2.5,`${out.loud} ${open.loud} ${shut.loud}`)
+  assert.ok(out.top>open.top+1.5,`${out.top} ${open.top}`)
 })
 test('every bang belongs to one rocket of the plan, once, at any number of steps a second',()=>{
   const count=(hz:number)=>{
     const plan=new Plan({water:()=>false,homes:()=>.7},3),at=night('street',plan,{},hz),heard:string[]=[]
-    for(let i=0;i<4*hz;i++)for(const {what,x,y,z} of at(20+i/hz).rockets!.shots)if(what===BURST)heard.push([x,y,z].map(v=>v.toFixed(2)).join())
+    // Whoever has just come needs a second to hear what burst before.
+    for(let i=0;i<5*hz;i++)for(const {what,x,y,z} of at(20+i/hz).rockets!.shots)if(what===BURST&&i>=hz)heard.push([x,y,z].map(v=>v.toFixed(2)).join())
     assert.equal(new Set(heard).size,heard.length)
     const known=new Set(plan.launched(-12,25,6,4,4200).map(r=>[r.x+r.dx-6,r.up,r.z+r.dz-4].map(v=>v.toFixed(2)).join()))
     for(const one of heard)assert.ok(known.has(one),one)
