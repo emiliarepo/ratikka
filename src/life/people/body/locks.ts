@@ -198,7 +198,11 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const split=bump(i,part,.82)*front
     const crown=part===20?186:178,temples=bump(r,.86,.484)
     const line=crown-12*ease((17-look.age)/7.5)+7*split-12*temples+(part===20?0:14*dir*Math.sin(a*2.7))+3*strand
-    const temple=lerp(line,tucked?141:125,ease((r-.61)/.76))
+    // A straight fringe breaks into small groups on either side of
+    // the parting, with more lift at the roots than at the tips.
+    const bangs=bob&&part===20?front*(1-split):0
+    const wavelet=Math.sin(9*a+face.chin*5)
+    const temple=lerp(line-bangs*(6+4*wavelet),tucked?141:125,ease((r-.61)/.76))
     const end=bob?-.036-.022*face.chin:wave?-.081-.042*face.chin:plait?-.107:-.155
     const height=lerp(temple,1000*end+(bob?8:15)*strand+8*Math.cos(a*2)+7*Math.sin(5*a+face.lids*5),fall)
     // Keep enough rings across the crown, even above the longest locks.
@@ -216,7 +220,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const edge=ease((v-.58)/.42)*ease((1.57-r)/.55)
     const templeFit=ease((r-.55)/.69)*ease((1.95-r)/.42)
     const sideFit=templeFit*ease((192-h)/49)*ease((h+38)/105)
-    const loft=lerp(lift,1.9+1.3*strand,Math.max(edge,.87*sideFit))
+    const loft=lerp(lift,1.9+1.3*strand,Math.max(edge,.87*sideFit))+bangs*.9*(1+.7*wavelet)*bump(v,.78,.18)
     let [x,y,z]=scalp(Math.max(h,115),theta,width,loft)
     if(h<115){
       const drop=(115-h)*.001,flare=ease(drop/.19)
@@ -495,7 +499,8 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(clipped&&(!front||tight&&edge))return
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped||parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.46:fall):0
+    const brow=parted&&hair==='bob'&&part===20&&edge?front:0
+    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.46:fall)+brow*(.007+.005*c):0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -511,12 +516,14 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const norm=Math.hypot(radial,up),nx=x/norm,ny=up/norm,nz=z/norm
       const out=j===0?-.001:lift*(arc+(edge?t*.78:.06))+(parted&&edge?.0027*arc*(a+.42):0)
       const curl=curly?.003*Math.sin(t*7+a*3):0
-      const h=y+ny*out-drop*t*t*t
+      // Follow the slope of the forehead as each fine end leaves the hairline.
+      const tip=drop*t*t*t
+      const h=y+ny*out-tip
       const wide=width*(j===0?.21:j===1?.8:j===2?1:j===3?.43:0)
       const paint=shade(clipped?blend(tone,skin,.08*t):tone,edge?.93+.15*arc:1)
       const vertex=(side:number)=>{
         const offset=side*wide+curl
-        const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset
+        const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset-brow*tip*.22
         const v=clay.vertex([head*px,headPivot[1]+head*h,headPivot[2]+head*pz],paint,[bones.head,bones.neck,ease(-h/.1)],
           across+side*wide,(1-.75*long)*(j===4?.64:j===3?.34:side<0?.27:.14))
         // The crown reads as one surface. Only the free ends turn

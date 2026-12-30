@@ -391,9 +391,9 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
   }
 })
 
-test('the two school cuts and the grey fringe have separate, tapering tips across the brow',()=>{
-  for(const id of [108,144,14]){
-    const look=lookOf(id,'summer',{stage:id===14?undefined:'child',proportions:true})
+test('the school cuts, grey fringe and straight bobs have separate, tapering tips across the brow',()=>{
+  for(const id of [108,144,14,1486,263,88,300]){
+    const look=lookOf(id,'summer',{stage:id===108||id===144?'child':undefined,proportions:true})
     look.bag='none'
     const plain=sculpt(model,look,false,false)!,form=sculpt(model,look)!
     const tips:number[]=[]
