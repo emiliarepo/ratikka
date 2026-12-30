@@ -56,7 +56,7 @@ function batch(moving=false){
     if(moving){
       const {x,y,z}=own?.place.middle??{x:0,y:0,z:0},[ux,uz]=[b[0]-a[0],b[2]-a[2]],long=Math.hypot(ux,uz)||1,back=own?.back
       for(const p of [a,b,c,d]){
-        stands.push(x,y,z,own?.place.reach??0)
+        stands.push(x,y,z,(own?.place.reach??0)*(back===undefined?1:-1))
         if(back===undefined)slides.push(x-p[0],y-p[1],z-p[2])
         else slides.push(uz/long*back,0,-ux/long*back)
       }
@@ -339,7 +339,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
 export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<typeof createUnits>){
   const atlas=makeAtlas()
   const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
-  const solid=Object.assign(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shift&&{positionNode:shift.place})
+  const solid=Object.assign(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shift&&{positionNode:shift.place,maskNode:shift.kept.or(shift.moves)})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
   const shut=number(),pane=shopPane(sheetColour,drawing.a,shut,sky,shift?.real)
@@ -352,12 +352,12 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     print.emissiveNode=glass?pane.glow:inkGlow
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
-    if(glass)print.maskNode=pane.there
+    if(glass)print.maskNode=shift?pane.there.and(shift.kept.or(shift.moves)):pane.there
     if(rebuilt&&glass)print.outputNode=withBeyond
     if(!glass){
       print.outputNode=inkOutput
       // On a board with a shape and paint of its own only the letters are left.
-      if(shift)print.maskNode=shift.real.lessThan(.5).or(drawing.g.greaterThan(.52))
+      if(shift)print.maskNode=shift.kept.or(shift.moves.and(drawing.g.greaterThan(.52)))
     }
     return steady(print)
   }

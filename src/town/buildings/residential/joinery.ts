@@ -1,13 +1,14 @@
 import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,fwidth,int,ivec2,floor,length,max,min,mix,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
-  referenceAttribute,renderGroup,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
+  referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
+import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
 import {HOME,SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
@@ -23,6 +24,13 @@ const one=float(1)
 
 /** Metres from the camera within which a window is a model. The shader of the wall paints the others. */
 export const REACH=60
+/** From this share of its reach on, a model gives way to its simple shape or to the paint of the wall. */
+const GIVES=.7
+/** How much of a part is its model: 1 close by, and 0 where its reach ends. */
+export const given=(metres:F,reach:F)=>smoothstep(reach.mul(GIVES),reach,metres).oneMinus()
+/** Whether the model has this point of the screen while its share is `share`. The two throw the same dice, so together they fill every point,
+ * and each picture throws anew, so the history of Ultra blends them. */
+export const taken=(share:F)=>(interleavedGradientNoise as unknown as (at:Node)=>F)(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))).lessThan(share)
 /** How the numbers of one window reach the shaders, four at a time. */
 export const LANES=['grow','bay','coat','trim'] as const
 export type Lane=typeof LANES[number]
@@ -49,8 +57,8 @@ export function yields(ready:F,camera:V3){
   const stand=attribute<'vec4'>('stand','vec4'),matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
   const side=(i:number)=>length((matrix as unknown as {element(i:number):V4}).element(i).xyz)
   const size=vec3(side(0),side(1),side(2)),smaller=min(vec3(.05).div(size),.3).oneMinus()
-  const back=vec3(0,0,step(0,stand.w).mul(-.03).div(size.z))
-  return {positionNode:select(ready.greaterThan(0).and(length(camera.sub(stand.xyz)).lessThan(abs(stand.w))),stand.xyz,positionLocal),
+  const back=vec3(0,0,step(0,stand.w).mul(-.03).div(size.z)),share=given(length(camera.sub(stand.xyz)),abs(stand.w)).mul(ready).toVar()
+  return {positionNode:select(share.greaterThanEqual(1),stand.xyz,positionLocal),maskNode:taken(varying(share)).not(),maskShadowNode:bool(true),
     castShadowPositionNode:matrix.mul(vec4(positionGeometry.mul(smaller).add(back),1)).xyz}
 }
 
@@ -81,11 +89,10 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
-  const place=(local:V3)=>Fn(()=>{
-    const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.toVar()
-    // What it stands for comes back by the same distance.
-    return select(length(camera.sub(middle)).lessThan(lane('trim').a),matrix.mul(vec4(local,1)).xyz,middle)
-  })()
+  const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz
+  // What it stands for comes back by the same distance.
+  const share=given(length(camera.sub(middle)),lane('trim').a),maskNode=taken(varying(share))
+  const place=(local:V3)=>select(share.greaterThan(0),matrix.mul(vec4(local,1)).xyz,middle)
 
   const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
@@ -99,7 +106,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
   const open=varying(spots) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
 
-  const solid=new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)})
+  const solid=Object.assign(new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)}),{maskNode})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
@@ -153,7 +160,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     return out
   })()
 
-  const room=new MeshBasicNodeMaterial(),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  const room=Object.assign(new MeshBasicNodeMaterial(),{maskNode}),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))
@@ -165,7 +172,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     return view.day.mul(u.skyMid).mul(1.7).add(view.lamps.mul(night).mul(on))
   })()
 
-  const pane=new MeshBasicNodeMaterial()
+  const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
   pane.positionNode=place(fitted)
   // It lies over what is behind, but takes its turn among the solid things, before the wall.
   Object.assign(pane,{blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor,premultipliedAlpha:true,depthWrite:false})
@@ -176,7 +183,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     const corner=vec2(local.x.div(grown.x),local.y.div(grown.y).mul(2).sub(1)).clamp(-1,1).toVar(),flat=vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)
     const by=lean({at:corner,own:dice,old:shut?float(.12):one,metres:flat}).toVar(),away=thrown(v,n,by).toVar()
     const inner=second,gloss=twoPanes(facing(v,n)).mul(.62).toVar()
-    const mirrored=(shut?shopMirror(away,n,by.mul(1.3)):houseView(positionWorld,away,skySeen(u,away),tones.sunDir)).toVar(),pixels=fwidth(flat)
+    // The same street as in the paint of the wall, or a window would change its colour where the two meet.
+    const mirrored=(shut?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)
@@ -184,9 +192,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
 
   // The wall behind has no opening. A sheet that nobody sees stands in front of it and keeps it from being drawn there.
-  const plug=new MeshBasicNodeMaterial({colorWrite:false})
+  const plug=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),{maskNode})
   plug.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),.012))
-  const sheet=new MeshBasicNodeMaterial({colorWrite:false})
+  const sheet=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),{maskNode})
   sheet.positionNode=place(fitted)
   return {solid,room,pane,plug,sheet}
 }

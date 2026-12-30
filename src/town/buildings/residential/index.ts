@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {complete,type Work} from '../../../core/works.js'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
-import {attribute,Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
+import {attribute,Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,select,sin,
   smoothstep,step,uv,varying,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
@@ -21,7 +21,7 @@ import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
 import {ordinary,type Opening,type PaintedWall} from '../index.js'
 import {ageOf,createFitter,standing,unitsFor,type Unit,type createUnits} from './units.js'
-import {REACH,yields} from './joinery.js'
+import {REACH,given,taken,yields} from './joinery.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
 import {entrances} from './entrances.js'
 import {houseNumbers,type Plate} from './numbers.js'
@@ -415,19 +415,16 @@ function windowSurround(){
 
 /** With `modelled`, a casing makes room for the model of its window as soon as there is one. */
 function sillMaterial(modelled?:{readonly ready:Node<'float'>;readonly eye:Node<'vec3'>}){
-  const m=new MeshLambertNodeMaterial({vertexColors:true})
-  m.positionNode=Fn(()=>{
-    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
-    if(modelled){
-      const middle=matrix.mul(vec4(0,.5,0,1)).xyz.toVar()
-      If(modelled.ready.greaterThan(0).and(length(modelled.eye.sub(middle)).lessThan(REACH)),()=>{positionLocal.assign(middle)})
-        .Else(()=>{positionLocal.assign(retreated(matrix))})
-      return positionLocal
-    }
-    return retreated(matrix)
-  })()
+  const m=new MeshLambertNodeMaterial({vertexColors:true}),matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+  if(!modelled){
+    m.positionNode=retreated()
+    return m
+  }
+  const middle=matrix.mul(vec4(0,.5,0,1)).xyz,share=given(length(modelled.eye.sub(middle)),float(REACH)).mul(modelled.ready)
+  m.positionNode=select(share.greaterThanEqual(1),middle,retreated())
+  m.maskNode=taken(varying(share)).not()
   return m
-  function retreated(matrix:Node<'mat4'>){
+  function retreated(){
     const centre=matrix.mul(vec4(0,0,0,1)).xyz
     const retreat=smoothstep(34,68,length(cameraPosition.sub(centre)))
     const edge=matrix.mul(vec4(positionGeometry.xy,-.12,1)).xyz

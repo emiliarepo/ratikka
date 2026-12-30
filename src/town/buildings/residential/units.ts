@@ -1,6 +1,6 @@
 import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,length,positionGeometry,select,varying} from 'three/tsl'
+import {abs,attribute,length,positionGeometry,select,varying} from 'three/tsl'
 import {model,readied,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
@@ -8,7 +8,7 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
-import {LANES,REACH,joinery,lanes,packed} from './joinery.js'
+import {LANES,REACH,given,joinery,lanes,packed,taken} from './joinery.js'
 
 export type Age='jugend'|'classic'|'functional'|'modern'|'timber'
 /** A part of a house that has a model as long as the camera is close. */
@@ -120,10 +120,12 @@ export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
 export type Fitter=ReturnType<typeof createFitter>
 
 /** For lists of faces with `stand`, the middle of the part they belong to and its reach, and `slide`, how far they move when it has a
- * model. `real` is 1 there. */
+ * model. Those with a negative reach move bit by bit, and the others vanish. `real` is how much of the model there is, and `kept`
+ * says which points of the screen still belong to these faces. */
 export function shifting(ready:Node<'float'>,eye:Node<'vec3'>){
-  const stand=attribute<'vec4'>('stand','vec4'),near=select(ready.greaterThan(0).and(length(eye.sub(stand.xyz)).lessThan(stand.w)),1,0)
-  return {place:positionGeometry.add(attribute<'vec3'>('slide','vec3').mul(near)),real:varying(near) as unknown as Node<'float'>}
+  const stand=attribute<'vec4'>('stand','vec4'),moves=stand.w.lessThan(0),share=given(length(eye.sub(stand.xyz)),abs(stand.w).max(.01)).mul(ready).toVar()
+  const real=varying(share),kept=taken(real).not()
+  return {place:positionGeometry.add(attribute<'vec3'>('slide','vec3').mul(select(moves.or(share.greaterThanEqual(1)),share,0))),real,kept,moves:varying(select(moves,1,0)).greaterThan(.5)}
 }
 
 /** The simple shapes of a tile, each with the place by which it comes and goes. */
