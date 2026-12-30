@@ -74,6 +74,17 @@ const prints=(door:F,wet:F)=>Fn(()=>{
   // A sole leaves less with every step that it takes further in.
   return sole.mul(dried).mul(bars).mul(exp(door.mul(-.42))).mul(step(one.sub(wet.mul(exp(door.mul(-.55))).mul(.62)),own))
 })()
+/** How deep the water of a few round puddles lies. Each is a disc in a square of its own, and where two come close they run together. */
+const puddles=(size:F)=>Fn(()=>{
+  // Only the four nearest squares can reach a point. A slow bend keeps the discs from being perfect.
+  const bent=p.xz.mul(1.75).add(whose).add(vec2(grain(p.xz.mul(5.3)),grain(p.xz.mul(5.3).add(31))).sub(.5).mul(.3)).sub(.5).toVar(),near=floor(bent).toVar(),deep=float(0).toVar()
+  for(const x of [0,1])for(const z of [0,1]){
+    const cell=near.add(vec2(x,z)),lot=speck(cell).toVar(),middle=vec2(speck(cell.add(17)),speck(cell.add(43))).mul(.4).add(.3).add(vec2(x,z))
+    const far=fract(bent).sub(middle).toVar(),wide=size.mul(lot.mul(.45).add(.55)).mul(.78).toVar()
+    deep.addAssign(one.sub(dot(far,far).div(wide.mul(wide).max(1e-4))).max(0).pow(2).mul(step(.3,lot)))
+  }
+  return deep
+})()
 /** What shoes carry in, by the weather: X is water that lies on the floor, Y the salt at its edge, Z slush and W sand. `door` is how far away
  * the middle of a door is. */
 export const carriedIn=(door:F)=>Fn(()=>{
@@ -82,8 +93,8 @@ export const carriedIn=(door:F)=>Fn(()=>{
   const wet=max(lying,smoothstep(.35,1,surfaceWater).mul(.75)).mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
   const rain=smoothstep(.35,1,surfaceWater).mul(one.sub(lying)).toVar()
   // Rain drips off coats into a few large, round puddles, and the floor around them is damp for some centimetres.
-  const round=grain(at.mul(vec2(2.9,2.3)).add(whose)).mul(.8).add(grain(at.mul(6.1)).mul(.2)).toVar(),snowy=step(.02,lying)
-  const pool=max(smoothstep(edge,edge.add(.02),round),smoothstep(edge.sub(.17),edge.add(.01),round).pow(2).mul(.34))
+  const deep=puddles(reach.mul(1.2).min(1)).toVar(),snowy=step(.02,lying)
+  const pool=max(smoothstep(.3,.33,deep),smoothstep(.02,.31,deep).mul(.36)).mul(step(.35,surfaceWater))
   const water=max(mix(pool,smoothstep(edge,edge.add(lying.mul(.03).add(.015)),shape),snowy).mul(step(.02,wet)),prints(door,rain)).toVar()
   const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
   // Slush falls off the shoes in crumbs, and half of it has melted.

@@ -283,9 +283,9 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       tone.assign(rubber.mul(1.4))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
       // Under standing water the specks and the ribs are faint.
-      tone.assign(mix(tone,.95,water.mul(one.sub(lying)).mul(.7)).mul(water.mul(-.68).add(1)))
+      tone.assign(mix(tone,.85,water.mul(one.sub(lying)).mul(.4)).mul(water.mul(-.68).add(1)))
       // Water fills the ribs. In a puddle the light of the windows lies unbroken, and what snow leaves is thin and uneven.
-      shine.assign(mirrored(mix(.16,lying.mul(.13).add(.09),water)).mul(mix(1,mix(1.5,filmed,lying),water)).mul(mix(glancing(.03,.32),glancing(.07,.9),water)).mul(mix(rubber,1.35,water)))
+      shine.assign(mirrored(mix(.16,lying.mul(.13).add(.09),water)).mul(mix(1,mix(.75,filmed,lying),water)).mul(mix(glancing(.03,.32),glancing(.07,.9),water)).mul(mix(rubber,1.35,water)))
       dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
