@@ -410,7 +410,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
           gap.assign(select(behind.greaterThan(-.6),behind.max(0).add(aside.abs()),9))
         })
         const edge=min(q.xy,vec2(1).sub(q.xy)),way=select(metres.greaterThan(0),reach,5000).toVar(),image=vec4(0).toVar()
-        const higher=mirrorClip.mul(vec4(0,1,0,0)).mul(way).toVar(),beside=mirrorClip.mul(vec4(ahead.y.negate(),0,ahead.x,0)).mul(way.mul(sigma).mul(level.mul(-.8).add(1))).toVar(),end=from.add(on.mul(way)).toVar()
+        // Across the ray and up. For one that goes straight up, that is sideways.
+        const low=max(length(ref.xz),1e-3).toVar(),higher=mirrorClip.mul(vec4(ref.x.div(low).mul(ref.y).negate(),low,ref.z.div(low).mul(ref.y).negate(),0)).mul(way).toVar(),beside=mirrorClip.mul(vec4(ahead.y.negate(),0,ahead.x,0)).mul(way.mul(sigma).mul(level.mul(-.8).add(1))).toVar(),end=from.add(on.mul(way)).toVar()
         for(let i=0;i<4;i++){
           const part=grain.add(i).div(4).toVar(),up=mix(part.sub(.5).mul(sigma).mul(6),ref.y.mul(part.mul(part).mul(2.2).sub(.39)),flat)
           const clip=end.add(higher.mul(max(up,ray.y.mul(-.9)))).add(beside.mul(fract(grain.mul(7).add(i*.382)).sub(.5).mul(5))).toVar(),at=clip.xy.div(max(.02,clip.w)).mul(.5).add(.5).clamp(0,1).toVar()
