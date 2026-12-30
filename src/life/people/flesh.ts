@@ -8,7 +8,7 @@ import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {hairLight?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {darkHair?:Node<'float'>;hairLight?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -70,6 +70,10 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
 // vertex colour, before the surface texture goes on.
 export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green).mul(hair).mul(.84)
 
+// The white reflection of the sky overwhelms dark strands on the crown.
+// Use the pigment before combing, so light and dark strands share a band.
+export const darkHair=(green:Node<'float'>,hair:Node<'float'>)=>hair.mul(smoothstep(.02,.24,green.mul(green)).oneMinus())
+
 // Use the base pigment, before individual strands and wrinkles, so
 // that adjacent light and dark marks keep their contrast in sunlight.
 // Thin skin passes a little more of the sunlight through.
@@ -97,6 +101,10 @@ export class FleshLight extends ShapedSheen {
       const red=skinRed(of.complexion,diffuseColor.r,of.bare)
       const {sky,sheen,sun}=skinLight(of.skin,red,initialLevel.deep)
       if(initialLevel.deep){
+        if(of.darkHair){
+          light.indirectSpecular.mulAssign(of.darkHair.mul(-.87).add(1))
+          light.directSpecular.mulAssign(of.darkHair.mul(-.68).add(1))
+        }
         const fill=light.indirectDiffuse.g.div(max(diffuseColor.g,.018)).toVar()
         const plane=skyPlane(of.complexion&&of.bare?of.skin.mul(of.bare).mul(smoothstep(.01,.04,of.complexion)):of.skin,normalWorldGeometry.y,fill,red)
         const tint=of.warmth&&of.mouth?warmShade(plane,of.warmth,of.mouth):vec3(plane)

@@ -102,6 +102,24 @@ class Blur{
     return out
   }
 }
+/** What fills a car comes from all of its walls and not from one point. Each ear gets the same sound with another smear of it, so nothing is lost where both are played as one. */
+export class Around{
+  private readonly blur:readonly Blur[]
+  private readonly deep:Low
+  constructor(rate:number){
+    this.blur=[.0031,.0073,.0127].map(s=>new Blur(s*rate))
+    this.deep=new Low(rate,260)
+  }
+  run(input:Float32Array,left:Float32Array,right:Float32Array,much:number){
+    for(const blur of this.blur)input=blur.run(input)
+    for(let i=0;i<BLOCK;i++){
+      // The lowest tones shake the whole car alike.
+      const x=much*(input[i]-this.deep.run(input[i]))
+      left[i]+=x
+      right[i]-=x
+    }
+  }
+}
 /** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
  * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
 export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]

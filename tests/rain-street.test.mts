@@ -9,19 +9,27 @@ import {skyUniforms} from '../web/render/weather.js'
 
 test('only vehicles on a wet street drag spray, and one that stands has none',t=>{
   t.mock.method(Math,'random',random(3))
-  const hung=(speed:number,wet:number,z=0)=>{
+  const hung=(speed:number,wet:number,z=0,weather:'rain'|'clear'=wet?'rain':'clear')=>{
     const over={scene:new Scene,veil:new Scene,clear:()=>float(1),rest:()=>float(1),eyeAt:()=>vec3(0),picture:()=>vec3(0)},sky={u:{...skyUniforms(),grains:{value:new DataTexture(new Uint8Array(4),1,1)}}}
-    const spray=createSpray(sky,over),wake=createWake(new Map,{},sky,undefined,undefined,spray),life=spray.mesh.geometry.getAttribute('motion')
+    const spray=createSpray(sky,over),wake=createWake(new Map,{},sky,undefined,undefined,spray),life=spray.mesh.geometry.getAttribute('motion'),shape=spray.mesh.geometry.getAttribute('look')
     spray.update(0,0,true)
-    for(let i=1;i<=30;i++)wake.update(i/30,1/30,{weather:wet?'rain':'clear',wet,season:'autumn',night:0},new Vector3,[{id:1,x:0,y:0,z,yaw:0,speed}],[])
-    let count=0
-    for(let i=0;i<life.count;i++)if(life.getW(i)>0)count++
+    for(let i=1;i<=30;i++)wake.update(i/30,1/30,{weather,wet,season:'autumn',night:0},new Vector3,[{id:1,x:0,y:0,z,yaw:0,speed}],[])
+    let count=0,veil=0,longest=0
+    for(let i=0;i<life.count;i++)if(life.getW(i)>0){
+      count++
+      if(shape.getZ(i)!==1)continue
+      veil+=shape.getW(i)
+      longest=Math.max(longest,life.getW(i))
+    }
     spray.dispose();wake.dispose()
-    return count
+    return {count,veil,longest}
   }
-  const town=hung(9,1),fast=hung(16,1)
-  assert(town>15&&fast>town*1.3,`${town} in town, ${fast} at speed`)
-  assert(hung(9,1,100)>0,'it hangs over the far end of the street as well')
-  assert.equal(hung(9,0),0)
-  assert.equal(hung(0,1),0)
+  // No puddle lies four metres away.
+  const town=hung(9,1,4),fast=hung(16,1,4),damp=hung(9,.8,4,'clear')
+  assert(town.count>15&&fast.count>town.count*1.3,`${town.count} in town, ${fast.count} at speed`)
+  assert(hung(9,1,100).count>0,'it hangs over the far end of the street as well')
+  assert(fast.veil>town.veil*4,`a veil of ${town.veil} in town and ${fast.veil} at speed`)
+  assert(damp.veil<town.veil*.35&&damp.longest<1.7,`after the rain a veil of ${damp.veil} still hangs for ${damp.longest} s`)
+  assert.equal(hung(9,0).count,0)
+  assert.equal(hung(0,1).count,0)
 })

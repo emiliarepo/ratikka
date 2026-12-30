@@ -61,7 +61,8 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
       .mul(vec3(cloud.x.sub(.5).mul(.27).add(1)).add(vec3(.13,.01,-.13).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.12).add(1)).toVar(),
     /** How much of its colour has gone. */
     faded:max(smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn).mul(.32),mended.mul(.4)),
-    lean:palm.zw.sub(.5).mul(.12).add(thumb.zw.sub(.5).mul(.34).mul(clear(.037))).add(nail.zw.sub(.5).mul(.62).mul(clear(.014))).mul(smooth),
+    // A mason levels a wall to a millimetre or two. A hand's width of it that leans by a tenth looks like a camouflage net in low sun.
+    lean:palm.zw.sub(.5).mul(.022).add(thumb.zw.sub(.5).mul(.05).mul(clear(.037))).add(nail.zw.sub(.5).mul(.24).mul(clear(.014))).mul(smooth),
     rough:mended.mul(-.12)
   }
 }

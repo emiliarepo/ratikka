@@ -77,6 +77,8 @@ export interface Blade {
 }
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
+/** The light inside a crown in autumn, after a few leaves. */
+const GOLD=vec3(.4,.17,.018)
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
@@ -112,8 +114,9 @@ export class LeafLight extends PhysicalLightingModel {
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
-    // Under a street lamp a crown in autumn is lit through from leaf to leaf, and glows as one.
-    if(initialLevel.passes===3&&this.sun!==toLight)lit.mulAssign(mix(1,8,leaf.mul(needles.oneMinus()).mul(u.autumn)))
+    // Under a street lamp a crown in autumn is lit through from leaf to leaf, and glows as one. A leaf that no lamp reaches has the light of the others.
+    const glows=initialLevel.passes===3&&this.sun!==toLight?leaf.mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
+    if(glows)lit.assign(mix(lit,lit.max(.6).mul(9),glows))
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.
@@ -122,7 +125,7 @@ export class LeafLight extends PhysicalLightingModel {
       lit.mulAssign(float(1).sub(shelter.mul(leaf).mul(low.mul(.41).add(.57))))
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
-    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
+    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(glows?mix(diffuseColor.rgb,mix(diffuseColor.rgb,GOLD,.6),glows):diffuseColor.rgb).div(Math.PI))
   }
   override start(builder:NodeBuilder){
     super.start(builder)
