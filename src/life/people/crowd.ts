@@ -208,7 +208,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
     const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
-    const key=person.windowSide===undefined?appearance:'carriage '+appearance
+    const cup=sitting&&person.windowSide!==undefined&&initialLevel.deep&&!smallCrowd()&&
+      !person.reads&&!person.drowsy&&!person.hands&&!person.aid&&!person.grip&&!person.driving&&!person.towel&&
+      (seed(id+533)>>>11)%9===0
+    const key=person.windowSide===undefined?appearance:(cup?'coffee ':'carriage ')+appearance
     let body=bodies.get(id)
     // The lead goes to where the dog is now.
     if(person.dog)walk(person,person.dog,time,away,unseen)
@@ -287,6 +290,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
     const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
+    if(detailed&&key.startsWith('coffee ')&&look.age>=18&&look.bag==='none')look.cup=true
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))
