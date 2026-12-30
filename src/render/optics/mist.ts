@@ -68,13 +68,13 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
       // Where a wall of water hits the street its drops burst into a haze that reaches to the knees.
       If(storm.pour.greaterThan(0),()=>{
         const gusts=clouds.grain(p.mul(vec3(.05,.03,.05)).sub(vec3(cloudPhase.mul(.05),0,cloudPhase.mul(.03))))
-        thick.addAssign(storm.pour.mul(.085).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2.4))).div(-.8))).mul(smoothstep(.25,.75,gusts)))
+        thick.addAssign(storm.pour.mul(.085).mul(exp(max(0,p.y.sub(storm.foot)).div(-.8))).mul(smoothstep(.25,.75,gusts)))
         if(cover)thick.mulAssign(cover.open(p))
       })
       // Warm asphalt smokes after a downpour: thin wisps that rise from the street and are gone above the heads.
       If(steam.greaterThan(0),()=>{
         const wisps=clouds.grain(p.mul(vec3(.071,.045,.071)).sub(vec3(cloudPhase.mul(.012),cloudPhase.mul(.05),cloudPhase.mul(.005))))
-        thick.addAssign(steam.mul(.017).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2))).div(-1.7))).mul(smoothstep(.47,.72,wisps)))
+        thick.addAssign(steam.mul(.017).mul(exp(max(0,p.y.sub(storm.foot)).div(-1.7))).mul(smoothstep(.47,.72,wisps)))
         if(cover)thick.mulAssign(cover.open(p))
       })
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()

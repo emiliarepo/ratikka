@@ -294,7 +294,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const slab=smoothstep(.24,.27,moisture).oneMinus().toVar(),dark=night.mul(.7).add(.3).toVar()
   const damp=smoothstep(.3,.55,rain).toVar(),pour=falling.mul(smoothstep(mix(.6,.3,slab),mix(1,.7,slab),rain)).toVar()
   const footprint=max(metre.x,metre.y).toVar(),away=smoothstep(.015,.09,footprint).toVar()
-  const pool=(flood??smoothstep(0,.04,standing(wetness,storm.pour.mul(.2)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
+  const pool=(flood??smoothstep(0,storm.pour.mul(.3).add(.04),standing(wetness,storm.pour.mul(.6)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
   const joint=recess.mul(near).mul(one.sub(pool)).toVar(),ring=ripples(u,(uv,lod)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>,p,pool,footprint)
   const level=reflect(view.negate(),normalize(up.add(vec3(ring.x,0,ring.y)))).toVar()
   level.y.assign(max(level.y,.012))

@@ -70,6 +70,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       const {x,z}=eye,{way,aside,inward,aim}=plan,b=plan.behind(t,x,z),left=plan.left(t,x,z),gloom=plan.gloom(t,x,z),wind=plan.wind(t,x,z),lead=plan.lead(t),grown=plan.grown(t)
       ctx.storm={...plan.news(t),...gloom} satisfies StormNow
       storm.pour.value=gloom.pour
+      storm.foot.value=clamp(ground.height(x,z)??eye.y-2,eye.y-12,eye.y-1.2)
       if(drawn){
         storm.on.value=1
         storm.eye.value.set(x,z)

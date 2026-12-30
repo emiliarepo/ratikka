@@ -7,9 +7,9 @@ import {particles} from '../../life/winter/puffs.js'
 
 type F=Node<'float'>
 const kinds=['leaf','paper','dust'] as const
-const COUNT=1100
+const COUNT=2600
 /** Metres around the eye in which it flies, and how many a second there are of each kind in the first gust. */
-const REACH=42,LEAVES=95,PAPERS=2.2,DUST=34
+const REACH=42,LEAVES=290,PAPERS=5,DUST=70
 /** Metres a second that a gust carries them. */
 const CARRIES=8.5
 
@@ -80,7 +80,7 @@ export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x
         const pace=CARRIES*wind.strength
         for(let n=times(LEAVES);n>0;n--)start('leaf',.05,3.4,pace*(.5+.6*Math.random()),2.2+2*Math.random(),.06+.06*Math.random(),.1,1)
         for(let n=times(PAPERS);n>0;n--)start('paper',.1,2.5,pace*(.5+.5*Math.random()),3+2*Math.random(),.16,.2,1)
-        for(let n=times(DUST);n>0;n--)start('dust',.2,.9,pace*(.6+.4*Math.random()),1.6+1.4*Math.random(),1.4,5+3*Math.random(),.2)
+        for(let n=times(DUST);n>0;n--)start('dust',.2,.9,pace*(.6+.4*Math.random()),1.6+1.4*Math.random(),1.4,5+3*Math.random(),.26)
       }
       pool.update(clock,night)
     },

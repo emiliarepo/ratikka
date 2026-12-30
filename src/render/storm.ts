@@ -32,7 +32,7 @@ export const storm={
   level:number(1),
   /** How far the rain at the eye is more than a usual one, how far a strike takes the place of the sun, and the lamps that dip: metres of the city to the east and
    * south, metres across, and what is lost. */
-  pour:number(),struck:number(),dip:four(0,0,1,0),
+  pour:number(),struck:number(),/** Height of the ground below the eye. */foot:number(),dip:four(0,0,1,0),
   /** Its strikes: metres to the east, up and to the south of the eye, and their light now. */
   places,
 }
@@ -101,13 +101,13 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
     const s=y.div(PLATE).add(broad.a.mul(2.2)).fract().toVar(),plate=s.mul(s.oneMinus()).mul(4).sqrt().mul(210).mul(smoothstep(1.25,.7,high))
     const lip=min(high,1).pow(1.2).mul(LEANS).add(max(y.sub(SHOULDER),0).mul(.33)),front=edge.sub(lip).add(plate).mul(.52)
     // Behind the lip the base is a high rough vault, and shreds hang along its edge.
-    const vault=smoothstep(60,1300,a).mul(400),rough=mid.r.sub(.42).mul(mix(45,430,smoothstep(150,900,a))).add(broad.r.sub(.4).mul(mix(90,240,smoothstep(150,900,a)))),floor=y.sub(vault).add(rough).toVar()
+    const vault=smoothstep(60,1300,a).mul(400),rough=mid.r.sub(.42).mul(mix(45,210,smoothstep(150,900,a))).add(broad.r.sub(.4).mul(mix(90,170,smoothstep(150,900,a)))),floor=y.sub(vault).add(rough).toVar()
     const top=storm.grown.mul(TOP).sub(p.y).add(broad.r.mul(1300)),back=leftAt(p.xz).add(broad.b.sub(.5).mul(2000)).add(mid.r.sub(.42).mul(900)).mul(.6)
     const inside=min(min(front,floor),min(top,back)).toVar()
     if(fine){
       const small=shape(at,500).g,tiny=shape(at,166.6667).g,near=exp(length(p.xz).div(-2600)).mul(smoothstep(1.9,.8,high)).toVar()
       // The lip is smooth and the vault is torn.
-      inside.addAssign(small.sub(.42).mul(mix(20,190,smoothstep(250,1100,a))).mul(near.mul(.6).add(.4)).add(tiny.sub(.42).mul(mix(5,62,smoothstep(250,1100,a))).mul(near)))
+      inside.addAssign(small.sub(.42).mul(mix(20,95,smoothstep(250,1100,a))).mul(near.mul(.6).add(.4)).add(tiny.sub(.42).mul(mix(5,62,smoothstep(250,1100,a))).mul(near)))
     }
     return inside
   }
@@ -138,9 +138,9 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(above.mul(above).mul(.4).add(.12).add(face.mul(.24))).mul(deep.mul(.35).oneMinus()).mul(storm.level))
-        rgb.addAssign(u.cloudLight.mul(max(dot(n,u.sunDir).mul(.8).add(.2),0)).mul(shaded).mul(storm.level).mul(.85))
+        rgb.addAssign(u.cloudLight.mul(max(dot(n,u.sunDir).mul(.8).add(.2),0)).mul(shaded).mul(storm.level).mul(.85).mul(max(smoothstep(900,250,a),storm.bow.mul(.8))))
         // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
-        const green=smoothstep(120,700,a).mul(smoothstep(3200,1200,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
+        const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
         rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,vec3(.21,.72,.07))).mul(green).mul(storm.level).mul(1.1))
         rgb.addAssign(vec3(...STRIKE).mul(struck(p.sub(eye),620,2600)))
         // Air lies before what is far.
