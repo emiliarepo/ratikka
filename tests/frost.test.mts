@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Vector3} from 'three'
+import {Group,PerspectiveCamera} from 'three'
 import {crackle} from '../web/audio/antics.js'
 import {BLOCK,Band,Noise} from '../web/audio/engine/dsp.js'
 import {S,VOICE_AT} from '../web/audio/engine/packet.js'
@@ -68,7 +68,7 @@ test('A moving tram strikes arcs on a white wire, where its shoe is, and they li
   shoe.userData.height=5.6
   group.add(shoe)
   group.position.set(30,4,0)
-  const runner=(speed:number):Runner[]=>[{uid:1,train:{group},speed}],eye=new Vector3()
+  const runner=(speed:number):Runner[]=>[{uid:1,train:{group},speed}],camera=new PerspectiveCamera()
   const ride=(weather:'clear'|'snow',speed:number)=>{
     let lit=0,state=5
     const arcs=createArcs({puffs,crackle:metres=>heard.push(metres)},()=>(state=state*16807%2147483647)/2147483647)
@@ -76,7 +76,7 @@ test('A moving tram strikes arcs on a white wire, where its shoe is, and they li
     heard.length=0
     for(let n=0;n<6000;n++){
       group.updateMatrixWorld(true)
-      arcs.update(n/60,1/60,eye,runner(speed))
+      arcs.update(n/60,1/60,camera,runner(speed))
       for(const [x,y,z] of arcs.lamps){
         lit++
         assert.ok(Math.hypot(x-30,y-9.3,z-2)<.01)
@@ -90,6 +90,24 @@ test('A moving tram strikes arcs on a white wire, where its shoe is, and they li
   assert.ok(heard.length>3&&heard.every(metres=>Math.abs(metres-30)<1))
   assert.equal(ride('clear',0),0,'the shoe rests')
   assert.equal(ride('snow',10),0,'milder air keeps the wire clean')
+})
+
+test('One hears no arc from afar that is not in the picture',()=>{
+  const puffs={add(){}} as unknown as Parameters<typeof createArcs>[0]['puffs'],camera=new PerspectiveCamera(),group=new Group()
+  const heard=(z:number)=>{
+    let state=5,count=0
+    const arcs=createArcs({puffs,crackle(){count++}},()=>(state=state*16807%2147483647)/2147483647)
+    group.position.set(0,0,z)
+    group.updateMatrixWorld(true)
+    for(let n=0;n<6000;n++)arcs.update(n/60,1/60,camera,[{uid:1,train:{group},speed:10}])
+    arcs.dispose()
+    return count
+  }
+  freeze({season:'winter',weather:'clear',hour:3})
+  assert.ok(heard(-120)>3,'ahead')
+  assert.equal(heard(120),0,'behind the back')
+  assert.ok(heard(20)>3,'just behind, where its light falls on the street')
+  assert.equal(heard(-250),0,'far ahead')
 })
 
 test('A sheet of ice flowers has thin needles, a film around them, and no seam',()=>{
@@ -119,10 +137,11 @@ test('Arcs never flash the street more than three times in a second, however man
     group.updateMatrixWorld(true)
     return {uid,train:{group},speed:12,own:true}
   })
+  const camera=new PerspectiveCamera()
   freeze({season:'winter',weather:'clear',hour:3})
   const watts:number[]=[]
   for(let n=0;n<60*60;n++){
-    arcs.update(n/60,1/60,new Vector3(),trams)
+    arcs.update(n/60,1/60,camera,trams)
     watts.push(arcs.lamps.reduce((sum,lamp)=>sum+lamp[4],0))
   }
   arcs.dispose()

@@ -19,6 +19,9 @@ const OWN=.34,OTHERS=.2
 const FLICKER=75
 /** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
 const APART=.5,BRIGHT=300
+/** A crackle without a light sounds like a broken loudspeaker. So one hears an arc in the picture from so many metres, and one behind the back only
+ * where its light falls all around. */
+const HEARD=160,AROUND=40
 /** The light of one, next to the 20 or 30 of a street lamp, and how far it reaches. */
 const WATT=560,REACH=75
 const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
@@ -48,7 +51,7 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
   mesh.frustumCulled=false
   mesh.renderOrder=21
   mesh.visible=false
-  const lamps:Lamp[]=[],at=new T.Vector3()
+  const lamps:Lamp[]=[],at=new T.Vector3(),seen=new T.Vector3()
   let burning:Arc[]=[],last=-1
   function shoeOf({group}:Tram){
     let shoe=shoes.get(group)
@@ -60,11 +63,16 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
     if(!shoe)return group.getWorldPosition(at).setY(at.y+5.5)
     return shoe.localToWorld(at.set(0,shoe.userData.height as number,shoe.userData.shoe as number))
   }
+  function inPicture(x:number,y:number,z:number,{matrixWorldInverse,projectionMatrix:{elements}}:T.Camera){
+    seen.set(x,y,z).applyMatrix4(matrixWorldInverse)
+    return Math.max(Math.abs(seen.x*elements[0]),Math.abs(seen.y*elements[5]))<-seen.z
+  }
   return {mesh,
     /** What the arcs of this picture add to the light of the street. */
     lamps,
     /** One frame, after the trams have moved. */
-    update(now:number,step:number,eye:T.Vector3,runners:Iterable<Runner>){
+    update(now:number,step:number,camera:T.Camera,runners:Iterable<Runner>){
+      const eye=camera.position
       lamps.length=0
       burning=burning.filter(arc=>now<arc.until&&now>=arc.from)
       const share=rime.value
@@ -81,7 +89,8 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
         if(!waits&&burning.length<MOST&&random()<step*share*T.MathUtils.smoothstep(fast,1.5,8)*(own?OWN:OTHERS)){
           const seconds=.2+random()**2*.42
           burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:.45+random()*.75,x,y,z})
-          if(far<BRIGHT){last=now;crackle(far,seconds)}
+          if(far<BRIGHT)last=now
+          if(far<AROUND||far<HEARD&&inPicture(x,y,z,camera))crackle(far,seconds)
         }
       }
       let n=0
