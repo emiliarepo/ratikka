@@ -1,6 +1,6 @@
 import {Matrix4,Vector3,Vector4,type Object3D,type PerspectiveCamera} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,Loop,abs,acos,clamp,cross,dot,float,int,max,mix,normalize,renderGroup,sign,smoothstep,uniformArray,vec3} from 'three/tsl'
+import {Fn,If,Loop,abs,acos,clamp,cross,dot,float,int,max,min,mix,normalize,pow,renderGroup,sign,smoothstep,uniformArray,vec2,vec3} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 import {bounds,type MovingCar,type RoadBody} from './velocity.js'
 
@@ -36,6 +36,20 @@ export function faceShare(q:V3,m:V3,r:V3,[k,i,j]:readonly [Axis,Axis,Axis]){
     return dot(m,normalize(cross(a,b))).mul(acos(clamp(dot(a,b),-1,1)))
   })
   return turns[0].add(turns[1]).add(turns[2]).add(turns[3]).mul(s).div(-2*Math.PI)
+}
+
+/** A grey-white panel returns about half the ambient light, plus the
+ * sunlight on that side. Limit the return to the light it replaced. */
+export function paintReturn(sun:F){
+  return min(1,max(0,sun).add(1).mul(.52))
+}
+
+/** Below the sill the wheels and underside stay dark. Above it the
+ * painted side replaces part of the obscured sky. Keep its share out
+ * of the contrast curve for deep cavities. */
+export function vehicleLight(hidden:F,returned:F,height:F){
+  const side=smoothstep(.1,.85,height)
+  return vec2(hidden.mul(side.oneMinus()),hidden.sub(returned).max(0).mul(side)).mul(.94).oneMinus()
 }
 
 /** The trams, cars and buses around the eye as boxes, moving or not. They hide the sky from the ground beside and below them,
@@ -88,26 +102,31 @@ export function createBodies(city?:Street){
     }
   }
 
-  const hidden=(q:V3,m:V3,r:V3)=>{
-    const sum=float(0).toVar(),away=abs(q).sub(r).toVar()
-    for(const face of FACES)If(away[face[0]].greaterThan(0),()=>{sum.addAssign(faceShare(q,m,r,face))})
-    return max(0,sum)
-  }
   /** How open the sky and the street are to a surface at `p` that faces `n`, both as the camera sees them. */
-  const open=Fn(([p,n]:[V3,V3])=>{
-    const left=float(1).toVar()
+  const open=Fn(([p,n,sun,contrast]:[V3,V3,V3,F])=>{
+    const left=vec2(1).toVar()
     Loop({start:int(0),end:int(count),type:'int'},({i}:{i:Node<'int'>})=>{
       const j=i.mul(3),at=boxes.element(j).toVar(),d=p.sub(at.xyz).toVar(),up=boxes.element(j.add(2)).toVar(),reach=at.w.add(up.w.mul(4.5)).toVar()
       If(dot(d,d).lessThan(reach.mul(reach)),()=>{
         const ahead=boxes.element(j.add(1)).toVar(),rise=cross(ahead.xyz,up.xyz).toVar(),r=vec3(ahead.w,up.w,at.w).toVar()
         const q=vec3(dot(d,up.xyz),dot(d,rise),dot(d,ahead.xyz)).toVar(),m=vec3(dot(n,up.xyz),dot(n,rise),dot(n,ahead.xyz)).toVar()
-        left.mulAssign(hidden(q,m,r).mul(.94).oneMinus())
+        const hidden=float(0).toVar(),returned=float(0).toVar(),away=abs(q).sub(r).toVar()
+        const axes={x:up.xyz,y:rise,z:ahead.xyz}
+        for(const face of FACES){
+          const k=face[0]
+          If(away[k].greaterThan(0),()=>{
+            const share=faceShare(q,m,r,face).toVar()
+            hidden.addAssign(share)
+            if(k!=='y')returned.addAssign(share.mul(paintReturn(dot(axes[k],sun).mul(sign(q[k])))))
+          })
+        }
+        left.mulAssign(vehicleLight(clamp(hidden,0,1),max(0,returned),q.y.add(r.y)))
         // The underside, the wheels and the frame get only what the dark ground below them sends up.
         const within=max(abs(q.x).sub(r.x),abs(q.z).sub(r.z)).negate(),low=smoothstep(.1,.45,q.y.add(r.y)).oneMinus()
-        left.mulAssign(mix(1,.1,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
+        left.x.mulAssign(mix(1,.1,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
       })
     })
-    return left
+    return pow(left.x,contrast).mul(left.y)
   })
   return {update,open,count}
 }

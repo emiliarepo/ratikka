@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {vec3} from 'three/tsl'
-import {FACES,faceShare} from '../web/render/optics/bodies.js'
+import {float,vec3} from 'three/tsl'
+import {FACES,faceShare,paintReturn,vehicleLight} from '../web/render/optics/bodies.js'
 import {valueOf} from './tsl-value.mjs'
 
 type Three=readonly [number,number,number]
@@ -41,4 +41,23 @@ test('the shade of a tram is deep below it and gone a street away',()=>{
   assert.ok(at(0)>.9)
   assert.ok(at(1.7)>.3&&at(1.7)<.55)
   assert.ok(at(12)<.03)
+})
+
+test('a painted flank gives light back to a face between trams but leaves the pavement dark',()=>{
+  const box:Three=[1.2,1.5,4],side=hidden([2,0,0],[-1,0,0],box)
+  const light=(share:number,sun:number,height:number,power=1.9)=>{
+    const [below,beside]=valueOf(vehicleLight(float(share),float(share).mul(paintReturn(float(sun))),float(height)))
+    return below**power*beside
+  }
+  const shade=light(side,-1,1.1),sun=light(side,.5,1.1)
+  assert.ok(shade>.5&&shade<sun&&sun<1)
+  assert.equal(shade,light(side,0,1.1,1.2))
+  assert.equal(light(side,3,1.1),1)
+  // Two flanks each occupying half that angle leave a soft penumbra.
+  const between=light(side/2,-1,1.1)*light(side/2,.5,1.1)
+  assert.ok(between>shade&&between<1)
+  for(const height of [-.24,0,.1])for(const power of [1.9,1.2]){
+    const pavement=light(.92,3,height,power)
+    assert.ok(Math.abs(pavement-(1-.94*.92)**power)<1e-6)
+  }
 })
