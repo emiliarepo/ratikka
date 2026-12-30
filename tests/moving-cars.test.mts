@@ -113,6 +113,34 @@ test('only the front wheels follow a bend, to the side the car turns to',()=>{
   }
 })
 
+test('a car dips its nose under the brake, leans out of a bend and comes to rest, on wheels that stay on the road',()=>{
+  for(const hz of [15,60]){
+    const fleet=createFleet()
+    let time=1,yaw=0
+    const drive=(seconds:number,speed:(t:number)=>number,turn=0)=>{
+      const seen:{nose:number;left:number}[]=[]
+      for(let t=1/hz;t<seconds+1e-6;t+=1/hz){
+        time+=1/hz;yaw+=turn/hz
+        show(fleet,time,car({yaw,speed:speed(t)}))
+        const [body]=row(fleet,'^car . close$')
+        // The nose points along -z and the left side along -x.
+        seen.push({nose:-body.z.y,left:-body.x.y})
+        assert.ok(row(fleet,'alloy wheels').every(w=>Math.abs(w.at.y-row(fleet,'alloy wheels')[0].at.y)<1e-6))
+      }
+      return seen
+    }
+    const steady=drive(3,()=>9).slice(-hz),brake=drive(3,t=>9-3*t),rest=drive(4,()=>0).at(-1)!
+    assert.ok(steady.every(s=>Math.abs(s.nose)<.008&&Math.abs(s.left)<.008))
+    const low=Math.min(...brake.map(s=>s.nose))
+    assert.ok(low<-.012&&low>-.03,`${hz} Hz: the nose dips by ${low}`)
+    assert.ok(Math.abs(rest.nose)<1e-3&&Math.abs(rest.left)<1e-3,'still moving at rest')
+    // Six metres a second through a bend of twelve metres to the left lifts the left side.
+    const bend=drive(3,()=>6,.5).at(-1)!
+    assert.ok(bend.left>.018&&bend.left<.036,`${hz} Hz: leans by ${bend.left}`)
+    fleet.dispose()
+  }
+})
+
 test('a car changes its body once on its way past, and not to and fro',()=>{
   const fleet=createFleet(),close=(time:number,far:number,within?:number)=>{
     fleet.reset(time,within);fleet.add(car({z:-far,d:far*far}),eye,0);fleet.flush()
