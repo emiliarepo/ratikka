@@ -373,6 +373,8 @@ test('a stopped driver waiting for a blocked cyclist leaves the crossing free',(
       for(const car of cars)assert.ok(!overlaps(covers(car)[0],rider))
       if(i<arrival)continue
       assert.ok(!overlaps(covers(cars[0])[0],covers(cars[1])[0]))
+      // The stopped car has no say, so the side road does not even brake to a halt.
+      assert.ok(cars.every(a=>a.id!==7||a.z>6||a.speed>.05),JSON.stringify({x,arrival,side,i}))
       if(cars.some(a=>a.id===7&&a.z>6)){rider.waitingFor=undefined;rider.speed=4}
       if(rider.speed&&cars.some(a=>a.id===2&&a.x>12))break
       stopped=cars.every(a=>a.speed<.05)?stopped+1:0
