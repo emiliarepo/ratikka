@@ -16,8 +16,13 @@ export const nightOf=(clock:number)=>Math.floor((clock+DAY/2)/DAY)
 const POINTS=[[EARLY,0],[-1500,.012],[-600,.022],[-90,.05],[-12,.1],[-2,.32],[3,1],[70,1],[180,.8],[420,.5],[900,.2],[1500,.07],[2100,.02],[OVER,.008],[3000,0]] as const
 /** After the first wall of them it comes in waves, with room to breathe between. */
 const WALL=55,WAVE=38
-/** The seconds in which the sky goes quiet after the crowns at the end of the wall: from when it falls, until when it is quiet, and when it is as before. */
-export const BREATH=[59.4,62,64.4,67.5] as const
+/** The wall of the first minute ends in gold: willows larger than all else open side by side over the whole town, one after another. When the first one
+ * opens, how many moments they share, the seconds between two of these, and the size of the shells in millimetres. */
+export const GOLD={from:57.2,moments:7,apart:.6,calibre:340} as const
+/** Whether a rocket is one of these. */
+export const golden=({calibre}:Pick<Rocket,'calibre'>)=>calibre>=GOLD.calibre
+/** The seconds in which all others hold back for them, and for a moment of dark after them: from when they get fewer, until when there are none, and when it is as before. */
+export const BREATH=[55,57.8,67.2,70.8] as const
 /** What it leaves of the rockets that burst at a time, from 0 to 1. */
 export const breath=(t:number)=>1-.96*smooth((t-BREATH[0])/(BREATH[1]-BREATH[0]))*(1-smooth((t-BREATH[2])/(BREATH[3]-BREATH[2])))
 /** How full the hour is, from 0 to 1. Clocks in kitchens do not agree, so it takes a few seconds to go off. */
@@ -70,6 +75,8 @@ export interface Ground {
 
 /** Metres along a block, and along a square of the sea that may have a raft with shells. */
 const BLOCK=192,BAY=576
+/** The same for the great willows at the end of the first minute. */
+const FIELD=384
 /** Metres along a square of the town whose neighbours put their money together, for boxes that go high above the roofs. */
 const QUARTER=192
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
@@ -136,6 +143,7 @@ const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
 export class Plan {
   private readonly blocks=new Map<number,Block>()
   private readonly corners=new Map<number,Place|undefined>()
+  private readonly stands=new Map<number,Place|undefined>()
   private readonly bays=new Map<number,Raft|undefined>()
   constructor(private readonly ground:Ground,readonly night=0){}
 
@@ -184,8 +192,8 @@ export class Plan {
   launched(from:number,to:number,x:number,z:number,reach:number,sea=reach){
     const out:Rocket[]=[]
     if(to<=EARLY||from>GONE||to<=from)return out
-    // Only the crowns themselves burst into the quiet that follows them.
-    const quiet=(r:Rocket)=>r.burst>BREATH[0]&&r.burst<BREATH[3]&&r.calibre<=300&&first(hash(r.id,8))>breath(r.burst)
+    // Nothing competes with the gold.
+    const quiet=(r:Rocket)=>r.burst>BREATH[0]&&r.burst<BREATH[3]&&!golden(r)&&first(hash(r.id,8))>breath(r.burst)
     const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:r.calibre<140?Math.min(sea,Math.max(reach,LOW)):sea)**2)if(!quiet(r))out.push(r)}
     if(from<OVER+600){
       const wide=(reach+BLOCK)**2
@@ -204,6 +212,7 @@ export class Plan {
     }
     if(from<OVER&&to>EARLY)for(let i=Math.floor((x-reach)/QUARTER);i<=(x+reach)/QUARTER;i++)for(let k=Math.floor((z-reach)/QUARTER);k<=(z+reach)/QUARTER;k++)this.neighbours(i,k,from,to,add)
     if(from<900&&to>-ACT)for(let i=Math.floor((x-sea)/BAY);i<=(x+sea)/BAY;i++)for(let k=Math.floor((z-sea)/BAY);k<=(z+sea)/BAY;k++)this.show(i,k,from,to,x,z,sea,add)
+    if(from<GOLD.from&&to>GOLD.from-10)this.gold(from,to,x,z,sea,add)
     this.last(x,z,reach,add)
     return out.sort((a,b)=>a.at-b.at||a.id-b.id)
   }
@@ -299,14 +308,40 @@ export class Plan {
         const willow=town&&!b&&n===7+id%5
         send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),willow?limit:largest*mix(town?.5:.78,1,roll()),willow?'willow':pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
       }
-      // The first act and the last one of the wall close with a crown: three of the greatest, one after another, higher and wider than all before.
-      if(town&&(!b||b===Math.floor(WALL/ACT)))for(let n=0;n<3;n++)
+      // The first act closes with a crown: three of the greatest, one after another, higher and wider than all before.
+      if(town&&!b)for(let n=0;n<3;n++)
         send(140+n,CROWN+n*NEXT+first(id)*.5,(start,roll)=>shell(beside(start,(n-1)*(120+roll()*30)),mix(302,322,roll()),n>1?'willow':n?'chrysanthemum':'peony',n?other:salt,'titanium',roll))
       // Smaller ones to all sides under them. The more people look, the more there are.
       for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.
       if(low<.45)for(let n=0;n<9;n++)send(50+n,2+low*8+Math.abs(n-4)*.09,(start,roll)=>made(start,'comet',75,n%2?salt:other,salt,mix(76,96,1-Math.abs(n-4)/4),40,Math.abs(n-4)*.2,n<4?way+Math.PI:way,3.1,roll()))
       else if(low<.8)for(let n=0;n<6;n++)send(50+n,3+n*.5,(start,roll)=>shell(beside(start,(n-2.5)*(wide?48:22)),75,'strobe','titanium','titanium',roll))
+    }
+  }
+
+  /** The place of a field for the gold: open water that people look at, or a street or a park among them. */
+  private stand(i:number,k:number):Place|undefined{
+    const key=cell(i,k)
+    if(this.stands.has(key))return this.stands.get(key)
+    const {ground}=this,next=random(hash(i,k,10)),ring=(x:number,z:number,far:number)=>Array.from({length:8},(_,n)=>[x+Math.cos(n*Math.PI/4)*far,z+Math.sin(n*Math.PI/4)*far] as const)
+    let found:Place|undefined,unknown=false
+    for(let n=0;n<8&&!found;n++){
+      const x=(i+.2+next()*.6)*FIELD,z=(k+.2+next()*.6)*FIELD,homes=ground.homes(x,z)
+      unknown||=homes===undefined
+      // Lamps over the water stand on a bridge.
+      if(ground.water(x,z)?!homes&&ring(x,z,80).every(p=>ground.water(...p))&&[500,900].some(far=>ring(x,z,far).some(p=>(ground.homes(...p)??0)>.12)):(homes??0)>.12)found=[x,z]
+    }
+    if(!unknown)this.stands.set(key,found)
+    return found
+  }
+  private gold(from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
+    for(let i=Math.floor((x-reach)/FIELD);i<=(x+reach)/FIELD;i++)for(let k=Math.floor((z-reach)/FIELD);k<=(z+reach)/FIELD;k++){
+      const id=hash(this.night,i,k,11),next=random(id),up=mix(280,325,next()),rise=.86*Math.sqrt(2*up/9.81)
+      // No two fields side by side share a moment.
+      const at=GOLD.from+(mod(i+3*k,GOLD.moments)+next()*.3)*GOLD.apart-rise
+      if(at<from||at>=to)continue
+      const place=this.stand(i,k)
+      if(place)add({...made({id,at,x:place[0],z:place[1]},'willow',GOLD.calibre,'charcoal','charcoal',up,mix(310,350,next()),next()*.03,next()*Math.PI*2,rise,next()),burn:mix(6.4,7,next())})
     }
   }
 

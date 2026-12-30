@@ -2,7 +2,7 @@ import type {Lapse,Midnight,Party} from '../../core/midnight.js'
 import {clamp,mix,smooth} from '../../core/route.js'
 import {BARE} from '../../render/clouds.js'
 import type {Turning} from '../../render/passing.js'
-import {Lots,Plan,busy,nightOf,sinceMidnight,EARLY,GONE,OVER,type Ground,type Rocket,type When} from './plan.js'
+import {Lots,Plan,fullness,nightOf,sinceMidnight,EARLY,GONE,OVER,type Ground,type Rocket,type When} from './plan.js'
 
 /** The other tools of the night need a height for the place that a rocket leaves. */
 export interface Town extends Ground {height(x:number,z:number):number|undefined}
@@ -105,7 +105,7 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
           burst={x:next.x+next.dx,y:(town.height(next.x,next.z)??0)+next.up,z:next.z+next.dz}
         }else if(t-since>PATIENCE&&!next)looked=burst=undefined
       }
-      const full=busy(t)
+      const full=fullness(t)
       now={busy:full,burst,party}
       // It counts as seen after some seconds under a full sky.
       if(outdoors&&full>.3&&(seen+=dt)>4)lots.saw()

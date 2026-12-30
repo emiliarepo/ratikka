@@ -1,10 +1,11 @@
 import {clamp,smooth} from '../../core/route.js'
-import {SALTS,type Rocket} from './plan.js'
+import {SALTS,golden,type Rocket} from './plan.js'
 
 /** How bright a burst is at an age, from 0 to 1. It swells and fades, and never switches. */
-export function shining({burst,burn,kind}:Pick<Rocket,'burst'|'burn'|'kind'>,t:number){
-  const age=t-burst
+export function shining(r:Pick<Rocket,'burst'|'burn'|'kind'|'calibre'>,t:number){
+  const {burst,burn,kind}=r,age=t-burst
   if(age<=0||age>=burn)return 0
+  if(golden(r))return smooth(age/.5)*(1-smooth((age/burn-.35)/.65))
   return smooth(age/.14)*(1-age/burn)**(kind==='willow'?1.6:1.1)
 }
 
@@ -14,22 +15,28 @@ export function shining({burst,burn,kind}:Pick<Rocket,'burst'|'burn'|'kind'>,t:n
 const APART=.58,QUICK=.15
 /** What each light may gain in a second at any other time, and lose at most, as a share of its full strength. */
 const CREEP=.12,FALL=1.1
+/** The share of a rise that is done after `dt` seconds. It takes six tenths of a second, as a shell opens over that long, and near things that pass a
+ * window in that time never flare up at once. */
+const eased=(dt:number)=>1-Math.exp(-dt/.22)
 
 /** Several lights that rise only together. They follow what they are asked for: quickly in the moments when all of them may, slowly at all others. */
 export class Swell {
   readonly now:Float64Array
+  /** Where each one is going. It is raised only in the moments when all of them may rise. */
+  private readonly goal:Float64Array
   private since=Infinity
   /** Whether light may rise steeply in this step. */
   quick=false
-  constructor(private readonly full:readonly number[]){this.now=new Float64Array(full.length)}
+  constructor(private readonly full:readonly number[]){this.now=new Float64Array(full.length);this.goal=new Float64Array(full.length)}
   step(wanted:ArrayLike<number>,dt:number,calm:boolean){
-    const {now,full}=this
+    const {now,full,goal}=this
     this.since+=dt
-    if(!calm&&this.since>=APART&&full.some((f,i)=>wanted[i]-now[i]>.08*f))this.since=0
+    if(!calm&&this.since>=APART&&full.some((f,i)=>wanted[i]-goal[i]>.08*f))this.since=0
     const quick=this.quick=!calm&&this.since<QUICK
     full.forEach((f,i)=>{
-      const gap=wanted[i]-now[i]
-      now[i]+=gap>0?Math.min(gap,quick?Math.max(gap*Math.min(1,dt*16),f*CREEP*dt):f*CREEP*dt):Math.max(gap,-f*FALL*(calm?.4:1)*dt)
+      goal[i]=wanted[i]<goal[i]||quick?wanted[i]:Math.min(wanted[i],goal[i]+f*CREEP*dt)
+      const gap=goal[i]-now[i]
+      now[i]+=gap>0?calm?Math.min(gap,f*CREEP*dt):gap*eased(dt):Math.max(gap,-f*FALL*(calm?.4:1)*dt)
     })
   }
 }
@@ -50,6 +57,8 @@ export class Firelight {
   readonly strongest:Lit[]=[]
   /** What each of them gives, by its number. A burst that opens takes nothing from the others at once, or their places in the water would flash. */
   private given=new Map<number,number>()
+  /** Those that have begun to shine, which they do only when all lights may rise. */
+  private begun=new Set<number>()
   /** Seconds since the last one went out. */
   private rest=DARK
   private readonly swell=new Swell([1.6,2,2,2,3])
@@ -100,12 +109,14 @@ export class Firelight {
     this.rest=swell.now[0]<.06?this.rest+dt:0
     if(next&&this.rest>DARK){this.chosen=best;wanted[0]=most*shining(best!,t)}
     swell.step(wanted,clamp(dt,0,.1),calm)
-    const held=new Map<number,number>(),limit=Math.min(1,3/Math.max(asked,1e-6)),step=clamp(dt,0,.1)
+    const held=new Map<number,number>(),begun=new Set<number>(),limit=Math.min(1,3/Math.max(asked,1e-6)),step=clamp(dt,0,.1)
     for(const one of strongest){
-      const {id}=one.r,last=this.given.get(id)??0,gap=one.now*limit-last
-      one.now=last+(gap>0?Math.min(gap,swell.quick?Math.max(gap*Math.min(1,step*16),CREEP*step):CREEP*step):Math.max(gap,-FALL*(calm?.4:1)*step))
+      const {id}=one.r,last=this.given.get(id)??0,gap=one.now*limit-last,open=swell.quick||this.begun.has(id)
+      one.now=last+(gap>0?open?gap*eased(step):Math.min(gap,CREEP*step):Math.max(gap,-FALL*(calm?.4:1)*step))
       held.set(id,one.now)
+      if(open)begun.add(id)
     }
     this.given=held
+    this.begun=begun
   }
 }

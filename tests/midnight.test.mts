@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BREATH,EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
+import {BREATH,GOLD,golden,EARLY,GONE,Lots,OVER,Plan,SALTS,busy,newYearsNight,nightOf,sinceMidnight,type Ground,type Rocket} from '../web/scene/midnight/plan.js'
 import {Firelight} from '../web/scene/midnight/swell.js'
 import {budgetOf} from '../web/scene/midnight/fire.js'
 import {pillars} from '../web/scene/midnight/show.js'
@@ -56,7 +56,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
   const all=new Plan(town).launched(0,300,0,300,2500),shells=all.filter(r=>r.calibre>=75),shop=all.filter(r=>r.calibre<75)
   assert.ok(shells.length>20&&shop.length>1000)
   for(const r of shells){
-    assert.ok(r.up>74&&r.up<345&&r.z>0,'a shell '+r.up+' m up')
+    assert.ok(r.up>74&&r.up<345&&(r.z>0||golden(r)),'a shell '+r.up+' m up')
     assert.ok(r.burst-r.at>2.5&&r.burst-r.at<8)
   }
   for(const r of shop){
@@ -64,7 +64,7 @@ test('sizes, heights and times are those of real shells and rockets',()=>{
     assert.ok(r.z<8,'a rocket from the water')
   }
   for(const r of all){
-    assert.ok(r.burn>0&&r.burn<=5&&r.salt in SALTS)
+    assert.ok(r.burn>0&&r.burn<=7&&r.salt in SALTS)
     assert.ok(r.burst>r.at)
   }
 })
@@ -134,7 +134,7 @@ test('the light on street, sky, smoke and water rises steeply at most twice in a
       last=light.all
       // The light of each in the water may flash no more than all of them together.
       const lying=new Map(light.strongest.map(({r,now})=>[r.id,now]))
-      for(const [id,now] of lying)if((now-(before.get(id)??0))*hz>1.5&&!light.quick)assert.fail(`a light in the water jumps at ${t}`)
+      for(const [id,now] of lying)if((now-(before.get(id)??0))*hz>4.6)assert.fail(`a light in the water jumps at ${t}`)
       for(const [id,now] of before)if((now-(lying.get(id)??0))*hz>2.5&&now>.25)assert.fail(`a light in the water goes out at ${t}, from ${now}`)
       before=lying
       most=Math.max(most,last)
@@ -214,12 +214,14 @@ test('people come out where they live, and all of a corner look at the same burs
   assert.equal(at(1900)?.crowd(0,-300),0)
 })
 
-test('the first minute ends with crowns over the water, and then the sky goes quiet for a moment',()=>{
-  const bay:Ground={water:(x,z)=>Math.hypot(x,z)<500,homes:(x,z)=>Math.hypot(x,z)<500?0:1}
-  const all=new Plan(bay).launched(20,90,0,900,2500),[from,quiet,until,over]=BREATH,rate=(a:number,b:number)=>all.filter(r=>r.burst>a&&r.burst<=b).length/(b-a)
-  const crown=all.filter(r=>r.calibre>300&&r.burst>from-3)
-  assert.ok(crown.length>=3&&crown.every(r=>r.burst<quiet+.5),crown.map(r=>r.burst).join())
-  assert.ok(crown.some(r=>r.kind==='willow'))
-  assert.ok(rate(quiet,until)<.1*rate(50,from),rate(quiet,until)+' a second after '+rate(50,from))
-  assert.ok(rate(over,over+8)>.3*rate(50,from),'it goes on')
+test('the first minute ends in gold over the whole sky, wherever one looks, and nothing competes with it',()=>{
+  const bay:Ground={water:(x,z)=>Math.hypot(x,z)<700,homes:(x,z)=>Math.hypot(x,z)<700?0:.6}
+  for(const [x,z] of [[0,900],[2400,-1800]] as const){
+    const all=new Plan(bay).launched(20,90,x,z,1300,5200),[from,quiet,until,over]=BREATH,rate=(a:number,b:number)=>all.filter(r=>!golden(r)&&r.burst>a&&r.burst<=b).length/(b-a)
+    const gold=all.filter(golden).filter(r=>Math.hypot(r.x-x,r.z-z)<2200),sides=new Set(gold.map(r=>Math.floor(Math.atan2(r.z-z,r.x-x)/Math.PI*4)))
+    assert.equal(sides.size,8,'gold to every side')
+    assert.ok(gold.every(r=>r.kind==='willow'&&r.burst>=GOLD.from&&r.burst<GOLD.from+4.6&&r.burst+r.burn>63&&r.up>=280))
+    assert.ok(rate(quiet,until)<.1*rate(45,from),rate(quiet,until)+' a second after '+rate(45,from))
+    assert.ok(rate(over,over+8)>.3*rate(45,from),'it goes on')
+  }
 })

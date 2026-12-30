@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,cameraFar,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
-import {SALTS,fullness,type Kind,type Plan,type Rocket} from './plan.js'
+import {GOLD,SALTS,fullness,golden,type Kind,type Plan,type Rocket} from './plan.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -64,13 +64,14 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
       const burstAt=from.xyz.add(to.xyz).toVar(),here=vec3(0).toVar(),before=vec3(0).toVar(),thick=float(0).toVar(),bright=float(0).toVar(),fade=float(1).toVar(),colour=one.rgb.toVar()
       If(age.greaterThan(0),()=>{
         // A burst. Every star leaves the middle at the speed that its drag lets it have, then only sinks, and dies in its own time.
-        const drag=by(k=>WAYS[k].drag).div(sqrt(clamp(size.div(45),.8,3.2))).toVar(),even=by(k=>WAYS[k].even),tail=by(k=>WAYS[k].tail).toVar()
+        const golden=ways.w.greaterThanEqual(GOLD.calibre)
+        const drag=by(k=>WAYS[k].drag).div(sqrt(clamp(size.div(45),.8,3.2))).mul(select(golden,.85,1)).toVar(),even=by(k=>WAYS[k].even),tail=by(k=>WAYS[k].tail).mul(select(golden,1.9,1)).toVar()
         const up=float(1).sub(n.add(.5).div(stars).mul(2)).toVar(),turn=n.mul(2.399963).add(seed.mul(40)).toVar(),flat=sqrt(max(0,float(1).sub(up.mul(up)))).toVar()
         const way=vec3(cos(turn).mul(flat),up,sin(turn).mul(flat)).add(vec3(a,b,c).sub(.5).mul(.16)).toVar()
         If(is('ring'),()=>{
           // A wheel that leans.
           const lean=seed.mul(2.6).sub(1.3),w=vec3(cos(turn),0,sin(turn)).toVar()
-          way.assign(vec3(w.x.mul(cos(lean)),w.x.mul(sin(lean)),w.z).add(vec3(a,b,c).sub(.5).mul(.05)))
+          way.assign(vec3(w.x.mul(cos(lean)),w.x.mul(sin(lean)),w.z).add(vec3(a,b,c).sub(.5).mul(.13)))
         })
         If(is('palm'),()=>{
           // A few thick arms.
@@ -103,13 +104,17 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
         If(is('willow').or(is('palm')).or(is('chrysanthemum')),()=>{
           // Charcoal cools from yellow over orange to red.
-          const cool=clamp(share.add(s.mul(.35)),0,1),gold=mix(vec3(1,.66,.3),vec3(.9,.19,.03),cool)
+          const cool=clamp(share.add(s.mul(.35)),0,1),gold=mix(vec3(1,.66,.3),select(golden,vec3(1,.38,.085),vec3(.9,.19,.03)) as unknown as V3,cool)
           colour.assign(mix(gold,one.rgb,select(is('chrysanthemum'),float(1).sub(s).mul(.8),0)))
           bright.mulAssign(select(is('willow'),mix(1,.5,share),select(is('palm'),.24,1)))
+          // The great ones open softly.
+          bright.mulAssign(select(golden,smoothstep(0,.45,age).mul(1.5),1))
           // The end of a willow glitters.
           bright.mulAssign(mix(1,select(hash(floor(u.t.mul(19)).add(n)).greaterThan(.45),1.5,.35) as unknown as F,smoothstep(.55,.9,share)))
         })
         If(is('crossette'),()=>{bright.mulAssign(select(n.lessThan(64),1.7,0))})
+        // A few dozen stars, so that there is dark between them from the side, too.
+        If(is('ring'),()=>{bright.mulAssign(select(n.lessThan(38),1.6,0))})
         If(is('strobe'),()=>{
           // Grains that go on and off by themselves.
           bright.assign(smoothstep(1,.8,share).mul(smoothstep(.1,.5,age)).mul(select(hash(floor(u.t.mul(9).add(a.mul(9))).add(n.mul(37))).greaterThan(.76),2.4,.05) as unknown as F))
@@ -130,7 +135,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           before.assign(here.sub(vec3(0,.01,0)))
           // A hard point. The glare around it is made by the eye.
           thick.assign(select(is('salute'),2.6,1.6))
-          bright.assign(exp(age.mul(-11)).mul(select(is('salute'),5,2.4)))
+          bright.assign(exp(age.mul(-11)).mul(select(is('salute'),5,select(golden,0,2.4))))
           colour.assign(vec3(1,.9,.74))
           fade.assign(1)
         })
@@ -225,8 +230,8 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
   function launch(r:Rocket,t:number,eye:{x:number;y:number;z:number}){
     // The tail of a comet is what one sees of it.
     const seen=(r.kind==='comet'?r.up*.6:r.size)/Math.max(20,Math.hypot(r.x+r.dx-eye.x,r.up,r.z+r.dz-eye.z))
-    // When all places of its size are taken it gets a smaller one.
-    for(const row of rows)if(seen>=row.from)for(let n=0;n<row.rockets;n++){
+    // When all places of its size are taken it gets a smaller one. There is so much gold in the sky at once that the finest places are for the nearest.
+    for(const row of rows)if(seen>=row.from*(row===rows[0]&&golden(r)?2:1))for(let n=0;n<row.rockets;n++){
       const slot=row.at+(row.next+n)%row.rockets
       if(until[slot]>t)continue
       row.next=(slot-row.at+1)%row.rockets
