@@ -1,5 +1,5 @@
 import {ClampToEdgeWrapping,Data3DTexture,DataUtils,HalfFloatType,LinearFilter,RGBAFormat,Vector3,Vector4,type Object3D} from 'three'
-import {Fn,If,abs,dot,exp,faceDirection,float,max,min,mix,modelWorldMatrix,normalWorldGeometry,normalize,pow,select,sign,smoothstep,step,texture3D,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,abs,dot,exp,faceDirection,float,max,min,mix,modelWorldMatrix,normalWorldGeometry,normalize,pow,select,sign,smoothstep,step,texture3D,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
@@ -148,6 +148,15 @@ export const mirrored=(rough:F|number,dark?:F,shown?:Shown)=>{
   const view=normalize(sight)
   return roomSeen(place.add(facing.mul(.004)),view.sub(facing.mul(dot(view,facing).mul(2))),rough,dark,shown)
 }
+/** The room in a wet floor. The film has small waves, which draw each lamp and pane out towards the eye. */
+export const streaking=(dark:F)=>Fn(()=>{
+  const view=normalize(sight).toVar(),out=vec3(0).toVar(),turn=float(.64).toVar()
+  Loop(7,()=>{
+    out.addAssign(roomSeen(place.add(vec3(0,.004,0)),normalize(vec3(view.x,abs(view.y).mul(turn),view.z)),.13,dark))
+    turn.mulAssign(1.16)
+  })
+  return out.div(7)
+})()
 /** The share that a smooth face mirrors, which grows as the eye looks along it. */
 export const glancing=(straight:number,along=1)=>pow(one.sub(abs(dot(normalize(sight),facing))).clamp(0,1),4).mul(along-straight).add(straight)
 
