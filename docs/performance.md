@@ -122,6 +122,15 @@ Three drops a shader with its last material. So what a tile draws anew at anothe
 | `hero` at 9 s | 19.9 to 20.3 | 15.8 to 16.1 |
 | `hero` at 14 s | 21.5 to 21.7 | 16.7 to 17.0 |
 
+**Mirrors leave out what houses hide.** The street that panes, paint and wet ground mirror on Ultra is drawn again from the eye, half a view a frame. It used to draw all that stood in the view, also behind houses. Now `render/screen.ts` works out the skyline for these views as well, and passengers of the Central station rest while houses hide them. Medians of two runs each of `54cfd75a5` and this change, in the order old, new, new, old on 30 December 2026, at 2560 x 1440 in a browser of its own. The load of the computer lay between 11 and 20, so a difference under 1 ms says nothing.
+
+| Script in a frame | Before | After |
+| --- | ---: | ---: |
+| Cab at noon, all | 23.6 and 25.8 ms | 22.5 and 22.2 ms |
+| Cab at noon, mirrors | 6.0 and 6.6 ms, 342 draws | 5.5 and 5.5 ms, 273 draws |
+| Wet stop at dusk, all | 20.5 and 19.5 ms | 20.9 and 18.6 ms |
+| Wet stop at dusk, mirrors | 5.8 and 5.6 ms, 333 draws | 6.0 and 5.4 ms, 277 draws |
+
 ## When the graphics context is lost
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.

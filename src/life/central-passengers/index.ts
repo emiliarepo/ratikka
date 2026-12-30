@@ -2,7 +2,8 @@ import type {Shape} from '../../render/gpu/lit.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 
-interface Frame {clock?:number;time?:number;season?:string;hour?:number;night?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null;far?:readonly AtPlatform[]}
+interface Frame {clock?:number;time?:number;season?:string;hour?:number;night?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null;far?:readonly AtPlatform[];
+  /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean}
 import {Box3,Group,Matrix4,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture,Vector3,type Frustum} from 'three'
 import {batches,glideInstances,transform,seed} from '../people/kit.js'
 import {Glide} from '../people/glide.js'
@@ -98,7 +99,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
         }
       }
       a.lamps=.3
-      const unseen=!!ahead&&(a.x-eye.x)*ahead.x+(a.y-eye.y)*ahead.y+(a.z-eye.z)*ahead.z<-2.5
+      const unseen=!!ctx.covered?.(a.x,a.y,a.z)||!!ahead&&(a.x-eye.x)*ahead.x+(a.y-eye.y)*ahead.y+(a.z-eye.z)*ahead.z<-2.5
       people.draw(a,time,season,a.distance,eye,unseen)
     }
     for(const p of flow.people)draw(p.bag,sample(p))
