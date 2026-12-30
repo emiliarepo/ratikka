@@ -1600,6 +1600,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
+    shadows.people?.prepare(camera,shaded&&level.deep?sky.u.daylit.value:0)
     if(passes===3)shadows.cabin=ctx.cabin&&!ctx.cabin.outside?fleet.around(p):undefined
     // On a Metro ride the Metro knows whose cab it is.
     if(!onBoard)lookThrough(ctx.cabin&&game.view==='cab'?ctx.cabin.car:null,camera,step,{speed:game.train.speed,cold:ctx.season==='winter'||ctx.weather==='snow',

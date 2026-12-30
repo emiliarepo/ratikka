@@ -368,6 +368,22 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
   }
 })
 
+test('a close cut follows the scalp under a cap, from the temple to the nape',()=>{
+  for(const id of [310,390,476,144]){
+    const look=lookOf(id,'summer',{stage:id===144?'child':undefined,proportions:true})
+    const first=firstMaterial(sculpt(model,{...look,hat:'cap'})!)
+    for(const side of [-1,1]){
+      const across=(y:number,z:number)=>first(new Ray(new Vector3(side*.22,
+        headPivot[1]+y*look.head,headPivot[2]+z*look.head),new Vector3(-side,0,0)),true)
+      // The ear is lower than the first strip of hair. An old cut
+      // shrank into the head and left holes right up to the cap.
+      for(const z of [-.032,-.018,.012,.026,.038,.05])assert.equal(across(.134,z),stuffs.hair)
+      assert.equal(across(.151,.05),stuffs.cloth)
+      assert.equal(across(.085,-.04),stuffs.skin)
+    }
+  }
+})
+
 test('the helmet covers the upper forehead and keeps hair under the recessed vents',()=>{
   for(const id of [144,184,4801]){
     const look=lookOf(id,'summer',{cycling:true,proportions:true}),h=look.head
@@ -1378,6 +1394,20 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
     }
   }
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
+})
+
+test('the throat and the skin above a round collar face the sun together',()=>{
+  const look=lookOf(57,'summer',{proportions:true})
+  const {color,normal,position}=sculpt(model,look)!
+  const neck:number[]=[]
+  for(let i=0;i<position.length;i+=4){
+    const x=position[i]/UNIT,y=position[i+1]/UNIT,z=position[i+2]/UNIT
+    if(Math.abs(x)>.005||z>-.03)continue
+    if(color[i+3]===stuffs.skin&&y>1.41&&y<1.48)neck.push(normal[i+1])
+  }
+  // Facing the same way at the chest and throat matters more than
+  // painting the join dark. The previous flare changed the slope by .34.
+  assert.ok(neck.length>=4&&Math.max(...neck)-Math.min(...neck)<.1*127)
 })
 
 test('the base of the neck stays inside the collar when the head turns',()=>{

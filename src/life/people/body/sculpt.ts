@@ -330,7 +330,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.021)*bump(y,.08,.018)
     const orbit=bump(a,.031,.024)*bump(y,.115,.014)
-    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.66*cheeks))
+    const flush=blend(warm,rose,Math.max(nose*(1-.5*pale),.48*cheeks))
     const line=width*bump(seam,0,.0014+.0006*face.parted)
     const colour=shade(blend(flush,lip,lips*(.82-.23*skin[0])*(1-.5*pale+transmission/3)),1-.38*line)
     const nostril=bump(a,.0094,.0035)*bump(y,.0722+.18*(a-.0089),.00265)
@@ -451,7 +451,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  const fitted=look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
+  const capped=brim&&(cropped||curls||look.hair==='fringe')
+  const fitted=capped||look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
   if(look.hat==='none'&&(long||look.hair==='bob')){
     const before=clay.freeVertices
     clay.of('hair',()=>looseHair(clay,look,hair,sweep))
@@ -905,7 +906,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
   })
   if(roots.length)growBeard(clay,look,roots,beardInk)
-  if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
+  if(locks&&!capped&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
   // A paper cup and a rolled lid take less room than a lap bag. Build
   // both in the hand frame so they follow the wrist without another draw.
   if(seated&&look.cup&&look.bag==='none')clay.of('shell',()=>{

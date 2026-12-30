@@ -48,6 +48,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const buzz=hair==='buzz',fade=buzz||hair==='undercut'
   const part=hair==='side',dir=face.bridge>.5?1:-1
   const width=36*(face.width-1)-1.2,salt=face.cheek*8,skin=ink(look.skin)
+  const capped=look.hat==='cap'||look.hat==='sunhat'
   const taper=!curly&&!tied&&!bald
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
@@ -70,7 +71,9 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     // single diagonal from the widest part of the skull to the collar.
     const shortBack=!bald&&!curly?back:0
     const level=v+.059*shortBack*bump(v,.839,.175)*ease((1-v)/.125)
-    const h=bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
+    // Only the band below a brim shows. Its upper rim turns into the
+    // scalp inside the cap, leaving the full width just above the ear.
+    const h=capped?lerp(171,Math.min(hem,166),level):bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
     const top=taper?ease((h-148)/53):ease((h-136)/67),end=ease((v-.7)/.3)
     const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?3.4+24*top:
       tied?6:curly?(coils?33:19):part?4+19*top:2.9+9*top
@@ -85,17 +88,21 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const napeFade=taper?back*ease((hem+45-h)/45):0
     const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
-    const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
+    // Let the last few millimetres lie flat against the forehead. The
+    // turned edge beneath them has the same gaps between the strands.
+    const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*end**3
+    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-.59*hairline)
+    const [x,y,z]=scalp(h,a+comb,width,tuck?-6:lift)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
     const p:XYZ=[x*(1+.061*around-.115*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
     const short=fade?.24*(1-top):thin?.56*top:0
-    const blendAtEdge=Math.min(.94,short+.46*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const blendAtEdge=Math.min(.94,short+.38*hairline+.46*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
     const along=.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade)
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+.32*hairline)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
   }))
   clay.sheet(rows,!bald)
@@ -104,10 +111,10 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     // last ring of the actual cut for their roots and the lay of the comb.
     const rand=dice(look.hairBase,18)
     // Keep space for the crown, straps, bag, tied ends and the beard.
-    const hairs=locks&&!tied&&!curly?Math.floor(Math.min(295,
-      (clay.freeVertices-bagVertices-360)/5,(clay.freeFaces-bagFaces-310)/3)):0
+    const hairs=locks&&!curly?Math.max(0,Math.floor(Math.min(capped?64:tied?92:295,
+      (clay.freeVertices-bagVertices-(tied?510:360))/5,(clay.freeFaces-bagFaces-(tied?610:310))/3))):0
     for(let i=0;i<hairs;i++){
-      const u=40*(i+rand())/hairs,lo=Math.floor(u),f=u-lo
+      const u=(tied?11:0)+(tied?18:40)*(i+rand())/hairs,lo=Math.floor(u),f=u-lo
       const sideLock=Math.abs(u-20)>7&&rand()<.55
       const j=sideLock?4+Math.floor(rand()*4):8
       const root=sweep[j*40+lo],next=sweep[j*40+(lo+1)%40]
@@ -133,6 +140,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       const a=point(0,-1),b=point(0,1),c=point(.57,-.7),d=point(.57,.7),e=point(1,0)
       clay.face(a,b,c);clay.face(b,d,c);clay.face(c,d,e)
     }
+    if(capped)return
     const lift=coils?33:curly?23:part||hair==='undercut'?24:tied||thin||buzz?6:high?9:12
     clay.lid(rows[0],hairPoint(look,[0,.229+lift*.001,.004]),colour,crown,true)
   }

@@ -3,6 +3,7 @@ import {Box3} from 'three'
 import assert from 'node:assert/strict'
 import {DORMER,roofPlan} from '../web/town/buildings/roofs/plan.js'
 import {createRoofs} from '../web/town/buildings/roofs/index.js'
+import {createSteam} from '../web/town/buildings/roofs/steam.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 type Point=[x:number,y:number,z:number]
@@ -82,4 +83,24 @@ test('a roof ladder follows its pitch and stops at the ridge',()=>{
     }
     for(const {run} of plan(mansard,turn).rails)assert.equal(run,0)
   }
+})
+
+// Three frees every row that is still on a shape when it goes, also those that other shapes draw with.
+test('chimneys that are left behind keep their hands off the quad of the others',()=>{
+  const steam=createSteam(),[left,kept]=[0,40].map(x=>{
+    const mesh=steam.over([x,20,0,.1,x+5,20,0,.2])
+    assert.ok(mesh)
+    return mesh
+  })
+  const g=left.geometry,quad=kept.geometry
+  assert.equal(g.index,quad.index)
+  let gone=0
+  g.addEventListener('dispose',()=>{
+    gone++
+    assert.equal(g.index,null)
+    assert.ok(!Object.values(g.attributes).some(row=>Object.values(quad.attributes).includes(row)))
+  })
+  left.userData.dispose()
+  assert.equal(gone,1)
+  assert.ok(quad.index&&quad.attributes.position)
 })
