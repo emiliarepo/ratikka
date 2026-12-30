@@ -299,3 +299,41 @@ test('the underside of a turning scarf fringe has no open tips',()=>{
     if(Math.min(scarf.rest[3*a+1],scarf.rest[3*b+1])<1113*16)assert.equal(count,2)
   }
 })
+
+test('the lips can widen and fill out independently, with both corners at rest',()=>{
+  const look=lookOf(184,'winter',{proportions:true})
+  const {rest,groups}=model.get('head')!
+  // Measure the same landmarks in all poses of this head. In the rest
+  // mesh the centre and both corners lie on the 47.5 mm lip loop.
+  const landmark=(x:number,y:number)=>{
+    let v=-1,nearest=Infinity
+    for(let i=0;i<groups[1].start;i++){
+      if(rest[i*3+2]>-60*16)continue
+      const d=Math.hypot(rest[i*3]/16-x,rest[i*3+1]/16-y)
+      if(d<nearest){nearest=d;v=i}
+    }
+    assert.ok(nearest<3)
+    return 4*v
+  }
+  const left=landmark(-22,48),right=landmark(22,48),centre=landmark(0,47.5)
+  const top=landmark(0,53),bottom=landmark(0,43)
+  const measure=(mouth:number,lips:number)=>{
+    const face={...look.face,mouth,lips,smile:-.9}
+    const {position:p}=sculpt(model,{...look,face})!
+    assert.ok(Math.abs(p[left+1]-p[right+1])/UNIT<.001)
+    assert.ok(Math.abs(p[centre+1]-p[right+1])/UNIT<.002)
+    return {width:(p[right]-p[left])/UNIT,height:(p[top+1]-p[bottom+1])/UNIT}
+  }
+  const narrow=measure(.86,.7),wide=measure(1.16,.7),full=measure(.86,1.35)
+  assert.ok(wide.width-narrow.width>.009)
+  assert.ok(full.height-narrow.height>.004)
+  assert.equal(full.width,narrow.width)
+})
+
+test('a full beard fits on the close page with glasses, hat, coat and backpack',()=>{
+  const look=lookOf(144,'winter',{proportions:true})
+  const body=sculpt(model,{...look,top:'coat',second:1,beard:'full',bag:'backpack',hat:'pompom',glasses:'square'})
+  assert.ok(body?.fit)
+  assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
+  assert.ok(body.index.every(v=>v<body.vertices))
+})

@@ -18,6 +18,7 @@ import {createClouds,type Clouds} from './clouds.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
 import {openSky} from './gpu/lit.js'
+import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
@@ -177,6 +178,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.normalBias=.042
   sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.camera.layers.enable(SHADE)
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.

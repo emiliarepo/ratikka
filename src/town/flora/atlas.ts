@@ -4,6 +4,8 @@ import {random} from '../../core/random.js'
 import {SRGBColorSpace,Vector3} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
+import {grows} from './shader.js'
+import {paintBare} from './silhouette.js'
 
 /** Pixels along a side of the sheet. */
 export const SHEET=2048
@@ -371,7 +373,10 @@ function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeMode
 /** What a square of the lower half holds. */
 interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
 function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
-  const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>portrait(c,dab,turnCrown(models[model],turn),id,season,half)
+  const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>{
+    if(grows()&&season==='winter'&&id<2)paintBare(c,model,turn)
+    else portrait(c,dab,turnCrown(models[model],turn),id,season,half)
+  }
   const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}
   // In a park and pruned above a street.
   const kinds=[[0,0,12],[1,1,13],[1,7,14]] as const

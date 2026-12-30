@@ -46,7 +46,9 @@ def hair(s):
             h = lerp(228, hem, t**1.53)
             turn = ramp(t, .88, 1)
             lift = 8+5*f + (2.1*wave + 1.4*cos(14*angle))*t
-            lift += 5*bell(angle, -.4, .82)*sin(pi*t)
+            lift += 6*bell(angle, -.4, .82)*sin(pi*t)
+            lift -= 7*bell(angle, .1*pi, .095)*(1-turn*.6)
+            theta -= .075*bell(angle, .1*pi, .38)*sin(pi*t)
             lift -= 4*turn + (12 if j == 9 else 0)
             x, d, z = scalp(s, theta, max(106, h), lift)
             if h < 106:
