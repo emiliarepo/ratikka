@@ -5,6 +5,8 @@ import {namesOf} from '../../core/cells.js'
 import {SIZE,cellDistance,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
+import {LINE_SIDE,linePicture,packLines,withLines} from './edges/lines.js'
+import {initialLevel} from '../../render/levels.js'
 import {shareShaders} from '../../render/gpu/forget.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../render/gpu/still.js'
@@ -21,7 +23,7 @@ type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
 type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({shape:T.BufferGeometry; sphere:T.Sphere}|undefined)[]}
-type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']}
+type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']; lines?:Tile['lines']; props?:Tile['props']; crosswalks?:unknown}
 /** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
 type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
@@ -53,13 +55,20 @@ export function edgePicture(tile:SurfaceTile){
   const {edges}=tile
   let open=tile.edgePixels??undefined
   if(!open&&!edges)return null
-  const side=tile.factor*SIZE+2,map=arrayTexture(null,side,side,T.RGBAFormat)
+  const side=tile.factor*SIZE+2,lined=!!edges&&initialLevel.passes===3
+  const map=arrayTexture(null,side,lined?side+Math.ceil(LINE_SIDE*LINE_SIDE*2/side):side,T.RGBAFormat)
+  let whole:Uint8Array|undefined
+  function picture(){
+    open??=decodeEdges({factor:tile.factor,edges,ground:tile.ground})!
+    if(!lined)return open.data
+    return whole??=withLines(open,tile.lines??=packLines(linePicture({...tile,edges:edges!}))).data
+  }
   Object.defineProperties(map.image,{
-    data:{get:()=>(open??=decodeEdges({factor:tile.factor,edges,ground:tile.ground})!).data},
-    held:{get:()=>open?.data.byteLength??0},
+    data:{get:picture},
+    held:{get:()=>(open?.data.byteLength??0)+(whole?.byteLength??0)},
   })
   if(edges)map.onUpdate=()=>{
-    open=undefined
+    open=whole=undefined
     tile.edgePixels=null
   }
   return map
