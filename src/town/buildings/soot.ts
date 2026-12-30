@@ -65,9 +65,17 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
     rough:mended.mul(-.12)
   }
 }
+/** The wall beside a rain pipe, which stands `off` metres away: grey all the way down, with runs of water below the joints that leak. */
+function leaks(grains:Grains,p:V2,off:F,foot:F,pixel:F){
+  const joints=foot.div(3.1).toVar(),below=fract(joints).oneMinus().mul(3.1).toVar(),lot=(grains(vec2(floor(joints).mul(7).add(.5),floor(p.x.div(9)).mul(5).add(.5))) as TextureNode).level(float(0)).toVar()
+  const wander=grains(p.mul(vec2(3.1,1.3))).x.sub(.5).toVar(),thin=grains(p.mul(vec2(21,.8)).add(41)).x.toVar(),from=abs(off.add(wander.mul(.22))).toVar()
+  const wide=below.mul(.05).add(.1),run=one.sub(smoothstep(wide.mul(.3),wide,from)).mul(over(thin.add(wander.mul(.5)),.42,softness(pixel,21)))
+  const leak=run.mul(exp(below.mul(lot.y.mul(-.9).sub(.25)))).mul(step(.5,lot.x)),grey=one.sub(smoothstep(.05,.62,from)).mul(thin.mul(.7).add(.3))
+  return {soot:max(leak,grey.mul(.42)),rust:leak.mul(step(.72,lot.x)).mul(exp(below.mul(-1.6)))}
+}
 /** What lies on a wall when everything on it is in place: soot below every ledge and sill, and what wheels and boots throw up from the street.
- * `down` is how far the nearest ledge above is, and `gush` how much water comes off it. */
-export function soiled(wall:V3,{p,pixel,grains,worn,foot,down,gush,share}:Place&{foot:F;down:F;gush:F;share:F}){
+ * `down` is how far the nearest ledge above is, and `gush` how much water comes off it. Most fronts have a pipe by their corners, `pipe` metres away. */
+export function soiled(wall:V3,{p,pixel,grains,worn,foot,down,gush,pipe,share}:Place&{foot:F;down:F;gush:F;pipe:F;share:F}){
   const out=wall.toVar()
   If(share.greaterThan(0),()=>{
     If(down.lessThan(9),()=>{
@@ -75,6 +83,11 @@ export function soiled(wall:V3,{p,pixel,grains,worn,foot,down,gush,share}:Place&
       const heavy=gush.mul(worn.mul(.7).add(.45)).mul(share).toVar()
       out.mulAssign(mix(vec3(1),vec3(.3,.285,.265),max(soot.mul(.86),lee).mul(heavy).min(.8)))
       out.mulAssign(mix(vec3(1),vec3(.72,.43,.24),rust.mul(heavy).mul(.6)))
+    })
+    If(abs(pipe).lessThan(.75),()=>{
+      const {soot,rust}=leaks(grains,p,pipe,foot,pixel),old=worn.mul(.6).add(.5).mul(share)
+      out.mulAssign(mix(vec3(1),vec3(.34,.325,.3),soot.mul(.72).mul(old)))
+      out.mulAssign(mix(vec3(1),vec3(.74,.45,.26),rust.mul(.6).mul(old)))
     })
     If(foot.lessThan(2.2),()=>{
       const fine=grains(p.mul(vec2(29,33))).toVar(),palm=grains(p.mul(vec2(5.3,6.1)).add(9)).toVar(),long=grains(vec2(p.x.mul(.61),p.x.mul(.13).add(3))).toVar()

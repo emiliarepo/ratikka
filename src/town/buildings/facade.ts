@@ -1368,7 +1368,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         wall.assign(mix(before,wall,visible))
       })
       if(aged)If(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(dist.lessThan(190)),()=>{
-        wall.assign(soiled(wall,{p:metres,pixel:max(metre.x,metre.y),grains:grit,worn,foot:rise.mul(size.y),down:drain,gush,
+        wall.assign(soiled(wall,{p:metres,pixel:max(metre.x,metre.y),grains:grit,worn,foot:rise.mul(size.y),down:drain,gush,pipe:min(wp.x,field.w.sub(wp.x)).mul(size.x).sub(.3),
           share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.5,1))}))
       })
     })
