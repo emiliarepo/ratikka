@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,floor,fract,length,max,min,mix,mod,positionGeometry,renderGroup,select,sin,smoothstep,step,uniformArray,varying,
+import {Fn,If,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {StreetVehicle} from '../../life/people/index.js'
 import type {Lamplight} from '../gpu/lamplight.js'
-import {MOST_BODIES,dryRooms} from '../dry.js'
+import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
@@ -12,27 +12,44 @@ import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
 
 type F=Node<'float'>
-/** Drops that burst at once: on the tops of cars, on those of trams and buses, and on roofs of shelters, stalls and low houses. */
-const CARS=5200,BODIES=4200,ROOFS=5600,ALL=CARS+BODIES+ROOFS
+/** Drops that burst at once: on the tops of cars, on those of trams and buses, on roofs of shelters, stalls and low houses, on the ground before
+ * the feet and on the ground further off. */
+const CARS=5200,BODIES=4200,ROOFS=5600,FEET=9000,STREET=15000,TOPS=CARS+BODIES+ROOFS,ALL=TOPS+FEET+STREET
+/** Metres across the squares around the eye in which those on the ground fall. */
+const NEAR=11,FAR=52
 /** Cars that have them, the metres around the eye with roofs, and metres to the last splash that can be told from the next. */
 const MOST_CARS=26,ROUND=44,END=46
 /** Half the length and half the width of what stands on wheels, the height of its roof, and that of its bonnet. */
 const SHAPE:Readonly<Record<string,readonly [number,number,number,number]>>={car:[2.15,.8,1.46,.9],van:[2.6,.93,2.05,1.15],lorry:[4.6,1.15,3.1,2.3],bus:[5.9,1.2,3.05,3.05],artic:[8.6,1.2,3.05,3.05]}
+
+/** Where a drop lands that falls at `part` of a square around the eye, `box` metres wide: the ground that the eye sees there. `ground` is about how
+ * high that lies. W is 0 if something stands before it, or if what stands there is not level. The square moves with the eye and its places do not. */
+export function landing(over:Over,part:Node<'vec2'>,box:F,ground:F){
+  const flat=mod(part.mul(box).sub(cameraPosition.xz).add(box.mul(.5)),box).sub(box.mul(.5)).add(cameraPosition.xz).toVar(),p=vec3(flat.x,ground,flat.y).toVar(),out=vec4(0,-999,0,0).toVar()
+  const at=()=>{const c=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p,1))).toVar();return {uv:c.xy.div(max(c.w,.05)).mul(.5).add(.5).toVar(),away:c.w}}
+  const first=at(),inside=(uv:Node<'vec2'>)=>max(abs(uv.x.sub(.5)),abs(uv.y.sub(.5))).lessThan(.52)
+  If(first.away.greaterThan(.5).and(inside(first.uv)),()=>{
+    // The road rises and falls, so look again at the height that was found there.
+    p.y.assign(cameraWorldMatrix.mul(vec4(over.eyeAt(first.uv),1)).y.clamp(ground.sub(3),ground.add(3)))
+    const {uv}=at(),seen=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar(),beside=cameraWorldMatrix.mul(vec4(over.eyeAt(uv.add(vec2(0,.003))),1)).xyz.sub(seen).toVar()
+    out.assign(vec4(seen,step(length(seen.xz.sub(flat)),box.mul(.03).add(.12)).mul(step(abs(beside.y),length(beside.xz).mul(.3)))))
+  })
+  return out
+}
 
 /** What rain does on everything that is hard and level: each drop bursts into a crown a finger wide, and thousands of them stand as a pale fur
  * on roofs and bonnets. They lie over the picture like the rain, as none of them is there long enough for the pictures before to know it. */
 export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:Lamplight){
   let state=77123
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296),data=new Float32Array(ALL*4)
-  for(let i=0;i<ALL;i++)data.set([rand(),rand(),rand(),i<CARS?i%MOST_CARS:i<CARS+BODIES?100+i%MOST_BODIES:-1],i*4)
+  for(let i=0;i<ALL;i++)data.set([rand(),rand(),rand(),i<CARS?i%MOST_CARS:i<CARS+BODIES?100+i%MOST_BODIES:i<TOPS?-1:i<TOPS+FEET?-2:-3],i*4)
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-.12,0,1,-.12,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=ALL
-  const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const cars=Array.from({length:MOST_CARS},()=>new T.Vector4(0,-999)),forms=Array.from({length:MOST_CARS},()=>new T.Vector4()),turns=Array.from({length:MOST_CARS},()=>new T.Vector4())
-  const places=list(cars),shapes=list(forms),ways=list(turns),rooms=dryRooms(),floors=list(rooms.a),lengths=list(rooms.b),bodies=number(),tm=number(),pour=number(),night=number(),one=float(1)
+  const places=listed(cars),shapes=listed(forms),ways=listed(turns),rooms=dryRooms(),floors=listed(rooms.a),lengths=listed(rooms.b),bodies=number(),tm=number(),ground=number(),pour=number(),night=number(),one=float(1)
   const at=varying(positionGeometry.xy),lot=varyingProperty('vec3','splashLot'),age=varyingProperty('float','splashAge'),shown=varyingProperty('float','splashShown'),ahead=varyingProperty('float','splashAhead')
   const light=varyingProperty('vec3','splashLight'),material=new NodeMaterial()
   Object.assign(material,{name:'Splashes',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
@@ -56,19 +73,26 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
         If(body.y.greaterThan(-900),()=>{
           const form=shapes.element(kind.toInt() as unknown as Node<'int'>).toVar(),way=ways.element(kind.toInt() as unknown as Node<'int'>).toVar(),s=own.x.mul(2).sub(1).toVar(),d=own.y.mul(2).sub(1).toVar()
           // The roof lies over the seats, with a bonnet before it and a boot behind it.
-          const roof=smoothstep(-.86,-.52,s).mul(smoothstep(.62,.2,s)),high=mix(form.w.add(select(s.lessThan(0),.12,0)),form.z,roof).sub(d.pow(6).mul(.12)).toVar()
+          const roof=smoothstep(-.86,-.52,s).mul(smoothstep(.2,.62,s).oneMinus()),high=mix(form.w.add(select(s.lessThan(0),.12,0)),form.z,roof).sub(d.pow(6).mul(.12)).toVar()
           d.mulAssign(mix(1,.84,roof))
           p.assign(body.xyz.add(vec3(way.x.mul(s).mul(form.x).add(way.y.mul(d).mul(form.y)),high,way.y.mul(s).mul(form.x).sub(way.x.mul(d).mul(form.y)))))
           most.assign(body.w)
         })
       }).Else(()=>{
-        if(cover){
+        If(kind.lessThan(-1.5),()=>{
+          const box=select(kind.lessThan(-2.5),FAR,NEAR)
+          const found=landing(over,own.xy,box,ground).toVar()
+          p.assign(found.xyz)
+          most.assign(found.w.mul(select(kind.lessThan(-2.5),smoothstep(NEAR*.3,NEAR*.5,length(p.xz.sub(cameraPosition.xz))),1)))
+          If(most.greaterThan(0),()=>{most.mulAssign(within(floors,lengths,bodies,p.add(vec3(0,.3,0))).oneMinus())})
+        })
+        if(cover)If(kind.greaterThan(-1.5),()=>{
           const flat=mod(own.xy.mul(ROUND).sub(cameraPosition.xz).add(ROUND/2),ROUND).sub(ROUND/2).add(cameraPosition.xz).toVar(),top=cover.top(flat).toVar(),rise=top.sub(cameraPosition.y)
           If(rise.greaterThan(-14).and(rise.lessThan(9)),()=>{
             p.assign(vec3(flat.x,top.add(.01),flat.y))
             most.assign(1)
           })
-        }
+        })
       })
       const mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),z=mv.z.negate().toVar()
       If(most.greaterThan(0).and(z.greaterThan(.4)).and(z.lessThan(END)),()=>{
@@ -81,7 +105,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
         lot.assign(own)
         age.assign(old)
         ahead.assign(z.sub(.05))
-        shown.assign(most.mul(old.oneMinus()).mul(smoothstep(END,END*.6,z)).div(grown.pow(.8)).mul(heavy.mul(.5).add(.5)))
+        shown.assign(most.mul(old.oneMinus()).mul(smoothstep(END*.6,END,z).oneMinus()).div(grown.pow(.8)).mul(heavy.mul(.5).add(.5)))
         light.assign(mix(u.skyMid,u.horizon,.3).mul(1.02))
         if(lamps)If(night.greaterThan(.02),()=>{
           const lit=vec3(0).toVar(),sight=p.sub(cameraPosition).normalize().toVar()
@@ -99,28 +123,30 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
   material.fragmentNode=Fn(()=>{
     // A sheet with a torn rim, brightest at its two sides, and three beads that fly on.
     const x=at.x,y=at.y,rim=sin(x.mul(lot.x.mul(4).add(3)).add(lot.y.mul(40))).mul(.24).add(sin(x.mul(lot.z.mul(7).add(8)).add(lot.x.mul(40))).mul(.16)).add(.5).mul(age.mul(-.4).add(1)).toVar()
-    const lean=abs(x).sub(y.mul(.32)).toVar(),wall=smoothstep(.72,.5,lean).mul(smoothstep(.1,-.08,y.sub(rim))).mul(smoothstep(-.12,.02,y)),sheet=x.mul(x).mul(.9).add(smoothstep(0,.6,y).mul(.35)).add(.3)
-    const bead=(a:F,b:F,r:number)=>smoothstep(r,r*.3,length(vec2(x.sub(a),y.sub(b)).mul(vec2(1,.75))))
+    const lean=abs(x).sub(y.mul(.32)).toVar(),wall=smoothstep(.5,.72,lean).oneMinus().mul(smoothstep(-.08,.1,y.sub(rim)).oneMinus()).mul(smoothstep(-.12,.02,y)),sheet=x.mul(x).mul(.9).add(smoothstep(0,.6,y).mul(.35)).add(.3)
+    const bead=(a:F,b:F,r:number)=>smoothstep(r*.3,r,length(vec2(x.sub(a),y.sub(b)).mul(vec2(1,.75)))).oneMinus()
     const flown=age.mul(1.35).sub(age.mul(age).mul(.8)).add(.3).toVar(),beads=bead(lot.x.mul(.5).add(.3),flown,.13).add(bead(lot.y.mul(-.6).sub(.2),flown.mul(lot.z.mul(.4).add(.6)),.11)).add(bead(lot.z.sub(.5).mul(.7),flown.mul(.95),.09))
     const water=min(1,wall.mul(sheet).add(beads.mul(.9))).toVar(),v=water.mul(shown).mul(over.clear(ahead)).mul(.8).toVar()
     v.lessThan(.002).discard()
     return vec4(light.mul(v),v.mul(.7))
   })()
+  const rings=createRings({u},over,{tm,pour,ground},p=>cover?cover.open(p).mul(within(floors,lengths,bodies,p).oneMinus()):within(floors,lengths,bodies,p).oneMinus())
   const mesh=new T.Mesh(g,material),near:{car:StreetVehicle;d:number}[]=[]
   Object.assign(mesh,{name:'Splashes',frustumCulled:false,matrixAutoUpdate:false,visible:false})
-  over.scene.add(mesh)
+  over.scene.add(rings.mesh,mesh)
   return {
     mesh,
     /** `rain` runs from 0 to 1, and above that in a downpour. */
-    update(time:number,rain:number,dark:number,eye:T.Vector3,vehicles:Iterable<T.Object3D>,street:Iterable<StreetVehicle>,cabin?:Cabin|null){
-      mesh.visible=rain>.02
+    update(time:number,rain:number,dark:number,eye:T.Vector3,street:number,vehicles:Iterable<T.Object3D>,traffic:Iterable<StreetVehicle>,cabin?:Cabin|null){
+      mesh.visible=rings.mesh.visible=rain>.02
       if(!mesh.visible)return
       tm.value=time%4096
       pour.value=Math.min(1,.25+.6*rain)*Math.min(1,rain*4)
       night.value=dark
+      ground.value=street
       bodies.value=rooms.collect(vehicles,eye,END,cabin)
       near.length=0
-      for(const car of street){
+      for(const car of traffic){
         const d=(car.x-eye.x)**2+(car.z-eye.z)**2
         if(d<END*END&&SHAPE[car.type??'car'])near.push({car,d})
       }
@@ -134,6 +160,57 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
         turns[i].set(-Math.sin(car.yaw),-Math.cos(car.yaw),0,0)
       }
     },
-    dispose(){g.dispose();material.dispose();mesh.removeFromParent()}
+    dispose(){g.dispose();material.dispose();mesh.removeFromParent();rings.dispose()}
   }
+}
+
+/** Rings at once, metres across the square around the eye that they fall in, and the widest one, in metres. */
+const RINGS=9000,SQUARE=13,WIDEST=.15
+/** The rings that drops leave where water stands. A ring is a lens that lies on the road: it moves what the water mirrors, and shows nothing of its own. */
+function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'pour'|'ground',F>,open:(p:Node<'vec3'>)=>F){
+  let state=5519
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296),g=new T.InstancedBufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
+  g.setIndex([0,1,2,2,1,3])
+  g.setAttribute('seed',new T.InstancedBufferAttribute(Float32Array.from({length:RINGS*3},rand),3))
+  g.instanceCount=RINGS
+  const at=varying(positionGeometry.xy),old=varyingProperty('float','ringOld'),span=varyingProperty('float','ringSpan'),shown=varyingProperty('float','ringShown'),ahead=varyingProperty('float','ringAhead')
+  const material=new NodeMaterial(),grains=texture(u.grains.value),grain=(p:Node<'vec2'>)=>grains.sample(p.div(256)).level(float(0)) as unknown as Node<'vec4'>
+  Object.assign(material,{name:'Rings',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor})
+  material.vertexNode=Fn(()=>{
+    const seed=attribute<'vec3'>('seed','vec3'),place=vec4(2,2,2,1).toVar(),beat=tm.mul(seed.z.mul(.5).add(1.7)).add(seed.x.mul(17)).toVar(),turn=floor(beat).toVar()
+    If(fract(seed.y.mul(91).add(turn.mul(.271))).lessThan(pour),()=>{
+      const own=fract(seed.mul(vec3(1,1,7.7)).add(turn.mul(vec3(.6180,.4142,.7321)))).toVar(),found=landing(over,own.xy,float(SQUARE),ground).toVar(),p=found.xyz.toVar(),range=length(p.sub(cameraPosition)).toVar()
+      // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain.
+      const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
+      const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).toVar()
+      If(most.greaterThan(.01),()=>{
+        most.mulAssign(open(p.add(vec3(0,.3,0))))
+        const size=own.z.mul(.6).add(.4).mul(WIDEST),mv=cameraViewMatrix.mul(vec4(p.add(vec3(positionGeometry.x.mul(size),.004,positionGeometry.y.mul(size))),1)).toVar()
+        old.assign(fract(beat))
+        span.assign(size)
+        shown.assign(most)
+        ahead.assign(mv.z.negate())
+        place.assign(cameraProjectionMatrix.mul(mv))
+      })
+    })
+    return place
+  })()
+  material.fragmentNode=Fn(()=>{
+    const r=length(at).toVar(),front=old.mul(.86).add(.05).toVar(),off=r.sub(front).mul(span).toVar()
+    r.greaterThan(1).discard()
+    // Three crests a finger apart run out together, and the first is the highest.
+    const packet=off.mul(off).mul(-9000).exp().add(off.add(.013).mul(off.add(.013)).mul(-9000).exp().mul(.6)),wave=sin(off.mul(480)).mul(packet).mul(old.oneMinus().pow(1.4)).mul(smoothstep(0,.05,old)).mul(shown).toVar()
+    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),out=at.div(max(r,.01)).toVar(),turned=cameraViewMatrix.mul(vec4(out.x,0,out.y,0)).xyz
+    const seen=over.eyeAt(uv).toVar(),flat=smoothstep(.05,.12,abs(seen.z.negate().sub(ahead)).mul(abs(normalize(seen).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)).add(.05))).oneMinus()
+    // A slope towards the eye shows what lies lower in the mirror, and one away from it the sky.
+    const lean=vec2(turned.x,turned.z.negate()).mul(wave).toVar(),image=over.picture(uv.add(lean.mul(vec2(.018,.05))).clamp(.001,.999)).toVar()
+    const glint=max(0,lean.y).mul(.16),cover=min(1,abs(wave).mul(5)).mul(flat).toVar()
+    cover.lessThan(.01).discard()
+    return vec4(image.mul(lean.y.mul(.5).add(1)).add(u.skyMid.mul(glint)).mul(cover),cover)
+  })()
+  const mesh=new T.Mesh(g,material)
+  Object.assign(mesh,{name:'Rings',frustumCulled:false,matrixAutoUpdate:false,visible:false,renderOrder:-2})
+  return {mesh,dispose(){g.dispose();material.dispose();mesh.removeFromParent()}}
 }

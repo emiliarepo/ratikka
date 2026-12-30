@@ -16,6 +16,7 @@ import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
+import {darkened,soaked} from '../../render/rain/walls.js'
 import {ashlar,concrete,cut,evening,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {CLOTHS,HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
@@ -102,7 +103,7 @@ export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
 export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false){
   // The same house mesh and shader survive both resident tile changes.
   const extended=deep&&initialLevel.deep,aged=deep&&modelled()
-  const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,snow,high,lowSun}=u
+  const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,falling,snow,high,lowSun}=u
   // Metres to a bay and to a storey, from just before the windows of the wall.
   const baySize=(first:Node<'int'>)=>{
     const l=openingAt(table,first.sub(1)).toVar()
@@ -361,9 +362,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(wall,vec3(luminance(wall)).mul(1.14),past.faded.mul(told).mul(.32)).mul(mix(vec3(1),past.paint,told)))
           rough.addAssign(past.rough.mul(told))
         }else wall.mulAssign(mix(vec3(1),weathering(marks),share))
-        const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
-        wall.mulAssign(one.sub(damp.mul(.34)))
-        rough.subAssign(damp.mul(.36))
+        if(aged)If(rain.mul(one.sub(snow)).greaterThan(.01),()=>{
+          const {dark,film}=soaked({p:marks.p,grains:grit,foot,head:marks.head,n,wet:rain.mul(one.sub(snow)),falls:falling})
+          wall.assign(darkened(wall,dark.mul(strength)))
+          rough.subAssign(dark.mul(.12).add(film.mul(.34)).mul(strength))
+        })
+        else{
+          const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
+          wall.mulAssign(one.sub(damp.mul(.34)))
+          rough.subAssign(damp.mul(.36))
+        }
       })
     }
     // Each house took its stone from one quarry: red, grey or nearly black.

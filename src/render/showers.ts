@@ -35,6 +35,9 @@ export const rainPast={way:new T.Vector3(0,-7,0),gone:0,amount:0}
 export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>
   /** The metres from there to what the eye sees behind it, below 0 if that stands before it. */
   rest(ahead:Node<'float'>):Node<'float'>
+  /** Where in front of the eye the thing lies that shows at a place of the picture, counted from the lower left corner, and what it looks like. */
+  eyeAt(uv:Node<'vec2'>):Node<'vec3'>
+  picture(uv:Node<'vec2'>):Node<'vec3'>
   /** For soft clouds: drawn at half the size, under the drops of `scene`. */
   veil:T.Scene}
 

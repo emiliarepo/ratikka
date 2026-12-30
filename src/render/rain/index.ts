@@ -1,0 +1,40 @@
+import {MathUtils,type Object3D,type Vector3} from 'three'
+import type {StreetVehicle} from '../../life/people/index.js'
+import type {Display} from '../gpu/display.js'
+import type {Cabin} from '../optics/cinema.js'
+import type {Cover} from '../optics/cover.js'
+import type {Over} from '../showers.js'
+import type {Sky,SkyTime} from '../weather.js'
+import {rainfall,wetness} from '../wetness.js'
+import {raining,rainClock,soaking} from './air.js'
+import {drainWater} from './drains.js'
+import {createSplashes} from './splashes.js'
+import {createSpray} from './spray.js'
+import {createWheels} from './wheels.js'
+
+interface Now extends Pick<SkyTime,'time'|'weather'|'turning'|'wet'|'season'> {night:number;below?:number;cabin?:Cabin|null}
+/** What moves on the street in this picture. */
+interface Street {
+  eye:Vector3;/** How high the ground lies below the eye. */ground:number
+  cars:Iterable<StreetVehicle>;/** Everything that rain cannot fall into. */rooms:Iterable<Object3D>
+  /** Whether the pictures that rain is drawn into are there, and seconds since the last one. */
+  whole:boolean;step:number}
+
+/** Everything that water does in a wet street and that only Ultra draws: it hangs behind wheels, leaps from whatever is hard, closes over the tracks
+ * of tyres and falls into the drains. All of it asks `wetness` and `falling` how much there is. */
+export function createRain(display:Display,sky:Pick<Sky,'u'>,over:Over,cover?:Cover){
+  const spray=createSpray(sky,over,display.lamps),splashes=createSplashes(sky,over,cover,display.lamps),wheels=createWheels(),drains=drainWater()
+  return {
+    spray,
+    update(ctx:Now,{eye,ground,cars,rooms,whole,step}:Street){
+      const open=(ctx.below??0)<.5&&ctx.season!=='winter',rain=open?rainfall(ctx):0,wet=open?wetness(ctx):0,fresh=MathUtils.clamp(step,0,.5)
+      raining.value=rain
+      soaking.value=wet
+      if(wet>0)rainClock.value=(rainClock.value+fresh)%600
+      drains.visible=wet>.35
+      splashes.update(ctx.time,whole?rain:0,ctx.night,eye,ground,rooms,cars,ctx.cabin)
+      wheels.update(display,step,whole?wet:0,rain,eye,cars)
+    },
+    dispose(){spray.dispose();splashes.dispose();wheels.dispose()}
+  }
+}

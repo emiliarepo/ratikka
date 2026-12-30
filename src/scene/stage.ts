@@ -113,6 +113,7 @@ import {createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
+import {createRain} from '../render/rain/index.js'
 import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import type {TrafficData} from '../life/traffic/index.js'
@@ -753,7 +754,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,crackle:(metres,seconds)=>sound.crackle(metres,seconds)})
-  const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps)
+  const yard=createYard(winter.puffs),farTrains=createFarTrains()
+  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,rain?.spray)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
@@ -1035,6 +1037,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    rain?.spray.clear()
     arcs.clear()
     spells.reset()
     damp.reset()
@@ -1135,6 +1138,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    rain?.spray.clear()
     arcs.clear()
     spells.reset()
     passing.reset()
@@ -1594,6 +1598,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(sealed&&!onBoard)warmWalk(p,passes)
       if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide,dt),metroEye,onTram,sealed||atStation,true)
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide,dt)
+      if(rain){
+        rain.spray.update(game.clock,ctx.night,passes===3&&!sealed&&!inMetro)
+        rain.update(ctx,{eye:camera.position,ground:city.ground.surface(camera.position.x,camera.position.z,camera.position.y-1).y??camera.position.y-1.7,cars:life.cars,rooms:vehicles,whole:passes===3&&!sealed&&!inMetro,step:dt})
+      }
       drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>{
           // Aboard a tram or Metro train only the halls and parts that this picture shows need to

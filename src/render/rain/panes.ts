@@ -28,7 +28,7 @@ export function createPanes(){
   // Red is the water that stays behind a runner, green the runner, and blue the way that it has swept free of drops.
   const trails=createTrails('Rivers',WIDE,2*HIGH,2*MOST*2,(from,ink)=>{
     const inner=max(0,float(1).sub(from.mul(2.6))).toVar(),round=inner.mul(float(2).sub(inner)).sqrt()
-    return vec4(round.mul(ink.x),max(0,float(1).sub(from.mul(1.9))).sqrt().mul(ink.y),smoothstep(1,.55,from).mul(ink.z),0)
+    return vec4(round.mul(ink.x),max(0,float(1).sub(from.mul(1.9))).sqrt().mul(ink.y),smoothstep(.55,1,from).oneMinus().mul(ink.z),0)
   })
   const sides=[0,1].map(()=>({runners:Array.from({length:MOST},():Runner=>({x:0,y:0,vx:0,mass:0,stuck:0,own:0,alive:false})),wet:new Float32Array(ACROSS*UP),due:0}))
   const cell=(x:number,y:number)=>MathUtils.clamp(Math.floor(y/CELL),0,UP-1)*ACROSS+(Math.floor(x/CELL)%ACROSS+ACROSS)%ACROSS

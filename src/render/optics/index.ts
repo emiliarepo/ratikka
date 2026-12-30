@@ -2,7 +2,7 @@ import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
 import {balanceOf,filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
-import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
+import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
 import {clamp,screenUV,vec2,vec4} from 'three/tsl'
@@ -87,7 +87,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
-  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
+  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
   if(over&&laying)over.scene.add(laying.mesh)
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
