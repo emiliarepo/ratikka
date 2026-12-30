@@ -31,7 +31,7 @@ export function under([ax,az,bx,bz,cx,cz]:Corners,p:Spot){
 }
 
 /** Knows what keeps the rain off the ears: the floors, bridges and stops that also keep the ground dry, trees, and the
- * cloth over shop windows, and the roofs of stations. It looks around in small steps while somebody walks, and only while it rains. */
+ * cloth over shop windows, and the roofs of stations. It looks around in small steps while somebody walks. A phone does so only while it rains. */
 export function createOverhead({tiles,stops,fronts,stations=()=>[]}:Town){
   const drawn=createDrawn(stations)
   const cloths=new WeakMap<Tile,readonly Roof[]>(),found={share:0,drum:'stone' as Drum}
