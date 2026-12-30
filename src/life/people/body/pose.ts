@@ -209,6 +209,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const calm=sitting?1:walking&&!run&&a%11===3?1:idle
   const still=!hands&&!gaze&&!grip&&calm>0
   const texting=still&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||b%3===1&&!actor.mate))
+  // The reader lowers the phone as the tram catches their eye. Between
+  // glances the thumb moves in short strokes with a pause to read.
+  const reading=fit&&texting?calm*(1-(heed?.[2]??0)):0
+  const scroll=reading?reading*ease(3*Math.sin(time*(2.5+.35*own)+beat)-1.9):0
   // One in a dozen of those who are alone is on the phone.
   const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
   const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
@@ -233,7 +237,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
-  transform(head,0,eyeY-(texting?.0021*calm:0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  transform(head,0,eyeY-(texting?.0021*(fit?reading:calm):0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
@@ -330,7 +334,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){goal=[.075*h,(hipY+(lap?.31:sitting?.27:.31))*h,-(rider?.34:sitting?.27:.25)*h];curl=.62;share=calm}
+    }else if(texting&&s===1){
+      const lower=fit&&!sitting?.128*(calm-reading):0
+      goal=[(.075+.31*lower)*h,(hipY+(lap?.31:sitting?.27:.31)-lower+.01*sway*reading)*h,
+        -(rider?.34:sitting?.27:.25-.33*lower)*h]
+      curl=.62;share=calm
+    }
     else if(lap){
       const top=look.bag==='crossbody'?.173:.215
       goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
@@ -361,7 +370,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         bar.set(s*.112*look.girth,.035,-.086).applyMatrix4(torso)
         goal=[bar.x,bar.y,bar.z];palm=.32;curl=.68;elbowOut=.63;elbowBack=.52;pocket=share
       }
-      else if((way===2||way===5&&s===bias)&&outer){goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h];palm=.2;curl=.95;elbowOut=.2;elbowBack=1}
+      else if((way===2||way===5&&s===bias)&&outer){
+        if(fit){
+          // A hand in a pocket follows the coat as the shoulders turn.
+          bar.set(s*.139*look.girth,-.018,-.064).applyMatrix4(torso)
+          goal=[bar.x,bar.y,bar.z]
+        }else goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h]
+        palm=.2;curl=.95;elbowOut=.2;elbowBack=1
+      }
       else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){goal=[s*.115*h,(hipY+.3)*h,-.165*h];palm=.2;curl=1.5}
     }
@@ -396,7 +412,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const close=phoning?.55:ease((curl-.45)/.8),down=THUMB[1]*palmed,ox=s*THUMB[0]*palmed,oz=THUMB[2]*palmed-.006
     transform(hand[i],0,-KNUCKLE*palmed,0,0,0,-s*(phoning?.16:.74*curl),1,1,1,fingers[i])
     transform(fingers[i],0,(KNUCKLE-TIPS)*palmed,0,0,0,-s*(phoning?.75:1.05*curl),1,1,1,tips[i])
-    transform(hand[i],ox,-down,oz,0,s*(.12+1.05*close),-s*.42*close,1,1,1,thumb[i])
+    transform(hand[i],ox,-down,oz,0,s*(.12+1.05*close+(s===1?.36*scroll:0)),-s*.42*close,1,1,1,thumb[i])
     putArm(out,at,on.upper,upper[i],s,joint,0)
     putArm(out,at,on.fore,fore[i],s,joint,UPPER)
     putArm(out,at,on.hand,hand[i],s,joint,UPPER+FORE)

@@ -11,6 +11,8 @@ import {createLife} from '../web/life/people/index.js'
 import {rooms} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
+import {doorFloor,gaitOf} from '../web/life/people/steps.js'
+import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
 import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
 
@@ -336,4 +338,109 @@ test('a full beard fits on the close page with glasses, hat, coat and backpack',
   assert.ok(body?.fit)
   assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
   assert.ok(body.index.every(v=>v<body.vertices))
+})
+
+for(const hz of [15,60])test(`at ${hz} Hz a planted foot stays above the threshold in both directions`,()=>{
+  const deck=(z:number)=>.16*(1-ramp(z))
+  for(const direction of [1,-1])for(const id of [108,144,184,291,308,390,4801]){
+    const look=lookOf(id,'winter',{proportions:true}),speed=1.3
+    const p={id,x:0,y:0,z:0,yaw:direction>0?0:Math.PI,speed}
+    const gait=gaitOf(id,look,p)
+    let samples=0
+    for(let i=0;i<3.6*hz;i++){
+      const time=i/hz,walked=time*speed
+      p.z=1.285+direction*(2.34-walked)
+      p.y=deck(p.z)
+      const sill=p.z>.74&&p.z<1.86?{out:p.z,drop:-.16,dx:0,dz:direction}:undefined
+      gait.follow(p,{walked,time,speed,run:0,chance:(id>>>3)%16/16,floor:doorFloor({...p,sill})})
+      for(const f of gait.feet){
+        if(f.swinging||Math.abs(f.pitch)>.05||Math.abs(f.z-1.285)>.75)continue
+        samples++
+        assert.ok(f.y>=deck(f.z)-.002)
+        if(f.z<1.16||f.z>1.55)assert.ok(f.y<deck(f.z)+.01)
+      }
+    }
+    assert.ok(samples>2)
+  }
+})
+
+test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true}),fit=sculpt(model,look)!.fit
+  const b=new Float32Array(poseSize)
+  const height=(share:number)=>{
+    const at=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',reads:true,heed:[.82,0,share]},look,3,0,b,0,undefined,undefined,fit)
+    assert.ok(at.phone)
+    return at.phone.elements[13]
+  }
+  assert.ok(height(0)>height(1)+.08)
+})
+
+test('season changes the clothes but keeps the close face, build and page',()=>{
+  const head=model.get('head')!.ordinals.length*4
+  const summer=new Set<string>()
+  for(const id of [108,308,291,184,144,4801,390,164,6,71,216]){
+    const winter=lookOf(id,'winter',{proportions:true})
+    const face=sculpt(model,winter)!.position.subarray(0,head)
+    for(const season of ['spring','summer','autumn']){
+      const look=lookOf(id,season,{proportions:true})
+      if(season==='summer')for(const item of [look.top,look.bottom,look.hat])summer.add(item)
+      assert.deepEqual([look.height,look.legs,look.shoulders],[winter.height,winter.legs,winter.shoulders])
+      for(const seated of [false,true]){
+        const body=sculpt(model,look,seated)
+        assert.ok(body?.fit)
+        assert.deepEqual(body.position.subarray(0,head),face)
+        assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
+        assert.ok(body.index.every(v=>v<body.vertices))
+        // Skin on the arm should reach from the hem to the wrist.
+        if(look.bare)for(const side of [-1,1]){
+          let arm=0
+          for(let i=0;i<body.skin.length;i+=4){
+            if(body.color[i+3]===stuffs.skin&&body.skin[i]===limb(side,'fore'))arm++
+          }
+          assert.ok(arm>12)
+        }
+      }
+    }
+  }
+  for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
+})
+
+test('the base of the neck stays inside the collar when the head turns',()=>{
+  for(const id of [38,108,4801]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const form=sculpt(model,look)!
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT
+      body[i]=Number(y>1.24&&y<1.6)
+      under[i]=Number(form.color[i*4+3]===stuffs.skin&&y<1.433&&form.skin[i*4]===bones.torso)
+    }
+    assert.ok(under.some(Boolean))
+    for(const turn of [-1,0,1]){
+      const {through}=faults({form,under,body},look,{id,pose:'stand',look:[turn,0]},.5)
+      assert.equal(through,0)
+    }
+  }
+})
+
+test('in dry weather boots stay home until winter and sandals come out in summer',()=>{
+  const shoes=new Set<string>()
+  for(const season of ['spring','summer','autumn'])for(let id=1;id<=160;id++){
+    const look=lookOf(id,season,{proportions:true})
+    assert.notEqual(look.shoes,'boots')
+    if(look.shoes==='sandals')assert.equal(season,'summer')
+    shoes.add(look.shoes)
+  }
+  assert.deepEqual(shoes,new Set(['sneakers','shoes','sandals']))
+  for(const id of [10,14,108,144,184]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    let skin=0,sole=Infinity
+    for(let i=0;i<form.position.length;i+=4){
+      const y=form.position[i+1]/UNIT
+      sole=Math.min(sole,y)
+      if(y<.075&&form.color[i+3]===stuffs.skin)skin++
+    }
+    assert.equal(sole,0)
+    assert.equal(skin>0,look.shoes==='sandals')
+  }
 })

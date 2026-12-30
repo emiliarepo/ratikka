@@ -112,6 +112,9 @@ export function createAttention(){
         }
       }
       const {what}=m
+      // Once the tram has stopped, let the passenger finish the glance.
+      // Its last position can otherwise hold the head for a full minute.
+      if(what?.waiting&&!notices.includes(what))m.until=Math.min(m.until,clock+.7)
       if(what?.mate&&p.mate)Object.assign(what,{x:p.mate.x,y:p.mate.y+1.5,z:p.mate.z})
       let turn=0,nod=0,on=false
       if(what&&clock>=m.from){

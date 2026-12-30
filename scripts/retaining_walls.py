@@ -1173,6 +1173,11 @@ def meet_paving(stage, tile):
             spare[ids] = np.minimum(spare[ids], distance-1.5)
         slide[z, x] = np.where(ceiling-h[z, x] >= 2.5, spare, 0)
     tuck_corners(walls, h, dx, dz, paved, fixed | rail | deck, slide=slide)
+    if (paint == QUAY).any():
+        shore = quay_walks(h, np.pad(paint, ((0, 1), (0, 1)), mode='edge'), stage.ways.paths,
+                           stage.ways.on_ground, *origin[:2], shift=(dx, dz))
+        free = ~(fixed | rail | deck)
+        h[free] = shore[free]
     ground = np.rint(h*100).astype('<i2')
     if not np.array_equal(ground, grid[..., 0]):
         move(tile, ground)

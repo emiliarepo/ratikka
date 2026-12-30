@@ -23,17 +23,26 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
       counts.set(result,{vertex:count(1),fragment:count(2)})
       return result
     }
+    // A layout has no name, so the first shader that uses it is named.
+    const large=new WeakMap<object,string>()
     device.createPipelineLayout=function(desc){
-      const bindGroupLayouts=Array.from(desc.bindGroupLayouts)
+      const bindGroupLayouts=Array.from(desc.bindGroupLayouts),result=layout.call(this,{...desc,bindGroupLayouts})
       for(const stage of ['vertex','fragment'] as const){
         const n=bindGroupLayouts.reduce((sum,g)=>sum+(g&&counts.get(g)?.[stage]||0),0)
         if(n>budget[stage]){
           budget[stage]=n
-          if(n>15)console.error('WebGPU texture budget exceeded: '+stage+' uses '+n+' sampled textures')
+          if(n>15)large.set(result,stage+' uses '+n+' sampled textures')
         }
       }
-      return layout.call(this,{...desc,bindGroupLayouts})
+      return result
     }
+    const tell=({layout,label}:GPURenderPipelineDescriptor)=>{
+      const what=typeof layout==='object'?large.get(layout):undefined
+      if(what)console.error('WebGPU texture budget exceeded: '+what+' in '+label)
+    }
+    const {createRenderPipeline,createRenderPipelineAsync}=device
+    device.createRenderPipeline=function(desc){tell(desc);return createRenderPipeline.call(this,desc)}
+    device.createRenderPipelineAsync=function(desc){tell(desc);return createRenderPipelineAsync.call(this,desc)}
   }
   const copy=new OffscreenCanvas(1,1),ink=copy.getContext('2d',{willReadFrequently:true})!
   // Three can prepare only one shader at a time.
