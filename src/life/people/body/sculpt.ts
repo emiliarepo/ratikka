@@ -476,9 +476,10 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.sheet(rows,!cap)
   })
   if(helmet)clay.of('hard',()=>{
-    // Recess the longitudinal vents into the shell above a thin foam rim.
+    // Lower the rim by 12 mm at the temples and brow, keeping the
+    // crown clear of the hair and the vents recessed into the shell.
     const shell=ink(look.hatInk),foam=ink(0x282b30)
-    const rows=[[.14,.25],[.34,.248],[.56,.239],[.78,.218],[.93,.19],[.99,.17],[1,.151],[1,.147],[.72,.147]]
+    const rows=[[.14,.25],[.34,.248],[.56,.239],[.78,.218],[.93,.19],[.99,.164],[1,.139],[1,.135],[.72,.135]]
     const cap=rows.map(([radius,h],row)=>Array.from({length:32},(_,i)=>{
       const a=i*Math.PI/16,front=Math.cos(a),s=Math.sin(a)
       const vent=i%4===2&&row>=1&&row<=4

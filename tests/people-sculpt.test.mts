@@ -59,22 +59,42 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+function firstMaterial(form:Form){
+  const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+  return (ray:Ray)=>{
+    const hit=new Vector3()
+    let nearest=Infinity,material
+    for(let j=0;j<form.index.length;j+=3){
+      const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+      if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&ray.origin.distanceToSquared(hit)<nearest){
+        nearest=ray.origin.distanceToSquared(hit);material=form.color[4*a+3]
+      }
+    }
+    return material
+  }
+}
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
-    const form=sculpt(model,look)!
-    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    const first=firstMaterial(sculpt(model,look)!)
     for(const y of [.196,.21])for(let i=-5;i<=5;i++){
       const ray=new Ray(new Vector3(i*.009*look.head,1.483+y*look.head,-.4),new Vector3(0,0,1))
-      const hit=new Vector3()
-      let nearest=Infinity,material
-      for(let j=0;j<form.index.length;j+=3){
-        const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
-        if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&hit.z<nearest){
-          nearest=hit.z;material=form.color[4*a+3]
-        }
-      }
-      assert.equal(material,stuffs.hair)
+      assert.equal(first(ray),stuffs.hair)
+    }
+  }
+})
+
+test('the helmet covers the upper forehead and keeps hair under the recessed vents',()=>{
+  for(const id of [144,184,4801]){
+    const look=lookOf(id,'summer',{cycling:true,proportions:true}),h=look.head
+    const first=firstMaterial(sculpt(model,look)!)
+    const front=(y:number)=>first(new Ray(new Vector3(0,1.483+y*h,-.4),new Vector3(0,0,1)))
+    assert.equal(front(.155),stuffs.hard)
+    assert.notEqual(front(.145),stuffs.hard)
+    for(const x of [-.048,-.024,0,.024,.048])for(const z of [-.07,-.04,-.025,.02]){
+      const ray=new Ray(new Vector3(x*h,2,-.036+(.015+z)*h),new Vector3(0,-1,0))
+      assert.equal(first(ray),stuffs.hard)
     }
   }
 })

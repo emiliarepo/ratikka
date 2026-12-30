@@ -292,6 +292,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A change of season also changed the face or height of a nearby passenger | The passenger mesh test compares the head vertices, height and limb proportions of the same people in all four seasons, seated and standing. |
 | Everyone pursed the same small mouth | The packed passenger test measures the width and height of the lip loops independently and compares the corners at rest. |
 | A planted shoe sinks through the tram doorway or floats above the platform | The packed passenger tests board and leave over a 16 cm change of floor at 15 and 60 Hz. The attention tests let a phone reader look back down after the tram stops. |
+| Hair poked through the vents when the helmet sat lower | The helmet test in `tests/people-sculpt.test.mts` checks the rim at the brow and looks down through the vents on three riders. |
+| A glove stopped short of the scarf | The scarf test in `tests/people-sculpt.test.mts` checks the distance from the posed fingertips to the folds at three points in the lift. |
 | A cyclist’s bare elbow folded into a dark patch | The handlebar pose in `tests/people-sculpt.test.mts` checks the angle between neighbouring triangles on both elbows. |
 | Skin showed through a sandal strap and the toes ran together | The sandals test in `tests/people-sculpt.test.mts` checks the top surface across both straps over the toes and counts five separate tips on each foot. |
 | White hair poked through the cuff and hung in sharp points | `test_swept_hair_has_no_free_points` checks that the hair closes under the ends and the temple locks stay against it. Check the nearest green pompom from the aisle on Ultra in winter. |

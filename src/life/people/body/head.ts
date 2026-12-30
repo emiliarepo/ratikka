@@ -555,7 +555,8 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
       shell((i)=>shade(ink(0xf3efe6),i%2?.93:1),slope(.17,.12,.075),(a,v)=>.022+.02*Math.sin(Math.PI*v*.8)+.006*Math.sin(a*2+v*5),rows)
       knot(.01,.29,.02,.04,ink(0xe4ddcf))
     }else if(hat==='helmet'){
-      shell(i=>i%4===0?ink(0x2a2d31):main,slope(.168,.142,.105),(a,v)=>.03-.008*v+.006*Math.abs(Math.cos(a)),rows)
+      const hem=portrait?slope(.156,.13,.093):slope(.168,.142,.105)
+      shell(i=>i%4===0?ink(0x2a2d31):main,hem,(a,v)=>.03-.008*v+.006*Math.abs(Math.cos(a)),rows)
     }else{
       const soft=hat==='beret',hard=hat==='hardhat'
       const hem=soft?slope(.178,.15,.12):slope(.166,.146,.118)
