@@ -4,7 +4,7 @@ import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
+import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import {initialLevel} from '../levels.js'
 import {rimmed} from '../sky.js'
@@ -28,9 +28,9 @@ export const opticsUniforms=()=>({
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
-export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
+export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
 
 type Through=(uv:V2,z:F)=>V4
@@ -151,12 +151,21 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })()
   }
 
+  /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
+  const kept=(at:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
+  /** The light and the metres of the picture at a quarter of its size. The taps of `gather` lie far apart, and in the whole
+   * picture nearly every one of them waits for memory. */
+  const shrink=Fn(()=>{
+    const at=(x:number,y:number)=>min(look(image,place.add(vec2(x,y).mul(pixel))).rgb,vec3(1.6))
+    return vec4(at(-1,-1).add(at(1,-1)).add(at(-1,1)).add(at(1,1)).mul(.25),rangeAt(kept(place)))
+  })()
+
   // Light carried between surfaces a few metres apart, at quarter resolution.
   // RGB is sunlit colour seen from the receiver and alpha is the blocked sky.
   // A 4 x 4 rotation pattern matches the resolve below, so the pattern cancels
   // without a history buffer.
   const gather=(taps:number,reach:number)=>Fn(()=>{
-    const uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
+    const small=picture('small'),uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar()
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(reach,metres.mul(.31).div(pixel.y)).toVar()
@@ -167,16 +176,16 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const f=float(i).add(fract(seed.mul(7).add(.3))).div(taps).toVar()
         const q=uv.add(dir.mul(radius.div(metres).mul(f).mul(f.sqrt()).add(2)).mul(pixel)).toVar()
         If(inwards(q).greaterThan(.002),()=>{
-          const delta=eyeAt(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
+          const seen=pick(small,q,sizes.small).toVar(),at=kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))
+          const delta=ray(at).mul(seen.a).sub(p).toVar(),r2=dot(delta,delta).toVar()
           const direction=delta.mul(inverseSqrt(max(r2,1e-8))).toVar()
           const facing=max(0,dot(n,direction).sub(.06)),share=max(0,one.sub(r2.div(radius.mul(radius))))
           // An overhang takes away bright sky. A pavement below a wall
           // can return sunlight, but hides only the dim ground hemisphere.
           const above=dot(direction,u.vertical).toVar()
           const cover=mix(.56,2.38,smoothstep(-.6,.68,above))
-          const source=min(look(image,q).rgb,vec3(1.6)).toVar()
-          const floor=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
-          const light=source.mul(floor.mul(1.35).add(.67))
+          const lit=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
+          const light=seen.rgb.mul(lit.mul(1.35).add(.67))
           sum.addAssign(vec4(light,cover).mul(facing).mul(share))
         })
         dir.assign(turned(dir))
@@ -215,9 +224,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(u.spill.greaterThan(.5),()=>{light.assign(look(spill,at).rgb)})
     return light
   }
-  const extract=Fn(()=>{
+  /** `lit` when the picture has the light of the lamps already. */
+  const extract=(lit=false)=>Fn(()=>{
     const bright=(uv:V2)=>{
-      const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
+      const seen=look(image,uv).rgb,c=min(lit?seen:seen.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).mul(select(film.greaterThan(0),film,1)).toVar()
       const threshold=mix(mix(1.1,1.8,sky.daylit),.54,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
@@ -230,7 +240,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return vec4(c.mul(.0625),1)
   })()
 
-  const {paneAt,raindrops,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
+  const {paneAt,raindrops,flake,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
   // Integrate an exponentially thinning layer between eye and surface. The two
   // quadrature points keep a clear view over the fog from high bridge decks.
   const atmosphere=(c:ReturnType<V3['toVar']>,z:F)=>{
@@ -281,7 +291,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(facing.greaterThan(0),()=>{
       const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
       // Still water shades itself in the detailed map, so ask no map about water.
-      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).Else(()=>{
+      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).ElseIf(u.distant.greaterThan(0),()=>{
         const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
         If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
       })
@@ -289,15 +299,20 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
     return select(sea,.15,luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus())
   })
-  const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
-    const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
-    const p=ray(place).mul(z).toVar()
-    If(film.greaterThan(0).and(aboard),()=>{
+  // The last picture in one pass, or in two around the pass that rebuilds the picture over time: `light` is what reaches the
+  // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
+  // The rebuilt picture holds the metres in its fourth channel.
+  const open=around?.open??one
+  const composite=(smear:number,fieldBeams=true,moving=false,part:'whole'|'light'|'lens'='whole')=>Fn(()=>{
+    const z=(part==='lens'?abs(look(image,place).a):rangeAt(place)).toVar(),uv=place.toVar(),drop=vec4(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
+    const p=ray(place).mul(z).toVar(),c=vec3(0).toVar(),fx=vec3(0).toVar()
+    if(part!=='light')If(film.greaterThan(0).and(aboard),()=>{
       const on=paneAt(p).toVar()
       glass.assign(on.z)
       If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
         drop.zw.mulAssign(glass)
+        if(!initialLevel.compact)flake.mulAssign(glass)
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
         const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
@@ -311,7 +326,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         })
       })
     })
-    const fx=vec3(0).toVar()
+    if(part==='lens')c.assign(exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))))
+    else{
     // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
     If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
@@ -323,12 +339,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
-    const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
+    c.assign((part==='light'?look(image,place).rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z))})
     const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
-      .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170).or(clouded))
+      .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
     If(initialLevel.compact?far:far.and(seated.not()),()=>{
       sunny.assign(sunShare(p,z))
       if(clouds)If(clouded,()=>{
@@ -365,8 +381,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
+    }
+    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
+    if(part==='light'){
+      if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
+      // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.
+      return vec4(c.mul(afar).div(open),look(image,place).a)
+    }
     const bloom=look(picture('glow'),place).rgb.mul(mix(.24,high.mul(.11).add(.36),dusk))
-    c.addAssign(fieldBeams?sunlight.mul(fx.y).add(bloom):bloom)
+    c.addAssign(fieldBeams&&part==='whole'?sunlight.mul(fx.y).add(bloom):bloom)
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
@@ -383,10 +406,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
     })
     const shown=vec3(0).toVar()
-    If(film.greaterThan(0),()=>{shown.assign(develop(c.mul(u.exposure).mul(film).mul(mix(around?.open??one,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))).toVar()))}).Else(()=>{
+    If(film.greaterThan(0),()=>{shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).toVar()))}).Else(()=>{
       shown.assign(sharedCurve?develop(c.mul(u.exposure)):(neutralToneMapping as unknown as (c:V3,e:F)=>V3)(c,u.exposure))
     })
     return vec4((sRGBTransferOETF as unknown as (c:V3)=>V3)(shown),1)
   })()
-  return {field,gather,settle,smooth,extract,blur,composite,visibility}
+  return {field,shrink,gather,settle,smooth,extract,blur,composite,visibility}
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
+import {initialLevel} from '../../render/levels.js'
 
 import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
@@ -18,10 +19,14 @@ const hash=(id:string|number)=>{
   return (h^h>>>16)>>>0
 }
 
-/** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro. */
-const CLOSE=60,KEEP=66
+/** A car has its round body up to this many metres away, and keeps it a little longer, so that none changes to and fro.
+ * On a phone it is as near as for those that drive. */
+const closeTo=()=>initialLevel.compact?35:60,KEEP=1.1
 /** Metres the viewer moves before the cars are sorted again. */
 const STEP=4
+
+/** Cars that a mesh has room for. Three writes this number into the shader, so all have the same. */
+const PLACES=16
 
 interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
 
@@ -64,10 +69,12 @@ export function parkedCars(tile:Tile,shade?:Batch){
   if(!rows.size)return null
   const group=new T.Group(),paint=paintwork(true),ink=new T.Color()
   group.name='parked cars'
-  const kinds=[...rows].map(([shape,cars])=>{
+  const kinds=[...rows].flatMap(([shape,all])=>Array.from({length:Math.ceil(all.length/PLACES)},(_,i)=>{
+    const cars=all.slice(i*PLACES,(i+1)*PLACES)
     const crowd=(geometry:T.BufferGeometry,name:string)=>{
-      const mesh=new T.InstancedMesh(geometry,paint,cars.length)
+      const mesh=new T.InstancedMesh(geometry,paint,PLACES)
       mesh.name=name
+      mesh.count=cars.length
       cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
       // It holds every car, whichever of them the mesh draws.
       mesh.computeBoundingSphere()
@@ -77,7 +84,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     }
     const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
     // The glass follows the same instances and the same distance cut as its body.
-    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),cars.length)
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),PLACES)
     panes.name='parked windows'
     panes.instanceMatrix=round.instanceMatrix
     panes.boundingSphere=round.boundingSphere
@@ -85,7 +92,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     round.add(panes)
     return {cars,round,panes,
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
-  })
+  }))
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
     cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
     mesh.count=cars.length
@@ -93,21 +100,20 @@ export function parkedCars(tile:Tile,shade?:Batch){
     mesh.instanceMatrix.needsUpdate=true
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  let from:{x:number;z:number}|undefined
-  /** Give the cars near a viewer their round bodies. */
-  function approach(x:number,z:number){
-    if(from&&Math.hypot(x-from.x,z-from.z)<STEP)return
+  let from:{x:number;z:number}|undefined,waiting=false
+  /** Give the cars near a viewer their round bodies. They stay as they are until `able` says that the others can be drawn. */
+  function approach(x:number,z:number,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
+    const close=closeTo()
+    if(from&&!waiting&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
+    waiting=false
     for(const {cars,round,panes,light} of kinds){
-      let changed=first
-      for(const car of cars){
-        const near=Math.hypot(car.x-x,car.z-z)<(car.near?KEEP:CLOSE)
-        if(near!==car.near){car.near=near;changed=true}
-      }
-      if(!changed)continue
-      const close=cars.filter(c=>c.near)
-      fill(round,close)
+      const now=cars.map(car=>Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)),turned=cars.filter((car,i)=>car.near!==now[i])
+      if(!turned.length&&!first)continue
+      if(turned.some(car=>car.near)&&!able([light])||turned.some(car=>!car.near)&&!able([round,panes])){waiting=true;continue}
+      cars.forEach((car,i)=>{car.near=now[i]})
+      fill(round,cars.filter(c=>c.near))
       panes.count=round.count
       fill(light,cars.filter(c=>!c.near))
     }

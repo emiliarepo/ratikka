@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
 | A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
 | Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
@@ -114,6 +115,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
 | Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
+| Close eyes look round and startled, and wide jaws flare below the cheeks | `tests/people.test.mts` checks the lids against the irises. Compare all ages on High with `python -m qa.lineup --graphics 4 --only 56,17,234,13,5,30,1,59,83,6,82,19,8,11,87,14,88,28,24,96,365,47,308,85 --season summer --rows 1 --gap 4 --from 2 --side .12 --fov 12 --size 2100x1400`. |
 | Finer people for computers make phones draw more as well, and an iPhone loses its graphics | `tests/people.test.mts` holds the near body of a phone to the triangles and points of 3.8.0 |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | People who walk together rush to a new place, sink into the splits and spin round, or walk through a post | `tests/company.test.mts` limits the speed to the side, the turn, the drop of the hips and the distance to posts, at 15 and 60 Hz |
@@ -266,3 +268,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Test pictures lack bike stands, lane lines or a phone's sun shadows because they were taken while the street was still fading in | `qa/immersion.py` and `qa/people.py` draw until `city.changingStreets` is false, and on a phone until the sun casts its shadow. |
 | Phones cut holes in the hems of long coats, because they read a number of hair on cloth too | `python -m qa.lineup --phone --only 103,104,107,110 --season winter --rows 1 --away 3 --fov 46` shows four people in long wool coats without a gap above the knees. Look at a phone picture whenever a number on the points of a person gets a new meaning. |
 | A sound made of many small events crackles like a loose wire, though its level and spectrum look right | `tests/street-sound.test.mts` measures how spiky the rain on a car is. `python -m qa.flaws` finds clicks and crackle in any recording. Run it on every ride before you call a sound finished. |
+| Grass grows through a platform, because the station is drawn lower than the map packs it | `tests/station-grass.test.mts` plants the lawn under every railway and Metro platform where it is drawn. Ask `platformOver` with the stations as they are now, never with a copy of the packed heights. |
+| Test pictures of High and Ultra show the materials and signs of a lower step, because the step was raised after the page had opened | `keep_step` in `qa/regional_rooms.py` refuses another step on an open page. Give `open_game` the `level`, or call `start_on` before the page is opened |

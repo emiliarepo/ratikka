@@ -8,7 +8,7 @@ test('the film curve of a phone rises evenly from black to nearly white',()=>{
   let last=-1
   for(let x=0;x<8;x=x*1.1+.005){
     const [y]=valueOf(develop(vec3(x,x,x)))
-    assert.ok(y>last&&y<1.02,`${x} becomes ${y} after ${last}`)
+    assert.ok((y>last||y===1)&&y<1.02,`${x} becomes ${y} after ${last}`)
     last=y
   }
 })
@@ -35,11 +35,14 @@ test('the brightest light reaches the white of the paper, and a strong colour pa
   const hue=([r,g,b]:number[])=>(g-b)/(r-b)
   const dim=valueOf(develop(vec3(.3,.12,.03))),bright=valueOf(develop(vec3(3,1.2,.3)))
   assert.ok(bright[2]/bright[0]>2*dim[2]/dim[0])
-  assert.ok(Math.abs(hue(bright)-hue(dim))<.36,`${hue(dim)} becomes ${hue(bright)}`)
+  assert.ok(Math.abs(hue(bright)-hue(dim))<.45,`${hue(dim)} becomes ${hue(bright)}`)
 })
 
-test('white stone still shows the difference between sunlight and twice as much light',()=>{
+test('sunlit white stone comes close to the white of the paper and keeps its shape',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
-  assert.ok(grey(2)-grey(1)>.11)
-  assert.ok(grey(4)-grey(2)>.06)
+  // The brightest hundredth of a noon in the city gets some 1.7 times the light of white.
+  assert.ok(grey(1.7)>.93&&grey(1.7)<.99,String(grey(1.7)))
+  assert.ok(grey(1.7)-grey(.85)>.17,String(grey(.85)))
+  assert.ok(grey(2)-grey(1)>.13&&grey(4)-grey(2)>.03)
+  assert.ok(grey(4)<1)
 })

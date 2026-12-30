@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { HEAD } from '../web/core/rail.js';
 import * as T from 'three';
 import { createX34, x34Sections } from '../web/vehicles/x34/index.js';
 import { instruments } from '../web/vehicles/desk/parts.js';
@@ -232,7 +233,8 @@ for (const detail of ['low', 'high'] as const)
     assert.equal(wheels.length, 4);
     for (const [i, w] of wheels.entries()) {
       close(w.getWorldPosition(new T.Vector3()).z, spec.bogies[i]);
-      close(new T.Box3().setFromObject(w, true).min.y, 0);
+      // The flanges hang in the grooves of the rails.
+      close(new T.Box3().setFromObject(w, true).min.y, HEAD.y - 0.016);
     }
     const leaves = car.group.getObjectsByProperty('name', 'Door');
     assert.equal(leaves.length, 8);

@@ -7,6 +7,7 @@ import {cinemaUniforms,createCinema,sidePane} from '../web/render/optics/cinema.
 import {skyUniforms,type Sky,type Weather} from '../web/render/weather.js'
 import {Rounds} from '../web/core/rounds.js'
 import {wetGlass} from '../web/render/wet-glass.js'
+import {wipers} from '../web/vehicles/artic/cab.js'
 
 test('rain on High starts beyond the side of the current vehicle',()=>{
   const u=cinemaUniforms(),cinema=createCinema({u:skyUniforms()} as Sky,u)
@@ -62,4 +63,32 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   assert.deepEqual(drive(70,'rain',false),[false,false,false],'High draws the drops in its final pass')
   u.film.value=0
   assert.deepEqual(drive(80,'rain',false),[false,true,false],'after a change from High to Medium')
+})
+
+test('no two showers leave the same drops, and only snow brings flakes',()=>{
+  const u=cinemaUniforms(),cinema=createCinema({u:skyUniforms()} as Sky,u),camera=new T.PerspectiveCamera(),car=new T.Group()
+  const cabin={x:0,y:0,z:0,tx:0,tz:1,along:0,front:true,car},look=(time:number,weather:Weather)=>{
+    cinema.update({time,night:0,weather,cabin},camera,true,false)
+    return [...u.strewn.value.toArray(),u.flaky.value]
+  }
+  look(50000,'clear')
+  const noon=look(50001,'rain')
+  assert.deepEqual(look(50003,'rain'),noon,'the drops of one shower stay where they are')
+  const night=look(80000,'rain'),snow=look(80001,'snow')
+  assert.equal(new Set([noon,night,snow].map(([x,y])=>`${x} ${y}`)).size,3)
+  assert.deepEqual([noon[2],night[2],snow[2]],[0,0,1])
+})
+
+test('the two blades of a low-floor tram meet in the middle of the glass and never cross',()=>{
+  const {mesh,refresh}=wipers(new T.Group(),0),at=mesh.geometry.getAttribute('position'),half=at.count/2
+  let left=-Infinity,right=Infinity
+  for(let i=0;i<=200;i++){
+    refresh({weather:'rain',time:100+i*.01})
+    // The rubber is the last strip of each wiper: eight pairs of corners.
+    const reach=[half,at.count].map(end=>Array.from({length:16},(_,k)=>at.getX(end-1-k)))
+    left=Math.max(left,...reach[0])
+    right=Math.min(right,...reach[1])
+  }
+  assert.ok(left>=right-.003,`${(1000*(right-left)).toFixed()} mm between them stay wet`)
+  assert.ok(left-right<.01,'one blade lies over the other')
 })

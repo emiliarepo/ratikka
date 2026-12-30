@@ -204,7 +204,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
         sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.1,16)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
       })
-      wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.31,1.1),sky.u.daylit.mul(step(1,sum.y))))
+      wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1),sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))

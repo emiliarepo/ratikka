@@ -138,17 +138,19 @@ export class Tracks {
     // As close as trams dare to pass. In a bend their sections cut the corner.
     const h=6,w=1.28+1.35+.3,base=.62*h,zones:Zone[]=[]
     const f:number[]=[],r:number[]=[],found=new Map<string,[number,number,boolean]>()
-    const pick=(u:number,out:number[])=>{
-      let j=1
+    // Both ends only move forwards, so each looks on from where it was.
+    const pick=(u:number,j:number,out:number[])=>{
       while(j<s.length-1&&s[j]<u)j++
       const t=(u-s[j-1])/(s[j]-s[j-1])
       out[0]=x[j-1]+(x[j]-x[j-1])*t
       out[1]=y[j-1]+(y[j]-y[j-1])*t
       out[2]=z[j-1]+(z[j]-z[j-1])*t
+      return j
     }
+    let ahead=1,behind=1
     let open:Zone|undefined
     for(let u=before?-h:0;u<=turn.length+(after?h:0);u++){
-      pick(u+base,f);pick(u-base,r)
+      ahead=pick(u+base,ahead,f);behind=pick(u-base,behind,r)
       if(found.size)found.clear()
       const d=Math.hypot(f[0]-r[0],f[2]-r[2])||1,tx=(f[0]-r[0])/d,tz=(f[2]-r[2])/d
       const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2
@@ -158,10 +160,17 @@ export class Tracks {
         const id=this.cells.list[m],t=this.tracks[Math.floor(id/POINTS)],k=id%POINTS
         // Even the widest corner is within 8 m. A folded path can have no direction at all.
         if((tx||tz)&&outside(t,k,cx,cz,8))continue
-        const n=Math.ceil(t.s[k]-t.s[k-1])||1,wide=w+wider(t,k)
+        const n=Math.ceil(t.s[k]-t.s[k-1])||1
+        let wide=w+widest,known=false
         for(let q=0;q<=n;q++){
           const a=q/n,dx=t.x[k-1]+(t.x[k]-t.x[k-1])*a-cx,dz=t.z[k-1]+(t.z[k]-t.z[k-1])*a-cz
-          if(Math.abs(dx*tx+dz*tz)>h+.35||Math.abs(dx*tz-dz*tx)>wide||Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*a-cy)>3)continue
+          const aside=Math.abs(dx*tz-dz*tx)
+          if(Math.abs(dx*tx+dz*tz)>h+.35||aside>wide||Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*a-cy)>3)continue
+          // How far the track bends takes long to tell and matters to few points.
+          if(!known){
+            wide=w+wider(t,k);known=true
+            if(aside>wide)continue
+          }
           const at=t.s[k-1]+(t.s[k]-t.s[k-1])*a,was=found.get(t.key)
           const same=(t.x[k]-t.x[k-1])*tx+(t.z[k]-t.z[k-1])*tz>.8*(t.s[k]-t.s[k-1])
           if(was){was[0]=Math.min(was[0],at);was[1]=Math.max(was[1],at);was[2]&&=same}
@@ -204,7 +213,8 @@ function bend({x,z}:Path,j:number){
 }
 // How much further to the side a tram reaches where its track bends.
 // A section spans the bend even when the segment starts on the straight.
-const wider=(t:Track,k:number)=>Math.min(.7,12.5*Math.max(curve(t,k),curve(t,k+1)))
+const widest=.7
+const wider=(t:Track,k:number)=>Math.min(widest,12.5*Math.max(curve(t,k),curve(t,k+1)))
 // The same for a track around one of its points, over some twelve metres.
 function curve({x,z}:Track,k:number){
   const a=Math.max(0,k-2),b=Math.min(x.length-1,k+1),m=k-1,ux=x[m]-x[a],uz=z[m]-z[a],vx=x[b]-x[m],vz=z[b]-z[m],d=Math.hypot(ux,uz)+Math.hypot(vx,vz)

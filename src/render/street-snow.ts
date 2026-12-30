@@ -3,6 +3,7 @@ import {If,float,luminance,max,mix,select,smoothstep,vec2,vec3} from 'three/tsl'
 import type {Light} from './gpu/lit.js'
 import {initialLevel} from './levels.js'
 import {COVERED,MINGLED,SNOW,clods,rutAt,slush,snowCover,tyrePaths} from './materials.js'
+import type {SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -78,9 +79,10 @@ export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail
     bare:cover.mul(mix(.97,.77,walk)).oneMinus()}
 }
 
-/** The light on snow that lies `packed` thick. The sky sets the colour of its diffuse bounce. Keep the direct light, and let the fill fall away at dusk. */
-export function snowFill(light:Light,packed:F,{night,skyMid}:{night:F;skyMid:V3}){
-  const fill=night.oneMinus().mul(.161).mul(smoothstep(.3,.96,packed))
+/** The light on snow that lies `packed` thick. The sky sets the colour of its diffuse bounce. Keep the direct light, and let the fill fall away at dusk.
+ * On a clear day and with the grid of bounced light the real share of the sky is there already. */
+export function snowFill(light:Light,packed:F,{night,skyMid,clearDay,bounced}:Pick<SkyUniforms,'night'|'skyMid'|'clearDay'|'bounced'>){
+  const fill=night.oneMinus().mul(.161).mul(smoothstep(.3,.96,packed)).mul(max(clearDay,bounced).oneMinus())
   const sky=light.indirectDiffuse
   const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
   sky.addAssign(deficit.mul(skyMid).div(max(.04,luminance(skyMid))))

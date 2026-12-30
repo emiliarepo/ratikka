@@ -5,7 +5,9 @@ import {SRGBColorSpace,Vector3} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
 
-const size=512,up=new Vector3(0,1,0)
+/** Pixels along a side of the sheet. */
+export const SHEET=2048
+const size=SHEET/4,up=new Vector3(0,1,0)
 export type Season='summer'|'autumn'|'spring'|'winter'
 // Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
 const palettes:Record<Season,readonly string[]> = {

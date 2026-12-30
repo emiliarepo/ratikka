@@ -4,6 +4,7 @@ import type { CarSection, Materials } from './panels.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
 import { dark, seal, steel } from './panels.js';
+import { wheel } from '../wheel.js';
 
 export function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -16,7 +17,7 @@ export function truck(parent: T.Group, materials: Materials, z: number, low: boo
     b.box(dark, s * 0.757, 0.34, 0, 0.192, 0.204, 2.24);
     for (const t of [-1, 1]) {
       const p = t * 0.9;
-      b.rod(steel, [s * 0.441, 0.36, p], [s * 0.559, 0.36, p], 0.36, 'paint', low ? 10 : 24);
+      wheel(b, s, 0.36, p, low);
       if (low) continue;
       b.rod(dark, [s * 0.564, 0.36, p], [s * 0.611, 0.36, p], 0.309, 'paint', 20);
       b.rod(steel, [s * 0.598, 0.36, p], [s * 0.887, 0.36, p], 0.154, 'paint', 12);

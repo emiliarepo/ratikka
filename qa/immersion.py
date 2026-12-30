@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 
 from qa.graphics import install
-from qa.regional_rooms import expose_player
+from qa.regional_rooms import expose_player, keep_step, start_on
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 
@@ -114,6 +114,9 @@ SCENES = {
     # The two tram signals on line 12, the second one against the western sky.
     'signal-east': fly([4160.5, 1.7, 126.8], [4167.8, 7.4, 130.2], 50, 13),
     'signal-west': fly([4217.5, 1.7, 143.5], [4210.1, 7.1, 140.3], 50, 19.1, 'clear', 'autumn'),
+    # The tram at a stop after rain, with its doors open: from the wet setts ahead of it, and from the platform.
+    'hero-still': fly([97.1, 1.1, -241.5], [97.5, 7.6, -230.5], 50, 19.1, 'clear', 'autumn', at=294.8, open=True, wet=.75),
+    'hero-doors': fly([100.6, 1.5, -235.2], [94, 7.6, -226], 52, 19.1, 'clear', 'autumn', at=294.8, open=True, wet=.75),
     'menu': dict(menu=True, hour=13, weather='clear', season='summer'),
 }
 
@@ -126,6 +129,10 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.damp.before=()=>v.wet??0
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  if(v.open){
+    const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
+    Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
+  }
   if(v.eye){
     const [x,h,z]=v.eye,[u,w,t]=v.aim,d=Math.hypot(u-x,t-z)
     await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
@@ -134,9 +141,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
-  // Streets fade in, a market is laid out bit by bit, and a phone draws its first sun shadows, over many pictures. Without a pause between
-  // them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
-  for(let i=0;i<400&&(i<(quality<2?4:70)||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.sky.sun.shadow.intensity);i++){
+  // Models arrive, streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
+  // shadows over many pictures, if there is a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
+  for(let i=0;i<1500&&(i<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);i++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
@@ -226,34 +233,42 @@ def motion(args, errors):
         if not web:
             continue
         with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
-            page = open_game(browser, url, errors, 960)
+            page = open_game(browser, url, errors, 960, level=graphics_step(args.quality))
             for drive in DRIVES:
                 for hz in (15, 60):
                     print(label, *drive, hz, page.evaluate(MOTION, [*drive, hz, args.quality]), flush=True)
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
+def graphics_step(quality, phone=False):
+    """The graphics step, counted from zero, of --quality 0 to 3."""
+    return 1 if phone or quality == 0 else quality+2
+
+
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None):
+    """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
-             if phone else dict(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale))
+             if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     if level is not None:
-        page.add_init_script("localStorage.setItem('ratikka.v1.preferences'," + json.dumps(json.dumps(dict(graphics=level))) + ")")
+        start_on(page, level)
     expose_player(page)
     install(page)
     # Open a live stage without the QA changes to door admission.
     page.goto(url + '/?stage' if phone else url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
+    keep_step(page)
     return page
 
 
 def cost(args, errors):
+    """Time a 16:9 picture of twice --width: 1280 stands for a screen of 2560 x 1440."""
     rows = {}
     for label, web in (('old', args.against), ('new', args.web), ('new', args.web), ('old', args.against)):
         with pinned_city(args.stage.resolve(), web.resolve()) as url, chromium() as browser:
-            page = open_game(browser, url, errors, args.width, 2)
+            page = open_game(browser, url, errors, args.width, 2, level=graphics_step(args.quality), height=round(args.width*9/16))
             for name in args.names or ('cab-noon', 'square-noon', 'street-rain-night', 'shore-noon'):
                 page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, .2])
                 rows.setdefault((name, label), []).append(page.evaluate(COST, 80))
@@ -271,6 +286,7 @@ def main():
     parser.add_argument('--hz', type=int, default=60)
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
+    parser.add_argument('--screen', action='store_true', help='Pictures of 2560 x 1440, as a screen of that size gets them')
     parser.add_argument('--motion', action='store_true')
     parser.add_argument('--view', action='append', default=[], type=custom)
     parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
@@ -292,7 +308,8 @@ def main():
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, phone=args.phone)
+        shape = dict(width=1280, scale=2, height=720) if args.screen else dict(width=args.width)
+        page = open_game(browser, url, errors, phone=args.phone, level=graphics_step(quality, args.phone), **shape)
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))

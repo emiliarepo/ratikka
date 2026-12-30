@@ -1,10 +1,12 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
+import {showing} from './around.js'
+import {streetMirror} from './trace.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -20,8 +22,20 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
   return mix(mix(road,walls,smoothstep(-.04-soft,-.04+soft,ray.y)),skyAt(tones,ray),smoothstep(-soft,soft,ray.y.sub(roofs)))
 }
 
-/** Metres from the eye within which polish shows the street itself. */
-const NEAR=32
+/** Metres from the eye within which polish shows the street itself: a likeness of it on High, and what truly stands there on Ultra. */
+const NEAR=32,TRUE=75
+const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
+/** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it.
+ * A phone has `plain` alone. */
+export function truly(ray:V3,plain:V3,share:F,wide?:F):V3{
+  if(initialLevel.compact)return plain
+  const image=plain.toVar()
+  If(showing.greaterThan(0).and(share.greaterThan(.012)),()=>{
+    const far=beyond(TRUE).toVar()
+    If(far.lessThan(1),()=>{image.assign(mix(streetMirror(positionWorld.add(ray.mul(.06)),ray).light(wide),image,far))})
+  })
+  return image
+}
 /** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
 const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
   const plain=plainRoad(),around='surroundings' in renderer&&renderer.surroundings
@@ -35,9 +49,9 @@ const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
 function mirrored(ray:V3,share:F,soft:number,clear=1){
   if(initialLevel.compact)return surroundings(ray,soft).toVar()
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
-  const near=smoothstep(NEAR-8,NEAR,distance(cameraPosition,positionWorld)).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
-  If(near.greaterThan(0),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road),near.mul(clear)))})
-  return image
+  const spread=length(fwidth(ray)).toVar(),near=beyond(NEAR).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
+  If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
+  return truly(ray,image,share,spread.mul(.5))
 }
 /** Which way a surface faces in the world, and the way from the eye to it. */
 const seenAt=(normal:V3)=>{
@@ -76,6 +90,16 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
   const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).toVar()
   sum.assign(mix(sum,mirrored(ray,share,.03,.85),share))
+})
+/** The same for phones. `kind` is 0 for plastic, 1 for enamel, 2 for a pane or a lamp and 3 for skin and cloth. */
+export const plainPaint=(kind:F,metal:F)=>seen((sum,{indirectSpecular})=>{
+  const person=step(2.5,kind).toVar(),pane=step(1.5,kind).sub(person).toVar(),enamel=step(.5,kind).sub(pane).sub(person)
+  const {ray,away,steep}=seenAt(mix(normalView,normalFlat,pane))
+  sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(person))
+  const share=steep.mul(.09).add(.008).add(steep.mul(away).mul(.88).add(.065).mul(enamel)).add(steep.mul(.69).add(.07).mul(pane))
+    .mul(person.oneMinus()).mul(openSky)
+  sum.assign(mix(sum,surroundings(ray,.03),share))
 })
 /** Glass to see through. It adds nothing of its own but the street that it mirrors, and holds back the light from behind.
  * `through` is how much of that gets out. Curved glass needs normals that are those of the pane alone. */

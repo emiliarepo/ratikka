@@ -6,10 +6,17 @@ export interface Shapes {_geometries:{has(shape:BufferGeometry):boolean}}
 export interface Pictures {_textures:{has(map:Texture):boolean;get(map:Texture):{initialized?:boolean;onDispose?:()=>void}}}
 /** Seconds without a drawing after which a shape is taken off the card. */
 const REST=30
+/** Metres that the eye has gone on since the last drawing, after which a shape goes sooner. At four times
+ * the speed half a minute is a kilometre and a half of streets. At the ordinary speed the time comes first. */
+const PASSED=400
+/** Seconds between two looks for shapes to take off. */
+const LOOK=3
 /** Milliseconds of a frame for shapes that come back. One shape comes back in any case. */
 const SHARE=4
 /** Seconds between two looks for such shapes. */
 const PAUSE=5
+
+interface Eye {matrixWorld:{elements:ArrayLike<number>}}
 
 /** What a phone has built ahead or once passed would stay on its graphics card
  * until the city lets go of it, and phones close a page that takes too much. This
@@ -19,17 +26,32 @@ export class Idle {
   /** Seconds of drawing. It stands still while the page does. */
   private clock=0
   private before=NaN
-  private due=PAUSE
-  private readonly held=new Map<BufferGeometry,number>()
+  private due=LOOK
+  private x=0
+  private z=0
+  private readonly held=new Map<BufferGeometry,{at:number;x:number;z:number}>()
   private readonly away=new WeakSet<BufferGeometry>()
   private spent=0
   /** Frames in which all that comes back may come at once. */
   private hurry=0
   constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void){}
 
+  /** The player's camera. Only this one tells where the player is. Mirrors have another, and the one that puts the finished
+   * picture on the screen stands in the middle of the map. */
+  eye:Eye|undefined
+
   /** These are drawn or made ready now. */
-  drawn(list:readonly {geometry:BufferGeometry}[]){
-    for(const {geometry} of list)this.held.set(geometry,this.clock)
+  drawn(list:readonly {geometry:BufferGeometry}[],eye?:Eye){
+    if(eye&&eye===this.eye){
+      this.x=eye.matrixWorld.elements[12]
+      this.z=eye.matrixWorld.elements[14]
+    }
+    const {clock:at,x,z}=this
+    for(const {geometry} of list){
+      const seen=this.held.get(geometry)
+      if(seen){seen.at=at;seen.x=x;seen.z=z}
+      else this.held.set(geometry,{at,x,z})
+    }
   }
   /** Was this taken off, and has it not come back yet? */
   gone(shape:BufferGeometry){return this.away.has(shape)}
@@ -47,7 +69,7 @@ export class Idle {
     if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
     this.before=now
     if(this.clock<this.due)return
-    this.due=this.clock+PAUSE
+    this.due=this.clock+LOOK
     this.release(REST)
   }
   /** Nothing will be drawn for a while. The first picture after that has it all again. */
@@ -55,13 +77,13 @@ export class Idle {
     this.release()
     this.hurry=2
   }
-  /** Take off what was not drawn for this many seconds. All of it without a number. */
+  /** Take off what was not drawn for this many seconds, or is far behind. All of it without a number. */
   release(rest=0){
     const {held,three:{_geometries}}=this,old:BufferGeometry[]=[],used=new Set<object>()
     const lists=({attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[]].map((a:BufferAttribute|InterleavedBufferAttribute)=>'data' in a?a.data:a)
-    for(const [shape,at] of held){
+    for(const [shape,{at,x,z}] of held){
       if(!_geometries.has(shape))held.delete(shape)
-      else if(at<=this.clock-rest)old.push(shape)
+      else if(at<=this.clock-rest||Math.hypot(x-this.x,z-this.z)>PASSED)old.push(shape)
       else for(const list of lists(shape))used.add(list)
     }
     for(const shape of old){

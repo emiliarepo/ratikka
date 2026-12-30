@@ -22,7 +22,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from qa.graphics import install
-from qa.regional_rooms import expose_player, open_stage
+from qa.immersion import graphics_step
+from qa.regional_rooms import expose_player, keep_step, open_stage, start_on
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SCENES = {
@@ -247,7 +248,7 @@ def pace(data):
     return out | data
 
 
-def opened(browser, url, phone, errors):
+def opened(browser, url, phone, quality, errors):
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True) if phone
              else dict(viewport=dict(width=1440, height=900), device_scale_factor=2))
     page = browser.new_page(**shape)
@@ -255,13 +256,15 @@ def opened(browser, url, phone, errors):
     page.on('pageerror', lambda e: errors.append(str(e)))
     expose_player(page)
     install(page)
+    start_on(page, graphics_step(quality, phone))
     open_stage(page, url)
+    keep_step(page)
     return page
 
 
 def scene(browser, url, name, args):
     errors = []
-    page = opened(browser, url, args.phone, errors)
+    page = opened(browser, url, args.phone, args.quality, errors)
     page.evaluate(LOAD, [SCENES[name], args.phone, args.quality])
     session = page.context.new_cdp_session(page)
     if args.phone:
@@ -283,7 +286,7 @@ def duel(browser, urls, name, args):
     """Keep both builds open and let them take turns."""
     errors, pages, rows = [], {}, {k: [] for k in urls}
     for label, url in urls.items():
-        page = pages[label] = opened(browser, url, args.phone, errors)
+        page = pages[label] = opened(browser, url, args.phone, args.quality, errors)
         page.evaluate(LOAD, [SCENES[name], args.phone, args.quality])
         if args.phone:
             page.context.new_cdp_session(page).send('Emulation.setCPUThrottlingRate', {'rate': 4})

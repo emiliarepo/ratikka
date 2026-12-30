@@ -18,6 +18,7 @@ import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/s
 import type {Pose,Route,Routes} from '../core/route.js'
 import {complete,works,type Finished,type Work} from '../core/works.js'
 import {part} from '../core/part.js'
+import {Undershade} from '../vehicles/undershade.js'
 import {initialLevel} from '../render/levels.js'
 import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
@@ -52,6 +53,8 @@ interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 const DETAIL=100,LEAD=45,FORGET=5
 /** Metres from the middle of another car within which its hand straps show. */
 const STRAPS=22
+/** Metres from the eye within which a car darkens the street below it. */
+const SHADED=220
 // So many at most are made ahead behind the eye. At a terminus a whole row can stand there.
 const UNSEEN=3
 const detailKey=(route:Route,stock:Stock,entry:SessionTraffic)=>'high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
@@ -160,6 +163,7 @@ export class Fleet{
   }
   carriages:ReturnType<typeof createLife>
   passengers:StreetPerson[]=[]
+  private readonly shade=initialLevel.compact?undefined:new Undershade()
   /** Everybody in this car wears a towel. */
   heated?:Car
   private riders:{person:StreetPerson;section:number;spot:T.Vector3;turn:number}[]=[]
@@ -184,6 +188,7 @@ export class Fleet{
     // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
+    if(this.shade)this.group.add(this.shade.mesh)
   }
   private* detailed(route:Route,number:number,stock:Stock):Work<Car>{
     const car=yield* carSteps(route,'high',number,stock)
@@ -281,6 +286,10 @@ export class Fleet{
     }
   }
 
+  private darken({sections,halfWidth,stock}:Car){
+    // The ballast of a railway lies lower than a street.
+    for(const [i,{group,length}] of sections.entries())this.shade?.add(group,length,halfWidth,!i,i===sections.length-1,isTrain(stock)?-.08:.03)
+  }
   /** What the wheels of the player's car ran over in this picture: which bogie, how hard, on what and how far along the car. */
   jolts():readonly Jolt[]{return this.current?.springs.jolts??[]}
 
@@ -456,6 +465,10 @@ export class Fleet{
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,stock,train,pos,dist})
     }
+    this.shade?.reset()
+    if(this.player.group.visible)this.darken(this.player)
+    for(const {train,dist} of this.visible)if(train!==this.player&&dist<SHADED**2)this.darken(train)
+    this.shade?.flush()
     // Looking away for a moment loses nothing.
     this.forget(ctx.time)
     // A visible car later in the list can still take the last free body.

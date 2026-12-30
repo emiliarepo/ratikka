@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import { attribute, fwidth, varying, vec4 } from 'three/tsl';
 import { steady } from '../../render/gpu/nodes.js';
-import { tones, windowSun } from '../../render/rainlight/shaders.js';
+import { initialLevel } from '../../render/levels.js';
+import { hubs } from '../../render/optics/cinema.js';
+import { tones } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
 import type { VehicleState } from './index.js';
@@ -34,7 +36,17 @@ function face(t: number, y: number, out = 0): THREE.Vector3Tuple {
 }
 export const x54Nose: Nose = { at: face, panes: [0.65, 0.714, 0.991], foot: 1.345, side: 1.19, top: 2.57, floor: 0.46 };
 
-export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean) {
+/** The round lamps of the front, from the middle outwards: how far across the face, and their radius. */
+const lamps = [[0.432, 0.047], [0.506, 0.055], [0.598, 0.05]] as const;
+/** Where a model of a lamp goes, which looks towards negative Z and is 10 cm in radius. */
+export const lampPlaces = (tip: number, recess = -0.024) => sides.flatMap((s) => lamps.map(([t, r]) => {
+  const [x, y, z] = face(t * s, 0.844 + 0.025 * t, recess);
+  return new THREE.Matrix4().makeRotationY(-s * Math.atan(0.64 * t)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(r * 10))
+    .setPosition(x, y, tip + z);
+}));
+
+/** `shine` takes the round lamps, which a model can replace. */
+export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean, shine = b) {
   const { strip, box, rod } = b;
   const lamp = rear ? 'tail' : 'head';
   const n = low ? 12 : 40;
@@ -150,11 +162,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       'glow',
       0.014,
     );
-    for (const [t, r] of [
-      [0.432, 0.047],
-      [0.506, 0.055],
-      [0.598, 0.05],
-    ]) {
+    for (const [t, r] of lamps) {
       const lens = (d: number) => {
         const p = point(t * s, 0.844 + 0.025 * t, recess(t));
         p[0] += s * t * 0.64 * d;
@@ -162,10 +170,10 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
         return p;
       };
       const facets = low ? 8 : 16;
-      rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
-      rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
-      rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
-      rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
+      shine.rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
+      shine.rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
+      shine.rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
+      shine.rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
     }
     if (!low) {
       panel(0x8a99a6, 0.462, 0.51, s * 0.834, s * 0.925, 'paint', 0.006);
@@ -188,11 +196,12 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   for (const s of sides) {
     panel(0x48535a, 1.15, 2.59, s * 0.65, s * 0.715, 'paint', -0.037);
     for (const t of [0.65, 0.714]) rod(rubber, point(s * t, 1.18, -0.04), point(s * t, 2.57, -0.04), 0.025);
-    rod(dark, point(s * 0.335, 1.32, 0.015), point(s * 0.335, 1.32, 0.069), 0.032);
+    const hub = (hubs() / 0.547) * 0.335;
+    rod(dark, point(s * hub, 1.32, 0.015), point(s * hub, 1.32, 0.069), 0.032);
     if (low && !rear) {
-      const elbow = point(s * 0.613, 1.437, 0.029);
-      rod(rubber, point(s * 0.335, 1.32, 0.05), elbow, 0.016, 'paint', 6);
-      rod(rubber, point(s * 0.613, 1.342, 0.029), point(s * 0.613, 2.188, 0.029), 0.017, 'paint', 6);
+      const elbow = point(s * (hub + 0.278), 1.437, 0.029);
+      rod(rubber, point(s * hub, 1.32, 0.05), elbow, 0.016, 'paint', 6);
+      rod(rubber, point(s * (hub + 0.278), 1.342, 0.029), point(s * (hub + 0.278), 2.188, 0.029), 0.017, 'paint', 6);
     }
   }
   if (low) return;
@@ -207,19 +216,32 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   box(0x244052, 0, 1.86, tip + 1.69, 2.22, 1, 0.012, 'glass');
 }
 
+/** Strips of black rubber and steel before the glass, two points a row. A pixel has four samples, too few steps between black and a lamp behind it,
+ * so on a computer the edges fade over two pixels. */
+export function wiperMesh(positions: THREE.BufferAttribute) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+  // Black rubber takes its light from the street, so it is not grey at night.
+  const rubber = tones.horizon.mul(0.02);
+  if (initialLevel.compact) material.fragmentNode = vec4(rubber, 1);
+  else {
+    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(Float32Array.from({ length: positions.count }, (_, i) => (i % 2 ? 1 : -1)), 1));
+    const across = varying(attribute<'float'>('edge', 'float'));
+    const inside = across.abs().oneMinus().div(fwidth(across).max(1e-4)).mul(0.5).min(1);
+    material.fragmentNode = vec4(rubber, inside.oneMinus().pow(2.5).oneMinus());
+    material.transparent = true;
+    material.forceSinglePass = true;
+  }
+  return new THREE.Mesh(geometry, material);
+}
+
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at
 // each strip edge so even the long blades stay against the raked surface.
 export function wipers(parent: THREE.Group, tip: number) {
-  const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
-  positions.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', positions);
+  const mesh = wiperMesh(positions), { geometry } = mesh;
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
-  const material = steady(new MeshBasicNodeMaterial());
-  material.side = THREE.DoubleSide;
-  // Black rubber takes its light from the street, so it is not grey at night.
-  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
-  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
   parent.add(mesh);
@@ -248,14 +270,14 @@ export function wipers(parent: THREE.Group, tip: number) {
       }
     }
     for (const s of sides) {
-      const x = s * (0.547 + dx),
+      const x = s * (hubs() + dx),
         y = 1.32 + dy;
-      for (const q of [-0.015, 0.015]) strip(s * (0.547 + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
+      for (const q of [-0.015, 0.015]) strip(s * (hubs() + q), 1.32, s * dx, dy, 0.007, 0.044, 6);
       strip(x, y - 0.028, 0, 0.085, 0.023, 0.031, 3);
       strip(x, y - 0.095, 0, 0.846, 0.011, 0.009, 7);
     }
     if (!geometry.index) geometry.setIndex(indices);
     positions.needsUpdate = true;
   }
-  return { mesh, refresh, dispose: () => material.dispose() };
+  return { mesh, refresh, dispose: () => mesh.material.dispose() };
 }

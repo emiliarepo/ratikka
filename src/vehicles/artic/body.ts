@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import {seating} from '../saloon/portraits.js'
 import {letIn,type Opening as Light} from '../saloon/sunlight.js'
 import type { Work } from '../../core/works.js';
@@ -6,7 +7,9 @@ import type { CarSection } from './index.js';
 import type { Palette } from './livery.js';
 import * as THREE from 'three';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
-import { cab } from './cab.js';
+import { cab, lampPlaces } from './cab.js';
+import { modelled, replace } from '../../render/models.js';
+import { coated, type Coat } from '../modelled.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
 import { hangStraps, saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
@@ -17,7 +20,7 @@ const dark = 0x101923,
   metal = 0xb9c7ce;
 const sides = [-1, 1];
 
-export type BodySection = CarSection & { seats?: Seat[] };
+export type BodySection = CarSection & { seats?: Seat[]; /** Holds the shapes. That of the last section is turned, so its cab points along -z too. */ shell?: THREE.Group };
 export interface DoorMotion {
   g: THREE.Group;
   s: number;
@@ -59,11 +62,23 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
   b.strip(steel, kick(1.217, 0.438), kick(1.209, 0.441));
   if (!low) {
     b.strip(black, kick(1.214, 0.44), kick(1.21, 0.55));
-    box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
+    if (fine) {
+      b.surface(4);
+      b.rod(metal, [s * 1.122, 1.156, z - w / 2 + 0.02], [s * 1.122, 1.156, z + w / 2 - 0.02], 0.0165, 'paint', 12);
+      b.surface(0);
+    } else box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
+const fine = !initialLevel.compact;
+/** The panel under a window from its foot over the round edge at the top to the glass. */
+const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
 const frontBogie = 4.681;
+const lampCoats = {
+  rubber: { finish: 'paint', color: 0x11171d },
+  steel: { finish: 'paint', color: metal, surface: 4 },
+  mirror: { finish: 'paint', color: 0xdfe6ea, surface: 4 },
+} satisfies Record<string, Coat>;
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
 export function x54Bogies(lengths: readonly number[]) {
   const half = lengths.reduce((sum, length) => sum + length, 0) / 2,
@@ -73,12 +88,13 @@ export function x54Bogies(lengths: readonly number[]) {
 /** Builds one section in steps. */
 export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,
-  low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette,
+  low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette, leaving: (() => void)[],
 ): Work {
   const rear = i === last,
     end = i === 0 || rear;
   const root = new THREE.Group();
   section.group.add(root);
+  section.shell = root;
   if (rear) root.rotation.y = Math.PI;
   const b = batch(root, finishes),
     { box, strip, rod } = b;
@@ -91,7 +107,15 @@ export function* bodySteps(
   const openings: Record<number, Opening[]> = {},
     rows: Record<number, Row[]> = {},
     lights: Light[] = [];
-  if (end) cab(b, tip, white, low, rear, classic);
+  if (end && !low && modelled()) {
+    const lamps = new THREE.Group(),
+      shine = batch(lamps, finishes);
+    root.add(lamps);
+    cab(b, tip, white, low, rear, classic, shine);
+    shine.finish();
+    const coats = { ...lampCoats, light: { finish: rear ? 'tail' : 'head', color: 0xffffff } } satisfies Record<string, Coat>;
+    leaving.push(replace(lamps, 'artic', (model) => coated(model, lampPlaces(tip).map((at) => ({ part: 'headlamp', at })), coats, finishes)));
+  } else if (end) cab(b, tip, white, low, rear, classic);
   yield;
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);
@@ -171,7 +195,10 @@ export function* bodySteps(
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) {
         b.surface(5);
-        box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
+        if (fine) {
+          b.grid(0xc5cfd1, 2, panel.length, (j, i) => [s * panel[i][0], panel[i][1], (j ? 1 : -1) * s * l / 2 + z]);
+          for (const t of sides) b.grid(0xc5cfd1, panel.length, 2, (i, j) => [s * (j ? 1.0995 : panel[i][0]), panel[i][1], z + t * l / 2]);
+        } else box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
         b.surface(0);
       }
       const n = Math.max(1, Math.round(l / 1.53));

@@ -30,16 +30,16 @@ test('slide parallel to a wall and count distance actually travelled',()=>{
   const wall:WalkGround<Walker>={move(p,x,z){return !x&&floor.move(p,x,z)}}
   const {p,meters}=simulate(15,[{forward:1,right:1}],wall)
   assert.equal(p.x,0)
-  assert.ok(p.z< -1)
+  assert.ok(p.z< -.45*walkSpeed)
   assert.equal(meters,-p.z)
 })
 
 test('one-tick tap moves immediately, stops precisely and reverses within three ticks',()=>{
   const p={x:0,z:0,bearing:0},v={x:0,z:0}
   const tick=(forward:number)=>stepWalker(p,v,{forward},1/120,floor)
-  assert.ok(tick(1)>.002)
+  assert.ok(tick(1)>.001*walkSpeed)
   for(let i=0;i<60;i++)tick(0)
-  assert.ok(-p.z>.006&&-p.z<.016)
+  assert.ok(-p.z>.0027*walkSpeed&&-p.z<.0073*walkSpeed)
   assert.equal(v.z,0)
   for(let i=0;i<120;i++)tick(1)
   const release=p.z

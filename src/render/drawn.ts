@@ -16,10 +16,10 @@ export function* paintAhead(map:Texture):Steps{
 const halvings=new WeakMap<Texture,number>()
 /** Halve the sides of this drawn picture so many times whenever it is uploaded from now on. */
 export function shrink(map:Texture,times:number){if(times)halvings.set(map,times);else halvings.delete(map)}
-/** The full size of a drawn picture, and whether it goes up smaller. */
+/** The full size of a drawn picture, and how often its sides are halved on the way up. */
 export function shrunk(map:Texture){
   const {width=0,height=0}=painted.get(map.source)??{}
-  return {width,height,small:halvings.has(map)}
+  return {width,height,halvings:halvings.get(map)??0}
 }
 /** How many pixels a drawn picture has in full. */
 export function drawnSize(map:Texture){

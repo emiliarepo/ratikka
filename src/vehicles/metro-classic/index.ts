@@ -137,5 +137,5 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   yield
   const open=yield* slidingDoors(car,materials,near,stock,local,lights)
   if(near)letIn(car,1.546,lights)
-  return {body,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
+  return {body,shell:car,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
 }

@@ -10,8 +10,8 @@ import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
 import {shopGlazing} from '../../render/rainlight/shaders.js'
-import {showing,streetSeen} from '../streets/furniture/shader.js'
-import {If,cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {trueMirror} from '../../render/rainlight/trace.js'
+import {cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
 import {ink as tintOf} from '../../render/dress.js'
 import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
@@ -59,10 +59,7 @@ const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
 const skyRim=seen(sum=>{
   const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
   const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
-  const image=shopGlazing(ray,positionWorld,n).toVar()
-  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
-    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
-  })
+  const image=trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n))
   // Intersect the ray in shelter coordinates with the two strips.
   // On the island each strip rises to the fold, then falls away.
   const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xyz.toVar()
@@ -537,6 +534,10 @@ const translations:Record<string,string>={Laajasalo:'Degerö',Yliskylä:'Uppby',
   Hakaniemi:'Hagnäs',Korkeasaari:'Högholmen'}
 function swedish(destination:string) {return translations[destination] ?? ''}
 
+// All stops share these nodes. With nodes of its own each would have its shader written anew.
+const cool=tintOf.b.greaterThan(tintOf.r),bright=cool.and(tintOf.g.greaterThan(.4))
+const metal=bright.select(.68,cool.select(.32,0)),rough=bright.select(.29,cool.select(.38,.72))
+
 export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   platform='1',rows,line='12',destination='Laajasalo',destinationSV=swedish(destination),zone='',width=3.8,side=1,compact=false,scale=1}:StopOptions={}) {
   if(!Number.isFinite(width)||width<1.4) throw new RangeError('Stop needs at least 1.4 m for a clear walking strip')
@@ -557,9 +558,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const printedBody=new BodyMaterial(shelter==='korkeasaari'?6.6:4.23)
   // Brushed fittings, powder-coated frames and varnished wood share a draw.
   printedBody.vertexColors=true
-  const cool=tintOf.b.greaterThan(tintOf.r),bright=cool.and(tintOf.g.greaterThan(.4))
-  printedBody.metalnessNode=bright.select(.68,cool.select(.32,0))
-  printedBody.roughnessNode=bright.select(.29,cool.select(.38,.72))
+  printedBody.metalnessNode=metal
+  printedBody.roughnessNode=rough
   const printed=rows??[{lines:[String(line)],destination,destinationSV}]
   const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})

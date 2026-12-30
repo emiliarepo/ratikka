@@ -55,8 +55,9 @@ export function createCadence() {
     // Seconds between callbacks. A loading gap or suspension is not evidence
     // of GPU pressure, but a row of long frames is. Count repeated misses as
     // well as mean cadence. Leave fewer pixels to the last while something
-    // else in the picture may still be left out.
-    sample(dt: number, last = true): number | undefined {
+    // else in the picture may still be left out. A larger picture waits until
+    // the ride is `calm`: it is made anew, and streets that load need the room.
+    sample(dt: number, last = true, calm = true): number | undefined {
       if (rest > 0) {
         rest -= Math.max(0, dt)
         clearWindow()
@@ -88,7 +89,7 @@ export function createCadence() {
           if (scale === rich && level === PLAIN) fallen = before
           return scale[level]
         }
-        if (level < top && !capped && stable >= required * 2) return go(level + 1)
+        if (level < top && !capped && calm && stable >= required * 2) return go(level + 1)
       } else if (level === PLAIN) {
         if (fallen) {
           trialRate += rate / 4
@@ -100,7 +101,7 @@ export function createCadence() {
             return go(PLAIN + 1)
           }
         }
-        if (level < top && stable >= required * 2) return go(level + 1)
+        if (level < top && calm && stable >= required * 2) return go(level + 1)
         if (helpless || rate >= 28 || !last) {
           slow = slowRate = 0
           return
