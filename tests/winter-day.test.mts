@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {startGraphics} from '../web/render/levels.js'
+import {ruts,rutDepth,rutSide} from '../web/render/ruts.js'
 import {Texture} from 'three'
 import type {Heap} from '../web/life/winter/banks.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -9,6 +10,7 @@ startGraphics(5)
 const {createWinterDay,fresh,meltwater}=await import('../web/render/winter-day.js')
 const {blanket}=await import('../web/vehicles/cars/blanket.js'),{coachworks}=await import('../web/vehicles/cars/coachwork.js')
 const {skyUniforms}=await import('../web/render/weather.js')
+const {wheelTracks}=await import('../web/town/ground/ruts.js')
 const {bankSurface,createBanks,layBanks,ploughTile,railMap}=await import('../web/life/winter/banks.js')
 
 type Sky=Parameters<ReturnType<typeof createWinterDay>['step']>[1]
@@ -68,6 +70,34 @@ test('a ledge of snow lies along both kerbs, broken at the crossing and before a
     assert.ok(!covered(side,60),'it blocks the crossing')
     assert.equal(covered(side,120),!far&&covered(lay([]).filter(h=>h.z<70),120),'only the pavement with the door has a gap there')
   }
+})
+
+test('the ledge runs on in one piece and hardly changes its height from one step to the next',()=>{
+  const runs=layBanks(street(),railMap({})).filter(h=>h.x>4&&h.x<186&&h.next&&h.high&&h.next.high)
+  assert.ok(runs.length>100)
+  for(const {x,y,high,next} of runs){
+    assert.equal(y,0,`it sinks into the pavement at ${x}`)
+    assert.ok(high>.12&&Math.abs(high-next!.high)<.16,`${high} m and then ${next!.high} m at ${x}`)
+  }
+})
+
+test('wheels keep two bare tracks in a lane of a cleared street, with slush between them',()=>{
+  const row=[4,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]],here={x:90,y:20,z:70}
+  const tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,h:new Int16Array(193**2).fill(300),ground:new Uint8Array(194**2).fill(7),
+    blocked:new Uint8Array(4657),walls:[],rails:[],props:[],streets:[row]} as unknown as Tile
+  while(!wheelTracks(new Map([['0_0',tile]]),here,true,undefined,undefined,undefined,{whole:true}));
+  const mark=(x:number,z:number)=>ruts.image.data![rutDepth*(Math.floor((z-here.z+64)*4)*rutSide+Math.floor((x-here.x+64)*4))]/255
+  let good=0,before:number[]|undefined
+  for(let z=40;z<100;z++){
+    const bare:number[]=[]
+    for(let x=86;x<94;x+=.25)if(mark(x,z)>.3)bare.push(x)
+    const tracks=bare.filter((x,i)=>x-(bare[i-1]??-9)>.3)
+    // Two lanes, and two tracks in each.
+    if(tracks.length===4)good++
+    if(before?.length===tracks.length)for(const [i,x] of tracks.entries())assert.ok(Math.abs(x-before[i])<=.5,`a track jumps ${x-before[i]} m aside at ${z}`)
+    before=tracks
+  }
+  assert.ok(good>=54,`${good} of 60 m have two tracks in each lane`)
 })
 
 test('a foot on the ledge stands on the snow, and beside it on the ground',()=>{

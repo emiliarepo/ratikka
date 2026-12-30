@@ -87,7 +87,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     const range=length(p).toVar()
     const overlap=phone?mix(1,.75,flakes):float(1)
     const outer=mix(1,smoothstep(overlap.mul(8),overlap.mul(15),range),wide)
-    const alpha=smoothstep(mix(lens?.12:.17,2.1,roof),mix(lens?.55:1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(outer)).mul(heavy.mul(.62).add(.38)).toVar()
+    const alpha=smoothstep(mix(lens?.8:.17,2.1,roof),mix(lens?3.4:1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(outer)).mul(heavy.mul(.62).add(.38)).toVar()
     const at=p.add(cameraPosition).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),ahead=mv.z.negate()
     // Most drops are beside or behind the eye, or too far off to see. They ask for no roof and no lamp, and fold up
     // outside the picture. A streak or a soft flake reaches less than 1.5 m past the middle of its drop.

@@ -1,6 +1,6 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
+import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,min,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
@@ -23,10 +23,15 @@ const MOST=16,ALL=1000
 const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=1023
 /** Row where the sizes of the windows start, after two numbers for each lamp. */
 const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
+/** Row of the trams and cars that stand before the lamps, two numbers for each, and how many there may be. */
+const SOLID=UPRIGHT+1
+export const BODIES=24
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36,OPEN=.8
+/** The brightest that a streak gets where the ground also mirrors the lamp itself. */
+const CALM=.3
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
@@ -160,7 +165,7 @@ export class Lamplight {
   /** The street lamps beyond those. */
   readonly far=new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
-  private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?UPRIGHT+1:SIZES)*4)
+  private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
   private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
   /** How bright each of them is at most in its square. */
@@ -319,6 +324,10 @@ export class Lamplight {
       ways[from+i]=id
     }
   }
+  /** Tell where the `i`th body near the eye stands: its middle, the way it points, and half its length, width and height. A length of 0 ends the list. */
+  body(i:number,x:number,y:number,z:number,long:number,u:number,v:number,wide:number,high:number){
+    if(initialLevel.passes===3)this.data.set([x,y,z,long,u,v,wide,high],(SOLID*WIDE+i*2)*4)
+  }
   end(){
     this.lit.value=this.count>0
     if(!this.count)return false
@@ -469,17 +478,38 @@ export class Lamplight {
   private streaks(level:F){
     const flat=smoothstep(.9,.985,level).mul(this.wet).toVar()
     If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
-      this.gleam.addAssign(streaksOn(positionWorld,flat,(ahead,use)=>{
+      const lamps=(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>{
         const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
         this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
-      }))
+      }
+      if(initialLevel.passes<3)this.gleam.addAssign(streaksOn(positionWorld,flat,lamps))
+      else{
+        const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
+        this.gleam.addAssign(streaksOn(positionWorld,flat.mul(this.passes()),lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM}))
+      }
     })
+  }
+  /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between. */
+  private passes(){
+    const p=positionWorld,view=normalize3(p.sub(cameraPosition)).toVar(),free=float(1).toVar()
+    Loop(BODIES,({i}:{i:Node<'int'>})=>{
+      const at=this.at(i.mul(2).add(SOLID*WIDE)).toVar()
+      If(at.w.lessThanEqual(0),()=>{Break()})
+      const body=this.at(i.mul(2).add(SOLID*WIDE+1)).toVar(),off=p.sub(at.xyz).toVar()
+      const own=(v:V3,y:F)=>vec3(v.x.mul(body.y).sub(v.z.mul(body.x)),y,v.x.mul(body.x).add(v.z.mul(body.y)))
+      const way=own(view,abs(view.y)).toVar(),turn=vec3(1).div(way.add(.00001)).toVar()
+      const middle=own(off,off.y).mul(turn).negate().toVar(),half=vec3(body.z,body.w,at.w).mul(abs(turn)).toVar(),first=middle.sub(half).toVar(),last=middle.add(half).toVar()
+      const inside=min(last.x,min(last.y,last.z)).sub(max(max(first.x,first.y),max(first.z,0)))
+      free.mulAssign(smoothstep(.02,.4,inside).oneMinus())
+    })
+    return free
   }
 }
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
- * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. */
-export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void):V3{
+ * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. Where the
+ * ripples of the ground are known, `lean` says which way they tilt it, and `most` keeps the streaks so faint that the ripples show in them. */
+export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:number}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
@@ -487,7 +517,7 @@ export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,li
   const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
   lamps(flatWay,(place,light)=>{
     const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
-    const slope=half.xz.div(max(half.y,.05)).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
+    const tilt=half.xz.div(max(half.y,.05)),slope=(calm?tilt.sub(calm.lean):tilt).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
     const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
     const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
     // Headlights are dipped, so little of them reaches the eye by way of the road.
@@ -495,7 +525,7 @@ export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,li
   })
   // Bright streaks keep their colour.
   const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
-  return bright.div(max(bright.r,max(bright.g,bright.b)).mul(.7).add(1))
+  return bright.div(max(bright.r,max(bright.g,bright.b)).mul(calm?1/calm.most:.7).add(1))
 }
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
 

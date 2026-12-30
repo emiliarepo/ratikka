@@ -8,7 +8,7 @@ import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {crustMaterial,heaped as broken,type Winter} from './crust.js'
-import {KERB,ledge,ledgeMaterial,simpler} from './ledge.js'
+import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
 import {cleared} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
@@ -174,7 +174,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     if(cleared&&street){
       if(entry(x,z,wide))return
       const load=dropped(x,z)
-      high*=1+1.5*load
+      high*=1+.9*load
       wide*=1+.25*load
     }
     const at=localSurface(tile,x,z)
@@ -287,8 +287,10 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // The blade sheds a load every few metres. Sink the lightest
     // stretches into the ground, keeping the links across the gaps.
     const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-least)/most))
-    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,
-      y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}
+    const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
+      // The ledge of a cleared street runs on in one piece, now higher and now lower.
+      {high:end?0:h.high*(.72+.6*load)*tall,wide:h.wide*(end?.74:.86+.22*load)}:
+      {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
     return out
   }
@@ -331,7 +333,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
       const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
-      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?crest*h-.03:(crest+.12)*h-.12-.1*(1-h)**2))
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+.12)*h-.12-.1*(1-h)**2))
       break
     }
   }

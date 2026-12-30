@@ -155,13 +155,15 @@ function* joinStreets(roads:readonly Road[]){
 interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
 function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
   const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
-  // Where few drive, both directions share the middle of the street.
-  let mid=middle*(rank<3?.7:1)+.9*(wave(1+r,41)-.5)+.3*(wave(5+r,11)-.5)
+  // Where few drive, both directions share the middle of the street. On a cleared one the wheels keep to two bare tracks.
+  let mid=middle*(rank<3?.7:1)+(cleared?.4:.9)*(wave(1+r,41)-.5)+(cleared?.08:.3)*(wave(5+r,11)-.5)
   // Now and then a lane closes up with the busier one beside it.
-  if(r)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
+  if(r&&!cleared)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
   const flow=wave(13+r,29),fresh=smooth((wave(17+r,26)-.1)*2)
   const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
-  return {mid,gauge:.72+.14*wave(21+r,23),left:use*(.8+.35*wave(25+r,19)),right:use*(.8+.35*wave(29+r,19)),bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
+  const left=use*(.8+.35*wave(25+r,19)),right=use*(.8+.35*wave(29+r,19))
+  if(cleared)return {mid,gauge:.77+.05*wave(21+r,23),left,right,bed:use*(.1+.1*wave(33+r,13)),wide:.44+.14*wave(37+r,15)}
+  return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
 }
 const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
   bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t)})

@@ -37,7 +37,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
     const road=mix(mix(.058,-.042,smoothstep(.05,.36,mark)),mix(.09,-.06,smoothstep(.16,.62,mark)),bed),walk=mix(.08,-.055,smoothstep(.02,.3,tread))
     const worked=mix(road,walk,pavement).add(loose).add(lumps.mul(mix(.05,.042,pavement)))
     // New snow lies on all of it, and the first wheels and feet press it down.
-    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).mul(.038)),fresh)
+    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),fresh)
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
@@ -46,7 +46,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   })
   const soft=pixel.mul(.1).add(.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown. Where nobody drives it is grey at worst, and what lies thick stays white on top.
-  const used=mix(mix(smoothstep(.01,.2,here.r).mul(.5).add(.46),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
+  const used=mix(mix(smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
   const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)),.04,1).mul(fresh.mul(.86).oneMinus()).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin))

@@ -9,8 +9,9 @@ import {SNOW} from '../../render/materials.js'
 import {fresh} from '../../render/winter-day.js'
 import {coachGlass,coachwork,type Coachwork} from './coachwork.js'
 
-/** Metres between two points of the blanket, how far its rounded rim reaches, and how steep a panel may be before snow slides off it. */
-const MESH=.075,RIM=.17,STEEP=.95
+/** Metres between two points of the blanket, how far its rounded rim reaches, how steep a panel may be before snow slides off it, and the
+ * height below which there are only sills and bumpers. */
+const MESH=.075,RIM=.17,STEEP=.95,SILL=.55
 
 /** The highest point of the body over each place of a grid, or -1 beside it. */
 function roofline(car:Coachwork,wide:number,long:number){
@@ -40,19 +41,23 @@ export function blanket(car:Coachwork){
   const wide=2*Math.ceil(car.w/MESH)+1,long=2*Math.ceil(car.l/MESH)+1,high=roofline(car,wide,long),near=[1,-1,wide,-wide]
   const steep=high.map((y,n)=>{
     const i=n%wide,k=Math.floor(n/wide)
-    return y<0||!i||!k||i===wide-1||k===long-1?9:Math.max(...near.map(d=>Math.abs(high[n+d]-y)/MESH))
+    return y<SILL||!i||!k||i===wide-1||k===long-1?9:Math.max(...near.map(d=>Math.abs(high[n+d]-y)/MESH))
   })
   const reach=Math.ceil(RIM/MESH),lie:number[]=[],place:number[]=[],index:number[]=[]
+  let thick=new Float32Array(high.length)
   for(let n=0;n<high.length;n++){
     const i=n%wide,k=Math.floor(n/wide),z=(k-(long-1)/2)*MESH
     let rim=RIM
     if(steep[n]>STEEP)rim=0
     else for(let a=-reach;a<=reach;a++)for(let b=-reach;b<=reach;b++)
       if((steep[n+a*wide+b]??9)>STEEP)rim=Math.min(rim,Math.hypot(a,b)*MESH)
-    const thick=Math.sqrt(1-(1-rim/RIM)**2)*(1-.55*Math.min(1,Math.max(0,(steep[n]-.3)/.6)))
+    thick[n]=Math.sqrt(1-(1-rim/RIM)**2)*(1-.55*Math.min(1,Math.max(0,(steep[n]-.3)/.6)))
     place.push((i-(wide-1)/2)*MESH,high[n],z)
-    lie.push(thick,z>car.foot+.04&&z<car.front-.05||z>car.back+.05&&z<car.tail?1:0)
+    lie.push(0,z>car.foot+.04&&z<car.front-.05||z>car.back+.05&&z<car.tail?1:0)
   }
+  // The squares of the grid would show as steps along its rim.
+  for(let round=0;round<2;round++)thick=thick.map((_,n)=>[0,...near].reduce((sum,d)=>sum+(thick[n+d]??0)*(d?.16:.36),0))
+  for(const [n,own] of thick.entries())lie[n*2]=Math.max(0,own*1.3-.3)
   for(let k=1;k<long;k++)for(let i=1;i<wide;i++){
     const q=[k*wide+i-wide-1,k*wide+i-wide,k*wide+i,k*wide+i-1],held=q.filter(n=>lie[n*2]>0)
     // A corner beside the car lies as high as the snow next to it.
