@@ -4,6 +4,7 @@ import {Fn,If,Loop,clamp,dot,exp,float,globalId,int,length,max,min,mix,pow,smoot
 import type {Clouds} from '../clouds.js'
 import type {Display} from '../gpu/display.js'
 import {matrix,number} from '../gpu/nodes.js'
+import {storm} from '../storm.js'
 import {besides,softSun} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 import type {Cover} from './cover.js'
@@ -64,10 +65,16 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
         // None drifts into a station hall by the sea.
         if(cover)thick.mulAssign(cover.open(p))
       })
+      // Where a wall of water hits the street its drops burst into a haze that reaches to the knees.
+      If(storm.pour.greaterThan(0),()=>{
+        const gusts=clouds.grain(p.mul(vec3(.05,.03,.05)).sub(vec3(cloudPhase.mul(.05),0,cloudPhase.mul(.03))))
+        thick.addAssign(storm.pour.mul(.085).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2.4))).div(-.8))).mul(smoothstep(.25,.75,gusts)))
+        if(cover)thick.mulAssign(cover.open(p))
+      })
       // Warm asphalt smokes after a downpour: thin wisps that rise from the street and are gone above the heads.
       If(steam.greaterThan(0),()=>{
         const wisps=clouds.grain(p.mul(vec3(.071,.045,.071)).sub(vec3(cloudPhase.mul(.012),cloudPhase.mul(.05),cloudPhase.mul(.005))))
-        thick.addAssign(steam.mul(.05).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2))).div(-1.7))).mul(smoothstep(.47,.72,wisps)))
+        thick.addAssign(steam.mul(.026).mul(exp(max(0,p.y.sub(toWorld.mul(vec4(0,0,0,1)).y.sub(2))).div(-1.7))).mul(smoothstep(.47,.72,wisps)))
         if(cover)thick.mulAssign(cover.open(p))
       })
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()
@@ -87,7 +94,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
     const early=lowSun.value*(1-night.value)
     low.value=(.031-.021*sky.snow.value)*mist.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
-    if(u.scattering.value<=0&&low.value<=0&&steam.value<=0)return false
+    if(u.scattering.value<=0&&low.value<=0&&steam.value<=0&&storm.pour.value<=0)return false
     toWorld.value.copy(camera.matrixWorld)
     display.compute(walk)
     return true

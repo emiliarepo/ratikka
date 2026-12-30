@@ -77,6 +77,10 @@ Compared with ten field recordings of midnight on New Year’s Eve from Freesoun
 
 Recorders cut low tones, so 63 Hz says little. In the game, where 25 rockets a second burst within 300 m of a street, its loudest 1% stands about 10 dB above the middle. For that the houses throw less to and fro the busier the night is. A block of 2.67 ms takes 0.17 ms with the settings of a phone and 0.18 ms with those of a computer, and the slowest 0.24 ms, on a Mac without the time that other programs take. The ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-walk`, `midnight-doors`, `midnight-bell`, `midnight-late` and `night-rockets` of `qa.ride` run through it in the game.
 
+### Thunder
+
+[The ears](../src/scene/ears/thunder.ts) cut the channel of a strike into stretches of 22 m, and add the kilometres that it has run inside the cloud. Each stretch is one push of air, heard as late as its way is long at 340 m/s. So a strike beside the street cracks and then rolls for a quarter of a minute, and a far one only rolls. The thread of the rockets plays the pushes, with their bearings, the houses in between and the echo between walls.
+
 ### Checks and costs
 
 Every source has the level that it has in real life. `db(94)` stands for about 94 dB(A) at one metre, less what the filters of a source take away. The engine then lowers loud places and lifts quiet ones, as ears do, and turns the cab up by 4 dB. Set a new source by its real level, not by how it fits into the mix. A test keeps a passing car above the city behind it, and a tram above the car.

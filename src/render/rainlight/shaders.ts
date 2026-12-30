@@ -8,6 +8,7 @@ import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
+import {storm} from '../storm.js'
 import {showing} from './around.js'
 import {streakAt} from './streaks.js'
 import {glassMirror,groundMirrors,paintMirror} from './trace.js'
@@ -275,8 +276,12 @@ function ripples({falling,t}:SkyUniforms,at:(uv:V2,lod:F)=>Node<'vec4'>,p:V2,poo
 /** Broken water throws the light of the place back in all directions. */
 const bursts=({falling,high,t}:SkyUniforms,grains:TextureNode,wet:VarNode<'vec3',V3>,dry:V3,env:V3,p:V2,view:V3,footprint:F)=>
   If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
-    const burst=crowns(grains,p,view,t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint)))
-    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.6)))
+    const burst=crowns(grains,p,view,t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint))).toVar()
+    // Under a wall of water the ground is white with them.
+    if(initialLevel.deep)If(storm.pour.greaterThan(0),()=>{
+      for(const [size,off] of [[1.37,7.3],[.81,19.1]] as const)burst.addAssign(crowns(grains,p.mul(size).add(off),view,t.mul(1.13).add(off),footprint.mul(size)).mul(storm.pour).mul(one.sub(smoothstep(.005,.011,footprint))))
+    })
+    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.min(1).mul(storm.pour.mul(.25).add(.6))))
   })
 /** Where water stands: 0 at its edge. `low` is how much lower the ground lies there. */
 export const standing=({patina,scatter,speck}:Pick<Wet,'patina'|'scatter'|'speck'>,low:F|number=0)=>patina.mul(.62).add(scatter.mul(.25)).add(speck.mul(.06)).add(low).sub(.63)
@@ -289,7 +294,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const slab=smoothstep(.24,.27,moisture).oneMinus().toVar(),dark=night.mul(.7).add(.3).toVar()
   const damp=smoothstep(.3,.55,rain).toVar(),pour=falling.mul(smoothstep(mix(.6,.3,slab),mix(1,.7,slab),rain)).toVar()
   const footprint=max(metre.x,metre.y).toVar(),away=smoothstep(.015,.09,footprint).toVar()
-  const pool=(flood??smoothstep(0,.04,standing(wetness))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
+  const pool=(flood??smoothstep(0,.04,standing(wetness,storm.pour.mul(.2)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
   const joint=recess.mul(near).mul(one.sub(pool)).toVar(),ring=ripples(u,(uv,lod)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>,p,pool,footprint)
   const level=reflect(view.negate(),normalize(up.add(vec3(ring.x,0,ring.y)))).toVar()
   level.y.assign(max(level.y,.012))

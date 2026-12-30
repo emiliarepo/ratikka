@@ -187,6 +187,12 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       film.assign(exp(wipe.x.mul(-5)).mul(lines.mul(.75).add(.3)).add(exp(wipe.x.mul(-1.1)).mul(worn).mul(lines.mul(.5).add(.4))).mul(wetGlass))
     })
     if(rich){
+      // So much of it that it runs down the glass as one sheet, whose folds bend the street.
+      If(storm.pour.greaterThan(0),()=>{
+        const down=seconds.mul(.9),fold=(q:V2)=>grain(vec2(q.x.mul(.05),q.y.mul(.014).add(down.mul(.016)))).x.add(grain(vec2(q.x.mul(.13).add(.4),q.y.mul(.04).add(down.mul(.043)))).y.mul(.5)),here=fold(p).toVar()
+        const bent=vec2(fold(p.add(vec2(.02,0))).sub(here),fold(p.add(vec2(0,.05))).sub(here)).mul(5).toVar(),sheet=storm.pour.mul(smoothstep(.3,3,wipe.x)).mul(smoothstep(.45,1.1,here)).mul(.62)
+        drop.assign(select(drop.z.greaterThan(sheet),drop,vec3(clamp(bent,-1,1),sheet)))
+      })
       flake.assign(0)
       If(flaky.greaterThan(0),()=>{
         flake.assign(flakes(p,wipe,texel))

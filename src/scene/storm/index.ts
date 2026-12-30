@@ -15,6 +15,8 @@ import {EASES,GUST,FALL,LENGTH,RISE,StormLots,StormPlan,shine} from './plan.js'
 const UNDER:Readonly<Look>={cloud:1,mist:.34,fall:1,fair:0,open:0,wind:.86,air:.0009}
 /** Metres a second at which its lumps climb, and metres towards it at which drops can already be seen. */
 const CLIMBS=3.2,SIGHT=45
+/** The share of a clear day that is left inside it. */
+const DARK=.215
 /** What a strike keeps for somebody who wants no flashes: a soft glow in the cloud. */
 const SOFT=.3
 /** What the first gust adds to the wind behind its front, and which way the wind of a fair day goes. */
@@ -74,6 +76,8 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
         storm.way.value.set(way.x,way.z)
         storm.aside.value.set(aside.x,aside.z)
         storm.inward.value.set(inward.x,inward.z)
+        // The day fades where the eye is, and the storm stays as dark as it was.
+        storm.level.value=Math.min(1,DARK/(1-.785*gloom.gloom))
         storm.behind.value=b
         storm.across.value=(x-aim.x)*aside.x+(z-aim.z)*aside.z
         storm.left.value=left
