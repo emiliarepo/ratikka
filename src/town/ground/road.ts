@@ -1,5 +1,6 @@
 import type {Node} from 'three/webgpu'
-import {Break,If,Loop,abs,cos,dot,float,floor,fract,int,ivec2,length,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
+import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
 import {MARK_CELL,MARK_SIDE,MARK_TEXELS,rutCentre,rutSide,wheelMarks} from '../../render/ruts.js'
 import {CRACK,LID,OIL,PATCH} from './repairs.js'
 
@@ -18,7 +19,7 @@ const FRAME=.19
 
 /** What people repaired in the asphalt, from `packMarks`. Every edge is as sharp as the pixel is small, and fades before it could flicker:
  * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
-export function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
+function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
   const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar()
   const cell=floor(p.sub(rutCentre).div(MARK_CELL).add(MARK_SIDE/2)).toVar()
   If(reach.lessThan(112).and(min(cell.x,cell.y).greaterThanEqual(0)).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
@@ -83,4 +84,65 @@ export function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
     })
   })
   return {tone,tar,smooth,iron,metal,lean}
+}
+
+export interface Place {
+  /** The plain colour of asphalt. */
+  base:V3
+  /** The place in the world, how far it moves to the next pixel, and its distance from the eye. */
+  p:V2;x:V2;y:V2;reach:F
+  /** Noise from 0 to 1: 16 cm, 3 m and 20 m wide, and two more fields as wide as the second. */
+  speck:F;patina:F;scatter:F;drift:V2
+  /** The finest grain, and the foot of the kerb where water and dirt collect. */
+  fines:V3;gutter:F
+  water:F;snow:F;night:F
+}
+/** The asphalt of a carriageway on Ultra, for the ground and for the decks of bridges, so that one road goes on over the other. Make it outside
+ * every branch and `lay` it where there is asphalt. */
+export function carriageway(){
+  const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar()
+  function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night}:Place){
+    const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),marks=rutAt(p).toVar()
+    const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).toVar()
+    const wheel=smoothstep(.05,.6,marks.r).mul(lanes).toVar()
+    const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges}=repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
+    polish.assign(marks.r.mul(lanes))
+    tar.assign(sealed)
+    iron.assign(plate)
+    // The road ages in broad fields, and dust and drops of tar lie on it.
+    const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.55).add(speck.sub(.5).mul(.32))
+    const colour=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
+    // Studs wear the tar off the stones, so the lanes turn pale. Water stands in them, and they turn dark.
+    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.3).sub(.07),clean).add(1))
+    // Light stones stand in the road where the tar is gone. A new patch hides them all.
+    const visible=smoothstep(12,37,reach).oneMinus().mul(scanned)
+    If(visible.greaterThan(0),()=>{
+      const metres=METRES[ASPHALT],layer=float(ASPHALT),at=askew(p).add(drift.sub(.5).mul(.34)).div(metres).toVar(),u=askew(x).div(metres),v=askew(y).div(metres)
+      const chips=scan(layer,at,u,v),ground=scan(layer,at,vec2(.036,0),vec2(0,.036))
+      const grey=luminance(chips.rgb).sub(luminance(ground.rgb)).mul(3.25).add(MEAN).max(.035).toVar()
+      const stones=mix(MEAN,grey,smooth.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(wheel).mul(smooth.mul(-.7).add(1)).mul(.55).add(1))
+      height.assign(mix(.6,chips.w,visible))
+      colour.mulAssign(mix(1,stones.div(MEAN),visible))
+      const filled=water.mul(snow.oneMinus()).mul(.0375)
+      lean.assign(scanSlope(layer,at,widened(u,filled),widened(v,filled)).mul(.75).mul(polish.mul(-.48).add(1)).mul(visible))
+    })
+    // Trams run in a strip of concrete. It is paler than the road, and brown from brakes and rails right beside them.
+    const strip=smoothstep(.16,.35,marks.g).mul(lanes).mul(.85).toVar(),grime=smoothstep(.52,.8,marks.g.add(speck.sub(.5).mul(.12)))
+    const concrete=mix(vec3(.168,.156,.138).mul(patina.mul(.3).add(.85)),vec3(.066,.05,.038),grime.mul(patina.mul(.35).add(.55)))
+    colour.assign(mix(colour.mul(tone),concrete.mul(mix(1,.6,water)),strip))
+    tar.mulAssign(strip.mul(.8).oneMinus())
+    // By day the dry road is pale with dust. By night and in rain it is what lies below.
+    const dusty=clean.mul(night.oneMinus()),shoulder=gutter.mul(.37)
+    const dust=age.mul(.36).add(grain).add(.13).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
+    const bare=age.mul(1.14).add(polish.mul(.16)).sub(.17).sub(shoulder)
+    colour.mulAssign(max(.28,mix(bare,dust,dusty).add(1)))
+    colour.mulAssign(tar.mul(-.78).add(1))
+    // A rut is a finger deep. Its sides turn to a low sun, and away from it.
+    const beside=(e:number,f:number)=>rutAt(p.add(vec2(e,f))).r.sub(marks.r)
+    lean.addAssign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes).add(edges))
+    albedo.assign(mix(colour,metal,iron))
+    lean.mulAssign(iron.oneMinus())
+    tar.assign(max(tar.mul(iron.oneMinus()),polish.mul(.36)))
+  }
+  return {albedo,lean,height,polish,tar,iron,lay}
 }
