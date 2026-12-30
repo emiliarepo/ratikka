@@ -18,14 +18,12 @@ test('all compiled directions can support a span, including new lines and chaine
   }
   shared['5T-0']=[[5,15,'1T-0',20,10]]
   shared['7-0']=[[5,20,'5T-0',5,20]]
-  const material=new MeshBasicMaterial()
-  const at=networkWires(routes,{shared},m=>{assert.ok(m);geometry.push(m.geometry)},null,material)
+  const at=networkWires(routes,{shared},m=>{assert.ok(m);geometry.push(m.geometry)},null)
   assert.deepEqual(at('7-0',10),at('1T-0',15))
   assert.deepEqual(at('5T-0',7.5),at('1T-0',17.5))
   assert.equal(at('8-0',12)[1],10.5)
   assert.equal(geometry.length,4)
   geometry.forEach(g=>g.dispose())
-  material.dispose()
 })
 
 test('a contact ribbon keeps its centre on the staggered wire over a rising track',()=>{
@@ -34,7 +32,7 @@ test('a contact ribbon keeps its centre on the staggered wire over a rising trac
   const before=levels.indexOf(initialLevel),batches:BufferGeometry[]=[]
   try{
     startGraphics(4)
-    const at=networkWires(routes,{shared:{[key]:[]}},mesh=>{assert.ok(mesh);batches.push(mesh.geometry)},null,undefined,{height:()=>5.5,covered:()=>true})
+    const at=networkWires(routes,{shared:{[key]:[]}},mesh=>{assert.ok(mesh);batches.push(mesh.geometry)},null,{height:()=>5.5,covered:()=>true})
     assert.equal(batches.length,1)
     const {position,wire}=batches[0].attributes
     assert.equal(position.count,48)
@@ -225,11 +223,10 @@ test('network supports can hang from walls or the underside of a bridge',()=>{
     const geometry:BufferGeometry[]=[]
     buildSupports(routes,[],mesh=>{if(mesh)geometry.push(mesh.geometry)},null,undefined,undefined,
       {shared:{[key]:[]},rows:[{contacts:[[key,20]],bases:[],...support}]})
-    const positions=geometry.at(-1)!.getAttribute('position')
-    const z=Array.from({length:positions.count},(_,i)=>positions.getZ(i))
+    const [y,z]=[1,2].map(axis=>geometry.flatMap(({attributes:{position}})=>Array.from({length:position.count},(_,i)=>position.getComponent(i,axis))))
     if(support.roof){
       assert.ok(Math.max(...z)<1&&Math.min(...z)>-1)
-      assert.ok(Math.abs(Math.max(...Array.from({length:positions.count},(_,i)=>positions.getY(i)))-8.6)<.01)
+      assert.ok(Math.abs(Math.max(...y)-8.6)<.01)
     }else{
       assert.equal(Math.min(...z),-11)
       assert.equal(Math.max(...z),15)

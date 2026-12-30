@@ -16,6 +16,7 @@ import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {initialLevel,levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {rideBegun} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
@@ -580,10 +581,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The others are built on the way there.
     builder.built.add(packStationLighting)
   }
+  const stationShapes=()=>[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
+    ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])
   /** What stands still. */
-  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
-    ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
-      ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
+  const still=()=>[city.terrain.distant,...[...city.active.values()].map(row=>row.field),city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,...stationShapes()]
   /** On a phone these shapes wait packed. Those that building has read again do so too. */
   async function restShapes(roots:readonly T.Object3D[]){
     if(!limitedMemory)return
@@ -677,7 +678,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
     return new Neighbours(city,routes,paths,await loadStreets(traffic),walkers,metroTracks)
   })()
-  const ears=createEars({city,fleet,life,stops:track.furniture,fronts,bed})
+  const ears=createEars({city,fleet,life,stops:track.furniture,fronts,stations:()=>[city.layers.bridges,city.layers.landmarks,...stationShapes()],bed})
   game.roads=life.traffic??undefined
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
@@ -1289,6 +1290,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       metroNetwork.surface((lens.bird?.hours?.shown??game).clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
+    if(!menu&&!covered)rideBegun()
     display.behind?.begin(camera,covered,onTram&&!lens.free)
     display.sheets?.step(camera,display.behind?.above)
     // The camera can fly across a covered area while the timetable is paused.

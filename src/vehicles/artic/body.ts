@@ -7,7 +7,9 @@ import type { CarSection } from './index.js';
 import type { Palette } from './livery.js';
 import * as THREE from 'three';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
-import { cab } from './cab.js';
+import { cab, lampPlaces } from './cab.js';
+import { modelled, replace } from '../../render/models.js';
+import { coated, type Coat } from '../modelled.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
 import { hangStraps, saloon } from './saloon.js';
 import { bogie, equipment, collector } from './running.js';
@@ -72,6 +74,11 @@ const fine = !initialLevel.compact;
 /** The panel under a window from its foot over the round edge at the top to the glass. */
 const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
 const frontBogie = 4.681;
+const lampCoats = {
+  rubber: { finish: 'paint', color: 0x11171d },
+  steel: { finish: 'paint', color: metal, surface: 4 },
+  mirror: { finish: 'paint', color: 0xdfe6ea, surface: 4 },
+} satisfies Record<string, Coat>;
 /** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
 export function x54Bogies(lengths: readonly number[]) {
   const half = lengths.reduce((sum, length) => sum + length, 0) / 2,
@@ -81,7 +88,7 @@ export function x54Bogies(lengths: readonly number[]) {
 /** Builds one section in steps. */
 export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,
-  low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette,
+  low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette, leaving: (() => void)[],
 ): Work {
   const rear = i === last,
     end = i === 0 || rear;
@@ -100,7 +107,15 @@ export function* bodySteps(
   const openings: Record<number, Opening[]> = {},
     rows: Record<number, Row[]> = {},
     lights: Light[] = [];
-  if (end) cab(b, tip, white, low, rear, classic);
+  if (end && !low && modelled()) {
+    const lamps = new THREE.Group(),
+      shine = batch(lamps, finishes);
+    root.add(lamps);
+    cab(b, tip, white, low, rear, classic, shine);
+    shine.finish();
+    const coats = { ...lampCoats, light: { finish: rear ? 'tail' : 'head', color: 0xffffff } } satisfies Record<string, Coat>;
+    leaving.push(replace(lamps, 'artic', (model) => coated(model, lampPlaces(tip).map((at) => ({ part: 'headlamp', at })), coats, finishes)));
+  } else if (end) cab(b, tip, white, low, rear, classic);
   yield;
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);

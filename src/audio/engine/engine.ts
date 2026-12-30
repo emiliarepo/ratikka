@@ -125,7 +125,7 @@ export class Engine{
     this.breath=new Breath(rate,noise)
     this.hits=new Hits(rate,noise,40)
     this.weather=new Weather(rate,new Noise(4177))
-    this.hall=new Hall(rate,street)
+    this.hall=new Hall(rate,street,3)
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
@@ -267,7 +267,7 @@ export class Engine{
     air.sweep=this.now[W.sweep]
     if(this.wiper>=0)this.wiper+=dt
     weather.open(air)
-    hall.to(w[W.tail],w[W.dull])
+    hall.to(w[W.tail],w[W.dull],w[W.wide])
     hall.run(out)
     const echo=w[W.echo]
     for(let i=0;i<BLOCK;i++){

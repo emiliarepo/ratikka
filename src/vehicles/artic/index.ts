@@ -76,7 +76,8 @@ export function* tramSteps({
   const group = new THREE.Group(),
     doors: DoorMotion[] = [],
     collectors: ReturnType<typeof collector>[] = [],
-    joints: ReturnType<typeof joint>[] = [];
+    joints: ReturnType<typeof joint>[] = [],
+    leaving: (() => void)[] = [];
   group.name = variant + ' ' + fleetNumber;
   const { materials, daylight, map, setService, setLamps } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
@@ -88,7 +89,7 @@ export function* tramSteps({
     section.group.position.z = z + length / 2;
     z += length;
     group.add(section.group);
-    yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
+    yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette, leaving);
     sections.push(section);
   }
   yield;
@@ -151,6 +152,7 @@ export function* tramSteps({
   }
   update();
   function dispose() {
+    for (const leave of leaving) leave();
     group.traverse((o) => {
       if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry) o.geometry.dispose();
     });

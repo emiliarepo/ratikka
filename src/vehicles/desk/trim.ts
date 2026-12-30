@@ -60,6 +60,8 @@ function surface(at:V3,facing:V3){
       const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
       base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
     })
+    // Even black plastic gives back a hundredth, which only daylight brings out.
+    base.assign(max(base,skyLight.mul(openSky).mul(isKind(GLASS).select(0,.012))))
     const got=soft.toVar(),arm=isKind(SKIN).or(isKind(CLOTH)).select(0,1).toVar()
     // The arm keeps the sky off the desk below it.
     got.mulAssign(one.sub(smoothstep(.16,.03,pastArm(p,vec3(0,1,0))).mul(arm).mul(.55)))
