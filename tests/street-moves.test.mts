@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Vector3} from 'three'
 import {liftAt,pressed,pressWires,restWires} from '../web/town/track/wires/lift.js'
 import {swing} from '../web/town/streets/swing.js'
+import {blowAt,blowing} from '../web/render/wind.js'
 
 const tram=new Group(),shoe=new Group()
 shoe.userData={shoe:0,height:5.5}
@@ -88,4 +89,18 @@ test('a tram that passes shakes the lamp on its wire',()=>{
     most=Math.max(most,lean(one))
   }
   assert.ok(most>.012&&most<.15,String(most))
+})
+test('the gust before a storm reaches the lamps through the one wind',()=>{
+  const at=[-20,60]
+  blowing(1000,.4)
+  const fair=at.map(x=>blowAt(x,0))
+  blowing(1000,.4,{x:0,z:0,east:1,south:0,force:1.6})
+  const [behind,before]=at.map(x=>blowAt(x,0)),struck=lamp(),spared=lamp()
+  blowing(1000,.5)
+  assert.ok(behind>4*fair[0]&&Math.abs(before-fair[1])<1e-6,`${behind} ${before}`)
+  for(let i=0;i<60*30;i++){
+    swing(struck,dt,behind,way)
+    swing(spared,dt,fair[0],way)
+  }
+  assert.ok(lean(struck)>.06&&lean(struck)>4*lean(spared),`${lean(struck)} ${lean(spared)}`)
 })
