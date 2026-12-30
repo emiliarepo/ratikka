@@ -9,7 +9,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
-import {CabMaterial,beam,daylight,dusk,eye,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,beam,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
 import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
@@ -146,6 +146,7 @@ function surface(at:V3,facing:V3,limb=false){
     if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))).mul(vec3(1.02,1,.98)),plastic.mul(.85)))
     // Eyes in the cab are used to the cab, so its plastic is a middle grey by day and never the black that a camera sees against the street.
     got.addAssign(lying.mul(1.6).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(-.3,.8,n.y).mul(.45).add(.55)))
+    got.mulAssign(mix(one,held,plastic))
     // Dark wool takes up little of the blue of the sky.
     if(deep)got.assign(mix(got,vec3(dot(got,vec3(.3,.5,.2))),isKind(CLOTH).select(.6,0)))
     // Light goes a little way into skin and comes out red, most of all where the skin turns away from it. Eyes that are used to street lamps
@@ -174,7 +175,7 @@ function surface(at:V3,facing:V3,limb=false){
       colour.addAssign(got.mul(vec3(.02,.021,.024)).mul(isKind(CLOTH).select(one.sub(face).pow(3),0)))
     }
     // The pale sky lies on every edge and key that looks up, most of all where one sees along it.
-    colour.addAssign(lying.mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow(2).mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
+    colour.addAssign(lying.mul(held).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow(2).mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
     // Dust shows where the sun comes in low over the desk.
     const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
     colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))

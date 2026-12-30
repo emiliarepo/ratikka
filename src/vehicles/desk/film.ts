@@ -5,7 +5,7 @@ import {openSky} from '../../render/gpu/lit.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
-import {CabMaterial,beam,daylight,eye,lamp,leaves,lampLight,place as p,skyLight,streetShade,sun,sunLight,type Opening} from './light.js'
+import {CabMaterial,beam,daylight,eye,held,lamp,leaves,lampLight,place as p,skyLight,streetShade,sun,sunLight,type Opening} from './light.js'
 import {clearOf,shadeEdition} from './shade.js'
 
 /** The glass over a screen: its size, and the frame in which it lies. */
@@ -30,7 +30,7 @@ const room=Fn(([n]:[Node<'vec3'>])=>{
   // How far the ray passes from the head, and from the shoulders below it.
   const to=eye.sub(p).add(vec3(0,.02,.09)).toVar(),along=to.dot(ray).max(0).toVar(),off=ray.mul(along).sub(to).toVar()
   const head=smoothstep(.075,.15,length(off.div(vec3(.85,1.15,1)))),low=smoothstep(.1,.26,length(off.add(vec3(0,.33,0)).div(vec3(1.9,1,1))))
-  const out=leaves(p,ray,float(.07)),day=vec3(tones.horizon).mul(.34).add(vec3(.16,.13,.09).mul(windowSun)).mul(openSky)
+  const out=leaves(p,ray,float(.07)),day=vec3(tones.horizon).mul(.34).add(vec3(.16,.13,.09).mul(windowSun)).mul(openSky).mul(held)
   // Behind the driver the door to the saloon has a pane, and its light falls on the screens around the dark shape of whoever sits there.
   const back=float(2.12).sub(p.z).div(ray.z.max(.05)).toVar(),door=p.add(ray.mul(back)).toVar()
   const pale=smoothstep(.62,.5,door.x.sub(.12).abs()).mul(smoothstep(1.28,1.42,door.y)).mul(smoothstep(2.32,2.16,door.y)).mul(smoothstep(.005,.05,door.x.sub(.12).abs())).mul(door.y.sub(1.3).mul(.5).add(.55))

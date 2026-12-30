@@ -52,6 +52,8 @@ export const sunReaches=(world:V3)=>{
 }
 /** The light that comes in through a pane by day: that of the low sky, and all of a closed one, which is dim low down and bright above. */
 export const skyIn=colour()
+/** How far a closed sky over bare ground makes the eye open for the street, from 0 to 1. A cab around that eye stays as dark as it was. */
+export const wideEye=number()
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>

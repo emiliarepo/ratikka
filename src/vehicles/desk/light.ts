@@ -5,11 +5,13 @@ import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple,triple} from '../../render/gpu/nodes.js'
-import {skyIn,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,wideEye,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
 export type V3=Node<'vec3'>
 const one=float(1)
+/** What is left of the daylight in a cab while the eye is wide open for a grey street. */
+export const held=initialLevel.compact?one:mix(1,.45,wideEye)
 /** How much day there is in the sky, from 0 at night to 1. */
 export const skyLight=smoothstep(.04,.44,tones.skyMid.b)
 const lampColour=vec3(1,.78,.52)

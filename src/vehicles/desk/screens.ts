@@ -5,6 +5,7 @@ import type { Panel } from './console.js';
 import { initialLevel } from '../../render/levels.js';
 import { openSky } from '../../render/gpu/lit.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
+import { held } from './light.js';
 import { painted } from '../seen.js';
 
 /** The picture of all three screens, before it is made finer for a near eye. */
@@ -15,7 +16,7 @@ const LEAST = initialLevel.compact ? 0.6 : 0.28;
 /** By day a screen is dimmer than the street behind it. */
 const DAY = initialLevel.deep ? 0.68 : 1;
 // Black glass is never quite black: the panel leaks a little, and its matt face spreads the light of the sky.
-const haze = tones.skyMid.mul(uv().y.mul(.012).add(.007)).mul(windowSun.add(.6)).mul(openSky).add(vec3(.0025, .003, .0036));
+const haze = tones.skyMid.mul(uv().y.mul(.012).add(.007)).mul(windowSun.add(.6)).mul(openSky).mul(held).add(vec3(.0025, .003, .0036));
 const shown = (materialColor as unknown as Node<'vec4'>).rgb;
 const paper = Fn(() => shown.add(haze))();
 /** Close up, each point of a screen shows its three colours. The face of a dial, with a matt of 1, does not. */
