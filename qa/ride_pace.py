@@ -73,18 +73,23 @@ def main():
         assert full['shadow'] == 1, full
         page.wait_for_timeout(1500)
         print('       full picture under load:', state(), flush=True)
-        until('both steps down', 'd.width<full.width&&d.shadow===0')
+        # Phones stay at step 1 (lowestStep), keeping sun shadows so shaders never rebuild mid-ride.
+        until('stepped down to step 1', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1')
 
         ride()
-        until('a new ride starts the same way', 'd.width<full.width&&d.shadow===0', 1)
+        until('a new ride starts the same way', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 1)
 
         page.evaluate('load=0')
-        until('one step is back after a good spell', 'd.shadow===1&&d.detail<full.detail', 40)
+        until('step is back after a good spell', 'd.detail===full.detail&&d.width===full.width&&d.shadow===1', 40)
 
         # What the player chooses is drawn at once. The guard then starts over.
-        page.evaluate("load=1;ratikka.setting('graphics',1)")
-        until('a new choice is drawn at once', 'd.shadow===1', 3)
-        until('and slows down again', 'd.shadow===0', 20)
+        page.evaluate("ratikka.setting('graphics',1)")
+        until('a lower choice is drawn at once', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 3)
+        page.evaluate("load=1;ratikka.setting('graphics',2)")
+        until('a higher choice is drawn at once', 'd.detail===full.detail&&d.width===full.width&&d.shadow===1', 3)
+        until('and slows down to step 1 again', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 25)
+        page.evaluate("ratikka.setting('graphics',1)")
+        until('saved step 1 choice is kept', 'd.detail<full.detail&&d.width<full.width&&d.shadow===1', 3)
 
         # A lost graphics device does not come back. The page starts again by itself and goes on.
         with page.expect_navigation(wait_until='commit'):
