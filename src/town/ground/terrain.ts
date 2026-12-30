@@ -306,7 +306,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&namesOf(meta.cells)
   const {step}=far,nx=far.columns-1,nz=far.rows-1
-  const shared={...weather.u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
+  const shared={...weather.u,autumn:number(0),late:number(0),rcHigh:flag(),rcRockTier:number(1)}
   const ground=createGround(shared)
   const skins=new WeakMap<T.Material,OwnSkin>()
   // Tiles without rock share one empty texel.

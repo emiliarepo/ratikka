@@ -215,10 +215,11 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
    * hold does earth show, and under it granite. */
   function meadowBank(lawn:V3){
     const broad=tri(.8),tuft=tri(4.6),blade=tri(23),steep=one.sub(n.y)
-    const bare=smoothstep(.47,.66,steep.add(broad.r.sub(.5).mul(.36)).add(tuft.g.sub(.5).mul(.2)))
+    const bare=smoothstep(.72,.86,steep.add(broad.r.sub(.5).mul(.2)).add(tuft.g.sub(.5).mul(.12)))
     const earth=vec3(.15,.108,.068).mul(tuft.b.mul(.5).add(blade.r.mul(.5)).add(.5))
     const granite=mix(vec3(.27,.262,.25),vec3(.31,.245,.21),broad.b).mul(blade.b.mul(.5).add(tuft.r.mul(.3)).add(.6))
-    normal.assign(bump(n,tuft.r.mul(.05).add(blade.g.mul(.012)),float(.7)))
+    // Broad humps hide that the map is made of flat pieces a metre wide.
+    normal.assign(bump(n,broad.r.mul(.26).add(tuft.r.mul(.05)).add(blade.g.mul(.012)),float(.8)))
     return mix(lawn.mul(tuft.r.mul(.24).add(.88)),mix(earth,granite,smoothstep(.55,.75,steep.add(broad.g.sub(.5).mul(.5)))),bare)
   }
   // Paving on a wall-steep metre is a retaining wall the survey smoothed over.

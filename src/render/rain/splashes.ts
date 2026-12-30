@@ -7,6 +7,7 @@ import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
+import {HOLLOW,earthPool} from '../rainlight/shaders.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
 import type {RoadCar} from './cars.js'
@@ -39,7 +40,7 @@ export function landing(over:Over,part:Node<'vec2'>,box:F,ground:F){
 
 /** What rain does on everything that is hard and level: each drop bursts into a crown a finger wide, and thousands of them stand as a pale fur
  * on roofs and bonnets. They lie over the picture like the rain, as none of them is there long enough for the pictures before to know it. */
-export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:Lamplight){
+export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:Lamplight,holds?:Holds){
   let state=77123
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296),data=new Float32Array(ALL*4)
   for(let i=0;i<ALL;i++)data.set([rand(),rand(),rand(),i<CARS?i%MOST_CARS:i<CARS+BODIES?100+i%MOST_BODIES:i<TOPS?-1:i<TOPS+FEET?-2:-3],i*4)
@@ -144,7 +145,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
     return vec4(light.mul(v),v.mul(.7))
   })()
   const reached=(p:Node<'vec3'>,own:F)=>cover?cover.open(p).mul(own):own
-  const rings=createRings({u},over,{tm,pour,ground},p=>reached(p,open(p)))
+  const found=holds&&groundAround(holds),rings=createRings({u},over,{tm,pour,ground},found?.at,p=>reached(p,open(p)))
   // A car is shut, so its roof is all of it that rain can reach. A tram shows its floor and its seats.
   const specks=createSpecks({u},over,{tm,pour,night},p=>reached(p,within(floors,lengths,bodies,p).oneMinus()))
   const mesh=new T.Mesh(g,material),near:{car:RoadCar;d:number}[]=[]
@@ -160,6 +161,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
       pour.value=Math.min(1,.25+.6*rain)*Math.min(1,rain*4)
       night.value=dark
       ground.value=street
+      found?.follow(eye.x,eye.z)
       bodies.value=rooms.collect(vehicles,eye,END,cabin)
       near.length=0
       for(const car of traffic){
@@ -176,7 +178,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
         turns[i].set(-Math.sin(car.yaw),-Math.cos(car.yaw),0,0)
       }
     },
-    dispose(){g.dispose();material.dispose();mesh.removeFromParent();rings.dispose();specks.dispose()}
+    dispose(){g.dispose();material.dispose();mesh.removeFromParent();rings.dispose();specks.dispose();found?.dispose()}
   }
 }
 
@@ -223,10 +225,37 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
   return {mesh,dispose(){g.dispose();material.dispose();mesh.removeFromParent()}}
 }
 
+/** What rain finds at a place: 1 is hard, 0 drinks it, and .5 is trodden earth, which has a few puddles. */
+export type Holds=(x:number,z:number)=>number
+/** Points to the metre and along the side of the square of ground around the eye that is looked up for the rings. */
+const FINE=4,SIDE=64
+/** Keeps what the ground is around the eye. A place keeps its point while the eye moves, so each picture looks up only what is new. */
+function groundAround(holds:Holds){
+  const data=new Uint8Array(SIDE*SIDE),seen=new Int32Array(SIDE*SIDE*2).fill(0x7fffffff),map=new T.DataTexture(data,SIDE,SIDE,T.RedFormat),wrap=(v:number)=>(v%SIDE+SIDE)%SIDE
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  let lastI=NaN,lastK=NaN
+  return {
+    at:(p:Node<'vec2'>)=>texture(map,floor(p.mul(FINE)).add(.5).div(SIDE)).level(float(0)).r as unknown as F,
+    follow(x:number,z:number){
+      const i=Math.floor(x*FINE),k=Math.floor(z*FINE)
+      if(i===lastI&&k===lastK)return
+      lastI=i;lastK=k
+      for(let b=k-SIDE/2;b<k+SIDE/2;b++)for(let a=i-SIDE/2;a<i+SIDE/2;a++){
+        const n=wrap(b)*SIDE+wrap(a)
+        if(seen[2*n]===a&&seen[2*n+1]===b)continue
+        seen[2*n]=a;seen[2*n+1]=b
+        data[n]=Math.round(holds((a+.5)/FINE,(b+.5)/FINE)*255)
+      }
+      map.needsUpdate=true
+    },
+    dispose(){map.dispose()}
+  }
+}
+
 /** Rings at once, metres across the square around the eye that they fall in, and the widest one, in metres. */
 const RINGS=9000,SQUARE=13,WIDEST=.15
 /** The rings that drops leave where water stands. A ring is a lens that lies on the road: it moves what the water mirrors, and shows nothing of its own. */
-function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'pour'|'ground',F>,open:(p:Node<'vec3'>)=>F){
+function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'pour'|'ground',F>,holdsAt:((p:Node<'vec2'>)=>F)|undefined,open:(p:Node<'vec3'>)=>F){
   let state=5519
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296),g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
@@ -244,6 +273,11 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
       // Water stands in the hollows of the road, where the ground has its puddles. Elsewhere a film of it is only thick enough in hard rain.
       const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
       const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).toVar()
+      if(holdsAt){
+        // Grass and sand drink the rain. Only the puddles in trodden earth have rings.
+        const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))
+        most.mulAssign(select(held.greaterThan(.75),1,select(held.greaterThan(.25),pool,0)))
+      }
       If(most.greaterThan(.01),()=>{
         most.mulAssign(open(p.add(vec3(0,.3,0))))
         const size=own.z.mul(.6).add(.4).mul(WIDEST),mv=cameraViewMatrix.mul(vec4(p.add(vec3(positionGeometry.x.mul(size),.004,positionGeometry.y.mul(size))),1)).toVar()

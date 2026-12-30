@@ -4,7 +4,8 @@ import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 import {createBlades} from '../web/town/flora/blades.js'
-import {LEAF,LONG,SEED,TUFTS,drawn,swardSteps,tuftShape} from '../web/town/flora/sward.js'
+import {CLIMB,LEAF,LONG,SCAR,SEED,TREAD,TUFTS,drawn,patch,slidFrom,swardSteps,tuftShape,wayUp} from '../web/town/flora/sward.js'
+import {holds} from '../web/town/ground/earth.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 import {calm} from './calm-sky.mjs'
@@ -50,6 +51,22 @@ test('a path that the map draws up a bank is grass, and a gentle one stays a pat
   assert.equal(slope(12).length,0)
   const bank=slope(75)
   assert.ok(bank.length>800&&bank.every(b=>b.id===0&&Math.abs(b.east-.75)<.02))
+})
+
+test('a steep bank is as thick with grass as a lawn, but for the scars of slides and the paths up it',()=>{
+  const side=(cm:number)=>grow(tile(()=>GRASS,(x,z)=>300+Math.max(0,Math.min(6,x-27))*cm)).filter(({x})=>x>28.5&&x<31.5)
+  const level=side(0),steep=side(190),of=({x,z}:{x:number;z:number})=>patch(x,z,SCAR)<slidFrom(1.9)-.1&&wayUp(x,z)>TREAD+.2
+  const whole=steep.filter(of),same=level.filter(of)
+  assert.ok(whole.length>1.5*same.length,`${whole.length} tufts, ${same.length} on the level`)
+  assert.ok(mean(whole.map(b=>b.tall))>2*mean(same.map(b=>b.tall)))
+  assert.ok(1.9>CLIMB&&steep.every(({x,z})=>wayUp(x,z)>TREAD*.4))
+})
+
+test('rain rings only on paving and in the puddles of trodden earth',()=>{
+  const corner=tile((x,z)=>x<30&&z<30?GRASS:PATH)
+  assert.equal(holds(corner,40,40),1)
+  assert.equal(holds(corner,20,20),0)
+  assert.equal(holds(tile((x,z)=>Math.hypot(x-30,z-30)<1?GRASS:PATH),30,30),.5)
 })
 
 test('a lawn has clumps and seed heads among its leaves, the same ones every time',()=>{

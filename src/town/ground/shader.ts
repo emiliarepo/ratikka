@@ -4,7 +4,7 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
+import {Discard,Fn,If,Loop,abs,bool,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,inverseSqrt,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {linesOf,settle} from './edges/laid.js'
@@ -17,14 +17,15 @@ import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {sweep,untouched} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
-import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
+import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
-import {BALD,LEVEL,WALKS,baldness,patchAt,turfTone} from '../flora/sward.js'
+import {BALD,CLIMB,LEVEL,SCAR,SHEER,TREAD,WALKS,baldness,patchAt,slidFromAt,turfTone,wayUpAt} from '../flora/sward.js'
+import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import {storm} from '../../render/storm.js'
@@ -33,7 +34,7 @@ import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,s
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-export type GroundUniforms=SkyUniforms&{grains:{value:Texture};autumn:F;rcHigh:Node<'bool'>;rcRockTier:F}
+export type GroundUniforms=SkyUniforms&{grains:{value:Texture};autumn:F;/** From 0 in June to 1 in the drought of August. */late:F;rcHigh:Node<'bool'>;rcRockTier:F}
 /** The kinds of ground. Each is one shader that all its tiles share. */
 export type GroundKind='edges'|'coarse'|'facets'|'far'
 
@@ -214,11 +215,17 @@ export function createGround(u:GroundUniforms){
     return {turf,id,occlusion,curb,second,blend,drainage:occlusion.mul(4),kerb:undefined}
   }
 
+  /** Metres that the ground rises to the metre. Its normals leave out the drop beside a wall, so there the face that is drawn decides, as for the blades. */
+  function steepness(world:Node<'vec3'>){
+    const face=cross(dFdx(world),dFdy(world)).toVar(),drawn=length(face.xz).div(max(abs(face.y),1e-9)).toVar(),lit=length(normalLocal.xz).div(max(normalLocal.y,.2)).toVar()
+    return select(drawn.greaterThan(lit.mul(1.5).add(.4)).and(drawn.lessThan(SHEER)),drawn,lit).toVar()
+  }
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
     const {rough,spec,moisture,wet,patina,near,snow:lies}=look
     look.cover.assign(u.snow)
     look.wetness.assign(u.rain)
     const world=positionLocal.toVar(),p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar()
+    const rise=initialLevel.passes===3?steepness(world):float(0)
     // Only the tiles of mapped streets know how far it is to a kerb.
     const stones=initialLevel.passes===3&&kind==='edges'
     const painter=rockPainter(u.grains.value,rock,kind==='facets'?facetSurface:{pattern:positionLocal,face:normalLocal,loose:float(0)})
@@ -267,13 +274,11 @@ export function createGround(u:GroundUniforms){
     look.recess.assign(0)
     if(initialLevel.passes===3)look.even.assign(vec3(1))
     // Nobody paves a bank. Where the map lets a path run up one, the grass beside it goes on.
-    const climbs=float(0).toVar()
-    if(initialLevel.passes===3)If(among(id,...WALKS).and(normalLocal.y.add(grown(p,2.3).sub(.5).mul(.05)).lessThan(LEVEL)),()=>{
+    if(initialLevel.passes===3)If(among(id,...WALKS).and(inverseSqrt(rise.mul(rise).add(1)).add(grown(p,2.3).sub(.5).mul(.05)).lessThan(LEVEL)),()=>{
       id.assign(0)
       second.assign(0)
       blend.assign(0)
       turf.assign(0)
-      climbs.assign(1)
     })
     painter.resolve(id,second,blend)
     const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
@@ -804,8 +809,8 @@ export function createGround(u:GroundUniforms){
       const green=mix(dry,vec3(.071,.128,.041),lawn.y.mul(one.sub(parched))).mul(light).toVar()
       if(initialLevel.passes===3){
         // The blades above have these colours too. Between them one looks down on dead grass, moss and earth.
-        const sward=turfTone(p,id,(p,pace)=>grown(p,pace)),fibre=fines.b.mul(.55).add(lawn.x.mul(.45))
-        const thatch=mix(mix(vec3(.07,.054,.032),vec3(.235,.19,.108),fibre),vec3(.07,.09,.026).mul(fibre.add(.5)),smoothstep(.5,.68,grown(p,2.9)).mul(.7))
+        const sward=turfTone(p,id,u.late,(p,pace)=>grown(p,pace)),fibre=fines.b.mul(.55).add(lawn.x.mul(.45))
+        const thatch=mix(mix(vec3(.07,.054,.032),mix(vec3(.16,.15,.066),vec3(.235,.19,.108),u.late),fibre),vec3(.07,.09,.026).mul(fibre.add(.5)),smoothstep(.5,.68,grown(p,2.9)).mul(.7))
         const open=smoothstep(3,20,reach).oneMinus().mul(.5).add(.1).mul(one.sub(sward.lush.mul(.4)))
         green.assign(mix(sward.tone.mul(light.mul(.6).add(.4)),thatch,open))
       }
@@ -818,9 +823,8 @@ export function createGround(u:GroundUniforms){
         // Whoever turns a corner cuts it, and wears the grass inside it down to earth.
         // Broken edges come from asking a little to one side.
         const aside=mineral.gb.sub(.5).mul(1.5).add(vec2(speck,fines.b).sub(.5).mul(.7))
-        trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)).mul(climbs.oneMinus()))
-        const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),initialLevel.passes===3?grown(p,61).mul(.45).add(grown(p,23).mul(.25)).add(patina.mul(.3)):fines.r.mul(.6).add(patina.mul(.4))).toVar()
-        if(initialLevel.passes===3)earth.mulAssign(vec3(.86,.82,.76).mul(smoothstep(.62,.7,grown(p,17)).mul(-.4).add(1)))
+        trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)).mul(smoothstep(.34,.44,rise).oneMinus()))
+        const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),fines.r.mul(.6).add(patina.mul(.4)))
         summer.assign(mix(summer,vec3(.196,.166,.078).mul(light),smoothstep(0,.6,trod).mul(.8)))
         summer.assign(mix(summer,earth,smoothstep(.46,.86,trod.add(fines.b.sub(.5).mul(.3)))))
       }
@@ -845,12 +849,13 @@ export function createGround(u:GroundUniforms){
       const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
       const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
       const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
-      const aa=footprint.mul(4.2).max(.008),single=one.sub(smoothstep(.011,.032,footprint))
+      const aa=footprint.mul(4.2).max(.008),single=initialLevel.passes===3?float(0):one.sub(smoothstep(.011,.032,footprint))
       const fallen=abs(v.x).mul(.62).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
       const leaf=one.sub(smoothstep(float(.24).sub(aa),aa.add(.24),fallen)).mul(smoothstep(-.06,.06,drift.mul(.62).add(.05).sub(seed.b.sub(.2))))
       // Linden and birch turn yellow, maple and rowan rust. Old leaves are brown.
       const hue=mix(mix(vec3(.47,.31,.045),vec3(.36,.135,.03),smoothstep(.45,.62,seed.g)),vec3(.17,.092,.044),smoothstep(.66,.8,seed.r)).mul(select(v.y.greaterThan(0),1.1,.72))
-      const cover=mix(drift.mul(.3),leaf,single).mul(one.sub(smoothstep(initialLevel.compact?6:55,initialLevel.compact?10:90,reach)))
+      // On Ultra true leaves lie on the ground as far as one can tell them apart, each from the tree above it. Further off they are a colour.
+      const cover=mix(drift.mul(initialLevel.passes===3?smoothstep(20,42,reach).mul(.24).add(.06):.3),leaf,single).mul(one.sub(smoothstep(initialLevel.compact?6:55,initialLevel.compact?10:90,reach)))
       albedo.assign(mix(albedo,mix(vec3(.32,.185,.04),hue,single),cover.mul(autumn)))
     })
     If(vegetation.and(snow.greaterThan(0)).and(reach.lessThan(46)),()=>{
@@ -997,6 +1002,7 @@ export function createGround(u:GroundUniforms){
     })
     // A mown lawn ends in a cut edge a hand wide, with the earth bare beside the paving.
     // Where feet leave the path the straw reaches further in. Only broken tips cross onto it.
+    const soil=float(0).toVar()
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
       const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
       const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
@@ -1006,7 +1012,49 @@ export function createGround(u:GroundUniforms){
         const off=float(.5).sub(turf).div(origin.z).add(speck.sub(.5).mul(.05)).add(fines.r.sub(.5).mul(.06))
         const bare=smoothstep(-.03,.04,max(baldness(patchAt(p,BALD)),.035).sub(off)),earth=mix(vec3(.105,.078,.05),vec3(.215,.17,.118),fines.b.mul(.6).add(patina.mul(.4)))
         albedo.assign(mix(albedo,earth,bare.mul(.9).mul(one.sub(snow)).mul(one.sub(smoothstep(20,34,reach)))))
+        soil.assign(bare.mul(one.sub(smoothstep(9,18,reach))))
       }else albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+    })
+    if(initialLevel.passes===3)If(snow.lessThan(.01).and(reach.lessThan(62)).and(rockLook.cover.lessThan(.5)),()=>{
+      const slid=float(0).toVar(),ragged=grown(p,9).sub(.5).mul(.5).add(grown(p,41).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
+      If(vergeGrass,()=>{
+        soil.assign(max(soil,smoothstep(.5,.78,trod.add(ragged.mul(.5)))))
+        // A bank slides where it is steep, and people tread a way up. The blades leave the same places free.
+        If(rise.greaterThan(CLIMB*.7),()=>{
+          slid.assign(smoothstep(-.03,.05,patchAt(p,SCAR).sub(slidFromAt(rise)).add(ragged.mul(.12))))
+          const path=smoothstep(TREAD*1.7,TREAD*.7,wayUpAt(p).add(ragged.mul(.22))).mul(smoothstep(CLIMB*.7,CLIMB*1.3,rise))
+          soil.assign(max(soil,max(slid,path)))
+          // The turf hangs over the upper edge of a scar and shades it.
+          albedo.mulAssign(smoothstep(0,.5,slid).mul(smoothstep(1,.5,slid)).mul(-.45).add(1))
+        })
+      }).ElseIf(among(id,6,10,11,16,19,23,24).and(reach.lessThan(26)),()=>{
+        // Shoes carry sand from a worn place onto the paving beside it. It lies thinly, and first in the joints.
+        const drift=vec2(grown(p,67),grown(p,67,.41)).sub(.5).mul(.34).add(vec2(patina,grown(p,1.7)).sub(.5).mul(.3)).toVar()
+        const beside=(x:number,z:number)=>select(material(ivec2(clamp(groundUV.add(vec2(x,z).add(drift).mul(origin.z)).add(1),vec2(0),dim.sub(1)))).lessThan(1.5),1,0)
+        const near=beside(.3,.1).add(beside(-.3,-.1)).add(beside(-.1,.3)).add(beside(.1,-.3)).add(beside(0,0)).mul(.2).toVar()
+        // At the foot of a bank earth has run out over it.
+        soil.assign(max(soil,smoothstep(.24,.36,rise.add(ragged.mul(.1))).mul(.95)))
+        If(near.greaterThan(.05),()=>{
+          const worn=smoothstep(.56,.72,trodden(p,dim)).mul(one.sub(smoothstep(16,26,reach)))
+          soil.assign(max(soil,worn.mul(smoothstep(.18,.62,near.mul(.95).add(ragged.mul(.7)).add(recess.mul(.35)))).mul(.93)))
+        })
+      })
+      If(soil.greaterThan(.01),()=>{
+        const earth=bareEarth({p,footprint,sun:u.sunDir.xz.div(max(length(u.sunDir.xz),.001)),grown,slid,lot:cell=>as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256))))})
+        // Wet earth is dark. A few puddles stand in the hollows of what is trodden hard, and the rest of the rain drains away.
+        If(vergeGrass.and(water.greaterThan(0)),()=>{
+          const deep=earthPool(patina,grown(p,HOLLOW)).add(grown(p,13).sub(.5).mul(.02)).sub(one.sub(rain).mul(.12)).toVar()
+          earth.colour.mulAssign(one.sub(water.mul(smoothstep(-.16,.02,deep).mul(.3).add(.34))))
+          pool.assign(smoothstep(.0,.02,deep).mul(soil).mul(water).mul(one.sub(slid)).mul(smoothstep(.985,.995,normalLocal.y)).mul(one.sub(smoothstep(24,34,reach))))
+        }).Else(()=>{earth.colour.mulAssign(one.sub(water.mul(.4)))})
+        albedo.assign(mix(albedo,earth.colour,soil))
+        look.lean.assign(mix(look.lean,earth.lean.mul(near),soil).mul(one.sub(pool)))
+        // Only a puddle mirrors. Sand on the paving takes the film of water away.
+        look.flood.assign(mix(look.flood,pool,soil))
+        look.recess.mulAssign(one.sub(soil))
+        moisture.assign(select(vergeGrass,select(pool.greaterThan(0),.22,0),moisture))
+        look.soaked.assign(select(vergeGrass,soaked({rain,snow},reach).mul(pool),look.soaked.mul(one.sub(soil))))
+      })
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.
@@ -1113,6 +1161,7 @@ export function createGround(u:GroundUniforms){
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
         const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(left())
         const damp=max(look.flood,max(select(asphalt,0,puddle),wet.mul(.85))).toVar()
+        if(initialLevel.passes===3)damp.mulAssign(one.sub(soil))
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))
       })

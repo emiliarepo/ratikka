@@ -22,7 +22,8 @@ import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
-import {Ground,bytes} from "../town/ground/spatial.js"
+import {Ground,bytes,cellKey} from "../town/ground/spatial.js"
+import {holds} from "../town/ground/earth.js"
 import {section} from "../town/bridges/index.js"
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
 import {streetArtwork} from '../town/landmarks/kaisa/index.js'
@@ -767,7 +768,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky):undefined
-  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
+  const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.

@@ -40,7 +40,7 @@ const growth:Record<number,readonly [height:number,share:number]>={
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
-interface Shared {grains:{value:T.Texture};t:F;autumn:F;rain:F;snow:F;sunDir:V3}
+interface Shared {grains:{value:T.Texture};t:F;autumn:F;late:F;rain:F;snow:F;sunDir:V3}
 
 function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>

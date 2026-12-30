@@ -23,6 +23,8 @@ export function sunDay(season:Season,date?:Date):SunDay{
   }
   return real
 }
+/** How far a summer has dried the lawns: 0 until the start of July and 1 from the middle of August. */
+export const drought=(date?:Date)=>date?Math.max(0,Math.min(1,((date.getTime()-Date.UTC(date.getUTCFullYear(),6,1))/864e5)/45)):0
 function sunHeight(hour:number,season:Season,date?:Date){
   const {declination,noon}=sunDay(season,date)
   const latitude=60.17*Math.PI/180

@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
 import type {Work} from '../../core/works.js'
 import {blow,wind} from '../../render/wind.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
@@ -41,18 +41,38 @@ export function patchAt(p:V2,pace:number){
 export const BALD=4.2
 const WORN=.8,SOUND=.52
 export const baldness=(patch:F)=>patch.sub(SOUND).mul(WORN)
+/** Where a bank slid: the pace of its patches, and above which of their values it did. Below a rise of about a half none does. Turf holds on ground that stands nearly upright, but in ever fewer places. */
+export const SCAR=1.7
+export const slidFrom=(rise:number)=>1-.3*Math.max(0,Math.min(1,(rise-.45)/.7))-.1*Math.max(0,Math.min(1,(rise-1.5)/1.3))
+export const slidFromAt=(rise:F)=>float(1).sub(rise.sub(.45).div(.7).clamp(0,1).mul(.3)).sub(rise.sub(1.5).div(1.3).clamp(0,1).mul(.1))
+/** People do not walk around a bank. `wayUp` gives the metres to the middle of the nearest path that they trod: a line along which a slow field is
+ * even, so it winds and never ends in the middle of a slope. */
+const TROD=.22,ASIDE=22,GAP=.4
+/** The rise from which a bank has such paths, and half their width. */
+export const CLIMB=.2,TREAD=.2
+export function wayUp(x:number,z:number){
+  const from=x+ASIDE,at=patch(from,z,TROD)
+  return Math.abs(at-.5)/(Math.hypot(patch(from+GAP,z,TROD)-at,patch(from,z+GAP,TROD)-at)/GAP+.004)
+}
+export function wayUpAt(p:V2){
+  const from=p.add(vec2(ASIDE,0)).toVar(),at=patchAt(from,TROD).toVar(),far=(x:number,z:number)=>patchAt(from.add(vec2(x,z)),TROD).sub(at)
+  return at.sub(.5).abs().div(length(vec2(far(GAP,0),far(0,GAP))).div(GAP).add(.004)) as F
+}
 /** Paths and pavements. The map draws some of them up a bank, and where the ground stands less upright than `LEVEL` grass grows there too. */
 export const WALKS=[6,9,10,11,23,24] as const,LEVEL=.92
+/** Beside a wall the ground is lit as if it were level, and may still fall away. There the face that is drawn decides. Steeper than `SHEER` it is the wall. */
+export const SHEER=2.8
+export const hidden=(drawn:number,lit:number)=>drawn>lit*1.5+.4&&drawn<SHEER
 const BESIDE=[[.38,0],[-.38,0],[0,.38],[0,-.38]] as const
 const walks:ReadonlySet<number>=new Set(WALKS)
 
-/** The colour of a place in the grass, seen from so far that its blades are one. `grain` reads the noise of the ground at so many texels a metre. */
-export function turfTone(p:V2,id:F,grain:(p:V2,pace:number)=>F){
+/** `late` runs from 0 in June, when a lawn is green all over, to 1 in the drought of August. The colour of a place in the grass, seen from so far that its blades are one. `grain` reads the noise of the ground at so many texels a metre. */
+export function turfTone(p:V2,id:F,late:F,grain:(p:V2,pace:number)=>F){
   const patina=grain(p,.293).toVar(),m=grain(p,.71).toVar(),broad=grain(p,.049).toVar()
   const lush=smoothstep(.36,.66,grain(p,1.43).mul(.5).add(patina.mul(.3)).add(m.mul(.2))).toVar()
   const parched=smoothstep(.45,.70,broad.mul(.55).add(patina.mul(.3)).add(m.mul(.15))).toVar()
-  const green=mix(vec3(.105,.148,.040),vec3(.060,.104,.030),lush)
-  const lawn=mix(green,vec3(.20,.18,.078),parched.mul(lush.mul(-.35).add(.48)))
+  const green=mix(mix(vec3(.079,.134,.030),vec3(.105,.148,.040),late),mix(vec3(.047,.098,.024),vec3(.060,.104,.030),late),lush)
+  const lawn=mix(green,vec3(.20,.18,.078),parched.mul(lush.mul(-.35).add(.48)).mul(late.mul(.82).add(.18)))
   const floor=mix(vec3(.082,.108,.036),vec3(.135,.10,.056),smoothstep(.4,.62,patina.mul(.6).add(m.mul(.4))))
   return {tone:select(id.greaterThan(1.5).and(id.lessThan(2.5)),floor,lawn),lush,parched,patina}
 }
@@ -131,7 +151,7 @@ function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>numbe
 
 /** Places the tufts of one cell. `gravel` is how far from the middle of a track no grass grows. */
 export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:readonly number[],rails:Rails|undefined,gravel:number):Work<Sward>{
-  const x0=i*CELL,z0=k*CELL,total=CELL*CELL*TUFTS,root=new Float32Array(total*4),kind=new Float32Array(total*4),way=new Float32Array(total*4)
+  const x0=i*CELL,z0=k*CELL,total=CELL*CELL*TUFTS,room=2*total,root=new Float32Array(room*4),kind=new Float32Array(room*4),way=new Float32Array(room*4)
   // The slope at every metre, as the ground is drawn, and as far around the cell as feet and edges are asked for.
   const rim=4,wide=CELL+2*rim+2,east=new Float32Array(wide*wide),south=new Float32Array(wide*wide)
   for(let b=0;b<wide;b++)for(let a=0;a<wide;a++){
@@ -148,7 +168,13 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     const a=Math.floor(u),b=Math.floor(v),f=u-a,g=v-b,n=b*wide+a
     return (of[n]*(1-f)+of[n+1]*f)*(1-g)+(of[n+wide]*(1-f)+of[n+wide+1]*f)*g
   }
-  const slopes=(x:number,z:number)=>[blend(east,wide,x-x0+rim,z-z0+rim),blend(south,wide,x-x0+rim,z-z0+rim)] as const
+  const reach=.1,high=(x:number,z:number)=>localSurface(tile,x,z).y
+  const slopes=(x:number,z:number):readonly [number,number]=>{
+    const e=blend(east,wide,x-x0+rim,z-z0+rim),s=blend(south,wide,x-x0+rim,z-z0+rim),a=Math.max(0,Math.min(SIZE-1,Math.floor(x-tile.x))),b=Math.max(0,Math.min(SIZE-1,Math.floor(z-tile.z))),p=b*(SIZE+1)+a,{h}=tile
+    if(Math.max(h[p],h[p+1],h[p+SIZE+1],h[p+SIZE+2])-Math.min(h[p],h[p+1],h[p+SIZE+1],h[p+SIZE+2])<35)return [e,s]
+    const de=(high(x+reach,z)-high(x-reach,z))/(2*reach),ds=(high(x,z+reach)-high(x,z-reach))/(2*reach)
+    return hidden(Math.hypot(de,ds),Math.hypot(e,s))?[de,ds]:[e,s]
+  }
   /** What the ground is painted as. */
   const ground=(x:number,z:number)=>{
     const id=surfaceId(tile,x,z)
@@ -191,19 +217,27 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
       if(apart<1.7)low=true
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
-    const share=id===3?0:(worn[(Math.round((pz-z0)*2)+1)*side+Math.round((px-x0)*2)+1]-.47)/.2
-    if(share>pick*1.1)continue
     const [se,ss]=slopes(px,pz).map(v=>Math.max(-2,Math.min(2,v))),rise=Math.hypot(se,ss)
-    // Little soil holds on the steepest places.
-    if(lot<(rise-1.7)*1.2)continue
+    // Nobody cuts a corner over a bank.
+    const share=id===3||rise>STEEP?0:(worn[(Math.round((pz-z0)*2)+1)*side+Math.round((px-x0)*2)+1]-.47)/.2
+    // Grass creeps back over trodden earth from the sides, low and in small tufts.
+    const creeps=share>pick*1.1
+    if(creeps&&(share>2.5||lot>.5||patch(px+9,pz+4,3.1)<.5+.09*share))continue
+    if(patch(px,pz,SCAR)>slidFrom(rise)+(lot-.5)*.09)continue
+    const path=rise>CLIMB&&!low?wayUp(px,pz):9
+    if(path<TREAD+.1*(lot-.3))continue
     // Some verges were mown last week and some a month ago. On a bank nobody mows.
     const wild=low?0:wildness(tile,id,px,pz,rise),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
     const hedge=id!==3&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===3),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
     let sort=LEAF,tall=type[0]*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
     if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.14+.26*pick+.1*trim+.12*wild}
-    else if(!low&&share<=0&&id!==2&&lot<.02+.12*wild&&clump>.42){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
+    else if(!low&&share<=0&&id!==2&&lot<.03+.12*wild&&clump>.4){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
     else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}
-    if(share>0)tall*=1-.55*share
+    // Nobody has cut a bank since June.
+    if(!low)tall*=1+.55*Math.max(0,Math.min(1,(rise-.3)/.35))
+    if(creeps){sort=LEAF;tall=.02+.045*pick}
+    else if(share>0)tall*=1-.55*share
+    if(path<.75)tall*=.3+.7*Math.max(0,(path-TREAD)/(.75-TREAD))
     if(low)tall=Math.min(tall,.075)
     // Lean over the edge, and away from a wall.
     const slope=(of:Float32Array)=>[blend(of,WIDE,u+.5,v)-blend(of,WIDE,u-.5,v),blend(of,WIDE,u,v+.5)-blend(of,WIDE,u,v-.5)] as const
@@ -221,6 +255,15 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     kind.set([tall,id,sort,Math.max(trim,off<.5?(.5-off)*1.2:0)],n*4)
     way.set([se,ss,le,ls],n*4)
     n++
+    // The map measures a slope from above, where a steep one is short. It has as many tufts to the metre as a lawn.
+    if(rise>.35)for(let more=(Math.hypot(1,rise)-1)*1.25;more>0&&n+total-j<room;more--){
+      if(random()>more)break
+      const x=px+.16*(random()-.5),z=pz+.16*(random()-.5)
+      root.set([x,at.y+(x-px)*se+(z-pz)*ss,z,random()],n*4)
+      kind.set([tall*(.7+.5*lot),id,sort===SEED?LONG:sort,0],n*4)
+      way.set([se,ss,le,ls],n*4)
+      n++
+    }
   }
   return {n,root,kind,way}
 }
@@ -238,11 +281,11 @@ export function tuftShape(){
 /** How many numbers of the index to draw for a cell so many metres away. */
 export const drawn=(away:number)=>away<13?SIMPLE*9+FINE*15:away<26?27:9
 
-export interface Around {t:F;autumn:F;rain:F;snow:F}
+export interface Around {t:F;autumn:F;rain:F;snow:F;late:F}
 /** Written for each point of a blade and read for each pixel. */
 export const bladeColour=varyingProperty('vec3','bladeColour'),bladeTip=varyingProperty('float','bladeTip')
 
-export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F,reach:F){
+export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pixel:F,reach:F){
   const one=float(1),grain=(p:V2,pace=1)=>read(p.mul(pace))
   return Fn(()=>{
     const root=attribute<'vec4'>('root','vec4'),kind=attribute<'vec4'>('kind','vec4'),way=attribute<'vec4'>('way','vec4'),shape=positionGeometry,strand=shape.z
@@ -257,9 +300,9 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     const stalks=mix(1,select(strand.lessThan(SIMPLE-.5),smoothstep(8,11,away),step(.35,lot(5.3))),seed)
     const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))),snow)
     const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).mul(stalks).mul(winter).toVar()
-    const {tone,lush,patina}=turfTone(p,kind.y,grain)
-    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there.
-    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02),autumn)
+    const {tone,lush,patina}=turfTone(p,kind.y,late,grain)
+    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by lie the true ones of `litter.ts`.
+    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(17,29,away)),autumn)
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
     const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
@@ -270,7 +313,10 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
     const loose=lot(11.3).toVar(),lay=mix(mix(loose.mul(loose).mul(1.05).add(.16),loose.mul(.95).add(.3),long),loose.mul(.3).add(.05),seed)
     const lean=ahead.mul(lay).add(way.zw).sub(way.xy.mul(.4)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
-    const bend=up.mul(up).toVar(),bow=dot(lean,lean).mul(.3).min(.62)
+    // On a steep side the long grass hangs downhill and its tips point at the foot.
+    const rise=length(way.xy).toVar(),hang=smoothstep(.38,1.15,rise).mul(mix(1,.35,seed)).mul(smoothstep(.08,.2,kind.x)).toVar()
+    lean.subAssign(way.xy.div(rise.max(.01)).mul(hang).mul(lot(19.1).mul(.5).add(.35)))
+    const bend=up.mul(up).toVar(),bow=dot(lean,lean).mul(.3).min(.62).add(hang.mul(lot(27.7).mul(.35).add(.35)))
     const out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).add(ahead.mul(head).mul(up.sub(.66)).mul(tall).mul(.5)).toVar()
 
     const level=one.sub(calm.mul(.8)).mul(.62)
@@ -278,10 +324,10 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     const near=one.sub(smoothstep(8,24,away)).toVar(),ink=tone.toVar()
     // Every blade has its own green. Between them stand dead ones.
     ink.mulAssign(mix(vec3(1),mix(vec3(.78,.92,.86),vec3(1.26,1.1,.78),lot(17.7)),near))
-    ink.assign(mix(ink,vec3(.33,.275,.145),step(.9,lot(23.9)).mul(leaf).mul(near).mul(.75)))
+    ink.assign(mix(ink,vec3(.33,.275,.145),step(late.mul(-.06).add(.96),lot(23.9)).mul(leaf).mul(near).mul(.75)))
     ink.mulAssign(mix(vec3(1),vec3(.74,.88,.84),long))
     ink.assign(mix(ink,ink.mul(vec3(1.24,.96,.74)),autumn))
-    ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.225,.195,.098),vec3(.185,.125,.092),fract(root.w.mul(91.7))),head),seed))
+    ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.31,.27,.155),vec3(.25,.18,.135),fract(root.w.mul(91.7))),head),seed))
     ink.assign(mix(ink,vec3(.36,.285,.16),snow))
     const yellow=mix(vec3(.52,.36,.05),vec3(.38,.15,.032),step(.7,turn.fract()))
     ink.assign(mix(ink,mix(vec3(.15,.095,.055),yellow,autumn.mul(step(pick,.8))),fallen))
@@ -289,8 +335,8 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     bladeColour.assign(ink.mul(mix(shade,lot(41.3).mul(.5).add(.7),fallen)).mul(one.sub(rain.mul(.2))))
     bladeTip.assign(top.mul(one.sub(fallen)))
     // A leaf rests on the mown tips and hardly rises.
-    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(bow))),min(kind.x,.09).mul(lot(5.9)).mul(.7).mul(kept).add(up.mul(.012)),fallen)
+    const height=mix(up.mul(tall).mul(one.sub(bend.mul(bow))),min(kind.x,.09).mul(lot(5.9)).mul(.7).mul(kept).add(up.mul(.012)),fallen)
     out.addAssign(ahead.mul(fallen).mul(up).mul(.05))
-    return vec3(p.x.add(out.x),root.y.add(dot(apart,way.xy)).add(rise).sub(.008),p.y.add(out.y))
+    return vec3(p.x.add(out.x),root.y.add(dot(apart,way.xy)).add(height).sub(.008),p.y.add(out.y))
   })()
 }
