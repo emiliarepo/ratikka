@@ -28,10 +28,10 @@ function scalp(h:number,a:number,width:number,lift:number):XYZ{
 }
 
 /** Bring the lower occiput into the nape, rounding the turn behind the ears. */
-export function napeDepth(y:number,z:number){
-  // Below the brow the back of the head slopes almost straight to the neck.
+export function napeDepth(y:number,z:number,grown:number){
+  // The child's skull stays round. Fit the hair and the scalp to the same slope.
   const taper=Math.min(1,Math.max(0,(.139-y)/.078))
-  return z*(1-ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
+  return z*(1-grown*ease(z/.074)*(.078+.212*taper)*ease((.226-y)/.063))
 }
 
 const crown:Skin=[bones.head,bones.neck,0]
@@ -45,7 +45,7 @@ const tieSide=(hair:Look['hair'])=>hair==='pigtails'?3.6:0
 
 /** Keep the top open on a bald head. The band starts at one temple,
  * runs round the nape and ends at the other temple. */
-export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
+export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,locks=true){
   const {hair,face}=look,bald=hair==='bald',thin=hair==='thinning',high=hair==='receding'
   const tied=hair==='bun'||hair==='ponytail'||hair==='pigtails'
   const coils=hair==='afro',curly=coils||hair==='curls'
@@ -59,7 +59,10 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   const n=bald?30:40
   const rows=Array.from({length:10},(_,j)=>Array.from({length:n},(_,i)=>{
     const u=i/(n-1),v=Math.min(j,8)/8
-    const a=bald?(u-.5)*4.06+Math.PI:(i-20)*Math.PI/20
+    // Bring the two columns beside the centre together to make a narrow parting between the ties.
+    const divide=hair==='pigtails'&&i===0?ease((.92-v)/.24):0
+    const column=hair==='pigtails'&&Math.min(i,n-i)===1?(i===1?.26:n-.26):i
+    const a=bald?(u-.5)*4.06+Math.PI:(column-20)*Math.PI/20
     const r=bald?Math.PI-Math.abs(a-Math.PI):Math.abs(a)
     const back=ease((r-1.51)/.39),front=ease((1.37-r)/.55)
     const temple=bump(r,.67,.33)
@@ -97,22 +100,22 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const earFade=tied?ease((r-.91)/.52)*(1-back)*ease((hem+37-h)/37):0
     const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(tied?2.4:taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade**3
     // The centre of the nape slopes back more steeply than the sides.
-    const inset=tied?2+4.8*ease((r-2.46)/.6):0
+    const inset=tied?2+1.6*ease((r-2.46)/.6):0
     const flatten=tied?3.1*earFade+lerp(2.7,inset,napeFade**2)*napeFade:0
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     // Let the last few millimetres lie flat against the forehead. The
     // turned edge beneath them has the same gaps between the strands.
     const hairline=capped||bald||curly?0:ease((1.57-r)/.41)*(receding?ease((v-.52)/.48):end**3)
-    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)
+    const lift=capped?lerp(Math.min(depth,10),-5,ease((h-148)/21)):depth*(1-(receding?.92:.59)*hairline)-2*divide
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:lift-flatten)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+(tied?.009:.061)*around-(tied?.024:.115)*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+(tied?.009:.061)*around-(tied?.024:.115)*napeFade**3),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z,grown)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
     const short=fade?.24*(1-top):thin?.32*top:0
     const rootFade=tied?Math.max(napeFade,earFade):0
-    const blendAtEdge=Math.min(.94,short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const blendAtEdge=Math.min(.94,.13*divide+short+.38*hairline+.46*napeFade+.52*earFade+.21*rootFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+(tied||fade?.042:.086)*wave)*(1-(part?.45:0)*split))
     // In the plan of the crown each comb line runs from the perimeter
     // towards the tie. Lines below it climb from the nape.

@@ -278,7 +278,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       }
     }
     if(group==='skin'&&grown){
-      if(cropped||gathered)z=lerp(z,napeDepth(y,z),grown)
+      if(cropped||gathered)z=napeDepth(y,z,grown)
       // Fill the corners of the chin, carry the mandible back towards the ear.
       const jaw=ease((.076-y)/.058),side=ease((a-.012)/.035),cheek=bump(y,.088,.029)
       x*=1+grown*(side*((.053-.078*softFace)*jaw+.012*cheek-.018*ease((y-.109)/.061))+.073*bump(y,.009,.014))
@@ -918,7 +918,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   if(covered)clay.of(look.hat==='headscarf'?'cloth':look.top==='raincoat'?'shell':'knit',()=>headCover(clay,look,up))
   if(fitted)clay.of(curls?'curls':'hair',()=>{
-    crop(clay,look,hair,sweep,locks)
+    crop(clay,look,hair,sweep,grown,locks)
     if(gathered)knot(clay,look,hair)
   })
   // The finest eyes and brows take 286 points and 194 triangles.
