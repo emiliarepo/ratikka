@@ -10,6 +10,8 @@ const RIDGE:readonly Row[]=[[.6,.58,.54],[.118,.108,.09],[.078,.070,.057],[.062,
 const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.01,.0085,.007],[.026,.017,.013],[.016,.014,.01],[.016,.011,.009],[.026,.019,.016]]
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
 const GRAIN:readonly Row[]=[[33,13,15],[52,5,11],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[21,5.5,16],[38,24,7]]
+/** Cracks to the metre around the trunk, breaks to the metre along it, and how much those show. */
+const CRACKS:readonly Row[]=[[16,1,0],[27,9,.7],[22,7,.8],[15,11,.8],[12,1,0],[13,5,.6],[12,1,0],[12,1,0]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 type V2=Node<'vec2'>
@@ -37,13 +39,18 @@ const reader=({round,along,right,down}:Omit<Lie,'kind'>)=>
 function furrows(lie:Lie){
   const noise=reader(lie),cells=byKind(GRAIN,lie.kind).toVar(),slow=noise(5,3.1).toVar()
   const net=noise(cells.x,cells.y,slow.g.sub(.5).mul(1.5),slow.b.mul(2)).toVar()
-  // The cracks of an old birch and a pine run up the trunk. Two sets of them lean across each other, so that they fork and leave long pointed plates.
-  const upright=step(lie.kind,.5).add(step(5.5,lie.kind).mul(step(lie.kind,6.5))).toVar(),many=mix(16,12,step(1,lie.kind)).toVar()
-  const sway=noise(3.5,4.6,31,7).toVar(),jag=noise(26,34,5,61).toVar(),bend=jag.b.sub(.5).mul(.2)
+  // Old bark splits along the trunk. Two sets of cracks lean across each other, so that they fork and leave long pointed plates: fine and flat on a
+  // lime, long and deep on an oak and a willow. Only cherry, which peels around the trunk, and spruce, which sheds scales, have none. Without them
+  // the stretched noise closes into eyes, and a lime looks like carved wood.
+  const upright=step(3.5,lie.kind).mul(step(lie.kind,4.5)).add(step(6.5,lie.kind)).oneMinus().toVar(),many=byKind(CRACKS,lie.kind).x.toVar(),tight=many.div(13).toVar()
+  const sway=noise(3.5,4.6,31,7).mul(tight).toVar(),jag=noise(26,34,5,61).toVar(),bend=jag.b.sub(.5).mul(.2).mul(tight)
   const line=(at:F)=>fract(at).sub(.5).abs().mul(2),one=line(lie.round.mul(many).add(sway.r.mul(2.3)).add(bend)),two=line(lie.round.mul(many).mul(.82).sub(sway.g.mul(2.5)).add(bend))
   // Some of them heal and end in a point.
   const thin=line(lie.round.mul(many).mul(2.3).add(sway.b.mul(3.1)).add(jag.g.sub(.5).mul(.5))).mul(1.5).add(smoothstep(.35,.65,jag.a).mul(.3)).add(.13)
-  const crack=min(min(one.add(smoothstep(.55,.85,sway.b).mul(.3)),two.add(smoothstep(.4,.75,sway.a).mul(.42))),thin).toVar()
+  const crack=min(min(one.add(smoothstep(.55,.85,slow.b).mul(.3)),two.add(smoothstep(.4,.75,slow.a).mul(.42))),thin).toVar()
+  // Weather breaks the ridges of the broad-leaved ones across, each at a height of its own.
+  const ridge=floor(lie.round.mul(many).add(sway.r.mul(2.3)).add(bend)),breaks=line(lie.along.mul(byKind(CRACKS,lie.kind).y).add(ridge.mul(.37)).add(jag.r.mul(.5))).mul(2.2).add(smoothstep(.35,.6,jag.a).oneMinus().mul(.6)).add(.12)
+  crack.assign(min(crack,mix(1,breaks,byKind(CRACKS,lie.kind).z)))
   const wide=lie.right.x.abs().add(lie.down.x.abs()).mul(many).toVar(),plates=mix(smoothstep(.04,.46,crack.add(jag.r.sub(.5).mul(.16))),.74,smoothstep(.3,.8,wide))
   return {slow,net,furrow:mix(smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))),plates,upright).toVar()}
 }

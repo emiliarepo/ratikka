@@ -301,6 +301,9 @@ const bursts=({falling,high,t}:SkyUniforms,grains:TextureNode,wet:VarNode<'vec3'
   })
 /** Where water stands: 0 at its edge. `low` is how much lower the ground lies there. */
 export const standing=({patina,scatter,speck}:Pick<Wet,'patina'|'scatter'|'speck'>,low:F|number=0)=>patina.mul(.62).add(scatter.mul(.25)).add(speck.mul(.06)).add(low).sub(.63)
+/** Where rain stands on bare earth: above zero in a puddle. `patina` is noise at .293 texels to the metre, and `hollow` at `HOLLOW`. */
+export const HOLLOW=.9
+export const earthPool=(patina:F,hollow:F)=>patina.mul(.38).add(hollow.mul(.62)).sub(.6)
 /** Wet paving where the true mirror shows. Water fills the grain of a stone, so only its round shape leans the light, and one soft line lies on
  * its top. What is smaller than a pixel makes that line longer. It never moves it, or the street would sparkle. Sharp mirrors are for puddles. */
 function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
