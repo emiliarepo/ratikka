@@ -160,6 +160,11 @@ export class Plan {
     return found
   }
 
+  /** Look for the rafts around a place, one bay at a call, so that midnight itself has nothing to look for. */
+  prepare(x:number,z:number,sea:number){
+    for(let i=Math.floor((x-sea)/BAY);i<=(x+sea)/BAY;i++)for(let k=Math.floor((z-sea)/BAY);k<=(z+sea)/BAY;k++)if(!this.bays.has(cell(i,k))){this.raft(i,k);return}
+  }
+
   /** All rockets that leave the ground from `from` until before `to`, within `reach` metres of a place, in the order in which they do.
    * `sea` is another reach for the great shells over the water, which are seen from afar. The same ones come out for every eye and every step of the clock. */
   launched(from:number,to:number,x:number,z:number,reach:number,sea=reach){

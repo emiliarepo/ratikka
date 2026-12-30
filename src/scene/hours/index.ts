@@ -300,10 +300,10 @@ export class Night extends Bird {
   /** The clock runs a hundred times too fast for the eye, so the rockets go up in a time of their own while midnight goes by. */
   private celebrate(dt:number){
     const {midnight,clock}=this
-    if(this.t<0||this.homeward){this.hours.rockets=undefined;return}
-    const up=midnight!==undefined&&clock>midnight-60&&clock<midnight+3300
+    if(this.t<0||this.homeward||midnight===undefined){this.hours.rockets=undefined;return}
+    const up=clock>midnight-60&&clock<midnight+3300
     if(up)this.since+=dt*2.2
-    this.hours.rockets={t:up?this.since:-Infinity,clock:midnight??clock,share:up?1-smooth((clock-midnight-1500)/1700):0}
+    this.hours.rockets={t:up?this.since:-Infinity,clock:midnight,share:up?1-smooth((clock-midnight-1500)/1700):0}
   }
   /** What the open shutter keeps of everything that runs. */
   private shine(dt:number,rate:number){

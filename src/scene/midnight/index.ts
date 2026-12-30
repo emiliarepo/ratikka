@@ -26,7 +26,7 @@ export function homesOf(raw:unknown):Pick<Ground,'homes'>&Required<Pick<Ground,'
 }
 
 /** The night when the whole town sends up rockets: whether it is on, its plan, and what everybody looks at. */
-export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>void){
+export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>void,/** Metres to the farthest show. */sea=0){
   const lots=new Lots(history,save)
   let plan=new Plan(town),looked:Rocket|undefined,since=0,seen=0,t=NaN
   let burst:Midnight['burst'],now:Midnight|undefined
@@ -50,9 +50,14 @@ export function createMidnight(town:Town,history:unknown,save:(memory:unknown)=>
       t=lapse?lapse.t:sinceMidnight(when.clock)
       // While the clock rushes past, nobody can follow a rocket.
       const rushes=Math.abs(t-before)>Math.max(.5,dt*20)
-      if(rushes||t<EARLY||t>GONE||!lapse&&!lots.on(when)){now=burst=looked=undefined;return}
       const night=nightOf(lapse?.clock??when.clock)
+      if(lapse){
+        if(plan.night!==night)plan=new Plan(town,night)
+        plan.prepare(eye.x,eye.z,sea)
+      }
+      if(rushes||t<EARLY||t>GONE||!lapse&&!lots.on(when)){now=burst=looked=undefined;return}
       if(plan.night!==night)plan=new Plan(town,night)
+      if(t<900)plan.prepare(eye.x,eye.z,sea)
       if(t<before)looked=burst=undefined
       if(!looked||t-since>HOLD){
         const next=plan.brightest(t,eye.x,eye.z)
