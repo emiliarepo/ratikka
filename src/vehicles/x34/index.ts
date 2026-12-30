@@ -26,7 +26,7 @@ export interface X34 extends Vehicle {
   spec: typeof spec;
   place(route: Route, s: number): Section[];
   /** Is told where the eye is, or nothing while it is inside. */
-  look(eye?: T.Vector3): void;
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 

@@ -117,8 +117,9 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     notice=text
     if('repaint' in tram)tram.repaint(text??destination??'')
   }
-  /** Shapes from a model get finer close to the eye. Whoever sits inside sees none of them. */
-  const look=(eye?:T.Vector3)=>{if('look' in tram)tram.look(eye)}
+  /** Shapes from a model get finer close to the eye. Whoever sits inside sees none of them. Returns how much brighter the lit
+   * saloon is from there than to a rider. */
+  const look=(eye?:T.Vector3)=>'look' in tram?tram.look(eye):1
   return {...tram,look,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,springs,
     get route(){return route},setRoute(next:Route){if(next!==route){route=next;path=pathOf(next)}}}
 }
@@ -156,6 +157,8 @@ export class Fleet{
   private current?:Car
   private tick=0
   private hadPassengers=false
+  /** The people inside are as bright as the saloon around them. One light serves all cars, so a dim saloon close by holds it down. */
+  private glow=Infinity
   get player(){
     if(!this.current)throw Error('Missing player tram')
     return this.current
@@ -274,7 +277,7 @@ export class Fleet{
         }
       }
       this.carriages.group.visible=true
-      this.carriages.setLamps(lampLevel(ctx.night))
+      this.carriages.setLamps(lampLevel(ctx.night)*(Number.isFinite(this.glow)?this.glow:1))
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.
@@ -336,10 +339,11 @@ export class Fleet{
     this.player.springs.hang(game.view==='saloon'||game.view==='aisle')
     if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view),inCar?freeEye:undefined)
     this.passengers.length=0
+    this.glow=Infinity
     if(inCar){
       const {car}=game
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
-      this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position)
+      this.glow=Math.min(this.glow,this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position))
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
@@ -382,7 +386,7 @@ export class Fleet{
         train.setRoute(route)
         train.group.visible=true
         train.pose(entry.s,entry,ctx)
-        train.look(here)
+        this.glow=Math.min(this.glow,train.look(here))
         this.addPassengers(train)
         this.visible.push({entry,stock,train,pos,dist})
         continue
@@ -458,7 +462,7 @@ export class Fleet{
         train.posed=true
       }else train.place(entry.s,entry)
       if(detail==='high'){
-        train.look(here)
+        this.glow=Math.min(this.glow,train.look(here))
         this.addPassengers(train)
       }
       this.visible.push({entry,stock,train,pos,dist})

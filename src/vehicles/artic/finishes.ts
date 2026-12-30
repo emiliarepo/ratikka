@@ -4,7 +4,7 @@ import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
-import { aglow, tramMaterials } from './shader.js';
+import { aglow, glowing, tramMaterials } from './shader.js';
 import { modelled } from '../../render/models.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
@@ -23,7 +23,7 @@ const saloonBehind: Behind = {
 const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = lampCover(mirror.strip);
 const lampColour = painted.mul(select(ceilingLamp, cover, 1));
 /** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
-const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.4).add(0.6)));
+const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -128,8 +128,12 @@ export function finishes(
     (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (modelled() ? 30 : 15) * lit);
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
-  /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light. */
-  const look = (eye?: unknown) => { outdoors.value = eye ? 1 : 0; };
+  /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light.
+   * Returns how much brighter it is, for the people who sit in it. */
+  const look = (eye?: unknown) => {
+    outdoors.value = eye ? 1 : 0;
+    return modelled() ? glowing({ daylight, outdoors }) : 1;
+  };
   return { materials, daylight, map, setService, setLamps, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],

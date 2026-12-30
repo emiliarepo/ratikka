@@ -31,7 +31,8 @@ const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 /** The gain of a lit saloon at night, seen from outside. */
 const GLOW=5.5
 /** How much brighter the lit saloon is to eyes that are used to the street at dusk. */
-export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat:{daylight,outdoors}})=>1+GLOW*outdoors.value*(1-daylight.value))
+export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
+export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */

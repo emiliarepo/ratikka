@@ -53,7 +53,7 @@ export interface Vehicle {
 }
 
 /** Is told where the eye is, for shapes that get finer close to it. Without a place it is inside. */
-type Seen = { look(eye?: THREE.Vector3): void };
+type Seen = { look(eye?: THREE.Vector3): number };
 type Options = Partial<Service> & { variant?: Variant; livery?: Livery; fleetNumber?: number };
 
 export function createTram(options: Options = {}) {
@@ -172,8 +172,8 @@ export function* tramSteps({
     fleetNumber,
     update,
     look(eye?: THREE.Vector3) {
-      look(eye);
       for (const shell of shells) shell.look(eye);
+      return look(eye);
     },
     dispose,
     driverEye: { section: 0, position: new THREE.Vector3(0, driverSeat.y, tip + driverSeat.z), yaw: 0, pitch: driverSeat.pitch },
