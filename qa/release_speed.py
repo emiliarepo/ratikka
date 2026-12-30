@@ -14,7 +14,7 @@ import statistics
 import subprocess
 from pathlib import Path
 
-from qa.regional_rooms import expose_player, open_stage
+from qa.regional_rooms import expose_player, keep_step, open_stage, start_on
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SLOWER, STOP = .5, 50  # Milliseconds of a usual picture, and of the longest one.
@@ -88,7 +88,10 @@ def ride(stage, web, phone):
         page = browser.new_page(**shape)
         page.set_default_timeout(150000)
         expose_player(page)
+        if not phone:
+            start_on(page, 4)
         open_stage(page, url)
+        keep_step(page)
         return dict(places=page.evaluate(RUN, [PLACES, phone]), load=os.getloadavg()[0], idle=free)
 
 

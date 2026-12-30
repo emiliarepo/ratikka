@@ -440,7 +440,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       const arcadeTurn:Plan=[-303+offset,-24.6]
       const toLift:Plan[]=[arcadeTurn,[-308.56+offset,-24.57]]
       const south:Plan[]=[[-312.38+offset,-48.75],[-303.80,-48.88+offset],[-301.64,-48.94],...foot]
-      fromStreet(arcade,[arcadeTurn,[-307.76+offset,-24.57],[-307.65+offset,-27.13],
+      fromStreet(arcade,[arcadeTurn,[-307.76+offset,-24.57],[-307.76+offset,-27.13],
         [-308.11+offset,-38.36],[-312.29+offset,-39.09],...south],4)
       fromStreet(arcade,[...toLift,[-308.5+offset,-26.91],[-315.34,-26.91],
         [-315.34,-28.75],rideLift(4.2,-.8),[-315.34,-35.88],[-313.9,-36.13],[-312.29+offset,-36.13],...south],4)

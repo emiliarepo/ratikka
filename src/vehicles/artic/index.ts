@@ -1,3 +1,4 @@
+import { hubs } from '../../render/optics/cinema.js';
 import { lengths as x54, type Seat } from '../saloon/layout.js';
 import type { Train } from '../../travel/session.js';
 import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.js';
@@ -8,6 +9,7 @@ import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
 import { wipers, x54Nose } from './cab.js';
 import { articPanel, articCab } from './console.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -94,7 +96,7 @@ export function* tramSteps({
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
   const desk = low ? null : articCab(x54Nose, {
-    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: 0.547, y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
+    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: hubs(), y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
   }, 1.65);
   if (desk) {
     desk.position.z = tip;
@@ -112,6 +114,8 @@ export function* tramSteps({
     rear.add(other);
     rear.add(blades.mesh.clone());
   }
+  const cabs = (classic ? [sections[0]] : [sections[0], sections[sections.length - 1]]).map(({ shell, length }) =>
+    cabIn(shell!, { eye: { x: 0, y: driverSeat.y, z: driverSeat.z - length / 2 }, desk: 1.35, top: 2.57, crew: fleetNumber }));
   const settle: ReturnType<typeof joinShut>[] = [];
   for (const root of new Set(doors.map(d => d.g.parent!))) {
     yield;
@@ -139,6 +143,8 @@ export function* tramSteps({
     desk?.wipe(state.wipers);
     blades?.refresh(state);
     setLamps(reverse, night);
+    // The driver changes ends to go the other way.
+    for (const [i, drive] of cabs.entries()) drive(!cabs[1] || (i === 1) === reverse);
     daylight.value = 1 - 0.91 * night;
     for (const move of collectors) move(wireHeight);
     for (const connect of joints) connect();

@@ -5,10 +5,12 @@ import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} fr
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {surroundings} from '../../render/rainlight/lacquer.js'
-import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
+import {surroundings,truly} from '../../render/rainlight/lacquer.js'
+import {showing} from '../../render/rainlight/around.js'
+import {SheenMaterial,openSky,seen,shelter,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {cabGlass,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
@@ -37,6 +39,8 @@ const paneRay=()=>{
   return normalize(ray.add(vec3(0,sin(floor(place.z.mul(.61)).mul(31.7)).mul(.008),0))).toVar()
 }
 const sideView=(ray:Node<'vec3'>)=>initialLevel.detail===2?glazing(ray,positionWorld):vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
+/** What Ultra reads a second time. A phone has no use for it. */
+const twice=(c:Node<'vec3'>)=>initialLevel.compact?c:c.toVar()
 const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
   const {a}=diffuseColor
@@ -53,12 +57,25 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
       return
     }
     // The street beside the nearest vehicle, or the sky.
-    sum.assign(min(sum,vec3(1.1)).mul(.16).add(mix(vec3(.058,.055,.048),street(ray),openSky).mul(vec3(.82,.92,1)).mul(rim.mul(.38).add(.68))))
+    const reflected=twice(mix(vec3(.058,.055,.048),street(ray),openSky).mul(vec3(.82,.92,1))),lit=twice(min(sum,vec3(1.1)))
+    sum.assign(lit.mul(.16).add(reflected.mul(rim.mul(.38).add(.68))))
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
+    if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+      // A true mirror needs the share that glass has: little of what falls straight on it, and most along the side.
+      const share=pow(one.sub(facing.clamp(0,1)),5).mul(.86).add(.12).toVar()
+      a.assign(share.mul(.62).add(.38))
+      sum.assign(lit.mul(.05).add(reflected.mul(share)).div(a))
+    })
   })
 }
-const glass=(stable:boolean)=>seen(sum=>{
-  outer(sum,stable)
+/** The light that falls on a pane, and the lamps of the saloon as eyes used to the dark see them from the street. */
+const falling=({indirectDiffuse}:Light)=>indirectDiffuse.div(max(diffuseColor.rgb,vec3(.001)))
+const lampsAt=()=>vec3(.64,.60,.52).mul(one.sub(daylight)).mul(smoothstep(6,14,length(positionView)).mul(1.9).add(1))
+const glass=(stable:boolean)=>seen((sum,light)=>{
+  glazed(()=>{
+    sum.assign(cabGlass(falling(light),lampsAt()))
+    diffuseColor.a.assign(1)
+  },()=>outer(sum,stable))
   If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
     const dark=one.sub(smoothstep(.04,.58,daylight))
     const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
@@ -127,17 +144,16 @@ const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   const cabin=one.sub(smoothstep(2.55,2.65,abs(p.z))).mul(one.sub(smoothstep(1.09,1.165,abs(p.x)))).mul(step(.351,p.y)).mul(one.sub(step(2.72,p.y)))
-  // From the street, eyes used to the dark see a bright room.
-  const lamps=vec3(.64,.60,.52).mul(one.sub(daylight)).mul(smoothstep(6,14,length(positionView)).mul(1.9).add(1)).toVar()
+  const lamps=lampsAt().toVar()
   sum.addAssign(rgb.mul(lamps).mul(cabin))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
-  If(surface.greaterThan(PANE-.5),()=>{
+  If(surface.greaterThan(PANE-.5),()=>glazed(()=>{sum.assign(cabGlass(falling(light),lamps))},()=>{
     // The low-detail panes share the shader of every cab surface.
     // Keep the live side reflection on the separate close-up glass.
     const ray=paneRay(),street=vec3(0).toVar(),still=calm.greaterThan(.5)
-    If(frontFacing.or(still),()=>{street.assign(vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir))})
-    const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
+    If(frontFacing.or(still),()=>{street.assign(truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
+    const outside=falling(light).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
       // Behind the windscreen, the top of the desk catches the light.
@@ -153,7 +169,7 @@ const saloon=seen((sum,light)=>{
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
-  }).ElseIf(surface.greaterThan(1.5),()=>{
+  })).ElseIf(surface.greaterThan(1.5),()=>{
     const floor=step(4.5,surface).mul(step(.8,dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz))).mul(step(p.y,windows.y.sub(.1).min(1.15))).toVar()
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
@@ -258,7 +274,9 @@ const saloon=seen((sum,light)=>{
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.
-    const share=pow(one.sub(face),4).mul(.71).add(.048).mul(coat).mul(openSky)
+    // On Ultra the clear coat shows what stands there, and not only a brighter tone.
+    const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
+    const share=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky)
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
@@ -269,7 +287,16 @@ const saloon=seen((sum,light)=>{
     const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
-    sum.assign(mix(paint,surroundings(ray,.046),share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72))))
+    const image=surroundings(ray,.046),coated=(c:Node<'vec3'>)=>mix(paint,c,share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72)))
+    if(initialLevel.compact){
+      sum.assign(coated(image))
+      return
+    }
+    // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
+    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
+    // Sprayed paint is never as flat as glass.
+    const street=truly(ray,image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03)).toVar()
+    sum.assign(coated(street).add(street.mul(band)))
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.
   If(valmet.greaterThan(.5).and(p.z.lessThan(-3.42)).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)).and(length(positionView).lessThan(2.14)),()=>{

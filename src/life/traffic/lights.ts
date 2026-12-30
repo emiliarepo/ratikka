@@ -1,7 +1,8 @@
 import type {Approach,Head,Signals,TramHead} from '../../town/streets/signals/roadside.js'
 
 // Nobody here obeys a lamp. Drivers, walkers and trams settle among themselves who goes first, and the lamps show what
-// they settled: green for whoever has the right to go, red for whoever waits. No clock runs behind them.
+// they settled: green for whoever has the right to go, red for whoever waits. A lamp only follows: each goes round in one
+// order and keeps every colour for its time, however often somebody changes their mind.
 export type Look='stop'|'ready'|'go'|'slow'
 /** Trams have an S, a bar and an arrow. */
 export type TramLook='stop'|'slow'|'go'
@@ -17,16 +18,30 @@ export interface Tram {half:number;speed:number;doors:number;room:number;along(m
 
 interface Drive {at:Approach;row:Row;look:Look;since:number;foes:Drive[];main:boolean
   /** Over the line, able to go, and waiting before it. */
-  passing:boolean;may:boolean;waits:boolean;idle:number}
-interface Rail {at:TramHead;look:TramLook;since:number;next:TramLook;passed:boolean}
+  passing:boolean;may:boolean;waits:boolean;idle:number
+  /** Seconds until the first of those on the move is at the line. */
+  eta:number
+  /** A tram comes across. */
+  barred:boolean
+  /** For how many seconds the first in line has waited. */
+  stuck:number
+  /** Should have green. */
+  wants:boolean}
+interface Rail {at:TramHead;look:TramLook;since:number;next:TramLook}
 export interface Row {signals:Signals;drives:Drive[];walk:WalkLook;since:number;trams:Rail[]
   /** Whose traffic drives over this crossing once it has left the junction. */
   fed:Drive[];walked:boolean;asked:boolean;swept:boolean}
 
 /** Seconds that a walker looks ahead before they step out. */
 const LOOK=3.7
+/** A driver hears late who goes first, and a lamp needs some seconds for its colours. So it turns green for whoever will be at the
+ * line in so many seconds, unless somebody else comes first. */
+const AHEAD=7
+/** Whoever has green and waits a little, for a gap or for the car in front, keeps it for so many seconds. */
+const PATIENCE=4
 const lengths:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}
-const least={ready:.9,slow:1.8,blink:1.6}
+/** The least seconds of each colour. The arrow and the bar of the trams have theirs, and so has the green of a walker. */
+export const least={stop:2,ready:1,go:3,slow:2} as const,walkLeast={stop:1.5,go:3,blink:1.6} as const,tramLeast={stop:1.5,go:1.5,slow:1.5} as const
 const order=(a:Approach,b:Approach)=>a.rank-b.rank||a.x-b.x||a.z-b.z
 
 /** Whether the ways out of two stop lines cross within a junction. */
@@ -54,9 +69,9 @@ export class Lights {
       const old=this.near.get(signals.id)
       if(old?.signals===signals){next.set(signals.id,old);continue}
       changed=true
-      const row:Row={signals,drives:[],walk:'stop',since:-Infinity,trams:signals.trams.map(at=>({at,look:'stop',since:-Infinity,next:'stop',passed:false})),
+      const row:Row={signals,drives:[],walk:'stop',since:-Infinity,trams:signals.trams.map(at=>({at,look:'stop',since:-Infinity,next:'stop'})),
         fed:[],walked:false,asked:false,swept:false}
-      row.drives=signals.approaches.map(at=>({at,row,look:'stop',since:-Infinity,foes:[],main:false,passing:false,may:false,waits:false,idle:Infinity}))
+      row.drives=signals.approaches.map(at=>({at,row,look:'stop',since:-Infinity,foes:[],main:false,passing:false,may:false,waits:false,idle:Infinity,eta:Infinity,barred:false,stuck:0,wants:false}))
       next.set(signals.id,row)
     }
     if(!changed&&next.size===this.near.size)return
@@ -84,7 +99,8 @@ export class Lights {
     for(const row of this.rows){
       this.walk(row,clock,fresh)
       for(const t of row.trams){
-        const next=t.next==='go'?'go':t.look==='go'&&t.passed||t.look==='slow'&&clock-t.since<1.4?'slow':'stop'
+        if(clock-t.since<tramLeast[t.look])continue
+        const next=t.look==='stop'?t.next==='go'?'go':'stop':t.look==='slow'?'stop':t.next==='go'?'go':'slow'
         if(next!==t.look){t.look=next;t.since=clock}
       }
     }
@@ -92,8 +108,8 @@ export class Lights {
   private look(drivers:readonly Driver[],walkers:readonly Walker[],trams:readonly Tram[],dt:number){
     for(const row of this.rows){
       row.walked=row.asked=row.swept=false
-      for(const t of row.trams){t.next='stop';t.passed=false}
-      for(const d of row.drives){d.passing=d.may=d.waits=false;d.idle+=dt}
+      for(const t of row.trams)t.next='stop'
+      for(const d of row.drives){d.stuck=d.waits&&!d.may?d.stuck+dt:0;d.passing=d.may=d.waits=d.barred=false;d.eta=Infinity;d.idle+=dt}
       const {x,z,y}=row.signals
       for(const p of walkers){
         if(p.aboard||p.pose==='cycle'||Math.abs(p.x-x)>24||Math.abs(p.z-z)>24||Math.abs(p.y-y)>2.5)continue
@@ -123,6 +139,7 @@ export class Lights {
             else d.waits=true
           }else if(car.right===1?car.speed>.3||left<4:car.speed>2.5&&(car.right===0||!d.foes.length)&&left<car.speed*4)d.may=true
           else if(car.speed<2.5&&left<14)d.waits=true
+          if(left>=0&&car.speed>2.5&&left<car.speed*AHEAD)d.eta=Math.min(d.eta,left/car.speed)
         }
       }
     }
@@ -144,46 +161,46 @@ export class Lights {
         for(const t of row.trams){
           const {railX,railZ,dx,dz}=t.at,on=(p.x-railX)*dx+(p.z-railZ)*dz
           if(on<0||on>=step||Math.abs((p.z-railZ)*dx-(p.x-railX)*dz)>1.2)continue
-          if(s<0)t.passed=true
-          else if(tram.room>s+2*signals.width+4&&(s<4||!row.walked))t.next='go'
+          if(s>=0&&tram.room>s+2*signals.width+4&&(s<4||!row.walked))t.next='go'
         }
         // A driver whose way the track crosses has to wait for the tram.
         if(s<=soon)for(const d of row.drives){
           const {x,z,dx,dz}=d.at,a=(p.z-z)*dx-(p.x-x)*dz,b=(q.z-z)*dx-(q.x-x)*dz,on=(p.x-x)*dx+(p.z-z)*dz
-          if(a*b<0&&on>0&&on<34)d.waits||=!d.passing&&!d.may
+          if(a*b<0&&on>0&&on<34)d.waits=d.barred=d.barred||!d.passing&&!d.may
         }
       }
     }
   }
   private drive(d:Drive,clock:number,fresh:boolean){
-    const {row}=d,busy=(o:Drive)=>o.passing||o.may
+    const {row}=d,{walked,asked}=row,busy=(o:Drive)=>o.passing||o.may,open=(o:Drive)=>o.look==='go'||o.look==='ready'
+    // Of two that come, the one with green keeps it. Otherwise the first is served first.
+    const first=(o:Drive)=>o.eta<Infinity&&(open(o)===open(d)?o.eta<d.eta:open(o))
+    // Green stays until somebody across may go. It does not come before the last of them is through.
+    const theirs=d.foes.some(o=>o.may||o.passing&&!open(d)||first(o)),comes=d.waits?d.look==='go'&&d.stuck<PATIENCE:d.eta<Infinity
     // With nobody about, the main road rests on green.
     const rests=d.main?d.foes.every(o=>o.idle>3)||d.look==='go'&&!d.foes.some(o=>o.waits):d.look==='go'&&d.idle<3
-    const go=!row.walked&&(d.passing||d.may||!d.waits&&!row.asked&&rests&&!d.foes.some(busy))
-    const spent=clock-d.since
-    let next=d.look
+    const go=!walked&&(busy(d)||!d.barred&&!theirs&&(comes||!d.waits&&!asked&&rests&&!d.foes.some(o=>o.passing||o.eta<Infinity)))
+    const {look}=d
+    let next=look
+    d.wants=go
     if(fresh)next=go?'go':'stop'
-    // The last car clears the junction while people already walk behind or beside it.
-    else if(d.passing&&row.walked)next='slow'
-    else if(go){
-      if(d.look==='stop'){
-        if(d.passing)next='go'
-        else if(d.may||!d.foes.some(o=>o.look==='go'||o.look==='slow'))next='ready'
-      }
-      else if(d.look==='ready'&&(d.passing||spent>least.ready))next='go'
-      else if(d.look==='slow'&&!d.passing&&spent>least.slow)next='stop'
-    }else if(d.look==='go')next='slow'
-    else if(d.look==='ready'||spent>least.slow)next='stop'
-    if(next!==d.look){d.look=next;d.since=clock}
+    else if(clock-d.since>=least[look]){
+      // Red with amber promises green, so it waits until those who cross the way have red by then. Two who may both go do not meet.
+      const over=(o:Drive)=>o.look==='stop'||o.look==='slow'&&clock-o.since>=least.slow-least.ready
+      if(look==='stop'){if(go&&row.walk==='stop'&&d.foes.every(o=>over(o)||busy(d)&&busy(o)))next='ready'}
+      else if(look==='ready')next='go'
+      else if(look==='slow')next='stop'
+      else if(!go)next='slow'
+    }
+    if(next!==look){d.look=next;d.since=clock}
   }
   private walk(row:Row,clock:number,fresh:boolean){
     const held=(d:Drive)=>d.look==='stop'&&clock-d.since>.6
-    const go=row.walked||!row.swept&&row.drives.every(held)&&row.fed.every(held),spent=clock-row.since
-    let next=row.walk
-    if(go)next='go'
-    else if(row.walk==='go')next=fresh||row.swept?'stop':'blink'
-    else if(row.walk==='blink'&&spent>least.blink)next='stop'
-    if(next!==row.walk){row.walk=next;row.since=clock}
+    const go=row.drives.every(held)&&row.fed.every(held)&&(row.walked||!row.swept&&row.asked&&!row.drives.some(d=>d.wants)),{walk}=row
+    let next=walk
+    if(fresh)next=go?'go':'stop'
+    else if(clock-row.since>=walkLeast[walk])next=walk==='blink'?'stop':go?'go':walk==='go'?'blink':'stop'
+    if(next!==walk){row.walk=next;row.since=clock}
   }
 }
 /** What hangs on a post, and what it shows. */

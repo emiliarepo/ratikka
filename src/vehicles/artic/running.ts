@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { batch, type Batch } from './geometry.js';
 import type { Materials } from './finishes.js';
+import { wheel } from '../wheel.js';
 
 const steel = 0x697786,
   dark = 0x252f39,
   alloy = 0xbfcbd0;
-export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boolean) {
+export function bogie(b: Batch, z: number, low: boolean) {
+  const { box, rod, strip, surface } = b;
   // Keep the 132.5 mm underside. The structural floor starts at 218.5 mm,
   // so the hidden top of the frame can stop below the passenger deck.
   box(dark, 0, 0.2375, z, 1.82, 0.21, 2.421);
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const p = z + 0.87 * t;
-      rod(steel, [0.434 * s, 0.302, p], [0.565 * s, 0.302, p], 0.302, 'paint', low ? 10 : 24);
+      wheel(b, s, 0.302, p, low);
       if (low) {
         box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);
         rod(dark, [0.888 * s, 0.23, p], [0.987 * s, 0.23, p], 0.069, 'paint', 8);
