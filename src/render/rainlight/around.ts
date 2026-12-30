@@ -151,23 +151,32 @@ const nearAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
   })
   return out
 })
+/** How much the street that a person or a tram close to the eye hides is missed at a place `q` beside it, seen from `p`. It fills half a window, and
+ * a texel of its outline is eight pixels there. So the picture begins to fade long before it. A thin post hides little, and has no such edge. */
+const besideGap=(map:TextureNode,q:V3,p:V3,own:F)=>{
+  const wide=length(p.sub(aroundEye)).mul(FINE).toVar(),gap=(level:number)=>smooth(map,viewOf(q,2**(level-1)).xy,level).a.sub(own).max(0).mul(wide)
+  return smoothstep(2,5.5,log2(gap(5).max(1))).mul(smoothstep(15,60,gap(7)))
+}
 /** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
  * outline, nobody knows what the mirror sees, and it fades into the street to either side. Pixels that lie together share that doubt: when
- * each judged for itself, panes fell apart into dots. What a person at two metres hides fills half a window, and one texel of that outline is
- * eight pixels there. So the wider such a gap is, the earlier the picture begins to fade. `close` is how much of what stands near before the pane
- * is wanted. */
+ * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
 export const glassAround=(map:TextureNode)=>{
   const looked=lookAround(map),past=pastAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
     const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
-    const nearer=max(smooth(map,viewOf(q,16).xy,5).a.sub(own),0).toVar(),gap=length(p.sub(aroundEye)).mul(nearer).mul(FINE)
-    const outline=max(smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))),smoothstep(.05,.6,nearer.div(own.max(1e-4))).mul(smoothstep(8,40,gap)))
-    const doubt=shared(max(smoothstep(.004,.05,found.y),outline)).toVar()
+    const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
+    const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p,own))).toVar()
     const image=lightAt(map,q,spread(q,p,wide)).toVar()
     If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
-    const hit=vec2(0).toVar()
-    If(close.greaterThan(0),()=>{hit.assign(near(p,r))})
-    const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar(),there=p.add(r.mul(hit.x)).toVar()
+    const hit=vec2(0).toVar(),there=p.toVar()
+    If(close.greaterThan(0),()=>{
+      hit.assign(near(p,r))
+      there.assign(p.add(r.mul(hit.x)))
+      // Its outline is soft too, over as many texels as the smaller copy blends.
+      const place=viewOf(there),body=smooth(map,place.xy).a.toVar(),rim=body.sub(smooth(map,place.xy,2).a).div(body.max(1e-4))
+      hit.y.mulAssign(smoothstep(.03,.3,rim).oneMinus())
+    })
+    const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar()
     If(sure.greaterThan(0),()=>{image.assign(mix(image,lightAt(map,there,spread(there,p,wide)),sure))})
     if(rebuilt)mirrored.assign(select(sure.greaterThan(.5),hit.x,found.x))
     return image
