@@ -5,6 +5,7 @@ import type {Overlook} from '../weather.js'
 import {frost} from '../frost.js'
 import {initialLevel} from '../levels.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
+import {FULL} from '../gpu/lamplight.js'
 import {createLampDots} from './lamp-dots.js'
 import {createPillars} from './pillars.js'
 import {createSeaLamps,type Water} from './sea-lamps.js'
@@ -82,7 +83,9 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
         pillars.time.value=time%4096
         if(icy){
           moving.begin()
-          for(const [n,[lx,y,lz,,watt,r,g,b,ahead]] of glows.entries()){
+          for(const [n,[lx,y,lz,reach,watt,r,g,b,ahead]] of glows.entries()){
+            // The full beam goes out of the same headlights once more.
+            if(reach>FULL)continue
             // A beam lights the crystals before it. Little of it goes to the sides.
             const far=Math.hypot(lx-x,lz-z)||1,faces=ahead===undefined?1:Math.max(.08,((x-lx)*Math.sin(ahead)+(z-lz)*Math.cos(ahead))/far)
             moving.add(lx,y,lz,watt*faces,r,g,b,n*.618034)

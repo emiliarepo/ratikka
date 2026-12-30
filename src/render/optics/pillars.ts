@@ -9,7 +9,7 @@ const STEPS=28
 /** How far plates of ice rock out of the level as they sink, in radians. */
 export const ROCK=.014
 /** Metres above the eye to which the air is full of them. */
-const DEEP=270
+const DEEP=400
 /** The light of one watt of a lamp in a pillar, a metre above it. */
 const SHARE=.16
 /** How far their colours are pulled apart. */
@@ -47,10 +47,12 @@ export function createPillars(haze:F){
   const veil=mx_noise_float(vec3(middle.x.div(330).add(time.mul(.003)),plates.div(120),middle.y.div(330))).mul(1.5).add(.6).clamp(.03,1.4)
   const layer=mx_noise_float(vec3(middle.x.div(600),plates.div(10).add(mx_noise_float(middle.div(210)).mul(1.6)),middle.y.div(600).add(time.mul(.004)))).mul(1.5).add(.62).clamp(.06,1.5)
   const floor=mx_noise_float(middle.div(290).add(4.7)).mul(1.6).add(lot(29).mul(.7)).sub(.55).max(0).mul(46),foot=smoothstep(floor.mul(.55),floor.mul(1.3).add(.01),plates).mul(.97).add(.03)
-  const top=float(DEEP).mul(tall),density=exp(plates.div(top.mul(.3)).negate()).mul(smoothstep(top.mul(.5),top,plates).oneMinus()).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
+  const top=float(DEEP).mul(tall),density=exp(plates.div(top.mul(.38)).negate()).mul(smoothstep(top.mul(.5),top,plates).oneMinus()).mul(veil).mul(layer).mul(foot).mul(strong).mul(breath)
   const pixel=float(1).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)).mul(2).mul(slant)
+  // Some plates lie much farther out of the level than most, so high up it fades more slowly than 1 / e.
+  const near=far.mul(ROCK*.5).add(.8).toVar()
   const real=high.max(0).mul(ROCK).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
-  const light=mirrored.mul(density).mul(SHARE).div(e.add(far.mul(ROCK*.5)).add(.8)).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
+  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
   material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))

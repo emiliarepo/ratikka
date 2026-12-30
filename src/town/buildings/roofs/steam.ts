@@ -11,8 +11,9 @@ type V2=Node<'vec2'>
 const TALL=46,RISE=2.6
 /** One chimney in so many has a fire or a warm shaft below it. */
 const WARM=.55
-/** Smooth noise with cells of one unit. */
-const puffy=(p:V2)=>{
+/** Smooth noise with cells of `metres`, turned against the column, or its cells would show as blocks. */
+const puffy=(at:V2,metres:number,turn:number)=>{
+  const c=Math.cos(turn)/metres,s=Math.sin(turn)/metres,p=vec2(at.x.mul(c).sub(at.y.mul(s)),at.x.mul(s).add(at.y.mul(c))).toVar()
   const cell=floor(p).toVar(),f=fract(p).toVar()
   return texture(grit,cell.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).level(float(0))
 }
@@ -35,15 +36,18 @@ export function createSteam(){
   material.fragmentNode=Fn(()=>{
     const {x,y}=at,look=vec4(0).toVar()
     If(rime.greaterThan(.01),()=>{
-      const rises=y.sub(time.mul(RISE)).toVar(),big=puffy(vec2(x.div(3.1).add(own.x),rises.div(3.6))).toVar(),small=puffy(vec2(x.add(big.g.sub(.5).mul(2.2)).div(1.05).add(own.x),rises.div(1.2))).toVar()
+      const rises=y.sub(time.mul(RISE)).toVar(),big=puffy(vec2(x.add(own.x),rises),2.7,.7).toVar(),curl=vec2(x.add(own.x),rises).add(big.gb.sub(.5).mul(1.9)).toVar()
+      const mid=puffy(curl,1.15,2.1).toVar(),small=puffy(curl.add(mid.gb.sub(.5).mul(.7)),.46,1.2).toVar()
       // It leans to and fro a little with its height, as one long rope.
-      const radius=y.mul(.085).add(.34).toVar(),middle=puffy(vec2(own.x.add(3.7),rises.div(9))).r.sub(.5).mul(y).mul(.09),r=x.sub(middle).div(radius).toVar()
-      const lumps=big.r.mul(.62).add(small.r.mul(.38)).toVar(),body=smoothstep(.05,.75,float(1).sub(r.mul(r)).mul(.75).add(lumps.sub(.5).mul(1.7))).toVar()
-      const share=y.div(own.y).toVar(),dries=smoothstep(share.mul(1.15).sub(.25),share.mul(1.15).add(.2),lumps.mul(.75).add(.2))
+      const radius=y.mul(.1).add(.38).toVar(),middle=puffy(vec2(own.x.add(3.7),rises),9,0).r.sub(.5).mul(y).mul(.09),r=x.sub(middle).div(radius).toVar()
+      const lumps=big.r.mul(.46).add(mid.r.mul(.34)).add(small.r.mul(.2)).toVar()
+      // Lumpy at the edges, and one unbroken rope inside.
+      const edge=r.mul(r).toVar(),body=smoothstep(.02,.8,float(1).sub(edge).mul(.8).add(lumps.sub(.5).mul(edge.mul(1.6).add(.7)))).toVar()
+      const share=y.div(own.y).toVar(),dries=smoothstep(share.mul(1.1).sub(.42),share.mul(1.1).add(.12),lumps.mul(.8).add(.1))
       const thick=body.mul(dries).mul(smoothstep(0,.7,y)).mul(exp(share.mul(-1.5))).mul(smoothstep(1,.8,share)).mul(rime).mul(.86).toVar()
       thick.lessThan(.004).discard()
       // Round lumps of cloud: one side in the sun, the other in the blue of the sky, and all of it aglow before the sun.
-      const nx=clamp(r.mul(.8).add(big.b.sub(.5).mul(.9)).add(small.b.sub(.5).mul(.7)),-1,1).toVar(),toEye=normalize(cameraPosition.sub(place)).toVar(),out=sqrt(max(float(1).sub(nx.mul(nx)),0))
+      const nx=clamp(r.mul(.8).add(big.b.sub(.5).mul(.7)).add(mid.b.sub(.5).mul(.7)).add(small.b.sub(.5).mul(.4)),-1,1).toVar(),toEye=normalize(cameraPosition.sub(place)).toVar(),out=sqrt(max(float(1).sub(nx.mul(nx)),0))
       const sun=vec3(tones.sunDir),turned=vec3(side.x.mul(nx),small.a.sub(.5).mul(.5),side.y.mul(nx)).add(vec3(toEye.x,0,toEye.z).mul(out)),facing=clamp(dot(turned,sun).mul(.6).add(.4),0,1).toVar()
       const before=max(dot(toEye,sun).negate(),0).pow(8),low=smoothstep(.5,.05,sun.y),gold=mix(vec3(1,.95,.88),vec3(1,.74,.47),low)
       const colour=vec3(tones.horizon).mul(.85).add(.008).add(gold.mul(windowSun).mul(facing.mul(.85).add(before.mul(1.5).mul(thick.oneMinus().mul(.6).add(.4)))))
