@@ -1,5 +1,6 @@
 import {initialLevel} from '../../render/levels.js'
 import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutFresh,rutRows,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {cleared} from '../../render/winter-day.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
 import {mix} from '../../core/route.js'
@@ -95,6 +96,8 @@ interface Path {x:number;z:number;nx:number;nz:number;width:number}
 const fade=(d:number)=>Math.min(1,Math.max(0,d))
 /** Metres over which the lanes of a street move from where they meet others to their own places. */
 const EASE=24
+/** Samples from the middle of a trodden path to its edge. Where pavements are cleared a machine as wide as they are goes along them. */
+const WALK=cleared?8:5.75
 const smooth=(t:number)=>{const k=fade(t);return k*k*(3-2*k)}
 
 /** How much of the traffic each lane gets in snow, from the right. Cars follow each other, so one lane each way is worn through. */
@@ -152,13 +155,15 @@ function* joinStreets(roads:readonly Road[]){
 interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
 function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
   const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
-  // Where few drive, both directions share the middle of the street.
-  let mid=middle*(rank<3?.7:1)+.9*(wave(1+r,41)-.5)+.3*(wave(5+r,11)-.5)
+  // Where few drive, both directions share the middle of the street. On a cleared one the wheels keep to two bare tracks.
+  let mid=middle*(rank<3?.7:1)+(cleared?.4:.9)*(wave(1+r,41)-.5)+(cleared?.08:.3)*(wave(5+r,11)-.5)
   // Now and then a lane closes up with the busier one beside it.
-  if(r)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
+  if(r&&!cleared)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
   const flow=wave(13+r,29),fresh=smooth((wave(17+r,26)-.1)*2)
   const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
-  return {mid,gauge:.72+.14*wave(21+r,23),left:use*(.8+.35*wave(25+r,19)),right:use*(.8+.35*wave(29+r,19)),bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
+  const left=use*(.8+.35*wave(25+r,19)),right=use*(.8+.35*wave(29+r,19))
+  if(cleared)return {mid,gauge:.77+.05*wave(21+r,23),left,right,bed:use*(.1+.1*wave(33+r,13)),wide:.44+.14*wave(37+r,15)}
+  return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
 }
 const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
   bed:mix(a.bed,b.bed,t),wide:mix(a.wide,b.wide,t)})
@@ -200,10 +205,12 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       }
       return clear
     }
+    // A short street has room for each of its ends only up to its middle, or its tracks would miss those of the next one.
+    const ease=Math.min(EASE,street.length/2)
     const running=(s:number,p:ReturnType<Street['at']>)=>lanesOf(street,p).map((lane,l)=>{
       // Outside winter wheels keep to the painted lanes of a street.
       for(const joint of joints)if(winter||joint.over){
-        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/EASE)
+        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/ease)
         if(there&&near)lane={...lane,mid:mix(lane.mid,there.mid,near),follow:mix(lane.follow,there.follow,near)}
       }
       return lane
@@ -223,7 +230,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+(p.walk??1.35)+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.75+.55*Math.sin(phase*.67),ends*.96,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,WALK+.55*Math.sin(phase*.67),ends*.96,1)
           // Footfalls just outside the packed path. Stagger them and
           // let the softer margin swallow some of the impressions.
           const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
