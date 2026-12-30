@@ -20,6 +20,7 @@ import {carriedIn,fingered,grease,handled,satOn} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
+import {grain} from '../../render/gpu/grain.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -254,10 +255,10 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
       rubber.mulAssign(mix(1,mix(.72,rib.mul(.9).add(.27),near),aisle))
       tone.assign(rubber.mul(.75))
-      const {x:water,y:salt,z:slush,w:sand}=brought
+      const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
       tone.mulAssign(water.mul(-.5).add(1))
-      // Water fills the ribs, and is as smooth as glass.
-      shine.assign(mirrored(mix(.16,.04,water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
+      // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
+      shine.assign(mirrored(mix(.16,.22,water)).mul(mix(1,filmed,water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
       dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
@@ -417,7 +418,7 @@ const saloon=seen((sum,light)=>{
         // The lamps lie in the puddles after dark.
         const dry=max(brought.y.mul(.42),max(brought.z.mul(.85),brought.w)).toVar()
         sum.assign(mix(sum.mul(brought.x.mul(-.45).add(1)),vec3(.15,.13,.1),dry))
-        sum.addAssign(mirrored(.012,one.sub(bright)).mul(glancing(.04,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
+        sum.addAssign(mirrored(.2,one.sub(bright)).mul(glancing(.04,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
       })
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
     }

@@ -8,9 +8,10 @@ import { WARM, WHITE, follows } from '../saloon/daylit.js';
 import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
 import { places, seat } from './seat.js';
-import { fittings } from './fittings.js';
+import { curved, fittings, pipe } from './fittings.js';
 
-const alloy = 0xb3c2ca,
+const rubber = 0x1b1d1f,
+  alloy = 0xb3c2ca,
   trim = 0x46525c,
   shell = 0xd4dcdd,
   ochre = 0xe29b38,
@@ -25,8 +26,22 @@ export function hangStraps(root: Group, finishes: Parameters<typeof batch>[1], o
 /** Straps on rails at a height, as X and Z. They swing, so they have a mesh of their own. */
 export function* strapsAt(root: Group, finishes: Parameters<typeof batch>[1], places: readonly (readonly [x: number, z: number])[], height: number, first: number, colour?: number): Work {
   if (!places.length) return;
-  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), height), { surface, rod, finishing } = batch(straps, finishes);
+  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), height), b = batch(straps, finishes), { surface, rod, finishing } = b;
   root.add(straps);
+  if (follows() && !colour) {
+    // A loop of black rubber hangs from a clamp round the rail. Both its strands leave the clamp side by side.
+    for (const { x, z, length, turn } of straps.straps) {
+      const at = (u: number, down: number): Vector3Tuple => [x + u * Math.sin(turn), height - down, z + u * Math.cos(turn)];
+      surface(3);
+      rod(rubber, at(-0.024, 0), at(0.024, 0), 0.0255, 'paint', 18);
+      rod(rubber, at(0, 0.012), at(0, 0.062), 0.0165, 'paint', 14);
+      const strand = [[0.008, 0.05], [0.011, 0.1], [0.03, 0.2], [0.05, length - 0.05], [0.044, length - 0.008], [0.018, length]] as const;
+      pipe(b, curved([...strand.map(([u, d]) => at(-u, d)), ...strand.toReversed().map(([u, d]) => at(u, d))]), 0.0078, rubber, 10);
+    }
+    yield* finishing();
+    straps.settle();
+    return;
+  }
   const fine = follows();
   straps.draw((from, to, part) => {
     surface(part === 'band' || colour ? 3 : 4);

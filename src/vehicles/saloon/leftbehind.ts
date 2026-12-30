@@ -120,10 +120,12 @@ function leaf(b:Batch,x:number,z:number,floor:number,turn:number,colour:number){
   b.rod(colour,[x,floor+.003,z],[x-.036*Math.cos(turn),floor+.004,z-.036*Math.sin(turn)],.0011,'paint',5)
 }
 
-/** Leave things on a floor. Which ones there are, and where, depends on the number of the car. Returns how to follow the season. */
-export function leftBehind(body:Group,finishes:Parameters<typeof batch>[1],spot:Spot,number:number){
-  const {from,to,aside,floor}=spot,some=(n:number)=>lot(number*1.37+n),place=(n:number)=>[(some(n)*2-1)*aside,from+(to-from)*some(n+.5)] as const
-  if(some(1)<.4){
+/** One tram in ten has a bottle on its floor today, and one in ten a ticket. */
+const RARE=.1
+/** Leave things on a floor. Which ones there are, and where, depends on the number of the car and on the day. Returns how to follow the season. */
+export function leftBehind(body:Group,finishes:Parameters<typeof batch>[1],spot:Spot,number:number,day=Math.floor(Date.now()/864e5)){
+  const {from,to,aside,floor}=spot,some=(n:number)=>lot(number*1.37+day%997*.713+n),place=(n:number)=>[(some(n)*2-1)*aside,from+(to-from)*some(n+.5)] as const
+  if(some(1)<RARE){
     const own=new Group(),b=batch(own,finishes)
     own.name='Ticket'
     ticket(b,...place(2),floor,some(3)*6.3)
@@ -135,8 +137,8 @@ export function leftBehind(body:Group,finishes:Parameters<typeof batch>[1],spot:
   for(let k=0;k<Math.round(some(4)*3);k++)leaf(b,...place(5+k),floor,some(9+k)*6.3,[0xb4741d,0x8c4a1c,0xc09a2c][k])
   b.finish()
   body.add(leaves)
-  if(number%5===3){
-    const middle=(from+to)/2,bottle=new Bottle(spot,middle),own=batch(bottle,finishes)
+  if(some(20)<RARE){
+    const [,middle]=place(21),bottle=new Bottle(spot,middle),own=batch(bottle,finishes)
     draw(own,(some(12)*2-1)*Math.max(0,aside-.11),middle,floor)
     own.finish()
     bottle.settle()
