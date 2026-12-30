@@ -259,6 +259,11 @@ export function gale(u:FloraUniforms,origin:V3,phase:F,tall:F,height:F){
   return {blows,sway}
 }
 
+/** Where the flat picture of a far tree casts its shadow from. The one in the map of the sun faces the sun and the one in view faces the eye, so
+ * they cut through each other along the trunk, and half of the crown lay in its own shade. A caster that slides along the light keeps its shadow
+ * on the ground, and by the width of the crown at its top it stands behind all of it. `place` is a point of the picture above `root`. */
+export const casterBehind=(place:V3,root:V3,wide:F,tall:F,sun:V3)=>place.sub(sun.mul(min(wide,tall)).mul(place.y.sub(root.y).div(tall).max(0)))
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
@@ -586,6 +591,13 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   m.side=DoubleSide
   m.alphaTest=cut
   m.positionNode=place
+  if(level===2&&fade!=='shrub'&&u.sky){
+    const {sunDir}=u.sky
+    m.castShadowPositionNode=Fn(()=>{
+      const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,length3=(way:V3)=>length(matrix.mul(vec4(way,0)).xyz)
+      return casterBehind(place.toVar(),matrix.mul(vec4(0,0,0,1)).xyz,length3(vec3(1,0,0)),length3(vec3(0,1,0)),sunDir as unknown as V3)
+    })()
+  }
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):raised(spray.mul(mix(.005,.028,step(6.5,mod(cell,8)))))
   return m

@@ -5,7 +5,7 @@ import {BufferAttribute,Color,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {float,property,texture,vec3} from 'three/tsl'
-import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour,needleShade,needleShare} from '../web/town/flora/shader.js'
+import {FloraMaterial,casterBehind,floraMaterial,floraUniforms,crownCoverage,treeTransition,leafColour,needleShade,needleShare} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
@@ -208,4 +208,32 @@ test('High detail has single leaves in its shader, and turning it off takes them
   assert.notEqual(leaves.customProgramCacheKey(),key)
   leaves.detail(false)
   off()
+})
+
+test('a far crown lies whole in the sun, and its shadow stays on the ground',()=>{
+  const root=vec3(3,2,-5),rad=Math.PI/180
+  const caster=(x:number,y:number,z:number,wide:number,tall:number,sun:number[])=>{
+    const [a,b,c]=valueOf(casterBehind(vec3(3+x,2+y,z-5),root,float(wide),float(tall),vec3(sun[0],sun[1],sun[2])))
+    return [a-3,b-2,c+5]
+  }
+  for(const [wide,tall] of [[4,9],[7,10],[9,10]])for(const high of [8,25,40,53]){
+    const up=Math.sin(high*rad),flat=Math.cos(high*rad),sun=[0,up,flat]
+    // A folded tree has all of its corners at its root.
+    assert.deepEqual(caster(0,0,0,wide,tall,sun).map(x=>Math.round(x*1e9)+0),[0,0,0])
+    for(let bearing=0;bearing<360;bearing+=30)for(let around=0;around<360;around+=15)for(const out of [.3,.7,.95]){
+      // A point of the round crown in the picture that faces the eye.
+      const aside=Math.cos(around*rad)*out*wide/2,y=tall*(.62+Math.sin(around*rad)*out*.36),x=aside*Math.cos(bearing*rad),z=aside*Math.sin(bearing*rad)
+      // On its way to the sun the light passes the plane of the caster `far` metres on.
+      const far=-z/flat,at=y+far*up
+      if(far<=0||at>tall)continue
+      const moved=caster(x,at,0,wide,tall,sun),slid=-(moved[1]-at)/up
+      assert.ok(far<=slid,`${wide} m wide, sun at ${high}, seen from ${bearing}: ${far} > ${slid}`)
+    }
+    // The ground stays behind the caster at every height.
+    for(let y=.1;y<=1;y+=.1){
+      const moved=caster(1,tall*y,0,wide,tall,sun)
+      assert.ok(moved[1]>0)
+      assert.ok(Math.abs((moved[1]-tall*y)*flat-moved[2]*up)<1e-9&&moved[0]===1,'it slides along the light')
+    }
+  }
 })
