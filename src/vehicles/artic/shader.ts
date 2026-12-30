@@ -9,17 +9,19 @@ import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
 import {SheenMaterial,openSky,seen,shelter,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
-import {cabGlass,glazed} from '../saloon/cab-glass.js'
+import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
+import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {indoors,roofed,sunBeam} from '../saloon/sunlight.js'
 import {places} from './seat.js'
+import {beaded,carRain,onWall,streaked} from './weather.js'
+import {modelled} from '../../render/models.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
-interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
+interface Coat {daylight:{value:number};/** 1 while the eye is outside the vehicle. */outdoors:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
 type Sum=Parameters<Parameters<typeof seen>[0]>[0]
 class TramMaterial extends SheenMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof SheenMaterial>[0]){super(shape)}
@@ -28,6 +30,11 @@ class TramMaterial extends SheenMaterial {
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const windows=ownTriple<TramMaterial>(m=>m.room.heights),row=ownTriple<TramMaterial>(m=>m.room.row)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
+/** The gain of a lit saloon at night, seen from outside. */
+const GLOW=10
+/** How much brighter the lit saloon is to eyes that are used to the street at dusk. */
+export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
+export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
@@ -70,18 +77,38 @@ const outer=(sum:Sum,stable:boolean,ray=paneRay(),street=(ray:Node<'vec3'>)=>gla
 }
 /** The light that falls on a pane, and the lamps of the saloon as eyes used to the dark see them from the street. */
 const falling=({indirectDiffuse}:Light)=>indirectDiffuse.div(max(diffuseColor.rgb,vec3(.001)))
-const lampsAt=()=>vec3(.64,.60,.52).mul(one.sub(daylight)).mul(smoothstep(6,14,length(positionView)).mul(1.9).add(1))
+const lampsAt=()=>{
+  const shining=vec3(.64,.60,.52).mul(one.sub(daylight)),far=smoothstep(6,14,length(positionView)).mul(1.9).add(1)
+  return shining.mul(modelled()?select(aglow.greaterThan(1.001),1,far):far)
+}
 const glass=(stable:boolean)=>seen((sum,light)=>{
-  glazed(()=>{
-    sum.assign(cabGlass(falling(light),lampsAt()))
-    diffuseColor.a.assign(1)
-  },()=>outer(sum,stable))
-  If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
-    const dark=one.sub(smoothstep(.04,.58,daylight))
-    const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
-    sum.assign(film.xyz)
-    diffuseColor.a.assign(film.w)
-  })
+  const cab=()=>{
+    if(!modelled()||stable){
+      sum.assign(cabGlass(falling(light),lampsAt()))
+      diffuseColor.a.assign(1)
+      return
+    }
+    // On Ultra the saloon behind the cab is there to see, so only the driver is drawn between the pane and what lies behind it.
+    const driver=driverIn(falling(light),lampsAt()).toVar(),{a}=diffuseColor
+    outer(sum,stable)
+    const under=driver.w.mul(one.sub(a)).toVar(),both=a.add(under).toVar()
+    sum.assign(sum.mul(a).add(driver.xyz.mul(under)).div(both))
+    a.assign(both)
+  }
+  const street=()=>{
+    glazed(cab,()=>outer(sum,stable))
+    If(frontFacing.not().and(abs(place.x).greaterThan(1)),()=>{
+      const dark=one.sub(smoothstep(.04,.58,daylight))
+      const film=windowFrom({...mirror,place,sight,sill,lintel,wall,dark,clear:vec4(sum.mul(diffuseColor.a),diffuseColor.a),seats:backs}).toVar()
+      sum.assign(film.xyz)
+      diffuseColor.a.assign(film.w)
+    })
+  }
+  if(!modelled()||stable)street()
+  else If(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)).lessThan(.001),()=>{
+    sum.assign(vec3(.1,.115,.125).mul(daylight.mul(.8).add(.2)))
+    diffuseColor.a.assign(.08)
+  }).Else(street)
 })
 const liveGlass=glass(false),stableGlass=glass(true)
 
@@ -155,9 +182,9 @@ const saloon=seen((sum,light)=>{
     If(frontFacing.or(still),()=>{street.assign(truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),one))})
     const outside=falling(light).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
-    If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
+    If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,modelled()?lamps.mul(aglow):lamps))}).Else(()=>{
       // Behind the windscreen, the top of the desk catches the light.
-      const desk=one.sub(smoothstep(1.48,1.63,p.y))
+      const lit=one.sub(smoothstep(1.48,1.63,p.y)),desk=modelled()?lit.mul(step(surface,BLACK-.5)):lit
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
     a.assign(.7)
@@ -169,7 +196,14 @@ const saloon=seen((sum,light)=>{
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
-  })).ElseIf(surface.greaterThan(1.5),()=>{
+    if(modelled())If(surface.greaterThan(BLACK-.5),()=>{
+      // Nothing shows behind black glass, so it gives back only what glass does: little straight on, and most along the side.
+      const away=one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)).toVar(),black=pow(away,5).mul(.9).add(.05)
+      const inked=vec3(.0055,.0065,.0085).add(outside.mul(rgb).mul(.35)).add(street.mul(black))
+      const bare=street.mul(vec3(.6,.62,.64)).add(outside.mul(rgb).mul(.16))
+      sum.assign(mix(inked,bare,step(METAL-.5,surface)).mul(openSky.mul(.5).add(.5)))
+    })
+  },modelled()?surface.lessThan(BLACK-.5):undefined)).ElseIf(surface.greaterThan(1.5),()=>{
     const floor=step(4.5,surface).mul(step(.8,dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz))).mul(step(p.y,windows.y.sub(.1).min(1.15))).toVar()
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
@@ -268,6 +302,7 @@ const saloon=seen((sum,light)=>{
       const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
       sum.addAssign(shown.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })
+    if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
     const ray=paneRay()
@@ -276,15 +311,21 @@ const saloon=seen((sum,light)=>{
     // Keep the grazing reflection, with a much fainter wash straight on.
     // On Ultra the clear coat shows what stands there, and not only a brighter tone.
     const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
-    const share=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky)
+    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
+    if(modelled()){
+      const {flat,along}=onWall(normalLocal,p),dirt=streaked(sum,p,along.toVar(),flat.mul(coat.mul(.7).add(.3)))
+      share.mulAssign(one.sub(dirt.share.mul(.7)))
+      sum.assign(dirt.paint)
+    }
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    const skirt=smoothstep(.16,1.08,p.y).mul(.68).add(.32)
-    const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
+    // A model brings its own shade, and the water of the wheels is in its dirt.
+    const skirt=modelled()?smoothstep(.1,.62,p.y).mul(.3).add(.7):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
+    const spray=modelled()?float(0):one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
     const image=surroundings(ray,.046),coated=(c:Node<'vec3'>)=>mix(paint,c,share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72)))
@@ -303,6 +344,10 @@ const saloon=seen((sum,light)=>{
     const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
   })
+  if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(9)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
+    const {flat,along}=onWall(normalLocal,p)
+    sum.assign(beaded(sum,skyAt(tones,vec3(0,1,0)).mul(openSky),p,along.toVar(),flat))
+  })
 })
 
 // The merged body carries fabric, the cab desk, steel fittings and distant glazing.
@@ -320,8 +365,8 @@ const interiorLight:typeof saloon=light=>{
 }
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
-export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
-  const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
+export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
+  const own:Coat={daylight,outdoors,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,interiorLight)
   paint.side=DoubleSide
   paint.roughnessNode=finish
@@ -330,5 +375,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
-  return {paint:steady(paint,atlas,daylight,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight)}
+  return {paint:steady(paint,atlas,daylight,outdoors,...initialLevel.compact?[]:[streetSun.edition]),glass:steady(glass,atlas,daylight,outdoors)}
 }

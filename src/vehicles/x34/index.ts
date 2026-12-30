@@ -27,6 +27,8 @@ export interface X34 extends Vehicle {
   livery: 'artic';
   spec: typeof spec;
   place(route: Route, s: number): Section[];
+  /** Is told where the eye is, or nothing while it is inside. */
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -81,7 +83,7 @@ export function* x34Steps({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, setLamps, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  const { materials, map, setService, setLamps, daylight, look } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -185,6 +187,7 @@ export function* x34Steps({
   const passenger = seats.find((s) => s.section === 0 && s.x > 0.8 && s.facing === 1)!;
   return {
     group,
+    look,
     sections,
     spec,
     livery: 'artic',
