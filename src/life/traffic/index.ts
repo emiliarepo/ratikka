@@ -63,6 +63,7 @@ interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
 interface Actor extends RouteState {
+  conflict?:number[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   /** Metres to the stop they are committed to, and to the end of the road they looked at when they chose it. */
@@ -1866,6 +1867,7 @@ function canPassClose(a:Actor,b:Foreign){
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
   a.actor.outside=undefined
+  a.actor.conflict=undefined
   for(const b of others){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2)continue
     // An oncoming rider can turn across the lane before the car passes.
@@ -1892,6 +1894,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       a.reason='body'
       a.blocker=undefined
       a.actor.outside=b.id
+      a.actor.conflict=[d,a.exit,stop,b.x,b.y,b.z,b.tx,b.tz,b.h,b.w,b.speed,q.x,q.z,q.tx,q.tz,margin]
       break
     }
   }
@@ -2298,7 +2301,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
-        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant})=>({
+        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant,s,seed,remaining,stop,conflict})=>({
+          s,seed,remaining,stop,conflict,route:path.map(q=>[q.dest?0:q.w,q.length]),
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
           blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),
