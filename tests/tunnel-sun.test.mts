@@ -69,6 +69,9 @@ test('in the cab the light comes back from the windscreen to the driver, and lea
 test('a roof ends at its mouth, and a track above it lies in the open',()=>{
   const roofed=underRoof([[[0,0,0],[50,0,0],[100,1,20]],[[0,30,200],[90,30,200]]])
   assert.ok(roofed({x:3,y:2.4,z:2})&&roofed({x:80,y:3,z:14})&&roofed({x:40,y:32.4,z:208}))
+  // Short pieces of track do not carry the roof out of the mouth.
+  const bent=underRoof([[[0,0,0],[5,0,0],[10,0,0],[15,0,1]]])
+  assert.deepEqual([-3,-.5,.5,7,14,16,19].map(x=>bent({x,y:2.4,z:Math.max(0,(x-10)/5)})),[false,false,true,true,true,false,false])
   for(const [x,y,z] of [[-1,2.4,0],[106,3.4,22],[40,10.5,0],[40,2.4,20],[40,2.4,200]] as const)assert.ok(!roofed({x,y,z}),[x,y,z].join())
 })
 
