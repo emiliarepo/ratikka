@@ -297,7 +297,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
+    const key=[JSON.stringify(tune),Math.floor(hour*3600),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{mist}=look
