@@ -1,9 +1,7 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,Loop,abs,cos,dot,float,floor,fract,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
+import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {number} from './gpu/nodes.js'
-import {numberPicture,Pass,pictureNode,place} from './gpu/passes.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
 import {complete,type Work} from '../core/works.js'
@@ -199,35 +197,18 @@ class FirstSun {
 
 /** Half the width of the sun, as metres of soft edge for each metre to what throws the shadow, and the most metres. */
 const DISC=.00465,WIDEST=.42
-/** What stands nearest to the sun around each place of the sun map, in squares of eight texels. A shadow is sharp at the foot of
- * a post and soft where the shadow of a roof ends, and one read of this small map tells each pixel which it is. */
-function createEdges(reversed:boolean){
-  const SIDE=512,LOOKS=20,map=numberPicture({type:T.FloatType,format:T.RedFormat}),from=pictureNode(new T.DepthTexture(1,1)),wide=number(4096)
-  from.mergeable=false
-  map.setSize(SIDE,SIDE)
-  const pass=new Pass('Soft edges',vec4(Fn(()=>{
-    const nearest=float(reversed?0:1).toVar(),middle=vec2(place.x,float(1).sub(place.y)).mul(wide).toVar(),reach=wide.div(SIDE)
-    Loop(LOOKS,({i})=>{
-      const angle=float(i).mul(2.399963),off=vec2(cos(angle),sin(angle)).mul(sqrt(float(i).add(.5).div(LOOKS))).mul(reach.mul(1.7))
-      const d=(from.load(ivec2(middle.add(off).clamp(0,wide.sub(1)))) as unknown as Node<'vec4'>).r
-      nearest.assign(reversed?max(nearest,d):min(nearest,d))
-    })
-    return nearest
-  })(),0,0,1))
-  const read=pictureNode(map.texture)
-  return {
-    draw(display:Display,depth:T.DepthTexture,size:number){
-      from.value=depth
-      wide.value=size
-      pass.draw(display,map)
-    },
-    /** How far the edge spreads around a place, in metres. `deep` is a metre in the depths of the map. */
-    metres(at:Node<'vec3'>,deep:Node<'float'>,seed:Node<'float'>){
-      const q=at.xy.mul(SIDE).add(vec2(seed,fract(seed.mul(7.31))).sub(.5))
-      const b=(read.load(ivec2(floor(q).clamp(0,SIDE-1))) as unknown as Node<'vec4'>).r
-      return (reversed?b.sub(at.z):at.z.sub(b)).div(deep).clamp(0,WIDEST/DISC).mul(DISC)
-    },
+/** How far the edge of a shadow spreads around a place, in metres. A shadow is sharp at the foot of a post and soft where the
+ * shadow of a roof ends, so look what stands nearest to the sun: at the place itself and at four around it. `off` is a turned
+ * direction for each look, up to 1 long, `metre` a metre in the map, and `deep` a metre in its depths. They read the map that is
+ * compared below, as a map of their own would take the last picture that some materials have room for. */
+function spreadOf(map:T.DepthTexture,at:Node<'vec3'>,off:(i:number)=>Node<'vec2'>,metre:Node<'vec2'>,deep:Node<'float'>,size:Node<'vec2'>,reversed:boolean){
+  const depth=(q:Node<'vec2'>)=>(texture(map).load(ivec2(q.mul(size).clamp(vec2(0),size.sub(1)))) as unknown as Node<'vec4'>).r
+  let nearest=depth(at.xy)
+  for(let i=0;i<4;i++){
+    const d=depth(at.xy.add(off(i).mul(metre).mul(WIDEST)))
+    nearest=reversed?max(nearest,d):min(nearest,d)
   }
+  return (reversed?nearest.sub(at.z):at.z.sub(nearest)).div(deep).clamp(0,WIDEST/DISC).mul(DISC)
 }
 
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
@@ -255,7 +236,6 @@ class LayeredShadow extends ShadowNode {
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
   private drawnIn:unknown
-  private readonly edges:ReturnType<typeof createEdges>|undefined
   private readonly inside:ReturnType<typeof createCabinSun>|undefined
   /** The car that the eye sits in, and all that casts in it as one. */
   cabin?:Cabin
@@ -264,10 +244,7 @@ class LayeredShadow extends ShadowNode {
     /** Roots of all that moves, and the joined casters to draw for them. */
     private readonly actors:(rehearse:boolean)=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
     super(sun,sun.shadow)
-    if(initialLevel.passes===3){
-      this.edges=createEdges(!!display.reversedDepthBuffer)
-      this.inside=createCabinSun(display)
-    }
+    if(initialLevel.passes===3)this.inside=createCabinSun(display)
     this.casters.matrixWorldAutoUpdate=false
   }
   private moves(object:T.Object3D){
@@ -293,7 +270,7 @@ class LayeredShadow extends ShadowNode {
       const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
       const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
       // The map is read from the top, and the slope counts from below. A wide edge shows that on every wall.
-      if(this.edges)slope.y.assign(slope.y.negate())
+      if(this.inside)slope.y.assign(slope.y.negate())
       const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar()
       // The wide edge that calms the walls of a moving tram on the coarse map of a phone is as wide as a person. Level
       // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
@@ -306,14 +283,20 @@ class LayeredShadow extends ShadowNode {
       const close=texture(depthTexture,at.xy).compare(probe) as unknown as Node<'float'>
       const softness=mix(1.85,.78,close)
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).toVar()
+      const metre=vec2(sqrt(size.x),sqrt(size.y)),fine=!!this.inside,looks=fine?9:5
+      const around=(i:number,n:number)=>{
+        const angle=turn.mul(Math.PI*2).add(i*2.399963)
+        return vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/n))
+      }
+      const pixels=reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>
       // Not below the width of a texel, or the steps of the map show.
-      const ring=(this.edges?max(this.edges.metres(at,deep,turn).mul(vec2(sqrt(size.x),sqrt(size.y))),texel.mul(.7)):
-        texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness)).toVar(),looks=this.edges?9:5
+      const ring=(fine?max(spreadOf(depthTexture,at,i=>around(i,4),metre,deep,pixels,!!this.display.reversedDepthBuffer).mul(metre),texel.mul(.7)):
+        texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness)).toVar()
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
       let sum:Node<'float'>=float(0)
       for(let i=0;i<looks;i++){
-        const angle=turn.mul(Math.PI*2).add(i*2.399963),off=vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/looks)).mul(ring).toVar()
+        const off=around(i,looks).mul(ring).toVar()
         sum=sum.add(texture(depthTexture,at.xy.add(off)).compare(z.add(dot(slope,off))) as unknown as Node<'float'>)
       }
       // Hand the last thirteen metres of the 152 m map to the distant sun.
@@ -406,7 +389,6 @@ class LayeredShadow extends ShadowNode {
         this.report=undefined
         this.inside?.draw(this.cabin,this.body,this.sun,this.casters,live)
       }finally{this.casters.children=[];this.display.casting=false}
-      this.edges?.draw(this.display,liveDepth,width)
     },vsm?undefined:isNoShadowSubtree)
   }
   override setupRenderTarget(...args:Parameters<ShadowNode['setupRenderTarget']>){
