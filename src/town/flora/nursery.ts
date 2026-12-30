@@ -1,5 +1,6 @@
 import {evergreenOutline,outline,profiles} from './crowns.js'
 import {grow,type Habit} from './grow.js'
+import type {Masses,Reach} from './mass.js'
 import {random} from '../../core/random.js'
 import {timber,type Leaves,type Needles,type Timber} from './timber.js'
 
@@ -19,12 +20,22 @@ const spruce:Habit={even:true,trunk:.0115,twig:.0002,base:.045,boughs:92,spread:
   crook:[.06,.1,.12,.1],rise:[.35,-.4,-.9,-.4]}
 /** Trees that keep their needles in winter. */
 export const evergreen=(id:number)=>id===2||id===3
+/** Masses like shingles, with hanging rims. */
+const lime:Masses={size:.088,flat:.62,apart:.92,leaves:27000,hang:1.1}
 const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
   3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
-  0:{size:.0022,wide:.8,apart:.0029,hang:.9},1:{size:.0038,wide:.95,apart:.0024,hang:.35},7:{size:.0048,wide:1.05,apart:.0031,hang:.3},8:{size:.0044,wide:.62,apart:.003,hang:.15},
-  9:{size:.0044,wide:.45,apart:.0041,hang:.3},10:{size:.0054,wide:.26,apart:.006,hang:1.2},11:{size:.005,wide:.6,apart:.0048,hang:.4},
-  12:{size:.0027,wide:.8,apart:.0027,hang:.9},13:{size:.0044,wide:.95,apart:.0026,hang:.35},14:{size:.0054,wide:1.05,apart:.0032,hang:.3},15:{size:.0048,wide:.62,apart:.003,hang:.15}}
+  0:{size:.003,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:1.05,leaves:17000,hang:2.6}},
+  1:{size:.0052,wide:.95,apart:.0042,hang:.35,masses:lime},
+  7:{size:.0066,wide:1.05,apart:.0044,hang:.3,masses:{size:.13,flat:.7,apart:.95,leaves:27000,hang:.35}},
+  8:{size:.0056,wide:.66,apart:.0042,hang:.15,masses:{size:.105,flat:.6,apart:1.2,leaves:26000,hang:.3}},
+  9:{size:.0052,wide:.5,apart:.005,hang:.3,masses:{size:.07,flat:.7,apart:1.1,leaves:17000,hang:.6}},
+  10:{size:.0062,wide:.28,apart:.007,hang:1.2,masses:{size:.075,flat:.9,apart:1,leaves:24000,hang:3}},
+  11:{size:.006,wide:.62,apart:.0056,hang:.4,masses:{size:.1,flat:.6,apart:1.05,leaves:22000,hang:.5}},
+  12:{size:.0034,wide:.8,apart:.0031,hang:.9,masses:{size:.055,flat:.8,apart:1.05,leaves:15000,hang:2.4}},
+  13:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
+  14:{size:.007,wide:1.05,apart:.0044,hang:.3,masses:{size:.11,flat:.7,apart:.95,leaves:24000,hang:.35}},
+  15:{size:.006,wide:.66,apart:.0042,hang:.15,masses:{size:.095,flat:.6,apart:1.15,leaves:24000,hang:.3}}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
 const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
   ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
@@ -59,10 +70,16 @@ function dents(seed:number){
     return least
   }
 }
+/** How a tree grows, and how far it may reach at each height and to each side. */
+function plan(id:number,form:number){
+  const habit=aged(habits[id],form),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed)
+  const reach:Reach=evergreen(id)?(y,x,z)=>evergreenOutline(id===2,y)*(id===2?Math.min(1,Math.max(0,(1-y)/.13))**.5*hollow(y,x,z):1):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z)
+  return {habit,reach,seed}
+}
 /** The wood of one tree of a kind. */
 export function growWood(id:number,form=0){
-  const habit=aged(habits[id],form),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed)
-  return grow(habit,evergreen(id)?(y,x,z)=>evergreenOutline(id===2,y)*(id===2?Math.min(1,Math.max(0,(1-y)/.13))**.5*hollow(y,x,z):1):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z),seed)
+  const {habit,reach,seed}=plan(id,form)
+  return grow(habit,reach,seed)
 }
 /** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
-export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coats[id])
+export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coats[id],plan(id,form).reach)
