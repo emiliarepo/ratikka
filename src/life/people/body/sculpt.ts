@@ -202,19 +202,24 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const cap=ease((y-.081+.16*z-.055*x)/.052)
     const tuck=1+volume-(look.hat==='none'?0:(.12+volume)*cap)
     if(long){
-      const fall=ease((.103-y)/.15)
-      x+=Math.sign(x)*fall*(.028+(look.hair==='waves'?.009*Math.sin(y*82):0))
-      y-=.088*fall
+      // A sweep hangs off the cheek and rolls back in at the shoulder.
+      // Keep neighbouring strands together through the last turn.
+      const fall=ease((.112-y)/.18),angle=Math.atan2(x,-z)
+      const curl=bump(y,-.013,.071),wave=look.hair==='waves'?Math.sin(y*49+2*angle):0
+      x+=Math.sin(angle)*(.021*fall+.016*curl+.008*wave*fall)
+      z+=fall*(.015+.009*wave)
+      y-=fall*(.055+.013*Math.cos(2*angle)+.005*Math.sin(5*angle))
     }
     if(look.hair==='thinning'||look.hair==='receding')y+=.03*bump(y,.166,.046)*ease(-z/.08)
     const p=up(x*tuck,y,z*tuck)
     const wisp=group==='wisps',column=i%40
     const parting=!wisp&&column===22&&y>.17
-    const light=wisp?.95:.87+.064*Math.sin(column*1.41)+.049*Math.cos(column*2.2)
-    const colour=shade(hair,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
+    const light=wisp?.95:.89+.145*Math.sin(column*1.41)+.082*Math.cos(column*2.2)
+    const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
+    const colour=shade(roots,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
-    clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])
+    clay.comb(v,[x*12,Math.max(0,y-.15)*14+(long?2*ease((.012-y)/.087):0),z*10])
   })
   if(look.hat!=='none')part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
     const row=Math.floor(i/40)
@@ -237,7 +242,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   if(!lightClothes)part('neck','skin',(x,y,z)=>{
     const t=ease((y+.05)/.11)
     const bone:Skin=y<-.05?[bones.torso,bones.neck,ease((y+.12)/.07)]:[bones.neck,bones.head,t]
-    const fit=1-.6*ease((-y-.037)/.061)
+    // The neck widens into shoulders below the collar. Keep that flare
+    // inside the cloth even when the head turns away from the torso.
+    const fit=1-.824*ease((.006-y)/.102)
     clay.vertex(up(x*fit,y,z*fit),shade(skin,.77),bone)
   })
   const jointAt=shoulderOf(look),padded=look.top==='puffer',coat=look.top==='coat'||look.top==='parka'||look.top==='raincoat'
@@ -373,7 +380,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
     clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
   })
-  if(!lightClothes)part('shoes','hard',(x,y,z,group,i)=>{
+  if(!lightClothes&&look.shoes==='boots')part('shoes','hard',(x,y,z,group,i)=>{
     const leather=ink(look.shoeInk),side=Math.sign(x)
     const lace=group.startsWith('lace'),row=Math.floor(i/18)
     const sole=blend(leather,ink(0x161717),.82)
@@ -382,8 +389,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const shaft=ease((y-.096)/.064)
     clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
   })
-  if(lightClothes)dressFigure(clay,look,seated)
-  else if(look.scarf!==undefined){
+  if(!lightClothes&&look.scarf!==undefined){
     const scarf=ink(look.scarf)
     part('scarf','knit',(x,y,z,group,i)=>{
       const fringe=group==='fringe',end=group==='end'||fringe,row=Math.floor((i-1)/16)
@@ -402,6 +408,15 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       clay.vertex([x,y,z],shade(colour,fold),[bones.torso,bones.neck,weight],.024,end?.27:0)
     })
   }
+  if(lightClothes||look.shoes!=='boots')dressFigure(clay,look,seated,lightClothes?'clothes':'shoes')
+  if(!lightClothes&&look.scarf===undefined)clay.of('knit',()=>{
+    const rows=[[1.418,.077,.074,.62],[1.466,.059,.055,.87],[1.47,.056,.052,1.12],[1.462,.041,.039,.49]].map(([h,w,d,light])=>
+      Array.from({length:18},(_,i)=>{
+        const a=i*Math.PI/9
+        return clay.vertex([w*Math.sin(a),h-.015*Math.cos(a),-.013-d*Math.cos(a)],shade(top,light),[bones.torso,bones.neck,.17])
+      }))
+    clay.sheet(rows.reverse(),true)
+  })
   // A spherical iris and one small reflection follow the gaze bone.
   for(const [x,y,z] of eyes)clay.of('wet',()=>{
     const side=Math.sign(x),bone:Skin=[gazing.eyes,bones.head,0]

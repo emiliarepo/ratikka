@@ -404,3 +404,43 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
   }
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
 })
+
+test('the base of the neck stays inside the collar when the head turns',()=>{
+  for(const id of [38,108,4801]){
+    const look=lookOf(id,'winter',{proportions:true})
+    const form=sculpt(model,look)!
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT
+      body[i]=Number(y>1.24&&y<1.6)
+      under[i]=Number(form.color[i*4+3]===stuffs.skin&&y<1.433&&form.skin[i*4]===bones.torso)
+    }
+    assert.ok(under.some(Boolean))
+    for(const turn of [-1,0,1]){
+      const {through}=faults({form,under,body},look,{id,pose:'stand',look:[turn,0]},.5)
+      assert.equal(through,0)
+    }
+  }
+})
+
+test('in dry weather boots stay home until winter and sandals come out in summer',()=>{
+  const shoes=new Set<string>()
+  for(const season of ['spring','summer','autumn'])for(let id=1;id<=160;id++){
+    const look=lookOf(id,season,{proportions:true})
+    assert.notEqual(look.shoes,'boots')
+    if(look.shoes==='sandals')assert.equal(season,'summer')
+    shoes.add(look.shoes)
+  }
+  assert.deepEqual(shoes,new Set(['sneakers','shoes','sandals']))
+  for(const id of [10,14,108,144,184]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    let skin=0,sole=Infinity
+    for(let i=0;i<form.position.length;i+=4){
+      const y=form.position[i+1]/UNIT
+      sole=Math.min(sole,y)
+      if(y<.075&&form.color[i+3]===stuffs.skin)skin++
+    }
+    assert.equal(sole,0)
+    assert.equal(skin>0,look.shoes==='sandals')
+  }
+})

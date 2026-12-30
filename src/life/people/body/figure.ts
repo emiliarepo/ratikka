@@ -103,11 +103,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false,qu
 
 /** Light clothing needs open sleeves, bare legs or a skirt. Use the same
  * cuts and hanging folds over the close rig as on the rest of the street. */
-export function dressFigure(clay:Clay,look:Look,seated:boolean){
-  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait')
+export function dressFigure(clay:Clay,look:Look,seated:boolean,part:'clothes'|'shoes'){
+  appendFigure(clay,look,2,{head:true,hands:true,bag:true},seated,'portrait',part)
 }
 
-function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait'){
+function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean,quality:'spare'|'normal'|'portrait',part?:'clothes'|'shoes'){
   const {suit}=look,furry=suit&&look.top==='suit'?suit:undefined
   const near=detail===2,spare=quality==='spare',fine=near&&!spare
   const {girth}=look,main=ink(look.topInk),second=ink(look.second),skin=ink(look.skin)
@@ -481,7 +481,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   const inside=Math.max(.1,-hemmed-.055)
   const covered=skirt||look.top==='dress'||look.top==='robe'||look.top==='towel'
   /** Bare legs under a skirt or shorts, or dark tights when it is cold. */
-  const bare=look.scarf===undefined&&look.top!=='coat'&&look.top!=='parka'&&look.top!=='puffer'&&look.top!=='jacket',tights=ink(0x26262b)
+  const bare=look.shoes==='sandals'||look.scarf===undefined&&look.top!=='coat'&&look.top!=='parka'&&look.top!=='puffer'&&look.top!=='jacket',tights=ink(0x26262b)
   // Trousers: the hips divide into two legs along shared points under the body.
   function legs(){
     const {bottom}=look,colour=ink(look.bottomInk),half=n/2,ringSize=half+1+(near?3:1)
@@ -579,12 +579,13 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
   function shoe(side:number){
     const x0=side*hip[0]*.94,on:Skin=[limb(side,'foot'),limb(side,'shin'),0],colour=ink(look.shoeInk)
     let edge:number[]=[]
+    const sandal=look.shoes==='sandals'
     const boots=look.shoes==='boots',slip=look.shoes==='slippers',sporty=look.shoes==='sneakers',sole=ink(sporty?0xd3cfc5:0x1c1a19)
     const k=(young?.92:1)*lerp(1,.93,look.form),m=near?14:detail?8:6
     const rows:[number,number,number,number][]=near?[[.02,.041,.047,.05],[0,.0425,.064,.055],[-.014,.044,.088,.059],[-.024,.0455,.118,.061],[-.033,.047,.145,.0625],[-.046,.049,.166,.064],[-.066,.05,.172,.066]]:
       [[.018,.042,.048,.052],[-.028,.046,.127,.061],[-.066,.05,.17,.066]]
     // Leather creases where the toes bend, and at the ankle.
-    const creased=(y:number,z:number)=>sporty||slip?0:.03+.09*bump(z,-.095,.022)*ease((y+.05)/.02)+.1*bump(y,.045,.035)
+    const creased=(y:number,z:number)=>sporty||sandal||slip?0:.03+.09*bump(z,-.095,.022)*ease((y+.05)/.02)+.1*bump(y,.045,.035)
     // Two points side by side make the toe round, where one would make it sharp.
     const ring=([y,w,f,b]:readonly number[],c:Ink,skin?:Skin)=>Array.from({length:m},(_,i)=>{
       const a=(i+.5)*2*Math.PI/m,c1=Math.cos(a),n1=Math.sin(a),n2=Math.sign(n1)*Math.abs(n1)**(c1>0?.62:.9),z=-(c1>0?c1**.72*f*k:c1*b*k)
@@ -592,10 +593,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y+.012*ease((c1-.65)/.35)*ease((-y-.044)/.046)+(y<-.08&&!sporty?.009*bump(z,-.012,.026):0),z],c,skin??inShoe(side,z),creased(y,z))
     })
     const snug=(tall?1.14:.9)*lerp(1,girth,.75)*lean
-    clay.of(sporty?'cloth':slip?'wool':'shell',()=>{
+    clay.of(sandal?'skin':sporty?'cloth':slip?'wool':'shell',()=>{
       // The tongue sits in shade below the ankle, the toe catches the sky.
-      const body=rows.map(([y,w,f,b])=>ring([y,w,f,b],shade(colour,.6+.52*bump(y,-.039,.021))))
-      if(boots){
+      const upper=sandal?skin:colour
+      const body=rows.map(([y,w,f,b])=>ring([y,w,f,b],shade(upper,.6+.52*bump(y,-.039,.021))))
+      if(sandal){
+        const shin:Skin=[limb(side,'shin'),limb(side,'foot'),.2],g=lerp(1,girth,.75)*lean/k
+        body.unshift(ring([.052,.028*g,.029*g,.033*g],skin,shin),ring([.032,.034*g,.035*g,.039*g],skin,shin))
+      }else if(boots){
         const shaft:Skin=[limb(side,'shin'),limb(side,'foot'),0]
         body.unshift(...[[.15,.049,.05,.06],[.09,.047,.049,.057],[.045,.045,.049,.054]].map(([y,w,f,b],i)=>ring([y,w*snug,f*snug,b*snug],colour,[shaft[0],shaft[1],i*.3])))
       }else if(slip)body.splice(0,near?2:1)
@@ -606,12 +611,25 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
         clay.sheet([ring([.075,w*g+snug,f*g+snug,b*g+snug],sock,shin),ring([.005,w*g+.001,f*g+.003,b*g+.003],shade(sock,.8),shin)],true)
       }
       clay.sheet(body,true)
-      clay.lid(body[0].map(i=>clay.copy(i,shade(colour,.5))),[x0,ANKLE+(boots?.13:slip?-.02:.005),0],shade(colour,.35),boots?[limb(side,'shin'),limb(side,'foot'),0]:on,true)
+      clay.lid(body[0].map(i=>clay.copy(i,shade(upper,.5))),[x0,ANKLE+(boots?.13:slip?-.02:.005),0],shade(upper,.35),boots?[limb(side,'shin'),limb(side,'foot'),0]:on,true)
       edge=body[body.length-1]
     })
     const a=ring([-.064,.053,.176,.069],sole),b=ring([-.09,.052,.174,.068],shade(sole,.46))
-    clay.sheet([edge,a,b],true)
+    clay.sheet([sandal?edge.map(v=>clay.copy(v,sole)):edge,a,b],true)
     clay.lid(b,[x0,0,-.05],shade(sole,.6),on)
+    if(sandal){
+      // Two leather bands arch over the instep and the ball of the foot.
+      const band=(z:number,rise:number,width:number)=>{
+        const arc=(v:number)=>Array.from({length:near?11:5},(_,i)=>{
+          const a=Math.PI*(i/(near?10:4)-.5),d=(z+v)*k
+          return clay.vertex([x0+side*.006+Math.sin(a)*(width+v*.16)*k,.021+(rise+v*.39)*Math.cos(a)**.62,d],colour,inShoe(side,d))
+        })
+        clay.sheet([arc(.016),arc(-.016)],false)
+      }
+      band(-.064,.081,.055)
+      band(-.126,.051,.049)
+      return
+    }
     if(!fine||slip||look.shoes==='shoes'&&look.form>.5)return
     // Laces cross over the tongue, from the ankle to where the toes begin.
     const lace=sporty?sole:shade(colour,.45),over=(t:number)=>{
@@ -707,6 +725,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     finger([-.005,.012,-.02],[.82,-.57],.074,.0122,[0,.3,.56,.64,.74,.9],[1.15,1.06,.98,1.04,.95,.78],[on('hand','thumb',.35),thumb,thumb,thumb,thumb,thumb],3,.12)
   }
 
+  if(part==='shoes'){
+    for(const side of [-1,1])clay.of('hard',()=>shoe(side))
+    return
+  }
   // Cotton twill that was dyed blue is denim, also when it is black by now.
   clay.of(furry?'cloth':look.bottom==='jeans'||look.bottom==='shorts'&&look.bottomInk%2?'denim':skirt&&look.scarf!==undefined?'wool':'cloth',legs)
   clay.of(!furry&&stuffOf[look.top]||'cloth',top)
