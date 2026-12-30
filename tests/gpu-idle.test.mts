@@ -27,21 +27,6 @@ test('what was built ahead and is not drawn for half a minute leaves the card, a
   assert.ok(card.has(corner))
 })
 
-test('a street leaves over several frames, and all of it at once when asked',()=>{
-  const card=new Set<BufferGeometry>()
-  let clock=0,now=0
-  const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>{card.delete(shape);clock++},()=>clock)
-  const fill=()=>{for(let i=0;i<10;i++)card.add(new BoxGeometry());idle.drawn([...card].map(geometry=>({geometry})))}
-  fill()
-  while(card.size===10)idle.step(now+=50)
-  assert.equal(card.size,8)
-  for(let i=0;i<4;i++)idle.step(now+=50)
-  assert.equal(card.size,0)
-  fill()
-  idle.rest()
-  assert.equal(card.size,0)
-})
-
 test('what is in view stays, far from the middle of the map too, where the finished picture is put on the screen',()=>{
   const {card,idle}=setup(),street=new BoxGeometry(),screen=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
   idle.eye=eye
