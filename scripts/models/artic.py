@@ -5,7 +5,7 @@ from artic_skin import EDGE, HALF, STRAIGHT, TURN, along, narrow, nose, side
 from kit import box, copy, drape, lathe, mesh, mirrored, move, outward, patch, plate, rect, rounded, sheet, span, tube
 
 REACH = .5
-GREYS = {'white': (.8, .4), 'glass': (.05, .12), 'black': (.025, .15), 'rubber': (.03, .7), 'edge': (.05, .6), 'grey': (.35, .4), 'dome': (.42, .35),
+GREYS = {'white': (.8, .4), 'glass': (.05, .12), 'black': (.025, .15), 'rubber': (.03, .7), 'edge': (.05, .6), 'grey': (.35, .4), 'guard': (.09, .6), 'shoulder': (.62, .3), 'dome': (.42, .35),
          'steel': (.5, .25), 'mirror': (.8, .15), 'light': (.9, .3), 'amber': ((.9, .35, .03), .3), 'dark': (.04, .5), 'fin': (.3, .4), 'lower': ((.0, .42, .4), .35), 'belt': ((.0, .42, .4), .35), 'green': ((.2, .9, .4), .3), 'screen': (.05, .12), 'plastic': (.03, .4),
          'reflector': ((.8, .25, .02), .3), 'metal': (.25, .4), 'deck': (.3, .5), 'case': (.45, .4)}
 SIDE = (.9, .75, -.45)
@@ -86,6 +86,8 @@ def swelling(u):
 
 #: Where the bumper is in two: a joint over its lower edge.
 SPLIT = .628
+#: Above this line the shoulder is lacquer in one piece, and below it the bumper is dark and dull.
+SHOULDER = .703
 #: The middle of the bumper is a flap over the coupling, and its corners are apart, so that a scrape costs one of them.
 FLAP = .5
 
@@ -162,9 +164,11 @@ def front(level):
     s.panel([(end, 1.139, .02), (-end, 1.139, .02), *edge], 'white', out=hood, bevel=.007, depth=.07, vs=more)
     s.panel([(end, .71), (end, .95), (-end, .95), (-end, .71)], 'black', () if level.far else sockets(level), out=.002, bevel=0, depth=0)
     for a, b in [(-end, end)] if level.far else [(-end, -FLAP-.003), (-FLAP+.003, FLAP-.003), (FLAP+.003, end)]:
-        lip = [(u, sill(u)-.006) for u in reversed(span(a, b, .09 if level.bevel else .3))]
-        s.panel([(a, SPLIT, .004), (b, SPLIT, .004), *lip], 'grey', out=bumper, bevel=.006, depth=.07,
-                vs=() if level.far else span(SPLIT, .78, .0115 if level.bevel else .035))
+        s.panel(rect(a, SPLIT, b, SHOULDER-.0035, .004), 'guard', out=lambda u, y: bumper(u, y)-.004, bevel=.006, depth=.07,
+                vs=() if level.far else span(SPLIT, SHOULDER, .0125 if level.bevel else .035))
+    lip = [(u, sill(u)-.006) for u in reversed(span(-end, end, .09 if level.bevel else .3))]
+    s.panel([(-end, SHOULDER, .004), (end, SHOULDER, .004), *lip], 'shoulder', out=bumper, bevel=.007, depth=.07,
+            vs=() if level.far else span(SHOULDER, .78, .009 if level.bevel else .03))
     s.panel([(-end, .55), (end, .55), (end, SPLIT+.02), (-end, SPLIT+.02)], 'plastic', out=grille, bevel=0, depth=0)
     if level.bevel:
         # Three ribs of rubber along it.

@@ -36,6 +36,9 @@ function coats(body: Body, livery: Livery): Coats {
     lens: { finish: 'paint', color: 0x101923, surface: BLACK },
     dome: { finish: 'paint', color: 0x667587, worn: 0x8a97a4 },
     grey: { finish: 'paint', color: 0x7f8d9a, worn: 0x9aa6b0 },
+    // The bumper is dull plastic under a shoulder of silver lacquer.
+    guard: { finish: 'paint', color: 0x343c44, worn: 0x59626a },
+    shoulder: { finish: 'paint', color: 0xb3bdc4 },
     fin: { finish: 'paint', color: 0xb9c4ca },
     metal: { finish: 'paint', color: 0x4b5661 },
     deck: { finish: 'paint', color: 0x7b8893 },
