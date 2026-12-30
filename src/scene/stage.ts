@@ -99,7 +99,7 @@ import {createSoundscape} from '../audio/index.js'
 import {createEars} from './ears/index.js'
 import {stopCalls} from '../audio/speech.js'
 import {createPassing,LOOKS,type Look} from '../render/passing.js'
-import {createWetness,rainfall} from '../render/wetness.js'
+import {createWetness,rainfall,wetness} from '../render/wetness.js'
 import {createWinterDay} from '../render/winter-day.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
@@ -1313,10 +1313,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The menu and pictures show each weather as it is after hours of it.
     if(menu&&!light){damp.reset();frosty.reset()}
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
-    ctx.wet=Math.max(ctx.wet,frosty.step(elapsed,ctx)??0)
     const preview=(lens.bird??lens.operator)?.sky
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
+    const melted=frosty.step(elapsed,ctx)
+    if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
     if(midnight.clear&&!menu)ctx.turning=clearSky(ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},midnight.clear)
     // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
     if(previous&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||

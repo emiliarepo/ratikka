@@ -8,6 +8,8 @@ import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {crustMaterial,heaped as broken,type Winter} from './crust.js'
+import {KERB,ledge,ledgeMaterial,simpler} from './ledge.js'
+import {cleared} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
 import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
@@ -18,6 +20,8 @@ import {drift} from '../../core/random.js'
 type Uniforms=Record<string,T.IUniform<unknown>>
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a deck. Without a height, any of them. */
 export type Raised=(x:number,z:number,y:number)=>{y:number;id?:number|string;kind?:string;blocked?:boolean}|null|undefined
+/** A door in a wall and the way out of it. People clear the snow before it. */
+export interface Doorway {x:number;z:number;nx:number;nz:number}
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
 export interface Heap {x:number;y:number;z:number;yaw:number;wide:number;high:number;next?:Heap}
 
@@ -123,14 +127,15 @@ function railsOf(tile:Tile,rails:Rails){
  * `spans` are the streets on decks that no tile holds.
  * It pauses often, so that a frame can stop in the middle of a tile.
  */
-export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnType<Removed>=()=>false,spans:readonly Street[]=[]):Generator<undefined,Heap[]>{
+export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnType<Removed>=()=>false,spans:readonly Street[]=[],doors:readonly Doorway[]=[]):Generator<undefined,Heap[]>{
   const laid:Heap[]=[],near=railsOf(tile,rails),beside=new Squares<Rail>(8)
   // The widest heap keeps less than this from a rail.
   const x0=tile.x-4,z0=tile.z-4,x1=tile.x+SIZE+4,z1=tile.z+SIZE+4
   for(const r of near)beside.add(r,Math.max(x0,Math.min(r.x,r.x+r.dx)-3.5),Math.max(z0,Math.min(r.z,r.z+r.dz)-3.5),
     Math.min(x1,Math.max(r.x,r.x+r.dx)+3.5),Math.min(z1,Math.max(r.z,r.z+r.dz)+3.5))
   yield
-  const zebras=tile.props.filter(p=>p[0]==='zebra')
+  const zebras=tile.props.filter(p=>p[0]==='zebra'),entries=new Squares<Doorway>(8)
+  if(cleared)for(const door of doors)entries.add(door,door.x,door.z)
   // Thousands of these run per tile, so read the ground alone and skip its height.
   const inside=(v:number)=>Math.floor(Math.min(SIZE,Math.max(0,v))*tile.factor)+1
   const id=(x:number,z:number)=>tile.ground[inside(z-tile.z)*tile.dim+inside(x-tile.x)]
@@ -148,7 +153,30 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   // Stop platforms are slabs over the ground, so snow below one would poke through. None falls below a bridge.
   const covered=(x:number,z:number,wide:number,y:number)=>!!raised&&((raised(x,z,NaN)?.y??y)>y||[[0,0],[wide,0],[-wide,0],[0,wide],[0,-wide]].some(([u,v])=>
     raised(x+u,z+v,localSurface(tile,x+u,z+v).y)))
+  /** The way from a door to the road. */
+  function entry(x:number,z:number,wide:number){
+    for(const d of entries.around(x,z)){
+      const out=(x-d.x)*d.nx+(z-d.z)*d.nz
+      if(out>-.5&&out<7.5&&Math.abs((x-d.x)*d.nz-(z-d.z)*d.nx)<.6+.4*wide)return true
+    }
+    return false
+  }
+  /** Where the blade lifts before a crossing it drops what it has pushed so far. */
+  function dropped(x:number,z:number){
+    let load=0
+    for(const p of zebras){
+      const past=Math.hypot(Number(p[1])-x,Number(p[3])-z)-Number(p[5])*.5-2.4
+      if(past<3.2&&drift(Number(p[1])*.7+(x>Number(p[1])?5:0),Number(p[3])*.7+(z>Number(p[3])?9:0))>.42)load=Math.max(load,1-past/3.2)
+    }
+    return load
+  }
   function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number}){
+    if(cleared&&street){
+      if(entry(x,z,wide))return
+      const load=dropped(x,z)
+      high*=1+1.5*load
+      wide*=1+.25*load
+    }
     const at=localSurface(tile,x,z)
     // Where a wall meets the street there is no ground to push the snow onto.
     if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
@@ -169,9 +197,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     if(kind<0||d>=1.6)continue
     const seed=drift(x*.7+7,z*.7),amount=drift(x*.055,z*.055+40)
     // Verges take the whole load. On a pavement only some stretches are heaped.
-    if(!kind&&amount<.42)continue
-    const high=kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
-    const wide=kind?.5+.34*seed:.32+.16*seed,set=d+(kind?.5:.3)
+    if(!kind&&amount<(cleared?.08:.42))continue
+    // Ploughs have no room to push the snow away from a narrow pavement, so it stands there closer and steeper.
+    const narrow=cleared&&!kind&&!paved.has(id(x+u*(d+2.7),z+v*(d+2.7)))
+    const high=cleared?(kind?.36+.3*amount+.12*seed:.26+.2*amount+.08*seed):kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
+    const wide=cleared?(kind?.66+.24*seed:(narrow?.4:.62)+.16*seed):kind?.5+.34*seed:.32+.16*seed,set=d+(cleared?-KERB*wide:kind?.5:.3)
     add(x+u*set,z+v*set,Math.atan2(u,v),high,wide,{x,z})
   }}
   for(const [n,r] of near.entries()){
@@ -256,7 +286,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     const end=!edge&&!(onward.get(h)?.length&&after.has(h))
     // The blade sheds a load every few metres. Sink the lightest
     // stretches into the ground, keeping the links across the gaps.
-    const load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-.21)/.57))
+    const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,
       y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}
     set.set(h,out)
@@ -272,8 +302,8 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   return heaps
 }
 /** The banks of a tile, all at once. */
-export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>,spans?:readonly Street[]){
-  const work=ploughTile(tile,rails,raised,removed,spans)
+export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>,spans?:readonly Street[],doors?:readonly Doorway[]){
+  const work=ploughTile(tile,rails,raised,removed,spans,doors)
   for(;;){
     const {done,value}=work.next()
     if(done)return value
@@ -326,9 +356,11 @@ const plain:readonly (readonly [number,number])[]=[[-1,0],[-.72,.92],[.12,1],[1,
 const TOP=-.5,PEAK=.9
 const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
 /** Metres from the eye where a bank begins to lose its clods, and where only the far shape is left. */
-const NEAR={simple:[34,62],full:[46,72]} as const
+const NEAR={simple:[34,62],full:cleared?[62,96]:[46,72]} as const
+/** On cleared streets shoe prints and clods are corners too, this close to the eye. */
+const CLOSE=26
 /** The corners of a bank close by, and how high it stands. Phones have too few corners for broken crust and keep a taller, plain heap. */
-const contour=()=>initialLevel.compact?nearby:broken,stature=()=>initialLevel.compact?1:.55
+const contour=()=>initialLevel.compact?nearby:cleared?ledge:broken,stature=()=>initialLevel.compact?1:cleared?.62:.55
 
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
@@ -401,25 +433,30 @@ const REACH=260
 const DEPTH=1.2,RISE=.8
 
 type Snow=T.Mesh<T.InstancedBufferGeometry>
-/** A quarter of a tile: its corner, and its banks from nearby and from afar. */
-interface Quarter {x:number;z:number;near:Snow;far:Snow}
+/** A part of a tile: its corner, and its banks from right beside them to afar. */
+interface Part {x:number;z:number;forms:readonly Snow[]}
+/** Parts along the side of a tile. Finer ones keep the most corners to the few metres that show them. */
+const PARTS=cleared?6:2
 /** The banks of one tile: still being laid while there is work left. `whole` is all of them from afar. */
-interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;quarters:Quarter[]}
+interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;whole:Snow|null;parts:Part[]}
 
 /** Ploughed snow around the eye. A tile is one draw, or one for each quarter close by, laid a little per frame and long before it matters. */
-export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[]){
+export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:Removed,spans?:(tile:Tile)=>readonly Street[],doors?:(tile:Tile)=>readonly Doorway[]|undefined){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
-  const [full,light,low]=[ridge(initialLevel.compact?5:8,contour()),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
+  const [full,light,low,...finest]=[cleared?ridge(6,simpler):ridge(initialLevel.compact?5:8,contour()),ridge(2,plain),ridge(1,far),...cleared?[ridge(18,ledge)]:[]].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
+  /** How far away each form of a part gives way to the next. */
+  const limits=()=>[...cleared?[CLOSE]:[],reach.value.y]
   let rails:Rails|undefined,material:T.Material|undefined,plainly:boolean|undefined,last=0
   const distance=({x,z}:{x:number;z:number},eye:{x:number;z:number},size=SIZE)=>
     Math.hypot(Math.max(0,Math.abs(x+size/2-eye.x)-size/2),Math.max(0,Math.abs(z+size/2-eye.z)-size/2))
   /** Give the laid heaps a shape. */
   function shape(bed:Bed,heaps:readonly Heap[]){
-    const {x,z}=bed.tile,half=SIZE/2,parts=[0,1,2,3].map(n=>({x:x+n%2*half,z:z+(n>>1)*half,steps:[] as (readonly [Heap,Heap])[]}))
+    const {x,z}=bed.tile,size=SIZE/PARTS,parts=Array.from({length:PARTS**2},(_,n)=>({x:x+n%PARTS*size,z:z+Math.floor(n/PARTS)*size,steps:[] as (readonly [Heap,Heap])[]}))
+    const along=(d:number)=>Math.min(PARTS-1,Math.max(0,Math.floor(d/size)))
     for(const from of heaps){
       const {next}=from
-      if(next&&(from.high||next.high))parts[Number(from.x>=x+half)+2*Number(from.z>=z+half)].steps.push([from,next])
+      if(next&&(from.high||next.high))parts[along(from.x-x)+PARTS*along(from.z-z)].steps.push([from,next])
     }
     const steps=parts.flatMap(part=>part.steps)
     bed.count=steps.length
@@ -447,7 +484,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
         for(const [name,row] of rows)g.setAttribute(name,row)
         g.instanceCount=count
         g.boundingSphere=sphere
-        const mesh=new T.Mesh(g,material??=initialLevel.compact?snowMaterial(shared,true,reach):crustMaterial(shared,reach,far))
+        const mesh=new T.Mesh(g,material??=initialLevel.compact?snowMaterial(shared,true,reach):(cleared?ledgeMaterial:crustMaterial)(shared,reach,far))
         mesh.receiveShadow=true
         mesh.matrixAutoUpdate=false
         group.add(mesh)
@@ -457,12 +494,11 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
     [bed.whole]=make([low],0,steps.length,x,z,SIZE)
     let first=0
     for(const {x,z,steps:{length}} of parts)if(length){
-      const [near,far]=make([plainly?light:full,low],first,length,x,z,half)
-      bed.quarters.push({x,z,near,far})
+      bed.parts.push({x,z,forms:make(cleared?[...finest,full,low]:[plainly?light:full,low],first,length,x,z,size)})
       first+=length
     }
   }
-  const drawn=({whole,quarters}:Bed)=>[...whole?[whole]:[],...quarters.flatMap(({near,far})=>[near,far])]
+  const drawn=({whole,parts}:Bed)=>[...whole?[whole]:[],...parts.flatMap(({forms})=>forms)]
   function drop(key:string,bed:Bed){
     profiles.delete(bed.tile)
     for(const mesh of drawn(bed)){
@@ -505,7 +541,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
       const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
       last=now
       for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
-        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile),spans?.(tile)),count:0,up:0,whole:null,quarters:[]})
+        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile),spans?.(tile),doors?.(tile)),count:0,up:0,whole:null,parts:[]})
       // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
       const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
       const start=performance.now(),budget=simple?.8:1
@@ -520,14 +556,13 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
         }
       }
       for(const bed of beds.values()){
-        const {whole,quarters}=bed
+        const {whole,parts}=bed
         if(!whole)continue
         // Beyond this distance the clods have settled, so what is farther takes the plain shape.
         whole.visible=distance(bed.tile,eye)>=reach.value.y
-        for(const part of quarters){
-          const close=!whole.visible&&distance(part,eye,SIZE/2)<reach.value.y
-          part.near.visible=close
-          part.far.visible=!whole.visible&&!close
+        for(const part of parts){
+          const away=distance(part,eye,SIZE/PARTS),form=whole.visible?-1:limits().filter(limit=>away>=limit).length
+          part.forms.forEach((mesh,i)=>{mesh.visible=i===form})
         }
         const y=-DEPTH*(1-bed.up)**2
         bed.up=Math.min(1,bed.up+seconds/RISE)
