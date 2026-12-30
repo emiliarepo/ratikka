@@ -1,0 +1,114 @@
+import type {Scene,Vector3} from 'three'
+import type {StormNow} from '../../core/storm.js'
+import {clamp,mix,mod,smooth} from '../../core/route.js'
+import type {Level} from '../../render/levels.js'
+import type {Look,Turning} from '../../render/passing.js'
+import {LOOKS} from '../../render/passing.js'
+import {blows,calmAgain} from '../../render/showers.js'
+import {stormy} from '../../render/sky.js'
+import {REPEATS,storm} from '../../render/storm.js'
+import {sunPosition,type Sky,type SkyTime} from '../../render/weather.js'
+import {createBolts} from './bolt.js'
+import {createLitter} from './litter.js'
+import {EASES,FALL,LENGTH,RISE,StormLots,StormPlan,shine} from './plan.js'
+
+/** The sky of a storm for all that knows only of weathers. */
+const UNDER:Readonly<Look>={cloud:1,mist:.34,fall:1,fair:0,open:0,wind:.86,air:.0009}
+/** Metres a second at which its lumps climb, and metres towards it at which drops can already be seen. */
+const CLIMBS=3.2,SIGHT=45
+/** What a strike keeps for somebody who wants no flashes: a soft glow in the cloud. */
+const SOFT=.3
+
+type Frame=SkyTime&{night:number}
+export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the plan says. */away:boolean}
+
+/** A thunderstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
+export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{height(x:number,z:number):number|undefined}){
+  const lots=new StormLots(),drawn=stormy(),bolts=drawn?createBolts(scene,sky,ground):undefined,litter=drawn?createLitter(scene,sky,level.deep?1:.5,ground):undefined
+  let plan:StormPlan|undefined,t=NaN,ridden=0,chosen='',on=false
+  function rest(){
+    if(on){
+      storm.on.value=storm.pour.value=storm.bow.value=storm.dip.value.w=0
+      for(const place of storm.places)place.w=0
+      calmAgain()
+      bolts?.clear()
+      litter?.clear()
+    }
+    on=false
+  }
+  return {
+    lots,
+    /** The plan of the storm that is on, and seconds since it began, for the thunder. */
+    get now(){return on&&plan?{plan,t}:undefined},
+    reset(){
+      rest()
+      lots.reset()
+      plan=undefined
+      ridden=0
+      chosen=''
+    },
+    /** Before everything else that asks for the weather. */
+    step(ctx:Frame,eye:Vector3,dt:number,{weather,live,away}:Rules){
+      ctx.storm=undefined
+      if(away)return rest()
+      ridden+=dt
+      const own=ctx.season+' '+weather+live
+      if(chosen&&chosen!==own)lots.end()
+      chosen=own
+      const sun=sunPosition(ctx.hour,ctx.season,undefined,ctx.date),at=lots.at(ridden,{hour:ctx.hour,season:ctx.season,weather,live,sun})
+      if(at===undefined||at>LENGTH)return rest()
+      if(!plan||at<t-1)plan=new StormPlan({x:eye.x,z:eye.z},sun,lots.seed)
+      t=at
+      on=true
+      plan.strike(t,eye)
+      const {x,z}=eye,{way,aside,inward,aim}=plan,b=plan.behind(t,x,z),left=plan.left(t,x,z),gloom=plan.gloom(t,x,z),wind=plan.wind(t,x,z),lead=plan.lead(t),grown=plan.grown(t)
+      ctx.storm={...plan.news(t),...gloom} satisfies StormNow
+      if(drawn){
+        storm.on.value=1
+        storm.eye.value.set(x,z)
+        storm.way.value.set(way.x,way.z)
+        storm.aside.value.set(aside.x,aside.z)
+        storm.inward.value.set(inward.x,inward.z)
+        storm.behind.value=b
+        storm.across.value=(x-aim.x)*aside.x+(z-aim.z)*aside.z
+        storm.left.value=left
+        storm.under.value=plan.under
+        storm.grown.value=grown
+        storm.shift.value.set(mod(x-way.x*lead,REPEATS),mod(z-way.z*lead,REPEATS))
+        storm.churn.value=mod(-CLIMBS*t,REPEATS)
+        storm.rain.value=grown*(1-.62*smooth((b-EASES)/900))
+        storm.bow.value=plan.bow(t,x,z)
+        storm.pour.value=gloom.pour
+        const dip=plan.dip(t)
+        storm.dip.value.set(dip?.x??0,dip?.z??0,dip?.reach??1,dip?.lost??0)
+      }
+      // Without a cloud of its own the whole sky darkens as it comes.
+      const over=(drawn?smooth((b+70)/600):smooth((b+2600)/2700))*smooth((left-plan.under*(drawn?1:.4)-100)/700)
+      const base:Turning=ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},rain=Math.max(plan.rain(t,x,z),plan.rain(t,x-way.x*SIGHT,z-way.z*SIGHT))
+      const look=(key:keyof Look)=>mix(base[key],UNDER[key],over)
+      ctx.weather=rain>0?'rain':over>.6?'overcast':base.weather
+      ctx.turning={cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:rain>0?Math.min(1,rain):base.fall,weather:ctx.weather}
+      ctx.wind=mix(ctx.wind??.5,wind.strength,wind.share)
+      calmAgain()
+      const u=mix(blows.x,wind.x,wind.share),v=mix(blows.z,wind.z,wind.share),long=Math.hypot(u,v)||1
+      Object.assign(blows,{x:u/long,z:v/long,pour:gloom.pour})
+    },
+    /** Before the sky works out its own light. */
+    restore(){bolts?.restore()},
+    /** After it. `open` is how much of the sky the eye could see, from 0 to 1. */
+    light(ctx:Frame,eye:Vector3,forward:Vector3,clock:number,dt:number,open:number,reduced:boolean){
+      if(!on||!plan||!drawn)return
+      const {x,z}=eye,shining=plan.strikesSoFar.filter(({at})=>t-at<RISE+FALL)
+      storm.places.forEach((place,i)=>{
+        const one=shining[shining.length-1-i]
+        if(one)place.set(one.x-x,one.top-eye.y,one.z-z,shine(t-one.at)*one.power*(reduced?SOFT:1))
+        else place.w=0
+      })
+      const great=reduced?undefined:shining.find(one=>one.great)
+      bolts?.light(great&&{strike:great,now:shine(t-great.at)*great.power,pieces:plan.channel(great,ground.height(great.x,great.z)??0)},eye,open,1-plan.sunny(t,x,z))
+      litter?.update(clock,dt,ctx.night,eye,forward,plan.wind(t,x,z),clamp(1-plan.rain(t,x,z)*9,0,1)*open)
+    },
+    dispose(){bolts?.dispose();litter?.dispose()},
+  }
+}
+export type Thunderstorm=ReturnType<typeof createThunderstorm>

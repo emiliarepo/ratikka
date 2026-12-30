@@ -1,7 +1,9 @@
 import {DoubleSide,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,type MeshBasicMaterial} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,normalViewGeometry,normalize,positionView,sign,sin,smoothstep,vec2} from 'three/tsl'
+import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,normalViewGeometry,normalize,positionView,positionWorld,sign,sin,smoothstep,vec2} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
+import {initialLevel} from './levels.js'
+import {mainsAt} from './storm.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
 type Plain=MeshBasicMaterial|MeshLambertMaterial|MeshPhongMaterial|MeshStandardMaterial
@@ -37,7 +39,7 @@ export function contactShade(depth=1){
 
 /** A plain material for the glowing head of a street lamp. */
 export const lampHead=(emissive:number)=>dress(new MeshLambertMaterial({vertexColors:true,side:DoubleSide,emissive,emissiveIntensity:0}),
-  {emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare)})
+  {emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare).mul(initialLevel.deep?mainsAt(positionWorld.xz):1)})
 
 /** Give a plain material nodes of its own and a last word on its light. It stays the
  * object it was, so whoever holds it can set its glow or dress it again. Three

@@ -33,8 +33,8 @@ export const FAINTEST=.3
 export const SOUND=340
 /** Seconds that somebody remembers a strike. */
 const SEEN=3
-/** Seconds after which all of it is over, sun and steam included. */
-export const LENGTH=640
+/** Seconds after which all of it is over, sun and steam included, and those before that in which the last of the cloud sinks away. */
+export const LENGTH=860,SINKS=230
 /** Metres across a district whose lamps dip together, and seconds for which they do. */
 const DISTRICT=420,DIP=1.1
 
@@ -104,7 +104,9 @@ export class StormPlan {
   /** Where the edge stands along its way. */
   lead(t:number){return SPEED*t-FROM}
   /** How far the cloud has grown over the horizon, from 0 to 1. */
-  grown(t:number){return smooth(t/75)}
+  grown(t:number){return smooth(t/75)*(1-smooth((t-LENGTH+SINKS)/SINKS))}
+  /** How strong the rainbow is: the sun has to come in below the cloud while the rain still hangs opposite. */
+  bow(t:number,x:number,z:number){return (1-smooth((this.left(t,x,z)-this.under+200)/330))*this.grown(t)}
   /** Metres before the back edge at which the low sun already shines in below the base. */
   get under(){
     const {x,y,z}=this.sun,flat=Math.hypot(x,z)||1
@@ -128,6 +130,8 @@ export class StormPlan {
     const puff=.5+.5*Math.sin(t*.83+1.9*Math.sin(t*.31)+(x+z)*.006),peak=out*(1-smooth((b+GUST-300)/BLOWS))
     return {x:this.way.x,z:this.way.z,strength:mix(mix(.42-.3*still,.86+.34*puff*(1-after),out)+.5*peak,.34,after),share:Math.max(out*(1-after),still)}
   }
+  /** Birds fall silent as the air stands still, and sing again when the sun is back. */
+  hushed(t:number,x:number,z:number){return t>40&&this.behind(t,x,z)>-2600&&!(this.behind(t,x,z)>WALL&&this.sunny(t,x,z)>.6)}
   /** What the light of the street gets at a place. */
   gloom(t:number,x:number,z:number):Gloom{
     const b=this.behind(t,x,z),left=this.left(t,x,z),sunny=this.sunny(t,x,z),wet=smooth((b-WALL)/200)
@@ -152,13 +156,16 @@ export class StormPlan {
   get strikesSoFar():readonly Strike[]{return this.struck}
   /** When the great strikes and the faint ones come, for whoever checks that they keep their distance. */
   get times():readonly {at:number;great:boolean;power:number}[]{return [...this.struck,...this.planned]}
-  mains(t:number,x:number,z:number){
-    let left=1
-    for(const dip of this.dips){
-      const age=t-dip.at
-      if(age>0&&age<DIP)left=Math.min(left,1-.82*Math.sin(age/DIP*Math.PI)**2*(1-smooth((Math.hypot(x-dip.x,z-dip.z)-DISTRICT*.7)/(DISTRICT*.3))))
+  /** The dip of the lamps that is on now: its middle, metres across, and the share of the current that is gone. */
+  dip(t:number){
+    for(const {at,x,z} of this.dips){
+      const age=t-at
+      if(age>0&&age<DIP)return {x,z,reach:DISTRICT,lost:.82*Math.sin(age/DIP*Math.PI)**2}
     }
-    return left
+  }
+  mains(t:number,x:number,z:number){
+    const dip=this.dip(t)
+    return dip?1-dip.lost*(1-smooth((Math.hypot(x-dip.x,z-dip.z)/dip.reach-.7)/.3)):1
   }
   /** The channel of a great strike, from the cloud to the ground, with its branches. The picture draws these pieces, and the thunder is made of them. */
   channel(strike:Strike,ground=0):readonly Piece[]{
@@ -212,15 +219,21 @@ export class StormLots {
   /** Checks and films choose it themselves: the second of the storm at which the ride begins, or none at all. */
   fixed?:number|false
   private drawn?:number|false
+  private begun=false
   constructor(private readonly roll:()=>number=Math.random){}
-  reset(){this.drawn=undefined}
+  reset(){this.drawn=undefined;this.begun=false}
   /** Is this the air in which one can grow? */
   static warm({hour,season,weather,live,sun}:When){return season==='summer'&&!live&&(weather==='clear'||weather==='clouds')&&hour>12&&sun.y>LOW&&sun.y<HIGH}
   /** The time of the storm after `ridden` seconds of a ride, or undefined before it. */
   at(ridden:number,when:When){
     if(this.fixed!==undefined)return this.fixed===false?undefined:this.fixed+ridden
     this.drawn??=this.roll()<CHANCE?mix(AFTER[0],AFTER[1],this.roll()):false
-    return this.drawn!==false&&ridden>=this.drawn?ridden-this.drawn:undefined
+    if(this.drawn===false||ridden<this.drawn)return
+    // Whoever has another season or weather by then has none, and it does not come later either.
+    if(!this.begun&&!(this.begun=StormLots.warm(when)))return this.end()
+    return ridden-this.drawn
   }
+  /** The player has chosen another sky. */
+  end():undefined{this.drawn=false}
   get seed(){return this.fixed===undefined?Math.floor(this.roll()*1e5)+1:4}
 }

@@ -2,7 +2,7 @@ import {LinearFilter,RepeatWrapping,Vector4} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,cameraPosition,clamp,dot,equirectDirection,equirectUV,exp,float,length,max,min,mix,normalize,positionWorld,renderGroup,select,smoothstep,step,texture,uniformArray,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {number,pair} from './gpu/nodes.js'
+import {four,number,pair} from './gpu/nodes.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -28,6 +28,9 @@ export const storm={
   under:number(),
   /** How hard it rains in it, and how strong the rainbow is. */
   rain:number(),bow:number(),
+  /** How far the rain at the eye is more than a usual one, how far a strike takes the place of the sun, and the lamps that dip: metres of the city to the east and
+   * south, metres across, and what is lost. */
+  pour:number(),struck:number(),dip:four(0,0,1,0),
   /** Its strikes: metres to the east, up and to the south of the eye, and their light now. */
   places,
 }
@@ -48,8 +51,11 @@ const leftAt=(q:V2)=>storm.left.add(dot(q,storm.inward))
 /** The share of the sun that the storm lets through to a place in the city. Its edge is a line that sweeps over the streets. */
 export const stormShade=(p:V2)=>{
   const q=p.sub(storm.eye),lit=max(smoothstep(-260,70,behindAt(q)).oneMinus(),smoothstep(-200,130,leftAt(q).sub(storm.under)).oneMinus())
-  return mix(1,lit,storm.on) as unknown as F
+  return mix(1,lit,storm.on.mul(storm.struck.oneMinus())) as unknown as F
 }
+
+/** What is left of the current of the lamps at a place in the city. */
+export const mainsAt=(p:V2)=>smoothstep(.7,1,length(p.sub(storm.dip.xy)).div(storm.dip.z)).oneMinus().mul(storm.dip.w).oneMinus() as unknown as F
 
 /** The colour of the rain below the cloud: grey, and green where the light comes through all that water. */
 const rainColour=(u:SkyUniforms,up:F)=>mix(u.cloudShade.mul(.82),u.horizon.mul(.66),smoothstep(.3,0,up)).mul(vec3(.79,.97,.9)) as unknown as V3

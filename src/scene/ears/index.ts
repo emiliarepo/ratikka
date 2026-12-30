@@ -12,6 +12,7 @@ import {kinds} from '../../audio/engine/packet.js'
 import {shellOf} from '../../audio/pack.js'
 import {createEvents} from './events.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
+import {createThunderEars,type ThunderMoment} from './thunder.js'
 import {createOverhead} from './overhead.js'
 import {createRoofs,shade,Survey,type Spot} from './survey.js'
 import {awayFrom,createTrams,type Heard} from './trams.js'
@@ -52,6 +53,8 @@ export interface Hearing {
   train?:PassingSound
   /** Only in a night of rockets: its plan, and seconds after midnight. */
   night?:Pick<MidnightMoment,'plan'|'t'>
+  /** Only while a thunderstorm is on: its plan, and seconds since it began. */
+  thunder?:Pick<ThunderMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
 interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number}
@@ -109,7 +112,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={}}
     return sound
   }
   const trams=createTrams(bed,put),events=createEvents(put,survey)
-  let midnight:ReturnType<typeof createMidnightEars>|undefined
+  let midnight:ReturnType<typeof createMidnightEars>|undefined,claps:ReturnType<typeof createThunderEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
 
   function traffic({dt}:Hearing){
@@ -161,8 +164,10 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={}}
       }
     }
   }
-  function nature({season,watery,water,weather,fall}:Hearing){
-    nearest(life.wildlife.visible,WILD,ANIMALS,animals)
+  function nature({season,watery,water,weather,fall,thunder}:Hearing){
+    // Before a thunderstorm no bird sings.
+    if(thunder&&thunder.plan.hushed(thunder.t,eye.x,eye.z))animals.length=0
+    else nearest(life.wildlife.visible,WILD,ANIMALS,animals)
     for(const {seed,species,x,y,z} of animals){
       const call=calls[species]
       if(!call)continue
@@ -265,6 +270,9 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={}}
       if(now.night&&!deep&&!hall)rockets=(midnight??=createMidnightEars({put,roofs,routes})).listen({...now.night,eye,ahead,dt,trams:game.mode==='drive'?game.traffic.filter(({uid})=>uid!==game.controlled&&uid!==game.displaced):game.traffic,
         driven:game.mode==='ride'?game.controlled??undefined:undefined,rang:game.lastBellTime})
       else midnight?.rest()
+      // It is heard under a roof as well.
+      if(now.thunder&&!deep)rockets??=(claps??=createThunderEars(roofs)).listen({...now.thunder,eye,ahead,dt})
+      else claps?.rest()
       if(inside)for(const sound of placed)if(!sound.indoor){
         sound.gain*=shell.gain
         sound.cut=Math.min(sound.cut,shell.cut)

@@ -35,3 +35,8 @@ export interface Gloom {
 }
 /** All of it at once: what the town knows, and what the light of the street gets. */
 export interface StormNow extends Storm,Gloom {}
+/** The way that the gale of a storm blows at a place, from its first gust until the rain has passed. */
+export function galeAt(storm:Storm,{x,z}:{x:number;z:number}){
+  const wind=storm.wind(x,z)
+  return wind.strength>.72||storm.rain(x,z)>0?wind:undefined
+}

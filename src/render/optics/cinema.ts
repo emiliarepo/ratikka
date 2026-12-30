@@ -7,6 +7,7 @@ import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
+import {storm} from '../storm.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {falling,rainfall} from '../wetness.js'
 import {carMotion,type MovingCar,type Passer,type RoadBody} from './velocity.js'
@@ -167,6 +168,8 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
   /** `width` is what a pixel spans on the pane, and `side` is 0 on the windscreen, else 1 or -1. W is the film that the blade leaves. */
   const raindrops=Fn(([p,width,side]:[V2,V2,F])=>{
     const texel=max(width.x,width.y).toVar(),wipe=wiped(p).toVar()
+    // Under a wall of water the glass is full again before the blade is back.
+    if(rich)wipe.x.mulAssign(storm.pour.mul(4).add(1))
     if(rich)blown.assign(smoothstep(STALL,STALL*2,pace))
     const c=runner(p,side,wipe).toVar(),eaten=one.sub(c.w)
     // Drop out layers whose drops would be smaller than a pixel.

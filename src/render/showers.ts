@@ -106,7 +106,11 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
         })
       }
       // The rain of a storm ends at a line in the street, which comes closer.
-      if(!phone&&stormy())alpha.mulAssign(mix(1,smoothstep(DROPS,DROPS+60,behindAt(at.xz.sub(cameraPosition.xz))).mul(.12).add(smoothstep(WALL,WALL+40,behindAt(at.xz.sub(cameraPosition.xz))).mul(.88)),storm.on))
+      // Before that line only single heavy drops fall.
+      if(!phone&&stormy())If(storm.on.greaterThan(0),()=>{
+        const behind=behindAt(at.xz.sub(cameraPosition.xz)).toVar(),share=smoothstep(DROPS,DROPS+60,behind).mul(.06).add(smoothstep(WALL,WALL+40,behind).mul(.94))
+        alpha.mulAssign(step(one.sub(share),seed.w))
+      })
       // The halls that people walk into are dry on every device, also where no map of roofs is drawn.
       if(shelter){
         const d=at.xz.sub(vec2(shelter.x,shelter.z)).toVar()
@@ -205,7 +209,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     // On High the mist of the open air asks for the roofs of stations too.
     if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
-    g.instanceCount=Math.ceil((phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY)*amount)
+    // The edge of a storm is cut in the shader, and needs all drops.
+    const count=!phone&&storm.on.value&&storm.behind.value<WALL+170?1:amount
+    g.instanceCount=Math.ceil((phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY)*count)
     if(eye)dry.value=rooms.collect(vehicles,eye.position,(phone||rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
     const apart=!!above&&quality>2,home=apart&&over?over.scene:scene
