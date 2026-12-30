@@ -549,3 +549,33 @@ test('both arterial lanes can merge past a side street without touching',()=>{
   assert.equal(passed.size,2)
   for(const ids of passed.values())assert.ok(ids.size>5)
 })
+
+test('kerbed track lookup stays exact across empty space, repeated hits and square borders',async ()=>{
+  const {kerbed}=await import('../web/life/traffic/flow/tracks.js')
+  const empty=kerbed([])
+  assert.equal(empty(0,0),false)
+  const hit=kerbed([[0,0,200,0]]) // segment (0,0) -> (20,0), spans 8m squares 0, 1, 2
+  assert.equal(hit(-10,0),false)
+  assert.equal(hit(10,5),false)
+  // Repeated queries inside the same 8m square and crossing square borders at x=8 and x=16
+  for(const [x,z,want] of [[0,0,true],[0,1.79,true],[0,1.81,false],[7.9,1.5,true],[8.1,1.5,true],[8.1,2.0,false],[15.9,-1.7,true],[16.1,-1.7,true],[21.7,0,true],[21.9,0,false]] as const){
+    assert.equal(hit(x,z),want,`kerbed(${x},${z})`)
+  }
+})
+
+test('Tracks zones, swings and settle reject distant lanes and match cell boundaries',async ()=>{
+  const {Tracks}=await import('../web/life/traffic/flow/tracks.js')
+  const track={key:'12-0',x:[0,12,24,36],y:[0,0,0,0],z:[0,0,0,0],s:[0,12,24,36]}
+  const tracks=new Tracks([track])
+  const farLine={x:[0,10,20],y:[0,0,0],z:[500,500,500],length:20}
+  assert.deepEqual(tracks.zones(farLine),[])
+  assert.deepEqual(tracks.swings(undefined,farLine,undefined),[])
+  assert.equal(tracks.settle({...farLine,x:[...farLine.x],z:[...farLine.z]}),false)
+  // Crossing at x=24 sits directly on a 24m cell boundary.
+  const cross={x:[24,24,24],y:[0,0,0],z:[-10,0,10],length:20}
+  const zones=tracks.zones(cross)
+  assert.equal(zones.length,1)
+  assert.ok(zones[0].hits.some(h=>h.key==='12-0'&&Math.abs(h.from-24)<1&&Math.abs(h.to-24)<1))
+  const swings=tracks.swings(undefined,cross,undefined)
+  assert.equal(swings.length,1)
+})
