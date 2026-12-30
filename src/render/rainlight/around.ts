@@ -85,6 +85,39 @@ export const softAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
   const q=p.add(r.mul(t)).toVar()
   return lightAt(map,q,spread(q,p,wide).max(16))
 })
+/** Ways from the eye past a thing that hides the street, as the cosine and sine of a turn to either side, and what each counts. */
+const PAST=([[0,1],[.42,.5],[-.42,.5],[.95,.2],[-.95,.2]] as const).map(([turn,count])=>[Math.cos(turn),Math.sin(turn),count] as const)
+/** The street along `r` where something close to the eye hides it. A street goes on to either side much as it is: paving below, then fronts,
+ * then the sky. So this shows what stands left and right of that thing, as high and as far away. Whatever is much nearer than the rest
+ * hides the street there too and hardly counts. */
+const pastAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+  const t=float(14).toVar(),from=p.sub(aroundEye).toVar(),light=vec3(0).toVar()
+  /** The place at `t` metres as a share of the way to the street there. */
+  const look=(level:F)=>{
+    const d=from.add(r.mul(t)).toVar(),seen=PAST.map(([c,s])=>{
+      const v=viewOf(vec3(d.x.mul(c).sub(d.z.mul(s)),d.y,d.x.mul(s).add(d.z.mul(c))).add(aroundEye),16)
+      const {rgb,a}=smooth(map,v.xy,level).toVar()
+      return {rgb,share:v.z.mul(a).max(1e-4).toVar()}
+    })
+    const least=seen.reduce<F>((so,{share})=>min(so,share),float(1e4)).max(.8).toVar(),share=float(0).toVar(),total=float(0).toVar()
+    light.assign(vec3(0))
+    seen.forEach((one,i)=>{
+      const near=one.share.div(least).toVar(),square=near.mul(near).toVar(),counts=float(PAST[i][2]).div(square.mul(square).mul(square).add(1)).toVar()
+      light.addAssign(one.rgb.mul(counts))
+      share.addAssign(one.share.mul(counts))
+      total.addAssign(counts)
+    })
+    light.divAssign(total)
+    return share.div(total)
+  }
+  Loop(3,()=>{
+    const share=look(float(5)).toVar()
+    t.assign(mix(t,clamp(dot(from.add(r.mul(t)).div(share).sub(from),r),.3,END),.85))
+  })
+  const q=p.add(r.mul(t)).toVar()
+  look(log2(spread(q,p,wide).max(16)).min(5)).toVar()
+  return light
+})
 /** The most that the four pixels of a group hold. */
 const shared=(own:F)=>{
   // On Ultra the slopes lead to the next point of the screen, not to the next pixel of the picture. See `readFiner`.
@@ -119,15 +152,19 @@ const nearAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
   return out
 })
 /** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
- * outline, nobody knows what the mirror sees, and it fades into what paint would show there. Pixels that lie together share that doubt: when
- * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
+ * outline, nobody knows what the mirror sees, and it fades into the street to either side. Pixels that lie together share that doubt: when
+ * each judged for itself, panes fell apart into dots. What a person at two metres hides fills half a window, and one texel of that outline is
+ * eight pixels there. So the wider such a gap is, the earlier the picture begins to fade. `close` is how much of what stands near before the pane
+ * is wanted. */
 export const glassAround=(map:TextureNode)=>{
-  const looked=lookAround(map),soft=softAround(map),near=nearAround(map)
+  const looked=lookAround(map),past=pastAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
     const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
-    const doubt=shared(max(smoothstep(.004,.05,found.y),smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))))).toVar()
+    const nearer=max(smooth(map,viewOf(q,16).xy,5).a.sub(own),0).toVar(),gap=length(p.sub(aroundEye)).mul(nearer).mul(FINE)
+    const outline=max(smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4))),smoothstep(.05,.6,nearer.div(own.max(1e-4))).mul(smoothstep(8,40,gap)))
+    const doubt=shared(max(smoothstep(.004,.05,found.y),outline)).toVar()
     const image=lightAt(map,q,spread(q,p,wide)).toVar()
-    If(doubt.greaterThan(0),()=>{image.assign(mix(image,soft(p,r,wide),doubt))})
+    If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
     const hit=vec2(0).toVar()
     If(close.greaterThan(0),()=>{hit.assign(near(p,r))})
     const sure=shared(hit.y.oneMinus()).oneMinus().mul(close).toVar(),there=p.add(r.mul(hit.x)).toVar()
