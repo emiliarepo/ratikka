@@ -602,3 +602,31 @@ test('bare elbows bend without a sharp fold when the hands reach the handlebars'
     assert.ok(shared>0)
   }
 })
+
+test('a waiting passenger touches the scarf with the fingertips through the lift',()=>{
+  const b=new Float32Array(poseSize),near=new Vector3()
+  // Start of a scarf adjustment on both sides, in a coat and a lighter jacket.
+  for(const [id,start,side] of [[1,71,1],[10,109,-1],[144,88,1],[5,105,1]]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+    assert.ok(form?.fit&&look.scarf!==undefined)
+    const {index,skin,color}=form,tip=limb(side,'tips')
+    const fingers:number[]=[],knit:number[][]=[]
+    for(let i=0;i<skin.length;i+=4){
+      if(skin[i]===tip||skin[i+1]===tip&&skin[i+2]>32767)fingers.push(i/4)
+    }
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]*4
+      if(color[v+3]===stuffs.knit&&skin[v]===bones.torso&&skin[v+1]===bones.neck)knit.push([index[i],index[i+1],index[i+2]])
+    }
+    for(const t of [.7,1,1.3]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}},look,start+t,0,b,0,undefined,undefined,form.fit)
+      const tips=fingers.map(v=>posedPoint(form,b,v))
+      let gap=Infinity
+      for(const tri of knit){
+        const [p,q,r]=tri.map(v=>posedPoint(form,b,v)),fold=new Triangle(p,q,r)
+        for(const v of tips)gap=Math.min(gap,fold.closestPointToPoint(v,near).distanceTo(v))
+      }
+      assert.ok(gap<.003,`passenger ${id} at ${t} s leaves ${Math.round(1000*gap)} mm of air`)
+    }
+  }
+})
