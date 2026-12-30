@@ -8,7 +8,8 @@ import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {clearAir,cloudsOver,createAir,moonPos,rimmed} from './sky.js'
+import {clearAir,cloudsOver,createAir,moonPos,rimmed,stormy} from './sky.js'
+import {rainVeil} from './storm.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -282,6 +283,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea)
     const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
     col.assign(mix(col,rim,fog))
+    if(stormy()){
+      // The rain of a storm walks over the water like over the streets.
+      const veil=rainVeil(u)
+      col.assign(mix(col,veil.colour,veil.amount))
+    }
     return vec4(col,1)
   })()
 

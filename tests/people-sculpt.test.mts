@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -394,6 +394,20 @@ test('hair leaves room for a school bag on both a heavy coat and a light outfit 
   }
 })
 
+test('the rim and inner fold of each ear stand out in the shade of a window',()=>{
+  const head=model.get('head')!
+  for(const id of [600001,64755,37]){
+    const look=lookOf(id,'summer',{proportions:true,stage:id===600001?'child':undefined})
+    const {color}=sculpt(model,look)!
+    for(const side of [-1,1]){
+      const start=head.groups.find(g=>g.name==='ear '+side)!.start
+      const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
+      // Follow a cross-section at mid-height from the helix into the bowl.
+      assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
+  }
+})
+
 test('the ear rim clears the cheek on both sides, and short hair meets a child’s nape',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144,37]){
@@ -505,6 +519,18 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
         if(a&&b&&c)thigh.push(new Triangle(a,b,c))
       }
       assert.ok(fingers.some(p=>thigh.some(t=>t.closestPointToPoint(p,hits).distanceTo(p)<.015)))
+    }
+  }
+})
+
+test('the whites have shade near both corners and under the upper lid',()=>{
+  for(const id of [693,1486,434,206]){
+    const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
+      const light=(v:number)=>color[4*(root+v)+1]
+      assert.ok(light(22)>light(7)*1.3)
+      assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
     }
   }
 })
@@ -650,6 +676,26 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
       seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }
     for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
+  }
+})
+
+test('a bare arm darkens at the elbow and knuckles and lightens inside the palm',()=>{
+  for(const id of [693,488,434,206]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look,true)!
+    const elbow:number[]=[],arm:number[]=[],palm:number[]=[],knuckles:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]<limb(1,'upper')||p[i]/UNIT<.115)continue
+      const x=p[i]/UNIT-shoulderOf(look),y=1.362-p[i+1]/UNIT
+      const t=x*Math.sin(SPREAD)+y*Math.cos(SPREAD),out=x*Math.cos(SPREAD)-y*Math.sin(SPREAD)
+      const h=(t-.577)/handSize(look)
+      if(t>.293&&t<.33)elbow.push(color[i])
+      if(t>.37&&t<.48)arm.push(color[i])
+      if(h>.03&&h<.079&&out<-.008)palm.push(color[i])
+      if(h>.06&&h<.089&&out>.008)knuckles.push(color[i])
+    }
+    const mean=(values:number[])=>values.reduce((sum,c)=>sum+c,0)/values.length
+    assert.ok(mean(arm)>1.05*mean(elbow)&&mean(palm)>1.05*mean(knuckles))
   }
 })
 
@@ -986,6 +1032,51 @@ test('children have a short nose and larger, lower eyes than the same face when 
     const young=measure(look.age),adult=measure(30)
     assert.ok(young.eye<adult.eye-.004&&young.size>adult.size*1.08)
     assert.ok(young.tip>.09&&young.tip<.101,`${id} nose reaches ${young.tip} m`)
+  }
+})
+
+test('folded and resting forearms stay in front of the waistband',()=>{
+  for(const pose of ['stand','sit'] as const)for(const id of [96,1486,251]){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,pose==='sit')!
+    const {index,skin,color}=body,b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose,look:[.08,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    // Transform the two straight segments from the spread bind pose.
+    // The upper arm hangs near the ribs, the forearm reaches forward.
+    for(const side of [-1,1]){
+      const down=(part:'upper'|'fore')=>{
+        const i=12*limb(side,part)
+        const row=(k:number)=>side*Math.sin(SPREAD)*b[i+k]-Math.cos(SPREAD)*b[i+k+1]
+        return new Vector3(row(0),row(4),row(8)).normalize()
+      }
+      const upper=down('upper'),fore=down('fore')
+      assert.ok(Math.abs(upper.x)<.4&&upper.y<-.83&&fore.z<-.64,`${id} bows the arms out`)
+      assert.ok(upper.angleTo(fore)>1,`${id} has a straight elbow`)
+    }
+    const points=Array.from({length:body.vertices},(_,i)=>posedPoint(body,b,i))
+    const chest:Triangle[]=[],arm=[-1,1].flatMap(s=>[limb(s,'fore'),limb(s,'hand')])
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]
+      if(color[v*4+3]===stuffs.skin||points[v].z>0)continue
+      if([bones.pelvis,bones.waist,bones.torso].some(j=>j===skin[v*4]))
+        chest.push(new Triangle(points[v],points[index[i+1]],points[index[i+2]]))
+    }
+    const ray=new Ray(new Vector3(),new Vector3(0,0,-1)),hit=new Vector3()
+    const fingers=[limb(-1,'fingers'),limb(1,'fingers')]
+    let overlap=0,gap=Infinity
+    for(const [v,p] of points.entries()){
+      const folded=pose==='stand'&&fingers.includes(skin[v*4])
+      if((!folded&&!arm.includes(skin[v*4]))||Math.abs(p.x)>.165*look.height)continue
+      ray.origin.set(p.x,p.y,.3)
+      for(const {a,b,c} of chest)if(ray.intersectTriangle(a,b,c,false,hit)){
+        if(folded){gap=Math.min(gap,hit.z-p.z);continue}
+        assert.ok(hit.z>=p.z-.002,`passenger ${id} arm is inside the shirt`)
+        overlap++
+      }
+    }
+    if(pose==='stand')assert.ok(gap>=-.003&&gap<.016,`passenger ${id} finger gap ${gap}`)
+    assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
   }
 })
 

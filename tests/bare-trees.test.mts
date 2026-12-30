@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {Group,InstancedMesh} from 'three'
 import {startGraphics} from '../web/render/levels.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
+import {growWood} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach} from '../web/town/flora/shader.js'
@@ -67,7 +68,7 @@ test('the copies for further away share their points and have far fewer triangle
 })
 
 test('the picture of a tree far away has every twig of the tree nearby',()=>{
-  const id=species.indexOf('street linden'),stems=grow(habits[id],y=>outline(profiles[id].width,habits[id].base,Math.min(1,y)),41+id)
+  const id=species.indexOf('street linden'),stems=growWood(id)
   const canvas=document.createElement('canvas').getContext('2d')
   assert.ok(canvas)
   lines=0

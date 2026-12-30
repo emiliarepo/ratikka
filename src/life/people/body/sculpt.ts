@@ -1,4 +1,4 @@
-import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,complexion,drape,ease,gazing,ink,inShoe,joint,lerp,limb,shade,smile,UNIT,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {buildBag,dressFigure,gathers,trunk,armSkin,SPREAD,handSize,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {buildGlasses,headPivot} from './head.js'
 import {bagVertices,bagFaces,behindEar,crop,dressHair,growBeard,type Whisker,knot,napeDepth,looseHair,scalpNormal} from './locks.js'
@@ -148,7 +148,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const cropped=['short','buzz','side','thinning','undercut','receding'].includes(look.hair)
   const curls=look.hair==='afro'||look.hair==='curls'
   const long=['waves','long','braids'].includes(look.hair)
-  const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk)
+  const clay=new Clay(),skin=complexion(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk)
   // Silver hair returns a broad highlight in sunlight. Leave some room
   // for it in the pigment of both the fitted hair and the loose ends.
   const dye=ink(look.hairInk)
@@ -191,7 +191,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const rose:Ink=[warm[0]*(1.072+.018*child),warm[1]*(.925-.015*child),warm[2]*.97]
   // The lips share the surrounding pigment, with less green in
   // the thin skin and a cooler lower lip.
-  const lip:Ink=[skin[0]*(.9+.09*child),skin[1]*(.43+.18*child),skin[2]*(.63+.2*child)]
+  const lip:Ink=[skin[0]*(.9+.09*child),skin[1]*(.58+.14*child),skin[2]*(.76+.11*child)]
   // Short roots catch less light than the crown. Keep the grey of
   // the temples and temper the gold in pale hair with its own midtone.
   const ash=hair[1],flax=ease((ash-.09)/.28)
@@ -333,8 +333,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const p=up(x+depth*x*7,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.014+.007*face.chin:.003),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
       if(i===22)eyes.push(p)
-      const white=blend(ink(0xa69b95),skin,.19)
-      clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.34:i<30?.74:.67),onHead))
+      // The whites sit under the upper lid and turn into shadow at
+      // both corners. Keep the small corneal glint brighter than either.
+      const centre=Math.sin((i%15+1)*Math.PI/16)
+      const white=blend(ink(0xa4968b),skin,.25)
+      const light=(i<15?.25:i<30?.62:.53)*(.5+.5*centre)
+      clay.of('wet',()=>clay.vertex(p,shade(white,light),onHead))
       return
     }
     const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
@@ -352,16 +356,16 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // Ambient light reaches less of the temples under a brim, the
     // sockets under the brow and the underside of the jaw.
     const cap=(brim||helmet)?.15*ease((y-.105)/.053):0
-    const jaw=ease((.043-y)/.038)
+    const jaw=ease((.045-y)/.04)
     const brow=old&&y>.135&&y<.165?old*bump(a,.016,.03)*(
       .23*bump(y,.144,.0024)+.17*bump(y,.155,.0023)):0
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     // Keep the shallow creases in the same complexion as the hands.
     // The contact pass already darkens the hollows under the brow and nose.
-    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.16*jaw-cap-brow-(.55-.19*child)*nostril-
+    const value=1-(.14-.11*child-.054*softFace*grown)*orbit-.075*grown*bridge+.04*lower-.22*jaw-cap-brow-(.55-.19*child)*nostril-
       .19*old*fold-.12*old*hollow-(.075+.044*old)*grown*corners-.12*grown*philtrum*(1-.5*transmission)
     const front=ease((.01-z)/.079)
-    let paint=shade(colour,lerp(.93-.14*jaw-cap,value,front)),bone=onHead
+    let paint=shade(colour,lerp(.95-.22*jaw-cap,value,front)),bone=onHead
     if(z<.009&&!ear){
       const flush=(.22*cheeks+.47*nose*(1-.5*pale))*ease((-.01-z)/.044)
       const trough=.5*grown*(.35+.65*old)*bump(y,.097,.007)*bump(a,.031,.019)
@@ -382,9 +386,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(lift>.001)bone=[bones.head,smile,lift*(x<0?.9:1)]
     }
     if(ear){
-      // The bowl is in shade inside the rolled lip.
-      const bowl=bump(z,.003,.008)*bump(y,.099,.016)
-      paint=shade(blend(skin,rose,.22),.89-.29*bowl)
+      // The outer helix catches light even on the side turned away
+      // from the window. A second, smaller ridge crosses the bowl.
+      // The cap at 20 closes the back of the first twenty-point ring.
+      const ring=i<21?0:1+Math.floor((i-21)/20)
+      const relief=[.79,1.04,1.2,.82,.62,1.03,.86,.54,.48][ring]
+      const lobe=ease((.088-y)/.016)
+      paint=shade(blend(skin,rose,.27),lerp(relief,1.05,lobe))
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -759,6 +767,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   const gloves=look.gloves!==undefined
   const handStart=base,pad=blend(skin,rose,.24)
+  // Less pigment on the inside of a hand, most visible on darker skin.
+  const palm=blend(skin,ink(0xd8ae92),.033+.118*(1-ease(skin[0]/.5)))
   part('hands',gloves?'knit':'skin',(x,y,z,group,i)=>{
     const side=Math.sign(x),thumb=group.startsWith('thumb'),finger=group.startsWith('finger')
     x+=side*(jointAt-(.153-.021*handForm))
@@ -768,12 +778,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
     // Warm pads and a crease at the middle joint.
     const tip=finger||thumb,back=tip&&i>6&&(i-1)%6<3
-    const pigment=tip&&!back&&t>.026?pad:skin
+    const out=(Math.abs(x)-jointAt)*Math.cos(SPREAD)+(y-1.362)*Math.sin(SPREAD)
+    const inner=ease((-out+.004)/.019)*ease((t-.008)/.042)
+    const knuckle=ease((out+.003)/.012)*(bump(t,.072,.013)+.77*bump(t,.11,.008))
+    const pigment=shade(blend(tip&&!back&&t>.026?pad:skin,palm,inner),1-.18*knuckle)
     const crease=finger?.055*bump(t,.11,.008):0
     const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.99-crease),bone,0,tip?.07:0)
     // Let the highlight flow across the webs into each finger.
     if(tip?t<(thumb?.053:.104):t>.058){
-      const out=(Math.abs(x)-jointAt)*Math.cos(SPREAD)+(y-1.362)*Math.sin(SPREAD)
       const normal=Math.tanh((out+.004)/.007)
       const share=thumb?.78*ease((.053-t)/.025):finger?.92*ease((.104-t)/.02):.85*ease((t-.058)/.022)
       clay.comb(v,[side*normal*Math.cos(SPREAD),normal*Math.sin(SPREAD),z*14],share)
@@ -815,7 +827,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(shell){
       // A folded stand, open over the placket. The return is darker
       // where it turns away from the lamps and runs inside the coat.
-      const rows=[[1.403,.094,.084,.56],[1.477,.084,.085,1.07],[1.479,.073,.075,1.4],[1.424,.055,.057,.31]].map(([h,w,d,light],j)=>
+      const rows=[[1.398,.07,.057,.56],[1.477,.084,.085,1.07],[1.479,.073,.075,1.4],[1.424,.055,.057,.31]].map(([h,w,d,light],j)=>
         Array.from({length:15},(_,i)=>{
           const end=Math.min(i,14-i),a=.39+(2*Math.PI-.78)*i/14
           const c=Math.cos(a),tip=end===0
@@ -1020,7 +1032,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     return point
   },true))
 
-  const result=clay.form(skin[0],transmission)
+  const result=clay.form(ink(look.skin)[0],transmission)
   // A brow and the roots of a beard lie on skin triangles. Keep
   // their own response to light, including the silver in a grey beard.
   for(const i of fibres)result.position[i*4+3]*=-1

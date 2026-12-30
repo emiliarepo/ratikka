@@ -23,8 +23,8 @@ export function skinLight(skin:Node<'float'>,red:Node<'float'>,deep:boolean){
   // the contact pass. Keep more of the indirect light from the street
   // there, especially on downward-facing planes lit by paving.
   return {
-    sky:mix(vec3(1),deep?vec3(1.79,1.69,1.57):vec3(1.33,1.04,.83),dark),
-    sheen:skin.mul(.76).add(dark.mul(deep?.03:.19)).oneMinus(),
+    sky:mix(vec3(1),deep?vec3(1.79,1.72,1.57):vec3(1.33,1.04,.83),dark),
+    sheen:skin.mul(deep?.67:.76).add(dark.mul(deep?.12:.19)).oneMinus(),
     sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
   }
 }
@@ -43,6 +43,13 @@ export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>,
   const above=smoothstep(-.46,.51,up)
   const bounce=smoothstep(.32,.54,red).oneMinus().mul(.225)
   return mix(float(1),above.mul(.37).add(.65).add(bounce),skin.mul(smoothstep(.22,.54,fill)))
+}
+
+// A passenger sees light from strips overhead and a weaker return
+// from the seats and floor. Leave the low daytime fill alone.
+export function ceilingLight(level:Node<'float'>,up:Node<'float'>){
+  const above=smoothstep(-.86,.94,up)
+  return mix(float(1),above.mul(1.08).add(.3),smoothstep(.2,.7,level))
 }
 
 // Light passing through a cheek travels further in red than blue.

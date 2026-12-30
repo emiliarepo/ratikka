@@ -6,7 +6,7 @@ import {Group,Mesh,Vector3,type BufferGeometry,type Material,type Object3D} from
 import type {MeshBasicNodeMaterial} from 'three/webgpu'
 import {complete,works} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
-import {geometryOf,model,modelNow,modelsComing,readModel,replace,rideBegun} from '../web/render/models.js'
+import {bring,geometryOf,model,modelNow,modelsComing,readModel,rideBegun} from '../web/render/models.js'
 
 const noop=()=>{}
 Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
@@ -31,6 +31,8 @@ test.after(()=>{
 })
 // The game loads its files before it knows the step of the graphics.
 const {createTram}=await import('../web/vehicles/artic/index.js'),{createX34}=await import('../web/vehicles/x34/index.js'),{aglow}=await import('../web/vehicles/artic/shader.js')
+/** Hide `now` once `fresh` stands in its place. */
+const swap=(now:Group,name:string,fresh=new Group())=>bring(now.parent!,name,function*(){return fresh},()=>{now.visible=false})
 /** Let the ride go on until this is true. */
 async function ride(done:()=>boolean){
   for(let i=0;i<400&&!done();i++){
@@ -84,8 +86,8 @@ test('phones and the steps up to High never ask for the model of the Artic, and 
   startGraphics(5)
   const parent=new Group(),now=new Group(),gone=new Group(),fresh=new Group()
   parent.add(now,gone)
-  replace(now,'artic',()=>fresh)
-  replace(gone,'artic',()=>new Group())()
+  swap(now,'artic',fresh)
+  swap(gone,'artic')()
   await new Promise(resolve=>setTimeout(resolve,20))
   assert.deepEqual(asked,[])
   assert.ok(now.visible)
@@ -106,8 +108,8 @@ test('without the file the shape in the code stays, and is not asked for again',
   try{
     const parent=new Group(),now=new Group()
     parent.add(now)
-    replace(now,'nowhere',()=>new Group())
-    replace(now,'nowhere',()=>new Group())
+    swap(now,'nowhere')
+    swap(now,'nowhere')
     await ride(()=>said.length>0)
     await new Promise(resolve=>setTimeout(resolve,20))
     assert.ok(now.visible&&parent.children.length===1)

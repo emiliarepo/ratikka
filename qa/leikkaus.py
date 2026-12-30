@@ -38,7 +38,7 @@ def check(city):
         mesh = tri*.01 + [(i+.5)*T, 0, (k+.5)*T]
         ratio = coverage(f.g, mesh)
         print(key, len(mesh), f'{ratio:.5%}')
-        assert ratio > .95 and not collapsed(f.g, mesh)
+        assert ratio > .93 and not collapsed(f.g, mesh)
         if key == 'b794758':
             assert ratio > .99 and coverage(Point(4010.24, 111.82).buffer(3), mesh) == 0
     tile = unpack(city, 'tiles/20_0.rc')

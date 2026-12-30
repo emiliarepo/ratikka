@@ -22,7 +22,7 @@ import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'>,Partial<Pick<SkyTime,'time'>> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'|'storm'>,Partial<Pick<SkyTime,'time'>> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],/** What shines without lighting the street, such as signals. Ice in the air mirrors it too. */glows?:readonly Lamp[],cabin?:{front:boolean}|null}
@@ -31,6 +31,8 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
   pane?:Pane]
+/** How far the wind has moved the light of a lamp that hangs, in metres. */
+export const swaying=new WeakMap<Lamp,Readonly<{x:number;z:number}>>()
 const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
@@ -339,7 +341,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
     for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],shuts] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
+      if(far>0)visit(x,y,z,reach,watt*far*(ctx.storm?.mains(x,z)??1)*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
     }
   }
 }
@@ -371,12 +373,15 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
-  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
+  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
   for(const row of city.active.values()){
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)street(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
+    for(const lamp of lamps){
+      const [x,y,z,range,watt,r,g,b]=lamp,sways=swaying.get(lamp)
+      street(x+(sways?.x??0),y,z+(sways?.z??0),range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+    }
   }
 }
 

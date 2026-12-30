@@ -72,8 +72,8 @@ RIDES = {
     'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
     'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
     # Along a row of limes with the sun behind: gusts that run down it, the tram that stirs the leaves in autumn, and crowns that come near from the cab.
-    'row-june': glide('4-1', 780, 8, 14.5, 'clear', 'summer', 16, [(0, (826, 3.4, 1.5), (870, 4.5, 5), 58), (16, (832, 3.4, 1.6), (876, 4.5, 5.2), 58)]),
-    'row-october': glide('4-1', 780, 8, 14.5, 'clear', 'autumn', 16, [(0, (826, 3.3, .9), (854, 1.6, 2.4), 58), (16, (832, 3.3, 1), (860, 1.6, 2.6), 58)], wet=.3),
+    'row-june': glide('4-1', 862, 8, 14.5, 'clear', 'summer', 16, [(0, (819, 7.4, 1.6), (862, 6.6, 4.8), 58), (16, (824, 7.4, 1.7), (867, 6.6, 5), 58)]),
+    'row-october': glide('4-1', 780, 8, 14.5, 'clear', 'autumn', 16, [(0, (819, 7.2, 1.1), (850, 6, 2.8), 58), (16, (824, 7.2, 1.2), (855, 6, 3), 58)], wet=.3),
     'row-cab': drive('4-1', 760, 12.5, seconds=14, speed=10),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
@@ -84,6 +84,13 @@ RIDES = {
         (0, (3880, 84, -19.2), (4060, 0, 16), 62), (8, (3900, 74, -12), (4050, 0, 10), 57),
         (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)], frost=True),
     'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13, frost=True),
+    # A summer thunderstorm from the first sight of the cloud to the rainbow. `storm` is its second at which the ride begins.
+    'storm-shelf': drive('5-1', 4560, 17.8, seconds=10, speed=7, storm=141),
+    'storm-gust': walk([-1070, -1392], [-1052, -1330], 18.7, seconds=10, storm=197, up=.1),
+    'storm-curtain': drive('4-1', 4420, 18.7, seconds=10, speed=7, storm=227),
+    'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=244, wet=.8),
+    'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
+    'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -94,6 +101,8 @@ START = """async ([v,quality])=>{
   s.resize()
   // The night of rockets comes by lot. Here it is always on or off.
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
+  // So does a thunderstorm. A ride can begin at any second of one.
+  if(s.thunder)s.thunder.lots.fixed=v.storm??false
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.

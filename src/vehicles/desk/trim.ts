@@ -108,10 +108,13 @@ function surface(at:V3,facing:V3,limb=false){
       n.assign(normalize(n.add(vec3(a.sub(.5),b.sub(.5),a.sub(b)).mul(rough).mul(.42))))
       base.mulAssign(a.mul(.5).add(.75).sub(1).mul(rough).add(1))
     })
-    // Old paint has gone where hands and boots rub, down to the primer and then to the steel.
+    // Old paint has gone where hands and tools rub: in a few places a hand wide, and not all along an edge. A brown rim runs around the dull steel.
+    const bare=float(0).toVar()
     If(isKind(ENAMEL).and(worn.greaterThan(.02)),()=>{
-      const left=grain(laid.mul(.13)).mul(.62).add(grain(laid.mul(.52).add(9)).mul(.38)).sub(worn.mul(.85)).toVar()
-      base.assign(mix(vec3(.27,.265,.25),mix(vec3(.075,.045,.035),base,smoothstep(.02,.05,left)),smoothstep(-.015,.005,left)))
+      const touched=smoothstep(.5,.72,grain(vec2(p.x.add(p.z),p.y).mul(5.7))).mul(.62).add(.3)
+      const left=grain(laid.mul(.037)).mul(.6).add(grain(laid.mul(.11)).mul(.27)).add(grain(laid.mul(.52).add(9)).mul(.13)).sub(worn.mul(touched)).toVar()
+      bare.assign(smoothstep(-.012,.008,left).oneMinus())
+      base.assign(mix(mix(vec3(.05,.029,.02).min(base),base,smoothstep(.015,.06,left)),vec3(.078,.077,.074),bare))
     })
     // Even black plastic gives back a hundredth, which only daylight brings out.
     base.assign(max(base,skyLight.mul(openSky).mul(isKind(GLASS).select(0,.012))))
@@ -167,7 +170,7 @@ function surface(at:V3,facing:V3,limb=false){
     const fresnel=one.sub(face).pow(5).mul(.96).add(.04)
     const gloss=isKind(GLASS).select(1,isKind(SMOOTH).or(isKind(LAMP)).select(.75,isKind(STEEL).select(0,isKind(CLOTH).select(deep?.012:.08,isKind(SKIN).select(one.sub(fold).mul(deep?.42:.2),deep?.5:.36))))).add(worn.mul(.3)).mul(deep?smudge.mul(.7).add(.65).mul(crease.mul(-.5).add(1)):one).min(1)
     const mirror=outside.mul(seen).add(got.mul(.02)).toVar()
-    const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss)).toVar()
+    const colour=base.mul(got).add(mirror.mul(fresnel).mul(gloss).mul(bare.mul(-.6).add(1))).toVar()
     If(isKind(STEEL),()=>{colour.assign(base.mul(mirror.mul(.8).add(got.mul(.35))))})
     if(deep){
       colour.addAssign(shine)
