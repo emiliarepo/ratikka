@@ -1,4 +1,4 @@
-import {clamp,mix,smooth} from '../../core/route.js'
+import {clamp,mix,mod,smooth} from '../../core/route.js'
 import {random} from '../../core/random.js'
 import type {Gloom,Storm,Strike} from '../../core/storm.js'
 
@@ -37,6 +37,8 @@ const SEEN=3
 export const LENGTH=860,SINKS=230
 /** Metres across a district whose lamps dip together, and seconds for which they do. */
 const DISTRICT=420,DIP=1.1
+/** Of the great strikes this many stand where somebody looks, so many metres away and at most so far beside the middle of the view (radians). */
+const SIGHTED=.7,NEAR=430,FAR=880,BESIDES=.26
 
 /** The light of one strike `age` seconds after it began. */
 export const shine=(age:number)=>age<=0||age>=RISE+FALL?0:age<RISE?smooth(age/RISE):1-smooth((age-RISE)/FALL)
@@ -144,12 +146,18 @@ export class StormPlan {
       steam:wet*sunny*smooth((this.under-left)/700)*(1-smooth((t-(FROM+DEEP)/SPEED-70)/130)),
     }
   }
-  /** Fixes the place of every strike whose time has come. They keep their distance from `eye`, as the storm does not know where the tram is going. */
-  strike(t:number,eye:Spot){
+  /** Fixes the place of every strike whose time has come. They keep their distance from `eye`, as the storm does not know where the tram is going.
+   * Under the cloud most great ones come down before the eye that looks along `sight`: one behind it would only be a flash. */
+  strike(t:number,eye:Spot,sight?:Spot){
     while(this.planned.length&&this.planned[0].at<=t){
       const {at,behind,aside,power,great,dips}=this.planned.shift()!
       const id=this.struck.length,b=this.behind(at,eye.x,eye.z),ahead=clamp(b-behind,-6500,2600),{way}=this
-      const x=eye.x+way.x*ahead+this.aside.x*aside,z=eye.z+way.z*ahead+this.aside.z*aside
+      let x=eye.x+way.x*ahead+this.aside.x*aside,z=eye.z+way.z*ahead+this.aside.z*aside
+      const long=sight?Math.hypot(sight.x,sight.z):0,lot=(k:number)=>mod(power*k,1)
+      if(great&&sight&&long>.01&&lot(911)<SIGHTED){
+        const far=mix(NEAR,FAR,lot(4177)),by=Math.atan2(sight.z,sight.x)+(lot(7919)*2-1)*BESIDES,u=eye.x+Math.cos(by)*far,v=eye.z+Math.sin(by)*far
+        if(this.behind(at,u,v)>0&&this.left(at,u,v)>this.under)[x,z]=[u,v]
+      }
       this.struck.push({id,at,x,z,top:BASE+160+(great?120:900)*power,power,great})
       // The lamps that go down are where the eye can see them, between it and the strike.
       if(dips){const k=Math.min(.5,520/Math.max(1,Math.hypot(x-eye.x,z-eye.z)));this.dips.push({at:at+.12,x:mix(eye.x,x,k),z:mix(eye.z,z,k)})}

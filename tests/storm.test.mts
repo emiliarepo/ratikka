@@ -67,6 +67,18 @@ test('A channel goes from the cloud to its place on the ground without a gap',()
     }
   }
 })
+test('Under the cloud most great strikes stand where somebody looks, and never on top of the street',()=>{
+  let seen=0,all=0
+  for(const seed of plans.keys()){
+    const plan=new StormPlan({x:0,z:0},evening,seed+1),look={x:.6,z:-.8}
+    run(plan,t=>plan.strike(t,{x:0,z:0},look))
+    for(const {at,x,z,great} of plan.strikesSoFar)if(great&&plan.behind(at,0,0)>600&&plan.left(at,0,0)>1500){
+      all++
+      if((x*look.x+z*look.z)/Math.hypot(x,z)>.96&&Math.hypot(x,z)>400)seen++
+    }
+  }
+  assert.ok(all>10&&seen>all*.5,`${seen} of ${all}`)
+})
 test('It is rare, needs a warm afternoon, and never comes with the real weather',()=>{
   let state=5
   const lots=new StormLots(()=>(state=state*16807%2147483647)/2147483647),when={hour:18,season:'summer',weather:'clouds',live:false,sun:evening}

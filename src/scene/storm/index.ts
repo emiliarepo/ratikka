@@ -29,6 +29,7 @@ export interface Rules {/** The sky that the player has chosen, and whether it i
 export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{height(x:number,z:number):number|undefined}){
   const lots=new StormLots(),drawn=stormy(),bolts=drawn?createBolts(scene,sky,ground):undefined,litter=drawn?createLitter(scene,sky,level.deep?1:.5,ground):undefined
   let plan:StormPlan|undefined,t=NaN,ridden=0,chosen='',on=false,placed=false
+  const sight={x:0,z:0}
   function rest(){
     if(on){
       storm.on.value=storm.pour.value=storm.bow.value=storm.clear.value=storm.dip.value.w=0
@@ -66,7 +67,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
       if(!plan||at<t-1)plan=new StormPlan({x:eye.x,z:eye.z},sun,lots.seed)
       t=at
       on=true
-      plan.strike(t,eye)
+      plan.strike(t,eye,sight)
       const {x,z}=eye,{way,aside,inward,aim}=plan,b=plan.behind(t,x,z),left=plan.left(t,x,z),gloom=plan.gloom(t,x,z),wind=plan.wind(t,x,z),lead=plan.lead(t),grown=plan.grown(t)
       ctx.storm={...plan.news(t),...gloom} satisfies StormNow
       storm.pour.value=gloom.pour
@@ -108,6 +109,8 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
     restore(){bolts?.restore()},
     /** After it. `open` is how much of the sky the eye could see, from 0 to 1. */
     light(ctx:Frame,eye:Vector3,forward:Vector3,clock:number,dt:number,open:number,reduced:boolean){
+      sight.x=forward.x
+      sight.z=forward.z
       if(!on||!plan||!drawn)return
       const {x,z}=eye,shining=plan.strikesSoFar.filter(({at})=>t-at<RISE+FALL)
       storm.places.forEach((place,i)=>{

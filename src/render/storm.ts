@@ -149,16 +149,16 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
           at.assign(beyond)
         })
         const p=seen(at).toVar(),step=at.mul(.009).add(40).toVar(),here=field(p,true).toVar()
-        const wide=smoothstep(2600,900,leftAt(p.xz)).mul(storm.clear).mul(45).add(step).toVar(),grad=vec3(field(p.add(vec3(wide,0,0)),true),field(p.add(vec3(0,wide,0)),true),field(p.add(vec3(0,0,wide)),true)).sub(here).toVar()
+        const wide=smoothstep(3600,900,leftAt(p.xz)).mul(storm.clear).mul(110).add(step).toVar(),grad=vec3(field(p.add(vec3(wide,0,0)),true),field(p.add(vec3(0,wide,0)),true),field(p.add(vec3(0,0,wide)),true)).sub(here).toVar()
         const n=normalize(grad.negate().add(vec3(0,-.0001,0))).toVar(),a=behindAt(p.xz).toVar(),y=p.y.sub(BASE).toVar()
         const shaded=exp(max(0,field(p.add(u.sunDir.mul(170)),false)).mul(mix(-.02,-.009,storm.clear)).sub(max(0,field(p.add(u.sunDir.mul(520)),false)).mul(mix(.008,.0035,storm.clear)))).toVar()
         // Once it has passed, its back stands in the full sun: white where that reaches, and blue-grey in the folds.
-        const rear=smoothstep(2600,900,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-.95,-.15,n.y)).toVar()
+        const rear=smoothstep(3600,700,leftAt(p.xz)).mul(storm.clear).mul(smoothstep(-1.1,.1,n.y).mul(.65).add(.35)).toVar()
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         const under=above.mul(above).mul(.17).add(.16).add(face.mul(.15)).mul(deep.mul(.35).oneMinus()).mul(storm.level)
-        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.4).add(.42),rear)))
-        rgb.addAssign(u.cloudLight.mul(max(dot(n,u.sunDir).mul(.7).add(.3),0)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),1.1,rear)))
+        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.34).add(.36),rear)))
+        rgb.addAssign(u.cloudLight.mul(max(dot(n,u.sunDir).mul(.7).add(.3),0)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.52,rear)))
         // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
         const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
         rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,vec3(.21,.72,.07))).mul(green).mul(storm.level).mul(1.1))

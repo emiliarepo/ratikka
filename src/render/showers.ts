@@ -145,7 +145,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       long.mulAssign(kept)
       const along=path.add(cameraViewMatrix.mul(vec4(0,.0001,0,0)).xyz).normalize().toVar(),aside=cross(along,back).toVar()
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
-      const thick=mix(min(heavy.mul(.0052).add(.0034).mul(drip.mul(.6).add(1)).mul(close.mul(4.5).add(1)),range.mul(close.mul(.009).add(.0016))),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(.00085,.0018,flakes)).div(thick)).toVar()
+      const thick=mix(min(heavy.mul(.0052).add(.0034).mul(drip.mul(.6).add(1)).mul(close.mul(4.5).add(1)),range.mul(close.mul(.009).add(.0016))),seed.w.mul(.03).add(.018).mul(blurred.mul(.7).add(1)),flakes).toVar(),grown=max(1,range.mul(mix(outside.mul(.0007).add(.00085),.0018,flakes)).div(thick)).toVar()
       alpha.divAssign(grown.pow(mix(.45,.35,flakes)))
       thick.mulAssign(grown)
       slim.assign(thick.div(long.add(thick)))
