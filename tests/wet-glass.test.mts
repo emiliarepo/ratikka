@@ -8,6 +8,7 @@ import {skyUniforms,type Sky,type Weather} from '../web/render/weather.js'
 import {Rounds} from '../web/core/rounds.js'
 import {wetGlass} from '../web/render/wet-glass.js'
 import {wipers} from '../web/vehicles/artic/cab.js'
+import {barPoints,bladePoints} from '../web/vehicles/wiper.js'
 
 test('rain on High starts beyond the side of the current vehicle',()=>{
   const u=cinemaUniforms(),cinema=createCinema({u:skyUniforms()} as Sky,u)
@@ -84,8 +85,8 @@ test('the two blades of a low-floor tram meet in the middle of the glass and nev
   let left=-Infinity,right=Infinity
   for(let i=0;i<=200;i++){
     refresh({weather:'rain',time:100+i*.01})
-    // The rubber is the last strip of each wiper: eight pairs of corners.
-    const reach=[half,at.count].map(end=>Array.from({length:16},(_,k)=>at.getX(end-1-k)))
+    // The blade comes last in each wiper, and its lip of rubber first. Claws and spine are wider, but they wipe nothing.
+    const reach=[half,at.count].map(end=>Array.from({length:barPoints(10)},(_,k)=>at.getX(end-bladePoints+k)))
     left=Math.max(left,...reach[0])
     right=Math.min(right,...reach[1])
   }

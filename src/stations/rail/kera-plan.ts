@@ -22,7 +22,7 @@ function winding(id:string,corners:readonly Pair[],steps:readonly number[],low:n
     const place=(s:number,r=0):Pair=>[a[0]+u*s-v*r,a[1]+v*s+u*r],run=count*RUN,half=WIDTH/2
     const from=i===0?l-half-run:i===steps.length-1?half:(l-run)/2,up=y+count*rise
     walks.push({id,line:[spot(...place(i?-half:0),y),spot(...place(from),y)],width:WIDTH,...i>0&&{rail:'round' as const}},
-      {id,line:[spot(...place(from),y),spot(...place(from+run),up)],width:WIDTH,steps:count,rail:true},
+      {id,line:[spot(...place(from),y),spot(...place(from+run),up)],width:WIDTH,steps:count},
       {id,line:[spot(...place(from+run),up),spot(...place(i<steps.length-1?l+half:l),up)],width:WIDTH,rail:'round'})
     y=up
   })

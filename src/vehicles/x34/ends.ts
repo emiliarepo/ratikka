@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
-import { wiperMesh } from '../artic/cab.js';
+import { Wipers, barPoints, bladePoints, turnedPoints, type Glass } from '../wiper.js';
+import { initialLevel } from '../../render/levels.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { VehicleState } from '../artic/index.js';
 import type { Nose } from '../desk/console.js';
@@ -115,38 +116,39 @@ export function end(b: Batch, front: boolean, low: boolean) {
   }
 }
 
-// Single parallelogram arm, following the X34 screen instead of the
-// shallower, paired blades on the longer car.
+const solidPoints = 3 * barPoints(8) + barPoints(2) + turnedPoints(9) + 2 * turnedPoints(4) + bladePoints;
+
+/** One parallelogram in the middle of the glass, instead of the pair on the longer car. */
 export function wiper(parent: T.Group) {
-  const pos = new T.BufferAttribute(new Float32Array(3 * 18 * 3), 3);
-  const index: number[] = [];
-  for (let j = 0; j < 54; j += 18)
-    for (let k = j; k < j + 16; k += 2) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-  const mesh = wiperMesh(pos);
-  mesh.geometry.setIndex(index);
+  const glass: Glass = (at, x, y, off) => at.set(x, y, tip + rake(y) + bow(x) - off);
+  const blades = new Wipers(glass, initialLevel.compact ? 54 : solidPoints), { mesh } = blades;
   mesh.name = 'Wiper';
   mesh.userData.tip = tip + rake(0.97);
   mesh.frustumCulled = false;
   parent.add(mesh);
-  const rounds = mesh.userData.rounds = new Rounds();
+  const rounds = (mesh.userData.rounds = new Rounds());
   let previous: number | undefined;
+  function shapes(dx: number, dy: number) {
+    const y = 1.375 + dy;
+    if (blades.flat) {
+      for (const off of [-0.018, 0.018]) blades.strip(off, 1.375, dx, dy, 0.008, 0.047, 8);
+      blades.strip(dx, y - 0.62, 0, 0.91, 0.014, 0.024, 8);
+      return;
+    }
+    const bar = (q: number, wide: number, thick: number, off: number) =>
+      blades.bar({ x: q, y: 1.375, u: dx, v: dy, rows: 8, wide: (t) => wide * (1 - 0.3 * t), thick: () => thick, off: () => off });
+    bar(-0.026, 0.02, 0.01, 0.049);
+    bar(0.026, 0.011, 0.007, 0.047);
+    bar(-0.024, 0.006, 0.006, 0.0575);
+    blades.turned(0, 1.375, [[0.0001, 0], [0.052, 0.0005], [0.052, 0.022], [0.046, 0.032], [0.026, 0.036], [0.026, 0.057], [0.014, 0.0585], [0.014, 0.066], [0.0001, 0.0675]]);
+    blades.bar({ x: dx, y: y - 0.045, u: 0, v: 0.09, rows: 2, wide: () => 0.074, thick: () => 0.012, off: () => 0.0425 });
+    for (const q of [-0.026, 0.026]) blades.turned(dx + q, y, [[0.0115, 0.042], [0.0115, 0.0575], [0.008, 0.0595], [0.0001, 0.06]]);
+    blades.blade(dx, y - 0.62, y + 0.29);
+  }
   return ({ weather, time, wipers = needsWipers(weather) }: Pick<VehicleState, 'weather' | 'time' | 'wipers'>) => {
     const angle = 0.76 * Math.cos(Math.min(1, rounds.step(wipers, weather === 'snow' ? 2.45 : 1.68, time) / 1.6) * Math.PI * 2);
     if (angle === previous) return;
     previous = angle;
-    const dx = 0.96 * Math.sin(angle),
-      dy = 0.96 * Math.cos(angle);
-    let i = 0;
-    function strip(x: number, y: number, u: number, v: number, w: number, d: number) {
-      for (let j = 0; j <= 8; j++)
-        for (const side of [-1, 1]) {
-          const a = x + (u * j) / 8 + side * v * w,
-            h = y + (v * j) / 8 - side * u * w;
-          pos.setXYZ(i++, a, h, tip + rake(h) + bow(a) - d);
-        }
-    }
-    for (const off of [-0.018, 0.018]) strip(off, 1.375, dx, dy, 0.008, 0.047);
-    strip(dx, 1.375 + dy - 0.62, 0, 0.91, 0.014, 0.024);
-    pos.needsUpdate = true;
+    blades.draw(() => shapes(0.96 * Math.sin(angle), 0.96 * Math.cos(angle)));
   };
 }
