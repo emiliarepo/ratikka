@@ -533,7 +533,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       near.divAssign(total)
       // The own car has light of its own, which knows its windows and its roof.
       // The eye that drives is used to its cab, and a camera is not.
-      if(surrounded)If(aboard.and(z.lessThan(2.4)),()=>{c.mulAssign(sky.traced.mul(sky.noon).mul(.8).add(1))})
+      if(surrounded)If(aboard.and(z.lessThan(2.4)),()=>{c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).add(1))})
       if(surrounded)c.mulAssign(mix(max(near.rgb.add(near.a),vec3(select(aboard.and(z.lessThan(2.4)),.6,0))),vec3(1),sunny))
       else{
       // On a clear day the grid of bounced light has most of this already.

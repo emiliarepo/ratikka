@@ -39,11 +39,11 @@ const ADAPT=1.6
 const METER=[12,8] as const
 /** What is nearer than this many metres belongs to the own car and does not count. A dark desk would else wash out the street in front of it. */
 const ABOARD=2.4
-/** How much further the eye of Ultra opens at noon. */
-const WIDER=1.3
-/** How far the white of the picture follows the light of the shade and of the sun. A film multiplies what is left, so half of the way makes
- * grey stone in the shade look grey and a little cool. */
-const WHITE={shade:.42,sun:.9} as const
+/** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
+const WIDER=1.3,GLARE=.45
+/** How far the white of the picture follows the light that fills the view. A film multiplies what is left, so less than half of the way makes grey
+ * stone in the shade look grey and a little cool. */
+const WHITE=.4
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -269,24 +269,30 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar()
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
-      // The stops of the city in x, the number of its places in y, and in z and w how many the sun can reach and does.
+      // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
       const sum=vec4(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
         const drawn=luminance(pick(maps.picture,at,size).rgb).toVar(),lit=drawn.toVar(),z=pick(maps.range,at,size).r.toVar(),reached=vec2(0).toVar()
-        If(z.lessThan(FAR_AWAY),()=>{reached.assign(vec2(1,sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3))))))})
-        if(initialLevel.passes===3)lit.assign(luminance(pick(maps.lit,at,size).rgb))
-        // On High the light and the film are one pass, so the maps of the sun tell what the cloud takes from here.
-        else lit.mulAssign(shadeOf(reached.y,luminance(beam),luminance(skyFill)))
+        const inSun=()=>sunlit(maps.seat(at,z.sub(z.mul(.004).add(.3))))
+        if(initialLevel.passes===3){
+          lit.assign(luminance(pick(maps.lit,at,size).rgb))
+          If(z.lessThan(FAR_AWAY),()=>{reached.assign(vec2(1,inSun()))})
+        // On High the light and the film are one pass, so ask the maps of the sun what the cloud takes from here.
+        }else If(hidden.greaterThan(0).and(z.lessThan(FAR_AWAY)),()=>{lit.mulAssign(shadeOf(inSun(),luminance(beam),luminance(skyFill)))})
         sum.addAssign(vec4(log2(measured(drawn,lit,hidden).clamp(.1,16)),1,reached).mul(step(ABOARD,z)))
       })
-      // White is what looks white in the light that fills the view. A low sun stays gold and leaves its shade blue.
-      const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()),shade=sky.u.daylit.mul(smoothstep(.215,.35,sunDir.y))
-      white.assign(mix(whiteIn(seen.rgb.div(max(seen.w,.05)),shade.mul(WHITE.shade)),whiteIn(beam,sky.u.daylit.mul(sky.u.traced).mul(sky.u.noon).mul(WHITE.sun)),lies))
-      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,WIDER,sky.u.traced.mul(sky.u.noon)))
+      if(initialLevel.passes===3){
+        // White is what looks white in the light that fills the view. Dusk keeps its blue, a low sun its gold and snow the colour of its shade.
+        const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar(),clear=sky.u.daylit.mul(sky.u.traced).mul(WHITE).toVar()
+        const shade=clear.mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())
+        white.assign(mix(whiteIn(seen.rgb.div(max(seen.w,.05)),shade),whiteIn(beam,clear.mul(sky.u.noon)),lies))
+        wider.subAssign(lies.mul(GLARE))
+      }
+      const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))
       wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
     const held=eye.element(int(0))

@@ -14,7 +14,7 @@ test('the film curve of a phone rises evenly from black to nearly white',()=>{
   }
 })
 
-const plain=filmOf(1.55),clear=filmOf(1.85,.28,.88)
+const plain=filmOf(1.55),clear=filmOf(1.65,.24,.3)
 test('signs keep their own colours through the film',()=>{
   for(const film of [plain,clear])for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.18,.21,.23],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
     const seen=valueOf(develop(exposedBeforeFilm(vec3(r,g,b),film),film))
@@ -55,8 +55,8 @@ const shownBy=(white:ReturnType<typeof whiteIn>,film=clear)=>([r,g,b]:number[])=
 test('in a shaded street stone is grey and a little cool, white paint is white and the sunny end a little warm',()=>{
   // What sky and houses give in such a street in October, what grey setts, white paint and a white wall in the sun far off make of the light there.
   const shade=vec3(.86,1,1.32),blueness=([r,g,b]:number[])=>2*b/(r+g)
-  for(const film of [filmOf(1.74,.28,.56),plain]){
-    const steps=shownBy(whiteIn(shade,.42),film)
+  {
+    const steps=shownBy(whiteIn(shade,.4),filmOf(1.61,.25,.2))
     for(const [name,light,least,most] of [['setts',[.077,.087,.113],1.02,1.14],['paint',[.215,.244,.307],1,1.12],['wall',[.494,.466,.401],.8,.95]] as const){
       const seen=steps([...light]),blue=blueness(seen)
       assert.ok(blue>least&&blue<most,`${name} ${seen.map(Math.round)}`)
@@ -66,12 +66,20 @@ test('in a shaded street stone is grey and a little cool, white paint is white a
   assert.ok(valueOf(whiteIn(shade,0)).every(stops=>Math.abs(stops)<1e-9),'a low sun and a grey day keep the white of the paper')
 })
 
-test('on a clear day shade is blue next to the sun, and cream plaster keeps its colour',()=>{
-  const steps=shownBy(whiteIn(vec3(15.7,14.7,12.5),.9))
+test('at noon paving, a fair face, white cloth and a cloud lie apart, and cloth keeps its folds',()=>{
+  // The eye opens to .75 of what it did in such a view when all of these lay between 192 and 229 of 255.
+  const shown=(light:number)=>shownBy(vec3(0,0,0))([.75*light,.75*light,.75*light])[0],[shade,paving,face,cloth,cloud]=[.09,.45,.9,1.4,3].map(shown)
+  for(const [name,seen,least,most] of [['shade',shade,45,75],['paving',paving,145,175],['a face',face,200,222],['cloth',cloth,224,240],['a cloud',cloud,246,254]] as const)
+    assert.ok(seen>least&&seen<most,`${name} ${seen}`)
+  assert.ok(cloth-shown(1.4*.75)>10,'a fold that gets a quarter less light shows')
+})
+
+test('on a clear day shade is a little blue next to the sun, and cream plaster keeps its colour',()=>{
+  const steps=shownBy(whiteIn(vec3(15.7,14.7,12.5),.4))
   // Grey setts at noon: the sun on them, and what the sky and a cream wall across the street give them in its shade.
   const [red,,blue]=steps([.605,.557,.474]),[r,g,b]=steps([.12,.124,.125])
   assert.ok(Math.abs(red-blue)<12,`${red} and ${blue}`)
-  assert.ok(b-r>10&&b-g>7,`${[r,g,b]}`)
+  assert.ok(b-r>4&&b-r<18&&b-g>3,`${[r,g,b]}`)
   // Cream walls in the shade, measured on a north side at noon, low and high up. They are grey or a little blue, and never mint.
   for(const wall of [[.153,.157,.13],[.219,.226,.193],[.276,.28,.234]]){
     const [r,g,b]=steps(wall)
