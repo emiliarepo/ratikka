@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Test</title>
+<body style="font:15px/1.4 monospace;padding:70px 12px;background:#fff;color:#000"><pre id="o" style="white-space:pre-wrap"></pre><script>
+// Throwaway: ?reload or ?blank begins a run. Without either it is the empty page between two starts, and shows the count at the end.
+const how=location.search.slice(1),o=document.getElementById('o');navigator.wakeLock?.request('screen').catch(()=>{})
+if(how==='reload'||how==='blank'){localStorage.setItem('self',JSON.stringify({how,log:[]}));location.replace('play/')}
+else{const S=JSON.parse(localStorage.getItem('self')??'null')
+  if(S&&!S.done){o.textContent='resting';setTimeout(()=>{location.href='play/'},60000)}
+  else o.textContent=S?S.how+'\n'+S.log.map(r=>[r.n,r.picture?'RIDE '+((r.picture-r.ride)/1000).toFixed(1)+' s':'no ride',r.lost?'LOST':r.left,'kept '+r.hide?.[1],'auto '+r.auto,r.problem??'',r.error??'',new Date(r.opened).toTimeString().slice(0,8)].join(' | ')).join('\n'):'nothing'}
+</script></body></html>

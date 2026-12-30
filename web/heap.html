@@ -1,0 +1,6 @@
+<!doctype html><meta name="viewport" content="width=device-width"><title>heap</title><p id=o>filling</p>
+<script>
+// Throwaway: fills the page with plain objects, no game at all, then leaves for an empty page (?reload: reloads into an empty one).
+if(performance.getEntriesByType('navigation')[0]?.type==='reload')document.querySelector('#o').textContent='empty after reload'
+else{const all=[];let n=0;const t=setInterval(()=>{for(let i=0;i<200000;i++)all.push({a:i,b:[i,i+.5],c:{d:i}});if(++n>=25){clearInterval(t);window.all=all;setTimeout(()=>{location.search==='?reload'?location.reload():location.href='rest.html'},8000)}},120)}
+</script>

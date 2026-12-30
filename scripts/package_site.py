@@ -53,7 +53,8 @@ CLOUDFLARE_HEADERS = """/*
   Cache-Control: public, max-age=0, must-revalidate
 
 /play/
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store
+  Cross-Origin-Opener-Policy: same-origin
 
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
