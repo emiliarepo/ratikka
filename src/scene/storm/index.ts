@@ -31,7 +31,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
   let plan:StormPlan|undefined,t=NaN,ridden=0,chosen='',on=false,placed=false
   function rest(){
     if(on){
-      storm.on.value=storm.pour.value=storm.bow.value=storm.dip.value.w=0
+      storm.on.value=storm.pour.value=storm.bow.value=storm.clear.value=storm.dip.value.w=0
       for(const place of storm.places)place.w=0
       bolts?.clear()
       litter?.clear()
@@ -87,7 +87,8 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
         storm.shift.value.set(mod(x-way.x*lead,REPEATS),mod(z-way.z*lead,REPEATS))
         storm.churn.value=mod(-CLIMBS*t,REPEATS)
         storm.rain.value=grown*(1-.62*smooth((b-EASES)/900))
-        storm.bow.value=plan.bow(t,x,z)
+        storm.clear.value=plan.cleared(t,x,z)
+        storm.bow.value=lots.bow?storm.clear.value:0
         const dip=plan.dip(t)
         storm.dip.value.set(dip?.x??0,dip?.z??0,dip?.reach??1,dip?.lost??0)
       }

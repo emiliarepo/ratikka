@@ -29,7 +29,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
   const toWorld=matrix(),low=number(),steam=sky.steam
-  const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky
+  const {sunlight,airTint,night,lowSun,banks,cloudPhase}=sky
   const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
 
   const walk=Fn(()=>{
@@ -92,7 +92,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const through=(uv:V2,z:F)=>read.sample(vec3(uv,sqrt(min(z,MISTY).div(MISTY)))).level(float(0))
   function update(camera:PerspectiveCamera){
     const early=lowSun.value*(1-night.value)
-    low.value=(.031-.021*sky.snow.value)*mist.value+.012*early*(.35+.65*sky.snow.value)
+    low.value=(.031-.021*sky.snow.value)*banks.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
     if(u.scattering.value<=0&&low.value<=0&&steam.value<=0&&storm.pour.value<=0)return false
     toWorld.value.copy(camera.matrixWorld)

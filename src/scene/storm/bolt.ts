@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,mix,normalize,positionGeometry,smoothstep,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
+import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,mix,normalize,positionGeometry,select,smoothstep,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import type {Strike} from '../../core/storm.js'
 import {flares} from '../../render/flares.js'
 import {number} from '../../render/gpu/nodes.js'
@@ -9,12 +9,14 @@ import type {Sky} from '../../render/weather.js'
 import {createHold} from '../midnight/glow.js'
 import type {Piece} from './plan.js'
 
-/** Pieces that one strike can have. */
-const MOST=900
-/** Metres across the channel with the glow around it, and how much of that is the channel. */
-const WIDE=20,CORE=.075
+/** Pieces that one strike can have, and those of its trunk that share one length of glow. */
+const MOST=960,LENGTH=8
+/** Metres across the channel, and from its middle to the end of the glow around it. */
+const CORE=1,HALO=34
+/** The colour of that glow. */
+const VIOLET=[.62,.56,1.3] as const
 /** How bright it is beside the lamps of the town, and what of its light the street gets: straight, from the open sky, and in the air. */
-const BRIGHT=15,STRAIGHT=2.3,SKY=.85,AIR=.17
+const BRIGHT=15,STRAIGHT=6.5,SKY=.34,AIR=.075
 /** Metres at which a strike has lost half of its light. */
 const HALF=850
 
@@ -30,30 +32,32 @@ export function createBolts(scene:T.Scene,sky:Sky,ground:{height(x:number,z:numb
     return row
   })
   g.instanceCount=0
-  const across=varyingProperty('float','boltAcross'),glow=varyingProperty('float','boltGlow'),core=varyingProperty('float','boltCore')
+  const across=varyingProperty('float','boltAcross'),glow=varyingProperty('float','boltGlow'),soft=varyingProperty('float','boltSoft')
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Lightning',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
   mat.vertexNode=Fn(()=>{
     const a=attribute<'vec4'>('boltFrom','vec4'),b=attribute<'vec4'>('boltTo','vec4'),s=positionGeometry.x,out=vec4(2,2,2,1).toVar()
     If(now.greaterThan(0),()=>{
-      const p=mix(a.xyz,b.xyz,s).toVar(),q=mix(b.xyz,a.xyz,s).toVar(),one=cameraViewMatrix.mul(vec4(p,1)).toVar(),two=cameraViewMatrix.mul(vec4(q,1)).toVar()
+      // Each piece reaches a little into the next, so that no bend has a gap.
+      const reach=s.mul(1.08).sub(.04),p=mix(a.xyz,b.xyz,reach).toVar(),q=mix(b.xyz,a.xyz,reach).toVar(),share=a.w.abs().toVar(),one=cameraViewMatrix.mul(vec4(p,1)).toVar(),two=cameraViewMatrix.mul(vec4(q,1)).toVar()
       const away=max(one.z.negate(),1).toVar(),pixel=away.mul(2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(viewportSize.y)).toVar()
       const flat=one.xy.div(one.z).sub(two.xy.div(two.z)).mul(mix(-1,1,s)).toVar(),side=normalize(vec2(flat.y.negate(),flat.x).add(vec2(1e-6,0))).toVar()
       // Branches are thinner. Nothing is thinner than a pixel, and what is made wider gives up some of its light.
-      const thick=a.w.sqrt().mul(WIDE*CORE),seen=max(thick,pixel.mul(1.5)).toVar(),wide=max(a.w.sqrt().mul(WIDE*.5),seen.mul(3)).toVar()
+      const thick=share.sqrt().mul(CORE),seen=max(thick,pixel.mul(mix(1.1,2,share))).toVar(),wide=select(a.w.lessThan(0),max(HALO,pixel.mul(14)),seen).toVar()
       one.xy.addAssign(side.mul(positionGeometry.y).mul(wide))
       across.assign(positionGeometry.y)
-      core.assign(seen.div(wide).mul(.5))
+      soft.assign(a.w.lessThan(0).select(1,0))
       const far=rainVeil(u,p).amount.oneMinus()
-      glow.assign(now.mul(mix(.35,1,a.w)).mul(thick.div(seen).sqrt()).mul(smoothstep(top.sub(20),top.sub(170),p.y)).mul(mix(.25,1,far)).mul(exp(length(p.sub(cameraPosition)).div(-7000))))
+      glow.assign(now.mul(share.pow(.8)).mul(thick.div(seen).sqrt()).mul(smoothstep(top.sub(20),top.sub(170),p.y)).mul(mix(.25,1,far)).mul(exp(length(p.sub(cameraPosition)).div(-7000))))
       out.assign(cameraProjectionMatrix.mul(one))
     })
     return out
   })()
   mat.fragmentNode=Fn(()=>{
-    const d=across.abs().toVar(),line=smoothstep(core,core.mul(.4),d),halo=exp(d.mul(-5.5)).mul(d.oneMinus()).mul(.05)
-    return vec4(mix(vec3(...STRIKE),vec3(1),line.mul(.7)).mul(glow).mul(line.add(halo)).mul(BRIGHT),float(0))
+    // A white core with a soft edge, and the air around the trunk that shines blue and violet.
+    const d=across.abs().toVar(),line=smoothstep(1,.35,d),halo=exp(d.mul(d).mul(-26)).mul(.055).add(exp(d.mul(-4.5)).mul(.022)).mul(d.oneMinus())
+    return vec4(select(soft.greaterThan(.5),vec3(...VIOLET).mul(halo),mix(vec3(...STRIKE),vec3(1),.85).mul(line)).mul(glow).mul(BRIGHT),float(0))
   })()
   const mesh=new T.Mesh(g,mat)
   mesh.name='Salama'
@@ -71,6 +75,13 @@ export function createBolts(scene:T.Scene,sky:Sky,ground:{height(x:number,z:numb
       const p=pieces[i]
       from.setXYZW(i,p.x0,p.y0,p.z0,p.share)
       to.setXYZW(i,p.x1,p.y1,p.z1,p.share)
+    }
+    // The glow goes along the trunk in longer straight lengths, or every small bend would show in it.
+    const trunk=pieces.filter(({share})=>share===1)
+    for(let i=0;i<trunk.length&&g.instanceCount<MOST;i+=LENGTH){
+      const a=trunk[i],b=trunk[Math.min(i+LENGTH,trunk.length)-1]
+      from.setXYZW(g.instanceCount,a.x0,a.y0,a.z0,-1)
+      to.setXYZW(g.instanceCount++,b.x1,b.y1,b.z1,-1)
     }
     from.needsUpdate=to.needsUpdate=true
   }
@@ -96,7 +107,7 @@ export function createBolts(scene:T.Scene,sky:Sky,ground:{height(x:number,z:numb
       const lift=k*SKY*(.25+.75*near)
       add(fill.color,lift*.5)
       fill.intensity*=1+lift*.7
-      for(const [value,by] of [[u.horizon.value,1],[u.hazeTint.value,1],[u.skyMid.value,.7],[u.sunside.value,1],[u.cloudShade.value,.7]] as const)add(value,k*AIR*by*(.4+.6*near))
+      for(const [value,by] of [[u.horizon.value,1],[u.hazeTint.value,1],[u.skyMid.value,.7],[u.sunside.value,1],[u.cloudShade.value,.7],[u.vault.value,u.lid.value]] as const)add(value,k*AIR*by*(.4+.6*near))
       if(shut>.99){
         way.set(strike.x-eye.x,0,strike.z-eye.z).normalize()
         way.y=Math.min(1.4,Math.max(.2,strike.top*.45/Math.max(40,far)))

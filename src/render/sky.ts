@@ -4,6 +4,7 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {MOON} from './clouds.js'
 import {flatClouds,flatShade} from './flat-clouds.js'
+import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
 import {initialLevel} from './levels.js'
@@ -76,9 +77,13 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
       out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),ice.oneMinus()))
     }
     const {sunny,open,share}=clouds.look(up)
-    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus()))
+    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()
+    If(u.lid.greaterThan(0),()=>{
+      const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open))
+      tint.assign(tint.mul(u.lid.oneMinus()).add(closed))
+    })
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
-    const near=exp(clouds.away(up).negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
+    const near=exp(far.negate().div(mix(26000,60000,u.lid))),shown=share.mul(smoothstep(.001,.05,h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
     // The storm stands lower than all other clouds, or before them.
     const gale=u.storm.value

@@ -51,6 +51,8 @@ export const sunReaches=(world:V3)=>{
   const at=streetSun.clip.mul(vec4(world,1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
   return mix(1,passes(streetSun.map,at),streetSun.known.mul(step(0,min(edge.x,min(edge.y,edge.z)))))
 }
+/** The light that comes in through a pane by day: that of the low sky, and all of a closed one, which is dim low down and bright above. */
+export const skyIn=colour()
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
@@ -275,11 +277,11 @@ function ripples({falling,t}:SkyUniforms,at:(uv:V2,lod:F)=>Node<'vec4'>,p:V2,poo
 }
 /** Broken water throws the light of the place back in all directions. */
 const bursts=({falling,high,t}:SkyUniforms,grains:TextureNode,wet:VarNode<'vec3',V3>,dry:V3,env:V3,p:V2,view:V3,footprint:F)=>
-  If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
+  If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.026)),()=>{
     const burst=crowns(grains,p,view,t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint))).toVar()
     // Under a wall of water the ground is white with them.
     if(initialLevel.deep)If(storm.pour.greaterThan(0),()=>{
-      for(const [size,off] of [[1.37,7.3],[.81,19.1]] as const)burst.addAssign(crowns(grains,p.mul(size).add(off),view,t.mul(1.13).add(off),footprint.mul(size)).mul(storm.pour).mul(one.sub(smoothstep(.005,.011,footprint))))
+      for(const [size,off] of [[.81,19.1],[.46,7.3]] as const)burst.addAssign(crowns(grains,p.mul(size).add(off),view,t.mul(1.13).add(off),footprint.mul(size)).mul(storm.pour).mul(one.sub(smoothstep(.012,.026,footprint))))
     })
     wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.min(1).mul(storm.pour.mul(.25).add(.6))))
   })

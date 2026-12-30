@@ -44,6 +44,9 @@ export const shine=(age:number)=>age<=0||age>=RISE+FALL?0:age<RISE?smooth(age/RI
 type Spot=Readonly<{x:number;z:number}>
 interface Planned {at:number;behind:number;aside:number;power:number;great:boolean;dips:boolean}
 /** One straight piece of a channel. `share` is how bright it is: 1 on the way to the ground and less on each branch. */
+type Point=readonly [number,number,number]
+/** How far a channel goes past the middle of a straight way at the most, as a share of that way. */
+const ASIDE=.2
 export interface Piece {x0:number;y0:number;z0:number;x1:number;y1:number;z1:number;share:number}
 
 export class StormPlan {
@@ -106,7 +109,7 @@ export class StormPlan {
   /** How far the cloud has grown over the horizon, from 0 to 1. */
   grown(t:number){return smooth(t/75)*(1-smooth((t-LENGTH+SINKS)/SINKS))}
   /** How strong the rainbow is: the sun has to come in below the cloud while the rain still hangs opposite. */
-  bow(t:number,x:number,z:number){return (1-smooth((this.left(t,x,z)-this.under+200)/330))*this.grown(t)}
+  cleared(t:number,x:number,z:number){return (1-smooth((this.left(t,x,z)-this.under+200)/330))*this.grown(t)}
   /** Metres before the back edge at which the low sun already shines in below the base. */
   get under(){
     const {x,y,z}=this.sun,flat=Math.hypot(x,z)||1
@@ -172,32 +175,31 @@ export class StormPlan {
     let known=this.channels.get(strike.id)
     if(known)return known
     const roll=random(this.seed*104729+strike.id*31+7),out:Piece[]=[],{top}=strike
-    const grow=(x:number,y:number,z:number,u:number,v:number,down:number,share:number,end:number,depth:number)=>{
-      let a=u,b=v
-      for(let n=0;n<90&&y>end;n++){
-        // Every step has a will of its own, and the way as a whole keeps to its slope.
-        const step=(12+30*roll()**2)*(depth?.8:1)
-        a+=(u-a)*.35+(roll()-.5)*1.25
-        b+=(v-b)*.35+(roll()-.5)*1.25
-        const nx=x+a*step,nz=z+b*step,ny=Math.max(end,y-down*step*(.55+.7*roll()))
-        const fade=depth?1-n/17:1
-        if(fade<=.05)return
-        out.push({x0:x,y0:y,z0:z,x1:nx,y1:ny,z1:nz,share:share*fade})
-        x=nx;y=ny;z=nz
-        if(depth<2&&y<top-60&&y>end+70&&roll()<(depth?.07:.17)){
-          const side=roll()*2*Math.PI
-          grow(x,y,z,Math.cos(side)*(.35+.5*roll()),Math.sin(side)*(.35+.5*roll()),.7+.4*roll(),share*(.1+.2*roll()),Math.max(end,y-90-roll()*260),depth+1)
-        }
-      }
+    /** A way between two points that is torn sideways at every scale: each half goes past the middle by up to a fifth of its length. */
+    const torn=(a:Point,b:Point,levels:number):Point[]=>{
+      if(!levels)return [b]
+      const [x,y,z]=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],long=Math.hypot(x,y,z),by=()=>(roll()-.5)*2*ASIDE*long
+      const mid:Point=[a[0]+x/2+by(),a[1]+y/2+by()*.35,a[2]+z/2+by()]
+      return [...torn(a,mid,levels-1),...torn(mid,b,levels-1)]
     }
+    const lay=(from:Point,way:readonly Point[],share:(k:number)=>number)=>way.reduce((a,b,i)=>{
+      out.push({x0:a[0],y0:a[1],z0:a[2],x1:b[0],y1:b[1],z1:b[2],share:share(i/way.length)})
+      return b
+    },from)
     // It leans on its way down and ends at the place itself.
-    const lean=(roll()-.5)*260,over=(roll()-.5)*260,main=out.length
-    grow(strike.x+lean,top,strike.z+over,-lean/top,-over/top,1,1,ground,0)
-    // Pull it over that place, the more the lower.
-    let foot=out[main]
-    for(const piece of out)if(piece.share===1)foot=piece
-    const dx=strike.x-foot.x1,dz=strike.z-foot.z1,shift=(y:number)=>clamp((top-y)/(top-ground),0,1)
-    for(const p of out){const a=shift(p.y0),b=shift(p.y1);p.x0+=dx*a;p.z0+=dz*a;p.x1+=dx*b;p.z1+=dz*b}
+    const start:Point=[strike.x+(roll()-.5)*260,top,strike.z+(roll()-.5)*260],trunk=torn(start,[strike.x,ground,strike.z],7)
+    lay(start,trunk,()=>1)
+    /** A branch leaves downwards and to one side, and gets thinner and dimmer until it ends in the air. */
+    const fork=(from:Point,share:number,long:number,levels:number)=>{
+      const turn=roll()*2*Math.PI,wide=.45+.75*roll(),down=1/Math.hypot(1,wide),drop=Math.min(long*down,(from[1]-ground)*.9)
+      const way=torn(from,[from[0]+Math.cos(turn)*wide*drop,from[1]-drop,from[2]+Math.sin(turn)*wide*drop],levels)
+      lay(from,way,k=>share*(1-.93*k))
+      return way
+    }
+    for(let left=6+Math.floor(roll()*10);left>0;left--){
+      const from=trunk[Math.floor(trunk.length*(.1+.72*roll()))],share=.2+.3*roll(),way=fork(from,share,(from[1]-ground)*(.25+.45*roll()),5)
+      if(roll()<.6)fork(way[Math.floor(way.length*(.2+.4*roll()))],share*.5,(from[1]-ground)*(.1+.15*roll()),4)
+    }
     this.channels.set(strike.id,known=out)
     return known
   }
@@ -210,7 +212,7 @@ export class StormPlan {
 }
 
 /** One warm summer afternoon in this many has a storm, and it begins this many seconds into the ride. */
-const CHANCE=1/14,AFTER=[150,900] as const
+const CHANCE=1/14,/** Storms that leave a rainbow behind. */BOWS=.4,AFTER=[150,900] as const
 /** The sun has to stand between these heights, as the sine of its angle, from the first sight of the cloud to the rainbow. */
 const LOW=.1,HIGH=.66
 export interface When {hour:number;season:string;weather:string;/** The game follows the real weather, which nobody invents. */live:boolean;sun:Readonly<{x:number;y:number;z:number}>}
@@ -220,8 +222,11 @@ export class StormLots {
   fixed?:number|false
   private drawn?:number|false
   private begun=false
+  private arched?:boolean
   constructor(private readonly roll:()=>number=Math.random){}
-  reset(){this.drawn=undefined;this.begun=false}
+  reset(){this.drawn=this.arched=undefined;this.begun=false}
+  /** Whether the drops behind this storm fall right for a rainbow. Checks and films always get one. */
+  get bow(){return this.arched??=this.fixed!==undefined||this.roll()<BOWS}
   /** Is this the air in which one can grow? */
   static warm({hour,season,weather,live,sun}:When){return season==='summer'&&!live&&(weather==='clear'||weather==='clouds')&&hour>12&&sun.y>LOW&&sun.y<HIGH}
   /** The time of the storm after `ridden` seconds of a ride, or undefined before it. */

@@ -5,7 +5,7 @@ import { modelled } from '../../render/models.js';
 import { steady } from '../../render/gpu/nodes.js';
 import { initialLevel } from '../../render/levels.js';
 import { hubs } from '../../render/optics/cinema.js';
-import { tones, windowSun } from '../../render/rainlight/shaders.js';
+import { skyIn, windowSun } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { Nose } from '../desk/console.js';
 import { CLEAR } from '../saloon/glass.js';
@@ -240,7 +240,7 @@ export function wiperMesh(positions: THREE.BufferAttribute) {
   geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
   const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
   // Black rubber takes its light from the street, so it is not grey at night.
-  const rubber = tones.horizon.mul(0.02);
+  const rubber = skyIn.mul(0.02);
   if (initialLevel.compact) material.fragmentNode = vec4(rubber, 1);
   else {
     geometry.setAttribute('edge', new THREE.Float32BufferAttribute(Float32Array.from({ length: positions.count }, (_, i) => (i % 2 ? 1 : -1)), 1));
@@ -260,7 +260,7 @@ function barMesh(positions: THREE.BufferAttribute) {
   const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
   // The sky lies on their upper sides.
   const up = cameraWorldMatrix.mul(vec4(normalFlat, 0)).y;
-  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016).mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75));
+  material.colorNode = vec3(skyIn).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016).mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75));
   return new THREE.Mesh(geometry, material);
 }
 

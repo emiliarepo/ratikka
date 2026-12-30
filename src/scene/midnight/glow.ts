@@ -9,7 +9,7 @@ const GOLDEN=[1,.58,.17] as const
 
 /** Keeps the light that the sky has worked out, so that something brighter can stand in for a while. */
 export function createHold({sun,fill,u}:Sky){
-  const held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value,u.cloudShade.value].map(value=>({value,own:new T.Color()}))
+  const held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.skyTop.value,u.townLight.value,u.sunside.value,u.cloudShade.value,u.vault.value].map(value=>({value,own:new T.Color()}))
   const place=new T.Vector3(),kept={
     lit:false,strength:0,filled:0,
     /** Before the sky works out its own light. */
