@@ -1,5 +1,6 @@
 // X54 is a vehicle type, not a colour. Keep decoration independent of articulation,
 // bogies, doors and operating direction. Colours are fitted to daylight photographs.
+// `dots` are the round stickers in a curve over panels and windows. They belong on the glass, and riders see them from behind.
 export const finishesByFleet = Object.freeze({
   city: { lower: 0x00834e, belt: 0xffc72b, ends: 0xf3f5f2, dots: 0x53b784, mark: 0xf7fbf6 },
   jokeri: { lower: 0x00bdc9, belt: 0x00bdc9, ends: 0xf3f5f2, dots: 0x7fdee1, mark: 0x112d3c },

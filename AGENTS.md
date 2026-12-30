@@ -64,6 +64,7 @@ For full-city checks, prefer the [City checks workflow](docs/city-checks.md) ove
 - Keep acquisition scripts, licences, source hashes and overrides in [the source inventory](docs/sources.md). Preserve stable feature IDs. Record unavailable data and failed downloads.
 - Ingest EPSG:3879 easting and northing in metres and N2000 heights. Convert to local coordinates before float32 packing. Fix alignment, surfaces, clearances and elevations in `compiler/`. Renderer details must leave compiled features in place.
 - Never turn a feature on through the address (`?bike=1`). Unfinished features are on for everyone on the beta and off in the release, decided in one place, and that line goes when they are released. Keep switches for experiments on throwaway branches. `?qa` and `?webgl` are for checks.
+- The vehicles follow photographs of the real ones, odd details included. Before you report, remove or "fix" something strange on a tram or train, read [strange but right](docs/vehicles.md#strange-but-right) and look at a photograph of the real vehicle. The green dots on the windows of a tram are its livery.
 - Prefer deterministic fixes that also cover ordinary off-route tiles. Reproduce a defect, test a comparable case that must stay unchanged, then verify the packed result.
 - Select [encounters](docs/events.md) directly. Keep the private consultation and local notes out of the game.
 
