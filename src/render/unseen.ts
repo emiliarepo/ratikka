@@ -58,56 +58,66 @@ const boxes=(o:Mesh)=>{
   return o.geometry.boundingBox??undefined
 }
 
-/** How many points of a phone's screen each piece fills at most, for this eye. Draws the scene once, in one shader. Leaves,
- * glass and copies are not drawn, so their boxes answer for them. What has no box may be anywhere, and what is `near` is all
- * round the eye, so both fill it all. The shapes should be on the graphics card already. */
-export async function measure(display:Display,scene:Scene,camera:Camera,near:(o:Object3D)=>boolean=()=>false){
-  const {width:w,height:h}=display.domElement,target=new RenderTarget(WIDE,Math.round(WIDE*h/w),{type:FloatType,format:RGFormat,minFilter:NearestFilter,magFilter:NearestFilter,generateMipmaps:false})
-  const found:Mesh[]=[],numbers=new Map<Object3D,number>(),points=new Map<Object3D,number>()
-  const paint=new MeshBasicNodeMaterial({side:DoubleSide,blending:NoBlending,fog:false})
-  paint.name='what stands in front'
-  // A shell that shows one side is not there from the other.
-  paint.maskNode=uniform(0,'float').onObjectUpdate(({object})=>sided(object as Mesh)).mul(faceDirection).greaterThanEqual(0)
-  paint.colorNode=vec4(uniform(0,'float').onObjectUpdate(({object})=>numbers.get(object as Object3D)??0),positionView.z.negate(),0,1)
-  const was=display.getRenderTarget(),{overrideMaterial}=scene
-  try{
-    scene.overrideMaterial=paint
-    display.setRenderTarget(target)
-    display.withKeep(o=>{
-      if(!drawable(o))return false
-      if(near(o)){points.set(o,Infinity);return false}
-      if(!numbers.has(o)){
-        found.push(o as Mesh)
-        numbers.set(o,found.length)
-      }
-      return solid(o)
-    },()=>{display.render(scene,camera)})
-  }finally{
-    scene.overrideMaterial=overrideMaterial
-    display.setRenderTarget(was)
+/** Measures how many points of a phone's screen each piece fills at most. Draws the scene once, in one shader. Leaves, glass and
+ * copies are not drawn, so their boxes answer for them. What has no box may be anywhere, and what is `near` is all round the
+ * eye, so both fill it all. The shapes should be on the graphics card already. */
+export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Object3D)=>boolean=()=>false){
+  let paint:MeshBasicNodeMaterial|undefined
+  const numbers=new Map<Object3D,number>()
+  function material(){
+    if(paint)return paint
+    paint=new MeshBasicNodeMaterial({side:DoubleSide,blending:NoBlending,fog:false})
+    paint.name='what stands in front'
+    // A shell that shows one side is not there from the other.
+    paint.maskNode=uniform(0,'float').onObjectUpdate(({object})=>sided(object as Mesh)).mul(faceDirection).greaterThanEqual(0)
+    paint.colorNode=vec4(uniform(0,'float').onObjectUpdate(({object})=>numbers.get(object as Object3D)??0),positionView.z.negate(),0,1)
+    return paint
   }
-  const {width,height}=target
-  try{
-    const data=await display.readRenderTargetPixelsAsync(target,0,0,width,height) as Float32Array
-    const fronts={data,width,height,row:data.length/height,step:2},view=new Matrix4(),one=new Matrix4(),own=new Float64Array(found.length+1)
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++)own[data[y*fronts.row+x*2]]++
-    for(const [i,o] of found.entries()){
-      if(solid(o)){points.set(o,own[i+1]);continue}
-      const box=boxes(o)
-      if(!box){points.set(o,Infinity);continue}
-      view.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld)
-      if(!(o instanceof InstancedMesh)){points.set(o,showing(box,view,camera.projectionMatrix,fronts));continue}
-      let sum=0
-      for(let i=0;i<o.count&&sum<ENOUGH;i++){
-        o.getMatrixAt(i,one)
-        // Copies that are not in use have no size.
-        if(one.determinant())sum+=showing(box,one.premultiply(view),camera.projectionMatrix,fronts)
-      }
-      points.set(o,sum)
+  async function measure(){
+    const {width:w,height:h}=display.domElement,target=new RenderTarget(WIDE,Math.round(WIDE*h/w),{type:FloatType,format:RGFormat,minFilter:NearestFilter,magFilter:NearestFilter,generateMipmaps:false})
+    const found:Mesh[]=[],points=new Map<Object3D,number>(),was=display.getRenderTarget(),{overrideMaterial}=scene
+    numbers.clear()
+    try{
+      scene.overrideMaterial=material()
+      display.setRenderTarget(target)
+      display.withKeep(o=>{
+        if(!drawable(o))return false
+        if(near(o)){points.set(o,Infinity);return false}
+        if(!numbers.has(o)){
+          found.push(o as Mesh)
+          numbers.set(o,found.length)
+        }
+        return solid(o)
+      },()=>{display.render(scene,camera)})
+    }finally{
+      scene.overrideMaterial=overrideMaterial
+      display.setRenderTarget(was)
     }
-  }finally{
-    target.dispose()
-    paint.dispose()
+    // The eye goes on while the numbers come back.
+    const {width,height}=target,toView=camera.matrixWorldInverse.clone(),toScreen=camera.projectionMatrix.clone()
+    try{
+      const data=await display.readRenderTargetPixelsAsync(target,0,0,width,height) as Float32Array
+      const fronts={data,width,height,row:data.length/height,step:2},view=new Matrix4(),one=new Matrix4(),own=new Float64Array(found.length+1)
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++)own[data[y*fronts.row+x*2]]++
+      for(const [i,o] of found.entries()){
+        if(solid(o)){points.set(o,own[i+1]);continue}
+        const box=boxes(o)
+        if(!box){points.set(o,Infinity);continue}
+        view.multiplyMatrices(toView,o.matrixWorld)
+        if(!(o instanceof InstancedMesh)){points.set(o,showing(box,view,toScreen,fronts));continue}
+        let sum=0
+        for(let i=0;i<o.count&&sum<ENOUGH;i++){
+          o.getMatrixAt(i,one)
+          // Copies that are not in use have no size.
+          if(one.determinant())sum+=showing(box,one.premultiply(view),toScreen,fronts)
+        }
+        points.set(o,sum)
+      }
+    }finally{
+      target.dispose()
+      numbers.clear()
+    }
+    return points
   }
-  return points
+  return {measure,dispose(){paint?.dispose();paint=undefined}}
 }

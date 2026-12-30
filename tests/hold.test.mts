@@ -657,16 +657,27 @@ test('a ride begins without what is hidden or tiny, and gets it afterwards, one 
   assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
 })
 
-test('of what is in view, the largest gets its shader first',()=>{
-  const s=setup(undefined,undefined,()=>undefined),street=s.mesh('street')
-  const sign=s.mesh('sign',new T.MeshLambertMaterial()),pavilion=s.mesh('pavilion',new T.MeshPhongMaterial())
-  sign.position.z=-10;pavilion.position.z=-40;pavilion.geometry=new T.BoxGeometry(40,8,8)
-  for(const o of [sign,pavilion]){o.geometry.computeBoundingSphere();o.updateMatrixWorld()}
-  s.hold.sift(new Map([[street,9000],[sign,20],[pavilion,20]]))
+test('after a turn of the head, what fills most of the picture gets its shader first',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>()
+  let measured=0,gone=0
+  const eyes={measure:()=>{measured++;return Promise.resolve(points)},dispose(){gone++}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const street=s.mesh('street'),sign=s.mesh('sign',new T.MeshLambertMaterial()),pavilion=s.mesh('pavilion',new T.MeshPhongMaterial())
+  hold.sift(new Map([[street,9000],[sign,0],[pavilion,0]]))
   s.frame()
-  s.hold.begin(0)
-  s.frame();s.frame()
+  points.set(street,0).set(sign,50).set(pavilion,4000)
+  hold.begin(0)
+  s.camera.rotation.y=Math.PI
+  s.camera.updateMatrixWorld()
+  hold.touched()
+  for(let i=0;i<20;i++)s.frame()
+  assert.equal(measured,0,'not while the player turns')
+  for(let i=0;i<20;i++){s.frame();await Promise.resolve()}
+  assert.equal(measured,1)
   assert.deepEqual(s.orders.map(order=>order.shapes[0].name),['pavilion'])
+  for(let i=0;i<9;i++){for(const order of s.orders)order.done=true;s.frame()}
+  assert.deepEqual(s.orders.map(order=>order.shapes[0].name),['pavilion','sign'])
+  assert.ok(gone>0,'nothing is kept for later')
 })
 
 test('after a turn of the head, what comes into view goes first',()=>{
