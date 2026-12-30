@@ -7,6 +7,7 @@ import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
 import {SNOW,scanEdition,scanned} from '../../render/materials.js'
 import {ruts} from '../../render/ruts.js'
+import {groundTint} from '../ground/colours.js'
 import {carriageway} from '../ground/road.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {initialLevel} from '../../render/levels.js'
@@ -129,7 +130,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       moisture.assign(.67)
       if(road)If(driven,()=>{
         const tyre=(middle:number)=>smoothstep(.1,.42,abs(abs(side.sub(middle)).sub(.76))).oneMinus(),drip=(middle:number)=>smoothstep(.04,.42,abs(side.sub(middle))).oneMinus().mul(.3)
-        road.lay({base:painted,p,x:across,y:down,reach,speck,patina,scatter,drift:grains.sample(p.mul(.293/256)).gb,fines:grains.sample(p.mul(83/256)).rgb,gutter:float(0),
+        road.lay({base:groundTint(float(7)),p,x:across,y:down,reach,speck,patina,scatter,drift:grains.sample(p.mul(.293/256)).gb,fines:grains.sample(p.mul(83/256)).rgb,gutter:float(0),
           water:smoothstep(0,.35,rain),snow,night:u.night,deck:kind==='PITKA'?vec2(max(tyre(1.68),tyre(5)),max(drip(1.68),drip(5))):vec2(0)})
         albedo.assign(road.albedo)
         look.lean.assign(road.lean.mul(1.25))

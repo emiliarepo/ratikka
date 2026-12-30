@@ -8,7 +8,7 @@ import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,ground,streetsOf,type Street} from '../streets/roads/record.js'
 import {deckTops,type DeckTop} from './deck-tops.js'
-import {packMarks,slabs,type Mark} from './repairs.js'
+import {drips,packMarks,slabs,type Mark} from './repairs.js'
 import {shelters} from './shelter.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
 
@@ -435,7 +435,7 @@ function* besideRails(rails:Iterable<{a:Point;b:Point}>){
 let laid=new Map<string,Tile|undefined>()
 /** Only Ultra shows what was repaired in the street, and only without snow on it. */
 const mended=(winter:boolean)=>initialLevel.passes===3&&!winter
-function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails){
+function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails,stops:Walks['stops']=[]){
   const reach=MARK_CELL*MARK_SIDE/2
   laid=new Map()
   for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++)
@@ -443,6 +443,10 @@ function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails
   const near=[...rails?.(x,z,reach)??[]]
   yield
   const track=[...slabs(near)]
+  for(const {d} of stops){
+    const [px,,pz]=d.points[0]??[Infinity,0,0]
+    if(Math.hypot(px-x,pz-z)<reach*1.5+80)track.push(...drips(d.points))
+  }
   yield
   yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,yield* besideRails(near),track)
 }
@@ -500,7 +504,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
       })
     }
   })
-  if(mended(winter))yield* layMarks(tiles,x,z,rails)
+  if(mended(winter))yield* layMarks(tiles,x,z,rails,walks?.stops)
   else laid.clear()
   if(layers)for(let k=0;k<layers.length;k++){
     if(k%16384===0)yield

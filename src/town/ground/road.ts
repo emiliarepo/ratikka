@@ -16,7 +16,7 @@ const two=(low:F,high:F)=>low.add(high.mul(256))
 const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.8,.785,.74)
-const CONCRETE=vec3(.158,.144,.124),RUST=vec3(.07,.05,.034),BITUMEN=vec3(.019,.018,.017)
+const CONCRETE=vec3(.122,.109,.091),RUST=vec3(.074,.049,.031),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.066,.09,.03)
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
 
@@ -49,12 +49,15 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       If(kind.z.equal(SLAB),()=>{
         // The next slab goes on within the pixel, so only the sides are soft.
         const inside=within(half.add(vec2(foot.x,0)),at,foot).mul(near).toVar(),off=abs(at.y).toVar()
-        const line=(middle:number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
+        const line=(middle:F|number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
         // Rubber lies along the rails and bitumen in the joints. Brakes and wheels stain what is beside them, and grease drips between.
         const joint=within(vec2(.011,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0))
-        const stain=smoothstep(.02,.34,abs(off.sub(.5))).oneMinus().mul(rough.mul(.75).add(.2)),grease=smoothstep(.04,.3,off).oneMinus().mul(smoothstep(.2,.7,rough))
-        const cast=CONCRETE.mul(seed.mul(.34).add(.83)).mul(rough.sub(.5).mul(.36).add(1)).mul(grease.mul(-.3).add(1))
-        const whole=mix(mix(cast,RUST,stain),BITUMEN,max(line(.5,.07),joint).mul(.88))
+        const stain=smoothstep(.06,.46,abs(off.sub(.5))).oneMinus().mul(rough.mul(.6).add(.5)).min(.92),grease=smoothstep(.04,.34,off).oneMinus().mul(smoothstep(.15,.65,rough))
+        const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.44).add(1)).mul(grease.mul(-.38).add(1))
+        // Some slabs were broken up for a pipe and closed with asphalt.
+        const opened=within(vec2(half.x.mul(fract(seed.mul(5.3)).mul(.4).add(.25)),.4),at.sub(vec2(half.x.mul(fract(seed.mul(9.1)).sub(.5)),0)),foot).mul(select(fract(seed.mul(23.7)).greaterThan(.84).and(half.x.greaterThan(1.6)),1,0))
+        const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.6,.72,rough))
+        const whole=mix(mix(mix(mix(cast,RUST,stain),vec3(.047,.043,.039).mul(rough.mul(.5).add(.8)),opened.mul(.9)),BITUMEN,max(line(.5,.07),joint).mul(.88)),WEEDS,grown.mul(.7))
         slab.assign(mix(whole,slab,strip.mul(inside.oneMinus())))
         // Between the concrete and the road runs a joint that is filled again and again.
         tar.assign(max(tar,within(half.add(vec2(foot.x,.05)),at,foot).mul(near).mul(smoothstep(.2,.4,rough))))
@@ -73,7 +76,9 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       }).ElseIf(kind.z.equal(OIL),()=>{
         // It has no edge. Many small drops have run into one dark strip.
         const soft=smoothstep(.1,1,abs(at.y).div(half.y)).oneMinus().mul(smoothstep(.3,1,abs(at.x).div(half.x)).oneMinus()).mul(near)
-        tone.mulAssign(soft.mul(smoothstep(.15,.65,rough)).mul(kind.w.div(-256)).add(1))
+        const dark=soft.mul(smoothstep(.15,.65,rough)).mul(kind.w.div(-256)).add(1).toVar()
+        tone.mulAssign(dark)
+        slab.mulAssign(dark)
         tar.assign(max(tar,soft.mul(.25)))
       }).ElseIf(kind.z.lessThanEqual(CRACK),()=>{
         const open=kind.z.equal(CRACK),phase=seed.mul(40)
@@ -121,33 +126,35 @@ export interface Place {
   water:F;snow:F;night:F
   /** Where tyres run and where engines drip, from 0 to 1, on a deck. The map of the wheel tracks holds the street below it. */
   deck?:V2
+  /** 1 where wheels run, and 0 on a pavement of the same asphalt. */
+  tyres?:F
 }
 /** The asphalt of a carriageway on Ultra, for the ground and for the decks of bridges, so that one road goes on over the other. Make it outside
  * every branch and `lay` it where there is asphalt. */
 export function carriageway(){
   const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar()
-  function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night,deck}:Place){
+  function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night,deck,tyres=float(1)}:Place){
     const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),traffic=(deck??rutAt(p).rg).toVar(),mark=traffic.x,oil=smoothstep(.03,.33,traffic.y)
-    const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).toVar()
+    const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).mul(tyres).toVar()
     // No two tyres run on quite the same line, so a lane has no edge.
-    const wheel=smoothstep(.1,.75,mark.add(speck.sub(.5).mul(.24)).add(patina.sub(.5).mul(.34))).mul(lanes).toVar()
+    const wheel=smoothstep(.1,.7,mark.add(speck.sub(.5).mul(.12)).add(patina.sub(.5).mul(.24))).mul(lanes).toVar()
     const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges,strip,slab}=deck?untouched():repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
     polish.assign(mark.mul(lanes))
     tar.assign(sealed)
     iron.assign(plate)
     // The road ages in broad fields, and dust and drops of tar lie on it.
-    const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.55).add(speck.sub(.5).mul(.32))
+    const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.4).add(speck.sub(.5).mul(.17))
     const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
     // Studs wear the tar off the stones, so the lanes turn pale. Water stands in them, and they turn dark.
-    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.24).sub(.05),clean).add(1))
+    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.4).sub(.1),clean).add(1))
     // What drips from engines makes one dark strip along the middle of the lane, in places.
-    colour.mulAssign(oil.mul(lanes).mul(smoothstep(.22,.7,speck.mul(.45).add(scatter.mul(.55)))).mul(-.24).add(1))
+    colour.mulAssign(oil.mul(lanes).mul(smoothstep(.12,.6,speck.mul(.3).add(scatter.mul(.7)))).mul(-.36).add(1))
     // Light stones stand in the road where the tar is gone. A new patch hides them all.
     const visible=smoothstep(12,37,reach).oneMinus().mul(scanned)
     If(visible.greaterThan(0),()=>{
       const metres=METRES[ASPHALT],layer=float(ASPHALT),at=askew(p).add(drift.sub(.5).mul(.34)).div(metres).toVar(),u=askew(x).div(metres),v=askew(y).div(metres)
       const chips=scan(layer,at,u,v),ground=scan(layer,at,vec2(.036,0),vec2(0,.036))
-      const grey=luminance(chips.rgb).sub(luminance(ground.rgb)).mul(3.25).add(MEAN).max(.035).toVar()
+      const grey=luminance(chips.rgb).sub(luminance(ground.rgb)).mul(2.5).add(MEAN).max(.035).toVar()
       const stones=mix(MEAN,grey,smooth.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(wheel.mul(.7).add(.3)).mul(smooth.mul(-.7).add(1)).mul(.7).add(1))
       height.assign(mix(.6,chips.w,visible))
       colour.mulAssign(mix(1,stones.div(MEAN),visible))

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutRows,rutSide} from '../web/render/ruts.js'
-import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SLAB,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
+import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SLAB,drips,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const DECK=32
@@ -36,6 +36,19 @@ test('repairs lie along or across the street and between its kerbs',()=>{
   }
   for(const m of kind(GULLY))assert.ok(Math.abs(m.x-90)>3.5,'a gully lies at the kerb')
   for(const m of kind(LID))assert.ok(Math.abs(Math.abs(m.x-90)-1.75)<.5,'a lid lies in the middle of a lane')
+})
+
+test('a cable trench lies wholly on an asphalt pavement',()=>{
+  const paved=all.slice(0,20).flatMap(({i})=>repairs(tile(i,[row()],23)).map(m=>({...m,x:m.x-i*192}))).filter(m=>m.kind===PATCH&&Math.abs(m.x-90)>4)
+  assert.ok(paved.length>40)
+  for(const m of paved)assert.ok(Math.abs(m.x-90)-m.wide>4.1&&Math.abs(m.x-90)+m.wide<8,`${m.x}`)
+  assert.ok(marks.every(m=>Math.abs(m.x-90)<4),'other paving is laid again without a trace')
+})
+
+test('trams drip along the whole platform',()=>{
+  const line=Array.from({length:31},(_,i)=>[i,3,10,1,0]),oil=drips(line)
+  assert.ok(oil.every(m=>m.kind===OIL&&m.z===10&&m.wide<.5))
+  assert.ok(Math.min(...oil.map(m=>m.x-m.long))<.1&&Math.max(...oil.map(m=>m.x+m.long))>29.9)
 })
 
 test('engines drip before a stop line, on the lanes that stop there',()=>{

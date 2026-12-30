@@ -18,7 +18,7 @@ import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlig
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {carriageway} from './road.js'
-import {gutterDirt,kerbStones} from './kerb.js'
+import {graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -271,8 +271,8 @@ export function createGround(u:GroundUniforms){
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
     const packed=float(0).toVar(),powder=float(0).toVar(),dirt=float(0).toVar(),polish=float(0).toVar(),gutter=float(0).toVar()
-    // On Ultra one function paints the carriageway, here and on the decks of bridges. The rest of this shader then keeps off it.
-    const road=initialLevel.passes===3?carriageway():null,driven=id.equal(7)
+    // On Ultra one function paints all asphalt, here and on the decks of bridges. The rest of this shader then keeps off it.
+    const road=initialLevel.passes===3?carriageway():null,driven=initialLevel.passes===3?among(id,7,23,24):id.equal(7)
     /** The same, but not where that function paints. */
     const elsewhere=(place:Node<'bool'>)=>road?place.and(driven.not()):place
     If(high,()=>{
@@ -392,10 +392,17 @@ export function createGround(u:GroundUniforms){
         const wheel=mix(polish.mul(-.61),smoothstep(.049,.54,polish).mul(.11),scoured)
         a.assign(grit.add(1).mul(wheel.add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         if(road)If(driven,()=>{
-          road.lay({base,p,x:across,y:down,reach,speck,patina,scatter,drift:mineral.gb,fines,gutter,water,snow,night:u.night})
+          road.lay({base,p,x:across,y:down,reach,speck,patina,scatter,drift:mineral.gb,fines,gutter,water,snow,night:u.night,tyres:select(id.equal(7),1,0)})
           polish.assign(road.polish)
           look.iron.assign(road.iron)
           albedo.assign(road.albedo)
+          // Chewing gum lies on every pavement, trodden flat and black.
+          If(id.equal(23).and(reach.lessThan(18)).and(snow.lessThan(.1)),()=>{
+            const square=p.div(.31).toVar(),own=floor(square).toVar(),lot=chance(own).toVar()
+            const off=fract(square).sub(.5).sub(vec2(chance(own.add(5)),chance(own.add(11))).sub(.5).mul(.7)).mul(.31)
+            const spot=lot.mul(.012).add(.009).sub(length(off.mul(vec2(1,lot.mul(.5).add(.8))))).div(max(metre.x,metre.y).max(.002)).add(.5).clamp(0,1)
+            albedo.mulAssign(spot.mul(select(fract(lot.mul(17.3)).greaterThan(.45),1,0)).mul(smoothstep(11,18,reach).oneMinus()).mul(-.42).add(1))
+          })
         })
         If(elsewhere(near.greaterThan(0)),()=>{
           // The wear map includes sealed utility cuts. Keep both layers
@@ -795,7 +802,7 @@ export function createGround(u:GroundUniforms){
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
-    if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
+    if(!initialLevel.compact)If(high.and(elsewhere(among(id,7,8,13,22,24))).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
       const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
       // Loose road grit and windblown leaves settle along the kerb.
       const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
@@ -807,9 +814,7 @@ export function createGround(u:GroundUniforms){
         const visibility=one.sub(smoothstep(.012,.049,width))
         const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility)
         albedo.mulAssign(one.sub(dust.mul(.59)))
-        // The sand of last winter lies there until somebody sweeps the street.
-        if(road&&!stones)albedo.assign(mix(albedo,vec3(.21,.178,.134).mul(speck.mul(.5).add(.75)),dust.mul(one.sub(water)).mul(smoothstep(.35,.7,scatter.mul(.5).add(fines.b.mul(.5)))).mul(.75)))
-        albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
+        if(!road)albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
     // Adjacent steps share a winding centre line. Each sole has a
@@ -869,7 +874,14 @@ export function createGround(u:GroundUniforms){
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked(u,reach)))))
     if(stones){
       const kerb=kerbStones({land,edges,uv:groundUV,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,speck,patina,fines,chance})
-      If(driven.and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,patina,scatter,speck,fines,dry:one.sub(water)}))})
+      If(id.equal(7).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water)}))})
+      // The map knows no distance to a kerb that is a strip of its own. It is the same stone, with dirt along both sides.
+      If(id.equal(12).and(snow.lessThan(.1)),()=>{
+        const dirt=smoothstep(.12,.42,blend.add(speck.sub(.5).mul(.3)).add(fines.g.sub(.5).mul(.3)))
+        albedo.assign(mix(graniteOf(patina,fract(scatter.mul(9.7)),fines,speck),vec3(.05,.044,.036),dirt.mul(.7)).mul(water.mul(-.3).add(1)))
+      })
+      // Between the setts of a strip lies sand, and it runs out onto the asphalt on both sides.
+      albedo.assign(mix(albedo,vec3(.15,.128,.1).mul(fines.r.mul(.6).add(.7)).mul(water.mul(-.45).add(1)),kerb.flush.mul(smoothstep(.02,.12,abs(kerb.away.add(speck.sub(.5).mul(.12)))).oneMinus()).mul(.8)))
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
       look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
       look.flood.mulAssign(one.sub(kerb.stone))

@@ -19,8 +19,8 @@ export interface Mark {
   seed:number
 }
 type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown}
-/** Asphalt of a carriageway, by the numbers of the compiler. */
-const CARRIAGEWAY=7
+/** Asphalt of a carriageway and of a pavement, by the numbers of the compiler. */
+const CARRIAGEWAY=7,PAVEMENT=23
 /** The iron lid, and the gully with its frame, in metres from the middle. */
 const LID_REACH=.3,GULLY_REACH=.24
 
@@ -48,22 +48,22 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       out.push({kind,x:tile.x+x,z:tile.z+z,tx:m.nz,tz:-m.nx,long:length/2,wide:width/2,tone,seed:rand()})
       return true
     }
-    const asphalt=(s:number,off:number,reach:number)=>{
+    const asphalt=(s:number,off:number,reach:number,kind=CARRIAGEWAY)=>{
       const p=street.at(s)
       return [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]].every(([u,v])=>{
         const x=p.x+p.nx*(off+u*reach)+p.nz*v*reach,z=p.z+p.nz*(off+u*reach)-p.nx*v*reach
-        return x>=0&&z>=0&&x<192&&z<192&&surfaceId(tile,tile.x+x,tile.z+z)===CARRIAGEWAY
+        return x>=0&&z>=0&&x<192&&z<192&&surfaceId(tile,tile.x+x,tile.z+z)===kind
       })
     }
     /** New asphalt is black and turns grey, and in the end it is paler than the road around it. */
     const age=()=>{
       const r=rand()
-      return r<.3?.56+.14*rand():r<.78?.76+.14*rand():1.09+.12*rand()
+      return r<.34?.5+.14*rand():r<.78?.7+.15*rand():1.12+.14*rand()
     }
     // A machine lays a street lane by lane, and years apart. So lanes differ, and meet in a straight joint.
     const {lines:kerbs}=lanes(street,street.at((a+b)/2))
     if(street.rank>0)for(let l=0;l<kerbs.length-1;l++)for(let s=a+30*rand()-15;s<b-8;){
-      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),right=lines[l+1]??NaN,tone=rand()<.62?.76+.14*rand():1.1+.12*rand()
+      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),right=lines[l+1]??NaN,tone=rand()<.62?.64+.17*rand():1.14+.16*rand()
       if(rand()<.55&&right-lines[l]>2.2)[1,.6,.35].some(share=>lay(PATCH,from,length*share,(lines[l]+right)/2,right-lines[l]-.04,tone))
       s=from+length+8+44*rand()
     }
@@ -108,6 +108,11 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       if(!asphalt(s,off,LID_REACH+.15))continue
       if(rand()<.35)lay(PATCH,s-.62,1.24,off,1.24,.7+.15*rand())
       lay(LID,s-LID_REACH,2*LID_REACH,off,2*LID_REACH,1)
+    }
+    // Cables lie below the pavement, and somebody digs for them more often than for a pipe in the road.
+    for(const side of [-1,1])for(let s=a+3+24*rand();s<b-4;s+=16+34*rand()){
+      const length=Math.min(b-s-.5,1.4+10*rand()**2),wide=.45+.5*rand(),out=.75+1.5*rand(),off=(at:number)=>{const p=street.at(at);return side*((side<0?p.left:p.right)+out)}
+      if([0,.25,.5,.75,1].every(t=>asphalt(s+length*t,off(s+length*t),wide/2+.12,PAVEMENT)))lay(PATCH,s,length,off(s+length/2),wide,age())
     }
     if(street.rank>1)for(const side of [-1,1])for(let s=a+4+26*rand();s<b-2;s+=34+24*rand()){
       const p=street.at(s),off=side*((side<0?p.left:p.right)-GULLY_REACH-.12)
@@ -172,6 +177,18 @@ export function* slabs(track:Iterable<{a:Point;b:Point;s:number;bridge?:boolean}
     }
   }
   yield* slab()
+}
+
+/** What trams drip between the rails while they stand at a platform, along the middle of its track. */
+export function drips(line:readonly (readonly number[])[]){
+  const out:Mark[]=[]
+  for(let i=1,from=line[0];i<line.length;i++){
+    const [x,,z]=line[i],l=Math.hypot(x-from[0],z-from[2])
+    if(l<5&&i<line.length-1||l<.5)continue
+    out.push({kind:OIL,x:(x+from[0])/2,z:(z+from[2])/2,tx:(x-from[0])/l,tz:(z-from[2])/l,long:l*.8,wide:.42,tone:.75+.4*(hash(x,z)>>>8)/2**24,seed:0})
+    from=line[i]
+  }
+  return out
 }
 
 /** Metres that a mark reaches past its own box, with the soaked asphalt around it. */
