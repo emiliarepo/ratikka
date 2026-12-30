@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,min,mix,mx_noise_float,positionGeometry,screenSize,smoothstep,sqrt,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,min,mix,mx_noise_float,positionGeometry,screenSize,smoothstep,sqrt,varying,vec2,vec3,vec4} from 'three/tsl'
 import {frost} from '../frost.js'
 import {number} from '../gpu/nodes.js'
 
@@ -52,11 +52,17 @@ export function createPillars(haze:F){
   // Some plates lie much farther out of the level than most, so high up it fades more slowly than 1 / e.
   const near=far.mul(ROCK*.5).add(.8).toVar()
   const real=high.max(0).mul(ROCK).div(high.max(0).div(80).add(1)).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
-  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(exp(e.div(drawn).mul(-1.1)).oneMinus()).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(85,360,far).pow(1.3).mul(.98).add(.02))
+  const light=mirrored.mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(exp(e.div(drawn).mul(-1.1)).oneMinus()).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(85,360,far).pow(1.3).mul(.98).add(.02))
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
-  material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))
-  const vLight=varying(attribute<'vec3'>('lampLight','vec3').mul(light.mul(clear))),vAcross=varying(positionGeometry.x)
+  const seen=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1))).toVar()
+  material.vertexNode=seen
+  // The lamps stand all round the eye, and the veils are most of the work. So ask for them only in and beside the picture.
+  const vLight=varying(Fn(()=>{
+    const at=seen.toVar(),lit=attribute<'vec3'>('lampLight','vec3').mul(light.mul(clear)).toVar()
+    If(max(abs(at.x).div(1.5),abs(at.y).div(2)).lessThan(at.w),()=>{lit.mulAssign(density)}).Else(()=>{lit.assign(vec3(0))})
+    return lit
+  })()),vAcross=varying(positionGeometry.x)
   material.fragmentNode=Fn(()=>{
     const x=vAcross.mul(2.6)
     return vec4(vLight.mul(exp(x.mul(x).mul(-.5))).mul(night.pow(3)).mul(frost),1)
