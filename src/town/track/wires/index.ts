@@ -2,7 +2,7 @@
 import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
 import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {initialLevel} from '../../../render/levels.js'
+import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
@@ -219,7 +219,9 @@ function wireMaterial(){
   const sight=cameraPosition.sub(positionGeometry)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
-  const pixel=max(.00001,depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
+  // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
+  const share=initialLevel.passes===3?ultraShare:1
+  const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
   const radius=abs(wire.w),width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
