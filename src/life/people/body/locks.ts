@@ -178,6 +178,25 @@ export function behindEar({hair,face}:Look,x:number){
   return (hair==='braids'||face.cheek>.47)&&(face.bridge<.5?x>0:x<0)
 }
 
+/** As the ends meet the shoulder, let them curl out over its slope.
+ * The tips stay with the shirt while the crown follows the head. */
+function onShoulder(look:Look,p:XYZ):XYZ{
+  const down=headPivot[1]-p[1]
+  if(down<=0)return p
+  const out=ease(down/.074)
+  const x=p[0]+Math.sign(p[0])*.014*out*ease(Math.abs(p[0])/.066)
+  // Carry longer ends round the back of the collar. Leave the long
+  // lock on the chest free to hang in front of the shoulder instead.
+  const over=look.hair==='long'&&look.face.cheek<.47
+  const back=over?ease((p[2]+.039)/.041):1
+  const drape=ease((down-.03)/.12)
+  const z=p[2]+back*(.016*out+.068*drape)-Math.max(0,p[2]+.155)*drape*(1-back)
+  const radius=Math.hypot(x,z*1.38)
+  const floor=1.463-.018*ease((radius-.08)/.015)-.81*Math.max(0,radius-.094)-.054*ease((radius-.146)/.091)
+  return [x,Math.max(p[1],floor),z]
+}
+const looseSkin=(y:number):Skin=>[bones.head,bones.torso,ease((.046-y)/.101)]
+
 /** Draw the upper face of the parting, then return up the inside of the
  * same locks. Let the ends turn in below the jaw. */
 export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
@@ -236,7 +255,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
       // to the cheek without moving the hair across the throat.
       if(tucked)z+=.016*low*(1-jaw)
       else if(hair!=='long')z-=.011*cheek*jaw
-      if(bob)x-=Math.sin(a)*.009*ease((40-h)/80)
+      if(bob||plait)x+=Math.sin(a)*.009*bump(h*.001,.035,.063)
       if(plait)x*=1-.16*flare
       y=h*.001
     }
@@ -254,8 +273,8 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const tone=shade(colour,(.96+.095*strand)*(1-.38*split))
     const fringe=ease((v-.78)/.22)*front
     const thin=fringe*(.55+.18*strand)*ease((y-.06)/.07)
-    const skin:Skin=[bones.head,bones.neck,ease(-y/.1)]
-    return clay.comb(clay.vertex(hairPoint(look,p),tone,skin,grain(i),thin),scalpNormal(x,y,z,true),.85)
+    const skin=looseSkin(y)
+    return clay.comb(clay.vertex(onShoulder(look,hairPoint(look,p)),tone,skin,grain(i),thin),scalpNormal(x,y,z,true),.85)
   }))
   clay.sheet(rows,true)
   clay.lid(rows[0],hairPoint(look,[0,.243,.004]),colour,crown,true)
@@ -268,7 +287,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
       const p=hairPoint(look,[x*t,y+.006,z*t])
       const ink=shade(colour,.82+.09*Math.sin(i*3.4))
       const thin=j===8?.7*ease((y-.13)/.039):0
-      const v=clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],grain(i),thin)
+      const v=clay.vertex(onShoulder(look,p),ink,looseSkin(y),grain(i),thin)
       return clay.comb(v,[-x*8,.42,-.57-z*4],.68)
     }))
   }
@@ -524,7 +543,8 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const vertex=(side:number)=>{
         const offset=side*wide+curl
         const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset-brow*tip*.22
-        const v=clay.vertex([head*px,headPivot[1]+head*h,headPivot[2]+head*pz],paint,[bones.head,bones.neck,ease(-h/.1)],
+        const point:XYZ=[head*px,headPivot[1]+head*h,headPivot[2]+head*pz]
+        const v=clay.vertex(parted?onShoulder(look,point):point,paint,parted?looseSkin(h):[bones.head,bones.neck,ease(-h/.1)],
           across+side*wide,(1-.75*long)*(j===4?.64:j===3?.34:side<0?.27:.14))
         // The crown reads as one surface. Only the free ends turn
         // away from it and take a highlight of their own.
