@@ -436,6 +436,9 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
         kerbs=kerbside.install(paths,meta['cells'],OUT,city.ways,city.nodes,workers=workers)
         city.counts['parked_car']+=kerbs.get('parked_car',0)-kerbs.get('guessed car replaced',0)
         info('Kerbs',kerbs)
+        from . import verges
+        if verges.SOURCE.is_file():
+            info('Surveyed kerbs',verges.install(OUT,meta['cells']))
     size=city.land.heights.save(OUT,[tuple(map(int,c.split('_'))) for c in meta['cells']])
     info('Owners of the ground',round(size/1e6,1),'MB')
     pack(OUT/'paths.rc',paths)

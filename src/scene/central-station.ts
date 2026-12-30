@@ -1,7 +1,7 @@
 import {travellerLight} from '../stations/rail/hall-light.js'
 import {initialLevel} from '../render/levels.js'
 import {trains,trainStock,type TrainStock} from '../vehicles/train-type.js'
-import type {Frustum,Group} from 'three'
+import {Mesh,type Frustum,type Group} from 'three'
 import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
@@ -19,6 +19,7 @@ import {terminals,terminalPlatforms,type Platform} from '../stations/rail/berths
 import {status,type Departures} from '../stations/rail/departures.js'
 import {keepDry} from '../render/dry.js'
 import {xyz} from '../render/mesh.js'
+import {packPiece} from '../render/packed.js'
 import {createRaide} from '../town/landmarks/central-tracks/index.js'
 import {createConcourseScreens} from '../town/landmarks/central-tracks/screens.js'
 import {createTrain} from '../vehicles/commuter/index.js'
@@ -103,6 +104,8 @@ function* createPlatforms(group: Group,data: TerminusData | null | undefined,cro
   yield
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof],stands=[...timetable]
+  // Before the trains stand in the yard.
+  if(mobile)for(const model of [bus,roof,yard])model?.group.traverse(o=>{if(o instanceof Mesh)packPiece(o)})
   if(data&&yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
@@ -131,6 +134,7 @@ function* createPlatforms(group: Group,data: TerminusData | null | undefined,cro
   for(const item of models){item.group.visible=false;group.add(item.group)}
   const boards=data&&yard?createRaide(data,stock,central):null
   const screens=boards?createConcourseScreens():null
+  if(mobile)for(const root of [boards?.group,screens?.group])root?.traverse(o=>{if(o instanceof Mesh)packPiece(o)})
   if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)],mobile,initialLevel.stations==='high'?travellerLight:undefined):null
