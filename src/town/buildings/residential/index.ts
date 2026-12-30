@@ -190,8 +190,8 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 /** The city chooses the amount of trim when each tile is made. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean;readonly level?:{passes:number}}={},grains?:T.Texture,units?:ReturnType<typeof createUnits>){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
-  const cast=grains&&carved(grains)
-  const flashing=flashingGeometry(),trim=Object.assign(sillMaterial(),cast)
+  const cast=grains&&carved(grains),still=<M extends T.Material>(m:M)=>grains?steady(m,grains):steady(m)
+  const flashing=flashingGeometry(),trim=still(Object.assign(sillMaterial(),cast))
   // Models bring the casing of their window along.
   const surround=city.mobile||units?undefined:windowSurround(),night=number()
   /** The simple shapes on Ultra lie in the light of the evening like the parts that take over from them. */
@@ -205,7 +205,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
   const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}
-  const finish=dressed(new T.MeshLambertMaterial(),look),yielding=units&&dressed(new T.MeshLambertMaterial(),{...look,...dusk,...yields(units.ready.fronts,units.eye)})
+  const finish=still(dressed(new T.MeshLambertMaterial(),look)),yielding=units&&still(dressed(new T.MeshLambertMaterial(),{...look,...dusk,...yields(units.ready.fronts,units.eye)}))
   const color=new T.Color()
   let winter=false
   const seasonal=new Set<()=>void>()
