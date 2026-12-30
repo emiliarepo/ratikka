@@ -262,7 +262,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={}}
         }
       }
       let rockets:SoundFrame['rockets']
-      if(now.night&&!deep&&!hall)rockets=(midnight??=createMidnightEars({put,roofs,survey,routes})).listen({...now.night,eye,ahead,dt,trams:game.mode==='drive'?game.traffic.filter(({uid})=>uid!==game.controlled&&uid!==game.displaced):game.traffic,
+      if(now.night&&!deep&&!hall)rockets=(midnight??=createMidnightEars({put,roofs,routes})).listen({...now.night,eye,ahead,dt,trams:game.mode==='drive'?game.traffic.filter(({uid})=>uid!==game.controlled&&uid!==game.displaced):game.traffic,
         driven:game.mode==='ride'?game.controlled??undefined:undefined,rang:game.lastBellTime})
       else midnight?.rest()
       if(inside)for(const sound of placed)if(!sound.indoor){

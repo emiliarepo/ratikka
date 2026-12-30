@@ -9,7 +9,7 @@ import {SHOTS} from '../../audio/engine/packet.js'
 import type {Shot,SoundFrame,TramVoice} from '../../audio/index.js'
 import {busy,GONE,type Plan,type Rocket} from '../midnight/plan.js'
 import type {Put} from './index.js'
-import {overRoofs,roll,type createRoofs,type Spot,type Survey} from './survey.js'
+import {overRoofs,roll,type createRoofs,type Spot} from './survey.js'
 
 export interface MidnightMoment {
   /** The rockets of this night, and seconds after midnight. */
@@ -53,16 +53,16 @@ interface Coming {r:Rocket;what:number;at:number;x:number;y:number;z:number}
 interface Bell {uid:string;at:number;left:number;every:number}
 
 /** What is heard of the night of the rockets. Every bang is one of the plan, as late as the way to it is long. */
-export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:ReturnType<typeof createRoofs>;survey:Pick<Survey,'parked'>;routes:Readonly<Record<string,Route|undefined>>}){
+export function createMidnightEars({put,roofs,routes}:{put:Put;roofs:ReturnType<typeof createRoofs>;routes:Readonly<Record<string,Route|undefined>>}){
   let asked=NaN,last=NaN,coming:Coming[]=[],shots:Shot[]=[],tower=0,rang:number|undefined
-  let bells:Bell[]=[],alarm:{x:number;y:number;z:number;id:number;until:number;rest:number}|undefined,dog:{x:number;z:number;id:number}|undefined
+  let bells:Bell[]=[],dog:{x:number;z:number;id:number}|undefined
   let gulls:{x:number;z:number;u:number;v:number;from:number}|undefined,flown=false
   const known={gain:1,cut:2e4},pose={} as Pose
   function begin(t:number,rung:number|undefined){
     asked=Math.floor((t-FLIGHT-REACH/SOUND)*4)/4
     coming=[];bells=[]
     tower=0
-    alarm=dog=gulls=undefined
+    dog=gulls=undefined
     flown=t>90
     rang=rung
   }
@@ -92,12 +92,6 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
       known.gain=1;known.cut=2e4
       overRoofs(roofs,eye,x,y,z,known)
       shots.push({what,kind:r.kind,x:dx,y:dy,z:dz,calibre:r.calibre,long:what===RISE?r.burst-r.at:r.burn,gain:known.gain,cut:known.cut,delay:Math.max(0,due-t)})
-      // A blast right above a parked car is more than its owner has set it for.
-      if(what===BURST&&far<130&&busy(t)>LOUD&&r.kind!=='comet'){
-        const car=survey.parked[r.id%Math.max(1,survey.parked.length)]
-        if(!alarm&&car&&r.seed<.4)alarm={x:car.x,y:car.y,z:car.z,id:car.id,until:t+31,rest:0}
-        else if(alarm&&t>alarm.until+4&&t>alarm.rest)alarm.until=t+31
-      }
     }
     coming.length=kept
   }
@@ -124,22 +118,14 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
       sound.gain=Math.min(1,10**((64-level)/20))
       sound.cut=2600
     }
-    if(alarm){
-      if(Math.hypot(alarm.x-eye.x,alarm.z-eye.z)>260){alarm=undefined}
-      else if(t<alarm.until){
-        const sound=put('alarm',alarm.id,alarm.x,alarm.y+.6,alarm.z)
-        sound.seed=alarm.id
-        sound.gain*=.6
-      }
-    }
     if(full>.015&&t<GONE){
-      if(!dog||Math.hypot(dog.x-eye.x,dog.z-eye.z)>420){
-        const a=roll(eye.x/97,eye.z/97,31)*2*Math.PI,far=150+90*roll(eye.x/97,eye.z/97,32)
+      if(!dog||Math.hypot(dog.x-eye.x,dog.z-eye.z)>560){
+        const a=roll(eye.x/97,eye.z/97,31)*2*Math.PI,far=300+100*roll(eye.x/97,eye.z/97,32)
         dog={x:eye.x+Math.cos(a)*far,z:eye.z+Math.sin(a)*far,id:roll(eye.x,eye.z,33)*1e6|0}
       }
       const sound=put('dog',dog.id,dog.x,eye.y+1,dog.z,false)
       sound.gain=.7
-      sound.cut=1900
+      sound.cut=1000
       sound.amount=Math.min(1,.2+full)
     }
   }
