@@ -1,4 +1,4 @@
-import {complete,type Steps} from '../../../core/works.js'
+import {complete,type Work} from '../../../core/works.js'
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paintAhead} from '../../../render/drawn.js'
@@ -258,7 +258,7 @@ export function contactShadows(world:(p:Point)=>Point){
     if(shade)shadows.quad([s-w,h,d-r],[s+w,h,d-r],[s+w,h,d+r],[s-w,h,d+r],0xffffff)
   }
   return {shadow,finish:(group:Group)=>complete(finishing(group)),finishing}
-  function* finishing(group:Group):Steps<()=>void>{
+  function* finishing(group:Group):Work<()=>void>{
     const release=shade?yield* shadows.finishing(group,.86):undefined
     return ()=>{release?.();shade?.release()}
   }

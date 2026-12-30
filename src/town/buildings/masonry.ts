@@ -130,6 +130,8 @@ export function history({p,grains,foot,head,n,worn}:Weather):{paint:V3;faded:F;r
     faded:smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn),
     rough:dirt.mul(.1).sub(mended.mul(.12))}
 }
+/** What a front makes of an evening, by metres above the pavement: the lamps of the street and the shops light its foot, and little reaches the eaves. */
+export const evening=(night:F,above:F)=>mix(vec3(1),mix(vec3(1.3,1.13,.92),vec3(.58,.62,.7),smoothstep(.5,17,above)),night)
 /** How much more or less sky a leaning face sees than an upright one. */
 export const skywards=(lean:V2)=>lean.y.mul(.5).add(1).sub(dot(lean,lean).mul(.12)).max(.3)
 

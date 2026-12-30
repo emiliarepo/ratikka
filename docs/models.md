@@ -37,5 +37,8 @@ On Ultra `windows`, `fronts` and `shops` replace the simple shapes of a front wi
 - `createFitter` collects the parts of a tile. `fit(part, spot, size)` gives a list for the simple shapes that stand there while the part does not. They go on throwing its shadow.
 - A part grows to the size of its opening. Bars and mouldings keep theirs: `DRAWN` says how wide its rim is and where a post and a rail stand.
 - The wall keeps its shell whole. A sheet that nobody sees covers each opening, and the window with its room is drawn before the wall.
+- Old windows have a surround that stands 6 to 10 cm out, a small cornice and a bench under the sill. The bench is a part of its own, because a shop or a sign can hang there. The wall draws the shade in the corner beside them.
+- `evening` in `masonry.ts` lights the foot of a front from the street and leaves its eaves dark. The wall and the parts use the same one, or a part would stand out from its wall. A part gets its height above the pavement from `createFitter`.
+- The house models go before the other models, so a street has its fronts early in a ride.
 - `residential/rooms.ts` finds where the view meets the walls, the furniture and the lamp of a room. `homeLight` decides what burns in it, and the wall asks it too, so a window keeps its lamp from afar.
 - Everything that hangs on a front asks what is there already: shops and their boards, street signs, doors, lamps, balconies and windows. Keep that when you add a part. A pipe through a sign is seen at once.

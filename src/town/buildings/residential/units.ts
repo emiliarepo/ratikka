@@ -23,11 +23,13 @@ export interface Unit {
   size:readonly [w:number,h:number]
   bay:readonly [column:number,row:number,seed:number,room:number]
   coat:Color;trim:Color
+  /** Metres from the pavement to its foot. */
+  above:number
   /** A window or a door, for which the wall has no hole. */
   opening?:'square'|'arched'
 }
 /** The simple shapes that stand for a part as long as the camera is not close. */
-export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number}
+export interface Stand {boxes:Instance[];round:boolean;middle:Vector3;reach:number;above:number}
 
 /** The size at which the scripts draw a part, how much of its rim keeps its shape in another size, and where along it a post and
  * a rail stand that do so too. */
@@ -38,6 +40,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   'window-timber':{...window,post:.5,rail:.68},
   // The wall gives an arch nearly the same share of every opening.
   'window-jugend-arched':{...window,post:.5,rail:1-.55/1.8},'window-classic-arched':{...window,post:.5,rail:1-.55/1.8},'plug-arched':{...window,post:.5,rail:1-.55/1.8},
+  'bench-jugend':window,'bench-classic':window,
   // Curtains and blinds hang from side to side. Plants and lamps have one size.
   curtain:{...window,edge:0},gathered:{...window,edge:0},blind:{...window,edge:0},
   'door-jugend':{...door,post:.5,rail:.79},'door-classic':{...door,post:.5,rail:.79},'door-timber':{...door,post:.5,rail:.79},'door-functional':{...door,post:.697},'door-modern':{...door,post:.697},
@@ -52,8 +55,9 @@ const DRAWN:Readonly<Record<string,Drawn>>={
 const FINE=11
 /** Cloth in full folds and what stands on the board show from closer by than the window itself. */
 const CLOTH=16,THINGS=26
-/** How many of one part there is room for. A street corner has 1,100 windows within reach. */
-const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300}
+/** How many of one part there is room for. A street corner has 1,100 windows within reach, but few of them so close that they
+ * have all their profiles or show what stands on the board. */
+const ROOM:Readonly<Record<Family,number>>={windows:1800,fronts:300,shops:300},NEAR=300
 const PANE=-1.6,PLUG=-1.2
 /** The share of a window that the model of a blind covers. */
 const BLIND=.45
@@ -81,7 +85,7 @@ export function ageOf(kind:string,year?:number|null):Age|undefined{
 }
 
 /** The colour of what is moulded in plaster on a wall of this paint. */
-export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.43)
+export const moulded=(paint:number)=>pale.clone().lerp(new Color(paint),.3)
 const oaks=[new Color(.16,.066,.026),new Color(.105,.045,.022),new Color(.03,.062,.042),new Color(.21,.1,.042),new Color(.06,.026,.02)]
 /** The granite of a house, by the dice of the wall's shader: red, grey or nearly black. */
 export function quarry(seed:number){
@@ -99,14 +103,15 @@ interface Fit {
   coat?:number|Color;trim?:number|Color
   bay?:Unit['bay'];opening?:Unit['opening'];round?:boolean
 }
-/** Collects the parts of a tile. */
-export function createFitter(){
+/** Collects the parts of a tile. `pavement` tells how high the ground is. Without it all of them are near it. */
+export function createFitter(pavement?:(x:number,y:number,z:number)=>number){
   const units:Unit[]=[],stands:Stand[]=[]
   /** Puts a part on the wall, with its foot at `y`. What the caller draws into the list that it gets stands there while the part does not. */
   function fit(part:string,[x,y,z,dx,dz]:Spot,size:Unit['size'],{reach=30,out=0,deep=1,wide=1,coat=0xffffff,trim=0xffffff,bay=[0,0,0,0],opening,round=false}:Fit={}){
     const middle=new Vector3(x,y+size[1]/2,z),boxes:Instance[]=[],tint=(c:number|Color)=>c instanceof Color?c:new Color(c)
-    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),opening})
-    stands.push({boxes,round,middle,reach})
+    const above=pavement?Math.max(0,y-pavement(x-dz*.25,y,z+dx*.25)):0
+    units.push({part,matrix:new Matrix4().set(dx*wide,0,-dz*deep,x-dz*out,0,1,0,y,dz*wide,0,dx*deep,z+dx*out,0,0,0,1),middle,reach,size,bay,coat:tint(coat),trim:tint(trim),above,opening})
+    stands.push({boxes,round,middle,reach,above})
     return boxes
   }
   return {units,stands,fit}
@@ -124,20 +129,22 @@ export function shifting(ready:Node<'float'>,eye:Node<'vec3'>){
 export function standing(shape:BufferGeometry,material:Material,stands:readonly Stand[]){
   const count=stands.reduce((sum,{boxes})=>sum+boxes.length,0)
   if(!count)return
-  const mesh=new InstancedMesh(shape.clone(),material,count),place=new InstancedBufferAttribute(new Float32Array(4*count),4),color=new Color()
+  const mesh=new InstancedMesh(shape.clone(),material,count),place=new InstancedBufferAttribute(new Float32Array(4*count),4),high=new InstancedBufferAttribute(new Float32Array(count),1),color=new Color()
   let i=0
-  for(const {boxes,round,middle:{x,y,z},reach} of stands)for(const [matrix,tint] of boxes){
+  for(const {boxes,round,middle:{x,y,z},reach,above} of stands)for(const [matrix,tint] of boxes){
     mesh.setMatrixAt(i,matrix)
     mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
+    high.setX(i,above)
     place.setXYZW(i++,x,y,z,round?-reach:reach)
   }
   mesh.geometry.setAttribute('stand',place)
+  mesh.geometry.setAttribute('above',high)
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }
 
-/** The units for an opening, none for one of an odd size. They lean with the wall. */
-export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,paint:number):Generator<Unit>{
+/** The units for an opening, none for one of an odd size. They lean with the wall. An old window gets a bench under its sill if that is `free`. */
+export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,age:Age,arched:boolean,seed:number,paint:number,free=false):Generator<Unit>{
   if(!bay)return
   const {dx,dz}=wall,h=top-bottom,old=age==='jugend'||age==='classic'||age==='timber',shade=seed%11,round=arched&&bay[2]<.07
   const coat=shade<5?creams[old?0:1]:shade<7?brown:shade<9?green:grey,trim=old?moulded(paint):new Color(paint)
@@ -146,8 +153,10 @@ export function *unitsFor(wall:PaintedWall,{left,right,bottom,top,bay}:Opening,a
   for(const [from,to] of bay[2]>.8?[[left,middle-pier],[middle+pier,right]]:[[left,right]]){
     const w=to-from,{x,z}=wall.at((from+to)/2,bottom),over=wall.at((from+to)/2,top),u=(over.x-x)/h,v=(over.z-z)/h
     if(w<.45||w>3.6||h<.55||h>4||Math.hypot(u,v)>.08)continue
-    yield {part:'window-'+age+(round?'-arched':''),matrix:new Matrix4().set(dx,u,-dz,x,0,1,0,bottom,dz,v,dx,z,0,0,0,1),middle:new Vector3(x+u*h/2,bottom+h/2,z+v*h/2),reach:REACH,size:[w,h],
-      bay:[bay[0],bay[1],seed,wall.room],coat,trim,opening:round?'arched':'square'}
+    const unit:Unit={part:'window-'+age+(round?'-arched':''),matrix:new Matrix4().set(dx,u,-dz,x,0,1,0,bottom,dz,v,dx,z,0,0,0,1),middle:new Vector3(x+u*h/2,bottom+h/2,z+v*h/2),reach:REACH,size:[w,h],
+      bay:[bay[0],bay[1],seed,wall.room],coat,trim,above:Math.max(0,bottom-wall.bottom),opening:round?'arched':'square'}
+    yield unit
+    if(free&&(age==='jugend'||age==='classic')&&unit.above>.9)yield {...unit,part:'bench-'+age,opening:undefined}
   }
 }
 
@@ -192,26 +201,26 @@ export function createUnits(u:SkyUniforms){
       const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
       if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
       levels.forEach((shape,level)=>{
-        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,ROOM[family])
+        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,levels.length>1&&!level||/^(plant|inside)/.test(part)?Math.min(NEAR,ROOM[family]):ROOM[family])
       })
     }
     if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
     // The shell of a house comes at -1, its shops at -3 and -2.
     pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
     // The simple shapes stand until the graphics card can draw all of these, or a street would lose its shops for a moment.
-    await readied(own)
+    await readied(own,true)
     own.visible=true
     paints[family]=paint
     stale=true
   }
-  for(const family of FAMILIES)void model(family).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))
+  for(const family of FAMILIES)void model(family,'ultra',true).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))
 
-  function put(name:string,{matrix,size:[w,h],bay,coat,trim,reach}:Unit){
+  function put(name:string,{matrix,size:[w,h],bay,coat,trim,above,reach}:Unit){
     const own=piles.get(name)
     if(!own||own.count>=own.room)return
     const i=own.count++,{mesh:{geometry},drawn}=own
     own.mesh.setMatrixAt(i,matrix)
-    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,0],trim:[trim.r,trim.g,trim.b,reach]} as const
+    const rows={grow:[(w-drawn.wide)/2,h-drawn.high,w,h],bay,coat:[coat.r,coat.g,coat.b,above],trim:[trim.r,trim.g,trim.b,reach]} as const
     for(const lane of LANES){
       const [a,b,c,d]=rows[lane]
       geometry.getAttribute(lane).setXYZW(i,a,b,c,d)

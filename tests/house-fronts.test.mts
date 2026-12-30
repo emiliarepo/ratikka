@@ -45,6 +45,14 @@ test('a pair of windows becomes two models with a pier between them, and an odd 
   assert.equal([...unitsFor(wall,opening(.3,.3),'classic',false,7,0xc0b080)].length,0)
 })
 
+test('an old window has a bench under its sill where nothing hangs below, and never at the pavement',()=>{
+  const parts=(age:'classic'|'modern',bottom:number,free:boolean)=>[...unitsFor({...wall,bottom},opening(1.3,.3),age,false,7,0xc0b080,free)].map(u=>u.part)
+  assert.deepEqual(parts('classic',-3,true),['window-classic','bench-classic'])
+  assert.deepEqual(parts('classic',-3,false),['window-classic'])
+  assert.deepEqual(parts('classic',.5,true),['window-classic'])
+  assert.deepEqual(parts('modern',-3,true),['window-modern'])
+})
+
 test('the simple shape of a part knows from where its model takes over',()=>{
   const {fit,units,stands}=createFitter()
   fit('vent',[1,2,3,1,0],[.4,.2],{reach:25}).push([units[0].matrix,0x808080])
@@ -52,6 +60,13 @@ test('the simple shape of a part knows from where its model takes over',()=>{
   assert.equal(mesh.count,1)
   assert.deepEqual([...mesh.geometry.getAttribute('stand').array].map(v=>+v.toFixed(3)),[1,2.1,3,25])
   assert.ok(units[0].coat instanceof Color)
+})
+
+test('a part knows how high above the pavement it is, on a slope too',()=>{
+  const {fit,units}=createFitter(x=>x/10)
+  fit('vent',[10,5,0,1,0],[.4,.2])
+  fit('vent',[20,5,0,1,0],[.4,.2])
+  assert.deepEqual(units.map(u=>+u.above.toFixed(2)),[4,3])
 })
 
 test('every window has one of the known curtains, and a street has all of them',()=>{

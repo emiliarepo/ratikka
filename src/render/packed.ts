@@ -1,4 +1,4 @@
-import {complete,type Steps} from '../core/works.js'
+import {complete,type Work} from '../core/works.js'
 import {chill} from './cold.js'
 import {Box3, Sphere, BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
@@ -101,7 +101,7 @@ export function storeStationPanels(geometry:BufferGeometry){
 }
 
 /** One attribute at a time. */
-export function* storingPanels(geometry:BufferGeometry):Steps{
+export function* storingPanels(geometry:BufferGeometry):Work{
   const position=geometry.attributes.position
   if(!position||position.count*12<8192)return
   // Frustum tests must not wake a distant room.

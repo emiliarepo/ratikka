@@ -67,7 +67,7 @@ class Shape:
         return np.array([p for p, _ in out]), np.array([n for _, n in out]), np.array(tris), np.array(kinds)
 
 
-def around(path, closed=True):
+def outwards(path, closed=True):
     """Which way is out at each point of a line in the wall, longer where two sides meet, so that mitres fit."""
     path = np.array(path, float)
     n = len(path)
@@ -86,7 +86,7 @@ def around(path, closed=True):
 
 def run(shape, path, profile, kind, closed=True, ends=True):
     """Draw `profile`, a list of (away from the line, out of the wall), along a line that turns left round its inside."""
-    path, ways = around(path, closed)
+    path, ways = outwards(path, closed)
     rows = [[(*(p + w * a), z) for a, z in profile] for p, w in zip(path, ways)]
     n = len(rows)
     for i in range(n if closed else n - 1):

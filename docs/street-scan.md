@@ -29,6 +29,7 @@ One Node process unpacks each tile with the code of the game: ground with its sh
 | `thing across` | The same for a tree, lamp, bench, bin, rack or parked car |
 | `nothing below` | The ground seen from below, or no ground where the tile has some |
 | `wall not drawn` | No pixels: a cut in the house data names a triangle that it does not lie in, so the game leaves out that wall or roof |
+| `low headroom` | On a walk below a deck outside a house, the gap from the ground to the deck surface is under 2.2 m. The size is the missing clearance in metres. The scan records this even where no camera fits. |
 | `step in the way` | No pixels: the ground or deck jumps by more than 1 m from one metre of the way to the next, outside houses |
 | `earth on a track` | No pixels: ground more than 0.8 m above the rails within the width of a vehicle, where the map source has the track in the open |
 

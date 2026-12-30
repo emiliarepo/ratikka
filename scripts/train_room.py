@@ -122,7 +122,8 @@ def fitted(paths, metro=()):
     others = [d for d in paths['crossings'] if d.get('source') == 'outline']
     around = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in others])
     for deck in paths['crossings']:
-        if deck.get('source') == 'road' and '/ramp' not in deck['way'] and not deck['ties']:
+        # Ramps and paved approaches join the bank. They are outside the numbered span.
+        if deck.get('source') == 'road' and not deck['ties'] and '/ramp' not in deck['way'] and '/bank-' not in deck['way']:
             chains.setdefault(deck['way'].split('/')[0], []).append(deck)
     fresh, moved = {}, {}
     for chain in chains.values():

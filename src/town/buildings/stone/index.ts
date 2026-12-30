@@ -79,7 +79,8 @@ function reserved(rows:readonly StreetRow[],X:number,Z:number,w:number){
     for(const shop of row.shops)if(Math.abs(along-shop.x)<w+shop.width/2+.24)y=Math.max(y,shop.y+3.68)
     for(const door of row.doors)if(Math.abs(along-door.x)<w+1)y=Math.max(y,door.y+2.7)
     const sign=streetSign(row)
-    if(sign&&Math.abs(along-sign.x)<w+sign.width/2+.1)y=Math.max(y,sign.y+sign.height/2+.05)
+    // Trim reaches past its own window.
+    if(sign&&Math.abs(along-sign.x)<w+sign.width/2+.3)y=Math.max(y,sign.y+sign.height/2+.05)
   }
   return y
 }

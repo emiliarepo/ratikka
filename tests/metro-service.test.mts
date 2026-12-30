@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import type {MetroData} from '../web/travel/metro/data.js'
 import {geometry,geometryDir,plainLine,releasedPack} from './fixtures/metro-geometry.mjs'
-import {metroService,flight,week} from '../web/travel/metro/service.js'
+import {metroService,flight,platformOf,week} from '../web/travel/metro/service.js'
 
 function rejects(change:(data:MetroData)=>void,error:RegExp){
   const {pack,parse}=releasedPack()
@@ -56,6 +56,22 @@ test('the installed timetable is directional, cyclic and stops on every platform
     assert.equal(route.next(0,first.calls[0].depart-5+week*2).id,first.id)
   }
   assert.equal(count,3838)
+})
+
+test('a train on its way out of the last station runs towards no platform',packed,()=>{
+  const {service}=geometry([])
+  for(const route of service.routes){
+    let seen=0
+    for(const run of route.runs.slice(0,200)){
+      const last=run.calls.at(-1)!,own=(clock:number)=>route.at(clock).find(row=>row.run.id===run.id)
+      const standing=own(last.depart-5),leaving=own(last.depart+3)
+      assert.ok(standing&&route.stations[platformOf(standing)!])
+      if(!leaving)continue
+      seen++
+      assert.equal(platformOf(leaving),undefined)
+    }
+    assert.ok(seen>0)
+  }
 })
 
 test('only physically short outer intervals move in the installed week',packed,()=>{
