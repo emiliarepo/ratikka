@@ -2,14 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,InstancedMesh} from 'three'
+import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
 import {growWood} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
-import {bareReach} from '../web/town/flora/shader.js'
+import {bareReach,bareTrade} from '../web/town/flora/shader.js'
 import {paintGrown} from '../web/town/flora/silhouette.js'
 import {outline,profiles,species} from '../web/town/flora/trees.js'
+import {valueOf} from './tsl-value.mjs'
 
 // Ultra, where the trees of winter have every twig.
 startGraphics(5)
@@ -132,4 +134,18 @@ test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
   assert.ok(inside.triangles<5_600_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
   assert.equal(drawn(506).trees,avenue.filter(([x,,z])=>Math.hypot(x-506,z)<=bareReach()+3).length)
   flora.dispose()
+})
+
+test('no flat picture stands around the trunk of a tree beside the eye, however dense the wood',()=>{
+  const at=(name:string)=>property('float',name),phases=Array.from({length:21},(_,i)=>i/20*.999)
+  // High goes down to 18 m in the park of Munkkiniemi. Both levels have their full reach in a street.
+  for(const reach of [15,18.5,27.6,40,52,54,68]){
+    const share=bareTrade({reach:uniform(reach)},at('phase'),at('away')),seen=(away:number,phase:number)=>valueOf(share,{away,phase})[0]
+    for(const phase of phases){
+      for(const away of [0,1.6,3,6])assert.equal(seen(away,phase),0,`the picture shows ${away} m away with a reach of ${reach} m`)
+      assert.equal(seen(reach,phase),1,'nothing is left of the grown tree where it ends')
+      // In a street all is as it was: 16 m to change in, and up to 12 m between neighbours.
+      if(reach>=52)assert.ok(seen(reach-phase*12-16,phase)===0&&Math.abs(seen(reach-phase*12-8,phase)-.5)<1e-6)
+    }
+  }
 })
