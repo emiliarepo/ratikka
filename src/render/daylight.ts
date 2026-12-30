@@ -1,4 +1,5 @@
 import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
+import type {SkyUniforms} from './weather.js'
 
 /* The colours of the air and the balance of sun and shade by the height of the sun, for every hour, season and weather. Nothing else decides them. */
 
@@ -181,4 +182,12 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
   return out
+}
+
+/** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
+ * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
+export function whiteSky({color,intensity}:Pick<HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:Color){
+  const {r,g,b}=color,plain=.2126*r+.7152*g+.0722*b
+  const veil=.85*Math.max(MathUtils.smoothstep(cloud.value,.44,1),Math.min(mist.value,1))*(1-night.value)
+  return out.setRGB(r+(plain-r)*veil,g+(plain-g)*veil,b+(plain-b)*veil).multiplyScalar(intensity)
 }

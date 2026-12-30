@@ -5,7 +5,7 @@ import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {lying,surfaceWater} from '../../render/materials.js'
-import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {rime} from '../../render/frost.js'
 import {frosts} from '../../render/rime.js'
 import {SHEET,flowers} from './flowers.js'
@@ -103,7 +103,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
   // The cab around a driver is dark, and the mirrors must stay in sight.
   const driving=one.sub(smoothstep(.6,1,length(vec2(eye.x,abs(eye.z).sub(shell.z)))))
   // The lamps are lit long before the sky is black. Dusk and snow outside win over any mirror.
-  const dusk=smoothstep(DUSK[0],DUSK[1],dot(vec3(tones.horizon),vec3(.2126,.7152,.0722)).add(lying.mul(.03)).mul(openSky))
+  const dusk=smoothstep(DUSK[0],DUSK[1],dot(vec3(skyIn),vec3(.2126,.7152,.0722)).add(lying.mul(.03)).mul(openSky))
   const dark=outside.mul(one.sub(driving.mul(.7))).mul(one.sub(dusk.mul(.7))).toVar()
   const view=normalize(sight).toVar(),flat=vec3(view.x.negate(),view.yz).toVar(),pixel=length(fwidth(place)).toVar()
   // A pixel spans as much of the room as of the glass, and more behind it.
@@ -152,7 +152,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     // Without beads and runs it is only a grey band, so a phone gets a breath of it.
     haze.mulAssign(fine?.66:.28)
     // It catches the sky by day, and the lamps on both sides of the glass at night.
-    const milk=vec3(tones.horizon).mul(openSky).mul(.62).mul(one.sub(dark)).add(light.mul(dark).mul(.085)).add(vec3(.03,.021,.012).mul(dark))
+    const milk=vec3(skyIn).mul(openSky).mul(.62).mul(one.sub(dark)).add(light.mul(dark).mul(.085)).add(vec3(.03,.021,.012).mul(dark))
     glow.assign(mix(glow,milk,haze))
     hidden.assign(mix(hidden,1,haze))
   })
@@ -176,7 +176,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const ice=texture(flowers(),vec2(place.z,above).div(SHEET).add(vec2(pane.mul(7),pane.mul(13)))).toVar(),grown=smoothstep(one.sub(cold),one.sub(cold).add(.1),ice.y).toVar()
     const needle=smoothstep(.12,.6,ice.x).mul(grown).toVar()
     // By day it is white against the sky. A low sun behind it sets every barb alight, and after dark it holds the light of the saloon.
-    const lit=vec3(tones.horizon).mul(openSky).mul(one.sub(dark)).mul(needle.mul(.6).add(.6)).add(light.mul(dark).mul(vec3(.9,.96,1.06)).mul(needle.mul(.3).add(.05)))
+    const lit=vec3(skyIn).mul(openSky).mul(one.sub(dark)).mul(needle.mul(.6).add(.6)).add(light.mul(dark).mul(vec3(.9,.96,1.06)).mul(needle.mul(.3).add(.05)))
       .add(vec3(1,.8,.52).mul(sun).mul(ahead.max(0).pow(6).mul(1.4).add(ahead.max(0).mul(.16))).mul(needle.mul(.85).add(.15)))
     glow.assign(mix(glow,lit,max(needle.mul(.86),grown.mul(.3))))
     hidden.assign(mix(hidden,1,max(needle.mul(.86),grown.mul(.3)).mul(mix(1,.7,dark))))

@@ -505,7 +505,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const mirror=(u:number,y:number,w:number,watt:number,r:number,g:number,b:number)=>{
       if(icy)dust?.add(u-x,y-camera.position.y,w-z,watt,r,g,b)
     }
-    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS:1)*sooner
+    // The light of a closed sky by day drowns them.
+    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS*(1-.6*shared.water!.u.lid.value):1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
