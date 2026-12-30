@@ -1,19 +1,19 @@
 import {drift,random} from '../../core/random.js'
-import {MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,rutSide} from '../../render/ruts.js'
+import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutSide} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
 import {CUT_LANES,DECK,ONEWAY,open,streetsOf,type Street} from '../streets/roads/record.js'
 import {surfaceId,type Tile} from './spatial.js'
 
-/** What years have done to the asphalt of a street, in the order in which one lies on the other: new asphalt in a straight cut, what engines
- * drip where cars wait, bitumen over a crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
-export const PATCH=1,OIL=2,SEAL=3,CRACK=4,LID=5,GULLY=6
+/** What lies in the asphalt of a street, in the order in which one lies on the other: the concrete that a track is cast in, new asphalt in a
+ * straight cut, what engines drip where cars wait, bitumen over a crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
+export const SLAB=1,PATCH=2,OIL=3,SEAL=4,CRACK=5,LID=6,GULLY=7
 export interface Mark {
   kind:number
   /** Its middle in the world, and the way along the street. */
   x:number;z:number;tx:number;tz:number
   /** Half its size along the street and across it. */
   long:number;wide:number
-  /** Its brightness as a share of the old road's. */
+  /** Its brightness as a share of the old road's. A slab says here whether it begins with a joint. */
   tone:number
   /** From 0 to 1, for what else differs from one to the next. */
   seed:number
@@ -43,9 +43,10 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
     /** A box from `s` over `length` metres, `off` metres right of the line. A straight box leaves a bend, so there it has to be short. */
     const lay=(kind:number,s:number,length:number,off:number,width:number,tone:number)=>{
       const p=street.at(s),q=street.at(s+length)
-      if(length>4&&p.nx*q.nx+p.nz*q.nz<1-.32/length**2)return
+      if(length>4&&p.nx*q.nx+p.nz*q.nz<1-.32/length**2)return false
       const m=street.at(s+length/2),x=(p.x+p.nx*off+q.x+q.nx*off)/2,z=(p.z+p.nz*off+q.z+q.nz*off)/2
       out.push({kind,x:tile.x+x,z:tile.z+z,tx:m.nz,tz:-m.nx,long:length/2,wide:width/2,tone,seed:rand()})
+      return true
     }
     const asphalt=(s:number,off:number,reach:number)=>{
       const p=street.at(s)
@@ -59,23 +60,26 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       const r=rand()
       return r<.3?.56+.14*rand():r<.78?.76+.14*rand():1.09+.12*rand()
     }
+    // A machine lays a street lane by lane, and years apart. So lanes differ, and meet in a straight joint.
+    const {lines:kerbs}=lanes(street,street.at((a+b)/2))
+    if(street.rank>0)for(let l=0;l<kerbs.length-1;l++)for(let s=a+30*rand()-15;s<b-8;){
+      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),right=lines[l+1]??NaN,tone=rand()<.62?.76+.14*rand():1.1+.12*rand()
+      if(rand()<.55&&right-lines[l]>2.2)[1,.6,.35].some(share=>lay(PATCH,from,length*share,(lines[l]+right)/2,right-lines[l]-.04,tone))
+      s=from+length+8+44*rand()
+    }
     for(let s=a+2+18*rand();s<b-3;s+=(52-26*tired(s))*(.6+.8*rand())){
       const p=street.at(s),{lines}=lanes(street,p),l=Math.floor(rand()*(lines.length-1)),left=lines[l],pitch=lines[l+1]-left,pick=rand(),room=b-s-1
-      if(pick<.3){
+      if(pick<.36){
         // A trench along the street, for a pipe or a cable.
         const length=Math.min(room,5+11*rand())
         lay(PATCH,s,length,left+pitch*(.2+.6*rand()),.65+.35*rand(),age())
-      }else if(pick<.64){
+      }else if(pick<.74){
         const length=Math.min(room,1.1+2.3*rand())
         lay(PATCH,s,length,left+pitch*(.3+.4*rand()),1+.9*rand(),age())
-      }else if(pick<.84){
+      }else{
         // A trench across, from one kerb to the middle or to the other one.
         const whole=rand()<.35,side=rand()<.5,from=side||whole?-p.left:0,to=side&&!whole?0:p.right
         lay(PATCH,s,.6+.4*rand(),(from+to)/2,to-from,age())
-      }else{
-        // One lane got a new surface, as wide as the machine that laid it.
-        const length=Math.min(room,9+17*rand())
-        lay(PATCH,s,length,left+pitch/2,Math.min(pitch,3.4)-.1,rand()<.6?.8+.1*rand():1.08+.07*rand())
       }
     }
     // Cars wait at a stop line, and drip there.
@@ -124,16 +128,62 @@ export function repairs(tile:Place):readonly Mark[]{
   return marks
 }
 
+/** Metres from the middle of a track to the end of its concrete, metres between the joints in it, and how far a slab may leave a bend. */
+const TRACK=1.18,POUR=4.5,ASTRAY=.02,NEAR=.01
+type Point={x:number;z:number}
+/** The concrete below a track, from pieces of it that follow each other. `s` is how far along the line a piece begins. A slab ends at every
+ * joint, and in a bend as often as it takes to stay below the rails. */
+export function* slabs(track:Iterable<{a:Point;b:Point;s:number;bridge?:boolean}>){
+  let from:Point&{s:number;joint:boolean}|undefined,to:Point&{s:number}|undefined,between:Point[]=[]
+  const slab=():Mark[]=>{
+    if(!from||!to)return []
+    const l=Math.hypot(to.x-from.x,to.z-from.z)
+    return l<.05?[]:[{kind:SLAB,x:(from.x+to.x)/2,z:(from.z+to.z)/2,tx:(to.x-from.x)/l,tz:(to.z-from.z)/l,long:l/2,wide:TRACK,tone:from.joint?1:0,
+      seed:Math.abs(hash(Math.floor((from.s+2*NEAR)/POUR)*7,0))%997/997}]
+  }
+  const away=(end:Point)=>{
+    const dx=end.x-from!.x,dz=end.z-from!.z,l=Math.hypot(dx,dz)||1
+    return between.some(p=>Math.abs((p.x-from!.x)*dz-(p.z-from!.z)*dx)/l>ASTRAY)
+  }
+  for(const {a,b,s,bridge} of track){
+    const l=Math.hypot(b.x-a.x,b.z-a.z)
+    if(!l||bridge)continue
+    if(!to||Math.hypot(a.x-to.x,a.z-to.z)>.1){
+      yield* slab()
+      from={x:a.x,z:a.z,s,joint:false}
+      between=[]
+    }
+    // Cut the piece at every joint in it. In a bend it is a hair shorter than the line.
+    for(let at=s;at<s+l-NEAR;){
+      const joint=(Math.floor((at+NEAR)/POUR)+1)*POUR,next=Math.min(s+l,joint),t=(next-s)/l,end={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,s:next}
+      if(to&&between.length&&away(end)){
+        yield* slab()
+        from={...to,joint:false}
+        between=[]
+      }
+      to=end
+      between.push(end)
+      if(joint-next<NEAR){
+        yield* slab()
+        from={...end,joint:true}
+        between=[]
+      }
+      at=next
+    }
+  }
+  yield* slab()
+}
+
 /** Metres that a mark reaches past its own box, with the soaked asphalt around it. */
 const HEM=.3
 const full=new Uint8Array(MARK_SIDE*MARK_SIDE)
-/** Write the marks around an eye below the picture of the wheel tracks. First comes a list for every square of the ground, with room for the
- * numbers of three marks, and then the marks themselves. `clear` says where a lid may lie. */
-export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean){
-  const west=x-MARK_SIDE*MARK_CELL/2,north=z-MARK_SIDE*MARK_CELL/2,lists=rutSide*rutSide*4,rows=lists+MARK_SIDE*MARK_SIDE*4
+/** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. First comes a list for every square of
+ * the ground, with room for the numbers of a few marks, and then the marks themselves. `clear` says where a lid may lie. */
+export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean,track:readonly Mark[]=[]){
+  const west=x-MARK_SIDE*MARK_CELL/2,north=z-MARK_SIDE*MARK_CELL/2,lists=rutSide*rutSide*4,rows=lists+firstMark*4,room=CELL_MARKS/3*4
   data.fill(0,lists)
   full.fill(0)
-  const near:Mark[]=[]
+  const near=[...track]
   for(const tile of tiles){
     for(const mark of repairs(tile)){
       const reach=Math.hypot(mark.long,mark.wide)+HEM
@@ -152,12 +202,12 @@ export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:numbe
       if(Math.abs(dx*tx+dz*tz)<l+corner&&Math.abs(dz*tx-dx*tz)<w+corner)cells.push(j*MARK_SIDE+i)
     }
     // Half a mark would end in a line. So it lies there whole, or not at all.
-    if(!cells.length||cells.some(cell=>full[cell]>2))continue
+    if(!cells.length||cells.some(cell=>full[cell]>=CELL_MARKS))continue
     count++
     for(const cell of cells){
-      const n=full[cell]++
-      data[lists+cell*4+n]=count&255
-      data[lists+cell*4+3]|=count>>8<<n*2
+      const n=full[cell]++,k=n%3,texel=lists+cell*room+(n-k)/3*4
+      data[texel+k]=count&255
+      data[texel+3]|=count>>8<<k*2
     }
     const two=(at:number,value:number)=>{
       const whole=Math.max(0,Math.min(65535,Math.round(value)))

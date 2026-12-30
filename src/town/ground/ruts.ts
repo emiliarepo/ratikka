@@ -8,7 +8,7 @@ import {lanes} from '../streets/roads/layout.js'
 import type {FrontWalk} from '../buildings/shopfronts/pavement.js'
 import {DECK,ground,streetsOf,type Street} from '../streets/roads/record.js'
 import {deckTops,type DeckTop} from './deck-tops.js'
-import {packMarks,type Mark} from './repairs.js'
+import {packMarks,slabs,type Mark} from './repairs.js'
 import {shelters} from './shelter.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
 
@@ -264,6 +264,8 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
           const width=2.24+.38*Math.sin(phase*.76+side)
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
         }
+        // Engines drip between the wheels. Elsewhere so faint a mark in this channel shows nothing.
+        if(mended(winter))stamp((a+p.nx*mid)*SCALE,(b+p.nz*mid)*SCALE,1.95,.35*load*ends*(.8+.2*Math.sin(phase*.31)),1)
       }
     }
     for(const p of paths){
@@ -417,9 +419,9 @@ const covered=(k:number)=>{data[k*DEPTH]=data[k*DEPTH+1]=255}
 /** Metres from the middle of a track within which no lid lies. */
 const TRACKSIDE=1.35
 /** The middle of every track around an eye, by the square of the ground, to ask how near one runs. */
-function* besideRails(rails:Rails|undefined,x:number,z:number,radius:number){
+function* besideRails(rails:Iterable<{a:Point;b:Point}>){
   const squares=new Map<number,{x:number;z:number;dx:number;dz:number}[]>(),square=(x:number,z:number)=>Math.floor(x/4)*65536+Math.floor(z/4)
-  for(const {a,b} of rails?.(x,z,radius)??[]){
+  for(const {a,b} of rails){
     const key=square(a.x,a.z),list=squares.get(key),one={x:a.x,z:a.z,dx:b.x-a.x,dz:b.z-a.z}
     if(list)list.push(one)
     else squares.set(key,[one])
@@ -438,7 +440,11 @@ function* layMarks(tiles:ReadonlyMap<string,Tile>,x:number,z:number,rails?:Rails
   laid=new Map()
   for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)for(let k=Math.floor((z-reach)/SIZE);k<=Math.floor((z+reach)/SIZE);k++)
     laid.set(i+'_'+k,tiles.get(i+'_'+k))
-  yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,yield* besideRails(rails,x,z,reach))
+  const near=[...rails?.(x,z,reach)??[]]
+  yield
+  const track=[...slabs(near)]
+  yield
+  yield* packMarks(data,Array.from(laid.values()).filter(tile=>tile!==undefined),x,z,yield* besideRails(near),track)
 }
 let hasTread=false
 /** Seconds in which marks appear that were not there before. */

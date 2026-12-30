@@ -1,8 +1,8 @@
 import type {Node} from 'three/webgpu'
 import {Break,If,Loop,abs,cameraPosition,cos,distance,dot,float,floor,fract,int,ivec2,length,luminance,max,min,mix,mod,select,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import {ASPHALT,MEAN,METRES,askew,rutAt,scan,scanSlope,scanned,widened} from '../../render/materials.js'
-import {MARK_CELL,MARK_SIDE,MARK_TEXELS,rutCentre,rutSide,wheelMarks} from '../../render/ruts.js'
-import {CRACK,LID,OIL,PATCH} from './repairs.js'
+import {CELL_MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutCentre,rutSide,wheelMarks} from '../../render/ruts.js'
+import {CRACK,LID,OIL,PATCH,SLAB} from './repairs.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -13,7 +13,10 @@ type V4=Node<'vec4'>
 const row=(n:F)=>floor((wheelMarks.load(ivec2(int(mod(n,rutSide)),int(floor(n.div(rutSide)).add(rutSide)))) as unknown as V4).mul(255).add(.5))
 const two=(low:F,high:F)=>low.add(high.mul(256))
 /** The colour of cast iron, rusty in the hollows and rubbed bright by tyres. */
-const IRON=vec3(.118,.108,.1)
+const IRON=vec3(.074,.066,.058)
+/** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
+const AGED=vec3(.8,.785,.74)
+const CONCRETE=vec3(.158,.144,.124),RUST=vec3(.07,.05,.034),BITUMEN=vec3(.019,.018,.017)
 /** The slots of a grate end before its frame, in metres from the middle. */
 const FRAME=.19
 
@@ -21,13 +24,16 @@ const FRAME=.19
  * `x` and `y` say how far the place moves from one pixel to the next. `rough` is noise some centimetres wide. */
 function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
   const tone=float(1).toVar(),tar=float(0).toVar(),smooth=float(0).toVar(),iron=float(0).toVar(),metal=vec3(0).toVar(),lean=vec2(0).toVar()
+  const strip=float(0).toVar(),slab=vec3(0).toVar()
   const cell=floor(p.sub(rutCentre).div(MARK_CELL).add(MARK_SIDE/2)).toVar()
   If(reach.lessThan(112).and(min(cell.x,cell.y).greaterThanEqual(0)).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
-    const list=row(cell.y.mul(MARK_SIDE).add(cell.x)).toVar(),near=smoothstep(82,112,reach).oneMinus().toVar()
-    Loop(3,({i}:{i:Node<'int'>})=>{
-      const n=float(i),id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
+    const square=cell.y.mul(MARK_SIDE).add(cell.x).mul(CELL_MARKS/3).toVar(),list=row(square).toVar(),near=smoothstep(82,112,reach).oneMinus().toVar()
+    Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
+      const n=mod(float(i),3).toVar()
+      If(i.equal(3),()=>{list.assign(row(square.add(1)))})
+      const id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
       If(id.lessThan(.5),()=>{Break()})
-      const first=id.sub(1).mul(MARK_TEXELS).add(MARK_SIDE*MARK_SIDE).toVar(),place=row(first).toVar(),shape=row(first.add(1)).toVar(),kind=row(first.add(2)).toVar()
+      const first=id.sub(1).mul(MARK_TEXELS).add(firstMark).toVar(),place=row(first).toVar(),shape=row(first.add(1)).toVar(),kind=row(first.add(2)).toVar()
       const seed=row(first.add(3)).x.div(255).toVar()
       const turn=two(shape.x,shape.y).mul(Math.PI*2/65535).toVar(),t=vec2(cos(turn),sin(turn)).toVar(),side=vec2(t.y.negate(),t.x)
       const half=vec2(two(shape.z,shape.w),two(kind.x,kind.y)).div(1000).toVar()
@@ -40,7 +46,20 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
         const part=half.sub(abs(at)).div(foot).add(.5).clamp(vec2(0),min(half.mul(2).div(foot),vec2(1)))
         return part.x.mul(part.y)
       }
-      If(kind.z.equal(PATCH),()=>{
+      If(kind.z.equal(SLAB),()=>{
+        // The next slab goes on within the pixel, so only the sides are soft.
+        const inside=within(half.add(vec2(foot.x,0)),at,foot).mul(near).toVar(),off=abs(at.y).toVar()
+        const line=(middle:number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
+        // Rubber lies along the rails and bitumen in the joints. Brakes and wheels stain what is beside them, and grease drips between.
+        const joint=within(vec2(.011,half.y),at.add(vec2(half.x,0)),foot).mul(select(kind.w.greaterThan(0),1,0))
+        const stain=smoothstep(.02,.34,abs(off.sub(.5))).oneMinus().mul(rough.mul(.75).add(.2)),grease=smoothstep(.04,.3,off).oneMinus().mul(smoothstep(.2,.7,rough))
+        const cast=CONCRETE.mul(seed.mul(.34).add(.83)).mul(rough.sub(.5).mul(.36).add(1)).mul(grease.mul(-.3).add(1))
+        const whole=mix(mix(cast,RUST,stain),BITUMEN,max(line(.5,.07),joint).mul(.88))
+        slab.assign(mix(whole,slab,strip.mul(inside.oneMinus())))
+        // Between the concrete and the road runs a joint that is filled again and again.
+        tar.assign(max(tar,within(half.add(vec2(foot.x,.05)),at,foot).mul(near).mul(smoothstep(.2,.4,rough))))
+        strip.assign(max(strip,inside))
+      }).ElseIf(kind.z.equal(PATCH),()=>{
         const inside=within(half,at,foot).mul(near).toVar(),own=kind.w.div(128).toVar()
         // Bitumen closes the cut. Tyres pull it off in places.
         const wide=mix(.014,.045,seed.mul(seed)),seam=within(half.add(wide),at,foot).sub(within(half.sub(wide),at,foot)).mul(near).mul(smoothstep(.2,.42,rough.add(seed.mul(.3))))
@@ -83,8 +102,12 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       })
     })
   })
-  return {tone,tar,smooth,iron,metal,lean}
+  return {tone,tar,smooth,iron,metal,lean,strip,slab}
 }
+
+type Repaired=ReturnType<typeof repaired>
+/** Asphalt that nobody ever cut. */
+const untouched=():Repaired=>({tone:float(1).toVar(),tar:float(0).toVar(),smooth:float(0).toVar(),iron:float(0).toVar(),metal:vec3(0).toVar(),lean:vec2(0).toVar(),strip:float(0).toVar(),slab:vec3(0).toVar()})
 
 export interface Place {
   /** The plain colour of asphalt. */
@@ -96,41 +119,43 @@ export interface Place {
   /** The finest grain, and the foot of the kerb where water and dirt collect. */
   fines:V3;gutter:F
   water:F;snow:F;night:F
+  /** Where tyres run and where engines drip, from 0 to 1, on a deck. The map of the wheel tracks holds the street below it. */
+  deck?:V2
 }
 /** The asphalt of a carriageway on Ultra, for the ground and for the decks of bridges, so that one road goes on over the other. Make it outside
  * every branch and `lay` it where there is asphalt. */
 export function carriageway(){
   const albedo=vec3(0).toVar(),lean=vec2(0).toVar(),height=float(.6).toVar(),polish=float(0).toVar(),tar=float(0).toVar(),iron=float(0).toVar()
-  function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night}:Place){
-    const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),marks=rutAt(p).toVar()
+  function lay({base,p,x,y,reach,speck,patina,scatter,drift,fines,gutter,water,snow,night,deck}:Place){
+    const clean=water.oneMinus().toVar(),wide=max(length(x),length(y)),traffic=(deck??rutAt(p).rg).toVar(),mark=traffic.x,oil=smoothstep(.03,.33,traffic.y)
     const lanes=smoothstep(38,51,distance(cameraPosition.xz,p)).oneMinus().mul(smoothstep(.45,1.4,wide).oneMinus()).mul(snow.oneMinus()).toVar()
-    const wheel=smoothstep(.05,.6,marks.r).mul(lanes).toVar()
-    const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges}=repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
-    polish.assign(marks.r.mul(lanes))
+    // No two tyres run on quite the same line, so a lane has no edge.
+    const wheel=smoothstep(.1,.75,mark.add(speck.sub(.5).mul(.24)).add(patina.sub(.5).mul(.34))).mul(lanes).toVar()
+    const {tone,tar:sealed,smooth,iron:plate,metal,lean:edges,strip,slab}=deck?untouched():repaired({p,x,y,reach,rough:speck.mul(.6).add(patina.mul(.4))})
+    polish.assign(mark.mul(lanes))
     tar.assign(sealed)
     iron.assign(plate)
     // The road ages in broad fields, and dust and drops of tar lie on it.
     const age=patina.mul(.55).add(scatter.mul(.45)).sub(.5),grain=fines.b.sub(.5).mul(.55).add(speck.sub(.5).mul(.32))
-    const colour=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
+    const colour=base.mul(AGED).mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1)).toVar()
     // Studs wear the tar off the stones, so the lanes turn pale. Water stands in them, and they turn dark.
-    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.3).sub(.07),clean).add(1))
+    colour.mulAssign(mix(wheel.mul(-.32),wheel.mul(.24).sub(.05),clean).add(1))
+    // What drips from engines makes one dark strip along the middle of the lane, in places.
+    colour.mulAssign(oil.mul(lanes).mul(smoothstep(.22,.7,speck.mul(.45).add(scatter.mul(.55)))).mul(-.24).add(1))
     // Light stones stand in the road where the tar is gone. A new patch hides them all.
     const visible=smoothstep(12,37,reach).oneMinus().mul(scanned)
     If(visible.greaterThan(0),()=>{
       const metres=METRES[ASPHALT],layer=float(ASPHALT),at=askew(p).add(drift.sub(.5).mul(.34)).div(metres).toVar(),u=askew(x).div(metres),v=askew(y).div(metres)
       const chips=scan(layer,at,u,v),ground=scan(layer,at,vec2(.036,0),vec2(0,.036))
       const grey=luminance(chips.rgb).sub(luminance(ground.rgb)).mul(3.25).add(MEAN).max(.035).toVar()
-      const stones=mix(MEAN,grey,smooth.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(wheel).mul(smooth.mul(-.7).add(1)).mul(.55).add(1))
+      const stones=mix(MEAN,grey,smooth.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(wheel.mul(.7).add(.3)).mul(smooth.mul(-.7).add(1)).mul(.7).add(1))
       height.assign(mix(.6,chips.w,visible))
       colour.mulAssign(mix(1,stones.div(MEAN),visible))
       const filled=water.mul(snow.oneMinus()).mul(.0375)
       lean.assign(scanSlope(layer,at,widened(u,filled),widened(v,filled)).mul(.75).mul(polish.mul(-.48).add(1)).mul(visible))
     })
-    // Trams run in a strip of concrete. It is paler than the road, and brown from brakes and rails right beside them.
-    const strip=smoothstep(.16,.35,marks.g).mul(lanes).mul(.85).toVar(),grime=smoothstep(.52,.8,marks.g.add(speck.sub(.5).mul(.12)))
-    const concrete=mix(vec3(.168,.156,.138).mul(patina.mul(.3).add(.85)),vec3(.066,.05,.038),grime.mul(patina.mul(.35).add(.55)))
-    colour.assign(mix(colour.mul(tone),concrete.mul(mix(1,.6,water)),strip))
-    tar.mulAssign(strip.mul(.8).oneMinus())
+    colour.assign(mix(colour.mul(tone),slab.mul(mix(1,.6,water)),strip))
+    tar.mulAssign(strip.oneMinus())
     // By day the dry road is pale with dust. By night and in rain it is what lies below.
     const dusty=clean.mul(night.oneMinus()),shoulder=gutter.mul(.37)
     const dust=age.mul(.36).add(grain).add(.13).add(gutter.mul(smoothstep(.46,.79,fines.r.mul(.6).add(speck.mul(.4)))).mul(1.6)).sub(shoulder)
@@ -138,8 +163,8 @@ export function carriageway(){
     colour.mulAssign(max(.28,mix(bare,dust,dusty).add(1)))
     colour.mulAssign(tar.mul(-.78).add(1))
     // A rut is a finger deep. Its sides turn to a low sun, and away from it.
-    const beside=(e:number,f:number)=>rutAt(p.add(vec2(e,f))).r.sub(marks.r)
-    lean.addAssign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes).add(edges))
+    const beside=(e:number,f:number)=>rutAt(p.add(vec2(e,f))).r.sub(mark)
+    if(!deck)lean.addAssign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes).add(edges))
     albedo.assign(mix(colour,metal,iron))
     lean.mulAssign(iron.oneMinus())
     tar.assign(max(tar.mul(iron.oneMinus()),polish.mul(.36)))

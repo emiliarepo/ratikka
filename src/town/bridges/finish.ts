@@ -7,6 +7,7 @@ import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
 import {SNOW,scanEdition,scanned} from '../../render/materials.js'
 import {ruts} from '../../render/ruts.js'
+import {carriageway} from '../ground/road.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
@@ -53,7 +54,9 @@ const one=float(1),hold=(name:string)=>property('float',name)
 // What the paint tells the light, as in the ground shader.
 const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),tone:hold('deckTone'),
   recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain'),
-  snow:hold('deckSnow'),ice:hold('deckIce'),drift:hold('deckDrift'),lean:property('vec2','deckLean')}
+  snow:hold('deckSnow'),ice:hold('deckIce'),drift:hold('deckDrift'),
+  /** Whether this is a carriageway that one function paints here and on the ground, and how smooth tar makes it. */
+  driven:hold('deckDriven'),tar:hold('deckTar'),lean:property('vec2','deckLean')}
 
 function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
   const q=p.div(size).toVar(),footprint=pixel.div(size).toVar()
@@ -101,6 +104,9 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
   const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
   const buried=float(0).toVar()
+  const road=initialLevel.passes===3&&kind!=='PAVERS'?carriageway():null
+  if(initialLevel.passes===3)for(const share of [look.driven,look.tar])share.assign(0)
+  const side=abs(lane.x),driven=kind==='SECONDARY'?among(id,7,31):kind==='PITKA'?side.lessThan(6.95):strip.equal(0)
   If(id.greaterThan(0),()=>{
     // Match the grain and broad changes of binder age on the banks.
     const stain=scatter.add(patina).mul(.5).toVar()
@@ -121,6 +127,15 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       const grit=g.sub(.5).mul(.7).mul(one.sub(smoothstep(.008,.04,pixel)))
       albedo.mulAssign(grit.mul(near).add(1))
       moisture.assign(.67)
+      if(road)If(driven,()=>{
+        const tyre=(middle:number)=>smoothstep(.1,.42,abs(abs(side.sub(middle)).sub(.76))).oneMinus(),drip=(middle:number)=>smoothstep(.04,.42,abs(side.sub(middle))).oneMinus().mul(.3)
+        road.lay({base:painted,p,x:across,y:down,reach,speck,patina,scatter,drift:grains.sample(p.mul(.293/256)).gb,fines:grains.sample(p.mul(83/256)).rgb,gutter:float(0),
+          water:smoothstep(0,.35,rain),snow,night:u.night,deck:kind==='PITKA'?vec2(max(tyre(1.68),tyre(5)),max(drip(1.68),drip(5))):vec2(0)})
+        albedo.assign(road.albedo)
+        look.lean.assign(road.lean.mul(1.25))
+        look.tar.assign(road.tar)
+        look.driven.assign(1)
+      })
     }
     albedo.mulAssign(mix(.90,1.10,stain))
     if(kind==='PAVERS')moisture.assign(.22)
@@ -228,9 +243,16 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
     light.directDiffuse.mulAssign(look.drift)
   })
   const view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf(u)
+  // Dry asphalt is rough, and mirrors no more of the sky here than on the bank.
+  const driven=initialLevel.passes===3?look.driven.greaterThan(0):null
+  if(driven)If(driven,()=>{
+    const strength=look.tar.mul(.2).add(.34).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35))
+    directSpecular.mulAssign(strength)
+    indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
+  })
   If(moisture.greaterThan(.15),()=>{
     const damp=smoothstep(0,.35,rain).mul(smoothstep(.28,.64,patina.sub(one.sub(rain).mul(.45)))).mul(one.sub(snow)).toVar()
-    const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
+    const sheen=mix(moisture.mul(driven?select(driven,0,.32):.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
     const fresnel=pow(one.sub(max(view.y,0)),4).mul(.96).add(.04).toVar()
     const spec=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))
     const lit=smoothstep(0,.045,dot(directDiffuse,vec3(.333)))

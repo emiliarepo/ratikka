@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,rutRows,rutSide} from '../web/render/ruts.js'
-import {CRACK,GULLY,LID,OIL,PATCH,SEAL,packMarks,repairs} from '../web/town/ground/repairs.js'
+import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstMark,rutRows,rutSide} from '../web/render/ruts.js'
+import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SLAB,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const DECK=32
@@ -15,10 +15,12 @@ const all=Array.from({length:60},(_,i)=>tile(i,[row()])),marks=all.flatMap(t=>re
 const kind=(...kinds:number[])=>marks.filter(mark=>kinds.includes(mark.kind))
 
 test('a street is mostly calm, and no two look the same',()=>{
-  const metres=60*180,area=kind(PATCH).reduce((sum,m)=>sum+4*m.long*m.wide,0)
-  const apart=metres/kind(PATCH).length
+  // A lane with a surface of its own is as wide as the lane.
+  const metres=60*180,lane=(m:{long:number;wide:number})=>m.long>3.5&&m.wide>1.5,own=kind(PATCH).filter(lane),small=kind(PATCH).filter(m=>!lane(m))
+  const share=(list:typeof own)=>list.reduce((sum,m)=>sum+4*m.long*m.wide,0)/(metres*8),apart=metres/small.length
   assert.ok(apart>20&&apart<60,`a patch every ${apart.toFixed()} m`)
-  assert.ok(area/(metres*8)<.12,`${(100*area/(metres*8)).toFixed()} % of the road is patched`)
+  assert.ok(share(small)<.12,`${(100*share(small)).toFixed()} % of the road is patched`)
+  assert.ok(share(own)>.2&&share(own)<.5,`${(100*share(own)).toFixed()} % of the lanes are of another age`)
   assert.ok(kind(SEAL,CRACK).length/metres<.06)
   const first=all.map(t=>JSON.stringify(repairs(t).map(m=>[m.kind,Math.round(m.z)])))
   assert.equal(new Set(first).size,first.length)
@@ -50,15 +52,15 @@ test('a deck has no repairs, and iron stays on asphalt',()=>{
 })
 
 test('the map holds every repair whole or not at all',()=>{
-  const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+MARK_SIDE*MARK_SIDE*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
+  const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+firstMark*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
   const crowded=tile(0,streets)
   assert.ok(rows+MARKS*MARK_TEXELS*4<=data.length)
   data.fill(7)
   for(const _ of packMarks(data,[crowded],90,96,m=>m.kind!==LID)){}
   assert.ok(data.subarray(0,lists).every(v=>v===7),'the wheel tracks stay as they are')
   const word=(at:number)=>data[at]+256*data[at+1],found=new Map<number,number>()
-  for(let cell=0;cell<MARK_SIDE**2;cell++)for(let n=0;n<3;n++){
-    const id=data[lists+cell*4+n]+256*(data[lists+cell*4+3]>>n*2&3)
+  for(let cell=0;cell<MARK_SIDE**2;cell++)for(let n=0;n<CELL_MARKS;n++){
+    const texel=lists+(cell*CELL_MARKS/3+Math.floor(n/3))*4,id=data[texel+n%3]+256*(data[texel+3]>>n%3*2&3)
     if(!id)continue
     found.set(id,(found.get(id)??0)+1)
     const at=rows+(id-1)*MARK_TEXELS*4,x=word(at)/256,z=word(at+2)/256,reach=Math.hypot(word(at+6),word(at+8))/1000+3
@@ -71,4 +73,23 @@ test('the map holds every repair whole or not at all',()=>{
     assert.ok(own.length)
     assert.ok(cells*MARK_CELL**2>=4*own[0].long*own[0].wide)
   }
+})
+
+test('concrete lies below the whole track, with a joint every 4.5 m',()=>{
+  // Half a metre at a time: straight for 40 m, then through a bend of 25 m.
+  const at=(s:number)=>s<40?{x:s,z:0}:{x:40+25*Math.sin((s-40)/25),z:25-25*Math.cos((s-40)/25)}
+  const piece=(s:number,bridge=false)=>({a:at(s),b:at(s+.5),s:s+100,bridge})
+  const laid=[...slabs(Array.from({length:140},(_,i)=>piece(i/2)))]
+  assert.ok(laid.every(m=>m.kind===SLAB&&m.long<=2.26))
+  assert.ok(Math.abs(laid.reduce((sum,m)=>sum+2*m.long,0)-70)<.1,'nothing is missing or lies twice')
+  assert.equal(laid.filter(m=>m.tone).length,15)
+  assert.ok(laid.filter(m=>m.x+m.long<40).length<=10,'a straight track needs no more slabs than pours')
+  for(let s=0;s<70;s+=.25){
+    const p=at(s),off=Math.min(...laid.map(m=>{
+      const dx=p.x-m.x,dz=p.z-m.z
+      return Math.abs(dx*m.tx+dz*m.tz)<=m.long+.01?Math.abs(dz*m.tx-dx*m.tz):Infinity
+    }))
+    assert.ok(off<.05,`the track is ${off} m off the middle at ${s}`)
+  }
+  assert.equal([...slabs([piece(0),piece(.5,true),piece(1)])].length,2,'a bridge has its own bed')
 })
