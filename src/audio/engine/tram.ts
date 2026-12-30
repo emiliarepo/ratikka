@@ -47,7 +47,7 @@ const train:Nature={rail:[[44,4,.25],[83,4,.3],[205,2.4,.4],[410,2.6,.7],[690,3,
 /** Each kind of vehicle has a voice of its own. */
 export const natures={
   x54:artic,
-  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:.8,fan:[205,760,.9],pump:27,
+  x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:1.3,fan:[205,760,.9],pump:27,
     drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:87,body:2300,buzz:0}},
   valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.6,fan:[236,900,1.25],air:true,pump:18.6,
     drive:{turn:9,free:302,until:400,steps:[],level:82,body:880,buzz:1},chime:'bell',notches:8},
@@ -196,6 +196,8 @@ class Truck{
   }
 }
 
+/** How far teeth that never meet twice alike throw their note about. More of it leaves no pitch, less of it an organ pipe. */
+const SHIVER=2.2
 /** Slots in a motor that pass a pole in one electric turn. */
 const SLOTS=22
 /** Seconds at a red light at night until the fans slow down. */
@@ -560,7 +562,7 @@ export class Tram{
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
     this.lull+=(Number(m.rests&&this.stopped*dt>LULL)-this.lull)*ease(dt,this.lull<.99&&m.rests?2.2:.5)
-    const loud=db(m.indoor?72:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
+    const loud=db(m.indoor?76:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.duct.run(this.fan.run(noise.next()))*2.1+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
@@ -628,13 +630,13 @@ export class Tram{
     this.beside+=((m.far?84:91)-this.beside)*ease(dt,.8)
     if(roll>.001){
       // Beside the track the teeth sing over the wheels, and their note falls as the tram brakes. Behind the floor they are softer.
-      const loud=db(m.indoor?75:this.beside-4)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
+      const loud=db(m.indoor?76:this.beside-4)*nature.growl*roll*(.5+.5*now)*(1+.5*m.brake),pace=v*(1+.008*drift)/rate,step=nature.mesh*pace,spin=pace/1.86,notch=drive?SLOTS*drive.turn*pace:0
       // What is high whistles soon, so it stays behind.
       const dull=(step:number)=>1/(1+(step*rate/1300)**2),twice=.8*dull(2*step),thrice=.35*dull(3*step),pulled=(.3+.7*now)*dull(notch)*(drive?.9:0),steel=m.indoor?1:0
       for(let i=0;i<BLOCK;i++){
-        const p=this.mesh+=step,w=this.hum+=spin,s=this.slot+=notch
+        const rasp=this.rasp.run(noise.next()),p=(this.mesh+=step)+SHIVER*rasp,w=this.hum+=spin,s=(this.slot+=notch)+SHIVER*rasp
         // Worn teeth and shafts out of true make it waver with each turn.
-        const worn=wave(w*6),x=loud*(1+.16*worn+9*this.rasp.run(noise.next()))*(wave(p+.05*worn)+twice*wave(2*p)+thrice*wave(3*p)+.3*wave(p*.5)+pulled*wave(s+.08*worn))
+        const worn=wave(w*6),x=loud*(1+.16*worn+9*rasp)*(wave(p+.05*worn)+twice*wave(2*p)+thrice*wave(3*p)+.3*wave(p*.5)+pulled*wave(s+.08*worn))
         front[i]+=x*.6
         out[i]+=x*.6
         rear[i]+=x*.6

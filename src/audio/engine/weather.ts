@@ -173,7 +173,7 @@ export class Weather{
   /** Air hisses past the seams of the cab, the more the faster it goes. In the rain the glass right before the face
    * answers each drop with a small bright tick, and there are so many that they hiss as well. */
   private hiss(left:Float32Array,right:Float32Array,many:number,v:number){
-    const {noise,pane:[a,b]}=this,chance=Math.min(.06,1900*many/this.rate),drops=db(70.5)*Math.sqrt(many),wash=Math.hypot(drops,db(56)+db(69)*(v/11)**1.4)*.5
+    const {noise,pane:[a,b]}=this,chance=Math.min(.06,1900*many/this.rate),drops=db(71.5)*Math.sqrt(many),wash=Math.hypot(drops,db(56)+db(69)*(v/11)**1.4)*.5
     for(let i=0;i<BLOCK;i++){
       const mid=noise.next()*wash+(noise.chance(chance)?noise.next()*3*drops:0),side=noise.next()*wash
       left[i]+=a.run(mid+side)
