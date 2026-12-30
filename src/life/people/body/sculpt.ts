@@ -218,6 +218,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
     const colour=shade(roots,light*(parting?.57:1)*(1-(look.hat==='none'?0:.32*cap)))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
+    // The last ring folds inwards. Across the dark lining, the fan
+    // closing the sweep has no common grain to carry a hair highlight.
+    if(long&&!wisp&&i>=361){
+      clay.of('cloth',()=>clay.vertex(p,shade(roots,.49),root))
+      return
+    }
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,wisp?.12:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14+(long?2*ease((.012-y)/.087):0),z*10])
   })
