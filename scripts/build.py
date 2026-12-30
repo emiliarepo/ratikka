@@ -52,6 +52,10 @@ def inputs(args):
         python('compiler/sources/lamps/fetch.py')
     if not (CACHE/'kerbside/kerbside.json').is_file():
         python('compiler/sources/kerbside/fetch.py')
+    if not (CACHE/'kerbside/parking.json').is_file():
+        python('-m','compiler.sources.kerbside.parking')
+    if not (CACHE/'kerbside/verges.json').is_file():
+        python('-m','compiler.sources.kerbside.verges')
     if not (CACHE/'kerbside/utilities.json').is_file():
         python('-m','compiler.sources.kerbside.utilities')
 

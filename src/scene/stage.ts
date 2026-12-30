@@ -942,8 +942,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const there=new T.Vector3()
   // The people aboard are drawn together, in no place of their own.
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
+  // Without the normals of the shapes, whose formats differ, one shader serves them all.
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
-    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
+    [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   if(limitedMemory){
     // Not the Metro itself, whose trains move.
     const {terrain,...standing}=city.layers,roof=new T.Vector3()

@@ -96,3 +96,20 @@ for(const hz of [15,60])test(hz+' Hz: an incoming tram prompts a short step with
   assert.equal(Math.max(...step(-8,1)),0)
   assert.equal(Math.max(...step(-2.2,-1)),0)
 })
+
+for(const hz of [15,60])test(hz+' Hz: shoulders follow the head before a waiting passenger steps back',()=>{
+  const attend=createAttention(),person=crowd()[0]
+  let head=Infinity,shoulders=Infinity,feet=Infinity,turn=0
+  for(let i=0;i<8*hz;i++){
+    const t=i/hz,p={...person}
+    attend([p],{trams:[{uid:'a',x:-14+5*t,y:0,z:-2.2,speed:5}]},eye,t)
+    if((p.heed?.[0]??0)*(p.heed?.[2]??0)>.16)head=Math.min(t,head)
+    if((p.shoulders??0)>.08)shoulders=Math.min(t,shoulders)
+    if(p.stepBack)feet=Math.min(t,feet)
+    turn=Math.max(turn,p.shoulders??0)
+    assert.equal(p.yaw,0)
+    assert.equal(p.speed,0)
+  }
+  assert.ok(head+.09<shoulders&&shoulders<feet&&feet<3,`${head}, ${shoulders}, ${feet}`)
+  assert.ok(turn>.36&&turn<.63)
+})
