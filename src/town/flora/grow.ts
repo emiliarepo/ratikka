@@ -49,7 +49,7 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
       course.y+=rise*step/length*(rise<0?1.6*t:1)
       dir.set(Math.sin(a+i*1.9)+r()-.5,(Math.sin(b+i*2.3)+r()-.5)*.8,Math.cos(a*1.7+i*1.6)+r()-.5).multiplyScalar(crook*(order?1:t)).add(course).normalize()
       const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y)*.985
-      if(order&&(far>most||p.y>.99))break
+      if(order&&(far>most||p.y>.99||p.y<.012))break
       points.push(p)
     }
     if(points.length<2)return
