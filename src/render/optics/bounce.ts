@@ -20,6 +20,8 @@ const RAYS=16,STEPS=26,GROUP=4
 const TURNS=[8,16] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
 const CALM=28,HASTY=10
+/** A point that has settled looks around only every so many turns. */
+const REST=4
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
 const LOOKS=12,GROW=10
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
@@ -48,6 +50,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const reversed=!!display.reversedDepthBuffer,{snow,night,rain}=sky.u
   const turn=matrix(),beam=colour(),towards=triple(),skyFill=colour(),day=number(),sunClip=matrix(),distantClip=matrix()
   const far=number(),start=triple(),span=triple(),stride=number(1),memory=number(CALM),forget=number()
+  /** Which of the settled blocks look around in this turn, or below zero for all. */
+  const awake=number(-1)
   /** The light of each point in RGB. W counts its turns so far, and is 0 inside a wall. */
   const points=instancedArray(WIDE*WIDE*HIGH*12,'vec4')
   const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
@@ -94,21 +98,28 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
 
   /** The points of this order: a block of the grid, or every few layers of it. */
-  const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
+  const each=(work:(cell:V3,at:V3,id:V3)=>void)=>Fn(()=>{
     const id=vec3(globalId).toVar()
     If(id.x.lessThan(span.x).and(id.y.lessThan(span.y)).and(id.z.lessThan(span.z)),()=>{
       const cell=start.add(id.mul(vec3(1,1,stride))).toVar()
-      work(cell,wrap(cell).toVar())
+      work(cell,wrap(cell).toVar(),id)
     })
   })().computeKernel([GROUP,GROUP,GROUP])
   const first=(at:V3)=>int(at.x.add(at.y.add(far.mul(HIGH)).mul(WIDE).add(at.z).mul(WIDE))).mul(6)
 
-  const gather=each((cell,at)=>{
+  /** Whether a point leaves this turn out. A block that shares a group on the card rests together, or the card would wait for the one that looks. */
+  const resting=(id:V3,turns:F)=>{
+    const block=floor(id.div(GROUP)).toVar()
+    return awake.greaterThanEqual(0).and(turns.greaterThanEqual(memory)).and(mod(block.x.add(block.y).add(block.z).add(awake),REST).greaterThan(.5))
+  }
+
+  const gather=each((cell,at,id)=>{
     const p=cell.add(.5).mul(select(far.greaterThan(.5),GAPS[1],GAPS[0])).toVar()
     const faces=Array.from({length:6},()=>vec4(0).toVar())
     const free=p.y.greaterThan(groundAt(p.xz).add(.15)).toVar()
     const sheltered=decks.greaterThan(.5).and(deckAt(p.xz).greaterThan(p.y)).toVar()
-    If(free,()=>{
+    const o=first(at).toVar(),turns=points.element(o).w.mul(forget.oneMinus()).toVar(),rests=free.and(resting(id,turns)).toVar()
+    If(free.and(rests.not()),()=>{
       const own=fract(sin(dot(at,vec3(12.99,78.23,37.72))).mul(43758.5)).mul(6.2832).toVar()
       Loop(RAYS,({i}:{i:Node<'int'>})=>{
         const h=float(i).add(.5).div(RAYS).mul(2).sub(1).toVar(),a=float(i).mul(2.399963).add(own),w=sqrt(max(0,float(1).sub(h.mul(h))))
@@ -167,23 +178,27 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         parts.forEach((v,k)=>faces[k].addAssign(vec4(seen,1).mul(max(0,v))))
       })
     })
-    const o=first(at).toVar(),turns=points.element(o).w.mul(forget.oneMinus()).toVar(),next=min(turns.add(1),memory).toVar()
-    faces.forEach((sum,k)=>{
-      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001)).toVar()
-      // A long covered stretch has service lighting even where no ray reaches daylight.
-      If(sheltered,()=>{now.assign(max(now,vec3(.30,.28,.245)))})
-      held.assign(select(free,vec4(mix(held.rgb,now,next.reciprocal()),next),vec4(0)))
+    const next=min(turns.add(1),memory).toVar()
+    If(rests.not(),()=>{
+      faces.forEach((sum,k)=>{
+        const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001)).toVar()
+        // A long covered stretch has service lighting even where no ray reaches daylight.
+        If(sheltered,()=>{now.assign(max(now,vec3(.30,.28,.245)))})
+        held.assign(select(free,vec4(mix(held.rgb,now,next.reciprocal()),next),vec4(0)))
+      })
     })
   })
   gather.setName('Surroundings')
-  const keep=each((_,at)=>{
+  const keep=each((_,at,id)=>{
     const o=first(at).toVar()
-    for(let k=0;k<6;k++){
-      const held=points.element(o.add(k)),light=vec4(held.rgb,min(held.w,1)).toVar(),row=at.y.add(far.mul(6).add(k).mul(LAYER)).add(1).toVar()
-      const put=(y:F)=>textureStore(grid,uvec3(vec3(at.x,y,at.z)),light).toStack()
-      put(row)
-      If(at.y.lessThan(.5),()=>{put(row.add(HIGH))}).ElseIf(at.y.greaterThan(HIGH-1.5),()=>{put(row.sub(HIGH))})
-    }
+    If(resting(id,points.element(o).w).not(),()=>{
+      for(let k=0;k<6;k++){
+        const held=points.element(o.add(k)),light=vec4(held.rgb,min(held.w,1)).toVar(),row=at.y.add(far.mul(6).add(k).mul(LAYER)).add(1).toVar()
+        const put=(y:F)=>textureStore(grid,uvec3(vec3(at.x,y,at.z)),light).toStack()
+        put(row)
+        If(at.y.lessThan(.5),()=>{put(row.add(HIGH))}).ElseIf(at.y.greaterThan(HIGH-1.5),()=>{put(row.sub(HIGH))})
+      }
+    })
   })
   keep.setName('Surroundings, kept')
   // Each block uses one set of uniforms. Publish its light after gathering it,
@@ -257,6 +272,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       return
     }
     const turns=TURNS[k]
+    awake.value=hasty>0?-1:Math.floor(picture/turns)%REST
     low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
+import {Fn,If,abs,bool,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -214,6 +214,8 @@ function spreadOf(map:T.DepthTexture,at:Node<'vec3'>,off:(i:number)=>Node<'vec2'
   return (reversed?nearest.sub(at.z):at.z.sub(nearest)).div(deep).clamp(0,WIDEST/DISC).mul(DISC)
 }
 
+interface Asked {depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>}
+
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
 const SPECK=4
 
@@ -267,8 +269,10 @@ class LayeredShadow extends ShadowNode {
   override getShadowFilterFn(){
     // One for all that stands still, as only that may have the narrow edge below. A finer map has no use for it.
     const stands=uniform(0,'float').onObjectUpdate(({object})=>this.shadow.mapSize.x<1536&&object&&!this.moves(object)?1:0)
-    return ({depthTexture,shadowCoord:at}:{depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>})=>{
-      const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
+    const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
+    // Hand the last thirteen metres of the 152 m map to the distant sun.
+    const fade=(within:Node<'float'>)=>smoothstep(0,.085,within)
+    const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>)=>{
       const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
       const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
       const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
@@ -312,10 +316,19 @@ class LayeredShadow extends ShadowNode {
         If(spread.greaterThan(.05),()=>{some.assign(mix(lit(5,9,9).div(4),some,5/9))})
         return some
       })():lit(0,5,5).div(5)
-      // Hand the last thirteen metres of the 152 m map to the distant sun.
       const edge=min(at,at.oneMinus()).toVar()
-      return mix(1,share,smoothstep(0,.085,min(min(edge.x,edge.y),edge.z)))
+      return mix(1,share,fade(min(min(edge.x,edge.y),edge.z)))
     }
+    if(initialLevel.compact)return ({depthTexture,shadowCoord}:Asked)=>look(depthTexture,shadowCoord)
+    const on=reference('intensity','float',this.shadow) as unknown as Node<'float'>
+    return ({depthTexture,shadowCoord}:Asked)=>Fn((builder:NodeBuilder)=>{
+      const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
+      // The normal that takes the light. A back, a blade, a wire and a crown have another one than their shape.
+      const facing=dot(normalView,lightTargetDirection(this.sun)).toVar()
+      // Nobody needs to ask without a sun, beyond the map, or where the sun adds nothing. Leaves and thin skin glow from behind.
+      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at))})
+      return share
+    })()
   }
   /** Three asks once for every lit material of a pass. */
   override updateBefore(frame:Drawing){
