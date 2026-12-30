@@ -1,23 +1,18 @@
 import {ROOT,type TreeModel} from './trees.js'
 import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
-import {SRGBColorSpace,Vector3} from 'three'
+import {SRGBColorSpace,Vector3,type Texture} from 'three'
 import {initialLevel} from '../../render/levels.js'
-import {drawnPicture} from '../../render/drawn.js'
+import {drawnPicture,paintAhead} from '../../render/drawn.js'
 import {grows} from './shader.js'
-import {paintBare} from './silhouette.js'
+import {palettes} from './seasons.js'
+import {paintGrown} from './silhouette.js'
+import {grownTrees,isGrown} from './habits.js'
 
 /** Pixels along a side of the sheet. */
 export const SHEET=2048
 const size=SHEET/4,up=new Vector3(0,1,0)
 export type Season='summer'|'autumn'|'spring'|'winter'
-// Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
-const palettes:Record<Season,readonly string[]> = {
-  summer: ['5f743f','4f683a','586a45','435338','5a7140','84995a'],
-  autumn: ['c0952c','b28a2c','525a3b','3b472d','6d6430','bb984d'],
-  spring: ['8c9f40','7d9538','586142','43502f','71853a','8fb64f'],
-  winter: ['988067','8c755c','505944','3d4838','836849','ac9674']
-}
 
 function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string|CanvasGradient) {
   c.beginPath()
@@ -374,7 +369,8 @@ function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeMode
 interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
 function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
   const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>{
-    if(grows()&&season==='winter'&&id<2)paintBare(c,model,turn)
+    // Until a tree has grown its simple model stands in. Growing it here would hold up the page.
+    if(grows()&&id<4&&isGrown(model))paintGrown(c,model,turn,season)
     else portrait(c,dab,turnCrown(models[model],turn),id,season,half)
   }
   const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}
@@ -543,6 +539,14 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
   c.restore()
 }
 
+/** Paint the sheet again, a picture at a time, and show it when all of it is there. */
+export async function repaint(sheet:Texture){
+  for(const step of paintAhead(sheet)){
+    if(step!=='wait')await new Promise(done=>setTimeout(done))
+  }
+  sheet.needsUpdate=true
+}
+
 /** Set `needsUpdate` after the season has changed. */
 export function atlas(models:readonly TreeModel[],season:()=>Season) {
   let bark:HTMLImageElement|undefined
@@ -551,9 +555,9 @@ export function atlas(models:readonly TreeModel[],season:()=>Season) {
     // In that case clear the old drawing and finish with the current colours.
     const sprays=document.createElement('canvas')
     try{for(;;){
-      const when=season(),photo=bark
+      const when=season(),photo=bark,trees=grownTrees()
       yield* draw(c,canvas,sprays,models,when,photo)
-      if(when===season()&&photo===bark)return
+      if(when===season()&&photo===bark&&(!grows()||trees===grownTrees()))return
       c.clearRect(0,0,canvas.width,canvas.height)
     }}finally{sprays.width=sprays.height=0}
   })
@@ -565,7 +569,7 @@ export function atlas(models:readonly TreeModel[],season:()=>Season) {
       if(!photo.onload)return
       photo.src=new URL('../../materials/bark.webp',import.meta.url).href
     }))
-    photo.onload=()=>{bark=photo;texture.needsUpdate=true}
+    photo.onload=()=>{bark=photo;void repaint(texture)}
     texture.addEventListener('dispose',()=>{
       cancelAnimationFrame(start)
       photo.onload=null

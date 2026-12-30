@@ -6,11 +6,14 @@ export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
 export const ROOT=.08
 import { BufferGeometry, Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three'
 import {initialLevel} from '../../render/levels.js'
+import {broad,evergreenOutline,outline,profiles} from './crowns.js'
 import { random } from '../../core/random.js'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
 const up=V(0,1,0)
+
+export {evergreenOutline,outline,profiles} from './crowns.js'
 
 export const species=['birch','linden','pine','spruce','bush','grass','flower',
   'maple','oak','rowan','willow','cherry',
@@ -19,45 +22,11 @@ export const species=['birch','linden','pine','spruce','bush','grass','flower',
 // Atlas cell and card layout shared by each plant. New broadleaf species reuse
 // the birch or linden spray and differ in silhouette and seasonal tint.
 export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1,0,1,1,1]
-interface Profile {
-  width:number
-  /** Where the crown begins, as a fraction of the height. */
-  base:number
-  trunk:number
-  /** How many boughs leave the trunk, and how far each climbs to its tip. */
-  boughs:number
-  rise:number
-  /** From 0, straight out, to 1, up first and then over. */
-  arch:number
-  /** How far the last shoots hang, and how long a spray is. */
-  hang:number
-  spray:number
-}
-const broad:Profile={width:.84,base:.2,trunk:1,boughs:12,rise:.3,arch:.6,hang:.1,spray:.146}
-const slim:Profile={...broad,base:.36,rise:.27,spray:.118}
-export const profiles:Record<number,Profile>={
-  0:{...broad,width:.64,base:.17,trunk:.7,boughs:11,rise:.27,arch:.8,hang:.6,spray:.124},
-  1:broad,
-  7:{...broad,width:.86,base:.18,trunk:1.15,boughs:11,rise:.34,arch:.4,hang:.02,spray:.15},
-  8:{...broad,width:1.05,base:.16,trunk:1.7,boughs:10,rise:.25,arch:.2,hang:.04,spray:.155},
-  9:{...broad,width:.53,base:.28,trunk:.6,boughs:11,rise:.3,arch:.7,hang:.1,spray:.095},
-  10:{...broad,width:.64,base:.12,trunk:.85,boughs:12,rise:.3,arch:.9,hang:.85,spray:.13},
-  11:{...broad,width:.76,base:.2,trunk:.9,boughs:11,rise:.33,arch:.4,hang:.05,spray:.13},
-  12:{...slim,width:.44,trunk:.7,boughs:11,arch:.8,hang:.5,spray:.096},
-  13:{...slim,width:.55},
-  14:{...slim,width:.6,trunk:1.1,boughs:11,rise:.31,arch:.4,hang:.02,spray:.125},
-  15:{...slim,width:.68,trunk:1.35,boughs:11,rise:.26,arch:.3,hang:.03,spray:.13}
-}
-/** How far a crown may reach at a height. compiler/crowns.json holds the same limits, and keeps trees clear of trains. */
-export function outline(width:number,base:number,y:number){
-  const t=(y-base)/(1-base)
-  if(t<=0)return 0
-  return .455*width*Math.min(1,(t/.34)**.6)*(t<.38?1:1-.84*((t-.38)/.62)**1.8)
-}
-
 /** Places on a spray that have to stay inside the outline, across and along it. */
 const HELD=[[0,.42],[-.35,.6],[.35,.6],[-.25,.85],[.25,.85],[0,.92]] as const
 const widths=[.66,.84,.64,.5,1.64,1.6,1.6]
+/** How wide a tree is for its height. */
+export const widthOf=(id:number)=>crown[id]<2?profiles[id].width:widths[crown[id]]
 export function model(species:number):TreeModel {
   const id=crown[species],r=random(3209+species),limbs:Limb[]=[],cards:Card[]=[]
   const width=id<2?profiles[species].width:widths[id]
@@ -130,8 +99,7 @@ export function model(species:number):TreeModel {
     const i=rings.findIndex(t=>t>=y),a=rings[i-1],b=rings[i]
     return spine(a).lerp(spine(b),(y-a)/(b-a))
   }
-  const reach=(y:number)=>leafy?outline(width,form.base,Math.min(1,y)):pine
-    ?.3*Math.min(1,Math.max(0,(y-.43)/.09))**.5*(1-.62*Math.max(0,(y-.58)/.42)**1.15):.246*(1-Math.min(1,y))**.86+.012
+  const reach=(y:number)=>leafy?outline(width,form.base,Math.min(1,y)):evergreenOutline(pine,y)
   // The square of the least reach in each 64th of the height. Most sprays lie within it and need no closer look.
   const free=Array.from({length:66},(_,i)=>reach(i/64)).map((v,i,all)=>(Math.min(v,all[i+1]??0)*.96)**2)
   /** Hold a spray inside the outline, and away from the ground below the crown. */

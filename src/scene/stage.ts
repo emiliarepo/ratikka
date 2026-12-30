@@ -52,6 +52,7 @@ import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {createWinter} from '../life/winter/index.js'
 import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
+import {createLitter} from '../life/winter/litter.js'
 import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
@@ -169,7 +170,7 @@ const HOLD=500
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
 function seasonalWind(season:SkyTime['season'],{wind}:Pick<Look,'wind'>,t:number){
   const base=wind*SEASON_WIND[season]
-  return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
+  return Math.max(.15,Math.min(2.5,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
 }
 
 // Rail pose beside the eye. A long tram bends, so its centre is no guide here.
@@ -754,7 +755,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
-  const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add)
+  const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky):undefined
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
     // The street and its walking routes can load after the first journey starts.
@@ -762,6 +763,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.add(marine.group)
   life.board=people=>fleet.board(people)
   life.group.add(hetki.group,scenes.group,scenes.stock,winter.puffs.mesh,arcs.mesh,wake.mesh)
+  if(litter)life.group.add(litter.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
@@ -1039,6 +1041,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    litter?.clear()
     arcs.clear()
     happenings.clear()
     spells.reset()
@@ -1140,6 +1143,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    litter?.clear()
     arcs.clear()
     happenings.clear()
     spells.reset()
@@ -1456,6 +1460,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,
         game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
+      litter?.update(ctx.time,ctx.season==='autumn'&&!covered&&level.detail===2,camera.position,wake.near)
       life.guests=!hold.entire(scenes.stock,...life.life.pedestrians)?[]:scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand

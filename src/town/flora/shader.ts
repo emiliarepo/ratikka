@@ -10,26 +10,34 @@ import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
-import {sparing} from './timber.js'
+import {blow,wind} from '../../render/wind.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 import {keepTint} from '../../render/gpu/varyings.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** Where the wind blows, as for the blades of grass. */
-const WIND=vec2(.862,.507)
 /** High and Ultra grow the bare trees of winter twig by twig. */
 export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
-/** Metres from the eye to where a flat picture takes the place of a bare tree. In a dense wood it does so earlier. */
-export const bareReach=()=>initialLevel.deep?80:52
+/** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
+export const sparing=()=>initialLevel.deep?1:1.5
+/** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
+export const bareReach=()=>initialLevel.deep?68:52
+/** Over so many metres before that the leaves go one by one, while the picture comes in. */
+export const TRADE=16
+/** Metres from the eye over which grown shrubs go down and their pictures come up. */
+export const LOW_FADE=[32,43] as const
 /** Neighbours do not change at once. */
 export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),autumn:number(),broadleaf:number(1),
+  /** The share of its leaves that a grown tree has, and how large they are. */
+  leaves:number(1),leafSize:number(1),
   /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
   reach:number(bareReach()),sparing:number(sparing()),
+  /** 1 where the shrubs near the eye are grown leaf by leaf. */
+  low:number(),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -42,11 +50,11 @@ const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
 /** How bright the leaves are painted here, before their tint. */
-const spray=property('float','floraSpray')
+export const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
 export const wood=property('float','floraWood')
 /** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
-const needled=property('float','floraNeedled')
+export const needled=property('float','floraNeedled')
 
 /** Snow has more blue than green, and painted needles two fifths less. Only winter has snow. */
 export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(rgb.b).div(max(rgb.g,.001)).mul(2.5)))
@@ -54,11 +62,26 @@ export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(
 export const needleShade=(share:F,open:F,depth:F)=>
   mix(vec3(1),vec3(4.4,4.6,2.5),depth.mul(max(open.oneMinus(),.2)).mul(share)).mul(mix(vec3(1),vec3(1.07,1.1,.84),share))
 
+/** A leaf that is drawn as one. */
+export interface Blade {
+  /** 1 on a leaf, and 0 on wood and needles. */
+  is:F
+  /** Out of its glossy side, as the eye sees it, and 1 or -1 by whether that is the side one looks at. */
+  upper:V3
+  seen:F
+  /** From 0 nearby to 1 where a leaf is too small to have a side. */
+  far:F
+  /** 1 on a vein, which lets hardly any light through. */
+  vein:F
+}
+/** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
+const THROUGH=vec3(1.85,1.65,.75)
+
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:Blade){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -77,6 +100,16 @@ export class LeafLight extends PhysicalLightingModel {
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
     const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
+    if(this.blade){
+      // The side that the sun shines on is a dull green, and the other one glows. So bright and dark leaves lie side by side.
+      const {is,upper,seen,far,vein}=this.blade,slant=dot(upper,toLight).toVar(),front=step(0,slant.mul(seen)).toVar()
+      const single=mix(THROUGH.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
+      const crowd=vec3(facing.mul(.36).add(.3)).add(THROUGH.mul(through.mul(through).mul(.42)))
+      lit.assign(mix(lit,mix(single,crowd,far),is))
+      // Only the upper side is glossy.
+      const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
+      ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
+    }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.
@@ -106,7 +139,7 @@ export class LeafLight extends PhysicalLightingModel {
         light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.073,.092,.064)).mul(day))
       }
       // Each leaf hides most of the sky from the next, so a crown has little of its cold shine.
-      light.indirectSpecular.mulAssign(mix(initialLevel.compact?.35:.6,.24,step(cell,4)))
+      light.indirectSpecular.mulAssign(this.blade?mix(.6,this.blade.far.mul(-.3).add(.75),this.blade.is):mix(initialLevel.compact?.35:.6,.24,step(cell,4)))
       // Bark under a crown sees the lit ground well before it sees the sky.
       light.indirectDiffuse.addAssign(vec3(.03,.024,.018).mul(wood).mul(u.sky.sunBright).mul(fill))
     }
@@ -127,7 +160,7 @@ export class LeafLight extends PhysicalLightingModel {
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
-    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
+    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
     if(this.projected&&u.sky&&!initialLevel.compact){
       // Distant stands lose contrast behind the first wooded headland.
       // The denser air at the foot of the trees leaves the crown in sun.
@@ -208,12 +241,11 @@ export function leafColour(rgb:V3,green:F){
   return rgb.mul(mix(vec3(1),vec3(.92,.95,.80),smoothstep(.14,.46,rgb.g).mul(green)))
 }
 
-/** Gusts run over the town with the wind. The trunk gives way slowly, and no two neighbours in step. */
+/** How hard it blows on a tree, and how far its trunk gives way: slowly, and no two neighbours in step. */
 export function gale(u:FloraUniforms,origin:V3,phase:F,tall:F,height:F){
-  const front=dot(origin.xz,WIND).mul(.043).sub(u.time.mul(.34)).toVar()
-  const gust=saturate(sin(front).mul(.5).add(sin(front.mul(2.7).add(phase)).mul(.34)).add(.5)).toVar()
-  const sway=WIND.mul(u.wind.mul(tall).mul(height.mul(height)).mul(gust.mul(.013).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(gust.mul(.0052).add(.0022))))).toVar()
-  return {gust,sway}
+  const blows=blow(origin.xz).toVar()
+  const sway=wind.way.mul(tall.mul(height.mul(height)).mul(blows.mul(.012).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(blows.mul(.0058))))).toVar()
+  return {blows,sway}
 }
 
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
@@ -227,11 +259,11 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
-    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{gust,sway}=gale(u,origin,phase,tall,position.y)
+    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{blows,sway}=gale(u,origin,phase,tall,position.y)
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
-    const own=pair||street?packed.abs():packed
+    const own=pair||street||fade==='shrub'?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
     keepTint(builder)
     const project=()=>{
@@ -353,10 +385,10 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
       p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
       p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
       // Boughs give way before the trunk does, most on the side that the wind meets, and the last twigs first of all.
-      const windward=dot(normalize(matrix.mul(vec4(position.x,.02,position.z,0)).xz),WIND).mul(-.4).add(.6).toVar()
-      const branch=sin(u.time.mul(2.3).add(phase).add(dot(position,vec3(9,5,7)))).mul(gust.mul(.7).add(.3))
-      p.y.addAssign(length(position.xz).mul(branch).mul(windward).mul(u.wind).mul(.034))
-      const flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(sprig.w.mul(23)).add(uv().x.mul(40))).mul(gust.mul(gust).add(.18)).mul(windward).mul(u.wind).mul(.05)
+      const windward=dot(normalize(matrix.mul(vec4(position.x,.02,position.z,0)).xz),wind.way).mul(-.4).add(.6).toVar()
+      const branch=sin(u.time.mul(2.3).add(phase).add(dot(position,vec3(9,5,7)))).mul(blows)
+      p.y.addAssign(length(position.xz).mul(branch).mul(windward).mul(.03))
+      const flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(sprig.w.mul(23)).add(uv().x.mul(40))).mul(blows.mul(.6).add(.25)).mul(blows).mul(windward).mul(.055)
       p.addAssign(vec3(sprig.z.negate(),sprig.x.add(sprig.z).mul(.6),sprig.x).mul(flutter))
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
@@ -372,6 +404,8 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
       // the downhill foot to the ground as the card turns about the root.
       const rise=matrix.mul(vec4(p.x,0,p.z,0)).y
       placed.y.subAssign(max(rise,rise.mul(position.y)))
+      // Those on a bed, marked in the sign of blue, stay down where the bed has grown shrubs.
+      if(grows())placed.assign(mix(placed,origin,step(packed.z,0).mul(u.low).mul(smoothstep(...LOW_FADE,distance(origin.xz,u.eye.xz)).oneMinus())))
     }
     if(u.sky&&(initialLevel.detail===2||level===2)){
       // A folded spray faces many directions. Measure how far it lies
@@ -398,7 +432,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),step(bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
+    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),smoothstep(bareEnd(u,phase).sub(TRADE),bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

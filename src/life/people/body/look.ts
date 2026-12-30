@@ -185,6 +185,13 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   // The cut has its own draw. Changing it must leave the face,
   // the outfit and the same passenger in another season intact.
   if(role.proportions){
+    // Keep the draw for when each person greys, but let the first
+    // grey strands come in gradually, with the brows following later.
+    if(hairLeft<1){
+      look.hairLeft=lerp(1,hairLeft,ease((age-43)/29))
+      if(look.hairLeft===1)look.hairInk=look.hairBase
+      if(aged)look.browInk=mixHex(browInk,mixHex(natural,0x3a2a20,.45),look.hairLeft)
+    }
     const cut=dice(id,7)
     if(!woman&&age>=40){
       const temples=ease((age-39)/31)+.75*(1-face.width)
