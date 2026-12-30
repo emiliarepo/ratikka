@@ -571,7 +571,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             if patch is None:
                 report['parking strip apart from road'] += 1
                 continue
-            parking_surface.distribute(strips, *patch, surfaces[key])
+            strips.setdefault(key.rsplit(':', 1)[0], []).append((*patch, surfaces[key]))
         occupied_bays.setdefault((i, k), []).append((shape, aisle))
         street.cars.add(*p)
         # Most face the way that traffic on their side goes, and some do not.
@@ -588,6 +588,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             heading += pi
         put('parked_car', p, y, heading, key)
 
+    strips = parking_surface.finish(street, strips, CARRIAGEWAY, PARKING)
     posts = []
     for ident, material, e, n in register['points']:
         kind = kind_of(material)

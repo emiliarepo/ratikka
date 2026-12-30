@@ -326,7 +326,10 @@ def test_a_parking_strip_joins_the_road_and_keeps_stone_beyond_the_mirrors(tmp_p
         shape = kerbside.footprint((x, z), yaw, width=kerbside.MIRRORS)
         for run in tile['kerbRuns']:
             points = np.cumsum(np.reshape(run, (-1, 3)), axis=0)*.01
-            assert np.all(points[:, 1] > z)
+            if np.ptp(points[:, 0]) > 0:
+                assert np.all(points[:, 1] > z)
+            else:
+                assert min(points[:, 1]) < z and min(points[:, 2]) == .01
             assert sh.LineString(points[:, :2]).distance(shape) > .08
 
 
@@ -346,3 +349,19 @@ def test_a_parking_area_does_not_assign_a_space_to_a_bridge_level(tmp_path):
     _, cars = city(tmp_path, ways=(ROAD_LINE, bridge))
     assert cars
     assert all(abs(p[1]-44) > kerbside.LENGTH/2 for p in cars)
+
+
+def test_a_row_returns_only_at_the_two_outer_ends_and_tapers_without_a_verge(tmp_path):
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 106, 28)]))
+    _, cars = city(tmp_path, ways=(ROAD_LINE,))
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+    assert len(cars) == 5
+    assert len([r for r in runs if np.ptp(r[:, 0]) == 0]) == 2
+    assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11, 11, 11]
+    (tmp_path/'parking.json').write_text(json.dumps([strip(18, 30, 103.7, 28)]))
+    city(tmp_path, ways=(ROAD_LINE,))
+    tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
+    runs = [np.cumsum(np.reshape(run, (-1, 3)), axis=0) for run in tile['kerbRuns']]
+    assert len(runs) == 5
+    assert sorted(min(r[:, 2]) for r in runs) == [1, 1, 11, 11, 11]

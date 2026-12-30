@@ -5,7 +5,7 @@ from math import cos, floor, sin
 import numpy as np
 import shapely as sh
 
-from .edges import repaint
+from .edges import _runs, _unpack, encode, repaint
 from .geo import T
 from .layout import ROAD, ROADSETTS
 
@@ -47,12 +47,56 @@ def join(street, p, heading, length, roads, paving):
     return None
 
 
-def distribute(tiles, shape, lip, material):
+def finish(street, places, roads, paving):
+    """Continue through neighbouring spaces. Turn back only on clear pavement."""
+    tiles = {}
+    for group in places.values():
+        ends = sh.STRtree([sh.Point(q) for _, lip, _ in group for q in lip.coords])
+        for index, (shape, lip, material) in enumerate(group):
+            corners = np.array(shape.exterior.coords[:4])
+            a, b, c, d = corners
+            along, out = (b-a)/lip.length, (a-d)/np.linalg.norm(a-d)
+            taper = [True, True]
+            for i, sign in ((0, -1), (1, 1)):
+                q = corners[i]
+                # Meet the neighbouring place halfway, including rounding of its centre.
+                hits = ends.query(sh.Point(q), predicate='dwithin', distance=.85)
+                nearby = [ends.geometries[j] for j in hits if j//2 != index]
+                if nearby:
+                    taper[i] = False
+                    move = (np.array(nearby[0].coords[0])-q)/2
+                    corners[i] += move
+                    corners[3-i] += move
+                    continue
+                # A return must stop before it reaches the moving lane. If the
+                # footway doesn't wrap around the bay, lower the end instead.
+                depth = 0.
+                for t in np.arange(.1, np.linalg.norm(a-d)+.05, .1):
+                    probe = q-t*out+sign*.25*along
+                    block = street.block(probe)
+                    if block is None:
+                        break
+                    _, slope, kind, blocked = block.at(*probe)
+                    if blocked or slope > .13 or kind not in paving or kind in roads:
+                        break
+                    depth = t
+                if depth >= .8:
+                    taper[i] = False
+                    end = q-depth*out
+                    distribute(tiles, None, sh.LineString([end, q] if not i else [q, end]), material,
+                               (not i, bool(i)))
+            # The face is continuous where adjacent stalls meet.
+            lip = sh.LineString(corners[:2])
+            distribute(tiles, sh.Polygon(corners), lip, material, taper)
+    return tiles
+
+
+def distribute(tiles, shape, lip, material, taper):
     """Include the one-sample texture border, even across a tile without cars."""
-    x, z, right, bottom = shape.bounds
+    x, z, right, bottom = (lip if shape is None else shape).bounds
     for i in range(floor((x-1)/T), floor((right+1)/T)+1):
         for k in range(floor((z-1)/T), floor((bottom+1)/T)+1):
-            tiles.setdefault(f'{i}_{k}', []).append((shape, lip, material))
+            tiles.setdefault(f'{i}_{k}', []).append((shape, lip, material, taper))
 
 
 def surface(tile, strips, paving):
@@ -62,17 +106,47 @@ def surface(tile, strips, paving):
     x, z = tile['i']*T, tile['k']*T
     box = sh.box(x, z, x+T, z+T)
     runs = []
-    for shape, lip, material in strips:
-        a, b, c, d = np.rint((np.array(shape.bounds)-[x, z, x, z])*factor).astype(int)
-        j, i = np.mgrid[max(0,b-1):min(n,d+3), max(0,a-1):min(n,c+3)]
-        mask = sh.contains_xy(shape, x+(i-.5)/factor, z+(j-.5)/factor) & np.isin(ground[j, i], paving)
-        ground[j[mask], i[mask]] = material
+    before = ground.copy()
+    for shape, lip, material, taper in strips:
+        if shape is not None:
+            a, b, c, d = np.rint((np.array(shape.bounds)-[x, z, x, z])*factor).astype(int)
+            j, i = np.mgrid[max(0,b-1):min(n,d+3), max(0,a-1):min(n,c+3)]
+            mask = sh.contains_xy(shape, x+(i-.5)/factor, z+(j-.5)/factor) & np.isin(ground[j, i], paving)
+            ground[j[mask], i[mask]] = material
         line = lip.intersection(box)
         if line.length < .05 or line.bounds[0] >= x+T or line.bounds[1] >= z+T:
             continue
-        coords = np.rint((sh.get_coordinates(line.segmentize(1.75))-[x, z])*100).astype(int)
-        points = np.column_stack((coords, np.full(len(coords), 11)))
+        path = sh.get_coordinates(line.segmentize(1.4))
+        coords = np.rint((path-[x, z])*100).astype(int)
+        heights = np.full(len(coords), 11)
+        for lower, end in zip(taper, lip.coords):
+            if lower:
+                heights = np.minimum(heights, np.rint(11*np.linalg.norm(path-end, axis=1)).astype(int))
+        points = np.column_stack((coords, np.maximum(1, heights)))
         runs.append(np.diff(points, axis=0, prepend=np.zeros((1, 3), int)).ravel().tolist())
     if runs:
         tile['kerbRuns'] = runs
+    if np.array_equal(before, ground):
+        return
     repaint(tile, ground)
+    if 'edges' not in tile:
+        return
+    # Snap the new material cuts to the surveyed strip instead of the
+    # half-way point between the two raster samples.
+    h, v, ao, bevel = _unpack(ground, np.frombuffer(b64decode(tile['edges']), 'u1'))
+    fill = sh.union_all([shape for shape, *_ in strips if shape is not None])
+    sh.prepare(fill)
+    changed = before != ground
+    for cuts, dx, dz in ((h, 1, 0), (v, 0, 1)):
+        j, i = np.nonzero((cuts > 0) & (changed | np.roll(changed, (-dz, -dx), axis=(0, 1))))
+        u, w = x+(i-.5)/factor, z+(j-.5)/factor
+        inside = sh.contains_xy(fill, u, w)
+        lo, hi = np.zeros(len(i)), np.ones(len(i))
+        for _ in range(6):
+            mid = (lo+hi)/2
+            same = sh.contains_xy(fill, u+mid*dx/factor, w+mid*dz/factor) == inside
+            lo[same], hi[~same] = mid[same], mid[~same]
+        crosses = sh.contains_xy(fill, u+dx/factor, w+dz/factor) != inside
+        cuts[j[crosses], i[crosses]] = 1+np.floor(33*lo[crosses]).astype('u1')
+    tile['edges'] = encode(np.concatenate([h[:, :-1][ground[:, :-1] != ground[:, 1:]],
+                                           v[:-1][ground[:-1] != ground[1:]], _runs(ao), _runs(bevel)]))
