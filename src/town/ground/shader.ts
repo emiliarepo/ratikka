@@ -1190,7 +1190,13 @@ export function createGround(u:GroundUniforms){
     })
     // At a shallow angle, the ridges on setts and the sides of
     // wheel tracks shield the hollow behind them from direct light.
-    const rake=u.raking.mul(max(lies,look.granite))
+    const rake=u.raking.mul(initialLevel.passes===3?look.granite.mul(one.sub(lies)):max(lies,look.granite))
+    if(initialLevel.passes===3)If(lies.greaterThan(0),()=>{
+      // A sun this low lights the near sides of all lumps, and their tops hide most of the hollows from the eye. Sun also goes through snow,
+      // so a side that looks away is dim and not black. With the plain cosine half of a street in the sun was black stripes.
+      const toward=dot(look.lean,u.sunDir.xz).div(u.sunDir.y.max(.16)).toVar()
+      light.directDiffuse.mulAssign(mix(1,toward.div(abs(toward).mul(.62).add(1)).add(1.12).max(.1),lies))
+    })
     const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(initialLevel.passes===3?.12:.3)).clamp(-.74,.44)
     light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
@@ -1308,7 +1314,7 @@ export function createGround(u:GroundUniforms){
   const bentNormal=Fn(()=>{
     const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
     // Relief comes from the fine pavement joints or a scanned stone.
-    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
+    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz.mul(initialLevel.passes===3?look.snow.mul(-.85).add(1):1))))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   // The light of a lamp comes from elsewhere, so only the sun loses what the kerb keeps off.
