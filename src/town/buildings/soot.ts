@@ -44,21 +44,21 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
   const inside=(gap:F)=>one.sub(smoothstep(line.negate(),line,gap)),seam=(gap:F)=>one.sub(smoothstep(line,line.mul(2).add(.006),abs(gap))).mul(float(.006).div(line.add(.006)))
   // As far as the mason reaches from his plank.
   const wide=vec2(3.7,2.3),place=p.div(wide).add(cloud.xy.mul(.05)).toVar(),own=(grains(floor(place).add(.5)) as TextureNode).level(float(0)).toVar()
-  const off=abs(fract(place).sub(.5)).mul(wide).sub(own.yz.mul(vec2(1.05,.65)).add(vec2(.3,.2))).toVar(),area=max(off.x,off.y).add(ragged).toVar(),is=step(own.x,.27).toVar()
+  const off=abs(fract(place).sub(.5)).mul(wide).sub(own.yz.mul(vec2(1.05,.65)).add(vec2(.3,.2))).toVar(),area=max(off.x,off.y).add(ragged).toVar(),is=step(own.x,.05).toVar()
   // And where a pipe or a cable went into the wall: a narrow strip, a storey high.
   const run=vec2(p.x.div(6.3).add(.37),p.y.div(5.1)).toVar(),cut=(grains(floor(run).add(vec2(77.5,19.5))) as TextureNode).level(float(0)).toVar()
-  const slot=abs(fract(run).sub(.5).add(vec2(cut.y.sub(.5).mul(.6),0))).mul(vec2(6.3,5.1)).sub(vec2(cut.z.mul(.11).add(.07),cut.w.mul(1.2).add(1.1))).toVar(),narrow=max(slot.x,slot.y).add(ragged.mul(.5)).toVar(),dug=step(cut.x,.3).toVar()
+  const slot=abs(fract(run).sub(.5).add(vec2(cut.y.sub(.5).mul(.6),0))).mul(vec2(6.3,5.1)).sub(vec2(cut.z.mul(.11).add(.07),cut.w.mul(1.2).add(1.1))).toVar(),narrow=max(slot.x,slot.y).add(ragged.mul(.5)).toVar(),dug=step(cut.x,.06).toVar()
   const first=inside(area).mul(is).toVar(),second=inside(narrow).mul(dug).toVar(),mended=max(first,second).mul(rendered).toVar()
-  const shade=mix(mix(1,own.w.mul(.46).add(.72),first),cut.w.mul(.4).add(.74),second),edge=max(seam(area).mul(is),seam(narrow).mul(dug)).mul(rendered)
+  const shade=mix(mix(1,own.w.mul(.2).add(.88),first),cut.w.mul(.18).add(.89),second),edge=max(seam(area).mul(is),seam(narrow).mul(dug)).mul(rendered)
   const smooth=one.sub(mended.mul(.6)).mul(rendered.mul(.75).add(.25)).toVar()
   const grain=palm.x.sub(.5).mul(.1).mul(clear(.09)).add(thumb.x.sub(.5).mul(.17).mul(clear(.037))).add(nail.x.sub(.5).mul(.26).mul(clear(.014))).mul(smooth)
   // An older coat shows where the paint has come off, most of all near the wet foot and below the gutter.
-  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.2)).add(thumb.z.mul(.08)).add(weak),.77,softness(pixel,11)).mul(worn.mul(.5).add(.5)).mul(mended.oneMinus()).mul(rendered).toVar()
+  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.2)).add(thumb.z.mul(.08)).add(weak),.77,softness(pixel,11)).mul(smoothstep(.55,.95,worn)).mul(.7).mul(mended.oneMinus()).mul(rendered).toVar()
   const soot=exp(max(0,foot).mul(-.24)).mul(cloud.z.mul(.55).add(.5)).toVar(),green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,.5,foot.add(hand.x.sub(.5).mul(.4)))),exp(max(0,head).mul(-4)))).mul(smoothstep(.35,.7,hand.w))
   return {
     paint:vec3(1).mul(mix(1,shade,mended)).mul(edge.mul(-.34).add(1)).mul(grain.add(1)).mul(mix(vec3(1),vec3(.76,.71,.655),bare.mul(.85)))
-      .mul(mix(vec3(1),vec3(.62,.595,.56),soot.mul(worn.mul(.6).add(.4)))).mul(mix(vec3(1),vec3(.6,.72,.45),green.mul(.75)))
-      .mul(vec3(cloud.x.sub(.5).mul(.27).add(1)).add(vec3(.13,.01,-.13).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.12).add(1)).toVar(),
+      .mul(mix(vec3(1),vec3(.62,.595,.56),soot.mul(worn.mul(.6).add(.1)).mul(exp(max(0,foot).mul(-.35))))).mul(mix(vec3(1),vec3(.6,.72,.45),green.mul(.75)))
+      .mul(vec3(cloud.x.sub(.5).mul(.075).add(1)).add(vec3(.035,.005,-.035).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.035).add(1)).toVar(),
     /** How much of its colour has gone. */
     faded:max(smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn).mul(.32),mended.mul(.4)),
     // A mason levels a wall to a millimetre or two. A hand's width of it that leans by a tenth looks like a camouflage net in low sun.
