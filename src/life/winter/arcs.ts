@@ -79,10 +79,9 @@ export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
           puffs.add('spray',now-step*random(),x+(random()-.5)*.8,y-.05,z+(random()-.5)*.8,(random()-.5)*.5,-.35,(random()-.5)*.5,1.5+random(),.05,.34,.3)
         const waits=far<BRIGHT&&now>=last&&now<last+APART
         if(!waits&&burning.length<MOST&&random()<step*share*T.MathUtils.smoothstep(fast,1.5,8)*(own?OWN:OTHERS)){
-          const seconds=.12+random()**2*.5
-          if(far<BRIGHT)last=now
+          const seconds=.2+random()**2*.42
           burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:.45+random()*.75,x,y,z})
-          crackle(far,seconds)
+          if(far<BRIGHT){last=now;crackle(far,seconds)}
         }
       }
       let n=0

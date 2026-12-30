@@ -8,8 +8,8 @@ const rush=(hz:number,level:number,seconds:number,delay:number,q:number,end=hz,a
 
 /** An arc on a frosted wire, so many metres away: dry snaps over a rough hum. Air takes the high notes first, and sound needs its time. */
 export function crackle(metres:number,seconds:number,random:()=>number):Hit[]{
-  const loud=1/(1+metres/16),bright=1/(1+metres/160),after=metres/331
-  return [rush(320*bright+90,.34*loud,seconds+.05,after,1.1,210,.002),...Array.from({length:Math.min(26,Math.ceil(seconds*75))},()=>
+  const loud=.68/(1+metres/45),bright=1/(1+metres/160),after=metres/331
+  return [rush(320*bright+90,.34*loud,seconds+.05,after,1.1,210,.002),...Array.from({length:Math.ceil(Math.min(26,seconds*75)*bright)},()=>
     rush((2300+random()*5200)*bright,(.35+random()*.75)*loud,.008+random()*.02,after+random()*seconds,1.3,1800*bright,.0006))]
 }
 
