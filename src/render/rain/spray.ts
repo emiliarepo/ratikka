@@ -12,9 +12,9 @@ import {airDrift} from './air.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-/** Water off a wheel, the grey veil in the wake of a vehicle, and a puddle that a wheel throws aside. */
-export type Cloud='fan'|'veil'|'burst'
-const kinds:readonly Cloud[]=['fan','veil','burst'],COUNT=2200
+/** Water off a wheel, and the grey veil in the wake of a vehicle. */
+export type Cloud='fan'|'veil'
+const kinds:readonly Cloud[]=['fan','veil'],COUNT=2200
 /** The share of the wind that a cloud between houses and wheels takes on. */
 const TAKES=.55
 
@@ -31,10 +31,10 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
       const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),shape=attribute<'vec4'>('look','vec4'),corner=positionGeometry
       const age=time.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar(),place=vec4(2,2,2,1).toVar()
       If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
-        const veil=shape.z.equal(1),burst=shape.z.equal(2),drag=select(veil,.75,select(burst,.55,1.7)).toVar(),slowed=exp(age.mul(drag).negate()).toVar()
+        const veil=shape.z.equal(1),drag=select(veil,.75,1.7).toVar(),slowed=exp(age.mul(drag).negate()).toVar()
         const p=born.xyz.add(motion.xyz.mul(one.sub(slowed)).div(drag)).toVar()
-        // A thrown sheet falls. Mist sinks as slowly as it spreads.
-        p.y.subAssign(select(burst,age.mul(age).mul(3.4),age.mul(age).mul(.035)))
+        // Mist sinks as slowly as it spreads.
+        p.y.subAssign(age.mul(age).mul(.035))
         p.xz.addAssign(airDrift.mul(TAKES))
         own.assign(fract(born.w.mul(5.3).add(motion.x.mul(7.31)).add(motion.y.mul(31.7))))
         spent.assign(f)
@@ -43,7 +43,7 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         ahead.assign(mv.z.negate())
         deep.assign(size.mul(.42))
         // Drops that leave a wheel together draw streaks behind each other. In the air they lose their way.
-        const way=cameraViewMatrix.mul(vec4(motion.x,motion.y.mul(slowed).sub(select(burst,age.mul(6.8),0)),motion.z,0)).xyz.toVar(),flat=length(way.xy).toVar()
+        const way=cameraViewMatrix.mul(vec4(motion.x,motion.y.mul(slowed),motion.z,0)).xyz.toVar(),flat=length(way.xy).toVar()
         const along=mix(vec2(cos(own.mul(6.28)),sin(own.mul(6.28))),way.xy.div(max(flat,.001)),smoothstep(.05,.5,flat.div(length(way).max(.001)))).normalize().toVar()
         const drawn=select(veil,1.15,slowed.mul(1.5).mul(flat.div(length(way).max(.001))).add(1)).toVar()
         at.assign(corner.xy.mul(2))

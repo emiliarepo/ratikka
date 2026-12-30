@@ -81,12 +81,17 @@ test('the ledge runs on in one piece and hardly changes its height from one step
   }
 })
 
-test('wheels keep two bare tracks in a lane of a cleared street, with slush between them',()=>{
-  const row=[4,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]],here={x:90,y:20,z:70}
+/** How hard wheels have pressed the snow of some streets, at a place. */
+function tracks(streets:unknown[][]){
+  const here={x:90,y:20,z:70}
   const tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,h:new Int16Array(193**2).fill(300),ground:new Uint8Array(194**2).fill(7),
-    blocked:new Uint8Array(4657),walls:[],rails:[],props:[],streets:[row]} as unknown as Tile
+    blocked:new Uint8Array(4657),walls:[],rails:[],props:[],streets} as unknown as Tile
   while(!wheelTracks(new Map([['0_0',tile]]),here,true,undefined,undefined,undefined,{whole:true}));
-  const mark=(x:number,z:number)=>ruts.image.data![rutDepth*(Math.floor((z-here.z+64)*4)*rutSide+Math.floor((x-here.x+64)*4))]/255
+  return {here,mark:(x:number,z:number)=>ruts.image.data![rutDepth*(Math.floor((z-here.z+64)*4)*rutSide+Math.floor((x-here.x+64)*4))]/255}
+}
+
+test('wheels keep two bare tracks in a lane of a cleared street, with slush between them',()=>{
+  const row=[4,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]],{here,mark}=tracks([row])
   let good=0,before:number[]|undefined
   for(let z=40;z<100;z++){
     const bare:number[]=[]
@@ -98,6 +103,20 @@ test('wheels keep two bare tracks in a lane of a cleared street, with slush betw
     before=tracks
   }
   assert.ok(good>=54,`${good} of 60 m have two tracks in each lane`)
+})
+
+test('tracks run on through a short piece of street whose lanes lie elsewhere at each of its ends',()=>{
+  const south=(from:number,to:number,count:number,right:number)=>[5,2,count,count,40,0,[9000,from*100,370,right,0,(to-from)*100,0,0],[],[],[]]
+  const {mark}=tracks([south(20,60,2,370),south(60,72,2,700),south(72,120,3,700)])
+  let last=NaN
+  for(let z=30;z<110;z+=.25){
+    let hard=0,where=0
+    // The lane on the right is the busiest.
+    for(let x=82;x<96;x+=.25)if(mark(x,z)>hard){hard=mark(x,z);where=x}
+    const next=[-.25,0,.25].map(d=>mark(last+d,z))
+    if(last)assert.ok(Math.max(...next)>.3,`the track at ${last} breaks off at ${z}`)
+    last=last?last+[-.25,0,.25][next.indexOf(Math.max(...next))]:where
+  }
 })
 
 test('a foot on the ledge stands on the snow, and beside it on the ground',()=>{

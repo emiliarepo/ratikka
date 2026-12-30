@@ -6,7 +6,7 @@ import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
-import {underLamps} from '../gpu/lamplight.js'
+import {trial,underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {showing} from './around.js'
 import {cutAt} from '../rain/cut.js'
@@ -306,6 +306,16 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   way.y.assign(max(way.y,.012))
   If(pool.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
   If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,falling.mul(rain).mul(.022).add(.005),pool)).min(1.3),pool))})
+  // A lamp or a lit window is many times as bright as white. It runs out long and softly, stays below white in the middle, and breaks up on the
+  // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
+  If(underLamps.wet.greaterThan(.01),()=>{
+    const bright=(light:V3)=>max(light.r,max(light.g,light.b))
+    env.assign(env.mul(trial.long.mul(-.7).add(1)).add(groundStreak(normalize(way),float(.4)).mul(trial.long)))
+    const at=(k:F)=>grains.sample(p.mul(2.3).add(k.mul(vec2(.37,.71))).div(256)).level(float(0)).r.mul(.55).add(grains.sample(p.mul(5.7).add(k.mul(vec2(.53,.19))).div(256)).level(float(0)).g.mul(.45))
+    const beat=u.t.mul(2.5),turn=floor(beat).toVar(),wave=mix(mix(at(turn),at(turn.add(1)),fract(beat)),.5,smoothstep(.15,.5,footprint)).toVar()
+    const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(trial.shoulder).add(1)).add(min(peak,.25)).div(max(peak,.001))
+    env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
+  })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground.
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(dark)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(dark)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
   stone.mulAssign(cut.mul(.62).oneMinus())

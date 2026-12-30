@@ -72,11 +72,11 @@ export function sweep(into:ReturnType<typeof untouched>,place:Swept){
 }
 
 /** What still lies on the ledges, sills and cornices of a house: its colour, and how much of it there is. Here and there one has thawed. `up`
- * is how much a face looks up. */
+ * is how much a face looks up. Off the cloth of an awning it slides. */
 export function onLedges(p:V3,up:F){
   const at=(scale:number)=>texture(grit).sample(p.xz.add(p.y.mul(.37)).mul(scale/256)) as unknown as Node<'vec4'>
-  const wide=at(.9).toVar(),fine=at(37),lies=smoothstep(.3,.36,wide.x.mul(.75).add(fine.y.mul(.25)).add(fresh.mul(.3)))
-  return vec4(vec3(...SNOW).mul(fine.x.mul(.2).add(.86)),lies.mul(smoothstep(.55,.85,up)).mul(wintry))
+  const wide=at(.9).toVar(),fine=at(37),lies=smoothstep(.26,.31,wide.x.mul(.72).add(at(6).y.mul(.24)).add(fine.y.mul(.04)).add(fresh.mul(.3)))
+  return vec4(vec3(...SNOW).mul(fine.x.mul(.2).add(.86)),lies.mul(smoothstep(.86,.95,up)).mul(wintry))
 }
 
 /** Lays it over the colour of the stone. `snow` is how much of it is winter. */

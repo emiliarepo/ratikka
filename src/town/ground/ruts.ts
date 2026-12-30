@@ -205,10 +205,12 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       }
       return clear
     }
+    // A short street has room for each of its ends only up to its middle, or its tracks would miss those of the next one.
+    const ease=Math.min(EASE,street.length/2)
     const running=(s:number,p:ReturnType<Street['at']>)=>lanesOf(street,p).map((lane,l)=>{
       // Outside winter wheels keep to the painted lanes of a street.
       for(const joint of joints)if(winter||joint.over){
-        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/EASE)
+        const there=joint.lanes[l],near=smooth(1-Math.abs(s-joint.s)/ease)
         if(there&&near)lane={...lane,mid:mix(lane.mid,there.mid,near),follow:mix(lane.follow,there.follow,near)}
       }
       return lane

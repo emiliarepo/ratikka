@@ -87,7 +87,7 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.2).oneMinus()))
     // Wheels throw brown water at its foot, less of it the higher up. Feet carry grit over the rest, and where it is thin the stone shows.
     const front=smoothstep(-.45,.35,lie.y.add(old.x.sub(.5).mul(.7))).oneMinus(),low=smoothstep(.03,.27,lie.w.add(old.y.sub(.5).mul(.1)).add(coarse.y.sub(.5).mul(.07))).oneMinus()
-    const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.7,.8,fine.w.mul(.72).add(old.z.mul(.28)).add(front.mul(.08))).mul(smoothstep(.01,.05,pixel).oneMinus())
+    const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.86,.95,read(p.mul(150/256)).x.add(old.z.sub(.5).mul(.12))).mul(smoothstep(.002,.008,pixel).oneMinus())
     const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).mul(fresh.mul(.85).oneMinus()).toVar()
     clean.assign(one.sub(dirt.mul(.8)))
     return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt)

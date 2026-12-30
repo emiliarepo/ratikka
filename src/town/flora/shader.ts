@@ -7,6 +7,7 @@ import type {SkyUniforms} from '../../render/weather.js'
 import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
+import {trial} from '../../render/gpu/lamplight.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
@@ -109,6 +110,8 @@ export class LeafLight extends PhysicalLightingModel {
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
+    // Under a street lamp a crown in autumn is lit through from leaf to leaf, and glows as one.
+    if(initialLevel.passes===3&&this.sun!==toLight)lit.mulAssign(mix(1,trial.leaf,leaf.mul(needles.oneMinus()).mul(u.autumn)))
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.

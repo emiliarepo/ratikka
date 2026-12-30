@@ -234,16 +234,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       heard.set(whole,clock)
       happen?.(snow?'slush':'splash',{x,y:w.y+.1,z},power*(snow?.8:wet),{own:whole==='own'})
     }
-    if(near)for(let n=0;n<26*strength;n++)
+    // On Ultra the drops alone make the sheet that a wheel throws aside. A cloud of it would be a white patch on the road.
+    const wing=!snow&&!!spray?.live
+    if(near)for(let n=0;n<(wing?90:26)*strength;n++)
       put(snow?'lump':'bead',clock+.12*rand(),front-rand()*.8,side*wide,.04,.2+.3*rand(),side*(.8+3.4*rand()*strength),1+2.6*rand()*strength,snow?1.4:.75,snow?.03+.05*rand():.008+.012*rand(),snow?.05:.012,snow?1:.8)
-    if(!snow&&spray?.live){
-      // It leaves the wheel as a low sheet that opens like a wing.
-      for(let n=0;n<22*strength;n++){
-        const up=rand()
-        hang('burst',clock+.16*rand(),front-rand()*.7,side*(wide+.1),.05,.35-.3*rand(),side*(1.2+3.6*rand())*strength,(.5+3*up*up)*strength,.4+.35*rand(),.2,.7+.8*rand(),.07+.07*rand())
-      }
-      return
-    }
+    if(wing)return
     for(let n=0;n<7*strength;n++)
       put('mist',clock+.15*rand(),front-rand(),side*wide,.12,.3+.2*rand(),side*(.6+2.4*rand()),.7+1.1*rand(),.5+.4*rand(),.25,1.3,.3)
   }
