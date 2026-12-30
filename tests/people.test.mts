@@ -65,6 +65,39 @@ test('an id is one person in every season and scene',()=>{
   }
 })
 
+test('older men keep a light cut in every season and most have thin or open crowns',()=>{
+  let men=0,thin=0
+  const cuts=new Set<string>()
+  for(let id=1;id<=400;id++){
+    const role={stage:'old',proportions:true} as const
+    const {hair,form}=lookOf(id,'summer',role)
+    assert.equal(hair,lookOf(id,'winter',role).hair)
+    if(form>.5)continue
+    men++
+    cuts.add(hair)
+    if(hair==='bald'||hair==='thinning')thin++
+  }
+  assert.deepEqual(cuts,new Set(['buzz','receding','thinning','bald']))
+  assert.ok(men>150&&thin>men/2)
+})
+
+test('the drawn walker exposes one count per half stride without advancing on a read',()=>{
+  const life=createLife()
+  try{
+    assert.equal(life.footfalls(37),undefined)
+    const counts=new Set<number>()
+    for(let i=0;i<60;i++){
+      const time=i/30
+      life.update({time,people:[person(37,{z:-1.4*time,speed:1.4,pose:'walk'})],eye:null})
+      const steps=life.footfalls(37)
+      assert.ok(steps!==undefined&&Number.isInteger(steps))
+      assert.equal(life.footfalls(37),steps)
+      counts.add(steps)
+    }
+    assert.ok(counts.size>=4&&counts.size<=7)
+  }finally{life.dispose()}
+})
+
 test('a crowd is varied in age, size, skin, hair and clothes',()=>{
   const crowd=Array.from({length:300},(_,i)=>lookOf(600000+i,'autumn')),kinds=<T,>(of:(l:typeof crowd[number])=>T)=>new Set(crowd.map(of)).size
   assert.equal(new Set(crowd.map(l=>JSON.stringify(l))).size,300)

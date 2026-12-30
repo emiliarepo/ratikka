@@ -45,6 +45,11 @@ RIDES = {
     'drive-rain-night': drive('12-0', 234, 22.8, 'rain', 'autumn'),
     'drive-snow': drive('12-1', 1400, 12, 'snow', 'winter'),
     'saloon-rain': drive('12-0', 700, 21.5, 'rain', 'autumn', 'saloon'),
+    # From a seat and from the middle door towards the cab, by day and at night.
+    'seat-noon': drive('12-0', 120, 12.5, 'clear', 'summer', 'saloon', 20, stands=(6.1, -.5, 1.5, 3.49, -.05, 66)),
+    'seat-night': drive('12-0', 120, 22.5, 'clear', 'autumn', 'saloon', 20, stands=(6.1, -.5, 1.5, 3.49, -.05, 66)),
+    'door-noon': drive('12-0', 160, 12.5, 'overcast', 'winter', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
+    'door-night': drive('12-0', 160, 22.5, 'clear', 'autumn', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
     'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
@@ -59,6 +64,8 @@ RIDES = {
     'midnight-crown': drive('12-1', 3300, 46/3600, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
     'midnight-street': walk([93.6, -220.2], [182, -328.4], EVE, 'clear', 'winter', 20, midnight=True, up=.27),
+    # On foot among the people on the square by the station, through the end of the minute.
+    'midnight-people': walk([-284, -84], [-330, -101], 38/3600, 'clear', 'winter', 30, midnight=True, up=.2),
     # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.
     'midnight-bell': drive('12-1', 3380, 23.9955, 'clear', 'winter', seconds=45, speed=9, midnight=True, bell=25),
     'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
@@ -102,6 +109,19 @@ START = """async ([v,quality])=>{
     g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=v.up??0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
   if(v.speed)g.train.speed=v.speed
+  if(v.stands){
+    // An eye that stands in the first body of the tram: metres from its nose, across, and above the rail, its turn and tip, and the field of view.
+    const [z,x,y,turned,tip,fov]=v.stands
+    s.lens.operator={place(lens){
+      const {group,length}=s.fleet.player.sections[0]
+      group.updateWorldMatrix(true,false)
+      group.localToWorld(lens.eye.position.set(x,y,z-length/2))
+      lens.eye.rotation.set(tip,turned,0,'YXZ')
+      lens.eye.quaternion.premultiply(group.quaternion)
+      lens.frame(fov)
+      return true
+    }}
+  }else s.lens.operator=undefined
   // The camera passes its points at their times and never jerks at one of them.
   const {path}=v,places=path?.map(([,...rest])=>rest.flat()),smooth=(t,k)=>{
     const i=Math.max(0,Math.min(path.length-2,path.findLastIndex(p=>p[0]<=t))),at=j=>places[j][k],when=j=>path[j][0]

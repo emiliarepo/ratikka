@@ -22,7 +22,7 @@ import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
+import {UNIT,boneCount,bones,gazing,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -149,6 +149,100 @@ test('the headscarf clears a dress neckline and a broad shirt collar at the nape
     const blue=firstSurface(form,'blue')
     const ray=new Ray(new Vector3(0,headPivot[1]-.024*look.head,.4),new Vector3(0,0,-1))
     assert.ok((blue(ray,true)??0)>100)
+  }
+})
+
+test('a pale child keeps two continuous brows darker than the forehead',()=>{
+  const look=lookOf(16304914,'summer',{proportions:true})
+  const {color,grain,skin,position}=sculpt(model,look)!
+  const count=[0,0]
+  for(let i=0;i<position.length;i+=4){
+    if(skin[i+1]!==smile||position[i+1]/UNIT<headPivot[1]+.11*look.head)continue
+    count[Number(position[i]>0)]++
+    assert.equal(color[i+3],stuffs.skin)
+    assert.equal(grain[i/2+1],0)
+    assert.ok(color[i]<.85*color[landmark(16,151)])
+  }
+  assert.ok(count.every(n=>n>=33))
+})
+
+test('a stooping passenger can look level or down, and a quiet smile moves only a little',()=>{
+  const id=766137175,look=lookOf(id,'summer',{proportions:true})
+  const form=sculpt(model,look)!,b=new Float32Array(poseSize)
+  const corner=landmark(22,48)/4
+  function pose(pitch:number,smile:number){
+    const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,pitch]}
+    const {head,torso}=strike(actor,{...look,face:{...look.face,smile}},18,0,b,0,undefined,undefined,form.fit)
+    return {
+      lean:new Vector3(0,0,-1).transformDirection(torso).y,
+      gaze:new Vector3(0,0,-1).transformDirection(head).y,
+      lip:posedPoint(form,b,corner).applyMatrix4(head.clone().invert()).y
+    }
+  }
+  const level=pose(0,0),smile=pose(0,.8)
+  assert.ok(level.lean<-.2&&Math.abs(level.gaze)<.04)
+  assert.ok(pose(-.4,0).gaze<-.32)
+  assert.ok(smile.lip>level.lip+.0007&&smile.lip<level.lip+.002)
+})
+
+test('hair can fall over one shoulder or tuck behind an ear without a board across the neck',()=>{
+  const look=lookOf(1233743733,'summer',{proportions:true})
+  function lock(cheek:number){
+    const form=sculpt(model,{...look,face:{...look.face,cheek,bridge:.8}})!
+    let left=Infinity,right=Infinity
+    for(let i=0;i<form.color.length;i+=4){
+      if(form.color[i+3]!==stuffs.hair)continue
+      const x=form.position[i]/UNIT,y=form.position[i+1]/UNIT,z=form.position[i+2]/UNIT
+      if(y>headPivot[1]||Math.abs(x)<.062)continue
+      if(x<0)left=Math.min(left,z)
+      else right=Math.min(right,z)
+    }
+    const first=firstMaterial(form)
+    const ray=new Ray(new Vector3(0,1.455,-.5),new Vector3(0,0,1))
+    assert.equal(first(ray,true),stuffs.skin)
+    return {left,right}
+  }
+  const draped=lock(.1),tucked=lock(.9)
+  assert.ok(tucked.left>draped.left+.04)
+  assert.ok(tucked.right>draped.right+.07)
+})
+
+test('a bald crown leaves hair at the back and the receding cut exposes both temples',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const ray=(x:number,y:number,back=false)=>new Ray(
+    new Vector3(x*look.head,headPivot[1]+y*look.head,back?.4:-.4),new Vector3(0,0,back?-1:1))
+  for(const hair of ['bald','receding','short'] as const){
+    const first=firstMaterial(sculpt(model,{...look,hair,hat:'none'})!)
+    assert.equal(first(ray(0,.14,true),true),stuffs.hair)
+    assert.equal(first(ray(0,.201),true),hair==='bald'?stuffs.skin:stuffs.hair)
+    for(const side of [-1,1]){
+      assert.equal(first(ray(side*.042,.19),true),hair==='short'?stuffs.hair:stuffs.skin)
+    }
+  }
+})
+
+test('tied hair has its own profile and curls fit beside the heaviest school bag',()=>{
+  for(const id of [1,821]){
+    const look=lookOf(id,id===1?'winter':'summer',{proportions:true})
+    for(const hair of ['bun','ponytail','pigtails','curls','afro','short','buzz','undercut','side','thinning'] as const){
+      const form=sculpt(model,{...look,age:40,hair,hat:'none',bag:'school',glasses:'square'})!
+      assert.ok(form.vertices<=rooms[2].vertices&&form.index.length<=rooms[2].faces*3)
+      assert.ok(form.index.every(v=>v<form.vertices))
+      const curls=hair==='afro'||hair==='curls'
+      let back=0,hem=1,top=0
+      for(let v=0;v<form.position.length;v+=4){
+        if(form.color[v+3]!==(curls?stuffs.curls:stuffs.hair))continue
+        const y=(form.position[v+1]/UNIT-headPivot[1])/look.head
+        const z=(form.position[v+2]/UNIT-headPivot[2])/look.head
+        if(z>.05)hem=Math.min(hem,y)
+        top=Math.max(top,y)
+        back=Math.max(back,z)
+      }
+      if(hair==='bun')assert.ok(back>.13&&hem>.03)
+      else if(hair==='ponytail'||hair==='pigtails')assert.ok(back>.115&&hem<-.03)
+      else if(curls)assert.ok(top>.253)
+      else assert.ok(hem>.045&&hem<.09)
+    }
   }
 })
 
@@ -781,6 +875,48 @@ test('the underside of a turning scarf fringe has no open tips',()=>{
   }
 })
 
+test('the jaw, cheek and chin distinguish four outlines on the same adult',()=>{
+  const look=lookOf(52,'summer',{proportions:true})
+  const skin=model.get('head')!.groups[1].start
+  function outline(width:number,jaw:number){
+    const {position}=sculpt(model,{...look,beard:'none',face:{...look.face,width,jaw}})!
+    let lower=0,cheek=0,chin=Infinity
+    for(let i=0;i<skin*4;i+=4){
+      const y=(position[i+1]/UNIT-headPivot[1])*1000/look.head
+      const span=2000*Math.abs(position[i])/UNIT/look.head
+      chin=Math.min(chin,y)
+      if(Math.abs(y-43)<5.5)lower=Math.max(lower,span)
+      if(Math.abs(y-76)<5.5)cheek=Math.max(cheek,span)
+    }
+    return {lower,cheek,chin}
+  }
+  const square=outline(1.025,1.03),round=outline(1.025,.97),long=outline(.975,1.03),tapered=outline(.975,.97)
+  assert.ok(square.lower>round.lower+8)
+  assert.ok(round.chin>long.chin+7&&round.cheek>long.cheek+10)
+  assert.ok(tapered.cheek-tapered.lower>long.cheek-long.lower+7)
+})
+
+test('in profile an older face has a heavier lid, lower cheek and lobe, longer nose and finer lips',()=>{
+  const look=lookOf(170,'winter',{proportions:true})
+  const {groups,ordinals}=model.get('head')!
+  const eye=groups.find(g=>g.name==='eye -1')!.start
+  const lid=4*ordinals.findIndex((v,i)=>i>=eye&&v===40)
+  const ear=groups.find(g=>g.name==='ear -1')!.start
+  const end=groups.find(g=>g.name==='ear 1')!.start
+  function profile(age:number){
+    const {position:p}=sculpt(model,{...look,age,head:1,beard:'none'})!
+    const mm=1000/UNIT
+    let lobe=Infinity
+    for(let i=ear;i<end;i++)lobe=Math.min(lobe,p[i*4+1]*mm)
+    return {lobe,lid:p[lid+1]*mm,nose:-p[landmark(0,80)+2]*mm,cheek:p[landmark(43,34)+1]*mm,
+      lips:(p[landmark(0,52)+1]-p[landmark(0,44)+1])*mm}
+  }
+  const young=profile(20),old=profile(85)
+  assert.ok(old.lobe<young.lobe-4&&old.lid<young.lid-1.6)
+  assert.ok(old.nose>young.nose+3&&old.cheek<young.cheek-5)
+  assert.ok(old.lips<young.lips*.7)
+})
+
 test('the resting mouth follows the two bends of the upper lip without stretching across the cheeks',()=>{
   const look=lookOf(37,'summer',{proportions:true})
   const {position:p}=sculpt(model,look)!
@@ -1277,9 +1413,9 @@ test('the whole brow and both corners rise together for some of the people looki
   const change=(id:number,child=false)=>{
     const look=lookOf(id,'summer',{proportions:true,stage:child?'child':undefined})
     const form=sculpt(model,look)!
-    const brow=form.color.findIndex((kind,i)=>i%4===3&&kind===stuffs.hair&&form.position[i-2]/UNIT>headPivot[1]+.12*look.head)
+    const brow=form.skin.findIndex((joint,i)=>i%4===1&&joint===smile&&form.position[i]/UNIT>headPivot[1]+.12*look.head)
     assert.ok(brow>=0)
-    const start=(brow-3)/4
+    const start=(brow-1)/4
     const verts=[landmark(-22,48)/4,landmark(22,48)/4,start,start+15,landmark(0,20)/4]
     const height=(watch:boolean)=>{
       const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',heed:[0,.54,1],sky:watch?sky:undefined}

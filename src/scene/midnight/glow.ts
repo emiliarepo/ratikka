@@ -70,13 +70,13 @@ export function createGlow(sky:Sky){
     way.y=Math.max(way.y,.12)
     sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
     // The great willows take over: all that lies under them turns gold, and what is left of the blue night goes.
-    const [cr,cg,cb]=golden(chosen)?GOLDEN:SALTS[chosen.salt],more=1+gold*.9
+    const [cr,cg,cb]=golden(chosen)?GOLDEN:SALTS[chosen.salt]
     if(gold)for(const colour of [fill.color,fill.groundColor])colour.setRGB(colour.r,colour.g*(1-.18*gold),colour.b*(1-.6*gold))
     // Snow lies open to all of the sky and throws back more of it than a wall.
-    const snow=level*open*.42*more
+    const snow=level*open*.42*(1+gold*.5)
     fill.color.setRGB(fill.color.r+cr*snow,fill.color.g+cg*snow,fill.color.b+cb*snow)
     sun.color.copy(tint.setRGB(cr,cg,cb).lerp(powder,.14))
-    sun.intensity=level*open*more
+    sun.intensity=level*open
   }
   return {restore,light}
 }

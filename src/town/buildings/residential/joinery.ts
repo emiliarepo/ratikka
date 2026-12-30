@@ -5,6 +5,7 @@ import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirecti
   referenceAttribute,renderGroup,screenCoordinate,select,sin,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {withSwap} from '../../../render/gpu/beyond.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
@@ -213,5 +214,6 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   plug.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),.012))
   const sheet=Object.assign(new MeshBasicNodeMaterial({colorWrite:false}),{maskNode})
   sheet.positionNode=place(fitted)
+  for(const material of [solid,room,pane,plug,sheet])steady(material)
   return {solid,room,pane,plug,sheet}
 }
