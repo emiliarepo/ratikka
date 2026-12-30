@@ -444,3 +444,52 @@ test('in dry weather boots stay home until winter and sandals come out in summer
     assert.equal(skin>0,look.shoes==='sandals')
   }
 })
+
+test('sandals have separate toe tips and the leather covers the ball of the foot',()=>{
+  for(const id of [10,14]){
+    const look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+    assert.equal(look.shoes,'sandals')
+    const scale=(look.age<12?.92:1)*(1-.07*look.form)
+    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    const faces=[]
+    for(let i=0;i<form.index.length;i+=3){
+      const a=form.index[i],b=form.index[i+1],c=form.index[i+2]
+      if(points[a].y<.12)faces.push({a:points[a],b:points[b],c:points[c],stuff:form.color[a*4+3]})
+    }
+    for(const side of [-1,1]){
+      const x=side*(.092*.94+.008),hit=new Vector3()
+      for(const depth of [.103,.112,.121])for(const offset of [-.03,-.015,0,.015,.03]){
+        const ray=new Ray(new Vector3(x+offset*scale,.12,-depth*scale),new Vector3(0,-1,0))
+        let top=0,material
+        for(const {a,b,c,stuff} of faces){
+          if(ray.intersectTriangle(a,b,c,false,hit)&&hit.y>top){top=hit.y;material=stuff}
+        }
+        assert.equal(material,stuffs.hard)
+      }
+      // The ankle strap must reach the sole on both sides of the arch.
+      for(const edge of [-1,1])for(const y of [.034,.05,.067]){
+        const ray=new Ray(new Vector3(x+.09*edge,y,-.064*scale),new Vector3(-edge,0,0))
+        let nearest=Infinity,material
+        for(const {a,b,c,stuff} of faces){
+          if(ray.intersectTriangle(a,b,c,false,hit)&&ray.origin.distanceTo(hit)<nearest){
+            nearest=ray.origin.distanceTo(hit);material=stuff
+          }
+        }
+        assert.equal(material,stuffs.hard)
+      }
+      // Count distinct patches of skin beyond the edge of the strap.
+      const tips=new Set(faces.filter(f=>f.stuff===stuffs.skin&&f.a.x*side>0)
+        .flatMap(f=>[f.a,f.b,f.c]).filter(p=>p.z<-.14*scale))
+      let groups=0
+      while(tips.size){
+        const patch=new Set([tips.values().next().value!])
+        for(const p of patch){
+          tips.delete(p)
+          for(const {a,b,c} of faces)if(a===p||b===p||c===p)for(const v of [a,b,c])if(tips.has(v))patch.add(v)
+        }
+        groups++
+      }
+      assert.equal(groups,5)
+    }
+  }
+})
