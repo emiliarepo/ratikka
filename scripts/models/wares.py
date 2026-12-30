@@ -1,4 +1,4 @@
-"""What shops put out on the pavement: clothes on a rail, crates of fruit, plants in pots, buckets of flowers, and the tables and chairs of a café.
+"""What shops put out on the pavement: clothes on a rail, crates of fruit, a board with the menu, plants in pots, buckets of flowers, and the tables and chairs of a café.
 
 Every part stands or hangs at 0, and the game puts them together, so that no two rails are alike. A garment hangs from the rail
 at 0 with its shoulders along Z, as it does in a shop: people see its edge. X is the way along the rail and the wall."""
@@ -20,10 +20,12 @@ LOOKS = {
     'grass': dict(parts=['pot', 'grass'], eye=(.5, 1, 1), aim=(0, .45, 0), fov=54),
     'winter': dict(parts=['pot', 'winter'], eye=(.6, 1, 1.2), aim=(0, .45, 0), fov=54),
     'cafe': dict(parts=['table', 'cup'], eye=(.5, 1.2, .9), aim=(0, .6, 0), fov=50),
-    'loaves': dict(parts=['crate', 'loaves'], eye=(.5, .75, .8), aim=(0, .15, 0), fov=44),
     'roses': dict(parts=['bucket', 'roses'], eye=(.5, .9, 1), aim=(0, .45, 0), fov=50),
     'daisies': dict(parts=['bucket', 'daisies'], eye=(.5, .9, 1), aim=(0, .45, 0), fov=50),
     'coat': dict(parts=['coat', 'hanger'], eye=(1.2, -.1, .75), aim=(0, -.5, 0), fov=54),
+    'board': dict(parts=['board'], eye=(1.3, 1, 1.2), aim=(0, .5, 0), fov=50),
+    'lantern': dict(parts=['lantern'], eye=(.35, .4, .4), aim=(0, .12, 0), fov=40),
+    'knit': dict(parts=['knit', 'hanger'], eye=(1.2, -.1, .75), aim=(0, -.4, 0), fov=50),
     'chair': dict(parts=['chair'], eye=(1, 1, 1.2), aim=(0, .4, 0), fov=44),
     'crate': dict(parts=['crate', 'apples'], eye=(.5, .75, .8), aim=(0, .15, 0), fov=44),
     'pot': dict(parts=['pot', 'box'], eye=(.5, .8, 1), aim=(0, .35, 0), fov=50),
@@ -70,22 +72,23 @@ def pick(level, *values):
 
 # Clothes.
 
-def garment(level, long, shoulder=.205, hem=.25, sleeve=.56, thick=.026, folds=.034, collar=True, waist=0., seed=1, ribbed=False, lapel=False):
-    """`long`, the widths and `sleeve` are metres. Cloth lies on the hanger, so it is thin at the shoulders and falls in folds that grow towards the hem."""
+def garment(level, long, shoulder=.215, hem=.24, sleeve=.56, thick=.024, folds=.014, neck=.075, collar=True, waist=0., seed=1, ribbed=False, lapel=False):
+    """`long`, the widths and `sleeve` are metres. Cloth lies on the hanger and falls straight from it, in upright folds that grow towards the hem."""
     s = Shape()
-    around, down = pick(level, 60, 26, 10), pick(level, 18, 7, 3)
-    phase, quick = seed * 1.7, 23 + 5 * dice(seed)
+    around, down = pick(level, 32, 16, 8), pick(level, 10, 5, 2)
+    phase, quick = seed * 1.7, 30 + 9 * dice(seed)
 
     def wave(z, v):
-        grow = folds * smooth(v * 1.25)
-        return grow * (math.sin(z * quick + phase) + .45 * math.sin(z * quick * 1.9 + phase * 2.3 + v * 1.4)) + .004 * math.sin(v * 9 + z * 14 + phase)
+        # A fold keeps its place on the way down. Only its depth grows, and a few start further down than others.
+        late = smooth(v * 1.5 - .35 * (.5 + .5 * math.sin(z * 11 + phase)))
+        return folds * late * (math.sin(z * quick + phase) + .5 * math.sin(z * quick * 1.7 + phase * 2.3)) + .0015 * math.sin(v * 11 + z * 19 + phase)
 
     def top(z):
         # Over the hanger, and down behind its ends.
-        return -.026 - .068 * (abs(z) / .205) ** 1.5 - 1.1 * max(0, abs(z) - .2)
+        return -.021 - .068 * (abs(z) / .205) ** 1.5 - 1.3 * max(0, abs(z) - .2)
     rows = []
-    for j in range(down + 1):
-        v = (j / down) ** 1.15
+    for j in range(-1, down + 1):
+        v = max(0, j / down) ** 1.25
         row = []
         for i in range(around):
             # Even steps over the front and back again over the back, so that folds are as fine in the middle as at the sides.
@@ -95,54 +98,65 @@ def garment(level, long, shoulder=.205, hem=.25, sleeve=.56, thick=.026, folds=.
             q = face * max(0, 1 - side ** 4) ** .5
             wide = mix(shoulder, hem, smooth(v)) - waist * math.sin(math.pi * min(1, v * 1.5))
             z = wide * side
-            y = mix(top(shoulder * side), -long + .012 * math.sin(z * 17 + phase) + (.03 * (z / hem) ** 2), v)
-            deep = mix(.012, thick, smooth(v * 7)) * (1 - .25 * v)
-            row.append((deep * q + wave(z, v) + .3 * q * wave(z * .8 + .3, v), y, z))
+            # The neck is open, deeper in front than at the back.
+            open_ = max(0, 1 - (z / neck) ** 2) ** .5 * (.085 if face > 0 else .02) if neck else 0
+            y = mix(top(shoulder * side) - open_ * (1 - min(1, v * 3)), -long + .006 * math.sin(z * 17 + phase) + (.02 * (z / hem) ** 2), v)
+            deep = mix(.014, thick, smooth(v * 5)) * (1 - .2 * v)
+            if j < 0:
+                # Both sides are sewn together along the top of the shoulder.
+                deep, y = .003 if not open_ else .012, y + (.007 if not open_ else .004)
+            row.append((deep * q + wave(z, v) + .25 * q * wave(z * .8 + .3, v), y, z))
         rows.append(row)
-    if ribbed:
-        skin(s, rows[:-2], CLOTH)
-        skin(s, rows[-3:], RIB)
-    else:
+    if level == 2:
         skin(s, rows, CLOTH)
-        if level == 0:
-            # The seam that keeps the hem.
-            low = [[(x + .0015 * math.copysign(1, x - wave(z, 1)), y + d, z * 1.004) for x, y, z in rows[-1]] for d in (.0, .014)]
-            skin(s, low, SEAM)
+    else:
+        # The hem is sewn twice, and lies a little darker.
+        last = [tuple(mix(a, b, .82 if not ribbed else .55) for a, b in zip(p, q)) for p, q in zip(rows[-2], rows[-1])]
+        skin(s, rows[:-1] + [last], CLOTH)
+        skin(s, [last, rows[-1]], RIB)
     if sleeve:
-        count, ring = pick(level, 18, 8, 3), pick(level, 12, 8, 5)
+        short = sleeve < .35
+        count, ring = pick(level, 5 if short else 9, 3 if short else 5, 2), pick(level, 10, 6, 4)
         for side in (-1, 1):
-            z0, y0 = shoulder - .05, top(shoulder - .05) + .003
-            short = sleeve < .35
-            arm = []
+            # The middle of the sleeve as (z, y). It leaves the shoulder along the hanger, and then falls.
+            z0, y0 = shoulder - .06, top(shoulder - .06) - .052
+            line = []
             for j in range(count + 1):
                 v = j / count
-                # It starts on the shoulder, falls over the end of the hanger and then hangs in front of the side.
-                over = smooth(v * (2.2 if short else 5))
-                z = z0 + (.07 if short else .05) * over - (0 if short else .02 * v)
-                y = y0 - sleeve * v - .03 * over
-                x = .003 + .014 * over + .016 * v + .007 * math.sin(v * 8 + seed + side)
-                flat = mix(.012, mix(.07 if short else .06, .078 if short else .046, v), over) * (1 + .035 * math.sin(v * 17 + seed) * (level == 0 and not short))
-                deep = mix(.011, .023, over) * (1 + .2 * math.sin(v * 17 + seed * 2))
-                lean = -.5 if short else mix(-.7, -.05, smooth(v * 4))
-                arm.append([(x + deep * math.sin(TURN * i / ring), y + lean * flat * math.cos(TURN * i / ring), side * (z + flat * math.cos(TURN * i / ring))) for i in range(ring)])
-            if ribbed or not short:
-                skin(s, arm[:-1] if level == 0 else arm, CLOTH)
-                if level == 0:
-                    cuff = [[(p[0] * 1.03, p[1], p[2]) for p in arm[-2]], [(p[0] * 1.03, p[1], p[2]) for p in arm[-1]]]
-                    skin(s, cuff, RIB)
-            else:
-                skin(s, arm, CLOTH)
-    ring = pick(level, 18, 10, 6)
-    if collar:
+                if short:
+                    line.append((z0 + .085 * v, y0 - .03 * v - sleeve * v ** 1.15))
+                else:
+                    line.append((z0 + .055 * smooth(v * 5) - .05 * v, y0 - .02 * smooth(v * 5) - sleeve * v))
+            arm = []
+            for j, (z, y) in enumerate(line):
+                v = j / count
+                (za, ya), (zb, yb) = line[max(0, j - 1)], line[min(count, j + 1)]
+                r = math.hypot(zb - za, yb - ya)
+                # Across the sleeve, in the plane of the garment.
+                nz, ny = -(yb - ya) / r, (zb - za) / r
+                flat = mix(.064, .07 if short else .043, v) * (1 + .03 * math.sin(v * 19 + seed) * (not short))
+                deep = mix(.017, .02, smooth(v * 3)) * (1 + .16 * math.sin(v * 15 + seed * 2))
+                x = .004 + (.005 if short else .02 * smooth(v * 2)) + .004 * math.sin(v * 8 + seed + side)
+                arm.append([(x + deep * math.sin(TURN * i / ring), y + ny * flat * math.cos(TURN * i / ring), side * (z + nz * flat * math.cos(TURN * i / ring))) for i in range(ring)])
+            skin(s, arm[:-1], CLOTH)
+            skin(s, arm[-2:], RIB if level < 2 and not short else CLOTH)
+    ring = pick(level, 14, 8, 6)
+    if collar and level < 2:
         def loop(y, z, x, dip=0):
             return [(x * math.sin(TURN * i / ring) + .002, y - dip * max(0, math.sin(TURN * i / ring)), z * math.cos(TURN * i / ring)) for i in range(ring)]
-        rise = [loop(-.072, .07, .024, .03), loop(-.036, .06, .022, .022)]
-        skin(s, rise + [loop(-.034, .065, .027, .026), loop(-.066, .08, .034, .044)], RIB if ribbed else CLOTH)
+        # It stands up from the neck and folds over.
+        skin(s, [loop(-.06, .076, .02, .05), loop(-.018, .062, .021, .045), loop(-.017, .068, .027, .05), loop(-.056, .09, .031, .068)][:4 if level == 0 else 3], RIB if ribbed else CLOTH)
+    elif neck and level == 0:
+        # A narrow ribbed band round the neck.
+        band = []
+        for w in (0, .012):
+            band.append([(.0145 * math.copysign(1, math.sin(TURN * (i + .5) / ring)) * abs(math.sin(TURN * (i + .5) / ring)) ** .3, top((neck + w) * math.cos(TURN * (i + .5) / ring)) - max(0, math.sin(TURN * (i + .5) / ring)) ** .8 * (.087 + w) - max(0, -math.sin(TURN * (i + .5) / ring)) * (.02 + w), (neck + w) * math.cos(TURN * (i + .5) / ring)) for i in range(ring)])
+        skin(s, band, RIB)
     if lapel and level < 2:
         # The front of a coat: two lapels, a line of buttons and a pocket.
-        out = thick + .006
+        out = thick + .008
         for side in (-1, 1):
-            s.face([(out + .004, -.07, side * .06), (out + .006, -.17, side * .085), (out + .008, -.36, side * .012), (out + .003, -.1, side * .03)][::side], CLOTH)
+            s.face([(out + .004, -.07, side * .06), (out + .006, -.17, side * .085), (out + .008, -.36, side * .012), (out + .003, -.1, side * .03)][::side], RIB)
         for y in (-.42, -.54, -.66):
             turned_button(s, out + .006, y, .035)
     return s
@@ -156,25 +170,25 @@ def turned_button(s, x, y, z, r=.011):
 def shirt(level):
     s = garment(level, .76, seed=1)
     if level == 0:
-        for k in range(6):
-            turned_button(s, .03 + .002 * k, -.14 - k * .095, .0, .006)
+        for k in range(5):
+            turned_button(s, .036, -.17 - k * .1, .0, .006)
     return s
 
 
 def tee(level):
-    return garment(level, .69, sleeve=.2, collar=False, seed=2, folds=.03)
+    return garment(level, .69, sleeve=.15, collar=False, neck=.085, seed=2, folds=.011)
 
 
 def knit(level):
-    return garment(level, .66, hem=.225, sleeve=.55, thick=.036, folds=.02, ribbed=True, seed=3)
+    return garment(level, .66, hem=.215, sleeve=.55, thick=.03, folds=.009, collar=False, ribbed=True, seed=3)
 
 
 def coat(level):
-    return garment(level, 1.02, shoulder=.215, hem=.285, sleeve=.6, thick=.042, folds=.03, lapel=True, seed=4)
+    return garment(level, 1.02, shoulder=.22, hem=.265, sleeve=.6, thick=.034, folds=.012, lapel=True, seed=4)
 
 
 def dress(level):
-    return garment(level, 1.06, shoulder=.17, hem=.33, sleeve=0, collar=False, waist=.045, folds=.05, seed=5)
+    return garment(level, 1.06, shoulder=.19, hem=.27, sleeve=0, collar=False, neck=.09, waist=.03, folds=.024, seed=5)
 
 
 def trousers(level):
@@ -191,23 +205,23 @@ def trousers(level):
 
 
 def hanger(level):
-    s, sides = Shape(), pick(level, 6, 5, 3)
-    n = pick(level, 12, 6, 3)
+    s, sides = Shape(), pick(level, 3, 3, 2)
+    n = pick(level, 9, 5, 3)
     hook = [(0, -.05, 0), (0, -.02, 0)] + [(0, .001 - .017 * math.cos(math.pi * k / n * 1.25) , -.017 * math.sin(math.pi * k / n * 1.25)) for k in range(n + 1)]
     tube(s, hook, .0017, WIRE, 5 if level == 0 else 3, False)
     # A flat arm of beech, thick at the neck.
-    m = pick(level, 9, 5, 3)
+    m = pick(level, 6, 3, 2)
     for side in (-1, 1):
         rows = []
         for j in range(m + 1):
             v = j / m
-            z, y = side * .205 * v, -.047 - .066 * v ** 1.5
-            high, deep = mix(.015, .009, v), mix(.0065, .010, v)
+            z, y = side * .2 * v, -.049 - .066 * v ** 1.5
+            high, deep = mix(.014, .008, v), mix(.0065, .008, v)
             rows.append([(deep * math.sin(TURN * i / (2 * sides) + .3), y + high * math.cos(TURN * i / (2 * sides) + .3), z) for i in range(2 * sides)])
         skin(s, rows, OAK)
         s.face(rows[-1] if side < 0 else rows[-1][::-1], OAK)
-    if level < 2:
-        tube(s, [(0, -.113, -.18), (0, -.118, 0), (0, -.113, .18)], .004, OAK, 6 if level == 0 else 4, False)
+    if level == 0:
+        tube(s, [(0, -.113, -.18), (0, -.118, 0), (0, -.113, .18)], .004, OAK, 5, False)
     return s
 
 
@@ -240,12 +254,23 @@ def card(level):
     return s
 
 
-# Fruit and bread.
+# Fruit.
 
 def crate(level):
     """A box of thin sawn slats, nailed to three-cornered posts."""
     s = Shape()
     w, d, h, t = .25, .17, .2, .007
+    if level == 2:
+        # From across the street only the boards and the dark between them count.
+        for y, high in ((.012, .052), (.074, .052), (.138, .055)):
+            for side in (-1, 1):
+                a, b = y, y + high
+                s.face([(-side * w, a, side * (d + t)), (side * w, a, side * (d + t)), (side * w, b, side * (d + t)), (-side * w, b, side * (d + t))], SLAT)
+                s.face([(side * w, a, side * d), (side * w, a, -side * d), (side * w, b, -side * d), (side * w, b, side * d)], SLAT)
+                s.face([(-side * w, a, side * d), (side * w, a, side * d), (side * w, b, side * d), (-side * w, b, side * d)][::-1], SLAT)
+        s.face([(-w, .008, d), (w, .008, d), (w, .008, -d), (-w, .008, -d)], SLAT)
+        s.face([(-w, .008, -d), (w, .008, -d), (w, .008, d), (-w, .008, d)], SLAT)
+        return s
     bevel = .0012 if level == 0 else 0
     for k, (y, high) in enumerate(((.012, .052), (.074, .052), (.138, .055))):
         for side in (-1, 1):
@@ -275,31 +300,39 @@ def crate(level):
     return s
 
 
-def ball(s, at, size, kinds, level, seed, squash=1., dimple=.0, stem=None, nose=0.):
-    """A fruit that lies as it fell."""
-    n, m = pick(level, 11, 7, 5), pick(level, 7, 4, 3)
+def ball(s, at, size, kinds, level, seed, squash=1., dimple=.0, stem=None, nose=0., whole=False):
+    """A fruit that lies as it fell. What it turns down is left out, since nobody can see it."""
+    n, rows = pick(level, 10, 6, 5), pick(level, (0, 24, 52, 82, 112, 142, 180), (0, 55, 105, 150), (0, 100) if not whole else (0, 90, 180))
     one = Shape()
     rings = []
-    for j in range(m + 1):
-        a = math.pi * j / m
+    for a in map(math.radians, rows):
         r, y = math.sin(a), math.cos(a) * squash
         y -= dimple * math.exp(-(r / .3) ** 2) * math.copysign(1, y)
         y += nose * max(0, math.cos(a)) ** 8
-        rings.append([(max(r, .012) * math.cos(TURN * k / n), y, max(r, .012) * math.sin(TURN * k / n)) for k in range(n)])
-    skin(one, rings, kinds)
+        rings.append([(r * math.cos(TURN * k / n), y, r * math.sin(TURN * k / n)) for k in range(n)])
+    for k in range(n):
+        one.face([rings[0][0], rings[1][(k + 1) % n], rings[1][k]], kinds)
+    for a, b in zip(rings[1:], rings[2:]):
+        for k in range(n):
+            one.face([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]] if b[0] != b[1] else [a[k], a[(k + 1) % n], b[k]], kinds)
     if stem and level == 0:
-        tube(one, [(0, squash - dimple - .05, 0), (.06, squash + .24, .03)], .035, stem, 4)
-    tip, turn = dice(seed) * TURN, .25 + 1.1 * dice(seed + 3)
+        tube(one, [(0, squash - dimple - .05, 0), (.06, squash + .24, .03)], .035, stem, 4, False)
+    tip, turn = dice(seed) * TURN, (.2 + 1.1 * dice(seed + 3)) * (level < 2)
     c, q, a, b = math.cos(turn), math.sin(turn), math.cos(tip), math.sin(tip)
 
     def lay(x, y, z):
         y, z = y * c - z * q, y * q + z * c
         x, z = x * a - z * b, x * b + z * a
         return at[0] + x * size, at[1] + y * size, at[2] + z * size
-    s.join(one.map(lay))
+    one.map(lay)
+    if not whole:
+        seen = [i for i, f in enumerate(one.faces) if max(one.points[j][1] for j in f) > at[1] - size * .42]
+        one.faces, one.kinds = [one.faces[i] for i in seen], [one.kinds[i] for i in seen]
+    for face, kind in zip(one.faces, one.kinds):
+        s.face([one.points[i] for i in face], kind)
 
 
-def heap(level, size, kinds, high=.155, rise=.05, **own):
+def heap(level, size, kinds, high=.15, rise=.045, **own):
     """Rows of fruit that fill a crate, higher in the middle."""
     s, step = Shape(), size * 1.8
     wide, deep = .232 - size, .158 - size
@@ -336,26 +369,6 @@ def lemons(level):
     return heap(level, .03, ('lemon', 'lemon', 'lemon-pale'), squash=1.28, nose=.22)
 
 
-def loaves(level):
-    """Bread that stands on its ends, dusted with flour and cut before it went in."""
-    s = Shape()
-    n, m = pick(level, 14, 8, 6), pick(level, 12, 6, 4)
-    for k in range(5):
-        one, x0 = Shape(), -.19 + k * .095
-        rows = []
-        for j in range(m + 1):
-            v = j / m
-            r = max(.02, math.sin(math.pi * v) ** .45)
-            rows.append([(.043 * r * math.cos(TURN * i / n), .06 * r * math.sin(TURN * i / n), (v - .5) * .3) for i in range(n)])
-        skin(one, rows, 'crust')
-        if level < 2:
-            for c in (-.07, 0, .07):
-                r = .0605 * math.sin(math.pi * (c / .3 + .5)) ** .45
-                one.face([(-.02, r * .9, c + .024), (.012, r * .985, c + .012), (.022, r * .87, c - .024), (-.012, r * .985, c - .012)], 'crumb')
-        a, tip = .12 * (dice(k) - .5), .1 + .12 * dice(k + 7)
-        s.join(one.map(lambda x, y, z: (x0 + x * math.cos(a) - z * math.sin(a), .175 + y + z * tip, x * math.sin(a) + z * math.cos(a))))
-    s.face([(-.23, .13, .16), (.23, .13, .16), (.23, .13, -.16), (-.23, .13, -.16)], SOIL)
-    return s
 
 
 # Pots and what grows in them.
@@ -371,7 +384,7 @@ def pot(level):
 
 def bucket(level):
     """Zinc, with two hoops and an ear on each side."""
-    s, n = Shape(), pick(level, 24, 12, 7)
+    s, n = Shape(), pick(level, 20, 10, 6)
     lines = [(.095, 0), (.1, .003), (.108, .07), (.112, .074), (.112, .082), (.109, .086), (.124, .24), (.128, .244), (.128, .252), (.125, .256), (.135, .34), (.14, .345), (.14, .352), (.134, .352), (.13, .33)]
     turned(s, lines if level == 0 else [lines[0], lines[6], lines[11], lines[12], lines[14]], (0, 0, 0), ZINC, n)
     turned(s, [(.131, .325), (.001, .325)], (0, 0, 0), SOIL, n)
@@ -436,45 +449,76 @@ def box_(level):
 
 
 def geranium(level):
-    """Round leaves on long stalks, and heads of small red flowers above them."""
+    """Round leaves on long stalks with a dark ring in each, and above them heads of many small flowers with five petals."""
     s = Shape()
-    for i in range(pick(level, 78, 34, 12)):
-        a, r = i * 2.39996, .25 * math.sqrt((i + .5) / pick(level, 78, 34, 12))
+    many = pick(level, 74, 32, 12)
+    for i in range(many):
+        a, r = i * 2.39996, .25 * math.sqrt((i + .5) / many)
         y = .55 - 1.7 * r * r + .06 * (dice(i) - .5)
-        size = .05 * (.8 + .5 * dice(i + 3)) * pick(level, 1, 1.4, 2.2)
+        size = .046 * (.75 + .6 * dice(i + 3)) * pick(level, 1, 1.4, 2.2)
         c, q = math.cos(a), math.sin(a)
-        n, tip = pick(level, 9, 6, 5), .5 + 2 * r
+        n, tip = pick(level, 11, 6, 5), .5 + 2 * r
         middle = (r * c, y - size * .2, r * q)
-        ring = []
+        kind = (LEAF, PALE, LEAF, LEAF)[i % 4]
+
+        def ring(far):
+            out = []
+            for k in range(n):
+                b = TURN * k / n + a
+                e = size * far * (1 - .3 * max(0, math.cos(b - a - math.pi)) ** 9 + .06 * (k % 2) * (far == 1))
+                u, w = e * math.cos(b), e * math.sin(b)
+                out.append((middle[0] + u, mix(middle[1], y - (u * c + w * q) * tip * .6 + .007 * math.sin(b * 4 + i), far), middle[2] + w))
+            return out
+        edge, inner = ring(1), ring(.62)
         for k in range(n):
-            b = TURN * k / n + a
-            e = size * (1 + .1 * (k % 2) * (level == 0))
-            u, w = e * math.cos(b), e * math.sin(b)
-            ring.append((middle[0] + u, y - (u * c + w * q) * tip * .6 + .012 * math.sin(b * 3 + i), middle[2] + w))
-        for k in range(n):
-            s.face([middle, ring[(k + 1) % n], ring[k]], (LEAF, PALE, LEAF, 'leaf-deep')[(i + k // 4) % 4])
-        if level == 0 and i % 2:
+            j = (k + 1) % n
+            if level:
+                s.face([middle, edge[j], edge[k]], kind)
+                continue
+            s.face([middle, inner[j], inner[k]], 'leaf-deep' if i % 3 else kind)
+            s.face([inner[k], inner[j], edge[j], edge[k]], kind)
+        if level == 0 and i % 3 == 0:
             tube(s, [(r * c * .3, .33, r * q * .3), (r * c * .8, y - .09, r * q * .8), middle], .0028, PALE, 3, False)
-    for i in range(9):
-        a, r = i * 2.39996 + 1, .055 + .19 * math.sqrt(i / 9)
-        x, y, z = r * math.cos(a), .675 - 1.6 * r * r + .05 * dice(i + 40), r * math.sin(a)
+    for i in range(10):
+        a, r = i * 2.39996 + 1, .05 + .19 * math.sqrt(i / 10)
+        x, y, z = r * math.cos(a), .645 - 1.6 * r * r + .07 * dice(i + 40), r * math.sin(a)
+        big = .75 + .5 * dice(i + 77)
         if level < 2:
             tube(s, [(x * .4, .4, z * .4), (x * .9, y - .1, z * .9), (x, y, z)], .003, PALE, 3, False)
-        many = pick(level, 20, 9, 4)
-        for k in range(many):
-            v = 1 - 1.35 * (k + .5) / many
-            b, h = k * 2.39996, math.sqrt(max(0, 1 - v * v))
-            out = (h * math.cos(b), v, h * math.sin(b))
-            p = (x + out[0] * .034, y + out[1] * .03, z + out[2] * .034)
-            wide = pick(level, .017, .026, .042)
-            side = (-math.sin(b), 0, math.cos(b))
-            up = (out[1] * side[2], out[2] * side[0] - out[0] * side[2], -out[1] * side[0])
-            petals = []
-            for t in range(pick(level, 5, 4, 4)):
-                g = TURN * t / pick(level, 5, 4, 4)
-                petals.append(tuple(p[m] + wide * (side[m] * math.cos(g) + up[m] * math.sin(g)) for m in range(3)))
-            s.face(petals, ('petal', 'petal', 'petal-deep')[k % 3])
+        heads = pick(level, 24, 11, 5)
+        for k in range(heads):
+            v = 1 - 1.15 * (k + .5) / heads
+            b, h = k * 2.39996 + i, math.sqrt(max(0, 1 - v * v))
+            # Each flower looks its own way, and no two stand equally far out.
+            out = (h * math.cos(b) + .5 * (dice(i * 40 + k) - .5), v + .35 * (dice(i * 40 + k + 9) - .3), h * math.sin(b) + .5 * (dice(i * 40 + k + 5) - .5))
+            far = .042 * big * (.8 + .4 * dice(k * 7 + i))
+            blossom(s, (x + h * math.cos(b) * far, y + v * far * .5, z + h * math.sin(b) * far), out, pick(level, .0155, .025, .042), i * 31 + k, level)
+        # Between them it is dark red and not empty.
+        if level == 0:
+            ball(s, (x, y - .004, z), .036 * big, 'petal-deep', 1, i, squash=.42, whole=True)
     return s
+
+
+def blossom(s, at, way, wide, seed, level):
+    """Five petals round an eye, a little cupped."""
+    r = math.sqrt(sum(w * w for w in way))
+    way = [w / r for w in way]
+    side = (way[2], 0, -way[0]) if abs(way[1]) < .95 else (1, 0, 0)
+    r = math.sqrt(sum(w * w for w in side))
+    side = [w / r for w in side]
+    up = (way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0])
+    n, turn = pick(level, 5, 3, 1), dice(seed) * TURN
+
+    def p(g, far, lift):
+        return tuple(at[m] + wide * (far * (side[m] * math.cos(g + turn) + up[m] * math.sin(g + turn)) + lift * way[m]) for m in range(3))
+    kind = ('petal', 'petal', 'petal-deep')[seed % 3]
+    if n < 5:
+        for k in range(2 if level == 1 else 1):
+            s.face([p(TURN * (j + .5 * k) / 4, 1, .15 * (j % 2)) for j in range(4)], kind)
+        return
+    for k in range(n):
+        g = TURN * k / n
+        s.face([p(g, .12, 0), p(g - .5, .85, .28), p(g, 1.05, .2), p(g + .5, .85, .28)], kind)
 
 
 def grass(level):
@@ -560,25 +604,37 @@ def tulip(s, at, way, level, i):
 
 
 def rose(s, at, way, level, i):
-    """Petals in three rings, tight in the middle."""
-    for ring, (n, r, y, open_) in enumerate(((5, .03, 0, .75), (4, .021, .006, .4), (3, .011, .011, .12))[:pick(level, 3, 2, 1)]):
-        for k in range(n):
-            b = TURN * (k + ring * .4) / n + i
-            c, q, w = math.cos(b), math.sin(b), TURN / n * .62
-            foot = (at[0] + .003 * c, at[1] + y - .008, at[2] + .003 * q)
-            def edge(t, r=r, y=y, open_=open_, b=b, w=w):
-                return at[0] + r * math.cos(b + w * t), at[1] + y + .026 * (1.2 - open_) + .003 * (1 - t * t), at[2] + r * math.sin(b + w * t)
-            s.face([foot, edge(-1), edge(0), edge(1)], ('bloom', 'bloom-deep', 'bloom-deep')[ring])
+    """Petals in rings, each one cupped and rolled back at its lip, tight in the middle."""
     if level == 2:
-        ball(s, at, .028, 'bloom', 2, i, squash=.8)
+        ball(s, at, .03, 'bloom', 2, i, squash=.8)
+        return
+    size, loose = .85 + .35 * dice(i + 3), .7 + .5 * dice(i + 19)
+    rings = ((5, .034, -.004, 1.), (4, .025, .004, .62), (3, .015, .009, .3), (2, .007, .011, .1))
+    for ring, (n, r, y, open_) in enumerate(rings[:pick(level, 3, 2)]):
+        open_ *= loose
+        for k in range(n):
+            b, w = TURN * (k + ring * .4) / n + i, TURN / n * .66
+            rows = []
+            for v, far, high in ((0, .25, -.012), (.55, .8 + .1 * open_, .012), (1, .75 + .45 * open_, .026 - .012 * open_))[::pick(level, 1, 2)]:
+                row = []
+                for t in (-1, 0, 1):
+                    g = b + w * t * (.5 + .5 * v)
+                    row.append((at[0] + size * r * far * math.cos(g), at[1] + size * (y + high - .004 * t * t * v), at[2] + size * r * far * math.sin(g)))
+                rows.append(row)
+            for m, (a, c) in enumerate(zip(rows, rows[1:])):
+                for t in (0, 1):
+                    s.face([a[t], c[t], c[t + 1], a[t + 1]], ('bloom', 'bloom', 'bloom-deep', 'bloom-deep')[ring] if m or level else 'bloom-deep')
+    for k in range(4 if level == 0 else 0):
+        b = TURN * k / 4 + i
+        leaf(s, (at[0], at[1] - .012, at[2]), (math.cos(b), -.3, math.sin(b)), (0, 1, 0), .028, .009, LEAF, parts=1)
 
 
 def daisy(s, at, way, level, i):
-    n = pick(level, 13, 8, 5)
+    n = pick(level, 12, 7, 4)
     for k in range(n):
-        b = TURN * k / n
-        leaf(s, (at[0] + .009 * math.cos(b), at[1], at[2] + .009 * math.sin(b)), (math.cos(b), .12 - way[0] * math.cos(b) - way[2] * math.sin(b), math.sin(b)), (0, 1, 0), .034, .0125 * 13 / n, 'bloom', bend=.12, parts=1)
-    ball(s, (at[0], at[1] + .002, at[2]), .0115, 'pollen', min(2, level + 1), i, squash=.5)
+        b = TURN * k / n + i
+        leaf(s, (at[0] + .009 * math.cos(b), at[1], at[2] + .009 * math.sin(b)), (math.cos(b), .12 - way[0] * math.cos(b) - way[2] * math.sin(b), math.sin(b)), (0, 1, 0), .034 * (.85 + .3 * dice(i + 50)), .0125 * 13 / n, ('bloom', 'bloom', 'bloom-deep')[i % 3], bend=.12, parts=1)
+    ball(s, (at[0], at[1] + .002, at[2]), .0115, 'pollen', min(2, level + 1), i, squash=.5, whole=False)
 
 
 def tulips(level):
@@ -664,6 +720,52 @@ def table(level):
     return s
 
 
+def board(level):
+    """An A of planed wood with a slate in each side. The game writes the menu on it. One reads it walking along the wall, so it looks along X."""
+    s = Shape()
+    bevel = .003 if level == 0 else 0
+
+    def lean(side):
+        # From its own plane, with X along the board and Z out of it, to where it stands.
+        c, q = 1 / math.hypot(1, .225), .225 / math.hypot(1, .225)
+        return lambda x, y, z: (side * (.262 - q * y + c * z), c * y + q * z, -side * x)
+    for side in (-1, 1):
+        one = Shape()
+        for x in (-1, 1):
+            box(one, (x * .275 - .02, -.1, -.016), (x * .275 + .02, 1.06, .016), 'frame', bevel, back=True)
+        for y0, y1 in ((.17, .215), (1.0, 1.045)):
+            box(one, (-.255, y0, -.013), (.255, y1, .013), 'frame', bevel, back=True)
+        box(one, (-.256, .214, -.008), (.256, 1.001, .004), 'slate', 0, back=True)
+        s.join(one.map(lean(side)))
+    if level < 2:
+        # Two hinges at the top, and a chain that keeps the sides from sliding apart.
+        for x in (-.18, .18):
+            tube(s, [(-.03, 1.035, x), (.03, 1.035, x)], .011, WIRE, 6)
+        for x in (-.262, .262):
+            tube(s, [(-.19, .3, x), (-.09, .272, x), (0, .262, x), (.09, .272, x), (.19, .3, x)], .0035, WIRE, 4, False)
+    return s
+
+
+def lantern(level):
+    """A candle in a small lantern of black iron, for dark afternoons."""
+    s = Shape()
+    w, h = .062, .2
+    box(s, (-.07, 0, -.07), (.07, .014, .07), 'iron', .002 if level == 0 else 0, back=True)
+    for x in (-w, w):
+        for z in (-w, w):
+            box(s, (x - .005, .014, z - .005), (x + .005, h, z + .005), 'iron', 0, back=True)
+    # A roof with four slopes, open at its tip.
+    for a, b in (((-1, 1), (1, 1)), ((1, 1), (1, -1)), ((1, -1), (-1, -1)), ((-1, -1), (-1, 1))):
+        s.face([(a[0] * .076, h, a[1] * .076), (b[0] * .076, h, b[1] * .076), (b[0] * .022, h + .055, b[1] * .022), (a[0] * .022, h + .055, a[1] * .022)], 'iron')
+        s.face([(b[0] * .076, h, b[1] * .076), (a[0] * .076, h, a[1] * .076), (a[0] * .022, h + .05, a[1] * .022), (b[0] * .022, h + .05, b[1] * .022)], 'iron')
+    n = pick(level, 14, 8, 5)
+    turned(s, [(.027, .014), (.027, .095), (.022, .098), (.001, .092)], (0, 0, 0), 'wax', n)
+    turned(s, [(.001, .094), (.006, .104), (.0065, .112), (.003, .126), (.0005, .138)], (0, 0, 0), 'flame', pick(level, 8, 5, 4))
+    if level < 2:
+        tube(s, [(-.03, h + .045, 0)] + [(-.034 * math.cos(math.pi * k / 6), h + .05 + .06 * math.sin(math.pi * k / 6), 0) for k in range(7)], .0025, 'iron', 4, False)
+    return s
+
+
 def cup(level):
     """Coffee on its saucer, a spoon, and a card with the menu in a block of wood."""
     s, n = Shape(), pick(level, 18, 10, 6)
@@ -702,8 +804,8 @@ def solid(shape):
 
 def shapes(levels=3):
     parts = {}
-    for name in ('shirt', 'tee', 'knit', 'coat', 'dress', 'trousers', 'hanger', 'rail', 'card', 'crate', 'apples', 'oranges', 'tomatoes', 'lemons', 'loaves',
-                 'pot', 'bucket', 'box', 'geranium', 'grass', 'winter', 'tulips', 'roses', 'daisies', 'chair', 'table', 'cup'):
+    for name in ('shirt', 'tee', 'knit', 'coat', 'dress', 'trousers', 'hanger', 'rail', 'card', 'crate', 'apples', 'oranges', 'tomatoes', 'lemons',
+                 'pot', 'bucket', 'box', 'geranium', 'grass', 'winter', 'tulips', 'roses', 'daisies', 'chair', 'table', 'cup', 'board', 'lantern'):
         make = globals()[{'box': 'box_'}.get(name, name)]
         parts[name] = [solid(make(level)) for level in range(levels)]
     return parts

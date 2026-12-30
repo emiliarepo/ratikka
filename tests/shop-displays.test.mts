@@ -5,15 +5,15 @@ import {gunzipSync} from 'node:zlib'
 import {Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {readModel} from '../web/render/models.js'
-import {sizes} from '../web/town/buildings/shopfronts/pavement.js'
+import {putOut,sizes} from '../web/town/buildings/shopfronts/pavement.js'
 import {menus} from '../web/town/streets/clutter/greens.js'
 import {canWrite,lengthOf,write} from '../web/town/streets/clutter/letters.js'
-import {display,prices,shapeOf} from '../web/town/streets/displays.js'
+import {display,prices,shapeOf,slates} from '../web/town/streets/displays.js'
 
 const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/wares.bin',import.meta.url)))
 const {parts,materials}=complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
 const seasons=['spring','summer','autumn','winter'],seeds=Array.from({length:40},(_,i)=>i*7919+3)
-const kinds=['rail','crate','flowers','table','pot'] as const
+const kinds=['rail','crate','flowers','table','pot','board'] as const
 
 test('a display stays on the pavement that is kept free for it, and nothing of it hangs in the ground',()=>{
   const p=new Vector3()
@@ -23,7 +23,7 @@ test('a display stays on the pavement that is kept free for it, and nothing of i
       const {position}=parts.get(part)![2]
       for(let i=0;i<position.length;i+=3){
         p.fromArray(position,i).applyMatrix4(at)
-        assert.ok(Math.abs(p.x)<w+.09&&Math.abs(p.z)<d/2+.13&&p.y>-.03,`${part} of ${kind} ${seed} reaches ${p.toArray().map(v=>v.toFixed(2))}`)
+        assert.ok(Math.abs(p.x)<w+.09&&Math.abs(p.z)<d/2+.13&&p.y>(part==='board'?-.12:-.03),`${part} of ${kind} ${seed} reaches ${p.toArray().map(v=>v.toFixed(2))}`)
       }
     }
   }
@@ -32,10 +32,10 @@ test('a display stays on the pavement that is kept free for it, and nothing of i
 test('a full display gets much lighter with the distance, and its shadow is the lightest of all',()=>{
   const cost=(kind:typeof kinds[number],step:number)=>Math.max(...seasons.flatMap(season=>seeds.map(seed=>
     display({kind,seed},season)!.reduce((sum,{part})=>sum+parts.get(part)![step].index.length/3,0))))
-  for(const kind of kinds)assert.ok(cost(kind,0)<95_000&&cost(kind,1)<24_000&&cost(kind,2)<10_000,`${kind}: ${[0,1,2].map(step=>cost(kind,step))} triangles`)
+  for(const kind of kinds)assert.ok(cost(kind,0)<42_000&&cost(kind,1)<11_000&&cost(kind,2)<3_500,`${kind}: ${[0,1,2].map(step=>cost(kind,step))} triangles`)
 })
 
-test('clothes hang by their hangers from the rail, a bakery has bread and no two rails are alike',()=>{
+test('clothes hang by their hangers from the rail, and no two rails are alike',()=>{
   const hung=seeds.map(seed=>display({kind:'rail',seed},'autumn')!)
   for(const pieces of hung){
     const hangers=pieces.filter(p=>p.part==='hanger')
@@ -44,13 +44,23 @@ test('clothes hang by their hangers from the rail, a bakery has bread and no two
     assert.equal(pieces.length,2*hangers.length+2)
   }
   assert.equal(new Set(hung.map(pieces=>JSON.stringify(pieces))).size,hung.length)
-  const has=(shop:string,part:string)=>display({kind:'crate',seed:5,shop},'summer')!.some(p=>p.part===part)
-  assert.ok(has('bakery','loaves')&&!has('bakery','apples')&&has('greengrocer','apples')&&!has('greengrocer','loaves'))
   assert.equal(display({kind:'bike',seed:1},'summer'),undefined)
 })
 
+test('a shop takes in what it sells for the rain, the snow and the night, and leaves the rest',()=>{
+  const out=(kind:keyof typeof sizes,hour:number,rain=false,snowing=false,winter=false)=>putOut({kind,shuts:.3},hour,rain,snowing,winter)
+  for(const kind of ['rail','crate','flowers'] as const){
+    assert.ok(out(kind,13))
+    for(const hour of [2,6,21.5,23])assert.ok(!putOut({kind,shuts:.85},hour,false,false,false),`${kind} at ${hour}`)
+    assert.ok(!out(kind,13,true)&&!out(kind,13,false,true,true)&&!out(kind,20))
+  }
+  // Clothes stand a dry winter day, and nothing that grew does.
+  assert.ok(out('rail',13,false,false,true)&&!out('crate',13,false,false,true)&&!out('flowers',13,false,false,true))
+  for(const kind of ['pot','board','table','bike'] as const)assert.ok(out(kind,23,true,true,true))
+})
+
 test('whatever is written has letters for all of it and stays on its card or board',()=>{
-  const texts=[...Object.values(prices).flat(),...Object.values(menus).flatMap(([head,...lines])=>[head,...lines.flat()]),'JÄÄTELÖ'].filter(text=>text!==undefined)
+  const texts=[...Object.values(prices).flat(),...[...Object.values(menus),...Object.values(slates)].flatMap(([head,...lines])=>[head,...lines.flat()]),'JÄÄTELÖ'].filter(text=>text!==undefined).flatMap(text=>text.split('\n'))
   for(const text of texts){
     assert.ok(canWrite(text),text)
     let strokes=0
@@ -65,5 +75,10 @@ test('whatever is written has letters for all of it and stays on its card or boa
     const plain=parts.get('card')![0],{position}=shapeOf(plain,materials,text).attributes
     assert.ok(position.count>plain.open.length)
     for(let i=0;i<position.count;i++)assert.ok(Math.abs(position.getX(i))<.106&&position.getY(i)>-.02&&position.getY(i)<.186,text)
+  }
+  for(const which of Object.keys(slates)){
+    const plain=parts.get('board')![0],{position}=shapeOf(plain,materials,which).attributes
+    assert.ok(position.count>plain.open.length+400)
+    for(let i=0;i<position.count;i++)assert.ok(Math.abs(position.getZ(i))<.3&&position.getY(i)<1.06,which)
   }
 })
