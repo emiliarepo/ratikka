@@ -13,6 +13,7 @@ import {blow,wind} from '../../render/wind.js'
 import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
+import type {Low,LowPlants} from './low.js'
 
 export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
@@ -29,7 +30,7 @@ export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|nu
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
 interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
-interface Cell {patches:Patch[];x:number;z:number}
+interface Cell {patches:Patch[];x:number;z:number;low?:Low}
 
 // Blade height in metres and share of the full density for each ground identity.
 const growth:Record<number,readonly [height:number,share:number]>={
@@ -171,9 +172,9 @@ function railSquares(x:number,z:number,near:readonly number[]){
   return (px:number,pz:number)=>squares[Math.floor((pz-z)/size)*width+Math.floor((px-x)/size)]
 }
 
-/** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY,fine=false){
-  const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
+/** What a station or a place has laid over the ground of one cell, or has taken away from it. */
+export function coverOf(tile:Tile,i:number,k:number,walked:Walked,removed:ReturnType<Removed>,taken:Uint8Array){
+  const x=i*CELL,z=k*CELL
   const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
   function covered(a:number,b:number){
@@ -201,6 +202,13 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
     }
     return false
   }
+  return {paved,gone}
+}
+
+/** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
+export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY,fine=false){
+  const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
+  const {paved,gone}=coverOf(tile,i,k,walked,removed,taken)
   const rails=near.length?railSquares(x,z,near):undefined
   // The mower leaves the grass at the foot of trees and posts. Feet wear it down inside the corners of paths.
   const worn=fine?Float32Array.from({length:side*side},(_,n)=>trodden((x,z)=>surfaceId(tile,x,z),x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)):undefined
@@ -306,7 +314,7 @@ export function patchesOf(root:Float32Array,kind:Float32Array,n:number,x:number,
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:Walked){
+export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:Walked,low?:LowPlants){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -334,20 +342,28 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
 
   let planting:ReturnType<typeof fill>|undefined
 
-  function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
-    const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
-    // Skip paved cells before placing anything.
-    let green=false
-    for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
-    if(!green)return cell
-    // The eye can leave this cell meanwhile. The next one carries on with the same map.
+  function* tracks():Work<TrackMap>{
+    // The eye can leave a cell meanwhile. The next one carries on with the same map.
     while(!rails){
       const step=(laying??=trackSteps(routes)).next()
       if(step.done)rails=step.value
       else yield
     }
     laying=undefined
-    const {n,root,kind}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68,!initialLevel.compact)
+    return rails
+  }
+  function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
+    const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
+    if(low&&reach.value===REACH){
+      const {paved,gone}=coverOf(tile,i,k,walked,removed(tile),taken),map=yield* tracks()
+      // The hedges of a neighbour are asked for too, beyond what the notes of this cell hold.
+      cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz):false)
+    }
+    // Skip paved cells before placing anything.
+    let green=false
+    for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
+    if(!green)return cell
+    const {n,root,kind}=yield* sowSteps(tile,i,k,(yield* tracks())(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68,!initialLevel.compact)
     if(!n)return cell
     for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES)){
       const g=new T.InstancedBufferGeometry()
@@ -374,6 +390,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       mesh.removeFromParent()
       mesh.geometry.dispose()
     }
+    cell.low?.dispose()
     cells.delete(key)
   }
   function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
@@ -381,6 +398,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
     if(radius!==reach.value){clear();reach.value=radius}
     group.visible=radius>0&&season!=='winter'
+    low?.show(group.visible&&radius===REACH)
     if(!group.visible){clear();return}
     const eye=camera.position
     pixel.value=2/(camera.projectionMatrix.elements[5]*Math.max(1,innerHeight*devicePixelRatio))
@@ -413,11 +431,13 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       const cell=step.value
       planting=undefined
       cells.set(key,cell)
-      if(cell.patches.length)budget--
+      if(cell.low)group.add(cell.low.group)
+      if(cell.patches.length||cell.low)budget--
     }
     for(const [key,cell] of cells){
       const d=Math.hypot(cell.x-eye.x,cell.z-eye.z)
       if(d>radius+CELL*1.6){drop(key,cell);continue}
+      cell.low?.update(eye)
       for(const {mesh,box,count} of cell.patches){
         // The shader takes a blade down to nothing at the end of its reach.
         mesh.visible=radius<REACH?box.distanceToPoint(eye)<radius:d<radius+CELL*.75

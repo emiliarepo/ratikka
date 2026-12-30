@@ -8,7 +8,7 @@ import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
-import {bark,leafEdge,leafVein} from './bark.js'
+import {bark,byKind,leafEdge,leafVein} from './bark.js'
 import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP,LATE} from './seasons.js'
 import {NEEDLE,TWIG} from './habits.js'
@@ -16,8 +16,6 @@ import {COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-const byKind=(table:readonly (readonly [number,number,number])[],kind:F)=>
-  table.slice(1).reduce<V3>((all,row,i)=>mix(all,vec3(...row),step(i+.5,kind)) as V3,vec3(...table[0]))
 /** How high the bark stands, in metres. */
 const relief=property('float','woodRelief')
 /** 1 on the veins of a leaf nearby. */

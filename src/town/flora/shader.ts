@@ -23,6 +23,8 @@ export const sparing=()=>initialLevel.deep?1:1.5
 export const bareReach=()=>initialLevel.deep?110:52
 /** Over so many metres before that the leaves go one by one, while the picture comes in. */
 export const TRADE=16
+/** Metres from the eye over which grown shrubs go down and their pictures come up. */
+export const LOW_FADE=[32,43] as const
 /** Neighbours do not change at once. */
 export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
@@ -33,6 +35,8 @@ export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.3
   leaves:number(1),leafSize:number(1),
   /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
   reach:number(bareReach()),sparing:number(sparing()),
+  /** 1 where the shrubs near the eye are grown leaf by leaf. */
+  low:number(),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -258,7 +262,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
-    const own=pair||street?packed.abs():packed
+    const own=pair||street||fade==='shrub'?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
     instanceColor.assign(vec3(1))
     const project=()=>{
@@ -399,6 +403,8 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
       // the downhill foot to the ground as the card turns about the root.
       const rise=matrix.mul(vec4(p.x,0,p.z,0)).y
       placed.y.subAssign(max(rise,rise.mul(position.y)))
+      // Those on a bed, marked in the sign of blue, stay down where the bed has grown shrubs.
+      if(grows())placed.assign(mix(placed,origin,step(packed.z,0).mul(u.low).mul(smoothstep(...LOW_FADE,distance(origin.xz,u.eye.xz)).oneMinus())))
     }
     if(u.sky&&(initialLevel.detail===2||level===2)){
       // A folded spray faces many directions. Measure how far it lies

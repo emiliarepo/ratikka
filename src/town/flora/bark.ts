@@ -4,13 +4,14 @@ import {grit} from '../../render/grit.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-type Row=readonly [r:number,g:number,b:number]
+export type Row=readonly [r:number,g:number,b:number]
 // Birch, lime, maple, oak, cherry and rowan, willow, pine, spruce, as `kindOf` counts them.
 const RIDGE:readonly Row[]=[[.62,.6,.56],[.145,.134,.118],[.16,.148,.128],[.128,.117,.1],[.12,.082,.066],[.15,.135,.104],[.14,.1,.078],[.145,.112,.094]]
 const GROOVE:readonly Row[]=[[.05,.043,.04],[.034,.03,.025],[.052,.046,.038],[.022,.019,.016],[.05,.034,.027],[.034,.03,.023],[.03,.021,.017],[.05,.037,.032]]
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
 const GRAIN:readonly Row[]=[[17,9,9],[46,6,8],[64,8,5],[27,4,16],[9,64,2.5],[25,4,14],[13,7,13],[38,24,6]]
-const row=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
+/** The row of a table for a kind that only the graphics card knows. */
+export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 const noise=(x:F,y:F)=>texture(grit,vec2(x,y).div(256)) as unknown as Node<'vec4'>
 
 export interface Place {
@@ -25,11 +26,11 @@ export interface Place {
 /** Bark by its kind: its colour, and how high it stands in metres. Moss and algae grow where the sun never comes, lichen where it does. */
 export function bark({kind,round,along,high,share,radius,north}:Place){
   const is=(k:number)=>step(k-.5,kind).mul(step(kind,k+.5))
-  const cells=row(GRAIN,kind).toVar(),slow=noise(round.mul(5),along.mul(3.1)).toVar(),fine=noise(round.mul(170),along.mul(150)).toVar()
+  const cells=byKind(GRAIN,kind).toVar(),slow=noise(round.mul(5),along.mul(3.1)).toVar(),fine=noise(round.mul(170),along.mul(150)).toVar()
   // Dark lines where a stretched noise passes its middle: they run up the trunk, part and join again.
   const warp=slow.g.sub(.5).mul(1.5),net=noise(round.mul(cells.x).add(warp),along.mul(cells.y).add(slow.b.mul(2))).toVar()
   const furrow=smoothstep(.02,.34,min(net.r.sub(.5).abs().mul(2),net.g.sub(.5).abs().mul(2.7).add(.12))).toVar()
-  const height=furrow.mul(.82).add(fine.r.mul(.18)).toVar(),colour=mix(row(GROOVE,kind),row(RIDGE,kind),height.mul(slow.r.mul(.5).add(.72))).toVar()
+  const height=furrow.mul(.82).add(fine.r.mul(.18)).toVar(),colour=mix(byKind(GROOVE,kind),byKind(RIDGE,kind),height.mul(slow.r.mul(.5).add(.72))).toVar()
 
   // The skin of a birch is white and smooth, with short dashes across it. A dark arch stays where a bough was, and the foot is black and rough.
   const birch=is(0).toVar(),dash=noise(round.mul(24),along.mul(150)).toVar()
@@ -42,7 +43,7 @@ export function bark({kind,round,along,high,share,radius,north}:Place){
   // Young wood in the crown is brown.
   skin.assign(mix(vec3(.11,.062,.045),skin,smoothstep(.018,.05,radius)))
   colour.assign(mix(colour,mix(colour.mul(vec3(.22,.2,.2)),skin,foot),birch))
-  const stands=mix(height.mul(row(GRAIN,kind).z).mul(.001),mix(height.mul(.012),arch.mul(.004).add(.008),foot),birch)
+  const stands=mix(height.mul(byKind(GRAIN,kind).z).mul(.001),mix(height.mul(.012),arch.mul(.004).add(.008),foot),birch)
 
   // The upper half of a pine sheds its bark in thin orange flakes.
   const orange=is(6).mul(smoothstep(.24,.46,share.add(slow.g.sub(.5).mul(.16))))
