@@ -7,6 +7,7 @@ import type {Tile} from '../web/town/ground/spatial.js'
 
 startGraphics(5)
 const {createWinterDay,fresh,meltwater}=await import('../web/render/winter-day.js')
+const {blanket}=await import('../web/vehicles/cars/blanket.js'),{coachworks}=await import('../web/vehicles/cars/coachwork.js')
 const {skyUniforms}=await import('../web/render/weather.js')
 const {bankSurface,createBanks,layBanks,ploughTile,railMap}=await import('../web/life/winter/banks.js')
 
@@ -76,4 +77,17 @@ test('a foot on the ledge stands on the snow, and beside it on the ground',()=>{
   assert.ok(top>crest.y+.05&&top<crest.y+crest.high+.05,`${top-crest.y} m on a ledge of ${crest.high} m`)
   assert.equal(bankSurface(tile,crest.x,0,70),0)
   banks.dispose()
+})
+
+test('snow lies thick on a parked car, with a round rim, and slides off its steep sides',()=>{
+  for(const car of coachworks){
+    const {position,lie}=blanket(car).attributes,drawn=new Set(blanket(car).index!.array)
+    let thick=0,roof=0
+    for(const i of drawn){
+      assert.ok(Math.abs(position.getX(i))<=car.w+.08&&Math.abs(position.getZ(i))<=car.l+.08,'it hangs beside the car')
+      if(lie.getX(i)>.8){thick++;roof=Math.max(roof,position.getY(i))}
+    }
+    assert.ok(thick*.075**2>1.5,`${(thick*.075**2).toFixed(1)} m² of thick snow`)
+    assert.ok(roof>car.roof-.05&&roof<car.roof+.09,`the roof is at ${car.roof} m and its snow at ${roof} m`)
+  }
 })
