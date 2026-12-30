@@ -59,7 +59,7 @@ test('the copies for further away share their points and have far fewer triangle
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
     assert.equal(middle.attributes.position,near.attributes.position)
     assert.equal(far.attributes.grain,near.attributes.grain)
-    assert.ok(count(near)<(evergreen(id)?190_000:110_000)&&count(middle)<(evergreen(id)?140_000:56_000)&&count(far)<(evergreen(id)?40_000:21_000),`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(near)<190_000&&count(middle)<140_000&&count(far)<42_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
     assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
     for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
   }
@@ -75,7 +75,7 @@ test('the picture of a tree far away has every twig of the tree nearby',()=>{
   assert.ok(lines>=pieces&&lines<pieces*1.2,`${lines} lines for ${pieces} pieces of wood`)
 })
 
-test('in winter the grown trees take the place of the leafy ones, and give it back in spring',async()=>{
+test('grown trees stand in for all others, and leaves come and go with the season',async()=>{
   const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:60},(_,i)=>[i*4,0,0,14,['street linden','birch','pine'][i%3],i*7])
   const tile=flora.makeTile(plants,0,true),meshes=tile.children as InstancedMesh[],grove=flora.grove
   assert.ok(grove)
@@ -101,6 +101,16 @@ test('in winter the grown trees take the place of the leafy ones, and give it ba
   city.add(flora.makeTile(plants,0,true))
   await flora.load('spring')
   flora.eye(1,0,135)
-  assert.equal(drawn(),plants.filter(([x,,,,kind])=>kind==='pine'&&x<=bareReach()+4).length,'pines and spruces are the same all the year')
+  assert.equal(drawn(),plants.filter(([x])=>x<=bareReach()+4).length)
+  const lime=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[0])
+  assert.ok(lime)
+  const {twigs,wood}=lime.geometry.userData as {twigs:number;wood:number},shown=async(season:'summer'|'autumn'|'winter')=>{
+    await flora.load(season)
+    return [lime.geometry.drawRange.start,lime.geometry.drawRange.count]
+  }
+  assert.ok(twigs>0&&wood>twigs&&lime.geometry.index!.count>wood*1.5)
+  assert.deepEqual(await shown('summer'),[twigs,Infinity],'leaves hide the last twigs')
+  assert.deepEqual(await shown('autumn'),[0,Infinity])
+  assert.deepEqual(await shown('winter'),[0,wood],'no leaves')
   flora.dispose()
 })
