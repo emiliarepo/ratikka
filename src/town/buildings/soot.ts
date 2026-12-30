@@ -58,7 +58,7 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
   return {
     paint:vec3(1).mul(mix(1,shade,mended)).mul(edge.mul(-.34).add(1)).mul(grain.add(1)).mul(mix(vec3(1),vec3(.76,.71,.655),bare.mul(.85)))
       .mul(mix(vec3(1),vec3(.62,.595,.56),soot.mul(worn.mul(.6).add(.4)))).mul(mix(vec3(1),vec3(.6,.72,.45),green.mul(.75)))
-      .mul(vec3(cloud.x.sub(.5).mul(.36).add(1)).add(vec3(.13,.01,-.13).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.15).add(1)).toVar(),
+      .mul(vec3(cloud.x.sub(.5).mul(.27).add(1)).add(vec3(.13,.01,-.13).mul(cloud.y.sub(.5)))).mul(hand.y.sub(.5).mul(.12).add(1)).toVar(),
     /** How much of its colour has gone. */
     faded:max(smoothstep(-.1,.8,n.z).mul(smoothstep(2,11,foot)).mul(cloud.w.mul(.5).add(.5)).mul(worn).mul(.32),mended.mul(.4)),
     lean:palm.zw.sub(.5).mul(.12).add(thumb.zw.sub(.5).mul(.34).mul(clear(.037))).add(nail.zw.sub(.5).mul(.62).mul(clear(.014))).mul(smooth),
