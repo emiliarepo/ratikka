@@ -22,8 +22,11 @@ export function massesOf(stems:readonly Stem[],{size,flat,apart}:Masses,reach:Re
     for(let i=Math.ceil(last*(order===1?.4:.5));i<=last;i++)ends.push({at:points[i],out:Math.hypot(points[i].x,points[i].z)*1.5+points[i].y*.5+r()*.12})
   }
   ends.sort((a,b)=>b.out-a.out)
-  const all:Mass[]=[]
+  const all:Mass[]=[],gaps:Point[]=[]
   for(const {at:end} of ends){
+    // Where one is missing the sky shows, and the boughs.
+    if(gaps.length<all.length*.09)gaps.push(end)
+    if(gaps.some(p=>p.distanceTo(end)<size*.8))continue
     const own=size*(.6+.8*r()**1.5),at=end.clone(),far=Math.hypot(at.x,at.z)||1,most=reach(at.y,at.x,at.z)-own*(.55+.4*r())
     if(most<own*.1)continue
     if(far>most){at.x*=most/far;at.z*=most/far}

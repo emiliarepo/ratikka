@@ -1,5 +1,8 @@
-import {evergreenOutline,outline,profiles} from './crowns.js'
+import {evergreenOutline,evergreenWidth,outline,profiles} from './crowns.js'
 import {grow,type Habit} from './grow.js'
+import {fullness,FULL} from './fullness.js'
+import {portrait,type Portrait} from './portrait.js'
+import type {Season} from './atlas.js'
 import type {Masses,Reach} from './mass.js'
 import {random} from '../../core/random.js'
 import {timber,type Leaves,type Needles,type Timber} from './timber.js'
@@ -48,17 +51,20 @@ export const habits:Readonly<Record<number,Habit>>={
   12:street(birch),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
 }
 /** How many different trees there are of a kind. Those that are everywhere have the most, as each takes about fifteen megabytes. */
-export const formsOf=(id:number,many:number)=>Math.min(many,id>11||id<2||id===7?2:1)
-/** The second is slender, with steep boughs, and the third old and wide open. The first one is also in the picture for far away. */
-const aged=(habit:Habit,form:number):Habit=>{
-  const [boughs,steep]=[[1,1],[1.12,.84],[.84,1.12]][form]
+export const formsOf=(id:number,many:number)=>Math.min(many,id===13?4:id===1?3:id===12||id===14||id<4?2:1)
+/** How the trees of a kind differ: a full one, a slender young one with steep boughs, an old one that has lost much of one side, and one that was
+ * lopped and has a flat top. `side` is what is left of the reach on the thin side, and `top` where the crown ends. */
+const LIVES=[{boughs:1,steep:1,side:.86,top:1,wide:1},{boughs:1.1,steep:.8,side:.9,top:1,wide:.84},{boughs:.84,steep:1.12,side:.5,top:.97,wide:1},{boughs:1,steep:1.08,side:.76,top:.87,wide:1}] as const
+/** The second pine is an old one that the wind has shaped, as a slender one would have hardly any needles. */
+const lifeOf=(id:number,form:number)=>LIVES[id===2&&form?2:form]
+const aged=(habit:Habit,{boughs,steep}:typeof LIVES[number]):Habit=>{
   return {...habit,boughs:Math.round(habit.boughs*boughs),spread:[habit.spread[0]*steep,habit.spread[1]*steep],trunk:habit.trunk*(2-boughs)}
 }
 /** No crown is a ball. Here and there a bough has died or stayed behind, and the outline falls back by up to two fifths of the way to the trunk. */
 function dents(seed:number){
   const r=random(seed*7+3),all=Array.from({length:11},(_,i)=>{
     const a=i*2.4+r()*1.6,y=.34+.66*r()
-    return {x:Math.sin(a),z:Math.cos(a),y,deep:.16+.26*r(),wide:.3+.35*r(),high:.07+.08*r()}
+    return {x:Math.sin(a),z:Math.cos(a),y,deep:.2+.32*r(),wide:.3+.35*r(),high:.06+.08*r()}
   })
   return (y:number,x:number,z:number)=>{
     const far=Math.hypot(x,z)||1
@@ -72,8 +78,13 @@ function dents(seed:number){
 }
 /** How a tree grows, and how far it may reach at each height and to each side. */
 function plan(id:number,form:number){
-  const habit=aged(habits[id],form),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed)
-  const reach:Reach=evergreen(id)?(y,x,z)=>evergreenOutline(id===2,y)*(id===2?Math.min(1,Math.max(0,(1-y)/.13))**.5*hollow(y,x,z):1):(y,x,z)=>outline(width,base,Math.min(1,y))*hollow(y,x,z)
+  const life=lifeOf(id,form),habit=aged(habits[id],life),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed),{side,top,wide}=life,thin=seed*2.4
+  const whole=(y:number)=>evergreen(id)?evergreenOutline(id===2,y)*(id===2?.98*Math.min(1,Math.max(0,(1-y)/.13))**.5:1):outline(width,base,Math.min(1,y))
+  const reach:Reach=(y,x,z)=>{
+    const lean=(x*Math.sin(thin)+z*Math.cos(thin))/(Math.hypot(x,z)||1),own=whole(y)*wide*(1-(1-side)*Math.max(0,lean)**.7)
+    // The top of one that was lopped is broad.
+    return own*(id===3?1:hollow(y,x,z))*(top<1?Math.min(1,Math.max(0,(top-y)/.08))**.5:1)
+  }
   return {habit,reach,seed}
 }
 /** The wood of one tree of a kind. */
@@ -83,3 +94,6 @@ export function growWood(id:number,form=0){
 }
 /** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
 export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coats[id],plan(id,form).reach)
+/** The picture of a tree for far away, as it looks in a season. */
+export const paintTree=(tree:Timber,id:number,season:Season):Portrait=>portrait(tree,id===2||id===3?evergreenWidth[id]:profiles[id].width,evergreen(id)?{full:()=>1,size:1,snow:season==='winter'}:
+  {full:height=>fullness(season,height),size:FULL[season][1],snow:season==='winter'})
