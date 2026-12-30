@@ -41,7 +41,7 @@ export interface Swept {
 }
 
 /** How much of a layer this deep is slush. */
-const soaking=(depth:F)=>smoothstep(.026,.002,depth)
+const soaking=(depth:F)=>smoothstep(.013,.001,depth)
 const soaked=(clean:V3,soak:Node<'vec4'>,depth:F)=>mix(clean,soak.rgb,soaking(depth).mul(soak.a))
 
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
@@ -77,20 +77,21 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
     slope.mulAssign(.6)
     slope.addAssign(lean.mul(body))
     open.assign(sky.mul(body))
-    high.addAssign(rise.mul(body))
+    // At the rim they lie loose, so it breaks up into crumbs and small islands.
+    high.addAssign(rise.mul(body).mul(smoothstep(.05,.005,high).mul(1.1).add(1)))
   })
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
   const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)),.04,1).mul(fresh.mul(.86).oneMinus()).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
-  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
+  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
     // Exhaust, grit and salt stain what lies for weeks, here more and there less.
     tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())))
     // The last centimetre is slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it.
     const thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
-    soak.assign(vec4(mix(vec3(.3,.285,.265),vec3(.115,.088,.062),thrown.mul(.85)).mul(fine.b.mul(.7).add(.65)),mix(.62,.9,thrown).mul(fresh.oneMinus())))
+    soak.assign(vec4(mix(vec3(.36,.345,.325),vec3(.19,.155,.12),thrown.mul(.85)).mul(fine.b.mul(.9).add(.55)),mix(.55,.85,thrown).mul(fresh.oneMinus())))
   }
   const clean=tone.toVar()
   if(old)tone.assign(soaked(clean,soak,high))
@@ -102,7 +103,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   const single=smoothstep(.69,.77,grains.r.add(laid.mul(.1)).sub(.05)).mul(smoothstep(.003,.011,pixel).oneMinus())
   return {/** Metres that it rises above the stone, and the share of the place where that is known. */high,known:seen.mul(roofless).toVar(),/** What it looks like where it lies thick, and as slush, with the share of that. */clean,soak,cover:share,tone:mix(slush(lump.mul(.2),mix(float(.5),.36,pavement)),tone,seen).toVar(),slope,dirt:mix(.45,old?max(dirt,soaking(high).mul(soak.a)):dirt,seen).toVar(),
     /** Little light reaches the hollows and the foot of a rim. */
-    shade:clamp(old?open.mul(.62).add(lump.mul(.3)).add(1.02):lump.mul(.55).add(1.03).sub(slope.length().min(1.4).mul(.2)),.4,1.3).mul(seen).add(seen.oneMinus()).toVar(),
+    shade:clamp(old?open.mul(.85).add(lump.mul(.3)).add(1.03):lump.mul(.55).add(1.03).sub(slope.length().min(1.4).mul(.2)),.4,1.3).mul(seen).add(seen.oneMinus()).toVar(),
     foot:smoothstep(old?-.012:-.035,.004,high).mul(cover.oneMinus()).mul(seen).toVar(),
     sand:vec4(mix(vec3(.17,.135,.1),vec3(.52,.45,.36),grains.b),max(single,laid.mul(.1)).mul(mix(.3,1,pavement)).mul(smoothstep(20,60,reach).oneMinus())).toVar()}
 }
