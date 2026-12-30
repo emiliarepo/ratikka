@@ -146,7 +146,7 @@ function aged(colour:Node<'vec3'>){
   // Grains of three millimetres run together far off. Their mean stays.
   const clear=smoothstep(.0015,.006,pixel).oneMinus(),crystals=mix(vec3(.5),coarse(310,3),clear),clouds=mix(vec3(.5),coarse(88,71),smoothstep(.006,.022,pixel).oneMinus())
   const spots=grain(metres.mul(17)),granite=kerbGranite(own,own.mul(7.3).fract(),crystals,clouds)
-  const up=pitch.add(7.5).div(.24).clamp(0,1),side=soiledFace(granite,up,spots,trampled)
+  const up=pitch.add(7.5).div(.24).clamp(0,1),side=soiledFace(granite,up.mul(.24),spots,trampled)
   // Soles and bags polish the top a little and leave their dirt towards the joint behind it.
   const top=granite.mul(trampled.sub(.5).mul(.3).add(1))
   const stone=mix(top,side,front).mul(soaking.oneMinus()).mul(joint.mul(-.85).add(1)).mul(max(lip.x,lip.y).mul(joint.oneMinus()).mul(.12).add(1))

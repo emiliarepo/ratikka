@@ -58,7 +58,7 @@ const backStrip=ownNumber<ShelterGlass>(m=>m.back-(m.island?.28:.32))
 const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
 // The safety dots and the route boards have their own opaque surfaces.
 const skyRim=seen(sum=>{
-  const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
+  const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection)).min(1)),3).toVar()
   const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
   const image=trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>shopGlazing(ray,positionWorld,n))
   // Intersect the ray in shelter coordinates with the two strips.

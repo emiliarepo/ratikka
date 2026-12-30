@@ -80,7 +80,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     // A gust skids it along the ground, and a tram throws it up from beside the rails.
     const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
     Loop(MOVERS,({i})=>{
-      const one=passing.element(i),d=spot.xz.sub(one.xy).toVar(),far=length(d).toVar(),near=exp(far.div(one.w.add(.01)).pow(2).mul(-1.1)).mul(one.z)
+      const one=passing.element(i),d=spot.xz.sub(one.xy).toVar(),far=length(d).toVar(),near=exp(far.div(one.w.add(.01)).pow2().mul(-1.1)).mul(one.z)
       stir.addAssign(near)
       aside.addAssign(d.div(max(far,.3)).mul(near))
     })

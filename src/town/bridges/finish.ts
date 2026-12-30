@@ -270,7 +270,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   If(moisture.greaterThan(.15),()=>{
     const damp=smoothstep(0,.35,rain).mul(smoothstep(.28,.64,patina.sub(one.sub(rain).mul(.45)))).mul(one.sub(snow)).toVar()
     const sheen=mix(moisture.mul(driven?select(driven,0,.32):.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
-    const fresnel=pow(one.sub(max(view.y,0)),4).mul(.96).add(.04).toVar()
+    const fresnel=pow(one.sub(clamp(view.y,0,1)),4).mul(.96).add(.04).toVar()
     const spec=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))
     const lit=smoothstep(0,.045,dot(directDiffuse,vec3(.333)))
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1))
