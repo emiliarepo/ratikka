@@ -12,6 +12,7 @@ import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
+import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -499,7 +500,7 @@ export function createGround(u:GroundUniforms){
           const rim=one.sub(smoothstep(.012,aa.x.add(.047),min(edge.x,edge.y))).mul(resolved)
           const dirt=rim.mul(speck.mul(.53).add(.18)).mul(one.sub(shoulder))
           const wear=shoulder.mul(.49).add(1).mul(one.sub(recess.mul(.91))).mul(one.sub(dirt))
-          seen.rgb.mulAssign(mix(.61,1.23,chance(own.add(17))).mul(wear))
+          seen.rgb.mulAssign((initialLevel.passes===3?mix(.77,1.07,chance(own.add(17))):mix(.61,1.23,chance(own.add(17)))).mul(wear))
         }).Else(()=>{
           // One compact texel covers 1.56 mm. Drift the scan with the broad
           // mineral field so neighbouring patches have different phases.
@@ -899,7 +900,9 @@ export function createGround(u:GroundUniforms){
     })
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
-    wet.assign(one.sub(smoothstep(.21,.89,world.y)))
+    wet.assign(one.sub(smoothstep(.21,.89,world.y)).mul(one.sub(painter.lies)))
+    lies.assign(max(lies,painter.lies))
+    look.ice.assign(max(look.ice,painter.ice))
     If(rocky.greaterThan(.5).and(world.y.lessThan(.83)),()=>{
       const pool=one.sub(smoothstep(.22,.62,world.y.add(speck.mul(.11)).sub(mineral.r.mul(.18))))
       albedo.assign(mix(albedo,albedo.mul(vec3(.44,.55,.31)),pool.mul(one.sub(snow))))
@@ -986,7 +989,7 @@ export function createGround(u:GroundUniforms){
     // walls and kerbs without another lookup or another shadow map.
     // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
     // then stays pale, or granite beside snow turns black.
-    const contact=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)).toVar()
+    const shut=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)),contact=(initialLevel.passes===3?mix(shut,1,u.traced):shut).toVar()
     // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
     albedo.mulAssign(mix(1,select(among(id,7,13,22,24,25),.46,1),diffuse))
@@ -1080,8 +1083,15 @@ export function createGround(u:GroundUniforms){
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
-    const low=u.horizon.mul(above.w)
-    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7))),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
+    const low=u.horizon.mul(above.w).toVar(),known=float(0).toVar()
+    // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it, the strip of sky
+    // and for one half the stones before it.
+    if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
+      const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
+      known.assign(seen.w)
+      low.assign(mix(low,seen.rgb.mul(.5),known))
+    })
+    const open=mix(mix(skyMid,u.horizon,u.raking.mul(.82)),low,max(u.unaided,u.clearDay.mul(.7)).max(known)),source=mix(open,vec3(luminance(open)),look.ice.mul(.72))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one

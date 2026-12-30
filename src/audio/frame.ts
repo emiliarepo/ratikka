@@ -1,7 +1,7 @@
 import type {Bicycle} from '../core/cycling.js'
 import type {Rave} from '../life/encounters/popups.js'
 import type {Call} from './engine/nature.js'
-import type {Kind} from './engine/packet.js'
+import type {Kind,fires} from './engine/packet.js'
 import type {Floor} from './engine/people.js'
 import type {Drum} from './engine/rain.js'
 import type {Wheels} from './engine/road.js'
@@ -24,7 +24,7 @@ export interface Placed {
   /** Which of three trams, and which part of it: front, middle, end or body. */
   machine?:number
   part?:number
-  /** Another tram than the player's. */
+  /** A tram that is far away, without its smallest sounds. */
   other?:boolean
   speed?:number
   power?:number
@@ -41,6 +41,15 @@ export interface Placed {
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
   ring?:boolean
+}
+/** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
+export interface Shot {
+  what:number;kind:typeof fires[number];x:number;y:number;z:number;calibre:number
+  /** Seconds for which it rises or its stars burn. */
+  long:number
+  gain:number;cut:number
+  /** Seconds until it is heard. */
+  delay:number
 }
 /** How the place answers. */
 export interface Room {
@@ -85,8 +94,12 @@ export interface SoundFrame {
   /** Everything around the ears. Without it only the tram sounds, straight ahead. */
   placed?:readonly Placed[]
   room?:Room
+  /** The night of the rockets: how busy the whole city is, what is heard of it now, and the bearing of the ears. */
+  rockets?:{busy:number;shots:readonly Shot[];yaw:number}
   floor?:Floor
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */
+  cold?:number
 }

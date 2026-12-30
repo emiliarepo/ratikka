@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {complete,type Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Loose,Slack} from './loose.js'
 import type {DeskAction} from './parts.js'
@@ -162,13 +163,14 @@ export function cabKit(){
     const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
     resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
   }
-  function build(){
+  function* building():Work<T.BufferGeometry>{
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
     g.setAttribute('color',new T.Float32BufferAttribute(c,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setAttribute('trim',new T.Float32BufferAttribute(trim,2))
     g.setIndex(index)
+    yield
     g.computeVertexNormals()
     // Coffee that nobody has spilt has no faces yet, and looks up from the desk all the same.
     for(const {slack,from,to,frame} of loosened)if(slack==='stain'){
@@ -177,5 +179,6 @@ export function cabKit(){
     }
     return g
   }
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,build}
+  const build=()=>complete(building())
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,build,building}
 }

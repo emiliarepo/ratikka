@@ -38,6 +38,11 @@ test('the film runs from dusk to dawn in one even stream, whatever the season an
     return n/100
   }
   assert.ok(spent(0,.4)>.7&&spent(-1.4,-1)<.4,`${spent(0,.4)} s for the first tram, ${spent(-1.4,-1)} s before it`)
+  // Rockets have some seconds, and the rest of the night still goes by.
+  const full=new Pace(winter.dusk,winter.dawn,{season:'winter'},first,true),midnight=first-5.5*3600
+  let n=0
+  for(let t=0;t<LENGTH;t+=.01)if(full.at(t)>midnight-60&&full.at(t)<midnight+3300)n++
+  assert.ok(n>250&&n<450,`${n/100} s for the rockets`)
 })
 
 test('the city falls asleep and wakes up, and only crews are out in between',()=>{

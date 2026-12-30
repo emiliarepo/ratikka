@@ -1,4 +1,5 @@
 import type {Matrix4} from 'three'
+import type {Route} from '../../core/route.js'
 import type {Session} from '../../travel/session.js'
 import type {CityView} from '../city.js'
 import type {Fleet} from '../fleet.js'
@@ -10,9 +11,10 @@ import type {Call,Floor,Placed,SoundFrame} from '../../audio/index.js'
 import {kinds} from '../../audio/engine/packet.js'
 import {shellOf} from '../../audio/pack.js'
 import {createEvents} from './events.js'
+import {createMidnightEars,type MidnightMoment} from './midnight.js'
 import {createOverhead} from './overhead.js'
 import {createRoofs,shade,Survey,type Spot} from './survey.js'
-import {createTrams,type Heard} from './trams.js'
+import {awayFrom,createTrams,type Heard} from './trams.js'
 
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
 export type Put=(kind:Placed['kind'],id:number,x:number,y:number,z:number,hidden?:boolean)=>Placed
@@ -24,6 +26,7 @@ interface Sources {
   stops:Parameters<typeof createOverhead>[0]['stops']
   fronts:unknown
   stations?:Parameters<typeof createOverhead>[0]['stations']
+  routes?:Readonly<Record<string,Route|undefined>>
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
 }
@@ -47,6 +50,8 @@ export interface Hearing {
   hall:boolean
   work?:WorkSound
   train?:PassingSound
+  /** Only in a night of rockets: its plan, and seconds after midnight. */
+  night?:Pick<MidnightMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
 interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number}
@@ -68,7 +73,7 @@ const floorOf=(kind:string|undefined):Floor=>{
 }
 
 /** Finds everything around the ears that makes a sound, and how the street answers. The same few objects are filled again in every step. */
-export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
+export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={}}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
   const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
@@ -104,6 +109,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
     return sound
   }
   const trams=createTrams(bed,put),events=createEvents(put,survey)
+  let midnight:ReturnType<typeof createMidnightEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
 
   function traffic({dt}:Hearing){
@@ -188,7 +194,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
 
   return {
     /** Everything that there is to hear now. Only until the next call. */
-    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'>{
+    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'|'rockets'>{
       const {game,camera:{matrixWorld:{elements:e}},dt,view,doors,below,hall,season,hour,weather,density,watery,work,train}=now
       Object.assign(eye,{x:e[12],y:e[13],z:e[14]})
       Object.assign(right,{x:e[0],y:e[1],z:e[2]})
@@ -222,7 +228,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
       cast.length=0
       if(!game.walking){
         const {car,controlled,route,stock}=game,t=game.train
-        cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:0,
+        cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:awayFrom(eye,view,route,car.s),
           traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined})
       }
       if(!deep||inside)for(const {entry,stock,train:body,dist} of fleet.visible)
@@ -255,12 +261,16 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
           sound.speed=train.speed
         }
       }
+      let rockets:SoundFrame['rockets']
+      if(now.night&&!deep&&!hall)rockets=(midnight??=createMidnightEars({put,roofs,routes})).listen({...now.night,eye,ahead,dt,trams:game.mode==='drive'?game.traffic.filter(({uid})=>uid!==game.controlled&&uid!==game.displaced):game.traffic,
+        driven:game.mode==='ride'?game.controlled??undefined:undefined,rang:game.lastBellTime})
+      else midnight?.rest()
       if(inside)for(const sound of placed)if(!sound.indoor){
         sound.gain*=shell.gain
         sound.cut=Math.min(sound.cut,shell.cut)
       }
       // Houses all around take half of the wind.
-      return {placed,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
+      return {rockets,placed,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
     },
   }
   type Animals=Neighbours['wildlife']['visible']

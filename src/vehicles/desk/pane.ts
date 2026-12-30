@@ -2,6 +2,7 @@ import {AddEquation,BufferGeometry,CustomBlending,Float32BufferAttribute,Mesh,On
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,acos,atan,dot,exp,float,fwidth,length,max,min,mix,normalize,pow,reflect,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {openSky} from '../../render/gpu/lit.js'
+import {frost} from '../../render/frost.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -49,6 +50,8 @@ function against(way:V3,view:V3){
     const grains=smoothstep(.985,1,speck(p.xy.mul(700).floor())).mul(smoothstep(.0009,.0022,texel).oneMinus())
     const close=pow(near,34),wide=pow(near,7)
     sum.assign(film.add(runs).mul(close.mul(.045).add(wide.mul(.007))).add(glint.mul(exp(far.mul(-3.1))).mul(.16)).add(grains.mul(close.mul(.3).add(wide.mul(.05)))))
+    // The dry cold leaves the glass clean, and there is more to see behind it.
+    sum.mulAssign(frost.mul(.8).oneMinus())
   })
   return sum
 }

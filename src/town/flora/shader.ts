@@ -8,6 +8,8 @@ import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
+import {rime} from '../../render/frost.js'
+import {NEEDLES,frosts} from '../../render/rime.js'
 import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
@@ -123,6 +125,8 @@ export class LeafLight extends PhysicalLightingModel {
     // side of the crown as well. Keep the sky on bark and evergreen needles.
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
+    // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
+    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
     if(this.projected&&u.sky&&!initialLevel.compact){
       // Distant stands lose contrast behind the first wooded headland.
       // The denser air at the foot of the trees leaves the crown in sun.
@@ -488,6 +492,13 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
       wood.assign(smoothstep(.25,.5,bare.g.sub(bare.b).div(max(bare.g,.01))).oneMinus().mul(max(step(cell,1),step(6.5,cell))))
       colour.assign(mix(colour,vec3(mix(.6,.85,u.broadleaf)),wood))
     }else wood.assign(step(6.5,mod(cell,8)))
+    if(frosts())If(rime.mul(u.broadleaf.oneMinus()).greaterThan(0),()=>{
+      // Hoarfrost whitens bare crowns from the twigs inwards, and the tips of needles and grass. The painted light between them stays.
+      const kind=mod(cell,8),needles=step(2,kind).mul(step(kind,3)),high=level?smoothstep(.08,.4,uv().y.mul(2)):float(1)
+      const tips=mix(1,smoothstep(.02,.34,spray).mul(.72).add(.12),needles),white=rime.mul(tips).mul(high).mul(level?1:wood.oneMinus()).mul(.92).toVar()
+      bare.assign(mix(bare,NEEDLES.mul(smoothstep(0,.42,spray).mul(.72).add(.38)),white))
+      colour.assign(mix(colour,vec3(1),white))
+    })
     // Erode filtered leaf edges in texture space. The opaque cores overlap
     // while the branches trade places, with no stipple pinned to the screen.
     const share=fade==='in'?shown:shown.oneMinus()

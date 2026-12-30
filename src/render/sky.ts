@@ -1,7 +1,7 @@
 import {BackSide,Mesh,SphereGeometry,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,max,min,mix,normalize,
-  positionGeometry,sin,smoothstep,sqrt,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+  positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {MOON} from './clouds.js'
 import {flatClouds,flatShade} from './flat-clouds.js'
 import type {SkyUniforms} from './weather.js'
@@ -12,6 +12,8 @@ export const moonPos=vec3(...MOON)
 const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
+/** How fast the stars thin out as they get brighter. */
+const STARS=40
 
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
@@ -131,6 +133,15 @@ export function createDome(u:SkyUniforms,grains:Texture){
       })
       If(turning.lessThan(1),()=>{
         const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
+        if(initialLevel.detail===2){
+          // Every step fainter there are three times as many, and the air makes the low ones flicker. Each stands off the middle of its cell.
+          const lots=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).toVar(),big=pow(lots.r.mul(255).add(lots.g).div(256),STARS).toVar()
+          const off=point.sub(lots.ga.sub(.5).mul(.5)).toVar(),twinkle=sin(u.t.mul(lots.a.mul(5).add(4)).add(lots.g.mul(40))).mul(smoothstep(.1,.7,h).oneMinus()).mul(.3).add(1)
+          const hue=mix(vec3(1,.78,.55),vec3(.62,.8,1.15),smoothstep(.1,.6,lots.b))
+          col.addAssign(hue.mul(step(.985,lots.b.mul(7.3).add(lots.a.mul(3.1)).fract()).mul(big.mul(1.7).add(.014)).mul(exp(dot(off,off).mul(mix(-17,-8,big)))))
+            .mul(twinkle).mul(dark).mul(turning.oneMinus()).mul(smoothstep(.02,.3,h)))
+          return
+        }
         const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
         col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
           .mul(dark).mul(turning.oneMinus()).mul(smoothstep(.04,.4,h))))

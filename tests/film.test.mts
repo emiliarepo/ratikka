@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {vec3} from 'three/tsl'
-import {develop,exposedBeforeFilm} from '../web/render/film.js'
+import {Color} from 'three'
+import {float,vec3} from 'three/tsl'
+import {balanceOf,develop,exposedBeforeFilm,filmOf} from '../web/render/film.js'
+import {sunFacing,sunSlope} from '../web/render/optics/steps.js'
 import {valueOf} from './tsl-value.mjs'
 
 test('the film curve of a phone rises evenly from black to nearly white',()=>{
@@ -13,10 +15,13 @@ test('the film curve of a phone rises evenly from black to nearly white',()=>{
   }
 })
 
+const plain=filmOf(1.55),sun=new Color(15.7,14.7,12.5),clear=filmOf(1.85,.28,.88,balanceOf(sun,.9))
 test('signs keep their own colours through the film',()=>{
-  for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.18,.21,.23],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
-    const seen=valueOf(develop(exposedBeforeFilm(vec3(r,g,b))))
-    for(const [i,want] of [r,g,b].entries())assert.ok(Math.abs(seen[i]-want)<.02,`${[r,g,b]} becomes ${seen}`)
+  for(const film of [plain,clear])for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.18,.21,.23],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
+    const seen=valueOf(develop(exposedBeforeFilm(vec3(r,g,b),film),film))
+    // The film of a clear day has no light that would leave so little blue in a yellow. It pales a little.
+    const near=film===clear&&r-b>.6&&g>.5?.15:.02
+    for(const [i,want] of [r,g,b].entries())assert.ok(Math.abs(seen[i]-want)<near,`${[r,g,b]} becomes ${seen}`)
   }
 })
 
@@ -45,4 +50,43 @@ test('sunlit white stone comes close to the white of the paper and keeps its sha
   assert.ok(grey(1.7)-grey(.85)>.17,String(grey(.85)))
   assert.ok(grey(2)-grey(1)>.13&&grey(4)-grey(2)>.03)
   assert.ok(grey(4)<1)
+})
+
+test('on a clear day shade is blue next to the sun, and cream plaster keeps its colour',()=>{
+  const steps=(light:number[],film=clear)=>valueOf(develop(vec3(light[0],light[1],light[2]),film)).map(v=>255*(1.055*v**(1/2.4)-.055))
+  // Grey setts at noon: the sun on them, and what the sky and a cream wall across the street give them in its shade.
+  const [red,,blue]=steps([.605,.557,.474]),[r,g,b]=steps([.12,.124,.125])
+  assert.ok(Math.abs(red-blue)<12,`${red} and ${blue}`)
+  assert.ok(b-r>10&&b-g>7,`${[r,g,b]}`)
+  // Cream walls in the shade, measured on a north side at noon, low and high up. They are grey or a little blue, and never mint.
+  for(const wall of [[.153,.157,.13],[.219,.226,.193],[.276,.28,.234]]){
+    const [r,g,b]=steps(wall)
+    assert.ok(g-Math.min(r,b)<=3,`${wall} becomes ${[r,g,b]}`)
+  }
+  const plaster=steps([1.42,1.3,.97])
+  assert.ok(plaster[0]>220&&plaster[0]<244,String(plaster[0]))
+  assert.ok(plaster[0]-plaster[2]>11,String(plaster))
+  assert.ok(steps([4,4,4])[1]>240,String(steps([4,4,4])))
+})
+
+test('the sunlight estimate follows the curve of a cheek and stops at its outline',()=>{
+  const r=.014
+  const slope=(a:number,b:number)=>valueOf(sunSlope(vec3(r,0,a),vec3(r,0,b),float(r)))[2]
+  // Equal and opposite depths on either side of the crown of the curve.
+  assert.ok(Math.abs(slope(-.002,.002))<1e-7)
+  assert.ok(Math.abs(slope(.004,.004)-.004)<1e-7)
+  // Neither a wall behind the ear nor a pole in front can tilt the face.
+  for(const jump of [-.4,.4]){
+    assert.ok(Math.abs(slope(jump,.004)-.004)<1e-7)
+    assert.ok(Math.abs(slope(.004,jump)-.004)<1e-7)
+  }
+})
+
+test('sunlight fades through the turn of a curved surface without lighting its back',()=>{
+  const light=(cosine:number,near=1)=>valueOf(sunFacing(float(cosine),float(near)))[0]
+  assert.equal(light(-.5),0)
+  assert.equal(light(.5),.5)
+  assert.ok(light(0)>0&&light(0)<.1)
+  assert.ok(Math.abs((light(.01)-light(0))-(light(0)-light(-.01)))<.0002)
+  for(const x of [-.3,0,.2])assert.ok(Math.abs(light(x,0)-Math.max(0,x))<1e-7)
 })

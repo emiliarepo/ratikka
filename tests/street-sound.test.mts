@@ -3,9 +3,10 @@ import {test} from 'node:test'
 import {Axles} from '../web/audio/axles.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
-import {Band,Noise,db} from '../web/audio/engine/dsp.js'
+import {BLOCK,Band,Noise,db} from '../web/audio/engine/dsp.js'
 import {Hall,cabin,street} from '../web/audio/engine/room.js'
-import {machines} from '../web/audio/engine/tram.js'
+import {Tram,machines} from '../web/audio/engine/tram.js'
+import {Water} from '../web/audio/engine/nature.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -13,6 +14,9 @@ import {Trackbed} from '../web/core/trackbed.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {createRoofs,shade,Survey} from '../web/scene/ears/survey.js'
+import {awayFrom,createTrams} from '../web/scene/ears/trams.js'
+import type {Wheels} from '../web/audio/axles.js'
+import type {Route} from '../web/core/route.js'
 
 const RATE=48000,HZ=30
 /** Runs the engine as a phone does, and gives both ears. */
@@ -381,4 +385,57 @@ test('a cabin has no pitch of its own',()=>{
   for(let b=32;b<64;b++){hall.run(x);out.set(hall.left,b*128);x[0]=0}
   const loudest=Math.max(...tones(out))
   assert.ok(loudest<8,`${loudest}`)
+})
+
+/** Four milliseconds that stand far out of the fifth of a second around them, between 400 and 1800 Hz. Ears take a few in a second for a loose wire. */
+function crackles(seconds:number,next:()=>Float32Array){
+  const band=new Band(RATE,850,.7),part=RATE*.004,parts:number[]=[]
+  let sum=0,count=0
+  for(let i=0;i<RATE*seconds;)for(const v of next()){
+    sum+=band.run(v)**2
+    if(++i%part===0){parts.push(sum);sum=0}
+  }
+  for(let i=0;i+50<=parts.length;i+=50){
+    const around=parts.slice(i,i+50),middle=around.toSorted((a,b)=>a-b)[25]
+    count+=around.filter((v,k)=>v>middle*8&&(around[k-1]??0)<=middle*8).length
+  }
+  return count
+}
+
+test('waves wash against a quay without ticking',()=>{
+  // Each bubble once began at full strength, some five times a second.
+  const water=new Water(RATE,new Noise(5)),n=crackles(20,()=>water.shore(.24))
+  assert.ok(n<20,`${n} ticks in 20 seconds`)
+})
+
+test('a tram across the street or the bay rolls without ticking',()=>{
+  // Chips on the rail crack beside it. From afar nothing covered them, and a quiet evening crackled.
+  for(const type of machines.keys())for(const speed of [6,13.5]){
+    const tram=new Tram(RATE,new Noise(7)),all=new Float32Array(BLOCK)
+    Object.assign(tram.motion,{type,speed,power:.3,far:true})
+    const n=crackles(8,()=>{
+      tram.render()
+      all.fill(0)
+      for(const part of tram.parts)for(let i=0;i<BLOCK;i++)all[i]+=part[i]
+      return all
+    })
+    assert.ok(n<8,`${n} ticks in 8 seconds of tram ${type} at ${speed} m/s`)
+  }
+})
+
+test('the player\'s own tram is far away when the camera is',()=>{
+  // It always counted as near, so its rails crackled across the water in a view from afar.
+  const pose=()=>({x:0,y:0,z:0,curvature:0,yaw:0}),route={key:'12-0',pose,bridgeAt:()=>false} as unknown as Route
+  const hears=(view:SoundFrame['view'],away:number)=>{
+    const heard:Placed[]=[],trams=createTrams(undefined,(kind,id,x,y,z)=>{
+      const sound={kind,id,x,y,z,gain:1,cut:20000} as Placed
+      heard.push(sound)
+      return sound
+    })
+    trams([{uid:'own',stock:'x54',wheels:{} as Wheels,route,s:0,speed:0,doors:0,far:awayFrom({x:away,y:0,z:0},view,route,0)}],view,1/60)
+    return heard.every(({other})=>other)
+  }
+  assert.equal(hears('exterior',120),true)
+  assert.equal(hears('exterior',12),false)
+  assert.equal(hears('cab',12),false)
 })

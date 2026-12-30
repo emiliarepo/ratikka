@@ -9,7 +9,7 @@ import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
-import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {localLights,sightline,softPool,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
@@ -60,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small','smallRange','over','smoke']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small'|'smallRange'|'over'|'smoke',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -88,6 +88,8 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
   assert.ok(taps(lit)<=taps(extractCode),'the lit picture has its lamps already, and looks for rain instead')
   assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
+  const icy=compile(new Pass('Light in frost',steps.composite(6,false,true,'light',false,true)))
+  assert.ok(taps(icy)>taps(light)+3,'only frosty air has smoke in front of the picture')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
@@ -172,9 +174,9 @@ test('WebGPU lamp air glow skips Balanced night and uses a single-load shader on
   assert.equal(spill.value,1)
   // The noise of the rain in the glow makes its mipmaps with a small shader of its own.
   const drawn=shaders.filter(code=>code.includes('textureLoad'))
-  assert.equal(drawn.length,2,'compiles airDepth pass and dedicated airMaterial')
-  const [depthFrag,glowFrag]=drawn
-  assert.equal((depthFrag.match(/textureLoad/g)??[]).length,7,'airDepth resolves the 7-tap wire skip once per half-res pixel')
+  assert.equal(drawn.length,3,'compiles the farthest metres, airDepth and dedicated airMaterial')
+  const [farFrag,depthFrag,glowFrag]=drawn
+  for(const code of [farFrag,depthFrag])assert.equal((code.match(/textureLoad/g)??[]).length,9,'nine looks past thin things in each of two steps, once per half-res pixel')
   assert.equal((glowFrag.match(/textureLoad/g)??[]).length,1,'airMaterial does a single half-res depth load per overlapping lamp quad')
   assert.ok(!glowFrag.includes('16383'),'airMaterial omits surface octahedral unpack')
 
@@ -276,6 +278,26 @@ test('sightline and localLights.light produce identical Lamplight data while ski
   assert.equal(mirrors(0,40,0),false)
   assert.equal(mirrors(0,40,Math.PI),true)
   ref.dispose()
+})
+
+test('on Ultra a street lamp lights the road as far as the next one, and never glares below',()=>{
+  // A lamp over the track, 8 m up, and its neighbours 25 m apart. The surface shader fades the light like this.
+  const road=(x:number,reach:number,watt:number)=>{
+    let sum=0
+    for(let n=-2;n<=2;n++){
+      const d=(x-n*25)**2+64
+      sum+=watt*Math.max(0,1-d/reach**2)**2/(d+30)*8/Math.sqrt(d)
+    }
+    return sum
+  }
+  const reach=18*streetPool.reach,[far,watt]=softPool(reach,150)
+  assert.ok(road(12.5,reach,150)<road(0,reach,150)/100,'the plain pool ends long before the next one')
+  const between=road(0,far,watt)/road(12.5,far,watt)
+  assert.ok(between>3&&between<6,`${between} times as bright below`)
+  assert.ok(road(0,far,watt)<road(0,reach,150)*.85)
+  // A small lamp on a wall stays a small lamp.
+  const [,small]=softPool(12*streetPool.reach,70)
+  assert.ok(small<70*.5)
 })
 
 test('temporal edges read the last frame and discard it on reset or resize',async()=>{

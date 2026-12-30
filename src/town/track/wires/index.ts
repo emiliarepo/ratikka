@@ -1,6 +1,8 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
 import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,step,varying,vec4} from 'three/tsl'
+import {rime} from '../../../render/frost.js'
+import {NEEDLES,frosts} from '../../../render/rime.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -216,6 +218,8 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
 // its edge. Its centre stays on the contact points of the pantograph.
 // A real contact wire is 12 mm thick. A phone draws it wider, or it would be lost on the small screen.
 const THICK=initialLevel.compact?1:.4
+/** The radius of the wire that carries the current. The shoes of the trams scrape it clean, so no frost stays on it. */
+const CONTACT=.016
 function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
   const sight=cameraPosition.sub(positionGeometry)
@@ -224,7 +228,8 @@ function wireMaterial(){
   // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
   const share=initialLevel.passes===3?ultraShare:1
   const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w).mul(THICK),width=max(radius.div(pixel),1)
+  const white=frosts()?rime.mul(step(.0005,abs(abs(wire.w).sub(CONTACT)))).toVar():float(0)
+  const radius=abs(wire.w).mul(frosts()?white.mul(1.3).add(1).mul(THICK):THICK),width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
@@ -235,6 +240,10 @@ function wireMaterial(){
   m.forceSinglePass=true
   m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   m.normalNode=positionViewDirection
+  if(frosts()){
+    m.vertexColors=false
+    m.colorNode=mix(attribute<'vec3'>('color','vec3'),NEEDLES,varying(white))
+  }
   const distance=abs(varying(sign(wire.w).mul(span)))
   const edge=distance.sub(varying(width))
   const coverage=smoothstep(-1,1,edge).oneMinus()
@@ -270,7 +279,7 @@ function wires<Layer>(mid:LinePose,segments:readonly number[],block:ContactEmit<
     const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
     for(let n=0;n<segments.length;n+=SEGMENT){
       const [ax,ay,az,bx,by,bz,i,j,messenger]=segments.slice(n,n+SEGMENT),a:Point=[ax,ay,az],b:Point=[bx,by,bz]
-      lines.wire(a,b,.016,0x393d3b)
+      lines.wire(a,b,CONTACT,0x393d3b)
       if(!messenger)continue
       const u=high(a,i)
       lines.wire(u,high(b,j),.012,iron)

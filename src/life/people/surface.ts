@@ -55,8 +55,8 @@ export function surface(){
   const fleck=mx_noise_float(select(haired,lock(.0007,20),pigment)).toVar()
 
   // Two families of folds cross a limb aslant, and one gives way to the other. Thick cloth folds wide, and nylon narrow.
-  const width=float(118).mul(cloth).add(denim.mul(104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
-  const deep=cloth.mul(1).add(denim.mul(.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
+  const width=float(close?74:118).mul(cloth).add(denim.mul(close?74:104)).add(knit.mul(84)).add(wool.mul(68)).add(shell.mul(132)).toVar()
+  const deep=cloth.mul(close?.56:1).add(denim.mul(close?.59:.95)).add(knit.mul(.72)).add(wool.mul(.8)).add(shell.mul(.9))
   // Inside a bent elbow, knee or hip cloth bunches up, and on the other side it is pulled flat. Legs bend back, all else forward.
   const inside=smoothstep(-.04,.04,at.z.mul(select(at.y.lessThan(.8),float(1),float(-1))))
   const crumpled=strands.x.mul(10).mul(worn).mul(smoothstep(.003,.05,bend).mul(mix(-.72,1.1,inside)).add(1)).mul(small.mul(2.1).add(.8).clamp(0,1.7)).toVar(),hung=strands.y.mul(worn).toVar()
@@ -109,18 +109,18 @@ export function surface(){
   // Denim is pale where it rubs, and wool and jersey are never one colour.
   const rubbed=denim.mul(lit.clamp(-.5,.7).mul(.17).add(broad.mul(.16)).add(fleck.mul(.11).mul(seen(.011))))
   const tone=lit.mul(.42).add(rubbed).add(fleck.mul(seen(.011)).mul(cloth.mul(.09).add(knit.mul(.12)).add(wool.mul(.24)))).add(weave.mul(.07)).add(twill.mul(.13)).add(knitted.mul(.3)).sub(seam.mul(.34))
-    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.084:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
+    .add(strand.mul(1.25).mul(fur.oneMinus())).add(coat).add(pores.mul(close?.17:.05)).sub(shaved.mul(4)).add(edge.pow(3).mul(soft).mul(wool.add(knit).mul(.3).add(.22))).add(1)
   // Leave room for sunlight on the lightest skin. The same pigment
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
-  const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
+  const blush=(close?vec3(.1,-.068,-.074):vec3(.05,-.045,-.05)).mul(broad).mul(skin).mul(seen(.06))
   const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
-  const bumps=pores.mul(close?.000078:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
+  const bumps=pores.mul(close?.000103:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,

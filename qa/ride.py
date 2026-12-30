@@ -30,6 +30,8 @@ def glide(key, at, speed, hour, weather, season, seconds, path, **more):
     return drive(key, at, hour, weather, season, 'exterior', seconds, speed=speed, path=path) | more
 
 
+# Five seconds before midnight.
+EVE = 24 - 5/3600
 RIDES = {
     # Low over the wet setts while the tram draws in, past its open doors, and on to a shop window that mirrors it.
     'hero': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 20, [
@@ -39,20 +41,45 @@ RIDES = {
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
+    'drive-dusk': drive('12-0', 120, 19.1, 'clear', 'autumn'),
     'drive-rain-night': drive('12-0', 234, 22.8, 'rain', 'autumn'),
     'drive-snow': drive('12-1', 1400, 12, 'snow', 'winter'),
     'saloon-rain': drive('12-0', 700, 21.5, 'rain', 'autumn', 'saloon'),
+    # From a seat and from the middle door towards the cab, by day and at night.
+    'seat-noon': drive('12-0', 120, 12.5, 'clear', 'summer', 'saloon', 20, stands=(6.1, -.5, 1.5, 3.49, -.05, 66)),
+    'seat-night': drive('12-0', 120, 22.5, 'clear', 'autumn', 'saloon', 20, stands=(6.1, -.5, 1.5, 3.49, -.05, 66)),
+    'door-noon': drive('12-0', 160, 12.5, 'overcast', 'winter', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
+    'door-night': drive('12-0', 160, 22.5, 'clear', 'autumn', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
     'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
-    'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front'),
+    'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front', frost=True),
     'walk-noon': walk([94, -210], [202, -315], 13),
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
+    # Through midnight on a winter night with rockets: from the cab on the bridge to the city, a seat, and a pavement.
+    'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
+    # The end of the first minute, with its last great shells and the quiet after them.
+    'midnight-crown': drive('12-1', 3300, 46/3600, 'clear', 'winter', seconds=20, speed=9, midnight=True),
+    'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
+    'midnight-street': walk([93.6, -220.2], [182, -328.4], EVE, 'clear', 'winter', 20, midnight=True, up=.27),
+    # On foot among the people on the square by the station, through the end of the minute.
+    'midnight-people': walk([-284, -84], [-330, -101], 38/3600, 'clear', 'winter', 30, midnight=True, up=.2),
+    # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.
+    'midnight-bell': drive('12-1', 3380, 23.9955, 'clear', 'winter', seconds=45, speed=9, midnight=True, bell=25),
+    'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
+    'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
+    'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
+    'night-rockets': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True, midnight=True),
+    # A clear, still winter night over the sea, with ice in the air: up from the water to a tram that crosses the bridge.
+    'deep-frost': glide('12-0', 3780, 13, 22.3, 'clear', 'winter', 20, [
+        (0, (3880, 84, -19.2), (4060, 0, 16), 62), (8, (3900, 74, -12), (4050, 0, 10), 57),
+        (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)], frost=True),
+    'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13, frost=True),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -61,14 +88,31 @@ START = """async ([v,quality])=>{
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??quality,season:v.season,weather:v.weather,resolution:1,reduced:false,muted:false,volume:1,effects:1,captions:false,inspectors:false})
   s.resize()
+  // The night of rockets comes by lot. Here it is always on or off.
+  if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
+  // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
+  if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
-    g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=0;g.view='walk'
+    g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=v.up??0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
   if(v.speed)g.train.speed=v.speed
+  if(v.stands){
+    // An eye that stands in the first body of the tram: metres from its nose, across, and above the rail, its turn and tip, and the field of view.
+    const [z,x,y,turned,tip,fov]=v.stands
+    s.lens.operator={place(lens){
+      const {group,length}=s.fleet.player.sections[0]
+      group.updateWorldMatrix(true,false)
+      group.localToWorld(lens.eye.position.set(x,y,z-length/2))
+      lens.eye.rotation.set(tip,turned,0,'YXZ')
+      lens.eye.quaternion.premultiply(group.quaternion)
+      lens.frame(fov)
+      return true
+    }}
+  }else s.lens.operator=undefined
   // The camera passes its points at their times and never jerks at one of them.
   const {path}=v,places=path?.map(([,...rest])=>rest.flat()),smooth=(t,k)=>{
     const i=Math.max(0,Math.min(path.length-2,path.findLastIndex(p=>p[0]<=t))),at=j=>places[j][k],when=j=>path[j][0]
@@ -97,7 +141,9 @@ START = """async ([v,quality])=>{
   }
   let clock=0
   const sound=s.sound
-  for(const name of ['update','bell','antic']){
+  for(const name of ['update','bell','antic','crackle']){
+    // An older build does not know all of them.
+    if(!sound[name])continue
     const call=sound[name].bind(sound)
     sound[name]=(...args)=>{heard.push([clock,name,args.map(plain)]);return call(...args)}
   }
@@ -137,7 +183,7 @@ START = """async ([v,quality])=>{
   }
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
-    if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
+    if(v.bell!==undefined&&i===Math.round(v.bell*hz)){sound.bell();g.lastBellTime=s.ctx.time}
     // The timetable waits while the camera flies, so move the game here.
     if(path){g.advance(1/hz,input(clock));Object.assign(s.lens.free,lead(clock))}
     s.frame(1/hz,path?{}:input(clock))
@@ -145,14 +191,18 @@ START = """async ([v,quality])=>{
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return (window.rideFilm?.()??s.display.domElement).toDataURL('image/jpeg',.93).split(',')[1]
   }
-  // Models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
-  const long=path?3000:20
+  // The cover of the game lifts here, so a ride shows whatever still changes then.
+  const {COMPUTER,untilWhole}=await import('/render/whole.js')
+  await untilWhole(s.display,()=>{s.frame(0,{})},s.display.gathers?COMPUTER:undefined)
+  // For a flight models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
+  const long=path?3000:0
   let waited=0
   for(;waited<long&&(waited<70||s.city.changingStreets);waited++){
     s.frame(path?1e-3:1/60,{})
     await new Promise(requestAnimationFrame)
   }
   if(path&&waited===long)throw Error('The street never came to rest')
+  if(v.speed)g.train.speed=v.speed
   heard.length=0
   if(v.night){
     const {Night}=await import('/scene/hours/index.js'),night=new Night(a),from=s.camera.matrixWorld.toArray()

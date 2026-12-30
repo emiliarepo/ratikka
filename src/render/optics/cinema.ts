@@ -3,6 +3,7 @@ import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,property,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {Rounds} from '../../core/rounds.js'
+import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
@@ -25,6 +26,9 @@ export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:num
   hours?:boolean}
 
 const SHUTTER=1/160
+/** From a seat beside a window the eye is slower than a camera. What stands close by streaks as far as it moves in a sixtieth of a second, so the
+ * bars of a railing become a veil. Drawn sharp in every picture they would flash. */
+const GLANCE=1/60
 export const TRAM_SIDE=1.33
 /** Metres from the middle of a windscreen to the hubs of its two wipers. Close enough, their blades meet and leave no strip between them. */
 export const hubs=()=>initialLevel.compact?.547:.466
@@ -32,7 +36,7 @@ export const hubs=()=>initialLevel.compact?.547:.466
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
   // Blade: seconds into its round, seconds from side to side and back, middle angle, kind. Pane: foot, slope, half width, eye height.
-  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),wetGlass:number(),seconds:number(),aspect:number(1),
+  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),wetGlass:number(),seconds:number(),aspect:number(1),
   // Seconds from one round of the blade to the next, and how many there have been.
   rounds:pair(1),
   // How far water has run down the windscreen and the windows, in steps of a runner, and how fast the car goes.
@@ -191,12 +195,18 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
   return raindrops
 }
 
+/** Is a place part of the tram that the eye rides in? `away` is how far it is. The driver only sees the cab. */
+export const inOwnCar=(p:V3,away:F,{carSide,carUp,pane,blade}:CinemaUniforms)=>{
+  const height=dot(p,carUp).add(pane.w)
+  return carSide.w.lessThan(50).and(away.lessThan(2.4).or(blade.w.lessThan(.5).and(away.lessThan(16)).and(abs(dot(p,carSide.xyz).add(carSide.w)).lessThan(pane.z)).and(height.greaterThan(.25)).and(height.lessThan(3.9))))
+}
+
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
   const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
   return vec4(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985),sign(across).negate())
 }
 
-export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space,disc:Texture){
+export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,eyeAt,pixel,outside}:Space,disc:Texture){
   const {blade,pane,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
 
@@ -262,8 +272,9 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       // Dust and smears on a windscreen light up around the sun.
       const dust=grain(uv.mul(vec2(aspect.mul(.013),.004))).z.mul(grain(uv.mul(vec2(.05,.019))).x)
       const specks=smoothstep(.93,1,grain(uv.mul(vec2(aspect,1)).mul(.9)).y)
-      c.addAssign(glass.mul(u.sunlight).mul(dust.mul(.75).add(specks.mul(.22))).mul(exp(r.mul(-2.1))))
-      c.mulAssign(sunSeen)
+      c.addAssign(glass.mul(u.sunlight).mul(dust.mul(.75).add(specks.mul(.22))).mul(exp(r.mul(-2.1))).mul(frost.mul(.7).oneMinus()))
+      // The halo is far dimmer than the sun. Hardly any glare lies over it.
+      c.mulAssign(sunSeen.mul(frost.mul(.55).oneMinus()))
     })
     return c
   })
@@ -286,6 +297,36 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       const more=smoothstep(.6,1,hi.g.sub(lo.g).div(hi.g.add(.05))).oneMinus()
       c.assign(clamp(c.add(c.sub(sum.mul(.25)).mul(more).mul(.8)),lo,hi))
     }
+    if(moving)If(u.beside.greaterThan(0).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
+      /** How far a point has moved in the picture meanwhile, as long as the eye does not follow it. */
+      const way=(q:V3)=>{
+        const last=u.lastClip.mul(vec4(u.motion.before(q),1)).toVar()
+        return at.sub(last.xy.div(last.w).mul(.5).add(.5)).mul(u.beside)
+      }
+      const beyond=(q:V3)=>step(pane.z.add(.06),abs(dot(q,u.carSide.xyz).add(u.carSide.w)))
+      const noise=speckle().toVar(),near=z.toVar(),reach=way(p.mul(min(1,float(1.9).div(z)))).toVar()
+      // Between two bars the sea lies far away, but the next bar will pass here.
+      If(length(reach.mul(vec2(aspect,1))).greaterThan(pixel.y.mul(4)),()=>{
+        reach.mulAssign(min(1,float(.16).div(length(reach.mul(vec2(aspect,1))))))
+        Loop({start:0,end:8},({i})=>{
+          const q=eyeAt(uv.add(reach.mul(float(i as unknown as Node<'int'>).add(noise).div(8).sub(.5)))).toVar()
+          near.assign(min(near,mix(z,q.z.negate(),beyond(q))))
+        })
+        const path=way(p.mul(near.div(z))).mul(smoothstep(2.6,7,near).oneMinus()).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
+        If(extent.greaterThanEqual(pixel.y.mul(1.25)),()=>{
+          path.mulAssign(min(1,float(.16).div(extent)))
+          const far=near.mul(1.6).toVar(),n=float(1).toVar()
+          Loop({start:0,end:samples},({i})=>{
+            const s=uv.add(path.mul(float(i as unknown as Node<'int'>).add(noise).div(samples).sub(.5))).toVar(),q=eyeAt(s).toVar(),sample=look(image,s).toVar()
+            const w=beyond(q).mul(step(sample.a,1.05)).mul(step(0,min(s.x,s.y))).mul(step(max(s.x,s.y),1)).toVar()
+            // What lies behind stays where it is.
+            c.addAssign(mix(sample.rgb,centre.rgb,step(far,q.z.negate()).mul(step(far,z))).mul(w))
+            n.addAssign(w)
+          })
+          c.divAssign(n)
+        })
+      })
+    })
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
       const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).mul(one.sub(smoothstep(12,45,z))).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
@@ -387,6 +428,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     projection.copy(camera.projectionMatrix)
     previousView.copy(orientation)
     u.smear.value=on&&blur&&!cut&&!ctx.tracking&&travel>dt*dt?Math.min(1,SHUTTER/dt):0
+    u.beside.value=u.smear.value&&initialLevel.passes===3&&ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?Math.min(1,GLANCE/dt):0
+    if(u.beside.value)u.smear.value=0
     u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road,ctx.tram,ctx.people)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)

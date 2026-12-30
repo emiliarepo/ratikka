@@ -1,1 +1,0 @@
-Low sun and grey weather now light walls, window frames, paving, cars and people alike, so a wall in the shade no longer glows. White stone in the noon sun is truly white, and by day you can see the inside of the driver’s cab.

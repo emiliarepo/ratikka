@@ -57,6 +57,7 @@ class Shape:
     breadth: float = 0
     bridge: float = 0
     cheek: float = 0
+    child: float = 0
 
 
 # Height, half width, depth of the front plane, depth of the occiput and underside.
@@ -76,103 +77,136 @@ SKULL = [
 X = [0, 3.5, 7, 11, 14, 17, 21, 26, 31, 36, 41, 46, 51, 55, 60, 64, 67, 69, 70]
 Z = [0, 4, 10, 17, 23, 28, 33, 37, 40, 43, 45, 46.5, 47.5, 48.5, 50, 53,
      55, 58, 62, 67, 70, 72.5, 75, 77, 80, 84, 89, 95, 101, 106, 111, 116,
-     121, 126, 130, 135, 141, 149, 160, 174, 187, 199, 210, 219, 225, 228]
+     121, 126, 130, 135, 141, 144, 148, 152, 155, 160, 174, 187, 199, 210, 219, 225, 228]
 # Projection above the mid-face. One section per row, sampled from
 # the septum across the nostril and the outer wing into the cheek.
 NOSE = [
-    (62,    0,   0,   0,   0,   0,   0,    0),
-    (67,  1.4,   1,  .4,  .3,  .4,   0,    0),
-    (70,  2.5, 2.1, 1.3, 1.6, 2.1,  .6,  -.4),
-    (72.5, 7,  5.2, 3.2, 4.1, 6.2, 2.3,  -.5),
-    (75, 12.5, 11, 7.2, 8.5,  10, 4.9,  -.5),
-    (77, 17.5, 16.3, 12, 11, 11.6, 6.3,  -.4),
-    (80, 21.3, 20.4, 16, 11.8, 10.1, 5.7,  -.2),
-    (84, 22.4, 21.5, 17, 10, 6.7, 3.7,   .2),
-    (89,   19,  18,  14, 8.1, 4.7, 2.6,   .5),
-    (95,   16,  15,  11, 6.4, 3.4, 1.7,   .5),
-    (101,  13,  12, 8.8, 5.2, 2.8, 1.5,   .4),
-    (106,  11, 9.5, 6.1, 3.3, 1.8,   1,   .3),
-    (111, 8.5, 6.9, 4.1, 2.4, 1.4,  .8,   .2),
-    (116, 6.5,   5,   3, 1.9, 1.2,  .6,   .2),
-    (121, 5.1, 4.5,   3, 1.6,  .8,  .4,    0),
-    (126, 3.5,   3,   2,   1,  .4,  .2,    0),
+    (62,    0,   0,   0,   0,   0,    0,    0),
+    (67,  1.8, 1.5,  .6,  .3,  .4,    0,    0),
+    (70,  4.5, 3.2,  .3, 1.5, 3.5,  1.8,  -.6),
+    (72.5, 10, 7.8, 2.4, 4.9, 8.6,  5.3, -1.1),
+    (75, 16.4,  14, 8.1, 7.2,  12,  7.1, -1.3),
+    (77, 21.7,  20,  15,  10,  13,  7.3, -1.1),
+    (80, 25.8,  25,  20,  13,  11,  5.8,  -.7),
+    (84,   26,  25,  20,  12, 6.7,  3.6,  -.3),
+    (89,   23,  22,  16, 8.8, 4.3,  2.1,   .1),
+    (95,   20,  19,  14, 6.6, 2.8,  1.1,   .2),
+    (101,  17,  16,  11, 4.5, 1.7,   .7,   .1),
+    (106,  14,  13, 8.3, 3.3, 1.1,   .6,    0),
+    (111,  11, 9.5, 5.8, 2.4,  .7,   .3,    0),
+    (116, 8.2, 7.2, 4.4, 1.8,  .5,   .2,    0),
+    (121, 5.5, 4.8,   3, 1.4,  .4,   .1,    0),
+    (126, 3.5,   3,   2,   1,  .4,   .2,    0),
     (130, 1.5, 1.2,  .8,  .4,  .2,   0,    0),
     (135,   0,   0,   0,   0,   0,   0,    0)
 ]
-LIPS = [(33, -.9), (37, .7), (40, 3.1), (43, 4.1), (45, 3.8), (46.5, 2.6),
-        (47.5, 1.1), (48.5, 2.4), (50, 3.45), (53, 3.2), (55, 2.2), (58, .55), (62, 0)]
+LIPS = [(33, -1.6), (37, -.5), (40, 2.7), (43, 4.9), (45, 4.6), (46.5, 2.9),
+        (47.5, .15), (48.5, 3), (50, 4.4), (53, 3.6), (55, 2.1), (58, .6), (62, 0)]
+
+
+def young_face(x, h, width, front, rise):
+    """A continuous round cheek from the lower lid to a short chin."""
+    a, t = abs(x), abs(x)/70
+    width += 3*bell(h, 83, 22)-3*bell(h, 22, 24)
+    z = h + rise*t**3.8 + 4*t*t*bell(h, 32, 29) + 5*ramp(h, 44, 0)
+    d = front*sqrt(max(0, 1-t*t)) + 7*t*t*(1-t**6)
+    d += 2.4*bell(a, 0, 18)*bell(h, 15, 11)-5*bell(h, 0, 7)*(1-t*t)
+    # One soft pad in place of the adult cheekbone and hollow. Neither
+    # a ridge over the eye nor a fold from the nose to the mouth.
+    d += 9*bell(a, 40, 22)*bell(h, 82, 27) + 3*bell(a, 29, 21)*bell(h, 53, 24)
+    d -= 1.3*bell(a, 31, 19)*bell(h, 113, 12)
+    d += 2*bell(a, 0, 10)*bell(h, 99, 16)
+    d += 11*bell(a, 0, 10)*bell(h, 83, 9) + 4*bell(a, 10, 5)*bell(h, 77, 5)
+    d -= 1.8*bell(a, 7, 3)*bell(h, 74, 2.4)
+    d += .7*bell(a, 4, 3)*bell(h, 62, 7)
+    if 33 <= h <= 62:
+        d += section(LIPS, h)[0]*(1-ramp(a, 7, 24))
+        z += .7*bell(a, 5, 4)*bell(h, 54, 4)
+    return t*width*(-1 if x < 0 else 1), d, z
 
 
 def skin(s, x, h):
-    """Front surface with the muscles and fat pads over the skull."""
+    """Sculpt one vertical section from the underside of the jaw to the vault."""
     f, age, mass = s.feminine, s.age, s.weight
     width, front, _, rise = section(SKULL, h)
-    t = abs(x) / 70
-    a = abs(x)
-    mandible = bell(h, 30, 34)
-    # The jaw in plan is a curved V. The face is broader across the zygoma.
-    width += (-3.2*f + 3*mass + .4*age)*mandible + 6*s.breadth + 3*mass*bell(h, 76, 34)
-    width += (4.4-1.6*f)*ramp(h, 229, 199)+2.1*bell(h, 122, 26)
-    width += (1.6+1.6*f)*bell(h, 51, 35) - (2.1+2*f)*bell(h, 32, 23)
-    z = h + rise * t**3.8 + (3.2*f-1.5)*bell(h, 6, 25) + 1.8*t*t*bell(h, 32, 29)
-    z += (3.4+1.6*f)*ramp(h, 44, 0)
-    d = front * sqrt(max(0, 1-t*t)) + (8-4*mandible)*t*t*(1-t**6)
-    d -= (2-f)*bell(a, 59, 12)*bell(h, 121, 22)
-    d += (4 + 2*s.cheek)*bell(a, 46, 23)*bell(h, 92, 22)
-    d += (5+3*f+6*mass-3*age)*bell(a, 37, 32)*bell(h, 72-8*age, 35)
-    d += (2.5+mass-1.6*age)*bell(a, 51, 17)*bell(h, 54, 25)
-    d += (3-2*f)*bell(a, 16, 24)*bell(h, 18, 12)
-    d -= 5.8*bell(h, 0, 7)*(1-t**2)
-    d += (3.2-2*f)*bell(a, 36, 16)*bell(h, 37, 22)
-    d -= 3*f*bell(h, 22, 38)
-    d += 2.1*bell(a, 28, 22)*bell(h, 54, 20)
-    d -= .5*bell(a, 28, 15)*bell(h, 26, 14)
-    d += 2*bell(a, 49, 18)*bell(h, 42, 26)
-    d -= .9*bell(a, 0, 20)*bell(h, 29, 8)
-    d += .3*bell(a, 5, 13)*bell(h, 16, 11)
-    d -= .4*bell(a, 22, 11)*bell(h, 28, 13)
-    # Orbits, bridge and the arch of the brow.
-    d -= (6-1.5*f)*bell(a, 30, 18)*bell(h, 112, 12)
-    d += (5.2-2*f)*bell(a, 27, 24)*bell(h, 127+5*bell(a, 36, 18), 9)
-    d += 1.5*bell(a, 11, 10)*bell(h, 122, 18)
-    d -= (.12+.85*age)*bell(a, 31, 18)*bell(h, 100, 7)
-    d += (.36+.52*age)*bell(a, 28, 18)*bell(h, 104, 5)
-    d -= 2.2*bell(a, 46, 11)*bell(h, 117, 6)
-    d += 1.8*bell(a, 47, 11)*bell(h, 126, 6)
-    d -= 2*bell(a, 13, 6)*bell(h, 109, 13)
+    if s.child and h < 149:
+        return young_face(x, h, width, front, rise)
+    t, a = abs(x)/70, abs(x)
+    # The ramus rises behind the jowl. Keep the point of the chin forward
+    # even where the loose skin beneath it runs back almost to the throat.
+    jaw = bell(h, 32, 29)
+    width += 6*s.breadth + 4*ramp(h, 229, 199)
+    width += (3*mass-4.5*f+age)*jaw + (1.7*mass+1.6*s.cheek)*bell(h, 84, 23)
+    width -= (1.7+1.5*f)*bell(h, 15, 19)
+    width += age*(5.3*bell(h, 12, 14)-3.4*bell(h, 35, 14)*ramp(t, .35, .9))
+    width += 1.2*bell(h, 99, 24)
+    z = h + rise*t**3.8 + (3.2*f-1.6)*bell(h, 6, 25)
+    z += 4.5*t*t*jaw + (4+1.6*f)*ramp(h, 44, 0)
+    z -= age*7.1*bell(a, 40, 16)*bell(h, 18, 19)
+    d = front*sqrt(max(0, 1-t*t)) + (8-4*jaw)*t*t*(1-t**6)
+    d += (6.2-2*f)*bell(a, 10, 22)*bell(h, 16, 12) - 6.4*bell(h, 0, 7)*(1-t*t)
+    d -= 2.2*bell(h, 32, 6)*bell(a, 0, 19)
+    d += (2.3+1.7*mass+2*age)*bell(a, 42, 16)*bell(h, 34, 24)
+    d -= 2.8*age*bell(a, 25+.27*(44-h), 5)*bell(h, 34, 13)
+    # Under the chin, carry the jowl into a second roll over the neck.
+    z -= age*bell(a, 18, 26)*bell(h, 1, 10)*(3.1+2.3*t)
+    d -= age*bell(a, 19, 26)*bell(h, 6, 3.3)*3.1
+    # Cheekbone over the hollow of the cheek, then the descending fat pad.
+    # Weight widens the lower face more than it fills the space by the nose.
+    d += (5.5+3*s.cheek)*bell(a, 46, 22)*bell(h, 94, 19)
+    d -= (2.1-.9*mass)*bell(a, 52, 15)*bell(h, 63, 22)
+    d += (4+2.7*f+2.5*mass)*bell(a, 36, 16)*bell(h, 76-10*age, 23)
+    d += (1.3+1.6*mass)*bell(a, 28, 16)*bell(h, 58, 24)
+    d -= 3.4*bell(a, 60, 10)*bell(h, 122, 18)
+    # The brow overhangs the whole orbit. The upper lid returns underneath
+    # it. The tear trough swoops down and out towards the cheek.
+    d -= (9.5-2*f)*bell(a, 31, 20)*bell(h, 112, 11)
+    d += (7.3-2.5*f)*bell(a, 27, 25)*bell(h, 128+2.6*bell(a, 36, 18), 8)
+    d += 2.9*bell(a, 10, 11)*bell(h, 126, 13)
+    d -= 2.3*bell(a, 14, 6)*bell(h, 110, 10)
+    d -= (1.2+2.4*age)*bell(a, 30, 18)*bell(h, 95+.012*(a-35)**2, 4.5)
+    d += (.6+1.9*age)*bell(a, 30, 17)*bell(h, 102, 4.1)
+    d -= 2.3*bell(a, 49, 9)*bell(h, 115, 6)
+    d += 2.1*bell(a, 47, 11)*bell(h, 126, 6)
+    d -= age*bell(a, 55, 9)*(1.2*bell(h, 106-.41*(a-55), 2.4)+bell(h, 111, 2.3))
+    d -= age*bell(a, 6.5, 2.7)*bell(h, 132, 11)*1.25
+    # Shallow interrupted folds. Vary their height across the two
+    # frontal eminences, keeping their ends level with the temples.
+    if 135 < h < 170:
+        support = age*bell(a, 16, 29)
+        z += support*(1.9*sin(.083*x)+1.2*cos(.19*x))
+        d -= support*(1.3*bell(h, 144, 2)+.9*bell(h, 155, 2.4))
     if 62 <= h <= 135 and a < 26:
         row = section(NOSE, h)
-        reach = section(list(zip(X, [*row, 0])), a*(1.12+.06*f))[0]
-        d += reach*(.91-.13*f+.07*s.bridge)
-        d += .88*bell(a, 12, 3.6)*bell(h, 77, 5)
-        d -= 1.3*bell(a, 8, 3.1)*bell(h, 73, 2.4)
-        d -= 2*bell(a, 0, 8)*bell(h, 113, 12)
-        # Tilt the base under the alae. The nostril is a shallow recess in
-        # the underside and its rim continues to the outer wing.
-        z += 1.9*f*bell(a, 0, 10)*bell(h, 80, 11)
-        z += .6*bell(a, 0, 4.5)*bell(h, 71, 5)
-        z += 1.1*bell(a, 9, 4.8)*bell(h, 73, 3.7)
-        z -= .85*bell(a, 15, 3.9)*bell(h, 76, 4)
-    d -= (.14+1.05*age)*bell(a, 20+.35*(70-h), 5+age)*bell(h, 61, 19)
-    d -= (.35+.55*age)*bell(a, 26, 5)*bell(h, 49, 5)
-    d += .38*bell(a, 5, 4.5)*bell(h, 62, 8)-.08*bell(a, 0, 4)*bell(h, 62, 7)
-    d += .25*bell(a, 19, 12)*bell(h, 48, 14)
+        reach = section(list(zip(X, [*row, 0])), a*(1+.06*f))[0]
+        d += reach*(.94-.13*f+.09*s.bridge+.1*age)
+        d -= 1.8*bell(a, 8.5, 3.1)*bell(h, 73, 2.4)
+        d -= 1.5*bell(a, 0, 9)*bell(h, 114, 12)
+        z += (2.1*f-4.9*age)*bell(a, 0, 10)*bell(h, 80, 11)
+        z += 1.3*bell(a, 9, 4.8)*bell(h, 73, 3.7)
+        z -= 1.2*bell(a, 15, 3.9)*bell(h, 76, 4)
+    # Nasolabial fold runs from the wing past the corner of the mouth,
+    # leaving a narrow ridge on the cheek side and a recess at the corner.
+    fold = 19+.38*(72-h)
+    d -= (1+4.4*age)*bell(a, fold, 3.8)*bell(h, 59, 20)
+    d += (.45+2.8*age)*bell(a, fold+5, 6)*bell(h, 61, 19)
+    d -= (1.4+1.8*age)*bell(a, 25, 4.4)*bell(h, 47, 4.2)
+    d += (.8-1.6*age)*bell(a, 0, 23)*bell(h, 52, 16)
+    d += 1.35*bell(a, 5, 3.2)*bell(h, 62, 8)-1.2*bell(a, 0, 3.6)*bell(h, 62, 7)
     if 33 <= h <= 62:
         extent = 1-ramp(a, 9, 27)
-        bow = 1.05*bell(a, 6, 5) - .45*bell(a, 0, 3.5)
-        z += bow*bell(h, 54, 6)*extent
-        z += ((.07*f-.11*age)*(h-47.5)-.8*bell(a, 0, 5))*extent*bell(h, 48, 8)
-        d += section(LIPS, h)[0]*(.95+.17*f-.06*age)*extent
-        d -= .55*bell(h, 47.5, 1.3)*bell(a, 19, 6)
-        z += .55*ramp(a, 0, 25)*ramp(a, 42, 27)*bell(h, 48, 10)
-    # The masseter ends at a palpable angle below the ear. Width falls away
-    # quickly below that line. The jaw is narrower behind the ramus.
+        bow = 1.28*bell(a, 6, 4.5)-.48*bell(a, 0, 3.5)
+        z += bow*bell(h, 54, 4)*extent
+        z += ((.07*f-.16*age)*(h-47.5)-.55*bell(a, 0, 4))*extent*bell(h, 48, 8)
+        d += section(LIPS, h)[0]*(.9+.18*f-.12*age)*extent
+        d -= 1.2*bell(h, 47.5, 1.4)*bell(a, 19, 6)
+        z += .24*ramp(a, 0, 25)*ramp(a, 42, 27)*bell(h, 48, 10)
     angle = 33-27*ramp(d, 1, 74)
-    width += 1.2*bell(h+rise*t**3.8, angle+9, 20)*ramp(t, .5, 1)
-    width -= 5*(1-ramp(h+rise*t**3.8, angle-14, angle+5))*ramp(t, .5, .99)
-    d += (x/70)*1.1*bell(h, 79, 17)
-    z += (x/70)*.85*bell(h, 134, 17)
-    x = x*width/70 + .48*bell(h, 31, 25) - .48*bell(h, 87, 13) + x*.065*f*bell(h, 48, 14)*bell(a, 24, 16)
+    width += 1.1*bell(h+rise*t**3.8, angle+9, 18)*ramp(t, .5, 1)
+    width -= 2*(1-ramp(h+rise*t**3.8, angle-18, angle+15))*ramp(t, .5, .99)
+    d += x/70*1.1*bell(h, 79, 17)
+    z += x/70*.85*bell(h, 134, 17) + .24*sin(x*.064)*bell(h, 48, 9)
+    x = x*width/70 + .81*bell(h, 31, 25) - .48*bell(h, 87, 13) + x*(.027+.055*f)*bell(h, 48, 14)*bell(a, 24, 16)
     return x, d, z
 
 
@@ -186,7 +220,7 @@ def soften(mesh, front):
         a, b = points[lo], points[hi]
         return lerp(a[1], b[1], (points[v][axis]-a[axis])/(b[axis]-a[axis]))
 
-    for _ in range(3):
+    for _ in range(2):
         points = mesh.vertices.copy()
         for j, row in enumerate(front):
             h = Z[j]
@@ -198,8 +232,8 @@ def soften(mesh, front):
                     continue
                 across = depth(v, row[i-1], row[i+1], 0)
                 vertical = depth(v, front[j-1][i], front[j+1][i], 2)
-                weight = .84*ramp(abs(x), 54, 41)*ramp(h, 95, 83)*ramp(h, 12, 32)
-                weight *= 1-.74*bell(x, 0, 18)*bell(h, 47, 7)-.81*bell(x, 0, 18)*bell(h, 77, 10)
+                weight = .52*ramp(abs(x), 54, 41)*ramp(h, 95, 83)*ramp(h, 12, 32)
+                weight *= 1-.78*bell(x, 0, 30)*bell(h, 47, 8)-.84*bell(x, 0, 26)*bell(h, 77, 11)
                 mesh.vertices[v] = x, lerp(y, .64*across+.36*vertical, weight), z
 
 
@@ -264,36 +298,38 @@ def socket(mesh, s, side, rim):
     f, age = s.feminine, s.age
     n = len(rim)
     cx = 31.7 + 1.3*s.breadth - .9*f
-    half = 15.65 + .52*f
-    peak = 80.4 + .65*f
-    height = 112.5 + .55*side
+    half = 15.3 + .52*f
+    peak = 79.6 + .65*f - .55*age + 2.5*s.child
+    height = 112.5 + .4*side
     mesh.mark(f'eye {side}')
 
     def contour(t, above):
-        tilt = (1.15+f*.52)*t
-        curve = max(0, 1-t*t)**.74
-        aperture = (5.9+.55*f-.93*age)*(1-.31*t) if above else -(4.7+.58*f-.33*age)*(1+.25*t)
+        tilt = (.64+.55*f-.57*age)*t
+        curve = max(0, 1-t*t)**.77
+        if above:
+            aperture = (4.65+.6*f-.8*age+1.05*s.child)*(1-.32*t) - .55*age*bell(t, .5, .28)
+        else:
+            aperture = -(3.95+.55*f+.12*age)*(1+.29*t)
         return height + tilt + curve * aperture
 
     def globe(t, z):
         return peak - 4.7*t - 4.6*t*t - .028*(z-height)**2
 
-    # From the lower brow and cheek into the crease, then over the tarsal
-    # plate and inwards at the tear line. Keep the outside canthus higher.
-    for layer in range(6):
+    # From the brow or cheek to the wet margin. The hood turns back on
+    # itself at the crease. Below the lash line a narrow roll sits over
+    # a second, wider one which grows more pronounced with age.
+    upper = [(4.2, 7.6-1.6*s.child, 6+age), (3.4, 5.3, 4.4+age), (2.7, 3.8, -.3),
+             (1.7, 2.45, 1.65), (.52, .55, 2.1), (0, 0, -.2)]
+    lower = [(4.2, 10.1, -2.6), (3.4, 7.1, 1.4+3.8*age), (2.7, 4.1, -.65),
+             (1.7, 2.1, 1.5), (.52, .5, 1.1), (0, 0, -.2)]
+    for layer in range(len(upper)):
         loop = []
         for i in range(n):
             angle = 2*pi*i/n
             t, u = cos(angle), sin(angle)
             top = i <= n//2
             edge = contour(t, top)
-            dx, dz, depth = ([
-                (4, 5.95, 3+age), (2.9, 4.9, 2.5+age), (2.2, 3.7, .27),
-                (1.3, 2.2, 1.65), (.35, .28, 1.62), (0, 0, -.2)
-            ] if top else [
-                (4, 8.3, .85), (2.9, 5.8, .96), (2.2, 3.5, .72),
-                (1.3, 1.4, .45), (.35, .21, .22), (0, 0, -.2)
-            ])[layer]
+            dx, dz, depth = (upper if top else lower)[layer]
             # Leave room between the tear duct and the bridge, even when
             # the widest eyelid lies inside the narrowest socket.
             dx *= 1-.52*ramp(-t, .52, .98)
@@ -302,7 +338,7 @@ def socket(mesh, s, side, rim):
             d = globe(t, edge) + depth*abs(u) - dx*.85*t + .5*side*u
             if layer <= 2:
                 skin_depth = skin(s, x*70/skin(s, 70, z)[0], z)[1]
-                d = lerp(d, skin_depth, [.76, .25, .08][layer])
+                d = lerp(d, skin_depth, ([.94, .78, .6] if s.child else [.78, .28, .08])[layer])
             loop.append(mesh.point(x*side, d, z))
         mesh.join(rim, loop, True, side < 0)
         rim = loop
@@ -367,7 +403,7 @@ def neck(s):
         (-124, 168, -42, 94), (-115, 160, -41, 90), (-100, 146, -40, 85),
         (-92, 137, -38, 84), (-85, 125, -36, 78), (-78, 116, -34, 73), (-67, 97, -31, 69),
         (-55, 77, -28, 63), (-40, 63, -25, 56), (-25, 55, -22, 52),
-        (-10, 51, -19, 49), (5, 48, -16, 48), (22, 47, -14, 48),
+        (-17, 53, -20, 50), (-10, 51, -19, 49), (-4, 49, -18, 48), (5, 48, -16, 48), (22, 47, -14, 48),
         (37, 53, -9, 51), (55, 55, -8, 50), (77, 54, -8, 49), (99, 47, -8, 42)
     ]:
         ring = []
@@ -381,6 +417,7 @@ def neck(s):
             size = 1 - .125*s.feminine + .12*s.weight
             x = sin(angle)*(width*size+swell)
             d = centre + cos(angle)*(depth*size+swell)
+            d += s.age*bell(a, 0, 1.15)*(21*bell(z, -3, 23)-6.3*bell(z, -17, 5))
             d -= ramp(a, 1.6, 2.9)*(9+8*ramp(z, -50, 50))
             d += ramp(z, -64, 15)*bell(a, 0, .85)*6
             d -= 2*bell(a, .04, .18)*bell(z, -96, 14)

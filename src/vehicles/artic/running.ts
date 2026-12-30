@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { batch, type Batch } from './geometry.js';
 import type { Materials } from './finishes.js';
 import { wheel } from '../wheel.js';
+import { follows } from '../saloon/daylit.js';
 
 const steel = 0x697786,
   dark = 0x252f39,
@@ -33,11 +34,11 @@ export function bogie(b: Batch, z: number, low: boolean) {
         [0.334, 0.359],
       ];
       const edge = (x: number): THREE.Vector3Tuple[] => arch.map(([u, y]) => [s * x, y, p + u]);
-      strip(0x687782, edge(0.403), edge(0.624));
+      strip(follows() ? 0x1b1f22 : 0x687782, edge(0.403), edge(0.624));
       for (const x of [0.403, 0.624]) {
         const side = edge(x);
         strip(
-          0x88949a,
+          follows() ? 0x1b1f22 : 0x88949a,
           side.map(([x, , z]) => [x, 0.356, z]),
           side,
         );
@@ -208,6 +209,8 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
   geo.setIndex(indices);
   const holder = new THREE.Group();
   holder.name = 'Collector';
+  // Where the shoe meets the wire.
+  if (!folded) Object.assign(holder.userData, { shoe: z, height: 5.5 });
   const mesh = new THREE.Mesh(geo, materials.paint);
   mesh.name = 'paint';
   mesh.castShadow = mesh.receiveShadow = true;
@@ -222,6 +225,7 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
     if (folded) height = 3.96;
     if (last === height) return;
     last = height;
+    if (!folded) holder.userData.height = height;
     const dy = (height - 0.16 - 3.49) / 2;
     const elbow = z - Math.sqrt(Math.max(0.04, 1.67 ** 2 - dy ** 2));
     for (let i = 0; i < 3; i++) {

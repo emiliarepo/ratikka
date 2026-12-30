@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {float,property,vec2} from 'three/tsl'
+import {float,property,vec2,vec3} from 'three/tsl'
 import {repeated} from '../web/town/buildings/facade.js'
-import {ashlar,cut,skywards} from '../web/town/buildings/masonry.js'
+import {algae,ashlar,cut,skywards} from '../web/town/buildings/masonry.js'
 import {houseNumber} from '../web/town/buildings/residential/numbers.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -37,4 +37,11 @@ test('courses of stone break their upright joints and lean towards the light',()
 
 test('a house shows the number at the end of its address, or none',()=>{
   assert.deepEqual(['Mannerheimintie 17','Töölönkatu 30a','Mechelininkatu 1 B','Linnanmäki','Tie 7 talo','',undefined].map(houseNumber),['17','30a','1b',undefined,undefined,undefined,undefined])
+})
+
+test('algae grow a hand\'s breadth above the wet ground on the north side, and nowhere higher on the wall',()=>{
+  const grown=(foot:number,north=1)=>valueOf(algae(vec3(0,0,-north),float(foot),float(12-foot)))[0]
+  assert.ok(grown(.05)>.9)
+  assert.equal(grown(.05,-1),0)
+  for(const foot of [.3,1,2,5,9])assert.ok(grown(foot)<.01,`${grown(foot)} at ${foot} m`)
 })

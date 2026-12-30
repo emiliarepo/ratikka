@@ -7,7 +7,9 @@ import {materialOpacity} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
-import {contactShade,lampHead} from '../render/dress.js'
+import {contactShade,lampHead,painted} from '../render/dress.js'
+import {rimed} from '../render/rime.js'
+import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -21,7 +23,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -32,6 +34,7 @@ import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-l
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
+import {lampTint} from '../town/streets/lamp-colour.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
@@ -62,6 +65,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
 const pore=lampLit(),contact=contactShade()
+if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
 
@@ -221,7 +225,7 @@ function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!t
 // The lamp register marks path lights with a 5 m post (PARK_SIZE).
 const isClassic=(size:number)=>size===.62
 const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
-  [...xyz(p,1.035,7.89*size),15*size,123*size*size,.95,.92,.88]
+  [...xyz(p,1.035,7.89*size),15*size,123*size*size,...lampTint(p.x,p.z)]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
 export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
@@ -492,6 +496,8 @@ export class Neighbours{
   /** What the traffic signals show, which is what everybody here does. */
   readonly lights=new Lights()
   private readonly lamps=createLamps()
+  /** The signals that are lit now, as lamps. */
+  get signalled(){return this.lamps.glows}
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
@@ -608,8 +614,8 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    const windows=[...this.windows?.near(focus)??[],...this.market?.spots()??[]]
-    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    const windows=[...this.windows?.near(focus)??[],...this.market?.spots()??[]],sky=ctx.midnight&&{midnight:ctx.midnight}
+    this.people=this.fade(this.walkers.update({...sky,clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
@@ -641,11 +647,11 @@ export class Neighbours{
       this.rang=game.lastBellTime
       if(game.mode==='drive'&&this.rang!==undefined)this.bell={...this.routes[game.key].pose(game.train.s),rung:clock}
     }
-    this.attend(this.people,{trams:corridors,walker:game.mode==='walk'?game.walker:null,bell:this.bell},focus,clock)
+    this.attend(this.people,{...sky,trams:corridors,walker:game.mode==='walk'?game.walker:null,bell:this.bell},focus,clock)
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
-    this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
+    this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.light(game,ctx.night,eye.position,trams)
     this.threats.length=0

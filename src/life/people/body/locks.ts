@@ -1,4 +1,4 @@
-import {blend,bones,ease,ink,lerp,shade,type Clay,type XYZ} from './clay.js'
+import {blend,bones,ease,ink,lerp,shade,type Clay,type Ink,type XYZ} from './clay.js'
 import {dice} from './dice.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
@@ -11,7 +11,7 @@ export function scalpNormal(x:number,y:number,z:number,long:boolean):XYZ{
  * the nape, over the left temple, across the brow and back to the nape.
  * A loose lock starts inside the fitted sweep. Its neighbours can share
  * the direction of the comb without sharing the same tip. */
-export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
+export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:Ink){
   // Reserve the largest backpack and both straps. Each lock uses nine
   // vertices and ten triangles, up to 1,500 extra triangles per head.
   const limit=Math.floor(Math.min(150,(clay.freeVertices-268)/9,(clay.freeFaces-424)/10))
@@ -19,7 +19,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
   const part=22
   const {hair,head,hat}=look,covered=hat!=='none'
   const tight=hair==='buzz'||hair==='undercut',curly=hair==='afro'||hair==='curls'
-  const colour=ink(look.hairInk),base=blend(colour,ink(look.hairBase),look.hairLeft*.6)
+  const base=blend(colour,ink(look.hairBase),look.hairLeft*.6)
   const diceRoll=dice(look.hairBase,Math.floor(look.face.bridge*1031))
   const noise=()=>2*diceRoll()-1
   // Sample the shaped head, including the tuck under a hat.
@@ -40,7 +40,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
     const fall=tight?.49+front*.38:curly?1.18:1
     const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+.014*long+front*(fringe+.008+.007*b))*fall:0
+    const drop=edge?(.007+.005*a+.006*long+front*(fringe+.008+.007*b))*fall:0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -63,7 +63,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number){
         const offset=side*wide+curl
         const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset
         const v=clay.vertex([head*px,headPivot[1]+head*h,headPivot[2]+head*pz],paint,[bones.head,bones.neck,ease(-h/.1)],
-          across+side*wide,j===4?.64:j===3?.34:side<0?.27:.14)
+          across+side*wide,(1-.75*long)*(j===4?.64:j===3?.34:side<0?.27:.14))
         // The crown reads as one surface. Only the free ends turn
         // away from it and take a highlight of their own.
         return clay.comb(v,edge&&j>=2?[nx-side*.12*z/radial,ny+.09*arc,nz+side*.12*x/radial]:scalpNormal(px,h,pz,long>0))

@@ -287,7 +287,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   traffic.name='Metro trains'
   layer.add(traffic)
   stage.shadows.moving.add(traffic)
-  const fleet=metroFleet(journey,traffic,trains,seed)
+  const fleet=metroFleet(journey,traffic,trains,seed,undefined,stage.level.compact)
   const {cars,updateCars}=fleet
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,

@@ -1,3 +1,4 @@
+import type {Lapse} from '../../core/midnight.js'
 import {Flight,type FlightGround,type FlightInput} from './flight.js'
 import {button,pressed,requireNode} from '../art.js'
 import {clamp} from '../../core/route.js'
@@ -35,6 +36,8 @@ export interface Hours {
   readonly aboard:boolean
   /** How much of the street is still heard, from 0 to 1. */
   readonly street:number
+  /** The rockets of a midnight that goes by in seconds. */
+  readonly rockets?:Lapse
   /** The picture has just been drawn. */
   drawn?():void
 }
