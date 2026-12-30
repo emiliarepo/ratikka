@@ -174,7 +174,10 @@ export function carriageway(){
     colour.mulAssign(tar.mul(-.78).add(1))
     // A rut is a finger deep. Its sides turn to a low sun, and away from it.
     const beside=(e:number,f:number)=>rutAt(p.add(vec2(e,f))).r.sub(mark)
-    if(!deck)lean.addAssign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes).add(edges))
+    if(!deck){
+      If(lanes.greaterThan(0),()=>{lean.addAssign(vec2(beside(.25,0),beside(0,.25)).mul(.075).mul(lanes))})
+      lean.addAssign(edges)
+    }
     albedo.assign(mix(colour,metal,iron))
     lean.mulAssign(iron.oneMinus())
     tar.assign(max(tar.mul(iron.oneMinus()),polish.mul(.36)))

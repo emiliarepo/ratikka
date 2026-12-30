@@ -63,8 +63,8 @@ export function dividing(land:TextureNode,uv:V2,factor:F){
 }
 /** The stones between street and pavement, 11 cm high. The ground is flat there, and everybody walks on it as it is. So this asks where the line
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
-export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,night,speck,patina,crystals,clouds,chance}:{lines:Lines;origin:V3;p:V2;height:F
-  across:V2;down:V2;dry:F;reach:F;sun:V3;night:F;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
+export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,night,speck,patina,crystals,clouds,chance,loadGranite}:{lines:Lines;origin:V3;p:V2;height:F
+  across:V2;down:V2;dry:F;reach:F;sun:V3;night:F;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F;loadGranite?:()=>void}):Kerb{
   const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar()
   // As far above the ground, the line from the eye is this much closer.
   const shift=p.sub(cameraPosition.xz).mul(HEIGHT).div(cameraPosition.y.sub(height).max(HEIGHT*3)).toVar()
@@ -88,6 +88,7 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,nigh
   })
   If(near.and(level),()=>{flush.assign(1)})
   If(near.and(level.not()),()=>{
+    loadGranite?.()
     // Stones are a metre long, give or take a hand.
     const cut=(n:F)=>n.add(chance(vec2(n.mod(32),7)).sub(.5).mul(.26)),middle=floor(along.add(.5)).toVar(),there=cut(middle).toVar()
     const own=select(along.lessThan(there),middle.sub(1),middle).toVar(),lot=chance(vec2(own.mod(32),floor(p.x.add(p.y).div(256)))).toVar()

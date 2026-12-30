@@ -69,12 +69,15 @@ export function listed(p:V2,first:number,visit:(texel:F)=>void){
   const cell=floor(p.sub(rutCentre).div(MARK_CELL).add(MARK_SIDE/2)).toVar()
   If(min(cell.x,cell.y).greaterThanEqual(0).and(max(cell.x,cell.y).lessThan(MARK_SIDE)),()=>{
     const square=cell.y.mul(MARK_SIDE).add(cell.x).mul(CELL_MARKS/3).add(first).toVar(),list=row(square).toVar()
-    Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
-      const n=mod(float(i),3).toVar()
-      If(i.equal(3),()=>{list.assign(row(square.add(1)))})
-      const id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
-      If(id.lessThan(.5),()=>{Break()})
-      visit(id.sub(1).mul(MARK_TEXELS).add(first+listTexels).toVar())
+    // Entries are packed from slot 0; an all-zero first texel means the cell is empty.
+    If(list.x.add(list.w).greaterThan(.5),()=>{
+      Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
+        const n=mod(float(i),3).toVar()
+        If(i.equal(3),()=>{list.assign(row(square.add(1)))})
+        const id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
+        If(id.lessThan(.5),()=>{Break()})
+        visit(id.sub(1).mul(MARK_TEXELS).add(first+listTexels).toVar())
+      })
     })
   })
 }

@@ -933,17 +933,25 @@ export function createGround(u:GroundUniforms){
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked({rain,snow},reach)))))
     if(lines){
-      const crystals=grains.sample(p.mul(340/256)).rgb.toVar(),clouds=grains.sample(p.mul(97/256)).rgb.toVar(),pixel=max(metre.x,metre.y).toVar()
-      const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,night:u.night,speck,patina,crystals,clouds,chance})
+      const crystals=vec3(0).toVar(),clouds=vec3(0).toVar(),hasGranite=bool(false).toVar(),pixel=max(metre.x,metre.y).toVar()
+      // Explicit derivatives keep mip choice identical inside branches.
+      const loadGranite=()=>If(hasGranite.not(),()=>{
+        crystals.assign(as4((grains.sample(p.mul(340/256)) as unknown as TextureNode).grad(across.mul(340/256),down.mul(340/256))).rgb)
+        clouds.assign(as4((grains.sample(p.mul(97/256)) as unknown as TextureNode).grad(across.mul(97/256),down.mul(97/256))).rgb)
+        hasGranite.assign(true)
+      })
+      const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,night:u.night,speck,patina,crystals,clouds,chance,loadGranite})
       If(among(id,7,22).and(kerb.away.greaterThan(-.47)),()=>{albedo.assign(gutterDirt(albedo,{away:kerb.away,flush:kerb.flush,patina,scatter,speck,fines,dry:one.sub(water),pixel}))})
       // The map knows no distance to a kerb that is a strip of its own. It is the same stone, with dirt along both sides.
       If(id.equal(12).and(snow.lessThan(.1)),()=>{
+        loadGranite()
         const dirt=smoothstep(.12,.42,blend.add(speck.sub(.5).mul(.3)).add(fines.g.sub(.5).mul(.3)))
         albedo.assign(mix(graniteOf(patina,fract(scatter.mul(9.7)),crystals,clouds),vec3(.05,.044,.036),dirt.mul(.7)).mul(water.mul(-.3).add(1)))
       })
       const strip=bool(false).toVar()
       If(among(id,10,12).and(snow.lessThan(.1)).and(reach.lessThan(160)),()=>{strip.assign(dividing(land,groundUV,origin.z))})
       If(strip.or(kerb.flush.greaterThan(0).and(kerb.away.greaterThan(-.1))),()=>{
+        loadGranite()
         const setts=flushSetts({p,away:select(strip,.3,kerb.away),pixel,chance,crystals,clouds})
         albedo.assign(mix(albedo,setts.colour.mul(water.mul(-.35).add(1)),setts.covered))
         look.lean.assign(mix(look.lean,setts.lean,setts.covered))
