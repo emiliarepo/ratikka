@@ -68,19 +68,58 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
 })
 
 function firstMaterial(form:Form){
+  return firstSurface(form,'material')
+}
+
+function firstSurface(form:Form,channel:'material'|'blue'){
   const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
-  return (ray:Ray)=>{
+  return (ray:Ray,cull=false)=>{
     const hit=new Vector3()
-    let nearest=Infinity,material
+    let nearest=Infinity,value
     for(let j=0;j<form.index.length;j+=3){
       const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
-      if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&ray.origin.distanceToSquared(hit)<nearest){
-        nearest=ray.origin.distanceToSquared(hit);material=form.color[4*a+3]
+      if(ray.intersectTriangle(points[a],points[b],points[c],cull,hit)&&ray.origin.distanceToSquared(hit)<nearest){
+        nearest=ray.origin.distanceToSquared(hit);value=form.color[4*a+(channel==='material'?3:2)]
       }
     }
-    return material
+    return value
   }
 }
+
+test('a headscarf or raised hood keeps the close face and covers both ears and the crown',()=>{
+  for(const [id,rain] of [[248,false],[49,false],[2,true],[4,true],[6,true]] as const){
+    const look=lookOf(id,rain?'spring':'summer',{rain,proportions:true})
+    assert.equal(look.hat,rain?'hood':'headscarf')
+    const form=sculpt(model,look)
+    assert.ok(form?.fit)
+    assert.ok(form.vertices<=rooms[2].vertices&&form.index.length<=rooms[2].faces*3)
+    const first=firstMaterial(form),material=rain?stuffs.shell:stuffs.cloth
+    for(const side of [-1,1])for(const h of [.082,.1,.118]){
+      const ray=new Ray(new Vector3(side*.3,1.483+h*look.head,-.036),new Vector3(-side,0,0))
+      assert.equal(first(ray),material)
+    }
+    assert.equal(first(new Ray(new Vector3(.012,1.88,-.036),new Vector3(0,-1,0))),material)
+    assert.equal(first(new Ray(new Vector3(0,1.483+.066*look.head,-.4),new Vector3(0,0,1))),stuffs.skin)
+    // Look past the far cheek with the renderer's backface culling.
+    for(const side of [-1,1]){
+      const direction=new Vector3(.36*side,0,1).normalize()
+      const at=new Vector3(.056*side,.06,-.065).multiplyScalar(look.head).add(new Vector3(...headPivot))
+      assert.equal(first(new Ray(at.addScaledVector(direction,-.4),direction),true),material)
+    }
+  }
+})
+
+test('the headscarf clears a dress neckline and a broad shirt collar at the nape',()=>{
+  for(const id of [248,21]){
+    const look=lookOf(id,'summer',{proportions:true})
+    // The scarf and shirt are both cloth. Give only the scarf a blue dye.
+    const form=sculpt(model,{...look,hatInk:0x0000ff,topInk:0x000000})
+    assert.ok(form)
+    const blue=firstSurface(form,'blue')
+    const ray=new Ray(new Vector3(0,headPivot[1]-.024*look.head,.4),new Vector3(0,0,-1))
+    assert.ok((blue(ray,true)??0)>100)
+  }
+})
 
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
