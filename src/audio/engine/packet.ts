@@ -1,10 +1,10 @@
 /** What the page tells the sound engine at each step, as one row of numbers, so that nothing has to be tidied up afterwards. */
-export const kinds=['none','tram','road','steps','talk','bird','shore','vent','gutter','siren','church','door'] as const
+export const kinds=['none','tram','road','steps','talk','bird','shore','vent','gutter','siren','church','door','horn','gong','dog'] as const
 export type Kind=typeof kinds[number]
 export const VOICES=16,WALLS=4
 const index=<K extends string>(names:readonly K[])=>Object.fromEntries(names.map((name,i)=>[name,i])) as Record<K,number>
 const world=['level','inside','shell','muffle','rain','wind','snow','city','leaves','speed','wiper','sweep','tail','echo','dull','wide','floor','effort','frost',
-  'pedalling','riding','setts','roof','drum','tin','cold'] as const
+  'pedalling','riding','setts','roof','drum','tin','rockets','yaw','cold'] as const
 /** Where each number about the whole place stands. */
 export const W=index(world)
 const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoor','speed','power','brake','bend','doors','seed','amount','setts'] as const
@@ -14,4 +14,10 @@ export const WALL_AT=world.length,VOICE_AT=WALL_AT+WALLS*4,VOICE=voice.length,EV
 /** The first number of an event says what it is: an axle over a gap in the rail, a foot that comes down, a bell, or the
  * lever of the cab in its next notch. */
 export const IMPACT=1,FOOT=2,OWN_FOOT=3,TRAM_BELL=4,BIKE_BELL=5,NOTCH=6
-export const PACKET=EVENT_AT+1+EVENTS*EVENT
+/** What burns over the roofs, by the names of the plan of that night. */
+export const fires=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute','crossette','strobe'] as const
+const shot=['what','kind','x','y','z','calibre','long','gain','cut','delay'] as const
+/** Where each number about one shot stands. Its place counts from the ears to the east, up and to the south. */
+export const F=index(shot)
+export const SHOTS=32,SHOT=shot.length,SHOT_AT=EVENT_AT+1+EVENTS*EVENT
+export const PACKET=SHOT_AT+1+SHOTS*SHOT

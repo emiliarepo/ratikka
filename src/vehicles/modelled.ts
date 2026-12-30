@@ -5,7 +5,7 @@ import type {Finish} from './artic/geometry.js'
 
 /** What a material of a model is in the game. `surface` is the code that the paint of a tram knows, and `worn` the colour where hands and brushes
  * have rubbed an edge. */
-export interface Coat {finish:Exclude<Finish,'windscreen'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean}
+export interface Coat {finish:Exclude<Finish,'windscreen'|'chart'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean}
 export type Coats=Readonly<Record<string,Coat>>
 /** A part of a model and where it goes. */
 export interface Placed {part:string;level?:number;at?:Matrix4}
