@@ -148,7 +148,15 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit,laden=actor.routine==='shopping'
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
-  transform(null,0,0,0,0,0,-(actor.bank??0),h,h,h,scaleOnly)
+  // The cushion extends under the sill. Sit far enough inboard for
+  // a winter sleeve and lean into turns only as far as the panel allows.
+  const side=actor.windowSide??0,gap=actor.windowGap??Infinity
+  const byWall=sitting&&side!==0&&gap<.4
+  // On a double seat leave the next passenger room too. The inside
+  // seat of a pair is at least half a metre from the wall.
+  const room=byWall?Math.max(.269,h*(.265+.14*(look.girth-1))):gap>=.5?.7:0
+  const inset=-side*Math.max(0,room-gap)
+  transform(null,inset,0,0,0,0,-(actor.bank??0),h,h,h,scaleOnly)
   const gait=footing?.phase??(distance*(cycling?-2.1:4.48/h)+beat)
   const run=footing?.run??0
   const stride=footing?.effort??(walking?Math.min(1,Math.abs(speed)):0)
@@ -167,7 +175,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const resting=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
-  const turned=(footing?.lean??0)+aside/h
+  const swayRoom=byWall?Math.max(0,gap-room)*.6:Infinity
+  const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
+    byWall&&aside*side>swayRoom?side*swayRoom:aside
+  const turned=(footing?.lean??0)+swayAtSeat/h
   const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
@@ -252,8 +263,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
-  transform(torso,0,headPivot[1]-HIP-hunch*.6,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
-  transform(torso,0,.505,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
+  const drop=fit?.035*ease((17-look.age)/7.5):0
+  transform(torso,0,headPivot[1]-HIP-hunch*.6-drop,headPivot[2]-hunch*.5,nod,level,upright,1,1,1,head)
+  transform(torso,0,.505-drop*.5,-.01,nod*.5,level*.5,upright*.5,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
   put(out,at,bones.torso,torso,0,HIP,0)
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
@@ -386,7 +398,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
       bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.018).applyMatrix4(thigh[i])
-      goal=[bar.x,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
+      goal=[bar.x-inset,bar.y,bar.z];palm=1.36;curl=.16;elbowOut=.2
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
@@ -438,9 +450,11 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       }
     }
     if(goal){
+      if(byWall&&s===side)elbowOut=.025
+      if(aid==='chair'&&actor.aboard){elbowOut=.02;elbowBack=1}
       if(share<1){
         const e=fore[i].elements
-        const fx=-e[4]*.318+e[12],fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
+        const fx=-e[4]*.318+e[12]-inset,fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
         goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
       reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut,elbowBack)

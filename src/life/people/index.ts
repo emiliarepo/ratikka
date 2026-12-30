@@ -79,6 +79,8 @@ export interface StreetPerson extends MovingActor {
   rise?:number
   /** Nearest carriage window, left (-1) or right (+1) in the seated passenger’s frame. */
   windowSide?:number
+  /** Metres to the inside of the wall from a window seat. */
+  windowGap?:number
   /** Height of the seat in metres. */
   seat?:number
   /** Somebody grown up of this height, as a share of 1.76 m, for scenes with things at a fixed height. */

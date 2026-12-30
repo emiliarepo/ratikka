@@ -6,7 +6,7 @@ import {unitId} from '../vehicles/commuter/coupling.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
-import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
+import {lampLevel,lining,occupied} from '../vehicles/saloon/layout.js'
 import {passengersIn,sunOnPeople} from '../vehicles/saloon/sunlight.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
@@ -301,7 +301,7 @@ export class Fleet{
       // carriage. Four consecutive neighbours cannot all be looking down.
       const resting=(people.length-first+1)%8===0
       const drowsy=resting&&id%3===0
-      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,beside,
+      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,windowGap:lining[tram.stock]-Math.abs(seat.x),towel,beside,
         reads:resting&&!drowsy,drowsy,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }

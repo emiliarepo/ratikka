@@ -1,3 +1,10 @@
+import {interior,type Stock} from '../web/vehicles/stock.js'
+import {stockGeometry,type MetroStock} from '../web/vehicles/metro-stock.js'
+import {classicRows} from '../web/vehicles/metro-classic/geometry.js'
+import {berth,x34,x54,valmet} from '../web/life/walkers/exchange.js'
+import {parked,holdOf} from '../web/life/walkers/wheels.js'
+import type {StreetPerson} from '../web/life/people/index.js'
+import {lining} from '../web/vehicles/saloon/layout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
@@ -82,6 +89,43 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
       const ray=new Ray(new Vector3(i*.009*look.head,1.483+y*look.head,-.4),new Vector3(0,0,1))
       assert.equal(first(ray),stuffs.hair)
     }
+  }
+})
+
+test('the ear rim clears the cheek on both sides, and short hair meets a child’s nape',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [108,144,37]){
+    const child=id!==37,look=lookOf(id,'summer',{stage:child?'child':undefined,proportions:true})
+    const form=sculpt(model,look)!,{position,index,color}=form
+    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const ears=model.get('head')!.groups.find(g=>g.name.startsWith('ear'))!.start
+    const end=model.get('head')!.rest.length/3
+    for(const side of [-1,1]){
+      let visible=0
+      for(const y of [.084,.096,.108,.12])for(const z of [-.002,.006,.014]){
+        const ray=new Ray(new Vector3(side*.3,1.483+y*look.head,-.036+z*look.head),new Vector3(-side,0,0))
+        const hit=new Vector3()
+        let x=0,front=-1
+        for(let i=0;i<index.length;i+=3){
+          const a=index[i]
+          if(ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],false,hit)&&side*hit.x>x){
+            x=side*hit.x;front=a
+          }
+        }
+        if(front>=ears&&front<end)visible++
+      }
+      assert.ok(visible>=5,`ear of ${id} on side ${side} visible on ${visible} rays`)
+    }
+    const back=points.filter((p,i)=>color[4*i+3]===stuffs.hair&&p.z>.015&&Math.abs(p.x)<.06)
+    const tip=Math.min(...back.map(p=>p.y))
+    assert.ok(child?tip<1.5:tip>1.53)
+    const pivot=(close:boolean)=>{
+      strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,look:[0,0]},look,20,0,b,0,undefined,undefined,close?form.fit:undefined)
+      const off=bones.head*12+4
+      return (b[off+1]*1.483-b[off+2]*.036+b[off+3])/look.height
+    }
+    const drop=pivot(false)-pivot(true)
+    assert.ok(child?drop>.025&&drop<.04:Math.abs(drop)<.003)
   }
 })
 
@@ -325,6 +369,23 @@ test('the two ends of each strap stay inside the moving bag',()=>{
     }
     const first=starts[starts.length-count],length=(form.vertices-first)/count
     assert.ok(length>40&&length%4===0)
+    if(id===144){
+      const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+      // At chest height the outer face of each strap should be a
+      // webbing thickness outside the jumper.
+      for(let v=first;v<form.vertices;v+=length)for(const row of [12,13,14]){
+        const p=points[v+4*row+1].clone().lerp(points[v+4*row+2],.5)
+        const ray=new Ray(new Vector3(0,p.y,0),new Vector3(p.x,0,p.z).normalize())
+        const hit=new Vector3()
+        let radius=0
+        for(let j=0;j<bare.index.length;j+=3){
+          if(ray.intersectTriangle(points[bare.index[j]],points[bare.index[j+1]],points[bare.index[j+2]],false,hit))
+            radius=Math.max(radius,hit.dot(ray.direction))
+        }
+        const gap=p.dot(ray.direction)-radius
+        assert.ok(gap>0&&gap<.019,String(gap))
+      }
+    }
     for(const phase of [0,Math.PI/2,Math.PI]){
       strike({id,x:0,y:0,z:0,yaw:0,speed:1,pose:'walk',footing:{phase,effort:.5}},look,20,0,b,0,undefined,undefined,form.fit)
       const point=(v:number)=>posedPoint(form,b,v)
@@ -770,4 +831,95 @@ test('a neighbour watching one spot still moves between blinks',()=>{
       assert.ok(turn>Math.PI/180,`passenger ${id} from ${start} s`)
     }
   }
+})
+
+test('the inside rider on a double seat leaves the window rider room to move in from the wall',()=>{
+  const b=new Float32Array(poseSize)
+  const x=(seat:number,id:number)=>{
+    const look=lookOf(id,'winter',{proportions:true})
+    const actor={id,x:seat,y:0,z:0,yaw:0,speed:0,pose:'sit' as const,windowSide:Math.sign(seat),windowGap:lining.x34-Math.abs(seat)}
+    return strike(actor,look,20,0,b,0,undefined,undefined,sculpt(model,look,true)!.fit).pelvis.elements[12]
+  }
+  for(const side of [-1,1]){
+    const aisle=x(.495*side,37)
+    assert.ok(side*aisle>.32)
+    assert.ok(side*(x(.926*side,2818)-aisle)>.35)
+  }
+})
+
+test('limbs stay inside the saloon when turning, reading, taking a rail or reaching for the button',()=>{
+  const b=new Float32Array(poseSize)
+  const cast=[2441,2818,144,108].map(id=>{
+    const look=lookOf(id,'winter',{stage:id<200?'child':undefined,proportions:true})
+    if(id>200)assert.ok(look.height*(1.76+.88*(look.legs!-1))>=1.929)
+    return {id,look,stand:sculpt(model,look)!,sit:sculpt(model,look,true)!}
+  })
+  // Identical cross sections share one measurement. Positions along
+  // the carriage differ only in z, perpendicular to this test.
+  const widths=new Map<string,number>()
+  function reach(sit:boolean,yaw:number,side:number,room:number,aid?:'pram'|'chair',hold?:StreetPerson['hold']){
+    const key=[sit,yaw,side,room,aid,hold?.yaw].join('/')
+    const seen=widths.get(key)
+    if(seen!==undefined)return seen
+    let widest=-Infinity
+    const c=Math.cos(yaw)*side,s=Math.sin(yaw)*side
+    const windowSide=Math.abs(c)>.5?Math.sign(c):0
+    const poses:Partial<StreetPerson>[]=[{},{reads:true},{drowsy:true}]
+    for(const hand of [-1,1]){
+      poses.push({lean:hand*.045,bow:.2,look:[hand*.92,-.1]},{hand,grip:1},
+        {hands:{[hand<0?'left':'right']:[hand*.19,sit?.93:1.13,-.41]}})
+    }
+    for(const {look,id,stand,sit:seat} of cast){
+      const form=sit?seat:stand
+      for(const pose of poses){
+        const actor:StreetPerson={x:0,y:0,z:0,id,yaw,speed:0,pose:sit?'sit':'stand',aboard:true,
+          windowSide:sit&&!aid?windowSide:undefined,windowGap:room,aid,hold,...pose}
+        strike(actor,look,20,0,b,0,undefined,undefined,form.fit)
+        for(let v=0;v<form.vertices;v++){
+          const bone=form.skin[4*v]
+          if(bone<limb(-1,'thigh')||bone>limb(1,'thumb'))continue
+          const p=posedPoint(form,b,v)
+          widest=Math.max(widest,c*p.x+s*p.z)
+        }
+      }
+    }
+    widths.set(key,widest)
+    return widest
+  }
+  const failures:string[]=[]
+  for(const stock of Object.keys(lining) as (Stock|MetroStock)[]){
+    let places=0,failed=0,worst=-Infinity,where=''
+    function check(x:number,yaw:number,sit:boolean,aid?:'pram'|'chair',hold?:StreetPerson['hold']){
+      const side=Math.sign(x)||1,gap=lining[stock]-Math.abs(x)
+      let excess=reach(sit,yaw,side,gap,aid,hold)-gap
+      if(!sit&&!aid)for(const turn of [0,-Math.PI/4,Math.PI/4])excess=Math.max(excess,reach(false,turn,side,gap)-gap)
+      if(excess>worst){worst=excess;where=[places,x,yaw,aid].join('/')}
+      if(excess>0)failed++
+      places++
+    }
+    if(stock==='M100'||stock==='M200'||stock==='M300'){
+      const {centres,doors}=stockGeometry(stock)
+      for(const car of centres.keys()){
+        const rows=stock==='M300'?Array.from({length:12},(_,i)=>({dir:i%6<3?1:-1})):classicRows(stock)
+        for(const row of rows)for(const x of [-1.12,-.773,.773,1.12])check(x,row.dir>0?0:Math.PI,true)
+        if(stock==='M300'&&car)for(const side of [-1,1])check(side*.78,side*.38,false)
+      }
+      for(const _ of doors)for(const side of [-1,1])check(side*.57,-side*Math.PI/2,false)
+    }else{
+      const cabin=interior(stock)
+      for(const seat of cabin.seats)check(seat.x,'yaw' in seat&&typeof seat.yaw==='number'?seat.yaw:seat.facing===1?0:Math.PI,true)
+      const layout=stock==='x54'?x54:stock==='valmet'?valmet:stock==='x34'?x34:undefined
+      if(layout)for(const door of layout.doors){
+        check(berth(layout,door).x,-door.side*Math.PI/2,false)
+        if(layout.bay?.section===door.section)for(const aid of ['chair','pram'] as const){
+          const spot=parked(aid,layout.bay,door.side,door.z)
+          const hold=holdOf(spot)
+          check(spot.person.x,spot.person.yaw,aid==='chair',aid,hold&&{...hold,y:0})
+        }
+      }
+    }
+    const note=stock+' '+failed+'/'+places+' '+Math.round(worst*1000)+' mm '+where
+    if(failed)failures.push(note)
+  }
+  assert.deepEqual(failures,[])
 })
