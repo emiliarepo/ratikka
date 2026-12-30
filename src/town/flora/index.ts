@@ -10,7 +10,10 @@ import {random} from '../../core/random.js'
 import {atlas,type Season} from './atlas.js'
 import { seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
-import {floraMaterial,floraUniforms} from './shader.js'
+import {grows,floraMaterial,floraUniforms} from './shader.js'
+import {createGrove} from './grove.js'
+import {habits} from './habits.js'
+import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
@@ -61,6 +64,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const near=floraMaterial(leaves,0,uniforms,'out')
   const proxy=floraMaterial(leaves,2,uniforms,'in')
   const small=floraMaterial(leaves,2,uniforms,'shrub')
+  const timber=grows()?new WoodMaterial(leaves,uniforms):undefined,grove=timber&&createGrove(timber)
   const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
@@ -102,7 +106,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     }
     // Pack per-instance species IDs (1B) and seeds (4B) instead of retaining
     // full JS Plant tuple arrays for hundreds of thousands of resident crowns.
-    const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[]
+    const meshes:[InstancedMesh,Uint8Array,Int32Array][]=[],felled:(()=>void)[]=[]
     for(const [key,items] of buckets) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
@@ -145,6 +149,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
       meshes.push([mesh,ids,seeds])
+      if(grove&&blend===true&&!level&&key in habits)felled.push(grove.plant({mesh,id:key,seeds}))
     }
     const recolour=()=>{
       for(const [mesh,ids,seeds] of meshes) {
@@ -203,6 +208,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     const disposeTile=()=>{
       if(!tiles.delete(group)) return
       nearby.delete(selectNear)
+      for(const fell of felled)fell()
       for(const [mesh] of meshes) mesh.dispose()
       contact?.geometry.dispose()
       group.clear()
@@ -227,18 +233,21 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     season=next
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
+    if(grove)loading=grove.undress(next==='winter')
   }
   function wear(sheet:Texture){
     const old=map
     leaves.value=map=sheet
     uniforms.sheet.value++
     for(const material of materials)material.wear(sheet)
+    timber?.wear(sheet)
     old.dispose()
   }
 
   let wanted:Season|undefined,loading=Promise.resolve()
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
+    if(!packed&&next!==season)turn(next)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{
@@ -272,6 +281,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     wanted=undefined
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,map,shade]) resource.dispose()
+    grove?.dispose()
+    timber?.dispose()
   }
-  return {makeTile,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Group,InstancedMesh} from 'three'
+import {startGraphics} from '../web/render/levels.js'
+import {bareTree,habits} from '../web/town/flora/habits.js'
+import {grow} from '../web/town/flora/grow.js'
+import {createFlora,type Plant} from '../web/town/flora/index.js'
+import {bareReach} from '../web/town/flora/shader.js'
+import {paintBare} from '../web/town/flora/silhouette.js'
+import {outline,profiles,species} from '../web/town/flora/trees.js'
+
+// Ultra, where the trees of winter have every twig.
+startGraphics(5)
+const kinds=Object.keys(habits).map(Number)
+let lines=0
+const pen=new Proxy({},{get:(_,name)=>()=>{
+  if(name==='lineTo')lines++
+  return name==='createLinearGradient'?{addColorStop(){}}:undefined
+},set:()=>true})
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+
+test('every broadleaf has its own way to grow, and grows the same each time',()=>{
+  assert.deepEqual(kinds.map(id=>species[id]),['birch','linden','maple','oak','rowan','willow','cherry','street birch','street linden','street maple','street oak'])
+  for(const id of [0,13]){
+    const reach=(y:number)=>outline(profiles[id].width,habits[id].base,Math.min(1,y)),again=()=>grow(habits[id],reach,7).map(s=>[s.order,s.radii,s.points.map(p=>p.toArray())])
+    assert.deepEqual(again(),again())
+  }
+})
+
+test('every stem grows out of its parent and is no thicker',()=>{
+  const id=species.indexOf('oak'),stems=grow(habits[id],y=>outline(profiles[id].width,habits[id].base,Math.min(1,y)),3)
+  assert.ok(stems.length>3000,`${stems.length} stems`)
+  for(const {parent,node,points,radii,order} of stems.slice(1)){
+    assert.ok(parent&&parent.order===order-1)
+    assert.deepEqual(points[0].toArray(),parent.points[node].toArray())
+    assert.ok(radii[0]<=parent.radii[node]+1e-9)
+    assert.ok(radii.every((r,i)=>r>0&&(!i||r<=radii[i-1]+1e-9)),'it only gets thinner towards the tip')
+  }
+})
+
+test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
+  const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
+  for(const id of kinds){
+    const {position,grain}=bareTree(id)[0].attributes,name=species[id]
+    for(let i=0;i<position.count;i++){
+      const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
+      assert.ok(y>=0&&y<=1,`${name} ends at ${y}`)
+      // The trunk leans a little, and no list of crowns holds it.
+      if(y<habits[id].base+.05||grain.getX(i)>.004)continue
+      assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)
+    }
+  }
+})
+
+test('the copies for further away share their points and have far fewer triangles',()=>{
+  for(const id of kinds){
+    const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
+    assert.equal(middle.attributes.position,near.attributes.position)
+    assert.equal(far.attributes.grain,near.attributes.grain)
+    assert.ok(count(near)<110_000&&count(middle)<56_000&&count(far)<21_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
+    for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
+  }
+})
+
+test('the picture of a tree far away has every twig of the tree nearby',()=>{
+  const id=species.indexOf('street linden'),stems=grow(habits[id],y=>outline(profiles[id].width,habits[id].base,Math.min(1,y)),41+id)
+  const canvas=document.createElement('canvas').getContext('2d')
+  assert.ok(canvas)
+  lines=0
+  paintBare(canvas,id,0)
+  const pieces=stems.reduce((sum,s)=>sum+s.points.length-1,0)
+  assert.ok(lines>=pieces&&lines<pieces*1.2,`${lines} lines for ${pieces} pieces of wood`)
+})
+
+test('in winter the grown trees take the place of the leafy ones, and give it back in spring',async()=>{
+  const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:60},(_,i)=>[i*4,0,0,14,['street linden','birch','pine'][i%3],i*7])
+  const tile=flora.makeTile(plants,0,true),meshes=tile.children as InstancedMesh[],grove=flora.grove
+  assert.ok(grove)
+  city.add(tile)
+  assert.ok(meshes.every(m=>m.visible)&&!grove.visible)
+  await flora.load('winter')
+  flora.eye(0,0,135)
+  assert.deepEqual(meshes.map(m=>m.visible),[false,false,true],'only the pines keep their needles')
+  assert.ok(grove.visible)
+  // Every tree is drawn once, and once more on the layer that only throws shadows.
+  const count=(shade:boolean)=>(grove.children as InstancedMesh[]).reduce((sum,m)=>sum+(m.visible&&m.castShadow===shade?m.count:0),0)
+  const drawn=()=>{assert.equal(count(true),count(false));return count(false)}
+  assert.ok((grove.children as InstancedMesh[]).every(m=>m.castShadow===(m.layers.mask===2)))
+  const near=plants.filter(([x,,,,kind])=>kind!=='pine'&&x<=bareReach()+3).length
+  assert.equal(drawn(),near)
+  flora.eye(900,0,135)
+  assert.equal(drawn(),0)
+  flora.eye(0,0,135)
+  assert.equal(drawn(),near)
+  tile.userData.dispose()
+  flora.eye(20,0,135)
+  assert.equal(drawn(),0,'a tile that is gone takes its trees along')
+  await flora.load('spring')
+  assert.ok(!grove.visible)
+  flora.dispose()
+})
