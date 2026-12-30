@@ -110,16 +110,26 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const {face,form}=look,old=ease((look.age-23)/47),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
   const child=ease((17-look.age)/7.5),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
   const grown=1-child
+  // The packed age key already changes the skull, eyelids and folds.
+  // Let the softer tissue settle further in later life.
+  const mature=ease((look.age-48)/27)
   const axes=[lerp(form,.62,child),old,mass,(face.width-1)*6,(face.bridge-.5)*1.1*grown,(face.cheek-.5)*1.25*grown,child]
   // Shape the lower face below the orbits. Eyes, lids and glasses keep
   // their common frame even at the two ends of the range.
   const fullness=(face.round-.54)*(1-child)*.68
   const length=(.105*(face.chin-.5)-.14*fullness-.45*(face.width-1))*(1-child)
+  // The cheek, angle of the jaw and chin give a face its outline.
+  // Leave the sockets together and keep the open edge of the hair fitted.
+  const broad=face.width>=1,angular=face.jaw>=1
+  const square=broad&&angular,roundFace=broad&&!angular,longFace=!broad&&angular
+  const chinDrop=(square?.001:roundFace?-.0038:longFace?.0045:.001)*grown
+  const jawWidth=(square?.06:roundFace?.046:longFace?-.019:-.044)*grown
+  const cheekWidth=(square?.027:roundFace?.04:longFace?-.021:.018)*grown
   const eyeSpacing=.017*(face.eyes-1)*(1-child)
   // The sculpt already includes both corners. Vary their separation
   // around the original width, keeping the philtrum on the midline.
   const lipWidth=lerp(1+1.2*(face.mouth-1),.84,child*.78)
-  const lipHeight=lerp(face.lips*(1.09-.15*old),1.2,child*.86)
+  const lipHeight=lerp(face.lips*(1.09-.15*old-.12*mature),1.2,child*.86)
   const eyeDrop=.007*child,eyeSize=1+.095*child
   const freckled=look.beard==='none'&&face.lids>.71
   const full=look.beard==='full',trimmed=look.beard==='short'
@@ -172,7 +182,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // widened cheek. The first turn of the helix is its attachment.
     if(ear){
       const tip=i>20?1:.24
-      y+=(.099-y)*.1*child
+      y+=(.099-y)*.1*child-.005*mature*ease((.104-y)/.046)
+      x+=Math.sign(x)*.0015*mature*tip
       z+=(.002-z)*.1*child
       x+=Math.sign(x)*tip*(.007-.003*child+.004*fullness+.002*ease((.11-y)/.04))
       if(covered)x*=.82
@@ -191,19 +202,32 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       const jaw=ease((.087-y)/.064)
       const cheek=bump(y,.078,.042)*ease((a-.029)/.023)
       x*=1+jaw*(face.jaw-1)*.71*grown+(.043*(face.width-1)*6+.017*round)*cheek*grown
+      // Taper into the hinge before the ear. Keep the lip corners
+      // together as the jaw widens or tapers towards the chin.
+      const side=ease((a-.02)/.039)
+      const angle=bump(y,square?.032:.041,.048)
+      x*=1+side*(jawWidth*angle+cheekWidth*cheek*ease((.11-y)/.033))
+      if(square)y-=.004*grown*angle*side
+      if(roundFace)z-=.003*grown*cheek
       x*=1+.17*fullness*jaw
       x*=1+.067*fullness*cheek
       z-=.004*fullness*cheek
+      if(mature){
+        const jowl=mature*bump(a,.043,.025)*bump(y,.035,.038)*ease((.003-z)/.053)
+        y-=.0046*jowl
+        x+=Math.sign(x)*.0028*jowl
+        z-=.002*jowl
+      }
       // Full cheeks carry down towards the chin. A narrow bulge just
       // under the outer corner of each eye would leave a pointed cheek.
       if(child){
-        const side=ease((a-.02)/.039)
         y+=.019*jaw*child*(1-.56*side)
         // Round the angle of the shortened mandible into the cheek.
         x*=1+child*side*(.023*bump(y,.084,.024)-.045*bump(y,.055,.019))
       }
       const tip=bump(x,0,.015)*bump(y,.08,.019)
-      y+=.006*(face.wings-face.nose)*tip*grown
+      y+=(.006*(face.wings-face.nose)*grown-.0016*mature)*tip
+      z-=.0023*mature*tip
       const bridge=bump(x,0,.019)*bump(y,.083,.019)
       x*=1+1.23*(face.wings-1)*bridge
       z-=.009*grown*(face.bridge-.5)*bump(x,0,.012)*bump(y,.1,.017)
@@ -228,10 +252,17 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       x+=(x-Math.sign(x)*.031)*(eyeSize-1)*orbit
       y+=((y-.1125)*(eyeSize-1)-eyeDrop)*orbit
     }
+    if(mature&&group.startsWith('eye')&&i<64){
+      // Thicken the fold above and the pouch below, leaving the
+      // moving lid margin, corners and cornea where they were.
+      const roll=mature*Math.sin(i%32*Math.PI/16)**2
+      y-=(i<32?.0006:.0015)*roll
+      z-=(i<32?.00045:.0014)*roll
+    }
     const down=Math.max(0,.097-y)
     const growth=beard*ease((.049-y)/.048)
     const depth=beard*ease((.057+.025*ease(a/.061)-y)/.042)*(full?.009:.0025)
-    const p=up(x+depth*x*13,y-down*length-growth*(full?.016+.011*face.chin:.004),z-depth*ease(-z/.052))
+    const p=up(x+depth*x*13,y-down*length-chinDrop*ease((.087-y)/.071)-growth*(full?.016+.011*face.chin:.004),z-depth*ease(-z/.052))
     if(group.startsWith('globe')){
       if(i===22)eyes.push(p)
       const white=blend(ink(0x958882),skin,.28)
@@ -436,7 +467,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     // inside the cloth even when the head turns away from the torso.
     const fit=(1-.17*child)*(1-.824*ease((.006-y)/.102))
     const throat=bump(y,-.012,.013)*ease((.029-z)/.043)
-    clay.vertex(up(x*fit,y,z*fit),shade(warm,.77-.24*throat),bone)
+    const slack=mature*bump(y,-.008,.032)*ease(-z/.032)
+    clay.vertex(up(x*fit,y-.003*slack,z*fit-.004*slack),shade(warm,.77-.24*throat),bone)
   })
   const jointAt=shoulderOf(look),padded=look.top==='puffer',coat=look.top==='coat'||look.top==='parka'||look.top==='raincoat'
   const extension=look.legs?jointAt-(.153-.021*form):0

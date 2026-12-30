@@ -485,10 +485,12 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
 
   function neck(){
     const m=near?12:detail?8:6,w=lerp(.054,.044,look.age<18?.75:look.form)*lerp(1,girth,.6)
+    const mature=part==='clothes'?ease((look.age-48)/27):0
     const rows=[.59,...near?[.55]:[],.52,.49,.45].map(y=>Array.from({length:m},(_,i)=>{
       const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.1*bump(t,.08,.28)-.09*bump(t,.58,.3)+.08*bump(t,.99,.25))
       const apple=look.form<.5&&look.age>15?.005*bump(y,.515,.012)*bump(Math.sin(a),0,.3)*Math.max(0,Math.cos(a)):0
-      return clay.vertex([r*Math.sin(a),TORSO+y,-(r+apple)*Math.cos(a)*1.04+lerp(.01,-.016,Math.min(1,t))],shade(skin,y>.53?.72:.9),
+      const slack=mature*bump(y,.55,.045)*Math.max(0,Math.cos(a))
+      return clay.vertex([r*Math.sin(a),TORSO+y-.006*slack,-(r+apple+.006*slack)*Math.cos(a)*1.04+lerp(.01,-.016,Math.min(1,t))],shade(skin,y>.53?.72:.9),
         joint(y-.505,.045,bones.torso,bones.neck,bones.head))
     }))
     clay.sheet(rows,true)
