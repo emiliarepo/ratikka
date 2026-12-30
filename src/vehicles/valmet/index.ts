@@ -18,7 +18,7 @@ import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
 import { foldedUp, jointHalf, seats as layout } from './interior.js';
 import type { Behind } from '../saloon/glass.js';
-import { joint, roof, truck } from './running.js';
+import { joint, roof, truck, underframe } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
 type Options = Partial<Service> & { number?: number };
@@ -133,6 +133,7 @@ export function sides(
   roof(b, i, start, end, low);
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
+    underframe(b, t, low);
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
     if (!low) {
       // The front footwell sits under the desk. Give it the same diffuse
