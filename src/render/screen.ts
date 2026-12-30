@@ -149,7 +149,9 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
   let rows:Row[]=[],next:Row[]=[]
   const open:T.Object3D[]=[]
   const hidden:T.Object3D[]=[],masks:number[]=[],around=new Set<T.Camera>()
-  const state={on}
+  const state={on},person={x:0,y:0,z:0,rx:1.5,ry:2,rz:1.5}
+  /** The horizon is that of the picture, and not of one of the views all around. */
+  let own=false
 
   function restore(){
     for(let i=0;i<hidden.length;i++)hidden[i].layers.mask=masks[i]
@@ -213,6 +215,7 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
   }
   function hide(eye:T.Camera){
     restore()
+    own=false
     if(!state.on)return
     const kind=eye===camera?AHEAD:AROUND
     if(kind===AHEAD)for(const began=performance.now();later.length&&performance.now()-began<.3;)later.shift()!()
@@ -228,6 +231,7 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       if(shape&&house.visible&&house.layers.test(eye.layers)&&house instanceof T.Mesh&&drawn(house))horizon.add(shape,sides)
     }
     horizon.finish()
+    own=kind===AHEAD
     // The two sides of the view. The view leaves out the rest on its own.
     const [{normal:a,constant:ca},{normal:b,constant:cb}]=sides
     const ax=Math.abs(a.x),ay=Math.abs(a.y),az=Math.abs(a.z),bx=Math.abs(b.x),by=Math.abs(b.y),bz=Math.abs(b.z)
@@ -272,6 +276,8 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       solids.set(house,blocks)
       for(const shape of shapes)later.push(()=>{if(house.parent)blocks.push(...blocksOf(shape,x,z))})
     },
+    /** Whether houses hid somebody who stands here from the last picture, with a step to spare. */
+    covers(x:number,y:number,z:number){return own&&horizon.hides(Object.assign(person,{x,y:y+1,z}))},
     /** Shadows come after the picture's list is made, and need everything. */
     restore,
   }

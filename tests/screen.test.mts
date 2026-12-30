@@ -97,6 +97,8 @@ test('hidden things come back for the shadows and as soon as they move into view
   }
   for(let i=0;i<4;i++)listed()
   assert.equal(listed(),false)
+  assert.equal(screen.covers(0,1,-60),true,'nobody sees who stands there')
+  assert.equal(screen.covers(50,1,-60),false)
   assert.equal(listed(camera.clone()),true,'other mirrors look from elsewhere')
   tram.position.x=50
   assert.equal(listed(),true,'in the same frame')
@@ -140,6 +142,7 @@ test('the views all around leave out what houses hide from where each of them st
   for(let i=0;i<4;i++)listed(camera)
   assert.equal(listed(eye),true,'drawn once, so that it is ready')
   assert.equal(listed(eye),false)
+  assert.equal(screen.covers(0,1,-60),false,'it only answers for the picture')
   eye.position.x=60
   assert.equal(listed(eye),true,'from here the street behind the house is open')
 })
