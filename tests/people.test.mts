@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {Box3,InstancedMesh,Matrix4,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {playerId} from '../web/town/ground/solids.js'
 import {shopping} from '../web/life/people/errands.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
@@ -13,6 +13,7 @@ import {umbrellaOf} from '../web/life/people/umbrella.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {BONE,rooms} from '../web/life/people/skin.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
@@ -473,6 +474,27 @@ test('rain changes outerwear without changing the person or replacing winter clo
     }
   }
   assert.ok(coats>0&&coats<64)
+})
+
+test('a commuter lowers the umbrella beside the leg under a roof and keeps the tip off the ground',()=>{
+  const previous=levels.indexOf(initialLevel)
+  startGraphics(5)
+  const life=createLife()
+  try{
+    const watch={x:1,y:2,z:5}
+    for(const covered of [false,true]){
+      life.update({time:11,season:'autumn',rain:true,people:[person(510002,{watch,covered})],eye:{x:0,y:1.6,z:2}})
+      const props=new Box3()
+      for(const m of life.group.children)if(m instanceof InstancedMesh&&m.visible&&m.count){
+        m.computeBoundingBox()
+        props.union(m.boundingBox!)
+      }
+      if(covered){
+        assert.ok(props.min.y>0&&props.min.y<.2&&props.max.y<1.2)
+        assert.ok(props.min.x>.12&&props.max.x<.34)
+      }else assert.ok(props.max.y>1.8&&props.max.x-props.min.x>.95)
+    }
+  }finally{life.dispose();startGraphics(previous)}
 })
 
 test('people open an umbrella when it starts to rain, in the hand that holds it, and keep their clothes',()=>{

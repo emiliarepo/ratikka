@@ -1,10 +1,13 @@
 import {BufferGeometry,Float32BufferAttribute,type Matrix4} from 'three'
+import type {Air} from './body/pose.js'
 import type {Look} from './body/look.js'
-import {seed,V,type Part} from './kit.js'
+import {seed,V,type Instance,type Part} from './kit.js'
 
 const inks=[0x1b1d22,0x1b1d22,0x1b1d22,0x222b3d,0x222b3d,0x5a1f26,0x2f4338,0x59626b,0xc3a23d,0x9c3d4f]
-/** Who carries an umbrella. Nobody opens one over a child, a raincoat or a costume. */
-export const umbrellaOf=(id:number,{age,top,hat,suit}:Look)=>age>15&&top!=='raincoat'&&top!=='work'&&hat!=='hood'&&!suit&&seed(id+3067)%100<58
+const commuter=[0x14161a,0x151619,0x1a1b20,0x11151c,0x1b1d22,0x17181c,0x22242a,0x51535b,0x222e43,0x364f71,0x962939]
+/** People expecting a wait in the rain often carry one even with a raincoat. */
+export const umbrellaOf=(id:number,{age,top,hat,suit}:Look,waiting=false)=>age>15&&top!=='work'&&!suit&&
+  (waiting?seed(id+3067)%100<93:top!=='raincoat'&&hat!=='hood'&&seed(id+3067)%100<58)
 
 const RIBS=8,HANDLE=.69
 /** Cloth between eight ribs, seen from above and from below. */
@@ -34,17 +37,35 @@ function canopy(){
   return g
 }
 export function umbrellas(part:Part){
+  let bundle:Instance|undefined,drop:Instance|undefined
   const cloth=part(16,({add})=>add(canopy()))
   const shaft=part(16,({rod})=>{
     rod(0x2a2c30,new V(0,-.13,0),new V(0,-.02,0),.013,.013,6)
     rod(0x8b9196,new V(0,-.02,0),new V(0,HANDLE+.2,0),.0045,.0045,5)
   })
   /** `hand` is where the right palm is, in metres in the person's frame. */
-  return (base:Matrix4,id:number,[x,y,z]:readonly [number,number,number],open:number)=>{
+  return (base:Matrix4,id:number,[x,y,z]:readonly [number,number,number],open:number,stop?:Air['stop'],time=0)=>{
+    const lot=seed(id+3067),palette=stop?commuter:inks,ink=palette[(lot>>>12)%palette.length]
+    if(stop==='folded'){
+      // Turn the same handle over. Keep the point above the pavement even on a short step.
+      const scale=Math.min(1,(y-.065)/(HANDLE+.2)),tip=y-scale*(HANDLE+.2)
+      shaft(base,undefined,x,y,z,Math.PI,0,0,1,scale,1)
+      bundle??=part(8,({loft,rod})=>{
+        loft(0xffffff,[[-.84,.011,.011],[-.48,.027,.023],[-.37,.029,.026],[-.35,.025,.023],[-.24,.043,.039],[-.205,.035,.032]],8)
+        rod(0x7d8184,new V(0,-.378,0),new V(0,-.354,0),.031,.03,8)
+      })
+      bundle(base,ink,x,y,z,0,0,0,1,scale,1)
+      const fall=(time+lot%101/33)%.77,down=4.905*fall*fall
+      if(down<tip-.01){
+        drop??=part(4,({loft})=>loft(0xb7d2dc,[[-.008,.001,.001],[0,.004,.004],[.012,.001,.001]],5),'glass')
+        drop(base,undefined,x,tip-down,z)
+      }
+      return
+    }
     // The shaft leans back towards the shoulder and in over the head.
-    const lot=seed(id+3067),lean=.03+.016*((lot>>>8)%8),side=.15,wide=.12+.88*open
+    const lean=.03+.016*((lot>>>8)%8),side=.15,wide=.12+.88*open
     shaft(base,undefined,x,y,z,lean,0,side)
-    cloth(base,inks[(lot>>>12)%inks.length],x-Math.sin(side)*HANDLE,y+Math.cos(side)*Math.cos(lean)*HANDLE,z+Math.cos(side)*Math.sin(lean)*HANDLE,
+    cloth(base,ink,x-Math.sin(side)*HANDLE,y+Math.cos(side)*Math.cos(lean)*HANDLE,z+Math.cos(side)*Math.sin(lean)*HANDLE,
       lean,0,side,wide,1.9-.9*open,wide)
   }
 }

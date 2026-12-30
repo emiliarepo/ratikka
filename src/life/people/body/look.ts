@@ -279,6 +279,8 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     const swatch=muted.indexOf(look.topInk)
     if(swatch>=0)look.topInk=jersey[swatch]
   }
+  if(role.rain&&role.proportions&&!role.dress&&!role.robe&&!role.towel&&!role.driving)
+    look.shoeInk=mixHex(look.shoeInk,0x10151b,.38)
   return look
 }
 function mixHex(a:number,b:number,t:number){
