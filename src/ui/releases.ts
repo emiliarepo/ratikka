@@ -9,7 +9,7 @@ export const releases:readonly [Release,...Release[]]=[
     version:'3.11.0',
     date:'2026-12-30',
     notes:[
-      'On still, frosty nights, light pillars stand over the whole city on High and Ultra. Trees and wires turn white, the open sea smokes, and a pantograph on a frosted wire throws blue-white arcs.',
+      'One winter ride in four has a deep frost on High and Ultra. Trees and wires turn white, the open sea smokes, ice flowers grow on the tram windows, and now and then a pantograph throws a small blue spark.',
       'On Ultra, the Artic has a new outside and houses have deep windows, mouldings and furnished rooms. Shop windows, cars and wet stone mirror the street that is really there.',
       'Streets are lit more softly at night on Ultra, and trams have a full beam that dips for others. On computers, real clouds drift over the city by day and darken the street below.',
       'Passengers have new faces and hair on Ultra. They look out of the window, talk and nod off, and trams and trains have a driver behind the glass.',
