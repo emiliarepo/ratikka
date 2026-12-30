@@ -92,6 +92,8 @@ export const limitedMemory=coarsePointer
 export const driverReach=()=>initialLevel.deep?10:0
 /** Metres of detail left out of the shadow of a vehicle's body. A point of a phone's sun map is 15 cm wide. */
 export const shadowGrain=limitedMemory?.075:0
+/** Ultra only. Metres and texels across the close shadow shared by people. */
+export const portraitSun={width:3.2,size:1792}
 export const liveTitle=!limitedMemory
 /** From high above, the houses of the skyline stand at least this far out. They cost a phone about 15 MB more for a minute. */
 export const overlooked=(tiles:Level['tiles']):Level['tiles']=>({...tiles,coarse:Math.max(tiles.coarse,1300)})
