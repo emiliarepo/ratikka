@@ -334,6 +334,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // pocket targets fall inside a child's shorter jacket.
   const pockets=look.age>=13
   const skirt=look.bottom==='skirt'||look.bottom==='midi'||look.top==='dress'
+  // A thick sleeve needs clearance sooner than a bare forearm.
+  const broad=fit&&sitting?ease((look.girth-.98)/.33)+(outer&&!look.bare?.48*ease((look.girth-.88)/.17):0):0
   const spreadArms=fit?(!pockets?.105:skirt?.065:0):0
   const deep=pockets&&walking&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
   const behind=keep==='back'&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'&&look.bag!=='school'
@@ -397,6 +399,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       (rider?1:idle)*(.012+.005*s*bias-.002*sway)*(1-.8*air.cold):0
     transform(torso,s*joint,SHOULDER+hunch-settle,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth+spreadArms),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
+    // The arm beside a window must stay tucked against the wall.
+    const clearance=byWall&&s===side?0:broad
     const cup=fit&&sitting&&look.cup&&s===1
     let pocket=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
@@ -445,12 +449,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(lap){
       const top=look.bag==='crossbody'?.173:.215
       goal=[s*(s===bias?.096:.064)*h,(hipY+top+.023)*h,-(.259+.029*s*bias)*h]
-      palm=1.28;curl=.42;elbowOut=.16
+      palm=1.28;curl=.42;elbowOut=.16+.09*clearance;elbowBack-=.28*clearance
     }else if(sitting&&fit){
       // In the seat the thigh can slope down or up with the height of the
       // passenger. Rest the centre of the palm above that particular leg.
-      bar.set(0,-.265-.028*Number(s===bias),-fit.lap-.014).applyMatrix4(thigh[i])
-      goal=[bar.x-inset,bar.y,bar.z];palm=1.57;curl=.078;elbowOut=.2
+      bar.set(0,-.265-.028*Number(s===bias)-.048*ease((broad-.5)/.98),-fit.lap-.014).applyMatrix4(thigh[i])
+      goal=[bar.x-inset,bar.y,bar.z];palm=1.57;curl=.078;elbowOut=.2+.09*clearance;elbowBack-=.28*clearance
     }else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}
@@ -480,7 +484,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
         }else goal=[s*.142*look.girth*h,(hipY-.035)*h,-.03*h]
         palm=.2;curl=.95;elbowOut=.2;elbowBack=1
       }
-      else if(way===4&&idle&&!walking){share=idle;goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];palm=1.1;curl=.7;elbowOut=.2}
+      else if(way===4&&idle&&!walking){
+        share=idle;palm=1.1;curl=.7
+        if(fit){
+          // Rest one hand over the other in front of the waistband.
+          // Let the elbows clear the sides even when the torso turns.
+          const depth=.182*Math.sqrt(look.girth)+.087*look.belly+(outer?.025+.024*look.belly:0)
+          bar.set(s*.048,-.028-.012*s*bias,-depth-.015*s*bias).applyMatrix4(torso)
+          goal=[bar.x,bar.y,bar.z];elbowOut=.24+.21*look.belly;elbowBack=-.3
+        }else{
+          goal=[s*.022*h,(hipY-.035-.012*s*bias)*h,-(.185+.02*s*bias)*look.girth**.5*h];elbowOut=.2
+        }
+      }
       else if(way===3&&s===bias&&(look.bag==='backpack'||look.bag==='school')){
         if(fit?.strap){
           const [x,y,z]=fit.strap

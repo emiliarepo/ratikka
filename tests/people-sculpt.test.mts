@@ -1035,6 +1035,35 @@ test('children have a short nose and larger, lower eyes than the same face when 
   }
 })
 
+test('folded and resting forearms stay in front of the waistband',()=>{
+  for(const pose of ['stand','sit'] as const)for(const id of [96,1486,251]){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,pose==='sit')!
+    const {index,skin,color}=body,b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose,look:[.08,0]},look,18.16,0,b,0,undefined,undefined,body.fit)
+    const points=Array.from({length:body.vertices},(_,i)=>posedPoint(body,b,i))
+    const chest:Triangle[]=[],arm=[-1,1].flatMap(s=>[limb(s,'fore'),limb(s,'hand')])
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]
+      if(color[v*4+3]===stuffs.skin||points[v].z>0)continue
+      if([bones.pelvis,bones.waist,bones.torso].some(j=>j===skin[v*4]))
+        chest.push(new Triangle(points[v],points[index[i+1]],points[index[i+2]]))
+    }
+    const ray=new Ray(new Vector3(),new Vector3(0,0,-1)),hit=new Vector3()
+    let overlap=0
+    for(const [v,p] of points.entries()){
+      if(!arm.includes(skin[v*4])||Math.abs(p.x)>.165*look.height)continue
+      ray.origin.set(p.x,p.y,.3)
+      for(const {a,b,c} of chest)if(ray.intersectTriangle(a,b,c,false,hit)){
+        assert.ok(hit.z>=p.z-.002,`passenger ${id} arm is inside the shirt`)
+        overlap++
+      }
+    }
+    assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
+  }
+})
+
 test('a short sleeve hangs close around the upper arm and covers its outside',()=>{
   for(const id of [476,57,99,159,237]){
     const look=lookOf(id,'summer',{proportions:true})
