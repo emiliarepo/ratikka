@@ -7,7 +7,7 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.js'
 
 bePage()
-const {createDisplay}=await import('../web/render/gpu/display.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js')
+const {createDisplay,ownRecords}=await import('../web/render/gpu/display.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js'),{scenePicture}=await import('../web/render/gpu/passes.js')
 
 /** A renderer that notes what reaches the graphics card, in order. */
 function setup(){
@@ -302,4 +302,23 @@ test('an in-place texture update uploads once and keeps steady recordings intact
   display.render(scene,eye)
   assert.equal(display.holds(map),true)
   assert.equal(recorder.repeated,6)
+})
+test('two pictures of one kind both repeat what stands still',async()=>{
+  const {display,recorder,draw}=await square(true),pictures=[scenePicture(320,180),scenePicture(320,180)]
+  // As on every computer. The page of this test counts as a phone.
+  ownRecords((display as unknown as {_renderContexts:Parameters<typeof ownRecords>[0]})._renderContexts)
+  const both=()=>pictures.map((picture,view)=>{
+    display.setRenderTarget(picture)
+    return draw(view)
+  })
+  let first=0
+  for(let i=0;i<24;i++){
+    both()
+    first=recorder.repeated
+  }
+  assert.equal(first,6)
+  // Neither eye is lost: each picture still sees with its own.
+  const [street,mirror]=both()
+  assert.notDeepEqual(street,mirror)
+  display.setRenderTarget(null)
 })
