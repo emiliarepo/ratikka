@@ -5,6 +5,8 @@ import {Surroundings} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
+import {showing} from './around.js'
+import {streetMirror} from './trace.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -20,8 +22,20 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
   return mix(mix(road,walls,smoothstep(-.04-soft,-.04+soft,ray.y)),skyAt(tones,ray),smoothstep(-soft,soft,ray.y.sub(roofs)))
 }
 
-/** Metres from the eye within which polish shows the street itself. */
-const NEAR=32
+/** Metres from the eye within which polish shows the street itself: a likeness of it on High, and what truly stands there on Ultra. */
+const NEAR=32,TRUE=75
+const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
+/** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it. */
+export function truly(ray:V3,plain:V3,share:F,wide?:F){
+  const image=plain.toVar()
+  If(showing.greaterThan(0).and(share.greaterThan(.012)),()=>{
+    const far=beyond(TRUE).toVar()
+    If(far.lessThan(1),()=>{image.assign(mix(streetMirror(positionWorld.add(ray.mul(.06)),ray).light(wide),image,far))})
+  })
+  return image
+}
+/** Lacquer of a tram, with a row of roofs in it where no true mirror is at hand. */
+export const lacquered=(ray:V3,share:F,soft:number,wide:F)=>initialLevel.compact?surroundings(ray,soft):truly(ray,surroundings(ray,soft),share,wide)
 /** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
 const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
   const plain=plainRoad(),around='surroundings' in renderer&&renderer.surroundings
@@ -35,10 +49,9 @@ const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
 function mirrored(ray:V3,share:F,soft:number,clear=1){
   if(initialLevel.compact)return surroundings(ray,soft).toVar()
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
-  const spread=length(fwidth(ray)).toVar()
-  const near=smoothstep(NEAR-8,NEAR,distance(cameraPosition,positionWorld)).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
-  If(near.greaterThan(0),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
-  return image
+  const spread=length(fwidth(ray)).toVar(),near=beyond(NEAR).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
+  If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
+  return truly(ray,image,share,spread.mul(.5))
 }
 /** Which way a surface faces in the world, and the way from the eye to it. */
 const seenAt=(normal:V3)=>{

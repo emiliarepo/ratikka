@@ -18,7 +18,7 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 | The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/render/optics` |
 | Wet streets and tram glass | `src/render/rainlight` |
 | Trees, seasons and grass | `src/town/flora` |
-| Street reflections in windows on Ultra | `src/town/streets/furniture` |
+| What mirrors show on Ultra | `src/render/rainlight/views.ts` |
 | Shading of ordinary walls | `src/town/buildings/index.ts` |
 
 ## How the light works
@@ -81,9 +81,19 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 
 ## Reflections
 
-Wet ground mirrors one level plane at the height under the eye. Tram glass mirrors one plane at the nearer side of the nearest tram. Both leave out the surface that receives them. The module adds code to existing materials at named points, so if you reshape a terrain or glass shader, keep those points or the patch is skipped.
+Up to High, wet ground mirrors one level plane at the height under the eye, and tram glass one plane at the nearer side of the nearest tram. Both leave out the surface that receives them. The module adds code to existing materials at named points, so if you reshape a terrain or glass shader, keep those points or the patch is skipped.
 
-Ultra's window reflections draw the street along six axes into one flat texture and refresh two views a frame. Writing the faces of a cube texture instead took about 30 ms a frame in Chrome on an M1 Max. A ray that slips behind something goes on until it meets something else. When it counted as a hit after a few metres, every wire left a comb of black teeth in the glass. The houses that `fronts.ts` paints into car paint run together where the bent sheet makes them smaller than a pixel, so pass how fast the ray turns as `spread` for anything curved.
+On Ultra, windows, tram glass, lacquer, cars and wet ground have one mirror together. All of it lies in one texture, the sheet in `rainlight/around.ts`, as a shader has room for few: six views along the axes around the eye, of which one is drawn anew each frame, the last picture of the eye, and after rain the streaks.
+
+- `lookAround` finds the place that a ray meets without walking to it: it looks which way the ray would end, sees how far the street is there, and turns to that place. Five looks land within a hundredth of a degree of a walk of 52 steps in the median, and cost a tenth. On the rainy night at 2560 x 1440 the walk took 9 ms more.
+- The light comes from the last picture where that holds the same place, as it is sharp, and else from the views. A hit is a place in the world, so nothing slides in a pane when the eye turns.
+- The looks miss people, signs and posts that stand before a pane. Glass and lacquer within 26 m of the eye therefore walk ten metres through the last picture first. A ray that slips behind something goes on there until it meets something else, or comes out through the back of the same thing. When it counted as a hit after a few metres, every wire left a comb of black teeth in the glass.
+- Light goes above 1 here too. Never clip a mirror at white, or lamps turn grey in it. Falling rain stays out of the views, as it would stand still in the panes.
+- Rough wet stone needs only the place that it mirrors. Its light comes from `streaks.ts`: the street around the eye unrolled, then smeared up and down over more and more rows. There a lamp counts for more than in a picture, as its light is spread over many times its own height.
+- `trueMirror` and its kin build none of this into the shaders of phones.
+- Writing the faces of a cube texture instead of one flat one took about 30 ms a frame in Chrome on an M1 Max.
+
+The houses that `fronts.ts` paints into car paint run together where the bent sheet makes them smaller than a pixel, so pass how fast the ray turns as `spread` for anything curved.
 
 The sea uses the existing slope texture for wind waves and, on desktop, a second swell crossing them. The displacement of the reflected image depends on the distance from the water to the reflected object. A bridge support should meet its reflection at the waterline in calm and rough weather.
 
