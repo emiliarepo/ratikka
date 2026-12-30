@@ -14,6 +14,7 @@ from .kerbside import footprint, MIRRORS
 from .layout import ASPHALT_CYCLE, ASPHALT_WALK, CURB, CYCLE, GRASS, PAVE, ROAD
 from .streetlamps import read_tile
 
+REACH = 1.95  # Width of the strip that can be repainted on either side of the surveyed edge.
 SOURCE = CACHE / 'kerbside/verges.json'
 
 
@@ -96,21 +97,41 @@ def survey(tile, layers, gates):
     line = sh.union_all([l for l in sh.get_parts(line) if l.length >= 1.5])
     if line.is_empty:
         return
+    a = tile['factor']
+    n = a * T + 2
+    g = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n, n).copy()
+
+    # A register can show a future road running through grass. Require
+    # asphalt on the road side within reach of the new surface all along it.
+    def joins(part):
+        points = sh.get_coordinates(sh.segmentize(part, 1.0))
+        mid = (points[1:] + points[:-1]) / 2
+        delta = np.diff(points, axis=0)
+        normal = delta[:, ::-1] * [-1, 1] / np.linalg.norm(delta, axis=1)[:, None]
+        side = sh.contains_xy(road, *(mid + 0.1 * normal).T)
+        probe = mid + normal * np.where(side, REACH, -REACH)[:, None]
+        u, w = np.floor((probe - [x, z]) * a).astype(int).T + 1
+        inside = (u >= 0) & (w >= 0) & (u < n) & (w < n)
+        return inside.any() and np.isin(g[w[inside], u[inside]], [ROAD, CYCLE, ASPHALT_CYCLE]).all()
+
+    line = sh.union_all([part for part in sh.get_parts(sh.line_merge(line)) if joins(part)])
     runs = ribbons(line, road, gaps, box)
     if not runs or 'edges' not in tile:
         return
-    paintline = cars.boundary.intersection(bike.buffer(0.025)).intersection(box.buffer(2.5)).difference(gaps)
+    paintline = (
+        cars.boundary.intersection(bike.buffer(0.025))
+        .intersection(line.buffer(6))
+        .intersection(box.buffer(2.5))
+        .difference(gaps)
+    )
     dashes = ribbons(paintline, cars, gaps, box, True)
     tile.setdefault('kerbRuns', []).extend(runs)
     if dashes:
         tile['cycleDashes'] = dashes
-    patch = line.buffer(1.95, cap_style='flat')
-    stone = line.buffer(0.1, cap_style='flat')
+    patch = line.buffer(REACH, cap_style='flat')
+    stone = line.buffer(0.18, cap_style='flat').difference(road)
     for geom in [patch, road, green, walk, bike, stone]:
         sh.prepare(geom)
-    a = tile['factor']
-    n = a * T + 2
-    g = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n, n).copy()
     h, v, ao, bevel = _unpack(g, np.frombuffer(b64decode(tile['edges']), 'u1'))
     bevel = bevel.copy()
     zz, xx = np.indices(g.shape)

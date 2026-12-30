@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
 | The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
 | A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
 | The shade of a clear day is violet, or sunlit paving, faces and white cloth share one flat white, as the film is tuned against the last build instead of a photograph | `tests/film.test.mts` puts setts, white paint, a face, cloth and a cloud through the eye and the film, and holds their tints and tones to those of photographs of Helsinki streets |

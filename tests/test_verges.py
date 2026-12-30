@@ -1,4 +1,5 @@
 """Street kerbs around real openings, tile edges and ordinary pavements."""
+
 import numpy as np
 import shapely as sh
 
@@ -28,8 +29,8 @@ def test_one_kerb_crosses_a_seam_at_full_height_and_paint_stays_flat():
     empty = sh.GeometryCollection()
     west = sh.box(0, 0, 192, 192)
     east = sh.box(192, 0, 384, 192)
-    a, = unpack(ribbons(line, road, empty, west))
-    b, = unpack(ribbons(line, road, empty, east))
+    (a,) = unpack(ribbons(line, road, empty, west))
+    (b,) = unpack(ribbons(line, road, empty, east))
     assert a[-1].tolist() == [19200, 2000, 11]
     assert b[0].tolist() == [0, 2000, 11]
     paint = unpack(ribbons(line, road, empty, west, True))
@@ -38,6 +39,7 @@ def test_one_kerb_crosses_a_seam_at_full_height_and_paint_stays_flat():
 
 def test_a_cycleway_beyond_the_street_register_needs_no_road_paint():
     from compiler.verges import survey
+
     layers = {key: sh.STRtree([]) for key in ('road', 'grass', 'drive')}
     layers['cycle'] = sh.STRtree([sh.box(20, 10, 170, 20)])
     layers['walk'] = sh.STRtree([sh.box(20, 20, 170, 25)])
@@ -50,21 +52,33 @@ def test_fitted_tile_keeps_its_heights_and_uses_the_neighbouring_crossing(tmp_pa
     from compiler import verges
     from compiler.geo import pack
     from compiler.edges import _runs, encode
-    from compiler.layout import GRASS
+    from base64 import b64decode
+    from compiler.layout import GRASS, ROAD
+
     layers = {key: sh.STRtree([]) for key in ('walk', 'cycle', 'drive')}
-    layers['road'] = sh.STRtree([sh.box(170, 10, 210, 20)])
-    layers['grass'] = sh.STRtree([sh.box(170, 20, 210, 26)])
+    layers['road'] = sh.STRtree([sh.box(170, 10, 210, 20.55)])
+    layers['grass'] = sh.STRtree([sh.box(170, 20.55, 210, 26)])
     monkeypatch.setattr(verges, 'load', lambda source: layers)
     fresh = {'props': []}
     (tmp_path / 'tiles').mkdir()
     pack(tmp_path / 'tiles/0_0.rc', fresh)
-    pack(tmp_path / 'tiles/1_0.rc', {'props': [['zebra', 193, 1, 20, 0, 4]]})
+    pack(tmp_path / 'tiles/1_0.rc', {'props': [['zebra', 193, 1, 20.55, 0, 4]]})
     ground = np.full((194, 194), GRASS, 'u1')
-    fitted = dict(i=0, k=0, factor=1, hPlanes='fitted', ground=encode(ground),
-                  edges=encode(_runs(np.zeros((2, 194, 194), 'u1'))))
+    fitted = dict(
+        i=0, k=0, factor=1, hPlanes='fitted', ground=encode(ground), edges=encode(_runs(np.zeros((2, 194, 194), 'u1')))
+    )
+    # A registered road that has not been built leaves the grass alone.
+    assert verges.install(tmp_path, ['0_0', '1_0'], kept={(0, 0): fitted})['kerbs'] == 0
+    ground[:20, :] = ROAD
+    fitted.update(
+        ground=encode(ground),
+        edges=encode(np.concatenate([np.full(194, 16, 'u1'), _runs(np.zeros((2, 194, 194), 'u1'))])),
+    )
     counts = verges.install(tmp_path, ['0_0', '1_0'], kept={(0, 0): fitted})
     assert counts['kerbs'] == 1 and fitted['hPlanes'] == 'fitted'
-    run, = unpack(fitted['kerbRuns'])
-    assert run[-1].tolist() == [18800, 2000, 1]
-    assert fitted['ground'] != encode(ground)
+    (run,) = unpack(fitted['kerbRuns'])
+    assert run[-1].tolist() == [18800, 2055, 1]
+    # A sample five centimetres into the road must not show a strip of pale stone.
+    painted = np.frombuffer(b64decode(fitted['ground']), 'u1').reshape(ground.shape)
+    assert painted[21, 181] == ROAD and painted[22, 181] == GRASS
     assert verges.read_tile(tmp_path, '0_0') == fresh
