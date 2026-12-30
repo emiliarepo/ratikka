@@ -303,16 +303,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(idle)await idle()
     }
   }
-  /** Between the heavy parts of the build, let go of what they left behind, but not after each: Safari needs about half a
-   * second for it. Once somebody rides, nothing waits. */
+  /** Between the heavy parts of the build, have Safari let go of what they left behind. It does so beside the next part, and
+   * waiting for it would take a second each time. */
   let tidied=performance.now()
   const settleDown=async()=>{
     if(!idle)return
     if(performance.now()-tidied>=TIDY){
-      await tidy()
       tidied=performance.now()
+      void tidy()
     }
-    if(idle)await idle()
+    await idle()
   }
   const start=idle?.()??launch
   const atPlanner=<T>(read:()=>Promise<T>)=>start?start.then(read):read()
