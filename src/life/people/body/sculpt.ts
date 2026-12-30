@@ -52,7 +52,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   const onHead:Skin=[bones.head,bones.torso,0]
   const upper:Skin=[bones.torso,bones.neck,0]
   let base=0
-  const eyes:XYZ[]=[]
+  const eyes:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
   function part(name:string,stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
     const part=model.get(name)!
     const {rest,keys,triangles,groups}=part,points=new Float32Array(rest.length)
@@ -90,7 +90,8 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(skin,rose,ear?.85:Math.max(nose,cheeks))
     const colour=blend(flush,lip,lips*.75)
-    const value=1.055-.11*orbit-.1*ease((.04-y)/.038)-.17*bump(a,.01,.005)*bump(y,.073,.003)
+    const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
+    const value=1.055-.07*orbit+.15*bump(a,.031,.018)*bump(y,.103,.008)-.1*ease((.04-y)/.038)-.6*nostril
     let paint=shade(colour,z<-.034?value:.86),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -100,10 +101,19 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
         const arc=Math.sin((i%32)*Math.PI/16)**1.48
         bone=[bones.head,gazing.lids,arc*(layer===2?.12:layer===3?.67:1)]
       }
+      if(layer===4&&upper&&i%32>=2&&i%32<=13)lashes.push({p,bone})
       if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(rose,.85)
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
     }
     clay.vertex(p,paint,bone,0,ear?.78:nose*.42)
+  })
+  clay.of('hard',()=>{
+    for(const {p:[x,y,z],bone} of lashes){
+      const base=shade(ink(look.browInk),.44)
+      const l=clay.vertex([x-.00061,y,z],base,bone),r=clay.vertex([x+.00061,y,z],base,bone)
+      clay.face(r,l,clay.vertex([x+.0012*Math.sign(x),y+.0016,z-.0028],base,bone))
+    }
+    base+=3*lashes.length
   })
   part('brows','hair',(x,y,z,_,i)=>{
     const fade=ease((Math.abs(x)-.038)/.014)
@@ -113,7 +123,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const tuck=look.hat==='beanie'?1-.12*ease((y-.134)/.043):1
     const p=up(x*tuck,y,z*tuck),colour=shade(hair,group==='roots'?.55:.89+.15*Math.sin(Math.floor(i/27)*12))
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
-    const v=clay.vertex(p,colour,root,group==='locks'?i%3*.006:i%40*.009,group==='locks'?.18:0)
+    const v=clay.vertex(p,colour,root,group==='roots'?i%40*.009:i%3*.006,group==='locks'?.18:0)
     clay.comb(v,[x*12,Math.max(0,y-.15)*14,z*10])
   })
   if(look.hat==='beanie')part('beanie','knit',(x,y,z)=>clay.vertex(up(x,y,z),shade(ink(look.hatInk),y<.162?.81:1),onHead))
@@ -190,6 +200,9 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   if(jacket)part('facing','cloth',garment)
   part('trousers',look.bottom==='jeans'?'denim':'cloth',(x,y,z)=>{
     const side=Math.sign(x),down=.961-y
+    const tuck=ease((.22-y)/.062)
+    x-=tuck*.49*(x-side*.092)
+    z*=1-.48*tuck
     if(!seated){
       // A coat hem follows the stride. Taper the covered waist inside it
       // before the two legs start pulling in opposite directions.
@@ -215,12 +228,14 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
     clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(skin,.95),bone)
   })
-  part('shoes','hard',(x,y,z)=>{
+  part('shoes','hard',(x,y,z,group,i)=>{
     const leather=ink(look.shoeInk),side=Math.sign(x)
-    // The part above the ankle is the sock. It turns with the shin.
-    const sock=ease((y-.102)/.026)
-    const bone:Skin=sock?[limb(side,'foot'),limb(side,'shin'),sock]:inShoe(side,z)
-    clay.vertex([x,y,z],sock?shade(bottom,.53):y<.023?shade(leather,.37):leather,bone)
+    const lace=group.startsWith('lace'),row=Math.floor(i/18)
+    const sole=blend(leather,ink(0x161717),.82)
+    const colour=lace?blend(leather,ink(0xc3b499),.54):row<=4?sole:row===5?shade(leather,1.52):
+      row===6||row>=21?shade(leather,.44):row===20?shade(leather,1.27):leather
+    const shaft=ease((y-.096)/.064)
+    clay.vertex([x,y,z],colour,shaft?[limb(side,'foot'),limb(side,'shin'),shaft]:inShoe(side,z))
   })
   if(look.scarf!==undefined){
     const scarf=ink(look.scarf)
@@ -246,7 +261,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     }
     disc(0,0,.00595,.00088,shade(ink(look.iris),.74),16)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
-    disc(.0015,.0011,.00087,.00143,ink(0xc3cdd5),6)
+    disc(.0015,.0012,.00103,.00149,ink(0xe5eff8),6)
   })
   const result=clay.form()
   result.fit={eyePivot:.022,lap:.086*(1+.11*mass-.06*form)+(coat?.022:0)}

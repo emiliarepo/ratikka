@@ -113,8 +113,9 @@ def skin(s, x, h):
     # The jaw in plan is a curved V. The face is broader across the zygoma.
     width += (-3.2*f + 3*mass + .4*age)*mandible + 6*s.breadth + 3*mass*bell(h, 76, 34)
     width += (4.4-1.6*f)*ramp(h, 229, 199)+2.1*bell(h, 122, 26)
-    width += (1.6+1.6*f)*bell(h, 51, 35)
+    width += (1.6+1.6*f)*bell(h, 51, 35) - (2.1+2*f)*bell(h, 32, 23)
     z = h + rise * t**3.8 + (3.2*f-1.5)*bell(h, 6, 25) + 1.8*t*t*bell(h, 32, 29)
+    z += (3.4+1.6*f)*ramp(h, 44, 0)
     d = front * sqrt(max(0, 1-t*t)) + (8-4*mandible)*t*t*(1-t**6)
     d -= (2-f)*bell(a, 59, 12)*bell(h, 121, 22)
     d += (4 + 2*s.cheek)*bell(a, 46, 23)*bell(h, 92, 22)
@@ -134,16 +135,17 @@ def skin(s, x, h):
     d -= (6-1.5*f)*bell(a, 30, 18)*bell(h, 112, 12)
     d += (5.2-2*f)*bell(a, 27, 24)*bell(h, 127+5*bell(a, 36, 18), 9)
     d += 1.5*bell(a, 11, 10)*bell(h, 122, 18)
-    d -= (.45+1.25*age)*bell(a, 31, 18)*bell(h, 100, 5.5)
-    d += (.55+.6*age)*bell(a, 28, 18)*bell(h, 104, 4)
+    d -= (.12+.85*age)*bell(a, 31, 18)*bell(h, 100, 7)
+    d += (.36+.52*age)*bell(a, 28, 18)*bell(h, 104, 5)
     d -= 2.2*bell(a, 46, 11)*bell(h, 117, 6)
     d += 1.8*bell(a, 47, 11)*bell(h, 126, 6)
     d -= 2*bell(a, 13, 6)*bell(h, 109, 13)
     if 62 <= h <= 135 and a < 26:
         row = section(NOSE, h)
-        reach = section(list(zip(X, [*row, 0])), a)[0]
-        d += reach*(.85-.14*f+.07*s.bridge)
-        d += .42*bell(a, 14, 4.5)*bell(h, 77, 6)
+        reach = section(list(zip(X, [*row, 0])), a*(1.12+.06*f))[0]
+        d += reach*(.91-.13*f+.07*s.bridge)
+        d += .88*bell(a, 12, 3.6)*bell(h, 77, 5)
+        d -= 1.3*bell(a, 8, 3.1)*bell(h, 73, 2.4)
         d -= 2*bell(a, 0, 8)*bell(h, 113, 12)
         # Tilt the base under the alae. The nostril is a shallow recess in
         # the underside and its rim continues to the outer wing.
@@ -197,7 +199,7 @@ def soften(mesh, front):
                 across = depth(v, row[i-1], row[i+1], 0)
                 vertical = depth(v, front[j-1][i], front[j+1][i], 2)
                 weight = .84*ramp(abs(x), 54, 41)*ramp(h, 95, 83)*ramp(h, 12, 32)
-                weight *= 1-.74*bell(x, 0, 18)*bell(h, 47, 7)-.58*bell(x, 0, 17)*bell(h, 77, 9)
+                weight *= 1-.74*bell(x, 0, 18)*bell(h, 47, 7)-.81*bell(x, 0, 18)*bell(h, 77, 10)
                 mesh.vertices[v] = x, lerp(y, .64*across+.36*vertical, weight), z
 
 
@@ -289,7 +291,7 @@ def socket(mesh, s, side, rim):
                 (4, 5.95, 3+age), (2.9, 4.9, 2.5+age), (2.2, 3.7, .27),
                 (1.3, 2.2, 1.65), (.35, .28, 1.62), (0, 0, -.2)
             ] if top else [
-                (4, 8.3, 1.3), (2.9, 5.8, .25), (2.2, 3.5, .65),
+                (4, 8.3, .85), (2.9, 5.8, .96), (2.2, 3.5, .72),
                 (1.3, 1.4, .45), (.35, .21, .22), (0, 0, -.2)
             ])[layer]
             # Leave room between the tear duct and the bridge, even when

@@ -24,12 +24,12 @@ def hair(s):
     f = s.feminine
     def hairline(theta):
         r = abs(theta)
-        temple = ramp(r, .65, 1.53)
+        temple = ramp(r, .58, 1.37)
         behind = ramp(r, 1.46, 1.98)
         line = 188+6*bell(theta, .42, .16)-29*bell(r, .86, .36)*(1-f)
         line -= f*18*bell(theta, -.74, .44)
         side = 117+25*bell(r, 1.57, .22)
-        bob = (169+7*cos(3*theta))*ramp(r, 1.04, 1.31) + 6*temple
+        bob = (169+7*cos(3*theta))*ramp(r, .98, 1.32) + 6*temple
         return lerp(line, side, temple) - 42*behind - f*bob + 2*sin(13*theta)+1.4*cos(21*theta)
 
     mesh.mark('roots')
@@ -44,7 +44,8 @@ def hair(s):
             if h < 106:
                 fall = 106-h
                 d -= fall*(.1*f-.38*(1-f))
-                x *= 1+.067*sin(fall/32)
+                x *= 1+.067*sin(fall/32)-.12*f*ramp(fall, 76, 151)
+                d += f*(9*sin(fall/29)-7*ramp(fall, 99, 164))
                 z = h
             row.append(mesh.point(x, d, z))
         if last:
@@ -70,7 +71,7 @@ def hair(s):
                 row = []
                 for u in [-1, 0, 1]:
                     theta = angle + turn + u*width
-                    hem = hairline(angle+u*width)+noise*(4+4*turns)+layer*(noise*8-2)
+                    hem = hairline(angle+u*width)+noise*(4+9*turns)+layer*(noise*8-2)
                     z = lerp(228, hem, t**1.65)
                     volume = (6+layer*2.35+f*5)*(1-.48*turns)+noise*1.25
                     volume += (6+3*f)*bell(r, .48, .67)*sin(pi*t) - .24*abs(u)
@@ -81,11 +82,28 @@ def hair(s):
                     if z < limit:
                         d -= (limit-z)*.08
                         d += (1-f)*(limit-z)*.46
-                        x *= 1+.08*sin((limit-z)/29)
+                        x *= 1+.08*sin((limit-z)/29)-.1*f*ramp(limit-z, 80, 148)
+                        d += f*(10*sin((limit-z)/30)+noise*5)
                         y = z + u*(2+3*noise)
                     if j == 0:
                         x, d, y = x*.52+4, d*.51, 232+f*4+layer
                     row.append(mesh.point(x, d, y))
+                if last:
+                    mesh.join(row, last)
+                last = row
+    # Narrow flyaways turn in front of the side locks and taper to a point.
+    mesh.mark('wisps')
+    for side in (-1, 1):
+        for k in range(3):
+            last = None
+            for j in range(7):
+                t = j/6
+                z = 160-(65+k*12+f*(48+16*k))*t
+                a = .84+.091*k+.31*t+.11*sin(t*5+k*.47)
+                x, d, _ = scalp(s, a, max(z, 115), 7+4*sin(t*3))
+                half = (1.6-.42*k)*(1-.96*t)
+                d += (9+k*2)*sin(t*3.2)
+                row = [mesh.point(side*x+u*half, d-u*side*half, z) for u in (-1, 1)]
                 if last:
                     mesh.join(row, last)
                 last = row
@@ -99,8 +117,8 @@ def brows(s):
         for i in range(14):
             u = i/13
             a = (12+40*u)*side
-            mid = 128+5*sin(2.94*u+.03)-3.4*u+side*u+1.6*s.feminine + .5*sin(12*u+side)
-            radius = (2.65-s.feminine*.68)*(1-.96*u**1.6)*(.32+.68*ramp(u, 0, .15))
+            mid = 125.8+5*sin(2.94*u+.03)-3.4*u+side*u+1.6*s.feminine + .5*sin(12*u+side)
+            radius = (2.7-s.feminine*.56+.34*bell(u, .45, .22))*(1-.96*u**1.6)*(.32+.68*ramp(u, 0, .15))
             row = []
             for v in [-1, 0, 1]:
                 x, d, z = skin(s, a, mid+v*radius)

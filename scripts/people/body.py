@@ -334,17 +334,18 @@ def shoes(s):
         last = None
         # Horizontal sections from outsole to ankle. The toe spring lifts
         # the front edge clear of the ground, ahead of the ball of the foot.
-        for h, toe, heel, radius in [
+        boot = [
             (0, 196, 64, 50), (3, 201, 67, 54), (7, 203, 68, 55), (13, 204, 68, 55),
             (18, 204, 67, 55), (21, 202, 67, 54), (22, 198, 63, 51), (26, 197, 62, 51),
             (35, 198, 61, 52), (43, 195, 59, 51), (50, 188, 58, 49), (56, 175, 57, 48),
             (62, 140, 56, 46), (70, 114, 55, 43), (82, 91, 54, 41), (92, 75, 52, 40),
-            (99, 64, 50, 39), (103, 56, 48, 37), (105, 50, 45, 35), (103, 43, 40, 31),
-            (112, 42, 39, 30), (150, 43, 39, 32)
-        ]:
+            (105, 64, 50, 44), (133, 60, 53, 49), (156, 59, 54, 51), (161, 62, 57, 54),
+            (170, 61, 58, 55), (173, 53, 50, 48), (169, 42, 39, 36)
+        ]
+        for h, toe, heel, radius in boot:
             row = []
-            for i in range(28):
-                a = pi*i/14
+            for i in range(18):
+                a = pi*i/9
                 t = (1+cos(a))*.5
                 d = lerp(-heel, toe, t)
                 spring = 12*ramp(d, 125, 210)
@@ -357,6 +358,22 @@ def shoes(s):
             else:
                 mesh.cap(row, mesh.point(side*92, 70, 0), side > 0)
             last = row
+        mesh.cap(last, mesh.point(side*92, 0, 149), side < 0)
+        # Cross the tongue from eyelet to eyelet. Bring the centre of the
+        # cord up over the instep and turn both ends into the leather.
+        mesh.mark(f'lace {side}')
+        for j, (lo, hi) in enumerate([(65, 72), (72, 81), (81, 92), (92, 107), (107, 124), (124, 142)]):
+            for direction in (-1, 1):
+                last = None
+                for u in (-1, -.62, 0, .62, 1):
+                    h = lerp(lo, hi, .5+.5*direction*u)
+                    d = section(boot, h)[0]+3+direction*.9-14*abs(u)**3
+                    x = u*(28-j*.7)
+                    row = [mesh.point(side*92+x*scale, (d+v*ramp(h, 108, 65))*scale, h+v)
+                           for v in (-1.6, 1.6)]
+                    if last:
+                        mesh.join(last, row, flip=True)
+                    last = row
     return mesh
 
 
@@ -375,8 +392,12 @@ def scarf(s):
             a = i*pi/16
             front = max(0, cos(a))
             sag = 13*sin(a+.7)*roll+4*sin(3*a+.3)+front*front*19
-            x = sin(a)*(width-7*s.feminine+5*s.weight)
-            row.append(mesh.point(x, cos(a)*depth+6, height-sag))
+            # Lift both turns together over the shoulder and turn the
+            # loose bottom edge back in before it reaches the sleeve.
+            side = abs(sin(a))**3
+            x = sin(a)*(width-4*s.feminine+5*s.weight+side*(8-17*max(0, roll)))
+            sag -= 16*side
+            row.append(mesh.point(x, cos(a)*depth+8, height-sag))
         if last:
             mesh.join(last, row, True)
         last = row
