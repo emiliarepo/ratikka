@@ -4,11 +4,12 @@ import type {StreetPerson} from './index.js'
 import {seed} from './kit.js'
 
 type Burst=NonNullable<Midnight['burst']>
+type Clear=(p:Burst,target:Burst)=>boolean
 export interface Glance {target:Burst;from:number;until:number;again:number;side:number}
 
 /** Each burst gets one chance to catch somebody's eye. Let them finish that
  * look and go about their business for a while before they take another. */
-export function createSkywatch(){
+export function createSkywatch(clear?:Clear){
   const glances=new Map<number,Glance>()
   let last=NaN,burst:Midnight['burst'],since=0,busy=0
   function begin(sky:Midnight|undefined,clock:number){
@@ -38,6 +39,7 @@ export function createSkywatch(){
     const turn=angle(yaw,Math.atan2(p.x-burst.x,p.z-burst.z))
     // A small pivot on the pavement, or a view through one's own window.
     if(side?(-turn*side<.46||-turn*side>1.92):Math.abs(turn)>1.85)return
+    if(!side&&clear&&!clear(p,burst))return
     const from=last+.15+(lot>>>8)%70/100,until=from+2.6+(lot>>>16)%23/10
     glances.set(id,{target:burst,from,until,again:until+3+(lot>>>24)%6,side:turn>0?-1:1})
   }
@@ -64,7 +66,7 @@ export interface Gathering {
   previous?:Glance
 }
 
-export function gather(group:Gathering,party:Party,id:number,p:Burst,yaw:number,clock:number){
+export function gather(group:Gathering,party:Party,id:number,p:Burst,yaw:number,clock:number,clear:Clear){
   if(clock<group.check)return
   const lot=seed(id+193)
   const held=group.current
@@ -85,6 +87,10 @@ export function gather(group:Gathering,party:Party,id:number,p:Burst,yaw:number,
     return
   }
   if(held?.target===target)return
+  if(!clear(p,target)){
+    group.current=group.previous=undefined
+    return
+  }
   const turn=angle(yaw,Math.atan2(p.x-target.x,p.z-target.z))
   const from=held?.from??clock+.18+(lot>>>8)%58/100
   const until=held?.until??from+60+(lot>>>16)%61

@@ -136,7 +136,7 @@ test('one view per group, with time for the others to notice it and a walk home 
     for(let i=0;i<125*hz;i++){
       const clock=i/hz
       if(clock>=1.5)target=second
-      gather(group,party,742932976,focus,0,clock)
+      gather(group,party,742932976,focus,0,clock,()=>true)
       for(let n=0;n<5;n++){
         const g=watchingTogether(group,clock,n*.17)
         if(g)start[n]??=clock
@@ -188,4 +188,21 @@ for(const hz of [15,60])test(`neighbours come out and turn to a local light at $
     }
   }
   walkers.dispose()
+})
+
+test('when a wall cuts off the view, people keep walking',()=>{
+  const land=new Ground({cells:[]},{bridges:[],platforms:[]})
+  land.surface=(x,z)=>({x,y:0,z,blocked:z< -7,kind:'pavement',tile:'fixture'})
+  const party={crowd:()=>1,brightest:()=>midnight.burst}
+  const walkers=createWalkers({version:1,loops},land,{},{platforms:[]})
+  let near=0
+  for(let i=0;i<45;i++){
+    const people=walkers.update({clock:86400+i/15,season:'winter',focus,midnight:{...midnight,party},limit:80})
+    for(const p of people)if(p.z<3){
+      near++
+      assert.ok(!p.sky)
+    }
+  }
+  walkers.dispose()
+  assert.ok(near>0)
 })

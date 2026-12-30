@@ -443,7 +443,19 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   const chosen:Candidate[]=[],chosenPool:Candidate[]=[]
   const nearSample:Sample={x:0,z:0,cross:0},aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
-  const skywatch=createSkywatch()
+  // Test a new sight once for the group, close to the eye first. Even
+  // a narrow facade blocks a view at arm's length. Further out the
+  // line of sight can already be above the neighbouring roofs.
+  function openSky(p:Point,target:Point){
+    const dx=target.x-p.x,dz=target.z-p.z,far=Math.hypot(dx,dz)
+    for(let d=.55;d<Math.min(24,far);d=d*1.45+.42){
+      const t=d/far,y=p.y+1.55+(target.y-p.y-1.55)*t
+      const q=ground.surface(p.x+dx*t,p.z+dz*t)
+      if(q.blocked&&!q.missing&&q.kind!=='water'&&y<q.y+14)return false
+    }
+    return true
+  }
+  const skywatch=createSkywatch(openSky)
   const lookers=new Map<number,boolean>()
   const places=localPlaces(ground,index.ways)
   /** Whether a house stands between the eye and a place. Two probes in a row, so that a wall or a pillar is not one. */
@@ -671,11 +683,11 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         !rails.some(b=>Math.abs(b.y-base.y)<2.35&&Math.hypot(base.x-b.x,base.z-b.z)<b.half+4)
       if(safe&&party){
         const group=a.gathering??={check:clock,changed:clock}
-        gather(group,party,id,base,path,clock)
+        gather(group,party,id,last.get(id)??base,path,clock,openSky)
       }else if(a.gathering)a.gathering=undefined
       const group=a.gathering?.current?a.gathering:undefined
       const glance=group&&near?watchingTogether(group,clock):
-        safe&&near&&watching&&!still?skywatch.watch(id,base,path):undefined
+        safe&&near&&watching&&!still?skywatch.watch(id,last.get(id)??base,path):undefined
       const usual=glance?0:tempo(id,clock)*(kerb?.66:1)*(1-still)
       if(cut||!(clock<(a.settled??0))){
         a.settled=clock+.9+id%8*.05
