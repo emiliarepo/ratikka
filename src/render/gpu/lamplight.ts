@@ -4,8 +4,10 @@ import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos
   metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
+import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
+import {away as gapTo,seen,type Pane} from './panes.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -17,10 +19,14 @@ const SIDE=8,ACROSS=48
 const MOST=16,ALL=1000
 /** Four lamps to a point of the picture, as each number holds two of them. */
 const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=1023
+/** Row where the sizes of the windows start, after two numbers for each lamp. */
+const SIZES=FIRST+Math.ceil(ALL*2/WIDE)
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
-const POWER=2.8,STREAK=.36
+const POWER=2.8,STREAK=.36,OPEN=.35
+/** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
+const BEAM=26
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5
@@ -29,9 +35,13 @@ const HEAD=30,EVEN=(64+HEAD)/67.5
  * The grid already softens the sum of overlapping lamps on dark surfaces. */
 export function lampPool(more:V3,grid:boolean){
   const peak=max(more.r,max(more.g,more.b)).toVar()
+  // The film of Ultra has room for what is bright.
+  if(grid&&initialLevel.passes===3)return more.div(peak.mul(OPEN).add(1))
   const shoulder=max(peak.sub(.18),0).mul(1.7)
   return more.div(shoulder.add(grid?peak.mul(.9).add(1):1))
 }
+/** A window that does not tell its size. */
+const PLAIN:Pane=[1,1,1.5]
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
 /** Add this too for the window of a vehicle: two whole turns. */
@@ -131,7 +141,7 @@ export class Lamplight {
   /** The street lamps beyond those. */
   readonly far=new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
-  private readonly data=new Float32Array(WIDE*(FIRST+Math.ceil(ALL*2/WIDE))*4)
+  private readonly data=new Float32Array(WIDE*(SIZES+(initialLevel.passes===3?Math.ceil(ALL/WIDE):0))*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
   private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
   /** How bright each of them is at most in its square. */
@@ -158,7 +168,7 @@ export class Lamplight {
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
    * a window. A lamp without one shines down. */
-  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number){
+  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane){
     if(this.count===ALL)return
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
@@ -166,6 +176,11 @@ export class Lamplight {
     const [,green,blue]=ahead===undefined?WARM:[1,1,1]
     data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?0:ahead+4
     const power=watt*Math.max(r,g,b)
+    if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
+      const [wide,tall,face]=pane??PLAIN
+      data.set([wide,tall,face],(SIZES*WIDE+id)*4)
+      reach+=wide
+    }
     if(ahead===undefined)this.spread(id,x,z,reach,power)
     else if(ahead>4)this.spread(id,x,z,reach,power,Math.sin(ahead-WINDOW),Math.cos(ahead-WINDOW))
     else this.spread(id,x+Math.sin(ahead)*reach*.5,z+Math.cos(ahead)*reach*.5,reach*.55,power)
@@ -225,7 +240,7 @@ export class Lamplight {
   /** Mirrored lamps on wet ground. They lie on top of whatever the material makes of its light. */
   readonly gleam=property('vec3','lampGleam')
   /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. */
-  private each(from:Node<'int'>,most:number,use:(place:V4,light:V4)=>void){
+  private each(from:Node<'int'>,most:number,use:(place:V4,light:V4,size:()=>V4)=>void){
     const four=vec4(0).toVar()
     Loop(most,({i}:{i:Node<'int'>})=>{
       If(i.mod(PACK).equal(0),()=>{four.assign(this.at(from.add(i.div(PACK))))})
@@ -233,7 +248,7 @@ export class Lamplight {
       const id=i.mod(2).equal(0).select(mod(both,1024),floor(both.div(1024))).toVar()
       If(id.greaterThanEqual(NONE),()=>{Break()})
       const o=int(id).mul(2).add(FIRST*WIDE).toVar()
-      use(this.at(o).toVar(),this.at(o.add(1)).toVar())
+      use(this.at(o).toVar(),this.at(o.add(1)).toVar(),()=>this.at(int(id).add(SIZES*WIDE)).toVar())
     })
   }
   /** Find the square of a place in the world. Does nothing where there are no lamps. */
@@ -260,7 +275,7 @@ export class Lamplight {
         const finish=builder.material&&'metalness' in builder.material?
           {metal:smoothstep(.15,.72,metalness).toVar(),rough:roughness.toVar(),shine:shine.toVar()}:null
         if(finish)roughness.assign(max(roughness,finish.metal.mul(.43)))
-        this.each(first,MOST,(place,light)=>{
+        const lamp=(place:V4,light:V4)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
@@ -270,13 +285,14 @@ export class Lamplight {
               // A beam is wide to the sides, and cut off a little above the lamp.
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
-                // It stays near the road, and does not reach a station below.
-                const level=smoothstep(-.16,-.02,l.y).mul(smoothstep(6,3,delta.y))
+                // A dipped beam is brightest a little below its lamp and faint before the nose. It does not reach a station below.
+                const steep=max(l.y.sub(.06),0).div(.08).toVar()
+                const level=smoothstep(-.015,.03,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1)).mul(smoothstep(6,3,delta.y))
+                const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.72,.98,ahead).mul(level)))
-                // A dipped beam is spread evenly over the road, and not brightest by the nose.
-                near.assign(select(pane,3.5,65))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.76,.985,aside).mul(level).mul(BEAM)))
+                near.assign(select(pane,3.5,8))
               })
               const oldShine=shine.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
@@ -288,6 +304,22 @@ export class Lamplight {
               })
             })
           })
+        }
+        this.each(first,MOST,(place,light,size)=>{
+          if(initialLevel.passes<3)return lamp(place,light)
+          If(light.w.greaterThan(WINDOW),()=>{
+            const delta=place.xyz.sub(p).toVar(),turn=light.w.sub(4+WINDOW).toVar(),reach=floor(place.w).div(16),pane=size()
+            const left=float(1).sub(gapTo(delta,turn,pane.x).div(reach.mul(reach))).toVar()
+            If(left.greaterThan(0).and(delta.x.mul(sin(turn)).add(delta.z.mul(cos(turn))).lessThan(0)),()=>{
+              const part=seen(delta,normalWorld,turn,pane.x,pane.y).toVar()
+              // Leaves glow on both sides.
+              if(seesThrough)part.assign(max(part,seen(delta,normalWorld.negate(),turn,pane.x,pane.y)))
+              // An awning and the edge above the glass keep the light off the houses opposite.
+              const down=smoothstep(-.8,.1,delta.y.mul(inverseSqrt(max(dot(delta,delta),.0001)))).mul(.9).add(.1)
+              const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
+              sum.addAssign(own.mul(light.rgb).mul(part.mul(pane.z).mul(left).mul(left).mul(down).div(Math.PI)))
+            })
+          }).Else(()=>lamp(place,light))
         })
         if(finish){
           roughness.assign(finish.rough)
