@@ -30,8 +30,8 @@ class TramMaterial extends SheenMaterial {
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const windows=ownTriple<TramMaterial>(m=>m.room.heights),row=ownTriple<TramMaterial>(m=>m.room.row)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
-/** The gain of a lit saloon at night, seen from outside. */
-const GLOW=10
+/** The gain of a lit saloon at night, seen from outside. Seats and walls keep their colours in it. */
+const GLOW=5
 /** How much brighter the lit saloon is to eyes that are used to the street at dusk. */
 export const glowing=({daylight,outdoors}:Pick<Coat,'daylight'|'outdoors'>)=>1+GLOW*outdoors.value*(1-daylight.value)
 export const aglow=ownNumber<{coat:Pick<Coat,'daylight'|'outdoors'>}>(({coat})=>glowing(coat))
@@ -165,14 +165,18 @@ const coachLight=Fn(()=>{
   const outside=smoothstep(windows.y.sub(.5),windows.y.add(.23),p.y)
     .mul(smoothstep(windows.z.sub(.13),windows.z.add(.28),p.y).oneMinus())
   const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
-  return vec3(.6,.79,1).mul(sky).add(vec3(1,.83,.57).mul(tube).mul(daylight.mul(-.87).add(1.09)))
+  // On Ultra the lamps shape the room at night: what looks up at them is bright, and what looks down or away lies in the shade.
+  const night=modelled()?mix(1.09,2.1,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
+  return vec3(.6,.79,1).mul(sky).add(vec3(1,.83,.57).mul(tube).mul(night))
 })
+/** The share of even light that is left between the lamps at night. */
+const EVEN=.38
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   const cabin=one.sub(smoothstep(2.55,2.65,abs(p.z))).mul(one.sub(smoothstep(1.09,1.165,abs(p.x)))).mul(step(.351,p.y)).mul(one.sub(step(2.72,p.y)))
   const lamps=lampsAt().toVar()
-  sum.addAssign(rgb.mul(lamps).mul(cabin))
+  sum.addAssign(rgb.mul(lamps).mul(modelled()?cabin.mul(mix(EVEN,1,daylight)):cabin))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>glazed(()=>{sum.assign(cabGlass(falling(light),lamps))},()=>{

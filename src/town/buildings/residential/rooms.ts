@@ -9,17 +9,17 @@ type V3=Node<'vec3'>
 const one=float(1)
 
 /** What burns in a home: a lamp over the table, one in a corner, the white light of a kitchen, a cool one over a desk, a
- * television, or only the hall behind an open door. Every third room is dark. */
+ * television, or only the hall behind an open door. Every fifth room is dark. */
 const TABLE=0,CORNER=1,KITCHEN=2,DESK=3,TELEVISION=4,HALL=5,DARK=6
 const pick=(n:F,...of:readonly V3[]):V3=>of.reduceRight((rest,own,i)=>select(n.lessThan(i+.5),own,rest) as unknown as V3)
 const from=(n:F,...of:readonly number[]):F=>of.slice(0,-1).reduceRight<F>((rest,own,i)=>select(n.lessThan(i+.5),own,rest),float(of[of.length-1]))
 /** The lamp of the room with these dice, its colour and how strong it is. */
 export function homeLight(own:V3){
   const chance=fract(own.z.mul(37.7)).toVar()
-  const kind=select(own.z.greaterThan(.69),select(chance.lessThan(.36),TABLE,select(chance.lessThan(.58),CORNER,select(chance.lessThan(.84),KITCHEN,DESK))),
-    select(chance.lessThan(.48),DARK,select(chance.lessThan(.66),HALL,select(chance.lessThan(.8),TELEVISION,CORNER)))).toVar()
-  const colour=pick(kind,vec3(1,.71,.42),vec3(1,.57,.26),vec3(1,.89,.74),vec3(.8,.91,1),vec3(.36,.57,1),vec3(1,.75,.49),vec3(1,.7,.4)).toVar()
-  return {kind,colour,power:from(kind,1,.62,1.25,.9,.42,.3,.012).mul(own.y.mul(.5).add(.75)).toVar()}
+  const kind=select(own.z.greaterThan(.62),select(chance.lessThan(.38),TABLE,select(chance.lessThan(.62),CORNER,select(chance.lessThan(.88),KITCHEN,DESK))),
+    select(chance.lessThan(.34),DARK,select(chance.lessThan(.48),HALL,select(chance.lessThan(.58),TELEVISION,select(chance.lessThan(.8),CORNER,TABLE))))).toVar()
+  const colour=pick(kind,vec3(1,.6,.29),vec3(1,.5,.2),vec3(1,.82,.6),vec3(.84,.92,1),vec3(.36,.57,1),vec3(1,.64,.35),vec3(1,.6,.3)).toVar()
+  return {kind,colour,power:from(kind,1.05,.8,1.1,.9,.42,.4,.012).mul(own.y.mul(.5).add(.75)).toVar()}
 }
 /** A television changes its picture every second or so, and with it the light in the room. */
 const flicker=(time:F,own:F)=>{
@@ -129,20 +129,28 @@ export function homeRoom({at,size,slope,own,time,pixel}:Look){
   const cupboard=vec3(select(a.lessThan(.5),right.sub(.62),left),low,deep.sub(1.25)).toVar()
   solid(cupboard,cupboard.add(vec3(.62,select(b.lessThan(.5),float(1.95),float(.95)),1.1)),timber.mul(1.1))
 
-  // The lamp. What it lights falls off with the square of the way to it.
-  const lamp=select(is(TABLE),middle.add(vec3(0,1.62,0)),select(is(CORNER),vec3(select(a.lessThan(.5),left.add(.42),right.sub(.42)),low.add(1.42),deep.mul(.72)),
-    select(is(TELEVISION),middle.add(vec3(0,.75,-1.05)),select(is(HALL),vec3(mix(left,right,select(d.lessThan(.5),.2,.8)),low.add(1.5),deep.sub(.25)),vec3(middle.x,high.sub(.16),middle.z))))).toVar()
+  // The lamp. What it lights falls off with the square of the way to it. A paper globe hangs so near the window that the street sees it
+  // even on the upper floors, where the rest of the room is little more than its ceiling.
+  const globe=is(KITCHEN).or(is(TABLE).and(b.greaterThan(.45))).toVar(),GLOBE=.19
+  const lamp=select(globe,vec3(middle.x,high.sub(.44),min(middle.z,1.4)),select(is(TABLE),middle.add(vec3(0,1.62,0)),select(is(CORNER),vec3(select(a.lessThan(.5),left.add(.42),right.sub(.42)),low.add(1.42),deep.mul(.72)),
+    select(is(TELEVISION),middle.add(vec3(0,.75,-1.05)),select(is(HALL),vec3(mix(left,right,select(d.lessThan(.5),.2,.8)),low.add(1.5),deep.sub(.25)),vec3(middle.x,high.sub(.16),middle.z)))))).toVar()
   const way=lamp.sub(hit).toVar(),far=length(way).toVar(),facing=dot(normal,normalize(way)).toVar()
   const falls=max(0,facing).mul(1.9).add(.22).div(far.mul(far).mul(.55).add(.5)).toVar()
   // Light bounces, and corners stay darker.
   const inner=min(min(hit.x.sub(left),right.sub(hit.x)),min(min(hit.y.sub(low),high.sub(hit.y)),deep.sub(hit.z))),second=inner.max(0),corner=mix(.62,1,smoothstep(0,.4,second.add(normal.abs().dot(vec3(.2)))))
-  light.assign(vec3(falls.add(.16).mul(corner)))
+  // The film gives way where a wall is close to the bulb, as the eye does.
+  light.assign(vec3(falls.div(falls.mul(.42).add(1)).add(.13).mul(corner)))
   const strong=power.mul(select(is(TELEVISION),flicker(time,own.x),1)).toVar()
   lamps.assign(tone.mul(light).mul(colour).mul(strong).mul(1.9))
   lamps.addAssign(tone.mul(colour).mul(door).mul(2.2))
   day.assign(tone.mul(daylightAt(z.mul(.8).add(.35))).mul(corner))
   // The shade itself, and its glow on the glass.
-  If(kind.lessThan(CORNER+.5),()=>{
+  If(globe,()=>{
+    const to=lamp.sub(start).toVar(),t=dot(to,ray).div(dot(ray,ray)).toVar(),off=start.add(ray.mul(t)).sub(lamp).toVar(),gap=length(off).toVar()
+    const seen=inside(gap.sub(GLOBE)).mul(step(t,z)),cord=inside(box(off.sub(vec3(0,GLOBE+.13,0)).xy,vec2(.005,.13))).mul(step(t,z))
+    lamps.assign(mix(mix(lamps,vec3(.03),cord.mul(.8)),colour.mul(mix(3.4,1.9,smoothstep(0,GLOBE,gap))).mul(power),seen))
+    day.assign(mix(day,vec3(.3,.29,.27).mul(daylightAt(t)),seen))
+  }).ElseIf(kind.lessThan(CORNER+.5),()=>{
     const t=lamp.z.toVar(),p=start.add(ray.mul(t)).sub(lamp).toVar(),shade=select(is(TABLE),box(p.xy,vec2(p.y.mul(-.55).add(.15),.12)),box(p.xy,vec2(p.y.mul(-.3).add(.15),.15)))
     const seen=inside(shade).mul(step(t,z.add(.2))),stem=select(is(TABLE),inside(box(p.xy.sub(vec2(0,.9)),vec2(.006,.8))),inside(box(p.xy.add(vec2(0,.8)),vec2(.012,.66)))).mul(step(t,z))
     lamps.assign(mix(mix(lamps,vec3(.02),stem.mul(.8)),colour.mul(mix(2.6,1.5,smoothstep(-.12,.12,p.y))),seen))
