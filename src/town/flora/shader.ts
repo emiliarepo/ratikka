@@ -8,6 +8,7 @@ import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
+import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
 type F=Node<'float'>
@@ -16,14 +17,16 @@ type V3=Node<'vec3'>
 const WIND=vec2(.862,.507)
 /** High and Ultra grow the bare trees of winter twig by twig. */
 export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
-/** Metres from the eye to where a flat picture takes the place of a bare tree at the latest. */
+/** Metres from the eye to where a flat picture takes the place of a bare tree. In a dense wood it does so earlier. */
 export const bareReach=()=>initialLevel.deep?80:52
 /** Neighbours do not change at once. */
-export const bareEnd=(phase:F)=>float(bareReach()).sub(fract(phase).mul(12))
+export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+  /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
+  reach:number(bareReach()),sparing:number(sparing()),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -390,7 +393,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),step(bareEnd(phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
+    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),step(bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

@@ -7,7 +7,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {LeafLight,MARK,bareEnd,gale,wood,type FloraUniforms} from './shader.js'
 import {BARK,TWIG} from './habits.js'
-import {GRAIN,LINE,PIXEL,sparing} from './timber.js'
+import {GRAIN,LINE,PIXEL} from './timber.js'
 
 type V3=Node<'vec3'>
 const byKind=(table:readonly (readonly [number,number,number,number?])[],kind:Node<'float'>)=>
@@ -34,7 +34,7 @@ export class WoodMaterial extends SheenMaterial {
       const flat=step(.95,grain.w.abs()),way=normalize(matrix.mul(vec4(normalGeometry,0)).xyz).toVar()
       // A twig never gets thinner than a line that the picture can hold. So that the crown stays as open as it is, the
       // fewer of them are there the further away it stands.
-      const radius=grain.x.mul(wide).toVar(),range=length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(sparing()),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).toVar()
+      const radius=grain.x.mul(wide).toVar(),range=length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(u.sparing),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).toVar()
       const there=smoothstep(grain.y.mul(.8).sub(.01),grain.y.add(.01),radius.div(least))
       const full=max(radius,least.mul(flat)).mul(there).toVar()
       const toEye=normalize(cameraPosition.sub(p)),across=normalize(cross(way,toEye)).toVar()
@@ -50,7 +50,7 @@ export class WoodMaterial extends SheenMaterial {
       lay.assign(vec4(n.y,load,grain.w,at))
       kind.assign(vec2(own.y,own.x))
       thickness.assign(vec2(radius,positionGeometry.y.mul(tall)))
-      const gone=step(bareEnd(phase),distance(origin.xz,u.eye.xz))
+      const gone=step(bareEnd(u,phase),distance(origin.xz,u.eye.xz))
       return select(gone.greaterThan(.5),origin,p)
     })()
     this.colorNode=Fn(()=>{

@@ -64,7 +64,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   const near=floraMaterial(leaves,0,uniforms,'out')
   const proxy=floraMaterial(leaves,2,uniforms,'in')
   const small=floraMaterial(leaves,2,uniforms,'shrub')
-  const timber=grows()?new WoodMaterial(leaves,uniforms):undefined,grove=timber&&createGrove(timber)
+  const timber=grows()?new WoodMaterial(leaves,uniforms):undefined,grove=timber&&createGrove(timber,uniforms)
   const materials=[whole,card,near,proxy,small]
   const shapes=[...models.map(geometry),distant()]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()

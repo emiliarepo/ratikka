@@ -102,3 +102,19 @@ test('in winter the grown trees take the place of the leafy ones, and give it ba
   assert.ok(!grove.visible)
   flora.dispose()
 })
+
+test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
+  const flora=createFlora(),city=new Group(),wood:Plant[]=Array.from({length:900},(_,i)=>[i%30*5-75,0,Math.floor(i/30)*5-75,15,'birch',i*7])
+  const avenue:Plant[]=Array.from({length:30},(_,i)=>[500+i%2*12,0,Math.floor(i/2)*9-65,14,'street linden',i*7])
+  city.add(flora.makeTile(wood,0,true),flora.makeTile(avenue,0,true))
+  await flora.load('winter')
+  const drawn=(x:number)=>{
+    flora.eye(x,0,135)
+    const shown=(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible)
+    return {triangles:shown.reduce((sum,m)=>sum+m.count*(m.geometry.index?.count??0)/3,0),trees:shown.reduce((sum,m)=>sum+(m.castShadow?m.count:0),0)}
+  }
+  const inside=drawn(0)
+  assert.ok(inside.triangles<2_500_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
+  assert.equal(drawn(506).trees,avenue.filter(([x,,z])=>Math.hypot(x-506,z)<=bareReach()+3).length)
+  flora.dispose()
+})
