@@ -69,7 +69,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
   shaded:hold('groundShaded'),kerb:hold('groundKerb'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
-  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),/** Metres along the kerb that way, and metres from it. */course:property('vec2','groundCourse'),
+  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),
   /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact'),
@@ -276,10 +276,9 @@ export function createGround(u:GroundUniforms){
     if(initialLevel.passes===3)look.run.assign(vec2(0))
     if(kerb&&initialLevel.passes===3){
       // Rain runs off along the kerb, a hand wide in a shower and an arm wide in a downpour. No map knows which way a street falls, but both of its sides fall the same way.
-      const along=vec2(beside.way.y,beside.way.x.negate()),turn=select(dot(along,vec2(.83,.56)).lessThan(0),-1,1).toVar()
+      const toKerb=vec2(dFdx(kerb).mul(down.y).sub(dFdy(kerb).mul(across.y)),dFdy(kerb).mul(across.x).sub(dFdx(kerb).mul(down.x))).toVar(),along=vec2(toKerb.y.negate(),toKerb.x).div(max(length(toKerb),1e-9)).toVar()
       const broad=smoothstep(mix(-.3,-.46,u.falling),-.1,kerb).mul(smoothstep(-.01,.02,kerb).oneMinus())
-      look.course.assign(vec2(beside.along.mul(turn),beside.away))
-      look.run.assign(along.mul(turn).mul(broad).mul(smoothstep(.45,.9,rain)).mul(one.sub(snow)).mul(smoothstep(24,44,reach).oneMinus()))
+      look.run.assign(along.mul(select(dot(along,vec2(.83,.56)).lessThan(0),-1,1)).mul(broad).mul(smoothstep(.45,.9,rain)).mul(one.sub(snow)).mul(smoothstep(24,44,reach).oneMinus()))
     }
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
@@ -965,10 +964,7 @@ export function createGround(u:GroundUniforms){
       for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
       look.kerb.assign(kerb.stone)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
-      const upright=smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).toVar()
-      look.soaked.mulAssign(upright.oneMinus())
-      // Its round edge is wet as well. As light as dry stone it was a pale line along every kerb.
-      albedo.mulAssign(upright.mul(kerb.face.oneMinus()).mul(water).mul(-.6).add(1))
+      look.soaked.mulAssign(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
@@ -1251,7 +1247,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{run:look.run,course:look.course,worn:look.worn,setts:look.granite}:{}})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{run:look.run,worn:look.worn,setts:look.granite}:{}})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

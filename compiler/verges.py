@@ -87,7 +87,7 @@ def survey(tile, layers, gates):
     if green.is_empty and bike.is_empty:
         return
     cars = layer('road')
-    road = sh.union(cars, bike, grid_size=0.005)
+    road = area_only(sh.union(cars, bike, grid_size=0.005))
     if cars.is_empty or road.is_empty:
         return
     walk = layer('walk')
@@ -129,8 +129,9 @@ def survey(tile, layers, gates):
     if dashes:
         tile['cycleDashes'] = dashes
     patch = line.buffer(REACH, cap_style='flat')
-    stone = line.buffer(0.18, cap_style='flat').difference(road)
-    for geom in [patch, road, green, walk, bike, stone]:
+    # The raised stone already has its own mesh. A second narrow strip
+    # in the material grid fans out into visible points at a diagonal.
+    for geom in [patch, road, green, walk, bike]:
         sh.prepare(geom)
     h, v, ao, bevel = _unpack(g, np.frombuffer(b64decode(tile['edges']), 'u1'))
     bevel = bevel.copy()
@@ -141,8 +142,8 @@ def survey(tile, layers, gates):
 
     def paint(u, w, prev):
         return np.select(
-            [sh.contains_xy(geom, u, w) for geom in (stone, bike, road, green, walk)],
-            [CURB, ASPHALT_CYCLE, ROAD, GRASS, ASPHALT_WALK],
+            [sh.contains_xy(geom, u, w) for geom in (bike, road, green, walk)],
+            [ASPHALT_CYCLE, ROAD, GRASS, ASPHALT_WALK],
             default=prev.astype(int),
         )
 
@@ -165,8 +166,6 @@ def survey(tile, layers, gates):
         lo = np.argmax(samples != start, axis=1)
         hi = 33 - np.argmax(samples[:, ::-1] != end, axis=1)
         code = np.clip((lo + hi + 1) // 2, 1, 33)
-        dual = (start[:, 0] != CURB) & (end[:, 0] != CURB) & (samples == CURB).any(axis=1) & (hi >= lo)
-        code[dual] = (34 + 10 * ((lo - 0.5) * 10 / 33).astype(int) + ((hi + 0.5) * 10 / 33).astype(int))[dual]
         cuts[mask] = code
     tile['ground'] = encode(g)
     tile['edges'] = encode(

@@ -51,7 +51,7 @@ def test_a_cycleway_beyond_the_street_register_needs_no_road_paint():
 def test_fitted_tile_keeps_its_heights_and_uses_the_neighbouring_crossing(tmp_path, monkeypatch):
     from compiler import verges
     from compiler.geo import pack
-    from compiler.edges import _runs, encode
+    from compiler.edges import _runs, _unpack, encode
     from base64 import b64decode
     from compiler.layout import GRASS, ROAD
 
@@ -81,4 +81,17 @@ def test_fitted_tile_keeps_its_heights_and_uses_the_neighbouring_crossing(tmp_pa
     # A sample five centimetres into the road must not show a strip of pale stone.
     painted = np.frombuffer(b64decode(fitted['ground']), 'u1').reshape(ground.shape)
     assert painted[21, 181] == ROAD and painted[22, 181] == GRASS
+    # The mesh alone supplies the stone. No second painted sliver can
+    # escape behind it when the ground shader joins neighbouring samples.
+    _, vertical, _, _ = _unpack(painted, np.frombuffer(b64decode(fitted['edges']), 'u1'))
+    assert 0 < vertical[21, 181] < 34
     assert verges.read_tile(tmp_path, '0_0') == fresh
+
+
+def test_cycle_lane_tip_that_rounds_to_a_line_is_not_a_road_boundary():
+    from compiler.verges import survey
+    layers = {key: sh.STRtree([]) for key in ('walk', 'grass', 'drive')}
+    layers['road'] = sh.STRtree([sh.box(0, 0, 10, 10)])
+    tip = sh.Polygon([(5, 10), (6, 10), (6, 12), (5.001, 12), (5.001, 14), (5, 14)])
+    layers['cycle'] = sh.STRtree([tip])
+    assert survey(dict(i=0, k=0), layers, []) is None
