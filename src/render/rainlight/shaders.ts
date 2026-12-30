@@ -200,7 +200,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
   const plain=()=>seenIn(street,skySeen(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
-  const env=(initialLevel.compact?plain():vec3(0)).toVar(),facet=vec3(0,1,0).toVar()
+  const env=initialLevel.compact?plain():vec3(0).toVar(),facet=vec3(0,1,0).toVar()
   if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
     // Each stone turns its own way under the film, and water lies level.
     const slope=(lean??vec2(0)).add(fleck.mul(.07)).mul(grit).mul(.62).add(warp.mul(.12)).toVar()

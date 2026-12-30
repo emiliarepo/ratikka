@@ -25,8 +25,10 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
 /** Metres from the eye within which polish shows the street itself: a likeness of it on High, and what truly stands there on Ultra. */
 const NEAR=32,TRUE=75
 const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
-/** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it. */
-export function truly(ray:V3,plain:V3,share:F,wide?:F){
+/** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it.
+ * A phone has `plain` alone. */
+export function truly(ray:V3,plain:V3,share:F,wide?:F):V3{
+  if(initialLevel.compact)return plain
   const image=plain.toVar()
   If(showing.greaterThan(0).and(share.greaterThan(.012)),()=>{
     const far=beyond(TRUE).toVar()
@@ -34,8 +36,6 @@ export function truly(ray:V3,plain:V3,share:F,wide?:F){
   })
   return image
 }
-/** Lacquer of a tram, with a row of roofs in it where no true mirror is at hand. */
-export const lacquered=(ray:V3,share:F,soft:number,wide:F)=>initialLevel.compact?surroundings(ray,soft):truly(ray,surroundings(ray,soft),share,wide)
 /** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
 const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
   const plain=plainRoad(),around='surroundings' in renderer&&renderer.surroundings
