@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {balanceOf,filmOf,loadFilm} from '../film.js'
+import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
@@ -233,7 +233,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear+.12*known*closed,.27+.15*dull-.14*clear-.08*known*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.35*clear+.12*known*closed,.27+.15*dull-.14*clear-.08*known*closed,.88*clear))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
