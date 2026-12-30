@@ -71,6 +71,25 @@ export {loadOperatorMark}
 /** The views from inside the player's vehicle. */
 export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
+const cabEye=new T.Vector3()
+/** The windscreen knows which end is in use, also on a reversing tram.
+ * Its fourth room coordinate tells the glass when to leave the seat clear. */
+export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):StreetPerson|undefined{
+  const {cabSeat:seat,cabRoom:room}=body.userData
+  if(!(seat instanceof T.Vector4&&room instanceof T.Vector4))return
+  room.w=0
+  if(!eye||seat.w!==1)return
+  const p=body.worldToLocal(cabEye.set(eye.x,eye.y,eye.z))
+  const dx=p.x-seat.x,dy=p.y-seat.y,dz=p.z-seat.z
+  if(dx*dx+dy*dy+dz*dz>25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3))return
+  room.w=1
+  // Seat the driver a hand's breadth behind the controls, with the
+  // right hand a little further forward on the lever.
+  const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-1.18,seat.z+.18))
+  const m=body.matrixWorld.elements,desk=room.x+1.18+.052
+  return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,tall:1,speed:0,look:[0,.045],
+    hands:{left:[-.2,desk,-.44],right:[.19,desk,-.53]}}
+}
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
 export const makeCar=(...of:Parameters<typeof carSteps>)=>complete(carSteps(...of))
@@ -229,11 +248,18 @@ export class Fleet{
     this.current=complete(this.detailed(this.routes[key],number,stock))
     this.group.add(this.player.group)
   }
-  addPassengers(tram:Car,selected?:number|null,showDriver=true){
+  addPassengers(tram:Car,selected?:number|null,showDriver=true,eye?:Position){
     if(tram.stock==='sparakoff')return
     const people=this.passengers
     const n=tram.seats.length,seed=tram.fleetNumber*101,towel=tram===this.heated
-    if(showDriver&&tram.stock==='x34'&&n){
+    if(initialLevel.deep&&eye&&!isTrain(tram.stock)){
+      for(let i=0;i<tram.sections.length;i+=Math.max(1,tram.sections.length-1)){
+        const section=tram.sections[i]
+        const body='shell' in section&&section.shell instanceof T.Group?section.shell:section.group
+        const driver=cabDriver(body,showDriver?eye:undefined,seed+314)
+        if(driver)people.push(driver)
+      }
+    }else if(showDriver&&tram.stock==='x34'&&n){
       const body=tram.sections[0].group
       tmp.copy(tram.driverEye.position)
       tmp.y-=1.18
@@ -248,7 +274,18 @@ export class Fleet{
       // Grade adds a tiny world-space vertical correction through localToWorld.
       const turn=seat.yaw??(seat.facing===1?0:Math.PI)
       const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,
+      const id=i+315+seed
+      // Seats are ordered across each row. A conversation needs two
+      // occupied seats on the same side of the aisle.
+      let beside:StreetPerson['beside']
+      if(initialLevel.deep&&windowSide){
+        const j=i+(Math.abs(seat.x)>.71?-1:1)*Math.sign(seat.x),other=tram.seats[j]
+        if(other&&other.section===seat.section&&other.z===seat.z&&other.facing===seat.facing&&other.yaw===seat.yaw&&
+          Math.abs(other.x-seat.x)<.61&&j!==selected&&occupied(tram.fleetNumber,j)){
+          beside={id:j+315+seed,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
+        }
+      }
+      people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,beside,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }
@@ -361,7 +398,7 @@ export class Fleet{
       const {car}=game
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
       this.glow=Math.min(this.glow,this.player.look(INSIDE.includes(game.view)&&!freeEye?undefined:camera.position))
-      this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
+      this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab'||initialLevel.deep&&!!freeEye,camera.position)
     }
     const here=camera.position
     const using=this.using
@@ -404,7 +441,7 @@ export class Fleet{
         train.group.visible=true
         train.pose(entry.s,entry,ctx)
         this.glow=Math.min(this.glow,train.look(here))
-        this.addPassengers(train)
+        this.addPassengers(train,null,true,here)
         this.visible.push({entry,stock,train,pos,dist})
         continue
       }
@@ -480,7 +517,7 @@ export class Fleet{
       }else train.place(entry.s,entry)
       if(detail==='high'){
         this.glow=Math.min(this.glow,train.look(here))
-        this.addPassengers(train)
+        this.addPassengers(train,null,true,here)
       }
       this.visible.push({entry,stock,train,pos,dist})
     }

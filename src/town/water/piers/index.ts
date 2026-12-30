@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,UniformNode} from 'three/webgpu'
-import {Fn,If,Loop,abs,attribute,diffuseColor,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,positionGeometry,smoothstep,uniformArray,uv,
+import {Fn,If,Loop,abs,attribute,diffuseColor,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,positionGeometry,renderGroup,smoothstep,uniformArray,uv,
   vec2,vec3} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
@@ -84,7 +84,7 @@ function timber(snow:UniformNode<'float',number>,night:UniformNode<'float',numbe
       .add(fibre.sub(.5).mul(.31).sub(pin.mul(.63)).mul(one.sub(smoothstep(.004,.045,px)))))
     return mix(base,vec3(.74,.8,.86),snow.mul(wear.mul(.24).add(.65)))
   })()
-  const posts=uniformArray(lamps,'vec2') as unknown as {element(i:Node<'int'>):Node<'vec2'>}
+  const posts=uniformArray(lamps,'vec2').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec2'>}
   mat.emissiveNode=Fn(()=>{
     const glow=float(0).toVar(),at=positionGeometry.xz
     If(night.greaterThan(.001),()=>{

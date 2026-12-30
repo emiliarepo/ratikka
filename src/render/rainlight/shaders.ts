@@ -9,7 +9,7 @@ import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {showing} from './around.js'
-import {streetMirror,streetMirrors} from './trace.js'
+import {glassMirror,groundMirrors} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -30,7 +30,7 @@ const probe=():Probe=>{
 // belong to the page and not to a stage.
 export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
-const groundMirror=streetMirrors(street.image,false)
+const groundMirror=groundMirrors(street.image)
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
@@ -100,6 +100,22 @@ export function steelReflection(ray:V3){
   const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7)).toVar()
   if(!initialLevel.compact)If(showing.greaterThan(0),()=>{mirror.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),ray).light(float(.012)))})
   return mix(sky,mirror,street.live.mul(.86))
+}
+
+/** What a film of rain on raised stone shows, and its share of all light there. `still` is 1 where water stands level: a mirror. Elsewhere the
+ * grain of the stone comes through the film, and leaves only long lines of light. `up` is how that stone faces in the world. */
+export function filmReflection(up:V3,still:F):{image:V3;share:F}{
+  const eye=normalize(positionWorld.sub(cameraPosition)).toVar(),face=normalize(mix(up,vec3(0,1,0),still)).toVar(),turned=reflect(eye,face).toVar()
+  turned.y.assign(max(turned.y,.012))
+  const ray=normalize(turned).toVar(),image=vec3(0).toVar()
+  If(showing.greaterThan(0),()=>{
+    const mirror=groundMirror(positionWorld.add(vec3(0,.02,0)),ray)
+    If(still.greaterThan(.01),()=>{image.assign(mirror.light(float(.006)).min(6))})
+    If(still.lessThan(.99),()=>{image.assign(mix(mirror.streak(float(.42)),image,still))})
+  }).Else(()=>{image.assign(seenIn(street,skyAt(tones,ray).mul(openSky),positionWorld.add(ray.mul(AWAY)),undefined,mix(3.4,.8,still)))})
+  // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Of rough stone some part always leans to the eye.
+  const away=one.sub(clamp(dot(eye,face).negate(),0,1))
+  return {image:image.mul(vec3(.87,.95,1)),share:pow(away,mix(3.6,5,still)).mul(mix(.62,.95,still)).add(mix(.045,.025,still))}
 }
 
 /** Paint follows the water surface over the adjacent pavement. The white
@@ -277,7 +293,7 @@ export function glazing(ray:V3,world:V3){
   }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{out.assign(streetMirror(world.add(ray.mul(.06)),ray).light())}).Else(()=>{out.assign(planar())})
+  If(showing.greaterThan(0),()=>{out.assign(glassMirror(world.add(ray.mul(.06)),ray))}).Else(()=>{out.assign(planar())})
   return out
 }
 

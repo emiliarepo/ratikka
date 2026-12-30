@@ -73,6 +73,7 @@ const plainKeys=new Map<string,readonly [string,string,string,string]>()
 const rainKeys=new Map<string,readonly [string,string,string,string]>()
 function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolean,rain:boolean){
   // Dismounting changes the pose, not the person wearing the helmet.
+  if(person.driving)return 'driver s'
   if(person.cityBike)return season+' rental'
   const {officer,robe,towel,wears,tall,dress,stage,pose}=person
   const cycling=pose==='cycle'
@@ -198,7 +199,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
-    const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
+    const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling&&!person.driving
     const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
@@ -255,7 +256,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const proportions=initialLevel.deep&&!smallCrowd()&&!person.sunbath&&!person.aid
-    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,driving:person.driving,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
     if(person.routine==='shopping'){
       const item=purchase(id)
@@ -278,7 +279,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
     const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
-    const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!person.cityBike&&!wears&&!person.singing
+    const detailed=quality==='portrait'&&initialLevel.deep&&!person.sunbath&&!wears&&!person.singing
     const make=(level:Detail)=>{
       const close=level===2&&detailed?sculpt:undefined
       return form(`${id} ${level} ${close?'model':quality} ${key}`,()=>close?.(look,pose==='sit')??buildFigure(look,level,{},key.endsWith('s'),quality))

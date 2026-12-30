@@ -16,7 +16,7 @@ import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedShops,type SkyUniforms} from '../../../render/weather.js'
 import type {Tile} from '../../ground/spatial.js'
 import {ageOf,createFitter,shifting,type Age,type Fitter,type createUnits} from '../residential/units.js'
-import {BACK,fitOut,houseDoor,type Place} from './fitout.js'
+import {fitOut,houseDoor,type Place} from './fitout.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -176,7 +176,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      print.with(real&&{place:real,back:BACK})
+      print.with(real&&{place:real,back:real.back})
       panel(u,y+1.52+rise/2,.10,bay-(real?0:.12),2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
         {x0:bay*i+.06,x1:bay*(i+1)-.06,y0:.33,y1:2.71,width:w+NEXT*i,code})
       // Notices stay on the inside of the glass.

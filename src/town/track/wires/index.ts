@@ -1,6 +1,6 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
 import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -214,6 +214,8 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
 // A crossed pair of strips turns edge-on and vanishes between samples.
 // Draw one ribbon normal to the sight line. The signed radius selects
 // its edge. Its centre stays on the contact points of the pantograph.
+// A real contact wire is 12 mm thick. A phone draws it wider, or it would be lost on the small screen.
+const THICK=initialLevel.compact?1:.4
 function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
   const sight=cameraPosition.sub(positionGeometry)
@@ -222,7 +224,7 @@ function wireMaterial(){
   // Ultra finds the points between those it draws, so a wire is as fine there as the screen.
   const share=initialLevel.passes===3?ultraShare:1
   const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w),width=max(radius.div(pixel),1)
+  const radius=abs(wire.w).mul(THICK),width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
@@ -236,9 +238,10 @@ function wireMaterial(){
   const distance=abs(varying(sign(wire.w).mul(span)))
   const edge=distance.sub(varying(width))
   const coverage=smoothstep(-1,1,edge).oneMinus()
-  // Fade fine spans by projected area. Leave room for contrast
-  // restoration in the temporal pass before reaching full opacity.
-  const opacity=varying(radius.div(pixel.mul(width)).mul(.72))
+  // Fade fine spans by projected area. Leave room for contrast restoration in the temporal pass. A span
+  // wider than that shows no sky through it, or it would turn pale blue at noon.
+  const solid=initialLevel.compact?float(.72):mix(.8,1,smoothstep(.7,1.5,radius.div(pixel)))
+  const opacity=varying(radius.div(pixel.mul(width)).mul(solid))
   m.outputNode=vec4(output.rgb,coverage.mul(opacity))
   return m
 }

@@ -2,7 +2,7 @@ import type {BufferGeometry,Texture} from 'three'
 import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,fwidth,int,ivec2,floor,length,max,min,mix,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
-  referenceAttribute,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+  referenceAttribute,renderGroup,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning} from '../../../render/lit-windows.js'
@@ -26,11 +26,20 @@ export const REACH=60
 /** How the numbers of one window reach the shaders, four at a time. */
 export const LANES=['grow','bay','coat','trim'] as const
 export type Lane=typeof LANES[number]
-/** Room for the numbers of so many windows. They share one list, as a shape may have only eight. */
+/** Room for the numbers of so many windows. They share one list, as a shape may have only eight. Three counts names and not
+ * lists, and the places of the copies take one. With a ninth name it gives every shape a shader of its own, and sends all its
+ * places again with every draw. */
 export function lanes(geometry:BufferGeometry,room:number){
   const list=new InstancedInterleavedBuffer(new Float32Array(4*LANES.length*room),4*LANES.length)
   LANES.forEach((name,i)=>geometry.setAttribute(name,new InterleavedBufferAttribute(list,4,4*i)))
   return geometry
+}
+/** How open a point is, its wear and the number of its material, from 0 to 255, as the last two of four numbers of 16 bits. */
+export const packed=(open:number,wear:number,material:number)=>[open+256*(wear>>1),material] as const
+/** What `stretched` keeps of a point. Take it apart before the pixels, or it would be blended. */
+function madeOf(){
+  const all=attribute<'vec4'>('made','vec4'),both=floor(all.z.mul(32767).add(.5)),worn=floor(both.div(256))
+  return {stretch:all.xy,open:vec2(both.sub(worn.mul(256)).div(255),worn.div(127)),kind:int(all.w.mul(32767).add(.5))}
 }
 const lane=(name:Lane)=>attribute<'vec4'>(name,'vec4')
 
@@ -71,24 +80,24 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     return {dice:vec3(tint,room,glassID).toVar(),night,on:burning(glassID,night,u.awake.x).toVar()}
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
-  const stretch=attribute<'vec2'>('stretch','vec2'),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
+  const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
   const place=(local:V3)=>Fn(()=>{
     const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.toVar()
     // What it stands for comes back by the same distance.
     return select(length(camera.sub(middle)).lessThan(lane('trim').a),matrix.mul(vec4(local,1)).xyz,middle)
   })()
 
-  const baked=attribute<'vec4'>('baked','vec4'),kind=int(baked.z.mul(255).add(.5))
-  const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4') as unknown as {element(i:Node<'int'>):V4}
+  const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
   const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,row.rgb)))) as unknown as V3
-  // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane.
-  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(.3)) as unknown as F
+  // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
+  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
+    beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.62).div(dot(under,under).mul(1.3).add(1))).add(.3)) as unknown as F
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
   const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
-  const open=varying(baked.xy) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
+  const open=varying(spots) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
 
   const solid=new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)})
   // Cloth and leaves have no thickness.
@@ -136,7 +145,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     else If(flags.x.greaterThan(.5),()=>{
       const {dice,night,on}=tenant(),{colour,power}=homeLight(dice)
       // Cloth and leaves stand against the lamp of the room, so only a little of it comes through or round them.
-      out.assign(select(flags.w.greaterThan(.5),own.mul(night.mul(2.1).add(.12)),own.mul(colour).mul(power).mul(night).mul(on).mul(.5)))
+      out.assign(select(flags.w.greaterThan(.5),own.mul(night.mul(2.1).add(.12)),own.mul(colour).mul(power).mul(night).mul(on).mul(.85)))
       out.mulAssign(select(flags.w.greaterThan(.5),mix(.25,1,on),1))
     })
     // The lamp over a door burns all night.

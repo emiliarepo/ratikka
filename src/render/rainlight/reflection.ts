@@ -1,6 +1,7 @@
-import {Vector3,type Material,type Object3D,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
+import {Vector3,type BufferGeometry,type Material,type Object3D,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
 import type {Display} from '../gpu/display.js'
 import {copyEye} from '../depth.js'
+import {missing} from '../hold.js'
 
 /** Visible above a station floor. Exclude the surface that samples this picture. */
 export interface PolishedHall {floor:number;objects:readonly Object3D[]}
@@ -45,14 +46,22 @@ export function drawReflection(display:Pick<Display,'shadowMap'|'getRenderTarget
 /** Milliseconds of script that a reflection may spend on new shaders in one picture. */
 const SCRIPT=8
 /** Draws a reflection of many new shapes over several pictures. The script for the shaders of a street that comes into view
- * can take a quarter of a second. `seen` holds what this reflection has drawn. */
-export function spread(display:Pick<Display,'getRenderObjectFunction'|'setRenderObjectFunction'|'renderObject'|'missed'>,seen:WeakMap<Object3D,Material>,draw:()=>void,now=()=>performance.now()){
+ * can take a quarter of a second. `seen` holds what this reflection has drawn. On a phone, what the card lacks waits for
+ * room like everything else, and `eye` tells how large its sheets have to be. */
+export function spread(display:Pick<Display,'getRenderObjectFunction'|'setRenderObjectFunction'|'renderObject'|'missed'>&Partial<Pick<Display,'holds'|'sending'|'sheets'|'idlePictures'>>,eye:PerspectiveCamera,seen:WeakMap<Object3D,Material>,draw:()=>void,now=()=>performance.now()){
   const before=display.getRenderObjectFunction()
   let spent=0
+  const waits=(object:Object3D,geometry:BufferGeometry,material:Material)=>{
+    const {sending,sheets}=display
+    if(!sending||!display.holds)return false
+    const maps=missing({holds:map=>display.holds!(map)},material)
+    if(maps.length)sheets?.meet(object,eye)
+    return maps.some(map=>sending.paint(map)||sending.picture(map))||sending.shape(object,geometry)
+  }
   display.setRenderObjectFunction((...drawing)=>{
-    const [object,,,,material]=drawing
-    if(seen.get(object)===material)return display.renderObject(...drawing)
-    if(spent>SCRIPT){
+    const [object,,,geometry,material]=drawing
+    if(seen.get(object)===material&&!display.idlePictures?.gone(material))return display.renderObject(...drawing)
+    if(spent>SCRIPT||waits(object,geometry,material)){
       display.missed++
       return
     }
