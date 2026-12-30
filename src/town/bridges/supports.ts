@@ -52,17 +52,23 @@ function vaults(b:RenderBridge,m:BridgeBatch) {
   }
 }
 
-function abutment(b:RenderBridge,m:BridgeBatch,s:number,dir:number,depth:number) {
-  const p=frame(b,s), mid=(b.right-b.left)/2, w=b.right+b.left
+function supportTop(b:RenderBridge,s:number,dir:number,extent:number) {
+  const y=frame(b,s)(0)[1]
   // The concrete is level. The deck can climb along it and its cycle path
   // can be lower than the tracks. Keep the top below every strip.
-  const reach=2.2, inset=.015, y=p(0)[1],h=-y-1
-  const back=Math.max(0,Math.min(length(b),s-dir*(reach+inset)))
+  const back=Math.max(0,Math.min(length(b),s-dir*extent))
   let lip=-.23 // Leave at least 8 cm below the paving, including the overlap at the joint.
   for(const at of [s,back,...stations(b).filter(t=>(t-s)*(t-back)<0)]){
     const base=frame(b,at)(0)[1]-y
     for(const strip of profile(b,at).strips)lip=Math.min(lip,base+Math.min(strip.low,strip.high)-.08)
   }
+  return lip
+}
+
+function abutment(b:RenderBridge,m:BridgeBatch,s:number,dir:number,depth:number) {
+  const p=frame(b,s), mid=(b.right-b.left)/2, w=b.right+b.left
+  const reach=2.2, inset=.015, h=-p(0)[1]-1
+  const lip=supportTop(b,s,dir,reach+inset)
   depth=Math.min(depth,lip)
   m.box(p,mid,(h+depth)/2,-dir*(reach/2+inset),w-.12,depth-h,reach,0x858585)
   m.quad(p(-b.left,h),p(b.right,h),p(b.right,depth),p(-b.left,depth),0x989287,'stone',[0,h/4,w/8,h/4,w/8,depth/4,0,depth/4])
@@ -78,11 +84,12 @@ function portal(b:RenderBridge,m:BridgeBatch) {
   for(const dir of sides){
     const s=dir===1?reveal:L-reveal,p=frame(b,s)
     abutment(b,m,s,dir,-.86)
+    const top=Math.min(-.27,supportTop(b,s,dir,reveal)), rib=top-.11
     m.loft(ring(p,mid,-2.16,-dir*.26,w-.4,.61),ring(p,mid,-.92,dir*.44,w-.4,2.08),concrete)
     for(const side of sides){
       const x=side===1?b.right-.32:-b.left+.32
-      m.box(p,x,-3.48,-dir*reveal/2,.67,6.42,reveal,short?0x958578:0x858b8e)
-      for(let j=0;j<reveal*2;j++)m.box(p,x+side*.34,-3,-dir*(j+.5)/2,.1,5.24,.085,short?0xa6937e:0x9eaaa9)
+      m.box(p,x,(top-6.69)/2,-dir*reveal/2,.67,top+6.69,reveal,short?0x958578:0x858b8e)
+      for(let j=0;j<reveal*2;j++)m.box(p,x+side*.34,(rib-5.62)/2,-dir*(j+.5)/2,.1,rib+5.62,.085,short?0xa6937e:0x9eaaa9)
     }
   }
   for(let i=0;i<(short?2:5);i++){
