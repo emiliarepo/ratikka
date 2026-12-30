@@ -381,7 +381,7 @@ test('iron covers stay on asphalt and saw cuts follow the concrete bed',()=>{
 })
 
 test('surveyed parking kerbs rise on the pavement side and stop at the bay ends',()=>{
-  const value=tile({parkingKerbs:[[2000,4000,11,150,0,0,150,0,0],[9000,9000,11,800,0,-12]]})
+  const value=tile({kerbRuns:[[2000,4000,11,150,0,0,150,0,0],[9000,9000,11,800,0,-12]]})
   for(const level of [0,1]){
     const kerb=points(value,level,'street furniture')
     assert.ok(kerb.some(([,y,z])=>Math.abs(y-3.31)<.001&&z>40.19))

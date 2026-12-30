@@ -74,5 +74,5 @@ def surface(tile, strips, paving):
         points = np.column_stack((coords, np.full(len(coords), 11)))
         runs.append(np.diff(points, axis=0, prepend=np.zeros((1, 3), int)).ravel().tolist())
     if runs:
-        tile['parkingKerbs'] = runs
+        tile['kerbRuns'] = runs
     repaint(tile, ground)

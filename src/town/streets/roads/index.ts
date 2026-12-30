@@ -1,3 +1,4 @@
+import {GREY,SAWN} from '../../ground/stones.js'
 import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
@@ -5,7 +6,7 @@ import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,r
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
-type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;parkingKerbs?:unknown}
+type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown}
 type Sink=Pick<Batch,'quad'>
 const white=0xe2dfd1,kerb=0xb9b3a8,zinc=0x9aa3a6,post=0x737c80,panel=0x8a8f7f,frame=0x5f665f
 const paved=new Set([7,22,25])
@@ -252,11 +253,14 @@ function castings(tile:RoadTile,street:Street,paint:Sink){
   }
 }
 
+const granite=(tone:number)=>({r:GREY[0]*SAWN*tone,g:GREY[1]*SAWN*tone,b:GREY[2]*SAWN*tone})
+const stones=[1,.94,1.08,.97].map(granite),edge=granite(1.14),back=granite(.75)
+
 // A run follows the pavement side of the bay. Each triple advances x, z and
 // the height above the local ground, all in centimetres.
-function parkingKerbs(tile:RoadTile,solid:Sink){
-  if(!Array.isArray(tile.parkingKerbs))return
-  for(const row of tile.parkingKerbs){
+function surveyedKerbs(tile:RoadTile,solid:Sink){
+  if(!Array.isArray(tile.kerbRuns))return
+  for(const row of tile.kerbRuns){
     if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
     const points:Vertex[]=[]
     let x=0,z=0,h=0
@@ -277,8 +281,8 @@ function parkingKerbs(tile:RoadTile,solid:Sink){
       }
       const next=[at(-.02,-.02),at(0,height*.78),at(.024,height),at(.2,height),at(.23,-.02)]
       if(previous){
-        const stone=[0x858685,0x7d7e7e,0x8a8b8b,0x7f7e7d][i%4]
-        const tones=[stone,0x9ea09f,stone,0x6d6e6e]
+        const stone=stones[i%stones.length]
+        const tones=[stone,edge,stone,back]
         for(let j=0;j<4;j++)solid.quad(previous[j],previous[j+1],next[j+1],next[j],tones[j])
       }
       previous=next
@@ -287,7 +291,7 @@ function parkingKerbs(tile:RoadTile,solid:Sink){
 }
 
 export function roads(tile:RoadTile,level:number,paint:Sink,solid:Pick<Batch,'quad'|'beam'>){
-  if(level<2)parkingKerbs(tile,solid)
+  if(level<2)surveyedKerbs(tile,solid)
   for(const street of readStreets(tile.streets)){
     paintStreet(tile,street,level,paint)
     if(level<2)castings(tile,street,paint)

@@ -324,7 +324,7 @@ def test_a_parking_strip_joins_the_road_and_keeps_stone_beyond_the_mirrors(tmp_p
         assert np.all(ground[107:109, 1+int(x)] == expected)
         assert ground[109, 1+int(x)] == 6
         shape = kerbside.footprint((x, z), yaw, width=kerbside.MIRRORS)
-        for run in tile['parkingKerbs']:
+        for run in tile['kerbRuns']:
             points = np.cumsum(np.reshape(run, (-1, 3)), axis=0)*.01
             assert np.all(points[:, 1] > z)
             assert sh.LineString(points[:, :2]).distance(shape) > .08
@@ -335,7 +335,7 @@ def test_a_cycleway_between_road_and_bay_is_not_parking(tmp_path):
     _, cars = city(tmp_path, ways=(ROAD_LINE,), cycle=True)
     assert not cars
     tile = kerbside.read_packed(tmp_path/'tiles/0_0.rc')
-    assert 'parkingKerbs' not in tile
+    assert 'kerbRuns' not in tile
     ground = np.frombuffer(base64.b64decode(tile['ground']), 'u1').reshape(T+2, T+2)
     assert np.all(ground[106:108] == kerbside.ASPHALT_CYCLE)
 
