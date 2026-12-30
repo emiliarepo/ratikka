@@ -51,6 +51,8 @@ export const sunReaches=(world:V3)=>{
   const at=streetSun.clip.mul(vec4(world,1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
   return mix(1,passes(streetSun.map,at),streetSun.known.mul(step(0,min(edge.x,min(edge.y,edge.z)))))
 }
+/** The light that comes in through a pane by day: that of the low sky, and all of a closed one, which is dim low down and bright above. */
+export const skyIn=colour()
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>

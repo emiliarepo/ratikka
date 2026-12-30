@@ -46,10 +46,10 @@ export function createRivers(wide:number,high:number,rand=Math.random){
           else{
             if(one.stuck<-.25-.9*one.mass-2*here)one.stuck=(.08+.9*rand()**2)*(1-.8*Math.min(1,gale))
             const fall=(.05+.21*one.mass**1.6)*(1+1.1*here)
-            // Whichever way is wetter below draws it in.
+            // Whichever way is wetter below draws it in, but its weight counts for more. Otherwise it still runs askew down the old ways when the tram has stopped.
             const at=(aside:number)=>wet[cell(x+aside,y-.03)],pull=at(.02)+at(.04)-at(-.02)-at(-.04)
             const shake=Math.sin(time*31+one.own*7)*.6+Math.sin(time*53+one.own*13)*.4,wander=Math.sin(y*23+one.own)*.5+Math.sin(y*61+one.own*3)*.5
-            const goal=fall*(MathUtils.clamp(pull*1.4,-.9,.9)+wander*.28)-facing*wind*(.17+.2*one.mass)+shake*.16*gale
+            const goal=fall*(MathUtils.clamp(pull*.8,-.3,.3)+wander*.16)-facing*wind*(.17+.2*one.mass)+shake*.16*gale
             one.vx+=(goal-one.vx)*Math.min(1,dt*9)
             one.x+=one.vx*dt
             one.y-=(fall*(1-.35*Math.min(1,gale))+shake*.05*gale)*dt
