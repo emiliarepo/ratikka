@@ -124,6 +124,7 @@ import type {TrafficData} from '../life/traffic/index.js'
 import {clearSky,createMidnight,homesOf,homesUp} from './midnight/index.js'
 import {budgetOf} from './midnight/fire.js'
 import {createShow,type MidnightShow} from './midnight/show.js'
+import {createThunderstorm} from './storm/index.js'
 import type {Midnight} from '../core/midnight.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
@@ -751,6 +752,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>lampsOf?.homes(x,z),street:(x:number,z:number,roll:number)=>lampsOf?.street(x,z,roll),height:(x:number,z:number)=>far.land.relief(x,z)}
   const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory),budgetOf(initialLevel).sea)
   let show:MidnightShow|undefined
+  const thunder=createThunderstorm(scene,sky,initialLevel,{height:(x,z)=>city.ground.surface(x,z).y??far.land.relief(x,z)})
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
   let storyRoute:string|undefined
@@ -1058,6 +1060,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     storyRoute=undefined
     stories.reset(()=>0)
     midnight.reset()
+    thunder.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
@@ -1153,6 +1156,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     arcs.clear()
     happenings.clear()
     spells.reset()
+    thunder.reset()
     passing.reset()
     scenes.reset()
     yard.reset()
@@ -1322,8 +1326,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(light){ctx.hour=light.hour;ctx.date=undefined}
     // The menu and pictures show each weather as it is after hours of it.
     if(menu&&!light){damp.reset();frosty.reset()}
-    ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
+    thunder.step(ctx,camera.position,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
+    // Under a wall of water a street is wet within half a minute.
+    ctx.wet=damp.step(elapsed*(1+9*(ctx.storm?.pour??0)),{weather:ctx.weather,turning:ctx.turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
     const melted=frosty.step(elapsed,ctx)
@@ -1370,6 +1376,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
     ctx.roof=roof
     show?.restore()
+    thunder.restore()
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     if(menu)ctx.midnight=undefined
     else{
@@ -1382,6 +1389,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(midnight.t!==undefined)show??=createShow(scene,display,sky,initialLevel,town,far.land)
       show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced,lapse?.rockets?.share)
     }
+    thunder.light(ctx,camera.position,forward,time,elapsed,(1-below)*(1-roof),!!settings.reduced)
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
@@ -1653,10 +1661,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
     // Indoors neither rain nor wind is heard, and little of the street.
     const indoors=sheltered(p.x,p.z,p.y),dry=indoors||(ctx.below??0)>.5
-    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:ctx.turning?.fall??1,
+    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0)),
       view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
-      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t}}),
+      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
@@ -1682,7 +1690,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,midnight,
+    stories,scenes,hold,passing,damp,spells,midnight,thunder,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

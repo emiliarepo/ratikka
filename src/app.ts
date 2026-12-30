@@ -1283,6 +1283,7 @@ async function boot(shell?:BootShell){
   }
   stage.damp.before=()=>settings.live?today.wet:0
   stage.spells.outside=()=>today.degrees
+  stage.thunder.lots.outside=()=>today.label==='thunder'
   trace.step('controls')
   shell?.detach()
   if(shell){
