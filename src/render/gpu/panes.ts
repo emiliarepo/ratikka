@@ -41,7 +41,7 @@ export function away(delta:V3,turn:F,wide:F){
  * as one lamp `ROW` metres behind it would. */
 const DEEP=1.2,ROW=4
 /** Half the width of a post between two panes, and the light of one square metre of lamp. */
-const POST=.09,LAMP=4.5
+const POST=.11,LAMP=4.5
 /** The way from a surface to the lamps behind a window, in metres. `before` is how far in front of the glass the surface lies. */
 export function lampWay(delta:V3,turn:F,tall:F,before:F):V3{
   const aside=dot(delta,along(turn)).toVar()
