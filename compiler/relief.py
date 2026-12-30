@@ -157,7 +157,7 @@ def banks(h, wet, signed, soft):
     return out
 
 
-def quay_walks(h, paint, paths, on_ground, x0, z0):
+def quay_walks(h, paint, paths, on_ground, x0, z0, *, shift=None):
     """Carry the last row of paving under a mapped walk at the water's edge."""
     from .layout import ASPHALT_WALK, GRAVEL, PAVE, QUAY, SETT, STONE
     quay = paint == QUAY
@@ -172,7 +172,22 @@ def quay_walks(h, paint, paths, on_ground, x0, z0):
     # Six triangles share this corner. Their NE-SW diagonals leave the
     # opposite two corners of the surrounding square outside its reach.
     corners = np.array([[-1, 0], [0, -1], [1, -1], [1, 0], [0, 1], [-1, 1]])
-    faces = sh.polygons(np.column_stack((x+x0, z+z0))[:, None, :]+corners)
+    ring = np.column_stack((x, z))[:, None, :]+corners
+    if shift is not None:
+        # The wall fit can draw a dry corner away from a waterside path.
+        # Only revisit faces with a moved corner, away from the tile seam.
+        keep = (x > 0) & (z > 0) & (x < h.shape[1]-1) & (z < h.shape[0]-1)
+        x, z, ring = x[keep], z[keep], ring[keep]
+        moves = np.stack([d[ring[..., 1], ring[..., 0]] for d in shift], axis=2)
+        # A shifted seabed marks the water face of a quay wall. Leave it submerged.
+        moved_corner = np.any(moves != 0, axis=2)
+        wet = h[ring[..., 1], ring[..., 0]] <= SEA
+        moved = moved_corner.any(axis=1) & ~(wet & moved_corner).any(axis=1)
+        moved &= (shift[0][z, x] == 0) & (shift[1][z, x] == 0)
+        if not moved.any():
+            return h
+        x, z, ring = x[moved], z[moved], (ring+moves)[moved]
+    faces = sh.polygons(ring+[x0, z0])
     at, way = paths.query(faces, predicate='intersects')
     inside = on_ground[way] & sh.relate_pattern(faces[at], paths.geometries[way], 'T********')
     cells = z[at[inside]], x[at[inside]]
