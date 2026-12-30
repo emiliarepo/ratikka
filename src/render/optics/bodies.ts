@@ -15,6 +15,11 @@ export interface Street {active:ReadonlyMap<string,{props?:Object3D|null}>;chang
 const REACH=80
 /** Metres between the ground and the underside, and the share of the height that a car fills with its cabin. */
 const GAP=.24,CABIN=.8
+/** What the wheels, the axles and the exhaust leave of the light on the road under a body. The gap itself is counted exactly, so this must stay
+ * mild, or the road is a black hole up to the edge: by day one still sees its stones a hand's breadth in. */
+const UNDER=.75
+/** The road beside a body sends light under it, which its underside sends down again. So no road there is quite black. */
+const BOUNCED=.045
 /** A box is this much smaller than its body, so that no paint lies in its own shade. */
 const SKIN=.05
 
@@ -130,11 +135,12 @@ export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
         const within=max(abs(q.x).sub(r.x),abs(q.z).sub(r.z)).negate(),low=smoothstep(.1,.45,q.y.add(r.y)).oneMinus()
         // Under the sills and behind the tyres the road is dark, and light again a hand's breadth outside. The corners are round.
         const round=max(vec2(away.x,away.z).add(.35),0).length().sub(.35)
-        left.x.mulAssign(mix(1,.26,smoothstep(.17,-.03,round).mul(smoothstep(.02,.16,q.y.add(r.y).add(GAP)).oneMinus()).mul(smoothstep(.6,.9,m.y))))
+        left.x.mulAssign(mix(1,UNDER,smoothstep(.17,-.03,round).mul(smoothstep(.02,.16,q.y.add(r.y).add(GAP)).oneMinus()).mul(smoothstep(.6,.9,m.y))))
         left.x.mulAssign(mix(1,.24,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
       })
     })
-    return pow(left.x,contrast).mul(left.y)
+    // The contrast stands for what a picture misses. Deep under a body the box misses nothing, and there it would only make a black hole.
+    return max(pow(left.x,contrast),left.x.mul(.5)).mul(left.y).max(BOUNCED)
   })
   return {update,open,count}
 }
