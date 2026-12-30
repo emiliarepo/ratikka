@@ -21,8 +21,8 @@
       if(step==='left'&&note('out',Date.now(),performance.getEntriesByType('navigation')[0]?.type)){
         document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
         setTimeout(()=>location.replace('../again/'+location.search+location.hash),Math.max(0,Math.min(LET_GO,at-Date.now()+LET_GO)))
-        // The rest of this page must not start the game meanwhile.
-        return document.write('<!--')
+        window.passing=true
+        return
       }
       if(step==='out')note('back',Date.now()-at,how)
       else try{sessionStorage.removeItem(key)}catch{}
@@ -113,6 +113,11 @@
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
     (()=>{
       const load=document.getElementById('load')
+      if(typeof passing!=='undefined'){
+        // This page only waits, so show the loading picture and leave the game out of it.
+        load.classList.add('indeterminate')
+        return document.write('<!--')
+      }
       load.hidden=true
       const say=text=>{
         load.hidden=false

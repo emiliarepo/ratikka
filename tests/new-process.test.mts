@@ -8,7 +8,7 @@ const script=(file:string,mark:string)=>{
   assert.ok(found,file+' has no such script')
   return found
 }
-const game=script('index.html','ratikka.hop'),tiny=script('again/index.html','location.replace')
+const game=script('index.html','ratikka.hop'),body=script('index.html','ratikka-arrived'),tiny=script('again/index.html','location.replace')
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
 const MAC='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 
@@ -22,17 +22,22 @@ function open({agent=IPHONE,touch=5,type='reload',tab=left(),broken=false,search
     leave=()=>{}
     const url=new URL(at,'https://game.test')
     const fail=()=>{throw Error('no storage')}
-    runInNewContext(url.pathname==='/again/'?tiny:game,{
+    const classes:string[]=[],load={hidden:false,classList:{add:(name:string)=>{classes.push(name)}}},page:Record<string,unknown>={
       navigator:{userAgent:agent,maxTouchPoints:touch},Date,
       setTimeout:(run:()=>void,ms:number)=>{waits.push(ms);run()},addEventListener:(_:string,run:()=>void)=>{leave=run},
       sessionStorage:broken?{getItem:fail,setItem:fail,removeItem:fail}:
         {getItem:(k:string)=>tab.get(k)??null,setItem:(k:string,v:string)=>{tab.set(k,v)},removeItem:(k:string)=>{tab.delete(k)}},
       performance:{getEntriesByType:()=>[{type:by}]},matchMedia:()=>({matches:false}),
       location:{search:url.search,hash:url.hash,replace(to:string){next=new URL(to,url).href.slice(url.origin.length)}},
-      document:{documentElement:{style:{}},write(text:string){written+=text}},
-    })
+      document:{documentElement:{style:{}},getElementById:()=>load,write(text:string){written+=text}},
+    }
+    page.window=page
+    runInNewContext(url.pathname==='/again/'?tiny:game,page)
     if(!next)return {seen,tab,waits,leave}
-    if(url.pathname==='/play/')assert.equal(written,'<!--','the game must not start in a page that is being left')
+    if(url.pathname==='/play/'){
+      runInNewContext(body,page)
+      assert.deepEqual([written,load.hidden,classes],['<!--',false,['indeterminate']],'a page that only waits shows the loading picture and no game')
+    }
     seen.push(at=next)
     assert.ok(seen.length<6,'it goes round: '+seen.join(' '))
   }
