@@ -196,7 +196,7 @@ export function createMidnightEars({put,roofs,survey,routes}:{put:Put;roofs:Retu
       if(!from||heard>=ANSWERS)continue
       if(t<bell.at-.3)continue
       heard++
-      const sound=put('gong',near.indexOf(from)+1e3*(bell.uid.length)+[...bell.uid].reduce((h,c)=>h*31+c.charCodeAt(0)|0,7)%1e5,from.x,from.y+.6,from.z,from.uid!==driven)
+      const sound=put('gong',[...bell.uid].reduce((h,c)=>(h*31+c.charCodeAt(0))%99991,7),from.x,from.y+.6,from.z,from.uid!==driven)
       sound.type=(from.stock??'x54') as TramVoice
       if(from.uid===driven)sound.gain=.5
       if(t>=bell.at&&bell.left>0){sound.ring=true;bell.left--;bell.at+=bell.every}
