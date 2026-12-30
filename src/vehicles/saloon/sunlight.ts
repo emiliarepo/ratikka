@@ -65,6 +65,9 @@ export const patch=(at:V3,opening:V4,blur:F)=>{
   return smoothstep(soft.negate(),soft,clearance(at,opening))
 }
 
+/** Line of the windows, the way from the middle to the glass, and where a cab begins. */
+const plan=uniform(nowhere,'vec3').onObjectUpdate(({object})=>planOf(object))
+
 const place=varying(positionGeometry)
 /** The way to the sun in the frame of the car. */
 const toSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
@@ -73,9 +76,9 @@ const windows=(at:V3,way:V3,line:F)=>{
   const {x,y,z:base,w:top}=texture(sheet).load(ivec2(int(cell),int(line.add(step(0,way.x)))))
   return vec4(x.add(z),y.add(z),base,top)
 }
+/** The window nearest to where a ray leaves the car on its way along `way`. */
+export const paneAt=(at:V3,way:V3)=>windows(at,way,plan.x)
 const inCab=(z:F,cab:F)=>step(.01,abs(cab)).mul(step(abs(cab),z.mul(sign(cab))))
-/** Line of the windows, the way from the middle to the glass, and where a cab begins. */
-const plan=uniform(nowhere,'vec3').onObjectUpdate(({object})=>planOf(object))
 /** Whether these windows are all that lets the sun in here. */
 export const roofed=step(0,plan.x).mul(inCab(place.z,plan.z).oneMinus())
 /** How far the visible side of a face looks towards the sun. Seats are mirrored, so their normals may point either way. */
