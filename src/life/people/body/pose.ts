@@ -308,14 +308,16 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const tired=pause*ease((.32-look.face.lids)/.29)*(.63+.37*Math.sin(time*.84+beat))
     const amused=pause*ease((75-look.age)/22)*ease((look.face.smile-.3)/.45)*(.55+.45*Math.sin(time*1.35+beat))
     // The upper lid follows the iris down. A blink covers what is still open.
-    const rest=.018+.073*(1-look.face.lids)+.15*lowered-.092*delight+.095*tired+.05*amused+.082*focus
+    const rest=.018+.073*(1-look.face.lids)+.15*lowered-.092*delight+.095*tired+.12*amused+.082*focus
     const shut=Math.max(doze,lerp(rest,1,(1-open)/1.7))
-    transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
     // A passing reply lifts the mouth a little more on one side.
     const reply=answering?.0027*answering*ease(.6+.75*Math.sin(time*2.7+beat)):0
-    const hint=.0016*pause*ease((look.face.smile-.36)/.39)+.0023*amused-.00073*tired-.00045*focus
+    const hint=.0016*pause*ease((look.face.smile-.36)/.39)+.0074*amused-.00073*tired-.00045*focus
     const lift=(hint+reply+(.0057+.0016*ease((18-look.age)/7))*delight)*look.head
-    put(out,at,smile,head,headPivot[0],headPivot[1]-lift,headPivot[2])
+    // The lip corners move apart and back as the cheeks rise.
+    transform(head,0,lift,.23*lift,0,0,0,1+lift*16,1,1,eyes)
+    put(out,at,smile,eyes,headPivot[0],headPivot[1],headPivot[2])
+    transform(head,0,-fit.blink*shut,-fit.blinkOut*shut,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)

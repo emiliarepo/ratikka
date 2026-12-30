@@ -246,6 +246,25 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('a fringe and the parting of loose hair follow the forehead in profile',()=>{
+  for(const [id,y] of [[1148348330,.18],[16304914,.185],[1422555716,.18],[2026141170,.185]]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position,color,index}=sculpt(model,look)!
+    const ray=new Ray(new Vector3(0,headPivot[1]+y*look.head,-.4),new Vector3(0,0,1))
+    const points=Array.from({length:position.length/4},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    let skin=0,hair=0
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i]
+      if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+      if(color[4*a+3]===stuffs.skin)skin=Math.max(skin,-hit.z)
+      if(color[4*a+3]===stuffs.hair)hair=Math.max(hair,-hit.z)
+    }
+    const depth=(hair-skin)/look.head
+    assert.ok(skin>0&&depth>.0005&&depth<.011,`${id} hair stands ${depth} m off the brow`)
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
@@ -422,7 +441,7 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
       if(skin[4*v]===gazing.eyes)irises.set(v,(irises.get(v)??0)+1)
       if(skin[4*v]===bones.head)whites.push(i)
     }
-    // The iris is the widest of the three fans on each eye.
+    // The iris has the widest fan on each eye.
     const centres=[...irises].filter(([,n])=>n===Math.max(...irises.values()))
     assert.equal(centres.length,2)
     for(const turn of [-.25,0,.25]){
@@ -974,6 +993,43 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.equal(bare.tufts,0)
   assert.ok(full.edge>10&&stubble.tufts>30&&full.tufts>90)
   assert.ok(full.mean>2*stubble.mean)
+  assert.ok(stubble.tufts<90&&full.tufts<220)
+})
+
+test('a short cut rounds off behind the ears and turns into the nape',()=>{
+  for(const id of [476,821,170,184]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color}=sculpt(model,{...look,hair:'short',hat:'none'})!
+    // Maximum depth in 20 mm bands, measured from the chin up.
+    const back=Array<number>(9).fill(0)
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const mm=(j:number)=>(p[i+j]/UNIT-headPivot[j])*1000/look.head
+      const band=Math.round((mm(1)-65)/20)
+      if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
+    }
+    const crown=Math.max(...back)
+    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-33)
+    assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
+    for(const z of back.slice(3,7))assert.ok(z>crown-10)
+    assert.ok(back[7]<back[6]&&back[8]<back[7])
+  }
+})
+
+test('a smile widens the mouth and carries both cheeks up with it',()=>{
+  const id=476,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,0]}
+  const b=new Float32Array(poseSize)
+  const sample=(smile:number)=>{
+    const face={...look.face,smile,lids:.7}
+    const local=strike(actor,{...look,face},18.16,0,b,0,undefined,undefined,form.fit).head.clone().invert()
+    const point=(x:number,y:number)=>posedPoint(form,b,landmark(x,y)/4).applyMatrix4(local)
+    return {width:point(22,48).x-point(-22,48).x,left:point(-43,78).y,right:point(43,78).y,tip:point(0,80).y}
+  }
+  const rest=sample(0),happy=sample(.92)
+  assert.ok(happy.width>rest.width+.001)
+  assert.ok(happy.left>rest.left+.0008&&happy.right>rest.right+.0008)
+  assert.ok(Math.abs(happy.tip-rest.tip)<.0005)
 })
 
 test('a smile softens the eyelids and fades when the passenger concentrates',()=>{
