@@ -53,6 +53,7 @@ const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
 export const beyond=80         // metres past the last car in sight that trams are known
+const canStopBeforeTurn=(rest:number,speed:number)=>rest>speed*speed/3.4
 const setback=.6      // distance from the junction to the stop line
 const walkingPace=2 // m/s
 const spare=standing+setback      // the driver leaves the standing gap before that line
@@ -1426,9 +1427,9 @@ export class Flow{
     const a=this.source[t],j=this.head[a]
     return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
-  // A stopped approach cannot ask the driver it needs to move to yield.
+  // A stopped approach cannot ask someone it needs to move to yield.
   // Follow the last decisions until each neighbour is checked again.
-  private needsDriver(j:number,id:number){
+  private waitsForRoadUser(j:number,id:number){
     if(!this.waitingForCycle.size)return false
     for(let n=0;n<=this.waitingForTurn.size;n++){
       const by=this.waitingForTurn.get(j)
@@ -1436,6 +1437,7 @@ export class Flow{
       j=by
     }
     let rider=this.waitingForCycle.get(j)
+    if(rider===id)return true
     for(let n=0;rider!==undefined&&n<this.bodies.length;n++){
       const next=this.bodies.find(b=>b.cycle&&b.id===rider)?.waitingFor
       if(next===id)return true
@@ -1528,7 +1530,7 @@ export class Flow{
           if(driver>=0&&c.v[driver]<.05&&this.entries[b].some(entry=>this.owns(driver,entry)))continue
         }
         if(v<.05&&c.v[j]<.05){
-          if(this.needsDriver(this.id[j],this.id[i]))continue
+          if(this.waitsForRoadUser(this.id[j],this.id[i]))continue
           this.waitingForTurn.set(this.id[i],this.id[j])
         }
         this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
@@ -1820,7 +1822,7 @@ export class Flow{
       // A driver cannot keep a turn after the leader loses the way out.
       // Only give up a track permit if it starts at this turn. An earlier
       // crossing still protects the rear until it leaves the tracks.
-      if(this.held[i]===cur&&rest>v*v/3.4){
+      if(this.held[i]===cur&&canStopBeforeTurn(rest,v)){
         const crossing=this.plans.get(i)?.start===cur
         if(!this.ready(i,k)||crossing&&!this.crosses(i,rest,l.length[k]-lap,cur)){
           this.release(i)
@@ -2012,7 +2014,10 @@ export class Flow{
   }
   // Sample the same approach, turn and exit as the driver. Choosing a
   // new route is the driver's job, so this query cannot change a target.
-  through(driver:number){
+  through(driver:number,rider?:number){
+    // A grant protects the turn from other traffic. It cannot give
+    // priority over the bicycle queue that has to leave first.
+    if(rider!==undefined&&this.waitsForRoadUser(driver,rider))return []
     const c=this.cars,l=this.links,j=this.id.indexOf(driver),out=[]
     if(j<0||c.link[j]<0)return []
     const k=c.link[j]
@@ -2453,7 +2458,12 @@ export class Flow{
       row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       const turn=this.kind[k]===TURN?k:l.length[k]-s<45?this.toward(k,this.pick[i],this.make[i]):-1
       row.right=turn<0?undefined:turn===k||this.owns(i,turn)?1:this.clash[turn].length?-1:0
-      row.turn=this.kind[k]===TURN?l.length[k]-s:this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
+      // Riders must see a single turn as soon as the driver cannot
+      // return it. Use the simulated position, before interpolation.
+      const committed=row.right===1&&turn!==k&&!canStopBeforeTurn(
+        l.length[k]-c.s[i]-c.half[i]-setback-this.ends(k,c.half[i]),c.v[i])
+      row.turn=this.kind[k]===TURN?l.length[k]-s:
+        committed||this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

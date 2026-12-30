@@ -22,7 +22,7 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number)=>Box[]}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number,rider?:number)=>Box[]}
 interface Cyclist extends Foreign {
   cycle:true
   ahead(seconds:number,accelerate?:boolean):Box
@@ -1889,10 +1889,13 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
     if(b.id!==undefined&&across&&b.through&&(b.turn||crossesBody(a.actor,body,margin))){
-      const path=b.through(b.id)
+      // Even the first rider in a queue must leave room if the car
+      // itself already blocks the far side of the crossing.
+      const draining=b.waitingFor!==undefined&&!crossesBody(a.actor,body,margin)
+      const path=b.through(b.id,draining?a.actor.id:undefined)
       // If the rider already occupies the lane, the driver cannot
       // clear it first. Keep checking the body while the rider leaves.
-      if(!path.some(c=>overlaps(c,p,.2)))through=path
+      if(path.length&&!path.some(c=>overlaps(c,p,.2)))through=path
     }
     for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
       const q=a.path[d]??sample(a.actor,d)

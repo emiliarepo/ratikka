@@ -367,3 +367,18 @@ test('a rider brakes before the first crossing if the car cannot stop before the
     assert.equal(rider.blockedBy,speed===8?car.id:undefined)
   }
 })
+
+test('the first rider in a queue clears a planned turn but never a parked bonnet',()=>{
+  const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)],focus={x:0,z:0}
+  for(const distance of [7,8,9])for(const side of [-1,1])for(const occupied of [false,true])for(const waiting of [false,true]){
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:100-distance,speed:4}])
+    sim.advance(0,[],focus)
+    const car={id:444,x:12,y:10,z:occupied?0:-side*7,tx:0,tz:side,h:2.25,w:.95,speed:0,turn:25}
+    sim.around([{...car,waitingFor:waiting?2:undefined,
+      through:(_,rider)=>rider===1?[]:[car,{...car,x:0,z:0,tz:-side}]}])
+    sim.advance(.1,[],focus)
+    const [rider]=sim.inspect(focus,40)
+    assert.equal(rider.speed<4,occupied||!waiting,JSON.stringify({distance,side,occupied,waiting,rider}))
+  }
+})

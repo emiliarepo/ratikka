@@ -861,3 +861,50 @@ test('a driver waiting for a cyclist cannot hold priority over a chain of turns'
     }
   }
 })
+
+test('riders see a single turn once its driver can no longer give it back',()=>{
+  const flow=new Flow(net,flat,undefined,0)
+  for(const id of [2,5])for(const speed of [4,7])for(const distance of [25,32,40]){
+    flow.begin()
+    flow.advance(at,0,0)
+    assert.ok(flow.accept(0,id,'car',900-distance,speed))
+    let announced=false,early=false
+    for(let i=1;i<=80;i++){
+      const clock=at+i/10
+      flow.advance(clock,0,0)
+      const [car]=flow.visible(clock,0,0)
+      const held=flow['held'][0]
+      if(held<0||flow['source'][held]!==flow.cars.link[0])continue
+      assert.equal(flow['plans'].has(0),false)
+      const lane=flow.cars.link[0],left=flow.links.length[lane]-flow.cars.s[0]
+      const rest=left-flow.cars.half[0]-.6-flow['ends'](lane,flow.cars.half[0])
+      if(rest>car.speed**2/3.4){
+        assert.equal(car.turn,0)
+        early=true
+        continue
+      }
+      assert.ok(car.turn&&car.turn>0,JSON.stringify({id,speed,distance}))
+      announced=true
+      break
+    }
+    assert.ok(announced)
+    if(distance===40&&speed===4)assert.ok(early)
+  }
+})
+
+test('a stopped driver leaves the planned route open to the bicycle queue ahead',()=>{
+  for(const count of [1,2,3])for(const reverse of [false,true])for(const speed of [3,6]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{})
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',835,speed))
+    const queue=Array.from({length:count},(_,j)=>({
+      id:89+j,x:-27+j*5,z:1.675,y:10,h:1,w:.38,speed:0,tx:1,tz:0,cycle:true,
+      waitingFor:j+1<count?90+j:undefined
+    }))
+    streets.others=reverse?queue.reverse():queue
+    for(let i=1;i<=180&&flow.riderAhead(2)===undefined;i++)streets.advance(.1,[],focus,at+i/10)
+    assert.equal(flow.riderAhead(2),89)
+    assert.ok(flow.through(2,100).length)
+    assert.equal(flow.through(2,88+count).length,0)
+  }
+})

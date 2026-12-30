@@ -55,6 +55,8 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 - In 27 scenes a cyclist blocks the main road while waiting for the side road. Vary the rider position, side road arrival and starting point. The side road must move first. Everyone clears without contact or 20 seconds stopped together.
 - On a fork without rails, vary the side road, chosen lane, gap, speed and insertion order. Removing the leader’s road must also free the follower’s ordinary turn while the queue cannot move.
 - Vary the length of a short block and the approach speed. A cyclist sees the second turn while it belongs to the driver's crossing. Repeat without rails to check the grant stops at the first exit.
+- Vary approach distance, speed and route for a single turn. Check that riders see the grant when the driver can no longer return it.
+- Stop a car behind one to three bicycles in either insertion order. Its planned turn must leave the queue free to move. Repeat with a car occupying the far crossing and with an unrelated rider. Both still have to stop.
 - Block two turns with riders waiting for the driver. Vary their order, position and the approach speed. Check that the driver uses the third exit without contact.
 - Introduce the waiting rider after the exit has been reserved. Check that the driver gives it back and clears another turn without contact.
 - Give two side roads the same exit. Let the main road wait for a rider who needs one of those drivers to move. Vary all three drivers' insertion order, rider position and queue length.

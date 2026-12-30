@@ -264,7 +264,13 @@ blocks the second crossing or cannot brake before it, the rider waits
 before the first one. Check the next 36 m along the paths. When the car
 has already entered a longer turn, an approaching rider needs to see the
 rest of that turn too. Follow a grant across short connecting lanes to
-its last turn. A driver turning alongside the bicycle can still
+its last turn. For a single turn, the rider sees the grant as soon as
+the driver can no longer stop before the line and give it back.
+
+A driver stopped behind bicycles cannot claim priority over the riders
+who must move first. Follow the queue to its head. Those riders still
+check the car and its braking distance, including where their path
+crosses the lane again. A driver turning alongside the bicycle can still
 cross its path before both are going the same way. Once the rider is in
 the lane, the driver has to wait for the bicycle to leave. Both still
 check for the other vehicle and its braking distance. Leave room for the

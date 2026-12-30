@@ -35,7 +35,7 @@ export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}
 export class Streets {
   readonly room:RoadRoom
   private users:User[]=[]
-  private readonly through=(id:number)=>this.flow.through(Math.floor(id/2))
+  private readonly through=(id:number,rider?:number)=>this.flow.through(Math.floor(id/2),rider)
   readonly stopped:Box[]=[]
   private readonly clearance
   private bodies:Body[]=[]

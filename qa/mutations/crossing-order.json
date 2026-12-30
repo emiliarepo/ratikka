@@ -162,7 +162,7 @@
   {
     "name": "a rider already crossing waits for the car behind the crossing",
     "file": "life/traffic/index.js",
-    "from": "if (!path.some(c => overlaps(c, p, .2)))",
+    "from": "if (path.length && !path.some(c => overlaps(c, p, .2)))",
     "to": "if (!oncoming || !path.some(c => overlaps(c, p, .2)))",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a rider already crossing the lane clears it before the driver"
@@ -218,8 +218,8 @@
   {
     "name": "a rider counts only the current bonnet before asking for the car path",
     "file": "life/traffic/index.js",
-    "from": "crossesBody(a.actor, body, margin)",
-    "to": "crossesBody(a.actor, b, margin)",
+    "from": "b.turn || crossesBody(a.actor, body, margin)",
+    "to": "b.turn || crossesBody(a.actor, b, margin)",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a rider brakes before the first crossing if the car cannot stop before the second"
   },
@@ -306,9 +306,33 @@
   {
     "name": "a driver yields to the queue waiting for that driver",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.needsDriver(this.id[j], this.id[i]))",
+    "from": "if (this.waitsForRoadUser(this.id[j], this.id[i]))",
     "to": "if (false)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver waiting for a cyclist cannot hold priority over a chain of turns"
+  },
+  {
+    "name": "a stopped car claims its route against the riders it needs to move",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (rider !== undefined && this.waitsForRoadUser(driver, rider))",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped driver leaves the planned route open to the bicycle queue ahead"
+  },
+  {
+    "name": "a single turn stays hidden until the driver enters it",
+    "file": "life/traffic/flow/index.js",
+    "from": "committed || this.plans.get(i)?.turns.length",
+    "to": "this.plans.get(i)?.turns.length",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "riders see a single turn once its driver can no longer give it back"
+  },
+  {
+    "name": "a rider enters when the car occupies the far crossing",
+    "file": "life/traffic/index.js",
+    "from": "b.waitingFor !== undefined && !crossesBody(a.actor, body, margin)",
+    "to": "b.waitingFor !== undefined",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "the first rider in a queue clears a planned turn but never a parked bonnet"
   }
 ]
