@@ -90,19 +90,25 @@ function tracks(streets:unknown[][]){
   return {here,mark:(x:number,z:number)=>ruts.image.data![rutDepth*(Math.floor((z-here.z+64)*4)*rutSide+Math.floor((x-here.x+64)*4))]/255}
 }
 
-test('wheels keep two bare tracks in a lane of a cleared street, with slush between them',()=>{
-  const row=[4,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]],{here,mark}=tracks([row])
-  let good=0,before:number[]|undefined
-  for(let z=40;z<100;z++){
-    const bare:number[]=[]
-    for(let x=86;x<94;x+=.25)if(mark(x,z)>.3)bare.push(x)
-    const tracks=bare.filter((x,i)=>x-(bare[i-1]??-9)>.3)
-    // Two lanes, and two tracks in each.
-    if(tracks.length===4)good++
-    if(before?.length===tracks.length)for(const [i,x] of tracks.entries())assert.ok(Math.abs(x-before[i])<=.5,`a track jumps ${x-before[i]} m aside at ${z}`)
-    before=tracks
+test('few cars keep two bare tracks in a lane of a cleared street, and many roll it bare here and there',()=>{
+  const street=(rank:number)=>{
+    const {mark}=tracks([[rank,0,2,1,50,0,[9000,2000,320,320,0,10000,0,0],[],[],[]]]),widths:number[]=[]
+    let apart=0,before:number[]|undefined
+    for(let z=40;z<100;z++){
+      const bare:number[]=[]
+      for(let x=84;x<96;x+=.25)if(mark(x,z)>.3)bare.push(x)
+      const starts=bare.filter((x,i)=>x-(bare[i-1]??-9)>.3)
+      if(starts.length===4)apart++
+      if(before?.length===starts.length)for(const [i,x] of starts.entries())assert.ok(Math.abs(x-before[i])<=.75,`a track jumps ${x-before[i]} m aside at ${z}`)
+      before=starts
+      widths.push(bare.length/4)
+    }
+    return {apart,least:Math.min(...widths),most:Math.max(...widths),mean:widths.reduce((a,b)=>a+b)/widths.length}
   }
-  assert.ok(good>=54,`${good} of 60 m have two tracks in each lane`)
+  const quiet=street(3),busy=street(5)
+  assert.ok(quiet.apart>=48,`${quiet.apart} of 60 m have two tracks in each lane of a quiet street`)
+  assert.ok(busy.mean>quiet.mean+.7,`${busy.mean} m of a busy street are bare, and ${quiet.mean} m of a quiet one`)
+  for(const {least,most} of [quiet,busy])assert.ok(least>=1.5&&most<=6.5&&most-least>=2,`between ${least} and ${most} m are bare`)
 })
 
 test('tracks run on through a short piece of street whose lanes lie elsewhere at each of its ends',()=>{

@@ -1,10 +1,11 @@
-import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,cos,cross,dot,float,floor,fwidth,length,max,min,mix,normalLocal,normalWorldGeometry,normalize,positionGeometry,property,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,If,attribute,dFdx,dFdy,cameraPosition,cameraViewMatrix,cos,cross,dot,float,floor,fwidth,length,max,min,mix,normalLocal,normalWorldGeometry,normalize,positionGeometry,property,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {streetFill} from '../../render/street-sky.js'
+import {crushed} from '../../render/cleared-snow.js'
 import {snowFill} from '../../render/street-snow.js'
 import {fresh} from '../../render/winter-day.js'
 import type {Winter} from './crust.js'
@@ -74,21 +75,26 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
   const colorNode=Fn(()=>{
     const p=at.xz,pixel=length(fwidth(p)).toVar(),smooth=normalize(normalWorldGeometry).toVar(),close=one.sub(lie.z).toVar()
     const coarse=read(p.mul(9/256)).toVar(),fine=read(p.mul(61/256)).toVar(),old=read(p.mul(1.7/256)).toVar()
-    const high=lie.x.add(coarse.x.sub(.5).mul(.022).add(fine.y.sub(.5).mul(.008)).mul(close)).toVar()
-    Discard(high.lessThan(0).and(lie.z.lessThan(.6)))
-    const slope=coarse.zw.sub(.5).mul(.3).add(fine.xz.sub(.5).mul(.24)).toVar(),print=float(0).toVar()
+    // A plough leaves broken lumps, most of them towards the road. Where people step over it they are trodden down.
+    const broken=crushed(p,dFdx(p),dFdy(p),pixel),rough=smoothstep(-.1,1.1,lie.y).mul(-.62).add(1).mul(fresh.mul(-.7).add(1)).mul(close).toVar(),open=broken.open.mul(rough).toVar()
+    const high=lie.x.add(broken.high.mul(rough).mul(smoothstep(.07,.01,lie.x).mul(2).add(1))).add(coarse.x.sub(.5).mul(.022).add(fine.y.sub(.5).mul(.008)).mul(close)).toVar()
+    // Its rim follows the lumps. Were it to end where it meets the ground, its corners would show.
+    Discard(high.lessThan(mix(.016,0,lie.z)).and(lie.z.lessThan(.6)))
+    const slope=coarse.zw.sub(.5).mul(.2).add(fine.xz.sub(.5).mul(.12)).add(broken.lean.mul(rough).mul(1.25)).toVar(),print=float(0).toVar()
     If(pixel.lessThan(.05),()=>{
       const near=smoothstep(.02,.05,pixel).oneMinus(),back=smoothstep(-.75,-.35,lie.y)
       print.assign(prints(p).mul(back))
-      slope.addAssign(vec2(prints(p.add(vec2(.025,0))),prints(p.add(vec2(0,.025)))).mul(back).sub(print).mul(1.1).mul(near).add(rolled(p).xy.negate().mul(near).mul(.7)))
+      slope.addAssign(vec2(prints(p.add(vec2(.025,0))),prints(p.add(vec2(0,.025)))).mul(back).sub(print).mul(.7).mul(near).add(rolled(p).xy.negate().mul(near).mul(.7)))
     })
     facing.assign(normalize(smooth.add(vec3(slope.x,0,slope.y))))
     // A closed sky has no sun to shape it, only a brighter side.
-    shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.2).oneMinus()))
+    shade.assign(facing.y.mul(.42).add(.62).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.3).add(1)).mul(print.mul(.14).oneMinus()).mul(open.mul(.6).add(1).clamp(.45,1.2)))
     // Wheels throw brown water at its foot, less of it the higher up. Feet carry grit over the rest, and where it is thin the stone shows.
     const front=smoothstep(-.45,.35,lie.y.add(old.x.sub(.5).mul(.7))).oneMinus(),low=smoothstep(.03,.27,lie.w.add(old.y.sub(.5).mul(.1)).add(coarse.y.sub(.5).mul(.07))).oneMinus()
     const thin=smoothstep(.004,.05,high).oneMinus(),grit=smoothstep(.86,.95,read(p.mul(150/256)).x.add(old.z.sub(.5).mul(.12))).mul(smoothstep(.002,.008,pixel).oneMinus())
-    const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).mul(fresh.mul(.85).oneMinus()).toVar()
+    // What each plough brought lies in streaks along the road, and the dirt sinks between the lumps.
+    const streak=smoothstep(.45,.62,read(vec2(lie.y.mul(4.3).add(old.x.mul(3)),old.w.mul(9)).div(256)).x.mul(.55).add(old.z.mul(.45))).mul(smoothstep(-.1,1.2,lie.y).oneMinus().mul(.8).add(.2))
+    const dirt=max(max(front.mul(low.mul(.8).add(.14)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
     clean.assign(one.sub(dirt.mul(.8)))
     return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt)
   })()

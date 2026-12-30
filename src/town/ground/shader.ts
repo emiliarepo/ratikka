@@ -15,7 +15,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
-import {JOINT,sink,sweep,untouched} from '../../render/cleared-snow.js'
+import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -296,7 +296,7 @@ export function createGround(u:GroundUniforms){
     }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
-      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25)})
+      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir})
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
       look.cover.assign(swept.cover.mul(u.snow))
       // Stones that will come through the rim are soaked, and what follows has to know that before it knows the stones.
@@ -847,7 +847,15 @@ export function createGround(u:GroundUniforms){
       albedo.mulAssign(one.sub(smoothstep(.04,.67,mark).mul(close).mul(snow).mul(.46)))
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
+    // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
+    const uneven=initialLevel.passes===3&&cleared
     If(u.snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
+      const heaped=(share:F)=>{
+        const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).toVar()
+        look.lean.assign(mix(look.lean,lean.mul(.5),close))
+        look.drift.mulAssign(open.mul(.34).mul(close).add(1))
+        return high
+      }
       const bedAt=(at:Node<'ivec2'>)=>{
         const m=material(at).toVar()
         return select(m.lessThan(3.5).or(among(m,14,15)),1,0)
@@ -858,10 +866,16 @@ export function createGround(u:GroundUniforms){
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
         albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
+        if(uneven)If(reach.lessThan(44),()=>{heaped(one)})
       }).ElseIf(among(id,13,16).not(),()=>{
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
         If(spill.greaterThan(.01),()=>{
+          // Its rim breaks along its lumps, and is no veil.
+          if(uneven)If(reach.lessThan(44),()=>{
+            const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
+            spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
+          })
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
           const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
@@ -973,6 +987,7 @@ export function createGround(u:GroundUniforms){
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
     }
+    if(swept)look.shaded.assign(max(look.shaded,swept.cast.mul(look.cover.oneMinus()).mul(u.snow)))
     albedo.mulAssign(one.sub(rain.mul(.28)))
     // Weathering crosses dozens of stones at once. The middle of a
     // carriageway wears pale while the kerb retains dust and tar.
@@ -1161,6 +1176,8 @@ export function createGround(u:GroundUniforms){
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))
+    // Dirty snow counts as less than snow, but it hides what lies below just as well. Asphalt and granite must not differ under it.
+    const buried=cleared?max(lies,snow):lies
     If(lies.greaterThan(.01),()=>{
       snowFill(light,lies,u)
     })
@@ -1170,8 +1187,8 @@ export function createGround(u:GroundUniforms){
       // A tall building can hide the sun even at noon. Keep the aggregate
       // visible under skylight, but leave lamps and the film of rain alone.
       const shelter=max(look.binder,look.granite.mul(.69)).mul(one.sub(smoothstep(.005,.046,luminance(light.directDiffuse))))
-        .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(lies)).toVar()
-      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter).mul(guessed).toVar()
+        .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(buried)).toVar()
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(buried)).mul(.86).max(shelter).mul(guessed).toVar()
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       sky.mulAssign(shelter.mul(.81).mul(guessed).add(1))

@@ -153,17 +153,24 @@ function* joinStreets(roads:readonly Road[]){
 
 /** The two paths of a lane in snow at one place, in metres from the street's line: how hard wheels press there, and how wide. The strip
  * between them is rubbed grey. All of it hangs on the place alone, so it runs on where a street is cut, and no two streets are alike. */
+/** How much of the traffic of the busiest street each rank has. */
+const LOAD=[.25,.33,.47,.65,.88,1]
 interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number}
 function wornLane({mid:middle,rank:r,follow,towards}:ReturnType<typeof lanesOf>[number],rank:number,x:number,z:number):Worn{
   const wave=(k:number,metres:number)=>drift(x/metres+17.3*k,z/metres-9.1*k)
   // Where few drive, both directions share the middle of the street. On a cleared one the wheels keep to two bare tracks.
-  let mid=middle*(rank<3?.7:1)+(cleared?.4:.9)*(wave(1+r,41)-.5)+(cleared?.08:.3)*(wave(5+r,11)-.5)
+  let mid=middle*(rank<3?.7:1)+(cleared?.8:.9)*(wave(1+r,41)-.5)+(cleared?.34:.3)*(wave(5+r,11)-.5)
   // Now and then a lane closes up with the busier one beside it.
   if(r&&!cleared)mid+=towards*1.7*smooth((wave(9+r,33)-.45)*3)
   const flow=wave(13+r,29),fresh=smooth((wave(17+r,26)-.1)*2)
   const use=follow*mix(smooth((flow-.25)*3),.72+.4*flow,smooth((follow-.5)*2))*(.5+.5*fresh)
   const left=use*(.8+.35*wave(25+r,19)),right=use*(.8+.35*wave(29+r,19))
-  if(cleared)return {mid,gauge:.77+.05*wave(21+r,23),left,right,bed:use*(.1+.1*wave(33+r,13)),wide:.44+.14*wave(37+r,15)}
+  if(cleared){
+    // The more cars, the wider they roll it bare, until only slush is left between their wheels. How wide changes every few metres, on each
+    // side for itself, as no two cars take quite the same line.
+    const busy=LOAD[rank]??1,broad=smooth((wave(33+r,17)-.22)*1.8),loose=wave(37+r,9)
+    return {mid,gauge:.77+.09*(wave(21+r,14)-.5),left:Math.min(1.1,left*1.15),right:Math.min(1.1,right*1.15),bed:use*(.07+(.1+.42*busy)*broad),wide:.46+.2*busy+(.2+.3*busy)*loose}
+  }
   return {mid,gauge:.72+.14*wave(21+r,23),left,right,bed:use*(.4+.22*wave(33+r,13)),wide:.55+.35*wave(37+r,15)}
 }
 const between=(a:Worn,b:Worn,t:number):Worn=>({mid:mix(a.mid,b.mid,t),gauge:mix(a.gauge,b.gauge,t),left:mix(a.left,b.left,t),right:mix(a.right,b.right,t),
@@ -177,7 +184,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
   roads.sort((a,b)=>priority(b)-priority(a))
   for(const {street,x,z,tile,joints} of roads){
-    const paths:Path[]=[],load=[.25,.33,.47,.65,.88,1][street.rank]??1
+    const paths:Path[]=[],load=LOAD[street.rank]??1
     // Snow keeps the marks of a few cars as well.
     const weight=winter?(load+1)/2:load
     const atEdge=(s:number)=>{
@@ -242,7 +249,8 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
       if(winter){
         if(s%.25)continue
         // Turning cars wear a crossing too. They smear the paths there into one grey field.
-        const pressure=weight*ends*(.3+.7*clear),smear=1.9-.9*clear,last=s-s%2,t=(s-last)/2
+        // On a cleared one they leave hardly anything there.
+        const pressure=weight*ends*(cleared?.8+.2*clear:.3+.7*clear),smear=1.9-.9*clear,mixed=cleared?.4*(1-clear):0,last=s-s%2,t=(s-last)/2
         if(laid!==last){
           const wear=(at:number)=>{
             const p=street.at(at)
@@ -255,7 +263,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number){
         for(const [i,wear] of behind.entries()){
           const {mid,gauge,left,right,bed,wide}=between(wear,ahead[i]??wear,t)
           const press=(d:number,radius:number,share:number)=>stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,radius*SCALE,Math.min(1,pressure*share),0)
-          if(s%.5===0)press(mid,1.65*Math.sqrt(smear),bed*smear)
+          if(s%.5===0)press(mid,1.65*Math.sqrt(smear),bed*smear+mixed)
           press(mid-gauge,wide*smear,left)
           press(mid+gauge,wide*smear,right)
         }
