@@ -3,7 +3,7 @@ import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {watchLeaving,type Part} from './leaving.js'
@@ -291,15 +291,35 @@ class FilteringPipeline extends StandardDrawingPipeline {
 
 interface Sampler {shaderStage:string|null
   _generateTextureSample(map:Texture,name:string,at:string,layer:string|null,offset:string|null,stage?:string|null):string
-  generateTextureBias(map:Texture,name:string,at:string,by:string,layer:string|null,offset:string|null,stage?:string|null):string}
-/** A picture with fewer points than the screen would also get coarser scans of stone and leaves. Read them as finely as the
- * screen asks for: the pictures before bring the points in between. */
+  generateTextureBias(map:Texture,name:string,at:string,by:string,layer:string|null,offset:string|null,stage?:string|null):string
+  generateTextureGrad(map:Texture,name:string,at:string,across:[string,string],...rest:unknown[]):string
+  getMethod(method:string,type?:string|null):string;getType(type:string):string;addInclude(code:CodeNode):void}
+/** How the card calls what changes from one point to the next. */
+const SLOPES:Partial<Record<string,string>>={dFdx:'dpdx',dFdy:'-dpdy',fwidth:'fwidth'}
+/** A picture with fewer points than the screen would also get coarser scans of stone and leaves, and wider joints. Read them as finely
+ * as the screen asks for, and scans a little finer still: the pictures before bring the points in between. */
 function readFiner(backend:{createNodeBuilder(...args:unknown[]):object},share:number){
-  const {createNodeBuilder}=backend,by=(Math.log2(share)-.5).toFixed(3)
+  const {createNodeBuilder}=backend,EXTRA=.5,by=(Math.log2(share)-EXTRA).toFixed(3),slopes=new Map<string,CodeNode>()
   backend.createNodeBuilder=(...args)=>{
-    const builder=createNodeBuilder.apply(backend,args) as Sampler,plain=builder._generateTextureSample.bind(builder)
+    const builder=createNodeBuilder.apply(backend,args) as Sampler
+    const [plain,along,method]=[builder._generateTextureSample.bind(builder),builder.generateTextureGrad.bind(builder),builder.getMethod.bind(builder)]
     builder._generateTextureSample=(map,name,at,layer,offset,stage=builder.shaderStage)=>stage==='fragment'&&!(map instanceof DepthTexture)?
       builder.generateTextureBias(map,name,at,by,layer,offset,stage):plain(map,name,at,layer,offset,stage)
+    builder.generateTextureGrad=(map,name,at,[x,y],...rest)=>{
+      const finer=(way:string)=>`( ${way} ) * ${(2**-EXTRA).toFixed(3)}`
+      return along(map,name,at,[finer(x),finer(y)],...rest)
+    }
+    // A pass over the whole picture has the points of what it draws on.
+    if(!(args[0] instanceof QuadMesh))builder.getMethod=(name,type=null)=>{
+      const slope=SLOPES[name]
+      if(!slope||!type)return method(name,type)
+      const own=`${name}_on_screen_${type}`,wgsl=builder.getType(type)
+      let code=slopes.get(own)
+      if(!code)slopes.set(own,code=new CodeNode(`fn ${own}( v : ${wgsl} ) -> ${wgsl} { return ${slope}( v ) * ${share}; }`))
+      code.build(builder as unknown as NodeBuilder)
+      builder.addInclude(code)
+      return own
+    }
     return builder
   }
 }

@@ -282,7 +282,9 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
         lo.assign(min(lo,beside))
         hi.assign(max(hi,beside))
       }
-      c.assign(clamp(c.mul(1.43).sub(sum.mul(.1075)),lo,hi))
+      // The edge of a bright rail or a wire has all its contrast, and would only get steps.
+      const more=smoothstep(.35,.85,hi.g.sub(lo.g).div(hi.g.add(.05))).oneMinus()
+      c.assign(clamp(c.add(c.sub(sum.mul(.25)).mul(more).mul(.43)),lo,hi))
     }
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
