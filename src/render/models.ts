@@ -96,6 +96,12 @@ const during=<T>(steps:()=>Steps<T>)=>new Promise<T>((done,fail)=>{
   },20)
 })
 
+/** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it. */
+export async function readied(made:Object3D){
+  coming++
+  try{await during(function*(){if(works.prepare)yield* works.prepare(made)})}finally{coming--}
+}
+
 /** A model, or nothing on the steps that do without it and when it cannot be had. The shape in the code then stays. */
 export function model(name:string,least?:Least):Promise<Model|undefined>{
   if(!modelled(least))return Promise.resolve(undefined)
@@ -143,7 +149,7 @@ export function replace(now:Object3D,name:string,make:(model:Model)=>Object3D|un
     if(!made)return
     made.visible=false
     now.parent?.add(made)
-    await during(function*(){if(works.prepare&&!left)yield* works.prepare(made)})
+    await readied(made)
     if(!left)swap()
   }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error))
   return ()=>{left=true}

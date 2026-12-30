@@ -122,13 +122,17 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(near&&classic)for(let j=-2;j<=2;j++)box(j*w/5,H-.38,.19,.24,.31,trim)
     }
   }
-  if(line-.12>cap&&b.ratu!==360){
-    band(line+.045,.19,office?.14:.29,office?iron:trim)
-    band(line-.097,.083,.18,shadow)
+  // A belt goes on over a shop. Its board may cover the lower part.
+  function belt(low:number,top:number,d:number,col:Colour){
+    const from=Math.max(low,cap+.01)
+    if(top-from>.05)band((from+top)/2,top-from,d,col)
   }
-  if(b.ratu===360&&line+h-.22>cap){
-    band(line+h,.27,.25,trim)
-    band(line+h-.185,.10,.18,shade)
+  if(b.ratu===360){
+    belt(line+h-.135,line+h+.135,.25,trim)
+    belt(line+h-.235,line+h-.135,.18,shade)
+  }else{
+    belt(line-.05,line+.14,office?.14:.29,office?iron:trim)
+    belt(line-.138,line-.055,.18,shadow)
   }
   const pier=hall||fluted||stone||classic&&i%3===0||early&&i%4===0
   if(pier&&b.ratu!==231&&H>cap+1&&i>0&&H-line>1.3){

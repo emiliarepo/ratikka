@@ -1,7 +1,7 @@
 import {Color,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type Material,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,length,positionGeometry,select,varying} from 'three/tsl'
-import {geometryOf,model,type Model,type Shape} from '../../../render/models.js'
+import {geometryOf,model,readied,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
 import type {SkyUniforms} from '../../../render/weather.js'
@@ -173,7 +173,7 @@ export function createUnits(u:SkyUniforms){
   let stale=false,left=false
   group.name='Windows'
 
-  function pile(name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
+  function pile(into:Group,name:string,geometry:BufferGeometry,material:Material,order:number,drawn:Drawn,room:number){
     const mesh=new InstancedMesh(lanes(geometry,room),material,room)
     mesh.name='Windows '+name
     mesh.count=0
@@ -181,24 +181,30 @@ export function createUnits(u:SkyUniforms){
     mesh.frustumCulled=false
     mesh.renderOrder=order
     mesh.receiveShadow=order<=-4
-    group.add(mesh)
+    into.add(mesh)
     piles.set(name,{mesh,count:0,drawn,room})
   }
-  function build(family:Family,found:Model){
-    const {solid,pane,sheet,room,plug}=paints[family]=joinery(u,grit,eye,found.materials,family==='shops'?shut:undefined)
+  async function build(family:Family,found:Model){
+    const paint=joinery(u,grit,eye,found.materials,family==='shops'?shut:undefined),{solid,pane,sheet,room,plug}=paint,own=new Group()
+    own.visible=false
+    group.add(own)
     for(const [name,levels] of found.parts){
       const glass=name.endsWith('-glass'),part=glass?name.slice(0,-6):name,arch=part==='plug-arched'
       if(!glass)made.set(part,{levels:levels.length,glass:found.parts.has(part+'-glass'),plug:'plug '+family})
       levels.forEach((shape,level)=>{
-        pile(name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,ROOM[family])
+        pile(own,name+' '+level,stretched(shape,DRAWN[part]),glass?pane:arch?sheet:solid,glass?PANE:arch?PLUG:-4,DRAWN[part]??window,ROOM[family])
       })
     }
-    if(family==='windows')pile('room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
+    if(family==='windows')pile(own,'room',new PlaneGeometry().translate(0,0,-.6),room,-3,window,ROOM[family])
     // The shell of a house comes at -1, its shops at -3 and -2.
-    pile('plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
+    pile(own,'plug '+family,new PlaneGeometry(),plug,PLUG,window,ROOM[family])
+    // The simple shapes stand until the graphics card can draw all of these, or a street would lose its shops for a moment.
+    await readied(own)
+    own.visible=true
+    paints[family]=paint
     stale=true
   }
-  for(const family of FAMILIES)void model(family).then(found=>{if(found&&!left)build(family,found)})
+  for(const family of FAMILIES)void model(family).then(found=>found&&!left?build(family,found):undefined).catch((error:unknown)=>console.warn('The fronts keep their simple shapes: '+family,error))
 
   function put(name:string,{matrix,size:[w,h],bay,coat,trim,reach}:Unit){
     const own=piles.get(name)

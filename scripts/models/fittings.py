@@ -263,7 +263,7 @@ def stones(course, detail=2, rough=True, out=.045, high=.6):
             for i in range(n + 1):
                 edge = i in (0, n) or j in (0, m)
                 row.append((x0 + .032 + (x1 - x0 - .064) * i / n + (0 if edge else dice.uniform(-.02, .02)), y0 + .032 + (y1 - y0 - .064) * j / m + (0 if edge else dice.uniform(-.018, .018)),
-                            out if edge else out + (dice.uniform(.012, .04) if detail > 1 else .027)))
+                            out if edge else out + (dice.uniform(.004, .016) if detail > 1 else .01)))
             rows.append(row)
         for p, q in zip(rows, rows[1:]):
             for i in range(n):

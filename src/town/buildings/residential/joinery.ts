@@ -48,7 +48,7 @@ export function yields(ready:F,camera:V3){
 /** What each material of the model is made of: its colour, and how rough and how much of a metal it is.
  * Colours of 0 come from the house. */
 const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:number]>>={
-  plaster:[0,0,0,.9],wood:[0,0,0,.42],putty:[0,0,0,.62],sheet:[.36,.39,.41,.42],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
+  plaster:[0,0,0,.9],wood:[0,0,0,.42],putty:[0,0,0,.62],sheet:[.4,.43,.45,.5],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
   leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],bulb:[1,.74,.42,.5],
   frame:[0,0,0,.3],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
 }
@@ -87,7 +87,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane.
   const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(.3)) as unknown as F
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
-  const finish=varying(vec4(row.a,select(only('sheet'),.55,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
+  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,select(only('frame'),.6,0)))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
   const open=varying(baked.xy) as unknown as V2,n=normalWorldGeometry
 
   const solid=new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)})
@@ -113,19 +113,20 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       bent.assign(stone.lean)
     })
     // Dirt settles in the corners that no rain rinses, and paint wears through on the edges.
-    const cloud=grit(metres.mul(9)).toVar(),hidden=smoothstep(.8,.2,open.x).mul(one.sub(inside))
+    const cloud=grit(metres.mul(9)).toVar(),hidden=smoothstep(.62,.12,open.x).mul(one.sub(inside)).mul(one.sub(finish.z))
     out.mulAssign(mix(vec3(1),vec3(.58,.545,.5),hidden.mul(cloud.x.mul(.6).add(.2)).clamp(0,1)))
     const bare=smoothstep(.72,1,open.y.mul(cloud.y.mul(.7).add(.5))).mul(flags.z)
     out.assign(mix(out,vec3(.2,.17,.135),bare.mul(.4)))
     out.mulAssign(cloud.z.sub(.5).mul(.12).add(1))
     // What looks up holds dust and soot.
-    out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.5).add(.1)).mul(one.sub(inside))))
+    out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.4)).mul(one.sub(inside))))
     return out.mul(mix(1,shut?.3:.16,inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
   solid.roughnessNode=rough
   solid.metalnessNode=finish.y
-  solid.aoNode=open.x.mul(open.x)
+  // The picture has a shade of its own for corners, so the baked one only helps where that ends.
+  solid.aoNode=mix(open.x.mul(.65).add(.35),open.x.mul(open.x),flags.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
     if(shut)If(flags.x.greaterThan(.5),()=>{
