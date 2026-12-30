@@ -125,7 +125,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
       homes=0
     }
     place.setXYZW(slot,x,height(x,z)+45+roll()*150,z,since)
-    form.setXYZW(slot,homes&&full>.04?55+roll()*70:0,roll(),(.55+.35*homes)*Math.min(1,full*1.5),Math.min(HANGS,bornAt(n+veils,every)-since))
+    form.setXYZW(slot,homes&&full>.04?55+roll()*70:0,roll(),(.36+.22*homes)*Math.min(1,full*1.5),Math.min(HANGS,bornAt(n+veils,every)-since))
     place.needsUpdate=form.needsUpdate=true
   }
   return {
@@ -152,7 +152,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         for(let n=0;n<scraps;n++){
           const way=(n+roll())/scraps*Math.PI*2,up=roll()*1.5-.85,flat=Math.sqrt(1-up*up),far=large?r.size*(.2+.24*roll()):0
           place.setXYZW(next,x+Math.cos(way)*flat*far,y+up*far-(large?6:0),z+Math.sin(way)*flat*far,r.burst+(large?roll()*1.4:0))
-          form.setXYZW(next,r.kind==='salute'?11:r.size*(large?.09+.1*roll():.3),roll(),r.kind==='salute'?.6:.42,LASTS*(.6+.4*roll()))
+          form.setXYZW(next,r.kind==='salute'?11:r.size*(large?.09+.1*roll():.3),roll(),r.kind==='salute'?.5:.34,LASTS*(.6+.4*roll()))
           next=(next+1)%puffs
         }
         place.needsUpdate=form.needsUpdate=true
