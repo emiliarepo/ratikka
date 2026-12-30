@@ -246,6 +246,25 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('a fringe and the parting of loose hair follow the forehead in profile',()=>{
+  for(const [id,y] of [[1148348330,.18],[16304914,.185],[1422555716,.18],[2026141170,.185]]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position,color,index}=sculpt(model,look)!
+    const ray=new Ray(new Vector3(0,headPivot[1]+y*look.head,-.4),new Vector3(0,0,1))
+    const points=Array.from({length:position.length/4},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    let skin=0,hair=0
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i]
+      if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+      if(color[4*a+3]===stuffs.skin)skin=Math.max(skin,-hit.z)
+      if(color[4*a+3]===stuffs.hair)hair=Math.max(hair,-hit.z)
+    }
+    const depth=(hair-skin)/look.head
+    assert.ok(skin>0&&depth>.0005&&depth<.011,`${id} hair stands ${depth} m off the brow`)
+  }
+})
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
@@ -422,7 +441,7 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
       if(skin[4*v]===gazing.eyes)irises.set(v,(irises.get(v)??0)+1)
       if(skin[4*v]===bones.head)whites.push(i)
     }
-    // The iris is the widest of the three fans on each eye.
+    // The iris has the widest fan on each eye.
     const centres=[...irises].filter(([,n])=>n===Math.max(...irises.values()))
     assert.equal(centres.length,2)
     for(const turn of [-.25,0,.25]){
@@ -974,6 +993,7 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.equal(bare.tufts,0)
   assert.ok(full.edge>10&&stubble.tufts>30&&full.tufts>90)
   assert.ok(full.mean>2*stubble.mean)
+  assert.ok(stubble.tufts<90&&full.tufts<220)
 })
 
 test('a short cut rounds off behind the ears and turns into the nape',()=>{

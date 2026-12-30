@@ -63,7 +63,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const comb=((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
     // Place a ring half way through the taper instead of cutting a
     // single diagonal from the widest part of the skull to the collar.
-    const shortBack=!bald&&!curly&&!tied?back:0
+    const shortBack=!bald&&!curly?back:0
     const level=v+.059*shortBack*bump(v,.839,.175)*ease((1-v)/.125)
     const h=bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
     const top=ease((h-136)/67),end=ease((v-.7)/.3)
@@ -76,7 +76,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+.061*around),y+(j===9?.006:0),curly||bald||tied?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+.061*around),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
@@ -126,21 +126,26 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
   }
 }
 
+/** Braids and some loose cuts sweep behind one ear. */
+export function behindEar({hair,face}:Look,x:number){
+  return (hair==='braids'||face.cheek>.47)&&(face.bridge<.5?x>0:x<0)
+}
+
 /** Draw the upper face of the parting, then return up the inside of the
  * same locks, leaving the space beside the neck open. */
 export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
   const {hair,face}=look,bob=hair==='bob',wave=hair==='waves',plait=hair==='braids'
   const dir=face.bridge<.5?-1:1,part=parting(look),width=36*(face.width-1)
-  const tuck=plait||face.cheek>.47,over=!bob&&!wave&&!plait&&face.cheek<.47
+  const over=!bob&&!wave&&!plait&&face.cheek<.47
   const rows=Array.from({length:9},(_,j)=>Array.from({length:40},(_,i)=>{
     const a=(i-20)*Math.PI/20,r=Math.abs(a),v=j/8
     const front=ease((1.65-r)/.95),side=Math.sin(a)*dir
-    const tucked=tuck&&side<0
+    const tucked=behindEar(look,a)
     const fall=ease((r-(tucked?1.57:1.04))/.57)
     const strand=.57*Math.cos(11*a)+.43*Math.sin(17*a+face.chin*4)
     const split=bump(i,part,.82)*front
     const crown=part===20?186:178,temples=bump(r,.86,.484)
-    const line=crown+7*split-12*temples+(part===20?0:14*dir*Math.sin(a*2.7))+3*strand
+    const line=crown-12*ease((17-look.age)/7.5)+7*split-12*temples+(part===20?0:14*dir*Math.sin(a*2.7))+3*strand
     const temple=lerp(line,tucked?141:125,ease((r-.61)/.76))
     const end=bob?-.004-.034*face.chin:wave?-.081-.042*face.chin:plait?-.107:-.155
     const height=lerp(temple,1000*end+18*strand+15*Math.cos(a*2)+11*Math.sin(5*a+face.lids*5),fall)
@@ -152,15 +157,24 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const bend=(wave?.016:.006)*Math.sin(48*h*.001+2*a)*low
     const theta=a+front*dir*(part===20?.03:.43)*Math.sin(Math.PI*v)+low*Math.sin(a)*((tucked?.42:.12)+.12*strand)
     const lift=12+v*(3*strand+4*front-5*split)+7*bump(a,-dir*.63,.58)*(part===20?.35:1)
-    let [x,y,z]=scalp(Math.max(h,115),theta,width,lift)
+    // Seat the last few millimetres of the hairline against the brow.
+    // The sweep still rises over the parting and flares over the shoulder.
+    const edge=ease((v-.58)/.42)*ease((1.57-r)/.55)
+    const templeFit=ease((r-.55)/.69)*ease((1.95-r)/.42)
+    const sideFit=templeFit*ease((192-h)/49)*ease((h+38)/105)
+    const loft=lerp(lift,1.9+1.3*strand,Math.max(edge,.87*sideFit))
+    let [x,y,z]=scalp(Math.max(h,115),theta,width,loft)
     if(h<115){
       const drop=(115-h)*.001,flare=ease(drop/.19)
-      x+=Math.sin(a)*((bob?-.012:.012)*low+(plait?-.008:.012)*flare+bend+.006*strand)
+      x+=Math.sin(a)*((bob?-.012:.012)*low+(plait?-.008:.012)*flare+bend+.006*strand-.002*sideFit)
       z-=Math.cos(a)*((bob?-.012:.018)*low+bend)+swing*drop*.7
       if(tucked)z+=.025*low
       if(plait)x*=1-.16*flare
       y=h*.001
     }
+    // Give the helix room under a loose lock. A tucked side goes
+    // behind it, so no extra volume is needed there.
+    if(!tucked&&h<190)x+=Math.sign(x)*.015*bump(z,.003,.045)*bump(y,.087,.05)
     // Taper both the outline and the lining towards each point.
     if(j===8&&h<65){
       x*=.94+.045*strand
@@ -174,19 +188,20 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
   }))
   clay.sheet(rows,true)
   clay.lid(rows[0],hairPoint(look,[0,.243,.004]),colour,crown,true)
-  // Curl the hem inwards. Darker fibres run from the tips all the way
+  // Curl the hem inwards. The same fibres run from the tips all the way
   // back to the scalp, following the wave over either shoulder.
   const inside=[rows[8]]
   for(const j of [8,5]){
     inside.push(rows[j].map((_,i)=>{
-      const [x,y,z]=sweep[40*j+i],t=j===8?.97:.84
+      const [x,y,z]=sweep[40*j+i],t=j===8?.935:.828
       const p=hairPoint(look,[x*t,y+.006,z*t])
-      const ink=shade(colour,.25+.09*Math.sin(i*3.4))
-      return clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],i*.012,0)
+      const ink=shade(colour,.82+.09*Math.sin(i*3.4))
+      const v=clay.vertex(p,ink,[bones.head,bones.neck,ease(-y/.1)],i*.012,0)
+      return clay.comb(v,[-x*8,.42,-.57-z*4],.68)
     }))
   }
   clay.sheet(inside,true)
-  clay.lid(inside.at(-1)!,hairPoint(look,[0,.137,.004]),shade(colour,.2),crown)
+  clay.lid(inside.at(-1)!,hairPoint(look,[0,.137,.004]),shade(colour,.67),crown)
 }
 
 function parting({hair,face}:Look){
@@ -228,19 +243,19 @@ export function growBeard(clay:Clay,look:Look,roots:Whisker[],colour:Ink){
   const full=look.beard==='full',shaved=look.beard==='stubble'
   const random=dice(look.hairBase,Math.floor(look.face.chin*991))
   // Retain at least half the loose hair allowance for the scalp.
-  const count=Math.floor(Math.min(full?320:185,roots.length,(clay.freeVertices-bagVertices)/6,(clay.freeFaces-bagFaces)/2))
+  const count=Math.floor(Math.min(full?195:shaved?66:127,roots.length,(clay.freeVertices-bagVertices)/6,(clay.freeFaces-bagFaces)/2))
   clay.of('hair',()=>{
     for(let i=0;i<count;i++){
       const {p:[x,y,z],bone,paint,coverage,lip}=roots[Math.floor((i+random())*roots.length/count)]
       const side=Math.sign(x),across=random()-.5
       const length=(lip&&!shaved?.0039:shaved?.0012:full?.0076:.0047)*(.52+.86*random())*(.63+.37*coverage)
-      const width=(shaved?.00045:lip?.00077:.00127)*(.68+.58*random())
+      const width=(shaved?.00027:lip?.00055:.00082)*(.68+.58*random())
       const angle=Math.atan2(x,headPivot[2]-z),nx=Math.sin(angle),nz=-Math.cos(angle)
       const drift=(lip?side*.87:-.32*nx)+across*.47
       // The short hairs catch more direct sun than the skin between them.
       // Keep pale tips close to the jaw colour instead of bright streaks.
-      const shadeAtRoot=(.68+.46*random())*(1-.46*ease(paint[0]/.35)),start=.002+.008*random()
-      const fibre=blend(paint,colour,shaved?.08:.11+.24*coverage)
+      const shadeAtRoot=(.85+.22*random())*(1-.17*ease(paint[0]/.35)),start=.002+.008*random()
+      const fibre=blend(paint,colour,shaved?.045:.06+.21*coverage)
       const height=length*(lip?.35:.23+.15*random())
       const vertex=(t:number,s:number)=>{
         const travel=drift*length*t+width*s
@@ -330,9 +345,9 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(adult&&!parted&&at[1]>.024&&at[2]>.01)return
     const fall=clipped?.34:tight?.49+front*.38:curly?1.18:1
     if(clipped&&(!front||tight&&edge))return
-    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped?.55:1)
+    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped||parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
-    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*fall:0
+    const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.27:fall):0
     const start=divide?3.5+2.35*b:edge?(covered?6.7:5.52+1.38*b):1.29+1.14*b
     const end=divide?Math.min(7.9,start+3.48):edge?8:Math.min(7.9,start+5.25+.95*c)
     const wave=Math.sin(u*Math.PI/5+look.face.bridge*6)
@@ -378,7 +393,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     for(let i=0;i<edge;i++){
       const u=(i+.5+noise()*.43)/edge
       const col=covered?(u*27+26.5)%40:u*40
-      lock(col,parted&&point(col,8)[1]>.11&&Math.abs(col-20)<6?'crown':'edge')
+      lock(col,'edge')
     }
     if(covered)return
     const split=tight||curly?0:Math.min(16,limit-edge)
