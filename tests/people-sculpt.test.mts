@@ -12,7 +12,7 @@ import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {headPivot} from '../web/life/people/body/head.js'
-import {hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
+import {handSize,hip,SHOULDER,shoulderOf,SPREAD} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -523,6 +523,18 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('the whites have shade near both corners and under the upper lid',()=>{
+  for(const id of [693,1486,434,206]){
+    const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    for(const side of [-1,1]){
+      const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
+      const light=(v:number)=>color[4*(root+v)+1]
+      assert.ok(light(22)>light(7)*1.3)
+      assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
+    }
+  }
+})
+
 test('both irises stay in front of the whites during a sideways glance',()=>{
   for(const id of [144,184,-16898,-16899]){
     const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look)
@@ -664,6 +676,26 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
       seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }
     for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
+  }
+})
+
+test('a bare arm darkens at the elbow and knuckles and lightens inside the palm',()=>{
+  for(const id of [693,488,434,206]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look,true)!
+    const elbow:number[]=[],arm:number[]=[],palm:number[]=[],knuckles:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]<limb(1,'upper')||p[i]/UNIT<.115)continue
+      const x=p[i]/UNIT-shoulderOf(look),y=1.362-p[i+1]/UNIT
+      const t=x*Math.sin(SPREAD)+y*Math.cos(SPREAD),out=x*Math.cos(SPREAD)-y*Math.sin(SPREAD)
+      const h=(t-.577)/handSize(look)
+      if(t>.293&&t<.33)elbow.push(color[i])
+      if(t>.37&&t<.48)arm.push(color[i])
+      if(h>.03&&h<.079&&out<-.008)palm.push(color[i])
+      if(h>.06&&h<.089&&out>.008)knuckles.push(color[i])
+    }
+    const mean=(values:number[])=>values.reduce((sum,c)=>sum+c,0)/values.length
+    assert.ok(mean(arm)>1.05*mean(elbow)&&mean(palm)>1.05*mean(knuckles))
   }
 })
 
