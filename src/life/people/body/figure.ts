@@ -264,7 +264,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       const list=contour.filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
       // A bare elbow has fewer rows than a sleeve. Spread its bend as
       // far as the next full rows on the upper arm and forearm.
-      const bend=part?.09:.055
+      const bend=near?.122:.055
       clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend)))),true))
     }
   }

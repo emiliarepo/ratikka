@@ -172,8 +172,8 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
   }
 })
 
-test('the lids cover both irises at the bottom of a blink and lift clear again',()=>{
-  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+for(const stage of ['child',undefined] as const)test('the lids cover both irises at the bottom of a blink and lift clear again for '+(stage??'adult'),()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true,stage}),form=sculpt(model,look)
   assert.ok(form?.fit)
   const {index,skin}=form,b=new Float32Array(poseSize)
   const irises=new Set<number>(),lids:number[][]=[]
@@ -304,6 +304,49 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
     assert.ok(body.vertices<=rooms[2].vertices)
     assert.ok(body.index.length<=rooms[2].faces*3)
     assert.ok(body.index.every(v=>v<body.vertices))
+  }
+})
+
+test('schoolchildren swing both hands clear of their coat through the stride',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [108,144]){
+    const look=lookOf(id,'summer',{stage:'child',proportions:true})
+    look.bag='school'
+    const form=sculpt(model,look)!
+    assert.equal(look.manner.hands,'pockets')
+    for(let i=0;i<12;i++){
+      const footing={phase:i*Math.PI/6,effort:.5}
+      strike({id,x:0,y:0,z:0,yaw:0,speed:1,pose:'walk',routine:'school',look:[0,0],footing},look,20,0,b,0,undefined,undefined,form.fit)
+      for(const side of [-1,1]){
+        const bone=limb(side,'fingers')
+        let inside=Infinity
+        for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===bone)
+          inside=Math.min(inside,side*posedPoint(form,b,v).x/look.height)
+        assert.ok(inside>.15&&inside<.36,`${id} hand ${side} is ${inside} m from the centre at step ${i}`)
+      }
+    }
+  }
+})
+
+test('children have a short nose and larger, lower eyes than the same face when grown',()=>{
+  for(const id of [108,144,184,291]){
+    const look=lookOf(id,'summer',{stage:'child',proportions:true})
+    const measure=(age:number)=>{
+      const {position,skin,color}=sculpt(model,{...look,age})!
+      let low=Infinity,high=-Infinity,tip=0
+      for(let v=0;v<position.length;v+=4){
+        const x=position[v]/UNIT/look.head,y=(position[v+1]/UNIT-1.483)/look.head,z=(-position[v+2]/UNIT-.036)/look.head
+        if(skin[v]===gazing.eyes){
+          low=Math.min(low,y)
+          high=Math.max(high,y)
+        }
+        if(color[v+3]===stuffs.skin&&Math.abs(x)<.005&&y>.073&&y<.098)tip=Math.max(tip,z)
+      }
+      return {eye:(low+high)/2,size:high-low,tip}
+    }
+    const young=measure(look.age),adult=measure(30)
+    assert.ok(young.eye<adult.eye-.004&&young.size>adult.size*1.08)
+    assert.ok(young.tip>.09&&young.tip<.101,`${id} nose reaches ${young.tip} m`)
   }
 })
 

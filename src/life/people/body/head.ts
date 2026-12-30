@@ -128,7 +128,8 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
       const lip=bump(x,0,.019)*bump(y,.044,.004)
       const crease=bump(a,.016+(.074-y)*.4,.005)*bump(y,.062,.015)
       const warmth=cheek*.09+nostril*.12
-      const value=1-.23*jaw-.14*ease((y-.151)/.045)-.12*temple-.18*orbit-.18*lip-.23*nostril-.49*bump(a,.010*face.wings,.004)*bump(y,.076,.0028)-(.055+.16*old)*crease+.05*bridge
+      const cap=look.hat==='cap'||look.hat==='helmet'||look.hat==='sunhat'
+      const value=1-.26*jaw-(cap?.24*ease((y-.105)/.053):.14*ease((y-.151)/.045))-.12*temple-.18*orbit-.18*lip-.23*nostril-.49*bump(a,.010*face.wings,.004)*bump(y,.076,.0028)-(.055+.16*old)*crease+.05*bridge
       return [c[0]*(value+warmth),c[1]*value,c[2]*(value-.5*warmth+.06*orbit)]
     }
     // A broad warm half-tone leads into the cooler plane below each

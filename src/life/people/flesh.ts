@@ -21,12 +21,17 @@ export class FleshLight extends ShapedSheen {
     // and the colour of the cheeks in shade, at dusk and under lamps.
     const close=initialLevel.deep&&!smallCrowd()
     const direct=input.lightColor
-    const lightColor=close?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.34).add(1)).toVar():direct
+    const portrait=initialLevel.crowd===2&&!smallCrowd()
+    const lightColor=portrait?direct.div(skin.mul(max(direct.g.sub(1),0)).mul(.42).add(1)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
-    const soft=vec3(1.15,.36,.16).mul(skin).add(hair.mul(.7)).mul(exp(lit.mul(-4.5))).mul(lit)
-    const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(vec3(.55,.13,.06))
+    // Spread a little of the incident light to the red edge. Deduct
+    // its energy from the face of the lit surface.
+    const scatter=portrait?vec3(.62,.21,.095):vec3(1.15,.36,.16)
+    const soft=scatter.mul(skin).add(hair.mul(.7)).mul(exp(lit.mul(-4.5))).mul(lit).toVar()
+    const through=max(facing.negate(),0).mul(strands.y).mul(skin).mul(portrait?vec3(.32,.08,.04):vec3(.55,.13,.06))
+    if(portrait)soft.subAssign(scatter.mul(skin).mul(lit).mul(.093))
     reflectedLight.directDiffuse.addAssign(soft.add(through).mul(lightColor).mul(diffuseColor.rgb).mul(1/Math.PI))
     // The way of the strands is where their number stays the same.
     const n=normalView,x=dFdx(positionView),y=dFdy(positionView),slope=cross(y,n).mul(dFdx(strands.x)).add(cross(n,x).mul(dFdy(strands.x)))

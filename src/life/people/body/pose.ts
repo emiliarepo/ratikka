@@ -260,15 +260,19 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
     const shut=Math.max(doze,(1-open)/1.7)
-    transform(head,0,-.0123*shut*look.head,-.0038*shut*look.head,0,0,0,1,1,1,eyes)
+    transform(head,0,-fit.blink*shut,-.0038*shut*look.head,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),palmed=handSize(look),outer=look.top!=='tee'&&look.top!=='dress'
   // Some keep their hands in their pockets on the way, and more of them in warm clothes.
-  const deep=walking&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
-  const behind=keep==='back'&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'
+  // Children carry school bags and swing their arms. The adult
+  // pocket targets fall inside a child's shorter jacket.
+  const pockets=look.age>=13
+  const spreadArms=fit&&!pockets?.105:0
+  const deep=pockets&&walking&&!run&&hurry<.4&&(keep==='pockets'||(a>>>5)%10<(look.top==='puffer'||look.top==='parka'||look.top==='coat'?2:0)+(look.gloves===undefined?4*air.cold:0))
+  const behind=keep==='back'&&!sitting&&!cycling&&!run&&!hurry&&!laden&&!aid&&!costume&&!robe&&!officer&&!actor.dog&&look.bag!=='backpack'&&look.bag!=='school'
   stance.phone=stance.stick=stance.umbrella=null
   for(const s of sides){
     const i=s<0?0:1,on=limbs[i],step=s*swing
@@ -325,7 +329,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // The two never swing alike, and no arm keeps on in the same way.
     const wide=(.32+.12*run)*arms*(1+.25*hurry)*(s===bias?1:.42+.5*((a>>>13)%8)/7)*(.86+.2*Math.sin(time*(.27+.03*(b%4))+s+beat))*(load?.3:1)
     const swinging=.19+.08*other+(.07+elbows+.18*hurry)*stride+1.15*ease(run*1.6)+(.22+.2*own)*after+.045*sway*idle+.056*s*bias
-    transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth),1,1,1,upper[i])
+    transform(torso,s*joint,SHOULDER+hunch,-hunch*.4,-.12-lean*.8+wide*forth+.048*sway*idle+.03*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1-.05*forth+spreadArms),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let pocket=0
     let goal:Goal|undefined=laden?undefined:s<0?hands?.left:hands?.right,palm=.3,curl=load?1.45:.56+.2*other+.8*run,share=1,elbowOut=sitting?.22:.45,elbowBack=.35
@@ -387,7 +391,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       share=talks*ease(1.6*Math.sin(time*(1.1+.1*(b%3))+beat)+.35)
       goal=[s*(.15+.05*Math.sin(time*2.9+beat))*h,(hipY+.17+.05*Math.sin(time*4.3+beat))*h,(-.3-.04*Math.sin(time*3.7))*h];palm=1.1;curl=.5
     }else if(behind){goal=[s*.035*h,(hipY+(s===bias?.05:.015))*h,(.135*look.girth+.02*Number(s===bias))*h];palm=2.6;curl=.7;elbowOut=.55}
-    else if(!load&&!robe&&!officer&&!costume&&!cycling&&(idle||deep)){
+    else if(!load&&!robe&&!officer&&!costume&&!cycling&&pockets&&(idle||deep)){
       share=deep?1:idle
       const way=deep&&outer?s===bias||(a>>>9)%3?2:6:b%7
       if(fit&&look.top==='jacket'&&idle&&s===bias&&!actor.dog&&!aid&&!hands&&!grip&&!air.umbrella){
