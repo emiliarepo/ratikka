@@ -4,7 +4,7 @@ import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
+import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import {initialLevel} from '../levels.js'
 import {rimmed} from '../sky.js'
@@ -28,9 +28,9 @@ export const opticsUniforms=()=>({
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
-export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
+export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
 
 type Through=(uv:V2,z:F)=>V4
@@ -151,12 +151,21 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })()
   }
 
+  /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
+  const kept=(at:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
+  /** The light and the metres of the picture at a quarter of its size. The taps of `gather` lie far apart, and in the whole
+   * picture nearly every one of them waits for memory. */
+  const shrink=Fn(()=>{
+    const at=(x:number,y:number)=>min(look(image,place.add(vec2(x,y).mul(pixel))).rgb,vec3(1.6))
+    return vec4(at(-1,-1).add(at(1,-1)).add(at(-1,1)).add(at(1,1)).mul(.25),rangeAt(kept(place)))
+  })()
+
   // Light carried between surfaces a few metres apart, at quarter resolution.
   // RGB is sunlit colour seen from the receiver and alpha is the blocked sky.
   // A 4 x 4 rotation pattern matches the resolve below, so the pattern cancels
   // without a history buffer.
   const gather=(taps:number,reach:number)=>Fn(()=>{
-    const uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
+    const small=picture('small'),uv=snapped(),z=rangeAt(uv).toVar(),sum=vec4(0).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar()
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(reach,metres.mul(.31).div(pixel.y)).toVar()
@@ -167,16 +176,16 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const f=float(i).add(fract(seed.mul(7).add(.3))).div(taps).toVar()
         const q=uv.add(dir.mul(radius.div(metres).mul(f).mul(f.sqrt()).add(2)).mul(pixel)).toVar()
         If(inwards(q).greaterThan(.002),()=>{
-          const delta=eyeAt(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
+          const seen=pick(small,q,sizes.small).toVar(),at=kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))
+          const delta=ray(at).mul(seen.a).sub(p).toVar(),r2=dot(delta,delta).toVar()
           const direction=delta.mul(inverseSqrt(max(r2,1e-8))).toVar()
           const facing=max(0,dot(n,direction).sub(.06)),share=max(0,one.sub(r2.div(radius.mul(radius))))
           // An overhang takes away bright sky. A pavement below a wall
           // can return sunlight, but hides only the dim ground hemisphere.
           const above=dot(direction,u.vertical).toVar()
           const cover=mix(.56,2.38,smoothstep(-.6,.68,above))
-          const source=min(look(image,q).rgb,vec3(1.6)).toVar()
-          const floor=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
-          const light=source.mul(floor.mul(1.35).add(.67))
+          const lit=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
+          const light=seen.rgb.mul(lit.mul(1.35).add(.67))
           sum.addAssign(vec4(light,cover).mul(facing).mul(share))
         })
         dir.assign(turned(dir))
@@ -402,5 +411,5 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return vec4((sRGBTransferOETF as unknown as (c:V3)=>V3)(shown),1)
   })()
-  return {field,gather,settle,smooth,extract,blur,composite,visibility}
+  return {field,shrink,gather,settle,smooth,extract,blur,composite,visibility}
 }

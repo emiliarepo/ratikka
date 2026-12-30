@@ -97,16 +97,16 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       for(const o of hide)o.visible=false
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
-      // The smaller copies are made once a frame, with the last picture.
-      sheet.texture.generateMipmaps=false
       for(const one of drawn){
+        // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
+        sheet.texture.mipmapsAutoUpdate=one===drawn.at(-1)
         draw(one)
         one.age=0
       }
+      sheet.texture.mipmapsAutoUpdate=false
       if(wet)streaks.draw(display)
     }finally{
       display.autoClear=autoClear
-      sheet.texture.generateMipmaps=true
       hide.forEach((o,i)=>{o.visible=visible[i]})
       street.live.value=wet
       u.showMirror.value=water
