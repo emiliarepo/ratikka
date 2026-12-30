@@ -12,6 +12,7 @@ import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -222,7 +223,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const cut=level?.2:.38,covered=property('float','floraCovered')
   const street=initialLevel.compact&&level===2&&!fade
-  const place=Fn(()=>{
+  const place=Fn(builder=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
@@ -232,7 +233,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
     const own=pair||street?packed.abs():packed
     // The tint is not for all of a tree, so Three gets none to multiply with.
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     const project=()=>{
       // Red carries the atlas index in addition to the instance tint.
       const projection=floor(own.x.mul(.5)).toVar(),cell=mod(projection,8).toVar(),pruned=step(8,projection)

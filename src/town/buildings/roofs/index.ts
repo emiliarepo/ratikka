@@ -2,6 +2,7 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
 import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {keepTint} from '../../../render/gpu/varyings.js'
 import {finite} from '../../../core/rc.js'
 import {frame,type Instance} from '../residential/place.js'
 import {frosts} from '../../../render/rime.js'
@@ -24,10 +25,10 @@ const housed=(b:Building):b is House=>!!b.mesh&&!b.landmark&&!b.sompa&&typeof b.
 /** A pane that mirrors the sky by day and shows its lamp at night. */
 function glazing(night:UniformNode<'float',number>){
   const mat=new MeshBasicNodeMaterial(),lamp=varyingProperty('vec3','dormerLamp')
-  mat.positionNode=Fn(()=>{
+  mat.positionNode=Fn(builder=>{
     // Three would tint the pane with its lamp.
     lamp.assign(instanceColor)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   const sky=mix(vec3(.05,.075,.085),vec3(.20,.28,.33),smoothstep(.1,.95,uv().y))
@@ -38,10 +39,10 @@ function glazing(night:UniformNode<'float',number>){
 /** Painted metal and brick. In winter snow lies on top, as on the roof below. */
 function painted(snow:UniformNode<'float',number>){
   const mat=new MeshLambertNodeMaterial(),tint=varyingProperty('vec3','roofTint')
-  mat.positionNode=Fn(()=>{
+  mat.positionNode=Fn(builder=>{
     // Three would tint the snow too.
     tint.assign(instanceColor)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   mat.colorNode=mix(tint,vec3(.744,.81,.865),smoothstep(.47,.78,normalGeometry.y).mul(snow).mul(.91))

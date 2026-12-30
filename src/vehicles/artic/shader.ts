@@ -158,7 +158,7 @@ const gleam=Fn(()=>{
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 // A phone lets the sun in through an even row of windows, one after another along the car.
-const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
+const localSun=vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz
 const evenSun=Fn(()=>{
   const side=abs(localSun.x).max(.06)
   const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()

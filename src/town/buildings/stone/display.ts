@@ -7,6 +7,7 @@ import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
 import {beyond,rebuilt,withBeyond} from '../../../render/gpu/beyond.js'
 import {steady} from '../../../render/gpu/nodes.js'
+import {keepTint} from '../../../render/gpu/varyings.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {SHOP,facing,lampShare,lean,thrown,twoPanes} from '../glass.js'
 
@@ -21,14 +22,14 @@ export function displays(sky?:SkyUniforms){
   const plane=new T.PlaneGeometry()
   const mat=steady(new MeshBasicNodeMaterial())
   const ray=varyingProperty('vec3','displayRay'),code=varyingProperty('vec3','displayCode'),pane=varying(uv())
-  mat.positionNode=Fn(()=>{
+  mat.positionNode=Fn(builder=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const column=(x:number,y:number,z:number)=>matrix.mul(vec4(x,y,z,0)).xyz
     const v=cameraPosition.sub(positionLocal).toVar()
     ray.assign(vec3(dot(v,normalize(column(1,0,0))),v.y,dot(v,column(0,0,1))))
     // The colour holds the arch and two codes. Three would tint the pane with it.
     code.assign(instanceColor)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   const one=float(1),radius=abs(pane.x.mul(2).sub(1))
