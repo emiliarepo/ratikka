@@ -59,22 +59,42 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
+function firstMaterial(form:Form){
+  const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+  return (ray:Ray)=>{
+    const hit=new Vector3()
+    let nearest=Infinity,material
+    for(let j=0;j<form.index.length;j+=3){
+      const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+      if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&ray.origin.distanceToSquared(hit)<nearest){
+        nearest=ray.origin.distanceToSquared(hit);material=form.color[4*a+3]
+      }
+    }
+    return material
+  }
+}
+
 test('a short haircut covers the crown on children as the parting moves',()=>{
   for(const id of [108,144,184]){
     const look=lookOf(id,'summer',{stage:'child',proportions:true})
-    const form=sculpt(model,look)!
-    const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+    const first=firstMaterial(sculpt(model,look)!)
     for(const y of [.196,.21])for(let i=-5;i<=5;i++){
       const ray=new Ray(new Vector3(i*.009*look.head,1.483+y*look.head,-.4),new Vector3(0,0,1))
-      const hit=new Vector3()
-      let nearest=Infinity,material
-      for(let j=0;j<form.index.length;j+=3){
-        const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
-        if(ray.intersectTriangle(points[a],points[b],points[c],false,hit)&&hit.z<nearest){
-          nearest=hit.z;material=form.color[4*a+3]
-        }
-      }
-      assert.equal(material,stuffs.hair)
+      assert.equal(first(ray),stuffs.hair)
+    }
+  }
+})
+
+test('the helmet covers the upper forehead and keeps hair under the recessed vents',()=>{
+  for(const id of [144,184,4801]){
+    const look=lookOf(id,'summer',{cycling:true,proportions:true}),h=look.head
+    const first=firstMaterial(sculpt(model,look)!)
+    const front=(y:number)=>first(new Ray(new Vector3(0,1.483+y*h,-.4),new Vector3(0,0,1)))
+    assert.equal(front(.155),stuffs.hard)
+    assert.notEqual(front(.145),stuffs.hard)
+    for(const x of [-.048,-.024,0,.024,.048])for(const z of [-.07,-.04,-.025,.02]){
+      const ray=new Ray(new Vector3(x*h,2,-.036+(.015+z)*h),new Vector3(0,-1,0))
+      assert.equal(first(ray),stuffs.hard)
     }
   }
 })
@@ -401,6 +421,52 @@ for(const hz of [15,60])test(`at ${hz} Hz a planted foot stays above the thresho
   }
 })
 
+test('one foot stays planted as a passenger steps back, pauses and comes forward again',()=>{
+  const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+  const bones=new Float32Array(poseSize)
+  const feet=(stepBack:number)=>strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',stepBack,watch:{x:40,y:2,z:0}},
+    look,3,0,bones,0,undefined,undefined,form.fit).foot.map(f=>new Vector3().setFromMatrixPosition(f))
+  const start=feet(0),end=feet(1)
+  for(const i of [0,1])assert.ok(Math.abs((end[i].z-start[i].z)/look.height-.16)<.001)
+  for(let i=1;i<=120;i++){
+    const pose=feet(1-Math.abs(1-i/60))
+    assert.ok(pose.some((p,j)=>Math.min(p.distanceTo(start[j]),p.distanceTo(end[j]))<.001))
+  }
+})
+
+test('neighbours on a double seat turn towards each other and then face ahead',()=>{
+  const out=new Float32Array(poseSize)
+  for(const [id,other,side] of [[108,144,1],[144,108,-1]]){
+    const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look,true)!
+    const facing=(time:number)=>{
+      const pose=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,beside:{id:other,side}},
+        look,time,0,out,0,undefined,undefined,body.fit)
+      return new Vector3(0,0,-1).transformDirection(pose.head).x
+    }
+    assert.ok(side*facing(21)>.64)
+    assert.ok(Math.abs(facing(29))<.4)
+  }
+})
+
+test('a seated passenger nods off with closed eyes, then wakes up',()=>{
+  const id=62,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look,true)!
+  const out=new Float32Array(poseSize)
+  const head=(time:number)=>{
+    const pose=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1},look,time,0,out,0,undefined,undefined,form.fit)
+    const drop=new Vector3(0,0,-1).transformDirection(pose.head).y
+    // Compare the same pivot in the skull and in the moving lids.
+    const pivot=new Vector3(0,1.483,-.036)
+    const at=(joint:number)=>new Vector3(...[0,4,8].map(i=>{
+      const k=12*joint+i
+      return pivot.x*out[k]+pivot.y*out[k+1]+pivot.z*out[k+2]+out[k+3]
+    }))
+    return {drop,lids:at(gazing.lids).distanceTo(at(bones.head))}
+  }
+  const asleep=head(24),awake=head(32)
+  assert.ok(asleep.drop<awake.drop-.3)
+  assert.ok(asleep.lids>.01&&awake.lids<.002)
+})
+
 test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{
   const id=184,look=lookOf(id,'winter',{proportions:true}),fit=sculpt(model,look)!.fit
   const b=new Float32Array(poseSize)
@@ -527,6 +593,60 @@ test('sandals have separate toe tips and the leather covers the ball of the foot
         groups++
       }
       assert.equal(groups,5)
+    }
+  }
+})
+
+test('bare elbows bend without a sharp fold when the hands reach the handlebars',()=>{
+  const elbows=new Set([limb(-1,'elbow'),limb(1,'elbow')])
+  for(const id of [144,184]){
+    const look=lookOf(id,'summer',{cycling:true,proportions:true}),form=sculpt(model,look)
+    assert.ok(form&&look.top==='tee')
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:2,pose:'cycle'},look,20,0,b,0,undefined,undefined,form.fit)
+    const {index,skin,vertices}=form,edges=new Map<number,Vector3>()
+    let shared=0
+    for(let i=0;i<index.length;i+=3){
+      const tri=[index[i],index[i+1],index[i+2]]
+      if(!tri.some(v=>elbows.has(skin[4*v])||elbows.has(skin[4*v+1])))continue
+      const [p,q,r]=tri.map(v=>posedPoint(form,b,v)),normal=Triangle.getNormal(p,q,r,new Vector3())
+      for(let j=0;j<3;j++){
+        const from=tri[j],to=tri[(j+1)%3],other=edges.get(to*vertices+from)
+        if(other){
+          assert.ok(normal.dot(other)>0,`rider ${id} folds more than 90 degrees at ${from}–${to}`)
+          shared++
+        }
+        edges.set(from*vertices+to,normal)
+      }
+    }
+    assert.ok(shared>0)
+  }
+})
+
+test('a waiting passenger touches the scarf with the fingertips through the lift',()=>{
+  const b=new Float32Array(poseSize),near=new Vector3()
+  // Start of a scarf adjustment on both sides, in a coat and a lighter jacket.
+  for(const [id,start,side] of [[1,71,1],[10,109,-1],[144,88,1],[5,105,1]]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
+    assert.ok(form?.fit&&look.scarf!==undefined)
+    const {index,skin,color}=form,tip=limb(side,'tips')
+    const fingers:number[]=[],knit:number[][]=[]
+    for(let i=0;i<skin.length;i+=4){
+      if(skin[i]===tip||skin[i+1]===tip&&skin[i+2]>32767)fingers.push(i/4)
+    }
+    for(let i=0;i<index.length;i+=3){
+      const v=index[i]*4
+      if(color[v+3]===stuffs.knit&&skin[v]===bones.torso&&skin[v+1]===bones.neck)knit.push([index[i],index[i+1],index[i+2]])
+    }
+    for(const t of [.7,1,1.3]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0}},look,start+t,0,b,0,undefined,undefined,form.fit)
+      const tips=fingers.map(v=>posedPoint(form,b,v))
+      let gap=Infinity
+      for(const tri of knit){
+        const [p,q,r]=tri.map(v=>posedPoint(form,b,v)),fold=new Triangle(p,q,r)
+        for(const v of tips)gap=Math.min(gap,fold.closestPointToPoint(v,near).distanceTo(v))
+      }
+      assert.ok(gap<.003,`passenger ${id} at ${t} s leaves ${Math.round(1000*gap)} mm of air`)
     }
   }
 })

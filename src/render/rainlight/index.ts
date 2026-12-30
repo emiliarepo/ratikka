@@ -139,7 +139,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       aside.begin(eye,false,false,glass)
       display.behind=aside
     }
-    try{spread(display,source.seen,()=>{drawReflection(display,pass,eye,target)})}finally{Object.assign(display,{patient,behind})}
+    try{spread(display,eye,source.seen,()=>{drawReflection(display,pass,eye,target)})}finally{Object.assign(display,{patient,behind})}
     source.last=tick
   }
 

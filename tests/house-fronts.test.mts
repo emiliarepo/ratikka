@@ -3,7 +3,8 @@ import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
 import {CLOTHS,clothOf} from '../web/town/buildings/glass.js'
-import {createFitter,standing,unitsFor} from '../web/town/buildings/residential/units.js'
+import {lanes} from '../web/town/buildings/residential/joinery.js'
+import {createFitter,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {shopDoor,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {BoxGeometry,Color,MeshBasicMaterial} from 'three'
 
@@ -72,4 +73,18 @@ test('a part knows how high above the pavement it is, on a slope too',()=>{
 test('every window has one of the known curtains, and a street has all of them',()=>{
   const seen=new Set(Array.from({length:256},(_,i)=>clothOf(i/255)))
   assert.deepEqual([...seen].toSorted((a,b)=>a-b),CLOTHS.map((_,i)=>i))
+})
+
+test('a part leaves room for the places of its copies, so that all parts share a shader',()=>{
+  const of=(...numbers:number[])=>new Uint8Array(numbers)
+  const shape=lanes(stretched({position:new Float32Array([-.65,0,0,.65,0,0,0,1.8,0]),normal:new Float32Array(9),open:of(0,200,255),wear:of(255,0,100),material:of(0,7,29),index:new Uint16Array([0,1,2])},{wide:1.3,high:1.8}),4)
+  // Three counts eight names, one of them for the places. See `lanes`.
+  assert.ok(Object.keys(shape.attributes).length<=7)
+  // The shader reads sixteen bits as a number from -1 to 1, and must find the same three numbers again.
+  const made=shape.getAttribute('made')
+  assert.deepEqual([0,1,2].map(i=>[Math.round(made.getX(i)),Math.round(made.getY(i))]),[[-1,0],[1,0],[0,1]])
+  assert.deepEqual([0,1,2].map(i=>{
+    const both=Math.floor(made.getZ(i)*32767+.5),worn=Math.floor(both/256)
+    return [both-256*worn,Math.round(worn/127*255),Math.floor(made.getW(i)*32767+.5)]
+  }),[[0,255,0],[200,0,7],[255,100,29]])
 })

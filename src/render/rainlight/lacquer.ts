@@ -6,7 +6,7 @@ import {initialLevel} from '../levels.js'
 import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
 import {showing} from './around.js'
-import {streetMirror} from './trace.js'
+import {glassMirror,paintMirror} from './trace.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -26,13 +26,18 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
 const NEAR=32,TRUE=75
 const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
 /** What polish truly shows along `ray`, spread over `wide` metres for each metre of the way, or `plain` where nobody would see it.
- * What stands in is made only there: painted houses cost as much as the mirror.
- * A phone has `plain` alone. */
-export function truly(ray:V3,plain:()=>V3,share:F,wide?:F):V3{
+ * What stands in is made only there: painted houses cost as much as the mirror. `paint` is where the polish lies on paint and not on glass:
+ * a coat is never flat enough for more than a soft picture. A phone has `plain` alone. */
+export function truly(ray:V3,plain:()=>V3,share:F,wide:F=float(0),paint?:Node<'bool'>):V3{
   if(initialLevel.compact)return plain()
   const image=vec3(0).toVar(),far=select(showing.greaterThan(0).and(share.greaterThan(.012)),beyond(TRUE),1).toVar()
   If(far.greaterThan(0),()=>{image.assign(plain())})
-  If(far.lessThan(1),()=>{image.assign(mix(streetMirror(positionWorld.add(ray.mul(.06)),ray).light(wide),image,far))})
+  If(far.lessThan(1),()=>{
+    const from=positionWorld.add(ray.mul(.06)).toVar(),seen=vec3(0).toVar(),pane=()=>{seen.assign(glassMirror(from,ray,wide))}
+    if(paint)If(paint,()=>{seen.assign(paintMirror(from,ray,wide))}).Else(pane)
+    else pane()
+    image.assign(mix(seen,image,far))
+  })
   return image
 }
 /** The light on the asphalt that a ray meets some metres on: bright in the sun, dark between the houses. */
@@ -45,12 +50,12 @@ const roadAhead=Fn(([ray]:[V3],{renderer}:NodeBuilder)=>{
 })
 /** What polish shows along `ray`: the houses across the street with their windows, the trees, a passing tram, the road and the sky.
  * Where little of it is seen, and on phones, a row of roofs stands in for them. `clear` is how much of the detail comes through. */
-function mirrored(ray:V3,share:F,soft:number,clear=1){
+function mirrored(ray:V3,share:F,soft:number,clear=1,paint?:Node<'bool'>){
   if(initialLevel.compact)return surroundings(ray,soft).toVar()
   const road=roadAhead(ray).toVar(),image=surroundings(ray,soft,road).toVar()
   const spread=length(fwidth(ray)).toVar(),near=beyond(NEAR).oneMinus().mul(smoothstep(.045,.075,share)).toVar()
   If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
-  return truly(ray,()=>image,share,spread.mul(.5))
+  return truly(ray,()=>image,share,spread.mul(.5),paint)
 }
 /** Which way a surface faces in the world, and the way from the eye to it. */
 const seenAt=(normal:V3)=>{
@@ -88,7 +93,7 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)
   const glass=steep.mul(.69).add(.07).mul(film.mul(-.5).add(1))
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
   const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).toVar()
-  sum.assign(mix(sum,mirrored(ray,share,.03,.85),share))
+  sum.assign(mix(sum,mirrored(ray,share,.03,.85,max(pane,lamp).lessThan(.5)),share))
 })
 /** The same for phones. `kind` is 0 for plastic, 1 for enamel, 2 for a pane or a lamp and 3 for skin and cloth. */
 export const plainPaint=(kind:F,metal:F)=>seen((sum,{indirectSpecular})=>{

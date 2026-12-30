@@ -64,8 +64,8 @@ function skinAt(x:number,y:number,z=0):Skin{
 }
 const legSkin=(side:number,t:number):Skin=>t<.3?joint(t-.05,.1,bones.pelvis,limb(side,'hip'),limb(side,'thigh')):
   joint(t-THIGH,.075,limb(side,'thigh'),limb(side,'knee'),limb(side,'shin'))
-export const armSkin=(side:number,t:number):Skin=>t<.18?joint(t-.045,.085,bones.torso,limb(side,'shoulder'),limb(side,'upper')):
-  t<.5?joint(t-UPPER,.055,limb(side,'upper'),limb(side,'elbow'),limb(side,'fore')):[limb(side,'fore'),limb(side,'hand'),ease((t-.53)/.06)*.7]
+export const armSkin=(side:number,t:number,reach=.055):Skin=>t<.18?joint(t-.045,.085,bones.torso,limb(side,'shoulder'),limb(side,'upper')):
+  t<.5?joint(t-UPPER,reach,limb(side,'upper'),limb(side,'elbow'),limb(side,'fore')):[limb(side,'fore'),limb(side,'hand'),ease((t-.53)/.06)*.7]
 
 interface Cut {ease:number;hem:number;sleeve:number;cuff:number;quilt:number;collar:'none'|'shirt'|'high'|'hood'|'lapel'|'round';front:'none'|'zip'|'buttons'}
 const cuts:Record<Look['top'],Cut>={
@@ -262,7 +262,10 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
       // Bare arms need the bend of the elbow but no rows for fabric folds.
       const contour=near?[.075,.12,.17,.22,.265,.302,.317,.355,.41,.46,.518]:armRows[detail]
       const list=contour.filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
-      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t)))),true))
+      // A bare elbow has fewer rows than a sleeve. Spread its bend as
+      // far as the next full rows on the upper arm and forearm.
+      const bend=part?.09:.055
+      clay.of('skin',()=>clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,-.004*ease((t-.5)/.07)),skin,armSkin(side,t,bend)))),true))
     }
   }
 
