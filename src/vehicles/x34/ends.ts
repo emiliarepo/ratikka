@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { fleet, sign, type AtlasRegion } from '../artic/finishes.js';
 import type { Batch, Finish } from '../artic/geometry.js';
+import { wiperMesh } from '../artic/cab.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
 import type { VehicleState } from '../artic/index.js';
 import type { Nose } from '../desk/console.js';
@@ -117,14 +118,12 @@ export function end(b: Batch, front: boolean, low: boolean) {
 // Single parallelogram arm, following the X34 screen instead of the
 // shallower, paired blades on the longer car.
 export function wiper(parent: T.Group) {
-  const geo = new T.BufferGeometry();
-  const pos = new T.BufferAttribute(new Float32Array(3 * 18 * 3), 3).setUsage(T.DynamicDrawUsage);
+  const pos = new T.BufferAttribute(new Float32Array(3 * 18 * 3), 3);
   const index: number[] = [];
   for (let j = 0; j < 54; j += 18)
     for (let k = j; k < j + 16; k += 2) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-  geo.setAttribute('position', pos);
-  geo.setIndex(index);
-  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, color: 0x10171c }));
+  const mesh = wiperMesh(pos);
+  mesh.geometry.setIndex(index);
   mesh.name = 'Wiper';
   mesh.userData.tip = tip + rake(0.97);
   mesh.frustumCulled = false;

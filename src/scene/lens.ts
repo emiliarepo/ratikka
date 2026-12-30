@@ -57,9 +57,19 @@ const from=new T.Vector3(),probe=new T.Vector3(),bend={} as Pose
 const shoulders=[0,-.45,.45,-.9,.9]
 /** Metres beside the track where the outside eye may ride, the best first: next to the car, or behind it with the wire above and to its left. */
 const verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],trails=[2.4,1.7,1,.4,3.1]
-const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
+/** How far the horizon goes down in an upright picture from outside, in heights of the picture. The houses have more to show than the ground, and
+ * the controls lie on the lowest part. */
+const sink=()=>innerWidth<innerHeight?-.09:0
 /** From the middle of a tram or train to just before its front. */
 const nose=(stock:Session['stock'])=>isTrain(stock)?trains[stock].half+.4:stock==='x34'?13.8:stock==='sparakoff'?5.393:stock==='valmet'?13.44:16.79
+/** Metres from the middle of a vehicle for the outside eye, `chase` or not: where it stands, the place that it turns around, and where it looks. An upright
+ * picture counts them from the nearer end, so that a short tram and a long train look equally large. */
+const orbit=(stock:Session['stock'],chase:boolean)=>{
+  if(innerWidth>=innerHeight)return {stand:isTrain(stock)?trains[stock].half+16.4:chase?30.7:32,round:10,aim:chase?-3:7}
+  const end=nose(stock)
+  return {stand:end+9.5,round:end-6.8,aim:end-(chase?10:3.5)}
+}
+const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
@@ -220,7 +230,7 @@ export class Lens{
       this.gait.advance(p,paused?0:dt,{velocity:j.walkVelocity,floor,look:true})
       const bob=headBob(this.gait,p.bearing,opts.reduced)
       this.stride(p,1.66,bob)
-      this.frame((wide+bob.fov)*zoom,0,0,.14,[32,105])
+      this.frame((wide+bob.fov)*zoom,0,sink(),.14,[32,105])
       return 'platform'
     }
     this.gait.reset()
@@ -254,7 +264,7 @@ export class Lens{
       this.eye.translateZ(seen.back*sat)
       this.eye.rotateX(-seen.tilt*sat)
     }
-    this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?cabSight.most:105])
+    this.frame((seen?mix(wide,seen.fov,sat):wide)*zoom,0,view==='exterior'?sink():(seen?.shift??0)*sat,view==='exterior'?.4:.065,[32,cab?cabSight.most:105])
     return view
   }
   walk(g:CameraGame,dt:number,opts:LensSettings){
@@ -318,7 +328,7 @@ export class Lens{
       eye.position.copy(from).lerp(behind(0,aside),arm/long)
       eye.rotation.x-=.113
       // A short arm looks further down, so that the feet stay in the picture.
-      const lens=opts.fov*Math.PI/360-.05
+      const lens=Math.atan((1+2*sink())*Math.tan(opts.fov*Math.PI/360))-.05
       const feet=(d:number)=>Math.atan((1.66+(.207-dir.y)*d)/d)-lens
       const down=Math.max(0,feet(Math.max(arm,.5))-Math.max(0,feet(full)))
       eye.rotation.x-=Math.min(.5,down)*smooth((arm-.9)/.5)
@@ -335,7 +345,7 @@ export class Lens{
       eye.rotation.x-=.13*lean
       eye.rotation.z+=.05*lean
     }
-    this.frame(opts.fov+(third?bob.fov*.65:this.wheel*19+bob.fov),0,0,this.back===1?.35:.14)
+    this.frame(opts.fov+(third?bob.fov*.65:this.wheel*19+bob.fov),0,sink(),this.back===1?.35:.14)
   }
   train(g:Session,fleet:CameraFleet,dt:number,opts:LensSettings){
     const cam=this.eye,train=g.train,route=g.route,mode=g.view
@@ -377,19 +387,19 @@ export class Lens{
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       if(fleet.player&&!opts.reduced)fleet.player.springs.carry(rev!==!!train.flip?fleet.player.sections.length-1:0,cam,.5)
-      this.frame(fov+1,0,0,.4)
+      this.frame(fov+1,0,sink(),.4)
     }else{
       const following=mode==='chase'
       const lanes=following?trails:verges,side=lanes[0],widest=following?3.9:9.5
       const travel=dir*(following?-1:1)
-      const distance=isTrain(g.stock)?trains[g.stock].half+16.4:following?30.7:32
+      const {stand,round,aim}=orbit(g.stock,following)
       const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
-      const c=Math.cos(this.yaw),turn=travel*(distance-10)*Math.sin(this.yaw)*zoom
+      const c=Math.cos(this.yaw),turn=travel*(stand-round)*Math.sin(this.yaw)*zoom
       if(cut)this.drag.set(0)
       else this.drag.step((fleet.player?.springs.car.forward??0)*(train.flip?-.5:.5),dt)
-      const at=train.s+travel*(10+(distance-10)*c*zoom)-this.drag.value
-      const b=route.pose(train.s+dir*(following?3:7))
-      const high=clamp((following?4.7:3.64)+this.pitch*18,1.42,28)
+      const at=train.s+travel*(round+(stand-round)*c*zoom)-this.drag.value
+      const b=route.pose(train.s+travel*aim)
+      const high=clamp((following?4.7:3.64)*(portrait?.8:1)+this.pitch*18,1.42,28)
       // The space over the track is always free, so the arm reaches out from there.
       const over=(lead:number)=>{
         const p=route.pose(at+lead)
@@ -436,7 +446,7 @@ export class Lens{
       target.set(b.x,b.y+1.41,b.z)
       cam.position.lerp(desired,cut?1:ease)
       cam.lookAt(target)
-      this.frame((following?fov-3:opts.fov-13)+(portrait?11:0),0,0,.5)
+      this.frame((following?fov-3:opts.fov-13)+(portrait?5:0),0,sink(),.5)
     }
   }
   /** Turning takes the outside eye across the track. It goes over the vehicle there. Below a roof it stays beside it, or before it where there is no room. */

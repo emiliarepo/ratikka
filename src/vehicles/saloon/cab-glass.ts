@@ -143,7 +143,7 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
       const screens=vec3(0,-.42,-.78).sub(p).toVar(),glow=dot(n,normalize(screens)).max(0).div(dot(screens,screens).add(.2)).mul(lamp.g)
       const lit=day.mul(sky).add(vec3(1.5,1.24,.9).mul(sun)).add(vec3(.17,.24,.32).mul(glow)).add(lamp.mul(.03))
       // A bright saloon behind the driver lights the edges of the hair and the shoulders.
-      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(2.4).add(.12))):lit))
+      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(3).add(.3))):lit))
       alone?.assign(step(near.y,near.z))
     })
   })

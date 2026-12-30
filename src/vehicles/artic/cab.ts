@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { normalFlat, vec3, vec4, cameraWorldMatrix } from 'three/tsl';
+import { attribute, cameraWorldMatrix, fwidth, normalFlat, varying, vec3, vec4 } from 'three/tsl';
 import { modelled } from '../../render/models.js';
 import { steady } from '../../render/gpu/nodes.js';
+import { initialLevel } from '../../render/levels.js';
 import { hubs } from '../../render/optics/cinema.js';
 import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { Rounds, needsWipers } from '../../core/rounds.js';
@@ -229,24 +230,45 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   room(open ? CLEAR : 0x244052, 0, (1.36 + lintel + 0.01) / 2, tip + 1.69, 2.22, lintel + 0.01 - 1.36, 0.012, 'glass');
 }
 
+/** Strips of black rubber and steel before the glass, two points a row. A pixel has four samples, too few steps between black and a lamp behind it,
+ * so on a computer the edges fade over two pixels. */
+export function wiperMesh(positions: THREE.BufferAttribute) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+  // Black rubber takes its light from the street, so it is not grey at night.
+  const rubber = tones.horizon.mul(0.02);
+  if (initialLevel.compact) material.fragmentNode = vec4(rubber, 1);
+  else {
+    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(Float32Array.from({ length: positions.count }, (_, i) => (i % 2 ? 1 : -1)), 1));
+    const across = varying(attribute<'float'>('edge', 'float'));
+    const inside = across.abs().oneMinus().div(fwidth(across).max(1e-4)).mul(0.5).min(1);
+    material.fragmentNode = vec4(rubber, inside.oneMinus().pow(2.5).oneMinus());
+    material.transparent = true;
+    material.forceSinglePass = true;
+  }
+  return new THREE.Mesh(geometry, material);
+}
+
+/** The same as bars with sides, for a tram from a model. */
+function barMesh(positions: THREE.BufferAttribute) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+  const material = steady(new MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+  // The sky lies on their upper sides.
+  const up = cameraWorldMatrix.mul(vec4(normalFlat, 0)).y;
+  material.colorNode = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016).mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75));
+  return new THREE.Mesh(geometry, material);
+}
+
 // Both pantographs share one dynamic mesh. Evaluate the bowed glass at
 // each strip edge so even the long blades stay against the raked surface.
 export function wipers(parent: THREE.Group, tip: number) {
-  const geometry = new THREE.BufferGeometry();
   // Bars with sides where somebody stands before them.
   const solid = modelled();
   const positions = new THREE.BufferAttribute(new Float32Array(2 * (solid ? 4 * (2 * 7 + 2 * 3 + 2 * 11) : 2 * (2 * 7 + 4 + 8)) * 3), 3);
-  positions.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', positions);
+  const mesh = solid ? barMesh(positions) : wiperMesh(positions), { geometry } = mesh;
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
-  const material = steady(new MeshBasicNodeMaterial());
-  material.side = THREE.DoubleSide;
-  // Black rubber takes its light from the street, so it is not grey at night.
-  const black = vec3(tones.horizon).add(vec3(0.5, 0.4, 0.3).mul(windowSun)).mul(0.016);
-  // The sky lies on their upper sides.
-  const up = cameraWorldMatrix.mul(vec4(normalFlat, 0)).y;
-  material.colorNode = solid ? black.mul(up.max(0).mul(2.6).add(up.mul(0.35)).add(0.75)) : black;
-  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
   parent.add(mesh);
@@ -306,5 +328,5 @@ export function wipers(parent: THREE.Group, tip: number) {
     if (!geometry.index) geometry.setIndex(indices);
     positions.needsUpdate = true;
   }
-  return { mesh, refresh, dispose: () => material.dispose() };
+  return { mesh, refresh, dispose: () => mesh.material.dispose() };
 }

@@ -116,6 +116,8 @@ The camera uses the existing streaming budget and leaves the original session, c
 
 The chase view rides below the contact wire and up to 3.1 m to the right of the track, so that neither wires nor masts cross the tram. All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
 
+In an upright picture the outside eye stands 9.5 m from the nearer end of a vehicle, whatever its length, and the horizon lies 9% lower than the middle. The front then fills more than a third of the width and stands above the controls, with houses instead of paving in the rest of the picture. `orbit` and `sink` in `scene/lens.ts` hold these numbers for every tram and train, on foot and at a Metro platform. `tests/lens.test.mts` measures the picture for each vehicle.
+
 ## How input works
 
 `src/ui/controls.ts` reads the keyboard, mouse and touch, and `src/ui/gamepad` reads a pad once per frame. Trams and the Metro take the same axes. [`src/travel/driver-controls.ts`](../src/travel/driver-controls.ts) owns the door and brake rules for both, while each vehicle keeps its own acceleration, speed limit and door motor. The axes object is reused each frame, so copy it before keeping a history.

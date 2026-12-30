@@ -2,7 +2,7 @@ import {BLOCK,Band,Modes,Noise,db,wave,type Mode} from './dsp.js'
 import type {Floor} from './people.js'
 
 /** What the rain drums on overhead. */
-export const drums=['stone','glass','cloth','leaves'] as const
+export const drums=['stone','glass','cloth','leaves','metal'] as const
 export type Drum=typeof drums[number]
 interface Skin {modes:readonly Mode[];level:number}
 const skins:Record<Drum,Skin>={
@@ -10,6 +10,7 @@ const skins:Record<Drum,Skin>={
   stone:{modes:[[130,2,.5],[310,2,.3]],level:52},
   glass:{modes:[[390,6,.8],[720,7,1],[1290,8,.9],[2350,8,.6],[3900,7,.35]],level:73},
   cloth:{modes:[[150,2.2,.9],[270,2.4,1],[520,2.2,.7],[1100,1.8,.3]],level:77},
+  metal:{modes:[[210,4,.7],[390,5,1],[690,6,.9],[1240,6,.55],[2300,5,.2]],level:73},
   leaves:{modes:[[620,1.6,.6],[1250,1.6,1],[2400,1.6,.8]],level:66},
 }
 /** The roof above the ears in the rain. */
