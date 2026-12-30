@@ -105,13 +105,15 @@ export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:
  * and whether it is tile. In a photograph of Pasila sunlit brown tile gives back 1.6 to 2.1 times as much red as blue. The film of the
  * camera makes that stronger, so the paint stays well below it. */
 const pairs:readonly (readonly [r:number,g:number,b:number,light:number,tile:boolean])[]=[
-  [1.3,.94,.71,.7,true],[1.19,.97,.8,.68,true],[1.15,.99,.79,.8,true],[1.1,.98,.87,.74,false],
-  [1.07,1,.89,.79,false],[1.03,1,.94,.66,false],[.98,1,1.03,.72,false],[.99,1,1.01,1.14,false]]
+  [1.17,.97,.76,.56,true],[1.12,.99,.8,.55,true],[1.1,1,.77,.68,true],[1.06,1,.87,.62,false],
+  [1.05,1,.89,.72,false],[1.03,1,.94,.58,false],[.98,1,1.03,.66,false],[.99,1,1.01,1.14,false]]
 const pairOf=(seed:number)=>pairs[Math.floor(chance(seed,40)*pairs.length)]
+/** A pale second tone is for parapets. Beside it the gables and the stairs are of washed concrete. */
+const WASHED=pairs[5]
 export const tiled=(seed:number)=>pairOf(seed)[4]
-/** The second tone of a slab house, for its gables, stairs or parapets: a sister of the first, which is `wall`. Both and the result are linear. */
-export function secondTone(seed:number,wall:{r:number;g:number;b:number}):[number,number,number]{
-  const [r,g,b,light]=pairOf(seed),value=Math.min(.62,(.2126*wall.r+.7152*wall.g+.0722*wall.b)*light)/(.2126*r+.7152*g+.0722*b)
+/** The second tone of a slab house, for its parapets or, `built`, for its gables and stairs: a sister of the first, which is `wall`. Both and the result are linear. */
+export function secondTone(seed:number,wall:{r:number;g:number;b:number},built=false):[number,number,number]{
+  const own=pairOf(seed),[r,g,b,light]=built&&own[3]>1?WASHED:own,value=Math.min(.62,(.2126*wall.r+.7152*wall.g+.0722*wall.b)*light)/(.2126*r+.7152*g+.0722*b)
   return [r*value,g*value,b*value]
 }
 /** Whether the short end of a slab house has no windows. */

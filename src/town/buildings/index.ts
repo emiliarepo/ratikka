@@ -1051,7 +1051,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     const under=!plane&&ny<-.95||!!lane
     if(under)color.setHex(facade).lerp(ceilingPaint,.6)
     else color.setHex(p?facade:cap)
-    if(p?.gable)color.setRGB(...secondTone(b.seed,color))
+    if(p?.gable)color.setRGB(...secondTone(b.seed,color,true))
     const finish=lane?vault:under?soffit:buried&&ny>.999&&Math.abs(a[q+1]*.01-b.top)<.05?deck:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.

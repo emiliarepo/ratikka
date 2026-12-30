@@ -5,7 +5,7 @@ import {paintedWalls} from '../web/town/buildings/index.js'
 import {fence,sweep,type WallTile} from '../web/town/buildings/walls.js'
 import {blindEnd,secondTone} from '../web/town/buildings/residential/typology.js'
 import type {Barrier} from '../web/town/buildings/residential/towers.js'
-import type {Balcony} from '../web/town/buildings/residential/balconies.js'
+import {furnish,type Balcony} from '../web/town/buildings/residential/balconies.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -87,8 +87,9 @@ test('the second tone is a sister of the first, never far darker or more colourf
   const light=([r,g,b]:readonly number[])=>.2126*r+.7152*g+.0722*b,tones=new Set<string>()
   for(const seed of seeds)for(const wall of [{r:.6,g:.57,b:.5},{r:.3,g:.28,b:.25}]){
     const tone=secondTone(seed,wall),share=light(tone)/light([wall.r,wall.g,wall.b])
-    assert.ok(share>.64&&share<1.16,`${share}`)
+    assert.ok(share>.54&&share<1.16,`${share}`)
     assert.ok(tone[0]/tone[2]<1.9)
+    assert.ok(light(secondTone(seed,wall,true))<light([wall.r,wall.g,wall.b])*.75,'a gable is darker than its wall')
     if(wall.r===.6)tones.add(tone.map(v=>v.toFixed(3)).join())
   }
   assert.equal(tones.size,8)
@@ -110,4 +111,15 @@ test('all glass columns of a side get a stack, with a pier between a window and 
     for(let i=0;i<200;i++){const u=t.glass*(i/100-1);if(!cover.some(([l,r])=>l<=u&&r>=u))open+=t.glass/100}
     assert.ok(open>1.3&&open<t.glass*2-.4,`${open} of ${t.glass*2} m open`)
   }
+})
+
+test('snow lies on every parapet in winter, few balconies have a light, and none has one by day',()=>{
+  const flats:Balcony[]=[]
+  for(const seed of seeds.slice(0,20))balconyTowers(house({seed}) as never,house({seed}),tile(),undefined,true,[],[],flats)
+  const calm=flats.map(f=>({...f,cloth:false})),glow=(items:Instance[])=>items.filter(([,c])=>typeof c!=='number'&&c.r>1.05).length
+  assert.ok(furnish(calm,true).length>=calm.length)
+  assert.equal(glow(furnish(calm,false)),0)
+  assert.equal(glow(furnish(calm,true)),0)
+  const lit=calm.filter(f=>glow(furnish([f],false,true))).length/calm.length
+  assert.ok(lit>.08&&lit<.25,`${lit} lit`)
 })

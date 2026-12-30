@@ -212,7 +212,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}
   const finish=still(dressed(new T.MeshLambertMaterial(),look)),yielding=units&&still(dressed(new T.MeshLambertMaterial(),{...look,...dusk,...yields(units.ready.fronts,units.eye)}))
   const color=new T.Color()
-  let winter=false
+  let winter=false,dark=false
   const seasonal=new Set<()=>void>()
   const makeTile=(tile:Tile,level:number)=>complete(steps(tile,level))
   /** The same, a house at a time. */
@@ -297,15 +297,15 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
     group.userData.masts=masts
-    const builtForWinter=winter
+    const builtForWinter=winter,builtForDark=dark
     for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
       const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?drain:opaque?cube:plane
       const material=batch===frames||batch===surrounds?trim:opaque?finish:glass
       const homes=batch===solids&&flats.length>0
-      const extra=homes?furnish(flats,builtForWinter):[]
-      const capacity=homes?Math.max(extra.length,furnish(flats,!builtForWinter).length):0
+      const extra=homes?furnish(flats,builtForWinter,builtForDark):[]
+      const capacity=homes?Math.max(...[false,true].flatMap(w=>[false,true].map(d=>furnish(flats,w,d).length))):0
       const mesh=new T.InstancedMesh(geometry,material,batch.length+capacity)
       const write=([matrix,tint]:Instance,i:number)=>{
         mesh.setMatrixAt(i,matrix)
@@ -314,7 +314,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       batch.forEach(write)
       if(homes){
         // Keep seasonal furnishings at the end of the opaque batch.
-        // On a change of season only that tail is rewritten.
+        // On a change of season or at dusk only that tail is rewritten.
         const first=batch.length
         const fill=(items:Instance[])=>{
           items.forEach((item,i)=>write(item,first+i))
@@ -323,7 +323,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
           mesh.boundingSphere=null
         }
         fill(extra)
-        refresh=()=>fill(furnish(flats,winter))
+        refresh=()=>fill(furnish(flats,winter,dark))
       }
       mesh.castShadow=opaque&&level===0&&batch!==frames&&batch!==surrounds
       mesh.receiveShadow=opaque
@@ -337,7 +337,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(digits)group.add(digits)
     if(fitter?.units.length)units?.offer(tile.key,fitter.units)
     if(refresh){
-      if(winter!==builtForWinter)refresh()
+      if(winter!==builtForWinter||dark!==builtForDark)refresh()
       seasonal.add(refresh)
     }
     if(barriers.length)group.userData.barriers=barriers
@@ -352,8 +352,10 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   }
   function update(ctx:{night?:number;season?:string}){
     night.value=ctx.night??0
-    if(ctx.season&&winter!==(ctx.season==='winter')){
-      winter=ctx.season==='winter'
+    // Lamps go on at dusk, and a little later off again than they came on, so that they do not blink.
+    const cold=ctx.season?ctx.season==='winter':winter,late=night.value>(dark?.3:.45)
+    if(winter!==cold||dark!==late){
+      winter=cold;dark=late
       for(const refresh of seasonal)refresh()
     }
   }

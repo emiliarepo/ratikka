@@ -63,10 +63,8 @@ export function towersOf(b:Slab,painted:NonNullable<ReturnType<typeof paintedWal
   const out:Tower[]=[],{walls,storey,levels}=painted,own=characterOf(b.seed)
   const upright=walls.filter(w=>w.upright&&w.spans>2&&w.pitch>2.3&&w.pitch<4.6)
   const longest=Math.max(0,...upright.map(w=>w.hi-w.lo)),rows=streetRows(fronts)
-  // The stairs of a long block take its shaded side. A tower block has balconies all round.
-  const long=upright.some(w=>w.hi-w.lo<longest*.6)||longest>34
   for(const wall of upright){
-    if(wall.hi-wall.lo<longest*(long?.45:.3)||long&&(Math.abs(wall.dx)>.15?wall.dx<0:wall.dz<0))continue
+    if(wall.hi-wall.lo<longest*.3)continue
     const columns=new Map<number,Opening[]>()
     for(const o of wall.openings)if(o.bay){const [i]=o.bay;columns.set(i,[...columns.get(i)??[],o])}
     const bays:number[]=[]
@@ -110,7 +108,7 @@ export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near
   if(!slabHouse(b))return
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
-  const own=characterOf(b.seed),wall=new T.Color(painted.paint),white=limed(pale,wall),second=new T.Color(...secondTone(b.seed,wall))
+  const own=characterOf(b.seed),wall=new T.Color(painted.paint),white=limed(pale,wall),second=new T.Color(...secondTone(b.seed,wall)),built=new T.Color(...secondTone(b.seed,wall,true))
   const front=own.toned?second:white,step=painted.storey
   let cloths=0
   for(const t of towersOf(b,painted,tile,fronts)){
@@ -152,7 +150,8 @@ export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near
       }
       const glazed=luck(51)<own.glazed,cloth=!glazed&&cloths<2&&luck(53)<.06
       if(cloth)cloths++
-      flats?.push({x:x+dx*centre,z:z+dz*centre,dx,dz,floor:y,w:span,depth,rail:1,glazed,storey,ceiling,cloth})
+      flats?.push({x:x+dx*centre,z:z+dz*centre,dx,dz,floor:y,w:span,depth,rail:1,glazed,storey,ceiling,cloth,
+        tower:{head:Math.min(2.14,ceiling-.25),wide:w+.1,...(k===floors.length-1?{roof:crest+.065}:{})}})
       if(glazed){
         const high=step-1.2
         sheet(centre,y+1.01+high/2,depth-.03,span,high,1,new T.Color(Math.round(span/.7),luck(52),.5))
@@ -164,7 +163,7 @@ export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near
     box(0,crest+.03,depth/2+.02,w+.1,.07,depth+.1,cap)
   }
   // An extruded house has a glazed stair of its own.
-  if(b.mesh)for(const face of painted.walls)stairCladding(b,face,painted,tile,second,solids)
+  if(b.mesh)for(const face of painted.walls)stairCladding(b,face,painted,tile,built,solids)
 }
 
 type Box=ReturnType<typeof frame>
@@ -192,13 +191,19 @@ function backWall(box:Box,near:boolean,tone:T.Color,{y,ceiling,inner,glass,side}
 }
 
 const linen=[0xb9b09c,0xa7a79f,0x9a8f7c].map(c=>new T.Color(c)),greens=[0x3f5a2b,0x4d6b33,0x59702f].map(c=>new T.Color(c)),blooms=[0xa83f43,0xc9b7b0,0xb8863a].map(c=>new T.Color(c))
+const washing=[0x8696a3,0xa08a86,0xb6b2a8].map(c=>new T.Color(c)),dish=new T.Color(0xa9aaa6)
 const clay=new T.Color(0x7c4a36),wood=new T.Color(0x806246),tyre=new T.Color(0x222425),frames=[0x3a5166,0x6d2f2c,0x2f4a3a].map(c=>new T.Color(c))
-/** What people keep on their balconies. Two out of three show nothing from the street. */
+/** What people keep on their balconies. Most show nothing from the street. */
 function belongings(solids:Instance[],{x,z,dx,dz,depth}:Tower,box:Box,luck:(salt:number)=>number,{y,ceiling,glazed,at,span,mid,wide}:{y:number;ceiling:number;glazed:boolean;at:number;span:number;mid:number;wide:number}){
   const lot=luck(54),spot=luck(55),choose=<V>(of:readonly V[])=>of[Math.floor(luck(56)*of.length)]
-  if(lot<.1){
+  /** A bar between two points of an upright plane `d` metres in front of the wall. */
+  const bar=(u0:number,h0:number,u1:number,h1:number,thick:number,colour:T.Color,d=.22,wide=thick)=>{
+    const long=Math.hypot(u1-u0,h1-h0),c=(u1-u0)/long,s=(h1-h0)/long,m=(u0+u1)/2,h=(h0+h1)/2
+    solids.push([new T.Matrix4().set(dx*c*long,-dx*s*wide,-dz*thick,x+dx*m-dz*d,s*long,c*wide,0,y+h,dz*c*long,-dz*s*wide,dx*thick,z+dz*m+dx*d,0,0,0,1),colour])
+  }
+  if(lot<(glazed?.3:.12)){
     // A roller blind, pulled down some of the way behind the rail or the glass.
-    const high=(ceiling-1)*(.3+.5*spot)
+    const high=(ceiling-1)*(.2+.75*spot)
     box(at,y+ceiling-.03-high/2,depth-.12,span-.1,high,.02,choose(linen))
   }else if(lot<.2&&!glazed){
     // Boxes of flowers hang on the inside of the front and show their tops.
@@ -216,17 +221,25 @@ function belongings(solids:Instance[],{x,z,dx,dz,depth}:Tower,box:Box,luck:(salt
     for(const s of [-1,1])for(const d of [-.18,.18])box(u+s*.19,y+.22,depth*.45+d,.035,.44,.035,wood)
   }else if(lot<.34&&span>2.2){
     // A bicycle leans on the wall. Its wheels are rings of ten short pieces.
-    const u=at+(spot-.5)*Math.max(0,span-1.9),d=.22,paint=choose(frames)
-    const bar=(u0:number,h0:number,u1:number,h1:number,thick:number,colour:T.Color)=>{
-      const long=Math.hypot(u1-u0,h1-h0),c=(u1-u0)/long,s=(h1-h0)/long,m=(u0+u1)/2,h=(h0+h1)/2
-      solids.push([new T.Matrix4().set(dx*c*long,-dx*s*thick,-dz*thick,x+dx*m-dz*d,s*long,c*thick,0,y+h,dz*c*long,-dz*s*thick,dx*thick,z+dz*m+dx*d,0,0,0,1),colour])
-    }
+    const u=at+(spot-.5)*Math.max(0,span-1.9),paint=choose(frames)
     for(const s of [-1,1])for(let i=0;i<10;i++){
       const p=i*Math.PI/5,q=(i+1)*Math.PI/5
       bar(u+s*.53+Math.cos(p)*.33,.36+Math.sin(p)*.33,u+s*.53+Math.cos(q)*.33,.36+Math.sin(q)*.33,.035,tyre)
     }
     for(const [a,h,c,k] of [[-.53,.36,-.2,.85],[-.2,.85,.4,.88],[-.1,.33,.4,.88],[-.1,.33,-.2,.95],[-.53,.36,-.1,.33],[.53,.36,.38,1.03]])bar(u+a,h,u+c,k,.035,paint)
     bar(u-.32,.97,u-.08,.97,.06,tyre);bar(u+.3,1.04,u+.46,1.04,.04,iron)
+  }else if(lot<.4&&!glazed){
+    // A rack with washing shows its upper half over the front.
+    const u=at+(spot-.5)*Math.max(0,span-1.3),d=depth*.55
+    for(const e of [-.55,.55]){bar(u+e,0,u+e,1.32,.025,metal,d-.2);bar(u+e,0,u+e,1.32,.025,metal,d+.2)}
+    for(const e of [-.2,0,.2])bar(u-.57,1.32,u+.57,1.32,.02,metal,d+e)
+    for(let i=0;i<3;i++)box(u-.36+i*.36,y+1.33-(.26+.09*((i+Math.floor(spot*7))%3)),d+[-.2,.2,0][i],.3,.52+.18*((i+Math.floor(spot*7))%3),.02,i%2?linen[2]:choose(washing))
+  }else if(lot<.44&&!glazed){
+    // A dish on the end of the front: three crossed plates make it round.
+    const u=mid+(spot<.5?-1:1)*(wide/2-.4)
+    for(let i=0;i<3;i++){const p=i*Math.PI/3,c=Math.cos(p)*.3,e=Math.sin(p)*.3;bar(u-c,1.32-e,u+c,1.32+e,.025,dish,depth+.1,.35)}
+    bar(u,1.02,u,1.34,.035,iron,depth+.06)
+    box(u,y+1.2,depth+.25,.03,.03,.3,iron);box(u,y+1.22,depth+.4,.07,.07,.08,iron)
   }
 }
 
