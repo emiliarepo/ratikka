@@ -21,6 +21,9 @@ const SPLIT=[4.5,.8] as const
 const GRAVITY=9.81,/** Surface tension of water, by its density. */TENSION=7.4e-5,/** Metres of open water before the wind. */FETCH=4000
 /** How far crests lean together: 0 gives round hills, and above 1.2 they would fold over. */
 const SHARP=1.15
+/** The number of the shortest wave that the small square can hold, and the mean square of the slopes of all that are shorter. */
+const FINEST=Math.PI*N/SQUARES[2]
+export const UNSEEN=.0016
 /** Metres of height and of length of the old swell from the open sea. */
 const SWELL=.06,ROLL=31
 /** Seconds after which all waves stand as they did. */
@@ -66,7 +69,8 @@ export function createWaves(){
     const narrow=pow(share,select(w.lessThan(peak),-5,2.5)).mul(9.8).clamp(.6,12).toVar(),spread=pow(max(cosine.add(1).mul(.5),1e-6),narrow).mul(sqrt(narrow.add(.5))).mul(.2821)
     const slope=k.mul(k).mul(3*TENSION).add(GRAVITY).div(w.mul(2)),old=2*Math.PI/ROLL,beside=k.sub(old).div(.03)
     const swell=exp(beside.mul(beside).mul(-.5)).div(k).mul(max(cosine,0).pow(8)).mul(SWELL**2/16*1.2/(Math.sqrt(2*Math.PI)*.03))
-    return sqrt(s.mul(slope).div(k).mul(spread).add(swell))
+    // Waves of two or three points would show the squares of the picture. `UNSEEN` holds what is left out here.
+    return sqrt(s.mul(slope).div(k).mul(spread).add(swell)).mul(smoothstep(FINEST*.45,FINEST*.8,k).oneMinus())
   }
   const begin=work('Wave spectrum',()=>{
     const at=vec2(globalId.xy as unknown as V2).toVar(),layer=int(globalId.z).toVar(),size=pick(SQUARES,layer).toVar()

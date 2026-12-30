@@ -9,7 +9,7 @@ import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
 import {clearAir,cloudsOver,createAir,moonPos,rimmed,stormy} from './sky.js'
-import {SQUARES,breeze,createWaves,type Waves} from './sea-waves.js'
+import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {rainVeil} from './storm.js'
 import {blow,wind as air} from './wind.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
@@ -19,6 +19,9 @@ type V2=Node<'vec2'>
 const one=float(1)
 /** A turn of `p`, and the same turn back. The first two numbers are the first column. */
 const turn=(p:V2,a:number,b:number)=>vec2(p.x.mul(a).sub(p.y.mul(b)),p.x.mul(b).add(p.y.mul(a)))
+
+/** `p` seen along and across a way that is one metre long. */
+const turnBy=(p:V2,way:V2)=>vec2(p.dot(way),p.dot(vec2(way.y.negate(),way.x)))
 
 interface Around {
   grains:Texture;waves:Texture;mirror:RenderTarget;sun:DirectionalLight;renderer:SkyRenderer
@@ -322,15 +325,20 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   const openSea=(waves:Waves)=>{
     const flat=modelWorldMatrix.mul(vec4(positionLocal,1)).xz,strength=air.strength as unknown as F
     const read=(p:V2,i:number,layer:number)=>(texture(waves.map,p.div(SQUARES[i])) as unknown as {depth(n:Node):TextureNode}).depth(int(layer))
+    /** Cat's paws: the marks of single gusts on the water, dark and without order, drawn out along the wind. From afar the even gusts of `blow` would lie on the bay like furrows. */
+    const paws=(p:V2)=>{
+      const q=turnBy(p,air.way).sub(vec2(u.t.mul(3.1),0)).toVar(),bent=noise(q.mul(.006)).sub(.5).toVar()
+      return noise(q.mul(vec2(.0052,.013)).add(bent.mul(2.2))).mul(.62).add(noise(q.mul(vec2(.021,.055)).add(bent.mul(3))).mul(.38)).sub(.5).mul(1.9).add(.66).clamp(.2,1.15)
+    }
     /** How high the waves of each square stand here: long ones by the open water around, the small ones by the wind of this moment. */
-    const heights=(p:V2,shelter:F,freeze:F)=>{
-      const gust=blow(p).toVar(),share=gust.div(max(strength,.05)).toVar(),open=one.sub(freeze).mul(mix(1,.42,shelter)).toVar()
+    const heights=(p:V2,shelter:F,freeze:F,wide:F)=>{
+      const gust=blow(p).toVar(),share=mix(gust.div(max(strength,.05)),paws(p),wide).toVar(),open=one.sub(freeze).mul(mix(1,.42,shelter)).toVar()
       return vec3(open,open.mul(mix(.55,1.2,share)),smoothstep(1.2,5.5,breeze(gust)).mul(mix(.75,1.25,share)).mul(one.sub(freeze))).toVar()
     }
     const moved=Fn(()=>{
       const p=flat.toVar(),d=length(vec3(p.x,0,p.y).sub(cameraPosition)).toVar(),pitch=max(.25,d.div(45)).toVar()
       const shelter=smoothstep(.04,.51,coast(96,p).r),bank=smoothstep(.02,.4,coast(6,p).r).oneMinus()
-      const a=heights(p,shelter,min(1,u.snow.mul(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p))))).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
+      const a=heights(p,shelter,min(1,u.snow.mul(smoothstep(ICE_COVER-.1,ICE_COVER,protection(p)))),smoothstep(90,300,d)).mul(bank.mul(.7).add(.3)).toVar(),sum=vec3(0).toVar()
       for(const i of [0,1])sum.addAssign((read(p,i,i).level(log2(pitch.mul(256/SQUARES[i])).max(0)) as unknown as Node<'vec4'>).xyz.mul(i?a.y:a.x))
       return sum
     })().toVar()
@@ -341,13 +349,21 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const [big,middle,small]=[0,1,2].map(i=>(read(p,i,i+3) as unknown as Node<'vec4'>).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
       const foams=vec3((read(p,0,0) as unknown as Node<'vec4'>).a,(read(p,1,1) as unknown as Node<'vec4'>).a,(read(p,2,2) as unknown as Node<'vec4'>).a).toVar()
       const {shelter,amount,bedMix,shallows,rime,freeze}=bankAt(uv)
-      const a=heights(p,shelter,freeze.mul(.96))
+      const a=heights(p,shelter,freeze.mul(.96),smoothstep(90,300,d))
+      // The squares repeat, and from a bridge one sees twenty of them in a row. Patches of a second sea, turned and longer, lie between them.
+      const other=smoothstep(.36,.64,noise(p.mul(.0137).add(.37))).mul(smoothstep(35,120,d)).toVar(),same=sqrt(one.sub(other)).toVar(),apart=sqrt(other).toVar()
+      for(const [i,w] of [[0,big],[1,middle]] as const){
+        const far=(read(turn(p,.921,.3896).mul(.773).add(19),i,i+3) as unknown as Node<'vec4'>).toVar()
+        w.assign(vec4(w.xy.mul(same).add(turn(far.xy,.921,-.3896).mul(apart)),mix(w.zw,far.zw,other)))
+      }
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
-        .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(.0007).mul(a.z.mul(a.z))).add(.00012).toVar()
+        .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
+      // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
+      rough.addAssign(min(s.dFdx().pow(2).add(s.dFdy().pow(2)).mul(.3),.02))
       const level=max(length(v.xz),1e-4).toVar(),ahead=v.xz.div(level).toVar(),cot=level.div(max(v.y,.002)).toVar()
       const spread=dot(rough,ahead.mul(ahead)).toVar(),sigma=sqrt(spread).toVar()
       // At a low angle the waves show the faces that lean towards the eye, and hide their backs.
@@ -391,9 +407,9 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const clouds=u.clouds.value,shade=shadeHere(),sunny=one.sub(shade).toVar()
       if(clouds)If(clouds.bare.greaterThan(0),()=>{sunny.mulAssign(mix(1,clouds.through(surface.xz),clouds.bare))})
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
-      // The water of the Baltic is brown and green. It gives back a fiftieth of the light, more where the sun comes through a crest.
+      // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest.
       const through=pow(max(dot(sunDir.xz,v.xz.negate()),0),2).mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const deep=vec3(.0088,.0118,.0062).mul(light).mul(up.mul(.3).add(1)).add(vec3(.016,.026,.009).mul(light).mul(through)).toVar(),wash=float(0).toVar()
+      const deep=vec3(.0098,.0205,.0225).mul(light).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime})
         wash.assign(smoothstep(.55,1,sin(metres.mul(4.8).add(u.t.mul(1.7)).add(rime.mul(5)).add(up.mul(2)))).mul(smoothstep(.16,.56,amount)).mul(smoothstep(.21,.64,chips)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
