@@ -177,10 +177,10 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
         // The open sky before the storm lights its face, and nothing lights what hangs under it.
         const above=n.y.mul(.5).add(.5).toVar(),face=max(dot(n.xz,way),0).mul(smoothstep(2600,200,a)).toVar(),deep=smoothstep(150,1500,a).mul(smoothstep(900,100,y)).toVar()
         const under=above.mul(above).mul(.17).add(.16).add(face.mul(.15)).mul(deep.mul(.35).oneMinus()).mul(storm.level)
-        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.36).add(.42),rear)))
+        rgb.assign(u.cloudShade.mul(vec3(.80,.95,1.0)).mul(mix(under,above.mul(.32).add(.36),rear)))
         // Between two heads it is blue and grey.
         const churned=vec3(p.x.add(shift.x),p.y.add(churn),p.z.add(shift.y)),folds=smoothstep(-.02,.34,shape(churned,1500).r.sub(.3).mul(1.1).add(shape(churned,500).g.sub(.3).mul(.5))).mul(.65).add(.35)
-        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),1.3,rear)))
+        rgb.addAssign(u.cloudLight.mul(mix(max(dot(n,u.sunDir).mul(.7).add(.3),0),smoothstep(-.35,.95,dot(n,u.sunDir)).mul(folds),rear)).mul(shaded).mul(mix(storm.level.mul(.45).mul(smoothstep(900,250,a)),.62,rear)))
         // Light that has gone through kilometres of water and ice comes out yellow and green below the edge.
         const green=smoothstep(120,700,a).mul(smoothstep(2200,700,a)).mul(smoothstep(700,0,y)).mul(above.oneMinus().mul(.6).add(.4))
         rgb.addAssign(vec3(.31,.42,.25).mul(dot(u.horizon,vec3(.21,.72,.07))).mul(green).mul(storm.level).mul(1.1))
@@ -210,12 +210,12 @@ export function createStormSky(u:SkyUniforms,shape:(p:V3,size:number)=>V4,steps:
       rgb.assign(mix(rgb,colour,smoothstep(900,4200,at).mul(smoothstep(200,900,behindAt(d.xz.mul(at)))).mul(storm.clear.oneMinus()).mul(.85)))
       rgb.assign(mix(rgb.mul(share),colour,wet))
       // Drops that the sun reaches hang in the clear air behind the storm too.
-      rgb.addAssign(u.sunlight.mul(rainbow(d,u.sunDir)).mul(storm.bow).mul(wet.mul(.8).add(.2)).mul(step(.004,up)))
+      rgb.addAssign(u.sunlight.mul(rainbow(d,u.sunDir)).mul(storm.bow).mul(max(wet,storm.clear.mul(.85)).mul(.8).add(.2)).mul(step(.004,up)))
       out.assign(vec4(rgb,share.mul(clear).add(wet)))
       // The top spreads out far ahead of the storm, as a smooth grey roof of ice above the lip.
       const roof=d.xz.mul(float(ANVIL).div(max(up,.05))).toVar(),ahead=behindAt(roof).add(AHEAD).toVar(),veined=shape(vec3(roof.x.add(shift.x),0,roof.y.add(shift.y)).mul(.31),4000).toVar()
-      const ice=smoothstep(0,3600,ahead.add(veined.b.sub(.5).mul(2600))).mul(smoothstep(-600,1800,leftAt(roof).add(veined.r.sub(.4).mul(1500)))).mul(storm.grown).mul(.96).mul(smoothstep(.03,.12,up)).toVar()
-      const grey=u.cloudShade.mul(vec3(.86,.96,1.05)).mul(storm.level).mul(mix(1.9,.8,smoothstep(600,6500,ahead)).mul(veined.a.sub(.5).mul(.35).add(1))).add(vec3(...STRIKE).mul(struck(d.mul(2600),1500,4500)).mul(.4))
+      const ice=smoothstep(0,3600,ahead.add(veined.b.sub(.5).mul(2600))).mul(smoothstep(-600,1800,leftAt(roof).sub(storm.clear.mul(3*BEYOND)).add(veined.r.sub(.4).mul(1500)))).mul(storm.grown).mul(.96).mul(smoothstep(.03,.12,up)).toVar()
+      const grey=u.cloudShade.mul(vec3(.86,.96,1.05)).mul(mix(storm.level,.8,storm.clear)).mul(mix(1.9,.8,smoothstep(600,6500,ahead)).mul(veined.a.sub(.5).mul(.35).add(1))).add(vec3(...STRIKE).mul(struck(d.mul(2600),1500,4500)).mul(.4))
       out.addAssign(vec4(grey,1).mul(ice).mul(out.a.oneMinus()))
     })
     return out
