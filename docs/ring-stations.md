@@ -481,6 +481,12 @@ The terminal link follows way 1006424521 through the travel centre to door
 above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
 
+At the bend above the escalators, the crossbeam spans the open well.
+The posts stand outside it. Check both lanes from the terminal side
+and try walking through the glass on each side of the terminal door.
+At both Aviapolis entrances, check the three gaps between the steel
+guides from the street and again from the escalators.
+
 On 24 December 2026 Lentoasema was rebuilt from the PES photographs and from
 [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Helsinki-Vantaa_Airport_railway_station)
 photographs of 2015 to 2026. They give the rock behind steel arches, the band

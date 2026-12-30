@@ -88,6 +88,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
 | A phone picture check waits forever on the title screen | Use `qa.regional_rooms.open_stage` for a live city before choosing a journey. Run `qa.webgpu_drive --phone` and `qa.rock --mobile` to cover both phone and touch-only contexts. |
 | A station landing can hide a bridge railing from walking checks | `tests/ring-ways.test.mts` checks the visible railing at the Malmin asematie lift as well as walking both ways. |
+| A post stands on the airport escalator or a walker passes through a guide rail | `tests/station-access.test.mts` checks both lanes against the drawn station and walks through each gap at both Aviapolis entrances. |
 | Walkers can cut through a handrail at the last stair | `tests/station-access.test.mts` crosses both sides of the stairs at Pohjois-Haaga, takes both flights up and down and turns on each landing. |
 | The glass around a lift can cover an open doorway | `tests/station-access.test.mts` looks both ways through each railway lift doorway for fixed panes at chest height. |
 | The Senate Square caption stays above the bikes | `media/film/next/final.py check` renders the caption and checks that it fits in the top third of the picture. |
