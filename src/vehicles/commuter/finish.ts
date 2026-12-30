@@ -8,7 +8,7 @@ import {
 } from 'three/tsl';
 import { addLamplight } from '../../render/lamplight.js';
 import { dress } from '../../render/dress.js';
-import { openSky, seen } from '../../render/gpu/lit.js';
+import { openSky, seen, tunnelled } from '../../render/gpu/lit.js';
 import { ownNumber, steady } from '../../render/gpu/nodes.js';
 import { cabGlass, glazed } from '../saloon/cab-glass.js';
 import { drawnPicture } from '../../render/drawn.js';
@@ -142,7 +142,7 @@ const night = ownNumber<Own>((m) => m.state.value.x),
   leading = ownNumber<Own>((m) => m.state.value.y);
 const code = varying(attribute<'float'>('finishId', 'float')),
   one = float(1);
-const coat = seen((sum, light) => {
+const coat = tunnelled(seen((sum, light) => {
   const f = abs(code).toVar(),
     print = diffuseColor.rgb as unknown as Node<'vec3'>;
   // The roof curves away from the lamps and the skirt is below the platform.
@@ -176,7 +176,7 @@ const coat = seen((sum, light) => {
   }).ElseIf(f.greaterThan(5.5), () => {
     sum.addAssign(print.mul(night.add(0.25)));
   });
-});
+}));
 
 export function finish(print: Print, line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };

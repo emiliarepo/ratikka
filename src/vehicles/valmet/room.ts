@@ -20,7 +20,9 @@ const sides = [-1, 1];
 /** The row of lamps in the middle, as X and half the width. */
 const LAMP = [0, 0.066] as const, HIGH = 2.975;
 export const shape: Shape = { half: 1.06, floor: 0.36, edge: HIGH - 0.005, top: HIGH, raised: 1.06 };
-export const look = (i: number): Look => ({ half: 1.11, ceiling: HIGH, floor: i === 1 ? 0.39 : 0.91, artic: false, lamps: [LAMP, [1, 0]] });
+/** Metres from one lamp to the next. */
+const PITCH = 1.36;
+export const look = (i: number, start: number): Look => ({ half: 1.11, ceiling: HIGH, floor: i === 1 ? 0.39 : 0.91, artic: false, lamps: [LAMP, [1, 0]], tubes: [PITCH, start + 0.05] });
 
 type Place = (u: number, v: number, w: number) => Vector3Tuple;
 /** One seat: a green cushion and back, a sheet of steel behind it, and a round green rim that is the handle too. `up` folds the cushion against the back. */
@@ -154,7 +156,7 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
   b.box(0x8f918e, 0, HIGH + 0.037, centre, 2.177, 0.074, len);
   // The lamps sit in a shallow trough of painted steel.
   for (const s of sides) b.grid(0x969998, 5, 2, (k, j) => [s * [0.155, 0.146, 0.112, 0.082, 0.078][k], [HIGH, HIGH - 0.016, HIGH - 0.052, HIGH - 0.056, HIGH - 0.03][k], j ? end : start]);
-  for (let z = start + 0.05; z < end - 0.1; z += 1.36) {
+  for (let z = start + 0.05; z < end - 0.1; z += PITCH) {
     const d = Math.min(end - 0.04 - z, 1.345);
     lamp(b, z, z + d);
   }
