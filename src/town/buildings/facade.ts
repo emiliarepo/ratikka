@@ -1277,7 +1277,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const parapet=line(x,.37,dd.x).mul(line(abs(y.sub(.15)),.185,dd.y)).mul(rooms?smoothstep(100,165,dist):smoothstep(17,28,dist)).toVar()
             const under=line(abs(y.add(.03)),.03,dd.y).mul(.5)
             const irons=classic.or(jugend.and(mod(seed,2).lessThan(.5)))
-            result.assign(mix(result,mix(select(irons,vec3(.06,.062,.06),mix(trim,wall,.4)),vec3(.05),under),parapet.mul(select(irons,.5,.95))))
+            result.assign(mix(result,mix(select(irons,vec3(.06,.062,.06),mix(trim,wall,.4).mul(.62)),vec3(.05),under),parapet.mul(select(irons,.5,.95))))
             glow.mulAssign(one.sub(parapet.mul(select(irons,.5,.95))))
           })
           // A slim bevel turns the plaster towards the opening, including in diffuse light.

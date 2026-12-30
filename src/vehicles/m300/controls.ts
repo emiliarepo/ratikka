@@ -1,4 +1,5 @@
 import type {MetroStock} from '../metro-stock.js'
+import {complete,type Work as StepWork} from '../../core/works.js'
 import {coffee,mug,paperCup,type Vessel} from '../desk/cup.js'
 import {BLACK,bezel,handset,key,mushroom,runningSheet,screw} from '../desk/fittings.js'
 import {CLOTH,ENAMEL,GRAINED,SMOOTH,type CabKit} from '../desk/kit.js'
@@ -42,7 +43,7 @@ function bank(kit:CabKit,desk:Desk,u:number,colours:Colours,names:readonly Word[
 
 /** The oldest trains, after a photograph: a black desk with paddles on steel plates, a field of small amber lamps, five ringed buttons and the controller on
  * its own grey box. The square keys, the gauges over the cabinet and the ivory grip are what the desk had in the game before. */
-function m100(kit:CabKit,desk:Desk){
+function* m100(kit:CabKit,desk:Desk):StepWork{
   const {aside}=desk,colours=[IVORY,0x24221f,GREEN,AMBER,RED]
   plate(kit,desk,.555,.115)
   bank(kit,desk,.53,[WHITE,DARK,GREEN],['AJOVALOT','OVET','KELLO'],{1:'doors',2:'bell'})
@@ -51,15 +52,18 @@ function m100(kit:CabKit,desk:Desk){
   for(let i=0;i<4;i++)onPlate(kit,desk,.7,.16-i*.024,()=>lamps(kit,[AMBER,AMBER,AMBER,AMBER],.028,i===1?.9:.12))
   onPlate(kit,desk,.675,.035,()=>selector(kit,.5))
   onPlate(kit,desk,.73,.035,()=>lock(kit))
+  yield
   plate(kit,desk,-.555,.115)
   bank(kit,desk,-.53,[AMBER,IVORY,RED],['VETO','VIRTA','TURVA'])
   bank(kit,desk,-.58,[AMBER,DARK,GREEN],['HIEKKA','PYYHIN','RADIO'])
   desk.on(-.685,desk.middle,()=>speaker(kit,.11))
+  yield
   // The shelf.
   for(let i=0;i<10;i++)for(let j=0;j<2;j++)desk.flat(-.29+i*.05,.9+j*.05,()=>{
     const work:Work={'5 0':'doors','6 0':'doors','4 0':'bell','3 0':'reverse'}
     button(kit,work[i+' '+j],()=>key(kit,colours[(j*2+i)%5],undefined,.026))
   })
+  yield
   for(const [x,z,leans] of [[-.52,.92,[.3,-.3,.3]],[-.4,1.01,[-.3,.3]],[-.24,1.03,[.3,.3,-.3]],[-.03,1.03,[-.3,.3]],[.13,1.03,[.3,-.3]],[.62,.93,[.3,.3]]] as const)
     desk.flat(x,z,()=>paddles(kit,leans))
   desk.flat(-.5,1.03,()=>ringed(kit,RED,.012))
@@ -78,13 +82,14 @@ function m100(kit:CabKit,desk:Desk){
     kit.block(.07,.055,.0026,.0006,.002)
     selector(kit,.8)
   })
+  yield
   for(const x of [.24,.42])kit.on([aside+desk.half+x,1.55,.79],-.32,()=>gauge(kit,.078))
   kit.on([aside-.66,1.574,.72],-Math.PI/2,()=>gooseneck(kit,[.13,-.14,.19]))
   desk.flat(-.325,1.165,()=>kit.rest('desk'))
 }
 
 /** The horseshoe: round buttons in two rows that follow the edge, banks beside the screens, the controller on the right. No photograph of it was found. */
-function m200(kit:CabKit,desk:Desk){
+function* m200(kit:CabKit,desk:Desk):StepWork{
   const colours=[YELLOW,0xd8b63a,BLUE,DARK,RED]
   plate(kit,desk,-.52,.062)
   bank(kit,desk,-.52,[YELLOW,YELLOW,BLUE],['VETO','VIRTA','VARA'])
@@ -94,11 +99,16 @@ function m200(kit:CabKit,desk:Desk){
   desk.on(-.65,desk.middle,()=>speaker(kit,.11))
   desk.on(.685,desk.middle+.03,()=>selector(kit,-.6,.014))
   desk.on(.685,desk.middle-.04,()=>lock(kit))
+  yield
   const work:Work={'6 0':'doors','5 0':'doors','4 0':'bell','3 1':'reverse'}
-  for(let i=0;i<10;i++)for(let j=0;j<2;j++){
-    const a=(i-4.5)*.105
-    desk.flat(1.06*Math.sin(a),.905+j*.058+.55*(1-Math.cos(a)),()=>button(kit,work[i+' '+j],()=>ringed(kit,colours[(j*2+i)%5],.0145)))
+  for(let i=0;i<10;i++){
+    if(i===5)yield
+    for(let j=0;j<2;j++){
+      const a=(i-4.5)*.105
+      desk.flat(1.06*Math.sin(a),.905+j*.058+.55*(1-Math.cos(a)),()=>button(kit,work[i+' '+j],()=>ringed(kit,colours[(j*2+i)%5],.0145)))
+    }
   }
+  yield
   desk.flat(.1,1.035,()=>emergency(kit))
   desk.flat(-.1,1.03,()=>runningSheet(kit,.14,.062))
   desk.flat(.36,1.03,()=>{
@@ -111,7 +121,7 @@ function m200(kit:CabKit,desk:Desk){
 
 /** After photographs of the real desk: the field with three groups of buttons, the controller with its ball between two cheeks, nine more buttons beside
  * the screens, and a tablet on the pale cowl. */
-function m300(kit:CabKit,desk:Desk){
+function* m300(kit:CabKit,desk:Desk):StepWork{
   desk.on(-.53,desk.middle,()=>speaker(kit,.1))
   desk.on(-.53,desk.middle+.068,()=>{
     kit.use(BLACK,SMOOTH)
@@ -129,6 +139,7 @@ function m300(kit:CabKit,desk:Desk){
   onPlate(kit,desk,.735,.155,()=>lamps(kit,[0xe8ecdb,0x68b145,RED,YELLOW],.032))
   onPlate(kit,desk,.7,.08,()=>selector(kit,-.6,.014))
   onPlate(kit,desk,.775,.08,()=>emergency(kit))
+  yield
   // The field on the shelf.
   const work:Work={'2 0':'bell','5 1':'reverse','4 2':'doors'}
   const field=[[GREEN,YELLOW,YELLOW,DARK,YELLOW,YELLOW,YELLOW,DARK],[YELLOW,YELLOW,YELLOW,0,YELLOW,0,0,BLUE],[RED,0,-1,-1,RED,-1,0]] as const
@@ -139,12 +150,18 @@ function m300(kit:CabKit,desk:Desk){
     for(const s of [-1,1])for(const t of [-1,1])kit.on([s*.298,t*.092,.003],0,()=>screw(kit))
     kit.on([-.162,.0635,.003],0,()=>outline(kit,.27,.062))
     kit.on([-.02,-.062,.003],0,()=>outline(kit,.4,.062))
-    for(const [j,row] of field.entries())for(const [i,colour] of row.entries())if(colour>=0)kit.on([-.262+i*.0745,.07-j*.0635,.003],0,()=>{
-      button(kit,work[i+' '+j],()=>colour?ringed(kit,colour,.0135):selector(kit,i%2?.5:-.3,.0135))
-      kit.use(0x191b1d,SMOOTH,.4)
-      word(kit,0,-.028,said[j][i],.036)
-    })
   })
+  for(const [j,row] of field.entries()){
+    yield
+    desk.flat(-.31,.978,()=>{
+      for(const [i,colour] of row.entries())if(colour>=0)kit.on([-.262+i*.0745,.07-j*.0635,.003],0,()=>{
+        button(kit,work[i+' '+j],()=>colour?ringed(kit,colour,.0135):selector(kit,i%2?.5:-.3,.0135))
+        kit.use(0x191b1d,SMOOTH,.4)
+        word(kit,0,-.028,said[j][i],.036)
+      })
+    })
+  }
+  yield
   desk.flat(.13,.985,()=>{
     kit.use(0x191b1d,SMOOTH,.4)
     kit.block(.2,.205,.003,.001,.005)
@@ -172,13 +189,18 @@ function m300(kit:CabKit,desk:Desk){
 type Place=readonly [x:number,z:number]
 /** Where there is room for a cup between the switches. */
 const cups:Record<MetroStock,readonly [vessel:Vessel,wide:Place,tall?:Place]>={M100:[mug,[-.41,.93],[-.128,1.04]],M200:[paperCup,[.21,1.05]],M300:[paperCup,[.265,.978]]}
-const layouts:Record<MetroStock,(kit:CabKit,desk:Desk)=>void>={M100:m100,M200:m200,M300:m300}
-export function metroControls(stock:MetroStock,kit:CabKit,desk:Desk,{w,h,step}:{w:number;h:number;step:number}){
+const layouts:Record<MetroStock,(kit:CabKit,desk:Desk)=>StepWork>={M100:m100,M200:m200,M300:m300}
+export function* metroControlsSteps(stock:MetroStock,kit:CabKit,desk:Desk,{w,h,step}:{w:number;h:number;step:number}):StepWork{
   for(const u of [-step,0,step])desk.on(u,desk.middle,()=>{
     bezel(kit,w,h)
     for(const s of [-1,1])kit.on([s*(w/2+.0065),-h/2-.0065,.0056],0,()=>screw(kit))
   })
-  layouts[stock](kit,desk)
+  yield
+  yield* layouts[stock](kit,desk)
+  yield
   const [vessel,wide,tall]=cups[stock]
   coffee(kit,vessel,desk.spot(...wide),tall&&desk.spot(...tall),.7)
+}
+export function metroControls(stock:MetroStock,kit:CabKit,desk:Desk,panel:{w:number;h:number;step:number}){
+  complete(metroControlsSteps(stock,kit,desk,panel))
 }

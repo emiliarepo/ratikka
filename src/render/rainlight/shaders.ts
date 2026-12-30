@@ -10,7 +10,7 @@ import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {showing} from './around.js'
 import {streakAt} from './streaks.js'
-import {glassMirror,groundMirrors} from './trace.js'
+import {glassMirror,groundMirrors,paintMirror} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -104,8 +104,14 @@ export function steelReflection(ray:V3){
   const sky=skyAt(tones,ray)
   const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7)).toVar()
   // Wheels scratch the steel along its length, so a lamp ahead draws a line on it and never a picture.
-  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{mirror.assign(groundStreak(ray,float(.3)).min(.5))})
-  return mix(sky,mirror,street.live.mul(.86))
+  const share=street.live.mul(.86).toVar()
+  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+    If(share.greaterThan(0),()=>{mirror.assign(groundStreak(ray,float(.3)).min(.5))})
+    // On a dry street only the steel shines. Between the houses it shows the houses, and the sky where there is sky. Worn steel gives
+    // back little more than half of it. At night no lamp may burn it out.
+    .Else(()=>{mirror.assign(paintMirror(positionWorld,ray,float(.3)).min(sky.mul(2.5).max(.5)).mul(.55));share.assign(1)})
+  })
+  return mix(sky,mirror,share)
 }
 
 /** What a film of rain on raised stone shows, and its share of all light there. `still` is 1 where water stands level: a mirror. Elsewhere the

@@ -6,6 +6,7 @@ import {EVENT,EVENT_AT,NOTCH} from '../web/audio/engine/packet.js'
 import {Band,Noise,db} from '../web/audio/engine/dsp.js'
 import {Hall,cabin,street} from '../web/audio/engine/room.js'
 import {machines} from '../web/audio/engine/tram.js'
+import {Water} from '../web/audio/engine/nature.js'
 import {Steps,floors} from '../web/audio/engine/people.js'
 import {Weather} from '../web/audio/engine/weather.js'
 import {Suspension} from '../web/core/suspension.js'
@@ -381,4 +382,19 @@ test('a cabin has no pitch of its own',()=>{
   for(let b=32;b<64;b++){hall.run(x);out.set(hall.left,b*128);x[0]=0}
   const loudest=Math.max(...tones(out))
   assert.ok(loudest<8,`${loudest}`)
+})
+
+test('waves wash against a quay without ticking',()=>{
+  // A listener took the bubbles of the sea for a loose wire: each began at full strength, some five times a second.
+  const water=new Water(RATE,new Noise(5)),band=new Band(RATE,850,.7),part=RATE*.004,parts:number[]=[]
+  for(let sum=0,i=0;i<RATE*20;)for(const v of water.shore(.24)){
+    sum+=band.run(v)**2
+    if(++i%part===0){parts.push(sum);sum=0}
+  }
+  let ticks=0
+  for(let i=0;i+50<=parts.length;i+=50){
+    const around=parts.slice(i,i+50),middle=around.toSorted((a,b)=>a-b)[25]
+    ticks+=around.filter((v,k)=>v>middle*8&&(around[k-1]??0)<=middle*8).length
+  }
+  assert.ok(ticks<20,`${ticks} ticks in 20 seconds`)
 })
