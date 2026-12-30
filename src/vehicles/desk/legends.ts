@@ -1,14 +1,16 @@
 import {CanvasTexture,SRGBColorSpace,type Texture} from 'three'
+import {initialLevel} from '../../render/levels.js'
 import type {Region} from './kit.js'
 
-const WIDE=512,HIGH=512
+/** Below the first 512 points are the second pages, which a phone does without, and below them the pictograms of the small keys on Ultra. */
+const WIDE=512,PAGES=640,HIGH=initialLevel.compact?512:initialLevel.deep?1024:PAGES
 /** The first square stays empty, for all that carries no print. */
 const cell=(x:number,y:number,w=64,h=64):Region=>[(x+1)/WIDE,1-(y+h-1)/HIGH,(x+w-1)/WIDE,1-(y+1)/HIGH]
 export const legend={
   open:cell(64,0),shut:cell(128,0),bell:cell(192,0),turn:cell(256,0),lamp:cell(320,0),wiper:cell(384,0),sand:cell(448,0),
   warn:cell(0,64),heat:cell(64,64),speak:cell(128,64),light:cell(192,64),stop:cell(256,64),
   lock:cell(384,64,128,128),scale:cell(0,128,64,128),slip:cell(64,128,160,96),card:cell(224,192,288,64),
-  gauge:cell(0,384,128,128),holes:cell(128,384,128,128),sheet:cell(256,384,96,128),keypad:cell(352,384,64,128)
+  gauge:cell(0,384,128,128),holes:cell(128,384,128,128),sheet:cell(256,384,96,128),nextCard:cell(0,512,288,64),nextSheet:cell(288,512,96,128),keypad:cell(352,384,64,128)
 }
 /** What is engraved beside the switches of the trains. */
 const words=['VETO','JARRU','OVET','VALOT','KUULUTUS','AJOVALOT','SEIS','RADIO','HÄTÄSEIS','KULKU','VIRTA','PYYHIN','PESIN','LÄMMITYS','KELLO','SUUNTA',
@@ -27,6 +29,16 @@ const marks=['P','V','!','O','A','L','MG','↔','S','T','K','M','1','2','3','SOS
 export type Mark=typeof marks[number]
 const small=(mark:Mark):readonly [x:number,y:number]=>[416+marks.indexOf(mark)%4*24,384+Math.floor(marks.indexOf(mark)/4)*20]
 export const markOf=(mark:Mark)=>cell(...small(mark),24,20)
+/** What the small keys in rows do. Each is drawn twice: in white for black keys, and in black for pale ones. */
+const pictograms=['beam','low','fog','left','right','hazard','defrost','fan','cold','seat','door1','door2','door3','door4','door5','shutAll','up','down','ramp','talk','horn','camera','cabin','saloon',
+  'straight','bendLeft','bendRight','couple','park','reset','test','wash','fire','locked','radio','heat','sand','stop','one','two'] as const
+export type Pictogram=typeof pictograms[number]
+const ACROSS=10,SMALL=48
+const corner=(name:Pictogram,dark:boolean):readonly [x:number,y:number]=>{
+  const i=pictograms.indexOf(name)
+  return [i%ACROSS*SMALL,PAGES+(Math.floor(i/ACROSS)+(dark?4:0))*SMALL]
+}
+export const pictogram=(name:Pictogram,dark=false)=>cell(...corner(name,dark),SMALL,SMALL)
 let drawing:Texture|undefined
 /** Everything that is printed on the desks, drawn once for all vehicles. */
 export function legends(){
@@ -149,23 +161,26 @@ export function legends(){
   text('EI SAA',144,164,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
   text('PAINAA.',146,202,33,'#23304f','center','"Bradley Hand", "Segoe Print", cursive')
   // The running sheet in millimetres: a head, and two columns of times and stops. Its paper is as grey as paper in the shade, or the sun would wash the print out.
-  c.save()
-  c.translate(224,192)
-  c.scale(1.8,64/70)
-  c.fillStyle='#b4b1a5'
-  c.fillRect(0,0,160,70)
-  c.fillStyle='#1f5c60'
-  c.fillRect(0,0,160,13)
-  text('AJOVUORO',5,10.2,10,'#eef0ea')
-  text('12',155,10.2,10,'#eef0ea','right')
-  for(let i=0;i<10;i++){
-    const x=i<5?5:85,y=16+i%5*10.6,t=332+i*13
-    text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,x,y+8,9,'#17191b')
-    c.fillStyle='#26292b'
-    c.fillRect(x+23,y+1.8,24+i*29%16,5.8)
-    c.fillRect(x+63,y+1.8,8,5.8)
+  const card=(left:number,up:number,page:number)=>{
+    c.save()
+    c.translate(left,up)
+    c.scale(1.8,64/70)
+    c.fillStyle='#b4b1a5'
+    c.fillRect(0,0,160,70)
+    c.fillStyle='#1f5c60'
+    c.fillRect(0,0,160,13)
+    text('AJOVUORO',5,10.2,10,'#eef0ea')
+    text('12',155,10.2,10,'#eef0ea','right')
+    for(let i=0;i<10;i++){
+      const x=i<5?5:85,y=16+i%5*10.6,t=332+page*130+i*13
+      text(`${Math.floor(t/60)}.${String(t%60).padStart(2,'0')}`,x,y+8,9,'#17191b')
+      c.fillStyle='#26292b'
+      c.fillRect(x+23,y+1.8,24+(i*29+page*7)%16,5.8)
+      c.fillRect(x+63,y+1.8,8,5.8)
+    }
+    c.restore()
   }
-  c.restore()
+  card(224,192,0)
   c.font='14px Arial, sans-serif'
   c.fillStyle='#c9ccc6'
   c.textAlign='center'
@@ -204,22 +219,178 @@ export function legends(){
     c.fill()
   }
   // A sheet of the timetable on the same grey paper, and the keys of a telephone.
-  c.fillStyle='#b4b1a5'
-  c.fillRect(256,384,96,128)
-  c.fillStyle='#1f3c52'
-  c.fillRect(262,390,50,7)
-  for(let i=0;i<12;i++){
-    const y=402+i*8.8
-    c.fillStyle=i%4===3?'#7a2a20':'#26292b'
-    c.fillRect(262,y,22+i*17%24,4.4)
-    c.fillRect(314,y,13,4.4)
-    c.fillRect(333,y,13,4.4)
+  const table=(x:number,y:number,page:number)=>{
+    c.fillStyle='#b4b1a5'
+    c.fillRect(x,y,96,128)
+    c.fillStyle='#1f3c52'
+    c.fillRect(x+6,y+6,50,7)
+    for(let i=0;i<12;i++){
+      const down=y+18+i*8.8
+      c.fillStyle=(i+page)%4===3?'#7a2a20':'#26292b'
+      c.fillRect(x+6,down,22+(i+page*5)*17%24,4.4)
+      c.fillRect(x+58,down,13,4.4)
+      c.fillRect(x+77,down,13,4.4)
+    }
   }
+  table(256,384,0)
   c.fillStyle='#8fa7a0'
   c.fillRect(358,390,52,40)
   for(let i=0;i<15;i++){
     c.fillStyle=i===12?'#a33a2c':i===14?'#3f8a55':'#9ba19f'
     c.fillRect(359+i%3*18,437+Math.floor(i/3)*14,13,9)
+  }
+  if(HIGH>512){
+    card(0,512,1)
+    table(288,512,1)
+  }
+  if(initialLevel.deep){
+    const tram=()=>line(-17,8,-17,-8,-13,-13,13,-13,17,-8,17,8,-17,8),leafs=(n:number)=>{
+      line(-19,-17,-19,17,19,17,19,-17,-19,-17)
+      text(String(n),0,10,28,String(c.fillStyle),'center')
+    },arrow=(x:number,y:number,turn:number)=>{
+      c.save()
+      c.translate(x,y)
+      c.rotate(turn)
+      line(0,14,0,-14)
+      line(-9,-4,0,-14,9,-4)
+      c.restore()
+    },lampOf=(slope:number)=>{
+      arc(6,0,14,-Math.PI/2,Math.PI/2)
+      line(6,-14,6,14)
+      for(const y of [-10,0,10])line(-20,y+slope,-2,y)
+    }
+    const drawn:Record<Pictogram,()=>void>={
+      beam:()=>lampOf(0),low:()=>lampOf(6),
+      fog:()=>{
+        lampOf(4)
+        line(-12,-14,-9,-5,-14,4,-10,16)
+      },
+      left:()=>arrow(0,0,-Math.PI/2),right:()=>arrow(0,0,Math.PI/2),
+      hazard:()=>{
+        line(0,-19,20,16,-20,16,0,-19)
+        line(0,-6,10,10,-10,10,0,-6)
+      },
+      defrost:()=>{
+        line(-20,14,-15,-13,15,-13,20,14,-20,14)
+        for(const x of [-8,0,8])line(x,9,x-3,3,x+3,-2,x,-8)
+      },
+      fan:()=>{
+        for(let i=0;i<3;i++){
+          const a=i*Math.PI*2/3
+          arc(9*Math.cos(a),9*Math.sin(a),8)
+        }
+        arc(0,0,3,0,2*Math.PI,true)
+      },
+      cold:()=>{
+        for(let i=0;i<3;i++){
+          const a=i*Math.PI/3+Math.PI/6
+          line(-19*Math.cos(a),-19*Math.sin(a),19*Math.cos(a),19*Math.sin(a))
+        }
+        arc(0,0,8)
+      },
+      seat:()=>line(-11,-19,-6,6,13,6,13,17,-9,17),
+      door1:()=>leafs(1),door2:()=>leafs(2),door3:()=>leafs(3),door4:()=>leafs(4),door5:()=>leafs(5),
+      shutAll:()=>{
+        line(0,-18,0,18)
+        for(const s of [-1,1]){
+          line(s*20,0,s*6,0)
+          line(s*13,-7,s*6,0,s*13,7)
+        }
+      },
+      up:()=>{
+        line(-16,16,0,3,16,16)
+        line(-16,-12,16,-12)
+        line(0,2,0,-10)
+      },
+      down:()=>{
+        line(-16,16,0,8,16,16)
+        line(-16,-14,16,-14)
+        line(-5,-6,0,1,5,-6)
+      },
+      ramp:()=>{
+        arc(-3,7,11,-.6,Math.PI*1.35)
+        line(-3,-12,-3,3,9,3,14,15)
+        arc(-3,-17,3,0,2*Math.PI,true)
+      },
+      talk:()=>{
+        line(-19,-13,19,-13,19,8,2,8,-7,18,-7,8,-19,8,-19,-13)
+        line(-10,-3,10,-3)
+      },
+      horn:()=>{
+        line(-18,-5,-6,-5,12,-15,12,15,-6,5,-18,5,-18,-5)
+        line(18,-5,18,5)
+      },
+      camera:()=>{
+        line(-19,-10,9,-10,9,10,-19,10,-19,-10)
+        line(9,-3,20,-10,20,10,9,3)
+      },
+      cabin:()=>{
+        arc(0,-4,12,Math.PI*.8,Math.PI*2.2)
+        line(-8,6,-6,16,6,16,8,6)
+      },
+      saloon:()=>{
+        tram()
+        for(const x of [-8,0,8])line(x,14,x,19)
+      },
+      straight:()=>arrow(0,0,0),bendLeft:()=>{
+        line(8,18,8,0,-6,-12)
+        line(-8,-1,-7,-13,5,-13)
+      },
+      bendRight:()=>{
+        line(-8,18,-8,0,6,-12)
+        line(8,-1,7,-13,-5,-13)
+      },
+      couple:()=>{
+        line(-20,0,-3,0,-3,-8,5,-8)
+        line(20,0,5,0,5,8,-3,8)
+      },
+      park:()=>{
+        arc(0,0,19)
+        text('P',0,10,28,String(c.fillStyle),'center')
+      },
+      reset:()=>{
+        arc(0,0,15,-Math.PI*.35,Math.PI*1.4)
+        line(-2,-19,8,-13,0,-5)
+      },
+      test:()=>{
+        arc(0,0,15)
+        line(-10,-10,10,10)
+        line(10,-10,-10,10)
+      },
+      wash:()=>{
+        arc(0,17,24,-Math.PI*.8,-Math.PI*.2)
+        for(const x of [-9,0,9])line(x,-14,x,-19)
+        line(0,17,9,-3)
+      },
+      fire:()=>line(0,19,-12,10,-10,-3,-3,-8,-2,-19,8,-8,12,3,10,12,0,19),
+      locked:()=>{
+        line(-13,-2,13,-2,13,17,-13,17,-13,-2)
+        arc(0,-5,9,Math.PI,2*Math.PI)
+      },
+      radio:()=>{
+        line(-14,-4,14,-4,14,16,-14,16,-14,-4)
+        line(-9,-5,3,-20)
+        arc(6,6,4)
+      },
+      heat:()=>{
+        for(const x of [-12,0,12])line(x,16,x-5,6,x+5,-5,x,-16)
+      },
+      sand:()=>{
+        arc(0,-5,12)
+        for(const x of [-12,-4,4,12])arc(x,16,2,0,2*Math.PI,true)
+      },
+      stop:()=>line(-8,-19,8,-19,19,-8,19,8,8,19,-8,19,-19,8,-19,-8,-8,-19),
+      one:()=>text('1',0,13,38,String(c.fillStyle),'center'),two:()=>text('2',0,13,38,String(c.fillStyle),'center')
+    }
+    for(const name of pictograms)for(const black of [false,true]){
+      const [x,y]=corner(name,black)
+      c.save()
+      c.translate(x+SMALL/2,y+SMALL/2)
+      c.strokeStyle=c.fillStyle=black?dark:white
+      c.lineWidth=3.6
+      drawn[name]()
+      c.restore()
+    }
   }
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace

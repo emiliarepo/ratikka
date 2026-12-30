@@ -273,6 +273,37 @@ def without_rail(rim, gap):
     return out+rim[-1:]
 
 
+# Station-built links to public decks, in world metres. The south stair at Malmi
+# turns across the cycleway to meet it (north-main.ts, across 2.05, along -77.9 to -81.4).
+STATION_LINKS = {
+    'w34939389': ((3534.317, -8962.343), (3531.954, -8959.761), 2.6, 24.45),
+}
+
+
+def open_station_links(decks, links=STATION_LINKS):
+    """Keep the guard beyond the actual width and length of a level station landing."""
+    changed = False
+    for deck in decks:
+        if deck.get('source') != 'road':
+            continue
+        for member in deck.get('members', ()):
+            if member not in links:
+                continue
+            start, end, width, height = links[member]
+            landing = sh.LineString([start, end]).buffer(width/2, cap_style='flat')
+            rim = deck['rim']
+            out = []
+            for a, b in zip(rim, rim[1:]):
+                if a[3] and max(abs(p[1]-height) for p in (a, b)) <= LEVEL:
+                    out.extend(without_rail([a, b], landing)[:-1])
+                else:
+                    out.append(a)
+            if out != rim[:-1]:
+                deck['rim'] = out+rim[-1:]
+                changed = True
+    return changed
+
+
 def stair_ends(ways, decks, point):
     """Only slabs whose mapped paths actually join this end of a flight."""
     adjacent = {b.id: b for b in ways.near(point, .02) if traversable(b) and not is_stair(b)

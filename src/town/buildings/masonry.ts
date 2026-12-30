@@ -3,6 +3,8 @@ import type {Texture} from 'three'
 import {Fn,If,abs,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,mix,normalWorldGeometry,normalize,positionWorld,select,sign,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {modelled} from '../../render/models.js'
 import {gathered} from './soot.js'
+import {onLedges} from '../../render/cleared-snow.js'
+import {cleared} from '../../render/winter-day.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -122,6 +124,7 @@ export function carved(noise:Texture){
   const face=plaster(grains,p,max(size.x,size.y),float(0)),run=grains(p.mul(vec2(7,.6))).toVar()
   const soot=smoothstep(.5,.85,run.x.mul(.7).add(run.y.mul(.3))).mul(select(flat,.1,.24)),shade=smoothstep(-.9,-.3,n.y).mul(.3).add(.7)
   const tilt=select(flat,vec3(face.lean.x,0,face.lean.y),vec3(n.z.negate().mul(face.lean.x),face.lean.y,n.x.mul(face.lean.x)))
-  return {colorNode:modelled()?face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)):face.paint.mul(one.sub(soot)).mul(shade).mul(one.sub(smoothstep(.5,.9,n.y).mul(.14))),
+  const snow=onLedges(positionWorld,n.y)
+  return {colorNode:cleared?mix(face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)),snow.rgb,snow.a):modelled()?face.paint.mul(gathered(grains,p,max(size.x,size.y),n.y)):face.paint.mul(one.sub(soot)).mul(shade).mul(one.sub(smoothstep(.5,.9,n.y).mul(.14))),
     normalNode:normalize(cameraViewMatrix.transformDirection(n.add(tilt))) as V3}
 }

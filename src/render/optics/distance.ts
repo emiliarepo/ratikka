@@ -1,8 +1,6 @@
 import * as T from 'three'
-import {NodeMaterial} from 'three/webgpu'
-import {vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {lightMap} from '../gpu/passes.js'
+import {lightMap,shadowPaint} from '../gpu/passes.js'
 import type {Sky} from '../weather.js'
 
 const STEP=48
@@ -21,13 +19,11 @@ export interface CasterCity {
   changed?:number
 }
 
-/** Draws houses, bridges and landmarks into a map that only holds depth. The same kind of
- * material as Three's own sun map, so that all share their shaders. */
+/** Draws houses, bridges and landmarks into a map that only holds depth. */
 export function createCasters(display:Display,city:CasterCity|undefined){
-  const casters=new T.Scene(),flat=new NodeMaterial(),houses=new Set<T.Object3D>()
+  const casters=new T.Scene(),flat=shadowPaint(),houses=new Set<T.Object3D>()
   /** The maps that lack a shape whose shader is still being built, with the display's `progress` when they were drawn. */
   const lacking=new Map<T.RenderTarget,number>()
-  Object.assign(flat,{name:'ShadowMaterial',colorNode:vec4(0,0,0,1),isShadowPassMaterial:true,blending:T.NoBlending,fog:false})
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {

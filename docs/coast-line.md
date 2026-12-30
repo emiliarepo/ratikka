@@ -319,13 +319,15 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 
+Handrails on open stairs reach the first and last steps where the stairs join a railed landing. People can turn on the landing. The steel frames on glazed stairs already guard both ends. The lift approaches at Mäkkylä, Kera and track 4 at Kauniainen use an estimated width of 2 m. The city walk measures 1.4 m clear between the rails.
+
 **These heights are estimates.** Check them first in the finished city:
 
 - Ring I at Leppävaara: 16.35 m, the height of the bridge in the city. The 53 steps suggest about 17.6 m.
 - The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The plan draws the one at Pitäjänmäki. At Kera the stairs wind around the end lifts. Handrails run the full length of each flight because the turns have separate landings.
 - The hall floor at Espoo: 16.4 m, from the clearance over the rails.
 - The map joins Valimo's stairs to the middle of the path. The plan starts them at the east wall, 3.2 m from there, behind the lift, as in the photos. The stairs also end 8 m earlier than on the map, because 30 steps need no more length.
-- Mäkkylä's west stairs start at the wall for the same reason, and the lift moves 1.9 m east, out of the path. The guarded approach uses the same estimated 2 m width as the ones at Kera. That leaves 1.4 m for walking between the rails in the city check. Its walls, ceilings and lights are guesses, because no photo shows them.
+- Mäkkylä's west stairs start at the wall for the same reason, and the lift moves 1.9 m east, out of the path. Its walls, ceilings and lights are guesses, because no photo shows them.
 - The raised pavements under the bridges at Pitäjänmäki: 16.1 m west and 15.95 m east, from the step counts and the clearance under the bridges. The hall on the footbridge has glass walls and a flat roof, because no photo shows it up close.
 - Kilo, Kauniainen, Koivuhovi, Tuomarila and Espoo: the number of steps, from the climb.
 - Kilo: the floor of the passage (15.6 m) follows the survey, the ceiling (18.3 m) the clearance under the bridges.

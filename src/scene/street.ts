@@ -9,6 +9,7 @@ import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead,painted} from '../render/dress.js'
 import {rimed} from '../render/rime.js'
+import {drainWater} from '../render/rain/drains.js'
 import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -182,6 +183,20 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   }
 }
 
+/** The water that a gully drinks: a sheet over the road around it, a few millimetres high. Its colour holds how far each corner lies from the
+ * middle of the grate, aside and along the kerb. */
+function gulp(p:LinePose,m:Batch,tile:Tile){
+  const wide=.31,long=.375
+  for(let i=-2;i<2;i++)for(let k=-4;k<4;k++){
+    const first=m.p.length/3
+    for(const [x,z] of [[i,k],[i+1,k],[i+1,k+1],[i,k+1]] as const){
+      const [u,,v]=xyz(p,x*wide,0,z*long)
+      m.vertex([u,localSurface(tile,u,v).y+.026,v],{r:x*wide,g:z*long,b:0})
+    }
+    m.i.push(first,first+1,first+2,first,first+2,first+3)
+  }
+}
+
 function bollard(p:LinePose,m:Batch){
   m.post(xyz(p,0,-.08),.089,.797,dark,.073)
   m.post(xyz(p,0,.717),.073,.148,0xe9e6dc)
@@ -240,7 +255,7 @@ export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,lev
 /** The same in steps. */
 export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stripe=markings??=roadPaint()
-  const props=new Batch(),lanterns=new Batch(),paint=new Batch()
+  const props=new Batch(),lanterns=new Batch(),paint=new Batch(),water=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
     if(!tile.streets&&!tile.barriers)return null
@@ -275,6 +290,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bin')bin(p,props)
       if(type==='cabinet')cabinet(p,props)
       if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
+      if(type==='gully'&&initialLevel.passes===3)gulp(p,water,tile)
       if(type==='bollard')bollard(p,props)
     }
   }
@@ -323,7 +339,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   kaarlenkatu(tile,level,props)
   yield
   markSetts(paint,tile)
-  for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
+  for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps
     if(mesh)root.add(mesh)
