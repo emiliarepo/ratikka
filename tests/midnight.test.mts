@@ -152,4 +152,5 @@ test('where many people live around the water, the town sends up great shells cl
   const all=new Plan(bay).launched(0,55,0,900,2500).filter(r=>r.calibre>=100),open=(t:number)=>all.filter(r=>r.burst<=t&&r.burst+r.burn>t).length
   const seen=Array.from({length:40},(_,n)=>open(12+n)).sort((a,b)=>a-b)
   assert.ok(seen[20]>=6,seen[20]+' at once')
+  assert.ok(all.some(r=>r.kind==='willow'&&r.up>210&&r.burst<16),'no willow high over the water in the first seconds')
 })

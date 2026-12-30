@@ -13,7 +13,9 @@ type V4=Node<'vec4'>
 /** What bursts leave that hangs in the air at once, the veils over the town, and bursts that light them. */
 const CLOUDS={deep:[300,110],full:[64,24],compact:[16,8]} as const,LIGHTS=6
 /** Seconds for which the smoke of a burst can be seen, and metres within which it is worth keeping. */
-const LASTS=70,NEAR=3200
+const LASTS=19,NEAR=3200
+/** How many scraps of smoke a large burst leaves. */
+const SCRAPS=9
 /** The same for a veil, which many rockets have made together. */
 const HANGS=210,TOWN=5200
 /** When a veil is born, in seconds after midnight. The wall of the first minute makes many at once. */
@@ -71,7 +73,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
       const wide=f.x.mul(mix(.5,.72,float(1).sub(exp(age.div(-7))))).toVar(),flow=normalize(vec3(u.wind.x,0,u.wind.y).add(vec3(.0009,0,-.0004))).toVar()
       const long=age.mul(SHEAR).add(select(life.greaterThan(LASTS+1),wide.mul(3.4),0)).toVar()
       const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar()
-      thick.assign(mix(smoothstep(.3,12,age),smoothstep(0,9,age),select(life.greaterThan(LASTS+1),1,0)).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
+      thick.assign(smoothstep(.6,select(life.greaterThan(LASTS+1),9,3.5),age).mul(smoothstep(life,life.mul(.45),age)).mul(wide.div(wide.add(long.mul(.55))).pow(.36)).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
       If(thick.greaterThan(.004).and(eye.z.lessThan(wide)),()=>{
         // Seen from the side it is a band, and along the wind only its round end.
         // It never blows quite straight, so there is always some width to see.
@@ -145,10 +147,15 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,ground:G
         seen.add(r.id)
         // Small ones far away leave too little to see.
         if(r.size/(away+30)<.032)continue
-        place.setXYZW(next,x,height(r.x,r.z)+r.up,z,r.burst)
-        form.setXYZW(next,r.kind==='salute'?11:r.size*.42,r.seed,r.kind==='salute'?.6:r.kind==='willow'?.85:.72,r.size>45?LASTS:LASTS*.55)
+        // A large one leaves torn scraps where its sparks went out, and a small one a single puff.
+        const large=r.size/(away+30)>.09,scraps=large?SCRAPS:1,roll=random(r.id),y=height(r.x,r.z)+r.up
+        for(let n=0;n<scraps;n++){
+          const way=(n+roll())/scraps*Math.PI*2,up=roll()*1.5-.85,flat=Math.sqrt(1-up*up),far=large?r.size*(.2+.24*roll()):0
+          place.setXYZW(next,x+Math.cos(way)*flat*far,y+up*far-(large?6:0),z+Math.sin(way)*flat*far,r.burst+(large?roll()*1.4:0))
+          form.setXYZW(next,r.kind==='salute'?11:r.size*(large?.09+.1*roll():.3),roll(),r.kind==='salute'?.6:.42,LASTS*(.6+.4*roll()))
+          next=(next+1)%puffs
+        }
         place.needsUpdate=form.needsUpdate=true
-        next=(next+1)%puffs
       }
       if(seen.size>4000)seen.clear()
       for(let i=0;i<LIGHTS;i++){

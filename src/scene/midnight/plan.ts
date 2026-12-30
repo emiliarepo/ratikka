@@ -283,7 +283,11 @@ export class Plan {
       const beside=(start:Start,along:number)=>({...start,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along})
       // Great ones, high above all others. Each opens at a time, a height and in a colour of its own.
       const great=town?(b*ACT<WALL?18:9):6
-      for(let n=0;n<great;n++)send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),largest*mix(town?.5:.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
+      for(let n=0;n<great;n++){
+        // The first act has a willow, as high as the water allows. It hangs there long after the others.
+        const willow=town&&!b&&n===7+id%5
+        send(100+n,(n+first(hash(id,n,1))*.65)*ACT/great,(start,roll)=>shell(beside(start,(roll()-.5)*(town?260:60)),willow?limit:largest*mix(town?.5:.78,1,roll()),willow?'willow':pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
+      }
       // Smaller ones to all sides under them. The more people look, the more there are.
       for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.

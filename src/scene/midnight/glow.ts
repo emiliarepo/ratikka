@@ -31,7 +31,8 @@ export function createGlow(sky:Sky){
       const one=strongest[i],into=flares.tints[i]
       if(!one){into.set(0,0,0,0);place.set(0,1e5,0,1);return}
       // White in the first instant, like the burst itself.
-      const {r,y,now}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5
+      // A small one far away leaves no pillar of light in the water.
+      const {r,y,now,got}=one,age=t-r.burst,white=.6*Math.max(0,1-age/.4),[a,b,c]=SALTS[r.salt].map(v=>v+(1-v)*white),k=now*share*open*4.5*Math.min(1,got*6)
       place.set(r.x+r.dx,y-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       into.set(a*k,b*k,c*k,0)
     })
