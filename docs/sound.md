@@ -75,7 +75,7 @@ Compared with ten field recordings of midnight on New Year’s Eve from Freesoun
 | Street, 5 to 23 s after midnight | −3 | 0 | 0 | −4 | −9 | −10 | −15 | −21 | 8.9 | 13.5 |
 | Bridge | −1 | 0 | −3 | −7 | −12 | −11 | −17 | −24 | 8.5 | 11.6 |
 
-Recorders cut low tones, so 63 Hz says little. In the game, where 25 rockets a second burst within 300 m of a street, its loudest 1% stands about 11 dB above the middle. For that the houses throw less to and fro the busier the night is. A block of 2.67 ms takes 0.17 ms with the settings of a phone and 0.18 ms with those of a computer, and the slowest 0.24 ms, on a Mac without the time that other programs take. The ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-walk`, `midnight-doors`, `midnight-bell`, `midnight-late` and `night-rockets` of `qa.ride` run through it in the game.
+Recorders cut low tones, so 63 Hz says little. In the game, where 25 rockets a second burst within 300 m of a street, its loudest 1% stands about 10 dB above the middle. For that the houses throw less to and fro the busier the night is. A block of 2.67 ms takes 0.17 ms with the settings of a phone and 0.18 ms with those of a computer, and the slowest 0.24 ms, on a Mac without the time that other programs take. The ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-walk`, `midnight-doors`, `midnight-bell`, `midnight-late` and `night-rockets` of `qa.ride` run through it in the game.
 
 ### Checks and costs
 
