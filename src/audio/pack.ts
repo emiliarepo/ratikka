@@ -141,13 +141,13 @@ export class Packer{
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
     for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
-    const {midnight}=frame
-    if(midnight&&!muted){
-      packet[W.rockets]=midnight.busy
-      packet[W.yaw]=midnight.yaw
-      const count=packet[SHOT_AT]=step?Math.min(SHOTS,midnight.shots.length):0
+    const {rockets}=frame
+    if(rockets&&!muted){
+      packet[W.rockets]=rockets.busy
+      packet[W.yaw]=rockets.yaw
+      const count=packet[SHOT_AT]=step?Math.min(SHOTS,rockets.shots.length):0
       for(let i=0;i<count;i++){
-        const o=SHOT_AT+1+i*SHOT,shot=midnight.shots[i]
+        const o=SHOT_AT+1+i*SHOT,shot=rockets.shots[i]
         for(const key of ['what','x','y','z','calibre','long','gain','cut','delay'] as const)packet[o+F[key]]=shot[key]
         packet[o+F.kind]=fires.indexOf(shot.kind)
       }

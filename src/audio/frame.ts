@@ -95,7 +95,7 @@ export interface SoundFrame {
   placed?:readonly Placed[]
   room?:Room
   /** The night of the rockets: how busy the whole city is, what is heard of it now, and the bearing of the ears. */
-  midnight?:{busy:number;shots:readonly Shot[];yaw:number}
+  rockets?:{busy:number;shots:readonly Shot[];yaw:number}
   floor?:Floor
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number

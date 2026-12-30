@@ -13,6 +13,8 @@ export interface NightFrame {
   departures:readonly Departure[]
   /** The first tram of the morning sets out in this very picture. */
   first:boolean
+  /** How busy the sky is with rockets, from 0 to 1. Most nights have none. */
+  rockets?:number
   volume:number
 }
 
@@ -27,6 +29,8 @@ const GONG=[[1,1,1],[2.76,.36,.5],[5.4,.14,.25]] as const
 const LOUD=.6
 /** So many departures are heard in a second. At rush hour they shimmer, and the first trams of the morning come alone. */
 const MOST=15
+/** Bangs in a second when the whole city fires, and seconds for which its thunder rolls on. Midnight itself is over in a moment up here. */
+const BANGS=34,ROLLS=1.3
 
 /** A night from above, heard: wind, a chord that follows the sun, a hum that grows with the number of vehicles,
  * a note for each vehicle that sets out, a far bell on every hour, and the bell of the first tram. */
@@ -55,9 +59,16 @@ export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
     a:layer(pad,0,-.4+.2*i),b:layer(pad,0,.4-.2*i),hz:note(step-5),level,warm:i>2}))
   const hum=bus(master,0,300),drones=[[1,-.3],[1.004,.3],[1.5,-.1],[2.003,.15]].map(([k,pan])=>{const v=layer(hum.input,0,pan);return (level:number)=>v(ROOT/2*k,level)})
   const plucks=[-.7,-.35,0,.35,.7].map(pan=>place(pan,5200)),bells=place(.12,3600)
+  /** The thunder of the city and the horns of its ships, made in the first night that has them. */
+  function blaze(){
+    const deep=bus(master,0,520),ships=place(-.2,700)
+    return {thunder:[-.6,.6].map(pan=>layer(deep.input,.5,pan)),crackle:layer(bus(master,.1,7000).input,.7),
+      horns:[[-13,1],[-11,.7],[-8,.6]].map(([step,level])=>{const play=layer(ships,0,level-.8);return (on:number)=>play(note(step),.03*level*on)})}
+  }
+  let fire:ReturnType<typeof blaze>|undefined,rolls=0,owed=0
   let hour:number|undefined,room=0,last=c.currentTime,rang=-1
   return {
-    frame({height,pace,hour:now,light,busy,departures,first,volume}:NightFrame){
+    frame({height,pace,hour:now,light,busy,departures,first,volume,rockets=0}:NightFrame){
       const t=c.currentTime,air=unit(height)
       glide(master.gain,LOUD*unit(volume),.05)
       const gust=.62+.24*Math.sin(t*.47)+.14*Math.sin(t*1.13+1)
@@ -74,6 +85,20 @@ export function createNightSound(c:AudioContext,out:AudioNode=c.destination){
       }
       glide(hum.cutoff,170+1500*busy**1.6,.25)
       drones.forEach((play,i)=>play(air*pace*busy*[.032,.032,.02,.014][i]))
+      rolls=Math.max(rockets,rolls*Math.exp(-Math.max(0,t-last)/ROLLS))
+      if(rockets>0)fire??=blaze()
+      if(fire){
+        const loud=air*rolls**.7
+        fire.thunder.forEach((play,i)=>play(150+60*Math.sin(t*(3.1+i)),loud*.34))
+        fire.crackle(3400,loud*.03)
+        for(const horn of fire.horns)horn(air*unit(rolls*1.6-.5))
+        for(owed=Math.min(6,owed+BANGS*rolls**.8*Math.max(0,t-last));owed>=1;owed--){
+          // From up here one hears them all, the near ones hard and the far ones dull.
+          const near=random()**2,hz=170+620*near,at=plucks[Math.floor(random()*plucks.length)],after=random()*.09,level=air*(.1+.26*near)
+          hit(at,hz,level,.16+.3*(1-near),after,.6,hz*.45)
+          if(near>.45)hit(at,2600+1800*random(),level*.5,.09,after,.8)
+        }
+      }
       room=Math.min(4,room+(t-last)*MOST)
       last=t
       const few=1/Math.sqrt(1+departures.length)

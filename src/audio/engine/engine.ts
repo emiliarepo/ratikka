@@ -14,7 +14,7 @@ const TRAMS=3
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
-const LOUDEST=.42,SKY=8,THROUGH=.2
+const LOUDEST=.5,SKY=8,THROUGH=.2
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){

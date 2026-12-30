@@ -11,8 +11,9 @@ export const BURST=0,RISE=1,LIFT=2
 const AHEAD=.6,WAYS=5
 /** The pitches above which far bangs lose what they have. */
 const BANDS=[1500,800,420] as const
-/** Sound pressure of a burst at one metre. A shell of 300 mm has 27 dB more than a shot of a battery. */
-export const force=(calibre:number,kind:string)=>db(94+22.5*Math.log10(calibre)+(kind==='salute'?4:kind==='comet'?-14:0))
+/** Sound pressure of a burst at one metre. A rocket of 40 mm has the 120 dB at 15 m that the European norm allows, and a shell of
+ * 300 mm 20 dB more. */
+export const force=(calibre:number,kind:string)=>db(104+22.5*Math.log10(calibre)+(kind==='salute'?4:kind==='comet'?-14:0))
 /** The pitch above which air has taken 6 dB on the way. */
 export const airCut=(far:number)=>Math.min(17e3,1000*(Math.max(20,far)/1000)**-.77)
 /** Seconds for which a charge pushes. The push grows longer as it travels. */
@@ -59,7 +60,7 @@ class Fire{
     this.at.set([0,noise.between(.004,.011),noise.between(.018,.035)])
     this.crumbs.fill(0)
     if(this.what===BURST){
-      this.body.to(150/(calibre/30)**.45,.8)
+      this.body.to(260/(calibre/30)**.6,.8)
       this.hiss.to(this.kind==='willow'?4600:6200,.6)
       this.left=this.kind==='crackle'?this.long+1.2:this.kind==='willow'||this.kind==='palm'||this.kind==='chrysanthemum'?this.long+.3:.9
     }else if(this.what===RISE){this.hiss.to(2600,.7);this.left=this.long+.05}
@@ -83,7 +84,7 @@ class Fire{
         if(t<0)continue
         const x=noise.next()
         let y=blast((t-at[0])/push)+.55*blast((t-at[1])/push/1.2)+.25*blast((t-at[2])/push/1.6)
-        y+=body.low(x)*2.2*Math.min(1,t/.003)*Math.exp(-t/(.05+18*push))
+        y+=body.low(x)*1.5*Math.min(1,t/.003)*Math.exp(-t/(.05+18*push))
         const open=t<hang?Math.min(1,t/.12)*(1-t/hang)**.7:0
         // Stars hiss as they burn, and a willow does so until it has come all the way down.
         if(tail)y+=tail*open*hiss.run(x)*(1+.6*wave(t*7.3))
@@ -95,7 +96,7 @@ class Fire{
         if(this.t>crumbs[j]+long*8)crumbs[j+2]=0
       }
     }else if(what===RISE){
-      const level=loud*.02,{pitch}=this
+      const level=loud*.008,{pitch}=this
       let p=this.phase
       for(let i=0;i<BLOCK;i++,t+=1/rate){
         if(t<0||t>long)continue
@@ -177,7 +178,7 @@ export class Midnight{
     this.lows=this.rings.flatMap((_,i)=>[0,1].map(()=>new Low(rate,this.bands[i%this.bands.length]*1.25)))
     this.rolls=Array.from({length:SECTORS},(_,i)=>{
       const noise=new Noise(90001*(i+1))
-      return {noise,swell:new Drift(noise,.55),gust:new Drift(noise,2.6),band:new Band(rate,90,.7),low:new Low(rate,240)}
+      return {noise,swell:new Drift(noise,.55),gust:new Drift(noise,2.6),band:new Band(rate,90,.7),low:new Low(rate,420)}
     })
     this.ears=Array.from({length:SECTORS},()=>new Ear(rate))
     this.line=new Float32Array(2**Math.ceil(Math.log2(.7*rate)))
@@ -202,17 +203,17 @@ export class Midnight{
   }
   /** Far away a bang is a thud that arrives on several ways at once, the longer the farther it comes. */
   private distant(p:Float32Array,o:number,far:number,cut:number,turn:number){
-    const {dice,rate,mask,bands,rings}=this,calibre=p[o+F.calibre],push=pushOf(calibre,far)*1.4
+    const {dice,rate,mask,bands,rings}=this,calibre=p[o+F.calibre],push=pushOf(calibre,far)
     const loud=force(calibre,fires[p[o+F.kind]])*p[o+F.gain]/far
     let band=0
     while(band<bands.length-1&&cut<Math.sqrt(bands[band]*bands[band+1]))band++
     const spread=Math.min(.3,.03+far*.00007),ways=far<1000?3:WAYS
     for(let n=0;n<ways;n++){
-      const after=p[o+F.delay]+(n?dice.share()**1.5*spread:0),level=loud*(n?dice.between(.25,.7):.8),begin=Math.round(Math.min(after,AHEAD-.12)*rate),long=Math.min(mask/8,Math.round(push*7*rate))
+      const after=p[o+F.delay]+(n?dice.share()**1.5*spread:0),level=loud*(n?dice.between(.1,.4):.7),begin=Math.round(Math.min(after,AHEAD-.12)*rate),slow=Math.min(.0055,push*(n?1.5+after*8:1)),long=Math.min(mask/8,Math.round(slow*7*rate))
       const at=turn+(n?dice.next()*.5:0)+SECTORS,sector=Math.floor(at)%SECTORS,b=Math.sin(at%1*Math.PI/2),a=Math.cos(at%1*Math.PI/2)
       const one=rings[sector*bands.length+band],two=rings[(sector+1)%SECTORS*bands.length+band]
       for(let i=0;i<long;i++){
-        const y=level*blast(i/rate/push),j=this.at+begin+i&mask
+        const y=level*blast(i/rate/slow)*Math.min(1,i/rate/slow*(n?3:20)),j=this.at+begin+i&mask
         one[j]+=a*y
         two[j]+=b*y
       }
@@ -241,9 +242,9 @@ export class Midnight{
       }
       // From beyond three kilometres nothing stands out any more. It rolls.
       if(this.busy>1e-4){
-        const roll=db(77)*this.busy**.6*(.55+.45*swell.step(dt))**1.5*(1+.5*gust.step(dt))
+        const roll=db(74)*this.busy**.6*(.55+.45*swell.step(dt))**1.5*(1+.5*gust.step(dt))
         band.to(80+35*swell.step(0),.6)
-        for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]+=roll*(band.run(x)+.16*low.run(x))}
+        for(let i=0;i<BLOCK;i++){const x=noise.next();out[i]+=roll*(.8*band.run(x)+low.run(x))}
       }
     }
     this.at=this.at+BLOCK&mask
@@ -287,7 +288,7 @@ export class Midnight{
     }
     for(let i=0;i<WALLS;i++){
       const a=WALL_AT+i*4,share=now[a+3]
-      put(now[a+2]*1.7,.62*share,now[a],1)
+      put(now[a+2]*1.7,.55*share,now[a],1)
       for(let j=0;j<i;j++){
         const b=WALL_AT+j*4,both=share*now[b+3]
         if(now[a]*now[b]+now[a+1]*now[b+1]>-.8||!both)continue

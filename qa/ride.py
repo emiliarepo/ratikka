@@ -53,6 +53,12 @@ RIDES = {
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
+    # Through midnight in a night of rockets: on the bridge in the cab, at its stop with the doors open, and in a street. The bell asks at 25 s.
+    'midnight-bridge': drive('12-0', 0, 23.9955, 'clear', 'winter', seconds=45, rockets=True, bridge=True, bell=25),
+    'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, rockets=True, dwell=22, bell=36),
+    'midnight-street': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, rockets=True),
+    'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, rockets=True),
+    'midnight-film': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True, rockets=True),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -62,6 +68,13 @@ START = """async ([v,quality])=>{
   Object.assign(a.settings,{live:false,graphics:v.graphics??quality,season:v.season,weather:v.weather,resolution:1,reduced:false,muted:false,volume:1,effects:1,captions:false,inspectors:false})
   s.resize()
   // The scene reads how wet the street is while it is prepared.
+  if(v.rockets)s.midnight.lots.on=()=>true
+  // The longest bridge of the line, a little before its middle.
+  if(v.bridge){
+    const route=s.routes[v.key]
+    let best=0,run=0
+    for(let at=0;at<route.length;at+=10){run=route.bridgeAt(at)?run+10:0;if(run>best){best=run;v.at=at-run*.6}}
+  }
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim
@@ -137,7 +150,7 @@ START = """async ([v,quality])=>{
   }
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
-    if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
+    if(v.bell!==undefined&&i===Math.round(v.bell*hz)){sound.bell();g.lastBellTime=s.ctx.time}
     // The timetable waits while the camera flies, so move the game here.
     if(path){g.advance(1/hz,input(clock));Object.assign(s.lens.free,lead(clock))}
     s.frame(1/hz,path?{}:input(clock))

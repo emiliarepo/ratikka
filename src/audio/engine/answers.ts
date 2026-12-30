@@ -12,6 +12,7 @@ export class Answer{
   private at=0
   private bark=0
   private barks=0
+  private readonly tones=new Float64Array(10)
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.hits=new Hits(rate,noise,28)
     this.breath=new Low(rate,900)
@@ -24,12 +25,14 @@ export class Answer{
     this.air+=((blows?1:0)-from)*ease(dt,blows?.13:.24)
     if(this.air<1e-4){out.fill(0);return out}
     const pitch=hz*(.955+.045*Math.min(1,this.air*1.1))*(1+.0015*this.drift.step(dt)),loud=db(138)
+    // More air makes it brighter. Above 1.5 kHz nothing of it gets across the water.
+    const parts=Math.min(9,Math.floor(1500/hz)),{tones}=this
+    for(let k=1;k<=parts;k++)tones[k]=k**-.75*this.air**(k*.35)
     for(let i=0;i<BLOCK;i++){
       const a=from+(this.air-from)*i/BLOCK,p=this.phase+=pitch/rate,q=this.other+=pitch*1.0043/rate
-      let y=0
-      // More air makes it brighter.
-      for(let k=1;k<10;k++)y+=(wave(k*p)+.6*wave(k*q))*k**-.75*a**(k*.35)
-      out[i]=loud*.3*a*(y+.25*breath.run(noise.next()))
+      let y=.6*wave(q)+.3*wave(2*q)
+      for(let k=1;k<=parts;k++)y+=wave(k*p)*tones[k]
+      out[i]=loud*.2*a*(y+.25*breath.run(noise.next()))
     }
     this.phase%=1
     this.other%=1
