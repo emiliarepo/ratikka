@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
+from compiler import bridge_stairs, far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
 from compiler.leikkaus import RESIZED, admitted, straighter  # noqa: E402
@@ -525,6 +525,9 @@ def assemble(folders, live, output, doors, restore_from=None):
     files = json.loads((output/'release.json').read_bytes())['files']
     far_view.record(city, files)
     wire_anchors.apply(city, files)
+    paths = retaining_walls.read(city/'paths.rc')
+    if bridge_stairs.open_station_links(paths['crossings']):
+        put('paths.rc', packed_json(paths))
     short_paths.save(city, files)
     (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()

@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {lampSpread,skinLight,skinTint,skyFill,sunDivisor} from '../web/life/people/flesh.js'
+import {ceilingLight,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -48,7 +48,7 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
   ] as const
   for(const deep of [false,true])for(const hex of tones){
     const base=ink(hex),pigment=vec3(...base).mul(skinTint(float(1)))
-    const {sky,sheen,sun}=skinLight(float(1),pigment,deep)
+    const {sky,sheen,sun}=skinLight(float(1),pigment.r,deep)
     for(const [fill,reflection,key] of scenes){
       const light=pigment.mul(fill.mul(sky).add(key)).add(sheen.mul(reflection)).add(sun.mul(key*.017))
       const [r,g,b]=valueOf(develop(light)).map(srgb)
@@ -60,8 +60,16 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
   }
 })
 
+test('ceiling strips light the cheek above the jaw while daytime fill stays even',()=>{
+  const receive=(level:number,up:number)=>valueOf(ceilingLight(float(level),float(up)))[0]
+  for(const up of [-1,0,1])assert.equal(receive(.19,up),1)
+  const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
+  assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
+  assert.ok(receive(.45,-.55)>jaw&&receive(.45,.55)<brow)
+})
+
 test('skin lighting leaves the reflections of eyes and clothing alone',()=>{
-  const {sky,sheen,sun}=skinLight(float(0),vec3(.055,.032,.02),true)
+  const {sky,sheen,sun}=skinLight(float(0),float(.055),true)
   assert.deepEqual(valueOf(sky),[1,1,1])
   assert.deepEqual(valueOf(sheen),[1])
   assert.deepEqual(valueOf(sun),[1])
@@ -76,6 +84,18 @@ test('full sun leaves more headroom on pale skin without dimming clothes or shad
   assert.ok(sun(1,.7,4)>sun(1,.7,2))
 })
 
+test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{
+  const receive=(sun:number,dye:number,texture=1)=>{
+    const roll=sunDivisor(float(0),float(0),float(sun),true,undefined,hairRoll(float(Math.sqrt(dye)),float(1)))
+    return sun*dye*texture/valueOf(roll)[0]
+  }
+  assert.equal(receive(.8,.45),.8*.45)
+  const bright=receive(4,.45)
+  assert.ok(bright<3*.45&&bright>receive(2,.45))
+  assert.ok(Math.abs(receive(4,.45,.75)/bright-.75)<1e-6)
+  assert.ok(receive(4,.02)>.95*4*.02)
+})
+
 test('bright sky fill leaves room for sunlight on a pale cheek and keeps the response under lamps',()=>{
   const fill=(skin:number,red:number,green:number)=>valueOf(skyFill(float(skin),float(red),float(green)))[0]
   assert.equal(fill(0,.7,.25),1)
@@ -84,6 +104,50 @@ test('bright sky fill leaves room for sunlight on a pale cheek and keeps the res
   assert.ok(fill(1,.6,.25)<.85&&fill(1,.6,.25)>.8)
   assert.equal(fill(1,.6,.25),fill(1,.44,.12))
   assert.ok(fill(1,.36,.25)>fill(1,.6,.25))
+})
+
+test('an open sky preserves the order of light and dark planes on the same cheek',()=>{
+  const skin=float(1)
+  for(const base of [.075,.32,.41,.69]){
+    const reflected=(r:number)=>{
+      const red=skinRed(float(base),float(r)),{sky}=skinLight(skin,red,true)
+      return valueOf(sky.r.mul(skyFill(skin,red,float(.2))).mul(r))[0]
+    }
+    // When the two ramps read each pixel, .28 returned more than .4.
+    assert.ok(reflected(.28)<.72*reflected(.4))
+    assert.ok(reflected(.36)>.89*reflected(.4))
+  }
+  assert.equal(valueOf(skinRed(undefined,float(.31)))[0],.31)
+  assert.equal(valueOf(skinRed(float(0),float(.31)))[0],.31)
+})
+
+test('thin skin returns warmer light around the mouth and lets direct sun through',()=>{
+  const shade=(warm:number,mouth:number)=>valueOf(warmShade(float(.7),float(warm),float(mouth)))
+  assert.deepEqual(shade(0,1),[.7,.7,.7])
+  const [r,g,b]=shade(1,0),lip=shade(1,1)
+  assert.ok(r>g&&g>b&&lip[0]>r&&lip[1]>g&&lip[2]>b&&lip[0]<1)
+  const divisor=(w:number)=>valueOf(sunDivisor(float(1),float(.62),float(3),true,float(w)))[0]
+  assert.ok(divisor(0)>divisor(1)&&divisor(1)>1)
+})
+
+test('the edge of a beard keeps the pigment between beard and cheek',()=>{
+  for(const [beard,cheek] of [[.08,.61],[.71,.32]]){
+    for(let i=0;i<=10;i++){
+      const bare=i/10
+      const red=valueOf(skinRed(float(cheek),float(beard),float(bare)))[0]
+      assert.ok(Math.abs(red-(beard*(1-bare)+cheek*.88*bare))<1e-6)
+    }
+  }
+})
+
+test('the underside of a nose sees less of an open sky, with no change under lamps or on clothing',()=>{
+  const plane=(up:number,fill:number,skin=1)=>valueOf(skyPlane(float(skin),float(up),float(fill),float(.62)))[0]
+  const bounced=valueOf(skyPlane(float(1),float(0),float(.65),float(.28)))[0]
+  assert.ok(bounced>1&&bounced>plane(0,.65))
+  assert.equal(plane(-1,.19),1)
+  assert.equal(plane(-1,.65,0),1)
+  assert.ok(plane(-.4,.65)<plane(0,.65)&&plane(0,.65)<plane(.4,.65))
+  assert.ok(plane(.4,.65)-plane(-.4,.65)>.2)
 })
 
 test('a lamp reaches around a cheek without a hard edge beneath the nose',()=>{

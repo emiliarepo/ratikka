@@ -1,8 +1,8 @@
-import {Vector3} from 'three'
+import {Point} from './point.js'
 import {random} from '../../core/random.js'
 
 /** A trunk, bough, branch or twig from its parent to its tip. `node` is the point of the parent that it grows from. */
-export interface Stem {points:Vector3[];radii:number[];order:number;parent?:Stem;node:number}
+export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number}
 /** How a species grows. Lengths are shares of the height of the tree, and angles are degrees. Rows go by order: boughs, branches, shoots, twigs. */
 export interface Habit {
   /** Radius of the trunk above its foot, and of the last twigs. */
@@ -12,6 +12,8 @@ export interface Habit {
   base:number
   fork?:readonly [at:number,count:number,angle:number]
   boughs:number
+  /** Boughs and shoots stand as close at the foot of the crown as at its top. */
+  even?:boolean
   /** The angle between a bough and the trunk, at the foot of the crown and at its top. */
   spread:readonly [low:number,high:number]
   /** Between two side shoots, and the length of one as a share of its parent. */
@@ -28,16 +30,16 @@ export interface Habit {
 }
 const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012]
 
-/** Grow a tree one unit high that stays within `reach` of its trunk at each height. The same seed gives the same tree. */
-export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
-  const r=random(seed),stems:Stem[]=[],side=new Vector3(),lift=new Vector3(),up=new Vector3(0,1,0)
+/** Grow a tree one unit high that stays within `reach` of its trunk at each height and to each side. The same seed gives the same tree. */
+export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed:number):Stem[]{
+  const r=random(seed),stems:Stem[]=[],side=new Point(),lift=new Point(),up=new Point(0,1,0)
   const near=(spread:number)=>1+(r()+r()-1)*spread
   /** Buds in the shade of the crown do not last, so twigs stand near its outside. */
-  const lit=(p:Vector3)=>{
-    const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y)),.92*(p.y-habit.base)/(1-habit.base))
+  const lit=(p:Point)=>{
+    const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y,p.x,p.z)),.92*(p.y-habit.base)/(1-habit.base))
     return r()<(out-.2)/.5
   }
-  function stem(start:Vector3,way:Vector3,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
+  function stem(start:Point,way:Point,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
     const n=Math.max(2,Math.min(22,Math.round(length/STEP[order]))),step=length/n,points=[start],dir=way.clone().normalize()
     const crook=order?habit.crook[order-1]:.1,rise=order?habit.rise[order-1]:0
     // A bough turns this way and that about its course, and does not wander off.
@@ -46,8 +48,8 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
       const t=(i+1)/n
       course.y+=rise*step/length*(rise<0?1.6*t:1)
       dir.set(Math.sin(a+i*1.9)+r()-.5,(Math.sin(b+i*2.3)+r()-.5)*.8,Math.cos(a*1.7+i*1.6)+r()-.5).multiplyScalar(crook*(order?1:t)).add(course).normalize()
-      const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y)*.985
-      if(order&&(far>most||p.y>.99))break
+      const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y,p.x,p.z)*.985
+      if(order&&(far>most||p.y>.99||p.y<.012))break
       points.push(p)
     }
     if(points.length<2)return
@@ -62,7 +64,7 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
     if(order>4)return
     const k=order-2,last=parent.points.length-1,high=(parent.points[last].y-habit.base)/(1-habit.base)
     // Low boughs have the most room around them, and many shoots.
-    const gap=habit.gap[k]/(k?1.35-.55*high:2.1-1.5*high),n=Math.max(order===2?3:1,Math.round(length/gap))
+    const gap=habit.gap[k]/(k?habit.even?1:1.35-.55*high:habit.even?1:2.1-1.5*high),n=Math.max(order===2?3:1,Math.round(length/gap))
     let hand=r()<.5?-1:1
     for(let i=0;i<n;i++){
       const t=(i+.35+r()*.5)/n,s=habit.bare[k]+(1-habit.bare[k])*t
@@ -84,17 +86,17 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
       }
     }
   }
-  const top=habit.fork?.[0]??.965,trunk=stem(new Vector3(),new Vector3((r()-.5)*.03,1,(r()-.5)*.03),top,0)!,last=trunk.points.length-1
+  const top=habit.fork?.[0]??.965,trunk=stem(new Point(),new Point((r()-.5)*.03,1,(r()-.5)*.03),top,0)!,last=trunk.points.length-1
   const bough=(y:number,yaw:number,tilt:number,length:number)=>{
     const node=Math.max(1,Math.min(last,Math.round(y/top*last)))
-    const limb=stem(trunk.points[node],new Vector3(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node)
+    const limb=stem(trunk.points[node],new Point(Math.sin(yaw)*Math.sin(tilt),Math.cos(tilt),Math.cos(yaw)*Math.sin(tilt)),length,1,trunk,node)
     if(limb)divide(limb,length)
   }
   const [low,high]=habit.spread,count=habit.boughs,yaw=r()*6.28
   for(let i=0;i<count;i++){
-    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**1.15,tilt=(low+(high-low)*t)*RAD*near(.2)
+    const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**(habit.even?.9:1.15),tilt=(low+(high-low)*t)*RAD*near(.2)
     // As long as the crown lets it: out to the rim, or up to the top.
-    const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
+    const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04),Math.sin(yaw),Math.cos(yaw))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
     bough(y,yaw+i*2.4+(r()-.5)*.7,tilt,Math.min(out*1.08,above)*(i%4===2?.55+.2*r():.82+.26*r()))
   }
   if(habit.fork)for(let i=0,[,n,angle]=habit.fork;i<n;i++){

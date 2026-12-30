@@ -4,7 +4,7 @@ import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,mi
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {number,triple} from '../gpu/nodes.js'
-import {FAR,HIGH,ROWS,WIDE,around,aroundEye,sheet,smooth,viewOf} from './around.js'
+import {FAR,HIGH,LONG,ROWS,around,aroundEye,sheet,smooth,viewOf} from './around.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -20,10 +20,10 @@ const COMES=.1
  * as many rows as the one before, and a little aside. In rough wet stone a lamp is a long soft line.
  * A view is several pictures old before its next turn, and the lamps of a tram would jump along the street. So the old view fades into the
  * new one. The last picture of the eye would be newer, but it holds these very streaks, and the street would light itself until it burns.
- * `horizon` is the light of the sky low over the roofs. */
-export function createStreaks(horizon:V3){
+ * `sky` is the light of the sky over the roofs. */
+export function createStreaks(sky:V3){
   // Half as many points each way, as stone smears them anyway. They read a smaller copy of the views, or lamps would flicker.
-  const across=WIDE/2,make=()=>{
+  const across=LONG/2,make=()=>{
     const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
     flat.setSize(across,ROWS/2)
     return flat
@@ -36,10 +36,13 @@ export function createStreaks(horizon:V3){
     const at=viewOf(aroundEye.add(way.mul(out)),1),seen=smooth(around,at.xy,1).toVar()
     // Alpha is one over the metres along the ground.
     const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar(),q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
-    const light=seen.rgb
+    // A lamp this close covers many points of a view. One that shines alone is a glint on something in a shop window, and would lie on the setts as
+    // a signal. The darkest of four points around it is without it.
+    const beside=(x:number,y:number)=>smooth(around,at.xy.add(vec2(x,y)),1).rgb,about=min(min(beside(-3,-3),beside(3,-3)),min(beside(-3,3),beside(3,3)))
+    const light=mix(seen.rgb,min(seen.rgb,about.mul(3).add(.05)),smoothstep(1/24,1/16,near)).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
-    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(.9)).sub(.2).max(0)
+    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(sky.r,max(sky.g,sky.b)).mul(.9)).sub(.2).max(0)
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     const now=vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),near).toVar()
@@ -50,10 +53,10 @@ export function createStreaks(horizon:V3){
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
     const rows=exp2(level).toVar(),top=floor(y.sub(ROWS).add(float(2*ROWS).div(rows))).mul(rows).toVar(),sum=vec4(0).toVar()
     // Seen along the ground a stone that leans aside moves the picture far less than one that leans towards the eye.
-    const aside=rows.mul(SIDE*WIDE*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
+    const aside=rows.mul(SIDE*LONG*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const off=fract(float(i).mul(.618).add(.31)).sub(.5).toVar()
-      sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(WIDE)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft) as unknown as Node<'vec4'>)
+      sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(LONG)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft) as unknown as Node<'vec4'>)
     })
     return sum.div(TAPS)
   })())
@@ -66,7 +69,7 @@ export function createStreaks(horizon:V3){
       map.value=flat.texture
       unroll.draw(display,flat)
       beforeEye.value.copy(aroundEye.value)
-      sheet.viewport.set(0,2*HIGH,WIDE,ROWS)
+      sheet.viewport.set(0,2*HIGH,LONG,ROWS)
       smear.draw(display,sheet)
     },
     release(){
@@ -85,7 +88,7 @@ export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
   const t=float(14).toVar(),d=from.add(ahead.mul(t)).toVar()
   const at=(level:F)=>{
     const rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub(atan(d.y,length(d.xz)).sub(LOW).div(HEIGHT))
-    return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(WIDE),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
+    return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(LONG),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
   }
   for(let i=0;i<2;i++){
     const gap=at(float(AWAY)).a.max(1/FAR).reciprocal().toVar()

@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { finishes, slimLamps } from './finishes.js';
 import { follows } from '../saloon/daylit.js';
 import { joint } from './joint.js';
+import type { StopName } from './prints.js';
+import { leftBehind } from '../saloon/leftbehind.js';
+import { namesake } from '../saloon/lived.js';
 import { driverSeat } from '../desk/console.js';
 import { dashboard } from '../desk/dashboard.js';
 import { wipers, x54Nose } from './cab.js';
@@ -22,7 +25,7 @@ export interface Service {
   line?: string;
   destination?: string;
   /** The names of its stops, for the map above the doors. */
-  stops?: readonly string[];
+  stops?: readonly StopName[];
   detail: 'high' | 'low';
 }
 export interface Instruments {
@@ -31,6 +34,7 @@ export interface Instruments {
   doorSide: number;
   time: number;
   weather: string;
+  season: string;
   /** Whether the driver has the wipers on. Without a word from the driver they follow the weather. */
   wipers: boolean;
   clock: number;
@@ -74,7 +78,7 @@ export function* tramSteps({
   fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
   stops = [],
-}: Options = {}): Work<Vehicle & Seen & { setStops(line: string, stops: readonly string[]): void;  livery: Livery }> {
+}: Options = {}): Work<Vehicle & Seen & { setStops(line: string, stops: readonly StopName[]): void;  livery: Livery }> {
   const palette = finishesByFleet[livery];
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
@@ -108,7 +112,7 @@ export function* tramSteps({
   const tip = -sections[0].length / 2;
   const desk = low ? null : articCab(x54Nose, {
     rake: 0.345, bow: 0.196, width: 1.02, blade: { x: hubs(), y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
-  }, 1.65);
+  }, 1.65, 'posts-x54');
   if (desk) {
     desk.position.z = tip;
     sections[0].group.add(desk);
@@ -127,6 +131,8 @@ export function* tramSteps({
   }
   const cabs = (classic ? [sections[0]] : [sections[0], sections[sections.length - 1]]).map(({ shell, length }) =>
     cabIn(shell!, { eye: { x: 0, y: driverSeat.y, z: driverSeat.z - length / 2 }, desk: 1.35, top: 2.57, crew: fleetNumber }));
+  namesake(sections, fleetNumber);
+  const strew = !low && !classic && follows() ? leftBehind(sections[0].group, materials, { from: tip + 3.2, to: tip + 6.2, aside: 0.24, floor: 0.3605 }, fleetNumber) : undefined;
   const settle: ReturnType<typeof joinShut>[] = [];
   for (const root of new Set(doors.map(d => d.g.parent!))) {
     yield;
@@ -151,6 +157,7 @@ export function* tramSteps({
       setService(line, destination);
     }
     setNext(state.nextStop);
+    strew?.(state.season);
     screen?.refresh(speed, f, state, undefined, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
     desk?.wipe(state.wipers);

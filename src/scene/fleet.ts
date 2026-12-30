@@ -1,10 +1,11 @@
-import {diffuseColor,dot,float,normalWorldGeometry,positionWorld,vec3} from 'three/tsl'
+import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
 import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
 import {follows} from '../vehicles/saloon/daylit.js'
+import {sandy,tremor} from '../vehicles/saloon/lived.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
@@ -73,7 +74,7 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
-const namesOf=({stops}:Route)=>stops.map(s=>s.name??'')
+const namesOf=({stops}:Route)=>stops.map(({name='',name_sv})=>({fi:name,sv:name_sv}))
 /** The views from inside the player's vehicle. */
 export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
@@ -158,7 +159,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     const shown=displayService(route,activeRun,state)
     tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
       doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:notice??shown.destination,time:ctx.time,
-      weather:ctx.weather,clock:ctx.clock,limit:route.limitAt(s),
+      weather:ctx.weather,season:ctx.season,clock:ctx.clock,limit:route.limitAt(s),
       wireHeight:ctx.contactHeight?.(contact)??5.5,
       nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-at)})
     if(detail==='high')tram.group.updateMatrixWorld()
@@ -213,6 +214,8 @@ export class Fleet{
   private glow=Infinity
   /** Light of the ceiling lamps on the people below them, for an eye in the street. */
   private readonly above=number(0)
+  /** How brightly the lamps of the room around the eye shine back from its walls and its floor. */
+  private readonly within=number(0)
   get player(){
     if(!this.current)throw Error('Missing player tram')
     return this.current
@@ -244,6 +247,11 @@ export class Fleet{
       // From the street at night the saloon is several times as bright as to a rider. Its lamps then light people from above, as they
       // light the seats. In even light from all sides, pale faces and coats would burn out.
       if(sharp)light.directDiffuse.addAssign(diffuseColor.rgb.mul(LAMPS).mul(underLamps(normalWorldGeometry.y.mul(.75).add(.25).max(0),float(1.2))).mul(this.above))
+      // Cloth mirrors a little of the bright room, most at its edges, so that nobody in a dark coat is cut out of the picture.
+      if(sharp){
+        const edge=dot(normalView,positionViewDirection).abs().oneMinus().pow(3)
+        light.directDiffuse.addAssign(LAMPS.mul(diffuseColor.rgb.mul(.26).add(edge.mul(.03)).add(.004)).mul(this.within))
+      }
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
     // Riders inside a carriage are too many draws for the shadow map.
@@ -364,6 +372,7 @@ export class Fleet{
       this.carriages.group.visible=true
       const glow=Number.isFinite(this.glow)?this.glow:1,{even,above}=onRiders(glow)
       this.above.value=above
+      this.within.value=ctx.night*Math.max(0,1-above/LIT)
       this.carriages.setLamps(lampLevel(ctx.night)*even)
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
@@ -375,12 +384,19 @@ export class Fleet{
 
   /** The part of the player's car around an eye that sits in it. */
   around(eye:T.Vector3):Cabin{
-    const {group:car,sections,halfWidth:half,stock}=this.player,far=sections.map(({group})=>group.position.distanceToSquared(eye))
-    return {car,body:sections[far.indexOf(Math.min(...far))].group,half,height:isTrain(stock)?4:2.8,eye,riders:this.carriages.group}
+    const {group:car,sections,halfWidth:half,stock,springs}=this.player,far=sections.map(({group})=>group.position.distanceToSquared(eye))
+    return {car,body:sections[far.indexOf(Math.min(...far))].group,half,height:isTrain(stock)?4:2.8,eye,riders:this.carriages.group,loose:springs.loose}
   }
   private darken({sections,halfWidth,stock}:Car){
     // The ballast of a railway lies lower than a street.
     for(const [i,{group,length}] of sections.entries())this.shade?.add(group,length,halfWidth,!i,i===sections.length-1,isTrain(stock)?-.08:.03)
+  }
+  /** The machines under the floor run for a while and rest for longer. Their shaking is lost in that of the wheels once the car moves. In spring the streets
+   * are still full of the sand of winter. */
+  private stir({time,season}:Frame,speed:number){
+    const turn=time/53%1,runs=T.MathUtils.smoothstep(turn,0,.03)*(1-T.MathUtils.smoothstep(turn,.36,.4))
+    tremor.value=9e-4*runs*(1-T.MathUtils.smoothstep(Math.abs(speed),.5,4))*(Math.sin(time*71)+.6*Math.sin(time*112.5+1))
+    sandy.value=season==='spring'?1:0
   }
   /** What the wheels of the player's car ran over in this picture: which bogie, how hard, on what and how far along the car. */
   jolts():readonly Jolt[]{return this.current?.springs.jolts??[]}
@@ -436,6 +452,7 @@ export class Fleet{
     if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view),inCar?freeEye:undefined)
     this.passengers.length=0
     this.glow=Infinity
+    if(follows())this.stir(ctx,inCar?game.car.speed:0)
     if(inCar){
       const {car}=game
       if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)

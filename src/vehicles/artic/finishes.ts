@@ -6,13 +6,15 @@ import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
 import { aglow, glowing, tramMaterials } from './shader.js';
 import { modelled } from '../../render/models.js';
+import { headlit } from '../../render/overcast.js';
 import { ownNumber } from '../../render/gpu/nodes.js';
 import { mirror, roomOf, type Behind } from '../saloon/glass.js';
 import { lampCover } from '../saloon/beams.js';
 import { places } from './seat.js';
 import { LAMPS_SHINE, lampSign } from './matrix.js';
 import { dress, painted } from '../../render/dress.js';
-import { positionGeometry, select } from 'three/tsl';
+import { abs, fract, positionGeometry, select } from 'three/tsl';
+import { dusty } from '../saloon/lived.js';
 
 const saloonBehind: Behind = {
   seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55],
@@ -23,12 +25,12 @@ const saloonBehind: Behind = {
 export const slimLamps: Behind = { ...saloonBehind, fittings: { ...saloonBehind.fittings, strip: [WHITE[0], WHITE[1], 2.2], light: 0xa89c86 } };
 
 // Shared by all trams, like every shader of theirs. The step of the graphics is not known yet when this file loads.
-const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = lampCover(mirror.strip);
+const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = follows() ? lampCover(mirror.strip).mul(dusty(abs(fract(positionGeometry.z.div(mirror.strip.z)).sub(0.5)).oneMinus().sub(0.5).mul(mirror.strip.z))) : lampCover(mirror.strip);
 const lampColour = painted.mul(select(ceilingLamp, cover, 1));
 /** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
 const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
-import { prints } from './prints.js';
+import { prints, type StopName } from './prints.js';
 import { WHITE, chartLight, follows } from '../saloon/daylit.js';
 export type Materials = ReturnType<typeof finishes>['materials'];
 const own = (get: (material: { coat: { daylight: { value: number } } }) => number) => ownNumber(get);
@@ -137,7 +139,7 @@ export function finishes(
   const chart: THREE.MeshBasicMaterial = Object.assign(new THREE.MeshBasicMaterial(opts), { room, coat: { daylight, outdoors } });
   if (follows()) dress(chart, { colorNode: painted.mul(chartLight(own(({ coat }) => coat.daylight.value))).mul(aglow) });
   /** Hang up the map of this line. */
-  const setStops = (line: string, stops: readonly string[]) => { if (follows()) chart.map = prints(line, stops); };
+  const setStops = (line: string, stops: readonly StopName[]) => { if (follows()) chart.map = prints(line, stops); };
   setStops(line, []);
   const materials = {
     chart,
@@ -151,7 +153,7 @@ export function finishes(
   if (lamplit) materials.print.color.setScalar(LAMPS_SHINE);
   if (low) materials.glass = paint;
   function setLamps(reverse: boolean, night: number) {
-    const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
+    const lit = THREE.MathUtils.smoothstep(headlit(night), 0.04, 0.45);
     const { head, tail } = materials;
     // A model has a small light in a bowl, and dazzles as much as the large disc.
     (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + (lamplit ? 30 : 15) * lit);

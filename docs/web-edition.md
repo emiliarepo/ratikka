@@ -18,11 +18,12 @@ Players arrive at the front page `/` and the game is at `/play/`. In `web/` the 
 | --- | --- |
 | `index.html` | `/play/` |
 | `landing/index.html` | `/` |
-| `news.html`, `data.html` | the same place |
+| `news.html`, `data.html`, `again/index.html` | the same place |
 
 - **Write addresses that work at every place.** The game page and links in its scripts start with `../`, which is right at `/`, `/play/` and in the desktop apps. The front page starts everything with `/`.
 - **One address holds one player's saves.** Saves and settings belong to the origin, so the move kept them. A new hostname would not.
 - **Old doors still lead to the game.** A home screen icon, `?qa` and `?depth` go straight on to `/play/`.
+- **A second game in a tab gets a process of its own.** Safari on an iPhone gives no memory back within one process, not even that of a plain page after a reload, and closes a page above about 1.5 GB. On an iPhone or iPad the second game therefore passes through `/again/`, whose `Cross-Origin-Opener-Policy` makes Safari change the process. It waits until two seconds after the old game was left, because graphics memory that was not let go by then stays too. The game itself must not send that header, or leaving it cuts it off. `no-store` keeps the old game from waiting for the Back button.
 - **Nothing of the game loads before Play.** The page fetches its map, then the houses around the trip, and each picture one stop ahead.
 - The desktop apps ship without the front page and its news.
 

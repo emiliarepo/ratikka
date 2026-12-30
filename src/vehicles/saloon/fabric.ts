@@ -62,8 +62,8 @@ export const piping=(edge:F,along:F,pixel:F)=>Fn(()=>{
 })()
 /** The same for smooth leather cloth, with its fine grain and the creases of use. */
 export const leather=(at:V2,pixel:F,creased=.1)=>{
-  const near=one.sub(smoothstep(.0009,.0026,pixel)),crease=smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5)))
-  return grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14)).sub(crease.mul(creased)).add(1)
+  const near=one.sub(smoothstep(.0009,.0026,pixel)),even=grain(at.mul(760)).sub(.5).mul(.3).mul(near).add(grain(at.mul(vec2(7,5))).sub(.5).mul(.14))
+  return creased?even.sub(smoothstep(.035,.0,abs(grain(at.mul(vec2(9,21))).sub(.5))).mul(creased)).add(1):even.add(1)
 }
 /** A seam `inset` metres from the round edge of a pad, drawn into the leather, with a row of stitches beside it. */
 export const stitched=(edge:F,along:F,inset:number,pixel:F)=>Fn(()=>{
@@ -79,3 +79,19 @@ export const buttoned=(at:V2,pixel:F)=>{
   const swell=smoothstep(0,.5,from.x).mul(smoothstep(0,.5,from.y))
   return leather(at,pixel).mul(swell.mul(.34).add(.88).sub(fold.mul(.34))).add(button.mul(.3))
 }
+
+/** Tram lines that run and bend across a grey cover, with a stop here and there. 1 on a line. */
+export const routes=(at:V2,pixel:F)=>Fn(()=>{
+  const soft=pixel.mul(.6).toVar(),shown=one.sub(smoothstep(.006,.022,pixel)).toVar(),drawn=float(0).toVar()
+  const run=(along:F,across:F,pitch:number,seed:number)=>{
+    const row=floor(across.div(pitch)).toVar(),own=speck(vec2(row,seed)).toVar(),u=along.div(.19).add(own.mul(7)).toVar()
+    const bend=abs(fract(u).sub(.5)).mul(4).sub(1).clamp(-.45,.45).mul(pitch*.42)
+    const off=fract(across.div(pitch)).sub(.5).mul(pitch).sub(bend).toVar(),part=along.div(.083).add(own.mul(11)).toVar()
+    const there=step(.42,speck(vec2(floor(part),row.add(seed)))).toVar()
+    const stop=length(vec2(fract(part).sub(.5).mul(.083),off))
+    return max(line(off,.0017,soft),one.sub(smoothstep(.0048,float(.0048).add(soft),stop)).mul(step(.5,own))).mul(there)
+  }
+  If(shown.greaterThan(0),()=>{drawn.assign(max(run(at.x,at.y,.058,3),run(at.y,at.x,.071,29)).mul(shown))})
+  // From farther away the lines are a warmer grey.
+  return max(drawn,one.sub(shown).mul(.07))
+})()

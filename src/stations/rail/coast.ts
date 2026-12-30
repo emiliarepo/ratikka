@@ -226,17 +226,20 @@ export function* coastSteps(islands:readonly Deck[],m:StationBatch,root:Group,gl
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],posters:(readonly [Point,Point])[]=[],belts:ReturnType<typeof moving>[]=[]
   const sheets=new TileSheets()
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
-    const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
-    for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
-      const points=climb(decks,line)
+    const strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
+    const walks=(station.walks??[]).map(w=>({...w,points:climb(decks,w.line)}))
+    const over=walks.filter(w=>w.rail),landings=over.map(carries)
+    const guarded=([x,y,z]:Point)=>landings.some(on=>on(x,z,y))
+    for(const {id,points,width,steps=0,dug,glass:covered} of walks){
       strips.push({points,width})
-      if(rail&&!steps)over.push({points,width,round:rail==='round'})
       if(steps){
         const rise=points[points.length-1][1]-points[0][1]
         let done=0
         for(let i=1;i<points.length;i++){
           const upTo=Math.round(steps*(points[i][1]-points[0][1])/rise)
-          links.push({id,points:[points[i-1],points[i]],width,steps:upTo-done,covered:false,fullRails:!!rail})
+          // A railed landing leaves room for the turn beyond the steps. Glass stairs have their own steel frame.
+          const flight=[points[i-1],points[i]]
+          links.push({id,points:flight,width,steps:upTo-done,covered:false,fullRails:!covered&&flight.some(guarded)})
           done=upTo
         }
       }else links.push({id,points,width,steps:0,covered:false})
@@ -265,7 +268,7 @@ export function* coastSteps(islands:readonly Deck[],m:StationBatch,root:Group,gl
     const floors=strips.map(carries)
     const joins=(x:number,z:number,y:number)=>floors.some(on=>on(x,z,y))||
       decks.some(deck=>{const h=paving(deck,x,z);return h!==undefined&&Math.abs(h-y)<.5})
-    for(const walk of over)for(const [a,b] of openSides(walk,joins,walk.round))railing(a,b,m,glass)
+    for(const walk of over)for(const [a,b] of openSides(walk,joins,walk.rail==='round'))railing(a,b,m,glass)
     for(const shaft of station.shafts??[]){
       const {id,at,upper,lower,sameSide,middle,to}=shaft,pose=shaftPose(shaft),beside=level(decks,[at[0],at[1],upper??lower])
       const platform=upper===undefined||lower===undefined?level(decks,at):beside

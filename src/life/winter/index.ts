@@ -83,7 +83,6 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       if(car?.waiting&&car.rings)return car.report()
       if(!game.train.dropSand())return false
       offer=0
-      sound.antic('sand',2.2)
       return true
     },
     /** One frame, after the vehicles have moved and before the street is drawn. */

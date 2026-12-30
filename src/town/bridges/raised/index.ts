@@ -74,11 +74,13 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
       slab.beam(base(a,depth*.84),base(b,depth*.84),.094,.109,0x676863)
     }
   }
+  const posts:{x:number;y:number;z:number;top:number;r:number}[]=[]
   // Estimate the support spacing only for large crossings. Short canal
   // bridges remain clear of the navigable channel.
   for(const [x,h,z,tx,tz,flank] of d.supports||[]){
     const y=h-depth+.012,span=flank?2.36:3.88
     const point={x,y,z,tx,tz}
+    posts.push({x,y:0,z,top:y,r:flank?.6:.8})
     slab.post([x,-.39,z],flank?.56:.71,y+.39,0x927f71,flank?.68:.92,12)
     slab.axis(point,0,-.238,0,span*1.9,.525,1.51,0xa8a496)
     slab.axis(point,0,-.045,0,span*1.82,.122,1.95,0xbfb8ab)
@@ -94,6 +96,7 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
     const span=Math.min(width*.41,6.65)
     const start=width<7?[0]:[-span*.56,span*.56]
     for(const side of start){
+      posts.push({x:a-v*side,y:0,z:b+u*side,top:h,r:.7})
       slab.post(xyz(p,side,-h-.33),.625,h+.37,0x96948c,.736,12)
       slab.post(xyz(p,side,-h-.34),.764,.98,0x696b65,.754,12)
     }
@@ -106,6 +109,8 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
     const attrs=new Float32Array(size)
     attrs.set(coords)
     main.geometry.setAttribute('lane',new BufferAttribute(attrs,3))
+    // For the ears of whoever drives past.
+    main.userData.posts=posts
   }
   return main
 }

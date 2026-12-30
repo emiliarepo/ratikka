@@ -4,7 +4,7 @@ import test from 'node:test'
 import {runInNewContext} from 'node:vm'
 
 const page=readFileSync(new URL('../web/index.html',import.meta.url),'utf8')
-const script=/<script>(.*?)<\/script>/s.exec(page)?.[1]??''
+const script=[...page.matchAll(/<script>(.*?)<\/script>/gs)].map(m=>m[1]??'').find(s=>s.includes('ratikka-arrived'))??''
 /** What a tab remembers. A browser can also refuse to remember anything. */
 const memory=(refuses=false)=>{
   const kept=new Map<string,string>(),use=()=>{if(refuses)throw Error('No storage')}

@@ -197,7 +197,7 @@ class ModuleSources(unittest.TestCase):
 
         # No path may match two Cache-Control rules (Cloudflare joins them into one invalid header).
         sample_paths = [
-            '/', '/play/', '/data.html', '/city/city.json',
+            '/', '/play/', '/again/', '/data.html', '/city/city.json',
             '/city/r/' + 'a' * 64 + '/city.json', '/city/tiles/0_0.rc',
             '/app/ui-style-12345678.css', '/app/Manrope-12345678.woff2',
             '/identity/fonts/Manrope.woff2', '/identity/ratikka.svg',

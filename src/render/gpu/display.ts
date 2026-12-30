@@ -18,7 +18,7 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {outputMode} from './beyond.js'
+import {outputMode} from './marks.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
@@ -455,9 +455,12 @@ export class Display extends WebGPURenderer {
     this.lost=undefined
     this.gone=true
     const {backend}=this as unknown as {backend:{device?:GPUDevice;gl?:WebGL2RenderingContext}}
+    // A canvas that is set up for drawing keeps its pictures, apart from all that the device made.
+    if(backend.device)(this.domElement.getContext('webgpu') as GPUCanvasContext|null)?.unconfigure()
     backend.device?.destroy()
     backend.gl?.flush()
     backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    this.domElement.width=this.domElement.height=1
   }
   /** Three colours every shadow to find holes in it, with the whole paint of a
    * house. Only what tests alpha or transmits light needs that; a mask node alone

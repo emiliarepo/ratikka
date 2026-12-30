@@ -1,15 +1,17 @@
-import {Vector3} from 'three'
+import {DoubleSide,Vector3} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {ownTriple,triple} from '../../render/gpu/nodes.js'
-import {sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {skyIn,wideEye,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
 export type V3=Node<'vec3'>
 const one=float(1)
+/** What is left of the daylight in a cab while the eye is wide open for a grey street. */
+export const held=initialLevel.compact?one:mix(1,.45,wideEye)
 /** How much day there is in the sky, from 0 at night to 1. */
 export const skyLight=smoothstep(.04,.44,tones.skyMid.b)
 const lampColour=vec3(1,.78,.52)
@@ -38,6 +40,8 @@ export class CabMaterial extends MeshBasicNodeMaterial {
     this.pivot=new Vector3(blade?.x,blade?.y,blade?.radius)
     this.sweep=new Vector3(blade?.from,blade?.to,blade?.most)
     this.aside.x=aside
+    // Most parts are sheets with no back.
+    this.shadowSide=DoubleSide
   }
   readonly aside=new Vector3()
 }
@@ -78,9 +82,10 @@ export const pastArm=(from:V3,ray:V3)=>armsAt.map(({hand,elbow})=>{
   const near=hand.add(along.mul(t)).sub(from).toVar()
   return length(near.sub(ray.mul(dot(near,ray).max(0))))
 }).reduce((a,b)=>min(a,b))
-export const beam=(from:V3,n:V3,ray:V3)=>{
-  const open=leaves(from,ray,float(.014))
-  return max(open.x,open.y).mul(shaded(from,ray).oneMinus()).mul(dot(n,ray).max(0))
+/** `whole` leaves out the shadow of the hood, for a face that reads the shadow of everything from the map. */
+export const beam=(from:V3,n:V3,ray:V3,whole=false)=>{
+  const open=leaves(from,ray,float(.014)),lit=max(open.x,open.y).mul(dot(n,ray).max(0))
+  return whole?lit:lit.mul(shaded(from,ray).oneMinus())
 }
 /** What the panes let in from the sky and from the street, on a face at `from` that looks along `n`. */
 export function daylight(from:V3,n:V3){
@@ -93,8 +98,8 @@ export function daylight(from:V3,n:V3){
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
   const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
-  const above=vec3(tones.skyMid).mul(.25).add(vec3(tones.horizon).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
-  const street=vec3(tones.horizon).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
+  const above=vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
+  const street=vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
   // By day the street is far brighter than the cab, and the seat and the walls hand on some of it to the faces that look away from every
   // pane. The desk looks up to the sky and gains less. A phone has its own share in trim.ts.

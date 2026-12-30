@@ -67,8 +67,9 @@ const link=(u:F,code:F,left:F,right:F)=>select(code.lessThanEqual(33),select(u.l
 
 /** What lies at a point of the ground: the sharp outline in the edge map settles
  * which of the four materials around it that is. Order around a centre-to-centre
- * square is NW, NE, SE, SW. */
-export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F){
+ * square is NW, NE, SE, SW. `kerb` is how many metres it is to the edge of the carriageway, below 0 on it, and 1 far from any. `raised` says
+ * where kerb.ts draws the stones, so that no line for them is painted here. */
+export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'vec2'>,id:F,raised?:Node<'bool'>){
   // Every cell has its own chord, so the screen-space change of its distance
   // jumps between cells. Step the position across a pixel on one chord instead.
   const dx=dFdx(groundUV).toVar(),dy=dFdy(groundUV).toVar()
@@ -78,7 +79,7 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
   const g=float(1).sub(f.x),h=float(1).sub(f.y)
   const weights=vec4(g,f.x,f.x,g).mul(vec4(h,h,f.y,f.y)).toVar()
   const occlusion=dot(weights,vec4(a.b,b.b,c.b,d.b)).mul(255/64).toVar()
-  const turf=float(0).toVar(),drainage=float(0).toVar(),curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
+  const turf=float(0).toVar(),drainage=float(0).toVar(),curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar(),kerb=float(1).toVar()
   const code=floor(vec4(a.r,b.g,d.r,a.g).mul(255).add(.5)).toVar()
   const t=clamp(code.sub(.5).div(33),0,1).toVar()
   const count=sum(step(vec4(.001),t)).toVar(),proximity=vec4(a.a,b.a,c.a,d.a).toVar()
@@ -122,11 +123,13 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
         result.assign(select(r.y.greaterThan(0),link(u.x,code.z,ids.w,ids.z),link(u.x,code.x,ids.x,ids.y)))
       })
     })
-    If(hasCurb.or(hasBed).not().and(drainage.greaterThan(0)),()=>{
+    const lined=hasCurb.or(hasBed).not().and(drainage.greaterThan(0))
+    If(raised?lined.and(raised.not()):lined,()=>{
       // The signed distance uses the same road classes as compiler/edges.py.
       // Let the first course of stone carry the lip even on asphalt footways.
       const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).add(holds(ids,25)).mul(2))
       const sd=dot(weights,signs.mul(float(1).sub(proximity.mul(255/128)))).mul(.48).toVar()
+      kerb.assign(sd)
       const gutter=float(1).sub(smoothstep(.029,.086,abs(sd.add(.005))))
       const lip=smoothstep(.016,.052,sd).mul(float(1).sub(smoothstep(.132,.167,sd)))
       const joint=float(1).sub(smoothstep(.005,.024,abs(sd.sub(.167))))
@@ -134,5 +137,5 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       curb.addAssign(drainage.mul(lip.mul(.24).sub(gutter.mul(.58)).sub(joint.mul(.50))))
     })
   })
-  return {turf,id:result,occlusion,curb,second,blend,drainage}
+  return {turf,id:result,occlusion,curb,second,blend,drainage,kerb}
 }
