@@ -11,11 +11,12 @@ import {resolveFacadeSpec} from './districts.js'
 import {generatedRows} from '../shopfronts/model.js'
 import {sashFlag} from '../stone/survey.js'
 import {decorateWalls,eaves,windowSills} from './trim.js'
-import {registerFacts} from './typology.js'
+import {registerFacts,slabHouse} from './typology.js'
 import {finite,record} from '../../../core/rc.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
 import {ringArea} from '../solid/outline.js'
+import {modelled} from '../../../render/models.js'
 import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
@@ -29,6 +30,7 @@ import {yields} from './joinery.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
 import {entrances,OLD} from './entrances.js'
 import {houseNumbers,type Plate} from './numbers.js'
+import {balconyTowers,type Barrier} from './towers.js'
 import {hangingBalconies,furnish,type Balcony} from './balconies.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
@@ -216,7 +218,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
-    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
+    const surrounds:Instance[]=[],flats:Balcony[]=[],barriers:Barrier[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
     let refresh:(()=>void)|undefined
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[],masts:Mast[]=[]
@@ -237,8 +239,10 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         shape??=outlines(skylineRows(tile.buildings),tile.x+96,tile.z+96)
         styled=dress(b,tile.x+96,tile.z+96,shape(b.id),near(b.id))
       }
+      // A slab house has its balconies in towers, whether the city surveyed it or not.
+      const towers=modelled()&&!area&&(!!b.mesh||styled?.finish.type==='block')&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&ordinary(b)&&!b.decorationCut&&slabHouse({...b,base:b.base,top:b.top})
       if(styled?.finish.type==='block'&&!area){
-        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes)
+        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof,homes,towers)
       }else if(styled&&!area&&['shop','hall','pavilion'].includes(styled.finish.type??'')){
         decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
       }else if(styled&&!area&&styled.finish.type==='outbuilding'){
@@ -270,6 +274,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       }
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
         hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes,kit)
+      if(towers&&finite(b.seed)&&finite(b.base)&&finite(b.top))balconyTowers({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,level===0,solids,panes,homes,barriers)
       // Last, so that the pipes keep off the trim of their own house.
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
@@ -335,6 +340,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(winter!==builtForWinter)refresh()
       seasonal.add(refresh)
     }
+    if(barriers.length)group.userData.barriers=barriers
     group.userData.dispose=()=>{
       if(refresh)seasonal.delete(refresh)
       if(fitter)units?.drop(tile.key,fitter.units)

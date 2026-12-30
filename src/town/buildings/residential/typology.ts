@@ -67,7 +67,7 @@ function hash(v:number){
   return (v^v>>>16)>>>0
 }
 // Independent fractions for one building.
-const chance=(seed:number,salt:number)=>hash(Math.imul(seed^Math.imul(salt,0x9e3779b1),0x2c1b3c6d))/4294967296
+export const chance=(seed:number,salt:number)=>hash(Math.imul(seed^Math.imul(salt,0x9e3779b1),0x2c1b3c6d))/4294967296
 const pick=(items:readonly number[],f:number)=>items[Math.floor(f*items.length)]
 
 const STARTS=[1920,1945,1960,1976,1990,2005]
@@ -95,6 +95,18 @@ const blockRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
   0:[.9,26],1:[.8,24],2:[.7,20],3:[.13,8],4:[.24,11],5:[.4,14],6:[.13,9]}
 
 const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern','works','campus','office'])
+
+/** A block of flats of the sixties to the eighties, by its known year. */
+export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:number;top:number;floors?:unknown;landmark?:unknown;sompa?:unknown}){
+  const year=typeof b.year==='number'&&b.year||(registerFacts(b.register)?b.register[0]:0)||0
+  return (b.kind==='apartment'||b.kind==='modern')&&year>=1960&&year<1990&&b.top-b.base>11&&!(typeof b.floors==='number'&&b.floors>0&&b.floors<4)&&!b.landmark&&!b.sompa
+}
+/** What the blind gables and the stairs of such a house are clad in: brown and ochre tile, brick red, or washed gravel. */
+const accents=[0x8d7459,0x7a5c47,0x9c8462,0x85633f,0x8c8579,0x8a5a45,0x746d63]
+export const accentOf=(seed:number)=>pick(accents,chance(seed,40))
+/** Whether the short end of a slab house has no windows. */
+export const blindEnd=(b:Parameters<typeof slabHouse>[0]&{seed:number},width:number,longest:number)=>
+  width>5&&width<16&&longest>width*1.5&&slabHouse(b)&&chance(b.seed,39)<.72
 
 // Slab blocks often close their short ends without windows.
 export const blankGable=(b:{type?:BuildingType;postwar?:boolean;seed:number},width:number,longest:number)=>

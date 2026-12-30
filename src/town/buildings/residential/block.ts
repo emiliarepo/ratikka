@@ -15,8 +15,8 @@ const enamel=[0x3f7474,0x3f7474,0x3f7474,0x97563f,0x97563f,0x78899a,0x78899a]
 const fronts=[0xe2dfd6,0xe2dfd6,0xb9bfbf,0x8f9a9b,0xd8c9a8,0x5d676b,0xb06a50]
 
 // Balcony stacks, glazed stairs, canopies and roof edges for a dressed block.
-// Bays come from the same layout as its windows.
-export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[]){
+// Bays come from the same layout as its windows. A house with `towers` gets its balconies elsewhere.
+export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],panes:Instance[],pitched:boolean,flats?:Balcony[],towers=false){
   if(b.kind!=='apartment'&&b.kind!=='modern')return
   const {planes,edges,levels,step}=layout({...b,kind:b.kind,mesh:false})
   if(levels<3)return
@@ -34,7 +34,7 @@ export function decorateBlock(b:Block,tile:Tile,near:boolean,solids:Instance[],p
     // Homes face the sun. Stairs and front doors take the shaded side.
     const outward=middle.dx
     if(Math.abs(outward)>.15?outward<0:middle.dz<0)stairs(b,p,tile,near,solids,panes,levels,step)
-    else if(b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
+    else if(!towers&&b.seed%5)balconies(b,p,tile,near,solids,panes,levels,step,seed,flats)
   }
 }
 
