@@ -1,4 +1,4 @@
-import {SRGBColorSpace} from 'three'
+import {Color,SRGBColorSpace} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,clamp,floor,fract,luminance,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,vec4,float} from 'three/tsl'
 import {drawnPicture} from '../../../render/drawn.js'
@@ -27,6 +27,19 @@ const KINDS:Readonly<Record<string,Trade>>={
 }
 /** The trade of a mapped shop. One of an unknown kind sells clothes or books. */
 export const tradeOf=(kind:string,seed=0)=>TRADES.indexOf(KINDS[kind]??(seed%2?'books':'clothes'))
+
+/** The wall of each trade, and a second paint that a shop may have over it. */
+const WALLS:readonly (readonly [number,number,number])[]=[[.52,.43,.32],[.66,.60,.53],[.62,.66,.58],[.52,.43,.32],[.38,.47,.36],[.66,.60,.53],[.175,.115,.075],[.74,.79,.77],[.27,.36,.40]]
+const SECOND:readonly (readonly [number,number,number])[]=[[.16,.27,.25],[.55,.30,.20],[.60,.45,.20],[.22,.29,.40],[.70,.67,.60],[.45,.24,.26]]
+/** How much of the second paint covers the first. Chemists and grocers keep their white. */
+const OVER=[.62,.5,.12,.6,.45,.55,.4,.06,.5]
+const COLD=[.64,.83,.88] as const,WARM=[1.16,.94,.73] as const
+/** The paint on the walls of a shop, the same as in its shader. `chance` runs from 0 to 1. */
+export function wallOf(trade:number,chance:number){
+  const second=SECOND[Math.floor(chance*11%1*SECOND.length)],over=OVER[trade]
+  const [r,g,b]=WALLS[trade].map((v,i)=>v*(COLD[i]+(WARM[i]-COLD[i])*chance)*(1-over)+second[i]*over)
+  return new Color(r,g,b)
+}
 
 /** A drawing is this many metres wide and high, and stands on the floor. */
 const DRAWN=2.5
@@ -622,11 +635,9 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel,open,time}:Shop
   const z=min(deep,min(side,flat)).toVar(),hit=at.add(slope.mul(z)).toVar(),wide=pixel.mul(z.mul(.35).add(1)).toVar()
   const is=(i:number)=>trade.equal(i)
   // The wall of each trade.
-  const wall=vec3(.52,.43,.32).toVar()
-  If(is(1).or(is(5)),()=>{wall.assign(vec3(.66,.60,.53))}).ElseIf(is(2),()=>{wall.assign(vec3(.62,.66,.58))})
-    .ElseIf(is(4),()=>{wall.assign(vec3(.38,.47,.36))}).ElseIf(is(6),()=>{wall.assign(vec3(.175,.115,.075))}).ElseIf(is(7),()=>{wall.assign(vec3(.74,.79,.77))})
-    .ElseIf(is(8),()=>{wall.assign(vec3(.27,.36,.40))})
-  wall.mulAssign(mix(vec3(.64,.83,.88),vec3(1.16,.94,.73),seed))
+  const pick=<const V extends readonly (readonly [number,number,number])[]>(list:V,at:F)=>list.slice(1).reduce<V3>((out,rgb,i)=>select(at.equal(i+1),vec3(...rgb),out),vec3(...list[0]))
+  const over=OVER.slice(1).reduce<F>((out,share,i)=>select(is(i+1),share,out),float(OVER[0]))
+  const wall=mix(pick(WALLS,trade).mul(mix(vec3(...COLD),vec3(...WARM),seed)),pick(SECOND,floor(fract(seed.mul(11)).mul(SECOND.length))),over).toVar()
   const colour=wall.toVar()
   If(z.equal(flat),()=>{
     // Boards below, plaster and lamps above.

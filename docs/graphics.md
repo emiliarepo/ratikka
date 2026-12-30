@@ -164,7 +164,8 @@ What a clear, still winter night and morning look like is not an event. `tempera
 - Just before the window cells of a wall, `houseInfo`'s table holds the size of a bay and a storey. Taken from the change across a pixel instead, it is too rough: the bars of deep windows get jagged edges, and the goods in a shop window break into dots.
 - After the window cells of a wall, `houseInfo`'s table holds the ground line and then the eaves, 4 bytes a bay each. The survey cuts fronts into pieces and few of them end at a whole number of storeys, so a cornice hangs from that height. Gables, wooden houses and pieces with more wall above them have none.
 - The granite at the foot of a wall has level courses. It ends at doors and shop windows.
-- The rooms behind shop windows are drawings in `shopfronts/room.ts`. Every solid shape there gets its light and dark side from one place, so draw flat colours. People stand in the second row, only in open shops, and not on phones.
+- On Ultra a shop close by has a real room ([rooms behind the shop windows](models.md#rooms-behind-the-shop-windows)). Its lamps have one of six colours, and after closing time only some of them burn (`NIGHTS` in `shopfronts/looks.ts`).
+- Farther off, and on every other step, the rooms behind shop windows are drawings in `shopfronts/room.ts`. Every solid shape there gets its light and dark side from one place, so draw flat colours. People stand in the second row, only in open shops, and not on phones.
 
 ## Reflections
 
