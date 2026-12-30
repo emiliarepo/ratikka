@@ -27,6 +27,8 @@ export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12)
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+  /** The share of its leaves that a grown tree has, and how large they are. */
+  leaves:number(1),leafSize:number(1),
   /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
   reach:number(bareReach()),sparing:number(sparing()),
   /** Goes up with every other sheet of leaves. */
@@ -41,11 +43,11 @@ const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
 /** How bright the leaves are painted here, before their tint. */
-const spray=property('float','floraSpray')
+export const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
 export const wood=property('float','floraWood')
 /** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
-const needled=property('float','floraNeedled')
+export const needled=property('float','floraNeedled')
 
 /** Snow has more blue than green, and painted needles two fifths less. Only winter has snow. */
 export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(rgb.b).div(max(rgb.g,.001)).mul(2.5)))
@@ -57,7 +59,7 @@ export const needleShade=(share:F,open:F,depth:F)=>
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:F){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -76,6 +78,11 @@ export class LeafLight extends PhysicalLightingModel {
     // The leaves of a real crown face every way. A picture has one side, which would catch all of the sun or none.
     const caught=this.projected&&!initialLevel.compact?mix(facing,facing.mul(.36).add(.3),leaf):facing
     const lit=vec3(caught).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1,1.12,.44).mul(scatter)).toVar()
+    if(this.blade){
+      // A leaf of its own reflects the sun on one side, and glows on the other.
+      const turned=dot(normalView,toLight)
+      lit.assign(mix(lit,vec3(saturate(turned)).add(vec3(1.05,1.15,.34).mul(saturate(turned.negate())).mul(.85)).add(vec3(.08,.1,.035)),this.blade))
+    }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.

@@ -55,9 +55,15 @@ export function outline(width:number,base:number,y:number){
   return .455*width*Math.min(1,(t/.34)**.6)*(t<.38?1:1-.84*((t-.38)/.62)**1.8)
 }
 
+/** The same for a pine and for a spruce. */
+export const evergreenOutline=(pine:boolean,y:number)=>pine
+  ?.3*Math.min(1,Math.max(0,(y-.43)/.09))**.5*(1-.62*Math.max(0,(y-.58)/.42)**1.15):.246*(1-Math.min(1,y))**.86+.012
+
 /** Places on a spray that have to stay inside the outline, across and along it. */
 const HELD=[[0,.42],[-.35,.6],[.35,.6],[-.25,.85],[.25,.85],[0,.92]] as const
 const widths=[.66,.84,.64,.5,1.64,1.6,1.6]
+/** How wide a tree is for its height. */
+export const widthOf=(id:number)=>crown[id]<2?profiles[id].width:widths[crown[id]]
 export function model(species:number):TreeModel {
   const id=crown[species],r=random(3209+species),limbs:Limb[]=[],cards:Card[]=[]
   const width=id<2?profiles[species].width:widths[id]
@@ -130,8 +136,7 @@ export function model(species:number):TreeModel {
     const i=rings.findIndex(t=>t>=y),a=rings[i-1],b=rings[i]
     return spine(a).lerp(spine(b),(y-a)/(b-a))
   }
-  const reach=(y:number)=>leafy?outline(width,form.base,Math.min(1,y)):pine
-    ?.3*Math.min(1,Math.max(0,(y-.43)/.09))**.5*(1-.62*Math.max(0,(y-.58)/.42)**1.15):.246*(1-Math.min(1,y))**.86+.012
+  const reach=(y:number)=>leafy?outline(width,form.base,Math.min(1,y)):evergreenOutline(pine,y)
   // The square of the least reach in each 64th of the height. Most sprays lie within it and need no closer look.
   const free=Array.from({length:66},(_,i)=>reach(i/64)).map((v,i,all)=>(Math.min(v,all[i+1]??0)*.96)**2)
   /** Hold a spray inside the outline, and away from the ground below the crown. */

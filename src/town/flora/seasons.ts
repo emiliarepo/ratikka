@@ -7,6 +7,14 @@ export type Rgb=readonly [r:number,g:number,b:number]
 const name=(id:number)=>species[id].replace('street ','')
 const mix=(a:Rgb,b:Rgb,t:number):Rgb=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 
+// Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
+export const palettes:Record<Season,readonly string[]> = {
+  summer: ['5f743f','4f683a','586a45','435338','5a7140','84995a'],
+  autumn: ['c0952c','b28a2c','525a3b','3b472d','6d6430','bb984d'],
+  spring: ['8c9f40','7d9538','586142','43502f','71853a','8fb64f'],
+  winter: ['988067','8c755c','505944','3d4838','836849','ac9674']
+}
+
 // Multipliers applied on top of the painted atlas cell and the per-tree light
 // variation. Deterministic in the plant seed: v and w are two independent
 // samples in [0,1) that choose a hue within a species and its habitat.
@@ -56,6 +64,23 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   if(season==='autumn'&&key==='oak') return mix(base,[.88,.68,.62],v)
   if(season==='summer') return mix(base,[base[0]*.93,base[1]*1.02,base[2]*.97],v)
   return base
+}
+
+/** The share of its leaves that a grown tree has in a season, and how large they are. */
+export const FULL:Record<Season,readonly [share:number,size:number]>={spring:[.8,.72],summer:[1,1],autumn:[.62,1],winter:[0,1]}
+const linear=(v:number)=>((v/255+.055)/1.055)**2.4
+/** The colour that the leaves of a species have in the light, before the tint of the single tree. */
+export function leafColour(id:number,season:Season):Rgb {
+  const base=parseInt(palettes[season][name(id)==='birch'||name(id)==='willow'?0:1],16)
+  return [linear(base>>16),linear(base>>8&255),linear(base&255)]
+}
+/** The colour of the leaves of one tree in the light. */
+export function foliage(id:number,season:Season,seed:number):Rgb {
+  const tint=seasonal(id,season,seed)
+  // Some street trees blossom before they have leaves.
+  if(season==='spring'&&tint[0]>1.5)return [.74,.52,.57]
+  const [r,g,b]=leafColour(id,season)
+  return [Math.min(.95,r*tint[0]),Math.min(.95,g*tint[1]),Math.min(.95,b*tint[2])]
 }
 
 // Seeded age and silhouette: young trees are slender and short, old crowns
