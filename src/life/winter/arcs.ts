@@ -10,7 +10,7 @@ interface Tram {group:T.Object3D}
 /** A tram that is drawn, where on its route its middle is and how fast it goes. */
 export interface Runner {uid:number|string;train:Tram;key:string;s:number;speed:number}
 interface Arc {uid:Runner['uid'];from:number;until:number;seed:number;strong:number;/** Whether it lights up the street. */bright:boolean;x:number;y:number;z:number}
-interface Parts {puffs:Puffs;bed(key:string):Pick<Trackbed,'visit'>;crackle(metres:number,seconds:number):void}
+interface Parts {puffs:Puffs;bed(key:string):Pick<Trackbed,'visit'>;happen(type:'arc',at:Readonly<{x:number;y:number;z:number}>,strong:number,how:{long:number;own:boolean}):void}
 
 /** Arcs that burn at once, and the metres from which one can be seen. */
 const MOST=8,SIGHT=900
@@ -35,7 +35,7 @@ const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
 export const uncombed=(hour:number)=>T.MathUtils.smoothstep(hour,1.5,4)*(1-T.MathUtils.smoothstep(hour,5.3,6.5))
 /** Frost on the wire lifts the shoe of a pantograph off the copper, and the current jumps the gap: a small blue spark with a snap. On the first tram
  * of the morning it can be an arc that lights the whole street for a blink. What the shoe scrapes off falls behind the tram as powder. */
-export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.random){
+export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.random){
   const g=new T.InstancedBufferGeometry(),rows=new T.InstancedBufferAttribute(new Float32Array(MOST*4),4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
@@ -102,9 +102,10 @@ export function createArcs({puffs,bed,crackle}:Parts,random:()=>number=Math.rand
         if(!strikes||burning.length>=MOST)continue
         const bright=random()<BRIGHTER*white&&!(far<BRIGHT&&now>=last&&now<last+APART)
         const seconds=bright?.2+random()**2*.42:.05+random()*.09
-        burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:bright?.45+random()*.75:.12+random()*.16,bright,x,y,z})
+        const arc:Arc={uid,from:now,until:now+seconds,seed:random()*97,strong:bright?.45+random()*.75:.12+random()*.16,bright,x,y,z}
+        burning.push(arc)
         if(bright&&far<BRIGHT)last=now
-        if(far<AROUND||far<HEARD&&inPicture(x,y,z,camera))crackle(far,seconds)
+        if(far<AROUND||far<HEARD&&inPicture(x,y,z,camera))happen('arc',arc,Math.min(1,arc.strong),{long:seconds,own:uid==='own'})
       }
       before=here
       let n=0

@@ -49,6 +49,24 @@ Each stock has its own steps, gears, fans, chime and state of repair in [`nature
 
 A car is so small that its echoes come back within 3 to 10 ms. If their lengths share a step, they agree on one pitch and the car sings it over everything. Ours once did at 1600 Hz. The lengths in [`cabin`](../src/audio/engine/room.ts) come from a search for the most even echo, and a test keeps any pitch of it within 8 dB of its neighbours.
 
+### Seen and heard
+
+What somebody sees happen, they hear: at that place, in the same step, and as strong as it looks. Whoever draws it tells [the happenings](../src/scene/ears/happenings.ts), which the ears read in the same step. `at` may move on, and the sound goes with it. [things.ts](../src/audio/engine/things.ts) makes the sounds. Do not give the ears a timer of their own for something that is drawn, or a sound without a picture ticks like a fault.
+
+| What | Told by | Where one hears it | On a whole ride on line 12 |
+| --- | --- | --- | ---: |
+| A wheel in the middle of a puddle or of slush | [wake.ts](../src/life/winter/wake.ts) | Everywhere | 3 a minute under the own tram on a soaked street |
+| An arc on a frosty wire | [arcs.ts](../src/life/winter/arcs.ts) | Everywhere, and softly | 0 to 3, about 5 on a frosty morning |
+| Keys on their band | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | up to 5 |
+| Coffee that goes over | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | 4 with a brisk driver, none with a gentle one |
+| A hand strap that swings far out | [straps.ts](../src/vehicles/straps.ts) | Saloon | 19 |
+| A bird that takes off | [the ears](../src/scene/ears/index.ts) | On foot | |
+| A crossing, slow on red and fast on green | the drawn lamp | On foot, within 17 m | |
+| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 13 m | |
+| The blade of a snow tractor | the vehicle | Everywhere | |
+
+Wheels find some water all the time, so only the deepest part of a puddle is heard, and the same wheels not again for ten seconds. Count a new sound over a whole ride before it goes in.
+
 ### Traffic, weather and people
 
 Tyre noise peaks near 800 Hz and grows by 10 dB when the speed doubles. On a [wet road](https://www.trl.co.uk/uploads/trl/documents/LR601.pdf) it gains most above 1 kHz. Some cars and buses are electric and hum below 25 km/h. Rain is a wash of thousands of small drops, and the few that stand out of it are soft and much alike. Light rain has smaller drops and not fewer. Drops that spring out of silence, or that only one ear hears, crackle like a loose wire. On the windscreen right before the driver there are so many small bright ticks that they hiss between 2 and 8 kHz, louder with more rain and more speed. In dry weather air hisses past the seams of the cab. A fifth of the energy in a rainy cab lies above 2 kHz, and a twentieth on a dry day. Wind whistles only in strong gusts. Houses all around take half of the wind. Snow dampens the street and its echo, and crunches louder than a step on stone, or a storm would cover it. A drop, a dent in the rail or a joint pushes for as long as a drop needs to flatten or a wheel to roll over it. Anything that begins within one sample ticks like a broken loudspeaker. That goes for the bubbles of the sea too: they swell in, and gurgle only under a wave that breaks. Chips on a rail crack only within 32 m of the ears. Steps have a heel, a sole and the grit of the floor, and slap on wet ground. On stone they stand 8 dB or more above the street between 1.5 and 9 kHz, also by day. Talk has the rhythm and vowels of speech and no words.

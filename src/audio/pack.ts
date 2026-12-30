@@ -4,13 +4,18 @@ import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,N
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
+import {strength,things,type Thing} from './engine/things.js'
 import {machines} from './engine/tram.js'
 import {seeded,unit} from './voices.js'
 import type {Placed,Room,SoundFrame} from './frame.js'
 
-const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors}
+const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70}
+/** Small wheels that somebody pushes are far below a car. */
+const PUSHED=60
+const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'?PUSHED:
+  loudness[kind]+(kind==='road'||kind==='tram'?26*Math.log10(.12+Math.abs(speed)/11):0)
 /** How much of the street comes into a car, and up to which pitch, as its doors open. */
 export function shellOf(view:SoundFrame['view'],doors:number){
   const cab=view==='cab'
@@ -76,7 +81,7 @@ export class Packer{
     rank.length=0
     for(const sound of placed){
       const r=Math.max(1,Math.hypot(sound.x,sound.y,sound.z)),id=this.name(sound.id)
-      const loud=sound.machine===0&&!sound.other?200:loudness[sound.kind]+(sound.kind==='road'||sound.kind==='tram'?26*Math.log10(.12+Math.abs(sound.speed??0)/11):0)-
+      const loud=sound.machine===0&&!sound.other?200:loudnessOf(sound)-
         20*Math.log10(r)+20*Math.log10(Math.max(1e-4,sound.gain))+(ids.includes(id)?4:0)
       rank.push({sound,loud})
     }
@@ -171,8 +176,8 @@ export class Packer{
       packet[o+S.gain]=sound.gain*carried(sound,cold)
       packet[o+S.cut]=sound.cut
       packet[o+S.indoor]=sound.indoor?1:0
-      packet[o+S.speed]=sound.speed??0
-      packet[o+S.power]=sound.power??0
+      packet[o+S.speed]=sound.speed??sound.pace??0
+      packet[o+S.power]=sound.power??sound.long??0
       packet[o+S.brake]=sound.brake??0
       packet[o+S.bend]=sound.bend??0
       packet[o+S.doors]=sound.doors??0

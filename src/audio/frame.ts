@@ -5,6 +5,7 @@ import type {Kind,fires} from './engine/packet.js'
 import type {Floor} from './engine/people.js'
 import type {Drum} from './engine/rain.js'
 import type {Wheels} from './engine/road.js'
+import type {Thing} from './engine/things.js'
 import type {Machine} from './engine/tram.js'
 
 export type TramVoice=Machine
@@ -14,7 +15,7 @@ export interface Placed {
   /** The same for as long as it is the same thing. */
   id:number
   kind:Exclude<Kind,'none'>
-  type?:Machine|Wheels|Call|Floor
+  type?:Machine|Wheels|Call|Floor|Thing
   x:number;y:number;z:number
   /** What a wall in between leaves of it, and from which pitch on it keeps the rest. */
   gain:number
@@ -36,6 +37,9 @@ export interface Placed {
   /** Two of a kind sound different when these differ. */
   seed?:number
   amount?:number
+  /** How long a thing goes on, in seconds, and how fast. */
+  long?:number
+  pace?:number
   /** Axles that run over a gap in the rail in this step: how hard, and after how many seconds. */
   knocks?:readonly number[]
   /** A foot that comes down in this step, and how much of a run it is. */
