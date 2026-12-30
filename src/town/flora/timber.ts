@@ -88,10 +88,13 @@ export function timber(stems:readonly Stem[],seed:number,needles?:Needles):Buffe
       }
     }
   }
+  const wood=index.map(list=>list.length)
   if(needles)clothe(stems,needles)
   const shared={position:new Float32BufferAttribute(position,3),normal:new Float32BufferAttribute(normal,3),grain:new Float32BufferAttribute(grain,4)}
-  return index.map(list=>{
+  return index.map((list,ring)=>{
     const g=new BufferGeometry()
+    // Six indices for each piece of wood, and then three for each needle.
+    g.userData.wood=wood[ring]
     for(const [name,data] of Object.entries(shared))g.setAttribute(name,data)
     g.setIndex(new Uint32BufferAttribute(list,1))
     g.boundingSphere=new Sphere(new Vector3(0,.5,0),.8)

@@ -36,11 +36,11 @@ const grey=(c:V3)=>dot(c,vec3(.3,.59,.11))
 const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 
 /** How bright the leaves are painted here, before their tint. */
-const spray=property('float','floraSpray')
+export const spray=property('float','floraSpray')
 /** 1 on the trunk and boughs, and 0 on leaves. */
 export const wood=property('float','floraWood')
 /** How much of the light from a spray in winter comes from its needles, and not from the snow on them. */
-const needled=property('float','floraNeedled')
+export const needled=property('float','floraNeedled')
 
 /** Snow has more blue than green, and painted needles two fifths less. Only winter has snow. */
 export const needleShare=(rgb:V3,broadleaf:F)=>max(broadleaf,saturate(rgb.g.sub(rgb.b).div(max(rgb.g,.001)).mul(2.5)))

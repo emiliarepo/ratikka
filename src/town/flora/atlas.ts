@@ -374,7 +374,7 @@ function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeMode
 interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
 function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
   const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>{
-    if(grows()&&season==='winter'&&id<2)paintBare(c,model,turn)
+    if(grows()&&(id<2?season==='winter':id<4))paintBare(c,model,turn,season==='winter')
     else portrait(c,dab,turnCrown(models[model],turn),id,season,half)
   }
   const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}

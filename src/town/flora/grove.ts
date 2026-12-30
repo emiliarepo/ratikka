@@ -1,5 +1,5 @@
 import {Color,Group,InstancedMesh,Matrix4,type InstancedBufferAttribute} from 'three'
-import {bareTree,habits,kindOf} from './habits.js'
+import {bareTree,evergreen,habits,kindOf} from './habits.js'
 import {bareReach} from './shader.js'
 import {SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
@@ -16,7 +16,8 @@ export function createGrove(material:WoodMaterial){
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   let bare=false,grown=false,stale=true,lastX=Infinity,lastZ=Infinity
-  const shown=()=>bare&&grown
+  /** Pines and spruces are the same all the year. */
+  const shown=(id:number)=>grown&&(bare||evergreen(id))
   group.name='Bare trees'
   group.matrixAutoUpdate=false
   /** Room for `count` trees of a species in a ring. */
@@ -41,10 +42,11 @@ export function createGrove(material:WoodMaterial){
     return mesh
   }
   function follow(x:number,z:number){
-    if(!shown()||!stale&&(x-lastX)**2+(z-lastZ)**2<STEP*STEP)return
+    if(!grown||!stale&&(x-lastX)**2+(z-lastZ)**2<STEP*STEP)return
     lastX=x;lastZ=z;stale=false
     const most=bareReach()+STEP,found=new Map<string,[Stand,number][]>()
     for(const stand of stands){
+      if(!shown(stand.id))continue
       // A tile hangs in the city a little after it was made.
       if(!stand.mesh.parent?.parent){stale=true;continue}
       const {array}=stand.mesh.instanceMatrix
@@ -71,8 +73,8 @@ export function createGrove(material:WoodMaterial){
     }
   }
   function swap(){
-    for(const {mesh} of stands)mesh.visible=!shown()
-    group.visible=shown()
+    for(const {mesh,id} of stands)mesh.visible=!shown(id)
+    group.visible=grown
     stale=true
   }
   swap()
@@ -89,7 +91,7 @@ export function createGrove(material:WoodMaterial){
   return {group,follow,
     plant(stand:Stand){
       stands.add(stand)
-      stand.mesh.visible=!shown()
+      stand.mesh.visible=!shown(stand.id)
       stale=true
       return ()=>{stands.delete(stand);stale=true}
     },
@@ -97,7 +99,7 @@ export function createGrove(material:WoodMaterial){
     undress(on:boolean):Promise<void>{
       bare=on
       swap()
-      return on?grow():Promise.resolve()
+      return grow()
     },
     dispose(){
       for(const mesh of drawn.values())mesh.dispose()
