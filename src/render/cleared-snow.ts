@@ -65,8 +65,8 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
-    // Exhaust, grit and salt stain what lies for weeks, here more and there less. It has melted and frozen into grains as large as a pea.
-    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())).mul(at(143,.29).b.sub(.5).mul(smoothstep(.003,.009,pixel).oneMinus()).mul(.55).add(1)))
+    // Exhaust, grit and salt stain what lies for weeks, here more and there less. It has melted and frozen again, and is full of small pits.
+    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())).mul(smoothstep(.55,.63,at(61,.29).b.mul(.55).add(at(127,.67).r.mul(.45))).mul(smoothstep(.004,.012,pixel).oneMinus()).mul(.3).oneMinus()))
     // The last centimetre is slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it.
     const thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
     soak.assign(vec4(mix(vec3(.3,.285,.265),vec3(.115,.088,.062),thrown.mul(.85)).mul(fine.b.mul(.7).add(.65)),mix(.62,.9,thrown).mul(fresh.oneMinus())))
