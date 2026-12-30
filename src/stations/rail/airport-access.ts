@@ -19,6 +19,9 @@ type Walker={x:number,y:number,z:number}
 const steel=0x9babb0,light=glowing,ink=0x1c2023
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
 
+/** Distance to the inside corner where two sides meet, r times the tangent of half the turn. */
+const inset=(a:Run,b:Run,r:number)=>r*(a.tx*b.tz-a.tz*b.tx)/(1+a.tx*b.tx+a.tz*b.tz)
+
 /** Escalators side by side: the way of each, and the distance between them. The first one on the left goes down. */
 export interface Bank {pitch:number,lanes:readonly {r:number,way:-1|1}[]}
 /** People have this much room to each side of the middle of a lane. */
@@ -59,6 +62,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       place.kit.sign(m,p,s,0,h,2.9,.5,name==='Aviabulevardi'?'north':'south','trains')
     const start=walks.length
     structures.push(m)
+    furniture.push(m)
     const panes=new Batch(),shell=new Batch()
     if(!place.terminal)streetHall(root,m,shell,place.kit,flights[0],name)
     else if(name!=='Lentoasema'){
@@ -148,19 +152,21 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
           for(const [from,to,l,q] of [[back,front,left-.12,left+.12],[back,-door,right-.12,right+.12],[door,front,right-.12,right+.12],
             [back-.12,back+.12,left,right],[front-.12,front+.12,left,right]])
             walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:q,steps:false})
-          furniture.push(m)
         }
         if(name==='Lentoasema'){
-          const q=run(street[1],street[2])
+          const entry=run(street[0],street[1]),q=run(street[1],street[2]),lobby=run(street[2],street[3])
           for(let s=1;s<q.length;s+=2.6){
             const h=s*q.rise/q.length
             m.axis(q,0,h+4.83,s,11.76,.14,.26,0xa97e59)
-            for(const r of [-5.47,5.47])m.axis(q,r,h+2.42,s,.19,4.89,.19,steel)
+            for(const r of [-5.47,5.47]){
+              // The crossbeams span the two turns, including the well above the escalators.
+              if(s<inset(entry,q,r)||s>q.length-inset(q,lobby,r))continue
+              m.solid.axis(q,r,h+2.42,s,.19,4.89,.19,steel)
+            }
           }
           platformBoard(root,m,q,0,3.41,7,'↑','Terminaali','Terminal · Bussit')
           platformBoard(root,m,q,0,3.41,24,'↓','Junat','Tåg · Trains')
-          const lobby=run(street[2],street[3])
-          m.axis(lobby,0,2.52,-5.7,12,5.08,.24,0xb7aa93)
+          m.solid.axis(lobby,0,2.52,-5.7,12,5.08,.24,0xb7aa93)
           m.axis(lobby,0,5.03,-2.86,12,.21,5.8,0xdbd6c6)
           m.axis(lobby,0,-.08,-2.86,12,.16,5.8,0xc4c3b9)
           for(let j=-11;j<=11;j++){
@@ -169,11 +175,11 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
           m.axis(lobby,0,2.56,-5.31,7.23,1.52,.26,0x1e2d41)
           platformBoard(root,m,lobby,0,2.56,-5.12,'←','Junat','Tåg · Trains')
           const door=run(street[3],street[4])
-          for(const r of [-2.56,2.56])m.axis(door,r,1.71,0,.24,3.42,.51,steel)
+          for(const r of [-2.56,2.56])m.solid.axis(door,r,1.71,0,.24,3.42,.51,steel)
           m.axis(door,0,3.45,0,5.34,.26,.56,steel)
           // The glass front of the terminal on both sides of the door, under a broad wooden eave.
           for(const side of [-1,1]){
-            m.axis(door,side*6.6,2.62,.2,7.6,4.6,.3,0x35505e)
+            m.solid.axis(door,side*6.6,2.62,.2,7.6,4.6,.3,0x35505e)
             m.axis(door,side*6.6,.16,.24,7.7,.32,.4,0x5c6166)
             for(let j=0;j<=5;j++)m.axis(door,side*(2.86+j*1.5),2.5,.38,.09,4.85,.12,0xc9cdcd)
             for(const h of [2.4,3.7])m.axis(door,side*6.6,h,.37,7.6,.06,.08,0xc9cdcd)
@@ -245,8 +251,10 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
           const r=side*half
           m.beam(xyz(p,r*.63,h-.15),xyz(p,r*.63,p.rise+h-.15,len),.14,.08,light)
           if(len<7)continue
-          const a=i===1?3:2.5,b=len-2.5
-          m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,0x73949e)
+          const a=i===1?3:Math.max(2.5,inset(run(points[i-2],points[i-1]),p,r))
+          const b=len-Math.max(2.5,inset(p,run(points[i],points[i+1]),r))
+          if(b<=a)continue
+          m.solid.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,0x73949e)
           m.beam(xyz(p,r-side*.1,1,a),xyz(p,r-side*.1,p.rise+1,b),.1,.18,0x287a8a)
           for(let s=a;s<=b;s+=1.75){
             m.axis(p,r,h/2+p.rise*s/len,s,.24,h,.095,ink)
@@ -312,7 +320,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       if(h!==undefined)return h
       const hit=find(x,z,from[1])
       if(hit?.object.steps)return hit.blocked?false:hit.y
-      if(stopped(x,z,from[1])||hit&&furniture.some(m=>m.solid.meets(x,z,hit.y)))return false
+      if(stopped(x,z,from[1])||furniture.some(m=>m.solid.stops(from,x,z)))return false
       if(hit)return hit.y
     },
     lift:(p:Walker,apply=false)=>near(p.x,p.z)?lifts.lift(p,apply):undefined,
