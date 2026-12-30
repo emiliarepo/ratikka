@@ -31,6 +31,18 @@ export interface Kerb {
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
   mix(vec3(.19,.183,.174),vec3(.228,.19,.167),lot).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
+/** The same stone where it stands as a kerb. Beside setts in the sun it is a little lighter than they are, never white. */
+export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>{
+  const stone=graniteOf(lot,tone,crystals,clouds)
+  return mix(vec3(stone.dot(vec3(.24,.62,.14))),stone,.7).mul(.7)
+}
+/** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
+ * foot to 1 at the top. */
+export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
+  const splash=smoothstep(.1,.8,up.add(speck.sub(.5).mul(.5)).add(patina.sub(.5).mul(.35))).oneMinus()
+  const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
+  return mix(granite.mul(.86),vec3(.05,.042,.034),splash.mul(.8).max(rubbed.mul(.6)))
+}
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
 export function flushSetts({p,away,pixel,chance,crystals,clouds}:{p:V2;away:F;pixel:F;chance:(cell:V2)=>F;crystals:V3;clouds:V3}){
@@ -94,11 +106,8 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,spec
     // Granite, each stone a little different, with a dark joint after it and sand between its back and the slabs.
     const seam=(d:F,wide:number,step:F)=>smoothstep(wide*.4,step.max(wide*.6).add(wide*.4),d).oneMinus().mul(float(wide).div(step.max(wide)))
     const joint=max(seam(end,.007,ahead),seam(abs(k1.sub(STONE)),.009,pixel).mul(.8)).toVar()
-    const granite=graniteOf(lot,lot.mul(7.3).fract(),crystals,clouds)
-    // Up the face: water and dirt splash on its foot, and tyres rub black on it.
-    const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),splash=smoothstep(.1,.75,up.add(speck.sub(.5).mul(.5))).oneMinus()
-    const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
-    const wall=mix(granite.mul(.86),vec3(.085,.074,.062),splash.mul(.72).max(rubbed.mul(.62)))
+    const granite=kerbGranite(lot,lot.mul(7.3).fract(),crystals,clouds)
+    const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),wall=soiledFace(granite,up,speck,patina)
     colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.75).add(1)))
     // The front edge is worn round, so it takes light from the sky and from the street.
     const round=smoothstep(0,.028,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4)),brow=smoothstep(.72,1,up)
