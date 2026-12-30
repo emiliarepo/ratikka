@@ -89,13 +89,13 @@ function crates(seed:number,out:Piece[]){
 }
 /** Buckets in two rows. Those by the wall stand on crates turned upside down. */
 function flowers(seed:number,season:string,out:Piece[]){
-  const kinds:readonly Part[]=season==='spring'||season==='winter'?['tulips','tulips','roses']:season==='summer'?['roses','daisies','daisies']:['daisies','roses']
+  const kinds:readonly Part[]=season==='spring'||season==='winter'?['tulips','tulips','roses']:season==='summer'?['roses','daisies','roses','daisies','tulips']:['daisies','roses']
   for(const side of [-1,1])out.push({part:'crate',at:new Matrix4().makeRotationZ(Math.PI).setPosition(side*.3,.212,-.17),dye:pick(slats,seed+side+6)})
   for(let i=0;i<6;i++){
     const back=i<3,k=seed+i*19,at=put((i%3-1)*.44+(back?0:.05)*(dice(k)-.5),back?.213:0,back?-.17:.18,dice(k+1)*6)
     out.push({part:'bucket',at,dye:0xffffff},{part:pick(kinds,k+2),at,dye:pick(petals,k+3)})
   }
-  out.push({part:'card',at:put(.24,.2,.35,0,-.1,.9),dye:0xf3efe2,text:pick(prices.flowers,seed+4)})
+  out.push({part:'card',at:put(.01,.36,.315,0,-.14,.9),dye:0xf3efe2,text:pick(prices.flowers,seed+4)})
 }
 function table(seed:number,out:Piece[]){
   const dye=pick(paints,seed),turn=dice(seed+1)*6
@@ -132,7 +132,7 @@ export function display({kind,seed,shop}:Pick<Site,'kind'|'seed'|'shop'>,season:
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** What the shader does with a point: dyed cloth, thin leaves, lime on clay, the grain of wood, the skin of fruit, earth, zinc or chipped paint. */
-const PLAIN=0,CLOTH=1,LEAF=2,CLAY=3,WOOD=4,FRUIT=5,EARTH=6,ZINC=7,PAINT=8,SLATE=9,CHALK=10,FLAME=11,POST=12
+const PLAIN=0,CLOTH=1,LEAF=2,CLAY=3,WOOD=4,FRUIT=5,EARTH=6,ZINC=7,PAINT=8,SLATE=9,CHALK=10,FLAME=11,POST=12,WAX=13
 /** Added to that number where the point takes the colour of its piece. Stems and hearts of flowers keep their own. */
 const DYED=128
 interface Finish {color:number;shine:number;kind?:number;metal?:number;dyed?:true}
@@ -144,11 +144,11 @@ const finishes:Readonly<Record<string,Finish>>={
   slat:{color:0xcfae7c,shine:.16,kind:WOOD,dyed:true},soil:{color:0x2c2018,shine:.05,kind:EARTH},clay:{color:0xb4643f,shine:.14,kind:CLAY},zinc:{color:0x737a7c,shine:.52,metal:.55,kind:ZINC},
   apple:fruit(0xa8261c),'apple-dark':fruit(0x7e1a18),orange:fruit(0xe87a14),'orange-pale':fruit(0xef9a2c),tomato:fruit(0xc92c17),'tomato-pale':fruit(0xd9502a),
   lemon:fruit(0xeccb2a),'lemon-pale':fruit(0xe3d35c),
-  stem:leaf(0x55703a),leaf:leaf(0x3f6a2a),'leaf-deep':leaf(0x1f3f1b),'leaf-pale':leaf(0x7f9f4d),straw:leaf(0xb9a468),needle:leaf(0x2c4a30),birch:{color:0x4b3128,shine:.3},
+  stem:leaf(0x47602f),leaf:leaf(0x3f6a2a),'leaf-deep':leaf(0x1f3f1b),'leaf-pale':leaf(0x7f9f4d),straw:leaf(0xb9a468),needle:leaf(0x2c4a30),birch:{color:0x4b3128,shine:.3},
   heather:leaf(0x8d4b78),'heather-pale':leaf(0xc69ab9),petal:leaf(0xffffff,true),'petal-deep':leaf(0xc4c4c4,true),bloom:leaf(0xffffff,true),'bloom-deep':leaf(0xbcbcbc,true),pollen:{color:0xd8a520,shine:.1},
   paint:{color:0xffffff,shine:.55,kind:PAINT,dyed:true},china:{color:0xefeee8,shine:.88},coffee:{color:0x2a140a,shine:.9},
   frame:{color:0xffffff,shine:.4,kind:POST,dyed:true},slate:{color:0x262c2a,shine:.22,kind:SLATE},chalk:{color:0xe8e6dc,shine:.05,kind:CHALK},'chalk-warm':{color:0xe9b95e,shine:.05,kind:CHALK},
-  iron:{color:0x1d1f20,shine:.5},wax:{color:0xefe2c4,shine:.4,kind:LEAF},flame:{color:0xffb14a,shine:0,kind:FLAME},
+  iron:{color:0x1d1f20,shine:.5},wax:{color:0xefe2c4,shine:.4,kind:WAX},flame:{color:0xffb14a,shine:0,kind:FLAME},
 }
 /** Red, green and blue with how open a point is, then shine, metal, wear and what it is made of. */
 const ink=attribute<'vec4'>('ink','vec4'),make=attribute<'vec4'>('make','vec4'),row=attribute<'vec2'>('row','vec2'),dye=attribute<'vec4'>('dye','vec4')
@@ -205,7 +205,9 @@ function finished({t}:Pick<SkyUniforms,'t'>){
   material.side=DoubleSide
   material.colorNode=colour
   // A flame flickers, and shines by itself.
-  material.emissiveNode=vec3(1,.5,.13).mul(when(FLAME)).mul(sin(t.mul(9).add(chance.mul(40))).mul(sin(t.mul(23))).mul(.18).add(1)).mul(3.2)
+  material.emissiveNode=vec3(1,.5,.13).mul(when(FLAME)).mul(sin(t.mul(9).add(chance.mul(40))).mul(sin(t.mul(23))).mul(.18).add(1)).mul(11)
+    // The wax glows below it, and the iron catches a little.
+    .add(vec3(1,.42,.1).mul(when(WAX)).mul(smoothstep(.02,.1,p.y)).mul(1.1))
   material.roughnessNode=mix(shine.oneMinus().add(fine.mul(.05)).add(spangle.mul(.18)).add(chipped.mul(.3)).add(lime.mul(.1)).sub(wet.mul(soaked.oneMinus()).mul(.35)).clamp(.12,1),float(.9),snow)
   material.metalnessNode=metal.mul(snow.oneMinus())
   // Clothes swing from the rail and leaves nod, each after its own time.

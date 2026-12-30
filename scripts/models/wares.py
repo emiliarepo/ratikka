@@ -584,10 +584,10 @@ def bunch(level, head, many, high, spread, blade=(.2, .022)):
         y = high - .8 * r * r / spread * .5 + .05 * (dice(i) - .5)
         x, z = r * c, r * q
         if level < 2:
-            tube(s, [(x * .35, .3, z * .35), (x * .75, mix(.3, y, .55), z * .75), (x, y, z)], .0032, PALE, 4 if level == 0 else 3, False)
+            tube(s, [(x * .35, .3, z * .35), (x * .75, mix(.3, y, .55), z * .75), (x, y, z)], .0028, STEM, 4 if level == 0 else 3, False)
         for k in range(pick(level, 2, 1, 1)):
             b = a + 1.6 * (k + .3) + dice(i + 11)
-            leaf(s, (x * .55, mix(.3, y, .25 + .2 * k), z * .55), (math.cos(b) * .5 + c * .3, 1, math.sin(b) * .5 + q * .3), (math.cos(b), .2, math.sin(b)), blade[0] * (.8 + .4 * dice(i + 9)), blade[1] * pick(level, 1, 1.6, 2.6), (LEAF, PALE)[i % 2], bend=.3, parts=2 if level == 0 else 1)
+            leaf(s, (x * .55, mix(.3, y, .25 + .2 * k), z * .55), (math.cos(b) * .5 + c * .3, 1, math.sin(b) * .5 + q * .3), (math.cos(b), .2, math.sin(b)), blade[0] * (.8 + .4 * dice(i + 9)), blade[1] * pick(level, 1, 1.6, 2.6), (LEAF, STEM)[i % 2], bend=.3, parts=2 if level == 0 else 1)
         head(s, (x, y, z), (c * r / spread * .5, 1, q * r / spread * .5), level, i)
     return s
 
@@ -633,7 +633,7 @@ def daisy(s, at, way, level, i):
     n = pick(level, 12, 7, 4)
     for k in range(n):
         b = TURN * k / n + i
-        leaf(s, (at[0] + .009 * math.cos(b), at[1], at[2] + .009 * math.sin(b)), (math.cos(b), .12 - way[0] * math.cos(b) - way[2] * math.sin(b), math.sin(b)), (0, 1, 0), .034 * (.85 + .3 * dice(i + 50)), .0125 * 13 / n, ('bloom', 'bloom', 'bloom-deep')[i % 3], bend=.12, parts=1)
+        leaf(s, (at[0] + .009 * math.cos(b), at[1], at[2] + .009 * math.sin(b)), (math.cos(b), .12 - way[0] * math.cos(b) - way[2] * math.sin(b), math.sin(b)), (0, 1, 0), .034 * (.85 + .3 * dice(i + 50)), .0165 * 13 / n, ('bloom', 'bloom', 'bloom-deep')[i % 3], bend=.12, parts=1)
     ball(s, (at[0], at[1] + .002, at[2]), .0115, 'pollen', min(2, level + 1), i, squash=.5, whole=False)
 
 
