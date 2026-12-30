@@ -7,7 +7,7 @@
 - Streets are lit more softly at night on Ultra, and trams have a full beam that dips for others. On computers, real clouds drift over the city by day and darken the street below.
 - Passengers have new faces and hair on Ultra. They look out of the window, talk and nod off, and trams and trains have a driver behind the glass.
 - In the cab the bell no longer drowns everything else. The echo follows the walls, rain drums on the roof you stand under, and the sea and distant trams no longer crackle.
-- Windows and shop fronts no longer change as you drive towards them, cars no longer pass through parked ones, and Ultra and the Metro run more smoothly.
+- Windows and shop fronts no longer change as you drive towards them, and on Ultra what is close blurs past a side window. Cars no longer pass through parked ones, and Ultra and the Metro run more smoothly.
 
 ## 3.10.1 · 2026-12-30
 
