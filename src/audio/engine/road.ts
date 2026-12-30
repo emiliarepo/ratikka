@@ -1,6 +1,6 @@
 import {BLOCK,Band,Drift,Hits,Low,Modes,Noise,db,ease,ramp,wave} from './dsp.js'
 
-export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko'] as const
+export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko','plough','pram','chair'] as const
 export type Wheels=typeof wheels[number]
 /** What a road user does now. The seed decides what drives it. */
 export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number}
@@ -47,7 +47,7 @@ export class Road{
     this.pipe.set(big?[[62,2.4,.12],[124,3,.24],[260,3,.5],[540,3,.75],[1150,1.6,.65]]:[[78,3,.11],[155,3,.24],[330,3.4,.5],[720,2.4,.65],[1450,1.6,.45]])
   }
   private get kind(){return wheels[this.trip.type]}
-  private get big(){return this.kind==='lorry'||this.kind==='artic'||this.kind==='bus'||this.kind==='sf50'}
+  private get big(){return this.kind==='lorry'||this.kind==='artic'||this.kind==='bus'||this.kind==='sf50'||this.kind==='plough'}
   bell(){
     const {hits,noise}=this,pitch=noise.between(.94,1.07)
     for(const delay of [0,.11])for(const [hz,level,seconds] of [[2170,1,.7],[2183,.6,.6],[3575,.5,.35],[5630,.2,.2]])
@@ -59,6 +59,7 @@ export class Road{
     const slow=this.drift.step(dt)
     if(this.kind==='cycle')this.cycle(v,t)
     else if(this.kind==='kauko')this.express(v,slow)
+    else if(this.kind==='pram'||this.kind==='chair')this.pushed(v,t)
     else{
       this.tyres(v,t,slow)
       // Every third car and nearly half of the buses drink no fuel.
@@ -66,6 +67,7 @@ export class Road{
       if(quiet)this.motor(v,t)
       else this.engine(v,t,dt,slow)
       if(this.kind==='sf50'||this.kind==='harja'||this.kind==='ananas')this.tool(slow)
+      if(this.kind==='plough')this.blade(v,slow)
     }
     const fast=v>1.4
     if(this.wasFast&&!fast&&this.big)this.hits.add({hz:3300,end:2300,q:.6,level:db(88),seconds:.5,delay:.35,attack:.01})
@@ -161,6 +163,37 @@ export class Road{
     }
     this.stone%=1
     this.fire%=1
+  }
+  /** The small wheels of a pram or a wheelchair. They hum on asphalt, and every stone shakes the frame. */
+  private pushed(v:number,t:Trip){
+    const {out,noise,rate,push}=this,on=ramp(v,.1,.5),chair=this.kind==='chair',loud=db(chair?55:58)*on
+    if(on<=0)return
+    this.tread.to((chair?700:1050)*(1-.4*t.snow),.7)
+    for(let i=0;i<BLOCK;i++)out[i]+=loud*Math.sqrt(v/1.4)*(1+.5*t.wet)*1.6*this.tread.run(noise.next())
+    if(t.setts<.02)return
+    push.fill(0)
+    const next=v*2/.12/rate
+    for(let i=0;i<BLOCK;i++){
+      this.stone+=next*this.pace
+      if(this.stone>=1){this.stone-=1;this.strength=noise.between(.25,1.1);this.pace=noise.between(.6,1.5)}
+      if(this.stone<.3)push[i]=this.strength*wave(this.stone/.6)
+    }
+    this.cobbles.run(push,out,db(chair?74:77)*on*t.setts*3.4*(1-.7*t.snow))
+  }
+  /** Steel over a street: a scrape that jumps from one bump to the next, and the plate rings with it. */
+  private blade(v:number,slow:number){
+    const {out,noise,rate,push}=this,on=ramp(v,.6,2.5),loud=db(84)*on
+    if(on<=0)return
+    this.clatter.to(1500*(1+.2*slow),.8)
+    const next=v/.55/rate
+    for(let i=0;i<BLOCK;i++){
+      this.stone+=next*this.pace
+      if(this.stone>=1){this.stone-=1;this.strength=noise.between(.5,1.2);this.pace=noise.between(.5,1.6)}
+      const x=noise.next()*(.45+.55*this.strength*(.5+.5*wave(this.stone+.75)))
+      push[i]=x*.2
+      out[i]+=loud*1.2*this.clatter.run(x)
+    }
+    this.cobbles.run(push,out,loud*1.5)
   }
   /** Brushes, stones and pumps of the cars that look after the track. */
   private tool(slow:number){

@@ -6,6 +6,7 @@ import {Breath,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
 import {Hall,Shell,cabin,street} from './room.js'
+import {Things} from './things.js'
 import {Tram,machines} from './tram.js'
 import {Voice} from './voice.js'
 import {Weather,type Air} from './weather.js'
@@ -40,6 +41,7 @@ class Slot{
   private readonly event:Event
   /** Made when it is first needed, which most nights never do. */
   private answer?:Answer
+  private readonly thing:Things
   readonly voice:Voice
   constructor(private readonly rate:number,private readonly noise:Noise,seconds:number){
     this.voice=new Voice(rate,seconds)
@@ -50,6 +52,7 @@ class Slot{
     this.water=new Water(rate,noise)
     this.blow=new Blow(rate,noise)
     this.event=new Event(rate,noise)
+    this.thing=new Things(rate,noise)
   }
   become(id:number,kind:number){
     this.id=id
@@ -61,6 +64,7 @@ class Slot{
     else if(name==='bird')this.bird.reset()
     else if(name==='siren'||name==='church'||name==='door')this.event.reset()
     else if(name==='horn'||name==='gong'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
+    else if(name==='thing')this.thing.reset()
     this.fresh=true
   }
   private fresh=true
@@ -82,6 +86,7 @@ class Slot{
     if(name==='shore')return this.water.shore(w[W.wind])
     if(name==='gutter')return this.water.gutter(Math.max(.05,get(S.amount)),seed)
     if(name==='vent')return this.blow.vent(seed)
+    if(name==='thing')return this.thing.render(get(S.type),get(S.power),get(S.speed))
     if(name==='siren')return this.event.siren(get(S.amount))
     if(name==='church')return this.event.church(get(S.amount),get(S.speed))
     const {answer}=this
