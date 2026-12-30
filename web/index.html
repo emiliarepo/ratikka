@@ -20,7 +20,9 @@
       const [step,at,how]=was
       if(step==='left'&&note('out',Date.now(),performance.getEntriesByType('navigation')[0]?.type)){
         document.documentElement.style.background=matchMedia('(prefers-color-scheme:dark)').matches?'#0c2024':'#102e32'
-        setTimeout(()=>location.replace('../again/'+location.search+location.hash),Math.max(0,Math.min(LET_GO,at-Date.now()+LET_GO)))
+        // Without a network, or while a new version arrives, the tiny page may be missing. Then this page loads once more and starts the game itself.
+        const there=fetch('../again/',{signal:AbortSignal.timeout(4000)}).then(answer=>answer.ok,()=>false)
+        setTimeout(async()=>await there?location.replace('../again/'+location.search+location.hash):location.reload(),Math.max(0,Math.min(LET_GO,at-Date.now()+LET_GO)))
         window.passing=true
         return
       }

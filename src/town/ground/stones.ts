@@ -121,7 +121,7 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   const reddish=smoothstep(-.12,.12,mixed.x.sub(red)).oneMinus(),yellow=step(.91,fract(lot.x.mul(7.3))).mul(smoothstep(.8,1.2,max(fit.x,fit.y)).oneMinus())
   const kind=mix(mix(vec3(...GREY),vec3(...RED),reddish),vec3(...YELLOW),yellow).mul(more.x.sub(.5).mul(.5).add(1))
   const far=mix(vec3(...GREY),vec3(...RED),red)
-  const own=mix(far,kind,smoothstep(0,1.6,blur).oneMinus()).toVar(),stone=own.toVar()
+  const hue=mix(far,kind,smoothstep(0,1.6,blur).oneMinus()).toVar(),stone=hue.toVar()
   // Streets were laid again in places, so far off patches differ as much as stones do close by.
   stone.mulAssign(mixed.y.sub(.5).mul(max(fit.x,fit.y).mul(.4).min(.8).add(1)).mul(.55).add(1).mul(patina.sub(.5).mul(.3).add(speck.sub(.5).mul(.22)).add(1)))
   // Quartz, feldspar and black mica.
@@ -151,7 +151,7 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   const shoulder=smoothstep(-.001,wide.x.max(wide.y).add(.018),inside).oneMinus().mul(open.mul(.7).oneMinus()),tilt=more.yz.sub(.5).mul(.12).add(rough.yz.sub(.5).mul(.1))
   const slope=sign(from).mul(edge).mul(shoulder).mul(.27).add(tilt.mul(open.oneMinus())).mul(single).mul(seal.oneMinus()).mul(water.mul(snow.oneMinus()).mul(.45).oneMinus()).toVar()
   const lean=way.back(select(rim,slope.yx.mul(vec2(sign(at.x),1)),slope))
-  return {colour,height,lean,joint:max(open,seal.mul(.6)).toVar(),tone:lot.y.mul(.6).add(more.x.mul(.4)).toVar(),polish:rolled.mul(open.oneMinus()).toVar(),even:mix(vec3(1),far.div(own.mul(mixed.y.sub(.5).mul(.55).add(1))),max(open,seal).oneMinus()).clamp(.4,2.2).toVar()}
+  return {colour,height,lean,joint:max(open,seal.mul(.6)).toVar(),tone:lot.y.mul(.6).add(more.x.mul(.4)).toVar(),polish:rolled.mul(open.oneMinus()).toVar(),even:mix(vec3(1),far.div(hue.mul(mixed.y.sub(.5).mul(.55).add(1))),max(open,seal).oneMinus()).clamp(.4,2.2).toVar()}
 }
 
 /** Slabs of a pavement: which one lies here, the size it has, and what became of it. Some were lifted for a cable and lie there new and pale,

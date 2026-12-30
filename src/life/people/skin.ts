@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalWorldGeometry,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -10,7 +10,7 @@ import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {FleshLight,strands} from './flesh.js'
+import {ceilingLight,FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
 import {boneCount,streetBones,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
@@ -72,7 +72,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
   const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
-  const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  const ceiling=initialLevel.deep&&!smallCrowd()?materialEmissive.mul(ceilingLight(materialEmissive.g,normalWorldGeometry.y)):materialEmissive
+  const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:ceiling.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
   // A strand that covers part of a pixel fills as many of its samples.
   return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:vec4(output.rgb,cloth.cover)}):made
 }

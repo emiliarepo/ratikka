@@ -30,13 +30,13 @@ export interface Habit {
 }
 const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012]
 
-/** Grow a tree one unit high that stays within `reach` of its trunk at each height. The same seed gives the same tree. */
-export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
+/** Grow a tree one unit high that stays within `reach` of its trunk at each height and to each side. The same seed gives the same tree. */
+export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed:number):Stem[]{
   const r=random(seed),stems:Stem[]=[],side=new Point(),lift=new Point(),up=new Point(0,1,0)
   const near=(spread:number)=>1+(r()+r()-1)*spread
   /** Buds in the shade of the crown do not last, so twigs stand near its outside. */
   const lit=(p:Point)=>{
-    const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y)),.92*(p.y-habit.base)/(1-habit.base))
+    const out=Math.max(Math.hypot(p.x,p.z)/Math.max(.02,reach(p.y,p.x,p.z)),.92*(p.y-habit.base)/(1-habit.base))
     return r()<(out-.2)/.5
   }
   function stem(start:Point,way:Point,length:number,order:number,parent?:Stem,node=0):Stem|undefined{
@@ -48,7 +48,7 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
       const t=(i+1)/n
       course.y+=rise*step/length*(rise<0?1.6*t:1)
       dir.set(Math.sin(a+i*1.9)+r()-.5,(Math.sin(b+i*2.3)+r()-.5)*.8,Math.cos(a*1.7+i*1.6)+r()-.5).multiplyScalar(crook*(order?1:t)).add(course).normalize()
-      const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y)*.985
+      const p=points[i].clone().addScaledVector(dir,step),far=Math.hypot(p.x,p.z),most=reach(p.y,p.x,p.z)*.985
       if(order&&(far>most||p.y>.99||p.y<.012))break
       points.push(p)
     }
@@ -96,7 +96,7 @@ export function grow(habit:Habit,reach:(y:number)=>number,seed:number):Stem[]{
   for(let i=0;i<count;i++){
     const t=(i+r()*.7)/count,y=habit.base+(top*.985-habit.base)*t**(habit.even?.9:1.15),tilt=(low+(high-low)*t)*RAD*near(.2)
     // As long as the crown lets it: out to the rim, or up to the top.
-    const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
+    const out=reach(Math.min(.95,y+.16*Math.cos(tilt)+.04),Math.sin(yaw),Math.cos(yaw))/Math.max(.3,Math.sin(tilt)),above=(.99-y)/Math.max(.05,Math.cos(tilt))
     bough(y,yaw+i*2.4+(r()-.5)*.7,tilt,Math.min(out*1.08,above)*(i%4===2?.55+.2*r():.82+.26*r()))
   }
   if(habit.fork)for(let i=0,[,n,angle]=habit.fork;i<n;i++){

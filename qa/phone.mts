@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {parseArgs,promisify} from 'node:util'
-import {clock,lay,look,timing,turnView,watch,type Look,type Report,type Timing,type Build,type Held,type Wait} from './page/phone.mjs'
+import {clock,lay,look,settled,timing,turnView,watch,type Look,type Report,type Timing,type Build,type Held,type Wait} from './page/phone.mjs'
 
 /** The only models this may touch. It refuses every other one. */
 const TEST_PHONES:Readonly<Record<string,string>>={'iPhone15,3':'iPhone 14 Pro Max','iPhone11,4':'iPhone XS Max','iPhone11,6':'iPhone XS Max'}
@@ -59,6 +59,17 @@ export class Session{
   reload(){return this.ask('POST','/refresh',{})}
   async run<A extends unknown[],R>(code:(...all:A)=>R,...args:A){
     return await this.ask('POST','/execute/sync',{script:`return (${code.toString()})(...arguments)`,args},30000) as R
+  }
+  /** Wait until the page of the game is there, as a reload goes by way of another page. */
+  async settle(){
+    for(let tries=0;tries<100;tries++){
+      // Safari has no answer between two pages.
+      if(await this.run(settled).catch((fault:unknown)=>{
+        if(!(fault instanceof DriverError)||GONE.has(fault.code))throw fault
+      }))return
+      await sleep(200)
+    }
+    throw new DriverError('timeout','the game did not come back from the page in between')
   }
   /** Press by script. On iOS 26 the driver's own click puts a finger down and never lifts it. */
   async press(find:string,tries=3):Promise<void>{
@@ -174,6 +185,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     opened=undefined
     last=null
     await go()
+    await session.settle()
     await session.run(watch,mark)
     return until('the menu',at=>at.menu&&!at.loading,180)
   }
@@ -311,6 +323,7 @@ export async function compare(session:Session,urls:readonly string[],rounds:numb
     await session.go(urls[i])
     await session.run(lay,TRIP,SETTINGS)
     await session.reload()
+    await session.settle()
     await session.run(watch,mark)
     await until('the saved trip',at=>at.saved&&!at.loading)
     await session.press('#journeys [data-do="continue"]')
