@@ -893,17 +893,22 @@ export interface Opening {
   balcony?:boolean
   /** A low window of the cellar, under one of the street floor. */
   cellar?:boolean
+  /** Bay and floor, and how the bay is divided, as the shader of the wall reads them. */
+  bay?:readonly [column:number,row:number,rhythm:number]
 }
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
   // Outward direction of the frame that puts trim on this wall.
   dx:number;dz:number
+  /** What the shader adds to the numbers of its bays, as a house may have many walls of a single one. */
+  room:number
   upright:boolean
   openings:readonly Opening[]
   covers:(left:number,right:number,bottom:number,top:number)=>boolean
   at:(u:number,y:number)=>{x:number;z:number}
 }
 
+const wallKey=(p:{lo:number;dx:number;dz:number},cx:number,cz:number)=>hash(Math.round((p.lo+cx*p.dx+cz*p.dz)*10))&255
 const within=([a,b,c]:Triangle,u:number,y:number)=>{
   const side=(p:readonly number[],q:readonly number[])=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(u-p[0])
   const x=side(a,b),v=side(b,c),w=side(c,a)
@@ -911,7 +916,7 @@ const within=([a,b,c]:Triangle,u:number,y:number)=>{
 }
 
 // The shell of a tile is built just before its trim. Keep the layout of that one tile.
-const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[]}>()
+const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[];facade:number}>()
 
 /** The size of a window as the shader draws it. In blocks of flats every third bay is a balcony with glass from floor to ceiling. */
 function paneOf(typ:number,seed:number,bay:number,floor:number,width:number,sill:number,head:number,rhythm:number){
@@ -941,7 +946,7 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
       if(!width)continue
       const seen=paneOf(typ,b.seed,i,j,width,sill,head,atlas[cell+3]),middle=p.lo+(i+.5)*pitch,half=seen.width*pitch
-      openings.push({left:middle-half,right:middle+half,
+      openings.push({left:middle-half,right:middle+half,bay:[i,j,atlas[cell+3]/255],
         balcony:atlas[cell+3]===BALCONY,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+seen.sill)*storey,top:b.base+(j+seen.head)*storey})
@@ -949,11 +954,11 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
     const run=Math.hypot(p.nx,p.nz)
-    walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
+    walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,room:p.spans===1?wallKey(p,cx,cz):0,
       upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
       at:(u,y)=>spot(p,cx,cz,u,y)})
   }
-  return {walls,storey,levels}
+  return {walls,storey,levels,paint:known?.facade??swatch(b)}
 }
 
 /** The light of each shop on the pavement in front. A shop has three bays, as the
@@ -985,9 +990,9 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
   const shape=layout(b,cx,cz,atlas,rows,h,entries?e=>entries.push(e):undefined,deep,shops),{faces,levels,storey,typ,lanes}=shape
-  recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b,paint),cap=metal(b)
+  recent.set(b,{shape,atlas,facade})
   const random=b.seed%251
   const brick=bareBrick(b)
   // Test a whole surveyed lid together. A slope in the footway must
@@ -1034,7 +1039,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     // A survey can split a whole frontage into single bays. Their cell
     // numbers all start at zero. Store a stable room key below the two
     // occupied/brick bits of these short faces, leaving the house paint alone.
-    const room=deep&&p?.spans===1?(hash(Math.round((p.lo+cx*p.dx+cz*p.dz)*10))&255)/256:0
+    const room=deep&&p?.spans===1?wallKey(p,cx,cz)/256:0
     const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01

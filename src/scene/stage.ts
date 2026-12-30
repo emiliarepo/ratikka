@@ -545,6 +545,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   await tidy()
   const details=decorate(city,fronts,compact?undefined:sky.u)
+  if(details.units)scene.add(details.units.group)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
   // The archived scenery above still uses the original chainages.
@@ -1367,6 +1368,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)
+    details.units?.step(camera.position)
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)

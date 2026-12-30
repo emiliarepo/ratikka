@@ -5,10 +5,11 @@ import type {SkyUniforms} from '../../../render/weather.js'
 import {masonryLight} from '../facade.js'
 import {carved} from '../masonry.js'
 import {initialLevel} from '../../../render/levels.js'
+import {modelled} from '../../../render/models.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
 import {survey,type SurveyBuilding} from './survey.js'
-import {generatedRows,streetRows,type StreetRow} from '../shopfronts/model.js'
+import {generatedRows,streetRows,streetSign,type StreetRow} from '../shopfronts/model.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 
@@ -77,7 +78,9 @@ function reserved(rows:readonly StreetRow[],X:number,Z:number,w:number){
     if(Math.abs((X-x)*(v-z)-(Z-z)*(u-x))>l*1.35)continue
     for(const shop of row.shops)if(Math.abs(along-shop.x)<w+shop.width/2+.24)y=Math.max(y,shop.y+3.68)
     for(const door of row.doors)if(Math.abs(along-door.x)<w+1)y=Math.max(y,door.y+2.7)
-    if(row.street&&Math.abs(along-(row.street.right?l:0))<w+4)y=Math.max(y,row.street.y+4.13)
+    const sign=streetSign(row)
+    // Trim reaches past its own window.
+    if(sign&&Math.abs(along-sign.x)<w+sign.width/2+.3)y=Math.max(y,sign.y+sign.height/2+.05)
   }
   return y
 }
@@ -120,13 +123,17 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(near&&classic)for(let j=-2;j<=2;j++)box(j*w/5,H-.38,.19,.24,.31,trim)
     }
   }
-  if(line-.12>cap&&b.ratu!==360){
-    band(line+.045,.19,office?.14:.29,office?iron:trim)
-    band(line-.097,.083,.18,shadow)
+  // A belt goes on over a shop. Its board may cover the lower part.
+  function belt(low:number,top:number,d:number,col:Colour){
+    const from=Math.max(low,cap+.01)
+    if(top-from>.05)band((from+top)/2,top-from,d,col)
   }
-  if(b.ratu===360&&line+h-.22>cap){
-    band(line+h,.27,.25,trim)
-    band(line+h-.185,.10,.18,shade)
+  if(b.ratu===360){
+    belt(line+h-.135,line+h+.135,.25,trim)
+    belt(line+h-.235,line+h-.135,.18,shade)
+  }else{
+    belt(line-.05,line+.14,office?.14:.29,office?iron:trim)
+    belt(line-.138,line-.055,.18,shadow)
   }
   const pier=hall||fluted||stone||classic&&i%3===0||early&&i%4===0
   if(pier&&b.ratu!==231&&H>cap+1&&i>0&&H-line>1.3){
@@ -173,6 +180,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     const floor=y0+h*j,sill=floor+.225*h,head=floor+h*(classic?(style===3?.812:.777):jugend?.824:office?.871:.766)
     if(head>H-.09||sill-.23<cap)continue
     if(!admitted[j])continue
+    // Windows with models bring their own trim.
+    if(modelled()&&!(oriel&&j<endFloor))continue
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){

@@ -257,7 +257,14 @@ test('no wall of a passage and no slab under a platform sticks up through its pa
   batch.solid.beam=(a,b,width,height,colour)=>{
     draw(a,b,width,height,colour)
     if(width<=.1)return
-    const l=Math.hypot(b[0]-a[0],b[2]-a[2])||1,u=(b[0]-a[0])/l,v=(b[2]-a[2])/l
+    const l=Math.hypot(b[0]-a[0],b[2]-a[2])
+    if(!l){
+      // An upright ends at its cap. Width and height both lie across the post.
+      for(const dx of [-width/2,0,width/2])for(const dz of [-height/2,0,height/2])
+        look(`post near ${a[0].toFixed(0)}, ${a[2].toFixed(0)}`,a[0]+dx,Math.max(a[1],b[1]),a[2]+dz,.35)
+      return
+    }
+    const u=(b[0]-a[0])/l,v=(b[2]-a[2])/l
     for(let s=0;s<=l;s+=.25)for(const r of [-width/2,0,width/2])
       look(`slab near ${a[0].toFixed(0)}, ${a[2].toFixed(0)}`,a[0]+u*s-v*r,a[1]+(b[1]-a[1])*s/l+height/2,a[2]+v*s+u*r,.35)
   }
