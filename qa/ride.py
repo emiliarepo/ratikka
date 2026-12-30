@@ -74,10 +74,10 @@ RIDES = {
         (15, (3930, 53, 2), (4012, 0, 3.5), 49), (20, (3946, 46, 4.5), (4064, 0, 6), 47)], frost=True),
     'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13, frost=True),
     # A summer thunderstorm from the first sight of the cloud to the rainbow. `storm` is its second at which the ride begins.
-    'storm-shelf': drive('4-1', 4300, 18.7, seconds=10, speed=8, storm=158),
+    'storm-shelf': drive('5-1', 4560, 17.8, seconds=10, speed=7, storm=141),
     'storm-gust': walk([-1070, -1392], [-1052, -1330], 18.7, seconds=10, storm=189, up=.1),
     'storm-curtain': drive('4-1', 4420, 18.7, seconds=10, speed=7, storm=227),
-    'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=242),
+    'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=244, wet=.8),
     'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
     'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),

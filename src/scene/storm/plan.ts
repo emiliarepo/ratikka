@@ -180,13 +180,13 @@ export class StormPlan {
         a+=(u-a)*.35+(roll()-.5)*1.25
         b+=(v-b)*.35+(roll()-.5)*1.25
         const nx=x+a*step,nz=z+b*step,ny=Math.max(end,y-down*step*(.55+.7*roll()))
-        const fade=depth?1-n/26:1
+        const fade=depth?1-n/17:1
         if(fade<=.05)return
         out.push({x0:x,y0:y,z0:z,x1:nx,y1:ny,z1:nz,share:share*fade})
         x=nx;y=ny;z=nz
         if(depth<2&&y<top-60&&y>end+70&&roll()<(depth?.07:.17)){
           const side=roll()*2*Math.PI
-          grow(x,y,z,Math.cos(side)*(.7+.7*roll()),Math.sin(side)*(.7+.7*roll()),.55+.35*roll(),share*(.2+.28*roll()),Math.max(end,y-90-roll()*260),depth+1)
+          grow(x,y,z,Math.cos(side)*(.35+.5*roll()),Math.sin(side)*(.35+.5*roll()),.7+.4*roll(),share*(.1+.2*roll()),Math.max(end,y-90-roll()*260),depth+1)
         }
       }
     }
