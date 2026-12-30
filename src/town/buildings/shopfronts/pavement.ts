@@ -15,7 +15,9 @@ export const sizes={
 export type Piece=keyof typeof sizes
 /** `tx` and `tz` follow the wall. Nobody puts a thing down quite straight: `turn` is how far it stands off that line.
  * A mark on the ground follows it, by `rise` metres per metre along the wall and `fall` away from it. */
-export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number}
+export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number
+  /** What the shop behind it sells. */
+  shop?:string}
 export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
 /** The snow map needs the same door positions as the pavement furniture. */
 export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
@@ -95,7 +97,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
     walks.push({wall,entries})
-    function place(kind:Piece,u:number,back:number){
+    function place(kind:Piece,u:number,back:number,shop?:string){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
       if(u<w||u>len-w||X<tile.x+1.3||Z<tile.z+1.3||X>tile.x+SIZE-1.3||Z>tile.z+SIZE-1.3)return false
@@ -135,17 +137,17 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         if(tile.walls?occupied(tile,px,pz):p.blocked)return false
       }
       const own=(seed+Math.round(u*23))>>>0
-      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own)})
+      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop})
       return true
     }
     for(const {x:u,width,kind,id,store} of shops){
       if(store)continue
       const side=Number(id.slice(1))%5%2?-1:1,offer=stock(kind)
       const start=u+side*(width*.5-sizes[offer][0]-.36)
-      if(width>2*sizes[offer][0]+.72&&!place(offer,start,.41)&&offer!=='board')
-        place('board',u+side*(width*.5-.76),.48)
-      if(width>5.6&&(offer==='table'||Number(id.slice(1))%3===0))place(offer==='table'?'board':'pot',u-side*.28,.43)
-      if(width>7.1&&offer==='table')place('table',u-side*1.73,.42)
+      if(width>2*sizes[offer][0]+.72&&!place(offer,start,.41,kind)&&offer!=='board')
+        place('board',u+side*(width*.5-.76),.48,kind)
+      if(width>5.6&&(offer==='table'||Number(id.slice(1))%3===0))place(offer==='table'?'board':'pot',u-side*.28,.43,kind)
+      if(width>7.1&&offer==='table')place('table',u-side*1.73,.42,kind)
       const out=waste(kind)
       if(out&&Number(id.slice(1))%3!==1)place(out,u-side*(width*.5+sizes[out][0]-.2),.36)
     }
