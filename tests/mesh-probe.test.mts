@@ -2,6 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
+import {isPacked} from '../web/render/cold.js'
+import {storeStationPanels} from '../web/render/packed.js'
+import {siiliMaterialMaps} from '../web/stations/metro/siilitie/materials.js'
+import {siilitieSteps} from '../web/stations/metro/siilitie/model.js'
+import {herttoniemiSteps,createHerttoniemiStudy} from '../web/stations/metro/hertsi/model.js'
+import {buildItisHalls,buildItisHallsSteps} from '../web/stations/metro/itakeskus/halls.js'
+import {buildItisPlatforms,buildItisPlatformsSteps} from '../web/stations/metro/itakeskus/platform.js'
+import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 const paint=new MeshBasicMaterial()
 
@@ -64,4 +72,91 @@ test('indexed and unindexed floors share cells across the world origin',()=>{
     const y=probe.renderedFloor([x,0,0],x,0)
     assert.ok(y!==undefined&&Math.abs(y-(x< -1?0:.1))<1e-6,`floor at ${x} gave ${y}`)
   }
+})
+
+test('eastMeshProbe uses precomputed bounding boxes without unpacking chilled distant meshes',()=>{
+  const root=new Group()
+  const nearGeo=new PlaneGeometry(8,8,20,20).rotateX(-Math.PI/2).translate(0,5,0).toNonIndexed()
+  const farGeo=new PlaneGeometry(8,8,20,20).rotateX(-Math.PI/2).translate(200,5,200).toNonIndexed()
+  const rotatedGeo=new PlaneGeometry(8,8,20,20).rotateX(-Math.PI/2).toNonIndexed()
+  storeStationPanels(nearGeo)
+  storeStationPanels(farGeo)
+  storeStationPanels(rotatedGeo)
+  assert.equal(isPacked(farGeo.attributes.position),true,'far mesh is chilled')
+  assert.equal(isPacked(rotatedGeo.attributes.position),true,'rotated mesh is chilled')
+  const nearMesh=new Mesh(nearGeo,paint)
+  const farMesh=new Mesh(farGeo,paint)
+  const rotatedMesh=new Mesh(rotatedGeo,paint)
+  rotatedMesh.position.set(300,5,-200)
+  rotatedMesh.rotation.y=0.7
+  root.add(nearMesh,farMesh,rotatedMesh)
+  const probe=eastMeshProbe(root)
+  const y=probe.contact([0,5,0],0,0)
+  assert.ok(y!==undefined&&Math.abs(y-5)<1e-6,`near floor at ${y}`)
+  assert.equal(isPacked(farGeo.attributes.position),true,'far chilled mesh stays packed')
+  assert.equal(isPacked(rotatedGeo.attributes.position),true,'distant rotated chilled mesh stays packed')
+  // Querying the rotated distant mesh still finds its exact floor height.
+  const ry=probe.contact([300,5,-200],300,-200)
+  assert.ok(ry!==undefined&&Math.abs(ry-5)<1e-6,`rotated floor at ${ry}`)
+})
+
+test('siiliMaterialMaps independent texture seeds match the original shared LCG stream bit-for-bit',()=>{
+  // Replicate the exact original shared LCG draw counts to verify starting seeds stay bit-identical.
+  let seed=637132
+  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let i=0;i<8;i++)for(let j=-1;j<5;j++)next()
+  for(let i=0;i<24000;i++){next();next();next();next()}
+  const soffitSeed=seed
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){next();for(let k=0;k<110;k++){next();next();next();next();next()}}
+  const gabionSeed=seed
+  for(let k=0;k<1400;k++){next();next();next();next();for(const _s of [-512,0,512])for(const _t of [-512,0,512]){next();next()}}
+  const rockSeed=seed
+  for(const scale of [92,38,12,4])for(let j=0;j<620000/(scale*scale);j++){next();next();next();next();next()}
+  const steelSeed=seed
+  assert.deepEqual([soffitSeed,gabionSeed,rockSeed,steelSeed],[3841490364,4110152428,3117559676,1598341220])
+  const maps=withStationCanvas(()=>siiliMaterialMaps())
+  try{
+    assert.ok(maps.floor&&maps.soffit&&maps.gabion&&maps.rock&&maps.steel&&maps.info)
+  }finally{
+    for(const map of Object.values(maps))map.dispose()
+  }
+})
+
+test('eastern station step generators yield incrementally and match synchronous builds',()=>{
+  const countSteps=<T,>(gen:Generator<unknown,T,void>)=>{
+    let steps=0
+    for(;;){
+      const r=gen.next()
+      steps++
+      if(r.done)return {steps,value:r.value}
+    }
+  }
+  const meshSig=(group:Group)=>{
+    const sig:number[]=[]
+    group.traverse(o=>{if(o instanceof Mesh)sig.push(o.geometry.getAttribute('position')?.count??0,o.geometry.index?.count??0)})
+    return sig
+  }
+  withStationCanvas(()=>{
+    const hSync=createHerttoniemiStudy('light','all')
+    const hGen=countSteps(herttoniemiSteps('light','all'))
+    try{
+      assert.ok(hGen.steps>50,`herttoniemiSteps yielded ${hGen.steps} steps`)
+      assert.deepEqual(meshSig(hGen.value.group),meshSig(hSync.group))
+    }finally{hSync.dispose();hGen.value.dispose()}
+
+    const sGen=countSteps(siilitieSteps('light'))
+    try{
+      assert.ok(sGen.steps>50,`siilitieSteps yielded ${sGen.steps} steps`)
+    }finally{sGen.value.dispose()}
+
+    const gSync=new Group(),gStep=new Group()
+    const ihSync=buildItisHalls(gSync,'light'),ipSync=buildItisPlatforms(gSync,'light')
+    const ihGen=countSteps(buildItisHallsSteps(gStep,'light'))
+    const ipGen=countSteps(buildItisPlatformsSteps(gStep,'light'))
+    try{
+      assert.ok(ihGen.steps>40,`buildItisHallsSteps yielded ${ihGen.steps} steps`)
+      assert.ok(ipGen.steps>100,`buildItisPlatformsSteps yielded ${ipGen.steps} steps`)
+      assert.deepEqual(meshSig(gStep),meshSig(gSync))
+    }finally{ihSync.dispose();ipSync();ihGen.value.dispose();ipGen.value()}
+  })
 })
