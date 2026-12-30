@@ -67,7 +67,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
   shaded:hold('groundShaded'),kerb:hold('groundKerb'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
-  lean:property('vec2','groundLean'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),tar:hold('groundTar'),
+  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact'),
   /** On a cleared street: how much snow lies at this very place, and how wet it is beside it. */
@@ -253,6 +253,7 @@ export function createGround(u:GroundUniforms){
     moisture.assign(0)
     look.tone.assign(.5)
     look.recess.assign(0)
+    if(initialLevel.passes===3)look.even.assign(vec3(1))
     painter.resolve(id,second,blend)
     const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
     across.assign(dFdx(p))
@@ -502,6 +503,7 @@ export function createGround(u:GroundUniforms){
             recess.assign(laid.joint)
             look.tone.assign(laid.tone)
             polish.assign(laid.polish)
+            look.even.assign(laid.even)
             return
           }
           // Keep the narrow axis of a grazing footprint on the granite.
@@ -563,12 +565,12 @@ export function createGround(u:GroundUniforms){
           const bevel=two.sub(smoothstep(vec2(.004),aa.add(fines.r.mul(.012).add(.013)),edge))
           const shoulder=max(bevel.x,bevel.y).mul(resolved)
           const tilt=vec2(chance(own.add(7)),chance(own.add(9))).sub(.5)
-          lean.assign(scanSlope(layer,uv,blunt(x,.0086),blunt(y,.0086)).mul(.47).add(sign(face).mul(bevel).mul(.58).add(tilt.mul(.11)).mul(resolved)))
+          lean.assign(scanSlope(layer,uv,blunt(x,.0086),blunt(y,.0086)).mul(.47).add(sign(face).mul(bevel).mul(way?.2:.58).add(tilt.mul(.11)).mul(resolved)))
           // Dirt beds into the porous edge before the joint. On the high
           // side a worn strip exposes the pale stone under the surface.
           const rim=one.sub(smoothstep(.012,aa.x.add(.047),min(edge.x,edge.y))).mul(resolved)
           const dirt=rim.mul(speck.mul(.53).add(.18)).mul(one.sub(shoulder))
-          const wear=shoulder.mul(.49).add(1).mul(one.sub(recess.mul(.91))).mul(one.sub(dirt))
+          const wear=shoulder.mul(way?.08:.49).add(1).mul(one.sub(recess.mul(way?.6:.91))).mul(one.sub(dirt))
           if(way){
             const {asphalt,tint}=slabFate(cell),soot=patina.mul(.6).add(speck.mul(.4)).sub(.5).mul(.55).add(1)
             seen.rgb.assign(mix(seen.rgb.mul(tint).mul(soot).mul(wear),vec3(.76,.77,.74).mul(MEAN).mul(fines.r.sub(.5).mul(.7).add(1)),asphalt))
@@ -1086,7 +1088,7 @@ export function createGround(u:GroundUniforms){
     }
     If(look.granite.greaterThan(0),()=>{
       const dry=one.sub(water).mul(one.sub(snow))
-      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(way?.16:.08)),dry))
+      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(way?.11:.08)),dry))
     })
     // Slush water stands in the wheel tracks.
     If(look.ice.greaterThan(0),()=>{
@@ -1124,6 +1126,8 @@ export function createGround(u:GroundUniforms){
       return vec4(fill,visible)
     })()),street=initialLevel.compact?above:null
     light.indirectDiffuse.mulAssign(above.xyz.mul(look.contact))
+    // In a photograph all stones in the shade are nearly one brown. Their own colours show in the sun.
+    if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(mix(vec3(1),look.even,look.near.mul(.62).mul(one.sub(look.snow))))
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))

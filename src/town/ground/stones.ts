@@ -17,9 +17,9 @@ export const LARGE=[.125,.19] as const,SMALL=[.1,.1] as const
  * as its white houses, and brown. */
 export const GREY=[.073,.063,.054] as const,RED=[.097,.0655,.0515] as const,YELLOW=[.096,.075,.051] as const
 /** What fills the joints nearly to the top: sand, and the dirt that makes it dark. */
-export const SAND=[.078,.061,.044] as const,DIRT=[.027,.0225,.018] as const
+export const SAND=[.078,.061,.044] as const,DIRT=[.037,.03,.0225] as const
 /** Metres of a joint between two setts, where they stand closest and where they stand widest. */
-const GAP=[.006,.02] as const
+const GAP=[.006,.017] as const
 /** Bitumen beside a rail, and rust. */
 const BITUMEN=vec3(.021,.0175,.0145),RUST=vec3(.072,.045,.025)
 
@@ -89,7 +89,8 @@ interface Laid {
   /** From 0 to 1, how much water lies on them, and how much snow. */
   water:F;snow:F
 }
-/** Setts of granite: flat, worn tops of many colours, and narrow joints full of sand. `height` is .3 in a joint and about .65 on a stone. */
+/** Setts of granite: flat, worn tops of many colours, and narrow joints full of sand. `height` is .3 in a joint and about .65 on a stone, and `even`
+ * is what makes the colour of a stone that of all stones together. */
 export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Laid){
   const {at,track,red,rail}=way,dx=way.into(x).toVar(),dy=way.into(y).toVar(),foot=max(abs(dx).add(abs(dy)),vec2(.0008)).toVar()
   const off=abs(at.x).toVar()
@@ -110,7 +111,7 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   const gap=mix(GAP[0],GAP[1],lot.z).toVar()
   // The outline of a stone that hammers split and tyres rounded.
   const round=lot.w.mul(.016).add(.016),q=abs(from).sub(half).add(gap.mul(.5)).add(round).toVar(),corner=max(q,0).toVar()
-  const inside=round.sub(length(corner)).sub(min(max(q.x,q.y),0)).add(rough.x.add(clouds.y.mul(.5)).sub(.75).mul(.017)).toVar()
+  const inside=round.sub(length(corner)).sub(min(max(q.x,q.y),0)).add(rough.x.add(clouds.y.mul(.35)).sub(.675).mul(.015)).toVar()
   const edge=select(min(q.x,q.y).greaterThan(0),normalize(corner.add(1e-5)),select(q.x.greaterThan(q.y),vec2(1,0),vec2(0,1))).toVar()
   const share=(inside:F,foot:F)=>float(.5).sub(inside.div(foot)).clamp(0,min(gap.div(foot),1))
   const mean=float(GAP[0]+GAP[1]).mul(.5)
@@ -120,34 +121,37 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   const reddish=smoothstep(-.12,.12,mixed.x.sub(red)).oneMinus(),yellow=step(.91,fract(lot.x.mul(7.3))).mul(smoothstep(.8,1.2,max(fit.x,fit.y)).oneMinus())
   const kind=mix(mix(vec3(...GREY),vec3(...RED),reddish),vec3(...YELLOW),yellow).mul(more.x.sub(.5).mul(.5).add(1))
   const far=mix(vec3(...GREY),vec3(...RED),red)
-  const stone=mix(far,kind,smoothstep(0,1.6,blur).oneMinus()).toVar()
-  stone.mulAssign(mixed.y.sub(.5).mul(.55).add(1).mul(patina.sub(.5).mul(.3).add(speck.sub(.5).mul(.22)).add(1)))
+  const own=mix(far,kind,smoothstep(0,1.6,blur).oneMinus()).toVar(),stone=own.toVar()
+  // Streets were laid again in places, so far off patches differ as much as stones do close by.
+  stone.mulAssign(mixed.y.sub(.5).mul(max(fit.x,fit.y).mul(.4).min(.8).add(1)).mul(.55).add(1).mul(patina.sub(.5).mul(.3).add(speck.sub(.5).mul(.22)).add(1)))
   // Quartz, feldspar and black mica.
-  stone.mulAssign(crystals.x.sub(.5).mul(.5).add(clouds.x.sub(.5).mul(.34)).add(1).mul(smoothstep(.1,.24,crystals.y).mul(.4).add(.6)))
+  // Neither they nor the dirt may leave a street lighter once they are too small to see, or it would turn pale along a line.
+  stone.mulAssign(smoothstep(.003,.02,max(foot.x,foot.y)).mul(-.07).add(1))
+  stone.mulAssign(crystals.x.sub(.5).mul(.5).add(clouds.x.sub(.5).mul(.46)).add(1).mul(smoothstep(.1,.24,crystals.y).mul(.4).add(.6)))
   // Dirt climbs over the rim of a stone, and the middle is trodden clean.
-  stone.mulAssign(smoothstep(-.002,.026,inside).mul(.42).add(.58).oneMinus().mul(single).oneMinus())
+  stone.mulAssign(mix(.9,smoothstep(-.002,.026,inside).mul(.42).add(.58),single))
   const dirty=smoothstep(.3,.72,patina.mul(.55).add(speck.mul(.3)).add(track.mul(.2))).toVar()
-  const fill=mix(vec3(...SAND),vec3(...DIRT),dirty.mul(.75).add(.1)).mul(crystals.z.mul(.7).add(.65)).toVar()
+  const fill=mix(vec3(...SAND),vec3(...DIRT),dirty.mul(.7).add(.1)).mul(crystals.z.mul(.7).add(.65)).toVar()
 
   // Tyres polish the tops and sweep the sand off them.
-  const {mark,close}=tyrePaths(p,x,y),rolled=smoothstep(.06,.6,mark).mul(close).mul(snow.oneMinus()).toVar()
-  stone.assign(mix(stone,mix(vec3(dot(stone,vec3(.3,.59,.11))),stone,.72).mul(1.24),rolled))
+  const {mark,close}=tyrePaths(p,x,y),rolled=mix(.3,smoothstep(.06,.6,mark),close).mul(snow.oneMinus()).toVar()
+  stone.assign(mix(stone,mix(vec3(dot(stone,vec3(.3,.59,.11))),stone,.76).mul(1.16),rolled))
   const colour=mix(stone,fill,open).toVar(),height=mix(lot.z.sub(.5).mul(.12).mul(single).add(.62).add(rough.y.sub(.5).mul(.06)),.3,open).toVar()
 
   // What falls off wheels and brakes lies along a rail: bitumen right beside it, then rust.
   const loose=speck.sub(.5).mul(.7).add(clouds.z.sub(.5).mul(.4)).toVar(),reach=foot.x.max(.004)
-  const rust=smoothstep(.05,.3,rail.add(loose.mul(.12))).oneMinus().mul(.62).toVar(),sand=smoothstep(.12,.44,off).oneMinus().mul(track).mul(loose.add(.42).clamp(0,.6)).toVar()
+  const rust=smoothstep(.07,.34,rail.add(loose.mul(.12))).oneMinus().mul(.62).toVar(),sand=smoothstep(.12,.44,off).oneMinus().mul(track).mul(loose.add(.42).clamp(0,.6)).toVar()
   colour.assign(mix(colour,vec3(.066,.052,.036).mul(crystals.z.mul(.5).add(.75)),sand))
   colour.assign(mix(colour,RUST.mul(crystals.z.mul(.6).add(.7)),rust))
-  const seal=float(.082).add(rough.z.sub(.5).mul(.026)).sub(rail).div(reach).add(.5).clamp(0,1).toVar()
+  const seal=float(.096).add(rough.z.sub(.5).mul(.026)).sub(rail).div(reach).add(.5).clamp(0,1).toVar()
   colour.assign(mix(colour,mix(BITUMEN,RUST,clouds.w.mul(.35)).mul(crystals.x.mul(.6).add(.7)),seal.mul(.94)))
   height.assign(mix(height,.42,seal))
 
   // A flat top leans a hair to one side, and falls off over the last centimetre.
   const shoulder=smoothstep(-.001,wide.x.max(wide.y).add(.018),inside).oneMinus().mul(open.mul(.7).oneMinus()),tilt=more.yz.sub(.5).mul(.12).add(rough.yz.sub(.5).mul(.1))
-  const slope=sign(from).mul(edge).mul(shoulder).mul(.42).add(tilt.mul(open.oneMinus())).mul(single).mul(seal.oneMinus()).mul(water.mul(snow.oneMinus()).mul(.45).oneMinus()).toVar()
+  const slope=sign(from).mul(edge).mul(shoulder).mul(.27).add(tilt.mul(open.oneMinus())).mul(single).mul(seal.oneMinus()).mul(water.mul(snow.oneMinus()).mul(.45).oneMinus()).toVar()
   const lean=way.back(select(rim,slope.yx.mul(vec2(sign(at.x),1)),slope))
-  return {colour,height,lean,joint:max(open,seal.mul(.6)).toVar(),tone:lot.y.mul(.6).add(more.x.mul(.4)).toVar(),polish:rolled.mul(open.oneMinus()).toVar(),seal}
+  return {colour,height,lean,joint:max(open,seal.mul(.6)).toVar(),tone:lot.y.mul(.6).add(more.x.mul(.4)).toVar(),polish:rolled.mul(open.oneMinus()).toVar(),even:mix(vec3(1),far.div(own.mul(mixed.y.sub(.5).mul(.55).add(1))),max(open,seal).oneMinus()).clamp(.4,2.2).toVar()}
 }
 
 /** Slabs of a pavement: which one lies here, the size it has, and what became of it. Some were lifted for a cable and lie there new and pale,
