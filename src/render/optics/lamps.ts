@@ -36,14 +36,16 @@ export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:num
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
 /** The leading body can already be through a bend while the centre is still on the straight. */
-export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
+export function cabBeams(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp[]{
   const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
   group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
   // The compact map spreads the beam across a long pool. On lit
   // materials the same energy at one point would wash out wet rails.
-  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
+  if(compact)return [headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,510)]
+  // Close to the nose each headlight has its own pool of light.
+  return [-.85,.85].map(side=>headlight(nose.x+forward.z*side,nose.y,nose.z-forward.x*side,forward.x,forward.z,share/2))
 }
 /** How bright the face of a shop window is, for each watt and metre of its lamp. */
 const SHOP=1.8

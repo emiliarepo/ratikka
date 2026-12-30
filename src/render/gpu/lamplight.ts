@@ -28,7 +28,16 @@ const POWER=2.8,STREAK=.36,OPEN=.8
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
-const BEAM=120
+const BEAM=90
+/** A dipped beam has no edge to the sides. Most of its light lies within ten degrees, and a little of it reaches the snow banks beside the track.
+ * The film shows bright light only a little brighter, so even a hundredth of the beam is seen on snow. `aside` is the cosine of the angle. */
+const CORE=.035,WIDE_LIGHT=.05,LAST=.72
+export const beamSide=(cos:number)=>{
+  const q=2*(1-cos),end=Math.min(1,Math.max(0,(cos-LAST)/(.93-LAST)))
+  return (Math.exp(-q/CORE)*(1-WIDE_LIGHT)+WIDE_LIGHT/(1+q*q*120))*end*end*(3-2*end)
+}
+/** How far to the side the last of it lies, for each metre ahead. */
+const BESIDE=Math.sqrt(1/LAST**2-1)
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
  * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
 const HEAD=30,EVEN=(64+HEAD)/67.5
@@ -223,7 +232,8 @@ export class Lamplight {
     const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
     for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
       const dx=(j+west+.5)*SIDE-x,dz=(i+north+.5)*SIDE-z,along=dx*u+dz*v,gap=Math.max(0,Math.hypot(dx,dz)-half)**2,left=1-gap/(reach*reach)
-      if(left>0&&along>-half&&Math.abs(dx*v-dz*u)-half<(along+half)*.42)this.keep(i*ACROSS+j,id,power*BEAM*.15*left*left/(gap+8))
+      const aside=Math.max(0,Math.abs(dx*v-dz*u)-half),before=along+half
+      if(left>0&&before>0&&aside<before*BESIDE)this.keep(i*ACROSS+j,id,power*BEAM*.15*beamSide(before/Math.hypot(before,aside))*left*left/(gap+8))
     }
   }
   private keep(cell:number,id:number,own:number){
@@ -314,13 +324,15 @@ export class Lamplight {
               // A beam is wide to the sides, and cut off a little above the lamp.
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
-                // A dipped beam is brightest a little below its lamp and faint before the nose. It does not reach a station below.
-                const steep=max(l.y.sub(.06),0).div(.105).toVar()
-                const level=smoothstep(-.015,.03,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1)).mul(smoothstep(6,3,delta.y))
+                // A dipped beam is brightest a few degrees below its lamp and faint before the nose. Little of it goes straight ahead, or a platform
+                // edge would be white along its whole length. It does not reach a station below.
+                const steep=max(l.y.sub(.03),0).div(.055).toVar()
+                const level=smoothstep(0,.08,l.y).mul(.97).add(.03).div(steep.mul(steep).add(1)).mul(smoothstep(6,3,delta.y))
                 const aside=ahead.mul(inverseSqrt(max(float(1).sub(l.y.mul(l.y)),.01)))
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),smoothstep(.93,.998,aside).mul(level).mul(BEAM)))
+                const off=aside.oneMinus().mul(2).toVar(),side=exp(off.div(-CORE)).mul(1-WIDE_LIGHT).add(float(WIDE_LIGHT).div(off.mul(off).mul(120).add(1))).mul(smoothstep(LAST,.93,aside))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),side.mul(level).mul(BEAM)))
                 // Much of the light that grazes a wet street stays on the water and runs on.
                 if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))

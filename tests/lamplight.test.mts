@@ -5,9 +5,9 @@ import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
-import {cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+import {beamSide,cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import {cabBeam,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {cabBeams,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 test('the nearest street lamp shines into a saloon and has faded before the next one takes over',()=>{
   const glow=(z:number)=>{
@@ -72,6 +72,12 @@ test('a beam lights the road ahead and not behind',()=>{
   // Among many lamps the road right before a tram keeps its beam, or the light would end in a line along a square.
   for(let i=0;i<40;i++)lamps.add(1,8,12,15,60,1,1,1,0)
   assert.ok(listed(lamps,square(1,12)).includes(0))
+})
+
+test('a beam fades to the sides on bright snow too, where the film shows a little light almost as bright as a lot',()=>{
+  const seen=(degrees:number)=>{const light=40*beamSide(Math.cos(degrees*Math.PI/180));return light/(Math.max(light-.3,0)*1.2+light*.8+1)}
+  for(let at=0;at<60;at++)assert.ok(seen(at)-seen(at+1)<.05,`${at} degrees: ${seen(at)} to ${seen(at+1)}`)
+  assert.ok(seen(0)>.45&&seen(60)===0)
 })
 
 test('wet ground mirrors the nearest lamps in line with the eye',()=>{
@@ -219,14 +225,15 @@ test('headlights follow the leading section through a bend and up a hill',()=>{
   tram.rotation.y=Math.PI/2
   group.position.z=-10
   const body={group,length:8}
-  const [x,y,z,,,,,,turn]=cabBeam([body],1,false)
-  assert.ok(Math.abs(x-3)<1e-6&&Math.abs(z+3)<1e-6)
+  const lamps=cabBeams([body],1,false),[,y,,,,,,,turn]=lamps[0],middle=(row:readonly Lamp[],axis:0|2)=>row.reduce((sum,lamp)=>sum+lamp[axis]/row.length,0)
+  assert.ok(Math.abs(middle(lamps,0)-3)<1e-6&&Math.abs(middle(lamps,2)+3)<1e-6)
+  assert.ok(Math.abs(Math.hypot(lamps[0][0]-lamps[1][0],lamps[0][2]-lamps[1][2])-1.7)<1e-6&&Math.abs(lamps[0][0]-lamps[1][0])<1e-6,'one on each side of the nose')
   assert.equal(y,5.05)
   assert.ok(Math.abs(turn!+Math.PI/2)<1e-6)
-  const reverse=cabBeam([body,{group:tram,length:12}],1,false,true)
-  assert.ok(Math.abs(reverse[0]-23)<1e-6)
+  const reverse=cabBeams([body,{group:tram,length:12}],1,false,true)
+  assert.ok(Math.abs(middle(reverse,0)-23)<1e-6)
   group.rotation.x=Math.asin(.04)
-  const direct=cabBeam([body],1,false),pool=cabBeam([body],1,true)
+  const direct=cabBeams([body],1,false)[0],pool=cabBeams([body],1,true)[0]
   assert.ok(Math.abs(pool[1]-direct[1]-.63)<1e-6)
 })
 
