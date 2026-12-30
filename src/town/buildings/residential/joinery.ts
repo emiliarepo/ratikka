@@ -14,6 +14,7 @@ import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
 import {HOME,SHOP,facing,grime,lampShare,lean,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
+import {gathered,threads} from '../soot.js'
 import {shopMirror} from '../shopfronts/pane.js'
 import {homeLight,homeRoom} from './rooms.js'
 import {diceOf,leafOf,postOf} from './sashes.js'
@@ -111,7 +112,18 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
   const open=varying(spots) as unknown as V2,above=varying(lane('coat').a.add(fitted.y)) as unknown as F,n=normalWorldGeometry
 
-  const solid=Object.assign(new SheenMaterial(light=>{masonryLight(light,u,n);addLamplight(light,positionWorld,n)}),{maskNode})
+  // The wall has no hole in the map of the shadows. So cloth asks for the sun outside, where its ray comes in, and whether that is in the opening.
+  const front=varying(normalize(matrix.mul(vec4(0,0,1,0)).xyz)) as unknown as V3,depth=varying(fitted.z.negate()) as unknown as F
+  const toSun=max(dot(u.sunDir,front),.08),along=vec2(dot(u.sunDir,vec3(front.z,0,front.x.negate())),u.sunDir.y).div(toSun).clamp(vec2(-6),vec2(6))
+  const spotIn=varying(fitted.xy) as unknown as V2,wideIn=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2,shaft=()=>{
+    const from=spotIn.add(along.mul(depth)).toVar(),gap=min(wideIn.x.sub(abs(from.x)),min(from.y,wideIn.y.sub(from.y)))
+    return smoothstep(-.006,.006,gap).mul(4.2)
+  }
+  const solid=Object.assign(new SheenMaterial(light=>{
+    masonryLight(light,u,n)
+    if(!shut)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
+    addLamplight(light,positionWorld,n)
+  }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(depth.add(.04).div(toSun).mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
@@ -124,12 +136,16 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     const out=own.toVar(),inside=flags.x
     rough.assign(finish.x)
     bent.assign(vec2(0))
-    If(flags.y.greaterThan(.5),()=>{out.mulAssign(plaster(grit,metres,pixel,float(0)).paint)})
+    If(flags.y.greaterThan(.5),()=>{out.mulAssign(plaster(grit,metres,pixel,float(0)).paint.mul(gathered(grit,metres,pixel,n.y)))})
+    If(only('sheet'),()=>{out.mulAssign(threads(grit,metres,pixel).mul(-.4).add(1))})
     If(finish.z.greaterThan(.5),()=>{
       // The foot of the house takes what wheels and boots throw up, and is wet for as long as the street.
       const stone=granite(grit,metres,pixel,one),low=one.sub(smoothstep(.02,.5,finish.w.add(grit(metres.mul(2.3)).x.sub(.5).mul(.3)))).toVar()
       const damp=u.rain.mul(one.sub(u.snow)).mul(one.sub(smoothstep(.2,1.5,finish.w))).toVar()
-      out.mulAssign(stone.paint.mul(mix(vec3(1),vec3(.5,.45,.39),low.mul(.75))).mul(one.sub(damp.mul(.34))))
+      out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(-.3).add(1)).mul(one.sub(damp.mul(.34))))
+      // Dry dirt from the street, in grains, up to where the splashes reach.
+      const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))
+      out.assign(mix(out,vec3(.105,.089,.072).mul(grit(metres.mul(27).add(5)).y.mul(.7).add(.65)),splash.mul(.6)))
       rough.assign(stone.rough.sub(damp.mul(.36)))
       bent.assign(stone.lean)
     })

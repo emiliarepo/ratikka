@@ -2,6 +2,7 @@ import type {Node} from 'three/webgpu'
 import type {MeshLambertMaterial} from 'three'
 import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
+import {modelled} from '../../render/models.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -45,11 +46,12 @@ interface Sheet {
 }
 /** How a pane leans, in and up the wall. No pane hangs straight. The air between two sealed ones swells or
  * shrinks with the weather and bends them, and old glass was drawn by hand. A house 30 m away then bends in
- * the pane by a hand's width. Four times as much looks like a funfair. */
+ * the pane by a hand's width. Four times as much looks like a funfair. On Ultra it is about twice as much, as the picture in the pane is a true one,
+ * and there no two windows of a front show the same piece of the sky. */
 export function lean({at,own,old,metres}:Sheet):V2{
-  const tilt=own.xy.sub(.5).mul(vec2(.021,.026)),swell=at.mul(own.z.sub(.42)).mul(.0075).mul(one.sub(old.mul(.7)))
+  const more=modelled()?2.1:1,tilt=own.xy.sub(.5).mul(vec2(.021*more,.026*more)),swell=at.mul(own.z.sub(.42)).mul(.0075*more).mul(one.sub(old.mul(.7)))
   const p=metres.add(own.yz.mul(7)).toVar()
-  const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002,.0015,old))
+  const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002*more,.0015*more,old))
   return tilt.add(swell).add(waves)
 }
 /** The ray that a pane facing `n` throws back, once it leans. */
