@@ -19,7 +19,10 @@ import {ringArea} from '../solid/outline.js'
 import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
-import {ordinary,type Opening,type PaintedWall} from '../index.js'
+import {ordinary,paintedWalls,type Opening,type PaintedWall} from '../index.js'
+import {mastsOf,type Mast} from '../../streets/flags/places.js'
+import {streetRows} from '../shopfronts/model.js'
+import {initialLevel} from '../../../render/levels.js'
 import {createFitter,standing,unitsFor,type Unit,type createUnits} from './units.js'
 import {ageOf} from './sashes.js'
 import {yields} from './joinery.js'
@@ -216,7 +219,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
     let refresh:(()=>void)|undefined
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
-    const meshes:T.InstancedMesh[]=[]
+    const meshes:T.InstancedMesh[]=[],masts:Mast[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const homes=b.decorationCut?undefined:flats
@@ -261,6 +264,10 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         windowSills(shell,tile,rows,frames,surround&&(city.level?.passes??0)>=2?surrounds:undefined,fitter&&joiner(b,fitter.units))
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
         entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates,kit)
+      if(level===0&&initialLevel.detail===2&&ordinary(b)&&!b.decorationCut&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5){
+        const painted=paintedWalls(shell,tile.x+96,tile.z+96,rows,tile.h)
+        if(painted)masts.push(...mastsOf({rings:b.rings,seed:b.seed,base:b.base,top:b.top},painted,tile,streetRows(rows).length>0))
+      }
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
         hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes,kit)
       // Last, so that the pipes keep off the trim of their own house.
@@ -284,6 +291,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length&&!held.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
+    group.userData.masts=masts
     const builtForWinter=winter
     for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
