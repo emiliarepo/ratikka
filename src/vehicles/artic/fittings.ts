@@ -1,9 +1,9 @@
 import type { Vector2Tuple, Vector3Tuple } from 'three';
 import type { Opening, Row } from '../saloon/layout.js';
 import type { Batch } from './geometry.js';
-import { map, notice, plain, button } from './prints.js';
+import { map, notice, plain, button, zone } from './prints.js';
 
-const steel = 0xb3bbbf, pale = 0xc5cfd1, black = 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
+const steel = 0xb3bbbf, pale = 0xc9cac5, black = 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
 const sides = [-1, 1];
 
 /** A round bar along points of one cross-section of the car. Bends are shared, so the light runs around them. */
@@ -45,6 +45,50 @@ export function hoop(b: Batch, s: number, z: number) {
   }
 }
 
+/** Two round buttons that open a door, one above the other on a dark plate `x` metres from the middle, with a small green light in each. */
+export function doorButtons(b: Batch, s: number, x: number, y: number, z: number, gap = 0.125) {
+  const at = (h: number, out: number): Vector3Tuple => [s * (x - out), h, z];
+  b.surface(3);
+  b.box(dark, s * (x - 0.004), y, z, 0.008, 0.27, 0.088);
+  for (const h of [y - gap / 2, y + gap / 2]) {
+    b.surface(3);
+    b.rod(yellow, at(h, 0.006), at(h, 0.017), 0.036, 'paint', 28);
+    b.rod(0x1a1e20, at(h, 0.015), at(h, 0.0185), 0.0265, 'paint', 28);
+    // A ring of light around the face of the button.
+    b.rod(0x49d884, at(h, 0.017), at(h, 0.0192), 0.0205, 'glow', 24);
+    b.rod(0x2b3234, at(h, 0.018), at(h, 0.0205), 0.0165, 'paint', 24);
+  }
+}
+/** Cut the corners of a line twice, for a bar that bends. */
+export function curved(line: readonly Vector3Tuple[]) {
+  let own = [...line];
+  for (let turn = 0; turn < 2; turn++) own = own.flatMap((a, i) => {
+    const b = own[i + 1], at = (t: number): Vector3Tuple => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    return !b ? [a] : i ? [at(0.25), at(0.75)] : [a, at(0.75)];
+  });
+  return own;
+}
+
+/** A round bar along points anywhere in the car. */
+export function pipe({ grid }: Batch, line: readonly Vector3Tuple[], radius: number, colour = steel, n = 12) {
+  const last = line.length - 1, minus = (a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a: Vector3Tuple): Vector3Tuple => { const d = Math.hypot(...a) || 1; return [a[0] / d, a[1] / d, a[2] / d]; };
+  // The ring turns with the bar and never about it.
+  let side: Vector3Tuple | undefined;
+  const rings = line.map((at, j) => {
+    const way = unit(minus(line[Math.min(last, j + 1)], line[Math.max(0, j - 1)]));
+    if (!side) side = unit(cross(way, Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    const up = unit(cross(side, way));
+    side = unit(cross(way, up));
+    return { at, side, up };
+  });
+  grid(colour, n, line.length, (i, j) => {
+    const { at, side, up } = rings[j], a = (i / n) * 2 * Math.PI, c = radius * Math.cos(a), s = radius * Math.sin(a);
+    return [at[0] + c * side[0] + s * up[0], at[1] + c * side[1] + s * up[1], at[2] + c * side[2] + s * up[2]];
+  }, true);
+}
+
 /** The curved panel above a door from its upper edge to the lower one. A wide door has the map of the line on it. */
 const cover = (t: number): Vector2Tuple => [0.79 * (1 - t) ** 2 + 2 * 0.845 * t * (1 - t) + 1.075 * t * t, 2.5 * (1 - t) ** 2 + 2 * 2.31 * t * (1 - t) + 2.195 * t * t];
 function doorPanel(b: Batch, s: number, { z, width }: Opening) {
@@ -65,7 +109,7 @@ function doorPanel(b: Batch, s: number, { z, width }: Opening) {
 }
 
 /** A closed line around a rectangle with round corners, across and along the car. */
-function rounded([x, z]: Vector2Tuple, [across, along]: Vector2Tuple, r: number, steps = 7) {
+export function rounded([x, z]: Vector2Tuple, [across, along]: Vector2Tuple, r: number, steps = 7) {
   const line: Vector2Tuple[] = [];
   for (let k = 0; k < 4; k++) for (let i = 0; i <= steps; i++) {
     const a = ((k + i / steps) * Math.PI) / 2;
@@ -80,7 +124,7 @@ function plinth(b: Batch, s: number, from: number, to: number) {
   const [foot, low, high, rim] = [0.05, 0.024, 0, 0.012].map(ring);
   b.grid(0x050608, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
   const rows = [[low, 0.488], [low, 0.5], [high, 0.77], [rim, 0.786], [rim, 0.79]] as const;
-  b.grid(0x9fabb0, low.length, rows.length + 1, (i, j) => {
+  b.grid(0xa6a8a5, low.length, rows.length + 1, (i, j) => {
     if (j === rows.length) return [centre[0], 0.79, centre[1]];
     const [line, y] = rows[j];
     return [line[i][0], y, line[i][1]];
@@ -107,9 +151,12 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
         box(dark, s * 1.069, 1.93, z, 0.014, 0.36, 0.078);
         const [u, v, U, V] = button;
         strip(0xffffff, [[s * 1.0605, 1.76, z - s * 0.035], [s * 1.0605, 1.76, z + s * 0.035]], [[s * 1.0605, 2.1, z - s * 0.035], [s * 1.0605, 2.1, z + s * 0.035]], 'chart', [u, v, U, V]);
+        const [l, m, L, M] = zone;
+        strip(0xffffff, [[s * 1.0725, 1.42, z - s * 0.046], [s * 1.0725, 1.42, z + s * 0.046]], [[s * 1.0725, 1.594, z - s * 0.046], [s * 1.0725, 1.594, z + s * 0.046]], 'chart', [l, m, L, M]);
         hoop(b, s, z);
         surface(3);
-        press(s * HOOP.inner, 1.4, z, -t);
+        press(s * HOOP.inner, 1.19, z, -t);
+        doorButtons(b, s, 1.0735, 1.135, z);
       }
     }
     const row = [...rows[s]].sort((a, b) => a[0] - b[0]);
@@ -121,7 +168,7 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
       tube(b, at, [foot, ...bend(foot, knee, top, 0.16), top], 0.0175);
       b.rod(steel, [s * 0.336, 2.662, at], [s * 0.336, 2.69, at], 0.036, 'paint', 20);
       surface(3);
-      press(s * 0.5, 1.66, at, 1);
+      press(s * 0.5, 1.42, at, 1);
     }
     // One plinth carries two seats back to back, over the wheel below them.
     surface(5);
