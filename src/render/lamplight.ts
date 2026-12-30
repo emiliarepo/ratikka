@@ -88,6 +88,8 @@ export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
     }).mul(mix(1.7,1.1,street.live)))
   })
 }
+/** How far night has come, for what is painted by the light of the street. Ask while a shader is built. */
+export const nightLight=()=>daylight?.night
 /** For fittings of the street. */
 export const fitting=(light:Light)=>{
   addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)

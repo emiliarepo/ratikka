@@ -42,6 +42,7 @@ import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
+import {kerbstones} from '../town/streets/roads/stone.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
 import {WireRibbons} from '../town/track/wires/index.js'
 import {railSteps} from '../town/track/points/index.js'
@@ -337,6 +338,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)
   yield
   roads(tile,level,paint,props)
+  const stones=initialLevel.passes===3?kerbstones(tile):undefined
+  if(stones)root.add(stones)
   kaarlenkatu(tile,level,props)
   yield
   markSetts(paint,tile)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,MAPPED,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
 /** A tile with one sample a metre, whose material follows from the place, with true crossings and distances beside a road. */
@@ -80,4 +81,57 @@ test('packed lines come back whole below the map of edges',()=>{
   const whole=withLines({data:new Uint8Array(N*N*4).fill(9),width:N},packed)
   assert.deepEqual(new Uint32Array(whole.data.buffer,N*N*4,picture.data.length),picture.data)
   assert.ok(whole.data.subarray(0,N*N*4).every(b=>b===9))
+})
+
+/** A straight street along x between z=60 and z=68. Its far side has the pavement at larger z. */
+const straight=(_:number,z:number)=>z>60&&z<68?ROAD:SLABS
+const far=({kerbs}:ReturnType<typeof trace>)=>kerbs.findIndex(({z})=>z[5]>66)
+
+test('a kerb that the map brings takes the place of the traced one, and the traced one goes on at its end',()=>{
+  // The map knows it 20 cm further out than its own steps of a metre do.
+  const found=trace({...tile(straight),kerbRuns:[[4000,6820,11,2000,0,0]]}),k=far(found),{x,z}=found.kerbs[k],kinds=found.kinds[k]
+  assert.ok(kinds.includes(MAPPED)&&kinds.includes(RAISED))
+  x.forEach((at,i)=>{
+    if(kinds[i]===MAPPED)assert.ok(at>=39.99&&at<=60.01&&Math.abs(z[i]-68.2)<1e-6)
+    else{
+      assert.ok(at<=40.01||at>=59.99,`own stone at ${at}`)
+      if(at>2&&at<190)assert.equal(kinds[i],RAISED)
+    }
+  })
+  for(const end of [40,60])assert.deepEqual([...new Set(kinds.filter((_,i)=>Math.abs(x[i]-end)<1e-6&&Math.abs(z[i]-68.2)<1e-6))].sort(),[RAISED,MAPPED],'both meet in one place')
+  const near=found.kinds.findIndex((_,i)=>i!==k)
+  assert.ok(!found.kinds[near].includes(MAPPED),'the other side of the street has no kerb from the map')
+})
+
+test('stones lie low between two kerbs that come down to a way in, and rise again behind a wide one',()=>{
+  const runs=(gap:number)=>[[4000,6800,11,900,0,0,100,0,-10],[5000+gap,6800,1,100,0,10,900,0,0]]
+  for(const [gap,middle] of [[500,LOWERED],[1500,RAISED]]){
+    const found=trace({...tile(straight),kerbRuns:runs(gap)}),k=far(found),at=(want:number)=>{
+      const {x}=found.kerbs[k]
+      return found.kinds[k][x.reduce((best,v,i)=>Math.abs(v-want)<Math.abs(x[best]-want)?i:best,0)]
+    }
+    assert.equal(at(50.7),LOWERED)
+    assert.equal(at(50+gap/200),middle)
+    assert.equal(at(50+gap/100-.7),LOWERED)
+    assert.equal(at(30),RAISED)
+  }
+})
+
+test('a kerb from the map with a fault in it is left out whole',()=>{
+  const good=[100,200,11,300,0,0]
+  assert.deepEqual(kerbRuns([good,[100,200,11],[100,200,11,300,0],[100,200,11,.5,0,0],[100,200,12,300,0,0],[100,200,11,-300,0,0],[100,200,11,0,0,0],'kerb',[100,200,11,'3',0,0]]),[[[1,2,.11],[4,2,.11]]])
+  assert.deepEqual(kerbRuns(undefined),[])
+})
+
+test('a kerb that ends below the next one stops at the front of its stone',()=>{
+  const runs=kerbRuns([[1000,1000,11,500,0,0],[1500,500,11,0,520,0]]),[,down]=runs.map(run=>cornered(run,runs,0))
+  assert.ok(Math.abs(down[1][1]-10)<1e-6)
+})
+
+test('the picture says where the map brings the stone, and which road lies before it',()=>{
+  const {data}=linePicture({...tile(straight),kerbRuns:[[4000,6800,11,2000,0,0]]}),word=(x:number,z:number)=>data[2*(Math.round(z*LINE_SCALE+.5)*LINE_SIDE+Math.round(x*LINE_SCALE+.5))]>>>20
+  assert.equal(word(50,68)>>2&3,0)
+  assert.equal(word(50,68)&3,1)
+  assert.equal(word(90,68)>>2&3,1)
+  assert.equal(word(90,68)&3,RAISED)
 })
