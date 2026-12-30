@@ -1,0 +1,79 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {startGraphics} from '../web/render/levels.js'
+import {Texture} from 'three'
+import type {Heap} from '../web/life/winter/banks.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+
+startGraphics(5)
+const {createWinterDay,fresh,meltwater}=await import('../web/render/winter-day.js')
+const {skyUniforms}=await import('../web/render/weather.js')
+const {bankSurface,createBanks,layBanks,ploughTile,railMap}=await import('../web/life/winter/banks.js')
+
+type Sky=Parameters<ReturnType<typeof createWinterDay>['step']>[1]
+const winter=(hour:number,weather:Sky['weather'],spell?:Sky['spell']):Sky=>({hour,season:'winter',weather,spell})
+/** Passes `minutes` of a sky in steps of a frame, and tells how white the street is then. */
+function pass(day:ReturnType<typeof createWinterDay>,minutes:number,sky:Sky,hz=15){
+  for(let i=0;i<minutes*60*hz;i++)day.step(1/hz,sky)
+  return fresh.value
+}
+
+test('snowfall buries a street in minutes, and ploughs, wheels and feet need longer to bring the stone back',()=>{
+  const day=createWinterDay()
+  day.step(0,winter(9,'clouds'))
+  assert.equal(fresh.value,0,'a street without snowfall is cleared')
+  assert.ok(pass(day,3,winter(9,'snow'))>.5)
+  const white=pass(day,4,winter(9,'snow'))
+  assert.equal(white,1)
+  assert.ok(pass(day,5,winter(9,'clouds'))>.6)
+  assert.equal(pass(day,15,winter(9,'clouds')),0)
+  day.reset()
+  day.step(0,winter(9,'snow'))
+  assert.ok(fresh.value>.5,'a ride that starts in snowfall finds snow')
+  day.step(1/60,{...winter(9,'snow'),season:'summer'})
+  assert.equal(fresh.value,0)
+})
+
+test('it is white after the same time at 15 and 60 pictures a second',()=>{
+  const at=(hz:number)=>{const day=createWinterDay();day.step(0,winter(9,'clouds'));return pass(day,2,winter(9,'snow'),hz)}
+  assert.ok(Math.abs(at(15)-at(60))<.005)
+})
+
+test('noon thaws the street and night freezes it again',()=>{
+  const wet=(hour:number)=>meltwater({hour,season:'winter',weather:'clouds'})
+  assert.ok(wet(13)>wet(4)+.15,`${wet(13)} at noon, ${wet(4)} at night`)
+  for(let hour=0;hour<24;hour++)assert.ok(wet(hour)>=0&&wet(hour)<=.9)
+})
+
+// A street along z=64 to 76 with pavements on both sides, a crossing at x=60 and a door at x=120.
+function street(){
+  const dim=196,ground=new Uint8Array(dim*dim)
+  for(let k=0;k<192;k++)for(let i=0;i<192;i++)ground[(k+1)*dim+i+1]=k>=64&&k<76?7:k>=58&&k<82?6:0
+  return {key:'0_0',x:0,z:0,dim,factor:1,h:new Int16Array(193*193),ground,blocked:new Uint8Array(Math.ceil(193**2/8)),
+    props:[['zebra',60,0,70,0,12,1]]} as unknown as Tile
+}
+
+test('a ledge of snow lies along both kerbs, broken at the crossing and before a door',()=>{
+  const lay=(doors:Parameters<typeof ploughTile>[5])=>{
+    const work=ploughTile(street(),railMap({}),undefined,undefined,[],doors)
+    for(;;){const step=work.next();if(step.done)return step.value}
+  }
+  const heaps=lay([{x:120,z:82,nx:0,nz:-1}]),covered=(near:Heap[],x:number)=>near.some(h=>h.next&&h.high+h.next.high>0&&Math.min(h.x,h.next.x)<=x&&Math.max(h.x,h.next.x)>=x)
+  for(const far of [false,true]){
+    const side=heaps.filter(h=>h.z>70===far)
+    let lies=0
+    for(let x=4;x<188;x++)if(covered(side,x))lies++
+    assert.ok(lies>130,`${lies} of 184 m have a ledge`)
+    assert.ok(!covered(side,60),'it blocks the crossing')
+    assert.equal(covered(side,120),!far&&covered(lay([]).filter(h=>h.z<70),120),'only the pavement with the door has a gap there')
+  }
+})
+
+test('a foot on the ledge stands on the snow, and beside it on the ground',()=>{
+  const tile=street(),banks=createBanks({...skyUniforms(),grains:{value:new Texture()}},{}),crest=layBanks(tile,railMap({})).find(h=>h.high>.2&&h.next&&h.x>8)!
+  banks.update({x:crest.x,z:crest.z},new Map([['0_0',{tile}]]),true,false,0)
+  const top=bankSurface(tile,crest.x,crest.y,crest.z)
+  assert.ok(top>crest.y+.05&&top<crest.y+crest.high+.05,`${top-crest.y} m on a ledge of ${crest.high} m`)
+  assert.equal(bankSurface(tile,crest.x,0,70),0)
+  banks.dispose()
+})

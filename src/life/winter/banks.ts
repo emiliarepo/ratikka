@@ -324,14 +324,14 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
     if(t<0||t>1)continue
     const angle=form[i],end=form[i+1],width=form[i+2]*(1-t)+form[i+3]*t
     const across=((u-t*a)*(Math.sin(angle)*(1-t)+Math.sin(end)*t)+(v-t*b)*(Math.cos(angle)*(1-t)+Math.cos(end)*t))/width
-    if(across< -1||across>1.9)continue
+    if(across<shape[0][0]||across>shape[shape.length-1][0])continue
     for(let n=1;n<shape.length;n++){
       const [right,rise]=shape[n]
       if(across>right)continue
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
       const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
-      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(crest+.12)*h-.12-.1*(1-h)**2)
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?crest*h-.03:(crest+.12)*h-.12-.1*(1-h)**2))
       break
     }
   }
