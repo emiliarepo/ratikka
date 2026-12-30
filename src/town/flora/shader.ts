@@ -10,13 +10,12 @@ import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
+import {blow,wind} from '../../render/wind.js'
 import {sparing} from './timber.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** Where the wind blows, as for the blades of grass. */
-const WIND=vec2(.862,.507)
 /** High and Ultra grow the bare trees of winter twig by twig. */
 export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
 /** Metres from the eye to where a flat picture takes the place of a bare tree. In a dense wood it does so earlier. */
@@ -26,7 +25,7 @@ export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12)
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
+export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),autumn:number(),broadleaf:number(1),
   /** Where grown trees end. They have as few and as wide twigs as if they stood so many times further away. */
   reach:number(bareReach()),sparing:number(sparing()),
   /** Goes up with every other sheet of leaves. */
@@ -207,12 +206,11 @@ export function leafColour(rgb:V3,green:F){
   return rgb.mul(mix(vec3(1),vec3(.92,.95,.80),smoothstep(.14,.46,rgb.g).mul(green)))
 }
 
-/** Gusts run over the town with the wind. The trunk gives way slowly, and no two neighbours in step. */
+/** How hard it blows on a tree, and how far its trunk gives way: slowly, and no two neighbours in step. */
 export function gale(u:FloraUniforms,origin:V3,phase:F,tall:F,height:F){
-  const front=dot(origin.xz,WIND).mul(.043).sub(u.time.mul(.34)).toVar()
-  const gust=saturate(sin(front).mul(.5).add(sin(front.mul(2.7).add(phase)).mul(.34)).add(.5)).toVar()
-  const sway=WIND.mul(u.wind.mul(tall).mul(height.mul(height)).mul(gust.mul(.013).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(gust.mul(.0052).add(.0022))))).toVar()
-  return {gust,sway}
+  const blows=blow(origin.xz).toVar()
+  const sway=wind.way.mul(tall.mul(height.mul(height)).mul(blows.mul(.012).add(sin(phase.mul(3.7).add(u.time.mul(1.25))).mul(blows.mul(.0058))))).toVar()
+  return {blows,sway}
 }
 
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
@@ -226,7 +224,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
-    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{gust,sway}=gale(u,origin,phase,tall,position.y)
+    const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{blows,sway}=gale(u,origin,phase,tall,position.y)
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
@@ -352,10 +350,10 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
       p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
       p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
       // Boughs give way before the trunk does, most on the side that the wind meets, and the last twigs first of all.
-      const windward=dot(normalize(matrix.mul(vec4(position.x,.02,position.z,0)).xz),WIND).mul(-.4).add(.6).toVar()
-      const branch=sin(u.time.mul(2.3).add(phase).add(dot(position,vec3(9,5,7)))).mul(gust.mul(.7).add(.3))
-      p.y.addAssign(length(position.xz).mul(branch).mul(windward).mul(u.wind).mul(.034))
-      const flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(sprig.w.mul(23)).add(uv().x.mul(40))).mul(gust.mul(gust).add(.18)).mul(windward).mul(u.wind).mul(.05)
+      const windward=dot(normalize(matrix.mul(vec4(position.x,.02,position.z,0)).xz),wind.way).mul(-.4).add(.6).toVar()
+      const branch=sin(u.time.mul(2.3).add(phase).add(dot(position,vec3(9,5,7)))).mul(blows)
+      p.y.addAssign(length(position.xz).mul(branch).mul(windward).mul(.03))
+      const flutter=sin(u.time.mul(6.1).add(phase.mul(5)).add(sprig.w.mul(23)).add(uv().x.mul(40))).mul(blows.mul(.6).add(.25)).mul(blows).mul(windward).mul(.055)
       p.addAssign(vec3(sprig.z.negate(),sprig.x.add(sprig.z).mul(.6),sprig.x).mul(flutter))
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))

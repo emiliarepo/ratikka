@@ -27,10 +27,10 @@ export class WoodMaterial extends SheenMaterial {
       const grain=attribute<'vec4'>('grain','vec4').mul(vec4(...GRAIN)).toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
       instanceColor.assign(vec3(1))
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
-      const {gust,sway}=gale(u,origin,phase,tall,positionGeometry.y),bend=positionGeometry.toVar()
+      const {blows,sway}=gale(u,origin,phase,tall,positionGeometry.y),bend=positionGeometry.toVar()
       // Boughs give way before the trunk does, and the thin ones first of all.
-      const branch=sin(u.time.mul(2.3).add(phase).add(dot(positionGeometry,vec3(9,5,7)))).mul(gust.mul(.7).add(.3))
-      bend.y.addAssign(length(positionGeometry.xz).mul(branch).mul(u.wind).mul(.02))
+      const branch=sin(u.time.mul(2.3).add(phase).add(dot(positionGeometry,vec3(9,5,7)))).mul(blows)
+      bend.y.addAssign(length(positionGeometry.xz).mul(branch).mul(.02))
       const p=matrix.mul(vec4(bend,1)).xyz.toVar()
       p.xz.addAssign(sway)
       const flat=step(.95,grain.w.abs()),way=normalize(matrix.mul(vec4(normalGeometry,0)).xyz).toVar()

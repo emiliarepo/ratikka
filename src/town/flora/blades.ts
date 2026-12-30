@@ -9,6 +9,7 @@ import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalL
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
+import {blow,wind} from '../../render/wind.js'
 import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
@@ -37,11 +38,11 @@ const growth:Record<number,readonly [height:number,share:number]>={
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
-interface Shared {grains:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
+interface Shared {grains:{value:T.Texture};t:F;autumn:F;rain:F;sunDir:V3}
 /** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
 const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
 
-function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
+function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
   const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
   return Fn(()=>{
@@ -67,9 +68,9 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
     const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept))
-    const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
-    const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
-    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
+    // A gust lays the grass down where it runs over it. Every blade trembles in its own time.
+    const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
+    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(wind.way.mul(sway.mul(1.15).sub(.12)))
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
     const base=groundTint(kind.y).toVar()
