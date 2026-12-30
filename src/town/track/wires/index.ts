@@ -1,9 +1,11 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
-import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
+import {DoubleSide,Float32BufferAttribute,Matrix4,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
 import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel} from '../../../render/levels.js'
+import {modelled} from '../../../render/models.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
+import {furnish,upright,type Fine} from '../../streets/furniture.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
 type Route={key:string,step:number,length:number,points:{readonly length:number},pose(s:number):LinePose}
@@ -82,12 +84,19 @@ export function attachment(route:Pick<Route,'step'|'length'|'pose'|'points'>,s:n
   return lerp3(contactPoint(route,i),contactPoint(route,j),(u-i)/(j-i||1))
 }
 
-function mast(m:Batch,lamps:Batch,base:Point,pose:LinePose,top:number,median?:boolean){
-  const [x,y,z]=base,p={...pose,x,y,z},h=top-y
-  m.post(xyz(p,0,-.14),.143,h+.14,pole,.077,10)
-  m.post(xyz(p,0,-.056),.18,.39,iron,.164)
-  m.post(xyz(p,0,.325),.169,.05,collar)
-  for(const a of [5.92,6.34,6.69,h-.21])m.post(xyz(p,0,a),.116,.074,collar)
+function mast(m:Batch,lamps:Batch,base:Point,pose:LinePose,top:number,median?:boolean,fine?:Fine){
+  const [x,y,z]=base,p={...pose,x,y,z},h=top-y,own=fine?.simple??m
+  own.post(xyz(p,0,-.14),.143,h+.14,pole,.077,10)
+  own.post(xyz(p,0,-.056),.18,.39,iron,.164)
+  own.post(xyz(p,0,.325),.169,.05,collar)
+  const collars=[5.92,6.34,6.69,h-.21]
+  for(const a of collars)own.post(xyz(p,0,a),.116,.074,collar)
+  if(fine){
+    const at=(up:number,wide:number,high:number)=>upright(p,0,up).multiply(new Matrix4().makeScale(wide,high,wide))
+    // The clamp of the model is made for a pole 10 cm thick to its middle.
+    fine.stands.push({part:'mast-foot',at:at(0,1,1)},{part:'mast-tube',at:at(0,1,h)},
+      ...collars.map(a=>({part:'mast-clamp',at:at(a,(.143-.066*a/h)/.1,1)})))
+  }
   if(median)for(const sign of [-1,1]){
     m.beam(xyz(p,0,h-.37),xyz(p,sign*2.11,h+.05),.091,.10,pole)
     m.axis(p,sign*ARM,h+.034,0,.98,.134,.356,iron)
@@ -102,13 +111,13 @@ const topOf=(contacts:Point[],median?:boolean)=>Math.max(...contacts.map(p=>p[1]
 const headsOf=([pose,contacts,{bases,median}]:PolePart):Point[]=>!median?[]:
   bases.flatMap(([x,y,z])=>[-ARM,ARM].map(side=>xyz({...pose,x,y,z},side,topOf(contacts,median)-y-.05)))
 
-function suspension(m:Batch,lamps:Batch,span:Batch,pose:LinePose,contacts:Point[],{bases,median,anchors,roof}:Pole){
+function suspension(m:Batch,lamps:Batch,span:Batch,fine:Fine|undefined,pose:LinePose,contacts:Point[],{bases,median,anchors,roof}:Pole){
   if(roof!==undefined){
     for(const pt of contacts)if(roof>pt[1])m.beam(pt,level(pt,roof),.032,.032,iron)
     return
   }
   const y=Math.max(...contacts.map(p=>p[1]))+.88,top=topOf(contacts,median)
-  for(const base of bases)mast(m,lamps,base,pose,anchors?anchors[0][1]+.12:top,median)
+  for(const base of bases)mast(m,lamps,base,pose,anchors?anchors[0][1]+.12:top,median,fine)
   // Hang from the actual straight span even where the tracks curve apart.
   const hang=(pt:Point,a:Point,b:Point)=>{
     const dx=b[0]-a[0],dz=b[2]-a[2]
@@ -153,9 +162,21 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
       const spans=initialLevel.compact?m:new WireRibbons()
-      for(const part of parts)suspension(m,lamps,spans,...part)
+      const fine:Fine|undefined=modelled()?{simple:new Batch(),stands:[]}:undefined
+      for(const part of parts)suspension(m,lamps,spans,fine,...part)
       if(spans instanceof WireRibbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
-      emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
+      const arms=batchMesh(m,finish,'traction poles',true),simple=fine&&batchMesh(fine.simple,finish,'simple poles',true)
+      if(arms&&simple){
+        // They come, hide and go with the arms.
+        const release=arms.userData.dispose
+        arms.add(simple)
+        furnish(simple,fine.stands)
+        arms.userData.dispose=()=>{
+          for(const {userData} of arms.children)if(typeof userData.dispose==='function')userData.dispose()
+          release()
+        }
+      }
+      emit(arms,layer,mid,735)
       emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
     }
     if(defer)defer(mid,735,build)

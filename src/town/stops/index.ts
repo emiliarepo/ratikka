@@ -9,6 +9,8 @@ import {stopPostInset} from '../ground/spatial.js'
 import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
+import {modelled} from '../../render/models.js'
+import {furnish,type Stand} from '../streets/furniture.js'
 import {shopGlazing} from '../../render/rainlight/shaders.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
@@ -18,8 +20,8 @@ import {fitting} from '../../render/lamplight.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 
 type Rect=readonly [x:number,y:number,width:number,height:number]
-type Part='shade'|'body'|'print'|'leds'|'glass'|'lamps'
-type Parts=Record<'shade'|'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps',BufferGeometry>> & {refs:number}
+type Part='shade'|'body'|'post'|'print'|'leds'|'glass'|'lamps'
+type Parts=Record<'shade'|'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps'|'post',BufferGeometry>> & {refs:number;stands:Stand[]}
 type Material=ReturnType<typeof contactShade>|SheenMaterial|MeshBasicMaterial
 type Caption=string|number
 type DisplayRow=readonly [line:Caption,destination:string,swedish:string,minutes:Caption]
@@ -122,7 +124,11 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   const shade=new Batch(),at=new Matrix4()
   const shadow=(x:number,z:number,w=.59,l=w,centre=.17)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
-  function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
+  // On the finest step a model takes the place of the post, its flag, the display and the bin.
+  const post=modelled()?batch():body,stands:Stand[]=[]
+  let into=body
+  const stand=(part:string,x:number,y:number,z:number,turn=0,wide=1)=>stands.push({part,at:new Matrix4().makeRotationY(turn).setPosition(x,y,z).multiply(new Matrix4().makeScale(wide,1,1))})
+  function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=into,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
     const A:Point=[a,c,e],B:Point=[b,c,e],C:Point=[b,c+rise,f],D:Point=[a,c+rise,f]
     const E:Point=[a,d,e],F:Point=[b,d,e],G:Point=[b,d+rise,f],H:Point=[a,d+rise,f]
@@ -141,9 +147,9 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       const radius=t>0?top:r
       return [x+radius*Math.cos(i*2*Math.PI/n),y+t*h/2,z+radius*Math.sin(i*2*Math.PI/n)]
     }
-    for(let i=0;i<n;i++)body.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
+    for(let i=0;i<n;i++)into.quad(point(i+1,-1),point(i,-1),point(i,1),point(i+1,1),color)
     // Each cap quad spans a pair of facets.
-    for(let i=0;i<n;i+=2)body.quad([x,y+h/2,z],point(i+2,1),point(i+1,1),point(i,1),color)
+    for(let i=0;i<n;i+=2)into.quad([x,y+h/2,z],point(i+2,1),point(i+1,1),point(i,1),color)
   }
   function socket(x:number,z:number){
     const rim=(y:number,w:number,d:number):Point[]=>[[x-w,y,z-d],[x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d]]
@@ -168,7 +174,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     const outer=corners(outerW,outerH),inner=corners(w,h)
     for(let i=0;i<4;i++) {
       const j=(i+1)%4
-      body.quad(outer[i],outer[j],inner[j],inner[i],rail)
+      into.quad(outer[i],outer[j],inner[j],inner[i],rail)
     }
     panel(print,x,y,z,w,h,dir,rect)
   }
@@ -178,13 +184,18 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   const p=narrow?width-stopPostInset:signDepth(width), zPole=full?-signAlong(island)*side:0
   const lift=full?0:.36, py=2.86+lift
   shadow(p,zPole)
+  into=post
+  stand(full?'stop-post':'stop-post-tall',p,0,zPole)
+  stand('flag-rail',p,py,zPole,0,flag)
+  stand('flag-clamp',p,py,zPole)
+  for(const s of [-1,1])stand('flag-end',p+s*(flag/2-.014),py,zPole)
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
   round(p,0,zPole,.156,.116,rubber)
   round(p,.111,zPole,.137,.106,0x758890,16,.086)
   round(p,.3,zPole,.081,.48,steel)
   for(const y of [.53,1.04,1.10,2.24]) round(p,y,zPole,.058,.033,silver)
   // Stacked double-sided plates in a slim tubular carrier.
-  box(p,py,zPole,flag,.94,.07,rail,body,'ends')
+  box(p,py,zPole,flag,.94,.07,rail,into,'ends')
   for(const s of [-1,1]) {
     plate(p,py,zPole+s*.035,flag-.042,.89,flag,.94,s,[0,.25,.375,.75])
     round(p+s*(flag/2-.014),py,zPole,.014,.96,rail,8)
@@ -192,7 +203,14 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   // Folded cap over the two faces, with clamps on the pole below it.
   box(p,py+.483,zPole,flag+.036,.027,.118,silver)
   for(const x of [-1,1])box(p+x*flag*.31,py-.484,zPole,flag*.38,.026,.057,steel)
+  if(post!==body){
+    // The first column of the timetable, turned towards those who wait.
+    const way=full?side:-1
+    stand('timetable',p,1.46,zPole,way>0?0:Math.PI)
+    panel(print,p,1.46,zPole+way*.0548,.228,.3,way,[.386,0,.194,.5])
+  }
   const dx=full?front+.12:narrow?p-.16:p, dz=full?1.14:narrow?0:.59
+  stand('display',dx,2.34,dz,-Math.PI/2)
   box(dx,2.34,dz,.146,.602,1.086,rubber)
   box(dx,2.34,dz,.151,.575,1.058,rail)
   box(dx,2.34,dz,.155,.53,.968,0x101a22)
@@ -204,6 +222,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const y of [2.148,2.526])box(dx+.076,y,dz+s*.448,.016,.083,.061,silver)
   }
   panel(leds,dx-.079,2.34,dz,.922,.514)
+  into=body
   if(!full) {
     if(narrow){
       // Centre the display on the shaft so it cannot hide one face of the flag.
@@ -376,6 +395,8 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const z of [2.14,3.3]) box(back-.14,.865,z,.25,.055,.056,steel)
     const bx=back-.37
     shadow(bx,3.73,.55)
+    into=post
+    stand('bin',bx,0,3.73)
     round(bx,.397,3.73,.201,.61,rubber,24)
     for(let i=0;i<24;i++) round(bx+.20*Math.cos(i*Math.PI/12),.47,3.73+.20*Math.sin(i*Math.PI/12),.017,.69,steel,6)
     round(bx,.115,3.73,.226,.047,steel,24)
@@ -383,7 +404,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     function band(r:number,y:number,r2:number,y2:number,color:ColorRepresentation){
       const edge=(i:number,radius:number,height:number):Point=>
         [bx+radius*Math.cos(i*Math.PI/12),height,3.73+radius*Math.sin(i*Math.PI/12)]
-      for(let i=0;i<24;i++)body.quad(edge(i+1,r,y),edge(i,r,y),edge(i,r2,y2),edge(i+1,r2,y2),color)
+      for(let i=0;i<24;i++)into.quad(edge(i+1,r,y),edge(i,r,y),edge(i,r2,y2),edge(i+1,r2,y2),color)
     }
     band(.201,.7,.201,.81,rubber)
     band(.226,.8,.226,.843,steel)
@@ -395,12 +416,13 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     band(.226,1.015,.19,1.04,steel)
     band(.19,1.04,.001,1.06,steel)
     for(const z of [3.54,3.92]) round(bx,.91,z,.018,.19,steel)
+    into=body
   }
   const contact=new BufferGeometry()
   contact.setAttribute('position',new Float32BufferAttribute(shade.p,3))
   contact.setAttribute('color',new Float32BufferAttribute(shade.c,3))
   contact.setIndex(shade.i)
-  return {shade:contact,body:body.finish(),print:print.finish(),leds:leds.finish(),
+  return {shade:contact,body:body.finish(),stands,...(post===body?{}:{post:post.finish()}),print:print.finish(),leds:leds.finish(),
     ...(full?{glass:glass.finish(),lamps:lamps.finish()}:{}),refs:0}
 }
 
@@ -567,6 +589,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
     ['shade',contactShade()],['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
   ]
+  if(parts.post)materials.push(['post',printedBody])
   const wash=printedBody.wash
   let lamps:MeshBasicMaterial|undefined
   if(full) {
@@ -581,9 +604,10 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     if(!geometry)throw new Error('Missing stop fixture geometry '+id)
     const mesh=new Mesh(geometry,mat)
     mesh.name=id
-    mesh.castShadow=id==='body'||id==='print'
-    mesh.receiveShadow=id==='body'
+    mesh.castShadow=id==='body'||id==='print'||id==='post'
+    mesh.receiveShadow=id==='body'||id==='post'
     group.add(mesh)
+    if(id==='post')furnish(mesh,parts.stands)
   }
   const posters=shelter==='standard'?stopPosters(group,code,width,side):undefined
   let previous='',disposed=false,table:DisplayRow[]=[],clockLabel:Caption=''
@@ -643,6 +667,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     if(disposed) return
     disposed=true
     posters?.()
+    for(const {userData} of group.children)if(typeof userData.dispose==='function')userData.dispose()
     group.clear()
     for(const [,mat,texture] of materials) {
       texture?.dispose()

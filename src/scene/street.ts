@@ -33,6 +33,8 @@ import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
+import {furnish,upright,type Fine} from '../town/streets/furniture.js'
+import {modelled} from '../render/models.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
@@ -246,6 +248,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     return far
   }
   const root=group('street '+tile.key)
+  // What a model replaces has a mesh of its own, so that it can go when the model is here.
+  const fine:Fine|undefined=level===0&&modelled()?{simple:new Batch(),stands:[]}:undefined
   const shade=new Batch()
   const lamps:Lamp[]=root.userData.lamps=[]
   const junctions=yield* railSteps({rails:tile.rails},level)
@@ -265,14 +269,17 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
         rack(p,props)
         parkedBike(p,props,id)
       }
-      if(type==='bin')bin(p,props)
+      if(type==='bin'){
+        bin(p,fine?.simple??props)
+        fine?.stands.push({part:'bin',at:upright(p)})
+      }
       if(type==='cabinet')cabinet(p,props)
       if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
       if(type==='bollard')bollard(p,props)
     }
   }
-  for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
-  for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
+  for(const row of tile.roadside?.signals??[])drawSignals(row,props,level,fine)
+  for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level,fine)
   yield
   const parked=level===0?parkedCars(tile,shade):null
   shade.add(root,contact,'contact shade')
@@ -298,6 +305,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     yield
     const mesh=yield* steps
     if(mesh)root.add(mesh)
+  }
+  if(fine){
+    const mesh=yield* fine.simple.adding(root,pore,'simple furniture',true)
+    if(mesh)furnish(mesh,fine.stands)
   }
   return root
 }
