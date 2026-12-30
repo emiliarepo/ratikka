@@ -67,6 +67,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
+import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
 
@@ -739,7 +740,8 @@ export class CityView {
       this.unready.delete(key)
     }
   }
-  get changingStreets(){return this.streets?.active??false}
+  /** Whether anything here is about to look different: streets that fade in, and models on their way. */
+  get changingStreets(){return modelsComing()||(this.streets?.active??false)}
   evict(key:string,row:Active){
     this.streets?.finish(key)
     this.unready.delete(key)

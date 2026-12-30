@@ -1,0 +1,386 @@
+"""Shop fronts and what stands in their windows, from own measures. A bay is 2.4 m wide and stands between piers of the wall.
+
+The middle of a bay, the pavement and the face of the wall are at 0. X runs along the wall and Z out of it. The glass lies
+9 cm deep. Behind it is a stage for the goods, and behind that the game paints the rest of the shop."""
+import math
+
+import numpy as np
+
+from doors import FIELD, leaf, plate, pull, turned_out
+from fittings import bar
+from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, FRAME, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
+from windows import section, smooth
+
+WIDE, HIGH, DEEP = 2.4, 2.72, .95
+GLASS = -.09
+REACH = .25
+
+LOOKS = {
+    'timber': dict(parts=['bay-timber', 'stage-timber', 'fascia', 'awning', 'bust', 'spot'], eye=(-1.6, 1.5, 3.4), aim=(0, 1.5, 0), fov=52),
+    'entry': dict(parts=['entry-timber', 'lobby'], eye=(-1.2, 1.5, 2.6), aim=(0, 1.3, 0), fov=52),
+    'metal': dict(parts=['bay-metal', 'stage-metal', 'books'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
+}
+#: Height of the sill, by the kind of front.
+SILL = {'timber': .47, 'metal': .3}
+
+
+def frame(s, x0, y0, x1, y1, kind, fine, slim=False):
+    """The posts and the head round a bay, from the pier to the glass."""
+    if slim:
+        line = [(0, -.13), (0, .012), (-.003, .015), (-.042, .015), (-.045, .012), (-.045, GLASS + .02), (-.057, GLASS + .02), (-.057, GLASS)]
+    else:
+        line = [(0, -.13), (0, .022), (-.006, .03), (-.034, .03), (-.04, .024), (-.044, .016), (-.05, .013), (-.06, .013), (-.067, .02), (-.074, .02), (-.08, .012), (-.084, -.004),
+                (-.084, GLASS + .02), (-.096, GLASS + .012), (-.096, GLASS)]
+    run(s, [(x1, y0), (x1, y1), (x0, y1), (x0, y0)], line if fine else line[:2] + line[4:5] + line[-3:], kind, closed=False, ends=False)
+    return -line[-1][0]
+
+
+def glass(s, x0, y0, x1, y1):
+    s.face([(x0, y0, GLASS), (x1, y0, GLASS), (x1, y1, GLASS), (x0, y1, GLASS)], OUTER)
+
+
+def rail(s, x0, x1, y, tall, kind, fine, out=.012):
+    """A bar across the bay."""
+    h = tall / 2
+    line = [(-h, GLASS), (-h + .008, GLASS + .012), (-h + .012, out - .012), (-h + .02, out), (h - .02, out), (h - .012, out - .012), (h - .008, GLASS + .012), (h, GLASS)]
+    if not fine:
+        line = [line[0], line[3], line[4], line[-1]]
+    for (a, za), (b, zb) in zip(line, line[1:]):
+        s.face([(x0, y + a, za), (x1, y + a, za), (x1, y + b, zb), (x0, y + b, zb)], kind)
+
+
+def foot(s, x0, x1, tall, fine):
+    """The block of granite at the bottom, which takes the splashes and the kicks."""
+    box(s, (x0, -.35, -.05), (x1, tall, .05), STONE, .008 if fine else 0)
+
+
+def sill(s, x0, x1, y, kind, fine):
+    line = [(.0, y - .05), (.05, y - .048), (.056, y - .04), (.078, y - .034), (.082, y - .026), (.08, y - .012), (.07, y - .006), (GLASS, y + .012)]
+    rows = line if fine else [line[0], line[3], line[5], line[7]]
+    for (za, a), (zb, b) in zip(rows, rows[1:]):
+        s.face([(x0, a, za), (x1, a, za), (x1, b, zb), (x0, b, zb)], kind)
+
+
+def bay(kind, detail=2, wide=WIDE, high=HIGH):
+    s, w, fine, y = Shape(), wide / 2, detail > 1, SILL[kind]
+    if kind == 'metal':
+        e = frame(s, -w, y, w, high, FRAME, fine, True)
+        foot(s, -w, w, y - .045, fine)
+        sill(s, -w, w, y, FRAME, fine)
+        glass(s, -w + e, y, w - e, high - e)
+        return s
+    e = frame(s, -w, .1, w, high, WOOD, fine)
+    foot(s, -w, w, .12, fine)
+    # A panelled board under the glass.
+    a, b, c, d = -w + .07, .12, w - .07, y - .05
+    run(s, rect(a, b, c, d), [(0, .012), (-.05, .012)] + [(p - .05, .012 + q) for p, q in (FIELD if fine else FIELD[::4])], WOOD)
+    f = -FIELD[-1][0] + .05 if fine else .05 - FIELD[::4][-1][0]
+    s.face([(a + f, b + f, .011), (c - f, b + f, .011), (c - f, d - f, .011), (a + f, d - f, .011)], WOOD)
+    sill(s, -w, w, y, WOOD, fine)
+    glass(s, -w + e, y, w - e, high - e)
+    # Small panes above the transom.
+    top = 2.14
+    rail(s, -w + e, w - e, top, .07, WOOD, fine)
+    n = 6
+    for k in range(1, n):
+        x = -w + e + (2 * w - 2 * e) * k / n
+        section(s, [(x, top + .03), (x, high - e)], .013, GLASS, GLASS + .035, WOOD, detail)
+    return s
+
+
+def entry(kind, detail=2, wide=1.15, high=HIGH):
+    """A glazed door with its frame, a pane above it and a worn step."""
+    s, w, fine = Shape(), wide / 2, detail > 1
+    metal = kind == 'metal'
+    paint = FRAME if metal else WOOD
+    e = frame(s, -w, 0, w, high, paint, fine, metal)
+    top = 2.16
+    rail(s, -w + e, w - e, top + .035, .07, paint, fine)
+    glass(s, -w + e, top + .06, w - e, high - e)
+    rows = [(1, (1, 1))] if metal else [(.24, 'panel'), (.76, (1, 1))]
+    leaf(s, -w + e + .003, .012, w - e - .003, top, GLASS + .045, rows, .06 if metal else .1, paint, detail)
+    box(s, (-w, -.35, -.2), (w, .008, .09), STONE, .012 if fine else 0)
+    z = GLASS + .045
+    if not fine:
+        return s
+    x = w - e - .055
+    pull(s, x, .8 if metal else .95, 1.6 if metal else 1.38, z, METAL if metal else BRASS, .013)
+    plate(s, -w + e + .03, .03, w - e - .03, .03 + (.1 if metal else .16), z, METAL if metal else BRASS)
+    turned_out(s, x, .62 if metal else .86, z, [(.018, 0), (.017, .006), (.006, .008)], METAL if metal else BRASS)
+    # The closer over the door, and its arm.
+    box(s, (-w + e + .08, top - .085, z), (-w + e + .33, top - .03, z + .045), METAL, .004)
+    bar(s, [(-w + e + .3, top - .025, z + .03), (-w + e + .52, top + .015, z + .02)], .014, METAL)
+    # A letter box and a small plate with the opening hours.
+    if not metal:
+        plate(s, -.14, .36, .14, .43, z + .001, BRASS, .006)
+    plate(s, -w + e + .14, 1.36, -w + e + .3, 1.58, GLASS + .012, WHITE, .001)
+    return s
+
+
+def stage(kind, detail=2, wide=WIDE, high=HIGH):
+    """Floor, sides and ceiling behind the glass."""
+    s, w, y = Shape(), wide / 2, SILL[kind] - .012
+    a, b = GLASS - .005, -DEEP
+    s.face([(-w, y, a), (w, y, a), (w, y, b), (-w, y, b)], OAK if kind == 'timber' else WHITE)
+    s.face([(-w, y, b + .012), (w, y, b + .012), (w, y + .075, b + .012), (-w, y + .075, b + .012)], OAK if kind == 'timber' else WHITE)
+    s.face([(-w, high, b), (w, high, b), (w, high, a), (-w, high, a)], LINEN)
+    for side in (-1, 1):
+        ring = [(side * w, y, a), (side * w, y, b), (side * w, high, b), (side * w, high, a)]
+        s.face(ring if side < 0 else ring[::-1], LINEN)
+    # The track of the spotlights.
+    box_down(s, (-w, high - .035, -.34), (w, high, -.3), INK)
+    return s
+
+
+def box_down(s, low, high, kind):
+    (x0, y0, z0), (x1, y1, z1) = low, high
+    s.face([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], kind)
+    s.face([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], kind)
+    s.face([(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], kind)
+
+
+def lobby(wide=1.15, high=HIGH):
+    """The floor behind a shop door, with a brush mat."""
+    s, w = Shape(), wide / 2
+    s.face([(-w, .006, GLASS), (w, .006, GLASS), (w, .006, -DEEP), (-w, .006, -DEEP)], OAK)
+    s.face([(-w + .1, .012, -.16), (w - .1, .012, -.16), (w - .1, .012, -.8), (-w + .1, .012, -.8)], INK)
+    s.face([(-w, 0, -DEEP + .01), (w, 0, -DEEP + .01), (w, .34, -DEEP + .01), (-w, .34, -DEEP + .01)], INK)
+    s.face([(-w, high, -DEEP), (w, high, -DEEP), (w, high, GLASS), (-w, high, GLASS)], LINEN)
+    return s
+
+
+def fascia(detail=2, wide=WIDE):
+    """The board of the shop's name, under a small cornice."""
+    s, w = Shape(), wide / 2
+    line = [(.0, -.01), (.235, -.01), (.24, .0), (.24, .035), (.25, .04), (.262, .045), (.262, .05), (.257, .056), (.257, .535), (.262, .541), (.262, .555), (.25, .56), (.252, .575), (.275, .59), (.315, .615), (.335, .62), (.335, .645), (.325, .65), (0, .69)]
+    rows = smooth(line, .003) if detail > 1 else [line[k] for k in (0, 1, 8, 12, 15, 16, 18)]
+    for (za, a), (zb, b) in zip(rows, rows[1:]):
+        s.face([(-w, a, za), (w, a, za), (w, b, zb), (-w, b, zb)], WOOD if b < .64 else METAL)
+    for side in (-1, 1):
+        ring = [(side * w, y, z) for z, y in rows]
+        s.face(ring if side < 0 else ring[::-1], WOOD)
+    return s
+
+
+def swan(detail=2):
+    """A lamp on a bent pipe, which lights the name of the shop."""
+    s, n = Shape(), 12 if detail > 1 else 6
+    way = [(0, 0, .02), (0, .1, .03), (0, .22, .1), (0, .28, .22), (0, .27, .36), (0, .2, .44)]
+    tube(s, way, .009, BRASS, 7 if detail > 1 else 4)
+    turned_out(s, 0, 0, 0, [(.035, 0), (.033, .01), (.012, .022)], BRASS, n)
+    turned(s, [(.012, .06), (.03, .055), (.045, .03), (.1, -.03), (.104, -.04), (.096, -.04)], (0, .16, .46), WOOD, n)
+    turned(s, [(.0, -.05), (.03, -.042), (.036, -.02), (.02, .01)], (0, .16, .46), BULB, n)
+    return s
+
+
+def awning(detail=2, wide=WIDE):
+    """Canvas on two arms. It hangs a little between its ribs, and its edge has scallops."""
+    s, w, fine = Shape(), wide / 2, detail > 1
+    n, rows, out, drop = 11, 7 if fine else 2, 1.0, .42
+    dip = lambda u: .02 * math.sin(math.pi * ((u * 3) % 1)) if fine else 0
+    top = lambda x, t: (x, -t * drop - .05 * math.sin(math.pi * t) - dip((x + w) / wide) * math.sin(math.pi * t), .27 + out * t)
+    per = 2 if fine else 1
+    for k in range(n):
+        kind = CANVAS if k % 2 == 0 else LINEN
+        for j in range(per):
+            x0, x1 = -w + wide * (k + j / per) / n, -w + wide * (k + (j + 1) / per) / n
+            for i in range(rows):
+                a, b = i / rows, (i + 1) / rows
+                s.face([top(x0, b), top(x1, b), top(x1, a), top(x0, a)], kind)
+        # The valance, one scallop to a stripe.
+        a, b = -w + wide * k / n, -w + wide * (k + 1) / n
+        z, y = .27 + out, -drop
+        curve = [(a + (b - a) * q / 6, y - .15 - .055 * math.sin(math.pi * q / 6), z + .012 * math.sin(math.pi * q / 6 + k)) for q in range(7)] if fine else [(a, y - .17, z), (b, y - .17, z)]
+        s.face(curve + [(b, y, z), (a, y, z)], kind)
+    tube(s, [(-w, -drop - .012, .27 + out - .012), (w, -drop - .012, .27 + out - .012)], .016, METAL, 7 if fine else 4)
+    for side in (-1, 1):
+        x = side * (w - .07)
+        tube(s, [(x, -.5, .05), (x, -.42, .62), (x, -drop - .02, .27 + out - .03)], .013, METAL, 6 if fine else 3)
+        if fine:
+            turned_out(s, x, -.5, .0, [(.035, 0), (.033, .012), (.013, .02), (.013, .05)], METAL, 8)
+    return s
+
+
+# What is for sale. The floor of the stage is at 0 and the middle of the thing at x = 0, some 45 cm behind the glass.
+MID = -.5
+
+
+def spot():
+    """A small lamp on the track, turned to the goods."""
+    s = Shape()
+    tube(s, [(0, 0, -.32), (0, -.07, -.32)], .008, INK, 6, False)
+    tube(s, [(0, -.06, -.29), (0, -.15, -.35)], .032, INK, 10)
+    a = np.array((0, -.15, -.35)) + np.array((0, -.832, -.555)) * .002
+    side, other = np.array((1, 0, 0)), np.array((0, .555, -.832))
+    s.face([tuple(a + (side * math.cos(TURN * k / 10) + other * math.sin(TURN * k / 10)) * .026) for k in range(10)][::-1], BULB)
+    return s
+
+
+def oval(s, rows, centre, kind, sides=16, squash=.62):
+    """Like a turned shape, but flatter from front to back: (half width, height, forward)."""
+    x, y, z = centre
+    rings = [[(x + r * math.cos(TURN * k / sides), y + h, z + f - r * squash * math.sin(TURN * k / sides)) for k in range(sides)] for r, h, f in rows]
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            j = (k + 1) % sides
+            s.face([a[k], a[j], b[j], b[k]], kind)
+    s.face(rings[-1], kind)
+
+
+def bust(detail=2, skirt=True):
+    """A dress form on a turned foot, in a coat or a dress of the season."""
+    s, n = Shape(), 18 if detail > 1 else 9
+    turned(s, [(.16, 0), (.16, .012), (.05, .03), (.014, .05), (.014, .72)], (0, 0, MID), BRASS, 10 if detail > 1 else 6)
+    body = [(.185, .78, 0), (.2, .86, 0), (.19, .95, 0), (.15, 1.06, .005), (.135, 1.12, .008), (.15, 1.2, .015), (.175, 1.28, .025), (.18, 1.33, .02), (.19, 1.4, .005), (.175, 1.45, 0), (.1, 1.485, -.005), (.062, 1.5, -.005)]
+    if skirt:
+        body = [(.29, .32, 0), (.285, .34, 0), (.262, .5, 0), (.23, .7, 0)] + body[1:]
+    oval(s, body if detail > 1 else body[::2] + body[-1:], (0, 0, MID), GOODS, n)
+    oval(s, [(.062, 1.5, -.005), (.05, 1.53, -.005), (.05, 1.57, -.003), (.03, 1.585, -.003)], (0, 0, MID), CREAM, n, .9)
+    if detail > 1:
+        # Folds: the hem and the skirt swing in and out.
+        s.map(lambda x, y, z: (x * (1 + .05 * math.sin(9 * math.atan2(z - MID, x)) * max(0, .8 - y)), y, z + .03 * math.sin(7 * math.atan2(z - MID, x) + 1) * max(0, .8 - y) * (y > .3)))
+        # A scarf round the neck and a belt.
+        oval(s, [(.075, 1.46, .0), (.1, 1.475, .004), (.1, 1.51, .004), (.075, 1.53, 0)], (0, 0, MID), RED, 12, .85)
+        oval(s, [(.139, 1.095, .006), (.144, 1.1, .006), (.142, 1.13, .008), (.137, 1.135, .008)], (0, 0, MID), INK, n)
+    return s
+
+
+def books():
+    """Books on the table: two piles, a fan and some that stand with the cover to the street."""
+    s = Shape()
+    kinds = (RED, TEAL, CREAM, INK, GOODS, OAK, POT, LINEN)
+    for x, z, n, seed in ((-.42, -.45, 6, 1), (.02, -.38, 3, 4), (.5, -.55, 8, 2)):
+        y = 0
+        for k in range(n):
+            t, w, d = .022 + .007 * ((k * seed) % 3), .1 + .01 * ((k + seed) % 3), .075 + .008 * (k % 2)
+            a = .16 * math.sin(k * 2.3 + seed)
+            one = Shape()
+            box(one, (-w, y, -d), (w, y + t, d), kinds[(k * 3 + seed) % 8], .002)
+            one.face([(-w, y + t, d), (w, y + t, d), (w, y + t, -d), (-w, y + t, -d)], kinds[(k * 3 + seed) % 8])
+            c, q = math.cos(a), math.sin(a)
+            s.join(one.map(lambda u, v, r: (x + u * c + r * q, v, z - u * q + r * c)))
+            y += t + .0005
+    for k, x in enumerate((-.72, -.2, .24, .78)):
+        one = Shape()
+        box(one, (-.085, 0, -.012), (.085, .25, .012), kinds[(k * 3 + 1) % 8], .002)
+        box(one, (-.06, .15, .012), (.06, .2, .0125), CREAM, 0)
+        s.join(one.map(lambda u, v, r: (x + u, v * .97, -.7 + r - v * .22)))
+    return s
+
+
+def flowers(detail=2):
+    """Zinc buckets full of cut flowers."""
+    s = Shape()
+    rand = np.random.default_rng(5)
+    for x, z, h, bloom in ((-.5, -.5, .32, RED), (-.1, -.42, .24, CREAM), (.3, -.55, .36, GOODS), (.68, -.45, .26, CANVAS)):
+        turned(s, [(.075, 0), (.1, h - .012), (.108, h - .01), (.108, h), (.1, h), (.095, h - .03), (0, h - .03)], (x, 0, z), METAL, 12)
+        for k in range(16 if detail > 1 else 8):
+            a, r = k * 2.4, .16 * math.sqrt((k + .5) / 16)
+            p = (x + r * math.cos(a), h + .24 - r * .5 + .05 * rand.random(), z + r * .8 * math.sin(a))
+            tube(s, [(x + r * .35 * math.cos(a), h - .02, z + r * .3 * math.sin(a)), p], .0035, LEAF, 3, False)
+            turned(s, [(.008, -.02), (.034, 0), (.036, .012), (.02, .03), (0, .034)], p, bloom, 7 if detail > 1 else 5)
+            q = a + 1
+            s.face([(x + r * .5 * math.cos(q), h + .02, z + r * .5 * math.sin(q)), (p[0] + .03 * math.cos(q), h + .1, p[2] + .03 * math.sin(q)), (p[0] + .05 * math.cos(q + .5), h + .19, p[2] + .05 * math.sin(q + .5)), (p[0], h + .1, p[2])], LEAF)
+    return s
+
+
+def cakes(detail=2):
+    """Stands with cakes, a loaf board and a jug, for cafés and bakers."""
+    s, n = Shape(), 16 if detail > 1 else 9
+    for x, z, h, r, kind in ((-.55, -.48, .2, .15, GOODS), (.0, -.55, .3, .17, CREAM), (.55, -.45, .14, .15, RED)):
+        turned(s, [(.075, 0), (.07, .012), (.018, .03), (.016, h - .03), (.05, h - .012), (r + .02, h - .008), (r + .025, h + .004), (r + .015, h + .006), (0, h + .006)], (x, 0, z), WHITE, n)
+        turned(s, [(r - .02, .006), (r - .015, .05), (r - .02, .085), (r - .035, .095), (0, .097)], (x, h, z), kind, n)
+        for k in range(8 if detail > 1 else 0):
+            a = TURN * k / 8
+            turned(s, [(.014, 0), (.017, .01), (.008, .024), (0, .026)], (x + (r - .045) * math.cos(a), h + .095, z + (r - .045) * math.sin(a)), CREAM if kind != CREAM else RED, 6)
+    for k in range(3):
+        x = .22 + .1 * k
+        one = Shape()
+        turned(one, [(.0, -.13), (.03, -.115), (.042, -.05), (.043, .04), (.033, .11), (0, .13)], (0, 0, 0), OAK, 9)
+        s.join(one.map(lambda u, v, r: (x + r * .8, .045 + u * .8, -.3 + v)))
+    return s
+
+
+def table(detail=2):
+    """A round table with two cups and a bentwood chair, in the window of a café."""
+    s, n = Shape(), 18 if detail > 1 else 9
+    turned(s, [(.2, 0), (.19, .015), (.03, .04), (.022, .1), (.022, .66), (.06, .69), (.3, .7), (.31, .705), (.31, .725), (.3, .73), (0, .73)], (.12, 0, MID), INK, n)
+    turned(s, [(.297, .731), (.29, .733), (0, .733)], (.12, 0, MID), CREAM, n)
+    for x, z in ((.0, -.4), (.24, -.6)):
+        turned(s, [(.07, 0), (.068, .006), (.03, .008), (.026, .01), (.04, .05), (.043, .062), (.039, .062), (.036, .045), (0, .044)], (x, .733, z), WHITE, 12)
+    turned(s, [(.03, 0), (.034, .01), (.034, .09), (.018, .12), (.018, .16), (.015, .16), (.0, .12)], (.13, .733, -.62), TEAL, 10)
+    tube(s, [(.13, .88, -.62), (.14, 1.0, -.6), (.16, 1.07, -.57)], .003, LEAF, 4, False)
+    turned(s, [(.006, -.02), (.026, .0), (.024, .02), (0, .03)], (.16, 1.08, -.57), RED, 7)
+    x, z, r = -.42, MID - .05, .185
+    turned(s, [(r, .44), (r + .006, .455), (r, .47), (0, .472)], (x, 0, z), OAK, n)
+    for a in (.8, 2.35, 3.9, 5.5):
+        c, q = math.cos(a), math.sin(a)
+        tube(s, [(x + r * 1.02 * c, 0, z + r * 1.02 * q), (x + r * .85 * c, .44, z + r * .85 * q)], .013, OAK, 6 if detail > 1 else 4, False)
+    ring = [(x - r * .9 + .02 * abs(t) - .05 * (1 - t * t), .46 + .44 * (1 - t ** 4), z + r * .85 * t) for t in np.linspace(-1, 1, 13 if detail > 1 else 7)]
+    tube(s, ring, .013, OAK, 6 if detail > 1 else 4, False)
+    ring = [(x - r * .85 + .02 * abs(t) - .035 * (1 - t * t), .46 + .3 * (1 - t ** 4), z + r * .55 * t) for t in np.linspace(-1, 1, 11 if detail > 1 else 5)]
+    tube(s, ring, .009, OAK, 5 if detail > 1 else 3, False)
+    return s
+
+
+def bottles(detail=2):
+    """Steps with bottles, jars and boxes, for a chemist, a bar or a kitchen shop."""
+    s, n = Shape(), 11 if detail > 1 else 6
+    kinds = (GOODS, TEAL, CREAM, RED, INK, WHITE, POT)
+    for row in range(3):
+        y, z = .16 * row + .1, -.32 - .17 * row
+        box(s, (-.8, 0, z - .085), (.8, y, z + .085), WHITE, .004)
+        s.face([(-.8, y, z + .085), (.8, y, z + .085), (.8, y, z - .085), (-.8, y, z - .085)], WHITE)
+        for k in range(8):
+            x, kind, what = -.7 + .2 * k, kinds[(k // 2 + row * 2) % 7], (k // 2 + row) % 3
+            if what == 0:
+                turned(s, [(.032, 0), (.035, .01), (.035, .13), (.014, .165), (.013, .21), (.016, .212), (.016, .23), (0, .23)], (x, y, z), kind, n)
+            elif what == 1:
+                turned(s, [(.042, 0), (.045, .01), (.045, .08), (.04, .09), (.043, .092), (.043, .115), (0, .117)], (x, y, z), kind, n)
+            else:
+                box(s, (x - .045, y, z - .035), (x + .045, y + .17, z + .035), kind, .002)
+                s.face([(x - .045, y + .17, z + .035), (x + .045, y + .17, z + .035), (x + .045, y + .17, z - .035), (x - .045, y + .17, z - .035)], kind)
+    return s
+
+
+def plinths(detail=2):
+    """Three blocks with a bag, shoes and a lamp of glass."""
+    s, n = Shape(), 14 if detail > 1 else 7
+    for x, h in ((-.6, .55), (0, .3), (.6, .75)):
+        box(s, (x - .17, 0, MID - .17), (x + .17, h, MID + .17), WHITE, .004)
+        s.face([(x - .17, h, MID + .17), (x + .17, h, MID + .17), (x + .17, h, MID - .17), (x - .17, h, MID - .17)], WHITE)
+    run(s, [(-.73, .55), (-.47, .55), (-.5, .74), (-.7, .74)], [(0, MID - .05), (0, MID + .042), (-.008, MID + .05)], GOODS)
+    s.face([(-.722, .558, MID + .05), (-.478, .558, MID + .05), (-.507, .732, MID + .05), (-.693, .732, MID + .05)], GOODS)
+    tube(s, [(-.66, .73, MID)] + [(-.6 - .06 * math.cos(math.pi * k / 6), .73 + .11 * math.sin(math.pi * k / 6), MID) for k in range(1, 6)] + [(-.54, .73, MID)], .007, INK, 6, False)
+    box(s, (-.615, .69, MID + .05), (-.585, .72, MID + .055), BRASS, .001)
+    for x in (-.065, .065):
+        one = Shape()
+        oval(one, [(.04, 0, 0), (.042, .02, 0), (.036, .05, -.005), (.028, .075, -.03), (.024, .1, -.045)], (0, 0, 0), RED, 10 if detail > 1 else 7, 2.6)
+        s.join(one, (x, .3, MID))
+    turned(s, [(.07, 0), (.06, .02), (.02, .05), (.03, .1), (.075, .17), (.06, .27), (.04, .3)], (.6, .75, MID), TEAL, n)
+    turned(s, [(.13, .3), (.1, .46), (.0, .46)], (.6, .75, MID), BULB, n)
+    return s
+
+
+def pendant(detail=2):
+    """A lamp of glass on its cord. Its top is at the ceiling."""
+    s, n = Shape(), 14 if detail > 1 else 7
+    tube(s, [(0, 0, MID), (0, -.62, MID)], .004, INK, 4, False)
+    turned(s, [(.014, -.6), (.03, -.625), (.032, -.66), (.05, -.67), (.15, -.76), (.153, -.77), (.143, -.77), (.05, -.69)], (0, 0, MID), TEAL, n)
+    turned(s, [(0, -.79), (.03, -.78), (.042, -.75), (.034, -.72), (.015, -.7)], (0, 0, MID), BULB, n)
+    return s
+
+
+def shapes():
+    parts = {}
+    for kind in SILL:
+        put(parts, 'bay-'+kind, bay(kind), bay(kind, 1))
+        put(parts, 'entry-'+kind, entry(kind), entry(kind, 1))
+        put(parts, 'stage-'+kind, stage(kind))
+    put(parts, 'lobby', lobby())
+    for name in ('fascia', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
+        make = globals()[name]
+        put(parts, name, make(), make(1))
+    put(parts, 'books', books())
+    put(parts, 'spot', spot())
+    return parts
