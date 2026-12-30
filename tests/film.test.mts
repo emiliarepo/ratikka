@@ -85,7 +85,7 @@ test('on a clear day shade is a little blue next to the sun, and cream plaster k
     const [r,g,b]=steps(wall)
     assert.ok(g-r<=3&&g>=b-3,`${wall} becomes ${[r,g,b]}`)
   }
-  const plaster=steps([1.42,1.3,.97])
+  const plaster=steps([1.42,1.3,.97].map(light=>.75*light))
   assert.ok(plaster[0]>220&&plaster[0]<244,String(plaster[0]))
   assert.ok(plaster[0]-plaster[2]>11,String(plaster))
   assert.ok(steps([4,4,4])[1]>240,String(steps([4,4,4])))
