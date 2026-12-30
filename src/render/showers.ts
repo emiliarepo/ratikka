@@ -145,24 +145,24 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   })()
   // A drop shows a small wide picture of the whole street. Before the sky it hardly shows, and by night only lamps bring it out.
   const air=sky?mix(sky.u.skyMid,sky.u.horizon,.4):mix(vec3(.74,.82,.92),vec3(.05,.07,.10),night)
-  /** `glare` is how much of the light of lamps a drop throws back. */
-  const streak=(glare:number)=>Fn(()=>{
+  /** How fast the light of lamps in a drop grows, and the most of it. */
+  const streak=(lamp=2.1,most=1.6)=>Fn(()=>{
     // A streak with round ends. A flake that hardly moves is a dot.
     const off=vec2(across.x,max(0,abs(across.y).sub(.5).add(slim.mul(.5))).div(max(slim,.001))).toVar()
     const v=shown.mul(one.sub(smoothstep(mix(mix(.05,.15,flakes),0,blurred),.5,length(off)))).toVar()
     // A falling drop trembles, which leaves its streak in beads.
     v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(flakes.oneMinus()).add(1))
-    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(2.1,1,flakes)).negate())).mul(glare<1?mix(1.6*glare,1.6,flakes):1.6),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes))
+    const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes))
     const tint=mix(air,mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),flakes)
     return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(1.7,.9,flakes))),cover)
   })()
-  mat.fragmentNode=streak(1)
+  mat.fragmentNode=streak()
   let above:NodeMaterial|undefined
   if(over){
     above=new NodeMaterial()
-    // On High the pictures before take half of the light from a drop. Nothing does here, and each one glared.
+    // On High the pictures before take up to half of the light from a bright drop. Nothing does here, and each one glared.
     Object.assign(above,{name:'Rain over the city',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
-      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:mat.vertexNode,fragmentNode:streak(.5).mul(over.clear(deep))})
+      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:mat.vertexNode,fragmentNode:streak(2.7,.8).mul(over.clear(deep))})
   }
   const rain=new T.Mesh(g,mat)
   rain.name='Sade'

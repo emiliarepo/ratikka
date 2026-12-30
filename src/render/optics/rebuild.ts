@@ -119,7 +119,8 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
-      If(m.w.greaterThan(m.z.mul(1.2)),()=>{
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      If(apart,()=>{
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
           const behind=before(there).toVar()
@@ -132,7 +133,9 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       // The smooth look goes past an edge on both sides, which would lay a black line along a rail.
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
-      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22))
+      const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
       now.assign(mix(old,now,clamp(fresh,.02,1)))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
