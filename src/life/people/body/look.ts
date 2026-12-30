@@ -183,10 +183,15 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       look.belly+=.21*heavy**3
       look.shoulders=.036*wide+.021*heavy**2
       look.legs=1+.088*length+.046*spread
+      // Account for the new hip height before scaling the whole rig.
+      const stature=1.76+.88*(look.legs-1)
+      look.height=Math.max(1.51/stature,Math.min(1.93/stature,look.height))
       if(look.manner.stoop>.08)look.manner.stoop+=.14*build()+.074*ease((age-60)/16)
     }else{
       // The youngest have a relatively long trunk and narrower shoulders.
-      look.legs=1-.108*ease((17-age)/12)+.038*length
+      const young=ease((17-age)/11)
+      look.legs=1-.177*young+.038*length
+      look.head+=.16*young
       look.shoulders=.018*wide
     }
     look.manner.step*=look.legs

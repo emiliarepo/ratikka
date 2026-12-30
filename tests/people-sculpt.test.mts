@@ -251,13 +251,19 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
 test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
   const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
   const broad=winter(189),short=winter(356),adult=winter(8449)
+  for(let id=1;id<=1000;id++){
+    const look=winter(id)
+    if(look.age<18)continue
+    const stature=look.height*(1.76+.88*(look.legs!-1))
+    assert.ok(stature>=1.50&&stature<=1.95)
+  }
   assert.ok(broad.girth>1.25&&short.height<.91)
   assert.ok(shoulderOf(broad)-shoulderOf(short)>.025)
   assert.ok(winter(390).manner.stoop>.22)
   for(const id of [-16898,-16899]){
     const child=winter(id),form=sculpt(model,child)
-    assert.ok(form?.fit&&child.age<12&&child.head>1.1)
-    assert.ok(child.legs!<adult.legs!-.06&&shoulderOf(child)<shoulderOf(adult))
+    assert.ok(form?.fit&&child.age<12&&child.head>1.25)
+    assert.ok(child.legs!<adult.legs!-.12&&shoulderOf(child)<shoulderOf(adult))
     const b=new Float32Array(poseSize)
     strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand'},child,20,0,b,0,undefined,undefined,form.fit)
     for(const side of [-1,1]){

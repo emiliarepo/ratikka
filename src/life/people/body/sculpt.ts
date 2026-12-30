@@ -84,17 +84,21 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     base+=rest.length/3
   }
   const up=(x:number,y:number,z:number):XYZ=>[head*x,headPivot[1]+y*head,headPivot[2]+z*head]
-  const rose=blend(skin,ink(0xd85b51),.21)
+  // The blood showing through cold cheeks follows the depth of the
+  // complexion. A fixed pale tint would wash out darker faces.
+  const warm:Ink=[skin[0]*1.12,skin[1]*1.04,skin[2]*.99]
+  const rose=blend(warm,ink(0xe65c4a),Math.min(.33,.56*skin[0]))
   const lip=blend(ink(0x753936),ink(0xdf7067),Math.min(1,skin[0]*1.3))
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
     const mouth=bump(y,.048,.016)*ease((.031-a)/.009)
-    const corner=mouth*ease(a/.024)*(.00085+.00155*face.smile)
+    const corner=mouth*ease(a/.024)*(.00125+.00115*face.smile)
     if(group==='skin'){
       const jaw=ease((.087-y)/.064)
       const cheek=bump(y,.082,.027)*ease((a-.029)/.023)
-      x*=1+jaw*(face.jaw-1)*.71+(.082*child+.082*(face.width-1)*6+.05*round)*cheek
-      y+=.011*jaw*child+corner
+      x*=1+jaw*(face.jaw-1)*.71+(.13*child+.082*(face.width-1)*6+.05*round)*cheek
+      x*=1+child*.095*jaw
+      y+=.016*jaw*child+corner
       x*=1+.76*(face.wings-1)*bump(y,.077,.009)*bump(x,0,.019)
       z-=.0038*(face.cheek-.5)*cheek
       z-=.004*face.brow*bump(y,.132,.011)*bump(a,.031,.023)
@@ -114,11 +118,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const cheeks=bump(a,.043,.022)*bump(y,.078,.022)
     const nose=bump(a,0,.015)*bump(y,.08,.012)
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
-    const flush=blend(skin,rose,ear?.85:Math.max(nose,cheeks))
+    const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks))
     const line=mouth*bump(y-corner,.047,.0018+.001*face.parted)
-    const colour=shade(blend(flush,lip,lips*.81),1-.26*line)
+    const colour=shade(blend(flush,lip,lips*.73),1-.16*line)
     const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
-    const value=1.055-.07*orbit+.15*bump(a,.031,.018)*bump(y,.103,.008)-.1*ease((.04-y)/.038)-.6*nostril
+    const lower=bump(a,.032,.024)*bump(y,.101,.012)
+    const value=1.12-.035*orbit+.41*lower-.065*ease((.04-y)/.038)-.6*nostril
     let paint=shade(colour,z<-.034?value:.86),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -129,7 +134,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
         bone=[bones.head,gazing.lids,arc*(layer===2?.12:layer===3?.67:1)]
       }
       if(layer===4&&upper&&i%32>=2&&i%32<=13)lashes.push({p,bone})
-      if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(rose,.85)
+      if(layer===5)paint=upper?shade(ink(look.browInk),.43):shade(warm,1.22)
       if(layer===4&&upper)paint=shade(blend(skin,ink(look.browInk),.36),.58)
     }
     let stubble=0
@@ -194,6 +199,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   }
   const jacket=look.top!=='sweater'
   const wool=look.top==='coat',work=look.top==='work'
+  const fastened=(look.second>>>3)%5!==0
   const buttons:{p:XYZ;bone:Skin}[]=[]
   const knit=ink(look.second),teeth=blend(knit,ink(0x838182),.64)
   const garment=(x:number,y:number,z:number,group:string,i:number)=>{
@@ -215,6 +221,15 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       if(work&&t>.39&&t<.45)colour=ink(0xc9cfbc)
       if(padded)colour=shade(colour,1-.34*bump(Math.sin(t*35),0,.19))
     }else{
+      if(fastened&&group.startsWith('front')){
+        // Draw both edges together over the chest. Keep the width of
+        // the raised seam, with room for a small opening at the throat.
+        const k=i%10,open=ease((y-1.15)/.26),close=open*(1-.45*ease((y-1.362)/.051))
+        const width=.076-.027*ease((y-1.34)/.08)
+        const shift=Math.min(width*close,Math.max(0,Math.abs(x)-.001-.0036*Math.max(0,k-3)))
+        x-=Math.sign(x)*shift
+        z-=shift*(.26+.098*open)
+      }
       const chest=ease((y-1.11)/.2)*ease((1.466-y)/.08)
       x+=extension*chest*x/.16
       const waist=round*bump(y,1.08,.165)
@@ -251,7 +266,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       if(group.startsWith('front')){
         const k=i%10
         crease=0
-        if(k<=2)colour=shade(knit,[.86,.75,.49][k])
+        if(k<=2)colour=shade(fastened?top:knit,[.86,.75,.49][k])
         else if(wool){
           colour=shade(top,k===3?.48:k===6?1.38:.97)
           if(k===4&&[5,8,11,14].includes(Math.floor(i/10))&&(x>0||look.second%2)){
