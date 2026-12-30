@@ -5,6 +5,7 @@ import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 import type {Sky} from '../../render/weather.js'
+import type {Year} from '../../render/year.js'
 import {blow,wind} from '../../render/wind.js'
 import {leafEdge,leafVein} from '../../town/flora/bark.js'
 import {foliage,growth} from '../../town/flora/seasons.js'
@@ -63,7 +64,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),/** The share of them that is down while a year goes by, how much snow lies on them, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   material.positionNode=Fn(()=>{
     const spot=attribute<'vec4'>('spot','vec4'),own=attribute<'vec4'>('dye','vec4'),form=attribute<'vec4'>('form','vec4'),lot=fract(own.w).toVar(),corner=positionGeometry
@@ -72,10 +73,13 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     const long=form.x.mul(smoothstep(LAST,LAST-9,length(spot.xz.sub(u.eye.xz)).add(lot.mul(5)))).toVar()
     // One that comes down swings from side to side, takes some seconds and then lies for a while.
     const cycle=fract(u.time.div(lot.mul(17).add(21)).add(lot.mul(37))).toVar(),falls=step(.01,form.w).toVar(),down=min(cycle.div(.36),1).toVar(),up=down.oneMinus().mul(falls).toVar()
+    // While a year goes by each comes down once, on its own day, and in the end snow covers it.
+    const due=fract(lot.mul(61.7)).mul(.93).toVar(),fell=u.down.sub(due).div(.07).clamp(0,1).toVar(),high=mix(form.w,lot.mul(4.5).add(3.5),u.passing).toVar()
+    up.assign(mix(up,fell.oneMinus(),u.passing))
     const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
-    long.mulAssign(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls))
-    const p=vec3(spot.x,spot.y.add(up.mul(form.w)),spot.z).toVar()
-    p.xz.subAssign(wind.way.mul(up.mul(form.w).mul(blows.mul(.35).add(.12))))
+    long.mulAssign(mix(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls),step(.0001,fell).mul(smoothstep(due.mul(.8),due.mul(.8).add(.2),u.under).oneMinus()),u.passing))
+    const p=vec3(spot.x,spot.y.add(up.mul(high)),spot.z).toVar()
+    p.xz.subAssign(wind.way.mul(up.mul(high).mul(blows.mul(.35).add(.12))))
     p.x.addAssign(swing.mul(.34).mul(min(1,up.mul(12))))
     // A gust skids it along the ground, and a tram throws it up from beside the rails.
     const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
@@ -88,7 +92,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     const wild=sin(u.time.mul(lot.mul(5).add(5)).add(lot.mul(90))).toVar(),lifted=max(hop.mul(.13),stir.mul(wild.mul(.5).add(.55)).mul(lot.mul(.75).add(.12))).toVar()
     p.y.addAssign(lifted)
     p.xz.addAssign(aside.mul(.5).add(wind.way.mul(hop.mul(.5))))
-    const loose=min(1,up.mul(9).add(lifted.mul(7))).toVar(),yaw=spot.w.add(loose.mul(wild).mul(1.6)).add(up.mul(form.w).mul(1.9)).toVar(),tilt=form.z.add(loose.mul(swing).mul(1.25)).toVar()
+    const loose=min(1,up.mul(9).add(lifted.mul(7))).toVar(),yaw=spot.w.add(loose.mul(wild).mul(1.6)).add(up.mul(high).mul(1.9)).toVar(),tilt=form.z.add(loose.mul(swing).mul(1.25)).toVar()
     const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
@@ -183,12 +187,15 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,year?:Year){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
         return
       }
+      u.passing.value=year?1:0
+      u.down.value=year?.fallen??1
+      u.under.value=year?.snow??0
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
       if(!(jump<3))look(eye.x,eye.z)
       else if(waiting.length+slots.size===0)lastX=Infinity

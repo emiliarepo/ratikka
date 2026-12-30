@@ -37,6 +37,8 @@ export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.3
   reach:number(bareReach()),sparing:number(sparing()),
   /** 1 where the shrubs near the eye are grown leaf by leaf. */
   low:number(),
+  /** 1 while a whole year goes by. The trees keep the green of summer in their own colour then. */
+  passing:number(),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */

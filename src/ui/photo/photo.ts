@@ -3,6 +3,7 @@ import {Bird,type BirdPlayer,type Sky} from './index.js'
 import {button,fields,icon,requireNode} from '../art.js'
 import {skyNames,tell} from '../title.js'
 import {clamp,clock,mod} from '../../core/route.js'
+import {initialLevel} from '../../render/levels.js'
 import {download,snapshot} from '../snapshot.js'
 import type {Session} from '../../travel/session.js'
 import type {Season,Weather} from '../../render/weather.js'
@@ -13,6 +14,8 @@ interface PhotoPlayer extends BirdPlayer {
   stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void}
   /** A night in 15 seconds, from this camera and back to it. */
   watchNight():void
+  /** A year in 30 seconds beside the tracks nearby, where the graphics can show one. */
+  watchYear():void
 }
 const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 // Focal lengths of a full frame camera held level: its picture is 24 mm high.
@@ -34,6 +37,7 @@ const controls=(app:PhotoPlayer)=>{
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
       ${button('night','A night in 15 seconds','clock')}
+      ${initialLevel.deep?button('year','A year in 30 seconds','sun'):''}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>
@@ -129,6 +133,7 @@ export class Photo extends Bird{
     if(a==='shoot'||a==='doors'||a==='cruise')return this.shoot(false)
     if(a==='share')return this.shoot(true)
     if(a==='night')return this.player.watchNight()
+    if(a==='year')return this.player.watchYear()
     return super.action(a)
   }
   override leave(action:string){

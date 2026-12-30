@@ -76,6 +76,8 @@ export function fullness(season:Season,height:number){
   const {low,high,from,to}=BARE_TOP,t=Math.max(0,Math.min(1,(height-from)/(to-from)))
   return FULL.autumn[0]*(low+(high-low)*t*t*(3-2*t))
 }
+/** The mean colour in autumn by the kinds of `habits.ts`, for trees that turn before the eye. */
+export const GOLD:readonly Rgb[]=[[.55,.36,.035],[.53,.35,.045],[.5,.2,.03],[.3,.17,.05],[.42,.33,.05],[.45,.12,.04]]
 /** What is still green inside a crown in autumn. */
 export const LATE:Rgb=[.075,.105,.024]
 /** The colour that the leaves of a species have in the light, before the tint of the single tree. */

@@ -2,7 +2,7 @@ import type {Node,TextureNode,VarNode} from 'three/webgpu'
 import {If,clamp,float,max,min,mix,select,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {grit} from './grit.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
-import {fresh,wintry} from './winter-day.js'
+import {fresh,lacking,wintry} from './winter-day.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -37,7 +37,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
     const road=mix(mix(.058,-.042,smoothstep(.05,.36,mark)),mix(.09,-.06,smoothstep(.16,.62,mark)),bed),walk=mix(.08,-.055,smoothstep(.02,.3,tread))
     const worked=mix(road,walk,pavement).add(loose).add(lumps.mul(mix(.05,.042,pavement)))
     // New snow lies on all of it, and the first wheels and feet press it down.
-    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),fresh)
+    return mix(worked,max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),fresh).sub(lacking)
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
@@ -52,7 +52,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin))
   // Nothing lies below a roof. The map marks one by wheels and feet at full pressure at once.
   const open=smoothstep(.985,.999,min(here.r,here.g)).mul(seen).oneMinus()
-  const far=mix(mix(.44,.7,bed),.34,pavement),share=mix(far,cover,seen).mul(open).toVar()
+  const far=mix(mix(.44,.7,bed),.34,pavement).mul(smoothstep(0,.16,lacking).oneMinus()),share=mix(far,cover,seen).mul(open).toVar()
   // Crushed stone against the ice: single grains close by, and further off only their colour.
   const grains=at(150,.73),laid=smoothstep(.3,.68,wide.a.mul(.6).add(wide.r.mul(.4))).mul(.7).add(.3)
   const single=smoothstep(.69,.77,grains.r.add(laid.mul(.1)).sub(.05)).mul(smoothstep(.003,.011,pixel).oneMinus())

@@ -1360,7 +1360,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
     if(midnight.clear&&!menu)ctx.turning=clearSky(ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},midnight.clear)
     // The shutter can take this very frame, before the next turn of a mirror or the distant sun.
-    if(previous&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
+    if(previous&&!ctx.year&&(ctx.season!==previous.season||ctx.weather!==previous.weather&&!ctx.turning||
        !lapse&&Math.abs(ctx.hour-previous.hour)>(preview?0:.08)))display.kept?.again()
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard
@@ -1490,7 +1490,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
     fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // Behind the menu too the calendar decides, if the game follows the real clock.
-    flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx,camera.position,forward,city.active.values())
+    flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx.year?{...ctx,date:undefined}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){
       pressWires(step,camera.position,runners())
       swinging?.update(step,camera.position,city.active.values(),settings.reduced)
@@ -1512,7 +1512,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,
         game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
-      litter?.update(ctx.time,ctx.season==='autumn'&&!covered&&level.detail===2,camera.position,wake.near)
+      litter?.update(ctx.time,(ctx.year?ctx.year.fallen>0:ctx.season==='autumn')&&!covered&&level.detail===2,camera.position,wake.near,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand

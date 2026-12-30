@@ -1,3 +1,4 @@
+import {snowIn,type Year} from '../render/year.js'
 import {galeAt,type Storm} from '../core/storm.js'
 import {movers} from '../life/winter/movers.js'
 import type {Markets} from './market.js'
@@ -25,7 +26,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -631,8 +632,8 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
-    roofSnow.value=ctx.season==='winter'?1:0
-    carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
+    roofSnow.value=snowIn(ctx)
+    carRain.value=(1-snowIn(ctx))*(ctx.wet??(ctx.weather==='rain'?1:0))
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()

@@ -10,6 +10,7 @@ import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {rainClock,raining} from '../../../render/rain/air.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
+import {autumnIn,snowIn,type Year} from '../../../render/year.js'
 import {HEAD,SET} from '../../../core/rail.js'
 
 /** Where the joints on either side of a rail end, inside and outside of the gauge, and how high they are drawn. */
@@ -223,9 +224,9 @@ function createFinish(){
   Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:gloss.mul(2).clamp(),colorNode:paint})
   steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
-  return {material,update(ctx:{weather:string,wet?:number,season:string}){
+  return {material,update(ctx:{weather:string,wet?:number,season:string,year?:Year}){
     wet.value=ctx.wet??(ctx.weather==='rain'?1:0)
-    snowCover.value=ctx.season==='winter'?1:0
-    fallen.value=ctx.season==='autumn'?1:0
+    snowCover.value=snowIn(ctx)
+    fallen.value=autumnIn(ctx)
   }}
 }

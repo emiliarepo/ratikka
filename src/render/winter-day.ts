@@ -12,6 +12,10 @@ export const cleared=initialLevel.passes===3
 export const fresh=number()
 /** 1 in winter where streets are cleared, and 0 elsewhere. */
 export const wintry=number()
+/** How many metres of the snow on a cleared street are still missing, while a whole year goes by. */
+export const lacking=number()
+/** The depth at which none of it is left. */
+const DEEP=.2
 
 /** Seconds of thick snowfall that bury a cleared street, and seconds in which it is ploughed, sanded and trodden again. */
 const BURY=260,WORK=1100
@@ -32,7 +36,16 @@ export function createWinterDay(){
   let level:number|undefined
   return {
     /** Returns how wet the street is, or nothing where winter has no say in it. */
-    step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>){
+    step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'|'year'>){
+      lacking.value=0
+      if(cleared&&sky.year){
+        const {snow,fresh:last}=sky.year
+        wintry.value=snow
+        fresh.value=last
+        lacking.value=DEEP*(1-snow)
+        level=undefined
+        return
+      }
       wintry.value=cleared&&sky.season==='winter'?1:0
       if(!cleared||sky.season!=='winter'){
         level=undefined

@@ -11,7 +11,7 @@ import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
 import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
-import {BARE_TOP,LATE} from './seasons.js'
+import {BARE_TOP,GOLD,LATE} from './seasons.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {COARSE,FAR_FULL,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
@@ -94,13 +94,15 @@ export class WoodMaterial extends SheenMaterial {
       body.assign(vec4(radius,height,place.y,n.z))
 
       // No two leaves have the same green. Those inside see others and little of the sky.
-      const tree=vec3(floor(own.y).div(255),own.z,fract(own.y)).toVar(),fresh=tree.toVar()
+      const own3=vec3(floor(own.y).div(255),own.z,fract(own.y)).toVar(),fresh=own3.toVar(),tree=mix(own3,byKind(GOLD,kept).mul(fract(phase.mul(9.1)).mul(.3).add(.85)),u.passing).toVar()
       // A crown turns from its outside and its top. What is left inside is green, and between them it is yellow.
       const turned=grain.z.mul(.5).add(place.y.mul(.35)).add(own2.mul(.3)).add(fract(phase.mul(.73)).sub(.4).mul(.5)).toVar()
       const yellow=vec3(max(tree.x,.42),max(tree.x.mul(.64),.27),.022),red=mix(tree,mix(vec3(.5,.17,.02),vec3(.42,.055,.025),smoothstep(.3,.9,own2)),mix(.45,.9,step(1.5,kept).mul(step(kept,2.5))))
       // Red comes where most of the sun was, and not on every tree.
       const autumn=mix(mix(mix(vec3(...LATE),yellow,smoothstep(.46,.62,turned)),tree,smoothstep(.66,.82,turned)),red,smoothstep(.84,1.06,turned.add(fract(phase.mul(5.3)).sub(.5).mul(.3))))
-      fresh.assign(mix(fresh,autumn,u.autumn))
+      // Each leaf turns on a day of its own, those outside and on top first.
+      const late=turned.mul(-.75).add(1.1).clamp(0,1).mul(.72).toVar()
+      fresh.assign(mix(fresh,autumn,smoothstep(late,late.add(.28),u.autumn)))
       // Far off the side of a leaf cannot be told. In a hard gust many of them are pale there too.
       const turnedOver=smoothstep(.85,1.6,blows).mul(smoothstep(12,42,range)).mul(smoothstep(.25,.6,own2)).mul(leaf).mul(.6)
       fresh.assign(mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))).mul(vec3(1.75,1.95,1.6)),turnedOver))

@@ -483,6 +483,17 @@ export class Player{
       console.warn('Time-lapse unavailable',error)
     }
   }
+  /** A whole year over an avenue near the player. */
+  async watchYear(){
+    const {journeys,stage}=this,{bird}=stage.lens
+    if(this.loading||this.metro||!stage.skyAbove())return
+    try{
+      const {YearFilm}=await part(import('./scene/year/index.js'))
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours&&!YearFilm.at(this,bird??undefined))tell('No trees beside the tracks here.')
+    }catch(error){
+      console.warn('Time-lapse unavailable',error)
+    }
+  }
   /** Go on where the page before this one lost its graphics. */
   async comeBack({to,start}:ReturnType<typeof comeback.arrive>){
     if(to==='start'){

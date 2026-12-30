@@ -1,6 +1,7 @@
 import {Color,Group,type BufferGeometry,InstancedMesh,Matrix4,type InstancedBufferAttribute} from 'three'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
 import {foliage,type Rgb} from './seasons.js'
+import type {Year} from '../../render/year.js'
 import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {SHADE} from '../../render/shadows.js'
@@ -12,8 +13,6 @@ import type {WoodMaterial} from './wood.js'
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** The lightest copy of a tree throws the shadow of all of them. */
 const CAST=RINGS.length-1,STEP=3,WHITE=new Color(1,1,1)
-/** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
-const most=()=>initialLevel.deep?4.5e6:1e6
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -33,13 +32,17 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   const grown=new Set<string>()
+  /** How much further than usual grown trees stand while a year goes by, as a flat picture cannot shed its leaves. */
+  let year:Year|undefined,tinted=NaN
+  /** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
+  const most=()=>(initialLevel.deep?4.5e6:1e6)*(year?2:1),end=()=>year?Math.max(150,bareReach()):bareReach()
   let season:Season='summer',stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
   group.name='Grown trees'
   /** What a tree shows in this season. Leaves hide the last twigs in summer. */
   function dress({geometry}:InstancedMesh,id:number){geometry.setDrawRange(...range(id,geometry))}
   function range(id:number,{userData,index}:BufferGeometry):[start:number,count:number]{
-    const {twigs,wood}=userData as {twigs:number;wood:number},start=season==='summer'&&!evergreen(id)?twigs:0
-    return [start,(season==='winter'&&!evergreen(id)?wood:index?.count??0)-start]
+    const {twigs,wood}=userData as {twigs:number;wood:number},start=season==='summer'&&!year&&!evergreen(id)?twigs:0
+    return [start,((year?!year.leaves:season==='winter')&&!evergreen(id)?wood:index?.count??0)-start]
   }
   group.matrixAutoUpdate=false
   const triangles=(id:number,ring:number)=>range(id,bareTree(id)[ring])[1]/3
@@ -68,7 +71,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
   /** Which copy a tree shows at a distance. */
   const copy=(d:number,k:number)=>initialLevel.deep&&d*k<RINGS[1]?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
   /** Never so near that a flat picture stands among the trees beside the eye. */
-  const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
+  const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,end()*(sparing()/k)**.7)
   /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
   function spared(trees:readonly (readonly [id:number,d:number])[]){
     let k=sparing()
@@ -78,6 +81,12 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
       if(sum<most())break
     }
     return k
+  }
+  /** The leaves of one tree. While a year goes by they are those of summer until they are down, and then young ones that grow up. */
+  function colour(id:number,seed:number):Rgb{
+    if(!year)return foliage(id,season,seed)
+    const old=foliage(id,'summer',seed),new_=foliage(id,'spring',seed),own=((Math.imul(seed,1640531527)>>>24)/255-.5)*.3,k=Math.max(0,Math.min(1,year.young*(1.3)-.15+(year.young>0&&year.young<1?own:0)))
+    return [old[0]+(new_[0]-old[0])*k,old[1]+(new_[1]-old[1])*k,old[2]+(new_[2]-old[2])*k]
   }
   function follow(x:number,z:number){
     if(!grown.size)return
@@ -94,7 +103,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
       const {array}=stand.mesh.instanceMatrix
       for(let i=0;i<stand.seeds.length;i++){
         const d=Math.hypot(array[i*16+12]-x,array[i*16+14]-z)
-        if(d>bareReach()+STEP)continue
+        if(d>end()+STEP)continue
         near.push([stand,i,d])
         trees.push([stand.id,d])
       }
@@ -118,7 +127,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
       const [id,form,ring]=key.split(':').map(Number),mesh=room(id,form,ring,list.length),tints=mesh.instanceColor as InstancedBufferAttribute
       for(const [n,[stand,i]] of list.entries()){
         mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
-        tints.setXYZ(n,kindOf(id)+.43+(Math.imul(stand.seeds[i],2654435761)>>>24)/255*.14,...packed(ring===CAST?SHADOW:foliage(id,season,stand.seeds[i])))
+        tints.setXYZ(n,kindOf(id)+.43+(Math.imul(stand.seeds[i],2654435761)>>>24)/255*.14,...packed(ring===CAST?SHADOW:colour(id,stand.seeds[i])))
       }
       mesh.count=list.length
       mesh.visible=true
@@ -155,6 +164,14 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
       season=next
       swap()
       return grow()
+    },
+    /** Let a year go by, or end it. */
+    pass(next?:Year){
+      const began=!year!==!next,bare=!year?.leaves!==!next?.leaves
+      year=next
+      if(began){lastX=Infinity;swap()}
+      else if(bare)for(const [key,mesh] of drawn)dress(mesh,parseInt(key))
+      if(next&&next.young!==tinted){tinted=next.young;stale=true}
     },
     dispose(){
       for(const mesh of drawn.values())mesh.dispose()

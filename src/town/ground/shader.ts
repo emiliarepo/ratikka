@@ -215,9 +215,12 @@ export function createGround(u:GroundUniforms){
 
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
     const {rough,spec,moisture,wet,patina,near,snow:lies}=look
-    look.cover.assign(u.snow)
     look.wetness.assign(u.rain)
-    const world=positionLocal.toVar(),p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar()
+    const world=positionLocal.toVar(),p=world.xz.toVar()
+    // Every patch goes white at a moment of its own. In winter all of them are.
+    const turn=noise(p.mul(.9)).mul(.45).add(noise(p.mul(.11)).mul(.35)).add(noise(p.mul(7.3)).mul(.2)).mul(.7)
+    look.cover.assign(smoothstep(turn,turn.add(.3),u.snow))
+    const reach=distance(cameraPosition,world).toVar()
     // Only the tiles of mapped streets know how far it is to a kerb.
     const stones=initialLevel.passes===3&&kind==='edges'
     const painter=rockPainter(u.grains.value,rock,kind==='facets'?facetSurface:{pattern:positionLocal,face:normalLocal,loose:float(0)})
@@ -298,7 +301,7 @@ export function createGround(u:GroundUniforms){
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
       sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25)})
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
-      look.cover.assign(swept.cover.mul(u.snow))
+      look.cover.assign(swept.cover.mul(u.snow.mul(40).min(1)))
       look.wetness.assign(u.rain.mul(look.cover.oneMinus()))
     })
     // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
@@ -840,7 +843,7 @@ export function createGround(u:GroundUniforms){
       albedo.mulAssign(one.sub(smoothstep(.04,.67,mark).mul(close).mul(snow).mul(.46)))
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
-    If(u.snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
+    If(u.snow.greaterThan(0).and(reach.lessThan(120)).and(inland(id).not()),()=>{
       const bedAt=(at:Node<'ivec2'>)=>{
         const m=material(at).toVar()
         return select(m.lessThan(3.5).or(among(m,14,15)),1,0)
@@ -860,9 +863,10 @@ export function createGround(u:GroundUniforms){
           const along=[[3,9],[-3,9],[3,-9],[-3,-9]].map(([x,y])=>bedAt(g5.add(ivec2(x,y))).add(bedAt(g5.add(ivec2(y,x))))).reduce((a,b)=>a.add(b))
           spill.mulAssign(min(1,along))
         })
+        spill.mulAssign(u.snow)
         albedo.assign(mix(albedo,vec3(...SNOW).mul(patina.mul(.2).add(.86)),spill))
-        lies.assign(max(lies,spill.mul(u.snow)))
-        if(cleared)look.cover.assign(max(look.cover,spill.mul(u.snow)))
+        lies.assign(max(lies,spill))
+        if(cleared)look.cover.assign(max(look.cover,spill))
       })
     })
     if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(u.snow.lessThan(.3)),()=>{
