@@ -63,3 +63,17 @@ test('when nothing happens, people look about, and most of all at whoever walks 
   assert.equal(sides.size,2,'both ways before the kerb')
   assert.ok(fastest<9,`${fastest} rad/s`)
 })
+
+test('after the tram stops a reader can look back down at the phone',()=>{
+  const attend=createAttention()
+  const reader:StreetPerson={...crowd()[0],reads:true}
+  let looked=false
+  for(let i=0;i<60*5;i++){
+    const t=i/60
+    reader.heed=undefined
+    attend([reader],{trams:[{uid:'a',x:-18+Math.min(t,2)*5,y:0,z:-3,speed:t<2?5:0}]},eye,t)
+    if(t<2&&(reader.heed?.[2]??0)>.75)looked=true
+  }
+  assert.ok(looked)
+  assert.ok((reader.heed?.[2]??0)<.05)
+})

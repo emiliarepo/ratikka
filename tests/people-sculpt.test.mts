@@ -11,6 +11,8 @@ import {createLife} from '../web/life/people/index.js'
 import {rooms} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
+import {doorFloor,gaitOf} from '../web/life/people/steps.js'
+import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
 import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
 
@@ -336,4 +338,39 @@ test('a full beard fits on the close page with glasses, hat, coat and backpack',
   assert.ok(body?.fit)
   assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
   assert.ok(body.index.every(v=>v<body.vertices))
+})
+
+for(const hz of [15,60])test(`at ${hz} Hz a planted foot stays above the threshold in both directions`,()=>{
+  const deck=(z:number)=>.16*(1-ramp(z))
+  for(const direction of [1,-1])for(const id of [108,144,184,291,308,390,4801]){
+    const look=lookOf(id,'winter',{proportions:true}),speed=1.3
+    const p={id,x:0,y:0,z:0,yaw:direction>0?0:Math.PI,speed}
+    const gait=gaitOf(id,look,p)
+    let samples=0
+    for(let i=0;i<3.6*hz;i++){
+      const time=i/hz,walked=time*speed
+      p.z=1.285+direction*(2.34-walked)
+      p.y=deck(p.z)
+      const sill=p.z>.74&&p.z<1.86?{out:p.z,drop:-.16,dx:0,dz:direction}:undefined
+      gait.follow(p,{walked,time,speed,run:0,chance:(id>>>3)%16/16,floor:doorFloor({...p,sill})})
+      for(const f of gait.feet){
+        if(f.swinging||Math.abs(f.pitch)>.05||Math.abs(f.z-1.285)>.75)continue
+        samples++
+        assert.ok(f.y>=deck(f.z)-.002)
+        if(f.z<1.16||f.z>1.55)assert.ok(f.y<deck(f.z)+.01)
+      }
+    }
+    assert.ok(samples>2)
+  }
+})
+
+test('an approaching tram draws the gaze and the reader lowers the phone without dropping it',()=>{
+  const id=184,look=lookOf(id,'winter',{proportions:true}),fit=sculpt(model,look)!.fit
+  const b=new Float32Array(poseSize)
+  const height=(share:number)=>{
+    const at=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',reads:true,heed:[.82,0,share]},look,3,0,b,0,undefined,undefined,fit)
+    assert.ok(at.phone)
+    return at.phone.elements[13]
+  }
+  assert.ok(height(0)>height(1)+.08)
 })

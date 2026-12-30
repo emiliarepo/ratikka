@@ -171,22 +171,22 @@ export class Gait{
   /** One update of somebody whom others move. `walked` counts the metres they have gone on their own feet. What it
    * does not explain carries them, such as a tram or an escalator. `chance` is the moment of the stride at which
    * somebody comes into view. */
-  follow(p:Horizontal&{y:number;yaw:number},{walked,time,speed,run,chance}:{walked:number;time:number;speed:number;run:number;chance:number}){
+  follow(p:Horizontal&{y:number;yaw:number},{walked,time,speed,run,chance,floor}:{walked:number;time:number;speed:number;run:number;chance:number;floor?:Floor}){
     const {x,z,yaw}=p,dt=time-this.clock,own=walked-this.way,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
     this.clock=time;this.way=walked
     const to={x,y:p.y,z,bearing:-yaw}
     if(this.fresh||!(dt>=0&&dt<=.4)||!(own>=0&&own<runSpeed*1.6*dt+.1)){
-      this.place(x,z,to)
+      this.place(x,z,to,floor)
       if(speed<.2)return
       const n=40+Math.round(chance*36),ahead=speed/30
       this.carry(-n*fx*ahead,0,-n*fz*ahead)
-      for(let i=n-1;i>=0;i--)this.advance({...to,x:x-i*fx*ahead,z:z-i*fz*ahead},1/30,{face:yaw,run})
+      for(let i=n-1;i>=0;i--)this.advance({...to,x:x-i*fx*ahead,z:z-i*fz*ahead},1/30,{face:yaw,run,floor})
       return
     }
     if(!dt)return
     const mx=x-this.x-fx*own,mz=z-this.z-fz*own
     if(Math.hypot(mx,mz)>.4*own+.01)this.carry(mx,own?0:p.y-this.y,mz,own?0:wrap(yaw-this.facing))
-    this.advance(to,dt,{face:yaw,run})
+    this.advance(to,dt,{face:yaw,run,floor})
   }
 
   advance(p:Place,dt:number,{ahead,velocity,floor,look,cut,face,run}:GaitOptions={}){

@@ -9,7 +9,7 @@ import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike,type Air} from './body/pose.js'
 import {aids} from './aid.js'
-import {gaitOf,stepping} from './steps.js'
+import {doorFloor,gaitOf,stepping} from './steps.js'
 import type {Gait} from '../../core/gait.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles,riderGloves,riderJacket} from './bike.js'
@@ -301,7 +301,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     let {footing}=person
     if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
       const {gait}=body
-      if(advance)gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),chance:(id>>>3)%16/16})
+      if(advance)gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),
+        chance:(id>>>3)%16/16,floor:body.slot.fit?doorFloor(person):undefined})
       footing=stepping(gait,y,body.footing)
       if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
     }
