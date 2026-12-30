@@ -48,7 +48,7 @@ Water keeps its surveyed level. At a level crossing the track wins, and its heig
 
 A walk through a stop under a bridge belongs to the paths that meet its ends. If the ground survey at the crossing rises more than 2.5 m above both entrances, the street solver carries their grade through the stop. Bridleways crossing under a bridge keep the survey on the open stretches. A path running entirely under a road deck takes its grade from the paths at both ends if an approach rises more than 2.5 m in one road width. Clear all four corners of each metre cell its centre line crosses.
 
-At a bridge end the road owns its landing, even at the edge of a railway cutting. A path crossing below the corner of the road keeps its own floor. So does a lower path leading to a separate bridge alongside. Where a ramp carries the path over the railway, meet the ground at the outer edge of the last slab and leave the space under the ramp open.
+At a bridge end the road owns its landing, even at the edge of a railway cutting. The extra two cells that protect its approach stop at the edge of that street, so a lower road beside it stays clear. A path crossing below the corner of the road keeps its own floor. So does a lower path leading to a separate bridge alongside. Where a ramp carries the path over the railway, meet the ground at the outer edge of the last slab and leave the space under the ramp open.
 
 When clearing the lower path leaves an outer lane over the cut, the bridge carries the road until all its lanes meet the bank. Follow continuous deck returns past the first strip of level ground. Match the slope at the bridge joint and the height across the road at the bank.
 

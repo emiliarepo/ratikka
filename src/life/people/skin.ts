@@ -12,7 +12,7 @@ import {smallCrowd} from './budget.js'
 import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
+import {boneCount,drape,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -174,7 +174,7 @@ class Page {
     this.mesh.geometry.setDrawRange(0,(last+1)*this.room.faces*3)
   }
 }
-export interface Slot {page:Page;at:number}
+export interface Slot {page:Page;at:number;fit?:Fit}
 /** All bodies at one level of detail. */
 class Shelf {
   readonly pages:Page[]=[]

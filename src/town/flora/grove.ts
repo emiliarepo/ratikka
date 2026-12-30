@@ -1,6 +1,6 @@
 import {Color,Group,InstancedMesh,Matrix4,type InstancedBufferAttribute} from 'three'
 import {bareTree,evergreen,habits,kindOf} from './habits.js'
-import {bareReach} from './shader.js'
+import {bareReach,type FloraUniforms} from './shader.js'
 import {SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
 import {RINGS,sparing} from './timber.js'
@@ -8,18 +8,23 @@ import type {WoodMaterial} from './wood.js'
 
 /** The trees of one species in a tile. `mesh` holds where they stand. */
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
-/** The far copy of a tree throws the shadow of all of them. */
+/** The lightest copy of a tree throws the shadow of all of them. */
 const CAST=3,STEP=3,WHITE=new Color(1,1,1)
+/** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
+const most=()=>initialLevel.deep?2.4e6:1e6
+/** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
+const DENSE=4,EASE=.01
 
 /** Bare trees around the eye, with all of their twigs nearby and fewer of them further away. */
-export function createGrove(material:WoodMaterial){
+export function createGrove(material:WoodMaterial,{reach,sparing:spare}:Pick<FloraUniforms,'reach'|'sparing'>){
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
-  let bare=false,grown=false,stale=true,lastX=Infinity,lastZ=Infinity
+  let bare=false,grown=false,stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
   /** Pines and spruces are the same all the year. */
   const shown=(id:number)=>grown&&(bare||evergreen(id))
   group.name='Bare trees'
   group.matrixAutoUpdate=false
+  const triangles=(id:number,ring:number)=>(bareTree(id)[ring].index?.count??0)/3
   /** Room for `count` trees of a species in a ring. */
   function room(id:number,ring:number,count:number){
     const key=id+':'+ring,old=drawn.get(key)
@@ -27,7 +32,7 @@ export function createGrove(material:WoodMaterial){
     let size=8
     while(size<count)size*=2
     if(old){group.remove(old);old.dispose()}
-    const mesh=new InstancedMesh(bareTree(id)[Math.min(ring,2)],material,size)
+    const mesh=new InstancedMesh(bareTree(id)[ring],material,size)
     mesh.setColorAt(0,WHITE)
     // It goes with the eye, and the eye is always among the trees that it holds.
     mesh.frustumCulled=false
@@ -41,10 +46,27 @@ export function createGrove(material:WoodMaterial){
     group.add(mesh)
     return mesh
   }
+  /** Which copy a tree shows at a distance. */
+  const copy=(d:number,k:number)=>initialLevel.deep&&d*k<RINGS[1]?0:d*k<RINGS[2]?1:2
+  const endOf=(k:number)=>bareReach()*(sparing()/k)**.7
+  /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
+  function spared(trees:readonly (readonly [id:number,d:number])[]){
+    let k=sparing()
+    for(;k<DENSE*sparing();k*=1.12){
+      let sum=0
+      for(const [id,d] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k))+triangles(id,CAST)
+      if(sum<most())break
+    }
+    return k
+  }
   function follow(x:number,z:number){
-    if(!grown||!stale&&(x-lastX)**2+(z-lastZ)**2<STEP*STEP)return
+    if(!grown)return
+    const far=(x-lastX)**2+(z-lastZ)**2
+    spare.value+=Math.max(-EASE,Math.min(EASE,wanted-spare.value))
+    reach.value=endOf(spare.value)
+    if(!stale&&far<STEP*STEP&&Math.abs(spare.value-built)<EASE*5)return
     lastX=x;lastZ=z;stale=false
-    const most=bareReach()+STEP,found=new Map<string,[Stand,number][]>()
+    const near:[Stand,number,number][]=[],trees:[number,number][]=[]
     for(const stand of stands){
       if(!shown(stand.id))continue
       // A tile hangs in the city a little after it was made.
@@ -52,12 +74,22 @@ export function createGrove(material:WoodMaterial){
       const {array}=stand.mesh.instanceMatrix
       for(let i=0;i<stand.seeds.length;i++){
         const d=Math.hypot(array[i*16+12]-x,array[i*16+14]-z)
-        if(d>most)continue
-        for(const ring of [initialLevel.deep&&d<RINGS[1]?0:d*sparing()<RINGS[2]?1:2,CAST]){
-          const key=stand.id+':'+ring,list=found.get(key)
-          if(list)list.push([stand,i])
-          else found.set(key,[[stand,i]])
-        }
+        if(d>bareReach()+STEP)continue
+        near.push([stand,i,d])
+        trees.push([stand.id,d])
+      }
+    }
+    wanted=spared(trees)
+    // Nobody sees the change after a jump to another place.
+    if(!(far<40**2)){spare.value=wanted;reach.value=endOf(wanted)}
+    built=spare.value
+    const found=new Map<string,[Stand,number][]>()
+    for(const [stand,i,d] of near){
+      if(d>reach.value+STEP)continue
+      for(const ring of [copy(d,built),CAST]){
+        const key=stand.id+':'+ring,list=found.get(key)
+        if(list)list.push([stand,i])
+        else found.set(key,[[stand,i]])
       }
     }
     for(const [key,mesh] of drawn)if(!found.has(key)){mesh.count=0;mesh.visible=false}
@@ -65,7 +97,7 @@ export function createGrove(material:WoodMaterial){
       const [id,ring]=key.split(':').map(Number),mesh=room(id,ring,list.length),tints=mesh.instanceColor as InstancedBufferAttribute
       for(const [n,[stand,i]] of list.entries()){
         mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
-        tints.setXYZ(n,.86+(Math.imul(stand.seeds[i],2654435761)>>>24)/255*.28,kindOf(id),0)
+        tints.setXYZ(n,.86+(Math.imul(stand.seeds[i],2654435761)>>>24)/255*.28,kindOf(id),ring===CAST?-1:0)
       }
       mesh.count=list.length
       mesh.visible=true

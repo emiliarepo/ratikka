@@ -142,11 +142,14 @@ START = """async ([v,quality])=>{
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
   }
-  // Streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
-  for(let i=0;i<(path?400:20)&&(i<70||s.city.changingStreets);i++){
+  // Models arrive, streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
+  const long=path?3000:20
+  let waited=0
+  for(;waited<long&&(waited<70||s.city.changingStreets);waited++){
     s.frame(path?1e-3:1/60,{})
     await new Promise(requestAnimationFrame)
   }
+  if(path&&waited===long)throw Error('The street never came to rest')
   heard.length=0
   if(v.day){
     const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()

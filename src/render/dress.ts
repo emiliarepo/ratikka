@@ -11,6 +11,9 @@ export interface Dress {
   /** Start from `materialEmissive` to keep the glow of the material. */
   emissiveNode?:Node<'vec3'>
   normalNode?:Node<'vec3'>
+  positionNode?:Node<'vec3'>
+  /** Where it stands for the sun, if that is somewhere else. */
+  castShadowPositionNode?:Node<'vec3'>
   roughnessNode?:Node<'float'>
   /** Where the surface is there at all. */
   maskNode?:Node<'bool'>
