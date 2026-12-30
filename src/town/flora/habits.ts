@@ -8,6 +8,8 @@ export {evergreen,formsOf,habits} from './nursery.js'
 export const kindOf=(id:number)=>({0:0,12:0,7:2,14:2,8:3,15:3,9:4,11:4,10:5,2:6,3:7} as Record<number,number>)[id]??1
 /** The tint of the bark and how deep its furrows are, and the colour of the twigs. */
 export const BARK=[[1,.99,.95,1],[.38,.36,.34,1.2],[.6,.56,.51,.7],[.46,.44,.42,1.9],[.45,.36,.33,.6],[.56,.52,.44,1.6],[.62,.5,.42,1.5],[.6,.52,.45,1]] as const
+/** The radius in metres from which the wood of a birch turns white, and where it is. */
+export const WHITE_FROM=.045,WHITE_TO=.085
 export const TWIG=[[.034,.019,.017],[.03,.024,.021],[.044,.035,.028],[.038,.031,.027],[.038,.023,.021],[.075,.056,.026],[.13,.066,.036],[.06,.042,.03]] as const
 
 /** The colour of needles in the light. */

@@ -11,8 +11,8 @@ import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,leafEdge,leafVein} from './bark.js'
 import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP,LATE} from './seasons.js'
-import {NEEDLE,TWIG} from './habits.js'
-import {COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
+import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
+import {COARSE,FAR_FULL,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -54,7 +54,9 @@ export class WoodMaterial extends SheenMaterial {
       const along=row.div(LEAF.along-1).mul(LEAF.long).add(LEAF.from),across2=rest.sub(row.mul(LEAF.across)).div((LEAF.across-1)/2).sub(1)
       const own2=fract(grain.y.mul(57.3)).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,mix(.16,1.1,smoothstep(0,.42,fract(phase.mul(3.17)))),u.autumn))
       // Far leaves are larger and fewer, so that the crown stays as full.
-      const big=range.mul(SPREAD).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still)
+      const big=range.mul(SPREAD).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
+      // No light finds its way through many layers, but one layer of small leaves would let the boughs through. The shadow keeps its gaps.
+      big.mulAssign(smoothstep(18,45,away).mul(step(-.5,own.z)).mul(FAR_FULL-1).add(1))
       const c=matrix.mul(vec4(normalGeometry.mul(grain.x.mul(big).mul(stays).mul(u.leafSize).mul(leaf)),0)).xyz.toVar()
       // Wind lifts a leaf about its stalk, away from where it comes from, and lets it tremble. In a gust the whole crown shows its pale side.
       const lift=min(blows.mul(blows).mul(own2.add(.35)).mul(.6).add(sin(u.time.mul(own2.mul(5).add(5.5)).add(own2.mul(60))).mul(blows).mul(.42)),1.9).toVar()
@@ -114,7 +116,9 @@ export class WoodMaterial extends SheenMaterial {
       // The seam is on one side, and the bark meets itself there as in a mirror.
       const {colour:skin,height:stands,rough}=bark({kind:kind.x,round:lay.z.abs().div(.9).mul(Math.PI).mul(radius.max(.02)),along:lay.w.add(sin(lay.z.mul(Math.PI/.9)).mul(min(.45,radius.mul(4)))),high:height,share,radius,north:south.negate()})
       relief.assign(stands.mul(thick))
-      const colour=mix(byKind(TWIG,kind.x),skin,thick).mul(kind.y).toVar()
+      // Only the trunk of a birch is white. Its boughs are dark.
+      const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),thick,step(.5,kind.x))
+      const colour=mix(byKind(TWIG,kind.x),skin,barked).mul(kind.y).toVar()
       // Little light finds the foot of a tree.
       colour.mulAssign(exp(height.mul(-2.2)).mul(-.3).add(1))
       const lies=smoothstep(.36,.56,lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)).sub(smoothstep(.004,.02,radius).oneMinus().mul(.34)))

@@ -1,5 +1,5 @@
-import {BARK,NEEDLE,TWIG,bareTree,evergreen,grainOf,kindOf} from './habits.js'
-import {toneOf} from './timber.js'
+import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO,bareTree,evergreen,grainOf,kindOf} from './habits.js'
+import {FAR_FULL,toneOf} from './timber.js'
 import {FULL,LATE,fullness,leafColour} from './seasons.js'
 import type {Season} from './atlas.js'
 import {widthOf} from './trees.js'
@@ -59,7 +59,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
   boughs.sort((a,b)=>a.z-b.z)
   const bark=BARK[kind].slice(0,3).map(v=>v*(kind?.105:.48))
   for(const piece of boughs){
-    const thick=Math.min(1,Math.max(0,(piece.r*15-.012)/.028)),own=[piece]
+    const thick=Math.min(1,Math.max(0,kind?(piece.r*15-.012)/.028:(piece.r*15-WHITE_FROM)/(WHITE_TO-WHITE_FROM))),own=[piece]
     draw(own,css(TWIG[kind].map((v,i)=>v+(bark[i]-v)*thick)))
     // It is round: dark on one side, with snow along the top.
     if(piece.r>.004)draw([{...piece,x:piece.x+piece.r*.5,u:piece.u+piece.r*.5}],'rgba(18,16,14,.35)',.45)
@@ -73,7 +73,7 @@ export function paintGrown(c:CanvasRenderingContext2D,id:number,angle:number,sea
    * needles that see the sky are white in winter. */
   function green(behind:boolean){
     if(!index||!evergreen(id)&&snowy)return
-    const needles=evergreen(id),step=needles?3:12,size=needles?1:FULL[season][1],own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
+    const needles=evergreen(id),step=needles?3:12,size=needles?1:FULL[season][1]*FAR_FULL,own=needles?NEEDLE[id===2?2:3]:leafColour(id,season)
     interface Blade {at:number;z:number;tone:number}
     const all:Blade[]=[]
     for(let i=userData.wood;i<index.count;i+=step){

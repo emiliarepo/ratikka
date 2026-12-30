@@ -33,6 +33,8 @@ export interface Needles {long:number;thick:number;apart:number;angle:number;you
 export interface Leaves {size:number;wide:number;apart:number;hang:number}
 /** Far leaves are drawn this much larger with each metre, and as many fewer as keep the crown as full. */
 export const SPREAD=.016
+/** How much larger still a leaf is in the pictures for far away, and in the copies that lead to them. */
+export const FAR_FULL=1.3
 /** Far needles are drawn this much thicker with each metre, and fewer. */
 export const COARSE=.028
 
