@@ -158,7 +158,7 @@ const besideGap=(map:TextureNode,q:V3,p:V3)=>{
     const turn=aside.mul(x).add(up.mul(y)).toVar(),near=(at:V3)=>{const v=viewOf(at,2**(level-1));return v.z.mul(smooth(map,v.xy,level).a)}
     return near(q.add(turn)).add(near(q.sub(turn))).sub(2).max(0)
   }
-  const close=way(.045,0,4).add(way(0,.045,4)),wide=way(.08,.08,5).add(way(.08,-.08,5)).toVar()
+  const close=way(.07,0,5).add(way(0,.07,5)),wide=way(.16,0,6).add(way(0,.16,6)).toVar()
   // How near that thing is cancels out, so the fade runs evenly.
   return smoothstep(0,.9,close.div(wide.max(1e-3))).mul(smoothstep(15,60,wide.div(far.max(.3)).mul(length(p.sub(aroundEye))).mul(FINE/4)))
 }
