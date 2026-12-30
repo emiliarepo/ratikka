@@ -32,7 +32,8 @@ import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import type {Hold} from '../render/hold.js'
-import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {createSwinging,type Hung} from '../town/streets/swing.js'
 import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
@@ -70,6 +71,8 @@ const pore=lampLit(),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
+/** The lamps over the streets around the eye. */
+export const swingingLamps=()=>createSwinging(hangingLamp,pore,lamp)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
@@ -324,7 +327,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   }else shade.add(root,contact,'contact shade')
   yield
   const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
-  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
+  // Close by they swing in the wind, and one draw has them all.
+  const hung:Hung[]|undefined=initialLevel.detail===2&&level===0&&tile.lamps?[]:undefined
+  hangingLamps(tile.lamps,level,props,lanterns,lamps,spans,hung)
+  root.userData.hung=hung
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)
   leonkatu(tile,level,root,props,paint)

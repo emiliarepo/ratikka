@@ -271,7 +271,8 @@ export function surround(kit:CabKit,{paint,sill,lintel}:Wall,skin:Skin,from:numb
   // Facing the driver the ring runs the other way round than its panel does.
   const ring=(rows:readonly (readonly [inset:number,inward:number,panel:number,shade:number,worn?:number])[])=>kit.sheet(n,rows.length,(i,j)=>{
     const [inset,inward,panel,shade,worn]=rows[j]
-    return [...edge(i,inset,inward,panel),shade,worn] as const
+    // Hands reach the lower half of the frame, and hardly ever its top.
+    return [...edge(i,inset,inward,panel),shade,worn&&worn*(i<arc*2?.35:1)] as const
   },true)
   kit.use(paint,ENAMEL)
   // Sleeves and gloves have rubbed the paint off along the rubber.
