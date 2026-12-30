@@ -1,0 +1,1 @@
+On Ultra, streets are paved with red, grey and brown granite in straight rows that turn with the street. Sand fills the joints, tyres polish the stones, and rust and tar line the rails. Pavement slabs are smaller and older.
