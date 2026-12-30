@@ -185,7 +185,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
     const seam=Math.abs(Math.sin(a)),turn=near?.19*seam**4:0
-    const wrinkle=gather?gather(a,y)*14:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
+    const wrinkle=gather?gather(a,y)*8:near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
     const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
     return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }
@@ -879,15 +879,27 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
     const fastened=sculpted&&ends&&bag!=='tote'
     if(fastened){pts[0]=ends[0];pts[pts.length-1]=ends[1]}
     else if(ends){pts.unshift(ends[0]);pts.push(ends[1]);fine.unshift(fine[0]);fine.push(fine[fine.length-1])}
+    // The stiff webbing arches over the shoulder in one curve. Following
+    // each change in the sleeve width would kink it at the armhole.
+    const pack=fastened&&(bag==='backpack'||bag==='school')
+    if(pack){
+      const last=pts.length-1,front=pts[last-8][0],back=pts[last][0]
+      for(let j=1;j<8;j++){
+        const i=last-8+j,[,y,z]=pts[i],t=j/8
+        pts[i]=[lerp(front,back,t)+Math.sign(front)*.035*Math.sin(t*Math.PI),y,z-.009*ease(1-Math.abs(j-2)/2)]
+      }
+    }
     const rows=pts.map((p,i)=>{
       const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
       // Flat on the cloth, across the way it runs. On the shoulder the cloth faces up.
-      const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*out,nz=-Math.cos(fine[i][0])*out
+      const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*(out+(pack?.38*up:0)),nz=-Math.cos(fine[i][0])*out
       const ux=dy*nz-dz*up,uy=dz*nx-dx*nz,uz=dx*up-dy*nx,l=wide/(Math.hypot(ux,uy,uz)||1),skin=ends?rigid:skinAt(0,Math.min(y,.4))
       // The edges go down into the cloth.
       return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):y>.214&&y<.244?shade(strapInk,.35):strapInk,skin))
     })
-    clay.sheet(rows,false)
+    // The top four spans stand free when the shoulder swings down.
+    // Use the row from the flat back pocket to close the underside.
+    clay.sheet(rows,!!pack,(r,c)=>c===3&&(r<rows.length-7||r>=rows.length-3))
     if(ends&&!fastened)clay.sheet([...rows].reverse(),false)
   }
   const back=trunk(look,Math.PI,.25,cut.ease)[2]
@@ -897,7 +909,7 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
     if(near)box([[.452,.05,.026,0,z-.036],[.436,.088,.042,0,z-.026],[.408,.112*k,d*.72,0,z-.016],[.37,.124*k,d*.85,0,z-.008],[.352,.127*k,d*.9,0,z-.005],[.344,.123*k,d*.87,0,z-.006],[.335,.129*k,d*.93,0,z-.003],
       [.27,.134*k,d,0,z+.001],[.17,.14*k,d*1.06,0,z+.005],[.09,.139*k,d*1.02,0,z+.003],[.052,.128*k,d*.9,0,z],[.036,.108*k,d*.72,0,z-.004]],colour)
     else box([[.445,.075,.036,0,z-.03],[.405,.114*k,d*.74,0,z-.014],[.3,.132*k,d*.97,0,z],[.13,.14*k,d*1.05,0,z+.004],[.045,.12*k,d*.8,0,z]],colour)
-    if(detail)box([[.262,.086,.012,0,z+d*.9],[.24,.099,.028,0,z+d*.95],[.17,.107,.037,0,z+d],[.105,.106,.034,0,z+d],[.078,.093,.022,0,z+d*.96]],panel)
+    if(detail)box([[.262,.086,.012,0,z+d*.9],[.24,.099,.028,0,z+d*.95],...sculpted?[]:[[.17,.107,.037,0,z+d] as const],[.105,.106,.034,0,z+d],[.078,.093,.022,0,z+d*.96]],panel)
     if(near){
       box([[.2465,.1,.031,0,z+d*.95],[.241,.101,.032,0,z+d*.95]],seam)
       for(const side of [-1,1])box([[.2,.012,d*.5,side*.136*k,z+.012],[.17,.02,d*.62,side*.139*k,z+.012],[.09,.022,d*.62,side*.14*k,z+.01],[.06,.012,d*.5,side*.134*k,z+.01]],shade(colour,.8))

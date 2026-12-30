@@ -337,6 +337,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(locks&&!wisp&&i<=360&&i!==40)sweep[i<40?i:i-1]=[x*tuck,y,z*tuck]
     const p=up(x*tuck,y,z*tuck)
     const edge=locks&&!wisp&&row>=7&&row<=9?ease((row-6)/2)*.38:0
+    // Under the free ends keep a solid sweep against the neck.
+    const fall=!cropped?ease((.121-y)/.081):0
     const parting=!wisp&&column===22&&y>.17&&z<.035
     const light=wisp?.95:.89+.145*Math.sin(column*1.41)+.082*Math.cos(column*2.2)
     const roots=look.age<45&&look.hairLeft===1?blend(hair,ink(look.hairBase),.65*ease((y-.14)/.09)):hair
@@ -344,11 +346,11 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const root:Skin=y<0?[bones.head,bones.neck,ease(-y/.1)]:onHead
     // The last ring folds inwards. Across the dark lining, the fan
     // closing the sweep has no common grain to carry a hair highlight.
-    if(long&&!wisp&&i>=361){
+    if(!cropped&&!wisp&&i>=361){
       clay.of('cloth',()=>clay.vertex(p,shade(roots,.49),root))
       return
     }
-    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,Math.max(edge,wisp?.12:.29*nape*nape,temple*(wisp?.37:.5)))
+    const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,(1-fall)*Math.max(edge,wisp?.12:.29*nape*nape,temple*(wisp?.37:.5)))
     clay.comb(v,scalpNormal(x,y,z,long))
   })
   if(look.hat!=='none'&&!helmet)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
@@ -484,10 +486,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       if(group.startsWith('welt'))colour=shade(top,[.55,.79,.16,1.62,.92,.6][i%6])
       if(group==='slider')colour=ink(i%3===1?0xb7b4af:0x787777)
       if(group==='collar')colour=shade(top,.72)
-      if(group==='lining')colour=shade(top,.58)
+      if(group==='lining')colour=shade(top,.21)
     }
     const sheen=group==='sweater'||sleeve||group.startsWith('welt')?1.32:1
-    clay.vertex([x,y,z],shade(colour,sheen),bone,crease,hang)
+    // The edge rolls into the lining. Keep the outside normal facing
+    // out instead of averaging it with the underside of the coat.
+    const edge=(group==='sweater'||group==='lining')&&i<40
+    const v=clay.vertex([x,y,z],shade(colour,edge?.6:sheen),bone,crease,hang)
+    if(edge)clay.comb(v,[x*5,-.16,z*8])
   }
   if(!lightClothes){
     part('sweater',wool?'wool':jacket?'shell':'knit',garment)

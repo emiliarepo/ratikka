@@ -132,6 +132,21 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
   }
 })
 
+test('the sweep behind the loose ends stays opaque beside the neck',()=>{
+  for(const id of [23,60,82]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look)!
+    const start=(model.get('head')!.rest.length+model.get('brows')!.rest.length)/3
+    let ends=0
+    for(let i=start;i<start+model.get('hair')!.groups[1].start;i++){
+      if(form.color[4*i+3]!==stuffs.hair||form.position[4*i+1]/UNIT>headPivot[1]+.015)continue
+      assert.ok(form.grain[2*i+1]<.04)
+      ends++
+    }
+    assert.ok(ends>8)
+  }
+})
+
 test('hair leaves room for a school bag on both a heavy coat and a light outfit with sandals',()=>{
   for(const id of [1,821]){
     const look=lookOf(id,id===1?'winter':'summer',{proportions:true})
@@ -526,6 +541,32 @@ test('the two ends of each strap stay inside the moving bag',()=>{
     assert.ok(length>40&&length%4===0)
     if(id===144){
       const points=Array.from({length:form.vertices},(_,i)=>new Vector3().fromArray(form.position,4*i).divideScalar(UNIT))
+      // A ray from underneath the shoulder should hit the webbing
+      // even with the outside faces culled.
+      for(let v=first;v<form.vertices;v+=length){
+        const top=v+4*18
+        const a=points[top].clone().lerp(points[top+3],.5)
+        const b=points[top+4].clone().lerp(points[top+7],.5)
+        const middle=a.lerp(b,.5)
+        const ray=new Ray(middle.clone().add(new Vector3(0,-.02,0)),new Vector3(0,1,0))
+        const hit=new Vector3()
+        let closed=false
+        for(let j=bare.index.length;j<form.index.length;j+=3){
+          const [i,k,l]=form.index.subarray(j,j+3)
+          if(i>=v&&i<v+length&&ray.intersectTriangle(points[i],points[k],points[l],true,hit)&&hit.distanceTo(middle)<.005)closed=true
+        }
+        assert.ok(closed)
+        // The collar must not cut across the inner edge at the crest.
+        for(const row of [17,18,19]){
+          const a=points[v+4*row+1],b=points[v+4*row+2]
+          const inside=Math.abs(a.x)<Math.abs(b.x)?a:b
+          const up=new Ray(inside,new Vector3(0,1,0))
+          for(let j=0;j<bare.index.length;j+=3){
+            const [i,k,l]=bare.index.subarray(j,j+3)
+            assert.ok(!up.intersectTriangle(points[i],points[k],points[l],false,hit)||hit.y>inside.y+.08)
+          }
+        }
+      }
       // At chest height the outer face of each strap should be a
       // webbing thickness outside the jumper.
       for(let v=first;v<form.vertices;v+=length)for(const row of [12,13,14]){
