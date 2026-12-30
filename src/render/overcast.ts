@@ -45,10 +45,10 @@ export const foldsOf=(cloud:number,fall:number)=>gathered(cloud)*(1-.65*fall)
 export const hazeUnder=(cloud:number,rain:number)=>({city:.0006+.0003*gathered(cloud)+.0004*rain,street:.00018+.0001*gathered(cloud)+.0004*rain})
 
 /** Makes the sky as bright as the light `fill` that the street gets from it, and the air in front of it no brighter. */
-export function closeSky(u:SkyUniforms,fill:Pick<HemisphereLight,'color'|'intensity'>,height:number){
+export function closeSky(u:SkyUniforms,fill:Pick<HemisphereLight,'color'|'intensity'>,height:number,/** What a storm overhead leaves of it. */kept=1){
   const lid=u.lid.value,heavy=gathered(u.cloud.value),{value:vault}=u.vault
   fill.intensity*=1-HELD*heavy*lid
-  whiteSky(fill,u,vault).multiplyScalar(1/Math.PI)
+  whiteSky(fill,u,vault).multiplyScalar(kept/Math.PI)
   const rise=u.rise.value=between(...RISE,u.snow.value)
   u.pale.value=PALE*(1-Math.max(heavy,u.deck.value))*smooth(height/.2)
   for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.airTint,.15],[u.skyMid,.35],[u.skyTop,.9]] as const)
