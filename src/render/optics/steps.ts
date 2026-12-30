@@ -63,6 +63,10 @@ export function sunFacing(cosine:F,close:F){
   return max(0,cosine).add(edge.mul(edge).mul(close).div(4*.36))
 }
 
+/** The share of the light that a rough surface mirrors, for its normal and the way from the eye to it: the more, the flatter one looks
+ * along it. */
+export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
+
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
 const both=(p:V2)=>min(p,vec2(1).sub(p))
@@ -455,10 +459,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   /** The share of `light` that a rough surface mirrors from the sky. A road seen along its length sends back as much sky as sun,
    * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
-  const mirrors=(p:V3,z:F,n:V3,light:V3)=>{
-    const steep=max(0,dot(n,p).negate().div(max(z,.01))),back=one.sub(steep).pow(5).mul(.96).add(.04)
-    return min(.85,back.mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
-  }
+  const mirrors=(p:V3,n:V3,light:V3)=>min(.85,mirrored(n,p).mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
   const sunShare=Fn(([p,z,at,light]:[V3,F,V2,V3])=>{
@@ -473,7 +474,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
     const share=luminance(fill.div(fill.add(u.beam.mul(facing).mul(free)))).oneMinus()
-    return select(sea,.15,initialLevel.compact?share:share.mul(one.sub(mirrors(p,z,n,light))))
+    return select(sea,.15,initialLevel.compact?share:share.mul(one.sub(mirrors(p,n,light))))
   })
   // The last picture in one pass, or in two around the pass that rebuilds the picture over time: `light` is what reaches the
   // eye from each surface, at the size at which the city was drawn, and `lens` is what the glass and the film make of it.
