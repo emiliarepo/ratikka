@@ -4,8 +4,8 @@
 //   node qa/leaning_fronts.mjs web/city REPORT.json   also every house, for qa/leaning_fronts.py to compare two cities
 //
 // `drawn` is what the game shows, after src/town/buildings/upright.ts, and `survey` what the map holds. Both are square
-// metres of wall times the sine of their lean. Mansards, battered walls and houses with a model of their own do not count.
-// The steep spires of a church do. Close by, a house with a station doorway keeps its survey. It takes ten seconds.
+// metres of wall times the sine of their lean. Mansards, battered walls, spires
+// and houses with a model of their own do not count. Close by, a house with a station doorway keeps its survey. It takes ten seconds.
 import {fork} from 'node:child_process'
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
