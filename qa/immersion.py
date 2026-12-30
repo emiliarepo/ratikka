@@ -287,7 +287,7 @@ def main():
     parser.add_argument('--hz', type=int, default=60)
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
-    parser.add_argument('--screen', action='store_true', help='Pictures of 2560 x 1440, as a screen of that size gets them')
+    parser.add_argument('--screen', action='store_true', help='Pictures and times of 2560 x 1440, as a screen of that size gets them')
     parser.add_argument('--motion', action='store_true')
     parser.add_argument('--view', action='append', default=[], type=custom)
     parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
@@ -295,6 +295,7 @@ def main():
     parser.add_argument('--trial', action='store_true', help='Open a stage from scripts/area_bake.py that nobody has reviewed')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
+    if args.screen: args.width = 1280
     if args.against or args.motion:
         errors = []
         (motion if args.motion else cost)(args, errors)
@@ -309,7 +310,7 @@ def main():
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
-        shape = dict(width=1280, scale=2, height=720) if args.screen else dict(width=args.width)
+        shape = dict(width=args.width, scale=2, height=720) if args.screen else dict(width=args.width)
         page = open_game(browser, url, errors, phone=args.phone, level=graphics_step(quality, args.phone), **shape)
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])
