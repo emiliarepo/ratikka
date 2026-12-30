@@ -1,4 +1,5 @@
 import {BARK,TWIG,bareTree,kindOf} from './habits.js'
+import {grainOf} from './timber.js'
 import {profiles} from './trees.js'
 
 /** Wood in a picture is lit at this share of its colour. */
@@ -14,17 +15,17 @@ const PART=260
 /** The picture of a bare tree far away, `angle` round from the front. It has every twig of the tree nearby, so the sky
  * shows through as much. */
 export function paintBare(c:CanvasRenderingContext2D,id:number,angle:number){
-  const [{attributes:{position,grain},index}]=bareTree(id),cos=Math.cos(angle),sin=Math.sin(angle),kind=kindOf(id),{width}=profiles[id]
+  const [tree]=bareTree(id),{attributes:{position},index}=tree,{radius,around}=grainOf(tree),cos=Math.cos(angle),sin=Math.sin(angle),kind=kindOf(id),{width}=profiles[id]
   interface Piece {x:number;y:number;u:number;v:number;z:number;r:number;lie:number}
   const twigs:Piece[]=[],boughs:Piece[]=[]
   if(!index)return
   for(let i=0;i<index.count;i+=6){
-    const a=index.getX(i),round=grain.getW(a),b=index.getX(i+(round<-.95?1:2))
+    const a=index.getX(i),round=around(a),b=index.getX(i+(round<-.95?1:2))
     // One line for each piece of a stem: the first side of round wood, and one edge of flat wood.
     if(round>-.89)continue
     const x=position.getX(a),y=position.getY(a),z=position.getZ(a),p=position.getX(b),q=position.getY(b),s=position.getZ(b)
     const u=p*cos+s*sin,from=x*cos+z*sin,long=Math.hypot(p-x,q-y,s-z)||1
-    const piece={x:from,y,u,v:q,z:z*cos-x*sin,r:(grain.getX(a)+grain.getX(b))/2,lie:1-Math.abs(q-y)/long}
+    const piece={x:from,y,u,v:q,z:z*cos-x*sin,r:(radius(a)+radius(b))/2,lie:1-Math.abs(q-y)/long}
     ;(round>-.95?boughs:twigs).push(piece)
   }
   c.save()
