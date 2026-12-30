@@ -129,54 +129,48 @@ test('on Ultra whoever stands in the saloon sees the back of the driver, who doe
 })
 
 test('the street sees one seated driver close to the active tram cab, never in the driving view',()=>{
+  startGraphics(maximum)
   const tram=createTram({detail:'high'})
   try{
     tram.group.rotation.y=1.3
     for(const reverse of [false,true]){
       tram.update({reverse})
       tram.group.updateMatrixWorld(true)
-      for(const {body,seat,room} of cabsOf(tram.group)){
+      for(const {body,seat} of cabsOf(tram.group)){
         const point=(d:number)=>body.localToWorld(new Vector3(seat.x,seat.y,seat.z-d))
         const driver=cabDriver(body,point(2.5),12)
         assert.equal(!!driver,seat.w===1)
-        assert.equal(room.w,Number(!!driver))
         if(!driver)continue
         assert.ok(driver.driving&&driver.hands?.left&&driver.hands.right)
         assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).distanceTo(new Vector3(seat.x,seat.y-1.18,seat.z+.18))<1e-5)
-        for(const eye of [point(0),point(5.1),undefined]){
+        for(const eye of [point(0),undefined]){
           assert.equal(cabDriver(body,eye,12),undefined)
-          assert.equal(room.w,0)
         }
       }
     }
-  }finally{tram.dispose()}
+  }finally{startGraphics(recommended);tram.dispose()}
 })
 
-test('on approach the cab glass gives the seated driver the same share of every view that the body draws',()=>{
+test('on approach from the street the same seated driver stays at the controls of a detailed tram on Ultra',()=>{
+  startGraphics(maximum)
   const tram=createTram({detail:'high'})
   try{
-    startGraphics(maximum)
     tram.group.rotation.y=1.3
     for(const reverse of [false,true]){
       tram.update({reverse})
       tram.group.updateMatrixWorld(true)
-      const [{body,seat,room}]=manned(tram.group)
-      for(const angle of [0,.5,-1.2]){
-        let previous=0
-        for(let i=0;i<=24;i++){
-          const distance=5.2-i*.1
-          const eye=body.localToWorld(new Vector3(seat.x+distance*Math.sin(angle),seat.y,seat.z-distance*Math.cos(angle)))
-          const driver=cabDriver(body,eye,12)
-          const share=driver?driver.fade??1:0
-          assert.equal(room.w,share)
-          assert.ok(share>=previous&&share-previous<.08,`at ${distance} m the driver went from ${previous} to ${share}`)
-          if(i===0)assert.equal(share,0)
-          if(i===24)assert.equal(share,1)
-          previous=share
+      for(const {body,seat} of cabsOf(tram.group)){
+        for(const angle of [0,.5,-1.2]){
+          for(const d of [80,24,15,8,5.1,4.9,3,8]){
+            const eye=body.localToWorld(new Vector3(seat.x+d*Math.sin(angle),seat.y-.26,seat.z-d*Math.cos(angle)))
+            const driver=cabDriver(body,eye,12)
+            if(seat.w!==1){assert.equal(driver,undefined);continue}
+            assert.ok(driver?.driving&&driver.hands,`missing driver at ${d} m`)
+            assert.equal(driver.id,12)
+            assert.equal(driver.fade??1,1)
+          }
         }
       }
-      assert.equal(cabDriver(body,undefined,12),undefined)
-      assert.equal(room.w,0)
     }
   }finally{
     startGraphics(recommended)

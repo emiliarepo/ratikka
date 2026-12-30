@@ -1,1 +1,1 @@
-On Ultra, the driver behind a tram’s windscreen comes into focus gradually as you approach.
+On Ultra, the same driver stays at the controls as a tram pulls up beside you.

@@ -80,27 +80,23 @@ const namesOf=({stops}:Route)=>stops.map(({name='',name_sv})=>({fi:name,sv:name_
 export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
 const cabEye=new T.Vector3()
-/** The windscreen knows which end is in use, also on a reversing tram.
- * Its fourth room coordinate tells the glass how much of the driver the seat draws. */
+/** On Ultra every detailed tram carries its driver with its passengers.
+ * The active end changes on a reversing tram. */
 export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):StreetPerson|undefined{
   const {cabSeat:seat,cabRoom:room}=body.userData
   if(!(seat instanceof T.Vector4&&room instanceof T.Vector4))return
-  room.w=0
   if(!eye||seat.w!==1)return
   const p=body.worldToLocal(cabEye.set(eye.x,eye.y,eye.z))
-  const dx=p.x-seat.x,dy=p.y-seat.y,dz=p.z-seat.z
+  const dy=p.y-seat.y,dz=p.z-seat.z
   // On Ultra their back is a dark shape behind the glass of the cab, as seen from the saloon.
   const behind=follows()&&dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
-  const distance2=dx*dx+dy*dy+dz*dz
-  if(!behind&&(distance2>=25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3)))return
-  // From the street let the seated figure take over in the last two metres of the close model's range.
-  room.w=behind||!follows()?1:1-T.MathUtils.smoothstep(Math.sqrt(distance2),3,5)
+  if(!behind&&!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3))return
   // Whoever looks from behind sees no pedals, but would see a back that leans through the wall.
   // Seat the driver a hand's breadth behind the controls, with the
   // right hand a little further forward on the lever.
   const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-1.18,seat.z+(behind?-.14:.18)))
   const m=body.matrixWorld.elements,desk=room.x+1.18+.052
-  return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,fade:room.w,tall:1,speed:0,look:[0,.045],
+  return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,tall:1,speed:0,look:[0,.045],
     hands:{left:[-.2,desk,-.44],right:[.19,desk,-.53]}}
 }
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
