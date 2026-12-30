@@ -938,7 +938,8 @@ export function createGround(u:GroundUniforms){
       })
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
       look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
-      look.flood.mulAssign(one.sub(kerb.stone))
+      // The stone hides what the paving behind it looks like.
+      for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
       look.kerb.assign(kerb.stone)
       look.shaded.assign(kerb.shade)
     }

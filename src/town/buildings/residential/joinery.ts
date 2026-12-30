@@ -11,8 +11,8 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
-import {blow} from '../../../render/wind.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
+import {billow} from '../shopfronts/cloth.js'
 import {glint,masonryLight} from '../facade.js'
 import {BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
@@ -134,13 +134,13 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
-  // The cloth of an awning hangs from the wall. It lifts and flaps the more the further out it is.
-  const cloth=()=>{
-    const out=smoothstep(.15,1.2,positionGeometry.z),blown=blow(middle.xz),beat=fitted.x.mul(2.6).add(u.t.mul(8))
-    const flap=sin(beat).mul(.6).add(sin(beat.mul(2.3).add(fitted.x)).mul(.4)).mul(blown.mul(blown)).mul(.05)
-    return fitted.add(vec3(0,flap.add(blown.mul(blown).mul(.045)),flap.mul(.5)).mul(select(only('canvas'),out,0)))
+  solid.positionNode=place(fitted)
+  // Of the cloth in a shop, only an awning hangs outside.
+  if(shut){
+    const z=positionGeometry.z,cloth=only('canvas').or(only('linen')).and(z.greaterThan(.25)),hangs=z.greaterThan(1.2)
+    const belly=select(cloth.and(hangs.not()),sin(z.sub(.27).clamp(0,1).mul(Math.PI)),0),hem=select(cloth.and(hangs),positionGeometry.y.add(.43).div(-.2).clamp(0,1),0)
+    solid.positionNode=place(fitted).add(select(cloth.and(share.greaterThan(0)),billow(u)(matrix.mul(vec4(fitted,1)).xz,fitted.x,belly,hem,front),vec3(0)))
   }
-  solid.positionNode=place(shut?cloth():fitted)
   // Patterns lie on the side of the part that a face belongs to, not on the facet itself, or a chiselled stone would be all streaks.
   const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,fitted.z)) as unknown as V3
   const turned=varying(normalGeometry) as unknown as V3,looks=abs(turned).toVar(),reach=fwidth(spot).toVar(),pixel=max(reach.x,max(reach.y,reach.z)).toVar()

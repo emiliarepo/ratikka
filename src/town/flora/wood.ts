@@ -1,15 +1,16 @@
 import {DoubleSide} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
-  output,positionGeometry,property,referenceAttribute,round,select,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
+  output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
+import {initialLevel} from '../../render/levels.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {blow,wind} from '../../render/wind.js'
-import {bark,byKind,leafEdge,leafVein} from './bark.js'
-import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,wood,type FloraUniforms} from './shader.js'
+import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
+import {LeafLight,MARK,TRADE,bareEnd,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP,LATE} from './seasons.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {COARSE,FAR_FULL,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
@@ -20,6 +21,8 @@ type V3=Node<'vec3'>
 const foot=(height:F)=>smoothstep(.45,1.1,height)
 /** How high the bark stands, in metres. */
 const relief=property('float','woodRelief')
+/** How wet the bark is. */
+const soak=property('float','woodSoak')
 /** 1 on the veins of a leaf nearby. */
 const vein=property('float','woodVein')
 
@@ -116,9 +119,43 @@ export class WoodMaterial extends SheenMaterial {
       wood.assign(step(needle,.5))
       spray.assign(mix(.02,.12,sky))
       const thick=smoothstep(.012,.04,radius).toVar()
-      // The seam is on one side, and the bark meets itself there as in a mirror.
-      const {colour:skin,height:stands,rough}=bark({kind:kind.x,round:lay.z.abs().div(.9).mul(Math.PI).mul(radius.max(.02)),along:lay.w.add(sin(lay.z.mul(Math.PI/.9)).mul(min(.45,radius.mul(4)))),high:height,share,radius,north:south.negate()})
+      // Metres around the stem from the side across from its seam. Every tree wears another piece of the bark of its kind.
+      const turn=lay.z.div(.9).toVar(),girth=radius.max(.02).mul(Math.PI).toVar(),place=vec2(turn.mul(girth),lay.w.add(kind.y.mul(37))).toVar(),right=dFdx(place).toVar(),down=dFdy(place).toVar()
+      const out=normalize(facing).toVar(),px=dFdx(positionView).toVar(),py=dFdy(positionView).toVar()
+      sunk.assign(1)
+      soak.assign(0)
+      const skin=vec3(0).toVar(),stands=float(0).toVar(),rough=float(0).toVar()
+      If(needle.lessThan(.5),()=>{
+        if(initialLevel.deep&&close){
+          const deep=deepest(kind.x,height).mul(smoothstep(.04,.12,radius)).mul(smoothstep(9,17,positionView.z.negate()).oneMinus()).toVar()
+          If(deep.greaterThan(.001),()=>{
+            // Which way lies around the trunk and which along it, as the eye sees them.
+            const a=cross(py,out).toVar(),b=cross(out,px).toVar(),area=dot(px,a).toVar(),flat=sign(area).div(max(area.abs(),1e-9))
+            const around=a.mul(right.x).add(b.mul(down.x)).mul(flat).toVar(),up=a.mul(right.y).add(b.mul(down.y)).mul(flat).toVar()
+            const slant=(to:V3)=>vec2(dot(to,around),dot(to,up)).div(max(dot(to,out),.28)).toVar()
+            const toSun=u.sky?cameraViewMatrix.mul(vec4(u.sky.sunDir,0)).xyz:out
+            const {place:seenAt,lit}=relieved({kind:kind.x,round:place.x,along:place.y,right,down},deep,slant(normalize(positionView.negate())),slant(toSun))
+            place.assign(seenAt)
+            sunk.assign(lit)
+          })
+        }
+        const at=(round:F)=>bark({kind:kind.x,round,along:place.y,high:height,right,down,share,radius,north:south.negate()})
+        const one=at(place.x)
+        skin.assign(one.colour);stands.assign(one.height);rough.assign(one.rough)
+        // At the seam the bark of one side runs on into that of the other.
+        const near=smoothstep(.86,1,turn.abs()).mul(.5).toVar()
+        If(near.greaterThan(0),()=>{
+          const two=at(place.x.sub(sign(turn).mul(girth).mul(2)))
+          skin.assign(mix(skin,two.colour,near));stands.assign(mix(stands,two.height,near));rough.assign(mix(rough,two.rough,near))
+        })
+      })
       relief.assign(stands.mul(thick))
+      // Rain comes with the wind, so one side of a trunk is dark for hours, and long tongues of water run down from it.
+      if(u.sky){
+        const towards=dot(vec4(out,0).mul(cameraViewMatrix).xyz.xz,wind.way).negate(),runs=sin(place.x.mul(23).add(kind.y.mul(50))).mul(.22).add(sin(place.x.mul(61).add(place.y.mul(1.3))).mul(.13))
+        soak.assign(u.sky.rain.mul(smoothstep(-.35,.3,towards.add(runs))).mul(thick))
+        skin.mulAssign(soak.mul(mix(.3,.52,step(.5,kind.x))).oneMinus())
+      }
       // Only the trunk of a birch is white. Its boughs are dark.
       const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),thick,step(.5,kind.x))
       const colour=mix(byKind(TWIG,kind.x),skin,barked).mul(kind.y).toVar()
@@ -129,6 +166,11 @@ export class WoodMaterial extends SheenMaterial {
       // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
       const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
       colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+      // Blades of grass and fallen leaves lean against its foot.
+      const tip=place.x.mul(46).toVar(),each=floor(tip),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
+      const reach=fract(tip).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
+      const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
+      colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
       // Needles are dark inside the crown. Snow lies on those that see the sky.
       const snow=smoothstep(.74,1,lay.x.mul(.55).add(sky)).mul(u.broadleaf.oneMinus())
       const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.7).add(.3)).mul(kind.y)
@@ -145,7 +187,7 @@ export class WoodMaterial extends SheenMaterial {
       return vec4(colour,1)
     })()
     this.normalNode=mix(raised(relief,normalize(facing)),normalize(mix(normalFlat,normalize(facing),blade.w.mul(.6).add(.15))),step(1.5,needle))
-    this.roughnessNode=mix(.92,mix(.44,.9,max(step(seen,0),blade.w)),step(1.5,needle))
+    this.roughnessNode=mix(soak.mul(-.34).add(.92),mix(.44,.9,max(step(seen,0),blade.w)),step(1.5,needle))
     this.outputNode=vec4(output.rgb,MARK)
     this.side=DoubleSide
     steady(this)
