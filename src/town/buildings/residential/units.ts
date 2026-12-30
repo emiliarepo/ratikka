@@ -1,14 +1,14 @@
-import {Color,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type Material,type BufferGeometry} from 'three'
+import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,length,positionGeometry,select,varying} from 'three/tsl'
-import {geometryOf,model,readied,type Model,type Shape} from '../../../render/models.js'
+import {model,readied,type Model,type Shape} from '../../../render/models.js'
 import {number,triple} from '../../../render/gpu/nodes.js'
 import {grit} from '../../../render/grit.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {CLOTHS,clothOf} from '../glass.js'
 import type {Opening,PaintedWall} from '../index.js'
 import type {Instance} from './place.js'
-import {LANES,REACH,joinery,lanes} from './joinery.js'
+import {LANES,REACH,joinery,lanes,packed} from './joinery.js'
 
 export type Age='jugend'|'classic'|'functional'|'modern'|'timber'
 /** A part of a house that has a model as long as the camera is close. */
@@ -266,11 +266,17 @@ export function createUnits(u:SkyUniforms){
       furnish(unit,far)
     }
     for(const {mesh,count} of piles.values()){
-      if(!count&&!mesh.count)continue
-      mesh.count=count
+      // Three prepares and sends a draw of nothing like any other, and most parts are of a house that is not here.
       mesh.visible=count>0
-      mesh.instanceMatrix.needsUpdate=true
-      mesh.geometry.getAttribute(LANES[0]).needsUpdate=true
+      mesh.count=count
+      if(!count)continue
+      const {instanceMatrix,geometry}=mesh,{data}=geometry.getAttribute(LANES[0]) as InterleavedBufferAttribute
+      // There is room for all the windows of a crossing, and most parts have a few.
+      for(const list of [instanceMatrix,data]){
+        list.clearUpdateRanges()
+        list.addUpdateRange(0,16*count)
+        list.needsUpdate=true
+      }
     }
   }
   return {group,ready,eye,step,
@@ -286,9 +292,9 @@ export function createUnits(u:SkyUniforms){
     }}
 }
 
-/** How far each point moves for a metre of growth. Bars, rails and mouldings move as a whole. */
-function stretched(shape:Shape,drawn?:Drawn){
-  const {position}=shape,count=position.length/3,by=new Int16Array(2*count)
+/** `made`: how far each point moves for a metre of growth, two numbers that `madeOf` takes apart. Bars, rails and mouldings move as a whole. */
+export function stretched(shape:Shape,drawn?:Drawn){
+  const {position,normal,open,wear,material,index}=shape,count=position.length/3,by=new Int16Array(4*count)
   /** `at` is how far along a bar stands, from one side of the opening to the other. */
   const slide=(v:number,start:number,long:number,edge:number,at:number,from:number,to:number)=>{
     const low=start+edge,high=start+long-edge,post=start+long*at,line=(a:number,b:number,s:number,t:number)=>v<=a?s:v>=b?t:s+(t-s)*(v-a)/(b-a)
@@ -298,10 +304,10 @@ function stretched(shape:Shape,drawn?:Drawn){
   }
   if(drawn)for(let i=0;i<count;i++){
     const {wide,high,edge=0,post=0,rail=0}=drawn
-    by[2*i]=32767*slide(position[3*i],-wide/2,wide,edge,post,-1,1)
-    by[2*i+1]=32767*slide(position[3*i+1],0,high,edge,rail,0,1)
+    by[4*i]=32767*slide(position[3*i],-wide/2,wide,edge,post,-1,1)
+    by[4*i+1]=32767*slide(position[3*i+1],0,high,edge,rail,0,1)
   }
-  const geometry=geometryOf(shape)
-  geometry.setAttribute('stretch',new Int16BufferAttribute(by,2,true))
-  return geometry
+  for(let i=0;i<count;i++)by.set(packed(open[i],wear[i],material[i]),4*i+2)
+  return new BufferGeometry().setAttribute('position',new Float32BufferAttribute(position,3)).setAttribute('normal',new Float32BufferAttribute(normal,3))
+    .setAttribute('made',new Int16BufferAttribute(by,4,true)).setIndex(new BufferAttribute(index,1))
 }

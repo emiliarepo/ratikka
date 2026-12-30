@@ -13,7 +13,7 @@ import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
 import {FrameQueue} from './queue.js'
-import {coalesceUniformUploads,keepNarrow,keepPacked,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
+import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
@@ -664,6 +664,7 @@ export class Display extends WebGPURenderer {
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
       coalesceUniformUploads(backend as unknown as BindingUploader)
+      sendChangedLists(backend as unknown as BindingUploader)
     }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
