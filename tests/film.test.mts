@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {vec3} from 'three/tsl'
+import {float,vec3} from 'three/tsl'
 import {develop,exposedBeforeFilm} from '../web/render/film.js'
+import {sunFacing,sunSlope} from '../web/render/optics/steps.js'
 import {valueOf} from './tsl-value.mjs'
 
 test('the film curve of a phone rises evenly from black to nearly white',()=>{
@@ -45,4 +46,26 @@ test('sunlit white stone comes close to the white of the paper and keeps its sha
   assert.ok(grey(1.7)-grey(.85)>.17,String(grey(.85)))
   assert.ok(grey(2)-grey(1)>.13&&grey(4)-grey(2)>.03)
   assert.ok(grey(4)<1)
+})
+
+test('the sunlight estimate follows the curve of a cheek and stops at its outline',()=>{
+  const r=.014
+  const slope=(a:number,b:number)=>valueOf(sunSlope(vec3(r,0,a),vec3(r,0,b),float(r)))[2]
+  // Equal and opposite depths on either side of the crown of the curve.
+  assert.ok(Math.abs(slope(-.002,.002))<1e-7)
+  assert.ok(Math.abs(slope(.004,.004)-.004)<1e-7)
+  // Neither a wall behind the ear nor a pole in front can tilt the face.
+  for(const jump of [-.4,.4]){
+    assert.ok(Math.abs(slope(jump,.004)-.004)<1e-7)
+    assert.ok(Math.abs(slope(.004,jump)-.004)<1e-7)
+  }
+})
+
+test('sunlight fades through the turn of a curved surface without lighting its back',()=>{
+  const light=(cosine:number,near=1)=>valueOf(sunFacing(float(cosine),float(near)))[0]
+  assert.equal(light(-.5),0)
+  assert.equal(light(.5),.5)
+  assert.ok(light(0)>0&&light(0)<.1)
+  assert.ok(Math.abs((light(.01)-light(0))-(light(0)-light(-.01)))<.0002)
+  for(const x of [-.3,0,.2])assert.ok(Math.abs(light(x,0)-Math.max(0,x))<1e-7)
 })
