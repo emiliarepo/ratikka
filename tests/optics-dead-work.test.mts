@@ -8,13 +8,13 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
-import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
+import {Pass,depthOf,lightMap,passPicture,pictureNode,scenePicture} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {along,over,road,roadLight,softPool,streetPool} from '../web/render/gpu/street-pool.js'
 import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
-import {createSpace} from '../web/render/optics/space.js'
+import {createSpace,farthestOf} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
@@ -68,7 +68,8 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
-  const steps=createSteps(space,sky,u,glass,sizes,undefined,{...maps,
+  const city=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1)})
+  const steps=createSteps(space,sky,u,glass,sizes,undefined,{...maps,farthest:farthestOf(depthOf(city),pair(),space.size),
     sun:pictureNode(sunDepth),distantSun:pictureNode(sunDepth),sunDepth:pictureNode(sunDepth)},grains)
   const target=passPicture()
   target.setSize(64,64)
@@ -91,6 +92,9 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
   assert.ok(taps(lit)<=taps(extractCode),'the lit picture has its lamps already, and looks for rain instead')
   assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
+  // With the grid of bounced light, a pixel that holds the edge of a car asks for the shade of both surfaces in it.
+  const both=compile(new Pass('Light around',steps.composite(6,false,true,'light',true)))
+  assert.ok(both.includes('texture_depth_multisampled_2d')&&!light.includes('texture_depth_multisampled_2d'),'only the shade of Ultra looks at all four samples')
   const icy=compile(new Pass('Light in frost',steps.composite(6,false,true,'light',false,true)))
   assert.ok(taps(icy)>taps(light)+3,'only frosty air has smoke in front of the picture')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))

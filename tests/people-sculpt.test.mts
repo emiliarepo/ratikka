@@ -391,9 +391,9 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
   }
 })
 
-test('the two school cuts and the grey fringe have separate, tapering tips across the brow',()=>{
-  for(const id of [108,144,14]){
-    const look=lookOf(id,'summer',{stage:id===14?undefined:'child',proportions:true})
+test('the school cuts, grey fringe and straight bobs have separate, tapering tips across the brow',()=>{
+  for(const id of [108,144,14,1486,263,88,300]){
+    const look=lookOf(id,'summer',{stage:id===108||id===144?'child':undefined,proportions:true})
     look.bag='none'
     const plain=sculpt(model,look,false,false)!,form=sculpt(model,look)!
     const tips:number[]=[]
@@ -409,6 +409,24 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
     const repeat=sculpt(model,look)!
     assert.deepEqual(repeat.position,form.position)
     assert.deepEqual(repeat.grain,form.grain)
+  }
+})
+
+test('a bob falls beside both cheeks and closes the gap above the collar',()=>{
+  for(const id of [88,1486,263,619,300]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.equal(look.hair,'bob')
+    const first=firstMaterial(sculpt(model,look,false,false)!)
+    for(const side of [-1,1])for(const y of [.005,.035]){
+      // Follow a row of rays out from the neck. The main surface
+      // should reach the jaw even without the individual strands.
+      for(let x=45;x<=65;x+=4){
+        const origin=new Vector3(side*x*.001*look.head,headPivot[1]+y*look.head,-.4)
+        const hit=first(new Ray(origin,new Vector3(0,0,1)),true)
+        assert.ok(hit===stuffs.skin||hit===stuffs.hair,`${id} gap at ${side*x},${y}`)
+        if(x===65)assert.equal(hit,stuffs.hair)
+      }
+    }
   }
 })
 
@@ -454,6 +472,27 @@ test('the rim and inner fold of each ear stand out in the shade of a window',()=
       const red=(ordinal:number)=>color[head.ordinals.indexOf(ordinal,start)*4]
       // Follow a cross-section at mid-height from the helix into the bowl.
       assert.ok(red(51)>red(90)*1.25&&red(111)>red(90)*1.17&&red(111)>red(151)*1.25)
+    }
+  }
+})
+
+test('a cheek cannot show through the hollow of either ear',()=>{
+  const head=model.get('head')!,start=head.groups.find(g=>g.name.startsWith('ear'))!.start
+  for(const id of [600001,108,37,434]){
+    const look=lookOf(id,'summer',{stage:id===600001||id===108?'child':undefined,proportions:true})
+    const form=sculpt(model,look)!,{position,index}=form
+    const points=Array.from({length:head.rest.length/3},(_,i)=>new Vector3().fromArray(position,4*i).divideScalar(UNIT))
+    const hit=new Vector3()
+    for(const side of [-1,1])for(const y of [.096,.099,.102])for(const z of [-.002,0,.002]){
+      const ray=new Ray(new Vector3(side*.3,headPivot[1]+y*look.head,headPivot[2]+z*look.head),new Vector3(-side,0,0))
+      let cheek=0,ear=0
+      for(let i=0;i<head.triangles.length;i+=3){
+        const a=index[i]
+        if(!ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit))continue
+        if(a>=start)ear=Math.max(ear,side*hit.x)
+        else cheek=Math.max(cheek,side*hit.x)
+      }
+      assert.ok(cheek>0&&ear>cheek,`${id} ear at ${side}, ${y}, ${z}`)
     }
   }
 })
@@ -949,7 +988,7 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
 
 test('the two ends of each strap stay inside the moving bag',()=>{
   const b=new Float32Array(poseSize)
-  for(const id of [10,108,144,476,95,51,29]){
+  for(const id of [10,108,144,476,95,51,29,510104]){
     const school=id===108||id===144
     const look=lookOf(id,'summer',{stage:school?'child':undefined,proportions:true})
     if(school)look.bag='school'
@@ -976,6 +1015,27 @@ test('the two ends of each strap stay inside the moving bag',()=>{
         assert.ok(centre(8).y-centre(4).y>.05)
         assert.ok(centre(4).y-centre(0).y>.04)
         assert.ok(centre(8).z<-.06&&centre(0).z>.1)
+      }
+    }
+    if(look.bag==='backpack'&&look.top==='tee')for(const shoulders of [-.56,.56]){
+      // Look inward at the turn over the shoulder, in the frame of the
+      // chest. The webbing should just clear the T-shirt on both sides.
+      const {torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0},shoulders},look,22.36,0,b,0,undefined,undefined,form.fit)
+      const inverse=torso.clone().invert()
+      const points=Array.from({length:form.vertices},(_,i)=>posedPoint(form,b,i).applyMatrix4(inverse))
+      const hit=new Vector3()
+      for(let v=first;v<form.vertices;v+=length)for(const row of [15,16,17,18]){
+        const i=v+4*row,p=points[i+1].clone().lerp(points[i+2],.5)
+        const n=new Vector3(.35*p.x,p.y-.34,p.z).normalize()
+        const ray=new Ray(p.clone().addScaledVector(n,.07),n.clone().negate())
+        let gap=Infinity
+        for(let j=0;j<bare.index.length;j+=3){
+          const a=form.index[j],b=form.index[j+1],c=form.index[j+2]
+          const kind=form.color[4*a+3]
+          if(kind!==stuffs.knit&&kind!==stuffs.cloth)continue
+          if(ray.intersectTriangle(points[a],points[b],points[c],false,hit))gap=Math.min(gap,p.clone().sub(hit).dot(n))
+        }
+        assert.ok(gap>0&&gap<.021,`strap of ${id} clears the shoulder by ${gap} m`)
       }
     }
     if(id===144){
@@ -1127,6 +1187,59 @@ test('folded and resting forearms stay in front of the waistband',()=>{
     }
     if(pose==='stand')assert.ok(gap>=-.003&&gap<.016,`passenger ${id} finger gap ${gap}`)
     assert.ok(overlap>100,`passenger ${id} overlap ${overlap}`)
+  }
+})
+
+test('a slim and a broad adult keep a gentle slope at the neck and taper from the elbow to the wrist',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,skin}=sculpt(model,look)!
+    const joint=shoulderOf(look),fore=limb(1,'fore'),upper=limb(1,'upper')
+    let base=0,throat=0,width=0,high=0
+    const sections=[.22,.265,.355,.518].map(at=>({at,front:1,back:-1}))
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1],z=p[i+2]/UNIT
+      if(color[i+3]===stuffs.cloth&&x>.1&&y>.37&&y<.5){
+        width=Math.max(width,x)
+        high=Math.max(high,y)
+      }
+      if(color[i+3]!==stuffs.skin)continue
+      if(Math.abs(x)<.1&&Math.abs(z)<.08){
+        if(y>.505&&y<.525)base=Math.max(base,x)
+        if(y>.533&&y<.545)throat=Math.max(throat,x)
+      }
+      if(![skin[i],skin[i+1]].some(b=>b===fore||b===upper))continue
+      const down=(x-joint)*Math.sin(SPREAD)+(SHOULDER-y)*Math.cos(SPREAD)
+      for(const row of sections)if(Math.abs(down-row.at)<.004){
+        row.front=Math.min(row.front,z)
+        row.back=Math.max(row.back,z)
+      }
+    }
+    const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
+    // Keep the 3.15 shoulder line and a small rise above the armhole.
+    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
+    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
+  }
+})
+
+test('a change of stripe at the armhole keeps the same surface normal',()=>{
+  for(const id of [488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,normal}=sculpt(model,{...look,bag:'none',pattern:'stripes'})!
+    const points=new Map<string,number>()
+    let shared=0
+    for(let i=0;i<p.length;i+=4){
+      const x=p[i]/UNIT,y=p[i+1]/UNIT-hip[1]
+      if(color[i+3]!==stuffs.cloth||x<.118||y<.245||y>.47)continue
+      const key=p.subarray(i,i+3).join(),other=points.get(key)
+      if(other===undefined)points.set(key,i)
+      else{
+        assert.deepEqual(normal.subarray(i,i+3),normal.subarray(other,other+3))
+        shared++
+      }
+    }
+    assert.ok(shared>100)
   }
 })
 
@@ -1506,6 +1619,49 @@ test('one foot stays planted as a passenger steps back, pauses and comes forward
   for(let i=1;i<=120;i++){
     const pose=feet(1-Math.abs(1-i/60))
     assert.ok(pose.some((p,j)=>Math.min(p.distanceTo(start[j]),p.distanceTo(end[j]))<.001))
+  }
+})
+
+test('a phone call keeps the handset by the ear as another tram passes the stop',()=>{
+  const id=510101,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const out=new Float32Array(poseSize)
+  for(const turn of [-1.2,1.2]){
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',watch:{x:40,y:2,z:0},heed:[turn,0,1]}
+    const {head,phone}=strike(actor,look,22.36,0,out,0,undefined,undefined,form.fit)
+    assert.ok(phone)
+    assert.ok(Math.abs(new Vector3(0,0,-1).transformDirection(head).x)<.35)
+    assert.ok(Math.abs(phone.elements[12])>.07)
+  }
+})
+
+test('a waiting passenger turns only the lifted shoe towards the tram, unless busy talking',()=>{
+  const id=144,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+  const out=new Float32Array(poseSize)
+  for(const side of [-1,1]){
+    const facing=(stepBack:number,talks=0)=>{
+      const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand' as const,stepBack,watch:{x:40*side,y:2,z:0},talks,
+        heed:[-side,0,1] as const,shoulders:-side*.46}
+      const {head,torso,foot}=strike(actor,look,3,0,out,0,undefined,undefined,form.fit)
+      const [leading,other]=side<0?foot:[foot[1],foot[0]]
+      const [face,chest,toe,heel]=[head,torso,leading,other].map(m=>new Vector3(0,0,-1).transformDirection(m).x)
+      return {face,chest,toe,heel,y:leading.elements[13]}
+    }
+    const start=facing(0),end=facing(1)
+    assert.ok(side*end.face>.7&&side*end.chest>.32)
+    assert.ok(side*(end.toe-start.toe)>.24)
+    assert.equal(end.heel,start.heel)
+    assert.deepEqual(facing(1,1),facing(0,1))
+    assert.ok(Math.abs(facing(1,1).chest)<.1)
+    let pivoted=false
+    for(let i=0;i<60;i++){
+      const now=facing(i/60)
+      assert.equal(now.heel,start.heel)
+      if(Math.abs(now.toe-start.toe)>.04&&Math.abs(now.toe-end.toe)>.04){
+        assert.ok(now.y>start.y+.01)
+        pivoted=true
+      }
+    }
+    assert.ok(pivoted)
   }
 })
 

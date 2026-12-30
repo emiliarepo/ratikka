@@ -144,7 +144,7 @@ export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null
 
 /** Pose one person in their own frame, in metres, facing negative z. */
 export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number,footing=actor.footing,air=mild,fit?:Fit):Stance{
-  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,officer,checking,robe,hands,talks=0,reach=1,look:gaze,heed,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
+  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,officer,checking,robe,hands,talks=0,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71,own=(b>>>9)%16/15,other=(a>>>9)%16/15
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit,laden=actor.routine==='shopping'
@@ -169,14 +169,31 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise,shoes=footing?.feet
   // Somebody who slows down settles into the way they stand.
   const idle=(rest||walking&&!climbing)&&!sitting?1-ease(stride*2):0,moving=cycling||sitting?0:stride
+  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
+  const seated=rider&&look.legs!==undefined
+  // Some read their phone on the way.
+  const calm=sitting?1:walking&&!run&&a%11===3?1:idle
+  const still=!hands&&!gaze&&!grip&&calm>0
+  const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
+  const pair=companion?seed(Math.min(id,companion.id)+317):0
+  const chat=companion&&pair%3===0?companion:undefined
+  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||!sitting&&b%3===1&&!actor.mate))
+  // One in a dozen of those who are alone is on the phone.
+  const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
+  // Some passengers go on reading or talking as the tram arrives.
+  // The phone follows the ear. A passing tram can draw the gaze even
+  // before the one they are waiting for comes into view.
+  const busy=calls&&!!actor.watch||actor.shoulders!==undefined&&(talks>0||texting&&a%2===0)
+  const heed=busy?undefined:actor.heed
   // The eyes can follow a burst mid-stride. Wait for the trailing foot
   // to land before lifting the chest and sharing the weight equally.
   const watching=actor.sky&&heed&&rest&&!shoes?.[0].swinging&&!shoes?.[1].swinging?
     ease((time-actor.sky.from-.6)/.6)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45)*idle:0
   // Now and then the weight goes to the other leg, and mostly it is on the same one.
-  const waiting=fit&&actor.watch&&rest&&!aid&&!grip
+  const waiting=fit&&actor.watch&&rest&&!aid&&!grip&&!busy
   const backStep=waiting?actor.stepBack??0:0
   const brace=ease(backStep)
+  const leading=backStep&&actor.watch?Math.sign((actor.watch.x-actor.x)*Math.cos(yaw)-(actor.watch.z-actor.z)*Math.sin(yaw)):0
   const resting=idle&&bias*(1-watching)*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
@@ -220,8 +237,6 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const stroke=rolling?push:0
   // Some passengers sit forward to read. Others lean back and watch
   // through the window. Keep shoulders and heads on different rhythms.
-  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
-  const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
   const forwardLean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
@@ -230,16 +245,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.
-  const wring=(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+(heed&&!sitting?.24*heed[0]*heed[2]:0),slant=.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
+  const follow=busy||sitting?0:actor.shoulders??(heed?.24*heed[0]*heed[2]:0)
+  const wring=(.05+.07*arms+.08*run)*moving*Math.sin(gait-.35)+.07*weight+shake+follow,slant=.01*sway*idle-tilt*(fit&&rest?.78:.45)-turned*1.2-(look.bag==='tote'&&!sitting?.03:0)
     // A heavy walker rolls over the foot that stands, a sore leg makes the body dip, and one bag pulls the other shoulder up.
     +.05*(rock-1)*moving*Math.sin(gait-1.88)-.09*limp*moving*Math.max(0,Math.sign(limp)*Math.cos(gait))+(laden?.05*(Number(!!hands?.right)-Number(!!hands?.left)):0)
-  // Some read their phone on the way.
-  const calm=sitting?1:walking&&!run&&a%11===3?1:idle
-  const still=!hands&&!gaze&&!grip&&calm>0
-  const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
-  const pair=companion?seed(Math.min(id,companion.id)+317):0
-  const chat=companion&&pair%3===0?companion:undefined
-  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||!sitting&&b%3===1&&!actor.mate))
   // The neck bends to follow the screen, with the shoulders over the hips.
   const lean=fit&&texting?lerp(pitch,-.016-bow-(footing?.bow??0),calm):pitch
   transform(scaleOnly,shift,hipY,hipZ,lean,wring,slant,1,1,1,torso)
@@ -247,8 +256,6 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // glances the thumb moves in short strokes with a pause to read.
   const reading=fit&&texting?calm*(1-(heed?.[2]??0)):0
   const scroll=reading?reading*ease(3*Math.sin(time*(2.5+.35*own)+beat)-1.9):0
-  // One in a dozen of those who are alone is on the phone.
-  const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
@@ -350,10 +357,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
     let footX=stands?.[i].x??s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=(stands??feet)?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
+    let pivot=0
     if(backStep){
       // The rear shoe moves first. The other carries the weight until
       // it lands. Neither shoe drifts while it is on the ground.
       const progress=ease((backStep-(s===bias?0:.5))*2)
+      // Aim the leading toe along the platform as it lifts. Once down,
+      // it keeps that angle even while the head follows the cab past.
+      if(s===leading)pivot=-s*.29*progress
       footZ+=.16*progress
       footY+=.043*Math.sin(Math.PI*progress)
     }
@@ -378,8 +389,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     // Lengthen along each bone after rotating the knee, so a bent leg
     // does not stretch across its width or change the size of the boot.
     if(length!==1)for(let k=4;k<=6;k++)thigh[i].elements[k]*=length
-    if(stands)transform(scaleOnly,footX,footY,footZ,stands[i].pitch,stands[i].yaw-s*lerp(toes,Math.max(toes,.13)+.07*Number(s*weight<0),idle),0,1,1,1,foot[i])
-    else transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,-s*lerp(.086+spread,.14+.064*Number(s===bias),idle),0,1,1,1,foot[i])
+    if(stands)transform(scaleOnly,footX,footY,footZ,stands[i].pitch,stands[i].yaw+pivot-s*lerp(toes,Math.max(toes,.13)+.07*Number(s*weight<0),idle),0,1,1,1,foot[i])
+    else transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,pivot-s*lerp(.086+spread,.14+.064*Number(s===bias),idle),0,1,1,1,foot[i])
     put(out,at,on.thigh,thigh[i],s*hip[0],HIP,0)
     put(out,at,on.shin,shin[i],s*hip[0],HIP-THIGH,0)
     transform(foot[i],0,TOE-ANKLE,-BALL,stands?.[i].bend??0,0,0,1,1,1,toe[i])

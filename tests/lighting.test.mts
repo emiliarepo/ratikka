@@ -16,8 +16,8 @@ const open={levels:{secondary:()=>null,at:()=>null}}
 const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)
 const post={post:true,eye:true,cover:0,adaptation:0}
 const day:SkyTime={season:'summer',weather:'clear',hour:12.25,time:10}
-const renderer:SkyRenderer={toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},
-  getRenderTarget:()=>null,setRenderTarget(){},render(){}}
+const renderer:SkyRenderer&{compute():void}={toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},
+  getRenderTarget:()=>null,setRenderTarget(){},render(){},compute(){}}
 const scene=new Scene()
 const sky=createSky(scene,renderer)
 const {u,sun,fill}=sky
