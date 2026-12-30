@@ -214,7 +214,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }else if(body)show(person,body,time,distance,unseen)
     const entry=enter(id,away,body)
     entry.grouped=person.routine==='school'||person.routine==='shopping'
-    if(!body||sculpt&&!unseen){
+    if(!body||sculpt&&!unseen&&(body.slot.fit||away<EDGES[1]**2||body.pending)){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
       entry.suit=suit;entry.key=key
     }
@@ -254,7 +254,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const proportions=initialLevel.deep&&!smallCrowd()&&!person.sunbath&&!person.aid
+    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{proportions,rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
     if(person.routine==='shopping'){
       const item=purchase(id)

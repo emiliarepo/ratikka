@@ -67,11 +67,11 @@ def hair(s):
             for j, t in enumerate([0, .14, .32, .48, .64, .77, .87, .94, 1]):
                 turn = (.92+f*.56)*(1-t)*cos(angle*.65)+.08*noise*sin(pi*t)
                 turn += f*.33*bell(angle, -.65, .9)*sin(pi*t)
-                width = (1.44-.43*layer)*(1-(.68+.21*layer)*ramp(t, .81, 1))*pi/count
+                width = (1.44-.43*layer)*(1-(.24+.14*layer)*ramp(t, .79, 1))*pi/count
                 row = []
                 for u in [-1, 0, 1]:
                     theta = angle + turn + u*width
-                    hem = hairline(angle+u*width)+noise*(4+9*turns)+layer*(noise*8-2)
+                    hem = hairline(angle+u*width)+noise*(3+3*turns)+layer*(noise*4+1)
                     z = lerp(228, hem, t**1.65)
                     volume = (6+layer*2.35+f*5)*(1-.48*turns)+noise*1.25
                     volume += (6+3*f)*bell(r, .48, .67)*sin(pi*t) - .24*abs(u)
@@ -83,8 +83,9 @@ def hair(s):
                         d -= (limit-z)*.08
                         d += (1-f)*(limit-z)*.46
                         x *= 1+.08*sin((limit-z)/29)-.1*f*ramp(limit-z, 80, 148)
-                        d += f*(10*sin((limit-z)/30)+noise*5)
-                        y = z + u*(2+3*noise)
+                        d += f*(9*sin((limit-z)/30+noise*.32)+noise*3)
+                        x *= 1-.081*ramp(t, .88, 1)
+                        y = z + u*(1.1+1.6*noise)+4*abs(u)*t
                     if j == 0:
                         x, d, y = x*.52+4, d*.51, 232+f*4+layer
                     row.append(mesh.point(x, d, y))
@@ -133,22 +134,25 @@ def beanie(s):
     mesh = Mesh()
     mesh.mark('knit')
     last = None
-    # Double layer at the folded edge. The hem comes down behind the ears.
-    for height, width, depth in [(138, 72, 81), (134, 83, 99), (136, 88, 104),
-                                 (141, 90, 106), (164, 91, 107), (169, 90, 106),
-                                 (171, 87, 103), (171, 83, 100), (187, 83, 98),
-                                 (208, 77, 89), (226, 66, 75), (242, 48, 57),
-                                 (249, 30, 39), (252, 14, 21)]:
+    # The turned-up cuff has a hollow return above the eyebrows. The crown
+    # gathers into a few soft pleats and leans towards the back of the head.
+    rows = [(141, 72, 81), (131, 82, 98), (132, 91, 107), (137, 95, 110),
+            (167, 96, 110), (172, 94, 109), (174, 89, 104), (171, 83, 98),
+            (183, 87, 100), (199, 86, 97), (211, 81, 93), (224, 80, 90),
+            (243, 70, 76), (258, 52, 60), (264, 31, 41), (266, 14, 21)]
+    for j, (height, width, depth) in enumerate(rows):
         row = []
-        for i in range(36):
-            a = i*pi/18
-            drape = ramp(height, 180, 254)
-            width0 = width+3*s.breadth+1.6*sin(8*a+height*.03)*drape
-            d = cos(a)*depth-7-17*drape
-            z = height+(17*cos(a)+4*sin(a))*(1-drape)
-            row.append(mesh.point(sin(a)*width0+10*drape, d, z))
+        for i in range(40):
+            a = i*pi/20
+            drape = ramp(height, 180, 261)
+            rib = (1.45 if i % 2 else -1.45) if 1 <= j <= 5 else 0
+            fold = drape*(4*sin(6*a+height*.021)+2*sin(9*a)) + 2*sin(4*a+height*.054)
+            x = sin(a)*(width+3*s.breadth+rib+fold)+17*drape
+            d = cos(a)*(depth+rib+fold)-7-32*drape
+            z = height+(17*cos(a)+5*sin(a)+1.6*cos(3*a))*(1-drape)
+            row.append(mesh.point(x, d, z+3*drape*sin(4*a)))
         if last:
             mesh.join(last, row, True)
         last = row
-    mesh.cap(last, mesh.point(10, -24, 253))
+    mesh.cap(last, mesh.point(17, -39, 266))
     return mesh

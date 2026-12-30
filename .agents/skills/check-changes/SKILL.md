@@ -120,6 +120,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The pupil shows through a closed eyelid | `tests/people-sculpt.test.mts` traces rays from both irises to the lids at the bottom of a blink and again when the eyes open. |
 | A sideways glance hides one iris, and seated hands float above the knees | `tests/people-sculpt.test.mts` checks both irises against the whites at three angles and measures the gaps at the palms, seat and floor. |
 | Fingertips poke through a pocket or a pocket takes a hand intended for a prop | `tests/people-sculpt.test.mts` checks the same jacket from eight sides with the hand free and with a hand pose requested. |
+| The fringe of a scarf disappears as a passenger turns | `tests/people-sculpt.test.mts` checks that the packed fringe has no open edges below the hem. |
 | Jeans break through the side of a coat when the legs swing apart | `tests/people-sculpt.test.mts` checks the lining and waistband from eight angles across four phases of a stride. |
 | Close eyes look round and startled, and wide jaws flare below the cheeks | `tests/people.test.mts` checks the lids against the irises. Compare all ages on High with `python -m qa.lineup --graphics 4 --only 56,17,234,13,5,30,1,59,83,6,82,19,8,11,87,14,88,28,24,96,365,47,308,85 --season summer --rows 1 --gap 4 --from 2 --side .12 --fov 12 --size 2100x1400`. |
 | Finer people for computers make phones draw more as well, and an iPhone loses its graphics | `tests/people.test.mts` holds the near body of a phone to the triangles and points of 3.8.0 |

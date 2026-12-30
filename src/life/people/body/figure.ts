@@ -12,7 +12,7 @@ export const SPREAD=.3
 /** From the wrist to the knuckles and to the middle joints of the fingers, and the root of the thumb: out of the palm, down and back. */
 export const KNUCKLE=.08,TIPS=.112,THUMB:XYZ=[-.005,.016,-.022]
 export const handSize=({age,form}:Look)=>age<12?.9:lerp(1.02,.91,form)
-export const shoulderOf=({form,age,girth}:Look)=>(age<12?.137:lerp(.153,.132,form))+Math.max(0,girth-1)*.03
+export const shoulderOf=({form,age,girth,shoulders=0}:Look)=>(age<12?.137:lerp(.153,.132,form))+Math.max(0,girth-1)*.03+shoulders
 const TORSO=hip[1]
 export const SHOULDER=.401
 

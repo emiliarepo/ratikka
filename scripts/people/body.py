@@ -391,13 +391,15 @@ def scarf(s):
         for i in range(32):
             a = i*pi/16
             front = max(0, cos(a))
-            sag = 13*sin(a+.7)*roll+4*sin(3*a+.3)+front*front*19
+            sag = 18*sin(a+.7)*roll+5*sin(3*a+.3)+front*front*24
             # Lift both turns together over the shoulder and turn the
             # loose bottom edge back in before it reaches the sleeve.
             side = abs(sin(a))**3
             x = sin(a)*(width-4*s.feminine+5*s.weight+side*(8-17*max(0, roll)))
-            sag -= 16*side
-            row.append(mesh.point(x, cos(a)*depth+8, height-sag))
+            sag -= 12*side
+            fold = 4*sin(3*a+roll)+3*cos(6*a-2*roll)
+            x += fold*sin(a)
+            row.append(mesh.point(x, cos(a)*(depth+fold)+8, height-sag))
         if last:
             mesh.join(last, row, True)
         last = row
@@ -416,10 +418,23 @@ def scarf(s):
             d = section([(1113, 159), (1199, 161), (1257, 166), (1314, 151),
                          (1350, 137), (1390, 130), (1406, 116), (1432, 79)], z)[0]
             d += 7*v+5*sin(6*u+.81*t)+4*sin(t*14+u)-10*u
-            row.append(mesh.point(x, d, z+u*12*t+sin(11*u+1)*1.6*t))
+            row.append(mesh.point(x, d, z+u*3*t))
         if last:
             mesh.join(last, row, True)
         else:
-            mesh.cap(row, mesh.point(62, 157, z), flip=True)
+            mesh.cap(row, mesh.point(52, 157, z), flip=True)
         last = row
+    # Little groups of yarn continue the weave below the straight hem.
+    mesh.mark('fringe')
+    for j in range(12):
+        u = (j-5.5)/6
+        x = 52+45*u
+        d = 159+5*sin(6*u+.81)+4*sin(14+u)-10*u
+        z = 1113+3*u
+        # A small triangular bundle has a back when the wearer turns.
+        corners = [(-1, 0), (0, 1), (1, 0)]
+        root = [mesh.point(x+v*3.1, d+1+3*w, z+4) for v, w in corners]
+        tip = [mesh.point(x+v*2+2*sin(j*4), d+3+2*w, z-14-2*cos(3*j)) for v, w in corners]
+        mesh.join(tip, root, True)
+        mesh.cap(tip, tip[0], flip=True)
     return mesh

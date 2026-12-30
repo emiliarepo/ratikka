@@ -168,11 +168,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
+  const length=look.legs??1,leg=LEG*length,standingHip=HIP+(leg-LEG)
   const target=(side:number)=>{
     const lift=stride*Math.max(0,-side*Math.cos(gait))
     const z=Math.asin(.965*side*swing)/(4.48-1.17*run)*(1+.32*lift)
     const y=ANKLE+lift*(.116+.115*run)+(climbing?.(h*side*.092,h*z)??0)/h
-    return {y,z,reach:y+Math.sqrt(LEG**2-z*z)}
+    return {y,z,reach:y+Math.sqrt(leg**2-z*z)}
   }
   // Shoes that stand somewhere in the world, seen from the body.
   const planted=(shoe:Shoe)=>{
@@ -184,13 +185,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
   const hipY=cycling?.959:sitting?seat/h+.108:
     // The leg that carries the weight is straight, and the other one is bent.
-    stands?.961+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
+    stands?standingHip+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(standingHip-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):standingHip+.039)
   const hipZ=cycling?.17:0
   transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
   const round=(distance*.85+beat)%1,rolling=aid==='chair'&&Math.abs(speed)>.04,push=rolling?round<.45?ease(round/.45):1-ease((round-.45)/.55):.35
   const stroke=rolling?push:0
-  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.03-stoop*(.45+.55*stride)-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
+  // Some passengers sit forward to read. Others lean back and watch
+  // through the window. Keep shoulders and heads on different rhythms.
+  const seated=sitting&&look.legs!==undefined&&actor.windowSide!==undefined
+  const back=seated?.065-.26*other:-.11-.05*(b%3)
+  const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
+  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
@@ -209,7 +215,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
-  const free=.05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold,around=lerp(.16,fit?.22:.41,idle)*glance
+  const free=.05*Math.cos(time+beat)-.05+chin+(seated?.07+.19*(own-.5)-lean*.68:sitting||cycling?0:-lean*.7)-.13*air.wet-.04*air.cold,around=lerp(seated?.31:.16,fit?.22:.41,idle)*glance
   const window=rider&&still&&b%3===0?-(actor.windowSide??0)*(.74+.12*glance):0
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window||around
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
@@ -223,7 +229,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   put(out,at,bones.head,head,headPivot[0],headPivot[1],headPivot[2])
   put(out,at,bones.neck,neck,0,HIP+.505,-.01)
   // Eyes jump from one thing to the next, and blink every few seconds.
-  const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=(fit?.057:.2)*Math.sin(jump*12.9898+beat)*(texting?.25:1)
+  const jump=Math.floor(time*(.7+.12*(b%4))+beat),wander=(fit?.16:.2)*Math.sin(jump*12.9898+beat)*(texting?.25:1)
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
@@ -232,7 +238,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
     const shut=(1-open)/1.7
-    transform(head,0,-.0123*shut,-.0038*shut,0,0,0,1,1,1,eyes)
+    transform(head,0,-.0123*shut*look.head,-.0038*shut*look.head,0,0,0,1,1,1,eyes)
   }else transform(head,0,eyeY*(1-open),0,0,0,0,1,open,1,eyes)
   put(out,at,gazing.lids,eyes,headPivot[0],headPivot[1],headPivot[2])
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
@@ -256,20 +262,23 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     if(sitting){
       // The feet of a small child hang.
       footZ*=Math.min(1,.4+.6*h**2+.15)
-      footY=Math.max(footY,hipY-Math.sqrt(Math.max(.1,(LEG-.012)**2-footZ*footZ)))
+      footY=Math.max(footY,hipY-Math.sqrt(Math.max(.1,(leg-.012)**2-footZ*footZ)))
     }
     if(stands){
       // A shoe that a sudden stop or turn has left too far away comes along.
-      const x=footX-s*.092-shift,y=footY-hipY,z=footZ-hipZ,near=Math.min(1,LEG*.999/Math.hypot(x,y,z))
+      const x=footX-s*.092-shift,y=footY-hipY,z=footZ-hipZ,near=Math.min(1,leg*.999/Math.hypot(x,y,z))
       footX+=x*(near-1);footY+=y*(near-1);footZ+=z*(near-1)
     }
     // The hips carry both joints with them.
     const hipX=shift+s*.092*Math.cos(twist),highY=hipY+s*.092*Math.sin(tilt),deepZ=hipZ-s*.092*Math.sin(twist)
     const dy=highY-footY,dz=deepZ-footZ
     const off=footX-hipX,across=stands?Math.atan2(off,Math.hypot(dy,dz)):off/dy
-    const bend=Math.acos(Math.min(1,Math.hypot(dy,dz,stands?off:0)/LEG)),angle=Math.atan2(dz,dy)
+    const bend=Math.acos(Math.min(1,Math.hypot(dy,dz,stands?off:0)/leg)),angle=Math.atan2(dz,dy)
     transform(scaleOnly,hipX,highY,deepZ,angle+bend,0,across,1,1,1,thigh[i])
-    transform(thigh[i],0,-THIGH,0,-2*bend,0,0,1,1,1,shin[i])
+    transform(thigh[i],0,-THIGH*length,0,-2*bend,0,0,1,length,1,shin[i])
+    // Lengthen along each bone after rotating the knee, so a bent leg
+    // does not stretch across its width or change the size of the boot.
+    if(length!==1)for(let k=4;k<=6;k++)thigh[i].elements[k]*=length
     if(stands)transform(scaleOnly,footX,footY,footZ,stands[i].pitch,stands[i].yaw-s*lerp(toes,Math.max(toes,.13)+.07*Number(s*weight<0),idle),0,1,1,1,foot[i])
     else transform(scaleOnly,footX,footY,footZ,-.24*lift+.1*step*stride,-s*lerp(.086+spread,.14+.064*Number(s===bias),idle),0,1,1,1,foot[i])
     put(out,at,on.thigh,thigh[i],s*hip[0],HIP,0)

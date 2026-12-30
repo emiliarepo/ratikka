@@ -4,6 +4,7 @@ import {Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
 import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
+import {shoulderOf} from '../web/life/people/body/figure.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
@@ -40,7 +41,7 @@ function posedPoint({skin,position}:Form,b:Float32Array,v:number){
 
 test('each close jacket and coat fits the page and keeps its accessories',()=>{
   for(const id of [37,107,144,162,184,301]){
-    const look=lookOf(id,'winter')
+    const look=lookOf(id,'winter',{proportions:true})
     const body=sculpt(model,look)
     assert.ok(body)
     assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
@@ -52,13 +53,13 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
     assert.ok(body.index.every(v=>v<body.vertices))
   }
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
-  assert.equal(sculpt(model,lookOf(124,'winter',{stage:'child'})),undefined)
+  assert.equal(sculpt(model,lookOf(124,'winter',{wears:'helmet'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
 test('shoes rest on the floor, palms meet the thighs and fabric stops at the seat',()=>{
   for(const id of [144,184]){
-    const look=lookOf(id,'winter'),body=sculpt(model,look,true)
+    const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look,true)
     assert.ok(body?.fit)
     const b=new Float32Array(poseSize)
     strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},look:[.04,0],windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
@@ -87,8 +88,8 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
 })
 
 test('both irises stay in front of the whites during a sideways glance',()=>{
-  for(const id of [144,184]){
-    const look=lookOf(id,'winter'),body=sculpt(model,look)
+  for(const id of [144,184,-16898,-16899]){
+    const look=lookOf(id,'winter',{proportions:true}),body=sculpt(model,look)
     assert.ok(body?.fit)
     const {index,skin,color}=body,b=new Float32Array(poseSize)
     const point=(v:number)=>posedPoint(body,b,v)
@@ -113,7 +114,7 @@ test('both irises stay in front of the whites during a sideways glance',()=>{
 })
 
 test('the lids cover both irises at the bottom of a blink and lift clear again',()=>{
-  const id=184,look=lookOf(id,'winter'),form=sculpt(model,look)
+  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
   assert.ok(form?.fit)
   const {index,skin}=form,b=new Float32Array(poseSize)
   const irises=new Set<number>(),lids:number[][]=[]
@@ -140,7 +141,7 @@ test('the lids cover both irises at the bottom of a blink and lift clear again',
 
 test('the waistband stays inside the winter coat through a stride',()=>{
   for(const id of [144,184,301]){
-    const look=lookOf(id,'winter')
+    const look=lookOf(id,'winter',{proportions:true})
     look.bottom='jeans'
     const form=sculpt(model,look)
     assert.ok(form)
@@ -160,7 +161,7 @@ test('the waistband stays inside the winter coat through a stride',()=>{
 })
 
 test('the jacket hides the fingers in the pocket and releases them for a hand pose',()=>{
-  const id=184,look=lookOf(id,'winter'),form=sculpt(model,look)
+  const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
   assert.ok(form)
   const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices).fill(1)
   for(let i=0;i<under.length;i++){
@@ -229,7 +230,7 @@ test('the first frame with a new mesh already uses its own blink and hand pose',
 })
 
 test('the winter stop fits the ordinary pages, with its coats, bags and hats',()=>{
-  const cast=[108,308,291,184,144,4801,390,164].map(id=>lookOf(id,'winter'))
+  const cast=[108,308,291,184,144,4801,390,164].map(id=>lookOf(id,'winter',{proportions:true}))
   const ages=cast.map(l=>Math.floor(l.age))
   assert.equal(Math.min(...ages),20)
   assert.equal(Math.max(...ages),75)
@@ -244,5 +245,51 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
     assert.ok(body.vertices<=rooms[2].vertices)
     assert.ok(body.index.length<=rooms[2].faces*3)
     assert.ok(body.index.every(v=>v<body.vertices))
+  }
+})
+
+test('the children at the stop have shorter legs and narrower shoulders than their companion',()=>{
+  const winter=(id:number)=>lookOf(id,'winter',{proportions:true})
+  const broad=winter(189),short=winter(356),adult=winter(8449)
+  assert.ok(broad.girth>1.25&&short.height<.91)
+  assert.ok(shoulderOf(broad)-shoulderOf(short)>.025)
+  assert.ok(winter(390).manner.stoop>.22)
+  for(const id of [-16898,-16899]){
+    const child=winter(id),form=sculpt(model,child)
+    assert.ok(form?.fit&&child.age<12&&child.head>1.1)
+    assert.ok(child.legs!<adult.legs!-.06&&shoulderOf(child)<shoulderOf(adult))
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand'},child,20,0,b,0,undefined,undefined,form.fit)
+    for(const side of [-1,1]){
+      const thigh=limb(side,'thigh')*12
+      const length=Math.hypot(b[thigh+1],b[thigh+5],b[thigh+9])
+      assert.ok(Math.abs(length-child.legs!*child.height)<.00001)
+      let sole=Infinity
+      for(let v=0;v<form.vertices;v++)if(form.skin[4*v]===limb(side,'foot')){
+        sole=Math.min(sole,posedPoint(form,b,v).y)
+      }
+      assert.ok(Math.abs(sole)<.001)
+    }
+  }
+})
+
+test('the underside of a turning scarf fringe has no open tips',()=>{
+  const scarf=model.get('scarf')!
+  const start=scarf.groups.find(g=>g.name==='fringe')!.start
+  const edges=new Map<number,number>()
+  for(let i=0;i<scarf.triangles.length;i+=3){
+    const tri=scarf.triangles.subarray(i,i+3)
+    if(tri[0]<start)continue
+    for(let j=0;j<3;j++){
+      const a=tri[j],b=tri[(j+1)%3]
+      const key=Math.min(a,b)*scarf.ordinals.length+Math.max(a,b)
+      edges.set(key,(edges.get(key)??0)+1)
+    }
+  }
+  assert.ok(edges.size>0)
+  for(const [key,count] of edges){
+    const a=Math.floor(key/scarf.ordinals.length),b=key%scarf.ordinals.length
+    // Only the roots woven into the hem may be open.
+    if(Math.min(scarf.rest[3*a+1],scarf.rest[3*b+1])<1113*16)assert.equal(count,2)
   }
 })

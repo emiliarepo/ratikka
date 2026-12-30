@@ -20,6 +20,10 @@ export interface Look {
   form:number
   /** Height as a share of 1.76 m. */
   height:number
+  /** Thigh and shin length relative to the standard rig, and the extra
+   * distance from the neck to either shoulder, in metres. */
+  legs?:number
+  shoulders?:number
   girth:number
   belly:number
   /** How much larger the head is than that of an adult of this height. */
@@ -60,7 +64,7 @@ export interface Look {
   manner:Manner
 }
 /** What a scene asks of the person. */
-export interface Role {rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
+export interface Role {proportions?:boolean;rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xdcbba8,0xd6b19c,0xcfa790,0xc79b83,0xbc8e75,0xae8068,0x9c6f59,0x89604d,0x765344,0x65483b,0x553d33,0x47342c]
@@ -169,6 +173,24 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       scarf:undefined,gloves:undefined,glasses:'none',bag:'none',bare:true})
   }
   if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
+  if(role.proportions&&cold&&!grown&&!role.suit&&!role.wears&&!role.dress){
+    // Use the same build at every distance. The coat can change mesh,
+    // but the height of the shoulders and the length of a step must agree.
+    const build=dice(id,5),wide=build()-.5,length=build()-.5
+    if(age>=18){
+      look.height+=(spread*.092-.0015*Math.max(0,age-65))/1.76
+      look.girth+=.125*heavy**3
+      look.belly+=.21*heavy**3
+      look.shoulders=.036*wide+.021*heavy**2
+      look.legs=1+.088*length+.046*spread
+      if(look.manner.stoop>.08)look.manner.stoop+=.14*build()+.074*ease((age-60)/16)
+    }else{
+      // The youngest have a relatively long trunk and narrower shoulders.
+      look.legs=1-.108*ease((17-age)/12)+.038*length
+      look.shoulders=.018*wide
+    }
+    look.manner.step*=look.legs
+  }
   if(role.tall)look.height=role.tall
   if(role.dress){
     const {top:coat,bottom:legs,scarf,cap,kind}=role.dress

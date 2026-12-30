@@ -49,9 +49,9 @@ def reduce_input(name, points, keys, indices, groups):
             local = i-start
             if (group.startswith(('eye', 'globe', 'lace'))
                     or group == 'skin' and back < -60 and abs(x) < 27 and 39 < h < 87
-                    or group == 'knit' and local//36 in (2, 4, 6)
+                    or group == 'knit' and local//40 in (2, 4, 6)
                     or group.startswith('shoe') and local//18 in (0, 4, 6)
-                    or group == 'end' and (local-1)//16 in (1, 2, 3, 4, 5)
+                    or group == 'fringe' or group == 'end' and (local-1)//16 in (0, 1, 2, 3, 4, 5)
                     or group.startswith('front') and local % 10 in (3, 4, 5, 6)):
                 locks[i] = 1
     return dict(name=name, positions=[x for point in points for x in point], indices=indices,

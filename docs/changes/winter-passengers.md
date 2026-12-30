@@ -1,1 +1,1 @@
-On Ultra, nearby winter passengers have softer faces, layered coats and laced boots. At the stop they can slip a hand into a pocket. In the tram they rest their hands on their knees or a bag.
+On Ultra, winter passengers have softer faces, ribbed hats and laced boots. Some stand tall and others stoop, and children have shorter legs. In the tram, passengers can sit back and look out the window or lean forward with their hands on their knees.
