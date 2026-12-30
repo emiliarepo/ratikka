@@ -17,6 +17,24 @@ def open_stage(page, url):
     page.wait_for_function('window.player?.subway?.cityJourney')
 
 
+def start_on(page, step):
+    """Open the page on this graphics step, counted from zero. Call it before the page is opened."""
+    page.add_init_script("localStorage.setItem('ratikka.v1.preferences'," + dumps(dumps(dict(graphics=step))) + ')')
+
+
+def keep_step(page):
+    """Materials, signs and stations are built once, for the step on which the page was opened. A step chosen later would
+    show them beside the resolution and the light of another step, so refuse it."""
+    page.evaluate("""()=>{
+      const {settings}=player,step=settings.graphics
+      // Older builds have no such step.
+      if(typeof step!=='number')return
+      Object.defineProperty(settings,'graphics',{configurable:true,enumerable:true,get:()=>step,set(other){
+        if(other!==step)throw Error(`This page was opened on graphics step ${step}. Open another one for step ${other}, see start_on.`)
+      }})
+    }""")
+
+
 def wait_for_start(page):
     """A software renderer draws the first pictures. The slowest machines take over 90 seconds."""
     page.wait_for_function('window.player?.subway?.cityJourney', timeout=240000)

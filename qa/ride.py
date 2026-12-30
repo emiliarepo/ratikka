@@ -24,7 +24,18 @@ def walk(eye, aim, hour, weather='clear', season='summer', seconds=16, **more):
     return dict(mode='walk', key='12-0', at=245, eye=eye, aim=aim, hour=hour, weather=weather, season=season, seconds=seconds) | more
 
 
+def glide(key, at, speed, hour, weather, season, seconds, path, **more):
+    """The tram arrives while the camera moves by itself. The points of `path` are (second, eye, aim, fov), and a place is
+    (metres along the line, metres to the right of the track, metres above the rails)."""
+    return drive(key, at, hour, weather, season, 'exterior', seconds, speed=speed, path=path) | more
+
+
 RIDES = {
+    # Low over the wet setts, along the tram with its doors open, and on to a lit shop window.
+    'hero': glide('12-0', 236, 8, 19.1, 'clear', 'autumn', 20, [
+        (0, (320, -.6, .32), (285, .2, 1.5), 46), (5, (318.5, 0, .5), (288, .3, 1.6), 46), (9, (315, 1.2, .95), (297, .5, 1.7), 48),
+        (12, (309.5, 2.9, 1.7), (297, 1.3, 1.8), 52), (15.5, (300, 3.1, 1.85), (289, 1.6, 1.75), 52),
+        (18, (296.5, 4.6, 1.8), (294, 10, 1.7), 50), (20, (296, 6.6, 1.65), (297, 12, 1.6), 48)], wet=.75),
     # Start at a stop, follow the line, brake for the next one and open the doors.
     'drive-noon': drive('12-0', 120, 13),
     'drive-gold': drive('12-1', 1400, 20.2),
@@ -55,6 +66,24 @@ START = """async ([v,quality])=>{
     await s.prepare({mode:'walk',key:v.key,time:v.hour*3600,point:{x,z,y:s.city.ground.height?.(x,z)??6}})
     g.walker.bearing=Math.atan2(u-x,z-w);g.walker.pitch=0;g.view='walk'
   }else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view})
+  if(v.wet!==undefined)s.damp.before=()=>v.wet
+  if(v.speed)g.train.speed=v.speed
+  // The camera passes its points at their times and never jerks at one of them.
+  const {path}=v,places=path?.map(([,...rest])=>rest.flat()),smooth=(t,k)=>{
+    const i=Math.max(0,Math.min(path.length-2,path.findLastIndex(p=>p[0]<=t))),at=j=>places[j][k],when=j=>path[j][0]
+    const slope=j=>j>0&&j<path.length-1?(at(j+1)-at(j-1))/(when(j+1)-when(j-1)):0
+    const d=when(i+1)-when(i),u=Math.min(1,(t-when(i))/d),w=u*u*(3-2*u)
+    return at(i)+(at(i+1)-at(i))*w+d*(slope(i)*u*(1-u)**2-slope(i+1)*u*u*(1-u))
+  }
+  const place=(t,k)=>{
+    const p=g.route.pose(smooth(t,k),smooth(t,k+1))
+    return {x:p.x,z:p.z,y:p.y+smooth(t,k+2)}
+  }
+  const lead=t=>{
+    const eye=place(t,0),aim=place(t,3)
+    return {...eye,pitch:Math.atan2(aim.y-eye.y,Math.hypot(aim.x-eye.x,aim.z-eye.z)),yaw:Math.atan2(eye.x-aim.x,eye.z-aim.z),fov:smooth(t,6)}
+  }
+  if(path)s.lens.fly(lead(0))
   const heard=window.heard=[],track=window.track=[]
   // The frame carries the whole state of the stage. Keep numbers, words and small plain objects.
   const plain=(value,depth=0)=>{
@@ -106,11 +135,16 @@ START = """async ([v,quality])=>{
   window.rideStep=(i,hz,picture)=>{
     clock=i/hz
     if(v.bell!==undefined&&i===Math.round(v.bell*hz))sound.bell()
+    if(path)Object.assign(s.lens.free,lead(clock))
     s.frame(1/hz,input(clock))
     if(i%hz===0&&!g.walking)track.push([Math.round(g.train.s),Math.round(g.train.speed*3.6),+g.train.doors.toFixed(1)])
     if(picture)return s.display.domElement.toDataURL('image/jpeg',.93).split(',')[1]
   }
-  for(let i=0;i<20;i++)s.frame(1/60,{})
+  // Streets fade in and the wheel tracks appear. The town stands almost still meanwhile.
+  for(let i=0;i<(path?400:20)&&(i<70||s.city.changingStreets);i++){
+    s.frame(path?1e-3:1/60,{})
+    await new Promise(requestAnimationFrame)
+  }
   heard.length=0
   if(v.day){
     const {Day}=await import('/scene/hours/index.js'),day=new Day(a),from=s.camera.matrixWorld.toArray()
@@ -147,14 +181,14 @@ HEAR = """async seconds=>{
 }"""
 
 
-def film(page, out, name, ride, quality, hz, pictures, errors):
+def film(page, out, name, ride, quality, hz, pictures, errors, rate='16M'):
     began = monotonic()
     first = page.evaluate(START, [ride, quality])
     count = round(ride['seconds']*hz)
     silent = out/f'{name}-silent.mp4'
     if pictures:
         encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', str(hz), '-i', '-',
-                                    '-c:v', 'h264_videotoolbox', '-b:v', '16M', '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
+                                    '-c:v', 'h264_videotoolbox', '-b:v', rate, '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
     for i in range(count):
         frame = page.evaluate('([i,hz,p])=>rideStep(i,hz,p)', [i, hz, pictures])
         if pictures:
@@ -187,6 +221,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'.local/rides')
     parser.add_argument('--quality', type=int, default=5, help='graphics step counted from zero, 5 is Ultra')
     parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--screen', action='store_true', help='2560 x 1440, as a screen of that size gets it')
     parser.add_argument('--hz', type=int, default=30)
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--phone', action='store_true')
@@ -201,9 +236,11 @@ def main():
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
         for name in args.names or RIDES:
-            page = open_game(browser, url, errors, args.width, phone=args.phone)
             ride = RIDES[name] | (dict(seconds=args.seconds) if args.seconds else {})
-            film(page, out, name, ride, 1 if args.phone else args.quality, args.hz, not args.sound_only, errors)
+            level = 1 if args.phone else args.quality
+            shape = dict(width=1280, scale=2, height=720) if args.screen else dict(width=args.width)
+            page = open_game(browser, url, errors, phone=args.phone, level=ride.get('graphics', level), **shape)
+            film(page, out, name, ride, level, args.hz, not args.sound_only, errors, '48M' if args.screen else '16M')
             page.close()
 
 

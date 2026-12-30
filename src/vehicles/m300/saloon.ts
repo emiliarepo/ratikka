@@ -1,5 +1,5 @@
 import {clamp,mix,smooth} from '../../core/route.js'
-import {walkSpeed} from '../../core/stride.js'
+import {briskSpeed} from '../../core/stride.js'
 import {hurry} from '../../core/glide.js'
 import {createAisle,isRider,type Rider} from '../saloon/index.js'
 import {M300_DOOR_WIDTH,M300_WIDTH,m300Side,type M300Side} from './geometry.js'
@@ -76,13 +76,13 @@ const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}
 
 type Step={x:number;z:number;eye:number;angle:number}
-// Real walking pace for a step through the door. A longer way to or from the
+// The pace of somebody in a hurry for a step through the door. A longer way to or from the
 // desk speeds up as a whole, so the cab door still opens ahead of the driver.
 function crossing(p:Rider,steps:Step[],from=nativeWalkEyeHeight){
   const path=[step(p.x,p.z,0,from),...steps],times=[0]
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i]
-    const pace=a.eye!==nativeWalkEyeHeight||b.eye!==nativeWalkEyeHeight?.83:walkSpeed
+    const pace=a.eye!==nativeWalkEyeHeight||b.eye!==nativeWalkEyeHeight?.83:briskSpeed
     times.push(times[i-1]+Math.max(Math.hypot(b.x-a.x,b.z-a.z)/pace,Math.abs(b.angle-a.angle)/2.1))
   }
   const total=times.at(-1)!,time=total/hurry(total)
