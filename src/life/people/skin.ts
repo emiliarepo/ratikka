@@ -57,10 +57,12 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       const bend=length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(float(bone),drape.front-.5))
       // Skin needs no fabric folds. Bring its base pigment through the
       // same channel, independent of the colour of the lip or crease.
-      const tone=vertex.w
-      rest.assign(vec4(q.xyz,initialLevel.deep&&!smallCrowd()?select(tone.greaterThan(0),tone.div(-UNIT),bend):bend))
+      // Decode the sign before interpolation. Mixing pigment down to
+      // zero would draw a bright line around a beard.
+      const close=initialLevel.deep&&!smallCrowd(),tone=vertex.w.abs()
+      rest.assign(vec4(q.xyz,close?select(tone.greaterThan(0),tone.div(-UNIT),bend):bend))
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
-      kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
+      kind.assign(vec2(close?stuff.sub(step(1,vertex.w.negate()).mul(.25)):stuff,fract(at.w.mul(991)).mul(29)))
       strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
     }
     return at.xyz.add(at.w.mul(turn(posed)))

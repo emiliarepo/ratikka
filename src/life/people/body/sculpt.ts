@@ -938,7 +938,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const result=clay.form(skin[0])
   // A brow and the roots of a beard lie on skin triangles. Keep
   // their own response to light, including the silver in a grey beard.
-  for(const i of fibres)result.position[i*4+3]=0
+  for(const i of fibres)result.position[i*4+3]*=-1
   // A skirt spans both legs above the trousers. Measure the front
   // panel where the wrist will rest, before the seated pose turns it up.
   let lap=.086*(1+.11*mass-.06*form)+(coat?.011:0)

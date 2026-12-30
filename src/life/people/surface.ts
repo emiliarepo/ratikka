@@ -12,7 +12,7 @@ export const fine=()=>!initialLevel.compact
 
 /** Where a point is on the body at rest, and how sharply it is bent there, or minus the base red on close skin. Folds keep their place as the body moves. */
 export const rest=varyingProperty('vec4','personRest')
-/** The number of the stuff, and a number for the person, so that no two coats fold alike. */
+/** The material and a seed for fabric folds. Skin is zero, down to −¼ under facial hair. */
 export const kind=varyingProperty('vec2','personKind')
 
 /** Tilt the surface by how a height in metres changes along the body at rest and across the strands of hair.
@@ -123,6 +123,6 @@ export function surface(){
     roughnessNode:soft.mul(close?.98:.92).add(shell.mul(.52)).add(hair).add(skin.mul(close?.51:portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
-    flesh:{skin,hair,complexion:close?bend.negate():undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
+    flesh:{skin,hair,complexion:close?bend.negate():undefined,bare:close?smoothstep(-.25,0,stuff):undefined,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
   }
 }

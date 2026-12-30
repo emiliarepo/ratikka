@@ -161,7 +161,7 @@ test('a pale child keeps two continuous brows darker than the forehead',()=>{
     count[Number(position[i]>0)]++
     assert.equal(color[i+3],stuffs.skin)
     assert.equal(grain[i/2+1],0)
-    assert.equal(position[i+3],0)
+    assert.ok(position[i+3]<0)
     assert.ok(color[i]<.85*color[landmark(16,151)])
   }
   assert.ok(count.every(n=>n>=33))
@@ -565,9 +565,8 @@ test('skin shares one base pigment across a close face, bare arms and fingertips
     const red=Math.round(ink(look.skin)[0]*UNIT),seen=new Set<number>()
     for(let i=0;i<position.length;i+=4){
       const exposed=color[i+3]===stuffs.skin
-      if(position[i+3]===0)continue
-      assert.ok(exposed)
-      assert.equal(position[i+3],red)
+      assert.equal(Math.abs(position[i+3]),exposed?red:0)
+      if(!exposed)continue
       seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
     }
     for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
@@ -578,7 +577,7 @@ test('a silver beard keeps its own light response, while stubble still takes the
   const look=lookOf(766137175,'summer',{proportions:true})
   const beard=sculpt(model,look)!,shaved=sculpt(model,{...look,beard:'stubble'})!
   const chin=landmark(0,20),brow=landmark(16,151)
-  assert.equal(beard.position[chin+3],0)
+  assert.equal(beard.position[chin+3],-beard.position[brow+3])
   assert.ok(beard.position[brow+3]>0)
   assert.equal(shaved.position[chin+3],beard.position[brow+3])
 })
@@ -1035,7 +1034,7 @@ test('a short cut tapers to the neck below the brow and stays full above it',()=
       if(band>=0&&band<back.length)back[band]=Math.max(back[band],mm(2))
     }
     const crown=Math.max(...back)
-    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-33)
+    assert.ok(crown>95&&crown<109&&back[0]>44&&back[0]<crown-46)
     assert.ok(back[1]>back[0]&&back[2]>back[1]&&back[3]>back[2])
     // Below 135 mm the outline retreats towards the collar. The old
     // cut stayed within ten millimetres of the crown even at 105 mm.

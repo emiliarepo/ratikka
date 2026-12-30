@@ -101,6 +101,16 @@ test('an open sky preserves the order of light and dark planes on the same cheek
   assert.equal(valueOf(skinRed(float(0),float(.31)))[0],.31)
 })
 
+test('the edge of a beard keeps the pigment between beard and cheek',()=>{
+  for(const [beard,cheek] of [[.08,.61],[.71,.32]]){
+    for(let i=0;i<=10;i++){
+      const bare=i/10
+      const red=valueOf(skinRed(float(cheek),float(beard),float(bare)))[0]
+      assert.ok(Math.abs(red-(beard*(1-bare)+cheek*.88*bare))<1e-6)
+    }
+  }
+})
+
 test('the underside of a nose sees less of an open sky, with no change under lamps or on clothing',()=>{
   const plane=(up:number,fill:number,skin=1)=>valueOf(skyPlane(float(skin),float(up),float(fill),float(.62)))[0]
   const bounced=valueOf(skyPlane(float(1),float(0),float(.65),float(.28)))[0]

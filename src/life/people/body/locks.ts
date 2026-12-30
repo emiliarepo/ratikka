@@ -62,7 +62,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
     // A short sideburn runs down in front of the ear. The hairline
     // turns back above the ear and falls away behind the lobe.
     const ear=taper?112+22*bump(r,1.53,.21)-17*bump(r,1.27,.082):93+38*bump(r,1.55,.183)
-    const nape=(fade?70:tied?56:64)+4*face.round-5*bump(r,2.08,.38)
+    const nape=(fade?70:tied?56:64)+4*face.round+(taper?10:-5)*bump(r,2.08,.38)
     const hem=lerp(lerp(ear,line,front),nape,back)+wave*(back?.47:2.35)-6*bump(a,-.21,.43)+4*bump(a,.28,.18)
     const split=bump(a*dir,.49,.14)*front
     const comb=((part?.63:.26)*dir*front+Math.sign(a)*.147*bump(r,1.46,.63))*Math.sin(Math.PI*v)
@@ -80,19 +80,22 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       hair==='short'?front*(10*bump(a*dir,-.32,.81)-4*split)*bump(v,.53,.34):0
     const behind=taper?back*(1.9+1.6*top):back*2.4+shortBack*5.2*bump(h,87,18)
     const clipped=taper?ease((r-.76)/.55)*ease((176-h)/62):0
-    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind
+    // Clipped hair ends flush against the skin. Draw the final 25 mm
+    // inward behind the ear, where the head narrows into the neck.
+    const napeFade=taper?back*ease((hem+25-h)/25):0
+    const depth=(cut+curl+roll+wave*(fade?.4:.9))*(1-.38*end-.38*clipped)+(taper?5.1:7.7)*bump(r,1.92,.36)*ease((150-h)/62)+behind-6*napeFade
     const tuck=bald&&(j===0||!i||i===n-1)||j===9
     const [x,y,z]=scalp(h,a+comb,width,tuck?-6:depth)
     const around=ease((r-1.52)/.36)*ease((.124-y)/.052)
-    const p:XYZ=[x*(1+.061*around),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
+    const p:XYZ=[x*(1+.061*around-.115*napeFade),y+(j===9?.006:0),curly||bald?z:napeDepth(y,z)]
     if(!bald&&j<9)sweep[j*40+i]=p
     // Skin shows through the clipped sides, especially at the last
     // two rings where the cut fades into the neck.
     const short=fade?.24*(1-top):thin?.56*top:0
-    const blendAtEdge=Math.min(.77,short+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
+    const blendAtEdge=Math.min(.94,short+.32*napeFade+clipped*(.27+.25*end)+end*(back*.22+.15)+.09*bump(r,1.65,.53)*(1-top))
     const tone=shade(blend(colour,skin,blendAtEdge),(.91+.086*wave)*(1-(part?.45:0)*split))
     const along=.011*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
-    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped)
+    const point=clay.vertex(hairPoint(look,p),tone,crown,along,(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.48*napeFade)
     return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
   }))
   clay.sheet(rows,!bald)
@@ -111,7 +114,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],locks=true){
       const x=lerp(root[0],next[0],f),y=lerp(root[1],next[1],f),z=lerp(root[2],next[2],f)
       const n=Math.hypot(x,z),nx=x/n,nz=z/n,side=Math.sign(x)
       const along=ease((Math.abs(u-20)-4)/3)
-      const length=sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along)*(1-.73*ease((.104-y)/.036))
+      const length=(sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along))*(1-.92*ease((.108-y)/.034))
       const drift=length*(.11+.53*rand())*(along>.5?side:dir)
       const s=sideLock?.00057+.00076*rand():.00024+rand()*.00061
       // Match the root to the fade underneath, especially over the ear.

@@ -90,7 +90,7 @@ export interface Fit {
 
 export interface Form {
   fit?:Fit
-  /** Shares of `UNIT` metres. On close skin the last component holds the base red in the same units. */
+  /** Shares of `UNIT` metres. On close skin the last component holds the base red in the same units, negated under facial hair. */
   position:Int16Array
   normal:Int8Array
   /** Roots of linear red, green and blue in eight bits, and the number of the stuff. */

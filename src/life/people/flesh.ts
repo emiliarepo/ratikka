@@ -7,7 +7,7 @@ import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {complexion?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {complexion?:Node<'float'>;bare?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -30,8 +30,10 @@ export function skinLight(skin:Node<'float'>,red:Node<'float'>,deep:boolean){
 
 // The corrections for dark and light skin must see one complexion.
 // Otherwise each one brightens a darker fold and dims a lighter cheek.
-export function skinRed(base:Node<'float'>|undefined,red:Node<'float'>){
-  return base?select(base.greaterThan(.025),base.mul(.88),red).toVar():red
+export function skinRed(base:Node<'float'>|undefined,red:Node<'float'>,bare?:Node<'float'>){
+  if(!base)return red
+  const corrected=select(base.greaterThan(.025),base.mul(.88),red)
+  return (bare?mix(red,corrected,bare):corrected).toVar()
 }
 
 // A downward plane under the brow, nose or chin sees less of an open
@@ -70,11 +72,11 @@ export class FleshLight extends ShapedSheen {
   get lampEdge(){return initialLevel.crowd===2&&!smallCrowd()?this.of.skin.mul(-.6):undefined}
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
-      const red=skinRed(of.complexion,diffuseColor.r)
+      const red=skinRed(of.complexion,diffuseColor.r,of.bare)
       const {sky,sheen,sun}=skinLight(of.skin,red,initialLevel.deep)
       if(initialLevel.deep){
         const fill=light.indirectDiffuse.g.div(max(diffuseColor.g,.018)).toVar()
-        const plane=skyPlane(of.complexion?of.skin.mul(smoothstep(.01,.04,of.complexion)):of.skin,normalWorldGeometry.y,fill,red)
+        const plane=skyPlane(of.complexion&&of.bare?of.skin.mul(of.bare).mul(smoothstep(.01,.04,of.complexion)):of.skin,normalWorldGeometry.y,fill,red)
         light.indirectDiffuse.mulAssign(skyFill(of.skin,red,light.indirectDiffuse.g).mul(plane))
       }
       light.indirectDiffuse.mulAssign(sky)
@@ -93,7 +95,7 @@ export class FleshLight extends ShapedSheen {
     // The local lamps already roll off together in lampPool. Applying
     // the sun curve to each of them too left the face dark at night.
     const lamp=portrait&&input.lightNode instanceof LightsNode
-    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r),direct.g,close)).toVar():direct
+    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
