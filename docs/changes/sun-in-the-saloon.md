@@ -1,0 +1,1 @@
+On Ultra, the sun falls through the windows of your tram in sharp patches, with shadows of seats, poles and passengers. Sunlit windows throw patches of light across shaded streets, trams and cars stand firmly on the ground, and shaded streets are brighter by day.

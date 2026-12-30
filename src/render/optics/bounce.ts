@@ -195,12 +195,10 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
 
   // The eye opens up in a dark street and closes in an open square, slowly and only a little.
   // On a clear day it measures the last picture as a camera does. White stone in the sun gives far more light than the grid knows.
-  const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1),indoors=number()
+  const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1),wider=number(1)
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    // By day it opens a little further than a meter would, as a photographer does for a street: the shade shows its stone and
-    // the paving in the sun comes close to white.
     const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w)).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x and the number of its places in y.
@@ -211,8 +209,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       wanted.assign(mix(wanted,pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1),sky.u.daylit.mul(step(1,sum.y))))
     })
-    // Somebody in a saloon looks at the room, and it would be as pale as the street.
-    wanted.mulAssign(mix(mix(1.36,1,indoors),1,night))
+    wanted.mulAssign(mix(wider,1,night))
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
   })().compute(1)
@@ -267,9 +264,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
   }
-  /** `share` is how far the eye is under the open sky, `fine` asks for the near grid too, and `seated` says that the eye is in a saloon. */
-  function update(camera:T.Camera,share:number,fine:boolean,seated=false){
-    indoors.value=seated?1:0
+  /** `share` is how far the eye is under the open sky, `fine` asks for the near grid too, and `ultra` for patches of light from
+   * windows and for an eye that opens further by day, as a photographer does for a street: the shade shows its stone and the
+   * paving in the sun comes close to white. Whoever sits in a saloon looks at the room, and that would only turn pale. */
+  function update(camera:T.Camera,share:number,fine:boolean,ultra=false,saloon=false){
+    wider.value=ultra&&!saloon?1.36:1
     // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
     const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
     if(!fine)filled[0]=false
@@ -292,7 +291,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
-    glints.update(above.facing(),fine?day.value:0)
+    if(ultra)glints.update(above.facing(),day.value)
     skyLight(even,sky.u,skyFill.value)
     sunClip.value.copy(sun.shadow.matrix)
     distantClip.value.copy(maps.distant)
