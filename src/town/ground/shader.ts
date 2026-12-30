@@ -65,6 +65,8 @@ export function createGround(u:GroundUniforms){
   const {rain,snow,sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // After rain the raised parts dry first, and water stays longest in the hollows.
   const water=smoothstep(0,.35,rain),dried=one.sub(look.held).mul(.45)
+  // The water is gone long before the stone is light.
+  const left=()=>one.sub(initialLevel.compact?look.dried:smoothstep(0,.5,look.dried))
   const grains=texture(u.grains.value),worn=texture(wearTexture())
   const {noise,cloudSun}=createAir(u,u.grains.value)
   const land=ownTexture<GroundMaterial>(stand(RedFormat),m=>m.land)
@@ -538,7 +540,7 @@ export function createGround(u:GroundUniforms){
           const shade=lee.add(speck.sub(.5).mul(.16)).toVar()
           // Each stone has its own time. When the wheels outweigh that, their tracks have straight edges and look painted.
           const compact=initialLevel.compact,wheels=compact?smoothstep(.15,.6,mark).mul(close):mark.mul(close).mul(smoothstep(.25,.62,patina.add(mineral.g.sub(.5).mul(.5))))
-          const late=patina.sub(.5).mul(compact?.7:.45).add(speck.sub(.5).mul(compact?.3:.65)).sub(seen.w.sub(.6).mul(compact?.4:.7)).add(recess.mul(compact?.2:.35)).add(max(gutter,drainage).mul(.3)).sub(wheels.mul(compact?.58:.75)).add(compact?.74:.83)
+          const late=patina.sub(.5).mul(compact?.7:.45).add(speck.sub(.5).mul(compact?.3:.65)).sub(seen.w.sub(.6).mul(compact?.4:.7)).add(recess.mul(compact?.2:.35)).add(max(gutter,drainage).mul(.3)).sub(wheels.mul(compact?.58:.75)).add(compact?.74:select(asphalt,g.sub(.5).mul(.5),0).add(.83))
           const from=mix(late.clamp(.1,compact?.95:1.1),1.1,u.falling).sub(shade.mul(mix(.3,1.05,u.falling))),over=one.sub(rain).sub(from)
           // A stone turns light slowly, and soon after the rain even the first ones are still damp.
           const light=compact?smoothstep(-.05,.05,over):smoothstep(-.1,.28,over).mul(smoothstep(.25,.7,one.sub(rain)).mul(.5).add(.5))
@@ -560,10 +562,10 @@ export function createGround(u:GroundUniforms){
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
-            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(.08)).add(select(slab,.03,0)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4))
+            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(.08)).add(select(slab,.03,0)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15))
             puddle.assign(smoothstep(0,.04,standing({patina,scatter,speck},low)))
           })
-          look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(one.sub(look.dried)))
+          look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
         })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
@@ -823,10 +825,9 @@ export function createGround(u:GroundUniforms){
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
     If(high.not().and(asphalt.not()),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
-    const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried))).mul(one.sub(look.dried))
+    const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried))).mul(left())
     // Paving close by carries a film with the street in it instead.
-    // The skin of water breaks up long before the stone is light.
-    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0).mul(one.sub(initialLevel.compact?look.dried:smoothstep(0,.5,look.dried))))
+    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0).mul(left()))
     If(asphalt,()=>{
       rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
     })
@@ -961,7 +962,7 @@ export function createGround(u:GroundUniforms){
         .ElseIf(id.equal(25),finish(.52,.30))
         .Else(finish(.86,.06))
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
-        const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(one.sub(look.dried))
+        const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(left())
         const damp=max(look.flood,max(select(asphalt,0,puddle),wet.mul(.85))).toVar()
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))
