@@ -12,6 +12,7 @@ import {createBounce} from './bounce.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
+import {createLast} from '../rainlight/trace.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
@@ -50,6 +51,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
   const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass):undefined
+  const kept=history&&!initialLevel.compact?createLast(space,camera):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
@@ -118,6 +120,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function again(){
     glass.sunLens.value.z=0
     history?.reset()
+    kept?.reset()
     distance.again()
     cover?.again()
     bounce?.again()
@@ -180,6 +183,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       resize()
     }
     try{
+      kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
@@ -244,6 +248,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.draw(display,continuous,lit.texture)
+        kept?.draw(display)
       }else{
         // Keep rails, wires and window edges stable through the windscreen.
         // The history pass rejects the desk in the nearest 1.2 metres.
@@ -267,6 +272,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     history?.dispose()
+    kept?.dispose()
     distance.dispose()
     casters.dispose()
     mist?.dispose()
