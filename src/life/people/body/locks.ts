@@ -235,7 +235,7 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
       // Curving back in below the ear brings the front locks closer
       // to the cheek without moving the hair across the throat.
       if(tucked)z+=.016*low*(1-jaw)
-      else z-=.011*cheek*jaw
+      else if(hair!=='long')z-=.011*cheek*jaw
       if(bob)x-=Math.sin(a)*.009*ease((40-h)/80)
       if(plait)x*=1-.16*flare
       y=h*.001
