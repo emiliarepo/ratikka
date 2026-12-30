@@ -19,6 +19,10 @@ export interface Face {
   cheeks?:Inks
   /** Side buffers and a screw coupling, or a hatch with an automatic coupler behind it. */
   buffers:boolean
+  /** The lower and the upper edge of the windscreen. */
+  screen:readonly [foot:number,top:number]
+  /** How far right of the middle the driver sits, where a post divides the windscreen. */
+  aside?:number
   details(on:Surface):void
 }
 type Side=-1|1
@@ -81,7 +85,7 @@ function pendolino(on:Surface,hatch:number){
 export const faces:Readonly<Record<string,Face>>={
   // The driving coach at the end of an InterCity.
   driving:{profile:[[.38,1.95],[.95,2.5],[1.5,2.7],[1.95,2.6],[2.6,2.27],[3.3,1.86],[3.7,1.58],[4.2,1.13],[4.65,.68],[5,.3],[5.15,.1],[5.22,0]],
-    width:[[.4,.9],[2,.91],[3.7,.86],[5.2,.88]],bulge:.6,buffers:true,
+    width:[[.4,.9],[2,.91],[3.7,.86],[5.2,.88]],bulge:.6,buffers:true,screen:[2.05,3.4],
     inks:[[1.2,skirt],[1.45,white],[1.88,leaf],[3.78,white],[9,grey]],cheeks:[[1.2,skirt],[1.45,white],[1.85,leaf],[3.1,white],[9,grey]],
     details(on){
       const {plate,lamp,line,cheek,high}=on
@@ -98,7 +102,7 @@ export const faces:Readonly<Record<string,Face>>={
       cheek(.12,2.48,3.12,.5,.4,.1,glass,2,GLASS,.08)
     }},
   Sr1:{profile:[[.85,.42],[1.2,.52],[1.8,.55],[2.2,.52],[2.7,.36],[3.2,.22],[3.35,.36],[3.55,.34],[3.9,.12],[4.15,0]],
-    width:[[.8,.97],[4.2,.97]],bulge:.16,buffers:true,
+    width:[[.8,.97],[4.2,.97]],bulge:.16,buffers:true,screen:[2.31,3.11],aside:.66,
     inks:[[1.02,skirt],[1.3,0xe5b92b],[1.78,green],[3.32,white],[9,grey]],
     details(on){
       const {plate,lamp,line,high}=on
@@ -114,7 +118,7 @@ export const faces:Readonly<Record<string,Face>>={
       lamp(-.15,3.52,.11);lamp(.15,3.52,.11)
     }},
   Sr2:{profile:[[.7,1.55],[1.05,1.9],[1.5,2],[2.1,1.86],[2.28,1.76],[2.8,1.34],[3.35,.92],[3.6,.72],[3.95,.4],[4.15,.14],[4.25,0]],
-    width:[[.7,.9],[2.1,.9],[3.35,.82],[4.25,.82]],bulge:.5,buffers:true,
+    width:[[.7,.9],[2.1,.9],[3.35,.82],[4.25,.82]],bulge:.5,buffers:true,screen:[2.35,3.29],
     inks:[[1.05,skirt],[1.7,white],[2.08,green],[3.42,white],[9,grey]],cheeks:[[1.05,skirt],[1.7,white],[2.08,green],[3.3,white],[9,grey]],
     details(on){
       const {plate,lamp,line,cheek,high}=on
@@ -134,7 +138,7 @@ export const faces:Readonly<Record<string,Face>>={
       cheek(-.12,2.42,3.02,.35,.3,.05,glass,2,GLASS)
     }},
   Sr3:{profile:[[.75,.95],[1.02,1.14],[1.5,1.18],[2.08,1.06],[2.2,1],[2.8,.78],[3.4,.52],[3.62,.42],[3.9,.24],[4.1,.09],[4.2,0]],
-    width:[[.7,.97],[2.1,.97],[3.5,.92],[4.2,.92]],bulge:.34,buffers:true,
+    width:[[.7,.97],[2.1,.97],[3.5,.92],[4.2,.92]],bulge:.34,buffers:true,screen:[2.27,3.37],aside:.58,
     inks:[[1.02,skirt],[2.12,leaf],[9,grey]],cheeks:[[1.02,skirt],[1.55,leaf],[1.82,white],[3.05,leaf],[9,grey]],
     details(on){
       const {plate,lamp,cheek}=on
@@ -154,11 +158,11 @@ export const faces:Readonly<Record<string,Face>>={
       cheek(-.38,2.36,2.92,.86,.56,.06,glass,2,GLASS,.19)
     }},
   Sm3:{profile:[[.6,2.55],[.85,3.15],[1.2,3.44],[1.5,3.5],[1.74,3.4],[1.86,3.2],[2.1,2.74],[2.2,2.55],[2.6,1.9],[3,1.29],[3.25,.93],[3.5,.6],[3.75,.28],[3.95,0]],
-    width:[[.6,.8],[1.5,.78],[2.2,.85],[3.25,.86],[3.95,.9]],bulge:1.05,buffers:false,
+    width:[[.6,.8],[1.5,.78],[2.2,.85],[3.25,.86],[3.95,.9]],bulge:1.05,buffers:false,screen:[2.24,3.17],
     inks:[[.88,skirt],[1.12,white],[1.52,leaf],[3.28,white],[9,grey]],cheeks:[[.88,skirt],[1.12,white],[1.5,leaf],[3.02,white],[9,grey]],
     details:on=>{pendolino(on,0x44604a)}},
   Sm6:{profile:[[.6,2.45],[.85,3],[1.2,3.26],[1.5,3.32],[1.74,3.22],[1.86,3.04],[2.1,2.62],[2.2,2.44],[2.6,1.84],[3,1.27],[3.3,.88],[3.55,.6],[3.8,.3],[4.05,0]],
-    width:[[.6,.84],[1.5,.83],[2.2,.88],[3.3,.88],[4.05,.9]],bulge:.9,buffers:false,
+    width:[[.6,.84],[1.5,.83],[2.2,.88],[3.3,.88],[4.05,.9]],bulge:.9,buffers:false,screen:[2.24,3.17],
     inks:[[.92,skirt],[1.74,green],[9,0xb4b8b5]],cheeks:[[.92,skirt],[3.1,green],[9,grey]],
     details:on=>{pendolino(on,paint.deep)}},
 }

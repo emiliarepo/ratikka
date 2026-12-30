@@ -12,7 +12,7 @@ const SPAN=1700
 export const TURN=3.7*3600
 
 /** Metres that the clouds move in a second of the picture, at most, and in a second of the day. */
-const STREAM=260,BREEZE=6
+const STREAM=400,BREEZE=6
 
 const smoother=(x:number)=>{const t=clamp(x,0,1);return t*t*t*(t*(6*t-15)+10)}
 /** The speed of time as a share of its highest. Every second of the picture multiplies it, as every second of a climb multiplies the view. */

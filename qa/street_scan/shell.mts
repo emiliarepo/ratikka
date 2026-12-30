@@ -61,6 +61,13 @@ export function levels(bare:number,decks:readonly number[],bridge:boolean):numbe
   // A thin slab on the ground is walked on.
   return decks.some(d=>d>bare&&d<bare+1)?decks.filter(d=>d>bare).sort((a,b)=>a-b):[bare,...decks]
 }
+/** Missing clearance above the ground chosen for a walk. A deck walked on is a floor. */
+export function headroomShortfall(y:number|undefined,bare:number,decks:readonly number[]){
+  if(y!==bare)return 0
+  let missing=0
+  for(const deck of decks)if(deck>bare)missing=Math.max(missing,2.2-(deck-bare))
+  return missing
+}
 const EASY=.5,OTHER=1
 /** One height for each metre of a way, so that the whole way climbs least. A slope costs nothing, and starting on a less likely level costs a little. */
 export function walk(places:readonly (readonly number[])[]):(number|undefined)[]{

@@ -67,6 +67,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
+import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
 
@@ -335,7 +336,7 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
-  hold?:Pick<Hold,'ready'>
+  hold?:Pick<Hold,'ready'|'able'>
   /** Metres a second of the eye, with a train at its chosen speed, and where the eye was when. */
   private readonly travel={x:0,z:0}
   private seen?:{x:number;z:number;at:number}
@@ -739,7 +740,8 @@ export class CityView {
       this.unready.delete(key)
     }
   }
-  get changingStreets(){return this.streets?.active??false}
+  /** Whether anything here is about to look different: streets that fade in, and models on their way. */
+  get changingStreets(){return modelsComing()||(this.streets?.active??false)}
   evict(key:string,row:Active){
     this.streets?.finish(key)
     this.unready.delete(key)
@@ -1097,7 +1099,7 @@ export class CityView {
     // Parked cars take their round bodies as one comes close.
     for(const {props} of this.active.values()){
       const approach:unknown=props?.userData.approach
-      if(typeof approach==='function')approach.call(props,p.x,p.z)
+      if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

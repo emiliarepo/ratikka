@@ -4,7 +4,7 @@ import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfindin
 import {drawnPicture} from '../../../render/drawn.js'
 import {Batch,type Point,type Station} from './frame.js'
 import {gleam,type Finish} from './gleam.js'
-import {complete,type Steps} from '../../../core/works.js'
+import {complete,type Steps,type Work} from '../../../core/works.js'
 
 export function ticketMachine(b:Batch,s:number,z:number){
   const box=b.box.bind(b)
@@ -166,7 +166,7 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
   function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
   function face(a:Point,b:Point,h:number,plate:T){strip([a,b],h,plate)}
   const finish=(group:Group,world?:(p:Point)=>Point,light?:number[])=>complete(finishing(group,world,light))
-  function* finishing(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]):Steps<()=>void>{
+  function* finishing(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]):Work<()=>void>{
     if(!entries.length||typeof document==='undefined')return ()=>{}
     const rows=new Map<string,{plate:T;index:number;height:number}>()
     const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])

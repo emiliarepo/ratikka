@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
+import {BoxGeometry,OrthographicCamera,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
 import {Idle,IdlePictures} from '../web/render/gpu/idle.js'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
@@ -27,8 +27,37 @@ test('what was built ahead and is not drawn for half a minute leaves the card, a
   assert.ok(card.has(corner))
 })
 
+test('a street leaves over several frames, and all of it at once when asked',()=>{
+  const card=new Set<BufferGeometry>()
+  let clock=0,now=0
+  const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>{card.delete(shape);clock++},()=>clock)
+  const fill=()=>{for(let i=0;i<10;i++)card.add(new BoxGeometry());idle.drawn([...card].map(geometry=>({geometry})))}
+  fill()
+  while(card.size===10)idle.step(now+=50)
+  assert.equal(card.size,8)
+  for(let i=0;i<4;i++)idle.step(now+=50)
+  assert.equal(card.size,0)
+  fill()
+  idle.rest()
+  assert.equal(card.size,0)
+})
+
+test('what is in view stays, far from the middle of the map too, where the finished picture is put on the screen',()=>{
+  const {card,idle}=setup(),street=new BoxGeometry(),screen=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
+  eye.matrixWorld.elements[12]=2000
+  card.add(street).add(screen)
+  for(let i=0;i<600;i++){
+    idle.step(i*1000/60)
+    idle.drawn([{geometry:street}],eye)
+    idle.drawn([{geometry:screen}],new OrthographicCamera())
+    assert.ok(card.has(street))
+  }
+})
+
 test('streets far behind leave the card sooner, but not those that a turn of the eye brings back',()=>{
   const {card,idle}=setup(),own=new BoxGeometry(),passed=new BoxGeometry(),beside=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
   for(const shape of [own,passed,beside])card.add(shape)
   let now=0
   // 48 metres a second is four times the speed of a tram.

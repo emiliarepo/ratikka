@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Four wheels and two lamps drive down the street without a car, because the body waits for its turn on a phone's graphics card and the small wheels do not | `tests/moving-cars.test.mts` drives one of each kind through the first 240 pictures while a street arrives and shaders take ten pictures, and compares what should be drawn with what was. |
 | A shape on the graphics card waits for a list that no shader reads, and blinks while a street arrives | `tests/gpu-sending.test.mts` draws a shape whose shader leaves out a list, then keeps the stream busy |
 | Nearby copies are ready where they stand | `tests/hold.test.mts` checks a bridge railing beside the camera and again from the origin of its shared shape. |
 | A station cut leaves a spike or a sheer step beside a lower street | `tests/test_retaining.py` keeps a surveyed ridge and the shore. `tests/test_retaining_stage.py` checks the bank at a station wall, a fitted door and a path below a railway deck. |
@@ -114,6 +115,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Paving beside a stair must follow the flight without cutting its landings | `tests/test_retaining_stage.py` leaves both ends and the path across the steps unchanged |
 | Cutting a ridge on a through road can leave a step on a side road | `tests/test_ramps.py` checks both a high driveway that must stay level and a narrow cone that must go |
 | Restoring an older bank can bring back a cone at a junction or stair | `tests/test_restore_ground.py` checks that the surface is fitted after restoration and the edge check sees the fitted heights |
+| Close eyes look round and startled, and wide jaws flare below the cheeks | `tests/people.test.mts` checks the lids against the irises. Compare all ages on High with `python -m qa.lineup --graphics 4 --only 56,17,234,13,5,30,1,59,83,6,82,19,8,11,87,14,88,28,24,96,365,47,308,85 --season summer --rows 1 --gap 4 --from 2 --side .12 --fov 12 --size 2100x1400`. |
 | Finer people for computers make phones draw more as well, and an iPhone loses its graphics | `tests/people.test.mts` holds the near body of a phone to the triangles and points of 3.8.0 |
 | A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | People who walk together rush to a new place, sink into the splits and spin round, or walk through a post | `tests/company.test.mts` limits the speed to the side, the turn, the drop of the hips and the distance to posts, at 15 and 60 Hz |
@@ -172,6 +174,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Long and short trains on the same platform edge show one track number | `tests/train-berths.test.mts` checks two stopping points, a neighbouring track and the opposite face. `tests/live-trains.test.mts` keeps the live assignment. |
 | The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, rejects hand-written platform collision checks without exceptions |
+| A rail ends short on a winding stair or narrows the walk from a lift | `tests/coast-stations.test.mts` checks both ends of all 14 flights at Kera and the usable width beyond Mäkkylä’s upper lift door. `tests/station-access.test.mts` checks the turns. |
+| A vertical post registers as a slab in the paving | `tests/station-grass.test.mts` checks the top cap of an upright and the upper surface along a slab. |
 | Walkers keep clear of the Kera lift posts and Pasila's stair and ramp walls, lockers and columns | `tests/station-access.test.mts` tries to walk through the fittings and checks the clear way beside them. |
 | Glass railings stop walkers and leave the way onto a landing open | `tests/coast-stations.test.mts` checks both sides of a stair opening, the way through it and the path below. |
 | The steel frames of covered coast line stairs stop walkers and leave room between the legs | `tests/station-access.test.mts` checks the uprights and the passages under the steps at Leppävaara and Pitäjänmäki. |
@@ -256,6 +260,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A stop picture has windows without walls or loses the National Museum | `qa/line_sweep.py` prepares the chosen camera and waits for nearby tiles, landmarks and two complete frames before saving. Check Merihaka and Kansallismuseo from the side window. |
 | A forest path falls from 101 m to 1 m | `tests/test_graded_streets.py` checks separate sums at adjacent points and stops the bake when neither survey supports a deep cut. |
 | A cycle bridge crests over a stop because the ground survey picked up the deck | `tests/test_graded_streets.py` checks the floor between the paths, the scan fit over the whole bridge and the change of grade at every joint. |
+| A street scan drops a blocked underpass where no camera fits | The street scan tests check lost headroom beside an existing step and an open path. |
 | A bridge crests over a bridleway and a narrow trail below it climbs the bank | `tests/test_graded_streets.py` checks the crossing and the corners of the cells along the trail. Walk and ride the trail in both directions after packing. |
 | A straight slab cuts through its measured crest, a fork opens at rounding, or a ramp lifts the road beside it | `tests/test_bridge_scan.py` checks full and partial scans. `tests/test_road_decks.py` checks the surface, railings, shared vertex and lower street. Walk the packed fork in both directions. |
 | A bridge approach blocks a cycleway or loses its own landing | `tests/test_graded_streets.py` and `tests/test_road_decks.py` keep the lower path open. `tests/test_over_tracks.py`, `tests/test_under_decks.py` and `tests/test_retaining_stage.py` check a ramp on a rising bank, the space below it and the road up to a bridge over a cutting |

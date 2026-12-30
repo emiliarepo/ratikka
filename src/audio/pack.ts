@@ -2,6 +2,7 @@ import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
 import {BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
+import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
 import {machines} from './engine/tram.js'
 import {seeded,unit} from './voices.js'
@@ -100,7 +101,7 @@ export class Packer{
   pack(frame:SoundFrame):Float32Array{
     const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
     const inside=view==='cab'?2:view==='saloon'?1:0,walk=view==='walk',step=dt>0&&dt<.5?dt:0,shell=shellOf(view,doors)
-    const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,walls:[],leaves:0}
+    const placed=frame.placed??ownTram(frame),room:Room=frame.room??{tail:.8,echo:.09,dull:4200,wide:20,walls:[],leaves:0}
     packet.fill(0)
     this.count=0
     packet[W.level]=muted||volume<=0?0:1
@@ -113,6 +114,11 @@ export class Packer{
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
     packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)
     packet[W.leaves]=room.leaves
+    if(!inside){
+      packet[W.roof]=unit(room.roof??0)
+      packet[W.drum]=drums.indexOf(room.drum??'stone')
+      packet[W.tin]=unit(room.tin??0)
+    }
     packet[W.speed]=inside?speed:cycling?.speed??0
     const wiper=view==='cab'?frame.wiper:undefined
     packet[W.wiper]=wiper?.at??-1
@@ -120,6 +126,7 @@ export class Packer{
     packet[W.tail]=room.tail
     packet[W.echo]=room.echo*(1-.45*snow)
     packet[W.dull]=room.dull*(1-.4*snow)
+    packet[W.wide]=room.wide
     const floor=snow>.4&&frame.floor!=='hall'?'snow':frame.floor??'stone'
     packet[W.floor]=floors.indexOf(floor)
     this.effort+=((walk&&!cycling?running:cycling?.pedalling?.25:0)-this.effort)*(1-Math.exp(-step/8))
