@@ -106,7 +106,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   }
   function strip(
     color: number, lower: THREE.Vector3Tuple[], upper: THREE.Vector3Tuple[],
-    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1],
+    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1], shade = 1,
   ) {
     const b = buffer(color, type),
       base = b.p.length / 3,
@@ -114,8 +114,8 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       order = type === 'windscreen' && !pane ? b.last : b.i;
     for (let i = 0; i < lower.length; i++) {
       const u = THREE.MathUtils.lerp(uv[0], uv[2], i / (lower.length - 1));
-      point(b, ...lower[i], u, uv[1]);
-      point(b, ...upper[i], u, uv[3]);
+      point(b, ...lower[i], u, uv[1], shade);
+      point(b, ...upper[i], u, uv[3], shade);
       const j = base + 2 * i;
       if (i) order.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
