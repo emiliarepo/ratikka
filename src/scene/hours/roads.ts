@@ -1,6 +1,14 @@
+import {mod,smooth} from '../../core/route.js'
 import {BRIDGE,ONEWAY,TUNNEL,type Net} from '../../life/traffic/flow/net.js'
 import type {Lanes} from '../../render/trails.js'
 
+/** The share of ploughs that are out in the dead of a winter night, and of sweepers in any other one. */
+const PLOUGHS=.42,SWEEPERS=.14
+/** How many crews clear the roads at this hour. They go home before the city wakes up. */
+export function crews(hour:number,snow:boolean){
+  const night=mod(hour+12,24)-12
+  return snow?PLOUGHS*smooth(night+2)*(1-smooth(night-5.8)):SWEEPERS*smooth(night-2)*(1-smooth(night-5))
+}
 /** Roads with fewer cars in a day than this stay dark from above. */
 const QUIET=2500
 /** Metres that a side of the road keeps from its middle, and that the lamps are above it. */
