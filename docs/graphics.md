@@ -117,7 +117,7 @@ What a clear, still winter night and morning look like is not an event. `tempera
 | White twigs, wires, railings and stays | `src/render/rime.ts` | `rime` |
 | Arcs of the pantograph and what falls off the wire | `src/life/winter/arcs.ts` | `rime` |
 | Ice and rime on the foot of a bridge tower in the sea | `src/town/bridges/floodlight.ts` | `rime` |
-| Steam over chimneys | `src/town/buildings/roofs/steam.ts` | `rime` |
+| Steam over chimneys | `src/town/buildings/roofs/steam.ts` | `steaming` |
 | Ice flowers on the windows of a saloon | `src/vehicles/saloon/flowers.ts` | `rime` |
 
 - A pillar is made of mirrors that hang halfway between the lamp and the eye. So lamps closer than about 100 m have hardly any, those a few hundred metres away have the brightest, and the pillar keeps its place when the eye turns. Each has its own height, strength and slow breath by the place of its lamp. Give what moves a number of its own, or its pillar flickers.
@@ -125,6 +125,7 @@ What a clear, still winter night and morning look like is not an event. `tempera
 - An eye that looks towards the low sun through ice closes further, and the glass in front of it glares less. Otherwise the sun burns out the third of the picture where the halo is.
 - An arc lights the street in one swell, and arcs within 300 m that do so come at least two seconds apart. More than three flashes of the whole picture in a second can set off a seizure. Its crackle comes later the further away it is.
 - A tram every few minutes keeps the wire clean. So an arc strikes only over points and crossings, about twice on a ride along line 12, and lights nothing but itself. The first trams of the morning meet a white wire and strike about five, one of which may light the street.
+- Nearly every house in Helsinki has district heating, so only a few chimneys steam: none above -5 °C, about one in nine at -12 °C, and one in four in the hardest frost (`steamIn`). Each has a fixed number from its house, so the same ones steam every time, and each comes in thin.
 - Steam over chimneys is never darker than the sky behind it. Until the sun is up it only adds light and hides nothing.
 - Pillars are few and soft. One over every lamp turns the horizon into a barcode.
 - Far sounds carry further in this air, and snow squeaks under shoes below about 10 degrees of frost.
