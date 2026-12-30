@@ -282,6 +282,17 @@ export function createUnits(u:SkyUniforms){
   return {group,ready,eye,step,
     /** The share of shops that are closed. */
     shut,
+    /** Draw with the simple shapes in place of all parts, as far from the camera. */
+    without(draw:()=>void){
+      const was=FAMILIES.map(family=>ready[family].value),{visible}=group
+      group.visible=false
+      for(const family of FAMILIES)ready[family].value=0
+      try{draw()}
+      finally{
+        group.visible=visible
+        FAMILIES.forEach((family,i)=>{ready[family].value=was[i]})
+      }
+    },
     /** The parts of a tile, until `drop`. */
     offer(key:string,units:readonly Unit[]){tiles.set(key,units);stale=true},
     drop(key:string,units:readonly Unit[]){if(tiles.get(key)===units){tiles.delete(key);stale=true}},

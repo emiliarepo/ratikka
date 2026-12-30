@@ -138,5 +138,5 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     }
     showing.value=1
   }
-  return {update,again}
+  return {update,again,cameras:views.flatMap(one=>one.cameras)}
 }

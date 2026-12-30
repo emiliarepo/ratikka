@@ -122,8 +122,8 @@ class Row implements Box{
   version=0
   count=0
   moves=false
-  /** Drawn at least once, so its material and buffers are ready. */
-  warm=false
+  /** Drawn at least once, so its material and buffers are ready. A bit for the picture, `AHEAD`, and one for the views all around, `AROUND`. */
+  warm=0
   constructor(readonly mesh:T.Mesh){}
 }
 
@@ -135,10 +135,12 @@ const versionOf=(o:T.Mesh)=>{
 
 /** Bends and swings that shaders add beyond the shape's own box. */
 const ROOM=1
+const AHEAD=1,AROUND=2
 
 /** Leave out of the picture what stands wholly behind the houses. Everything is
- * worked out for the frame being drawn, from the houses that frame draws.
- * Mirrors, reflections and shadows look from elsewhere and still get it all. */
+ * worked out for the frame being drawn, from the houses that frame draws, and
+ * again from the place of each camera in `around`. Other reflections
+ * and shadows look from elsewhere and still get it all. */
 export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
   const horizon=new Horizon(),frustum=new T.Frustum(),view=new T.Matrix4()
   const solids=new WeakMap<T.Object3D,number[]>(),later:(()=>void)[]=[]
@@ -146,7 +148,7 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
   let houses:T.Object3D|null=null,drawn=(_house:T.Mesh)=>true
   let rows:Row[]=[],next:Row[]=[]
   const open:T.Object3D[]=[]
-  const hidden:T.Object3D[]=[],masks:number[]=[]
+  const hidden:T.Object3D[]=[],masks:number[]=[],around=new Set<T.Camera>()
   const state={on}
 
   function restore(){
@@ -209,20 +211,21 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       next.push(row)
     }
   }
-  function hide(){
+  function hide(eye:T.Camera){
     restore()
     if(!state.on)return
-    for(const began=performance.now();later.length&&performance.now()-began<.3;)later.shift()!()
+    const kind=eye===camera?AHEAD:AROUND
+    if(kind===AHEAD)for(const began=performance.now();later.length&&performance.now()-began<.3;)later.shift()!()
     // A deep station is drawn without the streets.
     if(!houses?.visible||!scene.children.includes(houses))return
-    survey(150)
-    const e=camera.matrixWorld.elements,x=e[12],y=e[13],z=e[14]
-    frustumOf(frustum,view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+    if(kind===AHEAD)survey(150)
+    const e=eye.matrixWorld.elements,x=e[12],y=e[13],z=e[14]
+    frustumOf(frustum,view.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),eye)
     const sides=frustum.planes.slice(0,2)
     horizon.start(x,y,z)
     for(const house of houses.children){
       const shape=solids.get(house)
-      if(shape&&house.visible&&house.layers.test(camera.layers)&&house instanceof T.Mesh&&drawn(house))horizon.add(shape,sides)
+      if(shape&&house.visible&&house.layers.test(eye.layers)&&house instanceof T.Mesh&&drawn(house))horizon.add(shape,sides)
     }
     horizon.finish()
     // The two sides of the view. The view leaves out the rest on its own.
@@ -240,9 +243,9 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       }
       const {mesh}=row
       if(!mesh.frustumCulled||!mesh.layers.mask)continue
-      if(!row.warm){
+      if(!(row.warm&kind)){
         // Its first drawing prepares it, so that it can come into view without a wait.
-        if(frustum.intersectsObject(mesh))row.warm=true
+        if(frustum.intersectsObject(mesh))row.warm|=kind
         continue
       }
       hidden.push(mesh)
@@ -250,7 +253,7 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
       mesh.layers.mask=0
     }
   }
-  scene.onBeforeRender=(_display,_scene,eye)=>{if(eye===camera)hide()}
+  scene.onBeforeRender=(_display,_scene,eye)=>{if(eye===camera||around.has(eye))hide(eye)}
   scene.onAfterRender=restore
   return {
     state,
@@ -258,6 +261,8 @@ export function createScreen(scene:T.Scene,camera:T.PerspectiveCamera,on=true){
     hidden:hidden as readonly T.Object3D[],
     /** The group whose children are the houses. */
     behind(group:T.Object3D){houses=group},
+    /** Cameras that draw the street all around for what mirrors it. Houses hide things from them too. */
+    around,
     /** Tell which houses are really in the picture. One that still waits for its shader hides nothing. */
     trust(test:(house:T.Mesh)=>boolean){drawn=test},
     /** The shapes that one tile's houses are drawn from, in centimetres from its middle. Measured a few at a time. */

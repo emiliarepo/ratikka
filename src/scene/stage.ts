@@ -669,6 +669,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lighting=createLighting(city.ground,()=>level,post,!!display.surroundings,eye=>sky.u.streetSky.value?.sunlit(eye,forward,sky.u.sunDir.value)??1)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
+  for(const eye of surroundings.cameras)screen.around.add(eye)
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
@@ -1539,8 +1540,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       if(sealed&&!onBoard)warmWalk(p,passes)
-      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
-      else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
+      const {units}=details,mirrored=()=>surroundings.update(camera,passes===3&&reflective,aboard?3.2:0,aroundHide)
+      if(passes===3&&reflective)stationsNear(p,()=>units?units.without(mirrored):mirrored(),metroEye,onTram,sealed||atStation,true)
+      else mirrored()
       drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>{
           // Aboard a tram or Metro train only the halls and parts that this picture shows need to
