@@ -34,14 +34,14 @@ export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
 /** The same stone where it stands as a kerb. Beside setts in the sun it is a little lighter than they are, never white. */
 export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>{
   const stone=graniteOf(lot,tone,crystals,clouds)
-  return mix(vec3(stone.dot(vec3(.24,.62,.14))),stone,.7).mul(.7)
+  return mix(vec3(stone.dot(vec3(.24,.62,.14))),stone,.35).mul(vec3(.7,.69,.655))
 }
 /** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
  * foot to 1 at the top. */
 export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
   const splash=smoothstep(.1,.8,up.add(speck.sub(.5).mul(.5)).add(patina.sub(.5).mul(.35))).oneMinus()
   const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
-  return mix(granite.mul(.86),vec3(.05,.042,.034),splash.mul(.8).max(rubbed.mul(.6)))
+  return mix(granite.mul(.86),vec3(.07,.06,.048),splash.mul(.66).max(rubbed.mul(.6)))
 }
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
@@ -96,10 +96,11 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,spec
     const end=abs(along.sub(there)).toVar(),ahead=abs(dot(vec2(way.y,way.x),vec2(across.x,across.y.negate()))).add(abs(dot(vec2(way.y,way.x),vec2(down.x,down.y.negate())))).toVar()
     // No two stones were set in quite the same line, and ploughs break pieces off their edges and ends.
     const chip=smoothstep(.68,.84,speck.add(smoothstep(.05,.005,end).mul(.2))).mul(.011)
-    const off=lot.sub(.5).mul(.007).sub(chip).toVar()
+    // It may stand out over the street, never back from it, or a line of pavement would show at its foot.
+    const off=lot.mul(.007).toVar()
     const pixel=max(abs(dot(way,across)).add(abs(dot(way,down))),.0015).toVar(),share=(d:F)=>d.div(pixel).add(.5).clamp(0,1)
     k0.addAssign(off)
-    k1.assign(min(k0,k1.add(off).add(lot.mul(5.1).fract().sub(.5).mul(.07).mul(k0.sub(k1)))))
+    k1.assign(min(k0,k1.add(off).sub(chip).add(lot.mul(5.1).fract().sub(.5).mul(.07).mul(k0.sub(k1)))))
     const top=share(k1).sub(share(k1.sub(STONE))).toVar()
     face.assign(share(k0).sub(share(k1)).max(0))
     stone.assign(top.add(face).min(1))

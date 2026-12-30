@@ -36,9 +36,19 @@ test('a slanting kerb is a straight line, though the map has steps of a metre',(
   })
 })
 
-test('where the survey allows no kerb the stone is lowered',()=>{
-  const {kinds}=trace(tile(street,false))
-  assert.ok(kinds.every(kind=>kind.slice(2,-2).every(k=>k===LOWERED)))
+test('a kerb is lowered at the bars of a crossing alone, and ends beside tracks and platforms',()=>{
+  const plain=tile(street,false),at=(x:number)=>[x,x*.45+60*Math.hypot(.45,1)] as const
+  assert.ok(trace(plain).kinds.every(kind=>kind.every(k=>k===0)))
+  const [x,z]=at(100),bars=[-3,-1,1,3].map(by=>{
+    const u=x-.41*by,v=z+.91*by
+    return [u-1.4,v-.7,u-1.2,v-.3,u+1.4,v+.7,u+1.2,v+.3].map(n=>Math.round(n*100))
+  })
+  const {kerbs,kinds}=trace({...tile(street),crosswalks:{one:['a','b',false,bars]}})
+  kerbs.forEach((line,k)=>line.x.forEach((u,i)=>{
+    const away=Math.hypot(u-x,line.z[i]-z)
+    if(away<4.4)assert.equal(kinds[k][i],LOWERED)
+    if(away>9&&away<60)assert.equal(kinds[k][i],RAISED)
+  }))
 })
 
 test('a lone sample in the edge of two pavings makes no tooth, and a bed in the middle of one stays',()=>{

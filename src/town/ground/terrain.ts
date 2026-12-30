@@ -23,7 +23,7 @@ type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
 type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({shape:T.BufferGeometry; sphere:T.Sphere}|undefined)[]}
-type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']; lines?:Tile['lines']}
+type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']; lines?:Tile['lines']; props?:Tile['props']; crosswalks?:unknown}
 /** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
 type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
@@ -61,7 +61,7 @@ export function edgePicture(tile:SurfaceTile){
   function picture(){
     open??=decodeEdges({factor:tile.factor,edges,ground:tile.ground})!
     if(!lined)return open.data
-    return whole??=withLines(open,tile.lines??=packLines(linePicture({factor:tile.factor,ground:tile.ground,edges:edges!}))).data
+    return whole??=withLines(open,tile.lines??=packLines(linePicture({...tile,edges:edges!}))).data
   }
   Object.defineProperties(map.image,{
     data:{get:picture},

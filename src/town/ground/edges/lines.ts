@@ -1,3 +1,4 @@
+import {list,numbers,record} from '../../../core/rc.js'
 import {decodeBase64} from './index.js'
 
 /** Texels in a metre of the picture of lines, and metres to either side of a line within which they know it. */
@@ -16,7 +17,11 @@ const PITCH=.5,STIFF=3
 /** Metres that a line may leave the surveyed edge. */
 const SLACK=.3
 
-export interface LineTile {factor:number;ground:Uint8Array;edges?:string|Uint8Array}
+export interface LineTile {
+  factor:number;ground:Uint8Array;edges?:string|Uint8Array
+  /** The corner in metres, and what the tile says of its crossings. */
+  x?:number;z?:number;crosswalks?:unknown;props?:readonly unknown[]
+}
 /** A line in metres from the corner of the tile. The higher class lies to its right as one walks along it. */
 export interface Line {x:Float64Array;z:Float64Array;closed:boolean}
 type Cuts={across:Uint8Array;down:Uint8Array;near:Uint8Array}
@@ -207,6 +212,24 @@ function withoutCrumbs(ground:Uint8Array,n:number){
   return out
 }
 
+/** Metres from the bars of a crossing within which the kerb is lowered, and around its middle where the survey left the kerb out. */
+const DROP=1.6,LEFT_OUT=3.6
+/** Whether a kerb is lowered at a place, and whether it goes on there although the survey does not say so. */
+function crossings({x:left=0,z:top=0,crosswalks,props=[]}:LineTile){
+  const bars:[number,number,number,number][]=[],round:[number,number,number][]=[]
+  if(record(crosswalks))for(const row of Object.values(crosswalks))if(list(row)&&list(row[3]))for(const bar of row[3])if(numbers(bar)&&bar.length>=8)
+    bars.push([(bar[0]+bar[2])/200,(bar[1]+bar[3])/200,(bar[4]+bar[6])/200,(bar[5]+bar[7])/200])
+  for(const prop of props)if(list(prop)&&prop[0]==='zebra'&&typeof prop[1]==='number'&&typeof prop[3]==='number'&&typeof prop[5]==='number')
+    round.push([prop[1]-left,prop[3]-top,prop[5]/2+LEFT_OUT])
+  return {
+    lowered:(x:number,z:number)=>bars.some(([a,b,c,d])=>{
+      const u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
+      return Math.hypot(x-a-u*t,z-b-v*t)<DROP
+    }),
+    beside:(x:number,z:number)=>round.some(([a,b,r])=>Math.hypot(x-a,z-b)<r),
+  }
+}
+
 export interface Traced {
   kerbs:Line[];kinds:Uint8Array[];seams:Line[]
   /** The materials as if there were no road, and no crumbs of a single sample. */
@@ -219,6 +242,7 @@ export function trace(tile:LineTile):Traced {
   const isRoad=(id:number)=>ROADS.has(id)?0:1
   const roads=Uint8Array.from(ground,isRoad)
   const kerbs=follow(roads,n,factor,(i,below)=>crossing((below?down:across)[i],ground[i],ground[below?i+n:i+1],isRoad)).filter(line=>line.x.length>1).map(line=>smooth(line))
+  const {lowered,beside:left}=crossings(tile)
   const kinds=kerbs.map(({x,z})=>{
     const kind=new Uint8Array(x.length)
     for(let i=0;i<x.length;i++){
@@ -227,11 +251,11 @@ export function trace(tile:LineTile):Traced {
       const own=beside(.72/factor+.02)
       if(!WALKS.has(own)||!ROADS.has(beside(-.72/factor-.02)))continue
       if(ROADS.has(beside(.95))||ROADS.has(beside(.45,.65))&&ROADS.has(beside(.45,-.65))){kind[i]=LEVEL;continue}
-      // The compiler measured the distance only where a kerb may stand: not at tracks, platforms, bridges and crossings.
+      // The compiler measured the distance only where a kerb may stand: not at tracks, platforms, bridges and crossings. Only at crossings does the stone go on.
       const u=Math.floor(x[i]*factor+.5),v=Math.floor(z[i]*factor+.5)
       let known=false
       for(const j of [v*n+u,v*n+u+1,v*n+n+u,v*n+n+u+1])if(near[j])known=true
-      kind[i]=known?RAISED:LOWERED
+      kind[i]=lowered(x[i],z[i])?LOWERED:known||left(x[i],z[i])?RAISED:NOTHING
     }
     // A gap of one or two metres in the survey is no reason to break a row of stones.
     for(let i=1,from=0;i<kind.length;i++)if(kind[i]===RAISED){
