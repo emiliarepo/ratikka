@@ -14,6 +14,9 @@ import {Trackbed} from '../web/core/trackbed.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {createRoofs,shade,Survey} from '../web/scene/ears/survey.js'
+import {awayFrom,createTrams} from '../web/scene/ears/trams.js'
+import type {Wheels} from '../web/audio/axles.js'
+import type {Route} from '../web/core/route.js'
 
 const RATE=48000,HZ=30
 /** Runs the engine as a phone does, and gives both ears. */
@@ -418,4 +421,21 @@ test('a tram across the street or the bay rolls without ticking',()=>{
     })
     assert.ok(n<8,`${n} ticks in 8 seconds of tram ${type} at ${speed} m/s`)
   }
+})
+
+test('the player\'s own tram is far away when the camera is',()=>{
+  // It always counted as near, so its rails crackled across the water in a view from afar.
+  const pose=()=>({x:0,y:0,z:0,curvature:0,yaw:0}),route={key:'12-0',pose,bridgeAt:()=>false} as unknown as Route
+  const hears=(view:SoundFrame['view'],away:number)=>{
+    const heard:Placed[]=[],trams=createTrams(undefined,(kind,id,x,y,z)=>{
+      const sound={kind,id,x,y,z,gain:1,cut:20000} as Placed
+      heard.push(sound)
+      return sound
+    })
+    trams([{uid:'own',stock:'x54',wheels:{} as Wheels,route,s:0,speed:0,doors:0,far:awayFrom({x:away,y:0,z:0},view,route,0)}],view,1/60)
+    return heard.every(({other})=>other)
+  }
+  assert.equal(hears('exterior',120),true)
+  assert.equal(hears('exterior',12),false)
+  assert.equal(hears('cab',12),false)
 })

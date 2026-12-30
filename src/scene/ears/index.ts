@@ -12,7 +12,7 @@ import {shellOf} from '../../audio/pack.js'
 import {createEvents} from './events.js'
 import {createOverhead} from './overhead.js'
 import {createRoofs,shade,Survey,type Spot} from './survey.js'
-import {createTrams,type Heard} from './trams.js'
+import {awayFrom,createTrams,type Heard} from './trams.js'
 
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
 export type Put=(kind:Placed['kind'],id:number,x:number,y:number,z:number,hidden?:boolean)=>Placed
@@ -222,7 +222,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed}:Sources){
       cast.length=0
       if(!game.walking){
         const {car,controlled,route,stock}=game,t=game.train
-        cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:0,
+        cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:awayFrom(eye,view,route,car.s),
           traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined})
       }
       if(!deep||inside)for(const {entry,stock,train:body,dist} of fleet.visible)
