@@ -225,3 +225,12 @@ test('the first minute ends in gold over the whole sky, wherever one looks, and 
     assert.ok(rate(over,over+8)>.3*rate(45,from),'it goes on')
   }
 })
+
+test('every great willow near the eye finds a place of its own, however many fields have one',()=>{
+  const crowd:Ground={water:()=>false,homes:()=>1}
+  for(const level of [{deep:true,compact:false},{deep:false,compact:false},{deep:false,compact:true}])for(const [x,z] of [[0,0],[150,90],[300,-200]] as const){
+    const {tiers,reach,sea}=budgetOf(level),row=tiers.find(({gold})=>gold)!
+    const near=new Plan(crowd).launched(40,64,x,z,reach,sea).filter(golden).filter(r=>r.size/Math.hypot(r.x+r.dx-x,r.up,r.z+r.dz-z)>=row.from).length
+    assert.ok(near>8&&near<=row.rockets,near+' for '+row.rockets+' places')
+  }
+})
