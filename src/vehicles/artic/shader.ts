@@ -217,7 +217,7 @@ const byDay=(floor:Node<'float'>)=>Fn(()=>{
     worn.assign(WORN)
     shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone))
   }).ElseIf(surface.lessThan(3.5),()=>{
-    tone.assign(moulding.sub(1).mul(.3).add(1))
+    tone.assign(moulding.sub(1).mul(.08).add(1))
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
     // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
@@ -382,7 +382,7 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),EVENING_WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor),followed))})
+      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),EVENING_WORN,followed))}).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor).mul(smoothstep(2.4,2.5,p.y).mul(-.3).add(1)),followed))})
       const bright=ruling(daylight).toVar()
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
     }
