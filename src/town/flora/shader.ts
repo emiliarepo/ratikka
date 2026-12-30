@@ -196,7 +196,7 @@ export class LeafLight extends PhysicalLightingModel {
     // The shade of a crown is light that has passed other leaves. It is green, and not the blue of the sky.
     const evergreen=step(2,cell).mul(step(cell,3)),leafy=step(cell,4).mul(u.broadleaf).mul(evergreen.oneMinus()).mul(wood.oneMinus())
     const through=(this.blade?.low?vec3(1.1,1.26,.88):vec3(1.2,1.26,.84)).toVar()
-    if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow(2)).mul(smoothstep(.04,.2,spray)))
+    if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow2()).mul(smoothstep(.04,.2,spray)))
     sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),needleShade(needled,open,u.depth),evergreen)))
     // A flat picture has no leaves behind that catch the sun, so its shaded side needs their light.
     if(this.projected&&!initialLevel.compact)

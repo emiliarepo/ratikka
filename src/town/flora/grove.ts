@@ -42,6 +42,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   const grown=new Set<string>()
+  /** Copies for close by that cannot be drawn yet. */
+  let owed:InstancedMesh[]=[]
   let season:Season='summer',stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
   group.name='Grown trees'
   /** What a tree shows in this season. Leaves hide the last twigs in summer. */
@@ -88,8 +90,10 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     }
     return k
   }
-  function follow(x:number,z:number){
+  /** `able` tells whether a copy can be drawn now, and gets it ready if not. */
+  function follow(x:number,z:number,able:(mesh:InstancedMesh)=>boolean=()=>true){
     if(!grown.size)return
+    if(owed.length&&owed.every(able))stale=true
     const far=(x-lastX)**2+(z-lastZ)**2
     spare.value+=Math.max(-EASE,Math.min(EASE,wanted-spare.value))
     reach.value=endOf(spare.value)
@@ -122,6 +126,17 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
         else found.set(key,[[stand,i]])
       }
     }
+    // The shader of the copies close by may come seconds after a jump. Until then those trees show the next copy, or only their shadow would be there.
+    owed=[]
+    for(const [key,list] of [...found]){
+      const [id,form,ring]=key.split(':').map(Number)
+      if(ring)continue
+      const mesh=room(id,form,ring,list.length)
+      if(able(mesh))continue
+      owed.push(mesh)
+      const next=id+':'+form+':1'
+      found.set(next,[...found.get(next)??[],...list])
+    }
     for(const [key,mesh] of drawn)if(!found.has(key)){mesh.count=0;mesh.visible=false}
     for(const [key,list] of found){
       const [id,form,ring]=key.split(':').map(Number),mesh=room(id,form,ring,list.length),tints=mesh.instanceColor as InstancedBufferAttribute
@@ -130,7 +145,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
         tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),...packed(ring===CAST?SHADOW:foliage(id,season,stand.seeds[i])))
       }
       mesh.count=list.length
-      mesh.visible=true
+      mesh.visible=!owed.includes(mesh)
       mesh.instanceMatrix.needsUpdate=tints.needsUpdate=true
     }
   }
