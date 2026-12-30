@@ -809,3 +809,24 @@ test('a driver checks every exit before switching between two blocked turns',()=
     }
   }
 })
+
+test('a rider arriving after a track permit can still clear the reserved exit',()=>{
+  for(const rail of [-15,-16])for(const speed of [3,6,9])for(const x of [3,4,5]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{'1-0':track('1-0',rail)})
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',835,speed))
+    const old=flow['goalOf'](0)
+    const rider={id:89,x,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:2}
+    let entered=false
+    for(let i=1;i<=200;i++){
+      if(flow['claims'].has(old)){streets.others=[rider];entered=true}
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      assert.ok(!overlaps(covers(car)[0],rider))
+      if(Math.abs(car.z)>10)break
+      assert.ok(i<200,JSON.stringify({speed,x,rail,car}))
+    }
+    assert.ok(entered)
+    assert.ok(!flow['claims'].has(old))
+  }
+})

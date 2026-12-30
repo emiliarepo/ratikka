@@ -294,5 +294,13 @@
     "to": "if (false)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver checks every exit before switching between two blocked turns"
+  },
+  {
+    "name": "a driver ignores riders when the crossing already has a permit",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (first && this.blockedByOwnQueue.has(i))",
+    "to": "if (!earlier && first && this.blockedByOwnQueue.has(i))",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a rider arriving after a track permit can still clear the reserved exit"
   }
 ]

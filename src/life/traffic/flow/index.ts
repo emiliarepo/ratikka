@@ -1771,7 +1771,7 @@ export class Flow{
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
-        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3)cur=this.detour(i,k,cur)
+        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3&&!this.blockedByOwnQueue.has(i))cur=this.detour(i,k,cur)
       }
       // A driver cannot keep a turn after the leader loses the way out.
       // Only give up a track permit if it starts at this turn. An earlier
@@ -1798,14 +1798,12 @@ export class Flow{
             if(urgent||stuck)cur=this.detour(i,k,cur)
           }
           if(!earlier&&this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
-          else{
-            // The head of the bicycle queue needs the space under us.
-            // A different exit still has to win its own turn and tram check.
-            if(first&&this.blockedByOwnQueue.has(i))cur=this.detour(i,k,cur)
-            press=Math.max(press,term(v,rest,0))
-          }
+          else press=Math.max(press,term(v,rest,0))
         }
       }
+      // A bicycle queue can block the track permit, the reserved exit
+      // or the turn at the stop line. Give up the unused route in each case.
+      if(first&&this.blockedByOwnQueue.has(i))cur=this.detour(i,k,cur)
       const other=first?this.left[k]:-1,at=other<0?-1:this.parting(other,k,cur)
       if(at>=0)press=Math.max(press,term(v,rem+at-half-c.half[other],c.v[other]))
     }
