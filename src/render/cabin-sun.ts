@@ -16,8 +16,10 @@ const WIDE=4096,HIGH=1024,AROUND=10
 /** Metres of soft edge for each metre from what throws the shadow: half the width of the sun. */
 const DISC=.00465
 /** Metres that a lit face is lifted off itself, and one that the sun only grazes. A round edge is made of flat strips, which would
- * shade each other in a row of teeth. Its shadows need a softer edge too: one point of the map covers several of its own. */
+ * shade each other in a row of teeth. */
 const LIFT=.007,GRAZED=.024
+/** The narrowest soft edge in metres to each side. Below the width of a point, the slanting edge of a seat shows the steps of the map. */
+const NARROW=.0065
 
 /** The map of what the sun reaches in the player's own car, five millimetres to a point. The one of the street has a point every
  * four centimetres, too few for a hand on a pole. */
@@ -29,8 +31,7 @@ inside.map.mergeable=false
 export const cabinSun=(world:V3,face:V3)=>Fn(()=>{
   const share=float(1).toVar()
   If(inside.known.greaterThan(.5),()=>{
-    const square=smoothstep(0,.4,dot(face,tones.sunDir)).toVar()
-    const at=inside.clip.mul(vec4(world.add(face.mul(mix(GRAZED,LIFT,square))),1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
+    const at=inside.clip.mul(vec4(world.add(face.mul(mix(GRAZED,LIFT,smoothstep(0,.4,dot(face,tones.sunDir))))),1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
     const here=smoothstep(0,.04,min(edge.x,edge.y)).mul(step(0,edge.z)).toVar()
     If(here.greaterThan(0),()=>{
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
@@ -45,7 +46,7 @@ export const cabinSun=(world:V3,face:V3)=>Fn(()=>{
         const depth=(inside.map.load(ivec2(vec2(q.x,q.y.oneMinus()).mul(vec2(WIDE,HIGH)))) as unknown as Node<'vec4'>).r
         far=max(far,depth.sub(at.z).div(inside.metre.z))
       }
-      const wide=max(far.mul(DISC),mix(.009,.0035,square)).toVar()
+      const wide=max(far.mul(DISC),NARROW).toVar()
       let lit:Node<'float'>=float(0)
       for(let i=0;i<6;i++)lit=lit.add(passes(inside.map,at.add(vec4(beside(i,6).mul(wide),0,0).xyz)))
       share.assign(mix(1,lit.div(6),here))
