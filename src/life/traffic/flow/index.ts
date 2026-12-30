@@ -53,6 +53,7 @@ const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
 export const beyond=80         // metres past the last car in sight that trams are known
+const canStopBeforeTurn=(rest:number,speed:number)=>rest>speed*speed/3.4
 const setback=.6      // distance from the junction to the stop line
 const walkingPace=2 // m/s
 const spare=standing+setback      // the driver leaves the standing gap before that line
@@ -1820,7 +1821,7 @@ export class Flow{
       // A driver cannot keep a turn after the leader loses the way out.
       // Only give up a track permit if it starts at this turn. An earlier
       // crossing still protects the rear until it leaves the tracks.
-      if(this.held[i]===cur&&rest>v*v/3.4){
+      if(this.held[i]===cur&&canStopBeforeTurn(rest,v)){
         const crossing=this.plans.get(i)?.start===cur
         if(!this.ready(i,k)||crossing&&!this.crosses(i,rest,l.length[k]-lap,cur)){
           this.release(i)
@@ -2453,7 +2454,12 @@ export class Flow{
       row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       const turn=this.kind[k]===TURN?k:l.length[k]-s<45?this.toward(k,this.pick[i],this.make[i]):-1
       row.right=turn<0?undefined:turn===k||this.owns(i,turn)?1:this.clash[turn].length?-1:0
-      row.turn=this.kind[k]===TURN?l.length[k]-s:this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
+      // Riders must see a single turn as soon as the driver cannot
+      // return it. Use the simulated position, before interpolation.
+      const committed=row.right===1&&turn!==k&&!canStopBeforeTurn(
+        l.length[k]-c.s[i]-c.half[i]-setback-this.ends(k,c.half[i]),c.v[i])
+      row.turn=this.kind[k]===TURN?l.length[k]-s:
+        committed||this.plans.get(i)?.turns.length?Math.min(lookahead,l.length[k]-s):0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }
