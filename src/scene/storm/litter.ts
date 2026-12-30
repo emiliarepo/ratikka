@@ -9,14 +9,16 @@ type F=Node<'float'>
 const kinds=['leaf','paper','dust'] as const
 const COUNT=2600
 /** Metres around the eye in which it flies, and how many a second there are of each kind in the first gust. */
-const REACH=42,LEAVES=290,PAPERS=5,DUST=70
+const REACH=42,LEAVES=290,PAPERS=3,DUST=90
+/** Metres above the street at which the middle of a cloud of dust starts. */
+const LOW=.7
 /** Metres a second that a gust carries them. */
 const CARRIES=8.5
 
 /** What the first gust picks up from a dry street: leaves, a few papers, and the dust of the summer. */
 export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x:number,z:number):number|undefined}){
   const pool=particles('Puuska',kinds,Math.round(COUNT*share),({tm})=>{
-    const at=varyingProperty('vec2','litterAt'),own=varyingProperty('float','litterOwn'),alpha=varyingProperty('float','litterAlpha'),kind=varyingProperty('float','litterKind'),face=varyingProperty('float','litterFace')
+    const at=varyingProperty('vec2','litterAt'),own=varyingProperty('float','litterOwn'),alpha=varyingProperty('float','litterAlpha'),kind=varyingProperty('float','litterKind'),face=varyingProperty('float','litterFace'),above=varyingProperty('float','litterAbove')
     const mat=new NodeMaterial(),one=float(1)
     Object.assign(mat,{name:'Litter',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
     mat.vertexNode=Fn(()=>{
@@ -29,10 +31,13 @@ export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x
         const dusty=kind.greaterThan(1.5),turn=own.mul(6.28).toVar(),p=born.xyz.add(motion.xyz.mul(age)).toVar(),size=mix(look.x,look.y,f.sqrt()).toVar(),view=vec4(0).toVar()
         alpha.assign(look.w.mul(smoothstep(0,.12,f)).mul(smoothstep(1,select(dusty,.3,.85),f)))
         face.assign(1)
+        above.assign(1)
         If(dusty,()=>{
           view.assign(cameraViewMatrix.mul(vec4(p,1)))
           // Wider than high, as it runs along the ground.
           view.xy.addAssign(positionGeometry.xy.mul(vec2(1.7,.8)).mul(size))
+          // It thins out towards the street, which would cut it along a line.
+          above.assign(motion.y.mul(age).add(positionGeometry.y.mul(size).mul(.8)).add(LOW))
         }).Else(()=>{
           // It leaps, rolls over and hurries in every eddy.
           p.xz.addAssign(vec2(sin(age.mul(3.1).add(turn)),cos(age.mul(2.3).add(turn.mul(2)))).mul(.7).mul(min1(age)))
@@ -42,6 +47,8 @@ export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x
           face.assign(cos(tilt).abs().mul(.55).add(.55))
           view.assign(cameraViewMatrix.mul(vec4(p.add(along.mul(positionGeometry.x).add(side.mul(positionGeometry.y)).mul(size)),1)))
         })
+        // Dust is gone before it reaches the eye. A cloud that fills the view and leaves it at once would be a flash.
+        alpha.mulAssign(smoothstep(select(dusty,5,.25),select(dusty,17,.9),length(view.xyz)))
         out.assign(cameraProjectionMatrix.mul(view))
       })
       return out
@@ -52,7 +59,7 @@ export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x
       If(kind.greaterThan(1.5),()=>{
         const p=at.mul(1.6).add(own.mul(37)).toVar(),i=floor(p).toVar(),f=smoothstep(0,1,fract(p)).toVar()
         const torn=mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y),body=max(0,one.sub(dot(at,at)))
-        out.assign(vec4(vec3(.62,.55,.45).mul(light),alpha.mul(body.mul(body)).mul(smoothstep(.1,.9,torn))))
+        out.assign(vec4(vec3(.62,.55,.45).mul(light),alpha.mul(body.mul(body)).mul(smoothstep(0,.9,above)).mul(smoothstep(.1,.9,torn))))
       }).Else(()=>{
         const leaf=kind.lessThan(.5),edge=select(leaf,at.y.abs().sub(one.sub(at.x.mul(at.x)).mul(.6)),max(at.x.abs(),at.y.abs()).sub(.97)),soft=fwidth(edge)
         const green=mix(vec3(.13,.20,.045),vec3(.34,.33,.09),own.mul(own))
@@ -79,8 +86,8 @@ export function createLitter(scene:T.Scene,sky:Sky,share:number,ground:{height(x
         }
         const pace=CARRIES*wind.strength
         for(let n=times(LEAVES);n>0;n--)start('leaf',.05,3.4,pace*(.5+.6*Math.random()),2.2+2*Math.random(),.06+.06*Math.random(),.1,1)
-        for(let n=times(PAPERS);n>0;n--)start('paper',.1,2.5,pace*(.5+.5*Math.random()),3+2*Math.random(),.16,.2,1)
-        for(let n=times(DUST);n>0;n--)start('dust',.2,.9,pace*(.6+.4*Math.random()),1.6+1.4*Math.random(),1.4,5+3*Math.random(),.26)
+        for(let n=times(PAPERS);n>0;n--)start('paper',.1,2.5,pace*(.5+.5*Math.random()),3+2*Math.random(),.12,.15,1)
+        for(let n=times(DUST);n>0;n--)start('dust',LOW,LOW,pace*(.6+.4*Math.random()),1.6+1.4*Math.random(),1.4,5+3*Math.random(),.26)
       }
       pool.update(clock,night)
     },
