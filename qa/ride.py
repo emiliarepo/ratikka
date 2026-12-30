@@ -48,8 +48,8 @@ RIDES = {
     # From a seat and from the middle door towards the cab, by day and at night.
     'seat-noon': drive('12-0', 120, 12.5, 'clear', 'summer', 'saloon', 20),
     'seat-night': drive('12-0', 120, 22.5, 'clear', 'autumn', 'saloon', 20),
-    'door-noon': drive('12-0', 160, 12.5, 'overcast', 'winter', 'saloon', 10, stands=(7.75, 0, 1.72, 0, -.09, 62)),
-    'door-night': drive('12-0', 160, 22.5, 'clear', 'autumn', 'saloon', 10, stands=(7.75, 0, 1.72, 0, -.09, 62)),
+    'door-noon': drive('12-0', 160, 12.5, 'overcast', 'winter', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
+    'door-night': drive('12-0', 160, 22.5, 'clear', 'autumn', 'saloon', 10, stands=(8.35, 0, 1.72, 0, -.07, 62)),
     'chase-dusk': drive('12-0', 234, 19.1, 'clear', 'autumn', 'chase'),
     'chase-rain': drive('12-0', 120, 13, 'rain', 'autumn', 'chase'),
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),

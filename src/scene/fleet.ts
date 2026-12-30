@@ -4,6 +4,7 @@ import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
+import {follows} from '../vehicles/saloon/daylit.js'
 import {runningTrainSteps} from '../vehicles/commuter/service.js'
 import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
@@ -86,8 +87,8 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
   if(!eye||seat.w!==1)return
   const p=body.worldToLocal(cabEye.set(eye.x,eye.y,eye.z))
   const dx=p.x-seat.x,dy=p.y-seat.y,dz=p.z-seat.z
-  // From the saloon their back is a dark shape behind the glass of the cab.
-  const behind=dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
+  // On Ultra their back is a dark shape behind the glass of the cab, as seen from the saloon.
+  const behind=follows()&&dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
   if(!behind&&(dx*dx+dy*dy+dz*dz>25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3)))return
   room.w=1
   // Whoever looks from behind sees no pedals, but would see a back that leans through the wall.

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,type Object3D} from 'three'
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
+import {maximum,recommended,startGraphics} from '../web/render/levels.js'
 import {cabDriver} from '../web/scene/fleet.js'
 import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
@@ -107,16 +108,24 @@ test('of a long-distance train only the vehicle in front has a driver',()=>{
   stock.dispose()
 })
 
-test('whoever stands in the saloon sees the back of the driver through the wall of the cab',()=>{
+test('on Ultra whoever stands in the saloon sees the back of the driver, who does not lean through the wall of the cab',()=>{
   const tram=createTram({detail:'high'})
   try{
     tram.update({})
     tram.group.updateMatrixWorld(true)
     for(const {body,seat} of cabsOf(tram.group)){
       const eye=body.localToWorld(new Vector3(0,1.7,seat.z+6))
-      assert.equal(!!cabDriver(body,eye,12),seat.w===1)
+      startGraphics(recommended)
+      assert.equal(cabDriver(body,eye,12),undefined)
+      startGraphics(maximum)
+      const driver=cabDriver(body,eye,12)
+      assert.equal(!!driver,seat.w===1)
+      if(driver)assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).z<seat.z)
     }
-  }finally{tram.dispose()}
+  }finally{
+    startGraphics(recommended)
+    tram.dispose()
+  }
 })
 
 test('the street sees one seated driver close to the active tram cab, never in the driving view',()=>{
