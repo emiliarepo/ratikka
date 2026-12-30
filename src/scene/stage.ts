@@ -15,7 +15,7 @@ import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
-import {levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {initialLevel,levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
 import {rideBegun} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
@@ -59,6 +59,7 @@ import {packedSheets} from '../town/flora/packed.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW,tunnelLamps} from '../render/gpu/lamplight.js'
 import {cabBeam,type Lamp} from '../render/optics/lamps.js'
+import {createStanding,saloonLight} from './saloon-light.js'
 import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
@@ -768,7 +769,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
-  const tramLamps:Lamp[]=[]
+  const tramLamps:Lamp[]=[],standing=createStanding()
+  let shading:ReturnType<typeof standing>=[]
   function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false){
     // Between two units nothing lights the track.
     if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,lampmap,flip))
@@ -777,7 +779,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
   /** Light from the saloon on the street beside the car. */
-  function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number,lampmap:boolean){
+  function pushTramWindows(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],doors:Pick<Session['car'],'doors'|'doorSide'|'flip'>,beam:number,lampmap:boolean){
+    if(initialLevel.passes===3)return saloonLight(tramLamps,car,doors,beam,shading)
     if(lampmap){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
     for(const along of [-9,0,9])for(const side of [-1,1])
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
@@ -1492,17 +1495,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const beam=ctx.night>.04?Math.max(ctx.night,rainfall(ctx)*.55):0
     const lampmap=level.compact&&level.shadows&&!passes
     if(beam>.04&&(level.detail>=1||lampmap)){
+      if(initialLevel.passes===3)shading=standing(camera.position,game.solids,game.bystanders)
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
         pushTramLamps(fleet.player,gp,beam,lampmap,braking,game.car.lamps,game.car.flip)
-        pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,lampmap)
+        pushTramWindows(fleet.player,gp,game.car,beam,lampmap)
       }
-      for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
+      for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
         pushTramLamps(v.train,v.pos,beam,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
-        pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,lampmap)
+        pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
       }
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)

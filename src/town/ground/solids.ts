@@ -6,7 +6,9 @@ import type {Horizontal} from '../../core/stride.js'
 interface Place extends Horizontal {y:number}
 export interface VehicleBox extends Place {tx:number;tz:number;h:number;w:number}
 /** Something upright that a walker goes round: a point, or a line for a bench, with a radius. */
-export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox}
+export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox;
+  /** How high it is, unless it is higher than a person. */
+  high?:number}
 /** A solid as somebody on the way sees it: metres ahead and to the right, and half its size both ways. */
 export interface Upright {ahead:number;across:number;along:number;wide:number}
 /** Anybody else on foot or on a bicycle. */
@@ -54,7 +56,7 @@ function solids(tile:SolidTile){
     if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
     else if(kind==='sign')file(cells,{x,y,z,r:.05})
     else if(kind==='cabinet')file(cells,line(x,y,z,yaw,.24,.2))
-    else if(kind==='bin')file(cells,{x,y,z,r:.2})
+    else if(kind==='bin')file(cells,{x,y,z,r:.2,high:.95})
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
@@ -106,6 +108,20 @@ export class Solids{
     const fixed=list.length
     if(this.pass<=0)for(const s of people)if(!s.aboard&&s.id!==playerId&&Math.abs(s.x-p.x)<1&&Math.abs(s.z-p.z)<1)take({x:s.x,y:s.y,z:s.z,r:person})
     return {list,fixed}
+  }
+  /** What stands within `reach` metres and is thick enough for a shadow in the light of a window. */
+  within({x,z}:Horizontal,reach:number){
+    const found=new Set<Solid>(),take=(s:Solid)=>{if(s.r>=.09&&s.dx===undefined&&Math.hypot(s.x-x,s.z-z)<reach)found.add(s)}
+    const tiles:SolidTile[]=[]
+    for(let i=Math.floor((x-reach)/SIZE);i<=(x+reach)/SIZE;i++)for(let k=Math.floor((z-reach)/SIZE);k<=(z+reach)/SIZE;k++){
+      const tile=this.ground.tiles?.get(i+'_'+k)
+      if(tile)tiles.push(tile)
+    }
+    for(let i=x-reach;i<=x+reach+CELL;i+=CELL)for(let k=z-reach;k<=z+reach+CELL;k+=CELL){
+      const key=cell(i,k)
+      for(const cells of [this.fixed,this.displays,...tiles.map(solids)])cells.get(key)?.forEach(take)
+    }
+    return found
   }
   /** Whether nothing stands here. */
   free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}
