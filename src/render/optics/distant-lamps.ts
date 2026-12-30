@@ -2,8 +2,12 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import type {Overlook} from '../weather.js'
+import {frost} from '../frost.js'
+import {initialLevel} from '../levels.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
+import {FULL} from '../gpu/lamplight.js'
 import {createLampDots} from './lamp-dots.js'
+import {createPillars} from './pillars.js'
 import {createSeaLamps,type Water} from './sea-lamps.js'
 import type {Lamp,LightCity} from './lamps.js'
 
@@ -12,12 +16,20 @@ const TILE=192
 const EACH=200
 /** Lamps on the sea, and the metres from which their streaks show. */
 const AFLOAT=2048,ACROSS=2200
+/** Lamps with a light pillar in deep frost, and the metres from which they show. */
+const PILLARS=24576,TOWERS=3400
+/** The same for what moves or changes: signals, vehicles and their windows. */
+const MOVING=1200
+/** Metres from which the windows of a shop have one. */
+const SHOPS=700
 
 /** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
 export function createDistantLamps(display:Pick<Display,'initTexture'>,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1],water?:Water){
   const sea=water&&createSeaLamps(AFLOAT,haze,water,tint)
   const dots=createLampDots(sight>1500?24576:8192,haze,tint)
   if(sea)dots.mesh.add(sea.mesh)
+  const pillars=water&&initialLevel.detail===2?createPillars(haze):undefined,standing=pillars?.set(PILLARS),moving=pillars?.set(MOVING)
+  if(pillars)dots.mesh.add(pillars.group)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
   /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
@@ -54,22 +66,42 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
     }
   }
   const near=sheet(far.near,far.near.half*.075),wide=sheet(far.wide,200)
-  let dotted=-1,x0=0,z0=0,all=false
+  let dotted=-1,x0=0,z0=0,all=false,iced=false,shutters=-1
   return {dots:dots.mesh,
     /** Call it in every frame. `night` is 0 by day and under ground. A look `over` the city shows a dot for every lamp, as the posts are too thin. */
-    update(eye:{x:number;z:number},night:number,over?:Overlook){
+    update(eye:{x:number;z:number},night:number,{over,time=0,closed=0,glows=[]}:{over?:Overlook;time?:number;closed?:number;glows?:readonly Lamp[]}={}){
       const {x,z}=over??eye
       far.level.value=night*(over?.pools??1)
       far.above.value=over?.above??0
       dots.night.value=night*(over?.shutter??1)
       dots.mesh.visible=night>0
       if(sea)sea.night.value=dots.night.value
+      const icy=!!pillars&&frost.value>0
+      if(pillars&&standing&&moving){
+        pillars.group.visible=icy
+        pillars.night.value=night
+        pillars.time.value=time%4096
+        if(icy){
+          moving.begin()
+          for(const [n,[lx,y,lz,reach,watt,r,g,b,ahead]] of glows.entries()){
+            // The full beam goes out of the same headlights once more.
+            if(reach>FULL)continue
+            // A beam lights the crystals before it. Little of it goes to the sides.
+            const far=Math.hypot(lx-x,lz-z)||1,faces=ahead===undefined?1:Math.max(.08,((x-lx)*Math.sin(ahead)+(z-lz)*Math.cos(ahead))/far)
+            moving.add(lx,y,lz,watt*faces,r,g,b,n*.618034)
+          }
+          moving.end()
+        }
+      }
       if(!night)return
       // The list of all lamps may come later than the first street.
       const changed=(city.changed??0)*2+Number(!!city.places)
+      // Shops close one after another, and their pillars go with them.
+      const shut=Math.round(closed*8)
       near(x,z,changed)
       wide(x,z,changed)
-      if(dotted===changed&&all===!!over&&Math.hypot(x-x0,z-z0)<48)return
+      if(dotted===changed&&all===!!over&&iced===icy&&(!icy||shutters===shut)&&Math.hypot(x-x0,z-z0)<48)return
+      iced=icy;shutters=shut
       dotted=changed;x0=x;z0=z;all=!!over
       dots.begin()
       sea?.begin()
@@ -80,8 +112,14 @@ export function createDistantLamps(display:Pick<Display,'initTexture'>,city:Ligh
       }
       dots.end()
       sea?.end()
+      if(!standing||!icy)return
+      standing.begin()
+      for(const [[lx,y,lz,,watt,r,g,b]] of around(x0,z0,TOWERS))if(Math.hypot(lx-x0,lz-z0)<TOWERS)standing.add(lx,y,lz,watt,r*tint[0],g*tint[1],b*tint[2])
+      for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])
+        for(const [[lx,y,lz,,watt,r,g,b],shuts] of shops??[])if(shuts+.004>closed&&Math.hypot(lx-x0,lz-z0)<SHOPS)standing.add(lx,y,lz,watt*.8,r,g,b)
+      standing.end()
     },
     off(){far.level.value=0;dots.mesh.visible=false},
-    dispose(){dots.dispose();sea?.dispose()}}
+    dispose(){dots.dispose();sea?.dispose();pillars?.dispose()}}
 }
 export type DistantLamps=ReturnType<typeof createDistantLamps>

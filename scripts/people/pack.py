@@ -49,6 +49,8 @@ def reduce_input(name, points, keys, indices, groups):
             local = i-start
             if (group.startswith(('eye', 'globe', 'lace'))
                     or group == 'skin' and back < -60 and abs(x) < 27 and 39 < h < 87
+                    or group == 'skin' and back < -60 and abs(x) < 35 and 140 < h < 161
+                    or group == 'skin' and back < -34 and 40 < abs(x) < 63 and 66 < h < 91
                     or group == 'knit' and local//40 in (2, 4, 6)
                     or group.startswith('shoe') and local//18 in (0, 4, 6)
                     or group == 'fringe' or group == 'end' and (local-1)//16 in (0, 1, 2, 3, 4, 5)
@@ -94,7 +96,7 @@ def encode(name, points, keys, triangles, groups):
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out = Path(sys.argv[sys.argv.index('--')+1])
-    payload = bytearray(b'RAT3')
+    payload = bytearray(b'RAT4')
     parts = [source(make) for make in [head, neck, brows, hair, beanie, sweater, facing, trousers, hands, shoes, scarf]]
     reduced = json.loads(subprocess.check_output(
         ['node', str(Path(__file__).with_name('reduce.mjs'))],

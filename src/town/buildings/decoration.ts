@@ -32,7 +32,7 @@ export interface DecorationCity {
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
   customTile?:((tile:Tile,level:0|1|2)=>Work<Object3D|null>)|null
 }
-type Appearance={season:Season;night?:number;hour?:number}
+type Appearance={season:Season;night?:number;hour?:number;time?:number}
 interface TileDetail {
   makeTile(tile:Tile,level:number):Object3D|null|undefined
   /** The same in steps, where it can take long. */

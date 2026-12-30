@@ -11,6 +11,7 @@ import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import {falling,rainfall,wetness} from './wetness.js'
 import {awake,waking,wakes} from './lit-windows.js'
+import {iceIn} from './frost.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
@@ -283,7 +284,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
-      const look=turning??LOOKS[weather],{cloud,mist}=look
+      const look=turning??LOOKS[weather],{mist}=look
+      // No warm air rises in deep frost, so the last heaps melt away.
+      const cloud=look.cloud*(1-.9*iceIn({hour,season,weather,turning}))
       u.cloud.value=cloud
       u.mist.value=mist
       u.snow.value=season==='winter'?1:0
