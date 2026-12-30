@@ -21,12 +21,15 @@ export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
 export const sparing=()=>initialLevel.deep?1:1.5
 /** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
 export const bareReach=()=>initialLevel.deep?68:52
-/** Over so many metres before that the leaves go one by one, while the picture comes in. */
-export const TRADE=16
 /** Metres from the eye over which grown shrubs go down and their pictures come up. */
 export const LOW_FADE=[32,43] as const
-/** Neighbours do not change at once. */
-export const bareEnd=(u:FloraUniforms,phase:F)=>u.reach.sub(fract(phase).mul(12))
+/** How much of a grown tree the flat picture has replaced, `away` metres from the eye. Its leaves go one by one over the last 16 metres of its reach,
+ * and neighbours do not change at once. In a dense wood the reach is short and all of this shrinks along with it. Otherwise it would begin behind
+ * the eye, and the picture would stand around a trunk that one can touch. */
+export function bareTrade(u:Pick<FloraUniforms,'reach'>,phase:F,away:F){
+  const tight=min(u.reach.div(52),1),end=u.reach.sub(fract(phase).mul(12).mul(tight))
+  return smoothstep(end.sub(tight.mul(16)),end,away)
+}
 /** How far a tree is turned about its trunk. `makeTile` turns the whole trees by the same rule. */
 const turnOf=(phase:F)=>fract(phase.mul(1.37)).mul(Math.PI*2)
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
@@ -443,7 +446,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
     const span=fade==='shrub'?float(20):clamp(end.mul(initialLevel.compact?.45:.5),16,initialLevel.deep?125:64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
     const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
-    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),smoothstep(bareEnd(u,phase).sub(TRADE),bareEnd(u,phase),distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
+    shown.assign(!pair?travel:grows()?select(packed.z.lessThan(0),bareTrade(u,phase,distance(origin.xz,u.eye.xz)),travel):treeTransition(travel,packed.z))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()
