@@ -954,13 +954,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.aside=behind(()=>windowPane.target.height)
   }
   const eyes=createEyes(display,scene,camera,o=>!!display.own?.(o),o=>within(o,fleet.group))
-  const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
+  const never=(o:T.Object3D)=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined)
+  const wall=(o:T.Object3D)=>within(o,city.layers.terrain,city.layers.buildings)&&reaches(o,150)
+  const hold=createHold(display,scene,camera,never,
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       eyes,
       first:o=>within(o,city.layers.terrain,sky.water),
       // Rails, bridges, the sea and distant land have a stand-in.
-      wall:o=>within(o,city.layers.terrain,city.layers.buildings)&&reaches(o,150),
+      wall,
       unit(o){
         let top:T.Object3D|null=o
         while(top&&top.parent!==fleet.group)top=top.parent
@@ -991,7 +993,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
   }
   const warm=createWarmup(display,scene,again,limitedMemory?collect:undefined,undefined,
-    limitedMemory?eye=>eye===camera?eyes.measure().then(hold.sift):undefined:undefined)
+    limitedMemory?eye=>eye===camera?eyes.measure().then(hold.sift):undefined:undefined,limitedMemory?o=>never(o)||wall(o):undefined)
   let foreseeing=false
   /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
    * `look` takes the camera there and returns the way back. Nothing is drawn. */

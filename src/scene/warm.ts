@@ -1,5 +1,5 @@
-import {Frustum,Matrix4,type BufferGeometry,type Camera,type Object3D,type Scene,type Texture} from 'three'
-import {drawable,missing} from '../render/hold.js'
+import {Frustum,Matrix4,type BufferGeometry,type Camera,type Object3D,type RenderTarget,type Scene,type Texture} from 'three'
+import {drawable,missing,shapeKey,type Drawn} from '../render/hold.js'
 import {paintAhead} from '../render/drawn.js'
 import type {Display} from '../render/gpu/display.js'
 
@@ -13,24 +13,38 @@ const bytes=({image}:Texture)=>{
 }
 /** What this eye sees, as far as it is not on the graphics card yet. */
 export function unsent(display:Pick<Display,'holds'>&Partial<Pick<Display,'behind'|'sheets'>>,root:Object3D,eye:Camera){
-  const maps=new Set<Texture>(),shapes=new Set<BufferGeometry>()
+  const maps=new Set<Texture>(),shapes=new Set<BufferGeometry>(),drawn:Drawn[]=[]
   root.updateMatrixWorld()
   const {coordinateSystem,reversedDepth}=eye as Camera&{reversedDepth:boolean}
   const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),coordinateSystem,reversedDepth)
   root.traverseVisible(o=>{
     if(!drawable(o)||!o.layers.test(eye.layers)||o.frustumCulled&&!view.intersectsObject(o)||display.behind?.hides(o))return
     shapes.add(o.geometry)
+    drawn.push(o)
     display.sheets?.meet(o,eye)
     for(const material of [o.material].flat())if(material.visible)for(const map of missing(display,material))maps.add(map)
   })
-  return {maps,shapes}
+  return {maps,shapes,drawn}
+}
+
+const sizeOf=(shape:BufferGeometry)=>[...Object.values(shape.attributes),shape.index].reduce((sum,list)=>sum+(list?list.count*list.itemSize*4:0),0)
+/** One shape for each shader that the first picture needs for `certain`, the lightest first, as many as travel in one load. */
+export function light(display:Pick<Display,'holds'>,drawn:readonly Drawn[],certain:(o:Object3D)=>boolean,room=LOAD){
+  const found=new Map<string,{o:Drawn;maps:Texture[];size:number}>()
+  for(const o of drawn){
+    if(!certain(o)||Array.isArray(o.material))continue
+    const key=o.material.uuid+shapeKey(o),maps=missing(display,o.material),size=sizeOf(o.geometry)+maps.reduce((sum,map)=>sum+bytes(map),0)
+    const known=found.get(key)
+    if(!known||size<known.size)found.set(key,{o,maps,size})
+  }
+  return [...found.values()].sort((a,b)=>a.size-b.size).filter(({size})=>(room-=size)>=0)
 }
 
 /** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
  * `again` has the reflections drawn anew, and `tidy` makes room before much arrives. `sift` tells what the picture needs. */
 export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=>Promise<unknown>=async()=>{},rest=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms)),
-  sift?:(eye:Camera)=>Promise<(o:Object3D)=>boolean>|undefined){
+  sift?:(eye:Camera)=>Promise<(o:Object3D)=>boolean>|undefined,certain?:(o:Object3D)=>boolean){
   /** Run a whole frame, but only collect what one of its views of the city would
    * draw. The list has to be taken at that moment: right after it, rooms that are
    * far away show again and Three would put all of them on the graphics card. */
@@ -80,16 +94,30 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
    * for. So they go first, a few at a time. */
   async function send(frame:()=>void,note:(step:string)=>void){
     const {render}=display
-    let found:ReturnType<typeof unsent>|undefined
+    let found:ReturnType<typeof unsent>|undefined,seen:{eye:Camera;target:RenderTarget|null}|undefined
     display.render=(root,eye)=>{
-      if(root===scene)found??=unsent(display,root,eye)
+      if(root===scene){
+        seen??={eye,target:display.getRenderTarget()}
+        found??=unsent(display,root,eye)
+      }
       else if(root.name!=='Rainlight')render.call(display,root,eye)
     }
     try{frame()}finally{display.render=render}
     // The first frame gets a good part of the street ready.
     note('room for pictures')
     await tidy()
-    await rest(REST)
+    let over=false
+    const pause=rest(REST).then(()=>{over=true})
+    // Nothing else is on its way now, so the builder of shaders has time for a few that every picture needs.
+    if(certain&&found&&seen)for(const {o,maps} of light(display,found.drawn,certain)){
+      if(over||document.hidden)break
+      for(const map of maps){
+        const steps=paintAhead(map)
+        while(!steps.next().done);
+      }
+      await display.ahead(scene,seen.eye,[o],seen.target).ready
+    }
+    await pause
     note('to the graphics card')
     let load=0,copies=0
     const sent=async(more:number)=>{
