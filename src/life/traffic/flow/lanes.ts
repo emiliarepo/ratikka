@@ -25,7 +25,7 @@ const road=new Set([7,8,11,18,19,22,25])
 const surely=new Set([7,22,25])
 
 interface Axis {x:Float64Array;z:Float64Array;nx:Float64Array;nz:Float64Array;step:number}
-interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:Sides;trams?:Sides}
+interface Cross {divided:boolean;shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:Sides;trams?:Sides}
 type Sides=readonly [left:Float64Array,right:Float64Array]
 /** The surveyed cross-section of every road looked at so far. */
 export type Survey=Map<number,Axis&Cross>
@@ -33,7 +33,19 @@ export type Survey=Map<number,Axis&Cross>
 function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
   const lanes=net.forward[e]+net.back[e],n=x.length,shift=new Float64Array(n),width=new Float64Array(n),good=new Uint8Array(n)
   const usual=lanes*3.35,bridge=net.flags[e]&BRIDGE,one=net.flags[e]&ONEWAY
-  let seen=0,paved=0
+  // Check for a continuous stone divider with a full carriageway beyond.
+  // Grass can border a tram reservation that also looks paved.
+  function separator(i:number,q:number,side:number){
+    const across=(j:number)=>{
+      if(j<0||j>=n)return false
+      const at=(d:number)=>site.paving(x[j]+nx[j]*d,z[j]+nz[j]*d)??-1
+      const stone=(d:number)=>at(d)===4
+      return (stone(q)||stone(q-.5)||stone(q+.5))&&surely.has(at(q+side*usual))&&
+        surely.has(at(q+side*usual/2))&&surely.has(at(q-side*usual/2))
+    }
+    return across(i)&&(across(i+1)&&across(i+2)||across(i-1)&&across(i-2))
+  }
+  let seen=0,paved=0,divided=false
   for(let i=0;i<n;i++){
     width[i]=usual
     if(bridge){if(site.paving(x[i],z[i])!==undefined)seen++;continue}
@@ -49,11 +61,13 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
       let edge=from,gap=0
       for(let d=.5;d<17&&gap<1.5;d+=.5){
         if(road.has(at(from+s*d)??-1)){
-          // Once the lanes fit, two missing half-metre samples mark a divider.
-          if(gap>=1&&Math.abs(edge)>=usual/2)break
+          // The two missing samples are 0.5 and 1 m past the last road sample.
+          if(!one&&gap>=1&&Math.abs(edge)>=usual/2&&separator(i,edge+s*.75,s)){
+            divided=true
+            break
+          }
           edge=from+s*d;gap=0
-        }
-        else gap+=.5
+        }else gap+=.5
       }
       if(s<0)a=edge
       else b=edge
@@ -86,7 +100,7 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
       out[i]=sum/m
     }
   }
-  return {shift,width,share:seen&&!bridge?paved/seen:1,whole:seen===n}
+  return {divided,shift,width,share:seen&&!bridge?paved/seen:1,whole:seen===n}
 }
 
 // The two directions of a divided road can end at one point, where the road goes
@@ -200,7 +214,8 @@ function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
     if(!next&&!fork)continue
     const other=next?survey(net,next.f,site,known):own,j=next?next.end?other.shift.length-1:0:i,sign=next?.end===last?-1:1
     // The line of the map is the better guide where the paving belongs to both.
-    const ds=fork?-own.shift[i]:(other.shift[j]*sign-own.shift[i])/2,dw=(other.width[j]-own.width[i])/2
+    const divide=own.divided!==other.divided
+    const ds=fork||divide?-own.shift[i]:(other.shift[j]*sign-own.shift[i])/2,dw=(other.width[j]-own.width[i])/2
     const lanes=!!next&&net.forward[e]+net.back[e]===net.forward[next.f]+net.back[next.f]
     for(let k=0;k*own.step<range&&k<n;k++){
       const f=k*own.step/range,ease=1-f*f*(3-2*f),at=last?n-1-k:k
