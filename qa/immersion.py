@@ -15,6 +15,11 @@ with qa/pair_sheet.py.
 Add --against OLD to time both builds instead, in the order old, new, new, old.
 Timing uses a Retina page, so High draws about 3.7 megapixels.
 
+Add --price to split the cost of a frame: graphics milliseconds and triangles for
+each pass, triangles for each family of shapes, and megabytes on the graphics card,
+on Ultra and High. With --against OLD it does so for both builds and prints them
+side by side, in about a minute a build. Use `--width 1280` for 2560 x 1440.
+
 Add --motion to score shimmer while line 12 drives both ways at 15 and 60 Hz.
 The score is the mean second difference of luminance over three frames, on an
 eight-bit scale. Steady motion scores low and popping or crawling scores high.
@@ -25,7 +30,7 @@ import base64
 import json
 from pathlib import Path
 
-from qa.graphics import install
+from qa.graphics import COUNT_BYTES, install
 from qa.regional_rooms import expose_player, keep_step, start_on
 from qa.regional_selector import ROOT, chromium, pinned_city
 
@@ -180,6 +185,20 @@ COST = """async count=>{
   return {gpu:p(times,.5),gpu95:p(times,.95),cpu:p(cpu,.5),gap95:p(gaps,.95),draws,triangles,textures,width:s.gl.drawingBufferWidth}
 }"""
 
+PRICE = """async count=>{
+  const s=player.stage,g=s.game,{display}=s,{held}=graphicsBytes
+  // Drive the cab views, so that shadows and mirrors are drawn as on a ride.
+  const next=()=>{if(g.view==='cab')g.train.s+=.13;s.frame(1/60,{})}
+  player.settings.reduced=false
+  for(let i=0;i<20;i++){next();await graphics.done(display)}
+  const bill=graphics.bill(display,{...s.layers,sky:s.sky?.sky})
+  for(let i=0;i<count;i++)await bill.frame(next)
+  await bill.count(next)
+  const kinds={}
+  for(const [bytes,kind] of held.values()){const name=kind.split(' ')[0];kinds[name]=(kinds[name]??0)+bytes/1e6}
+  return {...await bill.stop(),megabytes:kinds,size:[s.gl.drawingBufferWidth,s.gl.drawingBufferHeight]}
+}"""
+
 MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   const a=window.player,s=a.stage,g=a.game,{gl}=s
   a.loading=true;a.playing=false
@@ -244,7 +263,7 @@ def graphics_step(quality, phone=False):
     return 1 if phone or quality == 0 else quality+2
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None):
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None, count=False):
     """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
@@ -256,6 +275,8 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         start_on(page, level)
     expose_player(page)
     install(page)
+    if count:
+        page.add_init_script(f'({COUNT_BYTES})()')
     # Open a live stage without the QA changes to door admission.
     page.goto(url + '/?stage' if phone else url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
@@ -276,6 +297,54 @@ def cost(args, errors):
         print(name, label, *(json.dumps(run) for run in runs), sep='\n  ')
 
 
+def priced(stage, web, step, names, args, errors):
+    """What a frame costs in each scene, on one graphics step of one build."""
+    with pinned_city(stage.resolve(), web.resolve(), trial=args.trial) as url, chromium() as browser:
+        page = open_game(browser, url, errors, args.width, 2, level=step, height=round(args.width*9/16), count=True)
+        rows = {}
+        for name in names:
+            page.evaluate(TAKE, [SCENES[name], step-2, args.hz, .1])
+            rows[name] = page.evaluate(PRICE, args.frames)
+        return rows
+
+
+def price(args, errors):
+    names = args.names or ['cab-noon', 'street-rain-night', 'square-noon', 'corner-noon']
+    builds = [('old', args.against)] * bool(args.against) + [('new', args.web)]
+    bills = {(label, step): priced(args.stage, web, step, names, args, errors) for step in (5, 4) for label, web in builds}
+    if args.json:
+        args.json.write_text(json.dumps({f'{label} {step}': rows for (label, step), rows in bills.items()}, indent=1))
+    heads = list(bills)
+    title = {5: 'Ultra', 4: 'High'}
+    def table(what, rows, form):
+        print(f'\n| {what} | ' + ' | '.join(f'{title[step]} {label}' for label, step in heads) + ' |\n|' + ' --- |'*(len(heads)+1))
+        for name, cells in rows:
+            print(f'| {name} | ' + ' | '.join('' if c is None else form(c) for c in cells) + ' |')
+    for name in names:
+        own = [bills[head][name] for head in heads]
+        print(f"\n## {name}, {' x '.join(map(str, own[0]['size']))}")
+        table('ms', [(key, [o[key] for o in own]) for key in ('graphics', 'graphics95', 'script', 'whole', 'whole95')], '{:.1f}'.format)
+        every = sorted({key for o in own for key in o['passes']}, key=lambda key: -max(o['passes'].get(key, {}).get('ms', 0) for o in own))
+        table('ms of a pass', [(key, [o['passes'].get(key, {}).get('ms') for o in own]) for key in every], '{:.2f}'.format)
+        busy = [key for key in every if any(o['passes'].get(key, {}).get('script', 0) > .05 for o in own)]
+        table('ms of script for a pass', [('outside the passes', [o['script']-sum(p['script'] for p in o['passes'].values()) for o in own])] +
+              [(key, [o['passes'].get(key, {}).get('script') for o in own]) for key in busy], '{:.2f}'.format)
+        for what in ('draws', 'walked', 'uploads'):
+            table(what, [('all', [sum(p[what] for p in o['passes'].values()) + o['loose'].get(what, 0) for o in own])] +
+                  [(key, [o['passes'].get(key, {}).get(what, 0) for o in own]) for key in busy], '{:.0f}'.format)
+        table('thousand triangles of a pass', [('all', [sum(p['triangles'] for p in o['passes'].values())/1e3 for o in own])] +
+              [(key, [o['passes'].get(key, {}).get('triangles', 0)/1e3 for o in own]) for key in every if any(o['passes'].get(key, {}).get('triangles', 0) > 500 for o in own)], '{:.0f}'.format)
+        families = [{} for _ in own]
+        for sums, o in zip(families, own):
+            for p in o['passes'].values():
+                for family, n in p['families'].items():
+                    sums[family] = sums.get(family, 0) + n/1e3
+        table('thousand triangles of a family', [(key, [f.get(key, 0) for f in families]) for key in
+              sorted({k for f in families for k in f}, key=lambda k: -max(f.get(k, 0) for f in families)) if max(f.get(key, 0) for f in families) > 1], '{:.0f}'.format)
+        table('MB', [('all', [sum(o['megabytes'].values()) for o in own])] +
+              [(key, [o['megabytes'].get(key, 0) for o in own]) for key in sorted({k for o in own for k in o['megabytes']})], '{:.0f}'.format)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
@@ -288,15 +357,18 @@ def main():
     parser.add_argument('--width', type=int, default=1440)
     parser.add_argument('--screen', action='store_true', help='Pictures of 2560 x 1440, as a screen of that size gets them')
     parser.add_argument('--motion', action='store_true')
+    parser.add_argument('--price', action='store_true', help='Split the cost of a frame by pass and family, on Ultra and High')
+    parser.add_argument('--frames', type=int, default=48, help='Frames for --price')
+    parser.add_argument('--json', type=Path, help='Write the numbers of --price here')
     parser.add_argument('--view', action='append', default=[], type=custom)
     parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
     parser.add_argument('--phone', action='store_true', help='Portrait touch page at quality 0')
     parser.add_argument('--trial', action='store_true', help='Open a stage from scripts/area_bake.py that nobody has reviewed')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
-    if args.against or args.motion:
+    if args.against or args.motion or args.price:
         errors = []
-        (motion if args.motion else cost)(args, errors)
+        (price if args.price else motion if args.motion else cost)(args, errors)
         assert not errors, errors[:5]
         return
     args.out.mkdir(parents=True, exist_ok=True)
