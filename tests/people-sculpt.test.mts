@@ -92,6 +92,44 @@ test('a short haircut covers the crown on children as the parting moves',()=>{
   }
 })
 
+test('the two school cuts and the grey fringe have separate, tapering tips across the brow',()=>{
+  for(const id of [108,144,14]){
+    const look=lookOf(id,'summer',{stage:id===14?undefined:'child',proportions:true})
+    look.bag='none'
+    const plain=sculpt(model,look,false,false)!,form=sculpt(model,look)!
+    const tips:number[]=[]
+    for(let i=plain.vertices;i<form.vertices;i++){
+      const v=i*4
+      assert.equal(form.color[v+3],stuffs.hair)
+      assert.equal(form.skin[v],bones.head)
+      assert.ok(Math.hypot(form.normal[v],form.normal[v+1],form.normal[v+2])>124)
+      const x=form.position[v]/UNIT/look.head,y=(form.position[v+1]/UNIT-1.483)/look.head,z=(form.position[v+2]/UNIT+.036)/look.head
+      if(Math.abs(x)<.05&&z<-.054&&y<.17&&form.grain[2*i+1]>.6)tips.push(y)
+    }
+    assert.ok(tips.length>=8&&Math.max(...tips)-Math.min(...tips)>.012)
+    const repeat=sculpt(model,look)!
+    assert.deepEqual(repeat.position,form.position)
+    assert.deepEqual(repeat.grain,form.grain)
+  }
+})
+
+test('hair leaves room for a school bag on both a heavy coat and a light outfit with sandals',()=>{
+  for(const id of [1,821]){
+    const look=lookOf(id,id===1?'winter':'summer',{proportions:true})
+    for(const hat of ['none','pompom','sunhat','helmet'] as const){
+      const outfit={...look,hat,hair:'long',bag:'school',glasses:'square'} as const
+      const plain=sculpt(model,outfit,false,false)!,form=sculpt(model,outfit)!
+      const added=(form.index.length-plain.index.length)/3
+      assert.ok(added>=0&&added<=1500)
+      if(hat==='none')assert.ok(added>=700)
+      assert.ok(form.vertices<=rooms[2].vertices&&form.index.length<=rooms[2].faces*3)
+      assert.ok(form.index.every(v=>v<form.vertices))
+    }
+    const bald={...look,hair:'bald'} as const
+    assert.deepEqual(sculpt(model,bald),sculpt(model,bald,false,false))
+  }
+})
+
 test('the ear rim clears the cheek on both sides, and short hair meets a child’s nape',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144,37]){

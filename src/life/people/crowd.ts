@@ -35,7 +35,7 @@ const COMPLETE=3,PLAIN=24
 /** Without a jump of the camera, people farther than this many metres are made one by one. */
 const SOON=60
 
-type Sculptor=(look:Look,seated:boolean)=>Form|undefined
+type Sculptor=(look:Look,seated:boolean,locks?:boolean)=>Form|undefined
 let sculpt:Sculptor|undefined,loading:Promise<void>|undefined
 export function prepareSculptor(){
   if(!initialLevel.deep||smallCrowd()||typeof document==='undefined')return
@@ -48,7 +48,7 @@ export function prepareSculptor(){
  * a place among the nearest pedestrians for each car. */
 export function driverFigure(look:Look){
   if(!sculpt)void prepareSculptor()
-  return sculpt?.(look,true)
+  return sculpt?.(look,true,false)
 }
 
 interface Drawn {
