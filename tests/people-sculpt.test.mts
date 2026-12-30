@@ -279,8 +279,8 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
 })
 
 test('the sweep behind the loose ends stays opaque beside the neck',()=>{
-  for(const id of [23,60,82]){
-    const look=lookOf(id,'summer',{proportions:true})
+  for(const [id,hair] of [[23,'long'],[60,'waves'],[82,'bob']] as const){
+    const look={...lookOf(id,'summer',{proportions:true}),hair}
     const form=sculpt(model,look)!
     const start=(model.get('head')!.rest.length+model.get('brows')!.rest.length)/3
     let ends=0
@@ -951,6 +951,53 @@ test('the lips can widen and fill out independently, with both corners at rest',
   assert.ok(wide.width-narrow.width>.009)
   assert.ok(full.height-narrow.height>.004)
   assert.equal(full.width,narrow.width)
+})
+
+test('a beard thins to stubble and grows down from the moving jaw',()=>{
+  const look=lookOf(285055094,'summer',{proportions:true})
+  const hair=(beard:'none'|'stubble'|'full')=>{
+    const {index,position,color,grain}=sculpt(model,{...look,hair:'buzz',hat:'none',beard})!
+    let tufts=0,length=0,edge=0
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i]*4,b=index[i+1]*4,c=index[i+2]*4
+      if(position[a+1]/UNIT>headPivot[1]+.085||position[a+2]/UNIT>headPivot[2]-.02)continue
+      if(color[a+3]===stuffs.skin&&grain[a/2]>.01&&grain[a/2]<.06)edge++
+      if(color[a+3]!==stuffs.hair)continue
+      const drop=((position[a+1]+position[b+1])/2-position[c+1])/UNIT
+      assert.ok(drop>0&&drop<.012)
+      length+=drop
+      tufts++
+    }
+    return {tufts,edge,mean:length/tufts}
+  }
+  const bare=hair('none'),stubble=hair('stubble'),full=hair('full')
+  assert.equal(bare.tufts,0)
+  assert.ok(full.edge>10&&stubble.tufts>30&&full.tufts>90)
+  assert.ok(full.mean>2*stubble.mean)
+})
+
+test('a smile softens the eyelids and fades when the passenger concentrates',()=>{
+  const id=184,look=lookOf(id,'summer',{proportions:true}),form=sculpt(model,look)!
+  const b=new Float32Array(poseSize)
+  const lid=form.skin.findIndex((v,i)=>i%4===1&&v===gazing.lids&&form.skin[i+1]>63000)
+  const actor:StreetPerson={x:0,y:0,z:0,yaw:0,speed:0,id,pose:'stand',look:[0,0]}
+  const sample=(smile:number,lids:number,cold=0)=>{
+    const face={...look.face,smile,lids}
+    const {head}=strike(actor,{...look,age:33,face},18.16,0,b,0,undefined,{cold,wet:0,umbrella:0},form.fit)
+    const local=head.clone().invert()
+    return [(lid-1)/4,landmark(22,48)/4,landmark(0,20)/4].map(i=>posedPoint(form,b,i).applyMatrix4(local).y)
+  }
+  const still=sample(0,.7),smile=sample(.92,.7),tired=sample(0,.05),cold=sample(.92,.7,1)
+  assert.ok(smile[1]>still[1]+.001&&smile[0]<still[0])
+  assert.ok(tired[0]<still[0]&&tired[1]<still[1])
+  assert.ok(cold[1]<smile[1]&&cold[0]<smile[0])
+  for(const other of [smile,tired,cold])assert.ok(Math.abs(other[2]-still[2])<.0001)
+})
+
+test('fewer than one passenger in five has a straight fringe',()=>{
+  const cuts=Array.from({length:800},(_,i)=>lookOf(i*3529+1,'summer',{proportions:true}).hair)
+  assert.ok(cuts.filter(c=>c==='fringe').length<=cuts.length/5)
+  for(const cut of ['long','waves','bun','ponytail'] as const)assert.ok(cuts.includes(cut))
 })
 
 test('a full beard fits on the close page with glasses, hat, coat and backpack',()=>{
