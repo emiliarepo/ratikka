@@ -166,6 +166,10 @@ export class Lamplight {
   /** How bright each of them is at most in its square. */
   private readonly worth=new Float32Array(ACROSS*ACROSS*MOST)
   private readonly filled=new Uint8Array(ACROSS*ACROSS)
+  private readonly minVal=new Float32Array(ACROSS*ACROSS)
+  private readonly minSlot=new Uint8Array(ACROSS*ACROSS)
+  private readonly used=new Uint16Array(ACROSS*ACROSS)
+  private usedCount=0
   private readonly ways=new Uint16Array(WIDE*PACK)
   private readonly gaps=new Float32Array(WIDE*PACK)
   private readonly eye=triple()
@@ -182,6 +186,7 @@ export class Lamplight {
     this.eye.value.set(x,y,z)
     this.corner.value.set(Math.floor(x/SIDE)-ACROSS/2,Math.floor(z/SIDE)-ACROSS/2)
     this.filled.fill(0)
+    this.usedCount=0
     this.gaps.fill(Infinity)
     this.ways.fill(NONE)
     this.count=this.standing=0
@@ -193,13 +198,20 @@ export class Lamplight {
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
-    const [,green,blue]=ahead===undefined?WARM:[1,1,1]
+    const green=ahead===undefined?WARM[1]:1,blue=ahead===undefined?WARM[2]:1
     data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?0:ahead+4
     const power=watt*Math.max(r,g,b)
     if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
-      const [wide,tall,face,parts,shades=[]]=pane??PLAIN,from=this.standing
-      for(const [x,y,z,high,radius] of shades)if(this.standing<Math.min(WIDE,from+SHADES))data.set([x,y,z,Math.round(high*16)+radius],(UPRIGHT*WIDE+this.standing++)*4)
-      data.set([wide,tall,face,parts+16*(this.standing-from+8*from)],(SIZES*WIDE+id)*4)
+      const p=pane??PLAIN,wide=p[0],tall=p[1],face=p[2],parts=p[3],shades=p[4],from=this.standing
+      if(shades&&shades.length){
+        const cap=Math.min(WIDE,from+SHADES)
+        for(let i=0;i<shades.length&&this.standing<cap;i++){
+          const sh=shades[i],so=(UPRIGHT*WIDE+this.standing++)*4
+          data[so]=sh[0];data[so+1]=sh[1];data[so+2]=sh[2];data[so+3]=Math.round(sh[3]*16)+sh[4]
+        }
+      }
+      const so=(SIZES*WIDE+id)*4
+      data[so]=wide;data[so+1]=tall;data[so+2]=face;data[so+3]=parts+16*(this.standing-from+8*from)
       // A shop far away is a stronger lamp than the window of a tram, but the tram lights the ground beside it far more.
       data[o+3]=Math.round((reach+wide)*16)+mirrored*.9
       return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,mirrored,NEARBY)
@@ -218,13 +230,22 @@ export class Lamplight {
     const {x:west,y:north}=this.corner.value
     const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
     const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
-    for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
-      // Leave out the corners that a round reach does not touch.
-      const dx=x-Math.min(Math.max(x,(j+west)*SIDE),(j+west+1)*SIDE),dz=z-Math.min(Math.max(z,(i+north)*SIDE),(i+north+1)*SIDE)
-      const cell=i*ACROSS+j
-      const gap=dx*dx+dz*dz,left=1-gap/(reach*reach)
-      if(left<=0||Math.max(((j+west)*SIDE-x)*u,((j+west+1)*SIDE-x)*u)+Math.max(((i+north)*SIDE-z)*v,((i+north+1)*SIDE-z)*v)<0)continue
-      this.keep(cell,id,power*left*left/(gap+head))
+    if(x0>x1||z0>z1)return
+    const r2=reach*reach,hasDir=u!==0||v!==0
+    for(let i=z0;i<=z1;i++){
+      const za=(i+north)*SIDE,zb=za+SIDE
+      const dz=z<za?z-za:z>zb?z-zb:0,dz2=dz*dz
+      if(dz2>=r2)continue
+      const row=i*ACROSS,vzMax=hasDir?Math.max((za-z)*v,(zb-z)*v):0
+      for(let j=x0;j<=x1;j++){
+        // Leave out the corners that a round reach does not touch.
+        const xa=(j+west)*SIDE,xb=xa+SIDE
+        const dx=x<xa?x-xa:x>xb?x-xb:0
+        const gap=dx*dx+dz2,left=1-gap/r2
+        if(left<=0)continue
+        if(hasDir&&Math.max((xa-x)*u,(xb-x)*u)+vzMax<0)continue
+        this.keep(row+j,id,power*left*left/(gap+head))
+      }
     }
   }
   /** Enter a beam in the squares before it, as far to the sides as it is wide. */
@@ -232,29 +253,64 @@ export class Lamplight {
     const {x:west,y:north}=this.corner.value,half=SIDE*.71
     const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
     const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
-    for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
-      const dx=(j+west+.5)*SIDE-x,dz=(i+north+.5)*SIDE-z,along=dx*u+dz*v,gap=Math.max(0,Math.hypot(dx,dz)-half)**2,left=1-gap/(reach*reach)
-      const aside=Math.max(0,Math.abs(dx*v-dz*u)-half),before=along+half
-      if(left>0&&before>0&&aside<before*BESIDE)this.keep(i*ACROSS+j,id,power*BEAM*.15*beamSide(before/Math.hypot(before,aside))*left*left/(gap+8))
+    if(x0>x1||z0>z1)return
+    const r2=reach*reach,maxDist2=(reach+half+1e-6)*(reach+half+1e-6),scale=power*BEAM*.15
+    for(let i=z0;i<=z1;i++){
+      const dz=(i+north+.5)*SIDE-z,dz2=dz*dz
+      if(dz2>=maxDist2)continue
+      const row=i*ACROSS,dzu=dz*u,dzv=dz*v
+      for(let j=x0;j<=x1;j++){
+        const dx=(j+west+.5)*SIDE-x,before=dx*u+dzv+half
+        if(before<=0)continue
+        const aside=Math.max(0,Math.abs(dx*v-dzu)-half)
+        if(aside>=before*BESIDE)continue
+        if(dx*dx+dz2>=maxDist2)continue
+        const g=Math.max(0,Math.hypot(dx,dz)-half),gap=g*g,left=1-gap/r2
+        if(left>0)this.keep(row+j,id,scale*beamSide(before/Math.hypot(before,aside))*left*left/(gap+8))
+      }
     }
   }
   private keep(cell:number,id:number,own:number){
-    const {cells,filled,worth}=this,from=cell*MOST
-    let k=filled[cell]
-    if(k<MOST)filled[cell]++
-    else{
-      k=0
-      for(let n=1;n<MOST;n++)if(worth[from+n]<worth[from+k])k=n
-      if(worth[from+k]>=own)return
+    const {cells,filled,worth,minVal,minSlot}=this,from=cell*MOST
+    const k=filled[cell]
+    if(k<MOST){
+      cells[from+k]=id
+      worth[from+k]=own
+      const w=worth[from+k]
+      if(k===0){
+        this.used[this.usedCount++]=cell
+        minVal[cell]=w
+        minSlot[cell]=0
+      }else if(w<minVal[cell]){
+        minVal[cell]=w
+        minSlot[cell]=k
+      }
+      filled[cell]=k+1
+      return
     }
-    cells[from+k]=id
-    worth[from+k]=own
+    if(minVal[cell]>=own)return
+    const slot=minSlot[cell]
+    cells[from+slot]=id
+    worth[from+slot]=own
+    let m=0,mv=worth[from]
+    for(let n=1;n<MOST;n++){
+      const v=worth[from+n]
+      if(v<mv){mv=v;m=n}
+    }
+    minVal[cell]=mv
+    minSlot[cell]=m
   }
   private mirror(id:number,x:number,z:number,ahead?:number){
-    const dx=x-this.eye.value.x,dz=z-this.eye.value.z,gap=Math.hypot(dx,dz),{ways,gaps}=this
-    if(!mirrors(dx,dz,ahead))return
-    const turn=Math.atan2(dx,dz),step=WIDE/TURN
-    for(let k=Math.floor((turn-SPREAD)*step);k<=(turn+SPREAD)*step;k++){
+    const dx=x-this.eye.value.x,dz=z-this.eye.value.z
+    if(dx*dx+dz*dz>(SHINE+1e-6)*(SHINE+1e-6))return
+    const gap=Math.hypot(dx,dz)
+    if(gap>SHINE)return
+    if(ahead!==undefined){
+      const dir=ahead>4?ahead-WINDOW:ahead
+      if(!(dx*Math.sin(dir)+dz*Math.cos(dir)<=-.3*gap))return
+    }
+    const {ways,gaps}=this,turn=Math.atan2(dx,dz),step=WIDE/TURN,k1=(turn+SPREAD)*step
+    for(let k=Math.floor((turn-SPREAD)*step);k<=k1;k++){
       const from=(k+WIDE)%WIDE*PACK
       let i=PACK-1
       if(gaps[from+i]<=gap)continue
@@ -266,12 +322,17 @@ export class Lamplight {
   end(){
     this.lit.value=this.count>0
     if(!this.count)return false
-    const {cells,filled,data,ways}=this
+    const {cells,filled,data,ways,used,usedCount}=this
     // Most squares hold no lamp.
     data.fill(NONE*1025,0,CELLS*WIDE*4)
-    for(let cell=0;cell<filled.length;cell++)for(let k=0,n=filled[cell];k<n;k+=2)
-      data[(cell*MOST+k)/2]=cells[cell*MOST+k]+1024*(k+1<n?cells[cell*MOST+k+1]:NONE)
-    for(let k=0;k<ways.length;k+=2)data[CELLS*WIDE*4+k/2]=ways[k]+1024*ways[k+1]
+    for(let u=0;u<usedCount;u++){
+      const cell=used[u],n=filled[cell],base=cell*MOST,out=base>>1
+      let k=0
+      for(;k+1<n;k+=2)data[out+(k>>1)]=cells[base+k]+1024*cells[base+k+1]
+      if(k<n)data[out+(k>>1)]=cells[base+k]+1024*NONE
+    }
+    const wBase=CELLS*WIDE*4
+    for(let k=0;k<ways.length;k+=2)data[wBase+(k>>1)]=ways[k]+1024*ways[k+1]
     this.picture.needsUpdate=true
     return true
   }

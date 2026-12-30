@@ -429,3 +429,42 @@ test('a picture that is thrown away lets go of its records, and one of a new siz
   assert.deepEqual(display.built,[],'the shaders are still there when it comes back')
   display.setRenderTarget(null)
 })
+
+test('repeated recordings cache draw counts and keep exact order for shuffled small and large squares',()=>{
+  const s=setup()
+  const small=Array.from({length:6},(_,i)=>s.item('s'+i))
+  const large=Array.from({length:20},(_,i)=>s.item('l'+i,800))
+  const all=[...small,...large]
+  settle(s,all)
+  const expected=s.frame(all)
+  let paramCalls=0
+  for(const d of s.drawn.values()){
+    const orig=d.getDrawParameters
+    d.getDrawParameters=()=>{paramCalls++;return orig()}
+  }
+  const beforeCounted=s.counted
+  // Shuffling input order must reuse both recorded squares without re-querying getDrawParameters.
+  assert.equal(s.frame([...small].reverse().concat([...large].reverse())),expected)
+  assert.equal(paramCalls,0)
+  assert.equal(s.counted,beforeCounted+all.length)
+})
+
+test('a nested draw inside direct (such as a mirror) does not clobber the outer recorded bundles',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera(),water=s.item('water')
+  water.object.onBeforeRender=()=>{}
+  settle(s,[water,...still])
+  let outerLog=''
+  const origDraw=s.recorder.draw.bind(s.recorder)
+  // Run a nested Recorder.draw for another camera during the outer direct(first) pass.
+  let entered=false
+  s.recorder.draw=(items,eye,scene,lights,direct,spare)=>origDraw(items,eye,scene,lights,batch=>{
+    if(!entered&&eye===s.camera){
+      entered=true
+      origDraw(still,mirror,scene,lights,direct,spare)
+    }
+    direct(batch)
+  },spare)
+  outerLog=s.frame([water,...still])
+  assert.equal(entered,true)
+  assert.ok(outerLog.includes('[ground house kerb lamp]'),'outer recording must still execute: '+outerLog)
+})

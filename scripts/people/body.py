@@ -286,11 +286,15 @@ def hands(s):
                 row = []
                 for i in range(sides):
                     a = 2*pi*i/sides
+                    if name == 'thumb':
+                        a -= pi/3
                     u, v = sin(a), cos(a)
                     x = outward+wide*u
                     d = forward+deep*v
                     if name == 'palm':
-                        x -= 7*v*v*bell(travel, 61, 43)
+                        x -= 5*v*v*bell(travel, 61, 43)
+                        x -= 5*max(0, -u)*max(0, v)*bell(travel, 36, 24)
+                        x += 2*max(0, u)*bell(travel, 67, 16)
                         x += 2.2*bell(v, .1, .32)*max(0, -u)
                     row.append(mesh.point(*arm(s, side, 577+travel*scale, x*scale, d*scale)))
                 if last:
@@ -302,27 +306,25 @@ def hands(s):
             cap = mesh.point(*arm(s, side, 577+(travel+2)*scale, outward*scale, forward*scale))
             mesh.cap(row, cap, side > 0)
 
+        # Short circular sections keep their shape when the hand closes.
+        # The last two full rings of each digit also carry the nail bed.
         tube('palm', [
-            (-29, 0, 0, 26, 34), (-14, 0, 0, 24, 32), (-3, 0, 0, 22, 30),
-            (6, 0, 0, 21, 31), (16, 0, 0, 21, 35), (27, 0, 1, 22, 40),
-            (39, 0, 1, 21, 43), (55, 1, 0, 18, 45), (67, 1, 0, 17, 44),
-            (76, 1, 1, 16, 43), (82, 0, 2, 13, 39), (87, -2, 4, 9, 32)
-        ], 20)
+            (-29, 0, 0, 20, 27), (-6, 0, 0, 23, 31), (13, 0, 0, 21, 33),
+            (31, 0, 2, 21, 41), (51, 1, 0, 18, 45), (67, 1, 0, 16, 44),
+            (76, 0, 1, 14, 43), (85, -2, 2, 8, 39)
+        ], 8)
         tube('thumb', [
-            (17, -8, 24, 14, 12), (26, -13, 31, 15, 14), (39, -18, 38, 14, 14),
-            (55, -22, 44, 13, 12), (65, -24, 49, 12, 12), (71, -24, 50, 11, 11),
-            (79, -25, 52, 11, 11), (90, -26, 54, 10, 10), (98, -27, 55, 9, 9),
-            (103, -27, 55, 6, 6), (105, -27, 55, 3, 3)
-        ], 12)
-        for k, (depth, root, length, radius) in enumerate([(31, 77, 76, 10), (10, 79, 83, 10),
-                                                           (-11, 76, 78, 9.5), (-30, 71, 66, 8.6)]):
+            (14, -3, 17, 12, 12), (33, -13, 36, 16, 15), (54, -22, 53, 12, 13),
+            (74, -22, 55, 11, 11), (88, -23, 53, 10, 10), (94, -24, 54, 6, 6)
+        ], 6)
+        for k, (depth, root, length, radius) in enumerate([(30, 72, 81, 10), (10, 74, 88, 10),
+                                                           (-10, 72, 82, 9.5), (-29, 68, 69, 8.6)]):
             rings = []
-            for t, r in [(0, 1), (.12, 1), (.26, .92), (.39, .89), (.46, .97), (.53, .88),
-                         (.67, .81), (.72, .86), (.81, .78), (.92, .74), (.97, .58), (1, .27)]:
-                curl = (6+2*k)*t + (19+4*k)*max(0, t-.39) + 10*max(0, t-.72)
-                x = 1 - 5*(depth/31)**2 - curl
-                rings.append((root+t*length, x, depth*(1+.12*t), radius*r*1.1, radius*r))
-            tube(f'finger{k}', rings, 10)
+            for t, r in [(0, .90), (.24, .98), (.47, 1.02), (.75, .88), (.92, .83), (.976, .61)]:
+                curl = (1+1.5*k)*t + (5+2.6*k)*max(0, t-.47)
+                x = 1 - 4*(depth/30)**2 - curl
+                rings.append((root+t*length, x, depth*(.88+.20*t), radius*r*1.14, radius*r))
+            tube(f'finger{k}', rings, 6)
     return mesh
 
 
