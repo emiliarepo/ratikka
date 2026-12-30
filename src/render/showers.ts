@@ -232,7 +232,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     night.value=ctx.night
     flakes.value=ctx.weather==='snow'?1:0
     outside.value=!phone&&view.view==='exterior'?1:0
-    leans.value=Math.max(outside.value,phone?0:.8*storm.pour.value)
+    leans.value=Math.max(outside.value,phone?0:Math.min(1,storm.pour.value*3))
     roof.value=['cab','saloon','aisle'].includes(view.view)?1:0
   },{rain})
 }

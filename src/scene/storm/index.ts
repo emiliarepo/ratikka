@@ -93,6 +93,7 @@ export function createThunderstorm(scene:Scene,sky:Sky,level:Level,ground:{heigh
         storm.behind.value=b
         storm.across.value=(x-aim.x)*aside.x+(z-aim.z)*aside.z
         storm.left.value=left
+        storm.along.value=(z-aim.z-way.z*lead)*inward.x-(x-aim.x-way.x*lead)*inward.z
         storm.under.value=plan.under
         storm.grown.value=grown
         storm.shift.value.set(mod(x-way.x*lead,REPEATS),mod(z-way.z*lead,REPEATS))
