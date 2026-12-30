@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,normalView,normalize,positionView,positionViewDirection,sqrt,varyingProperty,vec3} from 'three/tsl'
+import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalize,positionView,positionViewDirection,smoothstep,sqrt,varyingProperty,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
@@ -11,10 +11,32 @@ export interface Flesh {skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
+export const skinTint=(skin:Node<'float'>)=>skin.mul(vec3(-.12,-.17,-.18)).add(1)
+
+/** The broad reflection of the sky can be brighter than the light that
+ * returns through dark skin. Keep a little of its colour in the diffuse
+ * light, and let the small reflection of the sun stand out against it. */
+export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>){
+  const dark=smoothstep(.04,.44,pigment.r).oneMinus().mul(skin).toVar()
+  return {
+    sky:mix(vec3(1),vec3(1.33,1.04,.83),dark),
+    sheen:skin.mul(.76).add(dark.mul(.19)).oneMinus(),
+    sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
+  }
+}
+
 /** Light goes a little way into skin and comes out red beside the edge of the shade, and through thin ears.
  * On hair it runs in a band across the strands. One look at each lamp does it all. */
 export class FleshLight extends ShapedSheen {
-  constructor(private readonly of:Flesh,shape?:Shape){super(shape)}
+  constructor(private readonly of:Flesh,shape?:Shape){
+    super(initialLevel.crowd===2&&!smallCrowd()?light=>{
+      const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb)
+      light.indirectDiffuse.mulAssign(sky)
+      light.indirectSpecular.mulAssign(sheen)
+      light.directSpecular.mulAssign(sun)
+      shape?.(light)
+    }:shape)
+  }
   override direct(input:Direct,builder:NodeBuilder){
     const {lightDirection:to,reflectedLight}=input,{skin,hair,strand}=this.of
     // Roll off strong direct light on skin. Keep the sky contribution

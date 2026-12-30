@@ -172,7 +172,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks)*(1-.8*child))
     const line=width*bump(seam,0,.0013+.0007*face.parted)
-    const colour=shade(blend(flush,lip,lips*.68),1-.21*line)
+    const colour=shade(blend(flush,lip,lips*(.68-.28*skin[0])),1-.21*line)
     const nostril=bump(a,.008,.0037)*bump(y,.0735,.0029)
     const lower=bump(a,.032,.024)*bump(y,.101,.012)
     const fold=bump(a,.019+.35*(.071-y),.004)*bump(y,.06,.021)
@@ -180,7 +180,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     // sockets under the brow and the underside of the jaw.
     const cap=(brim||helmet)?.24*ease((y-.105)/.053):0
     const jaw=ease((.043-y)/.038)
-    const value=1-.15*orbit+(.13-.09*old)*lower-.23*jaw-cap-(.54-.48*child)*nostril-.18*old*fold
+    const value=1-.15*orbit+(.13-.09*old)*lower-.23*jaw-cap-(.4-.34*child)*nostril-.18*old*fold
     let paint=shade(colour,z<-.034?value:.86-.16*jaw-cap),bone=onHead
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -203,7 +203,12 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       paint=blend(paint,beardInk,coverage*(shaved?.13:full?.97:.9))
     }
     const freckles=freckled&&group==='skin'&&z<-.054?.17*grown*bump(y,.084,.013)*ease((.057-a)/.015):0
-    clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.25))
+    // Let the broad planes of a young cheek carry the light through
+    // the small folds at the wing of the nose and under the eye.
+    const soft=child&&group==='skin'&&z<-.035?child*bump(y,.079,.031)*ease((.072-a)/.025):0
+    if(soft)paint=shade(paint,1+.11*soft)
+    const v=clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.25)+soft*.23)
+    if(soft>.01)clay.comb(v,[x*9,(y-.088)*5,-1],.54*soft)
   })
   clay.of('hard',()=>{
     for(const {p:[x,y,z],bone} of lashes){

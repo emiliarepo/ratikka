@@ -2,7 +2,7 @@ import type {Node} from 'three/webgpu'
 import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max,mix,mx_noise_float,normalViewGeometry,normalize,positionView,positionViewDirection,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {strands,type Flesh} from './flesh.js'
+import {skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -114,13 +114,13 @@ export function surface(){
   // goes on exposed arms and hands as under the cap.
   const portrait=initialLevel.crowd===2&&!smallCrowd()
   const blush=vec3(.05,-.045,-.05).mul(broad).mul(skin).mul(seen(.06))
-  const tint=portrait?blush.add(tone.mul(skin.mul(vec3(-.12,-.17,-.18)).add(1))):blush.add(tone)
+  const tint=portrait?blush.add(tone.mul(skinTint(skin))):blush.add(tone)
   const combed=cos(strands.x.mul(840).add(broad.mul(9))).mul(.4).mul(seen(.0075)).add(cos(strands.x.mul(2300).add(small.mul(7))).mul(.2).mul(seen(.0026))).mul(hair.sub(fur)).add(mid.add(thin).mul(.45).mul(fur))
   const bumps=pores.mul(close?.000078:.00006).sub(seam.mul(.0005)).add(small.mul(shell).mul(.0012))
   return {
     tint,
     normalNode:sloped(at,folds.add(threads),combed,bumps),
-    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
+    roughnessNode:soft.mul(.92).add(shell.mul(.52)).add(hair).add(skin.mul(portrait?.43:.52).add(pores.mul(.12))).add(share('hard').mul(.42)).add(share('wet').mul(.1)).add(weave.mul(.06)),
     /** The share of a pixel that hair fills. Everything else is whole. */
     cover:select(haired.and(fur.lessThan(.5)),cover,float(1)),
     flesh:{skin,hair,strand:mix(strand,coat.mul(1.6),fur).add(.5).clamp(0,1).toVar()} satisfies Flesh,
