@@ -62,11 +62,27 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
   // Wheels turn it brown. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
   const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)),.04,1).mul(fresh.mul(.86).oneMinus()).toVar()
-  const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
-  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.mul(.34).add(.83)).mul(mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
-  if(old){
-    // Exhaust, grit and salt stain what lies for weeks, here more and there less. It has melted and frozen again, and is full of small pits.
-    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())).mul(smoothstep(.55,.63,at(61,.29).b.mul(.55).add(at(127,.67).r.mul(.45))).mul(smoothstep(.004,.012,pixel).oneMinus()).mul(.3).oneMinus()))
+  const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar(),/** 1 where single crumbs show. */near=old?smoothstep(.004,.012,pixel).oneMinus().toVar():undefined
+  const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(near?mix(.34,.08,near):.34).add(1)).mul(mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
+  if(near){
+    // Exhaust, grit and salt stain what lies for weeks, here more and there less.
+    tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(fresh.oneMinus())))
+    // Close by it is crumbs, millimetres high, each with a light and a dark side. Spots of colour in their place looked like a print on cloth.
+    If(near.greaterThan(0).and(high.greaterThan(-.01)),()=>{
+      const step=.006
+      const crumb=(x:number,y:number)=>{
+        // Each size lies at its own angle, or the squares of the noise would show as a weave.
+        const turned=(scale:number,shift:number,c:number,s:number)=>{
+          const lie=(v:V2)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))).mul(scale/256)
+          return (texture(grit).sample(lie(p.add(vec2(x,y))).add(shift)) as unknown as TextureNode).grad(lie(across),lie(down)) as unknown as Node<'vec4'>
+        }
+        return smoothstep(.42,.62,turned(39,.29,.8,.6).b.mul(.6).add(turned(83,.17,-.6,.8).a.mul(.4))).mul(.004)
+          .add(turned(133,.67,.28,.96).r.mul(.004)).add(turned(290,.11,-.6,.8).g.mul(.0018))
+      }
+      const top=crumb(0,0).toVar()
+      slope.addAssign(vec2(top.sub(crumb(step,0)),top.sub(crumb(0,step))).div(step).mul(near))
+      tone.mulAssign(mix(1,top.sub(.005).mul(36).add(1).clamp(.72,1.12),near))
+    })
     // The last centimetre is slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it.
     const thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
     soak.assign(vec4(mix(vec3(.3,.285,.265),vec3(.115,.088,.062),thrown.mul(.85)).mul(fine.b.mul(.7).add(.65)),mix(.62,.9,thrown).mul(fresh.oneMinus())))
