@@ -1,6 +1,7 @@
 import {random} from '../../core/random.js'
 import {localSurface,surfaceId,type Tile} from '../ground/spatial.js'
 import type {Work} from '../../core/works.js'
+import {riseAt,wildness,within} from './sward.js'
 
 /** Metres along the side of the squares in which low plants are planted. */
 const CELL=12
@@ -17,7 +18,7 @@ const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
 const TRACK=2.3,VERGE=1.7
 
 export const kinds=['hawthorn','currant','spiraea','cotoneaster','dogwood'] as const
-export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow'] as const
+export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley'] as const
 /** Where shoots stand and which way they look. `root` holds the place and the rank, from 0 for the last to go; `way` the
  * direction and how much sky there is; `sort` the kind, or the size of a weed. */
 export interface Shoots {n:number;root:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>;sort:Float32Array<ArrayBuffer>}
@@ -140,8 +141,10 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
             let f=r(),g=r()
             if(f+g>1){f=1-f;g=1-g}
             const mix=(j:number)=>v(c,j)+(v(d,j)-v(c,j))*f+(v(e,j)-v(c,j))*g,open=parts[c*3+1]*(1-f-g)+parts[d*3+1]*f+parts[e*3+1]*g
+            // A few shoots have grown out since the hedge was cut.
+            const out=ny/twice>.6&&r()<.045?.06+.2*r():0
             // Every kind keeps to its bush, with a ragged line between two.
-            shoots.push([mix(0),mix(1),mix(2),nx/twice,ny/twice,nz/twice,open,parts[(f>g?f+g>.5?d:c:f+g>.5?e:c)*3+2]])
+            shoots.push([mix(0),mix(1)+out,mix(2),nx/twice,ny/twice,nz/twice,open,parts[(f>g?f+g>.5?d:c:f+g>.5?e:c)*3+2]])
           }
         }
       }
@@ -155,8 +158,14 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
   const free=(x:number,z:number)=>inside(x,z)&&!track(x,z,VERGE)&&!taken(x,z)
   for(let n=0;n<1500;n++){
     if(n%300===299)yield
-    const x=x0+r()*CELL,z=z0+r()*CELL,pick=r(),size=r(),id=surfaceId(tile,x,z)
+    const x=x0+r()*CELL,z=z0+r()*CELL,pick=r(),size=r(),mapped=surfaceId(tile,x,z),rise=riseAt(tile,x,z),id=PAVED.has(mapped)&&rise>.5?0:mapped
     if(id===1||id===0){
+      if(rise<1.7&&pick>.3&&wildness(tile,id,x,z,rise)>.5){
+        // The flowers of June in grass that nobody has mown. Cow parsley likes the foot of a bank and the shade of a hedge.
+        const herb=pick<.55?vary(x/2.4,z/2.4,33)*.5+vary(x/13,z/13,34)*.5>.53?7:-1:pick<.68?vary(x/3.1,z/3.1,35)*.6+vary(x/19,z/19,36)*.4>.55?8:-1:pick<.8?vary(x/2.6,z/2.6,27)>.5?5:-1:pick<.86?6:-1
+        if(herb>=0&&free(x,z))stand(herb,x,z,.8+.6*size)
+        continue
+      }
       // Every herb keeps company with its own kind: clover in mats, plantain where feet press the earth, buttercups in the moist
       // places and yarrow in the dry ones. By late June most dandelions have gone to seed.
       const herb=pick<.42?vary(x/2.1,z/2.1,21)*.6+vary(x/9,z/9,22)*.4>.62&&size<.7?1:-1:
@@ -190,17 +199,4 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
     }
   }
   return {body,shoots:gather(shoots,r),weeds:weeds.map(rows=>gather(rows,r))}
-}
-
-/** Whether a place lies inside a house of several rings. */
-export function within(poly:readonly (readonly [number,number][])[],x:number,z:number){
-  let odd=false
-  for(const ring of poly){
-    let [a,b]=ring[ring.length-1]
-    for(const [c,d] of ring){
-      if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)odd=!odd
-      a=c;b=d
-    }
-  }
-  return odd
 }

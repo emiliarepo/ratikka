@@ -819,7 +819,8 @@ export function createGround(u:GroundUniforms){
         // Broken edges come from asking a little to one side.
         const aside=mineral.gb.sub(.5).mul(1.5).add(vec2(speck,fines.b).sub(.5).mul(.7))
         trod.assign(smoothstep(.47,.7,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(select(id.equal(3),0,1)).mul(climbs.oneMinus()))
-        const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),fines.r.mul(.6).add(patina.mul(.4)))
+        const earth=mix(vec3(.128,.094,.058),vec3(.232,.185,.128),initialLevel.passes===3?grown(p,61).mul(.45).add(grown(p,23).mul(.25)).add(patina.mul(.3)):fines.r.mul(.6).add(patina.mul(.4))).toVar()
+        if(initialLevel.passes===3)earth.mulAssign(vec3(.86,.82,.76).mul(smoothstep(.62,.7,grown(p,17)).mul(-.4).add(1)))
         summer.assign(mix(summer,vec3(.196,.166,.078).mul(light),smoothstep(0,.6,trod).mul(.8)))
         summer.assign(mix(summer,earth,smoothstep(.46,.86,trod.add(fines.b.sub(.5).mul(.3)))))
       }

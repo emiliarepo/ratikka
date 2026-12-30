@@ -193,7 +193,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     // Undercut ledges hold shade.
     tone.mulAssign(one.sub(cut.mul(.23).mul(near).mul(one.sub(smoothstep(0,.42,edge.y))).mul(step(.35,stone.w))))
     const mossy=smoothstep(.59,.70,broad.r.mul(.34).add(mid.r.mul(.22)).add(fine.b.mul(.30)).add(one.sub(weight).mul(.62)).add(n.y.mul(.13))
-      .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10))).toVar()
+      .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10)).add(initialLevel.passes===3?n.z.negate().mul(.17).add(seam.mul(.09)).add(.035):0)).toVar()
     tone.assign(mix(tone,mix(vec3(.105,.125,.032),vec3(.17,.17,.055),mid.g).mul(fine.r.mul(.8).add(.62)),mossy.mul(.92)))
     height.addAssign(mossy.mul(.03).mul(fine.r))
     const leant=normalize(n.add(back(tilt).mul(one.sub(mossy)).mul(one.sub(step(.5,loose).mul(.5))))).toVar()
@@ -215,11 +215,11 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
    * hold does earth show, and under it granite. */
   function meadowBank(lawn:V3){
     const broad=tri(.8),tuft=tri(4.6),blade=tri(23),steep=one.sub(n.y)
-    const bare=smoothstep(.36,.56,steep.add(broad.r.sub(.5).mul(.42)).add(tuft.g.sub(.5).mul(.22)))
+    const bare=smoothstep(.47,.66,steep.add(broad.r.sub(.5).mul(.36)).add(tuft.g.sub(.5).mul(.2)))
     const earth=vec3(.15,.108,.068).mul(tuft.b.mul(.5).add(blade.r.mul(.5)).add(.5))
     const granite=mix(vec3(.27,.262,.25),vec3(.31,.245,.21),broad.b).mul(blade.b.mul(.5).add(tuft.r.mul(.3)).add(.6))
     normal.assign(bump(n,tuft.r.mul(.05).add(blade.g.mul(.012)),float(.7)))
-    return mix(lawn.mul(tuft.r.mul(.24).add(.88)),mix(earth,granite,smoothstep(.5,.72,steep.add(broad.g.sub(.5).mul(.5)))),bare)
+    return mix(lawn.mul(tuft.r.mul(.24).add(.88)),mix(earth,granite,smoothstep(.55,.75,steep.add(broad.g.sub(.5).mul(.5)))),bare)
   }
   // Paving on a wall-steep metre is a retaining wall the survey smoothed over.
   function wallAt(){

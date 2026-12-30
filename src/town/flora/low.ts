@@ -164,6 +164,40 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
     }
     return build()
   },
+  daisy(){
+    const r=random(144),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<7;i++)leaf([0,.005,0],i*2.4+r(),.07+.05*r(),.008,.8+.4*r(),.15,GREEN,2)
+    for(let i=0;i<4;i++){
+      const a=i*1.8+r(),d=.04+.09*r(),h=.28+.24*r(),x=Math.cos(a)*d,z=Math.sin(a)*d,tilt=.35*r()
+      stalk([0,0,0],[x,h,z],.0012,PALE)
+      const at=(q:number,far:number)=>[x+Math.cos(q)*far,h+Math.cos(q-a)*far*tilt+.002,z+Math.sin(q)*far]
+      for(let j=0;j<11;j++){
+        const b=j*.571
+        tri(at(b,.004),at(b+.2,.02),at(b-.2,.02),WHITE)
+      }
+      for(let j=0;j<5;j++)tri([x,h+.007,z],at(j*1.257+1.257,.0068).map((v,k)=>k===1?v+.002:v),at(j*1.257,.0068).map((v,k)=>k===1?v+.002:v),YELLOW)
+    }
+    return build()
+  },
+  parsley(){
+    const r=random(233),{tri,leaf,stalk,build}=pieces()
+    for(let i=0;i<9;i++){
+      // Leaves cut like lace.
+      const a=i*2.4+r(),x=Math.cos(a),z=Math.sin(a),h=.1+.2*r()
+      for(let j=0;j<5;j++)for(const side of [-1,1])leaf([x*(.05+j*.035),h+j*.018,z*(.05+j*.035)],a+side*.9,.065-.008*j,.009,.25,.2,GREEN,1)
+      stalk([0,0,0],[x*.22,h+.09,z*.22],.0018,PALE)
+    }
+    for(let i=0;i<3;i++){
+      const a=i*2.1+r(),d=.05+.1*r(),h=.55+.3*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
+      stalk([0,0,0],[x,h,z],.0026,PALE)
+      for(let j=0;j<9;j++){
+        const b=j*2.4,far=.0145*Math.sqrt(j),u=x+Math.cos(b)*far,v=z+Math.sin(b)*far,y=h+.045-far*.3
+        stalk([x,h-.01,z],[u,y,v],.0008,PALE)
+        for(let k=0;k<5;k++)tri([u,y+.004,v],[u+Math.cos(k*1.257)*.0125,y-.001,v+Math.sin(k*1.257)*.0125],[u+Math.cos(k*1.257+.9)*.0125,y-.001,v+Math.sin(k*1.257+.9)*.0125],WHITE)
+      }
+    }
+    return build()
+  },
   tuft(){
     const r=random(21),{leaf,stalk,build}=pieces()
     for(let i=0;i<15;i++){

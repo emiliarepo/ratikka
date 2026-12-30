@@ -6,7 +6,6 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
 import {trodden} from '../ground/wear.js'
-import {within} from './thicket.js'
 
 // The grass of Ultra. A lawn in a suburb is no carpet: it is mown and grows again in clumps, sends up seed heads, stands long where
 // the mower cannot reach, and hangs over the edge of the path.
@@ -40,10 +39,11 @@ export function patchAt(p:V2,pace:number){
 }
 /** Patches in which the edge of a lawn is worn down to earth, and for how many metres. */
 export const BALD=4.2
-const WORN=.62,SOUND=.52
+const WORN=.8,SOUND=.52
 export const baldness=(patch:F)=>patch.sub(SOUND).mul(WORN)
 /** Paths and pavements. The map draws some of them up a bank, and where the ground stands less upright than `LEVEL` grass grows there too. */
-export const WALKS=[6,9,10,11,23,24] as const,LEVEL=.87
+export const WALKS=[6,9,10,11,23,24] as const,LEVEL=.92
+const BESIDE=[[.38,0],[-.38,0],[0,.38],[0,-.38]] as const
 const walks:ReadonlySet<number>=new Set(WALKS)
 
 /** The colour of a place in the grass, seen from so far that its blades are one. `grain` reads the noise of the ground at so many texels a metre. */
@@ -51,10 +51,37 @@ export function turfTone(p:V2,id:F,grain:(p:V2,pace:number)=>F){
   const patina=grain(p,.293).toVar(),m=grain(p,.71).toVar(),broad=grain(p,.049).toVar()
   const lush=smoothstep(.36,.66,grain(p,1.43).mul(.5).add(patina.mul(.3)).add(m.mul(.2))).toVar()
   const parched=smoothstep(.45,.70,broad.mul(.55).add(patina.mul(.3)).add(m.mul(.15))).toVar()
-  const green=mix(vec3(.118,.150,.046),vec3(.066,.105,.034),lush)
-  const lawn=mix(green,vec3(.215,.184,.088),parched.mul(lush.mul(-.4).add(.62)))
+  const green=mix(vec3(.105,.148,.040),vec3(.060,.104,.030),lush)
+  const lawn=mix(green,vec3(.20,.18,.078),parched.mul(lush.mul(-.35).add(.48)))
   const floor=mix(vec3(.082,.108,.036),vec3(.135,.10,.056),smoothstep(.4,.62,patina.mul(.6).add(m.mul(.4))))
   return {tone:select(id.greaterThan(1.5).and(id.lessThan(2.5)),floor,lawn),lush,parched,patina}
+}
+
+/** Whether a place lies inside a house of several rings. */
+export function within(poly:readonly (readonly [number,number][])[],x:number,z:number){
+  let odd=false
+  for(const ring of poly){
+    let [a,b]=ring[ring.length-1]
+    for(const [c,d] of ring){
+      if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)odd=!odd
+      a=c;b=d
+    }
+  }
+  return odd
+}
+
+const BALLAST=15
+/** From 0, a mown lawn, to 1, where nobody has mown since June: banks, the sides of a railway, rough ground and some verges. */
+export function wildness(tile:Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'>,id:number,x:number,z:number,rise:number){
+  const steep=Math.max(0,Math.min(1,(rise-STEEP*.6)/(STEEP*.6)))
+  if(steep===1)return 1
+  for(const [a,b] of [[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]])if(surfaceId(tile,x+a,z+b)===BALLAST)return 1
+  return Math.max(steep,id===1?Math.max(0,Math.min(1,(patch(x,z,.105)-.59)*6)):.8)
+}
+/** Metres that the ground rises to the metre. */
+export function riseAt({h,x:x0,z:z0}:Pick<Tile,'h'|'x'|'z'>,x:number,z:number){
+  const a=Math.max(1,Math.min(SIZE-1,Math.round(x-x0))),b=Math.max(1,Math.min(SIZE-1,Math.round(z-z0))),p=b*(SIZE+1)+a
+  return Math.hypot(h[p+1]-h[p-1],h[p+SIZE+1]-h[p-SIZE-1])*.005
 }
 
 interface Cover {paved(x:number,z:number):boolean;gone(x:number,z:number):boolean}
@@ -136,13 +163,25 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     if(j&&j%512===0)yield
     const px=x0+random()*CELL,pz=z0+random()*CELL,chance=random(),pick=random(),lot=random()
     const id=ground(px,pz),type=growth[id]
+    if(id===9&&lot<.5&&patch(px,pz,3.3)>.4&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)<2)){
+      // Grass creeps in from the sides of a gravel path.
+      const at=localSurface(tile,px,pz)
+      if(at.blocked||gone(px,pz)||paved(px,pz)||rails?.(px,pz).length)continue
+      root.set([px,at.y,pz,pick],n*4)
+      kind.set([.035+.06*pick,1,pick<.2?LONG:LEAF,0],n*4)
+      n++
+      continue
+    }
     if(!type||chance>type[1])continue
     const u=(px-x0)/STEP+RIM,v=(pz-z0)/STEP+RIM,off=blend(edge,WIDE,u,v),wall=blend(foot,WIDE,u,v)
     if(off<.07||wall<.02)continue
     // Where the edge is worn, earth lies bare for up to a hand and a half.
     if(off<WORN*(patch(px,pz,BALD)-SOUND)&&lot<.9)continue
     const at=localSurface(tile,px,pz)
-    if(!tile.walls&&at.blocked||rockAt(tile,px,pz)>.35+.25*(lot-.5))continue
+    if(!tile.walls&&at.blocked)continue
+    // On rock a little earth lies in the cracks.
+    const rocky=rockAt(tile,px,pz)>.35+.25*(lot-.5)
+    if(rocky&&(patch(px,pz,3.7)<.7||lot<.5))continue
     let low=false,rail=false
     if(rails)for(const s of rails(px,pz)){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1,along=((px-ax)*dx+(pz-az)*dz)/l2
@@ -154,16 +193,16 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     if(rail||gone(px,pz)||paved(px,pz))continue
     const share=id===3?0:(worn[(Math.round((pz-z0)*2)+1)*side+Math.round((px-x0)*2)+1]-.47)/.2
     if(share>pick*1.1)continue
-    const [se,ss]=slopes(px,pz).map(v=>Math.max(-1.3,Math.min(1.3,v))),rise=Math.hypot(se,ss),steep=Math.max(0,Math.min(1,(rise-STEEP*.6)/(STEEP*.6)))
+    const [se,ss]=slopes(px,pz).map(v=>Math.max(-2,Math.min(2,v))),rise=Math.hypot(se,ss)
     // Little soil holds on the steepest places.
-    if(lot<(rise-.95)*1.3)continue
+    if(lot<(rise-1.7)*1.2)continue
     // Some verges were mown last week and some a month ago. On a bank nobody mows.
-    const wild=low?0:Math.max(steep,id===1?Math.max(0,Math.min(1,(patch(px,pz,.105)-.56)*5)):.75),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
-    const trim=low?0:Math.max(0,1-wall/TRIM)
-    let sort=LEAF,tall=type[0]*(.8+.5*clump)*(1+1.1*wild)
-    if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.12+.2*pick+.08*trim}
-    else if(!low&&share<=0&&id!==2&&lot<.035+.16*wild&&clump>.5){sort=SEED;tall=(.16+.13*pick)*(1+1.1*wild)}
-    else if(!low&&share<=0&&clump>.7-.17*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.09*pick)*(1+.9*wild)}
+    const wild=low?0:wildness(tile,id,px,pz,rise),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
+    const hedge=id!==3&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===3),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
+    let sort=LEAF,tall=type[0]*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
+    if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.14+.26*pick+.1*trim+.12*wild}
+    else if(!low&&share<=0&&id!==2&&lot<.02+.12*wild&&clump>.42){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
+    else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}
     if(share>0)tall*=1-.55*share
     if(low)tall=Math.min(tall,.075)
     // Lean over the edge, and away from a wall.
@@ -225,9 +264,9 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
     const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
     const head=smoothstep(.66,.8,up).mul(seed).toVar()
-    const narrow=mix(mix(pick.mul(.0013).add(.0015),pick.mul(.0018).add(.0021),long),mix(.0009,pick.mul(.003).add(.004),head),seed)
+    const narrow=mix(mix(pick.mul(.0013).add(.0015),pick.mul(.0018).add(.0021),long),mix(.0009,pick.mul(.0022).add(.0024),head),seed)
     // A blade never gets thinner than its pixel, or far rows would sparkle.
-    const breadth=max(mix(narrow,.022,fallen),away.mul(pixel).mul(mix(.7,.45,seed))).mul(step(.001,kept))
+    const breadth=max(mix(narrow,.022,fallen),away.mul(pixel).mul(mix(.7,.26,seed))).mul(step(.001,kept))
     const blows=blow(p).toVar(),sway=blows.mul(sin(t.mul(own.mul(3).add(4)).add(own.mul(90))).mul(.24).add(1)).div(blows.mul(.6).add(1))
     const loose=lot(11.3).toVar(),lay=mix(mix(loose.mul(loose).mul(1.05).add(.16),loose.mul(.95).add(.3),long),loose.mul(.3).add(.05),seed)
     const lean=ahead.mul(lay).add(way.zw).sub(way.xy.mul(.4)).add(wind.way.mul(sway.mul(1.15).sub(.12))).toVar()
@@ -242,7 +281,7 @@ export function swardPosition({t,autumn,rain,snow}:Around,read:(p:V2)=>F,pixel:F
     ink.assign(mix(ink,vec3(.33,.275,.145),step(.9,lot(23.9)).mul(leaf).mul(near).mul(.75)))
     ink.mulAssign(mix(vec3(1),vec3(.74,.88,.84),long))
     ink.assign(mix(ink,ink.mul(vec3(1.24,.96,.74)),autumn))
-    ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.33,.265,.15),vec3(.25,.165,.12),step(.6,fract(root.w.mul(91.7)))),head),seed))
+    ink.assign(mix(ink,mix(vec3(.19,.19,.088),mix(vec3(.225,.195,.098),vec3(.185,.125,.092),fract(root.w.mul(91.7))),head),seed))
     ink.assign(mix(ink,vec3(.36,.285,.16),snow))
     const yellow=mix(vec3(.52,.36,.05),vec3(.38,.15,.032),step(.7,turn.fract()))
     ink.assign(mix(ink,mix(vec3(.15,.095,.055),yellow,autumn.mul(step(pick,.8))),fallen))
