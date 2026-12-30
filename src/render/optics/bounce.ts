@@ -8,7 +8,7 @@ import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
-import {whiteIn} from '../film.js'
+import {WHITE,whiteIn} from '../film.js'
 import {vaultAt} from '../overcast.js'
 import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
@@ -41,9 +41,6 @@ const METER=[12,8] as const
 const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
-/** How far the white of the picture follows the light that fills the view. A film multiplies what is left, so less than half of the way makes grey
- * stone in the shade look grey and a little cool. */
-const WHITE=.4
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -287,9 +284,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       if(initialLevel.passes===3){
         // White is what looks white in the light that fills the view. Dusk keeps its blue, a low sun its gold and snow the colour of its shade.
-        const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar(),clear=sky.u.daylit.mul(sky.u.traced).mul(WHITE).toVar()
-        const shade=clear.mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())
-        white.assign(mix(whiteIn(seen.rgb.div(max(seen.w,.05)),shade),whiteIn(beam,clear.mul(sky.u.noon)),lies))
+        const lies=sum.w.div(max(sum.z,1)).mul(hidden.oneMinus()).toVar()
+        white.assign(whiteIn(seen.rgb.div(max(seen.w,.05)),mix(...WHITE,lies).mul(sky.u.daylit).mul(sky.u.traced).mul(smoothstep(.16,.28,sunDir.y)).mul(snow.oneMinus())))
         wider.subAssign(lies.mul(GLARE))
       }
       const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))

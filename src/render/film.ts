@@ -27,8 +27,11 @@ export interface Film<V=Share>{
 }
 const part=.21,KNEE=.3
 export const filmOf=(contrast:number,meet=.27,bend=0):Film<number>=>({contrast,half:grey/unlifted(grey/(white-grey))**(1/contrast),meet,bend})
+/** How far the white of the picture goes to that of the shade: where the view lies in the shade, and where it lies in the sun. All the way would turn
+ * granite yellow, as a film multiplies what is left. In photographs paving in the sun is warm, so there is no white for the sun. */
+export const WHITE=[.6,.15] as const
 /** What a camera multiplies the picture by, as powers of two, to come `share` of the way to a white that is white in this `light`. Blue light gets more
- * red and less blue. The sun only gets more blue: less red too would turn cream plaster in the shade next to it into mint. */
+ * red and less blue. Warm light only gets more blue: less red too would turn cream plaster into mint. */
 export const whiteIn=(light:V3,share:Share)=>{
   const {r,g,b}=max(light,1e-4).toVar(),gain=vec3(max(log2(g.div(r)),0),0,log2(r.add(g).div(2).div(b))).mul(node(share)).toVar()
   return gain.sub(log2(dot(exp2(gain),weights)))

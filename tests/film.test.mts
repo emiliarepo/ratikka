@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exp2,float,vec3} from 'three/tsl'
-import {develop,exposedBeforeFilm,filmOf,whiteIn} from '../web/render/film.js'
+import {WHITE,develop,exposedBeforeFilm,filmOf,whiteIn} from '../web/render/film.js'
 import {sunFacing,sunSlope} from '../web/render/optics/steps.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -52,18 +52,21 @@ test('sunlit white stone comes close to the white of the paper and keeps its sha
 })
 
 const shownBy=(white:ReturnType<typeof whiteIn>,film=clear)=>([r,g,b]:number[])=>valueOf(develop(vec3(r,g,b).mul(exp2(white)),film)).map(v=>255*(1.055*v**(1/2.4)-.055))
+const blueness=([r,g,b]:number[])=>2*b/(r+g)
 test('in a shaded street stone is grey and a little cool, white paint is white and the sunny end a little warm',()=>{
   // What sky and houses give in such a street in October, what grey setts, white paint and a white wall in the sun far off make of the light there.
-  const shade=vec3(.86,1,1.32),blueness=([r,g,b]:number[])=>2*b/(r+g)
-  {
-    const steps=shownBy(whiteIn(shade,.4),filmOf(1.61,.25,.2))
-    for(const [name,light,least,most] of [['setts',[.077,.087,.113],1.02,1.14],['paint',[.215,.244,.307],1,1.12],['wall',[.494,.466,.401],.8,.95]] as const){
-      const seen=steps([...light]),blue=blueness(seen)
-      assert.ok(blue>least&&blue<most,`${name} ${seen.map(Math.round)}`)
-      assert.ok(Math.abs(seen[1]-(seen[0]+seen[2])/2)<.06*seen[1],`${name} is neither green nor violet: ${seen.map(Math.round)}`)
-    }
+  const shade=vec3(.86,1,1.32),steps=shownBy(whiteIn(shade,WHITE[0]),filmOf(1.61,.25,.2))
+  for(const [name,light,least,most] of [['setts',[.077,.087,.113],1,1.1],['paint',[.215,.244,.307],.96,1.08],['wall',[.494,.466,.401],.78,.92]] as const){
+    const seen=steps([...light]),blue=blueness(seen)
+    assert.ok(blue>least&&blue<most,`${name} ${seen.map(Math.round)}`)
+    assert.ok(Math.abs(seen[1]-(seen[0]+seen[2])/2)<.06*seen[1],`${name} is neither green nor violet: ${seen.map(Math.round)}`)
   }
   assert.ok(valueOf(whiteIn(shade,0)).every(stops=>Math.abs(stops)<1e-9),'a low sun and a grey day keep the white of the paper')
+})
+
+test('asphalt beside a car parked under trees is grey also where half of the view lies in the sun',()=>{
+  const seen=shownBy(whiteIn(vec3(.95,1,1.4),(WHITE[0]+WHITE[1])/2))([.095,.1,.14])
+  assert.ok(blueness(seen)>1&&blueness(seen)<1.2,seen.map(Math.round).join())
 })
 
 test('at noon paving, a fair face, white cloth and a cloud lie apart, and cloth keeps its folds',()=>{
@@ -75,11 +78,11 @@ test('at noon paving, a fair face, white cloth and a cloud lie apart, and cloth 
 })
 
 test('on a clear day shade is a little blue next to the sun, and cream plaster keeps its colour',()=>{
-  const steps=shownBy(whiteIn(vec3(15.7,14.7,12.5),.4))
+  const steps=shownBy(whiteIn(vec3(.95,1,1.22),WHITE[1]))
   // Grey setts at noon: the sun on them, and what the sky and a cream wall across the street give them in its shade.
-  const [red,,blue]=steps([.605,.557,.474]),[r,g,b]=steps([.12,.124,.125])
-  assert.ok(Math.abs(red-blue)<12,`${red} and ${blue}`)
-  assert.ok(b-r>4&&b-r<18&&b-g>3,`${[r,g,b]}`)
+  const sun=steps([.605,.557,.474]),shade=steps([.12,.124,.125])
+  assert.ok(blueness(sun)>.8&&blueness(sun)<.95,`${sun}`)
+  assert.ok(blueness(shade)>.95&&blueness(shade)<1.1,`${shade}`)
   // Cream walls in the shade, measured on a north side at noon, low and high up. They stay grey or cream, and never turn to mint.
   for(const wall of [[.153,.157,.13],[.219,.226,.193],[.276,.28,.234]]){
     const [r,g,b]=steps(wall)
