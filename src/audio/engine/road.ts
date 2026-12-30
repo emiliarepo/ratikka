@@ -3,18 +3,21 @@ import {BLOCK,Band,Drift,Hits,Low,Modes,Noise,db,ease,ramp,wave} from './dsp.js'
 export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko','plough','pram','chair'] as const
 export type Wheels=typeof wheels[number]
 /** What a road user does now. The seed decides what drives it. */
-export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number}
+export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number;/** Steel in the tyres, from 0 to 1. */studs:number}
 
 /** Tyres on the road, an engine or an electric motor, and air brakes. */
 export class Road{
   readonly out=new Float32Array(BLOCK)
-  readonly trip:Trip={type:0,speed:0,power:0,brake:0,wet:0,snow:0,setts:0,seed:0}
+  readonly trip:Trip={type:0,speed:0,power:0,brake:0,wet:0,snow:0,setts:0,seed:0,studs:0}
   private readonly tread:Band
   private readonly belly:Band
   private readonly spray:Band
   private readonly cobbles:Modes
   private readonly pipe:Modes
   private readonly clatter:Band
+  private readonly crunch:Band
+  private readonly steel:Band
+  private readonly flutter:Drift
   private readonly push=new Float32Array(BLOCK)
   private readonly hits:Hits
   private readonly drift:Drift
@@ -33,6 +36,9 @@ export class Road{
     this.belly=new Band(rate,130,.8)
     this.spray=new Band(rate,3600,.45)
     this.clatter=new Band(rate,1900,.7)
+    this.crunch=new Band(rate,620,.7)
+    this.steel=new Band(rate,4700,.8)
+    this.flutter=new Drift(noise,11)
     this.cobbles=new Modes(rate,4)
     this.cobbles.set([[95,2,.1],[190,2,.24],[420,1.8,.7],[850,1.6,.85]])
     this.pipe=new Modes(rate,5)
@@ -81,7 +87,7 @@ export class Road{
     // Twice as fast is ten decibels louder, with a peak near 800 Hz. Water hisses above it.
     const heavy=this.big?1.9:1,goal=v<.15?0:db(99)*heavy*(v/11.1)**1.6*(1-.45*t.snow)*(1+.12*slow),step=(goal-this.roll)/BLOCK
     this.tread.to((this.big?640:860)*(1-.4*t.snow)*(.85+.15*Math.min(1.5,v/11)),.75)
-    const wet=t.wet*(1-t.snow)*1.5,tone=(v/(this.big?.052:.031))/rate
+    const wet=t.wet*(1-t.snow)*1.5*(1+.35*this.flutter.step(BLOCK/rate)),tone=(v/(this.big?.052:.031))/rate
     let level=this.roll
     this.roll=goal
     for(let i=0;i<BLOCK;i++){
@@ -91,6 +97,7 @@ export class Road{
       out[i]+=level*(1.7*this.tread.run(x)*(1+.25*wave(this.lug))+.9*this.belly.run(noise.next())+(.1+wet)*this.spray.run(noise.next()))
     }
     this.lug%=1
+    this.winter(v,t,heavy)
     if(t.setts>.02&&v>.3){
       // One stone after the other under each wheel, none like the last.
       push.fill(0)
@@ -101,6 +108,19 @@ export class Road{
         if(this.stone<.35)push[i]=this.strength*wave(this.stone/.7)
       }
       this.cobbles.run(push,out,db(92)*heavy*t.setts*Math.min(1.6,(v/8)**1.2)*3.4*(1-.7*t.snow))
+    }
+  }
+  /** Snow packs under a tyre and breaks, and in winter most tyres here have studs, which rattle on whatever is bare. */
+  private winter(v:number,t:Trip,heavy:number){
+    const {out,noise,rate}=this,on=ramp(v,.2,2.5)
+    if(t.snow>.05){
+      const loud=db(104)*heavy*t.snow*on*(.5+.5*Math.min(1,v/9)),chance=(180+90*v)/rate
+      for(let i=0;i<BLOCK;i++)out[i]+=loud*this.crunch.run(noise.chance(chance)?noise.next():0)
+    }
+    const bare=t.studs*(1-.85*t.snow)*(1-.35*t.wet)
+    if(bare>.02){
+      const loud=db(110)*heavy*bare*on*Math.min(1.5,(v/11)**.8),chance=Math.min(.12,190*v/rate)
+      for(let i=0;i<BLOCK;i++)out[i]+=loud*this.steel.run(noise.chance(chance)?noise.next():0)
     }
   }
   private engine(v:number,t:Trip,dt:number,slow:number){

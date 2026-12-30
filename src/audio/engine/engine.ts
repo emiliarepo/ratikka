@@ -1,8 +1,10 @@
 import {Answer} from './answers.js'
 import {BLOCK,Band,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
+import {Driver} from './driver.js'
+import {Flank} from './flank.js'
 import {Midnight,SECTORS} from './midnight.js'
 import {Bird,Event,Water} from './nature.js'
-import {Breath,Steps,Talk,floors} from './people.js'
+import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
 import {Hall,Shell,cabin,street} from './room.js'
@@ -18,6 +20,8 @@ const TURN=.7
 const LOUDEST=.42,PLACED=1.19,ECHO=.47,SKY=11,THROUGH=.5
 /** A windscreen keeps out less of a bang than the steel keeps out of the street. */
 const PANE=2
+/** How much of the own wheels fills the street around the car. */
+const ROLLS=1.4
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -42,6 +46,7 @@ class Slot{
   /** Made when it is first needed, which most nights never do. */
   private answer?:Answer
   private readonly thing:Things
+  private crowd?:Crowd
   readonly voice:Voice
   constructor(private readonly rate:number,private readonly noise:Noise,seconds:number){
     this.voice=new Voice(rate,seconds)
@@ -65,6 +70,7 @@ class Slot{
     else if(name==='siren'||name==='church'||name==='door')this.event.reset()
     else if(name==='horn'||name==='gong'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
     else if(name==='thing')this.thing.reset()
+    else if(name==='crowd')(this.crowd??=new Crowd(this.rate,this.noise)).reset()
     this.fresh=true
   }
   private fresh=true
@@ -75,7 +81,7 @@ class Slot{
     if(name==='road'){
       const {trip}=this.road
       trip.type=get(S.type);trip.speed=get(S.speed);trip.power=get(S.power);trip.brake=get(S.brake)
-      trip.wet=w[W.rain]>0?1:0;trip.snow=w[W.snow];trip.setts=get(S.setts);trip.seed=seed
+      trip.wet=w[W.soak];trip.snow=w[W.snow];trip.setts=get(S.setts);trip.seed=seed;trip.studs=get(S.amount)
       if(this.fresh)this.road.reset()
       this.fresh=false
       return this.road.render()
@@ -87,6 +93,7 @@ class Slot{
     if(name==='gutter')return this.water.gutter(Math.max(.05,get(S.amount)),seed)
     if(name==='vent')return this.blow.vent(seed)
     if(name==='thing')return this.thing.render(get(S.type),get(S.power),get(S.speed))
+    if(name==='crowd'&&this.crowd)return this.crowd.render(seed,get(S.amount))
     if(name==='siren')return this.event.siren(get(S.amount))
     if(name==='church')return this.event.church(get(S.amount),get(S.speed))
     const {answer}=this
@@ -126,6 +133,11 @@ export class Engine{
   private readonly shoes:Steps
   private readonly bike:Road
   private readonly breath:Breath
+  private readonly driver:Driver
+  private readonly flank:Flank
+  /** The wheels of the car that the ears are in, as the street hears them. */
+  private readonly asked=new Float32Array(BLOCK)
+  private readonly under=new Float32Array(BLOCK)
   private readonly hits:Hits
   private readonly weather:Weather
   private readonly hall:Hall
@@ -158,6 +170,8 @@ export class Engine{
     this.bike=new Road(rate,noise)
     this.breath=new Breath(rate,noise)
     this.hits=new Hits(rate,noise,40)
+    this.driver=new Driver(rate,new Noise(3301))
+    this.flank=new Flank(rate)
     this.weather=new Weather(rate,new Noise(4177))
     this.hall=new Hall(rate,street,3)
     this.room=new Hall(rate,cabin)
@@ -192,7 +206,9 @@ export class Engine{
         motion.power=now[o+S.power]
         motion.brake=now[o+S.brake]
         motion.doors=now[o+S.doors]
-        motion.wet=now[W.rain]>0?1:0
+        motion.wet=now[W.soak]
+        motion.sand=now[o+S.sand]
+        motion.slip=now[o+S.slip]
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
         motion.indoor=now[o+S.indoor]>0
@@ -204,22 +220,30 @@ export class Engine{
     }
     for(let i=0;i<count;i++){
       const o=EVENT_AT+1+i*EVENT,what=now[o],a=now[o+1],b=now[o+2],c=now[o+3],d=now[o+4]
-      if(what===IMPACT)this.trams[a]?.impact(b,c,d)
-      else if(what===FOOT)this.slots[a]?.foot(b,c,d,w[W.rain],w[W.cold])
-      else if(what===OWN_FOOT)this.shoes.land(b,c,d,w[W.rain],w[W.cold])
+      if(what===IMPACT){
+        const tram=this.trams[a]
+        tram?.impact(b,c,d)
+        if(!b&&tram?.motion.indoor&&this.w[W.inside]>1.5)this.driver.jolt(c)
+      }
+      else if(what===FOOT)this.slots[a]?.foot(b,c,d,this.soles(b),w[W.cold])
+      else if(what===OWN_FOOT)this.shoes.land(b,c,d,this.soles(b),w[W.cold])
       else if(what===TRAM_BELL)this.bell()
       else if(what===NOTCH)this.notch(a)
       else if(what===BIKE_BELL){if(a<0)this.bike.bell();else this.slots[a]?.ring(b)}
     }
   }
+  /** How wet a floor is under a shoe. The street stays wet after the rain, and a hall is dry. */
+  private soles(floor:number){const {w}=this;return floors[floor]==='hall'?w[W.rain]:Math.max(w[W.rain],w[W.soak])}
   private readonly running=new Float64Array(TRAMS).fill(NaN)
   /** The middle holds the lever fast, and the ends stop it. */
   private notch(at:number){
+    this.driver.move()
     const {hits,noise}=this,firm=at===0?1:.5,f=noise.between(.92,1.08)
     hits.add({hz:1500*f,q:2.4,level:db(66)*firm*noise.between(.8,1.1),seconds:.03,attack:.0012})
     hits.add({hz:(at?430:310)*f,end:260,level:db(63)*firm,seconds:.05,attack:.002})
   }
   private bell(){
+    if(this.w[W.inside]>1.5)this.driver.move(.16,.8)
     if(this.moves[0])this.trams[0].bell()
     else for(const [hz,level,seconds] of [[712,1,2.8],[1093,.6,1.9],[1851,.4,1.1]])this.hits.add({hz,level:db(82)*level,seconds,attack:.001})
   }
@@ -252,6 +276,7 @@ export class Engine{
     openLeft.fill(0)
     openRight.fill(0)
     for(let m=0;m<TRAMS;m++)if(this.moves[m])this.trams[m].render()
+    this.aboard()
     // What the walls of the car keep out of it still fills the street.
     const open=1/Math.max(.05,w[W.shell])
     for(let i=0;i<this.voices;i++){
@@ -270,9 +295,28 @@ export class Engine{
     }
     this.myself()
   }
+  /** The street answers the wheels of the own car as well, and its walls throw them back at the windows. */
+  private aboard(){
+    const {w,under,left,right,trams,moves}=this,inside=unit(w[W.inside])
+    if(inside<.02)return
+    under.fill(0)
+    for(let m=0;m<TRAMS;m++)if(moves[m]&&trams[m].motion.indoor)for(let part=0;part<3;part++){
+      const x=trams[m].parts[part]
+      for(let i=0;i<BLOCK;i++)under[i]+=x[i]
+    }
+    this.answer(under,ROLLS*inside)
+    this.flank.run(under,left,right,[w[W['near left']],w[W['near right']]],[w[W['gap left']],w[W['gap right']]],w[W.shell]*inside)
+  }
+  /** The one way into the echo of the street, for whatever has no place of its own: a bang in the sky, thunder, the own wheels. `strong` counts from a source at
+   * one metre, and the shape of the street does the rest. It is
+   * heard in the next block at the latest. */
+  answer(sound:Float32Array,strong:number){
+    const {asked}=this
+    for(let i=0;i<BLOCK;i++)asked[i]+=sound[i]*strong
+  }
   /** What goes up over the city. Out of doors each bang keeps its bearing, and a car lets in what is low. */
   private rockets(){
-    const {midnight,w,now,out,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep,boom,body}=this
+    const {midnight,w,now,indoors,openLeft,openRight,left,right,skyLeft,skyRight,sky,deep,boom,body}=this
     for(const s of sky)s.fill(0)
     if(!midnight)return
     const inside=unit(w[W.inside]),outdoors=1-inside,shell=inside?w[W.shell]:1,pane=Math.min(.5,shell*PANE)
@@ -288,7 +332,8 @@ export class Engine{
     }
     // The echo of the street and the rattle of its walls. The street answers as loudly as to a sound that is near.
     // The longest waves of a great shell pass over a street and do not stay in it.
-    for(let i=0;i<BLOCK;i++){const x=midnight.all[i],y=x-boom[0].run(x);out[i]+=(y-boom[1].run(y))*SKY*midnight.echo}
+    for(let i=0;i<BLOCK;i++){const x=midnight.all[i],y=x-boom[0].run(x);skyLeft[i]=y-boom[1].run(y)}
+    this.answer(skyLeft,SKY*midnight.echo)
     midnight.rattle(now,openLeft,openRight)
     if(!this.turned&&!inside)for(const [i,s] of sky.entries())s.set(midnight.sectors[i])
     else{
@@ -322,7 +367,7 @@ export class Engine{
         trip.type=wheels.indexOf('cycle')
         trip.speed=now[W.riding]
         trip.seed=now[W.pedalling]?1:3
-        trip.wet=w[W.rain]>0?1:0
+        trip.wet=w[W.soak]
         trip.snow=w[W.snow]
         trip.setts=now[W.setts]
       }else this.bike.trip.speed=0
@@ -331,6 +376,7 @@ export class Engine{
       for(let i=0;i<BLOCK;i++)own[i]+=b[i]
       this.breath.run(own,w[W.effort],w[W.frost])
     }
+    if(w[W.inside]>1.5)this.driver.run(own,w[W.speed])
     this.hits.run(own)
     self.x=0;self.y=-.9;self.z=.5
     self.gain=1
@@ -349,6 +395,8 @@ export class Engine{
     if(this.wiper>=0)this.wiper+=dt
     weather.open(air)
     hall.to(w[W.tail],w[W.dull],w[W.wide])
+    for(let i=0;i<BLOCK;i++)out[i]+=this.asked[i]
+    this.asked.fill(0)
     hall.run(out)
     const echo=w[W.echo]
     for(let i=0;i<BLOCK;i++){

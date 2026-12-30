@@ -11,7 +11,7 @@ import type {Placed,Room,SoundFrame} from './frame.js'
 
 const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66}
 /** Small wheels that somebody pushes are far below a car. */
 const PUSHED=60
 const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'?PUSHED:
@@ -40,6 +40,8 @@ export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,br
 /** Over a frozen street the air is warmer the higher it is, which bends sound back down: what is far away is heard as if it were close. */
 const carried=({x,y,z}:Placed,cold:number)=>1+1.3*cold*unit((Math.hypot(x,y,z)-35)/220)
 
+/** Metres from a wall that is too far to throw the wheels back at a car. */
+const FREE=26
 /** Clicks of the lever from its middle to either end. */
 const NOTCHES=5
 
@@ -106,6 +108,17 @@ export class Packer{
     this.notch=Math.round(this.lever*NOTCHES)
     this.event(NOTCH,this.notch)
   }
+  /** How much of a wall there is beside the car, and how near. */
+  private beside(walls:readonly number[]){
+    const {packet}=this
+    packet[W['gap left']]=packet[W['gap right']]=FREE
+    for(let i=0;i+3<walls.length;i+=4){
+      const x=walls[i],gap=walls[i+2],much=Math.abs(x)*walls[i+3]*unit((FREE-gap)/(FREE-4)),side=x<0?'left':'right'
+      if(much<=packet[W[`near ${side}`]])continue
+      packet[W[`near ${side}`]]=much
+      packet[W[`gap ${side}`]]=gap
+    }
+  }
   pack(frame:SoundFrame):Float32Array{
     const {packet}=this,{view='cab',speed=0,doors=0,dt=0,weather='clear',volume=1,muted=false,hour=12,footfall=0,running=0,cycling}=frame
     const inside=view==='cab'?2:view==='saloon'?1:0,walk=view==='walk',step=dt>0&&dt<.5?dt:0,shell=shellOf(view,doors)
@@ -117,6 +130,7 @@ export class Packer{
     packet[W.shell]=shell.gain
     packet[W.muffle]=shell.cut
     packet[W.rain]=weather==='rain'?Math.max(.06,frame.fall??1):0
+    packet[W.soak]=unit(frame.wet??(packet[W.rain]?1:0))
     packet[W.wind]=unit(frame.wind??0)
     const snow=packet[W.snow]=Math.max(frame.lying??0,weather==='snow'?.85:0)
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
@@ -150,6 +164,7 @@ export class Packer{
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
     for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    if(inside)this.beside(room.walls)
     const {rockets}=frame
     if(rockets&&!muted){
       packet[W.rockets]=rockets.busy
@@ -184,6 +199,8 @@ export class Packer{
       packet[o+S.seed]=seed
       packet[o+S.amount]=kind==='tram'?+!!sound.other:sound.amount??0
       packet[o+S.setts]=sound.setts??0
+      packet[o+S.sand]=unit(sound.sand??0)
+      packet[o+S.slip]=unit(sound.slip??0)
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
