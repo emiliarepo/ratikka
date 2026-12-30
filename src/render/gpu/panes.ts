@@ -21,7 +21,7 @@ function edge(a:V3,b:V3){
 export function seen(delta:V3,normal:V3,turn:F,wide:F,tall:F):F{
   const across=vec3(cos(turn),0,sin(turn).negate()).mul(wide).toVar(),up=vec3(0,tall,0)
   const [a,b,c,d]=[delta.sub(across).sub(up),delta.add(across).sub(up),delta.add(across).add(up),delta.sub(across).add(up)].map(unit)
-  const sum=edge(a,b).add(edge(b,c)).add(edge(c,d)).add(edge(d,a)).toVar(),whole=length(sum).toVar()
+  const sum=edge(b,a).add(edge(c,b)).add(edge(d,c)).add(edge(a,d)).toVar(),whole=length(sum).toVar()
   // A window that is half below the horizon of the surface still gives some light.
   return max(whole.mul(whole).add(dot(sum,normal)).div(whole.add(1)),0)
 }

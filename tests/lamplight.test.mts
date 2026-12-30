@@ -193,7 +193,7 @@ test('deck lights stay on in clear daylight, within reach of the approach',()=>{
 })
 
 test('both lamp passes dim a closed shop and skip distant or hidden shops',()=>{
-  const front:Lamp=[5,2,6,6.5,30,1,.8,.6,WINDOW]
+  const front:Lamp=[5,2,6,6.5,30,1,.8,.6,WINDOW,[2,1,.4]]
   const city:LightCity={layers:{landmarks:{visible:false},objects:{visible:false},buildings:{visible:true}},
     square:[],active:new Map([['near',{tile:{x:0,z:0},house:{userData:{shops:[[front,.25]]}}}]])}
   const lit=(hour:number,x=0)=>{
