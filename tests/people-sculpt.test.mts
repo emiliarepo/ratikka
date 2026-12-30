@@ -41,7 +41,7 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
     assert.ok(body.index.every(v=>v<body.vertices))
   }
   // An outfit for which the new surface has no geometry keeps the ordinary shape.
-  assert.equal(sculpt(model,lookOf(124,'winter')),undefined)
+  assert.equal(sculpt(model,lookOf(124,'winter',{stage:'child'})),undefined)
   assert.throws(()=>unpack(new ArrayBuffer(4)))
 })
 
@@ -194,5 +194,24 @@ test('the first frame with a new mesh already uses its own blink and hand pose',
     globalThis.fetch=fetch0
     life.dispose()
     startGraphics(previous)
+  }
+})
+
+test('the winter stop fits the ordinary pages, with its coats, bags and hats',()=>{
+  const cast=[108,308,291,184,144,4801,390,164].map(id=>lookOf(id,'winter'))
+  const ages=cast.map(l=>Math.floor(l.age))
+  assert.equal(Math.min(...ages),20)
+  assert.equal(Math.max(...ages),75)
+  assert.equal(new Set(cast.map(l=>l.bag)).size,4)
+  assert.equal(new Set(cast.map(l=>l.hat)).size,3)
+  assert.equal(new Set(cast.map(l=>l.top==='coat'?'coat'+(l.second%2):l.top)).size,6)
+  // Also cover the costliest combination of accessories.
+  const extras={...cast[4],bag:'backpack',hat:'pompom',glasses:'square'} as const
+  for(const look of [...cast,extras])for(const seated of [false,true]){
+    const body=sculpt(model,look,seated)
+    assert.ok(body?.fit)
+    assert.ok(body.vertices<=rooms[2].vertices)
+    assert.ok(body.index.length<=rooms[2].faces*3)
+    assert.ok(body.index.every(v=>v<body.vertices))
   }
 })
