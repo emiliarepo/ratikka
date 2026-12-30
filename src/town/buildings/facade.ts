@@ -11,7 +11,7 @@ import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {showing,streetSeen} from '../streets/furniture/shader.js'
+import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {ashlar,concrete,cut,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
@@ -193,8 +193,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(mix(wall,vec3(.12),rim),mix(panel,vec3(.07,.09,.10),lights),inner))
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
-          const gloss=twoPanes(facing(v,n)).toVar(),reflected=houseView(surface,refl,skySeen(u,refl),sunDir).toVar()
-          If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
+          const gloss=twoPanes(facing(v,n)).toVar()
+          const reflected=trueMirror(inner.greaterThan(.01).and(dist.lessThan(120)),surface.add(n.mul(.2)),refl,()=>houseView(surface,refl,skySeen(u,refl),sunDir))
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
           mullion.mulAssign(one.sub(smoothstep(.02,.12,dd.x)))
@@ -925,11 +925,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const away=thrown(v,n,by).toVar(),height=max(0,wp.y).mul(size.y)
           const reflected=opposite(u,away,n,height).toVar()
           If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
-            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),away))})
-              .ElseIf(dist.lessThan(rooms?106:68),()=>{
+            reflected.assign(trueMirror(bool(true),surface.add(n.mul(.2)),away,()=>{
+              If(dist.lessThan(rooms?106:68),()=>{
                 const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
                 reflected.assign(mix(reflected,houseView(surface,away,skySeen(u,away),sunDir),near))
               })
+              return reflected
+            }))
           })
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
           const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
