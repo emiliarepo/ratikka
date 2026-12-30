@@ -79,7 +79,7 @@ const plan=ownFour('plan'),shell=ownFour('shell'),lamps=ownFour('lamps'),doors=o
 /** The height of the ceiling, and 1 in the saloon of the long Artic. */
 export const ceilingAt=shell.y,artic=shell.w
 /** Metres along the car to the middle of the nearest door on this side. */
-export const toDoor=Fn(()=>{
+export const toDoor=()=>Fn(()=>{
   const own=mix(doors.zw,doors.xy,step(0,place.x)).toVar()
   return min(abs(place.z.sub(own.x)),abs(place.z.sub(own.y)))
 })()

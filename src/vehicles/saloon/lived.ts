@@ -52,7 +52,7 @@ export const grease=(door:F,floor:F)=>{
 }
 
 /** A cover that has been sat on: X is its shade, Y its shine and Z how pale it has gone. */
-export const satOn=Fn(()=>{
+export const satOn=()=>Fn(()=>{
   // Two places on each side of the aisle, and one row every 80 cm.
   const seat=vec2(floor(p.z.add(.4).div(.806)),sign(p.x).mul(2).add(step(.72,abs(p.x)))).add(vec2(whose,17)),own=speck(seat).toVar()
   const old=smoothstep(.86,.9,own),n=vec3(normalLocal),patch=grain(vec2(p.x.mul(9),p.y.add(p.z).mul(7)).add(seat)).toVar()

@@ -53,7 +53,9 @@ function chair(b: Batch, x: number, y: number, z: number, f: number) {
 /** A box with round corners across and along the car, from one height to another, with its top. */
 function block(b: Batch, colour: number, [x, z]: Vector2Tuple, half: Vector2Tuple, corner: number, from: number, to: number) {
   const ring = rounded([x, z], half, corner), rim = rounded([x, z], [half[0] - 0.012, half[1] - 0.012], corner - 0.01);
-  b.grid(colour, ring.length, 4, (i, j) => j === 3 ? [x, to, z] : j === 2 ? [rim[i][0], to, rim[i][1]] : [ring[i][0], j ? to - 0.012 : from, ring[i][1]]);
+  b.grid(colour, ring.length, 3, (i, j) => j === 2 ? [rim[i][0], to, rim[i][1]] : [ring[i][0], j ? to - 0.012 : from, ring[i][1]]);
+  // The top has corners of its own, or its light would bend towards the sides.
+  b.grid(colour, rim.length, 2, (i, j) => j ? [x, to, z] : [rim[i][0], to, rim[i][1]]);
 }
 /** The step over a bogie, the boxes on it with their seats, and the poles and screens at its ends. */
 function bogie(b: Batch, z: number) {

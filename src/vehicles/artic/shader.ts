@@ -221,7 +221,7 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
   const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
   const foot=windows.y.sub(.81),dirt=vec4(0).toVar()
   If(surface.lessThan(2.5),()=>{
-    const sat=satOn.toVar()
+    const sat=satOn().toVar()
     If(row.z.lessThan(HIDE+.5),()=>{
       tone.assign(hide())
       worn.assign(WORN)
@@ -241,7 +241,7 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
     matt.assign(.24)
     shine.assign(handled(mirrored(.11),foot).mul(rgb).mul(brushing).mul(vec3(1,.96,.9)))
   }).Else(()=>{
-    const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor,foot).toVar()
+    const smooth=smoothstep(ceilingAt.sub(.29),ceilingAt.sub(.19),p.y).toVar(),side=float(1).toVar(),greasy=grease(toDoor(),foot).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(windows.y.sub(.03))).and(abs(normalLocal.y).lessThan(.1)),()=>{
       side.assign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
     })
@@ -408,9 +408,9 @@ const saloon=seen((sum,light)=>{
     if(follows()){
       sum.mulAssign(coved())
       const brought=vec4(0).toVar(),bright=ruling(daylight).toVar()
-      If(floor.mul(followed).greaterThan(.5),()=>{brought.assign(carriedIn(toDoor))})
+      If(floor.mul(followed).greaterThan(.5),()=>{brought.assign(carriedIn(toDoor()))})
       If(surface.lessThan(2.5),()=>{
-        const sat=satOn.toVar()
+        const sat=satOn().toVar()
         sum.mulAssign(mix(vec3(1),EVENING_WORN,followed.mul(step(row.z,HIDE+.5))).mul(sat.x))
         sum.assign(mix(sum,vec3(dot(sum,vec3(.2126,.7152,.0722)).mul(1.2)).mul(vec3(1.05,1,.9)),sat.z.mul(followed)))
       }).ElseIf(surface.greaterThan(4.5),()=>{sum.mulAssign(mix(1,shady(floor).mul(smoothstep(2.4,2.5,p.y).mul(-.3).add(1)),followed.mul(artic)))})
