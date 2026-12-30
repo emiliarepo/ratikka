@@ -319,15 +319,20 @@ class Ways:
                 for n in self.tree.query(area, predicate='intersects') if self.half[n] >= NARROW]
 
     def landings(self, decks):
-        """The ground where a way comes to the end of a bridge, and a little more below it."""
-        out = []
+        """Bridge ends and the parts of their approach streets that need a bank."""
+        out, approaches = [], []
         for line, half in zip(self.tree.geometries, self.half):
             p = sh.get_coordinates(line)
-            for tip, back in ((p[0], p[1]), (p[-1], p[-2])):
+            for end, previous in ((0, 1), (-1, -2)):
+                tip, back = p[end], p[previous]
                 u = (tip-back)/max(np.hypot(*(tip-back)), 1e-6)
                 if not len(decks.query(sh.Point(tip-u*LAND), predicate='intersects')) and len(decks.query(sh.Point(tip+u*LAND), predicate='intersects')):
                     out.append(sh.LineString([tip-u*LAND, tip+u*LAND]).buffer(half, cap_style='flat'))
-        return out
+                    # Only the street that meets this end needs its bank.
+                    # A different road can run alongside on lower ground.
+                    # Two grid cells can reach almost three metres on a diagonal.
+                    approaches.append(substring(line if end == 0 else line.reverse(), 0, LAND+3).buffer(half))
+        return out, approaches
 
     def steps(self, i, k, way, half, *grounds):
         """Distances along a way inside the window of a tile, and for each ground the heights of its middle there, the
@@ -675,7 +680,9 @@ class Stage:
         self.axes = [np.asarray(axis, float) for _, axis in decks]
         # The lowest step of a flight already lies on the ground.
         ends = surfaces({**paths, 'crossings': [c for c in paths['crossings'] if c.get('source') != 'stair']})
-        self.landings = sh.STRtree(self.ways.landings(sh.STRtree([shape for shape, _ in ends])))
+        landings, approaches = self.ways.landings(sh.STRtree([shape for shape, _ in ends]))
+        self.landings = sh.STRtree(landings)
+        self.approaches = sh.STRtree(approaches)
 
         # A footway on a railway span can run under another bridge. Keep the
         # last step onto it when trimming the bank below the higher bridge.
@@ -815,7 +822,8 @@ class Stage:
             # needs those cells to reach the deck without a step.
             ends = self.landings.geometries[self.landings.query(area)]
             if len(ends):
-                near &= ~(maximum_filter(burn(ends), 5) & self.ways.protected(i, k))
+                approaches = self.approaches.geometries[self.approaches.query(area)]
+                near &= ~(maximum_filter(burn(ends), 5) & burn(approaches))
             spans = []
             for deck in self.decks.geometries[self.decks.query(area, predicate='intersects')]:
                 # Rounded edges can cross. Keep both lobes when clipping the footprint to this window.
