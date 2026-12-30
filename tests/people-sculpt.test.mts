@@ -104,11 +104,12 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
       let visible=0
       for(const y of [.084,.096,.108,.12])for(const z of [-.002,.006,.014]){
         const ray=new Ray(new Vector3(side*.3,1.483+y*look.head,-.036+z*look.head),new Vector3(-side,0,0))
+        // Back faces are culled in the skin material.
         const hit=new Vector3()
         let x=0,front=-1
         for(let i=0;i<index.length;i+=3){
           const a=index[i]
-          if(ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],false,hit)&&side*hit.x>x){
+          if(ray.intersectTriangle(points[a],points[index[i+1]],points[index[i+2]],true,hit)&&side*hit.x>x){
             x=side*hit.x;front=a
           }
         }
