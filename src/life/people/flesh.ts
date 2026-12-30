@@ -7,7 +7,7 @@ import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {hairLight?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -58,12 +58,18 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
   return smoothstep(.06,.12,green).mul(smoothstep(.25,.43,red)).mul(skin).mul(-.17).add(1)
 }
 
-// Pale cheeks lose their shape first in full sun. Leave the light
-// from the sky, lamps and weak sun unchanged.
-export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean,warmth?:Node<'float'>){
+// Green is close to the brightness of flaxen hair. Use the squared
+// vertex colour, before the surface texture goes on.
+export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green).mul(hair).mul(.84)
+
+// Use the base pigment, before individual strands and wrinkles, so
+// that adjacent light and dark marks keep their contrast in sunlight.
+// Thin skin passes a little more of the sunlight through.
+export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean,warmth?:Node<'float'>,hairLight?:Node<'float'>){
   const roll=close?smoothstep(.35,.68,red).mul(.11).add(.42):float(.42)
   const strength=warmth?roll.mul(warmth.mul(-.53).add(1)):roll
-  return skin.mul(max(green.sub(1),0)).mul(strength).add(1)
+  const over=max(green.sub(1),0)
+  return hairLight?skin.mul(strength).add(hairLight).mul(over).add(1):skin.mul(over).mul(strength).add(1)
 }
 
 /** A street lamp also lights the underside of a cheek through the
@@ -104,7 +110,7 @@ export class FleshLight extends ShapedSheen {
     // The local lamps already roll off together in lampPool. Applying
     // the sun curve to each of them too left the face dark at night.
     const lamp=portrait&&input.lightNode instanceof LightsNode
-    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close,this.of.warmth)).toVar():direct
+    const lightColor=portrait&&!lamp?direct.div(sunDivisor(skin,skinRed(this.of.complexion,diffuseColor.r,this.of.bare),direct.g,close,this.of.warmth,this.of.hairLight)).toVar():direct
     super.direct({...input,lightColor},builder)
     const facing=dot(normalView,to).toVar(),lit=max(facing,0)
     // It stops where the body begins to shade itself, because the map of shadows would cut it off there with a hard edge.
