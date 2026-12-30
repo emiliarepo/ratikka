@@ -85,9 +85,18 @@ export const mouthOf=(look:Look):XYZ=>{const [x,y,z]=surface(look,0,.0545,false,
 
 export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait=false){
   const {head:size,face}=look,skin=ink(look.skin),grey=ink(look.hairInk),locksInk=blend(grey,ink(look.hairBase),look.hairLeft)
+  // Shape the lower face and the crown on the existing rings. Keep the
+  // eye line fixed so the small lids still meet over the pupil.
+  const length=.13*(face.chin-.5)-.16*(face.round-.54)-.54*(face.width-1)
+  const full=.12*(face.round-.54)+.08*(face.jaw-1)
   const put=([x,y,z]:XYZ):XYZ=>{
     // Keep eyes at the hinge of the lids. Shorten the crown and lift the angle of the jaw.
-    if(portrait)y+=.014*ease((.057-y)/.064)+.013*ease((.06-y)/.06)*ease((z+.07)/.06)-.12*Math.max(0,y-.14)
+    if(portrait){
+      const jaw=ease((.092-y)/.071)
+      x*=1+full*jaw
+      y+=.013*ease((.057-y)/.064)+.013*ease((.06-y)/.06)*ease((z+.07)/.06)-.12*Math.max(0,y-.14)-length*Math.max(0,.091-y)
+      z-=.003*jaw*face.chin
+    }
     return [x*size,headPivot[1]+y*size,headPivot[2]+z*size]
   }
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
@@ -266,17 +275,17 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
 
   // Mouth.
   if(detail){
-    const w=(portrait?.026:.0225)*face.mouth*(1+.07*face.smile),n=near?9:5,full=face.lips*(1-.3*old)
+    const w=(portrait?.0275:.0225)*face.mouth*(1+.07*face.smile),n=near?9:5,full=face.lips*(1-.3*old)
     // Lips are a little redder than light skin and a little browner than dark skin.
     const red=blend(blend(shade(skin,.74),ink(0x8a5248),.25),blend(skin,ink(look.form>.5?0xb0504a:0xa05a50),look.form>.5?.5:.36),light)
     const row=(y:number,lift:number,colour:Ink)=>Array.from({length:n},(_,i)=>{
       const u=2*i/(n-1)-1,open=Math.sqrt(Math.max(0,1-u*u)),dip=near?.0011*bump(u,0,.16):0
       const h=(y-.0545)*open*full*(y>.055?face.upper:1)+(y>.056?-dip:0)
       if(portrait){
-        const line=.0545+(.0021+.0016*face.smile)*u*u+.00035*bump(Math.abs(u),.28,.2)
+        const line=.0545+(.0028+.0016*face.smile)*u*u+.00035*bump(Math.abs(u),.28,.2)
         const edge=ease((Math.abs(u)-.55)/.45)
         const seam=y>.054&&y<.056
-        const hue=seam?shade(red,.21):y>.056?shade(red,.67):shade(red,.89)
+        const hue=seam?shade(red,.44):y>.056?shade(red,.81):shade(red,.96)
         const mix=seam?.65*edge:.12+.88*Math.max(edge,ease(Math.abs(y-.0545)/.007))
         return inset(u*w,line+h,.0005+lift*open*.45-.001*mix,hue,onHead,mix,y>.055?-.15:.07)
       }
@@ -517,9 +526,11 @@ export function buildHead(clay:Clay,look:Look,detail:number,spare=false,portrait
     const slope=(front:number,side:number,back:number)=>(at:number)=>{const a=Math.abs(at);return a<1.4?lerp(front,side,ease((a-.3)/1.1)):lerp(side,back,ease((a-1.6)/1.2))}
     const ribbed=(i:number)=>shade(main,i%2?.9:1.06)
     if(hat==='beanie'||hat==='pompom'){
-      const hem=slope(.166,.118,.092)
-      shell(ribbed,hem,(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
-      band(a=>hem(a)+.032,.036,.0125,trim)
+      const hem=portrait?slope(.162,.131,.094):slope(.166,.118,.092)
+      // Let the crown fall back. The turn-up must stand proud of the
+      // knitted cap underneath it, all the way round the forehead.
+      shell(ribbed,hem,portrait?(a,v)=>.009+(.012-.007*Math.cos(a))*(1-v*v):(_,v)=>.0085+.011*Math.sin(Math.PI*Math.min(1,v*.75)),rows)
+      band(a=>hem(a)+.032,.036,portrait?.023:.0125,trim)
       if(hat==='pompom')clay.of('curls',()=>knot(0,.279,.01,.04,ink(0xe4ddd0)))
     }else if(hat==='earflaps'){
       shell(()=>main,a=>Math.abs(a)<.95?.17:Math.abs(a)<2.05?.02:.075,()=>.017,rows)
