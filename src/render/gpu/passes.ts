@@ -1,6 +1,6 @@
 import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
-import {cos,float,fract,int,ivec2,max,min,select,sin,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
+import {cos,float,fract,int,ivec2,max,min,select,sin,smoothstep,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
 import type {Display} from './display.js'
 
 type V2=Node<'vec2'>
@@ -14,6 +14,12 @@ export const pick=(map:TextureNode,at:V2,size:V2)=>
 /** Share of the light that passes a depth map, for a place in the light's clip space. */
 export const passes=(map:TextureNode,at:Node<'vec3'>)=>
   map.sample(vec2(at.x,float(1).sub(at.y))).compare(at.z) as unknown as Node<'float'>
+/** How much of the detailed sun map counts at a place in it, from 1 to 0 at its edge. Over the last thirteen metres of its 152 it hands over to the map of
+ * the distance. Whoever asks one of the two goes by this, or the shade changes in a straight line across the street. */
+export const inDetail=(at:Node<'vec3'>,wide:Node<'float'>|number=.085)=>{
+  const rim=min(at,at.oneMinus()).toVar()
+  return smoothstep(0,wide,min(min(rim.x,rim.y),rim.z))
+}
 /** The sun and the glow around it, as metres of soft edge for each metre from what throws the shadow, and the most metres. */
 const GLOW=.05,SOFT=6
 /** Another place for each step `i` along a view, spread evenly over a disc of `SOFT` metres. */

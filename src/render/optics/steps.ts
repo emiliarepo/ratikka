@@ -5,7 +5,7 @@ import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
+import {besides,inDetail,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
@@ -412,10 +412,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
   const farShade=Fn(([p,z,at]:[V3,F,V2])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
-    const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
-    const part=one.sub(smoothstep(0,select(sea,.13,.085),gap)).toVar()
+    const part=one.sub(inDetail(q,select(sea,.13,.085))).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,at).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{
@@ -465,11 +464,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const sunShare=Fn(([p,z,at,light]:[V3,F,V2,V3])=>{
     const {n,facing}=receiver(p,z,at),free=float(1).toVar(),sea=onSea(p,z,.25)
     If(facing.greaterThan(0),()=>{
-      const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
+      const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inDetail(q).toVar()
       // Still water shades itself in the detailed map, so ask no map about water.
-      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).ElseIf(u.distant.greaterThan(0),()=>{
-        const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
-        If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
+      If(sea.not(),()=>{
+        If(near.lessThan(1).and(u.distant.greaterThan(0)),()=>{
+          const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
+          If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
+        })
+        // The materials fade from one map to the other over this rim.
+        If(near.greaterThan(0),()=>{free.assign(mix(free,passes(maps.sun,q),near))})
       })
     })
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()

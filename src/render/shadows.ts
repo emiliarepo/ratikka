@@ -2,6 +2,7 @@ import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
 import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {inDetail} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -286,8 +287,6 @@ class LayeredShadow extends ShadowNode {
     // One for all that stands still, as only that may have the narrow edge below. A finer map has no use for it.
     const stands=uniform(0,'float').onObjectUpdate(({object})=>this.shadow.mapSize.x<1536&&object&&!this.moves(object)?1:0)
     const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
-    // Hand the last thirteen metres of the 152 m map to the distant sun.
-    const fade=(within:Node<'float'>)=>smoothstep(0,.085,within)
     const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>)=>{
       const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
       const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
@@ -336,8 +335,7 @@ class LayeredShadow extends ShadowNode {
         If(spread.greaterThan(.05).or(length(under!).greaterThan(.05)),()=>{some.assign(mix(lit(5,9,9).div(4),some,5/9))})
         return some
       })():lit(0,5,5).div(5)
-      const edge=min(at,at.oneMinus()).toVar()
-      return mix(1,share,fade(min(min(edge.x,edge.y),edge.z)))
+      return mix(1,share,inDetail(at))
     }
     if(initialLevel.compact)return ({depthTexture,shadowCoord}:Asked)=>look(depthTexture,shadowCoord)
     const on=reference('intensity','float',this.shadow) as unknown as Node<'float'>
