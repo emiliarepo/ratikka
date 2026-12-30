@@ -71,14 +71,19 @@ export function createGlints(groundAt:(at:V2)=>F,sunlit:(p:V3)=>F,beam:V3,toward
           If(like.greaterThan(0),()=>{
             const foot=groundAt(q.xz.add(out.xz.mul(2.5)))
             const at=vec2(dot(q.xz,vec2(out.z.negate(),out.x)).div(BAY),q.y.sub(foot).div(STOREY)).toVar(),cell=floor(at).toVar()
-            // A pane is bowed by the air in it, so its patch shrinks or grows on the way, and hangs a little askew.
-            const size=clamp(before.mul(mix(-.022,.016,chance(cell,1))).add(1),.45,1.4).toVar()
-            const askew=vec2(chance(cell,2),chance(cell,3)).sub(.5).mul(before).mul(.022)
-            const v=abs(at.sub(cell).sub(vec2(.5,.55)).div(GLASS).sub(askew).div(size)).toVar(),soft=before.mul(.011).div(size).add(.07).toVar()
-            const edge=(v:F)=>smoothstep(soft.oneMinus(),soft.add(1),v).oneMinus()
-            const bar=smoothstep(.02,soft.mul(.8).add(.1),v.x).mul(.6).add(.4)
+            // Two panes with air between them are both bowed inwards or outwards. One throws a small patch, bright above all at its
+            // rim, and the other a wide faint one, and both hang a little askew. Their sides curve in as those of a cushion.
+            const aside=at.sub(cell).sub(vec2(.5,.55)).div(GLASS).toVar()
+            const patch=(size:F,k:number)=>{
+              const askew=vec2(chance(cell,k),chance(cell,k+1)).sub(.5).mul(before).mul(.02)
+              const v=abs(aside.sub(askew).div(size)).toVar(),soft=before.mul(.005).div(size).add(.05).toVar(),hollow=before.mul(.014).min(.34)
+              const w=v.div(v.yx.mul(v.yx).min(1).oneMinus().mul(hollow).oneMinus()).toVar(),most=max(w.x,w.y)
+              const bar=smoothstep(.015,soft.mul(.6).add(.06),v.x).mul(.75).add(.25)
+              return smoothstep(soft.oneMinus(),soft.add(1),most).oneMinus().mul(bar).mul(smoothstep(.35,1,most).mul(.9).add(.6)).div(size.mul(size))
+            }
+            const near=clamp(before.mul(mix(-.03,-.012,chance(cell,1))).add(1),.42,1).toVar(),wide=clamp(before.mul(mix(.006,.02,chance(cell,5))).add(1),1,1.5).toVar()
             const glass=pow(lean.oneMinus(),5).mul(.87).add(.13)
-            sum.addAssign(beam.mul(edge(v.x).mul(edge(v.y)).mul(bar).mul(glass).div(size.mul(size)).mul(facing).mul(like)
+            sum.addAssign(beam.mul(patch(near,2).add(patch(wide,6).mul(.6)).mul(glass).mul(.9).mul(facing).mul(like)
               .mul(chance(cell,4).mul(.8).add(.35)).mul(smoothstep(30,60,before).oneMinus()).mul(sunlit(q.add(out.mul(.6))))))
           })
         })
