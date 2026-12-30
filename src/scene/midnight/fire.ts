@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
+import {Fn,If,abs,cameraFar,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,cross,exp,float,floor,hash,instanceIndex,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,textureLoad,varyingProperty,vec2,vec3,vec4,viewportSize} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
 import {SALTS,busy,type Kind,type Plan,type Rocket} from './plan.js'
@@ -12,21 +12,24 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:2200,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
-const HIGH:Budget={reach:1500,sea:6500,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1100,stars:14,pieces:1,from:0}]}
-const FEW:Budget={reach:900,sea:3000,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:420,stars:8,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
+const HIGH:Budget={reach:900,sea:4200,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1700,stars:10,pieces:1,from:0}]}
+const FEW:Budget={reach:520,sea:1800,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:640,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
 const WIDE=5
-const KINDS:readonly Kind[]=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute']
+const KINDS:readonly Kind[]=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute','crossette','strobe']
 /** What a kind does. `drag` is how fast its stars lose their speed, a second. `tail` is how long their sparks glow, in seconds. `even` is how alike their speeds are. */
 const WAYS:Record<Kind,{drag:number;tail:number;even:number}>={
-  peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.25,tail:1.35,even:.45},palm:{drag:1.5,tail:.85,even:.8},
+  peony:{drag:2.6,tail:.1,even:.93},chrysanthemum:{drag:1.9,tail:.5,even:.86},willow:{drag:1.05,tail:1.5,even:.45},palm:{drag:1.5,tail:.85,even:.8},
   ring:{drag:2.4,tail:.12,even:.98},crackle:{drag:2.5,tail:.12,even:.6},comet:{drag:3,tail:.2,even:.3},salute:{drag:5,tail:.05,even:.2},
+  crossette:{drag:1.7,tail:.42,even:1},strobe:{drag:3.2,tail:.03,even:.35},
 }
-/** Nothing is drawn beyond this. What is farther away stands there as small as it is. */
-export const EDGE=6800
+/** Nothing is drawn beyond this. What is farther away stands there as small as it is. The camera of a mirror sees less far than the eye. */
+export const edge=()=>cameraFar.mul(.85)
+/** How bright a star is beside the lamps of the town. */
+export const GAIN=2.9
 /** Seconds of the plan that are read at once. */
 const AHEAD=.25
 /** A rocket that leaves the ground this near to the eye shows no way up. Nobody lights one beside a driver. */
@@ -74,17 +77,26 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           const arm=floor(a.mul(11)),q=arm.mul(2.399963).add(seed.mul(17)),h=hash(arm.add(seed.mul(331))).mul(1.15).sub(.25) as unknown as F
           way.assign(vec3(cos(q),h,sin(q)).normalize().add(vec3(a.mul(91).fract(),b,c).sub(.5).mul(.1)))
         })
+        const aside=vec3(0).toVar()
+        If(is('crossette'),()=>{
+          // Few stars, and each breaks into a cross.
+          const arm=floor(n.div(4)).mod(16),k=n.mod(4),h=float(1).sub(arm.add(.5).div(8)),q=arm.mul(2.399963).add(seed.mul(17)),level=sqrt(max(0,float(1).sub(h.mul(h))))
+          way.assign(vec3(cos(q).mul(level),h,sin(q).mul(level)))
+          const one=normalize(cross(way,vec3(.31,.87,.38))).toVar(),two=cross(way,one)
+          aside.assign(mix(one,two,floor(k.div(2))).mul(k.mod(2).mul(2).sub(1)).mul(size.mul(.17)))
+        })
         const speed=size.mul(.5).mul(drag).mul(mix(even,1,b)).toVar()
         const past=(back:F)=>{
           const w=max(0,min(age,burn.mul(1.2)).sub(back)).toVar(),gone=float(1).sub(exp(w.mul(drag).negate())).div(drag).toVar()
           const fall=w.sub(gone).mul(9.81).div(drag)
-          return burstAt.add(way.mul(speed).mul(gone)).add(vec3(u.wind.x.mul(w).mul(.7),fall.negate(),u.wind.y.mul(w).mul(.7)))
+          const split=float(1).sub(exp(max(0,w.sub(.85)).mul(-2.6)))
+          return burstAt.add(way.mul(speed).mul(gone)).add(aside.mul(split)).add(vec3(u.wind.x.mul(w).mul(.7),fall.negate(),u.wind.y.mul(w).mul(.7)))
         }
         const life=burn.mul(mix(.78,1.12,c)).toVar(),share=age.div(life).toVar(),long=min(age,tail).toVar()
         here.assign(past(long.mul(s)))
         before.assign(past(long.mul(s.add(.04)).add(.004)))
         // It burns at full strength until the salt is gone.
-        bright.assign(smoothstep(1,.72,share).mul(mix(1.9,1,smoothstep(0,.3,age))))
+        bright.assign(smoothstep(1,.72,share).mul(mix(1.5,1,smoothstep(0,.3,age))))
         fade.assign(float(1).sub(s.pow(.7)))
         thick.assign(mix(.34,.5,clamp(size.div(200),0,1)))
         colour.assign(mix(one.rgb,two.rgb,smoothstep(.46,.56,share).mul(select(seed.greaterThan(.5),1,0))))
@@ -96,6 +108,12 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           // The end of a willow glitters.
           bright.mulAssign(mix(1,select(hash(floor(u.t.mul(19)).add(n)).greaterThan(.45),1.5,.35) as unknown as F,smoothstep(.55,.9,share)))
         })
+        If(is('crossette'),()=>{bright.mulAssign(select(n.lessThan(64),1.7,0))})
+        If(is('strobe'),()=>{
+          // Grains that go on and off by themselves.
+          bright.assign(smoothstep(1,.8,share).mul(smoothstep(.1,.5,age)).mul(select(hash(floor(u.t.mul(9).add(a.mul(9))).add(n.mul(37))).greaterThan(.76),2.4,.05) as unknown as F))
+          thick.assign(.4)
+        })
         If(is('crackle'),()=>{
           // Grains that burst by themselves, each at its own moment.
           const pop=mix(.42,1.05,a).mul(burn),near=abs(age.sub(pop)).div(.035)
@@ -104,7 +122,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
           colour.assign(mix(colour,vec3(1,.86,.62),smoothstep(.35,.5,share)))
         })
         // In the first instant it is white.
-        colour.assign(mix(vec3(1,.93,.82),colour,smoothstep(0,.22,age)))
+        colour.assign(mix(vec3(1,.93,.82),colour,smoothstep(0,.12,age)))
         If(star.equal(int(0)),()=>{
           // The powder of the burst itself.
           here.assign(burstAt.add(vec3(0,s.sub(.5).mul(.02),0)))
@@ -118,24 +136,26 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
       }).Else(()=>{
         // On its way up. The sparks of the tail stay behind where they fell out, and die there.
         const rise=to.w.sub(from.w).toVar(),shell=how.w.greaterThan(60),part=n.div(stars).toVar()
+        // It burns out below its height and goes on in the dark for a moment. That wait makes people look up.
+        const dark=select(is('comet'),1,select(shell,.74,.62)) as unknown as F
         const path=(q:F)=>{
           const w=clamp(q.div(rise),0,1).toVar(),high=float(1).sub(float(1).sub(w).pow(1.75))
           const shake=select(shell,.0,.55) as unknown as F
           return from.xyz.add(vec3(to.x.mul(w),to.y.mul(high),to.z.mul(w))).add(vec3(sin(q.mul(17).add(seed.mul(60))),0,cos(q.mul(14).add(seed.mul(80)))).mul(shake.mul(w)))
         }
-        const life=mix(.18,.75,a.mul(a)).mul(select(is('comet'),1.7,1)).toVar(),left=part.mul(rise).toVar(),old=flown.sub(left).toVar()
+        const life=mix(.18,.75,a.mul(a)).mul(select(is('comet'),1.7,1)).toVar(),left=part.mul(rise).mul(dark).toVar(),old=flown.sub(left).toVar()
         const loose=vec3(b,a,c).sub(.5).mul(3.6).toVar()
         const fell=(back:F)=>{const w=max(0,old.sub(back)).toVar();return path(left).add(loose.mul(w)).sub(vec3(0,w.mul(w).mul(2.6),0))}
         here.assign(fell(s.mul(.05)))
         before.assign(fell(s.mul(.05).add(.004)))
-        bright.assign(select(old.greaterThan(0).and(old.lessThan(life)),float(1).sub(old.div(life)).mul(select(shell,.2,.62)),0))
+        bright.assign(select(old.greaterThan(0).and(old.lessThan(life)),float(1).sub(old.div(life)).mul(select(shell,.5,.7)),0))
         thick.assign(.12)
         colour.assign(mix(vec3(1,.62,.26),vec3(1,.3,.07),old.div(life)))
         If(is('comet'),()=>{colour.assign(mix(one.rgb,colour,old.div(life)));bright.mulAssign(1.7)})
         If(star.equal(int(0)),()=>{
           here.assign(path(flown.sub(s.mul(.03))))
           before.assign(path(flown.sub(s.mul(.03)).sub(.004)))
-          bright.assign(select(shell,.35,1))
+          bright.assign(select(shell,.7,1).mul(smoothstep(dark.add(.04),dark,flown.div(rise))))
           thick.assign(.2)
         })
       })
@@ -151,7 +171,7 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         const less=thick.div(wide)
         light.assign(colour.mul(bright).mul(fade).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?1.35:1))
         across.assign(vec2(side,cap))
-        eye.mulAssign(min(1,float(EDGE).div(far)))
+        eye.mulAssign(min(1,edge().div(far)))
         out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
       })
     })
@@ -174,7 +194,7 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
   const {tiers,reach,sea}=budgetOf(level),all=tiers.reduce((n,{rockets})=>n+rockets,0)
   const values=new Float32Array(all*WIDE*4),data=new T.DataTexture(values,WIDE,all,T.RGBAFormat,T.FloatType)
   data.needsUpdate=true
-  const u={t:number(),wind:pair(),gain:number(1.9),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
+  const u={t:number(),wind:pair(),gain:number(GAIN),busy:number()},group=new T.Group(),until=new Float64Array(all).fill(-Infinity),flying:(Rocket|undefined)[]=Array.from({length:all})
   group.name='Midnight'
   let first=0
   const rows=tiers.map(row=>{
@@ -193,7 +213,8 @@ export function createFire(level:Pick<Level,'deep'|'compact'>,height:(x:number,z
     flying[slot]=r
   }
   function launch(r:Rocket,t:number,eye:{x:number;y:number;z:number}){
-    const seen=r.size/Math.max(20,Math.hypot(r.x+r.dx-eye.x,r.up,r.z+r.dz-eye.z))
+    // The tail of a comet is what one sees of it.
+    const seen=(r.kind==='comet'?r.up*.6:r.size)/Math.max(20,Math.hypot(r.x+r.dx-eye.x,r.up,r.z+r.dz-eye.z))
     // When all places of its size are taken it gets a smaller one.
     for(const row of rows)if(seen>=row.from)for(let n=0;n<row.rockets;n++){
       const slot=row.at+(row.next+n)%row.rockets

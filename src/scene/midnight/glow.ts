@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clamp,smooth} from '../../core/route.js'
+import {flares} from '../../render/flares.js'
 import type {Sky} from '../../render/weather.js'
 import {SALTS,type Rocket} from './plan.js'
 
@@ -20,8 +21,10 @@ export function createGlow(sky:Sky){
   const {sun,fill,u}=sky,held=[sun.color,fill.color,fill.groundColor,u.horizon.value,u.hazeTint.value,u.skyMid.value,u.townLight.value,u.sunside.value].map(value=>({value,own:new T.Color()}))
   let lit=false,strength=0,filled=0,chosen:Rocket|undefined,level=0
   const town=new T.Color(),sum=new T.Color(),way=new T.Vector3(),tint=new T.Color(),powder=new T.Color(1,.9,.76)
+  const mirrored:{r:Rocket;got:number}[]=[]
   /** Before the sky works out its own light. */
   function restore(){
+    flares.live.value=0
     if(!lit)return
     lit=false
     for(const {value,own} of held)value.copy(own)
@@ -36,6 +39,7 @@ export function createGlow(sky:Sky){
     strength=sun.intensity
     filled=fill.intensity
     let best:Rocket|undefined,most=0
+    mirrored.length=0
     sum.setRGB(0,0,0)
     for(const r of flying){
       if(!r)continue
@@ -43,9 +47,20 @@ export function createGlow(sky:Sky){
       if(!now)continue
       const away=Math.hypot(r.x+r.dx-eye.x,r.up,r.z+r.dz-eye.z),got=strengthOf(r,away)
       if(got>most&&t-r.burst<r.burn*.5){most=got;best=r}
+      if(now>.02&&r.size>20&&away<4000)mirrored.push({r,got:now*r.size/(away+200)})
       const [a,b,c]=SALTS[r.salt],share=now*Math.min(1,got)*.5+now*r.size*r.size/(away+500)**2*.6
       sum.r+=a*share;sum.g+=b*share;sum.b+=c*share
     }
+    // The strongest ones lie in the water as well.
+    mirrored.sort((a,b)=>b.got-a.got)
+    flares.live.value=mirrored.length?1:0
+    flares.places.forEach((place,i)=>{
+      const one=mirrored[i],tint=flares.tints[i]
+      if(!one){tint.set(0,0,0,0);place.set(0,1e5,0,1);return}
+      const {r}=one,[a,b,c]=SALTS[r.salt],age=t-r.burst,now=shining(r,t)*open*2.6
+      place.set(r.x+r.dx,height(r.x,r.z)+r.up-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
+      tint.set(a*now,b*now,c*now,0)
+    })
     // One burst at a time throws the shadows. Another takes over when this one is nearly out.
     const own=chosen?shining(chosen,t):0,mine=chosen?Math.min(1.6,strengthOf(chosen,Math.hypot(chosen.x+chosen.dx-eye.x,chosen.up,chosen.z+chosen.dz-eye.z))):0
     const next=best&&best!==chosen&&most>mine*(own<.3?.4:2.5),aim=next?0:mine*own
@@ -54,7 +69,7 @@ export function createGlow(sky:Sky){
     const ease=1-Math.exp(-dt/(calm?CALM:TOWN))
     town.lerp(sum,dt?ease:0)
     const {r,g,b}=town,all=Math.max(r,g,b),soft=open*Math.min(1,1/(1+all*.35))
-    for(const [value,by] of [[fill.color,.6],[fill.groundColor,.28],[u.horizon.value,.15],[u.hazeTint.value,.13],[u.skyMid.value,.015],[u.sunside.value,.15],[u.townLight.value,.3]] as const){
+    for(const [value,by] of [[fill.color,.2],[fill.groundColor,.1],[u.horizon.value,.07],[u.hazeTint.value,.06],[u.skyMid.value,.006],[u.sunside.value,.1],[u.townLight.value,.3]] as const){
       const k=by*soft
       value.setRGB(value.r+r*k,value.g+g*k,value.b+b*k)
     }
@@ -64,8 +79,8 @@ export function createGlow(sky:Sky){
       way.y=Math.max(way.y,.12)
       sun.position.copy(sun.target.position).addScaledVector(way.normalize(),160)
       const [a,b,c]=SALTS[chosen.salt]
-      sun.color.copy(tint.setRGB(a,b,c).lerp(powder,.3))
-      sun.intensity=level*1.25*open
+      sun.color.copy(tint.setRGB(a,b,c).lerp(powder,.1))
+      sun.intensity=level*2.4*open
     }
   }
   return {restore,light}

@@ -56,15 +56,15 @@ RIDES = {
     'midnight-bridge': drive('12-1', 3380, EVE, 'clear', 'winter', seconds=20, speed=9, midnight=True),
     'midnight-saloon': drive('12-1', 3380, EVE, 'clear', 'winter', 'saloon', 20, speed=9, midnight=True),
     'midnight-street': walk([94, -210], [182, -331], EVE, 'clear', 'winter', 20, midnight=True, up=.17),
+    # The same night for the ears, from before the first stroke until the city rolls: with a bell that asks at 25 s, with open doors, on foot, and half an hour late.
+    'midnight-bell': drive('12-1', 3380, 23.9955, 'clear', 'winter', seconds=45, speed=9, midnight=True, bell=25),
+    'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, midnight=True, dwell=22, bell=36),
+    'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
+    'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
-    # Through midnight in a night of rockets: on the bridge in the cab, at its stop with the doors open, and in a street. The bell asks at 25 s.
-    'midnight-bridge': drive('12-0', 0, 23.9955, 'clear', 'winter', seconds=45, rockets=True, bridge=True, bell=25),
-    'midnight-doors': drive('12-0', 234, 23.9955, 'clear', 'winter', 'saloon', seconds=45, rockets=True, dwell=22, bell=36),
-    'midnight-street': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, rockets=True),
-    'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, rockets=True),
-    'midnight-film': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True, rockets=True),
+    'night-rockets': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True, midnight=True),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -76,13 +76,6 @@ START = """async ([v,quality])=>{
   // The night of rockets comes by lot. Here it is always on or off.
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // The scene reads how wet the street is while it is prepared.
-  if(v.rockets)s.midnight.lots.on=()=>true
-  // The longest bridge of the line, a little before its middle.
-  if(v.bridge){
-    const route=s.routes[v.key]
-    let best=0,run=0
-    for(let at=0;at<route.length;at+=10){run=route.bridgeAt(at)?run+10:0;if(run>best){best=run;v.at=at-run*.6}}
-  }
   if(v.wet!==undefined)s.damp.before=()=>v.wet
   if(v.mode==='walk'){
     const [x,z]=v.eye,[u,w]=v.aim

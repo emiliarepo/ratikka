@@ -4,7 +4,7 @@ import {Fn,If,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,floor,
 import type {Level} from '../../render/levels.js'
 import {drift} from '../../core/random.js'
 import {SALTS,type Ground} from './plan.js'
-import {EDGE,budgetOf,type Clock} from './fire.js'
+import {budgetOf,edge,type Clock} from './fire.js'
 
 type F=Node<'float'>
 /** Places beyond the plan, and the stars of a burst there. */
@@ -50,7 +50,7 @@ export function createFar({deep,compact}:Pick<Level,'deep'|'compact'>,ground:Gro
           salts.forEach(([r,g,b],i)=>If(pick.equal(int(i)),()=>{colour.assign(vec3(r,g,b))}))
           // The air takes blue first, and each star here stands for ten.
           light.assign(mix(vec3(1,.93,.82),colour,smoothstep(0,.25,age)).mul(bright).mul(float(1.1).div(wide).pow(1.1)).mul(exp(vec3(-1/12000,-1/9000,-1/6500).mul(far))).mul(u.gain).mul(select(big,2.6,1.9)))
-          eye.mulAssign(min(1,float(EDGE).div(far)))
+          eye.mulAssign(min(1,edge().div(far)))
           out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
         })
       })

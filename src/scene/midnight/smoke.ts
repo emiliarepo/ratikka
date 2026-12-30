@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,exp,float,length,max,min,mix,positionGeometry,sin,smoothstep,texture,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {number,pair} from '../../render/gpu/nodes.js'
 import type {Level} from '../../render/levels.js'
+import {edge} from './fire.js'
 import {shining} from './glow.js'
 import {SALTS,type Rocket} from './plan.js'
 
@@ -46,7 +47,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
   g.instanceCount=count
   const spots=Array.from({length:LIGHTS},()=>new T.Vector4()),tints=Array.from({length:LIGHTS},()=>new T.Vector4())
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
-  const where=list(spots),what=list(tints),u={t:number(),wind:pair(),air:{r:number(),g:number(),b:number()}}
+  const where=list(spots),what=list(tints),u={t:number(),share:number(1),wind:pair(),air:{r:number(),g:number(),b:number()}}
   const lit=varyingProperty('vec3','smokeLit'),thick=varyingProperty('float','smokeThick'),spot=varyingProperty('vec2','smokeSpot'),own=varyingProperty('float','smokeOwn')
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Smoke of rockets',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
@@ -59,25 +60,26 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
       const wide=f.x.mul(mix(.42,1.15,float(1).sub(exp(age.div(-9))))).add(age.mul(.55)).toVar()
       const eye=cameraViewMatrix.mul(vec4(at,1)).xyz.toVar(),far=length(eye).toVar()
       // Smoke spreads, so the same grains cover less.
-      thick.assign(smoothstep(0,1.2,age).mul(smoothstep(LASTS,LASTS*.5,age)).mul(min(1,f.x.div(wide).pow(1.3))).mul(f.z).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
+      thick.assign(smoothstep(.2,2.6,age).mul(smoothstep(LASTS,LASTS*.5,age)).mul(min(1,f.x.div(wide).pow(1.3))).mul(f.z).mul(u.share).mul(smoothstep(wide.mul(.5),wide.mul(1.6),far)))
       If(thick.greaterThan(.004).and(eye.z.lessThan(wide)),()=>{
         const c=cos(f.y.mul(40)),s=sin(f.y.mul(40)),q=positionGeometry.xy,corner=vec2(q.x.mul(c).sub(q.y.mul(s)),q.x.mul(s).add(q.y.mul(c)))
         const tip=at.add(cameraViewMatrix.transpose().mul(vec4(corner,0,0)).xyz.mul(wide.mul(.7))).toVar(),sum=vec3(u.air.r,u.air.g,u.air.b).toVar()
         Loop(LIGHTS,({i})=>{
           const from=where.element(i),light=what.element(i),d=length(from.xyz.sub(tip)),r=max(from.w,1)
-          sum.addAssign(light.rgb.div(d.div(r).pow(2).mul(1.6).add(1)))
+          sum.addAssign(light.rgb.div(d.div(r).pow(2).mul(5).add(1)))
         })
         lit.assign(sum.mul(exp(far.div(-6000))))
         eye.xy.addAssign(corner.mul(wide))
+        eye.mulAssign(min(1,edge().div(far)))
         out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))
       })
     })
     return out
   })()
   mat.fragmentNode=Fn(()=>{
-    const r=length(spot).toVar(),uv=spot.mul(.24).add(vec2(own.mul(7.3),own.mul(3.1)))
+    const r=length(spot).toVar(),uv=vec2(spot.x.mul(.16),spot.y.mul(.34)).add(vec2(own.mul(7.3),own.mul(3.1)))
     const a=texture(map,uv).toVar(),b=texture(map,uv.mul(2.3).add(a.xy.mul(.16))).toVar(),lump=a.r.mul(.6).add(b.g.mul(.4)).toVar()
-    const body=smoothstep(1,.1,r.add(lump.sub(.5).mul(1.1))).mul(smoothstep(1,.8,r)).toVar(),cover=clamp(body.mul(thick).mul(lump.mul(1.2).add(.3)),0,.9)
+    const body=smoothstep(1,.15,r.add(lump.sub(.5).mul(2.4))).mul(smoothstep(1,.8,r)).toVar(),cover=clamp(body.mul(thick).mul(smoothstep(.3,.75,lump).mul(1.2).add(.12)),0,.9)
     return vec4((lit as V3).mul(cover).mul(mix(.55,1.35,b.b)),cover)
   })()
   const mesh=new T.Mesh(g,mat)
@@ -90,7 +92,8 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
   const seen=new Set<number>()
   return {
     mesh,
-    update(flying:readonly (Rocket|undefined)[],t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},thinner:number){
+    update(flying:readonly (Rocket|undefined)[],t:number,eye:{x:number;y:number;z:number},wind:{x:number;z:number},air:{r:number;g:number;b:number},share:number){
+      u.share.value=share
       if(!(t>=filled)||t-filled>20){form.array.fill(0);form.needsUpdate=true;seen.clear()}
       filled=t
       u.t.value=t
@@ -108,7 +111,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         // Small ones far away leave too little to see.
         if(r.size/(away+30)<.022)continue
         place.setXYZW(next,x,y,z,r.burst)
-        form.setXYZW(next,r.size*.42,r.seed,(r.kind==='willow'?.8:.62)*thinner,0)
+        form.setXYZW(next,r.size*.42,r.seed,r.kind==='willow'?.36:.25,0)
         place.needsUpdate=form.needsUpdate=true
         next=(next+1)%count
       }
@@ -119,7 +122,7 @@ export function createSmoke({deep,compact}:Pick<Level,'deep'|'compact'>,height:(
         if(!one){tints[i].set(0,0,0,0);continue}
         const {r,y,now}=one,[a,b,c]=SALTS[r.salt]
         spots[i].set(r.x+r.dx,y-2*(t-r.burst)**2*.5,r.z+r.dz,r.size*.75)
-        tints[i].set(a*now*1.5+.12*now,b*now*1.5+.1*now,c*now*1.5+.07*now,0)
+        tints[i].set((a*1.5+.1)*now,(b*1.5+.08)*now,(c*1.5+.06)*now,0)
       }
     },
     dispose(){g.dispose();mat.dispose();map.dispose()},

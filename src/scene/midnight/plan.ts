@@ -13,12 +13,14 @@ export const sinceMidnight=(clock:number)=>mod(clock+DAY/2,DAY)-DAY/2
 /** The number of the night that a clock is in. It changes at noon. */
 export const nightOf=(clock:number)=>Math.floor((clock+DAY/2)/DAY)
 
-const POINTS=[[EARLY,0],[-1500,.012],[-600,.022],[-90,.05],[-12,.1],[-2,.32],[3,1],[150,1],[420,.72],[900,.34],[1500,.12],[2100,.03],[OVER,.008],[3000,0]] as const
+const POINTS=[[EARLY,0],[-1500,.012],[-600,.022],[-90,.05],[-12,.1],[-2,.32],[3,1],[70,1],[180,.8],[420,.5],[900,.2],[1500,.07],[2100,.02],[OVER,.008],[3000,0]] as const
+/** After the first wall of them it comes in waves, with room to breathe between. */
+const WALL=55,WAVE=38
 /** How busy the night is, from 0 to 1. Clocks in kitchens do not agree, so it takes a few seconds to go off. */
 export function busy(t:number){
   for(let i=1;i<POINTS.length;i++){
     const [a,from]=POINTS[i-1],[b,to]=POINTS[i]
-    if(t<b)return t<a?0:mix(from,to,smooth((t-a)/(b-a)))
+    if(t<b)return t<a?0:mix(from,to,smooth((t-a)/(b-a)))*(t<WALL?1:1-.25*(1-Math.cos((t-WALL)/WAVE*Math.PI*2)))
   }
   return 0
 }
@@ -29,7 +31,7 @@ export const SALTS={
   titanium:[.95,.97,1],charcoal:[1,.47,.13],
 } as const satisfies Record<string,readonly [number,number,number]>
 export type Salt=keyof typeof SALTS
-export type Kind='peony'|'chrysanthemum'|'willow'|'palm'|'ring'|'crackle'|'comet'|'salute'
+export type Kind='peony'|'chrysanthemum'|'willow'|'palm'|'ring'|'crackle'|'comet'|'salute'|'crossette'|'strobe'
 
 export interface Rocket {
   readonly id:number
@@ -60,13 +62,15 @@ export interface Ground {
 }
 
 /** Metres along a block, and along a square of the sea that may have a raft with shells. */
-const BLOCK=192,BAY=768
+const BLOCK=192,BAY=576
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
+/** Metres from which on the lower half of a show hides behind the shore. */
+const LOW=2600
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
 /** How many of each a busy block sends up in that time. */
-const SINGLE=1.5,BATTERIES=1.05
+const SINGLE=4.5,BATTERIES=1.3
 
 const stir=(h:number,p:number)=>{
   h=Math.imul(h^p,0x85ebca6b)
@@ -79,15 +83,16 @@ const hash=(a:number,b:number,c=0,d=0,e=0)=>stir(stir(stir(stir(stir(0x9e3779b9,
 const some=(mean:number,roll:number)=>Math.floor(mean)+(roll<mean%1?1:0)
 const pick=<T>(from:readonly T[],roll:number)=>from[Math.min(from.length-1,Math.floor(roll*from.length))]
 
-const LIT:readonly Salt[]=['strontium','strontium','barium','barium','titanium','titanium','calcium','sodium','copper','violet','charcoal','charcoal']
+const LIT:readonly Salt[]=['strontium','strontium','strontium','barium','barium','barium','copper','copper','violet','violet','titanium','sodium','calcium','charcoal']
 const HOME:readonly Kind[]=['peony','peony','peony','chrysanthemum','chrysanthemum','crackle','crackle','palm','willow','ring','salute']
-const SHELLS:readonly Kind[]=['peony','chrysanthemum','chrysanthemum','willow','willow','palm','ring','crackle']
+const SHELLS:readonly Kind[]=['peony','peony','peony','chrysanthemum','chrysanthemum','willow','willow','crossette','crackle']
+const LOWER:readonly Kind[]=['peony','peony','peony','chrysanthemum','ring','crackle','crossette','palm']
 const SHOTS:readonly Kind[]=['comet','peony','crackle','palm','peony','salute']
 
 type Start=Pick<Rocket,'id'|'at'|'x'|'z'>
 function made(start:Start,kind:Kind,calibre:number,salt:Salt,second:Salt,up:number,across:number,lean:number,way:number,rise:number,roll:number):Rocket{
-  const burn=kind==='willow'?mix(3.6,5,roll):kind==='palm'?mix(2.2,3.2,roll):kind==='chrysanthemum'?mix(1.9,3.1,roll):kind==='salute'?.25:kind==='comet'?.5:mix(1.5,2.4,roll)
-  const gold=kind==='willow'?'charcoal':kind==='salute'?'titanium':salt
+  const burn=kind==='willow'?mix(4,5,roll):kind==='strobe'?mix(3.4,4.6,roll):kind==='palm'?mix(2.2,3.2,roll):kind==='chrysanthemum'?mix(1.9,3.1,roll):kind==='salute'?.25:kind==='comet'?.5:mix(1.5,2.4,roll)
+  const gold=kind==='willow'?'charcoal':kind==='salute'||kind==='strobe'?'titanium':salt
   return {...start,burst:start.at+rise,dx:Math.cos(way)*lean*up,up,dz:Math.sin(way)*lean*up,kind,salt:gold,second,size:kind==='comet'||kind==='salute'?across*.25:across,burn,seed:roll,calibre}
 }
 /** A rocket from a shop burns for a second and coasts on, to between 30 and 70 metres. */
@@ -106,8 +111,8 @@ const lonely=(night:number)=>mix(4400,9600,random(hash(night,77))())
 /** The first number of `random(seed)`, without making one. Most blocks have nothing to say in most seconds. */
 const first=(seed:number)=>((Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 
-/** Its place, and the largest shell for which the water is wide enough. */
-type Raft=readonly [x:number,z:number,limit:number]
+/** Its place, the largest shell for which the water is wide enough, and how many people live around it, from 0 to 1. */
+type Raft=readonly [x:number,z:number,limit:number,crowd:number]
 interface Block {readonly i:number;readonly k:number;readonly homes:number;/** Places in yards and parks, on land. Found when the first rocket goes up. */yards?:readonly (readonly [x:number,z:number])[]}
 /** A number for a square of the town, up to 4096 of them from the middle. */
 const cell=(i:number,k:number)=>(i+4096)*8192+k+4096
@@ -128,10 +133,10 @@ export class Plan {
   private yardsOf(block:Block){
     if(block.yards)return block.yards
     const {i,k}=block,next=random(hash(i,k,3))
-    // Every second one goes up from a street, so that a street full of houses has some of its own above it.
+    // Two of three go up from a street, so that a street full of houses has some of its own above it.
     return block.yards=Array.from({length:6},(_,n)=>{
       const x=(i+next())*BLOCK,z=(k+next())*BLOCK
-      return (n%2&&this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next()))||[x,z] as const
+      return (n%3&&this.ground.street?.((i+.5)*BLOCK,(k+.5)*BLOCK,next()))||[x,z] as const
     }).filter(([x,z])=>!this.ground.water(x,z))
   }
   /** The raft of a bay: a place with water all round it, and people on a shore who look. The wider the water, the greater its shells. */
@@ -140,12 +145,15 @@ export class Plan {
     if(this.bays.has(key))return this.bays.get(key)
     const {ground}=this,next=random(hash(i,k,5)),ring=(x:number,z:number,far:number)=>Array.from({length:12},(_,n)=>[x+Math.cos(n*Math.PI/6)*far,z+Math.sin(n*Math.PI/6)*far] as const)
     let found:Raft|undefined,unknown=false
-    for(let n=0;n<14&&!found;n++){
-      const x=(i+next())*BAY,z=(k+next())*BAY,free=(far:number)=>ring(x,z,far).every(p=>ground.water(...p))
-      if(!ground.water(x,z)||!free(80))continue
+    // First look for a place that is wide enough for the greatest.
+    for(let n=0;n<24&&!found;n++){
+      const x=(i+next())*BAY,z=(k+next())*BAY,wide=n<14,far=wide?170:80
+      if(!ground.water(x,z)||!ring(x,z,far).every(p=>ground.water(...p)))continue
+      // Lamps over the water stand on a bridge.
+      if(wide&&[[x,z] as const,...ring(x,z,far)].some(p=>ground.homes(...p)))continue
       const homes=[250,500,900,1300].flatMap(far=>ring(x,z,far).map(p=>ground.homes(...p)))
       unknown||=homes.includes(undefined)
-      if(homes.filter(h=>(h??0)>.1).length>=5)found=[x,z,free(170)?300:125]
+      if(homes.filter(h=>(h??0)>.1).length>=5)found=[x,z,wide?300:125,clamp(homes.reduce<number>((sum,h)=>sum+(h??0),0)/20,0,1)]
     }
     if(!unknown)this.bays.set(key,found)
     return found
@@ -156,7 +164,7 @@ export class Plan {
   launched(from:number,to:number,x:number,z:number,reach:number,sea=reach){
     const out:Rocket[]=[]
     if(to<=EARLY||from>GONE||to<=from)return out
-    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:sea)**2)out.push(r)}
+    const add=(r:Rocket)=>{if(r.at>=from&&r.at<to&&(r.x-x)**2+(r.z-z)**2<=(r.calibre<75?reach:r.calibre<140?Math.min(sea,Math.max(reach,LOW)):sea)**2)out.push(r)}
     if(from<OVER+600){
       const wide=(reach+BLOCK)**2
       // A battery that burned before may still go on.
@@ -214,20 +222,24 @@ export class Plan {
   private show(i:number,k:number,from:number,to:number,x:number,z:number,reach:number,add:(r:Rocket)=>void){
     const raft=this.raft(i,k)
     if(!raft||(raft[0]-x)**2+(raft[1]-z)**2>(reach+100)**2)return
-    const [mx,mz,limit]=raft
+    const [mx,mz,limit,crowd]=raft,wide=limit>200
     // The last shell of an act leaves before the next act is over.
     for(let b=Math.max(0,Math.floor((from+RISE)/ACT)-1);b*ACT-RISE<to;b++){
       const id=hash(this.night,i,k,b,4),next=random(id)
-      if(next()>=.85*busy((b+.5)*ACT)**1.5)continue
-      const largest=Math.min(limit,pick([150,200,200,250,300],next())),wall=next()<.5,great=pick(SHELLS,next()),kind=pick(SHELLS,next()),salt=pick(LIT,next()),second=pick(LIT,next()),way=next()*Math.PI
-      const send=(n:number,after:number,along:number,calibre:number,what:Kind,tint:Salt)=>{
+      if(next()>=.95*busy((b+.5)*ACT))continue
+      const largest=Math.min(limit,pick([200,250,300,300],next())),salt=pick(LIT,next()),other=pick(LIT,next()),way=next()*Math.PI,low=next()
+      const send=(n:number,after:number,make:(start:Start,roll:()=>number)=>Rocket)=>{
         const begun=b*ACT-RISE+after,own=hash(id,n)
-        if(begun<to&&begun>=from)add(shell({id:own,at:begun,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along},calibre,what,tint,second,random(own)))
+        if(begun<to&&begun>=from)add(make({id:own,at:begun,x:mx,z:mz},random(own)))
       }
-      // Great ones, one after the other, high above a row that goes at once or a wall that climbs.
-      for(let n=0;n<4;n++)send(n,n*2.9,(n%2-.5)*30,largest,n%2?kind:great,n%2?second:salt)
-      if(wall)for(let n=0;n<16;n++)send(8+n,1+n*.42,(n%8-3.5)*13,75,n%3?kind:'comet',n%2?second:salt)
-      else for(let n=0;n<14;n++)send(8+n,2+(n>6?5:0)+n%7*.03,(n%7-3)*Math.min(26,limit/8),Math.min(125,limit*.7),kind,n>6?second:salt)
+      const beside=(start:Start,along:number)=>({...start,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along})
+      // Great ones, high above all others. Each opens at a time, a height and in a colour of its own.
+      for(let n=0;n<4;n++)send(n,n*2.9+first(hash(id,n,1))*1.3,(start,roll)=>shell(beside(start,(roll()-.5)*60),largest*mix(.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
+      // Smaller ones to all sides under them. The more people look, the more there are.
+      for(let n=0;n<5+Math.round(9*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?170:110,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
+      // And low over the water a fan of comets, or strobes that hang there.
+      if(low<.45)for(let n=0;n<9;n++)send(40+n,2+low*8+Math.abs(n-4)*.09,(start,roll)=>made(start,'comet',75,n%2?salt:other,salt,mix(76,96,1-Math.abs(n-4)/4),40,Math.abs(n-4)*.2,n<4?way+Math.PI:way,3.1,roll()))
+      else if(low<.8)for(let n=0;n<6;n++)send(40+n,3+n*.5,(start,roll)=>shell(beside(start,(n-2.5)*(wide?48:22)),75,'strobe','titanium','titanium',roll))
     }
   }
 

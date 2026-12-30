@@ -29,20 +29,21 @@ const LATE=-2.2,EARLY=5.4,AWAKE=7.7
 /** For so many hours after it has set out, the first tram of the morning has the picture for itself. */
 const ALONE=.22
 
+/** Hours after midnight at which the sky is still full of rockets, and what they are worth. */
+const FULL=.28,ROCKETS=26
+
 /** How long a moment is worth looking at: the colours of the sky, a city that falls asleep house by house, and the first tram. */
 function interest(clock:number,light:Light,first:number,rockets:boolean){
   const hour=mod(clock/3600,24),twilight=smooth((degrees(hour,light)+12)/6),night=mod(hour+12,24)-12
   const asleep=smooth((night-LATE)/.8)*(1-smooth((night-EARLY+.4)/.8)),waking=smooth((night-EARLY)/.4)*(1-smooth((night-AWAKE+.6)/.6)),tram=((clock-first)/3600-ALONE)/.2
-  // When the whole city fires, nobody looks away before it is over.
-  const fire=rockets?15*Math.exp(-(((night-.14)/.2)**2)):0
-  return 1+fire+twilight*(7.4+3*Math.cos((hour-18)*Math.PI/12))+.9*asleep+2.1*waking+10*Math.exp(-tram*tram)
+  return 1+twilight*(7.4+3*Math.cos((hour-18)*Math.PI/12))+.9*asleep+2.1*waking+10*Math.exp(-tram*tram)+(rockets?ROCKETS*Math.exp(-(((night-FULL)/FULL)**2)):0)
 }
 
 /** How the hours from dusk to dawn go by in the film. */
 export class Pace {
   private readonly clock:Float64Array
   private readonly blown:Float64Array
-  /** `first` is the moment at which the first tram of the morning sets out. */
+  /** `first` is the moment at which the first tram of the morning sets out. `rockets` is whether the town sends up its own at midnight. */
   constructor(readonly dusk:number,readonly dawn:number,light:Light,first=-Infinity,rockets=false){
     const n=Math.round(LENGTH/STEP),slots=n*4,span=(dawn-dusk)/slots,seen=new Float64Array(slots+1)
     for(let i=0;i<slots;i++)seen[i+1]=seen[i]+interest(dusk+(i+.5)*span,light,first,rockets)

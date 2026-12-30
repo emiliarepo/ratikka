@@ -59,7 +59,7 @@ The hiss of heavy rain covers a shoe from 1 kHz on, and the speaker of a phone d
 
 ### The night of the rockets
 
-[The plan](../src/scene/midnight/plan.ts) decides whether a winter night has rockets, and names each one. [The ears](../src/scene/ears/midnight.ts) fetch it a quarter of a second at a time and keep every burst until its sound arrives, at 330 m/s in frost. So each bang belongs to a flash. Rockets from a shop count within 2.2 km, shells over water within 6.5 km, as far as they are seen. On all other nights none of this exists: no thread memory, no bearings for the browser, no voices.
+[The plan](../src/scene/midnight/plan.ts) decides whether a winter night has rockets, and names each one. [The ears](../src/scene/ears/midnight.ts) fetch it a quarter of a second at a time and keep every burst until its sound arrives, at 330 m/s in frost. So each bang belongs to a flash. Rockets from a shop count within 1.3 km, and beyond that they are part of the thunder. Great shells over water count within 6.5 km, as far as they are seen. On all other nights none of this exists: no thread memory, no bearings for the browser, no voices.
 
 [The thread](../src/audio/engine/midnight.ts) gives a bang within 700 m a place of its own, 18 on a computer and 7 on a phone: the push of the charge, its echo from the ground, the hiss of the stars, the crackle and the sizzle of a willow. A farther one is written ahead as a few soft pushes, because it arrives on several ways at once. A rocket of 40 mm has the 120 dB at 15 m that the European norm allows. Air takes 6 dB at 1 kHz after 1 km, at 2.9 kHz after 250 m and at 340 Hz after 4 km. A roof in the way bends the sound, and the longer the way round is, the duller it gets.
 
@@ -72,10 +72,10 @@ Compared with ten field recordings of midnight on New Year’s Eve from Freesoun
 | | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | loudest 10% | loudest 1% |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Recordings, middle of ten | −14 | −6 | 0 | −1 | −6 | −10 | −17 | −30 | 8.6 | 15 |
-| Street, 5 to 23 s after midnight | −7 | −2 | 0 | −1 | −7 | −13 | −19 | −24 | 2.7 | 5.8 |
-| Bridge | −1 | 0 | −2 | −6 | −14 | −16 | −20 | −26 | 7.6 | 10.6 |
+| Street, 5 to 23 s after midnight | −7 | −2 | 0 | −1 | −7 | −14 | −22 | −27 | 2.2 | 4.8 |
+| Bridge | −2 | 0 | −1 | −5 | −13 | −18 | −24 | −30 | 6.8 | 9.7 |
 
-Recorders cut low tones, so 63 Hz says little. The street has so many rockets that single bangs stand out less than in the recordings. A block of 2.67 ms takes 0.19 ms with the settings of a phone and 0.33 ms with those of a computer, both on a Mac, and the ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-street`, `midnight-doors`, `midnight-bridge`, `midnight-late` and `midnight-film` of `qa.ride` run through it in the game.
+Recorders cut low tones, so 63 Hz says little. The street has so many rockets that single bangs stand out less than in the recordings. A block of 2.67 ms takes 0.20 ms with the settings of a phone and 0.36 ms with those of a computer, both on a Mac, and the ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-walk`, `midnight-doors`, `midnight-bell`, `midnight-late` and `night-rockets` of `qa.ride` run through it in the game.
 
 ### Checks and costs
 

@@ -770,7 +770,15 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
             return ground.surface(p.x,p.z)
           }
           const good=(p:typeof foot)=>!p.blocked&&!p.missing&&Math.abs(p.y-was.y)<.3
-          foot=follow(along,side)
+          // A pair watching the sky need not shuffle back into formation.
+          // Let the companion brake where they are, if that place is clear.
+          const pause=glance&&walked<.25&&taken.fits&&dist(was,person)>.62**2&&dist(was,person)<1.8**2&&
+            companionPath.has(ground.surface(was.x,was.z).kind)&&
+            !conflict(was,0,0,bodies,1.6)&&!conflict(was,0,0,rails,AHEAD)
+          if(pause){
+            const p=keep(taken,was,was,direction,0,dt)
+            foot=ground.surface(p.x,p.z)
+          }else foot=follow(along,side)
           // Where a wall is in the way they fall in behind the other.
           if(!good(foot)){
             Object.assign(taken,{at:slots.length-1,until:clock+3})

@@ -38,9 +38,10 @@ test('thousands go up in the first minute, and few before',()=>{
 
 test('all that is in the air has a place in the picture, even where people live as densely as they can',()=>{
   const crowd:Ground={water:()=>false,homes:()=>1}
-  for(const level of [{deep:true,compact:false},{deep:false,compact:false},{deep:false,compact:true}]){
+  const islands:Ground={water:(x,z)=>(Math.floor(x/1000)+Math.floor(z/1000))%2===0,homes(x,z){return this.water(x,z)?0:.8}}
+  for(const ground of [crowd,islands])for(const level of [{deep:true,compact:false},{deep:false,compact:false},{deep:false,compact:true}]){
     const {tiers,reach,sea}=budgetOf(level),places=tiers.reduce((n,row)=>n+row.rockets,0)
-    const flying=new Plan(crowd).launched(30,60,0,0,reach,sea).filter(r=>r.at<=60&&r.burst+r.burn*1.25+.6>60).length
+    const flying=new Plan(ground).launched(30,60,0,0,reach,sea).filter(r=>r.at<=60&&r.burst+r.burn*1.25+.6>60).length
     assert.ok(flying<places,flying+' in the air, '+places+' places')
   }
 })

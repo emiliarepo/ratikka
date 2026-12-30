@@ -2,32 +2,38 @@ import type {Scene,Vector3} from 'three'
 import type {Level} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
 import type {MidnightNight} from './index.js'
-import {createFire} from './fire.js'
+import {GAIN,createFire} from './fire.js'
 import {createFar} from './far.js'
 import {createGlow} from './glow.js'
 import {createSmoke} from './smoke.js'
-import type {Ground} from './plan.js'
+import {busy,type Ground} from './plan.js'
+import {mix,smooth} from '../../core/route.js'
 
+/** How much of its light the picture keeps while the sky is full. */
+const DIM=.56
 /** Metres a second of a strong wind above the roofs, and which way it blows. The rain goes the same way. */
 const GALE=8,WAY=[.91,-.41] as const
 
 /** The picture of the night: rockets, and the light that they throw. */
-export function createShow(scene:Scene,sky:Sky,level:Level,ground:Ground,land:{relief(x:number,z:number):number|undefined}){
+export function createShow(scene:Scene,display:{toneMappingExposure:number},sky:Sky,level:Level,ground:Ground,land:{relief(x:number,z:number):number|undefined}){
   const height=(x:number,z:number)=>Math.max(0,land.relief(x,z)??0),fire=createFire(level,height),glow=createGlow(sky),far=createFar(level,ground,height,fire.u),smoke=createSmoke(level,height)
   fire.group.add(far.mesh,smoke.mesh)
   scene.add(fire.group)
   return {
     restore:glow.restore,
-    update(night:MidnightNight,eye:Vector3,dt:number,wind:number,open:number,calm:boolean){
+    update(night:MidnightNight,eye:Vector3,dt:number,wind:number,open:number,calm:boolean,share=1){
       const {t}=night
       fire.group.visible=t!==undefined&&open>.01
       if(t===undefined)return
+      // The eye gets used to fire in the sky, as slowly as the town begins and ends.
+      display.toneMappingExposure*=mix(1,DIM,smooth(busy(t)*1.6)*open*share)
       const blows={x:WAY[0]*GALE*wind,z:WAY[1]*GALE*wind}
       fire.update(night.plan,t,eye,blows)
       far.update(eye)
-      glow.light(fire.flying,t,dt,eye,height,open,calm)
+      fire.u.gain.value=GAIN*share
+      glow.light(fire.flying,t,dt,eye,height,open*share,calm)
       const {r,g,b}=sky.u.horizon.value
-      smoke.update(fire.flying,t,eye,blows,{r:r*.8,g:g*.8,b:b*.8},1)
+      smoke.update(fire.flying,t,eye,blows,{r:r*.4,g:g*.4,b:b*.4},share)
     },
     dispose(){scene.remove(fire.group);fire.dispose();far.dispose();smoke.dispose()},
   }

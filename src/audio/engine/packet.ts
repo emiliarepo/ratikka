@@ -15,7 +15,7 @@ export const WALL_AT=world.length,VOICE_AT=WALL_AT+WALLS*4,VOICE=voice.length,EV
  * lever of the cab in its next notch. */
 export const IMPACT=1,FOOT=2,OWN_FOOT=3,TRAM_BELL=4,BIKE_BELL=5,NOTCH=6
 /** What burns over the roofs, by the names of the plan of that night. */
-export const fires=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute'] as const
+export const fires=['peony','chrysanthemum','willow','palm','ring','crackle','comet','salute','crossette','strobe'] as const
 const shot=['what','kind','x','y','z','calibre','long','gain','cut','delay'] as const
 /** Where each number about one shot stands. Its place counts from the ears to the east, up and to the south. */
 export const F=index(shot)

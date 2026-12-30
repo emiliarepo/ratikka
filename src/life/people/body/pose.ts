@@ -168,18 +168,22 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise,shoes=footing?.feet
   // Somebody who slows down settles into the way they stand.
   const idle=(rest||walking&&!climbing)&&!sitting?1-ease(stride*2):0,moving=cycling||sitting?0:stride
+  // The eyes can follow a burst mid-stride. Wait for the trailing foot
+  // to land before lifting the chest and sharing the weight equally.
+  const watching=actor.sky&&heed&&rest&&!shoes?.[0].swinging&&!shoes?.[1].swinging?
+    ease((time-actor.sky.from-.6)/.6)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45)*idle:0
   // Now and then the weight goes to the other leg, and mostly it is on the same one.
   const waiting=fit&&actor.watch&&rest&&!aid&&!grip
   const backStep=waiting?actor.stepBack??0:0
   const brace=ease(backStep)
-  const resting=idle&&bias*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
+  const resting=idle&&bias*(1-watching)*Math.tanh(3*Math.sin(time*(.13+.013*(b%5))+beat)+.9)
   const weight=backStep?lerp(resting,-bias*.78*Math.sin(2*Math.PI*backStep),ease(5*backStep)*ease(5*(1-backStep))):resting
   // Over the foot that stands. On that side the hip is higher, and the shoulder lower.
   const swayRoom=byWall?Math.max(0,gap-room)*.6:Infinity
   const swayAtSeat=aid==='chair'&&actor.aboard?Math.max(-.01,Math.min(.01,aside)):
     byWall&&aside*side>swayRoom?side*swayRoom:aside
   const turned=(footing?.lean??0)+swayAtSeat/h
-  const shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
+  let shift=-(.009+.23*track)*rock*moving*Math.sin(gait-1.88)+weight*((fit?.062:.044)+.007*(b%3)+.004*sway)+turned
   const tilt=-lerp(.05,.085,look.form)*rock**.6*moving*(1-.4*run)*Math.sin(gait-.94)+weight*.095
   const twist=-(.06+.03*look.form)*swing*Number(!cycling&&!sitting)
   // Keep both ankles within reach when one shoe is on the lower tread.
@@ -198,9 +202,16 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   }
   const stands=shoes&&[planted(shoes[0]),planted(shoes[1])],feet=climbing&&!stands?[target(-1),target(1)]:null
   const bounce=.013*stride*(1+.75*run)*Math.cos(2*gait)
-  const hipY=cycling?.959:sitting?seat/h+.108:
+  let hipY=cycling?.959:sitting?seat/h+.108:
     // The leg that carries the weight is straight, and the other one is bent.
     stands?standingHip+.005*idle-.0075*Math.abs(weight)+(up+(footing?.hips??0))/h:Math.min(standingHip-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):standingHip+.039)
+  if(watching){
+    // Leave the ankles where they landed. Rise just short of locking
+    // both knees, with the pelvis over the middle of the stance.
+    shift=lerp(shift,stands?(stands[0].x+stands[1].x)/2:0,watching)
+    const ankle=stands?Math.min(stands[0].y,stands[1].y):ANKLE
+    hipY=lerp(hipY,ankle+leg-.003,watching)
+  }
   const hipZ=cycling?.17:.16*brace
   transform(scaleOnly,shift,hipY,hipZ,0,twist,tilt,1,1,1,pelvis)
   // One push on the rims for each metre or so, and the hands come back in the air.
@@ -212,11 +223,9 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
-  // The chest follows the chin and settles before the next step.
-  const watching=actor.sky&&heed?ease((time-actor.sky.from)/.85)*ease((actor.sky.until-time)/.75)*ease(heed[1]/.45):0
   const forwardLean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
     (footing?.bow??0)
-  const lean=lerp(forwardLean,.085+.025*own,watching)
+  const lean=actor.sky?lerp(Math.min(0,forwardLean),.056+.012*own,watching):forwardLean
   // Whoever stands in the frost shivers for a moment now and then.
   const shake=air.cold*idle&&.011*air.cold*idle*Math.sin(time*43+beat)*ease(6*Math.sin(time*(.31+.02*(b%4))+beat)-4.6)
   // The shoulders turn against the hips, a moment later, and to what the eyes have found.

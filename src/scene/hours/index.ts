@@ -14,9 +14,10 @@ import {sunPosition,type SkyTime} from '../../render/weather.js'
 import {awake} from '../../render/lit-windows.js'
 import {Clock} from './clock.js'
 import {Film,films} from './film.js'
+import type {Lapse} from '../../core/midnight.js'
+import {nightOf} from '../midnight/plan.js'
 import {DAY,LENGTH,nightAround,Pace,rush} from './pace.js'
 import {crews,lanes} from './roads.js'
-import {busy as rocketsAt,sinceMidnight} from '../midnight/plan.js'
 import {firstTram,Runs,shiftFrom} from './runs.js'
 import {compose,framing,lightMap,roofFor,TOP,Way,type View} from './way.js'
 import {around} from './window.js'
@@ -70,6 +71,9 @@ export class Night extends Bird {
   /** The clock of the light that the player left, and the one that is shown now. */
   private readonly start:number
   private clock:number
+  /** The midnight of the film, if the town sends up rockets in it, and how many seconds after it they are. */
+  private readonly midnight?:number
+  private since=-3
   private readonly time:number
   /** The moment at which the first tram of the morning sets out: the player's line, or whoever is first. */
   private readonly first:number
@@ -100,7 +104,7 @@ export class Night extends Bird {
   private readonly dial=new Clock()
   private sound?:NightSound
   private reel?:Film
-  override hours:{shown:Session;aboard:boolean;street:number;drawn():void}
+  override hours:{shown:Session;aboard:boolean;street:number;rockets?:Lapse;drawn():void}
 
   constructor(private readonly player:NightPlayer,private readonly before?:Bird){
     const {stage,game}=player,eye=stage.camera,{position}=eye,q=eye.quaternion.clone(),gaze=eye.getWorldDirection(position.clone())
@@ -127,8 +131,9 @@ export class Night extends Bird {
     const {dusk,dawn}=nightAround(this.start,this.light),shift=game.walking?undefined:shiftFrom(stage.table,game.key,game.train.s,dusk)
     // The film begins when the player's own vehicle is where the camera leaves it.
     this.first=shift?.first??firstTram(stage.table,dusk)
-    const midnight=Math.round((dusk+dawn)/2/DAY)*DAY
-    this.pace=new Pace(shift?.clock??dusk,dawn,this.light,this.first,!!stage.midnight?.lots.on({clock:midnight,season,date}))
+    const midnight=nightOf(dusk)*DAY
+    if(stage.midnight.lots.on({clock:midnight,season,date}))this.midnight=midnight
+    this.pace=new Pace(shift?.clock??dusk,dawn,this.light,this.first,this.midnight!==undefined)
     this.runs=new Runs(stage.table,stage.metro?metroService(stage.metro):undefined,shift)
     this.way=this.compose({x:position.x,y:position.y,z:position.z,yaw,pitch,fov:eye.fov},dusk,dawn,shift?.keys)
     this.making=this.make()
@@ -205,8 +210,8 @@ export class Night extends Bird {
     this.hours.street=(1-height)**2*(1-between(rate,2,60)*.6)
     // It ends with the film.
     const whole=1-smooth((this.t-LENGTH+.7)/.7)
-    const {midnight}=stage,sky=midnight?.lots.on({clock:this.clock,season:this.light.season,date:this.light.date})?rocketsAt(sinceMidnight(this.clock)):0
-    this.sound?.frame({height,rockets:sky,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),first:!this.homeward&&before<this.first&&this.clock>=this.first,
+    const {rockets}=this.hours
+    this.sound?.frame({height,rockets:rockets&&Number.isFinite(rockets.t)?rockets.share:0,pace:between(rate,20,1500)*height,hour:this.light.hour,light:1-stage.sky.u.night.value,busy:Math.min(1,this.runs.count/210),first:!this.homeward&&before<this.first&&this.clock>=this.first,
       volume:settings.volume*(settings.effects??1)*whole*(1-smooth((this.homeward?.passed??0)*2)),departures:this.runs.fresh.map(({line,x,z})=>{
         const dx=x-position.x,dz=z-position.z,far=Math.hypot(dx,dz)
         return {line,pan:(dx*e[0]+dz*e[2])/Math.max(far,1),near:1/(1+far/1500)}
@@ -278,6 +283,7 @@ export class Night extends Bird {
     this.player.stage.city.raiseSkyline(t<0?7:4)
     if(!home&&t>0)runs.pass(Math.max(before,pace.dusk),this.clock)
     this.shine(dt,rate)
+    this.celebrate(dt)
     this.traffic(home||t<0?away:DAY/2,home||t<0?rate:Infinity)
     this.hear(rate,before)
     if(t>=0&&!home)this.dial.set(this.clock,runs.count)
@@ -291,6 +297,14 @@ export class Night extends Bird {
     u.cloudPhase.value=left===0?this.clouds:this.clouds+pace.clouds(out)/9*left
     if(home?.passed===1)void this.leave('night')
     else if(t>=LENGTH)this.return()
+  }
+  /** The clock runs a hundred times too fast for the eye, so the rockets go up in a time of their own while midnight goes by. */
+  private celebrate(dt:number){
+    const {midnight,clock}=this
+    if(this.t<0||this.homeward){this.hours.rockets=undefined;return}
+    const up=midnight!==undefined&&clock>midnight-60&&clock<midnight+3300
+    if(up)this.since+=dt*2.2
+    this.hours.rockets={t:up?this.since:-Infinity,clock:midnight??clock,share:up?1-smooth((clock-midnight-1500)/1700):0}
   }
   /** What the open shutter keeps of everything that runs. */
   private shine(dt:number,rate:number){

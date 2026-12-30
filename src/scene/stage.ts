@@ -59,7 +59,8 @@ import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
 import {packedSheets} from '../town/flora/packed.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW,tunnelLamps} from '../render/gpu/lamplight.js'
-import {cabBeam,type Lamp} from '../render/optics/lamps.js'
+import {cabBeams,type Lamp} from '../render/optics/lamps.js'
+import {createFullBeam} from './full-beam.js'
 import {createStanding,saloonLight} from './saloon-light.js'
 import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
@@ -783,11 +784,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
-  const tramLamps:Lamp[]=[],standing=createStanding()
+  const tramLamps:Lamp[]=[],standing=createStanding(),fullBeam=createFullBeam(city)
   let shading:ReturnType<typeof standing>=[]
-  function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false){
+  function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false,full=0){
     // Between two units nothing lights the track.
-    if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,lampmap,flip))
+    if(lamps==='both'||lamps==='front')tramLamps.push(...cabBeams(car.sections,beam,lampmap,flip,full))
     if(lamps==='front'||lamps==='none')return
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
@@ -1330,11 +1331,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else{
       // A photo can have another hour than the journey, in the same night.
       const other=preview?mod(ctx.hour*3600-game.clock+43200,86400)-43200:0
-      midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,step,below<.5&&roof<.5)
+      midnight.update({clock:game.clock+other,season:ctx.season,date:ctx.date},camera.position,elapsed,below<.5&&roof<.5,lapse?.rockets)
       ctx.midnight=midnight.now
       // Nothing of it exists before the first night that has it.
-      if(midnight.t!==undefined)show??=createShow(scene,sky,initialLevel,town,far.land)
-      show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced)
+      if(midnight.t!==undefined)show??=createShow(scene,display,sky,initialLevel,town,far.land)
+      show?.update(midnight,camera.position,elapsed,ctx.wind??.5,(1-below)*(1-roof),settings.reduced,lapse?.rockets?.share)
     }
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
@@ -1528,7 +1529,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
-        pushTramLamps(fleet.player,gp,beam,lampmap,braking,game.car.lamps,game.car.flip)
+        pushTramLamps(fleet.player,gp,beam,lampmap,braking,game.car.lamps,game.car.flip,
+          lampmap||inMetro?0:fullBeam.update(step,game.route,game.train.s,fleet.visible,ctx))
         pushTramWindows(fleet.player,gp,game.car,beam,lampmap)
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){

@@ -18,7 +18,7 @@ import {createLife} from '../web/life/people/index.js'
 import {rooms} from '../web/life/people/skin.js'
 import {setSmallCrowd,smallCrowd} from '../web/life/people/budget.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
-import {doorFloor,gaitOf} from '../web/life/people/steps.js'
+import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
 import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
@@ -986,5 +986,47 @@ test('looking up lifts the chest and chin, and a raised hand starts and ends at 
     }
     assert.ok(last&&last.y<1.1)
     if(id===236)assert.ok(peak>1.55)
+  }
+})
+
+for(const hz of [15,60])test(`at ${hz} Hz a sky watcher finishes the step and stands over both feet`,()=>{
+  const b=new Float32Array(poseSize)
+  const axis=(bone:number)=>{
+    const at=bone*12
+    return new Vector3(b[at+1],b[at+5],b[at+9]).normalize()
+  }
+  for(const id of [-604539262,302269631,236]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+    const actor:StreetPerson={id,x:0,y:0,z:0,yaw:0,speed:1.55,pose:'walk',heed:[.35,.61,1]}
+    const gait=gaitOf(id,look,actor)
+    let landed=false,watched=0
+    for(let i=-hz;i<3*hz;i++){
+      const time=i/hz,walked=1.55*Math.min(1,time+1)
+      actor.z=-walked
+      if(i===0){
+        actor.sky={target:{x:-25,y:62,z:-54},from:0,until:4,again:7,side:1}
+        actor.speed=0
+        actor.pose='stand'
+      }
+      gait.follow(actor,{walked,time,speed:actor.speed,run:0,chance:(id>>>3)%16/16})
+      const {pelvis,torso,foot}=strike(actor,look,time,walked,b,0,stepping(gait,0),undefined,form.fit)
+      const tilt=new Vector3(0,1,0).transformDirection(torso).z
+      if(i<0)continue
+      if(gait.feet.some(f=>f.swinging)){
+        landed=true
+        assert.ok(tilt<.05,`${id} leans during the last step at ${time}`)
+      }
+      if(time<1.3)continue
+      watched++
+      const hips=new Vector3().setFromMatrixPosition(pelvis)
+      const mid=new Vector3().setFromMatrixPosition(foot[0]).lerp(new Vector3().setFromMatrixPosition(foot[1]),.5)
+      assert.ok(Math.hypot(hips.x-mid.x,hips.z-mid.z)<.025,`${id} is off balance`)
+      assert.ok(tilt>.04&&tilt<.09)
+      for(const side of [-1,1]){
+        const bend=axis(limb(side,'thigh')).angleTo(axis(limb(side,'shin')))
+        assert.ok(bend<.19,`${id} bends the knee by ${bend} radians`)
+      }
+    }
+    assert.ok(landed&&watched>hz)
   }
 })

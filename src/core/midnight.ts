@@ -5,3 +5,6 @@ export interface Midnight {
   /** The burst that is worth a look: large, near and fresh. It stays the same one for at least a second and a half. Left out while there is none. */
   readonly burst?:Readonly<{x:number;y:number;z:number}>
 }
+
+/** The rockets of a night that goes by in seconds: how long after midnight they are, the clock of that night, and how much of them can be seen. */
+export interface Lapse {t:number;clock:number;share:number}

@@ -9,7 +9,7 @@ const SOUND=330
 export const BURST=0,RISE=1,LIFT=2
 /** Ears hear a full sky by its body and not by the first tenth of a millisecond of each bang. With this the whole city comes to the 75 to 80 dB(A)
  * that are measured in streets at midnight, and the guard below takes what is right beside the ears. */
-const BODY=3.2
+const BODY=2
 /** Seconds of far bangs that are written ahead, and pulses that one of them takes on its ways through the city. */
 const AHEAD=.6,WAYS=5
 /** The pitches above which far bangs lose what they have. */
@@ -21,6 +21,9 @@ export const force=(calibre:number,kind:string)=>db(104+22.5*Math.log10(calibre)
 export const airCut=(far:number)=>Math.min(17e3,1000*(Math.max(20,far)/1000)**-.77)
 /** Seconds for which a charge pushes. The push grows longer as it travels. */
 const pushOf=(calibre:number,far:number)=>.0007*(calibre/30)**.8*(1+.22*Math.log10(Math.max(1,far/30)))
+/** How many small cracks a second a burst gives after `t` seconds. Dragon eggs go all over the place, the stars of a crossette break at once, and
+ * strobes spit for as long as they hang there. */
+const cracks=(kind:string,t:number,long:number)=>kind==='crackle'?840*Math.exp(-(((t-.7*long-.35)/.45)**2)):kind==='crossette'?230*Math.exp(-(((t-.87)/.04)**2)):kind==='strobe'&&t>.3&&t<long?45*(1-t/long):0
 /** A blast: a jump, a fall below nothing, and back. */
 const blast=(u:number)=>u<0?0:(1-u)*Math.exp(-1.35*u)
 
@@ -65,7 +68,7 @@ class Fire{
     if(this.what===BURST){
       this.body.to(260/(calibre/30)**.6,.8)
       this.hiss.to(this.kind==='willow'?4600:6200,.6)
-      this.left=this.kind==='crackle'?this.long+1.2:this.kind==='willow'||this.kind==='palm'||this.kind==='chrysanthemum'?this.long+.3:.9
+      this.left=this.kind==='crackle'?this.long+1.2:this.kind==='crossette'?1.3:this.kind==='strobe'?this.long+.1:this.kind==='willow'||this.kind==='palm'||this.kind==='chrysanthemum'?this.long+.3:.9
     }else if(this.what===RISE){this.hiss.to(2600,.7);this.left=this.long+.05}
     else{this.body.to(105/(calibre/30)**.4,.9);this.left=.5}
     this.left-=this.t
@@ -78,9 +81,9 @@ class Fire{
     out.fill(0)
     if(t+dt<=0)return out
     if(what===BURST){
-      const crackles=kind==='crackle',tail=crackles?0:kind==='willow'?.02:kind==='palm'||kind==='chrysanthemum'?.013:.01,hang=tail===.01?.5:long
-      if(crackles&&t>.12&&t<this.long+1)for(let n=noise.share()*dt*420*Math.exp(-(((t-.7*long-.35)/.45)**2))*2;n>0;n--)if(noise.chance(Math.min(1,n))){
-        // Dragon eggs: tiny charges, each a sharp crack of its own.
+      const crackles=kind==='crackle'||kind==='crossette'||kind==='strobe',tail=crackles?0:kind==='willow'?.02:kind==='palm'||kind==='chrysanthemum'?.013:.01,hang=tail===.01?.5:long
+      if(crackles&&t>.12)for(let n=noise.share()*2*dt*cracks(kind,t,long);n>0;n--)if(noise.chance(Math.min(1,n))){
+        // Tiny charges, each a sharp crack of its own.
         for(let j=0;j<crumbs.length;j+=3)if(!crumbs[j+2]){crumbs[j]=t+noise.share()*dt;crumbs[j+1]=noise.between(.00008,.00022);crumbs[j+2]=noise.between(.05,.24)*Math.sign(noise.next());break}
       }
       for(let i=0;i<BLOCK;i++,t+=1/rate){
