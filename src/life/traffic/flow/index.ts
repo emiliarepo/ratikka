@@ -1133,7 +1133,7 @@ export class Flow{
             return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
           }
           // A rider waiting beyond this lane can block the whole crossing.
-          if(this.blocked(i,u,false,begin+rest+h+(lane?0:setback)))return false
+          if(this.blocked(i,u,'grant',begin+rest+h+(lane?0:setback)))return false
           turns.push(u)
         }
         pass(u,true)
@@ -1523,10 +1523,10 @@ export class Flow{
     })?.has(i)
   }
   // Whether a pedestrian or cyclist is in the way of a turn. The permit over the tracks looks after trams.
-  private blocked(i:number,t:number,recheck=false,approach=this.links.length[this.source[t]]-this.cars.s[i]){
+  private blocked(i:number,t:number,mode:'grant'|'recheck'|'probe'='grant',approach=this.links.length[this.source[t]]-this.cars.s[i]){
     if(this.inTunnel(t))return false
     const l=this.links,p=l.first[t],n=l.count[t]
-    if(recheck){
+    if(mode==='recheck'){
       // A through lane can shift sideways across the junction. Recheck
       // when the exit lies outside the strip swept by the entering car.
       const dx=l.x[p+1]-l.x[p],dz=l.z[p+1]-l.z[p]
@@ -1542,7 +1542,7 @@ export class Flow{
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>reach**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       // A bicycle beside the car can turn into its lane. Include riders
       // travelling in either direction, even if they have stopped to yield.
-      if(recheck&&!o.cycle)continue
+      if(mode==='recheck'&&!o.cycle)continue
       const distance=approach+l.length[t]+this.cars.half[i]
       const horizon=o.cycle?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
@@ -1564,9 +1564,10 @@ export class Flow{
       // the bend. Do not predict a start through a car in their way.
       const approaching=o.cycle&&o.waitingFor===undefined&&
         (l.x[p+n]-l.x[p])*o.tx+(l.z[p+n]-l.z[p])*o.tz<0
-      for(let s=0;s<=horizon+(recheck?1:0);s++){
+      for(let s=0;s<=horizon+(mode==='recheck'?1:0);s++){
         const bike=o.cycle&&s?o.ahead?.(s,approaching):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
+          if(mode==='probe')return true
           // A rider holding the turn can be beyond the stopped driver's braking range.
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05){
@@ -1716,6 +1717,8 @@ export class Flow{
     for(const u of this.turns[k]){
       const b=this.goal[u],last=this.tail[b]
       if(u===t||!this.allows(u,this.make[i])||last>=0&&c.s[last]-c.half[last]<2*c.half[i]+3.5||this.links.length[b]<2*c.half[i]+9)continue
+      // Trying a turn must not replace the current refusal or release a grant.
+      if(this.blockedByOwnQueue.has(i)&&this.blocked(i,u,'probe'))continue
       this.target(i,u);this.barred[i]=0
       return u
     }
@@ -1764,7 +1767,7 @@ export class Flow{
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
       const through=!!this.smooth[cur]&&!this.zones[cur].length
-      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through)){
+      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through?'recheck':'grant')){
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.

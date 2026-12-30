@@ -234,7 +234,7 @@
   {
     "name": "a driver checks the lane but not the next turn for riders",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.blocked(i, u, false, begin + rest + h + (lane ? 0 : setback)))",
+    "from": "if (this.blocked(i, u, 'grant', begin + rest + h + (lane ? 0 : setback)))",
     "to": "if (false)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a cyclist in the exit turn keeps a driver off the tracks"
@@ -286,5 +286,13 @@
     "to": "else if (false)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a rider sees the exit of a reserved crossing but no turn beyond an ordinary block"
+  },
+  {
+    "name": "a driver changes course without checking the next turn",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.blockedByOwnQueue.has(i) && this.blocked(i, u, 'probe'))",
+    "to": "if (false)",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver checks every exit before switching between two blocked turns"
   }
 ]

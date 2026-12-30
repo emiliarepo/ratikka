@@ -791,3 +791,21 @@ test('a rider sees the exit of a reserved crossing but no turn beyond an ordinar
     }
   }
 })
+
+test('a driver checks every exit before switching between two blocked turns',()=>{
+  for(const z of [5,6,7])for(const speed of [3,6,9])for(const reverse of [false,true]){
+    const flow=new Flow(net,flat,undefined,0),streets=new Streets(flow,{})
+    streets.advance(0,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',868,speed))
+    const rider={id:89,x:4,z:1.675,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,waitingFor:2}
+    const queue=[rider,{...rider,id:90,x:-1.675,z}]
+    streets.others=reverse?queue.reverse():queue
+    for(let i=1;i<=200;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      for(const bike of queue)assert.ok(!overlaps(covers(car)[0],bike))
+      if(car.z< -10)break
+      assert.ok(i<200,JSON.stringify({speed,z,reverse,car}))
+    }
+  }
+})
