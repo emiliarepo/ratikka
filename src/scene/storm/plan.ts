@@ -63,6 +63,7 @@ export class StormPlan {
   private readonly channels=new Map<number,readonly Piece[]>()
   /** `aim` is the place over which it passes, and `sun` the way to the sun, where y is up. */
   constructor(readonly aim:Spot,private readonly sun:Readonly<{x:number;y:number;z:number}>,readonly seed=1){
+    this.bow=random(seed*6151+900)()<1/3
     const roll=random(seed*7919+13),flat=Math.hypot(sun.x,sun.z)||1,sx=sun.x/flat,sz=sun.z/flat
     // Of the two ways past the sun, more storms come over the sea.
     const hand=roll()<.75?1:-1,turn=(x:number,z:number,by:number)=>({x:x*Math.cos(by)-z*Math.sin(by),z:x*Math.sin(by)+z*Math.cos(by)})
@@ -110,6 +111,8 @@ export class StormPlan {
   lead(t:number){return SPEED*t-FROM}
   /** How far the cloud has grown over the horizon, from 0 to 1. */
   grown(t:number){return smooth(t/75)*(1-smooth((t-LENGTH+SINKS)/SINKS))}
+  /** Whether the drops behind this storm fall right for a rainbow: after one in three. */
+  readonly bow:boolean
   /** How strong the rainbow is: the sun has to come in below the cloud while the rain still hangs opposite. */
   cleared(t:number,x:number,z:number){return (1-smooth((this.left(t,x,z)-this.under+200)/330))*this.grown(t)}
   /** Metres before the back edge at which the low sun already shines in below the base. */
@@ -220,7 +223,7 @@ export class StormPlan {
 }
 
 /** One warm summer afternoon in this many has a storm, and it begins this many seconds into the ride. */
-const CHANCE=1/14,/** Storms that leave a rainbow behind. */BOWS=.4,AFTER=[150,900] as const,/** The same when it thunders outside. */SOON=[20,120] as const
+const CHANCE=1/14,AFTER=[150,900] as const,/** The same when it thunders outside. */SOON=[20,120] as const
 /** The sun has to stand between these heights, as the sine of its angle, from the first sight of the cloud to the rainbow. */
 const LOW=.1,HIGH=.66
 export interface When {hour:number;season:string;weather:string;/** The game follows the real weather, which nobody invents. */live:boolean;/** It thunders in the real Helsinki. */thunder?:boolean;sun:Readonly<{x:number;y:number;z:number}>}
@@ -232,11 +235,9 @@ export class StormLots {
   outside?:()=>boolean
   private drawn?:number|false
   private begun=false
-  private arched?:boolean
+  private number?:number
   constructor(private readonly roll:()=>number=Math.random){}
-  reset(){this.drawn=this.arched=undefined;this.begun=false}
-  /** Whether the drops behind this storm fall right for a rainbow. Checks and films always get one. */
-  get bow(){return this.arched??=this.fixed!==undefined||this.roll()<BOWS}
+  reset(){this.drawn=this.number=undefined;this.begun=false}
   /** Is this the air in which one can grow? */
   static warm({hour,season,weather,live,thunder,sun}:When){return season==='summer'&&(live?!!thunder:weather==='clear'||weather==='clouds')&&hour>12&&sun.y>LOW&&sun.y<HIGH}
   /** The time of the storm after `ridden` seconds of a ride, or undefined before it. */
@@ -250,5 +251,6 @@ export class StormLots {
   }
   /** The player has chosen another sky. */
   end():undefined{this.drawn=false}
-  get seed(){return this.fixed===undefined?Math.floor(this.roll()*1e5)+1:4}
+  /** The number of this storm, from which everything in it follows. */
+  get seed(){return this.fixed===undefined?this.number??=Math.floor(this.roll()*1e5)+1:4}
 }
