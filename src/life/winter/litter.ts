@@ -15,7 +15,7 @@ import {cellKey,localSurface,surfaceId,type Tile} from '../../town/ground/spatia
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** Leaves under a tree, those of them that are on their way down, and trees that have any. */
-const EACH=420,FALLING=9,TREES=84
+const EACH=760,FALLING=9,TREES=84
 /** Metres from the eye to the last tree with leaves, and to where a single leaf ends. */
 const REACH=46,LAST=40
 /** Vehicles near the eye that stir them up. */
@@ -35,7 +35,7 @@ export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,
   for(const [u,v] of SIDES)for(let d=.33;d<5.5&&d<(best?.[2]??9);d+=.33){
     if(SWEPT.has(surfaceId(tile,x+u*d,z+v*d))===swept)continue
     // They lie on the lower side of the kerb, close to it, and fewer further out.
-    const off=(swept?d-.33:d)-(swept?1:-1)*.42*r()**2.2
+    const off=(swept?d-.33:d)-(swept?1:-1)*.75*r()**2.6
     best=[x+u*off,z+v*off,d]
     break
   }
@@ -108,7 +108,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     return vec4(colour.mul(sky.u.rain.mul(-.38).add(1)),1)
   })()
   material.normalNode=normalize(facing).mul(faceDirection as unknown as F) as V3
-  material.roughnessNode=mix(.78,.34,sky.u.rain)
+  material.roughnessNode=mix(.5,.3,sky.u.rain)
   material.side=T.DoubleSide
   steady(material)
   const mesh=new T.Mesh(g,material)
@@ -131,20 +131,20 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
   /** Lay the leaves of a tree around it. */
   function shed({x,y,z,height,id,seed,tile}:Shed,slot:number){
     const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
-    const {spot,dye,form}=rows,size=[.055,.075,.105,.095,.06,.08][shape]??.07
+    const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
       const home=falls?[px,pz,false] as const:settle(tile,px,pz,r)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
-      const age=r(),pile=home[2]?.035*r():.008*r()
+      const age=r(),pile=home[2]?.022*r():.008*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],r()*Math.PI*2)
       // Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
-      if(age>.55)tint.lerp(new T.Color(.17,.08,.032),Math.min(.92,(age-.55)*2.3))
+      if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
       dye.setXYZW(i,tint.r,tint.g,tint.b,shape+.02+.96*r())
-      form.setXYZW(i,size*(.72+.6*r()),.35+1.1*r()*(age>.55?1.5:1),(r()-.5)*(home[2]?.9:.45),falls?height*(.45+.4*r()):0)
+      form.setXYZW(i,size*(.72+.6*r()),.12+.5*r()*r()*(age>.55?1.6:1),(r()-.5)*(home[2]?.4:.22),falls?height*(.45+.4*r()):0)
     }
     for(const row of Object.values(rows)){
       row.addUpdateRange(slot*EACH*4,EACH*4)

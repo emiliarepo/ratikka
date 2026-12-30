@@ -6,10 +6,10 @@ type F=Node<'float'>
 type V3=Node<'vec3'>
 export type Row=readonly [r:number,g:number,b:number]
 // Birch, lime, maple, oak, cherry and rowan, willow, pine, spruce, as `kindOf` counts them.
-const RIDGE:readonly Row[]=[[.62,.6,.56],[.145,.134,.118],[.16,.148,.128],[.128,.117,.1],[.12,.082,.066],[.15,.135,.104],[.14,.1,.078],[.145,.112,.094]]
-const GROOVE:readonly Row[]=[[.05,.043,.04],[.034,.03,.025],[.052,.046,.038],[.022,.019,.016],[.05,.034,.027],[.034,.03,.023],[.03,.021,.017],[.05,.037,.032]]
+const RIDGE:readonly Row[]=[[.6,.58,.54],[.066,.059,.048],[.078,.070,.057],[.062,.055,.044],[.066,.043,.034],[.074,.065,.047],[.078,.053,.039],[.074,.055,.044]]
+const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.01,.0085,.007],[.026,.017,.013],[.016,.014,.01],[.016,.011,.009],[.026,.019,.016]]
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
-const GRAIN:readonly Row[]=[[17,9,9],[46,6,8],[64,8,5],[27,4,16],[9,64,2.5],[25,4,14],[13,7,13],[38,24,6]]
+const GRAIN:readonly Row[]=[[17,9,9],[34,4.5,15],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[13,7,16],[38,24,7]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 const noise=(x:F,y:F)=>texture(grit,vec2(x,y).div(256)) as unknown as Node<'vec4'>
@@ -52,9 +52,9 @@ export function bark({kind,round,along,high,share,radius,north}:Place){
 
   // Lichen in pale patches on old limes, maples and oaks, up to the first boughs.
   const spots=smoothstep(.56,.68,slow.b.mul(.55).add(noise(round.mul(21),along.mul(19)).b.mul(.45))).mul(step(.5,kind)).mul(step(kind,3.5)).mul(smoothstep(.05,.12,radius))
-  colour.assign(mix(colour,vec3(.25,.275,.205).mul(fine.g.mul(.5).add(.7)),spots.mul(height).mul(.62)))
-  const damp=smoothstep(4.2,.2,high.add(slow.a.mul(1.6))).toVar(),moss=smoothstep(-.1,.75,north.add(slow.g.sub(.5).mul(.7))).mul(damp).mul(foot.mul(birch).mul(-.75).add(1))
-  colour.assign(mix(colour,vec3(.042,.058,.017).mul(fine.b.mul(.7).add(.65)),moss.mul(.72)))
+  colour.assign(mix(colour,vec3(.25,.275,.205).mul(fine.g.mul(.5).add(.7)),spots.mul(height).mul(.34)))
+  const damp=smoothstep(5.6,.3,high.add(slow.a.mul(1.6))).toVar(),moss=smoothstep(-.1,.75,north.add(slow.g.sub(.5).mul(.7))).mul(damp).mul(foot.mul(birch).mul(-.75).add(1))
+  colour.assign(mix(colour,vec3(.036,.056,.013).mul(fine.b.mul(.7).add(.65)),moss.mul(.88)))
   // Rain splashes the foot, and it dries last.
   colour.mulAssign(smoothstep(.05,.7,high.add(slow.r.mul(.35))).mul(.42).add(.58))
   return {colour,height:stands.mul(gone).add(moss.mul(.003)),rough:height}

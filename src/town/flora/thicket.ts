@@ -159,8 +159,8 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
       // Dandelions stand in companies and clover in mats, and neither of them everywhere.
       if(pick>=.79)continue
       const thick=pick<.55?vary(x/2.1,z/2.1,21)*.6+vary(x/9,z/9,22)*.4:vary(x/3.7,z/3.7,23)*.5+vary(x/21,z/21,24)*.5
-      const herb=pick<.55?thick>.6?1:-1:pick<.75?thick>.55?0:-1:thick<.42?2:-1
-      if(herb>=0&&free(x,z))stand(herb,x,z,.7+.5*size)
+      const herb=pick<.55?thick>.64&&size<.6?1:-1:pick<.75?thick>.62&&size<.6?0:-1:thick<.42?2:-1
+      if(herb>=0&&free(x,z))stand(herb,x,z,.7+.7*size)
     }else if(id===KERB||PAVED.has(id)){
       // Weeds come up where the kerb meets the paving or the gutter.
       if(pick>unkempt(x,z))continue

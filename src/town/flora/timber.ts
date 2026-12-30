@@ -8,7 +8,7 @@ const FLAT=.0011
 export const LINE=[.42,.0035] as const
 /** Metres from which each further copy of a tree serves, and the angle of a pixel that they are cut for. The last one
  * only throws shadows, and always looks as if it stood that far away. */
-export const RINGS=[0,15,36,70,80] as const
+export const RINGS=[0,18,32,55,56] as const
 export const PIXEL=.00062
 const TALL=15
 /** What one stands for in each part of `grain`, which is packed like the rest: 20 bytes for a point. */
@@ -32,7 +32,7 @@ export interface Needles {long:number;thick:number;apart:number;angle:number;you
 /** The leaves of a broadleaf: how long and how wide they are, how far apart along a twig, and how much they hang. */
 export interface Leaves {size:number;wide:number;apart:number;hang:number}
 /** Far leaves are drawn this much larger with each metre, and as many fewer as keep the crown as full. */
-export const SPREAD=.024
+export const SPREAD=.016
 /** Far needles are drawn this much thicker with each metre, and fewer. */
 export const COARSE=.028
 
@@ -175,7 +175,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):T
         dir.normalize()
         // Leaves of one twig lie in a layer that looks up and out of the crown, like tiles. Between two layers it is dark.
         const out=.55/Math.max(.03,Math.hypot(root.x,root.z))
-        face.set(root.x*out+(r()-.5)*.8,1,root.z*out+(r()-.5)*.8).addScaledVector(dir,-face.dot(dir)).normalize()
+        face.set(root.x*out+(r()-.5)*1.5,1,root.z*out+(r()-.5)*1.5).addScaledVector(dir,-face.dot(dir)).normalize()
         root.addScaledVector(dir,long*.3)
         all.push({root,dir,face,long,rank,tone})
       }
@@ -184,16 +184,17 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):T
     for(const {root,dir,face,long,rank,tone} of all){
       const sky=open(root)
       across.crossVectors(dir,face).normalize()
-      const corner=(u:number,v:number)=>{
-        n.copy(dir).multiplyScalar(u).addScaledVector(across,v*wide*.5).addScaledVector(face,.13*Math.abs(v)-.1*u*u)
+      const corner=(u:number,v:number,fold=.24)=>{
+        n.copy(dir).multiplyScalar(u).addScaledVector(across,v*wide*.5).addScaledVector(face,fold*Math.abs(v)-.2*u*u)
         const far=n.length()||1
         return vertex(root,n.multiplyScalar(1/far),far*long,rank,sky,leafCode(tone,u,v)/32767*GRAIN[3])
       }
-      const base=corner(-.11,0),tip=corner(1.02,0),low=corner(-.11,-1),top=corner(1.02,-1),low2=corner(-.11,1),top2=corner(1.02,1),left=corner(.42,-1),right=corner(.42,1)
+      const base=corner(-.11,0),tip=corner(1.02,0),low=corner(-.11,-1),top=corner(1.02,-1),low2=corner(-.11,1),top2=corner(1.02,1),left=corner(.42,-1,.12),right=corner(.42,1,.12)
       // They run against the clock around whoever sees the upper side.
       for(const [ring,to] of index.entries()){
         if(!ring)to.push(base,low2,top2,base,top2,tip,base,tip,top,base,top,low)
-        else if(1/(1+SPREAD*RINGS[ring])**2>=rank*.85)to.push(base,right,tip,base,tip,left)
+        // The sun finds more gaps than the eye.
+        else if((ring===RINGS.length-1?.62:1)/(1+SPREAD*RINGS[ring])**2>=rank*.85)to.push(base,right,tip,base,tip,left)
       }
     }
   }
@@ -206,8 +207,8 @@ function rooted({points,radii,...stem}:Stem):Stem{
 }
 /** How much thicker a trunk is on one side at a height: four to six roots run out of it, and further up it is not quite round. */
 function rootsAt(a:number,y:number,seed:number){
-  const h=Math.max(0,y),many=4+seed%3,root=(.5+.5*Math.cos(many*a+seed+.6*Math.sin(a+seed)))**3*(.75+.25*Math.sin(a*2+seed*1.7))
-  return 1+.26*Math.exp(-h/.03)+1.35*root*Math.exp(-h/.0105)+.05*Math.sin(2*a+y*19+seed)+.03*Math.sin(5*a+y*41)
+  const h=Math.max(0,y),many=5+seed%3,root=(.5+.5*Math.cos(many*a+seed+1.3*Math.sin(a+seed)))**2*(.55+.45*Math.sin(a*2+seed*1.7))
+  return 1+.5*Math.exp(-h/.03)+1.05*root*Math.exp(-h/.018)+.05*Math.sin(2*a+y*19+seed)+.03*Math.sin(5*a+y*41)
 }
 
 /** How much light gets to a place in a crown: from 1 on top to 0 far inside. It depends on how many of `ends` lie above and

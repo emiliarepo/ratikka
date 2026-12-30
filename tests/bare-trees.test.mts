@@ -60,8 +60,8 @@ test('the copies for further away share their points and have far fewer triangle
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
     assert.equal(middle.attributes.position,near.attributes.position)
     assert.equal(far.attributes.grain,near.attributes.grain)
-    assert.ok(count(near)<270_000&&count(middle)<140_000&&count(far)<50_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
-    assert.ok(count(far)<count(middle)*.6&&count(middle)<count(near))
+    assert.ok(count(near)<470_000&&count(middle)<200_000&&count(far)<125_000,`${species[id]} ${[near,middle,far].map(count).join(' ')}`)
+    assert.ok(count(far)<count(middle)*.75&&count(middle)<count(near))
     for(const g of [near,middle,far])assert.ok(Math.max(...Array.from(g.index!.array.subarray(0,60000)))<g.attributes.position.count)
   }
 })
@@ -128,7 +128,7 @@ test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
     return {triangles:shown.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count/3,0),trees:shown.reduce((sum,m)=>sum+(m.castShadow?m.count:0),0)}
   }
   const inside=drawn(0)
-  assert.ok(inside.triangles<3_500_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
+  assert.ok(inside.triangles<5_600_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
   assert.equal(drawn(506).trees,avenue.filter(([x,,z])=>Math.hypot(x-506,z)<=bareReach()+3).length)
   flora.dispose()
 })

@@ -13,7 +13,7 @@ export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** The lightest copy of a tree throws the shadow of all of them. */
 const CAST=RINGS.length-1,STEP=3,WHITE=new Color(1,1,1)
 /** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
-const most=()=>initialLevel.deep?3.2e6:1e6
+const most=()=>initialLevel.deep?4.5e6:1e6
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -67,7 +67,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,{reach,spar
   }
   /** Which copy a tree shows at a distance. */
   const copy=(d:number,k:number)=>initialLevel.deep&&d*k<RINGS[1]?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
-  const endOf=(k:number)=>bareReach()*(sparing()/k)**.7
+  /** Never so near that a flat picture stands among the trees beside the eye. */
+  const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
   /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
   function spared(trees:readonly (readonly [id:number,d:number])[]){
     let k=sparing()

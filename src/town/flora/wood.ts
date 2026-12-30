@@ -16,6 +16,8 @@ import {COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
+/** The trunk warms the snow off its own foot. */
+const foot=(height:F)=>smoothstep(.45,1.1,height)
 /** How high the bark stands, in metres. */
 const relief=property('float','woodRelief')
 /** 1 on the veins of a leaf nearby. */
@@ -50,7 +52,7 @@ export class WoodMaterial extends SheenMaterial {
       const code=round(grain.w.div(GRAIN[3]).mul(32767)).sub(LEAF.first).max(0).toVar(),each=LEAF.along*LEAF.across
       const tone=floor(code.div(each).add(.0001)).toVar(),rest=code.sub(tone.mul(each)).toVar(),row=floor(rest.div(LEAF.across).add(.0001)).toVar()
       const along=row.div(LEAF.along-1).mul(LEAF.long).add(LEAF.from),across2=rest.sub(row.mul(LEAF.across)).div((LEAF.across-1)/2).sub(1)
-      const own2=fract(grain.y.mul(57.3)).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn))
+      const own2=fract(grain.y.mul(57.3)).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,mix(.16,1.1,smoothstep(0,.42,fract(phase.mul(3.17)))),u.autumn))
       // Far leaves are larger and fewer, so that the crown stays as full.
       const big=range.mul(SPREAD).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still)
       const c=matrix.mul(vec4(normalGeometry.mul(grain.x.mul(big).mul(stays).mul(u.leafSize).mul(leaf)),0)).xyz.toVar()
@@ -77,7 +79,7 @@ export class WoodMaterial extends SheenMaterial {
       n.assign(mix(n,normalize(matrix.mul(vec4(place.sub(vec3(0,.55,0)),0)).xyz),leaf))
       // Snow lies where the wood is flat enough, more of it in the forks. Wind has shaken some of it off.
       const at=grain.z.mul(tall),lumps=sin(at.mul(5.3).add(phase.mul(3)).add(place.x.mul(90))).mul(.3).add(sin(at.mul(13.7).add(place.y.mul(170))).mul(.2)).add(.62)
-      const load=lumps.add(exp(at.mul(-3.4)).mul(.6)).mul(u.broadleaf.oneMinus()).toVar()
+      const load=lumps.add(exp(at.mul(-3.4)).mul(.6)).mul(u.broadleaf.oneMinus()).mul(foot(height)).toVar()
       const above=smoothstep(.2,.8,n.y)
       p.y.addAssign(above.mul(needles.add(leaf).oneMinus()).mul(load).mul(min(.075,radius.mul(.8).add(.007))).mul(there))
       facing.assign(cameraViewMatrix.mul(vec4(n,0)).xyz)
@@ -89,8 +91,10 @@ export class WoodMaterial extends SheenMaterial {
       // No two leaves have the same green. Those inside see others and little of the sky.
       const tree=vec3(floor(own.y).div(255),own.z,fract(own.y)).toVar(),fresh=tree.toVar()
       // A crown turns from its outside and its top. What is left inside is green, and between them it is yellow.
-      const turned=grain.z.mul(.5).add(place.y.mul(.35)).add(own2.mul(.3)).add(fract(phase.mul(.73)).mul(.22)).toVar()
-      const yellow=vec3(max(tree.x,.42),max(tree.x.mul(.64),.27),.022),autumn=mix(mix(vec3(...LATE),yellow,smoothstep(.34,.56,turned)),tree,smoothstep(.55,.85,turned))
+      const turned=grain.z.mul(.5).add(place.y.mul(.35)).add(own2.mul(.3)).add(fract(phase.mul(.73)).sub(.4).mul(.5)).toVar()
+      const yellow=vec3(max(tree.x,.42),max(tree.x.mul(.64),.27),.022),red=mix(tree,mix(vec3(.5,.17,.02),vec3(.42,.055,.025),smoothstep(.3,.9,own2)),mix(.45,.9,step(1.5,kept).mul(step(kept,2.5))))
+      // Red comes where most of the sun was, and not on every tree.
+      const autumn=mix(mix(mix(vec3(...LATE),yellow,smoothstep(.46,.62,turned)),tree,smoothstep(.66,.82,turned)),red,smoothstep(.84,1.06,turned.add(fract(phase.mul(5.3)).sub(.5).mul(.3))))
       fresh.assign(mix(fresh,autumn,u.autumn))
       blade.assign(vec4(fresh.mul(mix(vec3(.66,.72,.8),vec3(1.36,1.26,1.06),tone.div(LEAF.tones-1))).mul(grain.z.mul(.74).add(.26)),smoothstep(12,42,range)))
       return select(trade.greaterThanEqual(1),origin,p)
@@ -108,20 +112,25 @@ export class WoodMaterial extends SheenMaterial {
       spray.assign(mix(.02,.12,sky))
       const thick=smoothstep(.012,.04,radius).toVar()
       // The seam is on one side, and the bark meets itself there as in a mirror.
-      const {colour:skin,height:stands,rough}=bark({kind:kind.x,round:lay.z.abs().div(.9).mul(Math.PI).mul(radius.max(.02)),along:lay.w,high:height,share,radius,north:south.negate()})
+      const {colour:skin,height:stands,rough}=bark({kind:kind.x,round:lay.z.abs().div(.9).mul(Math.PI).mul(radius.max(.02)),along:lay.w.add(sin(lay.z.mul(Math.PI/.9)).mul(min(.45,radius.mul(4)))),high:height,share,radius,north:south.negate()})
       relief.assign(stands.mul(thick))
       const colour=mix(byKind(TWIG,kind.x),skin,thick).mul(kind.y).toVar()
       // Little light finds the foot of a tree.
       colour.mulAssign(exp(height.mul(-2.2)).mul(-.3).add(1))
       const lies=smoothstep(.36,.56,lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)).sub(smoothstep(.004,.02,radius).oneMinus().mul(.34)))
-      colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(u.broadleaf.oneMinus())))
+      colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
+      // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
+      const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
+      colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
       // Needles are dark inside the crown. Snow lies on those that see the sky.
       const snow=smoothstep(.74,1,lay.x.mul(.55).add(sky)).mul(u.broadleaf.oneMinus())
       const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.7).add(.3)).mul(kind.y)
       needled.assign(mix(snow.oneMinus(),1,leaf))
       colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
+      // In the light a real leaf is a dull green with some of the sky in it. Autumn keeps its colours.
+      const plain=u.autumn.mul(-.8).add(1)
       // The underside of a leaf is paler, greyer and matt. Veins are lighter than the green between them.
-      const fresh=blade.rgb.mul(kind.y).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.42,1.5,1.55))
+      const own=blade.rgb.mul(kind.y),fresh=mix(own,vec3(dot(own,vec3(.3,.59,.11))).mul(vec3(1.08,1,.8)),plain.mul(.3)).mul(plain.mul(.45).add(1)).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.42,1.5,1.55))
       fresh.assign(mix(mix(fresh,under,step(seen,0)),fresh.mul(1.12),blade.w))
       colour.assign(mix(colour,fresh.mul(vein.mul(.35).add(1)),leaf))
       // Needles of ice cover a thin twig all around, and the outer needles of a conifer. On boughs and trunks they fill the furrows of the bark, from the side of the sky.

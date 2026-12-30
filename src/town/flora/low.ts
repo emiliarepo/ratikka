@@ -72,7 +72,7 @@ function shoot(){
 }
 
 // The colours of weeds, and in the last place 1 on what blooms.
-const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.085,.14,.034,0],PALE=[.16,.21,.07,0],STRAW=[.3,.25,.12,0]
+const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0]
 const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   dandelion(){
     const r=random(5),{tri,leaf,stalk,build}=pieces()
@@ -179,7 +179,7 @@ export function createLow(u:FloraUniforms){
     m.colorNode=Fn(()=>{
       wood.assign(bark)
       needled.assign(1)
-      spray.assign(.12)
+      spray.assign(weeds?.05:.12)
       const seen=faceDirection as unknown as F,ink=mix(tint.rgb,vec3(.075,.05,.035),bark).toVar(),under=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.25).mul(1.35)
       ink.assign(mix(ink,under,step(seen,0).mul(far.oneMinus()).mul(weeds?0:1)))
       // Deep between the shoots it is nearly dark.

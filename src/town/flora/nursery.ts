@@ -21,9 +21,9 @@ export const evergreen=(id:number)=>id===2||id===3
 const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
   3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
-  0:{size:.0044,wide:.8,apart:.0062,hang:.9},1:{size:.0074,wide:.95,apart:.005,hang:.35},7:{size:.0092,wide:1.05,apart:.0066,hang:.3},8:{size:.0078,wide:.62,apart:.005,hang:.15},
-  9:{size:.0085,wide:.45,apart:.0085,hang:.3},10:{size:.0105,wide:.26,apart:.0125,hang:1.2},11:{size:.0098,wide:.6,apart:.01,hang:.4},
-  12:{size:.0052,wide:.8,apart:.0058,hang:.9},13:{size:.0086,wide:.95,apart:.0054,hang:.35},14:{size:.0105,wide:1.05,apart:.0068,hang:.3},15:{size:.0086,wide:.62,apart:.0052,hang:.15}}
+  0:{size:.0022,wide:.8,apart:.0029,hang:.9},1:{size:.0038,wide:.95,apart:.0024,hang:.35},7:{size:.0048,wide:1.05,apart:.0031,hang:.3},8:{size:.0044,wide:.62,apart:.003,hang:.15},
+  9:{size:.0044,wide:.45,apart:.0041,hang:.3},10:{size:.0054,wide:.26,apart:.006,hang:1.2},11:{size:.005,wide:.6,apart:.0048,hang:.4},
+  12:{size:.0027,wide:.8,apart:.0027,hang:.9},13:{size:.0044,wide:.95,apart:.0026,hang:.35},14:{size:.0054,wide:1.05,apart:.0032,hang:.3},15:{size:.0048,wide:.62,apart:.003,hang:.15}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
 const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
   ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
@@ -35,8 +35,8 @@ export const habits:Readonly<Record<number,Habit>>={
   11:{...linden,trunk:.014,twig:.00024,fork:[.3,4,38],boughs:9,spread:[74,46],gap:[.034,.022,.016]},
   12:street(birch),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
 }
-/** How many different trees there are of a kind. Those along the streets have the most, as each takes eight megabytes. */
-export const formsOf=(id:number,many:number)=>Math.min(many,id>11?3:id<2||id===7?2:1)
+/** How many different trees there are of a kind. Those that are everywhere have the most, as each takes about fifteen megabytes. */
+export const formsOf=(id:number,many:number)=>Math.min(many,id>11||id<2||id===7?2:1)
 /** The second is slender, with steep boughs, and the third old and wide open. The first one is also in the picture for far away. */
 const aged=(habit:Habit,form:number):Habit=>{
   const [boughs,steep]=[[1,1],[1.12,.84],[.84,1.12]][form]

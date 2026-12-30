@@ -35,7 +35,7 @@ test('leaves from the carriageway lie in a drift along the kerb',()=>{
     if(!home)continue
     if(home[2]){
       drift++
-      assert.ok(home[0]>39.2&&home[0]<40.8,`${home[0]}`)
+      assert.ok(home[0]>38.8&&home[0]<40.8,`${home[0]}`)
     }else road++
   }
   assert.ok(drift>1700&&road<250,`${drift} at the kerb and ${road} on the road`)

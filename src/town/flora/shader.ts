@@ -20,7 +20,7 @@ export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
 /** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
 export const sparing=()=>initialLevel.deep?1:1.5
 /** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
-export const bareReach=()=>initialLevel.deep?110:52
+export const bareReach=()=>initialLevel.deep?68:52
 /** Over so many metres before that the leaves go one by one, while the picture comes in. */
 export const TRADE=16
 /** Metres from the eye over which grown shrubs go down and their pictures come up. */
@@ -74,7 +74,7 @@ export interface Blade {
   vein:F
 }
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
-const THROUGH=vec3(1.95,1.85,.36)
+const THROUGH=vec3(1.85,1.65,.75)
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
@@ -138,7 +138,7 @@ export class LeafLight extends PhysicalLightingModel {
         light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.073,.092,.064)).mul(day))
       }
       // Each leaf hides most of the sky from the next, so a crown has little of its cold shine.
-      light.indirectSpecular.mulAssign(mix(initialLevel.compact?.35:.6,.24,step(cell,4)))
+      light.indirectSpecular.mulAssign(this.blade?mix(.6,this.blade.far.mul(-.3).add(.75),this.blade.is):mix(initialLevel.compact?.35:.6,.24,step(cell,4)))
       // Bark under a crown sees the lit ground well before it sees the sky.
       light.indirectDiffuse.addAssign(vec3(.03,.024,.018).mul(wood).mul(u.sky.sunBright).mul(fill))
     }
@@ -159,7 +159,7 @@ export class LeafLight extends PhysicalLightingModel {
     const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
-    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
+    if(u.sky&&initialLevel.passes===3)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
     if(this.projected&&u.sky&&!initialLevel.compact){
       // Distant stands lose contrast behind the first wooded headland.
       // The denser air at the foot of the trees leaves the crown in sun.

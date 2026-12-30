@@ -70,7 +70,7 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
 export const FULL:Record<Season,readonly [share:number,size:number]>={spring:[.8,.72],summer:[1,1],autumn:[.62,1],winter:[0,1]}
 const linear=(v:number)=>((v/255+.055)/1.055)**2.4
 /** In autumn the top of a crown is bare first: how many times its share of leaves a tree still has low down and at the top, and between which heights. */
-export const BARE_TOP={low:1.4,high:.3,from:.45,to:1} as const
+export const BARE_TOP={low:1.35,high:.1,from:.4,to:.98} as const
 export function fullness(season:Season,height:number){
   if(season!=='autumn')return FULL[season][0]
   const {low,high,from,to}=BARE_TOP,t=Math.max(0,Math.min(1,(height-from)/(to-from)))
