@@ -9,6 +9,7 @@ import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
 import {rime} from '../../render/frost.js'
 import {frosts} from '../../render/rime.js'
 import {SHEET,flowers} from './flowers.js'
+import {breathedOn,tagged,tremor} from './lived.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -47,7 +48,7 @@ interface Pane extends Shown {
   seats:Seats
 }
 
-const one=float(1),fine=!initialLevel.compact
+const one=float(1),fine=!initialLevel.compact,ultra=initialLevel.passes===3
 /** How strongly the lamps, and the ceiling and the walls, lie over the street. A phone keeps its small picture for the street. */
 const [LAMPS,ROOM]=fine?[3.4,.6]:[1.5,.2]
 /** How bright the sky over the horizon is when a mirror begins to fade, and when it has faded. It is .07 late at night, .09
@@ -116,6 +117,8 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
       const lean=sin(floor(place.z.div(1.5).add(sign(place.x).mul(3))).mul(31.7)).mul(.007)
       d.assign(normalize(flat.add(vec3(0,sin(place.z.mul(4.3).add(place.y.mul(6.1))).mul(.0065).add(lean),sin(place.y.mul(5.7).add(place.z.mul(2.9))).mul(.005)))))
     }
+    // The machines under the floor shake every pane a little differently.
+    if(ultra)d.addAssign(vec3(0,sin(place.z.mul(1.9)).mul(.6).add(1),sin(place.y.mul(2.7)).mul(.7)).mul(tremor))
     // An exact zero has no other side to meet.
     d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
     const across=shell.x.mul(sign(d.x)).sub(place.x).div(d.x).toVar(),q=place.add(d.mul(across)).toVar(),soft=blur.mul(across).add(.01).toVar()
@@ -156,6 +159,13 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     glow.assign(mix(glow,milk,haze))
     hidden.assign(mix(hidden,1,haze))
   })
+  if(ultra){
+    // Grease and scratches spread a little of the light that meets them, from the sky by day and from the lamps at night.
+    const film=breathedOn(place,above).toVar(),cut=tagged(place,above,pixel).toVar(),spread=film.mul(.085).add(cut.mul(.6)).toVar()
+    const milk=vec3(tones.horizon).mul(openSky).mul(one.sub(dark)).add(light.mul(dark).mul(.16))
+    glow.assign(mix(glow,milk,spread))
+    hidden.assign(mix(hidden,1,spread))
+  }
   // Skin leaves a film that nobody sees until the sun stands behind it.
   const ahead=dot(normalize(positionWorld.sub(cameraPosition)),vec3(tones.sunDir)).toVar(),sun=windowSun.mul(openSky).mul(one.sub(dark)).toVar()
   If(sun.greaterThan(.02).and(ahead.greaterThan(.35)),()=>{
@@ -166,6 +176,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
       const cell=at.mul(330).toVar(),dirt=speck(floor(cell)).toVar(),size=fract(dirt.mul(613)).mul(.32).add(.12)
       smear.addAssign(step(.988,dirt).mul(one.sub(smoothstep(size.mul(.5),size,length(fract(cell).sub(.5))))).mul(.5).mul(one.sub(smoothstep(.0015,.004,pixel))))
     }
+    if(ultra)smear.addAssign(breathedOn(place,above).mul(.6).add(tagged(place,above,pixel)))
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })

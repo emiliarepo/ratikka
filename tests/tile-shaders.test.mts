@@ -11,7 +11,7 @@ import {createSky} from '../web/render/weather.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {develop} from '../web/render/film.js'
 import {floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
-import {inputsOf,uniformsOf} from './fixtures/shader-uniforms.mjs'
+import {boxOf,handedOn,uniformsOf} from './fixtures/shader-uniforms.mjs'
 
 type V3=Node<'vec3'>
 const {u}=createSky(new Scene(),{toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},getRenderTarget:()=>null,setRenderTarget(){},render(){}})
@@ -57,7 +57,7 @@ test('the windows, walls and ground of Ultra hand on no more than 16 values to a
     const kinds={...window,wall:createFacade(u,u.grains.value,true,true)(new Texture()),
       ground:ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)}
     for(const [name,kind] of Object.entries(kinds)){
-      const inputs=inputsOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo'])
+      const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo']))
       assert.ok(inputs>0&&inputs<=16,`${name}: ${inputs}`)
     }
   }finally{startGraphics(before)}
