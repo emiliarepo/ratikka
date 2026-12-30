@@ -2022,6 +2022,49 @@ def bridge_banks(stage, tile):
     return length
 
 
+def walk_diagonals(tile, ways):
+    """Keep the steep triangle inside the wall when a cell spans a narrow walk."""
+    if tile.get('splitGround') or not tile.get('shift') or len(tile.get('retaining', ())) < 2:
+        return False
+    h, dx, dz = layers(tile).transpose(2, 0, 1)/100
+    # The usual NE–SW diagonal can join the top of one wall to the foot of
+    # the opposite wall. Only flip where the other three corners form a shelf.
+    nw, ne, sw, se = h[:-1, :-1], h[:-1, 1:], h[1:, :-1], h[1:, 1:]
+    shelf = np.stack((nw, se, np.minimum(ne, sw)))
+    z, x = np.nonzero((abs(ne-sw) > 1) & (np.ptp(shelf, axis=0) < .2))
+    if not len(x):
+        return False
+    origin = np.array([tile['i'], tile['k']])*T
+    walls = [sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]-origin) for w in tile['retaining']]
+    tree = sh.STRtree(walls)
+    faces = []
+    for j, i in zip(z, x):
+        a, b = np.array([j, j, j+1, j+1]), np.array([i, i+1, i+1, i])
+        p, q, r, s = np.column_stack((b+dx[a, b], a+dz[a, b], h[a, b]))
+        high, low = (q, s) if q[2] > s[2] else (s, q)
+        edge = sh.LineString([high[:2], low[:2]])
+        if edge.length <= np.sqrt(2):
+            continue
+        crossings = ways.paths.query(sh.affinity.translate(edge, *origin), predicate='crosses')
+        if not ways.on_ground[crossings].any():
+            continue
+        # Both new triangles must face up. The high corner and the entire
+        # replacement diagonal must fit within one 30 cm wall face.
+        triangles = np.array([[p, r, q], [p, s, r]])
+        if (np.cross(triangles[:, 1]-p, triangles[:, 2]-p)[:, 2] >= -.015).any():
+            continue
+        near = tree.query(sh.Point(high[:2]), predicate='dwithin', distance=.3)
+        far = tree.query(sh.Point(low[:2]), predicate='dwithin', distance=.3)
+        bank = sh.Polygon([p[:2], high[:2], r[:2]])
+        if not any((far != n).any() and walls[n].buffer(.3).covers(bank) for n in near):
+            continue
+        for side, tri in enumerate(triangles):
+            faces.append([int(2*(T*j+i)+side), *tri.round(2).ravel().tolist()])
+    if faces:
+        tile['splitGround'] = faces
+    return bool(faces)
+
+
 def paved_faces(stage, names):
     """Catch the paved drops whose upper row was too near a road for the bank fitter.
 
@@ -2040,7 +2083,7 @@ def paved_faces(stage, names):
         old = [sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in tile.get('retaining', ())]
         return grid[..., 0], paint, (grid[..., 1:] != 0).any(2), old
 
-    bridges = set()
+    bridges, walks = set(), set()
 
     def candidates(i, k):
         tile = load(i, k)
@@ -2051,6 +2094,8 @@ def paved_faces(stage, names):
             return
         if stage.decks.query(sh.box(i*T, k*T, i*T+T, k*T+T), predicate='intersects').size:
             bridges.add((i, k))
+        if len(tile[3]) >= 2 and tile[2].any():
+            walks.add((i, k))
         h = np.full((SIZE, SIZE), WET, '<i2')
         paint = np.zeros_like(h, 'u1')
         occupied = np.zeros_like(h, bool)
@@ -2102,12 +2147,13 @@ def paved_faces(stage, names):
         chosen.append(line)
         for key in tiles:
             parts.setdefault(key, []).append(wall)
-    for i, k in sorted(parts.keys() | bridges):
+    for i, k in sorted(parts.keys() | bridges | walks):
         name = f'{i}_{k}'
         tile = read(stage.city/f'tiles/{name}.rc')
         length = fit_faces(tile, parts[i, k]) if (i, k) in parts else 0.
         more = bridge_banks(stage, tile) if (i, k) in bridges else None
-        if (i, k) in parts or more is not None:
+        flipped = walk_diagonals(tile, stage.ways)
+        if flipped or (i, k) in parts or more is not None:
             yield name, packed(tile), length+(more or 0.)
 
 
