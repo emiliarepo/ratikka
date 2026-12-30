@@ -70,8 +70,9 @@ export const carriedIn=(door:F)=>Fn(()=>{
   const shape=grain(at.mul(vec2(4.7,3.9)).add(whose)).mul(.6).add(grain(at.mul(vec2(13,11))).mul(.3)).add(grain(at.mul(41)).mul(.1)).toVar()
   const wet=max(lying,smoothstep(.35,1,surfaceWater).mul(.75)).mul(reach).toVar(),edge=wet.mul(.62).oneMinus().toVar()
   const water=smoothstep(edge,edge.add(.045),shape).mul(step(.02,wet))
-  const salt=smoothstep(edge.sub(.075),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.7).add(.5))
-  const lump=grain(at.mul(31).add(whose)),slush=smoothstep(.7,.78,lump).mul(smoothstep(.45,.8,reach)).mul(lying).mul(smoothstep(.5,.65,grain(at.mul(6.3))))
+  const salt=smoothstep(edge.sub(.11),edge.sub(.01),shape).mul(one.sub(water)).mul(lying).mul(step(.05,wet)).mul(grain(at.mul(190)).mul(.5).add(grain(at.mul(17)).mul(.6)))
+  // Slush falls off the shoes in crumbs, and half of it has melted.
+  const lump=grain(at.mul(38).add(whose)).mul(.45).add(grain(at.mul(97)).mul(.33)).add(grain(at.mul(230)).mul(.22)),slush=smoothstep(.6,.76,lump).mul(smoothstep(.5,.9,reach)).mul(lying).mul(smoothstep(.55,.7,grain(at.mul(6.3)))).mul(.7)
   const spot=speck(floor(at.mul(230))).toVar(),drift=smoothstep(.3,.75,shape)
   const sand=step(.955,spot).mul(one.sub(smoothstep(.0015,.006,pixel))).mul(.8).add(.16).mul(drift).mul(reach.mul(.9).add(.08)).mul(sandy)
   return vec4(water,salt,slush,sand)

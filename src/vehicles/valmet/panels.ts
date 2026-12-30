@@ -23,6 +23,8 @@ export const green = 0x007245,
   dark = 0x364146,
   lining = 0xd2d8d2,
   glass = 0x395661;
+/** The laminate inside, which is a greyer green on Ultra. */
+export const lined = () => follows() ? 0xa3aea7 : lining;
 
 // Tile one opening with a painted surround and radiused rubber gasket.
 // u runs to the viewer's right when looking at the exterior.
@@ -80,7 +82,7 @@ export function doors(
   b.box(yellow, 1.119, (h + 3.03) / 2, z, 0.06, 3.03 - h, width);
   if (!low && follows()) {
     b.surface(5);
-    b.box(lining, 1.08, (h + 3.03) / 2, z, 0.016, 3.03 - h, width);
+    b.box(lined(), 1.08, (h + 3.03) / 2, z, 0.016, 3.03 - h, width);
     b.surface(0);
   }
   for (const t of [-1, 1]) {
@@ -180,7 +182,7 @@ export function wall(
         const edge = pane(b, near, d, sill, 3.015, low, 0.052, 0.118, 0xc7cac4, undefined);
         b.strip(seal, edge, edge.map(([, h, p]): T.Vector3Tuple => [side * 1.149, h, p]));
       }
-      b.box(lining, side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);
+      b.box(lined(), side * 1.076, (sill + 0.91) / 2, z, 0.028, sill - 0.91, d);
       b.surface(follows() ? 3 : 0);
       b.box(dark, side * 1.072, sill + 0.017, z, 0.081, 0.042, d);
       if (deep) b.rod(dark, [1.077 * side, 1.72, a], [1.077 * side, 1.72, entry], 0.021);
@@ -202,7 +204,7 @@ export function wall(
   b.box(yellow, side * 1.112, 3.1085, centre, 0.076, 0.187, len);
   b.box(0xd69e3b, side * 1.151, 3.025, centre, 0.027, 0.027, len);
   if (!low) {
-    b.box(lining, side * 1.06, 3.014, centre, 0.105, 0.099, len);
+    b.box(lined(), side * 1.06, 3.014, centre, 0.105, 0.099, len);
     b.box(steel, side * 1.149, 3.18, centre, 0.014, 0.013, len);
   }
 }

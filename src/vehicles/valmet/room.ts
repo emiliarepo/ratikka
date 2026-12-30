@@ -67,9 +67,9 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
   }
   const len = end - start, centre = (start + end) / 2;
   b.surface(5);
-  b.box(0xc9ccc7, 0, HIGH + 0.037, centre, 2.177, 0.074, len);
+  b.box(0xa8afab, 0, HIGH + 0.037, centre, 2.177, 0.074, len);
   // The lamps sit in a shallow trough of painted steel.
-  for (const s of sides) b.grid(0xb9bdb8, 5, 2, (k, j) => [s * [0.155, 0.146, 0.112, 0.082, 0.078][k], [HIGH, HIGH - 0.016, HIGH - 0.052, HIGH - 0.056, HIGH - 0.03][k], j ? end : start]);
+  for (const s of sides) b.grid(0x9da49f, 5, 2, (k, j) => [s * [0.155, 0.146, 0.112, 0.082, 0.078][k], [HIGH, HIGH - 0.016, HIGH - 0.052, HIGH - 0.056, HIGH - 0.03][k], j ? end : start]);
   for (let z = start + 0.05; z < end - 0.1; z += 1.36) {
     const d = Math.min(end - 0.04 - z, 1.345);
     b.box(0xffe8c0, 0, HIGH - 0.043, z + d / 2, 2 * LAMP[1], 0.022, d, 'glow');

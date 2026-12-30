@@ -257,8 +257,8 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       const {x:water,y:salt,z:slush,w:sand}=brought
       tone.mulAssign(water.mul(-.5).add(1))
       // Water fills the ribs, and is as smooth as glass.
-      shine.assign(mirrored(mix(.16,.006,water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
-      dirt.assign(vec4(mix(vec3(.3,.31,.32),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
+      shine.assign(mirrored(mix(.16,.04,water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
+      dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
   })

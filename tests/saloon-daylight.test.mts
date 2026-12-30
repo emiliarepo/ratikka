@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import type {Mesh} from 'three'
 import {complete} from '../web/core/works.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {createTram} from '../web/vehicles/artic/index.js'
+import {handedOn} from './fixtures/shader-uniforms.mjs'
 import {furniture} from '../web/vehicles/artic/saloon.js'
 import {ACROSS,UP,cellOf,gather,type Hall} from '../web/vehicles/saloon/gather.js'
 import {doorsOf} from '../web/vehicles/saloon/daylit.js'
@@ -80,4 +84,22 @@ test('a bottle lies still for minutes, rolls once when the driver brakes hard, a
   // The tram sets off, and it has found a groove to lie in.
   push(5,1.3)
   assert.equal(bottle.at,rest)
+})
+
+// A card refuses a shader with more, and then the whole saloon is missing from the picture. No other test sees it.
+test('the paint of a tram on Ultra hands on no more than a graphics card takes',()=>{
+  const before=levels.indexOf(initialLevel),saved=globalThis.document,pen:object=new Proxy(()=>pen,{get:()=>pen,set:()=>true})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>pen,style:{}})}})
+  startGraphics(5)
+  try{
+    let paint:Mesh|undefined
+    createTram().group.traverse(part=>{if(part.name==='paint')paint??=part as Mesh})
+    assert.ok(paint)
+    const count=handedOn(paint)
+    // Two lamps stand in for those of the game, so this counts one more than the sixteen of a card.
+    assert.ok(count>9&&count<=17,`${count}`)
+  }finally{
+    startGraphics(before)
+    Object.assign(globalThis,{document:saved})
+  }
 })

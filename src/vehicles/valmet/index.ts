@@ -12,7 +12,7 @@ import { batch, type Batch } from '../artic/geometry.js';
 import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
-import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
+import { combineLeaves, wall, dark, steel, lined, seal } from './panels.js';
 import { cabIn } from '../saloon/cab-glass.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
@@ -144,7 +144,7 @@ export function sides(
       // The front footwell sits under the desk. Give it the same diffuse
       // light so a coarse moving shadow cannot sparkle along the lower edge.
       if (i === 0) b.surface(3);
-      b.box(i === 0 ? 0x383d3e : lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
+      b.box(i === 0 ? 0x383d3e : lined(), 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
       if (i === 0) b.surface(0);
     }
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);
@@ -153,8 +153,8 @@ export function sides(
     if ((i === 0 && t < 0) || (i === 2 && t > 0)) continue;
     const p = t * (section.length / 2 - 0.315);
     if (!low && follows()) b.surface(5);
-    for (const s of [-1, 1]) b.box(lining, s * 0.949, 1.956, p, 0.281, 2.107, 0.046);
-    b.box(lining, 0, 2.952, p, 1.62, 0.123, 0.051);
+    for (const s of [-1, 1]) b.box(lined(), s * 0.949, 1.956, p, 0.281, 2.107, 0.046);
+    b.box(lined(), 0, 2.952, p, 1.62, 0.123, 0.051);
     b.surface(0);
   }
   if (!low) floor(b, i, i === 0 ? start : -section.length / 2 + jointHalf, i === 2 ? end : section.length / 2 - jointHalf);

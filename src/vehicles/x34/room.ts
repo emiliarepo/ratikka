@@ -15,7 +15,7 @@ import { seam, tip, x34Nose } from './ends.js';
 /* The saloon of the short Artic on Ultra: grey cloth with red lines, white boxes on black steps, bent poles, and light that comes out of
  * two gaps beside the raised ceiling. */
 
-const steel = 0xb3bbbf, black = 0x0b0d0f, wall = 0xc9cac5, lining = 0xd6d6d1, grey = 0x596165, cloth = 0x59626d, red = 0xb01a26;
+const steel = 0xb3bbbf, black = 0x0b0d0f, wall = 0xc9cac5, lining = 0xd6d6d1, grey = 0x596165, cloth = 0x59626d, red = 0x98262b;
 const sides = [-1, 1];
 /** The gap that the warm light comes from, and the lamp beside it, as X and half the width. */
 const GAP = [0.375, 0.024] as const, LAMP = [0.53, 0.025] as const;
