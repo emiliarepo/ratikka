@@ -1,5 +1,18 @@
 # RATIKKA changelog
 
+## 3.11.0 · 2026-12-30
+
+- On still, frosty nights, light pillars stand over the whole city on High and Ultra. Trees and wires turn white, the open sea smokes, and a pantograph on a frosted wire throws blue-white arcs.
+- On Ultra, the Artic has a new outside and houses have deep windows, mouldings and furnished rooms. Shop windows, cars and wet stone mirror the street that is really there.
+- Streets are lit more softly at night on Ultra, and trams have a full beam that dips for others. On computers, real clouds drift over the city by day and darken the street below.
+- Passengers have new faces and hair on Ultra. They look out of the window, talk and nod off, and trams and trains have a driver behind the glass.
+- In the cab the bell no longer drowns everything else. The echo follows the walls, rain drums on the roof you stand under, and the sea and distant trams no longer crackle.
+- Windows and shop fronts no longer change as you drive towards them, cars no longer pass through parked ones, and Ultra and the Metro run more smoothly.
+
+## 3.10.1 · 2026-12-30
+
+- The Metro no longer stops with an error when a train leaves its last station near you, such as Vuosaari, Mellunmäki or Kivenlahti.
+
 ## 3.10.0 · 2026-12-30
 
 - The outside view on phones runs far smoother and no longer loses its graphics on a fast ride. Street lamps stay lit when you look down on them, and shop fronts no longer blink.
