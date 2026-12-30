@@ -308,7 +308,9 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const slab=smoothstep(.24,.27,moisture).oneMinus().toVar(),dark=night.mul(.7).add(.3).toVar()
   const damp=smoothstep(.3,.55,rain).toVar(),pour=falling.mul(smoothstep(mix(.6,.3,slab),mix(1,.7,slab),rain)).toVar()
   const footprint=max(metre.x,metre.y).toVar(),away=smoothstep(.015,.09,footprint).toVar()
-  const pool=(flood??smoothstep(0,storm.pour.mul(.3).add(.04),standing(wetness,storm.pour.mul(.6)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
+  // Drops keep the water moving, and most where it is shallow. So in rain a puddle has a wide soft edge, and lamps run on through it.
+  const tossed=falling.mul(rain).toVar()
+  const pool=(flood??smoothstep(0,storm.pour.mul(.3).add(tossed.mul(.08)).add(.04),standing(wetness,storm.pour.mul(.6)))).toVar(),still=pool.mul(tossed.mul(.6).oneMinus()).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
   // A tyre leaves a dull dark track with a bright rim, and beside it the water tosses for a while. Along a kerb it runs in long threads.
   const {cut,toss,stream}=moving(u,grains,wetness,pool,film,footprint)
   const joint=recess.mul(near).mul(one.sub(pool)).toVar()
@@ -318,8 +320,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(pool.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
-  If(pool.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,falling.mul(rain).mul(.022).add(.005),pool)).min(1.3),pool))})
+  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt()))})
+  If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, stays below white in the middle, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
