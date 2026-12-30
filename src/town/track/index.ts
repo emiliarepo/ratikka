@@ -139,7 +139,9 @@ const wetSlabs=seen((sum,{indirectSpecular})=>{
 
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
-  let concrete=stone
+  // Beside worn granite, clean concrete looks like plaster. Its edge is the granite of the kerbs, SAWN in ground/stones.ts.
+  const worn=initialLevel.passes===3?stone.mul(mix(vec3(.5,.465,.41),vec3(.235,.21,.205),kerb)):stone
+  let concrete=worn
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
@@ -160,7 +162,7 @@ function platformFinish(){
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
-      concrete=stone.mul(mix(vec3(1),weathered,use))
+      concrete=worn.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(front.mul(1.4).add(1.35)))
       steady(platform,scanEdition)
     }
