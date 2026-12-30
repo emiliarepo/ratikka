@@ -1,6 +1,6 @@
 import {LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,sin,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {FAR,HIGH,ROWS,WIDE,around,aroundEye,sheet,smooth,viewOf} from './around.js'
@@ -24,12 +24,12 @@ export function createStreaks(horizon:V3){
   const unroll=new Pass('Street unrolled',Fn(()=>{
     const at=viewOf(aroundEye.add(vec3(cos(turn).mul(cos(tilt)),sin(tilt),sin(turn).mul(cos(tilt))).mul(out)),1),seen=smooth(around,at.xy,1).toVar(),light=seen.rgb
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
-    // only so much light still shows when a stone spreads it over its own height many times. By day nothing outshines the sky.
-    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(1.4)).sub(.2).max(0)
-    // Coloured lamps are small, and nothing else in the street has their colour.
-    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),gain=pure.mul(pure).mul(8).add(4)
+    // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
+    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(.9)).sub(.2).max(0)
+    // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
+    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     // Alpha is one over the metres along the ground.
-    return vec4(light.mul(min(over.mul(gain).add(1),float(60).div(strong.max(.001)))),seen.a.mul(at.z).div(cos(tilt).mul(out)))
+    return vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),seen.a.mul(at.z).div(cos(tilt).mul(out)))
   })())
   const map=pictureNode(flat.texture),smear=new Pass('Streaks',Fn(()=>{
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()

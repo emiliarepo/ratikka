@@ -89,7 +89,7 @@ function deckHeight(layout:Layout,d:Door,p:Foot){
 function opening(layout:Layout,d:Door){
   return d.z-layout.centres[d.section]
 }
-function berth(layout:Layout,d:Door){
+export function berth(layout:Layout,d:Door){
   if(layout===x34)return {x:short.aisle(d.z,0,0,.32).x,z:opening(layout,d),hand:0}
   if(layout===valmet)return {x:.17,z:opening(layout,d),hand:0}
   // Face the window with one shoulder in line with a stanchion. On end
