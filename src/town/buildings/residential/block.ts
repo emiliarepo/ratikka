@@ -8,7 +8,7 @@ import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 
 export type Block=Extrusion & Finish & Pick<Building,'rings'>
 
-const concrete=0xcfccc4,metal=0x4a4f51,glass=0x26333a
+const concrete=0xaca89f,metal=0x4a4f51,glass=0x26333a
 // Fronts follow the panel colours that the facade shader paints on the same
 // building, so a balcony keeps its colour as the geometry appears.
 const enamel=[0x3f7474,0x3f7474,0x3f7474,0x97563f,0x97563f,0x78899a,0x78899a]

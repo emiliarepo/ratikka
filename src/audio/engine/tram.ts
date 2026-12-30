@@ -135,7 +135,7 @@ class Truck{
     const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2
     const step=(goal-this.roll)/push.length
     let level=this.roll
-    const grit=v*(3.5+3*nature.rattle)/rate
+    const grit=v*(3.5+3*nature.rattle)/rate,crack=m.far?4:22
     this.roll=goal
     this.steel.to(2100+130*v,.45)
     // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
@@ -143,8 +143,9 @@ class Truck{
     for(let i=0;i<push.length;i++){
       const w=noise.next(),x=this.smooth.run(w)
       level+=step
-      // Sand, chips and dents. Most are small, and a few crack.
-      const dent=noise.chance(grit)?noise.next()*Math.min(22,3/(noise.share()+.03)):0
+      // Sand, chips and dents. Most are small, and a few crack. That is heard beside the rail. Across a street or a bay the air and
+      // the walls have worn the cracks away, or a quiet evening crackles like a loose wire.
+      const dent=noise.chance(grit)?noise.next()*Math.min(crack,3/(noise.share()+.03)):0
       push[i]=level*((x-this.hum.run(x))*3+7*this.chip.low(dent))
       out[i]+=level*.36*this.steel.run(w)
     }
