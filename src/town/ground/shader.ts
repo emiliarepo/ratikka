@@ -1117,10 +1117,6 @@ export function createGround(u:GroundUniforms){
     const beam=cloudSun(world)
     light.directDiffuse.mulAssign(beam)
     light.directSpecular.mulAssign(beam)
-    if(initialLevel.passes===3){
-      light.directDiffuse.mulAssign(one.sub(look.shaded))
-      light.directSpecular.mulAssign(one.sub(look.shaded))
-    }
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
     const above=varying(Fn(()=>{
@@ -1277,6 +1273,8 @@ export function createGround(u:GroundUniforms){
     If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
+  // The light of a lamp comes from elsewhere, so only the sun loses what the kerb keeps off.
+  const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
     let paint=paints.get(kind)
@@ -1294,6 +1292,7 @@ export function createGround(u:GroundUniforms){
     m.normalNode=bentNormal
     m.roughnessNode=roughness
     m.side=FrontSide
+    if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:pastKerb})
     if(facets){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})

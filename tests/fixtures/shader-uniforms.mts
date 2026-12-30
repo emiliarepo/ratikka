@@ -42,6 +42,9 @@ function written(mesh:Mesh):Builder{
   }finally{Object.assign(globalThis,{document:saved})}
 }
 
+/** What a pixel of a mesh runs, under a sun that throws no shadow. */
+export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
+
 /** The uniforms in the shader of a material. */
 export const uniformsOf=(material:Material):Node[]=>Object.values(written(boxOf(material)).uniforms).flat().map(uniform=>uniform.node)
 

@@ -2,12 +2,13 @@ import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type 
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,min,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
-import {FarLamps,GONE,over} from './far-lamps.js'
+import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
 import {SHADES,away as gapTo,behind,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
+import {EVEN,HEAD,POWER,over,road,roadLight,softPool,streetPool} from './street-pool.js'
 import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
@@ -29,7 +30,7 @@ export const BODIES=24
 /** Lamps that mirror in wet ground lie along the line of sight, however far off. They
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
-const POWER=2.8,STREAK=.36,OPEN=.8
+const STREAK=.36,OPEN=.8
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
 const CALM=.16
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
@@ -45,9 +46,6 @@ export const beamSide=(cos:number)=>{
 }
 /** How far to the side the last of it lies, for each metre ahead. */
 const BESIDE=Math.sqrt(1/LAST**2-1)
-/** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
- * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
-const HEAD=30,EVEN=(64+HEAD)/67.5
 /** Keep the old response through middle grey. Above it, roll off the
  * reflected lamp light as a whole, keeping its hue and the sky light.
  * The grid already softens the sum of overlapping lamps on dark surfaces. */
@@ -74,6 +72,8 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 export const underLamps={wet:number(),snow:number()}
 /** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
 export const WARM=[1,.87,.68] as const
+/** On Ultra streets far away give this share of the light that they have near the eye, or the city would glow from above. */
+const FAR_ROADS=.33
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
@@ -163,7 +163,7 @@ export class Lamplight {
   readonly car=four()
   readonly way=four()
   /** The street lamps beyond those. */
-  readonly far=new FarLamps(over(POWER,HEAD,EVEN))
+  readonly far=initialLevel.passes===3?new FarLamps(road,4,reach=>softPool(reach*streetPool.reach,1)[0],FAR_ROADS,lines=>mix(.4,.8,lines)):new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
@@ -197,14 +197,14 @@ export class Lamplight {
     this.count=this.standing=0
   }
   /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
-   * a window. A lamp without one shines down. */
-  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane){
+   * a window. A lamp without one shines down, and that of a `street` far along the road as well. */
+  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number,pane?:Pane,street=false){
     if(this.count===ALL)return
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
     const green=ahead===undefined?WARM[1]:1,blue=ahead===undefined?WARM[2]:1
-    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?0:ahead+4
+    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?street?-1:0:ahead+4
     const power=watt*Math.max(r,g,b)
     if(initialLevel.passes===3&&ahead!==undefined&&ahead>4){
       const p=pane??PLAIN,wide=p[0],tall=p[1],face=p[2],parts=p[3],shades=p[4],from=this.standing
@@ -221,7 +221,7 @@ export class Lamplight {
       data[o+3]=Math.round((reach+wide)*16)+mirrored*.9
       return this.enter(id,x,z,reach+wide,power*face*NEARBY,ahead,mirrored,NEARBY)
     }
-    this.enter(id,x,z,reach,power,ahead,mirrored)
+    this.enter(id,x,z,reach,street?power*2:power,ahead,mirrored)
   }
   private enter(id:number,x:number,z:number,reach:number,power:number,ahead:number|undefined,mirrored:number,head=HEAD){
     if(ahead===undefined)this.spread(id,x,z,reach,power)
@@ -412,8 +412,16 @@ export class Lamplight {
                 if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
+              const gloss=initialLevel.passes===3?float(1).toVar():null
+              if(gloss)If(light.w.lessThan(0),()=>{
+                const {wall,all}=roadLight({up:l.y,left,d,reach,flat:smoothstep(.3,.9,dot(normalView,up))}),given=all.toVar()
+                shape.mulAssign(given)
+                // Light that comes in this low would make dry asphalt shine like a wet one.
+                gloss.assign(wall.div(max(given,.0001)))
+              })
               const oldShine=shine.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              if(gloss)shine.assign(mix(oldShine,shine,gloss))
               // Dipped beams meet wet stone at grazing incidence. A point
               // source would leave an unbounded white patch on polished slabs.
               If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{

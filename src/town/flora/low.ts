@@ -38,10 +38,16 @@ function pieces(){
       const p=spot(t),w=t>=1?0:width(t)
       return [p,[p[0]-s*w,p[1]+w*.35,p[2]+c*w],[p[0]+s*w,p[1]+w*.35,p[2]-c*w]]
     }
+    // One piece alone is as wide as it gets before its middle, or both of its sides would end in the tip.
+    if(parts===1){
+      const [base]=row(0),[,l,r]=row(.42),[tip]=row(1)
+      tri(base,l,tip,shade);tri(base,tip,r,shade)
+      return
+    }
     for(let i=0;i<parts;i++){
       const [m,l,r]=row(i/parts),[n,k,q]=row((i+1)/parts)
       if(i)tri(m,l,k,shade),tri(m,q,r,shade)
-      tri(m,k,n,shade);tri(m,n,q,shade)
+      if(i<parts-1)tri(m,k,n,shade),tri(m,n,q,shade)
     }
   }
   const stalk=(a:readonly number[],b:readonly number[],w:number,shade:readonly number[])=>{
@@ -199,9 +205,10 @@ export function createLow(u:FloraUniforms){
     return p.sub(vec3(0,inside.x.add(.1).mul(standing(p.xz).oneMinus()).add(.03),0))
   })()
   body.colorNode=Fn(()=>{
-    const lumps=texture(grit,spot.xz.add(spot.y).mul(23).div(256)).r,fine=texture(grit,vec2(spot.x.add(spot.z),spot.y).mul(61).div(256)).g
+    const lumps=texture(grit,spot.xz.add(spot.y).mul(37).div(256)).r,fine=texture(grit,vec2(spot.x.add(spot.z),spot.y).mul(83).div(256)).g
     const leaf=mix(byKind(SUMMER,inner.z),byKind(AUTUMN,inner.z),u.autumn)
-    return vec4(mix(vec3(.02,.016,.011),leaf.mul(.34),smoothstep(.35,.75,lumps.mul(.5).add(fine.mul(.5)))).mul(inner.y.mul(.8).add(.2)),1)
+    // Leaves deeper in, each a little darker or lighter than the next. Two colours here would look like a camouflage net.
+    return vec4(leaf.mul(lumps.mul(.12).add(fine.mul(.14)).add(.05)).mul(inner.y.mul(.8).add(.2)),1)
   })()
   body.roughness=1
   steady(body)
