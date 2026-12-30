@@ -30,6 +30,8 @@ export function inhabit(sample: HabitatSample) {
     state: 'idle' as State, wait: .4 + random(sample.seed + 11) * 5, phase: random(sample.seed + 12),
     bearing: sample.yaw, cooldown: 0, choice: 0, pitch: 0, roll: 0,
     flight: undefined as Flight | undefined, spread: 0, d2: 0,
+    /** Seconds since it left before a storm. */
+    left: undefined as number | undefined,
   }
 }
 
