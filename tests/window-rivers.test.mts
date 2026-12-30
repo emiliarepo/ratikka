@@ -29,3 +29,21 @@ test('water on a window runs down at a stop and is blown backwards on both sides
   assert(back.left.x< -.1&&back.right.x>.1,JSON.stringify(back))
   assert(Math.max(still.most,fast.most)*1.5<=STROKES,'the picture has room for all strokes')
 })
+
+test('once the tram stands, the water turns from its slant to straight down',()=>{
+  const rivers=createRivers(6,1.4,random(7))
+  let aside=0,down=0
+  const run=(seconds:number,speed:(t:number)=>number)=>{
+    aside=down=0
+    for(let i=0;i<seconds*30;i++)rivers.step(1/30,1,speed(i/30),(x0,y0,x1,y1,_half,bed)=>{
+      if(!bed||Math.abs(x1-x0)+y0-y1<.0008)return
+      aside+=Math.abs(x1-x0);down+=y0-y1
+    })
+    return Math.atan2(aside,down)*180/Math.PI
+  }
+  run(20,()=>12)
+  const fast=run(2,()=>12)
+  run(8,t=>12-1.5*t)
+  const still=run(2,()=>0)
+  assert(fast>35&&still<16,`${fast.toFixed()}° at speed and ${still.toFixed()}° at the stop`)
+})
