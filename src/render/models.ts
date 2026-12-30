@@ -84,35 +84,35 @@ export function rideBegun(){
 /** Whether models that the ride asked for are still on their way. */
 export const modelsComing=()=>riding&&coming>0
 
-async function fetched(name:string){
-  const answer=await fetch(new URL(`../models/${name}.bin`,import.meta.url))
+async function fetched(name:string,first:boolean){
+  const answer=await fetch(new URL(`../models/${name}.bin`,import.meta.url),{priority:first?'high':'auto'})
   if(!answer.ok||!answer.body)throw Error(`No model ${name} (${answer.status})`)
   return new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
-/** Run steps in the frames of the ride, among everything else that is built there. */
-const during=<T>(steps:()=>Steps<T>)=>new Promise<T>((done,fail)=>{
+/** Run steps in the frames of the ride, among everything else that is built there. What comes `first` goes before the other models. */
+const during=<T>(steps:()=>Steps<T>,first=false)=>new Promise<T>((done,fail)=>{
   works.add(function*(){
     try{done(yield* steps())}catch(error){fail(error instanceof Error?error:Error(String(error)))}
-  },20)
+  },first?10:20)
 })
 
 /** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it. */
-export async function readied(made:Object3D){
+export async function readied(made:Object3D,first=false){
   coming++
-  try{await during(function*(){if(works.prepare)yield* works.prepare(made)})}finally{coming--}
+  try{await during(function*(){if(works.prepare)yield* works.prepare(made)},first)}finally{coming--}
 }
 
 /** A model, or nothing on the steps that do without it and when it cannot be had. The shape in the code then stays. */
-export function model(name:string,least?:Least):Promise<Model|undefined>{
+export function model(name:string,least?:Least,first=false):Promise<Model|undefined>{
   if(!modelled(least))return Promise.resolve(undefined)
   let own=models.get(name)
   if(!own){
     coming++
     own=begun.then(()=>{
-      const file=files.get(name)??fetched(name)
+      const file=files.get(name)??fetched(name,first)
       files.set(name,file)
       return file
-    }).then(file=>during(()=>readModel(file))).then(made=>{
+    }).then(file=>during(()=>readModel(file),first)).then(made=>{
       files.delete(name)
       there.set(name,made)
       return made
@@ -132,6 +132,7 @@ export const modelNow=(name:string)=>there.get(name)
  * or if `make` gives nothing. Gives a function that lets go of it. */
 export function bring<T extends Object3D>(parent:Object3D,name:string,make:(model:Model)=>Steps<T|undefined>,show:(made:T)=>void,least?:Least){
   let left=false
+  coming++
   void model(name,least).then(async found=>{
     if(!found||left)return
     const made=await during(()=>make(found))
@@ -142,7 +143,7 @@ export function bring<T extends Object3D>(parent:Object3D,name:string,make:(mode
     if(left)return
     made.visible=true
     show(made)
-  }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error))
+  }).catch((error:unknown)=>console.warn('The shape in the code stays instead of the model '+name,error)).finally(()=>{coming--})
   return ()=>{left=true}
 }
 /** Put what `make` builds from a model in the place of `now`, between two pictures. Nothing changes if the model is missing, or if `make`
