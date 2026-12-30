@@ -1,6 +1,6 @@
 import {AdditiveBlending,BufferAttribute,BufferGeometry,Color,DataTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,Mesh,RedFormat,RepeatWrapping,Scene,UnsignedByteType} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,abs,attribute,cos,cross,dot,exp,float,max,min,mix,normalize,positionGeometry,sin,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,attribute,cos,cross,dot,exp,float,fwidth,max,mix,normalize,positionGeometry,sin,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {number} from '../gpu/nodes.js'
 
@@ -87,7 +87,9 @@ export function createCurtains(leaves:number){
   })()
   material.fragmentNode=Fn(()=>{
     const p=seen(place).toVar(),d=normalize(p),n=normalize(face)
-    const along=min(float(1).div(max(abs(dot(n,d)),.13)),7).mul(.34).mul(smoothstep(.015,.14,abs(dot(n,d)))).toVar()
+    // Where a fold turns away it fades over some pixels, or its edge would break up into beads.
+    const facing=abs(dot(n,d)).toVar(),edge=smoothstep(.4,5,facing.div(max(fwidth(facing),1e-5)))
+    const along=float(1).div(max(facing,.13)).mul(.34).mul(smoothstep(.01,.12,facing)).mul(edge).toVar()
     const l=long.toVar(),own=phase.mul(37)
     // Bright stretches wander slowly along the curtain.
     const surge=smoothstep(.28,.78,at(l.div(95).add(own).add(age.mul(.012)))).toVar()

@@ -15,7 +15,7 @@ const FULL={size:2048,leaves:4,every:2},LIGHT={size:1024,leaves:1,every:4}
 const STILL=40
 type F=Node<'float'>
 /** The light of the brightest curtain, and of silver clouds, beside the sky behind them. */
-const BRIGHT=.7,SILVER=.5
+const BRIGHT=.7,SILVER=.68
 
 /** Everything that shines above the clouds, drawn into one round picture of the sky with the zenith in the middle. The dome, the sea and the picture
  * that windows, snow and wet ground mirror all read it. It is empty and takes no memory until the first night that has any. */
@@ -37,7 +37,7 @@ export function createAloft(display:Display){
     /** `dark` is how far the night has come, and `open` how much of the sky no cloud hides. True when windows and wet ground need a new picture of the sky. */
     update(now:Aloft|undefined,sunDir:Vector3,dark:number,open:number):boolean{
       const lights=(now?.lights??0)*dark,shines=now?.silver??0
-      glow.setRGB(.2,1,.4).multiplyScalar(open*lights*(.12+.5*(now?.near??0)))
+      glow.setRGB(.26,1,.24).multiplyScalar(open*lights*(.1+.38*(now?.near??0)))
       if(!now||lights<=.002&&!shines){
         const was=on.value>0
         on.value=0
