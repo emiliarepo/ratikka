@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test,type TestContext} from 'node:test'
-import {BoxGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
+import {BoxGeometry,Color,DoubleSide,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
 import {createRays,createRoom,type Rays} from '../web/render/optics/rays.js'
 import {growLump,type Grown,type Lump} from '../web/render/optics/lumps.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
@@ -122,6 +122,29 @@ test('beside a cutting the ground of the rays follows every metre, so that no sl
   assert.equal(cut.count,47*48*2+48*32)
   const height=(x:number)=>20-strike(cut.rows,cut.shapes,new Vector3(x,20,50.3),new Vector3(0,-1,0)).best
   assert.deepEqual([99.5,100.5,102.5,105].map(x=>Math.round(height(x)*100)/100),[0,0,8,8])
+})
+test('the plain shell of a house leaves the light when the real house takes its place',async t=>{
+  helped(t)
+  const buildings=new Group(),horizon=new Group(),plain=new MeshLambertMaterial({side:DoubleSide})
+  const house=(to:Group,x:number,width:number,material:MeshLambertMaterial)=>{
+    const mesh=new Mesh(new BoxGeometry(width,20,width),material)
+    mesh.position.set(x,10,0)
+    to.add(mesh)
+    buildings.updateMatrixWorld(true)
+    return mesh
+  }
+  buildings.add(horizon)
+  const shells=Array.from({length:21},(_,i)=>house(horizon,i*60,12.4,plain))
+  const rays=createRays({layers:{buildings,landmarks:{visible:false}},active:new Map(),palette:[]}),eye=new Vector3(30,2,0),back=new Vector3(-1,0,0)
+  t.after(()=>rays.dispose())
+  const wall=async()=>{
+    for(let i=0;i<20;i++)await bring(rays,eye)
+    return Math.round(strike(rays.rows,rays.shapes,eye,back).best*100)/100
+  }
+  assert.equal(await wall(),23.8)
+  house(buildings,0,12,new MeshLambertMaterial())
+  shells[0].visible=false
+  assert.equal(await wall(),24)
 })
 test('room that comes back is joined to its neighbours',()=>{
   const room=createRoom(10,100),a=room.take(40),b=room.take(40)

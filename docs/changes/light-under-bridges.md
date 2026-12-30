@@ -1,1 +1,1 @@
-On Ultra, daylight no longer shines through the walls and roofs of underpasses and tram tunnels, such as the one at Patterinmäki.
+On Ultra, daylight no longer falls through bridges onto the street below, such as on line 13 at Hämeentie and in the Kumpula underpass.
