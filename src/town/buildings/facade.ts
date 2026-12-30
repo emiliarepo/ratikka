@@ -36,6 +36,8 @@ type Number=F|number
 const one=float(1)
 /** What a ledge or the edge of a stone takes of the sun. The street still lights a narrow joint, so its shade is a dark tone of the wall and never black. */
 const SHADED=.78
+/** The same as in `residential/units.ts`: lime in the colour of a wall, and at most a tenth lighter than it. */
+const limed=(wall:V3)=>{const out=mix(vec3(.72,.67,.58),wall,.72);return out.mul(min(.9,luminance(wall).mul(1.1).div(luminance(out).max(.001))))}
 const blank=new DataTexture(new Uint8Array(4),1,1)
 blank.needsUpdate=true
 
@@ -949,7 +951,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(recess.mul(side.mul(.25).add(y.mul(.18)).add(.31)).mul(one.sub(fade))))
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
-          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?mix(vec3(.72,.67,.58),wall,.72).mul(.9):mix(vec3(.72,.67,.58),wall,.5)).toVar()
+          const trim=select(brick,vec3(.555,.465,.37),initialLevel.compact?mix(vec3(.94,.895,.807),wall,.43):aged?limed(wall):mix(vec3(.72,.67,.58),wall,.5)).toVar()
           const moulded=plaster.or(wood).or(funz.and(plain.not()))
           If(joined?select(joined,rim.x.mul(size.x).greaterThan(.1),moulded):moulded,()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))
