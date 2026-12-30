@@ -9,7 +9,7 @@ import base64
 import json
 from pathlib import Path
 
-from qa.immersion import open_game
+from qa.immersion import graphics_step, open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 
@@ -36,7 +36,7 @@ VIEWS = {
 TAKE = """async ([v,quality])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,season:v.season,weather:'clear',resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{live:false,quality,season:v.season,weather:'clear',resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
   s.lens.land?.()
   await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.crowd?'exterior':v.facing?'aisle':v.view})
@@ -79,6 +79,11 @@ TAKE = """async ([v,quality])=>{
     // One body gets its closer shape in each update.
     run(40)
   }
+  // The street around a new eye fades in over more than half a second of real time.
+  for(let i=0;i<400&&(i<4||s.city.changingStreets);i++){
+    s.frame(1e-3,{})
+    await new Promise(requestAnimationFrame)
+  }
   const {render:drawn}=s.display.info,{triangles}=drawn
   if(s.gl.getError()||s.city.failed.size)throw Error('Failed scene')
   return {calls:drawn.drawCalls??drawn.calls,triangles,seen,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
@@ -96,7 +101,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
-        page = open_game(browser, url, errors, 1280)
+        page = open_game(browser, url, errors, 1280, level=graphics_step(args.quality))
         for name in args.names or VIEWS:
             data = page.evaluate(TAKE, [VIEWS[name], args.quality])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))

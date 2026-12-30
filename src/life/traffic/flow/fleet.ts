@@ -6,9 +6,10 @@ import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
-import {contactShade,dress} from '../../../render/dress.js'
-import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
+import {contactShade} from '../../../render/dress.js'
+import {initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
+import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
@@ -20,7 +21,8 @@ import {CLOSE,rolling} from './rolling.js'
 const glass=0x5d717c
 function van(near:boolean){
   const h=new Hull(),w=1.01
-  h.side([[-2.62,.25,.93],[-2.66,.6,.97],[-2.5,1.02,w-.02],[-2.1,1.15,w-.03],[2.62,1.15,w-.03],[2.66,.4,w-.02],[2.6,.25,.95]],white)
+  h.side([[-2.62,.25,.93],[-2.67,.69,w-.01],[2.67,.69,w-.01],[2.62,.25,.95]],rubber)
+  h.side([[-2.65,.69,w-.02],[-2.52,1.04,w-.02],[-2.1,1.15,w-.03],[2.64,1.15,w-.03],[2.66,.69,w-.02]],white)
   h.side([[-2.12,1.14,w-.06],[-1.5,2.08,.84],[2.5,2.1,.86],[2.62,1.14,w-.06]],white,[glass])
   if(!near)return h.geometry()
   for(const s of [-1,1]){
@@ -110,39 +112,46 @@ const lights=[...coachworks.map(carLights),round.lamps.van,round.lamps.lorry,rou
 const gloomy:readonly round.Shade[]=[...coachworks.map(({w,l}):round.Shade=>[w+.06,-l,l]),round.shades.van,round.shades.lorry,round.shades.artic,round.shades.bus,round.tractorShade(PIN)]
 const span=({axles}:Wheels)=>axles[axles.length-1]-axles[0]
 
-export function createFleet(glide?:Glide){
+/** Three writes the number of places of a crowd into its shader. All crowds of a material have the same number, or a body
+ * would wait for a shader of its own while its wheels are drawn. */
+const PLACES=32
+/** This much further away than the round bodies start, their parts are made ready. */
+const AHEAD=1.5
+
+/** `able` says whether all of these can be drawn in this picture. A car that lacks a part keeps its light shape, and one
+ * that lacks that too is not there yet. */
+export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
   const group=new T.Group()
   group.name='Regional traffic'
   const paint=paintwork()
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color(),plain=new T.Color(0xffffff),smoke=new T.Color(0x577483),amber=new T.Color(0xff9a1c)
-  function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string,shade=false){
-    let mesh=make(size)
-    const owners:number[]=[]
-    function make(n:number){
-      const m=new T.InstancedMesh(geometry,material,n)
+  const carPane=windscreen(.72),pane=windscreen(.6,false),busPane=windscreen(.88,false),panes=new Set<T.Material>([carPane,pane,busPane])
+  function crowd(geometry:T.BufferGeometry,material:T.Material,name:string,shade=false,places=PLACES){
+    const meshes:T.InstancedMesh[]=[],owners:number[][]=[]
+    let count=0
+    function more(){
+      const m=new T.InstancedMesh(geometry,material,places)
       m.name=name;m.count=0;m.frustumCulled=false;m.matrixAutoUpdate=false;m.castShadow=shade
       // Before the panes in front of it.
       if(name==='far side')m.renderOrder=-1
-      m.receiveShadow=material===paint
+      m.receiveShadow=material===paint||!initialLevel.compact&&panes.has(material)
       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage)
+      m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(places*3),3).setUsage(T.DynamicDrawUsage)
       group.add(m)
+      meshes.push(m)
+      owners.push([])
       return m
     }
+    more()
     return {
-      reset(){mesh.count=0},
+      /** All of them are drawn alike, so one speaks for the others. */
+      first:meshes[0],
+      reset(){count=0;for(const m of meshes)m.count=0},
       // Yaw and pitch only, written straight into the instance buffer.
       add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1){
-        if(mesh.count===mesh.instanceMatrix.count){
-          const old=mesh
-          mesh=make(old.count*2)
-          mesh.instanceMatrix.array.set(old.instanceMatrix.array)
-          mesh.instanceColor!.array.set(old.instanceColor!.array)
-          mesh.count=old.count;mesh.castShadow=old.castShadow
-          group.remove(old);old.dispose()
-        }
-        owners[mesh.count]=glide?.slot??-1
+        const k=Math.floor(count++/places),mesh=meshes[k]??more()
+        owners[k][mesh.count]=glide?.slot??-1
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
         m[o]=c*sx;m[o+1]=0;m[o+2]=-s*sx;m[o+3]=0
         m[o+4]=s*p*sy;m[o+5]=q*sy;m[o+6]=c*p*sy;m[o+7]=0
@@ -151,53 +160,63 @@ export function createFleet(glide?:Glide){
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
       },
       flush(){
-        mesh.visible=mesh.count>0
-        if(!mesh.visible)return
-        for(const a of [mesh.instanceMatrix,mesh.instanceColor!]){
-          a.clearUpdateRanges()
-          a.addUpdateRange(0,mesh.count*a.itemSize)
-          a.needsUpdate=true
+        for(const mesh of meshes){
+          mesh.visible=mesh.count>0
+          if(mesh.visible)for(const a of [mesh.instanceMatrix,mesh.instanceColor!]){
+            a.clearUpdateRanges()
+            a.addUpdateRange(0,mesh.count*a.itemSize)
+            a.needsUpdate=true
+          }
         }
       },
-      step(){if(glide)glideInstances(mesh,owners,glide)},
-      dispose(){mesh.dispose();geometry.dispose()},
+      step(){if(glide)meshes.forEach((mesh,k)=>glideInstances(mesh,owners[k],glide))},
+      dispose(){for(const mesh of meshes)mesh.dispose();geometry.dispose()},
     }
   }
-  const builds:[string,(near:boolean)=>T.BufferGeometry,number][]=[
-    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near,undefined,false),64]),
-    ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16],['tractor',tractor,16]]
-  const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
-  const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
+  const builds:[string,(near:boolean)=>T.BufferGeometry][]=[
+    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry]=>['car '+i,near=>lightCar(s,near,undefined,false)]),
+    ['van',van],['lorry',lorry],['artic',artic],['bus',bus],['tractor',tractor]]
+  const models=builds.map(([name,build])=>[crowd(build(true),paint,name),crowd(build(false),paint,name+' far')] as const)
+  const light=crowd(new T.PlaneGeometry(.3,.17),glow,'lamps',false,512)
   // The few that drive past close by have round bodies.
-  const fine=[...coachworks.map((s,i)=>crowd(coachwork(s,true),paint,12,'car '+i+' close',true)),
+  const fine=[...coachworks.map((s,i)=>crowd(coachwork(s,true),paint,'car '+i+' close',true)),
     ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
-      .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
-  const glazing=(opacity:number,finish=carGlass)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:finish===clearGlass?0x39464d:0x96a6b0}),{},finish)
-  const pane=glazing(.66),busPane=glazing(.08,clearGlass),carPane=windscreen()
+      .map(([build,name])=>crowd(build(),paint,name+' close',true))]
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
-    .map(([shape,build])=>[shape,crowd(build(),shape<CARS?carPane:shape===BUS?busPane:pane,8,'windows')]))
+    .map(([shape,build])=>[shape,crowd(build(),shape<CARS?carPane:shape===BUS?busPane:pane,'windows')]))
 
-  const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
+  const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
-  const gloom=contactShade()
+  const gloom=contactShade(1.32)
   const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   patch.setAttribute('color',new T.Float32BufferAttribute([0,0,.85,1,0,.85,0,1,.85,1,1,.85],3))
   // Further away the open space under a body is all in the dark.
   const dark=new T.MeshBasicMaterial({color:0x0b0c0e}),[under,underFar]=([[gloom,'dark road'],[dark,'dark road far']] as const)
-    .map(([material,name])=>crowd(material===gloom?patch:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,32,name))
+    .map(([material,name])=>crowd(material===gloom?patch:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,name))
   function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number,close:boolean){
     const l=(from+to)/2,h=close?.03:.05,width=close?2*w+1.42:2*w-.12
     ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,width,1,plain,to-from+(close?1.38:0))
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
-  const saloon=crowd(round.saloon(),inside,8,'saloon'),panels=crowd(round.litWindows(),inside,16,'lit windows')
-  const riders=[3,7,13].map(n=>crowd(round.riders(n,id=>lookOf(id,'autumn')),inside,8,'riders'))
+  const saloon=crowd(round.saloon(),inside,'saloon'),panels=crowd(round.litWindows(),inside,'lit windows')
+  const riders=[3,7,13].map(n=>crowd(round.riders(n,id=>lookOf(id,'autumn')),inside,'riders'))
   // At night the far side of the saloon hides the dark street behind it.
-  const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,8,'far side')
+  const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,'far side')
   const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
+  /** Whether all of a round body can be drawn, or a light one. Asked once for each shape in a picture. */
+  const answers=new Map<string,boolean>()
+  function whole(shape:number,level?:number){
+    const key=shape+' '+level
+    let answer=answers.get(key)
+    if(answer===undefined){
+      const parts=level===undefined?[fine[shape],windows.get(shape),rims[+axles[shape].steel],shape===BUS?saloon:undefined]:[models[shape][level]]
+      answers.set(key,answer=able(parts.flatMap(part=>part?.first??[])))
+    }
+    return answer
+  }
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -207,6 +226,8 @@ export function createFleet(glide?:Glide){
       rims[+steel].add(at.x+c*w+s*along,at.y+q*r-p*z,at.z-s*w+c*along,(side<0?yaw+Math.PI:yaw)+(z===axles[0]?steer:0),side<0?metres/r-pitch:pitch-metres/r,size,size,plain,size)
     }
   }
+  // By day only the line of daylight at the top of a headlamp is lit. The rest is glass with a bowl behind it.
+  let slim=1
   /** Lamps at one end of a round body. They look a little to the side. */
   function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number,blur=-1){
     // On a light shape they lie flat on its ends, and grow to one patch each.
@@ -215,7 +236,7 @@ export function createFleet(glide?:Glide){
     const put=(side:number,w:number,l:number,h:number,sx:number,sy:number,ink:T.Color)=>
       light.add(x-s*l*dir+c*w*side,y+h+Math.sin(pitch)*l*dir,z-c*l*dir-s*w*side,yaw-side*dir*turn,0,sx,sy,ink)
     for(const side of [-1,1]){
-      put(side,w,l,h,wide*glare,high*glare,ink)
+      put(side,w,l,h,wide*glare,high*glare*(dir>0?slim:1),ink)
       if(side!==signal)continue
       // The indicator is the outer end of a wide lamp, and the foot of a tall one.
       const out=wide>.6?.3*wide*.36:0
@@ -233,13 +254,18 @@ export function createFleet(glide?:Glide){
     group,pools,
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
-    reset(time=0,within=CLOSE){for(const m of all)m.reset();pools.length=0;count=0;now=time;reach=within},
+    reset(time=0,within=CLOSE){for(const m of all)m.reset();answers.clear();pools.length=0;count=0;now=time;reach=within},
     add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const a=glide?.place('car',car)??car
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=type==='artic'?pulled:axles[shape]
       ink.set(type==='car'?carColours[h%carColours.length]:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      const close=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach),level=a.d<150*150?0:1,body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
+      register(ink,h,axles[shape].axles)
+      const bodies=type==='artic'?[shape,TRACTOR]:[shape],level=a.d<150*150?0:1
+      const ready=a.d<(reach*AHEAD)**2&&bodies.map(shape=>whole(shape)).every(Boolean),state=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach)
+      const close=ready?state:undefined
+      if(!close&&!bodies.map(shape=>whole(shape,level)).every(Boolean))return
+      const body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
         (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
         if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
       }
@@ -295,13 +321,14 @@ export function createFleet(glide?:Glide){
       }
       // A lens occupies a fraction of a pixel. Give it enough radiance
       // to survive the resolve before the film pass spreads its glow.
-      const litLens=T.MathUtils.smoothstep(night,.04,.45)
+      const litLens=T.MathUtils.smoothstep(night,.04,.45),dull=night<=.04&&!a.braking
+      slim=.3+.7*litLens
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
         ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
         lamp(front,x,a.y,z,a.yaw+bend,pitch,1,glare,signal)
         ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518).multiplyScalar(1+6*litLens)
-        lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
+        if(!dull||signal)lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
         if(a.braking&&type==='car')third(a,shape,pitch,1)
         return
       }

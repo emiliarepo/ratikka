@@ -5,15 +5,29 @@ import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
-import {cabGlow,overhead,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+import {cabGlow,darkCar,overhead,passBy,passing,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
 import {cabBeam,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+
+test('the nearest street lamp shines into a saloon and has faded before the next one takes over',()=>{
+  const glow=(z:number)=>{
+    darkCar()
+    for(const pole of [0,30,60])passBy(new Vector3(0,2,z),7,9.5,pole,60)
+    return passing.value.toArray()
+  }
+  const [x,y,z,beside]=glow(28)
+  assert.deepEqual([x,y,z],[7,7.5,2])
+  const [,,,late]=glow(38),[,,,between]=glow(44.9)
+  assert.ok(beside>late&&late>between&&between<beside*.03,[beside,late,between].join())
+  darkCar()
+  assert.equal(passing.value.w,0)
+})
 
 test('only nearby overhead lamps light the cab, fading between poles',()=>{
   const eye=new Vector3(0,2,0),glow=cabGlow.value
   glow.set(0,0,0,0)
   overhead(eye,0,2,1,16,130)
-  overhead(eye,0,8,16,16,130)
+  overhead(eye,0,8,31,16,130)
   assert.equal(glow.w,0)
   overhead(eye,-4,8,0,16,130)
   assert.ok(glow.x<0 && glow.y>0)

@@ -5,8 +5,9 @@ import {printSide,type Materials} from '../m300/finishes.js'
 import {cabPartition,doorMotion} from '../m300/model.js'
 import {sides,orange,rubber,chrome,face,underframe,windowPane,markings} from './body.js'
 import {saloon,cab} from './interior.js'
+import {letIn,type Opening} from '../saloon/sunlight.js'
 
-function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[]){
+function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[],lights:Opening[]){
   const moving=new T.Group()
   group.add(moving)
   const kit=batch(moving,materials),{box}=kit
@@ -21,7 +22,7 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
     slab(1.11,y-h/2)
     slab(y+h/2,3.126)
     for(const s of sides)slab(y-h/2,y+h/2,z+s*(half-.048)/2,.046)
-    windowPane(kit,side,z,half-.096,modern,near,true)
+    lights.push(windowPane(kit,side,z,half-.096,modern,near,true))
     box(rubber,(x-.002)*side,2.117,centre+dir*.012,.058,2.023,.022)
     box(rubber,x*side,1.255,z,.048,.289,half+.006)
     if(near&&modern){
@@ -34,7 +35,7 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
   return doorMotion(moving,doors,leafTravel,modern?.085:0)
 }
 
-function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boolean,start:number,end:number){
+function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:boolean,start:number,end:number,lights:Opening[]){
   const {box,grid}=kit,centre=(start+end)/2,len=end-start
   const [first,mid,last]=doors
   box(orange,0,3.637,centre,2.14,.086,len)
@@ -72,7 +73,7 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
       for(let j=0;j<n;j++){
         const z=a+before+(gap+w)*j
         if(j)panel(z-gap,z,y-h/2,y+h/2)
-        windowPane(kit,side,z+w/2,w,modern,near,false,driver)
+        lights.push(windowPane(kit,side,z+w/2,w,modern,near,false,driver))
       }
     }
     bay(start,-8.65,1,undefined,true)
@@ -120,8 +121,8 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   const local=mirrored?doors.map(z=>-z):doors.slice().reverse()
   const geometry=stockGeometry(stock),modern=stock==='M200'
   const front=modern?-10.85:-10.7,end=modern?10.55:10.70
-  const kit=batch(car,materials)
-  sidesAndRoof(kit,local,i,near,modern,front+(modern?.48:.35),end)
+  const kit=batch(car,materials),lights:Opening[]=[]
+  sidesAndRoof(kit,local,i,near,modern,front+(modern?.48:.35),end,lights)
   yield
   face(kit,modern,near,i,front)
   underframe(kit,geometry.bogie,near,front,modern?11:11.05,geometry.centres[3]-geometry.length/2)
@@ -134,6 +135,7 @@ export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boo
   yield* kit.finishing()
   const partition=near?cabPartition(car,materials,-1,geometry.cab,stock):undefined
   yield
-  const open=yield* slidingDoors(car,materials,near,stock,local)
-  return {body,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
+  const open=yield* slidingDoors(car,materials,near,stock,local,lights)
+  if(near)letIn(car,1.546,lights)
+  return {body,shell:car,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
 }

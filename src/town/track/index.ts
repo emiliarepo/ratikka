@@ -2,7 +2,7 @@ import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {lying,MEAN,scan,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
+import {lying,MEAN,rutAt,scan,scanEdition,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
 import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,step,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
@@ -71,19 +71,22 @@ const metres=positionWorld.xz
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
 const mottling=grain(metres.mul(7)).sub(.5)
+const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
 // A row of darker granite sets off the pale ribbed stone. The long
 // edges wear light where people cross the joints to board.
 const border=smoothstep(-.1,0,pitch).mul(smoothstep(.98,1.02,run.x).oneMinus())
 const tint=mix(vec3(1),vec3(.31,.36,.4),border)
 const shade=mix(1,slab.mul(.51).add(.63),smoothstep(-.1,0,pitch))
-// Water closes the pores before it pools in the lower joints.
-const film=smoothstep(0,.52,surfaceWater)
+// Below the roof of the stop the slabs stay dry. Wind and shoes carry some water in, so the edge is uneven.
+const roofed=initialLevel.compact?float(0):smoothstep(.68,.8,rutAt(metres).b.add(trampled.sub(.5).mul(.16)))
+// Every slab dries in its own time, and its joints after it. Water closes the pores before it pools in the lower joints.
+const late=slab.mul(.3).add(trampled.mul(.25)).sub(joint.mul(.15)).add(.12)
+const film=smoothstep(late.sub(.07),late.add(.07),surfaceWater).mul(roofed.oneMinus())
 const soaking=film.mul(slab.mul(.12).add(.37))
 const pores=grit.mul(mix(1,.4,film)).add(mottling.mul(mix(.48,.34,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
 // Foot traffic darkens a broken path along the boarding edge, especially
 // in the hollows that hold water. Leave the tactile strip unmarked.
-const trampled=grain(metres.mul(1.7)).add(mottling.mul(.32))
 const tread=smoothstep(.03,.38,pitch).mul(smoothstep(.44,1.27,pitch).oneMinus())
 const dirt=tread.mul(trampled).mul(film.mul(.21).add(.41))
 const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(dirt.oneMinus())
@@ -113,18 +116,18 @@ function platformFinish(){
       const linear=mix(metres.mul(1.7),run,walk)
       const x=dFdx(linear).mul(.86/6),y=dFdy(linear).mul(.86/6),layer=float(SLAB)
       const grain=scan(layer,at,x,y).rgb.div(MEAN)
-      const use=min(1,scanned).mul(mix(.37,.88,walk))
+      const use=scanned.mul(mix(.37,.88,walk))
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
       concrete=stone.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(1.35))
-      steady(platform,scanned)
+      steady(platform,scanEdition)
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
-    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
+    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   platform.colorNode=finish.mul(ribs.mul(step(pitch,-.5)).add(1))
@@ -244,6 +247,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     stations.add(knots[0][1])
     stations.add(knots[knots.length-1][1])
   }
+  const trams=Object.keys(routes).filter(key=>/^\d/.test(key))
   const block:Emit=(mesh,layer,p,range)=>{
     if(!mesh)return
     layer.add(mesh)
@@ -256,10 +260,17 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   function rails(route:Route,start:number,end:number,breaks:readonly number[]){
     const steel=new Batch()
     const draws=(p:number)=>sharing.owner(route.key,p)
-    // A block can span the end of a bridge. Retain the deck finish for
-    // every chord touching it, including fragments at shared route cuts.
-    const pair=(a:Pose,b:Pose,from:number,to:number)=>railPair(steel,a,b,from,to,
-      route.bridgeRanges.some(span=>from<=span.b&&to>=span.a))
+    const pair=(a:Pose,b:Pose,from:number,to:number)=>railPair(steel,a,b,from,to,use(from))
+    // One line leaves the steel dull, and three or four keep it bright. Every eight metres is enough to find where they part.
+    let looked=-1,polish=1
+    const use=(s:number)=>{
+      if(Math.floor(s/8)!==looked){
+        looked=Math.floor(s/8)
+        const lines=trams.filter(key=>key===route.key||sharing.map(route.key,key,s)!==null).length
+        polish=Math.min(1,.05+.3*lines)
+      }
+      return polish
+    }
     let cut=0
     let a=route.pose(start*route.step)
     for(let j=start+1;j<=end;++j){
@@ -304,8 +315,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       block(lines.mesh(wireFinish,'contact wire',initialLevel.detail===2),wireLayer,mid,340)
     }
   }
-  // The wear map follows the same route ownership and bridge cuts as
-  // the rail meshes. A quarter metre is one texel in that map.
+  // The wear map follows the same route ownership as the rail meshes, and in snow it runs on over bridges. A quarter metre is one texel in that map.
   function* trackBed(x:number,z:number,radius:number){
     for(const {route,start,end,mid} of sections){
       const reach=radius+route.step*(end-start)*.5
@@ -313,10 +323,10 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       for(let j=start;j<end;j++){
         const s=j*route.step
         if(route.beyond(s,x,z,radius*1.42+route.step))continue
-        if(!sharing.owner(route.key,s+route.step*.5)||route.bridgeRanges.some(span=>s<=span.b&&s+route.step>=span.a))continue
+        if(!sharing.owner(route.key,s+route.step*.5))continue
         const a=route.pose(s)
         if(Math.abs(a.x-x)>radius+route.step||Math.abs(a.z-z)>radius+route.step)continue
-        yield {a,b:route.pose(s+route.step),s}
+        yield {a,b:route.pose(s+route.step),s,bridge:route.bridgeRanges.some(span=>s<=span.b&&s+route.step>=span.a)}
       }
     }
   }

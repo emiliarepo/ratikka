@@ -4,7 +4,9 @@ import type {Coachwork} from './coachwork.js'
 // Light instanced bodies for every vehicle past the few detailed ones.
 // White surfaces take the paint of the car. The front faces -z.
 export type P=readonly [number,number,number]
-export const white=0xffffff,glass=0x26333d,rubber=0x15171b,chassis=0x23262b,grey=0x8d9498
+export const white=0xffffff,rubber=0x15171b,chassis=0x23262b,grey=0x8d9498
+/** As dark as a window of a round body looks behind its glass. */
+export const glass=0x151c22
 
 export class Hull {
   readonly p:number[]=[]
@@ -18,6 +20,8 @@ export class Hull {
       const b=points[(i+1)%points.length]
       x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1])
     })
+    // A nose and a tail bulge, so that they show the street. A flat one that leans back would show nothing but sky.
+    if(Math.abs(y)<.4*Math.abs(z))y=0
     const d=Math.hypot(x,y,z)||1
     this.ink.set(color)
     for(let i=2;i<points.length;i++)for(const q of [points[0],points[i-1],points[i]]){
@@ -51,6 +55,7 @@ export class Hull {
     const g=new T.BufferGeometry()
     for(const [name,row] of [['position',this.p],['normal',this.n],['color',this.c]] as const)
       g.setAttribute(name,new T.Float32BufferAttribute(row,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(this.p.length/3*2).fill(-1),2))
     return g
   }
 }

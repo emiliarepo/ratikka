@@ -46,8 +46,11 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
   const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
     h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
     blocked:new Uint8Array(4657),walls:[],rails:[],
-    props:[['light',7,3.2,17,1.3,.62,'l'],['signal',15,3.2,31,.1,1,'s'],
-      ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
+    roadside:{signals:[{id:'s',x:15,y:3.2,z:31,tx:1,tz:0,sx:0,sz:1,half:4,width:2,
+      approaches:[{x:11.6,y:3.2,z:33,dx:1,dz:0,half:2,rank:5,heads:[{x:12,y:3.2,z:36,dx:1,dz:0},{x:12,y:3.2,z:36,dx:1,dz:0,reach:3}]}],
+      walks:[{x:12,y:3.2,z:36,dx:0,dz:1}],trams:[{x:12,y:3.2,z:24,dx:1,dz:0,railX:12,railZ:22}]}],
+      signs:[{x:30,y:3.2,z:40,dx:1,dz:0,kind:'walk',lean:.02,over:'yield'}]},
+    props:[['light',7,3.2,17,1.3,.62,'l'],      ['zebra',60,3.2,58,1.59,4,'z'],['seat',45,3.2,120,-.3,1,'b'],
       ['rack',70,3.2,80,-1.3,1,'r'],['bin',44,3.2,82,.2,1,'w']]}
   const near=streetScene(tile,0),mid=streetScene(tile,1)
   assert.ok(near&&mid)
@@ -86,15 +89,14 @@ test('street furniture, baked grade and neighbours stay deterministic',()=>{
         return walker
       }
       if(person.id!==98231)return person
-      const {id,x,y,z,yaw,pose,speed,d,footing,look,bow,lean,rise}=person
+      const {id,x,y,z,yaw,pose,speed,d,footing,look}=person
       assert.ok(footing?.feet&&look)
-      assert.equal(footing.effort,0)
-      assert.deepEqual([speed,bow,lean,rise].map(v=>Math.abs(v??1)),[0,0,0,0])
+      assert.deepEqual([speed,footing.effort,footing.bow,footing.lean,footing.hips].map(v=>Math.abs(v??1)),[0,0,0,0,0])
       return {id,x,y,z,yaw,pose,speed:1.6,d}
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
-  assert.equal(digest(roots,rows),'c531c57234ed6ace22d8aa4f27afacb2e3e0ee8cdb4bfc0b518267b11cc4ab90')
+  assert.equal(digest(roots,rows),'c03f444fdfc204bdcd1c9b4a7ec7d3b8595e9e9465227ec61f68758e32705043')
   crowd.life.dispose()
 })
 

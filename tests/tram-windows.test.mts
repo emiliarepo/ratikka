@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {HemisphereLight,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,type BufferGeometry,type Material,type Object3D} from 'three'
-import {vec2,vec3} from 'three/tsl'
+import {DataUtils,Group,HemisphereLight,Mesh,MeshBasicMaterial,PerspectiveCamera,Raycaster,Scene,Vector3,type BufferGeometry,type Material,type Object3D} from 'three'
+import {float,vec2,vec3,vec4} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
-import {sidePane} from '../web/vehicles/artic/shader.js'
+import {sidePane} from '../web/vehicles/saloon/beams.js'
+import {leaving,patch,sheet} from '../web/vehicles/saloon/sunlight.js'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {createX34} from '../web/vehicles/x34/index.js'
 import {createValmet} from '../web/vehicles/valmet/index.js'
 import {createTram as createSparakoff} from '../web/vehicles/sparakoff/index.js'
-import {createTrain} from '../web/vehicles/commuter/index.js'
+import {createTrain,trainTypes} from '../web/vehicles/commuter/index.js'
+import {saloon as trainSaloon} from '../web/vehicles/commuter/saloon.js'
 import {SALOON} from '../web/vehicles/commuter/finish.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {PANE,WINDSCREEN} from '../web/vehicles/saloon/glass.js'
 
@@ -125,6 +128,69 @@ test('sun crosses the opening between the sill, lintel and window posts of each 
   assert.equal(admits(2.7,0,valmet),1)
   assert.equal(admits(2,.77),0)
   assert.equal(admits(2,-.77),0)
+})
+
+const sheltered:Record<string,(detail:'low'|'high')=>{group:Object3D;dispose():void}>={...trams,sparakoff:()=>createSparakoff({detail:'high'}),...Object.fromEntries((['sm2','sm4','sm5','sm7'] as const).map(stock=>[stock,()=>{
+  const {room,trim,leaf}=trainTypes[stock],group=new Group(),sections=room.lengths.map(()=>({group:new Group()}))
+  group.add(...sections.map(s=>s.group))
+  return {group,dispose:trainSaloon(sections,room,trim,leaf).dispose}
+}])),...Object.fromEntries((['M100','M200','M300'] as const).map(stock=>[stock,()=>createMetroTrain({stock})]))}
+for(const [name,make] of Object.entries(sheltered))test(`the sun reaches the floor of the ${name} through its windows and nothing above them`,()=>{
+  const car=make('high'),numbers=sheet.image.data as Uint16Array,wide=sheet.image.width
+  const plans=new Set<number>()
+  car.group.traverse(body=>{
+    const plan:unknown=body.userData.sunPlan
+    if(!(plan instanceof Vector3)||plans.has(plan.x))return
+    const {x:line,y:half}=plan,windows=new Map<string,number[]>()
+    plans.add(line)
+    const windowAt=(side:number,z:number)=>{
+      const i=Math.min(wide-1,Math.max(0,Math.floor(z*10)+wide/2)),at=((line+Number(side>0))*wide+i)*4,middle=(i+.5-wide/2)/10
+      const [a,b,base,top]=[...numbers.slice(at,at+4)].map(DataUtils.fromHalfFloat)
+      return [a+middle,b+middle,base,top] as const
+    }
+    const share=(x:number,y:number,z:number,way:Vector3)=>{
+      const at=leaving(vec3(x,y,z),vec3(...way.toArray()),float(half)),[along]=valueOf(at)
+      return valueOf(patch(at,vec4(...windowAt(Math.sign(way.x),along)),float(0)))[0]
+    }
+    for(const side of [-1,1])for(let z=-13;z<13;z+=.31){
+      const w=windowAt(side,z)
+      if(w[1]>w[0])windows.set([side,...w.map(v=>v.toFixed(1))].join(),[side,...w])
+    }
+    assert.ok(windows.size>2,`${windows.size} windows`)
+    const roof=Math.max(...[...windows.values()].map(w=>w[4]))
+    for(const [n,[side,left,right,base,top]] of [...windows.values()].entries()){
+      const way=new Vector3(side,[.12,.42,.9][n%3],[-.6,0,.4][n%3]).normalize(),z=(left+right)/2
+      // A place inside the car in line with the middle of the window and the sun.
+      const under=new Vector3(side*half,(base+top)/2,z).addScaledVector(way,-1.1)
+      assert.ok(share(under.x,under.y,under.z,way)>.99,`the window at ${z.toFixed(2)} m lets no sun in`)
+      for(const [x,up] of [[-1,.03],[0,.2],[.9,.5]])assert.equal(share(x*side,roof+up,z,way),0,`sun ${up} m above the windows`)
+      assert.equal(share(side*(half-.05),base-.15,z,way),0,'sun on the wall below a window')
+    }
+  })
+  assert.ok(plans.size)
+  car.dispose()
+})
+
+for(const name of [...Object.keys(trams),'M100','M200','M300'])test(`the sun comes in where the glass of the ${name} is`,()=>{
+  const car=sheltered[name]('high'),numbers=sheet.image.data as Uint16Array,wide=sheet.image.width,seen=new Set<string>()
+  car.group.updateMatrixWorld(true)
+  car.group.traverse(body=>{
+    const plan:unknown=body.userData.sunPlan
+    if(!(plan instanceof Vector3))return
+    const panes=meshes(body).filter(m=>m.name==='glass')
+    for(const side of [0,1])for(let i=0;i<wide;i++){
+      const middle=(i+.5-wide/2)/10,at=((plan.x+side)*wide+i)*4,[a,b,base,top]=[...numbers.slice(at,at+4)].map(DataUtils.fromHalfFloat)
+      const key=[plan.x,side,(a+middle).toFixed(1),(b+middle).toFixed(1)].join()
+      if(b<=a||seen.has(key))continue
+      seen.add(key)
+      for(const z of [a+.04,b-.04]){
+        const from=body.localToWorld(new Vector3(0,(base+top)/2+.02,middle+z)),to=new Vector3(side?1:-1,0,0).transformDirection(body.matrixWorld)
+        assert.ok(new Raycaster(from,to,.8,1.7).intersectObjects(panes,false).length,`no glass at ${(middle+z).toFixed(2)} m on side ${side}`)
+      }
+    }
+  })
+  assert.ok(seen.size>10,`${seen.size} windows`)
+  car.dispose()
 })
 
 test('passenger profiles use the real rows and leave the X54 doorways empty',async()=>{

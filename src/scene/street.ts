@@ -1,4 +1,5 @@
 import {movers} from '../life/winter/movers.js'
+import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
@@ -18,17 +19,21 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {hire?:Session['hire'];bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
+import type {Hold} from '../render/hold.js'
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
-import {roofSnow} from '../vehicles/cars/paintwork.js'
+import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
+import {createLamps} from '../town/streets/signals/lamps.js'
+import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
+import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
@@ -43,7 +48,8 @@ import {createWalkers,createWalkersSteps} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
-import {playerPose} from '../life/people/player.js'
+import {createAttention,type Scene as Goings} from '../life/people/attention.js'
+import {playerPose} from '../life/people/steps.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
@@ -76,19 +82,17 @@ function seat(p:LinePose,m:Batch){
   for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood[4-i])
 }
 function rack(p:LinePose,m:Batch){
+  // Steel tube, bent round at the shoulders. `turn` is the way the tube goes, from straight up to straight down.
+  const bends:readonly (readonly [x:number,y:number,turn:number])[]=[[-.31,-.07,0],[-.31,.55,0],[-.272,.672,.25],[-.16,.74,.5],
+    [.16,.74,.5],[.272,.672,.75],[.31,.55,1],[.31,-.07,1]]
   for(const z of [-.8,0,.8]){
-    const bend=(x:number,y:number,dx:number,dy:number)=>{
-      const edge=(side:number,d:number)=>xyz(p,x+side*dx,y+side*dy,z+d*.027)
-      return [edge(-1,-1),edge(1,-1),edge(1,1),edge(-1,1)]
-    }
-    const hoop=[bend(-.319,-.07,-.028,0),bend(-.319,.626,-.028,.012),bend(-.204,.741,-.012,.028),
-      bend(.204,.741,.012,.028),bend(.319,.626,.028,.012),bend(.319,-.07,.028,0)]
-    for(let i=1;i<hoop.length;i++){
-      const a=hoop[i-1],b=hoop[i]
-      for(let j=0;j<4;j++){
-        const k=(j+1)%4
-        m.quad(a[j],b[j],b[k],a[k],j===1&&i===3?0xc2cbca:j===3?dark:steel)
-      }
+    const rings=bends.map(([x,y,turn])=>Array.from({length:6},(_,k)=>{
+      const out=.025*Math.cos(k*Math.PI/3),d=.025*Math.sin(k*Math.PI/3)
+      return xyz(p,x-out*Math.cos(turn*Math.PI),y+out*Math.sin(turn*Math.PI),z+d)
+    }))
+    for(let i=1;i<rings.length;i++)for(let k=0;k<6;k++){
+      const n=(k+1)%6
+      m.quad(rings[i-1][n],rings[i][n],rings[i][k],rings[i-1][k],0x8c9698)
     }
   }
 }
@@ -176,21 +180,6 @@ function bollard(p:LinePose,m:Batch){
   m.post(xyz(p,0,.717),.073,.148,0xe9e6dc)
   cap(p,m,.865,.073,.055,8,steel)
 }
-function signal(p:LinePose,m:Batch,l:Batch){
-  m.post(xyz(p,0,-.124),.067,3.051,steel)
-  m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
-  for(let i=0;i<3;i++){
-    const color=i===0?0xc9482c:0x282e2e
-    const y=3.048-i*.283
-    const lens=(j:number,r:number,d:number)=>xyz(p,r*Math.cos(j*Math.PI/6),y+r*Math.sin(j*Math.PI/6),d)
-    for(let j=0;j<12;j++){
-      m.quad(lens(j,.123,.133),lens(j+1,.123,.133),lens(j+1,.097,.159),lens(j,.097,.159),trim)
-      m.quad(lens(j,.097,.159),lens(j+1,.097,.159),lens(j+1,0,.178),lens(j,0,.178),color)
-      if(j<6)m.quad(lens(j,.121,.137),lens(j+1,.121,.137),lens(j+1,.121,.28),lens(j,.121,.28),dark)
-    }
-  }
-  m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
-}
 function light(p:LinePose,m:Batch,l:Batch,classic:boolean,size=1){
   const h=classic?5.06:7.91*size
   m.post(xyz(p,0,-.18),.098,h+.19,classic?dark:rural,.046,8)
@@ -269,7 +258,6 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       lamps.push(poleLight(p,size))
       if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.88,.88,.18)
     }
-    else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
     else if(level===0){
       if(type==='seat')seat(p,props)
@@ -283,6 +271,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bollard')bollard(p,props)
     }
   }
+  for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
+  for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
   const parked=level===0?parkedCars(tile,shade):null
   shade.add(root,contact,'contact shade')
@@ -293,7 +283,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     root.userData.approach=parked.approach
   }
   yield
-  const spans=initialLevel.detail===2&&tile.lamps?new WireRibbons():undefined
+  const spans=!initialLevel.compact&&tile.lamps?new WireRibbons():undefined
   hangingLamps(tile.lamps,level,props,lanterns,lamps,spans)
   const cables=spans?.finish('lamp wires')
   if(cables)root.add(cables)
@@ -465,16 +455,27 @@ export class Neighbours{
   guests:readonly StreetPerson[]=[]
   /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
   shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
+  /** Stalls on the squares, with their sellers and the places in front of them. */
+  market?:Pick<Markets,'spots'|'sellers'>
   freeWindow?:(spot:{x:number;y:number;z:number})=>boolean
+  /** While time runs for the camera alone: the share of all who are too fast to be seen, and the seconds that the others are ahead of where they are. */
+  blur?:{gone:number;seconds:number}
+  private readonly stays=({id}:{id:number})=>Math.abs(Math.sin(id*12.9898)*43758.5453)%1>=(this.blur?.gone??0)
   private windows?:ReturnType<typeof createWindows>
   private glide=new Glide()
+  private readonly attend=createAttention()
+  private bell:Goings['bell']
+  private rang:number|undefined
   private previous=NaN
   private stepTick=0
   private lastClock=NaN
   private threats:WildlifeThreat[]=[]
+  /** What the traffic signals show, which is what everybody here does. */
+  readonly lights=new Lights()
+  private readonly lamps=createLamps()
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     metro:readonly Line[]=[]){
     this.routes=routes
@@ -489,8 +490,8 @@ export class Neighbours{
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
-    this.fleet=createFleet(this.glide)
-    this.group.add(this.fleet.group)
+    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true)
+    this.group.add(this.fleet.group,this.lamps.mesh)
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
@@ -524,7 +525,7 @@ export class Neighbours{
     this.previous=this.lastClock=clock
     this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
-    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
+    const corridors:({uid:string;key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
       const t=game.traffic[i]
       if(t.uid===game.controlled||t.uid===game.displaced)continue
@@ -532,7 +533,7 @@ export class Neighbours{
       if(route.beyond(t.s,focus.x,focus.z,340))continue
       const pose=route.pose(t.s)
       const dx=pose.x-focus.x,dz=pose.z-focus.z
-      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,uid:t.uid,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
     }
     for(const t of game.others)trams.push(t.unit?{...t,uid:unitId(t.uid,t.unit)}:t)
     if(game.mode!=='walk'){
@@ -540,7 +541,7 @@ export class Neighbours{
       const until='until' in game.train?game.train.until:undefined
       if(!game.work)trams.push({uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
       const {s}=game.train
-      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
+      corridors.push({...this.routes[game.key].pose(s),uid:'own',key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
     }
     const {traffic,extra}=this
     if(traffic){
@@ -558,7 +559,11 @@ export class Neighbours{
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
     }
-    const actors:RoadUser[]=traffic?.visible(clock,focus)??[]
+    let actors:RoadUser[]=traffic?.visible(clock,focus)??[]
+    if(this.blur)actors=actors.filter(this.stays).map(a=>{
+      const way=a.speed*this.blur!.seconds
+      return {...a,x:a.x-Math.sin(a.yaw)*way,z:a.z-Math.cos(a.yaw)*way}
+    })
     this.roadUsers=actors.filter(a=>a.d<320**2)
     if(game.bicycle&&game.walker)this.roadUsers.push({...game.walker,id:playerId,kind:'cycle',pose:'cycle',
       yaw:-game.bicycle.heading,speed:game.bicycle.speed,d:0})
@@ -576,6 +581,7 @@ export class Neighbours{
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
     roofSnow.value=ctx.season==='winter'?1:0
+    carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
@@ -583,13 +589,14 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    const windows=this.windows?.near(focus)
-    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows?.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    const windows=[...this.windows?.near(focus)??[],...this.market?.spots()??[]]
+    this.people=this.fade(this.walkers.update({clock,waitForBirds:this.wildlife.family.birds.length?this.wildlife.family.wait:undefined,season:ctx.season,weather:ctx.weather,roads:traffic?.flow,windows:this.freeWindow?windows.filter(this.freeWindow):windows,focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
       }),
-      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
+      upright:game.solids&&((p,dx,dz)=>game.solids?.ahead(p,dx,dz)??[]),
+      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside,focus)
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(gait&&game.walker&&game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow'))){
       const pose=playerPose(gait,game.walker),{hop=0,lean=0}=game.aside?.stumble??{}
@@ -606,14 +613,22 @@ export class Neighbours{
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
+    for(const p of this.market?.sellers(clock,this.detail)??[])this.people.push({...p,d:0})
+    if(this.blur)this.people=this.people.filter(this.stays)
     const sofa=this.movers(clock,focus,this.people,corridors,this.lastMovers,this.stories)
     if(sofa)this.lastSofa=sofa
     game.bystanders=this.people
+    if(game.lastBellTime!==this.rang){
+      this.rang=game.lastBellTime
+      if(game.mode==='drive'&&this.rang!==undefined)this.bell={...this.routes[game.key].pose(game.train.s),rung:clock}
+    }
+    this.attend(this.people,{trams:corridors,walker:game.mode==='walk'?game.walker:null,bell:this.bell},focus,clock)
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
+    this.light(game,ctx.night,eye.position,trams)
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
@@ -635,5 +650,19 @@ export class Neighbours{
       fronts:this.shops?.fronts,
       threats:this.threats,
     })
+  }
+  /** Lights the signals where their posts are drawn. */
+  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[]){
+    if(!this.lights.due(game.clock))return
+    const {traffic}=this,near=[...this.city.active?.values()??[]].flatMap(({tile,level})=>level<2?tile.roadside?.signals??[]:[])
+    this.lights.place(near)
+    const ways=!traffic||!near.length?[]:trams.flatMap((t):LitTram[]=>{
+      const route=this.routes[t.key]
+      if(!/^\d/.test(t.key)||!route||route.beyond(t.s,eye.x,eye.z,340))return []
+      return [{half:traffic.half(t),speed:t.speed,doors:t.doors??0,room:traffic.room(t),along:d=>route.pose(t.s+d)}]
+    })
+    const {walker}=game,walkers=game.mode==='walk'&&walker?[...this.people,{...walker,yaw:-walker.bearing,speed:game.pace}]:this.people
+    this.lights.update(game.clock,this.roadUsers??[],walkers,ways)
+    this.lamps.update(shown(this.lights.rows),game.clock,night,eye)
   }
 }

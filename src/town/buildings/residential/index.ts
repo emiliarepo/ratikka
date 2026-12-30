@@ -6,6 +6,7 @@ import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,l
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {keepTint} from '../../../render/gpu/varyings.js'
 import {dress as dressed} from '../../../render/dress.js'
+import {carved} from '../masonry.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {generatedRows} from '../shopfronts/model.js'
@@ -22,6 +23,7 @@ import {decorateShed,flatEdge} from './shed.js'
 import {ordinary} from '../index.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
 import {entrances} from './entrances.js'
+import {houseNumbers,type Plate} from './numbers.js'
 import {hangingBalconies,furnish,type Balcony} from './balconies.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
@@ -184,17 +186,18 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 }
 
 /** The city chooses the amount of trim when each tile is made. */
-export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean;readonly level?:{passes:number}}={}){
+export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean;readonly level?:{passes:number}}={},grains?:T.Texture){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
-  const flashing=flashingGeometry(),trim=sillMaterial()
+  const cast=grains&&carved(grains)
+  const flashing=flashingGeometry(),trim=Object.assign(sillMaterial(),cast)
   const surround=city.mobile?undefined:windowSurround()
-  const night=number(),glass=glazing(night)
+  const night=number(),glass=glazing(night),numbers=grains&&!city.mobile?houseNumbers(night):undefined
   // Red over 1 marks a light. On balcony linings the pool of light
   // fades out towards the corners of each box face.
   const pool=uv().sub(.5)
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
-  const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)})
+  const finish=dressed(new T.MeshLambertMaterial(),{...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)})
   const color=new T.Color()
   let winter=false
   const seasonal=new Set<()=>void>()
@@ -202,7 +205,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
-    const surrounds:Instance[]=[],flats:Balcony[]=[]
+    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[]
     let refresh:(()=>void)|undefined
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
@@ -248,7 +251,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
          sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
         windowSills(shell,tile,rows,frames,surround&&!city.mobile&&(city.level?.passes??0)>=2?surrounds:undefined)
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
-        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
+        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3],numbers&&plates)
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
         hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids,homes)
       // Last, so that the pipes keep off the trim of their own house.
@@ -304,6 +307,8 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       group.add(mesh)
       yield
     }
+    const digits=plates.length?numbers?.mesh(plates):undefined
+    if(digits)group.add(digits)
     if(refresh){
       if(winter!==builtForWinter)refresh()
       seasonal.add(refresh)
@@ -311,6 +316,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     group.userData.dispose=()=>{
       if(refresh)seasonal.delete(refresh)
       meshes.forEach(m=>m.dispose())
+      digits?.geometry.dispose()
     }
     return group
   }
@@ -321,7 +327,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       for(const refresh of seasonal)refresh()
     }
   }
-  function dispose(){seasonal.clear();surround?.dispose();for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
+  function dispose(){seasonal.clear();surround?.dispose();numbers?.dispose();for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
   return {makeTile,steps,update,dispose}
 }
 

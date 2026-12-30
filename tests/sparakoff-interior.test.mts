@@ -12,6 +12,8 @@ import { createTram } from "../web/vehicles/sparakoff/index.js";
 import { floorHeight, steps, sparakoffSections, sparakoffSpec as spec } from "../web/vehicles/sparakoff/spec.js";
 import { saloonCamera } from "../web/vehicles/saloon/camera.js";
 import { sparakoff as S } from "../web/vehicles/sparakoff/interior.js";
+const drawing: Record<PropertyKey, unknown> = new Proxy({}, { get: (target: Record<PropertyKey, unknown>, key) => target[key] ?? (() => drawing) });
+Object.defineProperty(globalThis, "document", { value: { createElement: () => ({ getContext: () => drawing }) }, configurable: true });
 
 const close = (a:number, b:number, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, a + " vs " + b);
 /** Points beside each door, worked out from the body rather than from the portals under test. */

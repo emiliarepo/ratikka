@@ -1,7 +1,7 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {frontsOf,generatedRows,type StreetRow} from './model.js'
+import {shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
 /** Half width along the wall and full depth from the back of the piece. */
@@ -9,18 +9,46 @@ export const sizes={
   board:[.31,.66],flowers:[.81,.69],crate:[.71,.66],rail:[.78,.65],table:[1.07,1.14],
   pot:[.31,.58],bike:[.92,.52],grit:[.53,.61],bin:[.29,.53],
   grate:[.51,.38],cover:[.32,.64],outlet:[.13,.37],scuff:[.65,.91],joint:[1.5,1.28],
+  cabinet:[.44,.38],cage:[.42,.7],sacks:[.52,.54],scooter:[.6,.5],fallen:[.6,1.24],
+  notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],scraps:[.3,.46],
 } as const
 export type Piece=keyof typeof sizes
-export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number}
-type Stop={origin:{x:number;z:number;tx:number;tz:number};sign:{width?:number}}
-type Clear=(x:number,y:number,z:number)=>boolean
-const paving=new Set([6,10,11,19,23])
-const street:Piece[]=['bike','grit','bin','bike']
-const flat=new Set<Piece>(['grate','cover','scuff','joint'])
-export function footprintOf({kind,x,y,z,tx,tz}:Site,scale=1):Solid|undefined{
+/** `tx` and `tz` follow the wall. Nobody puts a thing down quite straight: `turn` is how far it stands off that line.
+ * A mark on the ground follows it, by `rise` metres per metre along the wall and `fall` away from it. */
+export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number}
+export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
+/** The snow map needs the same door positions as the pavement furniture. */
+export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
+export type Stop={origin:{x:number;z:number;tx:number;tz:number};sign:{width?:number}}
+export type Clear=(x:number,y:number,z:number)=>boolean
+export const paving:ReadonlySet<number>=new Set([6,10,11,19,23])
+const street:Piece[]=['bike','grit','bin','cabinet','bike','scooter','cabinet']
+/** Nobody walks into these. */
+export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
+/** How far a piece may stand off the line of the wall, in radians each way. */
+const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,sacks:.2,scooter:.3}
+const turned=(kind:Piece,seed:number)=>((seed%211)/105-1)*(loose[kind]??0)
+export function footprintOf({kind,x,y,z,tx,tz,turn=0}:Site,scale=1):Solid|undefined{
   if(flat.has(kind))return
-  const [w,d]=sizes[kind],half=Math.max(0,w-d*.5)*scale
-  return {x,y,z,dx:tx*half,dz:tz*half,r:d*.5*scale}
+  const [w,d]=sizes[kind],half=(w-d*.5)*scale,c=Math.cos(turn),s=Math.sin(turn)
+  // Deeper than wide, such as a roll cage or a scooter that has been knocked over: it reaches out from the wall.
+  if(half<0)return {x,y,z,dx:-(tz*c+tx*s)*(d*.5-w)*scale,dz:(tx*c-tz*s)*(d*.5-w)*scale,r:w*scale}
+  return {x,y,z,dx:(tx*c-tz*s)*half,dz:(tz*c+tx*s)*half,r:d*.5*scale}
+}
+/** Every part of a crossing, with room to step onto it. */
+export function crossingsOf(tile:Tile){
+  const out:{x:number;z:number;r:number}[]=[]
+  if(record(tile.crosswalks))for(const row of Object.values(tile.crosswalks)){
+    if(!list(row)||!list(row[3]))continue
+    for(const ring of row[3]){
+      if(!numbers(ring)||!ring.length)continue
+      const x=ring[0]*.01,z=ring[1]*.01
+      let r=0
+      for(let i=2;i<ring.length;i+=2)r=Math.max(r,Math.hypot(ring[i]*.01-x,ring[i+1]*.01-z))
+      out.push({x,z,r:r+.65})
+    }
+  }
+  return out
 }
 
 function stock(kind:string):Piece{
@@ -33,25 +61,24 @@ function stock(kind:string):Piece{
   }
 }
 
+/** What waits by the wall for the van or for the bin lorry. */
+function waste(kind:string):Piece|undefined{
+  switch(kind){
+    case 'supermarket':case 'convenience':case 'bakery':case 'greengrocer':case 'alcohol':return 'cage'
+    case 'restaurant':case 'fast_food':case 'pub':case 'kitchen':case 'bar':return 'sacks'
+  }
+}
+
 /** Sample the full frontage and the continuous walking strip in front of it.
  * A tile cannot promise a clear way across a neighbour it hasn't loaded. */
 export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonly Stop[],clear:Clear,
                               entrances:readonly {x:number;z:number}[]=[]){
-  const crossings:{x:number;z:number;r:number}[]=[]
-  if(record(tile.crosswalks))for(const row of Object.values(tile.crosswalks)){
-    if(!list(row)||!list(row[3]))continue
-    for(const ring of row[3]){
-      if(!numbers(ring)||!ring.length)continue
-      const x=ring[0]*.01,z=ring[1]*.01
-      let r=0
-      for(let i=2;i<ring.length;i+=2)r=Math.max(r,Math.hypot(ring[i]*.01-x,ring[i+1]*.01-z))
-      crossings.push({x,z,r:r+.65})
-    }
-  }
-  const sites:Site[]=[]
+  const crossings=crossingsOf(tile)
+  const sites:Site[]=[],walks:FrontWalk[]=[]
   const near=stops.filter(({origin:p})=>Math.abs(p.x-tile.x-96)<133&&Math.abs(p.z-tile.z-96)<133)
-  for(const {wall:[x,z,a,b],doors,shops} of rows){
+  for(const {wall,doors,shops} of rows){
     yield
+    const [x,z,a,b]=wall
     const len=Math.hypot(a-x,b-z)
     if(len<1.6)continue
     const tx=(a-x)/len,tz=(b-z)/len
@@ -65,6 +92,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       if(shop.store==='entry')entries.push(shop.x)
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
+    walks.push({wall,entries})
     function place(kind:Piece,u:number,back:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
@@ -102,7 +130,8 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         if(!paving.has(p.id)||Math.abs(p.y-foot.y)>(r<=back+d?.105:.29))return false
         if(tile.walls?occupied(tile,px,pz):p.blocked)return false
       }
-      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:(seed+Math.round(u*23))>>>0})
+      const own=(seed+Math.round(u*23))>>>0
+      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own)})
       return true
     }
     for(const {x:u,width,kind,id,store} of shops){
@@ -113,6 +142,8 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         place('board',u+side*(width*.5-.76),.48)
       if(width>5.6&&(offer==='table'||Number(id.slice(1))%3===0))place(offer==='table'?'board':'pot',u-side*.28,.43)
       if(width>7.1&&offer==='table')place('table',u-side*1.73,.42)
+      const out=waste(kind)
+      if(out&&Number(id.slice(1))%3!==1)place(out,u-side*(width*.5+sizes[out][0]-.2),.36)
     }
     for(const u of entries){
       place('scuff',u,.39)
@@ -121,11 +152,13 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       }
     }
     if(len>5){
-      const utility=street[seed%4]
-      for(const u of [1.62,len-1.62,len*.45]){
-        if(shops.some(s=>Math.abs(s.x-u)<s.width/2+sizes[utility][0]))continue
-        if(place(utility,u,.36))break
-      }
+      const utility=street[seed%street.length],spare=street[(seed+3)%street.length]
+      // Not always at the same distance from the corner.
+      const shift=seed%97/97*Math.min(4,len*.12)
+      const put=(kind:Piece,places:number[])=>places.some(u=>
+        !shops.some(s=>Math.abs(s.x-u)<s.width/2+sizes[kind][0])&&place(kind,u,.36))
+      put(utility,[1.62+shift,len-1.62-shift,len*.45])
+      if(len>22)put(spare,[len*.62+shift,len*.3-shift])
       place('grate',len-1.53,.36)
       if(!shops.some(s=>s.x-s.width/2<.68))place('outlet',.48,.33)
       if(len>10)place('cover',len*.53,1.83)
@@ -145,6 +178,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       }
     }
   }
+  frontWalks.set(tile,walks)
   return sites
 }
 
@@ -153,7 +187,7 @@ export function frontage(tile:Tile,data:unknown,hidden:ReadonlySet<unknown>){
   const rows:StreetRow[]=[]
   for(const b of tile.buildings){
     if(hidden.has(b.id)||b.ratu!=null&&hidden.has(b.ratu)||b.landmark||b.decorationCut||b.ownedStreetFrontOpenings?.length)continue
-    const mapped=frontsOf(data,b),front=mapped.length?mapped:generatedRows(tile,b)
+    const front=shopsOf(data,tile,b)
     rows.push(...front)
     if(!b.address||b.sompa||!['classic','jugend','functional','apartment','modern'].includes(String(b.kind)))continue
     for(const [ring] of b.rings){

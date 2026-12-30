@@ -146,7 +146,9 @@ For stepped roofs, run `.venv/bin/python -m compiler.sources.roofs.parts .local/
 
 [`compiler/sources/kerbside/fetch.py`](../compiler/sources/kerbside/fetch.py) caches the City of Helsinki's [parking bays](https://hri.fi/data/fi/dataset/helsingin-pysakointipaikat) and the litter bins and bollards of its [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri). Both are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The copy of 23 December 2026 has 8,754 bays, 8,985 bins and barriers, and SHA-256 `45230319491e33e6d091c7fe617ee33ed1183d9fb43841aeca71adef11738af4`.
 
-Run `.venv/bin/python -m compiler.sources.kerbside.utilities` to refresh the **Kaivot** and **Jakokaappi** points from the same register. The 26 December 2026 extract in EPSG:3879 yielded 43,035 usable points after excluding pumps and unknown fittings. The SHA-256 of `utilities.json` was `def704afdb85c4f39fae8a0152089c5845174293501b02ae70da55594a25c9e9`. The adjacent manifest records the query, retrieval time and CC BY 4.0 attribution.
+Run [`.venv/bin/python -m compiler.sources.kerbside.utilities`](../compiler/sources/kerbside/utilities.py) to fetch **Kaivot** and **Jakokaappi** from the same register. Keep `utilities.json` beside `kerbside.json` in the source cache used for the bake. If the parking register is present without the utility register, the bake stops before terrain work. The kerb summary includes counts for manhole covers, gullies and cabinets even when a count is zero.
+
+The extracts of 26 and 29 December 2026 in EPSG:3879 each yielded 43,035 usable points after excluding pumps and unknown fittings. Both copies of `utilities.json` had SHA-256 `def704afdb85c4f39fae8a0152089c5845174293501b02ae70da55594a25c9e9`. Keep `utilities.manifest.json` with the extract for its query, retrieval time and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution to the City of Helsinki, Urban Environment Division. The rebuild record lists the two kerb registers separately.
 
 The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the lamps.
 
@@ -424,7 +426,7 @@ Checked on 22 December 2026. Eight pieces of the [game’s music](sound.md#music
 
 ### Tree bark
 
-The tree atlas takes its bark from `web/materials/bark.webp`. These photographs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The hashes cover the downloaded JPEGs before cropping. The white bark has its broad lighting gradient removed. The other two strips use higher contrast and reduced saturation.
+The tree atlas takes its bark from `web/materials/bark.webp`, and the ready-made sheets for phones in `web/materials/trees` hold the same bark. These photographs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The hashes cover the downloaded JPEGs before cropping. The white bark has its broad lighting gradient removed. The other two strips use higher contrast and reduced saturation.
 
 | Use | Source | SHA-256 |
 | --- | --- | --- |

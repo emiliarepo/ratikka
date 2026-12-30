@@ -6,10 +6,10 @@ import {pavilion,piers,plaza,roof,type EndPlan,type Letter} from './plan.js'
 const corten=0x6f4630,rust=0x603a28,mirror=0x243239
 const light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
-/** The two street doors of an end, with the deck in front of A and the pavilion around C. */
+/** The street doors of an end, with the deck in front of A and the pavilion around C. */
 export function* streetDoors(solid:Batch,glass:Batch,
-  signs:{face(a:Point,b:Point,h:number,plate:'mall'|Letter):void},{low,high,slope}:EndPlan,s:1|-1):Steps<void>{
-  for(const door of [low,high]){
+  signs:{face(a:Point,b:Point,h:number,plate:'mall'|Letter):void},{doors,high}:EndPlan,s:1|-1):Steps<void>{
+  for(const door of doors){
     yield
     const p=(d:number,v:number,h:number):Point=>{
       const [u,w]=door.at(d,v)
@@ -18,7 +18,7 @@ export function* streetDoors(solid:Batch,glass:Batch,
     const panel=(d:number,a:number,b:number,h:number,k:number,color:number)=>
       solid.quad(p(d,a,h),p(d,b,h),p(d,b,k),p(d,a,k),color)
     const trim=door.label==='A'?corten:dark
-    const sill=door===low?slope(door.w-3.5)-door.y:0
+    const sill=door===high?0:door.slope(door.w-3.5)-door.y
     panel(-3.5,-2.5,2.5,sill+2.6,sill+roof,dark)
     panel(0,-2.5,2.5,2.6,roof,trim)
     for(const side of [-1,1]){
@@ -157,7 +157,7 @@ export function* streetDoors(solid:Batch,glass:Batch,
     signs.face(p(.05,2*s,2.78),p(.05,-2*s,2.78),.72,door.label)
     for(const d of [-1,-2,-3]){
       yield
-      const h=door===low?slope(door.w+d)-door.y:0
+      const h=door===high?0:door.slope(door.w+d)-door.y
       solid.quad(p(d,-1.9,h+roof-.1),p(d,1.9,h+roof-.1),p(d+.14,1.9,h+roof-.1),p(d+.14,-1.9,h+roof-.1),light)
     }
   }

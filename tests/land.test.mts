@@ -188,3 +188,17 @@ test('winter ice uses regional shores, excludes bridges and needs loaded water',
   assert.equal(land.iceLevel(64,128,'winter'),undefined)
   land.dispose()
 })
+
+test('The sea is open where the loaded ground is below it, and as the relief of the region has it elsewhere',()=>{
+  const land=createLand(.2),active=new Map([['0_0',tile(0,0,flat(500))],['1_0',tile(1,0,flat(-200))]])
+  land.update({x:5,z:5},active,1,false)
+  assert.equal(land.open(100,100),false)
+  assert.equal(land.open(300,100),true)
+  assert.equal(land.open(300,900),false,'unknown')
+  // One cell of 48 m: dry in the first column, sea in the second.
+  const hills=Uint8Array.from({length:2*4*4},(_,i)=>i%8===0?90:0)
+  land.survey({regional:true,hills,step:12,columns:16,rows:16,bounds:[960,960,1140,1140]},[])
+  assert.equal(land.open(965,1000),false)
+  assert.equal(land.open(1010,1000),true)
+  assert.equal(land.open(100,100),false,'the loaded tile still knows better')
+})

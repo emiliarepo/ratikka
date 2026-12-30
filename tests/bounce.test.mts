@@ -22,7 +22,7 @@ function setup(){
   const sky={u:skyUniforms(),sun:new DirectionalLight(),fill:new HemisphereLight()}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
-    {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,distant:new Matrix4()} as unknown as Given[4])
+    {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,picture:sun,range:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
   return {surroundings,city,eye,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){

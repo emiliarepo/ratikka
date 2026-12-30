@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {float,property,vec2} from 'three/tsl'
+import {repeated} from '../web/town/buildings/facade.js'
+import {ashlar,cut,skywards} from '../web/town/buildings/masonry.js'
+import {houseNumber} from '../web/town/buildings/residential/numbers.js'
+import {valueOf} from './tsl-value.mjs'
+
+const at=(name:string)=>property('float',name)
+const mean=(of:(t:number)=>number,over:number,steps=400)=>Array.from({length:steps},(_,i)=>of((i+.5)/steps*over)).reduce((a,b)=>a+b)/steps
+
+test('a row of windows keeps its share of the wall at any distance',()=>{
+  const seen=repeated(at('t'),at('w'),float(.3),float(.4))
+  for(const w of [.01,.1,.4,.9,2.3])assert.ok(Math.abs(mean(t=>valueOf(seen,{t:t+3,w})[0],1)-.4)<.01,`pixel ${w}`)
+  assert.equal(valueOf(seen,{t:5.5,w:.05})[0].toFixed(3),'1.000')
+  assert.equal(valueOf(seen,{t:5.1,w:.05})[0].toFixed(3),'0.000')
+  // Wider than the bays, a pixel sees almost the same tone wherever it falls.
+  const far=Array.from({length:20},(_,i)=>valueOf(seen,{t:i/20,w:2.3})[0])
+  assert.ok(Math.max(...far)-Math.min(...far)<.1)
+})
+
+test('a joint has two leaning flanks and the same mean shade from afar',()=>{
+  const joint=cut(at('d'),.005,at('pixel'))
+  const lean=(d:number)=>valueOf(joint.lean,{d,pixel:.0005})[0],shade=(pixel:number)=>mean(t=>valueOf(joint.shade,{d:t-.2,pixel})[0],.4,4000)
+  assert.ok(lean(.006)<-.8&&lean(-.006)>.8,'each flank faces the middle of the joint')
+  assert.equal(Math.abs(lean(.05)),0)
+  for(const pixel of [.002,.01,.04])assert.ok(shade(pixel)/shade(.0005)>.6&&shade(pixel)/shade(.0005)<1.5,`pixel ${pixel}`)
+})
+
+test('courses of stone break their upright joints and lean towards the light',()=>{
+  const wall=ashlar(vec2(at('x'),at('y')),vec2(1,.5),.005,vec2(.001))
+  const shade=(x:number,y:number)=>valueOf(wall.shade,{x,y})[0]
+  assert.ok(shade(2,.25)>.9&&shade(2,.75)<.1&&shade(2.5,.75)>.9&&shade(2.3,.5)>.9&&shade(2.3,.25)<.1)
+  const sky=(y:number)=>valueOf(skywards(vec2(0,at('y'))),{y})[0]
+  assert.ok(sky(.4)>1&&sky(-.4)<1&&sky(0)===1)
+})
+
+test('a house shows the number at the end of its address, or none',()=>{
+  assert.deepEqual(['Mannerheimintie 17','Töölönkatu 30a','Mechelininkatu 1 B','Linnanmäki','Tie 7 talo','',undefined].map(houseNumber),['17','30a','1b',undefined,undefined,undefined,undefined])
+})

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import { Cab } from '../web/vehicles/desk/parts.js';
 import {
   createMetroTrain,
   M300_DOORS,
@@ -9,6 +10,8 @@ import {
   M300_FLOOR,
   M300_DOOR_WIDTH} from '../web/vehicles/m300/index.js';
 
+const drawing: Record<PropertyKey, unknown> = new Proxy({}, { get: (target: Record<PropertyKey, unknown>, key) => target[key] ?? (() => drawing) });
+Object.defineProperty(globalThis, 'document', { value: { createElement: () => ({ getContext: () => drawing }) }, configurable: true });
 const straight = { pose: (s: number) => ({ x: s, y: 0, z: 0, tx: 1, tz: 0 }) };
 function close(a: number, b: number) {
   assert.ok(Math.abs(a - b) < 0.00001, `${a} vs ${b}`);
@@ -93,7 +96,7 @@ test('cab, seats and doors follow separate rigid car chords on a rising curve', 
   const a = train.seat('left'),
     b = train.seat('right');
   close(Math.hypot(a.x - b.x, a.z - b.z), 2.34);
-  close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.16));
+  close(Math.hypot(front.x - cab.x, front.y - cab.y, front.z - cab.z), Math.hypot(1.6, 1.42, 3.41));
   train.dispose();
 });
 const driving = {
@@ -129,41 +132,25 @@ for (const stock of ['M100', 'M200', 'M300'] as const) {
     assert.equal(scene.children.length, 0);
   });
 
-  test(stock+' desk moves the controller independently of digit updates and reuses the atlas', () => {
-    const train = createMetroTrain({stock});
-    train.desk(driving);
-    const controller = train.group.getObjectByName(stock+' controller');
-    const panel = train.group.getObjectByName(stock+' instruments');
-    assert.ok(controller && controller.rotation.x < 0);
-    assert.ok(panel instanceof T.Mesh && panel.material instanceof T.MeshBasicMaterial);
-    const atlas = panel.material.map;
-    assert.ok(atlas);
-    const version = atlas.version;
-    const uv = panel.geometry.getAttribute('uv');
-    const initial = uv.version;
-    const position = panel.geometry.getAttribute('position');
-    const release = position.array.slice();
-    train.desk({ ...driving, power: 0, brake: 1, clock: 1, speed: 15.01 });
-    assert.ok(controller.rotation.x > 0);
-    assert.equal(uv.version, initial);
-    if(stock!=='M300')assert.notDeepEqual(position.array,release);
-    for (const change of [{ speed: 1 }, { distance: 1 }, { limit: 1 }, { doors: 0.1 }, { ready: false }, { clock: 60 }]) {
-      const before = uv.array.slice();
-      train.desk({ ...driving, ...change });
-      assert.notDeepEqual(uv.array, before);
-      train.desk(driving);
-    }
-    assert.equal(atlas.version, version);
-    train.desk({ ...driving, stop: 'Pasila' });
-    assert.equal(atlas.version, version + 1);
+  test(stock+' has a cab at both ends, and instruments where somebody drives', () => {
+    const train = createMetroTrain({stock}), cabs: Cab[] = [];
+    train.group.traverse(o => { if (o instanceof Cab) cabs.push(o); });
+    assert.equal(cabs.length, 2);
+    assert.equal(train.group.getObjectByName('Driver display'), undefined);
+    const lever = () => Math.max(...cabs.map(c => Math.abs(c.parts.find(p => p.action === 'lever')?.value ?? 0)));
+    const pushed = () => cabs.some(c => c.parts.some(p => p.action === 'lever' && p.value > 0));
+    train.desk({ ...driving, clock: 0 });
+    assert.ok(lever() > .9 && pushed());
+    train.desk({ ...driving, power: 0, brake: 1, clock: 60 });
+    assert.ok(lever() > .9 && !pushed());
+    assert.ok(train.group.getObjectByName('Driver display'));
     train.dispose();
   });
 
   test(stock+' far traffic never constructs the desk', () => {
     const train = createMetroTrain({ stock, detail: 'far' });
     train.desk(driving);
-    assert.equal(train.group.getObjectByName(stock+' instruments'), undefined);
-    assert.equal(train.group.getObjectByName(stock+' controller'), undefined);
+    for (const name of ['Cab interior', 'Driver display']) assert.equal(train.group.getObjectByName(name), undefined);
     train.dispose();
   });
 }

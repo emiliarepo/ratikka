@@ -111,6 +111,14 @@ def test_receipt_only_includes_the_declared_city(tmp_path):
     (city/'tiles/0_1.rc').write_bytes(b'old town')
     (city/'vehicle-mark.json').write_text('null')
     assert receipt.snapshot(cache,city)==before
+    (cache/'kerbside').mkdir()
+    utilities=cache/'kerbside/utilities.json'
+    utilities.write_text('[]')
+    assert receipt.snapshot(cache,city)==before
+    (cache/'kerbside/kerbside.json').write_text('{}')
+    assert receipt.snapshot(cache,city)['inputs']['kerbside/utilities.json']==receipt.sha(utilities)
+    utilities.unlink()
+    assert 'kerbside/utilities.json' not in receipt.snapshot(cache,city)['inputs']
     (city/'tiles/0_0.rc').write_bytes(b'changed')
     assert receipt.snapshot(cache,city)['output']!=before['output']
     (city/'boats.rc').unlink()

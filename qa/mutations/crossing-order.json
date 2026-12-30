@@ -1,5 +1,93 @@
 [
   {
+    "name": "a follower gives up only turns over rails",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "to": "crossing && !this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a follower gives back an ordinary turn if the road ahead unloads"
+  },
+  {
+    "name": "the lane already occupied is left out of the roundabout request",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.goal[u] === a || turns.some",
+    "to": "turns.some",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a crossing request cannot circle back to the lane the driver occupies"
+  },
+  {
+    "name": "a stopped driver sees only the next short lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const id = this.waitingForSpace.get(j);",
+    "to": "const id = undefined;",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a crossing request cannot circle back to the lane the driver occupies"
+  },
+  {
+    "name": "a follower keeps a turn after the driver ahead loses the way out",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.ready(i, k) || crossing && !this.crosses(i, rest,",
+    "to": "crossing && !this.crosses(i, rest,",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a follower returns a turn when the driver ahead loses the way out"
+  },
+  {
+    "name": "a driver waits for room in the queue that needs the driver's own lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "via < 0 && last >= 0 && turns.length && this.trapped(i, last)",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a farther car with an earlier slot goes first",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.round(100 * (nose - setback - lap)) - Math.round(100 * rest) || j - i",
+    "to": "j - i",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "equally patient drivers compare their noses from the same stop lines"
+  },
+  {
+    "name": "the recorder takes the blocker from the next lane at a fork",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.deny(i, 'departing driver', blockedLane, this.left[blockedLane])",
+    "to": "this.deny(i, 'departing driver', b, this.left[b])",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "the wait report names the driver leaving the fork"
+  },
+  {
+    "name": "a stopped car denied the exit still blocks its owner at the merge",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.barred[j] === 3",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a stopped car at the merge leaves the holder"
+  },
+  {
+    "name": "a driver still turning ignores the queue in the receiving lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const u = c.link[i] === a || c.ahead[i] >= 0 ? c.ahead[i] : this.tail[a]",
+    "to": "const u = c.ahead[i]",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver still turning counts the queue"
+  },
+  {
+    "name": "a driver changes course but keeps the original exit",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.target(i, u)",
+    "to": "this.pick[i] = this.owner[b]",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a change of turn returns the old exit"
+  },
+  {
+    "name": "the crossing draws the first turn again after a detour",
+    "file": "life/traffic/flow/index.js",
+    "from": "lane && n === 1 ?",
+    "to": "false ?",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a change of turn returns the old exit"
+  },
+  {
     "name": "a driver takes the junction before securing the approach crossing",
     "file": "life/traffic/flow/index.js",
     "from": "if (!earlier && this.held[i] < 0 && ready",
@@ -26,8 +114,8 @@
   {
     "name": "a driver holding the only exit yields to a stopped queue outside the merge",
     "file": "life/traffic/flow/index.js",
-    "from": "c.v[j] < .05 && !bound(j, u, d)",
-    "to": "false",
+    "from": "c.v[j] < .05 && (!bound(j, u, d)",
+    "to": "false && (!bound(j, u, d)",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "the driver who reserved the exit gets through the merge"
   },
@@ -46,5 +134,29 @@
     "to": "false",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a stopped driver waiting for a blocked cyclist leaves the crossing free"
+  },
+  {
+    "name": "a stopped pair chooses a new route every time the grant is checked",
+    "file": "life/traffic/flow/index.js",
+    "from": "had?.start === t && this.source[had.turns[n - 1]] === b",
+    "to": "false",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a moving queue is treated as a standstill",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (c.v[j] >= .05)\n                return [];",
+    "to": "if (false) return [];",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver takes an exit before the crossing leads back into the queue behind"
+  },
+  {
+    "name": "a difference below one millimetre decides a tie",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.round(100 * (nose - setback - lap)) - Math.round(100 * rest) || j - i",
+    "to": "nose - setback - lap - rest || j - i",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "equally patient drivers compare their noses from the same stop lines"
   }
 ]

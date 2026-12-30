@@ -1,5 +1,7 @@
 import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type Triangle} from './solid/openings.js'
-import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
+import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
+import {shopsOf} from './shopfronts/model.js'
+import type {Tile} from '../ground/spatial.js'
 import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -10,6 +12,7 @@ import {gateways,type Gateway} from './solid/gateways.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {complete,type Work} from '../../core/works.js'
+import {skyline} from './heights.js'
 import {dress,neighbours,outlines,skylineRows,type Row,type Finish} from './residential/dress.js'
 import {blankGable,frontScore,registerFacts} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
@@ -49,7 +52,10 @@ interface Plane extends WallExtent,BayPlane {
   nx:number;ny:number;nz:number;distance:number
   /** The passage that this wall lines. It has no windows. */
   lane?:Gateway
+  /** The triangles of a warped front that do not lie on its broadest plane. */
+  bends?:Bend[]
 }
+interface Bend {tri:Triangle;nx:number;ny:number;nz:number;distance:number}
 interface Face {q:number;nx:number;ny:number;nz:number;plane:Plane|undefined}
 interface Attributes {
   pos:Float32Array;rgb:Float32Array;norm:Float32Array
@@ -442,8 +448,44 @@ function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,numb
   return [a,b]
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false){
+/** The survey bends or twists a wall along the diagonal of a triangle. Both sides are one front with one row of windows,
+ * so every plane that meets a broader one along such a seam joins it. A front that turns does so at an upright edge. */
+function wholeFronts(a:ArrayLike<number>,walls:readonly Face[],planes:readonly Plane[]){
+  const joined=new Map<Plane,Plane>()
+  const alike=(p:Plane,o:Plane,least=TWIST)=>p.nx*o.nx+p.ny*o.ny+p.nz*o.nz>=least
+  const bent=new Set(planes.filter(p=>planes.some(o=>o!==p&&alike(p,o))))
+  if(!bent.size)return joined
+  const edges=new Map<number,Plane>(),beside=new Map<Plane,Set<Plane>>()
+  for(const {q,plane} of walls){
+    if(!plane||!bent.has(plane))continue
+    for(let e=0;e<9;e+=3){
+      const i=q+e,j=q+(e+3)%9
+      if(Math.hypot(a[i]-a[j],a[i+2]-a[j+2])<100)continue
+      // Along a level seam a wall may also lean back above, so there both sides have to be nearly one plane.
+      const slanted=Math.abs(a[i+1]-a[j+1])>100
+      // Both sides see the same middle of the seam, in whole centimetres.
+      const key=((a[i+1]+a[j+1])*2**18+a[i]+a[j])*2**18+a[i+2]+a[j+2]
+      const other=edges.get(key)
+      if(!other)edges.set(key,plane)
+      else if(other!==plane&&alike(plane,other,slanted?TWIST:WARP))for(const [p,o] of [[plane,other],[other,plane]])beside.set(p,(beside.get(p)??new Set()).add(o))
+    }
+  }
+  // The planes come in the order of their broadest triangles.
+  const main=new Set<Plane>()
+  for(const p of planes){
+    if(joined.has(p)||!beside.has(p))continue
+    main.add(p)
+    const front=[p]
+    for(const at of front)for(const o of beside.get(at)??[])if(!main.has(o)&&!joined.has(o)&&alike(p,o)){joined.set(o,p);front.push(o)}
+  }
+  return joined
+}
+/** The cosines of 12 and of 3 degrees. A front whose eaves do not run along its foot is twisted by this much over its length. */
+const TWIST=.978,WARP=.9986
+
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false,shops=rows){
   const a=b.tri
+  const boards=Math.max(-Infinity,...(shops??[]).flatMap(row=>row.shops.map(({y})=>finite(y)?y+BOARD:-Infinity)))
   const fitted=sashFlag(b)===2
   const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
   const grade=rows?.length?undefined:street
@@ -496,8 +538,14 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       planes.push(p)
     }
     f.plane=p
+  }
+  const joined=wholeFronts(a,walls,planes)
+  for(const {q,plane:own} of walls){
+    if(!own)continue
+    const p=joined.get(own)??own
     const point=(j:number):[number,number]=>[(a[j]*p.dx+a[j+2]*p.dz)*.01,a[j+1]*.01]
     const tri:Triangle=[point(q),point(q+3),point(q+6)]
+    if(p!==own)(p.bends??=[]).push({tri,nx:own.nx,ny:own.ny,nz:own.nz,distance:own.distance})
     if(!b.renderTri)p.triangles.push(tri)
     const [u,v,w]=tri
     p.area+=.5*Math.abs((v[0]-u[0])*(w[1]-u[1])-(w[0]-u[0])*(v[1]-u[1]))
@@ -505,6 +553,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       p.lo=Math.min(p.lo,x);p.hi=Math.max(p.hi,x)
       p.bottom=Math.min(p.bottom,y);p.top=Math.max(p.top,y)
     }
+  }
+  if(joined.size){
+    for(const f of walls)f.plane=f.plane&&(joined.get(f.plane)??f.plane)
+    planes.splice(0,planes.length,...planes.filter(p=>!joined.has(p)))
   }
   // Keep the original survey for floor heights and bay numbers. Only the
   // visible part of each wall can hold a window after a party-wall cut.
@@ -742,6 +794,21 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // Under a window of the street floor most old and postwar houses have one of the cellar, where the pavement leaves room.
       if(ground&&!shop&&!entry&&!rhythm&&grade&&p.finish===0&&Math.abs(p.ny)<.02&&[3,7,8].includes(typ)&&b.seed%6&&sill>.2&&sill<.3&&hash(b.seed+i*53)%7&&
          fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
+      if(shops&&y+sill*step<boards&&!entry&&rhythm!==DOOR&&p.finish===0){
+        // The frame of a window in plaster reaches 16 cm beyond the glass.
+        const seen=paneOf(typ,b.seed,i,j,width,sill,head,rhythm)
+        const edge=seen.width*pitch+(trim||typ===7?.16:.04),[l,r]=[center-edge,center+edge].map(u=>spot(p,cx,cz,u,y+seen.sill*step))
+        const reach=shopsInFrontOf(shops,[l.x,l.z],[r.x,r.z],y+seen.sill*step,y+seen.head*step)
+        if(reach!==undefined){
+          // Most of a window upstairs may lie above the shop. Then it only starts higher.
+          sill=Math.ceil(((reach+.05-y)/step+(trim?.085:.03))*255)/255
+          if((head-sill)*step<.9){
+            atlas.push(0,0,0,0)
+            continue
+          }
+          if(balcony||rhythm===BALCONY)rhythm=85
+        }
+      }
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
     const uphillOffice=typ===11&&wide&&p.bottom<=datum+.1&&outside&&outside((p.lo+p.hi)/2)>datum+.41
@@ -837,8 +904,27 @@ export interface PaintedWall {
   at:(u:number,y:number)=>{x:number;z:number}
 }
 
+const within=([a,b,c]:Triangle,u:number,y:number)=>{
+  const side=(p:readonly number[],q:readonly number[])=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(u-p[0])
+  const x=side(a,b),v=side(b,c),w=side(c,a)
+  return x>=0&&v>=0&&w>=0||x<=0&&v<=0&&w<=0
+}
+
 // The shell of a tile is built just before its trim. Keep the layout of that one tile.
 const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[]}>()
+
+/** The size of a window as the shader draws it. In blocks of flats every third bay is a balcony with glass from floor to ceiling. */
+function paneOf(typ:number,seed:number,bay:number,floor:number,width:number,sill:number,head:number,rhythm:number){
+  return typ>=8&&typ<=10&&floor>0&&(bay+seed%251)%3===0&&rhythm!==85&&rhythm!==DOOR
+    ?{width:Math.max(width,.425),sill:Math.min(sill,.046),head:Math.max(head,.942)}:{width,sill,head}
+}
+
+/** Where a point of a wall stands in the city, at `u` metres along it and `y` metres up. */
+function spot(p:Plane,cx:number,cz:number,u:number,y:number){
+  const on=p.bends?.find(({tri})=>within(tri,u,y))??p
+  const d=on.distance*.01-y*on.ny,turn=p.dx*on.nz-p.dz*on.nx
+  return {x:cx+(u*on.nz-d*p.dz)/turn,z:cz+(d*p.dx-u*on.nx)/turn}
+}
 
 // The walls, floors and windows that the shell paints, for trim that has to
 // miss the glass. Distances along a wall and heights are in metres.
@@ -854,22 +940,18 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
       const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
       if(!width)continue
-      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85&&atlas[cell+3]!==DOOR
-      const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
+      const seen=paneOf(typ,b.seed,i,j,width,sill,head,atlas[cell+3]),middle=p.lo+(i+.5)*pitch,half=seen.width*pitch
       openings.push({left:middle-half,right:middle+half,
         balcony:atlas[cell+3]===BALCONY,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
-        bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+        bottom:b.base+(j+seen.sill)*storey,top:b.base+(j+seen.head)*storey})
       // The plinth of the house and the pipes keep off the window of the cellar too.
       if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
-    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
+    const run=Math.hypot(p.nx,p.nz)
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
       upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
-      at:(u,y)=>{
-        const d=p.distance*.01-y*p.ny
-        return {x:cx+(u*p.nz-d*p.dz)/det,z:cz+(d*p.dx-u*p.nx)/det}
-      }})
+      at:(u,y)=>spot(p,cx,cz,u,y)})
   }
   return {walls,storey,levels}
 }
@@ -898,11 +980,11 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
 }
 
 const ceilingPaint=new T.Color(0xc9c4b8)
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false,entries?:Entry[],paint?:number){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false,entries?:Entry[],paint?:number,shops=rows){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h,entries?e=>entries.push(e):undefined,deep),{faces,levels,storey,typ,lanes}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,entries?e=>entries.push(e):undefined,deep,shops),{faces,levels,storey,typ,lanes}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b,paint),cap=metal(b)
@@ -1036,29 +1118,6 @@ function* dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Bui
   return out
 }
 
-/** How high the houses of a tile stand, in 48 by 48 squares of 4 m. */
-function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,north:number){
-  const heights=new Float32Array(48*48).fill(-99),row=[0,0,0],col=[0,0,0]
-  for(let i=0;i<count;i+=3){
-    if(Math.abs(norm[i*3+1])<.3)continue
-    let top=-Infinity
-    for(let k=0;k<3;k++){
-      const o=(i+k)*3
-      col[k]=(pos[o]-west)/4-.5
-      row[k]=(pos[o+2]-north)/4-.5
-      top=Math.max(top,pos[o+1])
-    }
-    const [ax,bx,cx]=col,[az,bz,cz]=row,area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)
-    if(!area)continue
-    for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)));z<=Math.min(47,Math.max(az,bz,cz));z++)
-      for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=Math.min(47,Math.max(ax,bx,cx));x++){
-        const u=((x-ax)*(cz-az)-(cx-ax)*(z-az))/area,v=((bx-ax)*(z-az)-(x-ax)*(bz-az))/area
-        if(u>=0&&v>=0&&u+v<=1)heights[z*48+x]=Math.max(heights[z*48+x],top)
-      }
-  }
-  return heights
-}
-
 /** The colours of the walls of a tile, in the squares of `skyline`, as square roots. The last of four is 0 without a wall. */
 function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:number,west:number,north:number){
   const sums=new Float32Array(48*48*4),out=new Uint8Array(48*48*4)
@@ -1101,6 +1160,9 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
+// A tile from the city has the ground that shops need. A test may bring only houses.
+const furnished=(tile:object):tile is Tile=>'ground' in tile&&'blocked' in tile&&'h' in tile
+
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
   const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,!plain,deep):()=>new FacadeMaterial(deep)
   const material=shader(false),plaster=material()
@@ -1119,9 +1181,10 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
-    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[],entries:Entry[]=[]
+    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[],entries:Entry[]=[],city=furnished(tile)?tile:undefined
     for(const {b,roof,plant,paint} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries,paint)
+      const home=city?.buildings.find(o=>o.id===b.id),shown=city&&home?shopsOf(fronts,city,home):undefined
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries,paint,shown)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
       yield

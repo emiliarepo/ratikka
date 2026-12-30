@@ -1,34 +1,33 @@
 import {CustomToneMapping} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,clamp,dot,max,min,mix,pow,step,toneMappingExposure,vec3} from 'three/tsl'
+import {Fn,clamp,dot,max,mix,pow,sqrt,toneMappingExposure,vec3} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 type V3=Node<'vec3'>
 const weights=vec3(.2126,.7152,.0722)
-export const filmDesaturation=.015
-// Let faces and stone reach the straight part of the curve just above
-// middle grey. Keep the inverse for lettering on the same curve.
-const knee=.18,contrast=.17
-// A unit slope at the join and an asymptote at display white. A long
-// shoulder keeps separate shades of limestone above diffuse white.
-const shoulder=.36,room=1-shoulder
+/* One curve for the whole picture, as film has: light over light plus a constant, raised to the contrast. It is straight
+ * around middle grey, which it keeps. There it is 1.3 times as steep as the light, as in the pictures of a camera, so that
+ * shade is deep and sunlit stone stands out. Towards the light it gets steeper by `lift`, so that white stone in the sun is as
+ * bright as the paper and still has its shape. Nothing is cut off before five times that light. */
+const contrast=1.55,white=1.005,lift=.16
+const grey=.18,half=grey/unlifted(grey/(white-grey))**(1/contrast)
+function unlifted(lit:number){return (Math.sqrt(1+4*lift*lit)-1)/(2*lift)}
+// The channels meet before the curve and part again after it. A bright colour then pales on its way to white
+// and keeps its hue, where each channel by itself would turn orange into yellow and sky into cyan.
+const meet=.27,part=.21
 
-/** Neutral subtracts the smallest channel near black. That deepens blue shade
- * into navy and drops night streets to black. Roll each channel through a
- * gentle toe and a long shoulder instead, so bright light bleeds to white. */
-export const filmCurve=(c:V3)=>{
-  const toe=c.mul(pow(clamp(c.div(knee),0,1),vec3(contrast))),over=max(vec3(0),c.sub(shoulder)).toVar()
-  return mix(toe,over.mul(room).div(over.add(room)).add(shoulder),step(vec3(shoulder),c))
+const together=(c:V3,share:number)=>mix(c,vec3(dot(c,weights)),share)
+const apart=(c:V3,share:number)=>c.sub(vec3(dot(c,weights)).mul(share)).div(1-share)
+export const develop=(light:V3)=>{
+  const plain=pow(together(light,meet).div(half).toVar(),vec3(contrast)).toVar(),lit=plain.mul(plain.mul(lift).add(1)).toVar()
+  return clamp(apart(lit.mul(white).div(lit.add(1)).toVar(),part),0,1)
 }
-export const develop=(raised:V3)=>filmCurve(mix(raised,vec3(dot(raised,weights)),filmDesaturation).toVar())
-const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(colour.mul(exposure).toVar()))
+const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(max(colour,0).mul(exposure).toVar()))
 /** The colour that the film turns into `wanted`, for signs that keep their own. */
 export const exposedBeforeFilm=(wanted:V3)=>{
-  const y=min(max(wanted,vec3(0)),vec3(.97)).toVar(),t=max(vec3(0),y.sub(shoulder)).toVar()
-  const toe=pow(y.mul(knee**contrast),vec3(1/(1+contrast)))
-  const over=t.mul(room).div(vec3(room).sub(t))
-  const c=mix(mix(toe,y,step(vec3(knee),y)),over.add(shoulder),step(vec3(shoulder),y)).toVar()
-  return max(vec3(0),c.sub(vec3(dot(c,weights)).mul(filmDesaturation)).div(1-filmDesaturation))
+  const shown=together(clamp(wanted,0,.97).toVar(),part).toVar()
+  const plain=sqrt(shown.div(vec3(white).sub(shown)).mul(4*lift).add(1)).sub(1).div(2*lift)
+  return max(0,apart(pow(plain,vec3(1/contrast)).mul(half).toVar(),meet))
 }
 export const beforeFilm=Fn(([wanted]:[V3])=>exposedBeforeFilm(wanted).div(toneMappingExposure as unknown as Node<'float'>))
 

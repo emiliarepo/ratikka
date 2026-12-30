@@ -12,12 +12,13 @@ import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {Sheets} from './sheets.js'
 import {Sending,type Books} from './sending.js'
-import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {FrameQueue} from './queue.js'
+import {coalesceUniformUploads,keepNarrow,keepPacked,uploadChanges,type BindingUploader,type Uploads,type Widening} from './uploads.js'
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
@@ -255,22 +256,34 @@ class FilteringPipeline extends StandardDrawingPipeline {
       }
     }
     const {dynamic}=layer
-    for(let i=0;i<dynamic.length;i++)super.project(dynamic[i],camera,layerOrder,renderList,clippingContext)
+    for(let i=0;i<dynamic.length;i++)this.project(dynamic[i],camera,layerOrder,renderList,clippingContext)
   }
   override project(object:Object3D,camera:Camera,groupOrder:number,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4]){
     if(!object.visible)return
     if(this.skipBranch?.(object))return
-    if(this._bundleDepth===0&&!(camera as ArrayCamera).isArrayCamera){
-      const layer=staticLayerOf(object)
-      if(layer&&object.frustumCulled&&!(clippingContext as {cacheKey?:string}|null)?.cacheKey){
-        this.projectLayer(object,layer,camera,groupOrder,renderList,clippingContext)
+    const {children}=object
+    if(children.length){
+      if(this._bundleDepth===0&&!(camera as ArrayCamera).isArrayCamera){
+        const layer=staticLayerOf(object)
+        if(layer&&object.frustumCulled&&!(clippingContext as {cacheKey?:string}|null)?.cacheKey){
+          this.projectLayer(object,layer,camera,groupOrder,renderList,clippingContext)
+          return
+        }
+        if(object.frustumCulled){
+          const sphere=staticBoundsOf(object)
+          if(sphere&&!this.inFrustum(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius))return
+        }
+      }
+      const any=object as Object3D&{isGroup?:boolean;isClippingGroup?:boolean;isBundleGroup?:boolean}
+      if(any.isGroup&&!any.isClippingGroup&&!any.isBundleGroup){
+        if(object.layers.test(camera.layers))groupOrder=object.renderOrder
+        for(let i=0;i<children.length;i++){
+          const child=children[i]
+          if(child.visible)this.project(child,camera,groupOrder,renderList,clippingContext)
+        }
         return
       }
-      if(object.frustumCulled){
-        const sphere=staticBoundsOf(object)
-        if(sphere&&!this._frustum.intersectsSphere(sphere))return
-      }
-    }
+    }else if((object as Object3D&{isGroup?:boolean;isBundleGroup?:boolean}).isGroup&&!(object as Object3D&{isBundleGroup?:boolean}).isBundleGroup)return
     super.project(object,camera,groupOrder,renderList,clippingContext)
   }
   override isCulled(object:Object3D,camera:Camera){
@@ -363,7 +376,9 @@ export class Display extends WebGPURenderer {
       this.lost=undefined
       lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given',this.api)
     }
-    if(device)noticeDeath(device,message=>{if(!this.gone)this.onDeviceLost({api:'WebGPU',message,reason:null,originalEvent:null})})
+    if(!device)return
+    dropQuestions(device)
+    noticeDeath(device,message=>{if(!this.gone)this.onDeviceLost({api:'WebGPU',message,reason:null,originalEvent:null})})
   }
   /** `WebGPU` or `WebGL 2`, known once `init` is done. */
   get api(){return 'isWebGPUBackend' in this.backend?'WebGPU':'WebGL 2'}
@@ -375,6 +390,16 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** On a phone, the frames that its card has not finished yet. */
+  queue:FrameQueue|undefined
+  override setDrawingBufferSize(width:number,height:number,ratio:number){
+    super.setDrawingBufferSize(width,height,ratio)
+    this.queue?.owe()
+  }
+  override setSize(width:number,height:number,style?:boolean){
+    super.setSize(width,height,style)
+    this.queue?.owe()
+  }
   /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
   withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
     const previous=this.culling.keep,previousSkip=this.culling.skipBranch
@@ -435,7 +460,7 @@ export class Display extends WebGPURenderer {
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
-    this.idle?.drawn(list)
+    this.idle?.drawn(list,pass?undefined:camera)
     this.idlePictures?.drawn(list,pass?undefined:camera)
     this.sheets?.drawn(list)
     const seen=pass||scene.overrideMaterial?list:this.behind?.clear(list,camera)??list
@@ -632,12 +657,14 @@ export class Display extends WebGPURenderer {
     if(!backend.gl){
       keepNarrow(backend as unknown as Widening)
       keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
+      coalesceUniformUploads(backend as unknown as BindingUploader)
     }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    if(lowMemory&&!backend.gl)this.queue=new FrameQueue(()=>this.drawn())
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,

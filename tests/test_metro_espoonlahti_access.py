@@ -40,10 +40,12 @@ def test_espoonlahti_offline_inventory():
         pytest.skip('Requires the extent OSM PBF and Kivenlahti supplement')
     plan = inventory(pbf, json.loads(data.read_text()))
     doors = {key: door['stop'] for key, door in plan['doors'].items()}
-    assert set(doors) == set('ABCD')
+    assert set(doors) == set('ABCDE')
     links = plan['connections']
     hall = reachable(links, doors['B'], set())
     assert doors['D'] in hall and (9624162313, '1') in hall
+    assert doors['E'] == (10595932733, '1') and doors['E'] in hall
+    assert (10595932734, '1') in hall and (10595932734, '1') not in doors.values()
     assert doors['A'] not in hall and doors['C'] not in hall
     assert all(floor == '1' for _, floor in hall)
     for street, upper, local, bank, sides in [

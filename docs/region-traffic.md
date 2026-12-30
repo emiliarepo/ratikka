@@ -98,9 +98,20 @@ device. Ship this client together with the city containing the access rules and 
   and space beyond the tracks.
 - Where several through lanes widen, the inside lane also feeds the new lanes. Where two lanes
   of the same arterial converge on one, the drivers take turns. Crossing traffic still needs a grant.
+  With equal priority and equal waits, stopped drivers compare the distance
+  from each nose to its own stop line, rounded to the nearest centimetre.
+  This gives the same answer when braking leaves two cars a fraction of a
+  millimetre apart. Ties go to the earlier slot.
+  Before waiting at a full exit, follow the queue through its next turns.
+  If the whole queue has stopped and nobody can leave, try a different exit
+  and check the whole crossing again, including every tram and the space to
+  stop beyond the rails. Recheck the route that was granted as the driver
+  moves, so the first step forward never sends them back to the full exit.
   A driver with a grant goes before a stopped queue without one outside the merge.
-  The queue may need the very exit the driver holds. A moving car or one already
-  committed to the merge still counts when judging braking distance.
+  A stopped driver on the approach can have their nose at the merge but no
+  permission to enter. If their exit is blocked and the other driver holds the
+  turn out of the shared lane, the holder goes first. A moving car or one
+  already in the turn still counts when judging braking distance.
   When the grant holder stops at the merge, cross traffic waiting for that
   grant cannot take priority over a driver who can clear the merge.
   A driver also gives up priority when a cyclist blocks the turn while
@@ -123,6 +134,18 @@ device. Ship this client together with the city containing the access rules and 
   the earlier crossing again. If an exit goes out of range, give back the
   approach grant before reusing the turn number. Drivers already in the
   junction keep priority until the rear clears.
+- A driver can reserve a turn behind a queue only while the driver ahead
+  can leave. If the driver ahead loses the way out, a follower still able
+  to stop returns the turn, even at a junction without tracks. Only return
+  the crossing permit that starts at that turn. An earlier permit can
+  still protect the rear.
+- The permit follows the chosen turn. A driver changing course gives up
+  the old turn and all unused exits at once. The new route must have room
+  beyond the rails and time before the next tram. Keep protection for any
+  crossing still under the vehicle.
+- Measure room beyond a crossing up to the rear of the nearest vehicle
+  ahead. While turning in, check both the turn and the receiving lane.
+  Once in the lane, only the queue ahead matters.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.
@@ -135,6 +158,10 @@ device. Ship this client together with the city containing the access rules and 
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
 - Nobody enters a road without space for themselves and everyone already on the way there, behind the
   first car that stands on it.
+- A request to cross several short blocks can run back to its starting lane.
+  Count that lane from the beginning. If a queue blocks the far end of
+  the requested path, follow the last driver there until the next check,
+  even when the first block is empty.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
 

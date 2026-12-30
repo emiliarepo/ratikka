@@ -44,8 +44,13 @@ export class Streets {
     flow.tracks=new Tracks(tramTracks(routes))
     this.clearance=createClearance<User,Route>(routes,lengths,bodySections,overlaps,a=>a.p)
     this.room=(t,dir=1)=>{
-      const front=t.s+this.half(t)
-      return Math.min(cycles?.room(t,dir)??Infinity,this.clearance.room(t,dir),dir>0?Math.max(0,this.flow.limit(t.key,front)-front):Infinity)
+      const code=t.key.charCodeAt(0)
+      let limit=Infinity
+      if(dir>0&&code>=48&&code<=57){
+        const front=t.s+this.half(t)
+        limit=Math.max(0,this.flow.limit(t.key,front)-front)
+      }
+      return Math.min(cycles?cycles.room(t,dir):Infinity,this.clearance.room(t,dir),limit)
     }
     if(cycles){
       this.room.claim=cycles.room.claim
@@ -53,11 +58,12 @@ export class Streets {
     }
   }
   private body({key,s,stock='x54',flip}:Tram){return trainBody(this.routes[key],s,stock,flip)}
-  private readonly halfs=new Map<string,number>()
-  private half(t:Tram){
+  private readonly halfs:Record<string,number>=Object.create(null) as Record<string,number>
+  /** Half the length of a tram. */
+  half(t:Pick<Tram,'key'|'s'|'stock'|'flip'>){
     const stock=t.stock??'x54'
-    let h=this.halfs.get(stock)
-    if(h===undefined)this.halfs.set(stock,h=this.body(t).spec.lengths.reduce((a,b)=>a+b)/2)
+    let h=this.halfs[stock]
+    if(h===undefined)this.halfs[stock]=h=this.body(t).spec.lengths.reduce((a,b)=>a+b)/2
     return h
   }
   scale(detail:number,mobile:boolean){
@@ -88,14 +94,18 @@ export class Streets {
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
+  private readonly poseScratch={} as ReturnType<Route['pose']>
+  private readonly prevUsers=new Map<number,Box>()
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
     // A driver on a fast road can commit to a long crossing before either vehicle is in street view.
-    const forecast=(this.flow.reach.fast+beyond)**2,far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
+    const forecastR=this.flow.reach.fast+beyond,forecast=forecastR**2,far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
+    // Flow.catchUp retains the bodies array across suspended underground steps, so pass a fresh array each step.
     this.bodies=[...this.others]
     for(const t of trams){
-      const route=this.routes[t.key]
-      if(!/^\d/.test(t.key)||!route)continue
-      const p=route.pose(t.s),speed=Math.abs(t.speed??0)
+      const route=this.routes[t.key],code=t.key.charCodeAt(0)
+      if(code<48||code>57||!route)continue
+      if(route.beyond(t.s,focus.x,focus.z,forecastR))continue
+      const p=route.pose(t.s,0,this.poseScratch),speed=Math.abs(t.speed??0)
       const distance=(p.x-focus.x)**2+(p.z-focus.z)**2
       if(distance>forecast)continue
       const stop=t.stop??-1,current=stop>=0&&speed===0
@@ -103,8 +113,10 @@ export class Streets {
       const tram:TrackTram={key:t.key,s:t.s,speed,top:14,half:this.half(t),doors:!!t.doors}
       if(!t.own&&next&&(current||next.s>t.s+4)){
         tram.halt=current?t.s:next.s
-        const departure=t.service?.run.depart[index]
-        if(t.service&&departure!==undefined)tram.depart=departure+t.service.offset-clock
+        const depart=t.service?t.service.run.depart:!t.parked&&!t.run?.through&&!t.run?.layover&&t.offset!==undefined?t.run?.depart:undefined
+        const offset=t.service?t.service.offset:t.offset
+        const departure=depart?.[index]
+        if(offset!==undefined&&departure!==undefined)tram.depart=departure+offset-clock
       }
       near.push(tram)
       if(distance>far)continue
@@ -131,11 +143,19 @@ export class Streets {
       this.cycles.cyclists(bike=>this.bodies.push(bike))
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
-    const was=new Map(this.users.map(u=>[u.id,u.p]))
-    this.users=this.flow.visible(clock,focus.x,focus.z,beyond,this.flow.reach.street+beyond).flatMap(car=>covers(car).map((p,i)=>{
-      const id=car.id*2+i
-      return {id,p,prev:was.get(id)??p,speed:car.speed}
-    }))
+    const was=this.prevUsers
+    was.clear()
+    for(let i=0;i<this.users.length;i++){const u=this.users[i];was.set(u.id,u.p)}
+    const vis=this.flow.visible(clock,focus.x,focus.z,beyond,this.flow.reach.street+beyond)
+    const nextUsers:User[]=[]
+    for(let i=0;i<vis.length;i++){
+      const car=vis[i],boxes=covers(car)
+      for(let j=0;j<boxes.length;j++){
+        const p=boxes[j],id=car.id*2+j
+        nextUsers.push({id,p,prev:was.get(id)??p,speed:car.speed})
+      }
+    }
+    this.users=nextUsers
     this.stopped.length=0
     for(const {p,speed} of this.users)if(speed<.1)this.stopped.push(p)
     this.clearance.refresh(this.users)

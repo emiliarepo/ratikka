@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
-  screenCoordinate,select,smoothstep,sqrt,step,uint,uvec2,uvec4,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,acos,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
+  screenCoordinate,select,smoothstep,sqrt,step,texture,uint,uvec2,uvec4,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {number,triple} from '../gpu/nodes.js'
+import {four,number,triple} from '../gpu/nodes.js'
 import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
@@ -11,11 +11,14 @@ import {closedLight,closedShops,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {cabGlow,overhead,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {grit} from '../grit.js'
+import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
+import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
@@ -70,7 +73,7 @@ export interface LightCity {
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3;haze:N
+  high:N;film:N;skyFill:V3;haze:N;water?:Water
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -140,8 +143,21 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
  * so seen from less than 10 m, it looks as it does from there. */
 export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
 
-/** Resolve wire-skipped distance once at half resolution so overlapping lamp glow quads each do one load instead of seven full-res taps. */
-function airMetresNode({pixel,size,rangeAt}:Space){
+/** How far the air reaches in each pixel, past thin wires, and how the rain in it shines. Resolved once at half resolution,
+ * so that glows which overlap need one load each. */
+function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:N}){
+  // Rain that falls past the eye along one way comes from one point of the picture and goes to another. Streaks lie on
+  // the lines between the two, and near ones go by faster.
+  const noise=texture(grit)
+  const curtain=(uv:V2)=>{
+    const way=past.xyz.toVar(),sight=normalize(ray(uv)).toVar(),along=dot(sight,way).toVar()
+    const side=normalize(vec3(1,0,0).sub(way.mul(way.x))).toVar(),turn=atan(dot(sight,cross(way,side)),dot(sight,side)).div(2*Math.PI).toVar(),down=acos(clamp(along,-1,1)).toVar()
+    const layer=(repeats:number,metres:number,shift:number)=>{
+      const at=vec2(turn.mul(repeats),down.mul(.21).sub(gone.mul(.21/metres)).add(shift))
+      return smoothstep(.58,.92,(noise.sample(at).level(float(0)) as unknown as V4).r)
+    }
+    return layer(15,8,.13).add(layer(21,19,.57).mul(.8)).mul(smoothstep(.2,.6,sqrt(max(0,one.sub(along.mul(along))))))
+  }
   return Fn(()=>{
     const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
     const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar(),metres=z.toVar()
@@ -150,7 +166,9 @@ function airMetresNode({pixel,size,rangeAt}:Space){
       const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
       If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
     }
-    return vec4(metres,0,0,1)
+    const streaks=one.toVar()
+    If(past.w.greaterThan(0).and(metres.greaterThan(5)),()=>{streaks.addAssign(past.w.mul(curtain(uv).mul(.85).sub(.29)))})
+    return vec4(metres,streaks,0,1)
   })()
 }
 
@@ -176,12 +194,12 @@ function airMaterial({frustum,pixel,size,ray}:Space,metresMap:T.Texture,air:N){
   material.vertexNode=poolVertex(frustum,centre)
   material.fragmentNode=Fn(()=>{
     const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2)
-    const metres=(depths.load(ivec2(screenCoordinate.xy)) as unknown as V4).r
+    const found=(depths.load(ivec2(screenCoordinate.xy)) as unknown as V4).toVar(),metres=found.r
     const p=ray(uv).mul(metres).toVar(),reach=source.w.mul(source.w)
     const range=length(p).toVar(),push=glowPush(source.xyz).toVar(),lamp=source.xyz.mul(push).toVar()
     const far=range.mul(push).toVar(),along=dot(lamp,p.div(range)).toVar()
     const h2=max(.03,dot(lamp,lamp).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
-    return vec4(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)),1)
+    return vec4(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)).mul(found.g),1)
   })()
   return material
 }
@@ -354,7 +372,7 @@ const COUNT=160,POOL=1024,REST=20_000
 export function localLights(display:Display,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=lampPicture(display),surface=numberPicture({type:T.UnsignedByteType})
-  const airMetres=numberPicture({type:T.FloatType,format:T.RedFormat})
+  const airMetres=numberPicture({type:T.FloatType,format:T.RGFormat})
   // Both take memory from the first lit lamp until lamps have been off for a while.
   // A timer also covers a pause or a setting that skips this pass.
   let used=0,timer:ReturnType<typeof setTimeout>|undefined
@@ -367,7 +385,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     airMetres.dispose()
   }
   const settle=new Pass('Lit surface',surfaceNode(shared.space))
-  const airDepth=new Pass('Air metres',airMetresNode(shared.space))
+  const rain={past:four(),gone:number()}
+  const airDepth=new Pass('Air metres',airMetresNode(shared.space,rain))
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
   const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -424,11 +443,14 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
-    cabGlow.value.set(0,0,0,0)
+    darkCar(ctx.below)
     const open=sightline(city)
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
-      if(cabin?.front&&ahead===undefined)overhead(camera.position,u,y,w,reach,watt)
+      if(cabin&&ahead===undefined){
+        if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
+        else passBy(camera.position,u,y,w,watt)
+      }
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?1.52:1),r,g,b,mirrored(u,y,w,ahead),ahead)
@@ -438,9 +460,9 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
-    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
+    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,ctx.over)
   }
-  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
+  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=wetness(ctx)
@@ -466,6 +488,10 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     map.setSize(width,height)
     if(plain){
       airMetres.setSize(width,height)
+      const {way,amount,gone}=rainPast
+      v.copy(way).transformDirection(camera.matrixWorldInverse)
+      rain.past.value.set(v.x,v.y,v.z,amount)
+      rain.gone.value=gone
       airDepth.draw(display,airMetres)
       mesh.material=airShader
     }else{

@@ -1,10 +1,18 @@
 import {initialLevel} from '../../../render/levels.js'
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,max,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
+import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,max,min,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
 
 type F=Node<'float'>
 type Four=Node<'vec4'>
+
+/** The low cover between shrubs also meets the street, often in
+ * narrow planting beds. Leave raised strips and the kerb stone clear. */
+export function verge(a:F,b:F){
+  const path=max(a,b),green=min(a,b)
+  return green.lessThan(1.5).or(green.equal(3)).and(path.greaterThanEqual(6).and(path.lessThanEqual(11))
+    .or(among(path,13,19)).or(path.greaterThanEqual(22).and(path.lessThanEqual(25))))
+}
 
 const parts=(v:Four)=>[v.x,v.y,v.z,v.w]
 const sum=(v:Four)=>dot(v,vec4(1))
@@ -95,8 +103,7 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       If(second.notEqual(result),()=>{
         // Follow the surveyed chord, never the staircase of raster cells.
         // Leave kerbs and both edges of narrow masonry strips alone.
-        const verge=(a:F,b:F)=>a.lessThan(1.5).and(among(b,6,7,11,13))
-        turf.assign(select(verge(result,second).or(verge(second,result)),float(.5).sub(abs(away).mul(1.65)),0))
+        turf.assign(select(verge(result,second),float(.5).sub(abs(away)),0))
         const across=(d:Node<'vec2'>)=>abs(chord(t,f.add(d)).sub(away))
         // The last course of carriageway setts is bedded in bitumen.
         // Keep a shoulder even when the pixel is narrower than the seal.

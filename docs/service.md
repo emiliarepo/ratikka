@@ -35,9 +35,11 @@ HSL publishes no vehicle blocks, so the links are the game's own and a shift nev
 | Part | Points | Measure |
 | --- | ---: | --- |
 | On time | 40 | Leaving a served stop between 30 s early and 2 min late. The final arrival may be early. |
-| Smoothness | 25 | Hard brakes and wheel slip for each stop |
+| Smoothness | 25 | Hard brakes, wheel slip and stops that end with a jerk, for each stop |
 | Doors | 20 | Stops where the doors opened |
 | Speed | 15 | Share of the driving time within the limit. The Metro's train control keeps to it by itself. |
+
+A stop is smooth when the brake has eased to 0.6 m/s² or less in the last half second. One that ends on the full service brake costs a fifth of a hard brake.
 
 The time during which another vehicle or a crossing holds the player back is taken off the delay. It lasts until the delay has been made up. Hard braking for traffic is not counted either.
 
@@ -72,7 +74,7 @@ A full ride boards eight seconds before departure, leaves and reboards at every 
 
 ## Gaps
 
-- Tram signals exist only at Hopealaakso (city junction 655), where OSM maps the tram heads. Timetable trams stop there, and the player loses ten points of a shift for each signal passed at stop. No open source says what the heads at other junctions do for trams, so trams there only give way to what is in their path.
+- Trams obey signals only at Hopealaakso (city junction 655), where OSM maps the tram heads. Timetable trams stop there, and the player loses ten points of a shift for each signal passed at stop. No open source says what the heads at other junctions do for trams, so trams there only give way to what is in their path, and [the heads show just that](traffic.md#signals-and-signs).
 - Segment timing, acceleration and many limits are approximations.
 - No depot moves or overnight vehicle assignment beyond the reviewed starts.
 - The tight Käpylä loop leaves 0.155–1.006 m at the doors. Do not claim level boarding there.

@@ -6,7 +6,7 @@ import pytest
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from compiler import graded_streets, terrain, underpasses
+from compiler import graded_streets, road_decks, terrain, underpasses
 from compiler.geo import Feature, Layer
 
 R = 48
@@ -145,6 +145,84 @@ def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
     ground = np.where(abs(AXIS) < 5, 11., 6.)
     h, _ = lay(ground, STREET, way('bridge', [(0, -46), (0, 46)], highway='residential', bridge='yes', layer='1'))
     assert h[R, 5:-5] == pytest.approx(6, abs=.1)
+
+
+def test_a_cycleway_below_the_corner_of_a_wide_approach_keeps_its_floor(lay):
+    z, x = np.mgrid[-R:R+1, -R:R+1]
+    ground = np.where((x <= 0) & (z >= -2), 16., 6.)
+    road = way('road', [(-46, 0), (0, 0)], highway='primary', lanes='4')
+    bridge = way('over', [(0, 0), (46, 0)], highway='primary', lanes='4', bridge='yes', layer='1')
+    path = way('below', [(-31, -36), (41, 36)], highway='cycleway')
+    h, city = lay(ground, road, bridge, path)
+    along = np.arange(-12, 12)
+    assert h[R+along, R+along+5] == pytest.approx(6., abs=.05)
+    assert h[R, R-8:R+1] == pytest.approx(16., abs=.05)
+
+    # Raising the abutment to the measured slab must leave the same opening.
+    deck = road_decks.Deck('over', bridge.g.buffer(7, cap_style='flat'),
+                           dict(axis=[0, 0, 1, 0, 46, 17, 17, 0], members=['over']))
+    deck.original_axis = [0, 0, 1, 0, 46, 16, 16, 0]
+    deck.ends, deck.extra = (True, False), (9., 0.)
+    city.land.x0 = city.land.z0 = -R
+    road_decks.settle(city.land, deck, ways=city.ways)
+    assert h[R+along, R+along+5] == pytest.approx(6., abs=.05)
+    assert at(h, -1, 0) == pytest.approx(17., abs=.05)
+
+
+def test_a_platform_between_two_paths_passes_below_the_bridge(lay, monkeypatch):
+    ground = np.where(abs(AXIS) < 16, 11., 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform', public_transport='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19, 0), (46, 0)], highway='footway')
+    h, city = lay(ground, platform, bridge, west, east)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Keep every survey section when clearance no longer forces a crest.
+    points = np.array([(x, z, 11.-.01*z) for x in (-1, 0, 1) for z in range(-45, 46, 2)])
+    scan = road_decks.bridge_scan
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    shape = bridge.g.buffer(4, cap_style='flat')
+    slab = [bridge], bridge.g, shape, np.array([0., 92.]), np.array([11., 11.]), shape
+    along, y, *_ = next(road_decks.profiles([slab], city.ways, city.land))
+    assert len(along) == 5
+    assert y == pytest.approx(11.46-.01*along, abs=.1)
+    assert max(abs(np.diff(np.diff(y)/np.diff(along)))) < .03
+
+
+@pytest.mark.parametrize('rise, connected', [(5., False), (1., True)])
+def test_a_platform_keeps_its_own_terrace_without_two_entrances_or_a_false_crest(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 16, 6.+rise, 6.)
+    platform = way('stop', [(-19, 0), (19, 0)], highway='platform')
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    west = way('west', [(-46, 0), (-19, 0)], highway='footway')
+    east = way('east', [(19 if connected else 21, 0), (46, 0)], highway='footway')
+    h, _ = lay(ground, platform, bridge, west, east)
+    assert at(h, 0, 0) == 6.+rise
+
+
+def test_a_bridleway_and_the_path_under_the_road_take_their_level_from_the_open_ends(lay):
+    ground = np.where(abs(AXIS) < 5, 12., 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    horse = way('horse', [(-44, 0), (0, 0), (44, 0)], highway='bridleway')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    branch = way('branch', [(-44, 12), (44, 12)], highway='path')
+    lower = [way(str(z), [(x, z), (1, z)], highway='cycleway') for x, z in ((-44, -22), (44, 23))]
+    h, _ = lay(ground, bridge, horse, trail, branch, *lower)
+    assert h[R, 5:-5] == pytest.approx(6., abs=.1)
+    # Even on the narrow trail, the corners of the metre cells underfoot must be clear.
+    assert h[R-22:R+24, R:R+3] == pytest.approx(6., abs=.1)
+    assert h[R+11:R+14, R-4:R+5] == pytest.approx(6., abs=.1)
+
+
+@pytest.mark.parametrize('rise, connected', [(6., False), (1., True)])
+def test_a_trail_under_a_bridge_keeps_its_survey_without_a_second_exit_or_steep_approach(lay, rise, connected):
+    ground = np.where(abs(AXIS) < 5, 6.+rise, 6.)
+    bridge = way('over', [(0, -46), (0, 46)], highway='primary', bridge='yes', layer='1')
+    trail = way('along', [(1, -22), (1, 23)], highway='path')
+    west = way('west', [(-44, -22), (1, -22)], highway='footway')
+    east = way('east', [(1 if connected else 2, 23), (44, 23)], highway='cycleway')
+    h, _ = lay(ground, bridge, trail, west, east)
+    assert at(h, 1, 0) == pytest.approx(6.+rise, abs=.1)
 
 
 def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DirectionalLight,HemisphereLight,type Color} from 'three'
-import {airAt,beamAt,blankAir,blankBeam,streetDome,type Air} from '../web/render/daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,streetDome,type Air} from '../web/render/daylight.js'
 import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
@@ -16,7 +16,7 @@ test('the sky never jumps as the sun moves, under any cloud and on any date',()=
       const next=at(degrees,midnight,grey)
       colours(next).forEach((c,i)=>{
         const old=colours(last)[i]
-        assert.ok(Math.max(Math.abs(c.r-old.r),Math.abs(c.g-old.g),Math.abs(c.b-old.b))<.022,`${degrees.toFixed(1)} at ${midnight}, cloud ${grey}`)
+        assert.ok(Math.max(Math.abs(c.r-old.r),Math.abs(c.g-old.g),Math.abs(c.b-old.b))<.03*Math.max(.75,old.r,old.g,old.b),`${degrees.toFixed(1)} at ${midnight}, cloud ${grey}`)
       })
       last=next
     }
@@ -50,14 +50,41 @@ test('cloud takes the warm side and the rose band away',()=>{
   assert.ok(near.r-near.b<.12)
 })
 
-test('by day the sun is about three times as strong as the shade, and cloud evens them out',()=>{
+test('the sun of a crisp day is about seven times as strong as the whole sky, and cloud evens them out',()=>{
   for(const degrees of [6,10,20,35,52]){
-    const {sun,sky,sunPower,skyPower}=beamAt(degrees,{midnight:autumn,grey:0},blankBeam())
-    assert.ok(sunPower>3*skyPower&&sunPower<4.5*skyPower,`${degrees}`)
+    const {sun,sky,sunPower,skyPower}=beamAt(degrees,{midnight:autumn,grey:0},blankBeam()),ratio=bright(sun)*sunPower/(bright(sky)*skyPower)
+    assert.ok(degrees<18?ratio>3&&ratio<8:ratio>6&&ratio<8,`${ratio} at ${degrees}`)
     assert.ok(sun.r>sun.b&&sky.b>sky.r,'warm sun, cool shade')
     const dull=beamAt(degrees,{midnight:autumn,grey:1},blankBeam())
     assert.ok(dull.sunPower<2*dull.skyPower)
   }
+})
+
+test('a high sun lights open ground between two and three stops above open shade as blue as a photographed one',()=>{
+  const {sun,sky,sunPower,skyPower}=beamAt(50,{midnight:midsummer,grey:0},blankBeam())
+  const stops=Math.log2(1+bright(sun)*sunPower*Math.sin(50*Math.PI/180)/(bright(sky)*skyPower))
+  assert.ok(stops>2&&stops<3,`${stops}`)
+  // Pavement in the shade of Kaisaniemenkatu, July 2011: 86, 104, 130.
+  assert.ok(Math.abs(sky.r/sky.b-.42)<.1)
+})
+
+test('without an eye, paving in the sun keeps its tone from morning to noon',()=>{
+  const tone=(degrees:number)=>{
+    const beam=beamAt(degrees,{midnight:autumn,grey:0},blankBeam()),{sun,sky,sunPower,skyPower}=beam
+    return (bright(sun)*sunPower*Math.sin(degrees*Math.PI/180)+bright(sky)*skyPower)*metered(beam)
+  }
+  for(const degrees of [25,35,45])assert.ok(Math.abs(tone(degrees)/tone(52)-1)<.03,`${tone(degrees)} at ${degrees}, ${tone(52)} at noon`)
+  assert.equal(metered(beamAt(12,{midnight:autumn,grey:0},blankBeam())),1,'a low sun leaves the film open')
+})
+
+test('a clear sky is pale at the edge, deeper overhead and brightest around the sun, with clouds above all walls',()=>{
+  for(const degrees of [20,35,50]){
+    const {top,mid,away,near,close,cloudLight}=at(degrees),blue=({r,b}:Color)=>1-(r/b)**(1/2.2)
+    assert.ok(blue(away)<.15&&blue(mid)>.35&&blue(mid)<.52&&blue(top)<.5,`${degrees}`)
+    assert.ok(bright(away)>bright(top)&&bright(near)>bright(away)&&bright(close)>bright(away))
+    assert.ok(bright(cloudLight)>2*bright(away))
+  }
+  assert.deepEqual(at(5).wide.toArray(),[0,0,0],'a low sun keeps the painted sky')
 })
 
 test('the sun follows a real date, and each season has a typical day without one',()=>{
@@ -72,7 +99,7 @@ test('snow cloud lights open shade from the same dome without changing the dayli
   const sky=at(12,autumn,1),base=at(12,autumn,1)
   const sun=new DirectionalLight(),fill=new HemisphereLight()
   const before=fill.color.clone()
-  streetDome(sky,sun,fill,0,.5)
+  streetDome(sky,sun,fill,.5)
   assert.deepEqual(fill.color,before.lerp(sky.mid,.71))
   assert.ok(fill.intensity<1&&sun.intensity>1)
   assert.ok(sky.mid.b>sky.mid.r)

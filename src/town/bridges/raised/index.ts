@@ -6,6 +6,7 @@ import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
+import {groundPalette} from '../../ground/colours.js'
 import {bridgeLevel,soundDeck,serviceHouse,type ServiceHouse} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
@@ -29,39 +30,24 @@ function crossing(value:unknown):value is Deck{
     (value.flanks===undefined||rows(value.flanks,rim)))&&(value.supports===undefined||rows(value.supports,support))
 }
 
-const surfaceColors:Record<number,number>={
-  6:0xb7b3aa,7:0x50565f,8:0x995646,10:0xbbafa4,11:0x998e85,
-  12:0xc0b7ad,13:0x888684,18:0xc8c3b9,19:0xa7a39a,23:0x92918e,24:0x606670
-}
+/** The kinds of ground that keep their colour on a deck. Everything else is bare concrete there. */
+const paved=new Set([6,7,8,10,11,12,13,18,19,23,24])
 const concrete=0xa29d94, fascia=0x9f9e96
 function slabMesh(d:Deck,mat:MeshLambertMaterial){
   const slab=new Batch(),coords:number[]=[]
   const [x,z,u,v,L]=d.axis
   const depth=d.depth??clamp(.05*L,.53,1.35)
   const base=(a:Vertex,dy:number):Point=>[a[0],a[1]-dy,a[2]]
-  // On tram bridges the unclassified strip outside the track is often
-  // asphalt infill. Reuse its spare transverse coordinate for snow drift.
-  const tram=d.faces.some(([kind])=>kind===13)
-  const banks=tram?[d.rim,...d.flanks||[]].flat().filter(p=>p[3]):[]
-  function verge(x:number,z:number){
-    let gap=4
-    for(const p of banks){
-      const dx=x-p[0],dz=z-p[2]
-      if(Math.abs(dx)<2&&Math.abs(dz)<2)gap=Math.min(gap,dx*dx+dz*dz)
-    }
-    return Math.sqrt(gap)
-  }
-  for(const [kind,source,pts] of d.faces){
-    const fill=tram&&kind===7&&source==='infill'
-    const tag=fill?32:kind===7&&d.name==='Hakaniemensilta'?31:kind
+  for(const [kind,,pts] of d.faces){
+    const tag=kind===7&&d.name==='Hakaniemensilta'?31:kind
     const point=(k:number):Point=>[pts[k],pts[k+1],pts[k+2]]
-    const color=surfaceColors[kind]||concrete
+    const color=paved.has(kind)?groundPalette[kind]:concrete
     for(let i=0;i<pts.length;i+=9){
       const j=slab.p.length/3
       for(const k of [i,i+3,i+6])slab.vertex(point(k),color)
       for(const k of [i,i+3,i+6]){
         const a=pts[k]-x,b=pts[k+2]-z
-        coords.push(fill||kind===13?verge(pts[k],pts[k+2]):b*u-a*v,a*u+b*v,tag)
+        coords.push(b*u-a*v,a*u+b*v,tag)
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue

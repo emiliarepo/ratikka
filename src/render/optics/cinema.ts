@@ -1,11 +1,13 @@
 import * as T from 'three'
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
-import {four,matrix,number,triple} from '../gpu/nodes.js'
+import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,property,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Rounds} from '../../core/rounds.js'
+import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
+import {initialLevel} from '../levels.js'
 import type {Sky,SkyTime} from '../weather.js'
-import {rainfall} from '../wetness.js'
+import {falling,rainfall} from '../wetness.js'
 import {carMotion,type MovingCar,type RoadBody} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
@@ -18,90 +20,180 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
+  /** The hours pass by in this picture, far below the eye. */
+  hours?:boolean}
 
 const SHUTTER=1/160
 export const TRAM_SIDE=1.33
+/** Metres from the middle of a windscreen to the hubs of its two wipers. Close enough, their blades meet and leave no strip between them. */
+export const hubs=()=>initialLevel.compact?.547:.466
 /** What the camera and the glass around it tell the last pass. */
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
-  // Blade: phase, period, middle angle, kind. Pane: foot, slope, half width, eye height.
-  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),wetGlass:number(),seconds:number(),aspect:number(1)})
+  // Blade: seconds into its round, seconds from side to side and back, middle angle, kind. Pane: foot, slope, half width, eye height.
+  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),wetGlass:number(),seconds:number(),aspect:number(1),
+  // Seconds from one round of the blade to the next, and how many there have been.
+  rounds:pair(1),
+  // How far water has run down the windscreen and the windows, in steps of a runner, and how fast the car goes.
+  run:pair(),pace:number(),
+  // Where the pattern of this shower starts, so no two look alike, and how hard it snows.
+  strewn:pair(),flaky:number()})
 export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
 
 const TURN=2*Math.PI,one=float(1)
-/** Drops on the glass of the own car, and the wiper that clears them. Without the `small` ones for a phone, where they are finer than a pixel. */
-export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture,small=true){
+/** Glass that no blade has crossed for this many seconds is as wet as it gets. */
+const SOAKED=9
+/** For the shader, seconds without a wiper end here. */
+const LONG=99
+/** Seconds of rain that fill the glass behind a blade. */
+const FILL=2.9
+/** Metres a second at which the air holds water still on a windscreen. Faster than that it creeps up. */
+const stall=()=>initialLevel.compact?9.5:7
+/** How much of a place on the glass is white with snow. Only computers on High have it. */
+const flake=property('float','glassFlake'),ridge=property('float','glassRidge')
+/** Water on the glass of the own car, and the wiper that clears it. Without the `small` drops for a phone, where they are finer than a pixel. */
+export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strewn,flaky}:CinemaUniforms,grains:Texture,small=true){
+  const plain=initialLevel.compact,rich=small&&!plain,STALL=stall()
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
-  const chance=(cell:V2)=>grain(floor(cell).add(.5).div(256))
-  // Seconds since a blade last crossed this part of the windscreen.
-  const unwiped=Fn(([p]:[V2])=>{
-    const gone=float(9).toVar(),turn=float(-1).toVar()
+  /** How much the air at speed stretches the drops. */
+  const blown=property('float','glassBlown')
+  const chance=(cell:V2)=>grain((rich?floor(cell).add(strewn):floor(cell)).add(.5).div(256))
+  // Seconds since a blade last crossed this part of the windscreen, the number of that crossing, and the metres along the blade.
+  const wiped=Fn(([p]:[V2])=>{
+    const out=vec3(SOAKED,0,0).toVar(),turn=float(-1).toVar()
+    // What a blade pushes along stays where it turns back.
+    const heap=(beyond:F,long:number)=>{if(rich)ridge.assign(select(out.z.greaterThan(0).and(out.z.lessThan(long)),beyond,9))}
+    if(rich)ridge.assign(9)
     If(blade.w.lessThan(.5),()=>{}).ElseIf(blade.w.lessThan(1.5),()=>{
       // Two upright blades on parallel arms.
-      const c=abs(p.x).sub(.547).div(.483).toVar(),angle=acos(clamp(c,-1,1)).toVar(),foot=sin(angle).mul(.483).add(1.225).toVar()
-      If(c.greaterThanEqual(-.94).and(c.lessThanEqual(.97)).and(p.y.greaterThanEqual(foot)).and(p.y.lessThanEqual(foot.add(.846))),()=>{
+      const from=abs(p.x).sub(hubs()).div(.483),c=(plain?from:max(from,-.94)).toVar(),angle=acos(clamp(c,-1,1)).toVar(),foot=sin(angle).mul(.483).add(1.225).toVar()
+      out.z.assign(p.y.sub(foot))
+      heap(c.sub(.97).mul(.483),.846)
+      If(c.greaterThanEqual(-.94).and(c.lessThanEqual(.97)).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.846)),()=>{
         turn.assign(acos(clamp(one.sub(angle.sub(.245).div(1.275)),-1,1)))
       })
     }).ElseIf(blade.w.lessThan(2.5),()=>{
       // One upright blade on a parallel arm.
       const s=p.x.div(.96).toVar(),foot=sqrt(max(0,one.sub(s.mul(s)))).mul(.96).add(.755).toVar()
-      If(abs(s).lessThanEqual(.688).and(p.y.greaterThanEqual(foot)).and(p.y.lessThanEqual(foot.add(.91))),()=>{
+      out.z.assign(p.y.sub(foot))
+      heap(abs(s).sub(.688).mul(.96),.91)
+      If(abs(s).lessThanEqual(.688).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.91)),()=>{
         turn.assign(acos(clamp(asin(clamp(s,-1,1)).div(.76),-1,1)))
       })
     }).Else(()=>{
       const d=p.sub(bladeArm.xy).toVar(),reach=length(d).toVar()
       const c=blade.z.sub(atan(d.x.negate(),d.y)).div(bladeArm.z).toVar()
-      If(abs(c).lessThanEqual(1).and(reach.greaterThanEqual(bladeArm.w.sub(.72))).and(reach.lessThanEqual(bladeArm.w)),()=>{turn.assign(acos(c))})
+      out.z.assign(reach.sub(bladeArm.w).add(.72))
+      heap(abs(c).sub(1).mul(abs(bladeArm.z)).mul(reach),.72)
+      If(abs(c).lessThanEqual(1).and(out.z.greaterThanEqual(0)).and(reach.lessThanEqual(bladeArm.w)),()=>{turn.assign(acos(c))})
     })
     If(turn.greaterThanEqual(0),()=>{
-      gone.assign(min(mod(blade.x.sub(turn),TURN),mod(blade.x.add(turn),TURN)).div(TURN).mul(blade.y))
+      const there=turn.div(TURN).mul(blade.y).toVar(),back=blade.y.sub(there),now=blade.x
+      out.x.assign(min(mod(now.sub(there),rounds.x),mod(now.sub(back),rounds.x)))
+      out.y.assign(rounds.y.mul(2).add(step(there,now)).add(step(back,now)))
     })
-    return gone
+    return out
   })
 
-  // Beads that settle, swell and dry. XY is the position inside the bead and Z
-  // its coverage. Each one turns the street behind it upside down.
-  const bead=(p:V2,cells:number,clear:F,few:number)=>{
-    const grid=p.mul(cells).toVar(),id=floor(grid).toVar(),at=fract(grid).sub(.5)
-    const h=chance(id.add(cells*3)).toVar()
-    const life=fract(seconds.mul(h.w.mul(.07).add(.04)).add(h.z)).toVar()
-    const size=h.x.mul(h.x).mul(h.x).mul(.29).add(.09).mul(smoothstep(0,.1,life)).mul(one.sub(smoothstep(.8,1,life))).mul(clear).mul(step(few,h.w)).toVar()
-    const d=at.sub(h.xy.sub(.5).mul(.5)).toVar()
-    const bend=sin(atan(d.y,d.x).mul(2).add(h.z.mul(6.283))).mul(.22).add(1)
-    d.y.mulAssign(.82)
-    const r=length(d).mul(bend).div(max(size,.001))
-    return vec3(d.div(max(size,.001)),one.sub(smoothstep(.8,1,r))).toVar()
+  // Drops settle, swell and run into their neighbours. A sum over the cells around a place joins those that touch.
+  // XY is the place inside the drop and Z its cover. `eaten` is where a runner has taken them along. A passenger may sit
+  // 40 cm from the glass, so no drop on a side window is wider than 2 cm. A driver looks past those on the windscreen from afar.
+  const beads=(p:V2,cells:number,share:number,wipe:V3,eaten:F,texel:F,side:F,joined=small)=>{
+    const grid=p.mul(cells).toVar(),first=floor(joined?grid.sub(.5):grid).toVar(),sum=float(0).toVar(),lens=vec3(0).toVar(),wet=smoothstep(SOAKED-3,SOAKED-.5,wipe.x),near=abs(side)
+    for(const [i,j] of joined?[[0,0],[1,0],[0,1],[1,1]]:[[0,0]]){
+      const id=first.add(vec2(i,j)).toVar(),h=chance(id.add(cells*3).add(vec2(37,11).mul(wipe.y))).toVar()
+      // On High a drop stays for some seconds. The next one lands elsewhere and is another size.
+      const beat=seconds.mul(rich?h.z.mul(.13).add(.06):h.z.mul(.05).add(.025)).add(h.w),again=rich?floor(beat).mul(step(.5,wet)).toVar():undefined
+      const own=fract(again?h.w.mul(9.7).add(h.x.mul(3.1)).add(again.mul(.732)):h.w.mul(9.7).add(h.x.mul(3.1))).toVar(),place=again?fract(h.xy.add(again.mul(vec2(.618,.414)))):h.xy
+      // Behind a blade every drop has its own moment to land. It splashes wide and draws together.
+      const since=wipe.x.sub(h.w.mul(FILL)),land=smoothstep(0,.05,since).mul(exp(since.max(0).mul(-15)).mul(.55).add(1))
+      const life=fract(beat).toVar(),grow=smoothstep(0,.6,life).mul(.75).add(.25).mul(one.sub(smoothstep(.96,1,life)))
+      const size=own.mul(own).mul(own).mul(mix(mix(.24,.5,wet),.25,near)).add(mix(mix(.13,.17,wet),.125,near)).mul(mix(land,grow,wet)).mul(step(h.z,wetGlass.mul(share))).mul(eaten).mul(joined?1:.8).toVar()
+      const d=grid.sub(id).sub(.5).sub(place.sub(.5).mul(joined?.7:.45)).toVar()
+      // Gravity pulls a heavy drop out of the round.
+      d.x.addAssign(d.y.mul(h.z.sub(.5)).mul(.7))
+      d.y.mulAssign(rich?mix(1,.72,own).mul(blown.mul(near.oneMinus()).mul(-.4).add(1)):mix(1,.72,own))
+      const q=d.div(max(size,.001)).toVar(),w=max(0,one.sub(dot(q,q))).toVar()
+      sum.addAssign(w)
+      lens.addAssign(vec3(q,1).mul(w.mul(w)))
+    }
+    return vec3(lens.xy.div(max(lens.z,.0001)),smoothstep(.02,texel.mul(cells*7).clamp(.12,.7).add(.02),sum)).toVar()
   }
-  const runner=(p:V2,clear:F)=>{
-    const grid=p.mul(vec2(21,3.4)).toVar(),column=floor(grid.x).toVar(),h=chance(vec2(column,17)).toVar()
-    const fall=seconds.mul(h.y.mul(.3).add(.16)).add(h.z.mul(9)).toVar()
+  /** Flakes stick where they hit the glass, melt from their edge, and a wiper heaps them up where it turns back. */
+  const flakes=(p:V2,wipe:V3,texel:F)=>{
+    const wet=step(SOAKED-1,wipe.x),frayed=grain(p.mul(1.6)).x.sub(.5).toVar(),white=float(0).toVar()
+    for(const [cells,shift] of [[23,7],[39,83]] as const){
+      const grid=p.mul(cells).toVar(),h=chance(grid.add(shift).add(vec2(23,41).mul(wipe.y))).toVar(),beat=seconds.mul(h.z.mul(.1).add(.09)).add(h.w).toVar()
+      const age=mix(wipe.x.sub(h.w.mul(FILL)).div(h.z.mul(5).add(2.5)),fract(beat),wet).toVar(),place=fract(h.xy.add(floor(beat).mul(wet).mul(vec2(.618,.414))))
+      const d=length(fract(grid).sub(place.mul(.56).add(.22))).add(frayed.mul(.16)),size=one.sub(age).max(0).sqrt().mul(h.y.mul(.1).add(.1)).mul(step(0,age)).toVar()
+      white.assign(max(white,smoothstep(size.add(texel.mul(cells)),size.mul(.45),d).mul(step(.001,size)).mul(step(h.x,flaky.mul(.7))).mul(one.sub(age.mul(.55)))))
+    }
+    // The heap is a string of wet lumps with gaps between them.
+    const lumps=grain(p.mul(.3)).y.toVar(),deep=grain(vec2(p.y.mul(.09),.61)).x.mul(.75).add(grain(vec2(p.y.mul(.31),.27)).x.mul(.55)).sub(.42).max(0).mul(.045).toVar()
+    const heaped=smoothstep(-.004,.004,ridge.add(frayed.mul(.008))).mul(smoothstep(deep.add(.001),deep.mul(.4),ridge.add(lumps.sub(.5).mul(.02)).add(frayed.mul(.01))))
+    return max(white,heaped.mul(flaky).mul(lumps.mul(.4).add(.55)))
+  }
+  /** Z is the cover of the drop or of its trail, and W is where it has swept the others up. */
+  const runner=(p:V2,side:F,wipe:V3)=>{
+    // On a window the water leans back with the wind. The lean changes while the runners are gone for a moment.
+    const lean=step(3.5,pace).mul(.7).add(step(8,pace).mul(.9)).mul(abs(side)),settled=mix(rich?smoothstep(0,.5,abs(pace.sub(STALL))):one,smoothstep(0,.6,abs(pace.sub(3.5))).mul(smoothstep(0,.8,abs(pace.sub(8)))),abs(side))
+    // Over a windscreen it fans out from the middle.
+    const from=rich?p.x.div(step(STALL,pace).mul(abs(side).oneMinus()).mul(.5).mul(p.y.sub(1.1)).add(1)):p.x
+    const grid=vec2(from.sub(p.y.mul(lean).mul(side)),p.y).mul(vec2(17,3.1)).toVar(),column=floor(grid.x).toVar(),h=chance(vec2(column,17)).toVar()
+    const gone=mix(run.x,run.y,abs(side)).mul(h.y.mul(.9).add(.55)).add(h.z.mul(9)).toVar()
     // Drops stick, then let go.
-    fall.addAssign(sin(fall.mul(TURN)).mul(.15))
-    grid.y.addAssign(fall)
+    gone.addAssign(sin(gone.mul(TURN)).mul(.13))
+    grid.y.addAssign(gone)
     const k=chance(vec2(column,floor(grid.y)).add(61)).toVar(),at=fract(grid).sub(.5).toVar()
-    at.x.subAssign(k.x.sub(.5).mul(.5).add(sin(grid.y.mul(5).add(k.y.mul(6))).mul(.05)))
-    const d=vec2(at.x,at.y.add(.32).mul(5.6)).toVar(),size=k.y.mul(.05).add(.07).mul(clear).mul(step(.62,k.z)).toVar()
-    const head=one.sub(smoothstep(.8,1,length(d).div(max(size,.001)))).toVar()
-    const trail=one.sub(smoothstep(0,.045,abs(at.x))).mul(smoothstep(-.3,-.2,at.y)).mul(one.sub(smoothstep(-.1,.45,at.y))).mul(step(.01,size))
-    return select(head.greaterThan(0),vec3(d.div(max(size,.001)),head),vec3(at.x.mul(9),0,trail.mul(.4))).toVar()
+    at.x.subAssign(k.x.sub(.5).mul(.5).add(sin(grid.y.mul(5).add(k.y.mul(6))).mul(.05)).add(sin(grid.y.mul(14).add(k.x.mul(9))).mul(.018)))
+    // Above the speed at which the wind wins, the head is on top and the trail below.
+    const up=step(STALL,pace).mul(one.sub(abs(side))),y=at.y.mul(mix(1,-1,up)).toVar(),here=step(one.sub(wetGlass.mul(.55)),k.z).mul(smoothstep(SOAKED-3,SOAKED-.5,wipe.x)).mul(settled).toVar()
+    const d=vec2(at.x,y.add(.32).mul(5.5)).toVar(),size=k.y.mul(.045).add(.075).mul(here).toVar()
+    // The head hangs heavy in front and thins out behind.
+    d.x.mulAssign(smoothstep(-.05,.3,d.y).mul(.7).add(1))
+    const head=one.sub(smoothstep(.78,1,length(d.mul(vec2(1,.8))).div(max(size,.001)))).toVar()
+    const path=smoothstep(-.32,-.27,y).mul(one.sub(smoothstep(.1,.5,y))).mul(here)
+    // Small beads stay behind in the trail.
+    const left=fract(grid.y.mul(9).add(k.z.mul(5))).sub(.5),pearl=length(vec2(at.x,left.mul(.62))).div(k.x.mul(.02).add(.018)).toVar()
+    const trail=one.sub(smoothstep(0,.03,abs(at.x))).mul(path).mul(.32),bead=one.sub(smoothstep(.75,1,pearl)).mul(path).mul(step(.0,y))
+    const lens=select(head.greaterThan(.02),vec3(d.div(max(size,.001)),head),select(bead.greaterThan(trail),vec3(at.x.mul(30),left.mul(20),bead),vec3(at.x.mul(12),0,trail)))
+    return vec4(lens,max(head,one.sub(smoothstep(.07,.15,abs(at.x))).mul(path))).toVar()
   }
-  /** `width` is what a pixel spans on the pane. */
-  const raindrops=Fn(([p,width]:[V2,V2])=>{
-    const texel=max(width.x,width.y).toVar(),clear=smoothstep(.04,1.3,unwiped(p)).toVar()
-    // Drop out layers whose beads would be smaller than a pixel.
-    const c=runner(p,clear.mul(one.sub(smoothstep(.005,.012,texel))))
-    const a=bead(p,34,clear.mul(one.sub(smoothstep(.003,.008,texel))),.55)
-    if(!small)return select(c.z.greaterThan(.3),c,a)
-    const b=bead(p.add(.37),95,clear.mul(one.sub(smoothstep(.0012,.0030,texel))),.38)
-    return select(c.z.greaterThan(.3),c,select(a.z.greaterThan(.02),a,b))
+  /** `width` is what a pixel spans on the pane, and `side` is 0 on the windscreen, else 1 or -1. W is the film that the blade leaves. */
+  const raindrops=Fn(([p,width,side]:[V2,V2,F])=>{
+    const texel=max(width.x,width.y).toVar(),wipe=wiped(p).toVar()
+    if(rich)blown.assign(smoothstep(STALL,STALL*2,pace))
+    const c=runner(p,side,wipe).toVar(),eaten=one.sub(c.w)
+    // Drop out layers whose drops would be smaller than a pixel.
+    const a=beads(p,36,.66,wipe,eaten.mul(one.sub(smoothstep(.003,.008,texel))),texel,side)
+    const drop=select(c.z.greaterThan(a.z),c.xyz,a).toVar()
+    if(small)If(drop.z.lessThan(.5).and(texel.lessThan(.0030)),()=>{
+      // The finest are too small for anybody to see them join.
+      const b=beads(p.add(.37),104,.62,wipe,eaten.mul(one.sub(smoothstep(.0012,.0030,texel))),texel,side,false)
+      drop.assign(select(b.z.greaterThan(drop.z),b,drop))
+    })
+    // A thin film in fine lines, gone within half a second. Where the rubber is worn a line of water stays longer.
+    const film=float(0).toVar()
+    If(wipe.x.lessThan(SOAKED-.5),()=>{
+      const lines=grain(vec2(wipe.z.mul(.66),wipe.y.mul(.137).add(p.x.mul(.02)))).x.toVar(),worn=smoothstep(.86,1,grain(vec2(wipe.z.mul(.21),.37)).y)
+      film.assign(exp(wipe.x.mul(-5)).mul(lines.mul(.75).add(.3)).add(exp(wipe.x.mul(-1.1)).mul(worn).mul(lines.mul(.5).add(.4))).mul(wetGlass))
+    })
+    if(rich){
+      flake.assign(0)
+      If(flaky.greaterThan(0),()=>{
+        flake.assign(flakes(p,wipe,texel))
+        drop.z.mulAssign(flake.oneMinus())
+      })
+    }
+    return vec4(drop,film)
   })
   return raindrops
 }
 
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
   const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
-  return vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985))
+  return vec4(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985),sign(across).negate())
 }
 
 export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space,disc:Texture){
@@ -109,23 +201,24 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
 
   // Where a view ray meets the glass, in metres across and up the pane.
-  // Z is 1 when the surface behind it lies outside the car.
+  // Z is 1 when the surface behind it lies outside the car, and W is 0 on the windscreen.
   const paneAt=Fn(([p]:[V3])=>{
     const out=sidePane(p,u).toVar()
     If(blade.w.greaterThan(.5),()=>{
       const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
       // The windscreen leans back from its foot.
       const s=pane.x.add(pane.y.mul(eye.y.sub(.97))).sub(eye.z).div(ray.z.sub(pane.y.mul(ray.y))).toVar()
-      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec3(eye.add(ray.mul(s)).xy,step(s,.985)))})
+      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec4(eye.add(ray.mul(s)).xy,step(s,.985),0))})
     })
     return out
   })
-  // A bead is a tiny wide lens: dark rim, the sky at its foot and a glint.
-  const beaded=(c:V3,drop:V3)=>{
-    const r=min(1,length(drop.xy))
-    const body=c.mul(mix(1.12,.42,smoothstep(.45,1,r)))
-      .add(u.airTint.mul(.10).add(c.mul(.5)).mul(one.sub(smoothstep(0,.42,length(drop.xy.sub(vec2(-.32,.38)))))).mul(.8))
-    return mix(c,body,drop.z)
+  // A drop is a tiny wide lens that turns the street over: bright sky in its foot, dark ground in its crown, and a dark rim.
+  const beaded=(c:V3,drop:Node<'vec4'>,lamps:V3)=>{
+    const r=min(1,length(drop.xy)),foot=smoothstep(.75,-.85,drop.y),rim=smoothstep(.5,1,r)
+    const body=c.mul(mix(.62,1.2,foot)).add(u.airTint.mul(foot.mul(foot)).mul(.42)).mul(mix(1,.38,rim)).add(lamps.mul(one.sub(rim.mul(.6))))
+    const wet=mix(c,body,drop.z)
+    // Snow on the glass is lit from behind: the street shimmers through.
+    return initialLevel.compact?wet:mix(wet,mix(vec3(dot(u.airTint,vec3(.21,.72,.07))),u.airTint,.35).mul(.8).add(c.mul(.24)).add(lamps.mul(.8)),flake)
   }
 
   // Measure the visible share of the sun once, then blend it over the previous frame.
@@ -199,51 +292,68 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     })
     return c
   })
-  return {paneAt,raindrops,beaded,glare,exposed,visibility}
+  return {paneAt,raindrops,flake,beaded,glare,exposed,visibility}
 }
 
 export function createCinema(sky:Sky,u:CinemaUniforms){
-  const [sunLens,carSide,carAhead,carUp,carLocal,blade,pane,bladeArm,lastClip]=
-    [u.sunLens.value,u.carSide.value,u.carAhead.value,u.carUp.value,u.carLocal.value,u.blade.value,u.pane.value,u.bladeArm.value,u.lastClip.value]
+  const [sunLens,carSide,carAhead,carUp,carLocal,blade,pane,bladeArm,lastClip,rounds,run]=
+    [u.sunLens.value,u.carSide.value,u.carAhead.value,u.carUp.value,u.carLocal.value,u.blade.value,u.pane.value,u.bladeArm.value,u.lastClip.value,u.rounds.value,u.run.value]
   const eye=new T.Vector3(),before=new T.Vector3(),v=new T.Vector3(),clip=new T.Matrix4(),old=new T.Matrix4()
   const cameraWorld=new T.Matrix4(),previousView=new T.Quaternion(),projection=new T.Matrix4()
   const orientation=new T.Quaternion()
-  let clock=NaN,car:T.Object3D|undefined,arm:T.Object3D|undefined,angle=0,rising=1,moved=-9
+  let clock=NaN,car:T.Object3D|undefined,arm:T.Object3D|undefined
+  const seat=new T.Vector2()
 
+  /** Water runs down by its weight, and the air at speed holds it back, or drives it over the windscreen. */
+  function flow(c:Cabin,dt:number){
+    const speed=Math.abs((c.x-seat.x)*c.tx+(c.z-seat.y)*c.tz)/dt
+    seat.set(c.x,c.z)
+    if(!(dt>0&&dt<.25&&speed<45)){u.pace.value=0;return}
+    const pace=u.pace.value+=(speed-u.pace.value)*(1-Math.exp(-dt/.4))
+    // Small numbers keep the runners smooth. They start over once in some ten minutes.
+    const STALL=stall(),push=1-(pace/STALL)**2
+    // Water never stands still for long: a gust or a jolt moves it.
+    run.x=(run.x+dt*.34*(initialLevel.compact?Math.max(-1.8,push):Math.sign(push||1)*T.MathUtils.clamp(Math.abs(push),.3,2.4))+256)%256
+    run.y=(run.y+dt*.34*(1+pace/STALL))%256
+  }
+
+  /** The blade before the driver is on its way over the glass. */
+  let wipes=false
   // Follow the wiper the vehicle already draws.
-  function follow(c:Cabin,time:number){
+  function follow(c:Cabin){
     if(c.car!==car){
       car=c.car
       arm=['Wipers','Wiper','Valmet wiper arm','wiper'].map(name=>c.car.getObjectByName(name)).find(Boolean)
-      moved=-9
     }
     blade.w=0
-    if(!arm?.parent)return
+    const turns:unknown=arm?.userData.rounds
+    if(!arm?.parent||!(turns instanceof Rounds))return
     // The car may have moved since the last picture.
     arm.parent.updateWorldMatrix(true,false)
     carLocal.copy(arm.parent.matrixWorld).invert().multiply(cameraWorld)
+    const {since,every,gap,count}=turns
+    /** `sweep` is how many seconds of a round the blade moves. */
+    const round=(sweep:number,middle:number,kind:number)=>{
+      // A blade at rest crossed the glass in its last round, a moving one also in the round before.
+      const now=Math.min(since,LONG)
+      blade.set(now,sweep,middle,kind)
+      wipes=since<sweep
+      rounds.set(since<sweep?Math.min(gap,LONG):now+1,count%128)
+    }
     if(arm.name==='Wipers'){
-      blade.set(Math.min(1,(time%1.65)/1.52)*2*Math.PI,1.52,0,1)
+      round(1.52,0,1)
       pane.set(arm.userData.tip,.345,0,0)
       return
     }
     if(arm.name==='Wiper'){
-      blade.set(Math.min(1,(time%1.68)/1.6)*2*Math.PI,1.6,0,2)
+      round(1.6,0,2)
       pane.set(arm.userData.tip,.107,0,0)
       return
     }
-    const valmet=arm.name==='Valmet wiper arm',now=arm.rotation.z
-    if(now!==angle){
-      rising=Math.sign(now-angle)
-      angle=now
-      moved=time
-    }
-    const middle=valmet?-.1:0,swing=valmet?.77:1.07
+    const valmet=arm.name==='Valmet wiper arm'
     pane.set(arm.position.z-.02,valmet?-.075:0,0,0)
-    bladeArm.set(arm.position.x,arm.position.y,swing,valmet?1.064:.94)
-    const phase=Math.acos(T.MathUtils.clamp((middle-now)/swing,-1,1))
-    // A stopped blade clears nothing.
-    blade.set(rising>0?phase:2*Math.PI-phase,Math.abs(time-moved)<.4?valmet?Math.PI/2:1.65:1e6,middle,3)
+    bladeArm.set(arm.position.x,arm.position.y,valmet?.77:-1.07,valmet?1.064:.94)
+    round(every,valmet?-.1:0,3)
   }
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera,on:boolean,blur:boolean){
     u.aspect.value=camera.aspect
@@ -277,7 +387,15 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }else sunLens.set(0,0,0,1)
 
     const c=ctx.cabin
-    u.wetGlass.value=on&&c&&!c.outside?rainfall(ctx):0
+    const wet=on&&c&&!c.outside?rainfall(ctx)||(c.front?.45*falling(ctx):0):0
+    const flaky=wet&&ctx.weather==='snow'?falling(ctx):0
+    // Another shower, another ride: the drops lie elsewhere.
+    if(wet&&(!u.wetGlass.value||!flaky!==!u.flaky.value||!(dt>=0&&dt<5))){
+      const n=Math.floor(ctx.time)+(flaky?97:0)
+      u.strewn.value.set(n*37%251,n*101%241)
+    }
+    u.wetGlass.value=wet
+    u.flaky.value=flaky
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
@@ -287,11 +405,16 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       carAhead.set(v.x,v.y,v.z,c.along)
       carUp.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       cameraWorld.copy(camera.matrixWorld)
-      if(c.front)follow(c,ctx.time)
+      flow(c,dt)
+      if(c.front)follow(c)
       pane.z=c.wide?1.6:TRAM_SIDE
       pane.w=eye.y-c.y
     }
     return !cut
   }
-  return {update}
+  return {
+    update,
+    /** The blade before the driver, if it moves. */
+    get wiper(){return blade.w&&wipes?{at:blade.x,sweep:blade.y}:undefined}
+  }
 }

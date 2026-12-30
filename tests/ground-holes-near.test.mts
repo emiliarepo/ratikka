@@ -3,6 +3,9 @@ import {test} from 'node:test'
 import type {Sheet} from '../web/town/ground/carve.js'
 import {complete} from '../web/core/works.js'
 import {readHoles} from '../web/town/ground/holes.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {calm} from './calm-sky.mjs'
+import {noLand} from './far-land.mjs'
 import {root} from './fixtures/baseline.mjs'
 import {startGame} from './fixtures/game.mjs'
 import {compareGround,goneBy,spots} from './fixtures/ground-holes.mjs'
@@ -16,16 +19,13 @@ test('all near ground of the city opens where its stations say',{skip:root?false
   const {terrain}=city,idle=()=>Promise.resolve(),load=async(key:string)=>(await city.fetchTile(key,()=>1000,idle,()=>true))!
   const sheet=({geometry:g}:ReturnType<typeof terrain.create>)=>({position:g.attributes.position.array,normal:g.attributes.normal.array,index:g.index!.array}) as Sheet
   const keys:string[]=[],wrong:string[]=[]
-  let plain:string|undefined
+  // The same ground with nothing to open it. A cut keeps its points and adds others after them.
+  const uncut=terrainKit(city.meta,noLand(city.meta.bounds),calm())
   for(const key of city.ground.keys){
     const [i,k]=key.split('_').map(Number)
     if(terrain.texts(i*192,k*192).trim())keys.push(key)
-    else plain??=key
   }
-  assert.ok(keys.length&&plain,'no openings in the near ground')
-  const whole=sheet(terrain.create(await load(plain),0)).index
-  let old=0
-  for(const v of whole)old=Math.max(old,v+1)
+  assert.ok(keys.length,'no openings in the near ground')
   let compared=0,inHole=0,cut=0,own=0
   for(const [n,key] of keys.entries()){
     if(n%parts!==part)continue
@@ -33,10 +33,11 @@ test('all near ground of the city opens where its stations say',{skip:root?false
     if(!text.trim())continue
     const area=[tile.x-1,tile.z-1,tile.x+193,tile.z+193] as const,{solids,rest}=complete(readHoles(text,area))
     if(rest)own++
-    if(after.index===whole)continue
+    const ground=uncut.create(tile,0),before=sheet(ground)
+    ground.userData.dispose()
+    if(after.index.length===before.index.length&&after.position.length===before.position.length)continue
     cut++
-    const before:Sheet={position:after.position.slice(0,3*old),normal:after.normal.slice(0,3*old),index:whole}
-    const got=compareGround(before,after,goneBy(text),goneBy(rest),800,spots(area,solids))
+    const got=compareGround(before,after,goneBy(text),goneBy(rest),800,spots(area,solids),[goneBy(text,'x'),goneBy(text,'z')])
     compared+=got.compared
     inHole+=got.inHole
     if(got.faults.length)wrong.push(`${key}: ${got.faults.length} faults, first ${got.faults.slice(0,3).join(', ')}`)

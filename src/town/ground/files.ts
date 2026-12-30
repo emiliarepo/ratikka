@@ -1,4 +1,5 @@
 import {hydrate} from './spatial.js'
+import type {TramWays} from '../streets/signals/tracks.js'
 import {asset} from '../../core/city-url.js'
 import {patiently} from '../../core/patient.js'
 export {asset}
@@ -36,7 +37,7 @@ interface Job {
   resolve:(tile:Tile)=>void
   reject:(error:Error)=>void
 }
-interface Request {id:number; buffer:ArrayBuffer}
+interface Request {id:number; buffer:ArrayBuffer; trams?:TramWays}
 type Reply = {id:number; tile:Tile} | {id:number; error:string}
 
 export class TileReader{
@@ -44,7 +45,8 @@ export class TileReader{
   next:number
   workers:{worker:Worker;owned:Set<number>}[]
   cursor:number
-  constructor(){
+  /** `trams` finds the tracks and signals of the trams in a tile. */
+  constructor(private readonly trams?:(key:string)=>TramWays){
     this.jobs=new Map<number,Job>()
     this.next=0
     this.workers=[]
@@ -87,33 +89,33 @@ export class TileReader{
     for(const {worker} of this.workers.splice(0))worker.terminate()
   }
   async read(key:string):Promise<Tile>{
-    const url=asset('tiles/'+key+'.rc')
-    if(!this.workers.length)return hydrate(await fetchCity(url))
+    const url=asset('tiles/'+key+'.rc'),trams=this.trams?.(key)
+    if(!this.workers.length)return hydrate(await fetchCity(url),false,trams)
     const buffer=await patiently(async()=>{
       const res=await fetch(url)
       if(!res.ok)throw Error('Missing city tile '+key)
       return res.arrayBuffer()
     })
-    if(!this.workers.length)return hydrate(await fetchCity(url))
+    if(!this.workers.length)return hydrate(await fetchCity(url),false,trams)
     const slot=this.workers[this.cursor++%this.workers.length]
     return new Promise<Tile>((resolve,reject)=>{
       const id=this.next++
       this.jobs.set(id,{key,resolve,reject})
       slot.owned.add(id)
-      slot.worker.postMessage({id,buffer} satisfies Request,[buffer])
+      slot.worker.postMessage({id,buffer,trams} satisfies Request,[buffer])
     })
   }
 }
 // This function is serialised into the module worker. Its only dependency is
 // the imported hydrator. The options form of postMessage works on both globals.
 function readTiles(hydrateTile:typeof hydrate){
-  self.onmessage=async({data:{id,buffer}}:MessageEvent<Request>)=>{
+  self.onmessage=async({data:{id,buffer,trams}}:MessageEvent<Request>)=>{
     try{
       const src=new Uint8Array(buffer)
       const obj:unknown=src[0]===31
         ?await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
         :JSON.parse(new TextDecoder().decode(buffer))
-      const tile=hydrateTile(obj,true)
+      const tile=hydrateTile(obj,true,trams)
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
       if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)

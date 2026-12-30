@@ -1,0 +1,110 @@
+import type {Node} from 'three/webgpu'
+import type {MeshLambertMaterial} from 'three'
+import {abs,cameraPosition,cos,dot,exp,float,length,materialEmissive,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {dress,ink} from '../../render/dress.js'
+import {houseView} from '../../render/rainlight/fronts.js'
+import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
+import type {SkyUniforms} from '../../render/weather.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+type Yes=Node<'bool'>
+const one=float(1)
+
+/** How many lux on the street drown a lamp indoors by half. A shop burns far brighter ones than a home. */
+export const HOME=300,SHOP=2200
+/** What a lamp indoors is worth in a picture that is exposed for the street: all of it at night, almost nothing at noon.
+ * The street has 80 000 lux in summer sun, 400 as the sun sets and 4 when its afterglow ends. A closed cloud takes four fifths. */
+export function lampShare({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},lamps:number|F){
+  const up=max(0,sunDir.y),down=max(0,sunDir.y.negate())
+  const magnitude=one.sub(exp(up.mul(-9))).mul(2.35).sub(down.mul(20)).add(2.6).sub(smoothstep(.45,1,cloud).mul(.7))
+  return one.div(pow(float(10),magnitude).div(lamps).add(1))
+}
+/** Share of the street's light on something `metres` behind the glass. A room has a few hundredths of it. */
+export const daylightAt=(metres:F|number)=>{
+  const far=typeof metres==='number'?float(metres):metres
+  return float(.42).div(far.mul(far).mul(1.9).add(1)).add(.018)
+}
+
+/** Two panes throw back light from four surfaces: a seventh of it straight on, all of it along the wall. */
+export function twoPanes(facing:F){
+  const edge=one.sub(facing.clamp(0,1)).toVar(),each=edge.mul(edge).toVar()
+  const single=each.mul(each).mul(edge).mul(.957).add(.043)
+  return single.mul(4).div(single.mul(3).add(1))
+}
+interface Sheet {
+  /** From -1 to 1 across the pane and up it. */
+  at:V2
+  /** Three numbers from 0 to 1 of its own. */
+  own:V3
+  /** 1 for drawn glass, which has waves. */
+  old:F
+  /** Metres along and up the wall. */
+  metres:V2
+}
+/** How a pane leans, in and up the wall. No pane hangs straight. The air between two sealed ones swells or
+ * shrinks with the weather and bends them, and old glass was drawn by hand. A house 30 m away then bends in
+ * the pane by a hand's width. Four times as much looks like a funfair. */
+export function lean({at,own,old,metres}:Sheet):V2{
+  const tilt=own.xy.sub(.5).mul(vec2(.021,.026)),swell=at.mul(own.z.sub(.42)).mul(.0075).mul(one.sub(old.mul(.7)))
+  const p=metres.add(own.yz.mul(7)).toVar()
+  const waves=vec2(sin(p.x.mul(5.3).add(cos(p.y.mul(3.7)).mul(1.4))),cos(p.y.mul(7.9).add(sin(p.x.mul(4.1)).mul(1.7)))).mul(mix(.0002,.0015,old))
+  return tilt.add(swell).add(waves)
+}
+/** The ray that a pane facing `n` throws back, once it leans. */
+export const thrown=(v:V3,n:V3,by:V2)=>reflect(v.negate(),normalize(n.add(vec3(n.z.mul(by.x),by.y,n.x.mul(by.x).negate())))) as unknown as V3
+export const facing=(v:V3,n:V3)=>max(0,dot(v,n))
+
+const behind=(lamps:V3)=>{
+  const v=cameraPosition.sub(positionWorld).normalize(),n=normalWorldGeometry.mul(sign(dot(normalWorldGeometry,v))) as unknown as V3
+  const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y),gloss=twoPanes(facing(v,n))
+  const ray=thrown(v,n,lean({at:vec2(0),own:vec3(.5),old:float(.8),metres}))
+  return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),
+    emissiveNode:lamps.add(houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(gloss))}
+}
+const plain=behind(materialEmissive as unknown as V3)
+/** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */
+export const cityGlass=<M extends MeshLambertMaterial>(material:M,lamps?:V3)=>dress(material,lamps?behind(lamps):plain)
+
+/** Dust that rain leaves on a pane: a rim along the lower edge and the corners, and dried runs above it. */
+export function grime(at:V2,dirt:F,run:F){
+  const foot=exp(at.y.add(1).mul(-5.5)),side=exp(abs(abs(at.x).sub(1)).mul(-9)).mul(.35)
+  return foot.mul(dirt.mul(.9).add(.35)).add(side.mul(dirt)).add(smoothstep(.56,.86,run).mul(.22).mul(at.y.mul(-.3).add(.7))).mul(.16)
+}
+
+interface Opening {
+  /** Metres from the middle and above the sill. */
+  at:V2
+  /** Half the width, and the height. */
+  half:F;high:F
+  own:V3
+  shop:Yes;office:Yes
+  /** Metres to a pixel. */
+  pixel:V2
+}
+/** What hangs behind the glass and takes the daylight that never reaches the room: a net, two curtains, or a blind
+ * let down some way. `through` is the share of a lamp in the room that it lets out. Shops have none. */
+export function drapes({at,half,high,own,shop,office,pixel}:Opening){
+  const kind=own.x,net=select(shop.or(office),0,step(kind,.14)).toVar(),cloth=select(shop.or(office),0,step(.14,kind).mul(step(kind,.46))).toVar()
+  const blind=select(shop,0,step(select(office,.5,.7),kind)).toVar()
+  const gathered=half.mul(own.y.mul(.42).add(.16)),aa=pixel.x.mul(.7).add(.002)
+  const sides=one.sub(smoothstep(gathered.sub(aa),gathered.add(aa),half.sub(abs(at.x))))
+  const hem=max(0,own.y.sub(.3)).mul(1.3).mul(high),by=pixel.y.mul(.7).add(.002)
+  const down=smoothstep(hem.sub(by),hem.add(by),at.y)
+  const folds=cos(at.x.mul(43).add(sin(at.y.mul(1.7).add(own.z.mul(9))).mul(.8))).mul(one.sub(smoothstep(.02,.07,pixel.x))).mul(.2).add(.8)
+  const slats=cos(at.y.mul(6.2831853/.05)).mul(one.sub(smoothstep(.009,.026,pixel.y))).mul(.24).add(.74)
+  const share=max(net.mul(.56),max(cloth.mul(sides).mul(.97),blind.mul(down).mul(.9)))
+  const dyed=mix(vec3(.62,.58,.5),mix(vec3(.27,.31,.29),vec3(.34,.2,.14),step(.5,own.y)),step(.62,own.z))
+  const paint=mix(mix(vec3(.72,.71,.67),dyed,cloth).mul(folds),mix(vec3(.7,.69,.65),vec3(.4,.41,.42),step(.8,own.z)).mul(slats),blind)
+  return {share,paint,through:mix(mix(float(.8),float(.34),cloth),float(.42),blind)}
+}
+
+/** What stands across the street where nothing better is known: houses of five storeys and the sky above them.
+ * `up` is how many metres above the street the pane hangs. */
+export function opposite(u:SkyUniforms,ray:V3,n:V3,up:F){
+  const rise=ray.y.div(max(.2,length(ray.xz))),roof=float(16).sub(up).div(18)
+  const sun=max(0,dot(n,u.sunDir).negate()).mul(u.sunBright)
+  const houses=tones.skyMid.mul(.34).add(u.sunlight.mul(sun).mul(.8)).mul(vec3(.5,.45,.38))
+  return mix(houses,skySeen(u,ray),smoothstep(roof.sub(.09),roof.add(.17),rise))
+}

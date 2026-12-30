@@ -1,0 +1,171 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {Route,type Point} from '../web/core/route.js'
+import {Suspension,type Jolt} from '../web/core/suspension.js'
+import {parting,Trackbed} from '../web/core/trackbed.js'
+import {Balance,driver} from '../web/core/balance.js'
+import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
+import {carSpec,pathOf,Springs} from '../web/vehicles/springs.js'
+import {strap,Straps} from '../web/vehicles/straps.js'
+
+/** A straight street, a quarter of a circle of `radius` metres to the right or left, and another street. */
+function street(key:string,turn:1|-1=1,radius=25){
+  const points:Point[]=[],quarter=radius*Math.PI/2
+  for(let s=0;s<=400;s+=1){
+    const u=Math.min(Math.max(s-150,0),quarter)/radius,past=Math.max(0,s-150-quarter)
+    points.push([turn*(radius*(1-Math.cos(u))+Math.sin(u)*past),0,-(Math.min(s,150)+radius*Math.sin(u)+Math.cos(u)*past)])
+  }
+  return new Route(key,{length:400,first:0,last:400,points,speed:points.map(()=>14),stops:[{s:0,side:1},{s:400,side:1}]})
+}
+const x54=carSpec([8.8,5.15,6.1,5.15,8.8],[12.319,5.625,-5.625,-12.319],{axle:.87,weight:1.2})
+type Pilot=(t:number,cab:Cab)=>DriveInput
+const cruise=(speed:number):Pilot=>(_,cab)=>cab.speed<speed?{power:.6}:{}
+/** Drive as the game does: whole ticks, and one step of the springs for each picture. */
+function drive(hz:number,seconds:number,pilot:Pilot,{from=60,speed=0,route=street('a')}={}){
+  const cab=new Cab(route,from,{speed,holding:!speed}),clock=new FixedClock,car=new Suspension(x54),head=new Balance(driver),bed=new Trackbed(route.key)
+  car.loads.add(head)
+  head.along=15
+  let t=0
+  const seen=[],path=pathOf(route)
+  for(let i=1;i<=seconds*hz;i++){
+    clock.add(1/hz,dt=>{t+=dt;cab.step(dt,pilot(t,cab))})
+    car.advance(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/hz)
+    const {up,right,pitch,yaw,roll}=car.bodies[0]
+    seen.push({t:i/hz,speed:cab.speed,up,right,pitch,yaw,roll,forward:head.forward,aside:head.right,middle:car.bodies[2].roll})
+  }
+  return seen
+}
+const degrees=180/Math.PI,most=(values:readonly number[])=>Math.max(...values.map(Math.abs))
+const full:Pilot=()=>({brake:1}),soft:Pilot=(_,cab)=>({brake:cab.speed>1.6?.75:Math.max(.12,.4*cab.speed)})
+
+for(const [name,seconds,pilot,start] of [
+  ['a start',8,cruise(8),{}],
+  ['a bend of 25 m',14,cruise(5),{from:120,speed:5}],
+  ['a full stop',12,full,{speed:9}],
+] as const)test(`${name} looks the same at 15 and 60 pictures a second`,()=>{
+  const slow=drive(15,seconds,pilot,start),fast=drive(60,seconds,pilot,start).filter((_,i)=>i%4===3)
+  for(const [i,a] of slow.entries()){
+    const b=fast[i]
+    for(const k of ['pitch','yaw','roll'] as const)assert.ok(Math.abs(a[k]-b[k])*degrees<.02,`${k} at ${a.t}: ${a[k]*degrees} and ${b[k]*degrees}`)
+    for(const k of ['up','right','forward','aside'] as const)assert.ok(Math.abs(a[k]-b[k])<.0015,`${k} at ${a.t}: ${a[k]} and ${b[k]}`)
+  }
+})
+
+test('a car sits back, nods and leans out, and never far',()=>{
+  const start=drive(60,3,()=>({power:1})),bend=(turn:1|-1)=>drive(60,12,cruise(5),{from:120,speed:5,route:street('b',turn)})
+  assert.ok(start[80].pitch*degrees>.15&&most(start.map(s=>s.pitch))*degrees<.6)
+  assert.ok(start[80].forward<-.004,'the head stays behind')
+  for(const turn of [1,-1] as const){
+    const lean=bend(turn).map(s=>s.roll*turn*degrees),middle=bend(turn).map(s=>s.middle*degrees)
+    assert.ok(Math.max(...lean)>.9&&most(lean)<2.2&&most(middle)<2.6,`${Math.max(...lean)} ${most(middle)}`)
+  }
+})
+test('a stop that lets go early hardly rocks, and every car comes to rest where the track has it',()=>{
+  const rebound=(pilot:Pilot)=>{
+    const seen=drive(60,22,pilot,{speed:9}),stop=seen.findIndex(s=>!s.speed)
+    const last=seen[seen.length-1]
+    assert.ok(most([last.up,last.right,last.forward,last.aside])<4e-4&&most([last.pitch,last.roll,last.yaw])*degrees<.02)
+    return Math.max(...seen.slice(stop).map(s=>s.pitch))*degrees
+  }
+  const hard=rebound(full),easy=rebound(soft)
+  assert.ok(hard>.12&&easy<hard/4,`${hard} and ${easy}`)
+})
+test('a place knocks one wheelset after the other, on every ride the same',()=>{
+  const route=street('c'),bed=new Trackbed('c',[{s:100,kind:'points'}]),path=pathOf(route)
+  const ride=(hz:number)=>{
+    const car=new Suspension(x54),felt:(Jolt&{s:number})[]=[]
+    for(let i=0;i<=8*hz;i++){
+      const s=70+i*8/hz
+      car.advance(path,bed,{s,facing:1,speed:8,acceleration:0},1/hz)
+      for(const jolt of car.jolts)if(jolt.kind==='points')felt.push({...jolt,s:s-8/hz+jolt.after*8+jolt.along})
+    }
+    return felt
+  }
+  const felt=ride(60)
+  assert.deepEqual(felt.map(j=>[j.bogie,j.axle]),[0,1,2,3].flatMap(bogie=>[[bogie,0],[bogie,1]]))
+  for(const {s,force} of felt)assert.ok(Math.abs(s-100)<.08&&force>.1,`${s} ${force}`)
+  assert.deepEqual(ride(15).map(j=>[j.bogie,j.axle,j.force]),felt.map(j=>[j.bogie,j.axle,j.force]))
+})
+test('a ride in fast motion does not shake more',()=>{
+  const route=street('d'),shake=(pace:number)=>{
+    const car=new Suspension(x54),bed=new Trackbed('d'),path=pathOf(route),up=[]
+    for(let i=0;i<600/pace;i++){
+      car.advance(path,bed,{s:30+i*8*pace/60,facing:1,speed:8,acceleration:0},1/60)
+      up.push(car.bodies[0].up+car.bodies[0].hop)
+    }
+    return most(up)
+  }
+  assert.ok(shake(1)>.001&&shake(4)<shake(1)*1.2)
+})
+test('two tracks that part have blades, and a crossing where they are a gauge apart',()=>{
+  const main=street('e',1),branch=street('f',1,60),[blades,frog]=parting(main,150,1,branch,150)
+  assert.equal(blades.s,150)
+  const p=main.pose(frog.s),apart=branch.nearest(p.x,p.z).distance
+  assert.ok(apart>=1&&apart<1.2)
+  assert.deepEqual(parting(main,400,1,branch,390),[],'a line that ends has no points')
+})
+test('the bodies move and their own bogies stay on the rails',()=>{
+  const route=street('g'),sections=[10.06,6.4,10.06].map((length,i)=>{
+    const group=new T.Group(),bogie=new T.Group()
+    bogie.name='Bogie'
+    bogie.position.z=i===1?-3.2:0
+    group.add(bogie)
+    return {group,length}
+  })
+  const springs=new Springs(sections,'valmet'),bed=new Trackbed('g'),path=pathOf(route)
+  const place=()=>{
+    springs.clear()
+    for(const {group} of sections){group.position.set(3,1,2);group.rotation.set(.02,.6,0,'YXZ');group.children[0].quaternion.identity()}
+  }
+  const wheels=()=>sections.map(({group})=>{group.updateMatrixWorld(true);return group.children[0].matrixWorld.toArray()})
+  place()
+  const still=wheels(),body=sections[0].group.matrixWorld.toArray()
+  let lean=0
+  for(let i=0;i<420;i++){
+    place()
+    springs.ride(path,bed,{s:130+i*5/60,facing:1,speed:5,acceleration:0},1/60)
+    wheels().forEach((now,k)=>now.forEach((x,j)=>assert.ok(Math.abs(x-still[k][j])<1e-9)))
+    lean=Math.max(lean,most(sections[0].group.matrixWorld.toArray().map((x,j)=>x-body[j])))
+  }
+  assert.ok(lean>.015)
+  place()
+  assert.deepEqual(wheels(),still)
+})
+
+test('no two hand straps swing alike, all of them answer the car, and hidden ones cost nothing',()=>{
+  const straps=new Straps(Array.from({length:9},(_,n)=>strap(n%2?.41:-.41,-2+n*.5,n)),2.38),points:number[]=[]
+  straps.draw((a,b)=>{points.push(...a,...b)})
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  straps.add(new T.Mesh(geometry))
+  straps.settle()
+  const body=new T.Group(),route=street('straps'),bed=new Trackbed('straps'),path=pathOf(route),cab=new Cab(route,60,{speed:9,holding:false})
+  body.add(straps)
+  const springs=new Springs([{group:body,length:8.8}],x54)
+  springs.hang(true)
+  const rest=points.slice(),at=geometry.getAttribute('position'),each=at.count/9,ends:number[][]=[],lengths=new Set<string>()
+  for(let i=0;i<60*8;i++){
+    cab.step(1/60,full(i/60,cab))
+    body.position.set(0,0,0);body.quaternion.identity()
+    springs.ride(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/60)
+    // The last point of each is the end of its handle.
+    ends.push(Array.from({length:9},(_,n)=>at.getZ((n+1)*each-1)-rest[((n+1)*each-1)*3+2]))
+  }
+  for(let n=0;n<9;n++){
+    lengths.add((2.38-rest[((n+1)*each-1)*3+1]).toFixed(3))
+    assert.ok(Math.abs(at.getZ(n*each)-rest[n*each*3+2])<1e-6,'the rail holds the upper end')
+    const own=ends.map(e=>e[n])
+    assert.ok(most(own)>.02&&most(own)<.2,`strap ${n} swings ${most(own)} m`)
+  }
+  assert.ok(lengths.size>6)
+  // At the start all of them swing forward, and some seconds later each goes its own way.
+  const going=(i:number)=>ends[i].map((z,n)=>Math.sign(z-ends[i-1][n]))
+  assert.equal(new Set(going(12)).size,1)
+  const apart=Array.from({length:180},(_,i)=>new Set(going(i+180)).size>1).filter(Boolean).length
+  assert.ok(apart>60,`${apart} of 180 pictures`)
+  const loads=springs.car.loads.size
+  springs.hang(false)
+  assert.equal(springs.car.loads.size,loads-9)
+  assert.equal(straps.visible,false)
+})

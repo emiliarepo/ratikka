@@ -36,7 +36,7 @@ interface PlannerHost extends DialogHost {
   readonly bests:Record<string,unknown>
 }
 interface PagesPlayer extends PlannerHost {
-  stage:PagesStage & {fleet:{player:CameraCar|null};lens:Pick<Lens,'choose'>}
+  stage:PagesStage & {skyAbove():boolean;fleet:{player:CameraCar|null};lens:Pick<Lens,'choose'>}
   open(type:Page,mode?:JourneyMode):void
   adjustClock(time:number):void
   play():void
@@ -157,7 +157,7 @@ export class Pages extends Dialogs<PlannerHost>{
     const here=m?m.train?.run.trip.fi??m.station.fi:g.walking?'Helsinki':g.route.line+'  '+g.route.destination
     return head('Paused',{over:clock(m?.clock??g.clock)+' · '+here})+
       pauseNavigation({display:{kind:'shortcuts',touch:this.settings.touch},changeTrip:true,diagram:!!m,
-        choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
+        choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m,day:!m&&!!this.player?.stage.skyAbove()}})
   }
   seating(){
     const g=this.g,seats=this.player?.stage.fleet.player?.seats??[],wide=isTrain(g.stock)

@@ -1,4 +1,4 @@
-import {InterleavedBufferAttribute,type BufferAttribute} from 'three'
+import {InterleavedBufferAttribute,type BufferAttribute,type DataTexture} from 'three'
 import {glance,lend} from '../cold.js'
 
 /** Three's books on what the graphics card holds of each list of numbers. */
@@ -29,6 +29,44 @@ export function keepNarrow({attributeUtils}:Widening){
     if(fits)Object.assign(list,{normalized:0})
     try{createAttribute.call(attributeUtils,list,usage)}
     finally{if(fits)Object.assign(list,{normalized})}
+  }
+}
+
+/** Maximum element gap between adjacent dirty uniform ranges to upload in one writeBuffer call.
+ * Std140 vec3 uniforms leave 1-float padding gaps and small uniforms sit a few floats apart inside
+ * the same CPU mirror buffer; merging them writes identical bytes with far fewer WebGPU IPC calls. */
+const UNIFORM_MERGE_GAP=96
+
+export interface UniformBinding {
+  isUniformsGroup?:boolean
+  buffer:ArrayBufferView|ArrayLike<number>
+  updateRanges:readonly {start:number;count:number}[]
+}
+export interface BindingUploader {
+  device:GPUDevice
+  get(of:object):{buffer:GPUBuffer}
+  bindingUtils:{updateBinding(binding:UniformBinding):void}
+}
+
+/** Three issues a separate `writeBuffer` for every non-contiguous uniform range, so each std140
+ * `vec3` (3 floats followed by 1 float of padding) triggers its own IPC call. Coalesce nearby
+ * ranges of a `UniformsGroup` since `binding.buffer` already mirrors the full GPU buffer. */
+export function coalesceUniformUploads(backend:BindingUploader){
+  const {bindingUtils}=backend,{updateBinding}=bindingUtils
+  bindingUtils.updateBinding=binding=>{
+    const {updateRanges,buffer:array}=binding
+    if(!binding.isUniformsGroup||updateRanges.length<=1||!ArrayBuffer.isView(array)){
+      updateBinding.call(bindingUtils,binding)
+      return
+    }
+    const gpu=backend.get(binding).buffer,bpe=(array as Float32Array).BYTES_PER_ELEMENT||1,queue=backend.device.queue
+    let start=updateRanges[0].start
+    for(let i=0,l=updateRanges.length;i<l;i++){
+      const range=updateRanges[i],next=updateRanges[i+1],end=range.start+range.count
+      if(next!==undefined&&next.start>=end&&next.start-end<=UNIFORM_MERGE_GAP)continue
+      queue.writeBuffer(gpu,start*bpe,array as Float32Array<ArrayBuffer>,start,end-start)
+      if(next!==undefined)start=next.start
+    }
   }
 }
 
@@ -67,4 +105,16 @@ export function keepPacked(display:Books,backend:Glancing){
     }
     return drawn
   })
+}
+
+interface Card {backend:{device?:GPUDevice;get(of:object):{texture?:GPUTexture}}}
+/** Send the first `width` texels of some rows of a map of floats, from `row` on. Three can only send all of it, and still does
+ * for a map that is new, when this says no, and for WebGL. */
+export function sendRows(display:object,map:DataTexture,numbers:Float32Array<ArrayBuffer>,row:number,width:number){
+  const {backend}=display as Card,{device}=backend,texel=4*numbers.BYTES_PER_ELEMENT
+  if(!device)return map.needsUpdate=true
+  const {texture}=backend.get(map)
+  if(!texture)return false
+  device.queue.writeTexture({texture,origin:[0,row]},numbers,{bytesPerRow:width*texel},[width,numbers.byteLength/texel/width])
+  return true
 }

@@ -1,0 +1,129 @@
+import {BLOCK,Low,Modes} from './dsp.js'
+
+const LINES=8,LEAST=.8
+/** Metres from wall to wall in the street that `street` is made for. */
+const USUAL=20
+/** Echoes of echoes, too many to tell apart. The walls may move, and what they swallow changes. */
+export class Hall{
+  readonly left=new Float32Array(BLOCK)
+  readonly right=new Float32Array(BLOCK)
+  private readonly lines:Float32Array[]
+  private readonly at=new Int32Array(LINES)
+  /** Samples that each line lasts. */
+  private readonly long=new Int32Array(LINES)
+  private readonly from=new Int32Array(LINES)
+  private readonly blur:readonly Blur[]
+  /** The line whose walls move now, where its old end is, how loud that is, and how much of the new one is heard. */
+  private moving=0
+  private old=0
+  private before=1
+  private moved=1
+  private readonly gain=new Float64Array(LINES)
+  private readonly dull=new Float64Array(LINES)
+  private readonly last=new Float64Array(LINES)
+  private norm=0
+  private goal=0
+  private soft=.5
+  /** It can grow to `most` times its size. */
+  constructor(private readonly rate:number,private readonly seconds:readonly number[],private readonly most=1){
+    this.lines=seconds.map(s=>new Float32Array(Math.round(s*rate*most)))
+    this.blur=most>1?[new Blur(.0047*rate),new Blur(.0131*rate)]:[]
+    for(const [i,s] of seconds.entries()){
+      this.long[i]=Math.round(s*rate)
+      this.from[i]=(this.lines[i].length-this.long[i])%this.lines[i].length
+    }
+    this.to(1,5e3)
+  }
+  /** Seconds until a sound has died away, the pitch from which on it does so sooner, and the metres from wall to wall. */
+  to(tail:number,hz:number,wide=USUAL){
+    // One line after the other, for walls that slide would bend the pitch.
+    const {rate,long:longs,gain}=this,loud=(k:number)=>10**(-3*longs[k]/rate/Math.max(.05,tail))
+    if(this.moved>=1){
+      const k=this.moving=(this.moving+1)%LINES,long=Math.round(this.seconds[k]*rate*Math.max(LEAST,Math.min(this.most,wide/USUAL)))
+      if(Math.abs(long/longs[k]-1)>.08){
+        this.old=this.from[k]
+        longs[k]=long
+        this.from[k]=(this.at[k]-long+this.lines[k].length)%this.lines[k].length
+        this.moved=0
+        this.before=gain[k]/loud(k)
+        this.last[k]*=this.before
+      }
+    }
+    let sum=0
+    for(let i=0;i<LINES;i++){
+      gain[i]=loud(i)
+      sum+=gain[i]**2
+    }
+    this.goal=Math.sqrt(1-sum/LINES)/Math.sqrt(LINES)*2
+    this.soft=1-Math.exp(-2*Math.PI*Math.min(hz,rate*.45)/rate)
+  }
+  run(input:Float32Array){
+    const {lines,at,from,gain,last,left,right,soft,moving,before}=this,step=1/(.03*this.rate),rise=(this.goal-this.norm)/BLOCK
+    for(const blur of this.blur)input=blur.run(input)
+    for(let i=0;i<BLOCK;i++){
+      let sum=0
+      for(let k=0;k<LINES;k++){
+        const line=lines[k]
+        let y=line[from[k]]
+        if(++from[k]>=line.length)from[k]=0
+        if(k===moving&&this.moved<1){
+          y=line[this.old]*before*(1-this.moved)+y*this.moved
+          if(++this.old>=line.length)this.old=0
+          this.moved+=step
+        }
+        last[k]+=soft*(y-last[k])
+        sum+=this.dull[k]=last[k]*gain[k]
+      }
+      sum*=2/LINES
+      const x=input[i]*(this.norm+=rise)+1e-18,d=this.dull
+      for(let k=0;k<LINES;k++){
+        const line=lines[k]
+        line[at[k]]=d[k]-sum+(k&1?-x:x)
+        if(++at[k]>=line.length)at[k]=0
+      }
+      left[i]=d[0]-d[2]+d[4]-d[6]
+      right[i]=d[1]-d[3]+d[5]-d[7]
+    }
+  }
+}
+/** Smears what comes in, so that walls far apart do not rattle like a stick along a fence. */
+class Blur{
+  private readonly out=new Float32Array(BLOCK)
+  private readonly line:Float32Array
+  private at=0
+  constructor(long:number){this.line=new Float32Array(Math.round(long))}
+  run(input:Float32Array){
+    const {line,out}=this
+    for(let i=0;i<BLOCK;i++){
+      const y=line[this.at],x=line[this.at]=input[i]+.62*y
+      out[i]=y-.62*x
+      if(++this.at>=line.length)this.at=0
+    }
+    return out
+  }
+}
+/** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
+ * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
+export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
+
+/** The body of a car, which hums along with what shakes it. */
+export class Shell{
+  private readonly modes:readonly [Modes,Modes]
+  private readonly lows:readonly Low[]
+  constructor(rate:number){
+    this.modes=[new Modes(rate,5),new Modes(rate,5)]
+    this.modes[0].set([[43,7,.9],[71,8,1],[118,9,.7],[186,8,.5],[291,9,.15]])
+    this.modes[1].set([[46,7,.9],[67,8,1],[126,9,.7],[177,8,.5],[312,9,.15]])
+    this.lows=[0,1,2,3].map(()=>new Low(rate,900))
+  }
+  hum(input:Float32Array,left:Float32Array,right:Float32Array,scale:number){
+    this.modes[0].run(input,left,scale)
+    this.modes[1].run(input,right,scale)
+  }
+  /** Steel and glass keep out most of the street, and nearly all of what is high. */
+  muffle(left:Float32Array,right:Float32Array,hz:number){
+    const [a,b,c,d]=this.lows
+    for(const low of this.lows)low.to(hz)
+    for(let i=0;i<left.length;i++){left[i]=b.run(a.run(left[i]));right[i]=d.run(c.run(right[i]))}
+  }
+}

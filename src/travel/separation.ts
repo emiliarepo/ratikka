@@ -27,6 +27,8 @@ export interface RoadTram extends Car {
   doors?:number
   own?:boolean
   stop?:number
+  offset?:number
+  run?:FarRun & {live?:boolean;through?:unknown;layover?:unknown;depart?:readonly number[]}
   service?:{run:{depart:readonly number[]};offset:number}
 }
 export interface RoadRoom {
@@ -98,19 +100,19 @@ const terminal=(route: Route,end: 0|-1)=>{
   const stop=route.stops.at(end)
   return route.vehicle==='sm5'&&stop&&!stop.edge&&stop.platform?stop.name+'/'+stop.platform:''
 }
-const oneTrack=new WeakMap<Route,Map<string,boolean>>()
+const oneTrack=new WeakMap<Route,WeakMap<Route,number>>()
 /** Whether two lines end or begin on the same track. "2-3" can be the name of two tracks. */
 function sameEnd(a: Route,i: 0|-1,b: Route,j: 0|-1){
   const berth=terminal(a,i)
   if(!berth||berth!==terminal(b,j))return false
   let known=oneTrack.get(a)
-  if(!known)oneTrack.set(a,known=new Map())
-  const id=b.key+'/'+i+'/'+j
-  let same=known.get(id)
-  if(same===undefined){
-    const p=a.pose(a.stops.at(i)!.s),q=b.pose(b.stops.at(j)!.s)
-    known.set(id,same=Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2)
-  }
+  if(!known)oneTrack.set(a,known=new WeakMap())
+  const slot=(i===0?0:2)+(j===0?0:1),knownBit=1<<(slot*2),valBit=knownBit<<1
+  let bits=known.get(b)??0
+  if(bits&knownBit)return (bits&valBit)!==0
+  const p=a.pose(a.stops.at(i)!.s),q=b.pose(b.stops.at(j)!.s)
+  const same=Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2
+  known.set(b,bits|knownBit|(same?valBit:0))
   return same
 }
 type Places=Partial<Pick<TrafficTable,'routes'|'crossings'>>
@@ -161,10 +163,8 @@ function berthDistance(table: Places,a: Car,b: Car){
   if(gone<=LEFT&&sameEnd(from,-1,to,0))return left+Math.max(0,gone)
   if(!sameEnd(from,-1,to,-1))return Infinity
   // One that came in late over other switches can still stand there, or be on its way through them.
-  const [we,they]=[a,b].map(car=>{
-    const route=routes[car.key]
-    return inPlace(route,car,[Math.min(route.last-LEFT,yardStart(table,car.key,roomFor(halfTrain(route,car.run)))),route.last])
-  })
+  const we=inPlace(from,a,[Math.min(from.last-LEFT,yardStart(table,a.key,roomFor(halfTrain(from,a.run)))),from.last])
+  const they=inPlace(to,b,[Math.min(to.last-LEFT,yardStart(table,b.key,roomFor(halfTrain(to,b.run)))),to.last])
   const gap=left-(to.last-b.s),first=a.key<b.key
   if(they.before>0){
     if(!they.committed||we.before<=0||we.committed&&(we.before<they.before||we.before===they.before&&first))return Infinity
@@ -234,9 +234,9 @@ const trainBraking=1100
 const endClearance=22 // half a car plus the working margin
 // Train switches are long. This far from the point where two tracks join, there is room for a train on each.
 const joinClearance=60
-function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spacing,stand=endClearance,train=false){
+function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spacing,stand=endClearance,train=false,spans=sharing.ranges(a.key,b.key)){
   let nearest=Infinity
-  for(const knots of sharing.ranges(a.key,b.key)){
+  for(const knots of spans){
     const [entry,join]=dir>0?knots[0]:knots[knots.length-1]
     const [exit,split]=dir>0?knots[knots.length-1]:knots[0]
     const approach=dir*(entry-a.s),other=dir*(join-b.s)
@@ -268,10 +268,13 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(a.key===b.key)return direction>0&&table.routes?Math.min(distance(a,b),berthDistance(table,a,b)):distance(a,b)
   let room=Infinity
   if(table.sharing){
-    const theirs=table.routes?.[b.key],train=isRail(table.routes?.[a.key])
-    // A train that stands with its nose this far from the junction is out of the way.
-    const stand=train&&theirs?(direction>0?front:rear)(theirs,b)+4.9:endClearance
-    room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b,direction),stand,train)
+    const spans=table.sharing.ranges(a.key,b.key)
+    if(spans.length){
+      const theirs=table.routes?.[b.key],train=isRail(table.routes?.[a.key])
+      // A train that stands with its nose this far from the junction is out of the way.
+      const stand=train&&theirs?(direction>0?front:rear)(theirs,b)+4.9:endClearance
+      room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b,direction),stand,train,spans)
+    }
   }
   if(direction>0&&table.routes)room=Math.min(room,berthDistance(table,a,b),crossingDistance(table,a,b))
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
@@ -285,7 +288,7 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   }
   // The crossover isn't on the raw alignment. Protect a linked departure
   // until its rear has cleared the switch, also when backing into a berth.
-  const [incoming,outgoing]=direction>0?[a,b]:[b,a]
+  const incoming=direction>0?a:b,outgoing=direction>0?b:a
   const turn=table.turns?.[incoming.key]
   if(turn&&table.routes&&(turn.to===outgoing.key||table.sharedTurns?.get(incoming.key)?.has(outgoing.key))){
     const exit=outgoing.s-table.routes[outgoing.key].first
@@ -300,10 +303,14 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
 
 function clearance(car: Car,others: readonly Car[],project: Projection,direction=1,gap:(other:Car)=>number=()=>spacing){
   let room=Infinity
-  for(const other of others){
+  for(let i=0;i<others.length;i++){
+    const other=others[i]
     if(other===car)continue
     const d=project(car,other,direction)*direction
-    if(d>=0)room=Math.min(room,d-gap(other))
+    if(d>=0&&d<Infinity){
+      const r=d-gap(other)
+      if(r<room)room=r
+    }
   }
   return Math.max(0,room)
 }
@@ -429,7 +436,24 @@ export function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undef
 /** A train whose first stations are cancelled joins on the way, whenever that becomes known. */
 const halfway=({run}:TrafficEntry)=>!!run?.live&&!!run.part?.[0]
 
-interface Approach {group:Car[],min:number,max:number}
+interface IndexedCar {car:Car;s:number;front:number;rear:number;stand:number;off:boolean}
+interface IndexedGroup {cars:IndexedCar[];minS:number;maxS:number}
+interface ApproachTurn {reverse:boolean;shared:number;inLast:number;outFirst:number}
+interface Approach {
+  group:IndexedGroup
+  min:number
+  max:number
+  sameKey:boolean
+  otherRail:boolean
+  keyLess:boolean
+  spans:readonly [number,number][][]|null
+  revSpans:readonly [number,number][][]|null
+  diamonds:readonly [number,number][]|null
+  berthOutMax:number
+  berthInStart:number
+  hasCrossings:boolean
+  turn:ApproachTurn|null
+}
 
 export class Separation{
   stockFor?:(entry:TrafficEntry)=>Stock|SceneryStock
@@ -448,11 +472,15 @@ export class Separation{
   private readonly networkProjection: Projection
   // Keep the buckets themselves stable so cached approaches can point
   // straight at them. Their contents belong to one update only.
-  private readonly groups=new Map<string,Car[]>()
+  private readonly groups=new Map<string,IndexedGroup>()
+  private readonly activeGroups:IndexedGroup[]=[]
+  private readonly carPool:IndexedCar[]=[]
+  private readonly live=new Map<string,TrafficEntry>()
+  private readonly prevIds=new Set<string>()
   private group(key:string){
-    let cars=this.groups.get(key)
-    if(!cars)this.groups.set(key,cars=[])
-    return cars
+    let g=this.groups.get(key)
+    if(!g)this.groups.set(key,g={cars:[],minS:Infinity,maxS:-Infinity})
+    return g
   }
   private routeKeys?:string[]
   private readonly connections=new Map<string,Map<number,Approach[]>>()
@@ -464,7 +492,8 @@ export class Separation{
   private approaches(key:string,s:number,reach=brakingRange){
     let route=this.connections.get(key)
     if(!route)this.connections.set(key,route=new Map())
-    const block=Math.floor(s/150),near=reach<brakingRange,id=block+reach/1024
+    const block=Math.floor(s/150),near=reach<brakingRange
+    const id=block*3+(reach===8?0:reach===64?1:2)
     const saved=route.get(id)
     if(saved)return saved
     const sharing=this.table.sharing!
@@ -472,38 +501,49 @@ export class Separation{
     const lo=block*150,hi=lo+150+(train?trainBraking:reach)+room
     const result:Approach[]=[]
     this.routeKeys??=Object.keys(this.table.routes)
+    const ownTurn=this.table.turns?.[key],ownSharedTurns=this.table.sharedTurns?.get(key)
+    const ownCrossings=this.table.crossings?.get(key),ownDiamonds=sharing.diamonds?.get(key)
     for(const other of this.routeKeys){
       if(other===key){
-        result.push({group:this.group(other),min:lo,max:hi})
+        const sameOut=train&&sameEnd(own,-1,own,0)
+        const sameIn=train&&sameEnd(own,-1,own,-1)
+        const berthOutMax=sameOut?own.first+LEFT:-Infinity
+        const berthInStart=sameIn?Math.min(own.last-LEFT,yardStart(this.table,own.key,roomFor(longestReach(own)))):Infinity
+        result.push({group:this.group(other),min:lo,max:hi,sameKey:true,otherRail:train,keyLess:false,
+          spans:null,revSpans:null,diamonds:null,berthOutMax,berthInStart,hasCrossings:false,turn:null})
         continue
       }
       // Reject leaders which cannot reach this block on their own route.
       // Keep the entire mapped span, the earliest possible competing
       // approach (including the tie tolerance), and the rear clearance.
       let min=Infinity,max=-Infinity
-      if(this.table.turns?.[key]?.to===other||this.table.sharedTurns?.get(key)?.has(other)){
+      const theirs=this.table.routes[other],otherRail=isRail(theirs)
+      const isTurn=!!(ownTurn&&(ownTurn.to===other||ownSharedTurns?.has(other)))
+      if(isTurn){
         const shared=own.turnbackLength??0
         if(!near||own.last-shared<=hi){
           min=-Infinity
-          max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
+          max=theirs.first+Math.max(turnClearance,shared+spacing)
         }
       }
-      const theirs=this.table.routes[other]
-      if(own.last<hi&&sameEnd(own,-1,theirs,0)){
+      const sameOut=train&&otherRail&&sameEnd(own,-1,theirs,0)
+      const sameIn=train&&otherRail&&sameEnd(own,-1,theirs,-1)
+      if(own.last<hi&&sameOut){
         min=-Infinity
         max=theirs.first+LEFT
       }
-      if(sameEnd(own,-1,theirs,-1)&&yardStart(this.table,key,roomFor(longestReach(own)))<hi){
+      if(sameIn&&yardStart(this.table,key,roomFor(longestReach(own)))<hi){
         min=Math.min(min,theirs.last-LEFT,yardStart(this.table,other,roomFor(longestReach(theirs))))-LONGEST-trainBraking
         max=Infinity
       }
-      const crossings=this.table.crossings?.get(key)?.get(other)
+      const crossings=ownCrossings?.get(other)
       if(crossings)for(const [[from,to],[start,end]] of crossings){
         if(from-LONGEST>hi||to+LONGEST<lo)continue
         min=Math.min(min,start-LONGEST-trainBraking)
         max=Math.max(max,end+LONGEST)
       }
-      for(const knots of sharing.ranges(key,other)){
+      const ranges=sharing.ranges(key,other)
+      for(const knots of ranges){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
         if(entry>hi||exit+(train?joinClearance:0)<lo)continue
         min=Math.min(min,join-Math.max(0,entry-lo)-1e-5)
@@ -511,12 +551,25 @@ export class Separation{
         const end=near&&exit>hi?interpolate(knots,hi):null
         max=Math.max(max,end===null?split+(train?room+joinClearance:spacing):end+.01)
       }
-      for(const [at,join] of sharing.diamonds?.get(key)?.get(other)??[]){
+      const diamonds=ownDiamonds?.get(other)
+      if(diamonds)for(const [at,join] of diamonds){
         if(at<lo||at>hi)continue
         min=Math.min(min,join-(at-lo)-1e-5)
         max=Math.max(max,join+diamondClearance)
       }
-      if(min!==Infinity)result.push({group:this.group(other),min,max})
+      if(min!==Infinity){
+        const berthOutMax=sameOut?theirs.first+LEFT:-Infinity
+        const berthInStart=sameIn?Math.min(theirs.last-LEFT,yardStart(this.table,other,roomFor(longestReach(theirs)))):Infinity
+        result.push({
+          group:this.group(other),min,max,sameKey:false,otherRail,keyLess:key<other,
+          spans:ranges.length?ranges:null,
+          revSpans:ranges.length?sharing.ranges(other,key):null,
+          diamonds:diamonds&&diamonds.length?diamonds:null,
+          berthOutMax,berthInStart,
+          hasCrossings:!!(crossings&&crossings.length),
+          turn:isTurn?{reverse:ownTurn!.reverse,shared:own.turnbackLength??0,inLast:own.last,outFirst:theirs.first}:null,
+        })
+      }
     }
     route.set(id,result)
     return result
@@ -607,36 +660,145 @@ export class Separation{
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
       return this.previous
     }
-    const live=new Map<string,TrafficEntry>()
-    for(const e of all)if(e.uid!==displaced)live.set(e.uid,e)
+    const live=this.live
+    live.clear()
+    for(let i=0;i<all.length;i++){
+      const e=all[i]
+      if(e.uid!==displaced)live.set(e.uid,e)
+    }
     if(displaced!=null){
       this.roadWaits.delete(displaced)
       this.held.delete(displaced)
       this.staged.delete(displaced)
     }
+    const prev=this.previous,routes=this.table.routes
+    const prevIds=this.prevIds
+    prevIds.clear()
     if(dt>0){
-      const traffic=own?[...this.previous,own]:this.previous
+      const traffic=own?[...prev,own]:prev
       // Even nominal runs can converge at a merge. Legacy tables only
       // need to check for delays introduced by the driver or the queue.
       const leaders: Car[]=this.table.sharing?traffic:[...this.held.values()]
       if(!this.table.sharing&&own)leaders.push(own)
       const indexed=!!this.table.sharing&&this.project===this.networkProjection&&traffic.length>12
       if(indexed){
-        for(const group of this.groups.values())group.length=0
-        for(const car of traffic)this.group(car.key).push(car)
+        for(let i=0;i<this.activeGroups.length;i++){
+          const g=this.activeGroups[i]
+          g.cars.length=0
+          g.minS=Infinity
+          g.maxS=-Infinity
+        }
+        this.activeGroups.length=0
+        const pool=this.carPool
+        for(let i=0;i<traffic.length;i++){
+          const car=traffic[i],s=car.s,route=routes[car.key],rail=isRail(route)
+          let f=0,r=0,stand=endClearance
+          if(rail){
+            const h=halfTrain(route,car.run)
+            f=ahead(route,car.run,h,s)
+            r=behind(route,car.run,h,s)
+            stand=f+4.9
+          }
+          let ic=pool[i]
+          if(!ic)pool[i]=ic={car,s,front:f,rear:r,stand,off:false}
+          else{ic.car=car;ic.s=s;ic.front=f;ic.rear=r;ic.stand=stand}
+          ic.off=offTimetable(car)
+          const g=this.group(car.key)
+          if(!g.cars.length)this.activeGroups.push(g)
+          g.cars.push(ic)
+          if(s<g.minS)g.minS=s
+          if(s>g.maxS)g.maxS=s
+        }
       }
-      for(const e of this.previous){
+      for(let idx=0;idx<prev.length;idx++){
+        const e=prev[idx]
+        prevIds.add(e.uid)
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
         let rail=Infinity,leader:Car|undefined
-        const need=e.speed*dt+(e.speed+1.2*dt)**2/2,train=isRail(this.table.routes[e.key])
+        const need=e.speed*dt+(e.speed+1.2*dt)**2/2,train=isRail(routes[e.key])
         if(indexed&&need<(train?trainBraking:brakingRange)){
           // Room beyond the need changes nothing for a tram on time, nor beside a road that is taken within 2 m.
           const reach=held||train||need>=64?brakingRange:need<8?8:64
-          for(const {group,min,max} of this.approaches(e.key,e.s,reach)){
-            for(const other of group){
-              if(other===e||other.s<min||other.s>max)continue
-              const d=this.project(e,other,1),room=d<0?Infinity:Math.max(0,d-spacingTo(this.table.routes,e,other))
+          const es=e.s,eInfo=this.carPool[idx],eFront=eInfo.front,eOff=eInfo.off
+          const list=this.approaches(e.key,es,reach)
+          for(let ai=0;ai<list.length;ai++){
+            const a=list[ai],g=a.group,cars=g.cars
+            if(!cars.length||g.maxS<a.min||g.minS>a.max)continue
+            for(let oi=0;oi<cars.length;oi++){
+              const o=cars[oi],other=o.car
+              if(other===e||o.s<a.min||o.s>a.max)continue
+              const space=!train?spacing:a.otherRail?eFront+o.rear+couplers:spacingTo(routes,e,other)
+              let d:number
+              if(a.sameKey){
+                d=o.s-es
+                if(o.s<=a.berthOutMax||(a.berthInStart<Infinity&&o.s+LONGEST+(Math.abs(other.speed??0)**2/1.8+Math.abs(other.speed??0)*1.6+10)>=a.berthInStart)){
+                  const bd=berthDistance(this.table,e,other)
+                  if(bd<d)d=bd
+                }
+              }else{
+                d=Infinity
+                if(a.spans!==null){
+                  const spans=a.spans,rev=a.revSpans
+                  const stand=train?(a.otherRail?o.stand:front(routes[other.key],other)+4.9):endClearance
+                  const beside=train?joinClearance:0
+                  for(let si=0;si<spans.length;si++){
+                    const knots=spans[si],first=knots[0],last=knots[knots.length-1]
+                    const entry=first[0],join=first[1],exit=last[0],split=last[1]
+                    const approachDist=entry-es,otherDist=join-o.s,beyond=o.s-split
+                    if(es-exit>beside||beyond>space+beside)continue
+                    let gap:number
+                    if(otherDist>0){
+                      if(approachDist<=0||otherDist>approachDist+1e-6)continue
+                      if(Math.abs(otherDist-approachDist)<=1e-6&&a.keyLess)continue
+                      if(otherDist>stand&&!other.speed)continue
+                      gap=train?Math.max(0,approachDist-joinClearance):approachDist
+                    }else if(beyond>0){
+                      gap=exit-es+beyond
+                    }else{
+                      let mapped:number|null=null
+                      if(Number.isFinite(o.s)&&rev!==null){
+                        for(let ri=0;ri<rev.length;ri++){
+                          const t=interpolate(rev[ri],o.s)
+                          if(t!==null){mapped=t;break}
+                        }
+                      }
+                      if(mapped===null)continue
+                      gap=mapped-es
+                    }
+                    if(gap>=0&&gap<d)d=gap
+                  }
+                }
+                if(o.s<=a.berthOutMax||(a.berthInStart<Infinity&&o.s+LONGEST+(Math.abs(other.speed??0)**2/1.8+Math.abs(other.speed??0)*1.6+10)>=a.berthInStart)){
+                  const bd=berthDistance(this.table,e,other)
+                  if(bd<d)d=bd
+                }
+                if(a.hasCrossings&&(eOff||o.off)){
+                  const cd=crossingDistance(this.table,e,other)
+                  if(cd<d)d=cd
+                }
+                if(a.diamonds!==null){
+                  const ds=a.diamonds
+                  for(let di=0;di<ds.length;di++){
+                    const dm=ds[di],approachDist=dm[0]-es,otherDist=dm[1]-o.s
+                    if(approachDist<=0||otherDist< -diamondClearance||otherDist>approachDist||
+                      (otherDist===approachDist&&a.keyLess)||otherDist>diamondClearance&&!other.speed)continue
+                    const cand=Math.max(0,approachDist-32)+spacing
+                    if(cand<d)d=cand
+                  }
+                }
+                if(a.turn!==null){
+                  const tn=a.turn,exit=o.s-tn.outFirst,approachDist=tn.inLast-es
+                  if(tn.shared+spacing>turnClearance&&exit<=tn.shared+spacing){
+                    const cand=Math.max(0,approachDist-tn.shared)
+                    if(cand<d)d=cand
+                  }else if(exit<=turnClearance){
+                    const cand=approachDist+(tn.reverse?Math.max(0,exit-30):exit)
+                    if(cand<d)d=cand
+                  }
+                }
+              }
+              const room=d<0?Infinity:Math.max(0,d-space)
               if(room>=rail)continue
               rail=room
               leader=other
@@ -692,6 +854,8 @@ export class Separation{
         if(!next.active)this.held.delete(e.uid)
         else if(held||next.local<local+dt)this.held.set(e.uid,next)
       }
+    }else{
+      for(let i=0;i<prev.length;i++)prevIds.add(prev[i].uid)
     }
     for(const [uid,e] of this.held)live.set(uid,e)
     // A depot start has no predecessor. Admit it to the network once its
@@ -700,7 +864,7 @@ export class Separation{
       for(const [uid,e] of live){
         const joins=halfway(e)
         if(!e.run||!joins&&(e.run.previousId||e.stop!==0||time-e.offset-e.run.arrive[0]>dt+1e-6)||
-           this.held.has(uid)||this.staged.has(uid)||this.previous.some(p=>p.uid===uid))continue
+           this.held.has(uid)||this.staged.has(uid)||prevIds.has(uid))continue
         if(occupied(this.table,e,own,live)){
           this.staged.set(uid,{...e,local:joins?time-e.offset:e.run.arrive[0],speed:0,doors:0})
         }

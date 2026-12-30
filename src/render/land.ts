@@ -87,6 +87,7 @@ export function createLand(level:number){
     }
     return false
   }
+  const nearest={x:0,y:level,z:0}
   function nearestWater(p:{x:number;z:number},camera?:T.PerspectiveCamera){
     if(camera){
       camera.updateMatrixWorld()
@@ -106,7 +107,7 @@ export function createLand(level:number){
           const a=x+(31-Math.clz32(mask&-mask))*12
           const d=(a+6-p.x)**2+(b+6-p.z)**2
           if(d>=best)continue
-          if(!camera){best=d;continue}
+          if(!camera){best=d;nearest.x=a+6;nearest.z=b+6;continue}
           box.min.set(a,level,b)
           box.max.set(a+12,level,b+12)
           if(!view.intersectsBox(box)||behindHill(camera.position,a+6,b+6))continue
@@ -125,9 +126,11 @@ export function createLand(level:number){
   sheet.unpackAlignment=1
   sheet.needsUpdate=true
   const region=four(),winterMap=texture(sheet)
+  let relief:RegionalRelief|undefined
   function survey(land:RegionalRelief,bridges:readonly Bridge[],
     sites:readonly {x:number;z:number;yaw:number;winterPassage?:number}[]=[]){
     if(!land.regional)return
+    relief=land
     const width=Math.ceil(land.columns/8),height=Math.ceil(land.rows/8),step=land.step*8
     const [west,north]=land.bounds,stride=Math.ceil(land.columns/4)
     const data=new Uint8Array(width*height),rows=new Uint8Array(data.length)
@@ -183,6 +186,7 @@ export function createLand(level:number){
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    /** How far the water is and where, and how much of a city there is. */
     surroundings(p:{x:number;y:number;z:number}){
       // Blend neighbouring surveys so a street does not end at a tile seam.
       let sum=0,weight=0
@@ -194,7 +198,7 @@ export function createLand(level:number){
         sum+=w*streets[n]
         weight+=w
       }
-      return {distance:Math.hypot(nearestWater(p),p.y-level),density:weight?sum/weight:0}
+      return {distance:Math.hypot(nearestWater(p),p.y-level),water:nearest,density:weight?sum/weight:0}
     },
     // A missed refresh can leave an old shore in the texture for many
     // frames. Fade towards the sky until the next scheduled draw.
@@ -218,6 +222,14 @@ export function createLand(level:number){
     },
     survey,
     shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    /** Whether the sea is open at a place: to 12 m where the city is loaded, and as the relief of the region has it farther out. */
+    open(x:number,z:number){
+      const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE),n=(k&SPAN-1)*SPAN+(i&SPAN-1),tile=slots[n]
+      if(tile?.i===i&&tile.k===k)return !!(water[n*16+Math.floor((z-k*SIZE)/12)]>>Math.floor((x-i*SIZE)/12)&1)
+      if(!relief)return false
+      const {hills,step,bounds:[west,north],columns,rows}=relief,wide=Math.ceil(columns/4),a=Math.round((x-west)/(step*4)),b=Math.round((z-north)/(step*4))
+      return a>=0&&b>=0&&a<wide&&b<Math.ceil(rows/4)&&hills[2*(b*wide+a)]<=16
+    },
     /** Require loaded water and a margin inside the irregular sheet edge.
      * Callers still check the whole footprint for obstructions. */
     iceLevel(x:number,z:number,season:string){

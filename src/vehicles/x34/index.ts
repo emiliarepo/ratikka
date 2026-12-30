@@ -1,19 +1,23 @@
+import { DASHES } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from '../artic/shut.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
-import { instrumentDesk, shiftCard } from '../artic/cab.js';
-import { dashboard } from '../artic/dashboard.js';
+import { driverSeat } from '../desk/console.js';
+import { dashboard } from '../desk/dashboard.js';
+import { articPanel, articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
+import { wheel } from '../wheel.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
 import { seats } from './interior.js';
-import { seal, steel, tip, wiper } from './ends.js';
+import { seal, steel, tip, wiper, x34Nose } from './ends.js';
 import { body, type Move } from './body.js';
 import { saloon } from './saloon.js';
 
@@ -23,10 +27,16 @@ export interface X34 extends Vehicle {
   livery: 'artic';
   spec: typeof spec;
   place(route: Route, s: number): Section[];
+  /** Is told where the eye is, or nothing while it is inside. */
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
-const behind: Behind = { seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55] };
+const behind: Behind = {
+  seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55],
+  fittings: { glass: 1.14, ceiling: 2.62, driver: 3.05, strip: [0.479, 0.041, 2.6], rail: [0.445, 2.35, 1.65], light: 0xffecd0 },
+  row: [0.495, 0.926, DASHES],
+};
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -40,7 +50,7 @@ function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
     b.box(seal, s * 0.724, 0.127, 0, 0.14, 0.121, 0.929);
     for (const t of [-1, 1]) {
       const u = (t * spec.axleSpacing) / 2;
-      b.rod(steel, [s * 0.445, r, u], [s * 0.555, r, u], r, 'paint', low ? 12 : 24);
+      wheel(b, s, r, u, low);
       if (low) continue;
       b.rod(seal, [s * 0.555, r, u], [s * 0.592, r, u], 0.27, 'paint', 16);
       b.rod(steel, [s * 0.592, r, u], [s * 0.847, r, u], 0.127);
@@ -73,8 +83,7 @@ export function* x34Steps({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, setLamps, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
-  materials.paint.userData.deskTip = tip;
+  const { materials, map, setService, setLamps, daylight, look } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -115,20 +124,12 @@ export function* x34Steps({
     return truck(sections[i].group, materials, z - centres[i], low);
   });
   function cab() {
-    const cockpit = new T.Group();
-    cockpit.name = 'Control desk';
-    cockpit.scale.x = 0.89;
-    a.add(cockpit);
-    const b = batch(cockpit, materials);
-    const lever = new T.Group();
-    lever.name = 'Master controller';
-    cockpit.add(lever);
-    const grip = batch(lever, materials);
-    instrumentDesk(b, tip, spec.lowFloor, grip);
-    shiftCard(cockpit, tip, materials.paint);
-    grip.finish();
-    b.finish();
-    return { lever, screen: dashboard(cockpit, tip, line, destination, number), wipe: wiper(a) };
+    const desk = articCab(x34Nose, {
+      rake: 0.107, bow: 0.156, width: 0.95, blade: { x: 0, y: 1.375, radius: 0.96, from: 0.755, to: 1.665, most: 0.688 },
+    }, 1.39);
+    desk.position.z = tip;
+    a.add(desk);
+    return { desk, screen: dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };
   }
   yield;
   const controls = low ? null : cab();
@@ -170,21 +171,23 @@ export function* x34Steps({
     const reverse = state.reverse ?? state.direction === -1;
     setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
-    controls?.screen.refresh(state.speed ?? 0, open, reverse, { ...state, line, destination });
-    controls?.wipe(state.weather, state.time);
+    controls?.screen.refresh(state.speed ?? 0, open, { ...state, line, destination }, undefined, reverse);
     if (controls) {
-      const effort = state.brake ? -state.brake : state.traction ?? 0;
-      controls.lever.position.z = -0.084 * T.MathUtils.clamp(effort, -1, 1);
+      controls.wipe(state);
+      controls.desk.wipe(state.wipers);
+      controls.desk.follow(state.brake ? -state.brake : state.traction ?? 0, !!state.doors, state.time);
     }
     wire(state.wireHeight ?? spec.collector.nominalHeight);
     for (const connect of joints) connect();
   }
   update();
   const { x, y, z } = spec.driver;
-  const driverEye = { section: 0, position: new T.Vector3(x, y, z), yaw: 0, pitch: -0.283 };
+  cabIn(a, { eye: spec.driver, desk: 1.45, top: 2.64, crew: number });
+  const driverEye = { section: 0, position: new T.Vector3(x, y, z), yaw: 0, pitch: driverSeat.pitch };
   const passenger = seats.find((s) => s.section === 0 && s.x > 0.8 && s.facing === 1)!;
   return {
     group,
+    look,
     sections,
     spec,
     livery: 'artic',

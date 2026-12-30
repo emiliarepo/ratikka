@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CanvasTexture,DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
+import {DoubleSide,Group,Mesh,Raycaster,Vector3} from 'three'
 import {Route,type Point} from '../web/core/route.js'
 import {DutyTable} from '../web/travel/duties.js'
 import {Session} from '../web/travel/session.js'
@@ -11,6 +11,7 @@ import {rise,tread} from '../web/vehicles/commuter/interior.js'
 import {saloon} from '../web/vehicles/commuter/saloon.js'
 import {unitLength} from '../web/vehicles/commuter/coupling.js'
 import {runningTrain} from '../web/vehicles/commuter/service.js'
+import {Cab} from '../web/vehicles/desk/parts.js'
 
 const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing,width:1,height:1})},configurable:true})
@@ -45,21 +46,21 @@ for(const stock of ['sm2','sm4','sm5','sm7'] as const){
   test(stock+' has a working controller at both ends and one shared instrument texture',t=>{
     const train=runningTrain({line:stock==='sm5'?'I':'R',destination:'Helsinki',number:7,detail:'high'},stock)
     t.after(()=>train.dispose())
-    const desk=train.trainDesk
-    assert.ok(desk)
-    const handles=desk.parts.filter(p=>p.action==='lever')
-    assert.equal(handles.length,2)
-    for(const handle of handles){
-      const z=handle.mesh.position.z
-      desk.update(handle,0,.8)
-      if(stock==='sm2'){
-        assert.equal(handle.mesh.position.z,z)
-        assert.ok(Math.abs(handle.mesh.rotation.y)>1)
-      }else assert.ok(handle.mesh.position.z<z)
-    }
-    const panels=meshes(train.group).map(m=>m.material instanceof MeshBasicMaterial?m.material.map:null).filter(m=>m instanceof CanvasTexture&&m.image.width===2400)
-    assert.equal(panels.length,6)
-    assert.equal(new Set(panels).size,1)
+    const cabs=meshes(train.group).filter(m=>m instanceof Cab),lever=cabs[0].parts.find(p=>p.action==='lever')
+    assert.equal(cabs.length,2)
+    assert.equal(cabs[0].geometry,cabs[1].geometry)
+    assert.ok(lever)
+    const {position}=cabs[0].geometry.attributes,at=()=>Array.from(position.array.slice(lever.from*3,lever.to*3))
+    const rest=at()
+    train.update({traction:1,time:0})
+    assert.ok(lever.value>.99)
+    const pushed=at()
+    // The oldest type has a wheel, which turns where it stands. A lever goes forward.
+    const back=(points:number[])=>Math.max(...points.filter((_,i)=>i%3===2)),forward=back(rest)-back(pushed)
+    assert.ok(stock==='sm2'?Math.abs(forward)<.03:forward>.03)
+    const screens=meshes(train.group).filter(m=>m.name==='Driver display')
+    assert.equal(screens.length,2)
+    assert.equal(screens[0].material,screens[1].material)
   })
 
   test(stock+' has a solid tread behind every stair edge',t=>{
@@ -106,13 +107,13 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     for(const {z,side} of room.doors){
       for(const d of [-.65,0,.65])assert.equal(plan.floorAt(z+d),.6)
       const p=room.aisle(z),v={x:0,z:0}
-      for(let i=0;i<60;i++)room.stride(p,v,{right:side},1/60)
+      for(let i=0;i<90;i++)room.stride(p,v,{right:side},1/60)
       assert.equal(p.x,1.27*side)
     }
     for(const z of [...plan.joints,...raised])assert.ok(Math.abs(plan.floorAt(z)-1.12)<.001,'floor at '+z)
     for(const hz of [15,60]){
       const p=room.aisle(room.maxZ),v={x:0,z:0}
-      for(let i=0;i<50*hz;i++){
+      for(let i=0;i<76*hz;i++){
         room.stride(p,v,{forward:1},1/hz)
         assert.ok(room.seats.every(s=>Math.abs(s.z-p.z)>.3||Math.abs(p.x-s.x)>.47))
       }
@@ -170,7 +171,8 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     })
     const rooms=saloon(sections,plan,trainTypes[stock].trim)
     t.after(()=>rooms.dispose())
-    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)})
+    // Glass is no obstacle.
+    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)}).filter(({material})=>![material].flat().every(m=>m.transparent))
     assert.ok(typeof plan.windows!=='number')
     const ray=new Raycaster()
     for(const {at} of plan.windows)for(const side of [-1,1]){

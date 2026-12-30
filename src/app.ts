@@ -14,11 +14,14 @@ import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {limitedMemory} from './render/levels.js'
+import {createFitting} from './render/fitting.js'
 import {createSteady,settled} from './render/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createLessons,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
+import {driver} from './vehicles/desk/driver.js'
+import {Cab} from './travel/drive.js'
 import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
@@ -172,6 +175,7 @@ export class Player{
   nextMap:number
   private nextSky=0
   stale:boolean
+  private readonly fitting=createFitting(()=>[innerWidth,innerHeight,devicePixelRatio].join(),()=>this.stage.fits())
   /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
   resting=false
   interrupted:boolean
@@ -318,7 +322,11 @@ export class Player{
     // suspends the context keeps the preference and unlocks on a gesture.
     if(!settings.muted&&settings.volume&&settings.music)this.unlockAudio()
     this.stale=true
-    window.addEventListener('resize',()=>{stage.resize();this.stale=true})
+    window.addEventListener('resize',()=>{
+      if(limitedMemory)return this.fitting.moved(performance.now())
+      stage.resize()
+      this.stale=true
+    })
     document.addEventListener('click',e=>{
       const b=e.target instanceof Element?e.target.closest('button[data-do],button[data-tab],button[data-seat]'):null
       if(!(b instanceof HTMLButtonElement)){if(e.target===el('screen'))this.back();return}
@@ -462,6 +470,17 @@ export class Player{
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
+    }
+  }
+  /** A day of the whole city from where the player is, and back. Below the ground there is no way up. */
+  async watchDay(){
+    const {journeys,stage}=this,{bird}=stage.lens
+    if(this.loading||this.metro||!stage.skyAbove())return
+    try{
+      const {Day}=await part(import('./scene/hours/index.js'))
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours)new Day(this,bird??undefined)
+    }catch(error){
+      console.warn('Time-lapse unavailable',error)
     }
   }
   /** Go on where the page before this one lost its graphics. */
@@ -896,6 +915,7 @@ export class Player{
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
+    if(a==='day'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchDay()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
@@ -953,6 +973,7 @@ export class Player{
         else s.lens.choose(g,'cab')
       }
       if(effect.save)this.save()
+      if((a==='doors'||a==='reverse')&&(w?.journey??g).mode==='drive')driver.press(a)
       this.hud.timer=0
       return
     }
@@ -973,8 +994,15 @@ export class Player{
     }else if(a==='bell'&&g.bicycle&&g.walker){
       g.bicycle.ring(g.walker,g.clock)
       s.sound.bell(true)
-    }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
-    else if(a==='bell'&&w)this.antics?.water()
+    }else if(a==='bell'&&g.mode==='drive'){
+      driver.press(a)
+      this.score.soften(2.9)
+      s.sound.bell()
+      g.lastBellTime=s.ctx.time
+    }else if(a==='wiper'&&!w&&g.mode==='drive'&&g.train instanceof Cab&&!g.train.stock){
+      driver.press(a)
+      g.train.switchWipers(s.ctx.weather)
+    }else if(a==='bell'&&w)this.antics?.water()
     else if(a==='reverse'&&!w&&g.mode==='ride'&&g.atEnd)
       this.start({mode:g.mode,key:s.table.turns[g.key]?.to??other(g.key),stock:g.stock,index:0,time:g.clock,number:g.number})
     this.hud.timer=0
@@ -1072,9 +1100,17 @@ export class Player{
     this.nextSave=now+12000
   }
   frame(now:number){
+    // The journey goes by the clock, so a picture that is left out does not slow it down.
+    const queue=this.stage?.display.queue
+    if(this.loading)queue?.owe()
+    if(queue?.full(performance.now())){
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     try{
       const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
+      queue?.add(performance.now())
       const work=performance.now()-began
       if(riding&&this.playing)this.pace.frame(gap,work)
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
@@ -1094,6 +1130,10 @@ export class Player{
     requestAnimationFrame(t=>this.frame(t))
   }
   private step(now:number){
+    if(this.fitting.ready(performance.now())){
+      this.stage.resize()
+      this.stale=true
+    }
     const g=this.game
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now

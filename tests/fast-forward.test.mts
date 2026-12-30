@@ -80,9 +80,9 @@ test('indexed departures and shared track match full scans through clock and ser
     }
   })
 
-type Approach={group:unknown[];min:number;max:number}
+type Approach={group:object;min:number;max:number}
 function isApproach(value:unknown):value is Approach{
-  return !!value&&typeof value==='object'&&'group' in value&&Array.isArray(value.group)&&
+  return !!value&&typeof value==='object'&&'group' in value&&!!value.group&&typeof value.group==='object'&&
     'min' in value&&typeof value.min==='number'&&'max' in value&&typeof value.max==='number'
 }
 // Production caches the stable bucket for each route. Relate a span to
@@ -92,11 +92,11 @@ function cachedApproaches(separation:Separation,key:string,s:number){
   if(typeof approach!=='function')throw Error('Missing approach cache')
   const spans:unknown=Reflect.apply(approach,separation,[key,s])
   assert.ok(Array.isArray(spans)&&spans.every(isApproach))
-  const keys=new Map<unknown[],string>()
+  const keys=new Map<object,string>()
   const buckets:unknown=Reflect.get(separation,'groups')
   assert.ok(buckets instanceof Map)
   for(const [route,group] of buckets as Map<unknown,unknown>){
-    assert.ok(typeof route==='string'&&Array.isArray(group))
+    assert.ok(typeof route==='string'&&!!group&&typeof group==='object')
     keys.set(group,route)
   }
   assert.equal(keys.size,buckets.size)

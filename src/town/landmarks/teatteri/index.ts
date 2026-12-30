@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {normalSteps,spend} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
@@ -498,7 +499,7 @@ export function* teatteriSteps(){
     group.add(part)
     return material
   }
-  const walls=yield* mesh(masonry),glass=yield* mesh(lit),lantern=yield* mesh(lamps),patina=yield* mesh(metal)
+  const walls=yield* mesh(masonry),glass=cityGlass(yield* mesh(lit)),lantern=yield* mesh(lamps),patina=yield* mesh(metal)
   function inscription(text: string,y: number,z: number,w: number,h: number,color: string){
     const map=drawnPicture(1024,96,g=>{
       g.fillStyle=color

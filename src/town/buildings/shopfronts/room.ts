@@ -1,9 +1,10 @@
 import {SRGBColorSpace} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,clamp,floor,fract,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,float} from 'three/tsl'
+import {If,abs,clamp,floor,fract,luminance,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,vec4,float} from 'three/tsl'
 import {drawnPicture} from '../../../render/drawn.js'
 import {initialLevel} from '../../../render/levels.js'
 import {speck} from '../../../render/gpu/grain.js'
+import {daylightAt} from '../glass.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -14,8 +15,9 @@ export const TRADES=['cafe','clothes','food','books','flowers','salon','pub','ph
 export type Trade=typeof TRADES[number]
 /** Houses without a mapped shop pick from this many of the first trades. */
 export const COMMON=8
-/** The drawings stand in rows of four. */
-const ROWS=Math.ceil(TRADES.length/4)
+/** The drawings stand in rows of four. The people in the shops have the last row, and phones do without them. */
+const PEOPLED=!initialLevel.compact
+const ROWS=Math.ceil(TRADES.length/4)+(PEOPLED?1:0)
 const KINDS:Readonly<Record<string,Trade>>={
   cafe:'cafe',bakery:'cafe',restaurant:'pub',pub:'pub',bar:'pub',casino:'pub',
   supermarket:'food',convenience:'food',kitchen:'food',greengrocer:'food',
@@ -33,13 +35,33 @@ function paint(c:CanvasRenderingContext2D,house=false){
   let state=1
   const rand=()=>((state=Math.imul(state,48271)%2147483647)&65535)/65536
   const pick=(...list:string[])=>list[Math.floor(rand()*list.length)]
-  const rect=(x:number,y:number,w:number,h:number,ink:string)=>{c.fillStyle=ink;c.fillRect(x,y,w,h)}
-  const disc=(x:number,y:number,rx:number,ink:string,ry=rx)=>{c.fillStyle=ink;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
-  const shape=(ink:string,...points:[number,number][])=>{
+  /** Lamps above and to the left give every solid thing a light and a dark side. */
+  const round=(over:CanvasGradient,ink:string,fill:()=>void)=>{
     c.fillStyle=ink
-    c.beginPath()
-    points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
-    c.fill()
+    fill()
+    if(ink.length>7)return
+    over.addColorStop(0,'#ffffff30')
+    over.addColorStop(.38,'#ffffff00')
+    over.addColorStop(.55,'#00000000')
+    over.addColorStop(1,'#00000078')
+    c.fillStyle=over
+    fill()
+  }
+  const rect=(x:number,y:number,w:number,h:number,ink:string)=>
+    round(w>h?c.createLinearGradient(x,y,x,y+h):c.createLinearGradient(x,y,x+w,y),ink,()=>c.fillRect(x,y,w,h))
+  const oval=(x:number,y:number,rx:number,ry:number)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
+  const disc=(x:number,y:number,rx:number,ink:string,ry=rx)=>{
+    const r=Math.max(rx,ry)
+    round(c.createRadialGradient(x-rx*.3,y-ry*.4,0,x,y,r),ink,()=>oval(x,y,rx,ry))
+  }
+  const bulb=(x:number,y:number,rx:number,ink:string,ry:number)=>{c.fillStyle=ink;oval(x,y,rx,ry)}
+  const shape=(ink:string,...points:[number,number][])=>{
+    const across=points.map(([x])=>x),left=Math.min(...across)
+    round(c.createLinearGradient(left,0,Math.max(left+1,...across),0),ink,()=>{
+      c.beginPath()
+      points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
+      c.fill()
+    })
   }
   const wood='#8a5a35',dark='#2b2522',steel='#8b9396',cream='#efe2c4',leaf='#4c7a45'
   // One metre is 102 pixels, and the floor is at the bottom.
@@ -64,7 +86,7 @@ function paint(c:CanvasRenderingContext2D,house=false){
   const lampOver=(x:number,y:number,ink:string)=>{
     rect(x-.7,0,1.4,y,dark)
     shape(ink,[x-5,y],[x+5,y],[x+16,y+14],[x-16,y+14])
-    disc(x,y+14,7,'#fff6cf',4)
+    bulb(x,y+14,7,'#fff6cf',4)
   }
   const plant=(x:number,y:number,r:number,...blooms:string[])=>{
     for(let i=0;i<34;i++){
@@ -73,6 +95,35 @@ function paint(c:CanvasRenderingContext2D,house=false){
     }
   }
   const bottle=(x:number,y:number,ink:string)=>{rect(x-3,y-17,6,17,ink);rect(x-1.3,y-25,2.6,9,ink);rect(x-3,y-11,6,6,cream)}
+  const head=(x:number,y:number,hair:string,skin:string)=>{
+    disc(x,y-4,10,hair,11)
+    disc(x-1,y+1,8,skin,10)
+    shape(hair,[x-10,y-4],[x-6,y-13],[x+6,y-13],[x+10,y-3],[x+4,y-7],[x-5,y-7])
+  }
+  /** Somebody 1.7 m tall, perhaps in an apron. */
+  const standing=(x:number,coat:string,hair:string,skin:string,apron?:string)=>{
+    shape('#2b2f38',[x-13,164],[x+13,164],[x+11,249],[x+3,249],[x,186],[x-4,249],[x-12,249])
+    for(const s of [-8,8])disc(x+s,250,7,'#1d1a19',3)
+    rect(x-4,102,8,12,skin)
+    shape(coat,[x-8,110],[x+8,110],[x+19,117],[x+17,176],[x-17,176],[x-19,117])
+    for(const s of [-1,1]){
+      shape(coat,[x+s*13,116],[x+s*20,118],[x+s*25,164],[x+s*18,165])
+      disc(x+s*21,168,3.6,skin,4.5)
+    }
+    if(apron)shape(apron,[x-9,126],[x+9,126],[x+14,150],[x+13,206],[x-13,206],[x-14,150])
+    head(x,93,hair,skin)
+  }
+  /** Somebody on a chair, who looks to the right for 1 and to the left for -1. */
+  const seated=(x:number,way:number,coat:string,hair:string,skin:string)=>{
+    chair(x-way*6,-way,dark)
+    shape('#2b2f38',[x-way*12,194],[x+way*34,194],[x+way*37,202],[x+way*36,249],[x+way*27,249],[x+way*26,208],[x-way*12,208])
+    disc(x+way*36,250,9,'#1d1a19',3)
+    rect(x-4,134,8,12,skin)
+    shape(coat,[x-10,143],[x+8,142],[x+14,160],[x+13,205],[x-13,205],[x-15,160])
+    shape(coat,[x+way*4,150],[x+way*11,152],[x+way*22,172],[x+way*42,173],[x+way*42,180],[x+way*17,181])
+    disc(x+way*45,176,4,skin,3.4)
+    head(x+way*3,125,hair,skin)
+  }
   if(house){
     // Twelve rooms. The top half of the sheet holds the far walls, the
     // bottom half the furniture and things standing on the window ledge.
@@ -159,7 +210,7 @@ function paint(c:CanvasRenderingContext2D,house=false){
           rect(101,178,31,3,dark)
           rect(185,126,3,53,steel)
           shape('#a65736',[160,135],[176,116],[188,122],[186,140])
-          disc(173,138,11,'#ffecb3',3)
+          bulb(173,138,11,'#ffecb3',3)
           rect(51,181,165,8,wood)
           for(const x of [57,206])rect(x,189,6,67,dark)
           chair(96,1,dark)
@@ -170,7 +221,7 @@ function paint(c:CanvasRenderingContext2D,house=false){
           rect(52,208,156,7,wood)
           rect(77,139,4,69,dark)
           shape('#cca05e',[62,118],[95,118],[110,153],[47,153])
-          disc(78,153,29,'#ffe7b3',3)
+          bulb(78,153,29,'#ffe7b3',3)
           rect(71,215,5,41,dark)
           rect(188,215,5,41,dark)
         }else if(kind===4){
@@ -358,7 +409,7 @@ function paint(c:CanvasRenderingContext2D,house=false){
           disc(x+s,168,4,'#e9f1f0cc',5)
           rect(x+s-.6,172,1.2,8,'#e9f1f0')
         }
-        disc(x+27,174,3,'#ffd98a',5)
+        bulb(x+27,174,3,'#ffd98a',5)
         lampOver(x,78,'#22513f')
       }
     },
@@ -411,9 +462,11 @@ function paint(c:CanvasRenderingContext2D,house=false){
       disc(209,180,13,'#cfe0e6',17)
       rect(207,198,4,8,steel)
     },
-    // The last three cells of the sheet are alternate displays.
+    // The rest of the third row holds other displays of the first three trades.
     ()=>{
-      // Bakery case with sloping glass and two rows of rolls.
+      lampOver(96,46,'#416c61')
+      // Bakery case with sloping glass and two rows of rolls, low enough to see who stands behind it.
+      c.translate(0,26)
       rect(16,177,192,75,wood)
       rect(16,114,192,64,'#94b7bbaa')
       for(const y of [145,174]){
@@ -427,7 +480,6 @@ function paint(c:CanvasRenderingContext2D,house=false){
       rect(13,110,198,5,dark)
       rect(12,178,200,7,dark)
       for(let x=25;x<206;x+=12)rect(x,186,3,65,'#593e2e')
-      lampOver(96,46,'#416c61')
       plant(218,129,24)
       rect(208,144,20,108,'#704125')
     },
@@ -456,8 +508,50 @@ function paint(c:CanvasRenderingContext2D,house=false){
       rect(219,110,4,89,wood)
       plant(214,124,33)
       plant(220,162,20)
+    },
+    // The people. Two at a table.
+    ()=>{
+      seated(62,1,'#39465a','#3c2a1e','#d9a88a')
+      seated(194,-1,'#8a4b3a','#b48a55','#e6bfa3')
+      table(128)
+      for(const x of [112,146]){
+        disc(x,180,7,'#ffffff',2)
+        rect(x-4,172,8,7,cream)
+      }
+    },
+    // The one behind the counter, and one who pays.
+    ()=>{
+      standing(92,'#2f4a43','#2a211c','#dcae90',cream)
+      rect(28,170,148,82,wood)
+      rect(22,164,160,7,dark)
+      rect(118,140,34,20,'#2a2d31')
+      rect(131,159,8,6,dark)
+      standing(208,'#6d6a62','#8c6a45','#e2b89c')
+      rect(219,170,15,24,'#b8a27a')
+    },
+    // One looks through the coats.
+    ()=>{
+      rect(20,100,136,3,steel)
+      for(const x of [22,152])rect(x,100,3,152,steel)
+      for(let i=0;i<12;i++){
+        const x=30+i*10.4,hem=170+(i*31)%26
+        shape(pick('#2b3f55','#7d3a3c','#cfc4ae','#4a5b46','#a37f4c','#2a2b2f'),[x-4,108],[x+4,108],[x+7,117],[x+7,hem],[x-5,hem],[x-5,117])
+      }
+      standing(184,'#a5563c','#4a3222','#deb095')
+    },
+    // A haircut.
+    ()=>{
+      rect(119,226,6,20,steel)
+      disc(122,249,20,steel,4)
+      rect(98,196,48,30,'#2a2c30')
+      shape('#31586a',[106,146],[138,146],[156,214],[90,214])
+      rect(118,136,8,11,'#e2b89c')
+      head(122,125,'#8a5a34','#e2b89c')
+      standing(176,'#26282c','#c79a5b','#e6c0a6')
+      shape('#26282c',[156,116],[164,124],[142,140],[136,132])
+      disc(137,133,4,'#e6c0a6')
     }
-  ]
+  ].slice(0,ROWS*4)
   c.clearRect(0,0,1024,ROWS*256)
   goods.forEach((draw,i)=>{
     c.save()
@@ -483,6 +577,8 @@ function goodsSheet(){
   return sheet=texture(map)
 }
 
+/** What a look into a room meets: how much of the light of the street it gives back, and its own light by the lamps there. */
+export interface Seen {day:V3;lamps:V3}
 export interface Shop {
   /** Where the look goes through the glass, in metres from the left wall and the floor. */
   at:V2
@@ -495,13 +591,30 @@ export interface Shop {
   seed:F
   /** Metres to a pixel at the glass. */
   pixel:F
+  /** Whether it is open now, and so has people in it. */
+  open:Node<'bool'>
+  /** Seconds, for whoever moves in there. */
+  time:F
+}
+/** The drawings of people follow three rows of goods. */
+const TABLE=12,COATS=14
+/** How far people have moved at a place in their drawing, as a share of it. Their feet, the table and the goods stay.
+ * Each of the two leans one way for a while and then the other, and moves the head more often. */
+export function stir(cell:V2,who:F,own:F,time:F):V2{
+  const right=smoothstep(.5,.6,cell.x).toVar(),sits=who.lessThan(TABLE+.5)
+  const held=(rate:F,late:F)=>smoothstep(-.4,.4,sin(time.mul(rate).add(late))).mul(2).sub(1)
+  const lean=held(own.mul(.13).add(right.mul(.09)).add(.37),own.mul(29).add(right.mul(2.3)))
+  const turn=held(own.mul(.2).add(right.mul(-.17)).add(.93),own.mul(47).add(right.mul(4)))
+  // They bend above the table or the counter. Coats, and whoever has a haircut, stay where they are.
+  const waist=smoothstep(select(sits,.24,.44),select(sits,.5,.62),cell.y),head=smoothstep(select(sits,.45,.57),select(sits,.49,.61),cell.y)
+  const moves=max(right,step(who,COATS-.5))
+  return vec2(lean.mul(waist).mul(.034).add(turn.mul(head).mul(.011)),turn.mul(head).mul(.006)).mul(moves)
 }
 /**
  * The room behind a shop window, without any geometry. The look meets a floor, a
- * ceiling or one of three walls, and passes two rows of goods on its way. The
- * colour holds the light of the lamps in the room as well.
+ * ceiling or one of three walls, and passes two rows of goods on its way.
  */
-export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
+export function shopRoom({at,width,height,slope,trade,seed,pixel,open,time}:Shop):Seen{
   const {x,y}=slope,go=(s:F)=>select(abs(s).lessThan(.0001),float(.0001),s)
   const deep=seed.mul(1.7).add(2.7).toVar()
   const side=max(0,select(x.greaterThan(0),width,0).sub(at.x).div(go(x))).toVar()
@@ -530,6 +643,8 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     const own=speck(vec2(floor(run),floor(row).add(trade.mul(17)))).toVar(),tone=speck(vec2(floor(run).add(61),floor(row).add(trade.mul(17)))).toVar()
     const paintOf=mix(mix(vec3(.50,.13,.08),vec3(.09,.20,.27),step(.35,own)),mix(vec3(.62,.44,.17),vec3(.60,.57,.49),step(.55,tone)),step(.62,own))
     const tint=mix(paintOf,mix(vec3(.18,.34,.14),vec3(.55,.18,.25),step(.7,tone)),select(is(4),.85,0)).toVar()
+    // Cups, jars and bottles stand where others have books and boxes.
+    tint.assign(mix(tint,mix(vec3(.47,.43,.36),vec3(.17,.12,.075),step(.6,own)),select(is(0).or(is(6)),.86,0)))
     const tall=fract(row).lessThan(own.mul(.35).add(.5)),gap=smoothstep(.02,.14,fract(run))
     const stocked=hit.y.greaterThan(.35).and(hit.y.lessThan(2.1)).and(tall)
     const things=mix(wall,mix(wall.mul(.75).add(tint.mul(.25)),tint,fine),select(stocked,gap.mul(.92),0)).toVar()
@@ -561,7 +676,8 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   // Shade the inside corners and the junction between the floor and wall.
   const edge=min(min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))
   const corner=select(z.equal(deep),edge,min(deep.sub(z),select(z.equal(flat),min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))))
-  colour.mulAssign(pool(hit,z).add(.055).mul(smoothstep(0,.42,corner).mul(.52).add(.48)))
+  colour.mulAssign(smoothstep(0,.42,corner).mul(.52).add(.48))
+  const day=min(colour,1).mul(daylightAt(z)).toVar(),lamps=colour.mul(pool(hit,z).add(.055)).toVar()
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
@@ -569,18 +685,29 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
       const bay=p.x.div(DRAWN).add(shift).toVar(),index=floor(bay)
       const alternate=mod(index.add(floor(seed.mul(4))),2).equal(1)
       const kind=select(alternate.and(trade.lessThan(3)),trade.add(9),trade).toVar()
+      // Behind the first row somebody sits, pays or chooses in every other bay or so, evenly spread.
+      if(PEOPLED&&light===1){
+        const who=select(is(0).or(is(6)),select(alternate,13,12),select(is(1),14,select(is(5),15,13)))
+        kind.assign(select(open.and(fract(index.mul(.618034).add(seed.mul(7.3))).lessThan(.55)),who,kind))
+      }
       const flip=fract(index.mul(.381966).add(seed)).lessThan(.5).and(is(8).not())
-      const cell=vec2(select(flip,float(1).sub(fract(bay)),fract(bay)),p.y.div(DRAWN)).clamp(.006,.994)
+      const cell=vec2(select(flip,float(1).sub(fract(bay)),fract(bay)),p.y.div(DRAWN)).toVar()
+      if(PEOPLED&&light===1)If(kind.greaterThan(TABLE-.5),()=>{cell.subAssign(stir(cell,kind,fract(index.mul(.7549).add(seed.mul(3.1))),time))})
+      cell.assign(cell.clamp(.006,.994))
       const uv=vec2(mod(kind,4).add(cell.x).mul(.25),float(ROWS-1).sub(floor(kind.div(4))).add(cell.y).div(ROWS))
       const lod=pixel.mul((far*.35+1)/DRAWN)
       const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.div(ROWS))) as unknown as Node<'vec4'>
       const seen=thing.toVar()
-      colour.assign(mix(colour,seen.rgb.mul(pool(p,far).mul(light).add(.12)),clamp(seen.a.sub(.25).mul(2),0,1)))
+      // The drawings have the plain colours of paint in a box.
+      seen.rgb.assign(mix(vec3(luminance(seen.rgb)),seen.rgb,.76))
+      const there=clamp(seen.a.sub(.25).mul(2),0,1).toVar()
+      day.assign(mix(day,seen.rgb.mul(daylightAt(far)),there))
+      lamps.assign(mix(lamps,seen.rgb.mul(pool(p,far).mul(light).add(.12)),there))
     })
   }
   if(!initialLevel.compact)shows(1.75,seed.mul(3.7).add(.45),1)
-  shows(.5,seed,1.7)
-  return colour
+  shows(.5,seed,1.35)
+  return {day,lamps}
 }
 /** Whether a detail of this many to a pixel can still be seen. */
 const one=(perPixel:F)=>float(1).sub(smoothstep(.25,.9,perPixel))
@@ -614,7 +741,7 @@ export function backWall(row:F,bay:F){
 
 let rooms:TextureNode|undefined
 /** Reuse the shop drawings and their two depths. */
-export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,night:F,pixel:F,upper?:Node<'bool'>,seed:F=house){
+export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,pixel:F,upper?:Node<'bool'>,seed:F=house):Seen{
   if(!rooms){
     const map=drawnPicture(576,864,c=>{c.scale(.5625,.5625);paint(c,true)})
     map.colorSpace=SRGBColorSpace
@@ -635,11 +762,13 @@ export function streetRoom(at:V2,slope:V2,house:F,bay:F,business:Node<'bool'>,ni
   // The same dining set comes in brick red and slate blue. The wall
   // chooses the finish without another drawing or texture sample.
   const furniture=upper?select(kind.equal(9).and(wall.lessThan(5)),front.bgr,front.rgb):front.rgb
+  // From the street a high window shows little more than its ceiling.
+  const ceiling=smoothstep(.94,1.05,at.y.sub(slope.y.mul(.31))).toVar(),plaster=vec3(.74,.71,.65)
+  back.assign(vec4(mix(back.rgb,plaster.mul(back.rgb.length().mul(.2).add(.6)),ceiling),1))
   const colour=mix(back.rgb,furniture,front.a).toVar()
   const state=(upper?select(upper,roomLights(seed,bay),roomLights(house,bay)):roomLights(house,bay)).toVar()
   const lamp=smoothstep(.72,.99,colour.r)
   const bulb=upper?select(upper.and(seed.greaterThan(.66)),vec3(.88,.91,1),vec3(1,.51,.19)):vec3(1,.51,.19)
   const warm=bulb.mul(select(state.equal(2),2.65,select(state.equal(1),lamp.mul(1.7).add(.29),.044)))
-  const daylight=upper?select(upper.and(seed.lessThan(.13)),.16,1):float(1)
-  return colour.mul(mix(vec3(.44,.45,.46).mul(daylight),warm,night))
+  return {day:mix(back.rgb.mul(daylightAt(2.4)),furniture.mul(daylightAt(.5)),front.a),lamps:colour.mul(warm)}
 }

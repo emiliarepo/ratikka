@@ -5,7 +5,7 @@ import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
-import {hallStrip,liftPair} from '../../parts/platforms/wayfinding.js'
+import {hallStrip,liftPair,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {mallFinishes,shopBays} from './finish.js'
 import {streetDoors} from './doors.js'
 import {centre,depth,foot,hall,head,platform,rise,roof,run,square,type EndPlan,type Letter} from './plan.js'
@@ -13,11 +13,11 @@ import {centre,depth,foot,hall,head,platform,rise,roof,run,square,type EndPlan,t
 const blue=0x2356a0,steel=0xa7adb3,light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
 export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
-  const {floors,flights,lift,low,high,bank,lane,junction,passage,change}=layout
+  const {floors,flights,lift,low,high,bank,lane,junction,passage,change,branchE}=layout
   const group=new Group(),s=west?1:-1
   const local=([u,y,w]:Point):Point=>[u,y,w*s]
   const solid=new Batch(local),glass=new Batch(local),mall=mallFinishes(local)
-  const signs=signPanels<'mall'|'lift'|'bank'|'change'|Letter>((c,kind,h)=>{
+  const signs=signPanels<'mall'|'lift'|'bank'|'change'|'return'|Letter>((c,kind,h)=>{
     if(kind==='mall'){
       c.fillStyle='#243239'
       c.fillRect(0,0,1024,h)
@@ -25,6 +25,11 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       c.textAlign='center'
       c.font='900 '+h*.8+'px sans-serif'
       c.fillText('LIPPULAIVA',512,h*.79,1000)
+    }else if(kind==='return'){
+      c.fillStyle='white'
+      c.fillRect(0,0,1024,h)
+      for(const [i,symbol] of (['←','M','lift','access'] as const).entries())
+        signSymbol(c,symbol,512+(i-2)*h,0,h)
     }else if(kind==='change'){
       c.fillStyle='#192e4a'
       c.fillRect(0,0,1024,h)
@@ -33,7 +38,7 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
       c.font='bold '+h*.54+'px sans-serif'
       c.fillText('1  →  M   Metro',512,h*.7,960)
     }else if(kind==='lift')liftPair(c,h,'Espoonlahti','Esboviken')
-    else hallStrip(c,0,h,'Espoonlahti','Esboviken',kind==='bank'?(west?'C–D':'A–B'):kind,{lift:true})
+    else hallStrip(c,0,h,'Espoonlahti','Esboviken',kind==='bank'?(branchE?'C–E':west?'C–D':'A–B'):kind,{lift:true})
   })
   yield* streetDoors(solid,glass,signs,layout,s)
   for(const f of floors){
@@ -74,7 +79,8 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
         return [x+(u-x)*k/n,height(w)+h,w]
       }
       // The hall side of the bank shares a plane with its enclosure.
-      const shops=y!==platform&&length>7&&!(y===hall&&i===0)&&y!==square
+      const terminal=branchE&&(y===branchE.door.y||y===hall&&Math.max(z,v)>36)
+      const shops=!terminal&&y!==platform&&length>7&&!(y===hall&&i===0)&&y!==square
       for(let j=0;j<n;j++){
         function strip(h:number,k:number,color:number){
           solid.quad(point(j,h),point(j+1,h),point(j+1,k),point(j,k),color,[.71,.71,1,1])
@@ -119,6 +125,23 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   const fork=56-(56-junction)*3.5/29
   stripe([[lift+depth,hall,3],[56,hall,3],[56,hall,7],[junction,hall,36],[low.u,low.y,low.w]])
   stripe([[fork,hall,10.5],[junction,hall,10.5],[(passage[0][0]+passage[1][0])/2,hall,10.5]],.018)
+  if(branchE){
+    const {door,guide}=branchE
+    stripe([...guide.map(([u,w]):Point=>[u,hall,w]),[door.u,door.y,door.w]],.018)
+    // Keep the terminal passage plain. Show E at the fork and again at the turn.
+    for(const [u,w] of [[51.5,34.05],[76,43.2]]){
+      solid.box(u,hall+2.76,w,.08,roof-2.76,3.32,dark)
+      signs.face([u-.05,hall+2.78,w-1.64],[u-.05,hall+2.78,w+1.64],.7,'E')
+      signs.face([u+.05,hall+2.78,w+1.64],[u+.05,hall+2.78,w-1.64],.7,'lift')
+    }
+    solid.box(door.u,hall+2.76,43.6,3.32,roof-2.76,.08,dark)
+    signs.face([door.u-1.64,hall+2.78,43.65],[door.u+1.64,hall+2.78,43.65],.82,'return')
+    for(let i=0;i<10;i++){
+      const u=53+3.2*i,w=u<69.17?34+(u-51)*7.62/18.17:41.62+(u-69.17)*3.16/13.94
+      solid.box(u,hall+roof-.09,w,.12,.06,3.3,light)
+    }
+    for(let w=49;w<60;w+=3)solid.box(door.u,door.slope(w)+roof-.09,w,3.3,.06,.12,light)
+  }
   if(west)stripe([[68,square,-29.95],[68,square,-33],[75,square,-43],[79,square,-44],[high.u,square,high.w]])
   else{
     stripe([[56,hall,7],[66,hall,10],[82.85,hall,10]],.018)

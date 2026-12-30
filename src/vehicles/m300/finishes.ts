@@ -2,7 +2,8 @@ import * as T from 'three'
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import type {MetroStock} from '../metro-stock.js'
-import {glassShape,liningColour,litLining,litPanes,paneColour,stationLit,tunnel} from './shades.js'
+import {farShape,glassShape,liningColour,litLining,paneColour,stationLit,tunnel} from './shades.js'
+import {roomOf,type Behind} from '../saloon/glass.js'
 import {dress,painted} from '../../render/dress.js'
 
 const sides=[-1,1],white=0xfaffff
@@ -41,6 +42,13 @@ export function signUV(i:number):[number,number,number,number]{
   return [(320+i*112)/768,.50,(432+i*112)/768,312/512]
 }
 
+/** The older cars have a cover for each lamp, and the first of them cooler light. */
+const behind = (stock: MetroStock): Behind => ({
+  seat: 0xff4b19, wall: 0xe4e1d8, heights: [0, 0, 0, 0],
+  fittings: { glass: 1.53, ceiling: 3.2, driver: 99, strip: [1.01, stock === 'M200' ? 0.135 : 0.115, stock === 'M300' ? 99 : 1.46],
+    rail: [stock === 'M300' ? 0.52 : 0.541, stock === 'M300' ? 3 : 3.077, 1.62], light: stock === 'M100' ? 0xf8fdff : 0xfef5dc },
+});
+
 export function finishes(near: boolean,stock:MetroStock = 'M300') {
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
   if (canvas) {
@@ -57,7 +65,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   paint.userData.stationLamps = lamps;
   // The door seals share a plane with the paint. Keep only the upper panel at each overlap.
   paint.userData.panels = true;
-  dress(paint, {}, stationLit);
+  dress(paint, {}, near ? stationLit : farShape);
   const glass = near
     ? new T.MeshStandardMaterial({
         ...attrs,
@@ -70,6 +78,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   glass.forceSinglePass = true;
   if (near) {
     glass.userData.stationLamps = lamps;
+    Object.assign(glass, { room: roomOf(behind(stock)) });
     dress(glass, { colorNode: paneColour }, glassShape);
   }
   const glow = dress(new T.MeshBasicMaterial(attrs), { colorNode: liningColour });
@@ -168,15 +177,13 @@ export type Materials = ReturnType<typeof finishes>['materials'];
 // The seated camera rides in the leading car. Only its fixed batches need these variants.
 export function saloonLighting(body: T.Group, materials: Materials) {
   const lining = dress(materials.glow.clone(), { colorNode: litLining });
-  const panes = dress(materials.glass.clone(), { colorNode: painted }, litPanes);
   let dark = false;
   const fixed = body.children.filter((child): child is T.Mesh => child instanceof T.Mesh);
   // Never in the scene. The graphics card keeps a shader for as long as a shape needs it.
   const shades = new T.Group();
   for (const mesh of fixed) {
-    const material = mesh.material === materials.glow ? lining : mesh.material === materials.glass ? panes : undefined;
-    if (!material) continue;
-    const shade = new T.Mesh(mesh.geometry, material);
+    if (mesh.material !== materials.glow) continue;
+    const shade = new T.Mesh(mesh.geometry, lining);
     shade.receiveShadow = mesh.receiveShadow;
     shade.matrixWorld.copy(mesh.matrixWorld);
     shades.add(shade);
@@ -192,13 +199,10 @@ export function saloonLighting(body: T.Group, materials: Materials) {
       for (const mesh of fixed) {
         if (mesh.material === materials.glow || mesh.material === lining)
           mesh.material = darkness ? lining : materials.glow;
-        if (mesh.material === materials.glass || mesh.material === panes)
-          mesh.material = darkness ? panes : materials.glass;
       }
     },
     dispose() {
       lining.dispose();
-      panes.dispose();
     },
   };
 }

@@ -1,6 +1,6 @@
-import {shopping as carryShopping} from '../people/errands.js'
-import {activity,campuses,localPlaces} from './routines.js'
+import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import type {Tile} from '../../town/ground/spatial.js'
+import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
 import type {Sill} from './pose.js'
@@ -22,12 +22,22 @@ function nearbyPosts(tile:Tile|undefined){
   if(!tile)return
   let posts=lampPosts.get(tile)
   if(!posts){
-    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard')
+    posts=tile.props.filter(([kind])=>kind==='light'||kind==='bollard'||kind==='signal'||kind==='sign')
     lampPosts.set(tile,posts)
   }
   return posts
 }
-interface LoopActor {local?:boolean;sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
+interface LoopActor extends Manner {local?:boolean;sniffUntil?:number;sniffSide?:number;id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number
+  /** Where they are beside the path, with what stands in the way. */
+  off?:Planar
+  /** What they are out for, as long as somebody can see them. */
+  errand?:Errand
+  /** Where they walk beside the path when nobody is in the way, and when they look for that again. */
+  lane?:number;settled?:number
+  /** Which of its places each companion has taken, until when it stays there if it can, and how it moves. */
+  places?:({at:number;until:number;look:number;fits:boolean}&Company)[]
+  /** Whether a house hides them, and when that was last looked at. */
+  hidden?:boolean;looked?:number}
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];local(focus:Planar):readonly LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
@@ -35,10 +45,13 @@ interface Frame {
   season?:string;weather?:string
   roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
-  aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
+  aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar
+  /** What stands on the pavement in front of somebody who walks this way. */
+  upright?:(p:Point,dx:number,dz:number)=>readonly Upright[]
+  walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
   /** Places in front of shop windows nearby. */
   windows?:readonly Spot[]
-  /** At rush hour, more people around the eye in busy places and fewer far away. */
+  /** More people around the eye in busy places. */
   rush?:boolean
   /** Metres from the edge of the picture, from `besideOf`. Whoever is in the picture is drawn before those beside it. */
   beside?:(p:Point)=>number
@@ -52,11 +65,15 @@ import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
-import {taken,type Spot} from './windows.js'
-import {UNSEEN} from './fade.js'
+import {noseOf} from '../people/dog.js'
+import {taken as looksIn,type Spot} from './windows.js'
+import {JUMP,UNSEEN} from './fade.js'
+import {keep,meets,past,type Company} from './company.js'
+import {manner,step,type Manner,type Other} from './manners.js'
+import {lane,pause,reads,tempo,word} from './whims.js'
 import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
-import {mod} from '../../core/route.js'
+import {angle,clamp,mod} from '../../core/route.js'
 import {complete} from '../../core/works.js'
 
 function rand(n:number){
@@ -64,15 +81,27 @@ function rand(n:number){
   n=Math.imul(n^(n>>>15),0x846ca68b)
   return ((n^(n>>>16))>>>0)/4294967296
 }
-/** At rush hour nobody first appears closer than this in view, and everybody within it is there. */
-const NEAR=62,FAR=126
+/** Nobody comes into the picture closer than NEAR metres, unless a house hides them, and nobody is drawn beyond FAR. */
+const NEAR=88,FAR=126
+/** How many people an update looks for behind houses, and for how many seconds the answer holds. */
+const LOOKS=3,HOLDS=1.2
+/** So many set out on their own feet that there are as many people as if nobody had company. */
+const COMPANY=.7
+/** Where the first and the second companion walk, metres ahead of the other and to the right: side by side, a little behind,
+ * or in single file where a wall or somebody else leaves no room. Many children walk behind, and a sled is pulled. */
+type Slots=readonly (readonly [ahead:number,right:number])[]
+const RIGHT:Slots=[[-.16,.87],[-.95,.22],[-1.9,0]],LEFT:Slots=[[-.12,-.84],[-1.02,-.31],[-1.1,0]],FLOCK:Slots=[[-.97,-.29],[-1.7,.1]],SLED:Slots=[[-1.14,0]]
+/** Metres from the middle of a body to a wall that it does not touch. */
+const SHOULDER=.42
+/** On the way a body faces at most so far from the path, in radians, and turns at most so fast. */
+const SWERVE=.4,SPIN=2.4
+/** Within this many metres people mind each other. */
+const MINDFUL=48
 const companionPath=new Set(['pavement','asphalt pavement','setts','granite','gravel','meadow','ground','garden','soil','quay','sand'])
 /** A place is busy where this many lines call within so many metres. Each extra person there has this much path, or more where the city already sends many. */
 const LINES=4,CALL=200,EXTRA=24
 /** Metres of path for each person, where nothing draws people and in the busiest places. Older cities have one hot box. */
 const QUIET=105,BUSY=54,HOT=36
-/** How far away a person can first be seen at rush hour. Most only near, a few all the way. */
-const reach=(id:number)=>NEAR+(FAR-NEAR)*rand(id+9)**2.5
 const bin=(x:number,z:number)=>Math.floor(x/128)+4096*Math.floor(z/128)
 const dist=(a:Planar,b:Planar)=>(a.x-b.x)**2+(a.z-b.z)**2
 const facing=(dx:number,dz:number)=>Math.atan2(-dx,-dz)
@@ -307,7 +336,7 @@ export function pedestrianIndex(){
       return Array.from({length:count},(_,i):LoopActor=>{
         const id=1000000+(((seed^salt)+Math.imul(i,3811))>>>0)
         const aid=aidOf(id,true)
-        return {id,aid,phase:(i+rand(id)*.6)*length/count,
+        return {id,aid,...manner(),phase:(i+rand(id)*.6)*length/count,
           speed:(rand(id+1)*.65+1.02)*paceOf(id)*(aid==='chair'||aid==='pram'?.92:1)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1}
       })
     }
@@ -320,7 +349,7 @@ export function pedestrianIndex(){
     return {xy,flags,length,d,actors:people(count,0),
       // A family or shopper roughly every fourteen metres on the busiest part of this path.
       local({x,z}){
-        if(x<west-52||x>east+52||z<north-52||z>south+52)return empty
+        if(x<west-FAR||x>east+FAR||z<north-FAR||z>south+FAR)return empty
         if(!local){
           local=people(Math.ceil(length/14),0x6b44d21b)
           for(const a of local)a.local=true
@@ -400,24 +429,37 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     return served
   }
   const exchange=yield* createExchangeSteps(routes,paths.platforms,ground,rand)
-  let previous=NaN,hadWalker=false,crowded=false,frame=0
-  let left=new Set<number>(),outBuf=new Set<number>()
+  let worn:string|undefined,previous=NaN,hadWalker=false,crowded=false,locals=0,frame=0
+  const before={x:NaN,z:NaN},stood={x:0,z:0}
   let last=new Map<number,Visible>(),nextBuf=new Map<number,Visible>()
   // Reusable frame scratch buffers (never exposed outside update).
   const bodies:Body[]=[],rails:Body[]=[],people:Visible[]=[]
-  const occupied=new Map<number,Visible[]>(),bucketPool:Visible[][]=[]
   interface Candidate {loop:Loop;a:LoopActor;s:number;sign:number;origin:Sample;rank:number}
   const chosen:Candidate[]=[],chosenPool:Candidate[]=[]
-  const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
+  const nearSample:Sample={x:0,z:0,cross:0},aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
   const places=localPlaces(ground,index.ways)
-  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  /** Whether a house stands between the eye and a place. Two probes in a row, so that a wall or a pillar is not one. */
+  function hides(eye:Point,p:Planar){
+    const far=Math.sqrt(dist(eye,p)),steps=Math.floor(far/2.4)
+    let run=0
+    for(let i=1;i<steps;i++){
+      const t=i/steps,q=ground.surface(eye.x+(p.x-eye.x)*t,eye.z+(p.z-eye.z)*t)
+      run=q.blocked&&q.kind!=='water'&&!q.missing&&eye.y-q.y<7?run+1:0
+      if(run>1)return true
+    }
+    return false
+  }
+  function update({season,weather,clock,focus,waitForBirds,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,upright,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
-    const delta=clock-previous,reset=!(delta>=0&&delta<=1)
+    const delta=clock-previous,reset=!(delta>=0&&delta<=1)||season!==worn
     const dt=reset?0:delta
-    if(reset){frame++;last.clear();left.clear();lookers.clear();exchange.reset()}
-    frame++;previous=clock
+    if(reset){last.clear();lookers.clear();exchange.reset()}
+    // After a jump everybody is simply there.
+    const cut=reset||!(dist(focus,before)<JUMP**2)
+    before.x=focus.x;before.z=focus.z
+    frame+=reset?2:1;previous=clock;worn=season
     const hour=mod(clock/3600,24),winter=season==='winter'
     const schools=season&&(hour>=7&&hour<9||hour>=13&&hour<16)?campuses(ground,focus):[]
     const schoolRun=schools.some(p=>dist(p,focus)<132**2)
@@ -425,22 +467,23 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     const dogShare=hour>=6&&hour<9||hour>=17&&hour<23?.19:.075
     const density=hour>1&&hour<5?.07:hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:
       hour>19?Math.max(.29,(winter?.72:.83)-(hour-19)*.16):winter?.72:.83
+    const alone=season?COMPANY*density:density
     bodies.length=rails.length=people.length=chosen.length=0
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
       !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
     function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
-    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
+    function inView(p:Planar,d:number){return d<=FAR**2&&onward(p)>=-.16*Math.sqrt(d)-8}
     /** Metres outside the picture. The height of a path is not known here, and seldom matters. */
     const off=(p:Planar)=>beside!({x:p.x,y:focus.y,z:p.z})
     /** The picture and a strip beside it, so that people are there before the eye turns to them. */
-    const framed=(p:Planar,d:number)=>beside?off(p)<4+.3*Math.sqrt(d):!!forward&&onward(p)>.65*Math.sqrt(d)
-    /** Who is drawn first: the nearest, those ahead, those waiting at a stop and those already in view. */
-    function rank(id:number,p:Planar,d:number){
-      const known=last.has(id)
-      // People come in from the sides or from far away, rather than appear in the middle of the picture.
-      const first=!beside?.47:!known&&!reset&&d<100**2&&off(p)<UNSEEN?1:.2
-      return d*(framed(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(known?.42:1)
+    const framed=(p:Planar,d:number,o?:number)=>beside?(o??off(p))<4+.3*Math.sqrt(d):!!forward&&onward(p)>.65*Math.sqrt(d)
+    /** Whether the player would see somebody turn up or leave here, up to a metre beside the path. */
+    const plain=(p:Planar,d:number,o?:number)=>d<NEAR**2&&(beside?(o??off(p))<UNSEEN:!forward||onward(p)>-1)
+    /** Who is drawn first: those already in the picture, then the nearest, those ahead and those waiting at a stop. */
+    function rank(id:number,p:Planar,d:number,hidden=false,o?:number){
+      if(!hidden&&last.has(id)&&plain(p,d,o))return d*.02
+      return (hidden?4:1)*d*(framed(p,d,o)?beside?.2:.47:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
     exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads)
     for(const car of cars){
@@ -480,72 +523,65 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling,watch?:Point){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
-      if(d<(riding?.24:.72))return
-      // An avatar can run right through a crowd. Suppress spawning inside
-      // the player, but never blink an existing person out on contact.
+      // Nobody turns up inside the eye or the player. Whoever is there already stays.
+      if(!last.has(id)&&d<(riding?.24:.72))return
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
       people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,rank:rank(id,p,d)})
+        aboard:riding,hand,grip,sill,rank:rank(id,p,d),...watch?{watch}:{}})
     }
     exchange.platform(submit,dt)
-    // Reserve last frame's space while taking short steps. A following
-    // walker can pause behind a slower one without losing their identity.
-    for(const group of occupied.values()){group.length=0;bucketPool.push(group)}
-    occupied.clear()
-    const bucket=(p:Planar)=>Math.floor(p.x/2)+16384*Math.floor(p.z/2)
-    for(const p of last.values()){
-      const key=bucket(p)
-      let group=occupied.get(key)
-      if(!group){
-        group=bucketPool.pop()??[]
-        occupied.set(key,group)
-      }
-      group.push(p)
+    /** The way and the speed of the last step, so that no foot slides over the ground. A step aside turns nobody away
+     * from the path, and whoever stands turns to `rest`. */
+    function moved(id:number,p:Planar,path:number,speed:number,rest?:number){
+      const was=last.get(id)
+      if(!was||!dt)return {yaw:was?.yaw??path,speed:was?.speed??speed}
+      const x=(p.x-was.x)/dt,z=(p.z-was.z)/dt,now=Math.min(3.4,Math.hypot(x,z))
+      const stands=now<=.2,goal=stands?rest??was.yaw:path+clamp(angle(path,facing(x,z)),-SWERVE,SWERVE)
+      return {yaw:was.yaw+clamp(angle(was.yaw,goal)*-Math.expm1((stands?-2.6:-9)*dt),-SPIN*dt,SPIN*dt),speed:was.speed+(now-was.speed)*-Math.expm1(-14*dt)}
     }
-    function following(id:number,p:Point,dx:number,dz:number,gap:number){
-      const k=bucket(p)
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-        const group=occupied.get(k+i+j*16384)
-        if(group)for(const q of group){
-          if(id===q.id||dist(q,p)>gap**2||Math.abs(q.y-p.y)>2)continue
-          if((q.x-p.x)*dx+(q.z-p.z)*dz>0&&dx*Math.sin(q.yaw)+dz*Math.cos(q.yaw)<-.6)return true
-        }
-      }
-      return false
+    const stranger:Other|undefined=walker?{id:NaN,x:walker.x,y:walker.y,z:walker.z,yaw:0,speed:0}:undefined
+    if(stranger&&walker&&hadWalker&&dt){
+      const x=(walker.x-stood.x)/dt,z=(walker.z-stood.z)/dt
+      stranger.speed=Math.min(4,Math.hypot(x,z));stranger.yaw=facing(x,z)
     }
-    const busy=rush&&density===1&&busyAt(focus),thick=busy||crowded
+    if(walker){stood.x=walker.x;stood.z=walker.z}
+    const roams={x:-Math.sin(stranger?.yaw??0)*(stranger?.speed??0),z:-Math.cos(stranger?.yaw??0)*(stranger?.speed??0)}
+    const share=rush&&busyAt(focus)?hour>=7&&hour<9||hour>=15&&hour<18?1:hour>=9&&hour<21?.6:hour>=21||hour>=6&&hour<7?.25:0:0
     // Whoever is in view when the rush ends walks on until they are out of sight.
-    let extras=0
-    const out=outBuf
-    out.clear()
-    /** Whoever finds no room in the picture does not turn up close by later. Beside the picture nobody would see it. */
-    const turnAway=(id:number,p:Planar)=>{if(!beside||framed(p,dist(focus,p)))out.add(id)}
-    const opening=busy&&!crowded&&!reset
+    let extras=0,looks=LOOKS
     const consider=(loop:Loop,actors:readonly LoopActor[],extra:boolean)=>{
       for(let i=0;i<actors.length;i++){
-        const a=actors[i],{id,speed}=a,known=last.has(id)
+        const a=actors[i]
+        // Newcomers can wait for a moment. A quarter of them is looked at in each update.
+        if(!cut&&(i+frame)%4&&a.stamp!==frame-1)continue
+        const {id,speed}=a,known=last.has(id)
         if(known&&extra)extras++
-        if(!known&&(extra&&!busy||rand(id+6)>density))continue
-        if(a.stamp!==frame-1)a.lag=0
+        if(!known&&(!cut&&(i+frame)%4||extra&&rand(id+9)>=share||rand(id+6)>alone))continue
+        if(a.stamp!==frame-1){
+          a.side=a.aim=a.drift=a.held=a.lag=0;a.pace=1
+          a.off=a.errand=a.places=a.lane=a.settled=undefined
+        }
         const s=a.phase+speed*(clock-a.lag-dt)
         const sign=Math.sign(speed)
         sampleInto(loop,s,sign,originProbe)
         const away=dist(originProbe,focus)
         if(a.local&&!known){
           if(!schoolRun&&id%2===0)continue
-          if(away>36**2||!framed(originProbe,away))continue
+          if(away>FAR**2||!framed(originProbe,away))continue
           if(!(schoolRun&&schools.some(p=>dist(p,originProbe)<105**2)||shopping&&windows.some(p=>dist(p,originProbe)<42**2)))continue
         }
-        if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
-        // Who rides into a busy place meets the crowd ahead. It does not appear around them.
-        if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
-        a.stamp=frame
+        if(away>145**2)continue
         // Far enough out of view that no step or detour brings them into it. They need no ground and give way to nobody.
-        if(onward(originProbe)<-.16*Math.sqrt(away)-11)continue
+        if(onward(originProbe)<-.16*Math.sqrt(away)-11){a.stamp=frame;continue}
+        const o=beside&&off(originProbe),seen=o===undefined||o<UNSEEN
+        if(seen&&(looks>0||cut)&&!(clock-(a.looked??-Infinity)<HOLDS)){looks--;a.looked=clock;a.hidden=hides(focus,originProbe)}
+        const hidden=seen&&!!a.hidden&&clock-(a.looked??-Infinity)<2*HOLDS
+        if(!known&&!cut&&!hidden&&plain(originProbe,away,o))continue
+        a.stamp=frame
         const slot=chosen.length
         let entry=chosenPool[slot]
         if(!entry){
@@ -554,48 +590,47 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
           entry.loop=loop;entry.a=a;entry.s=s;entry.sign=sign
           entry.origin.x=originProbe.x;entry.origin.z=originProbe.z;entry.origin.cross=originProbe.cross
         }
-        entry.rank=rank(id,entry.origin,away)
+        // Whoever stands behind a house leaves their place to people in sight.
+        entry.rank=rank(id,entry.origin,away,hidden,o)
         chosen.push(entry)
       }
     }
     if(nearby)for(const loop of nearby(focus)){
       consider(loop,loop.actors,false)
-      if(thick)consider(loop,loop.rush(),true)
-      if(schoolRun||shopping)consider(loop,loop.local(focus),false)
+      if(share||crowded)consider(loop,loop.rush(),true)
+      if(schoolRun||shopping||locals)consider(loop,loop.local(focus),false)
     }
+    crowded=extras>0
     // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
     let take=chosen.length
     // Nearby companions share their leader's route. Stop probing distant paths once
     // there are enough leaders to fill the existing draw budget.
-    const probes=schoolRun||shopping?Math.min(limit,36):2*limit
+    const probes=schoolRun||shopping?Math.min(limit,36):season?Math.ceil(2*COMPANY*limit):2*limit
     if(take>probes){
       chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
-      for(let i=probes;i<take;i++)turnAway(chosen[i].a.id,chosen[i].origin)
       take=probes
     }
-    let locals=0
+    locals=0
     for(let idx=0;idx<take;idx++){
       const {loop,a,s,sign,origin}=chosen[idx]
+      const {id,speed}=a,known=last.has(id)
       // Keep returning groups together and use the remaining places for passers-by.
-      if(a.local&&++locals>7&&!last.has(a.id))continue
-      const {id,speed}=a
-      const ahead=sampleInto(loop,s+sign*.82,sign,aheadSample),behind=sampleInto(loop,s-sign*.42,sign,behindSample)
-      const yaw=facing(ahead.x-behind.x,ahead.z-behind.z)
-      const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
+      if(a.local&&++locals>5&&!known)continue
+      const ahead=sampleInto(loop,s+sign*.6,sign,aheadSample),behind=sampleInto(loop,s-sign*.6,sign,behindSample)
+      const path=facing(ahead.x-behind.x,ahead.z-behind.z),dx=-Math.sin(path),dz=-Math.cos(path)
       const base=ground.surface(origin.x,origin.z)
       if(base.blocked||base.kind==='platform')continue
       // Stop before the swept path. Once committed, keep clearing it
       // if standing still would put this person under the approaching body.
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
-      const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
+      const quick=a.errand?.routine==='run'?RUN:1,pace=Math.abs(speed)*quick,vx=dx*pace,vz=dz*pace,away=dist(origin,focus)
       const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
-      const dogOwner=!a.local&&!a.aid&&rand(id+57)<dogShare&&dist(base,focus)<55**2&&ageOf(id)>=16
-      if(dogOwner&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
-        const posts=nearbyPosts(ground.tiles?.get(base.tile))
+      const dogOwner=!a.local&&!a.aid&&rand(id+57)<dogShare&&ageOf(id)>=16
+      if(dogOwner&&away<55**2&&!origin.cross&&!ahead.cross&&(!a.sniffUntil||clock>a.sniffUntil+18||reset)){
+        const posts=nearbyPosts(ground.tiles?.get(base.tile)),reach=noseOf(id)
         if(posts)for(const [,x,,z] of posts){
           const offset=(z-base.z)*dx-(x-base.x)*dz
           const along=(x-base.x)*dx+(z-base.z)*dz
-          const reach=id%4===0?1.27:id%4===1?1.48:1.67
           if(Math.abs(offset)>.55||along<reach||along>reach+.16)continue
           a.sniffUntil=clock+2.3
           a.sniffSide=offset
@@ -604,101 +639,162 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
       const sniff=dogOwner&&a.sniffUntil!==undefined&&clock<a.sniffUntil&&clock+2.3>=a.sniffUntil&&!origin.cross&&!ahead.cross&&
         !conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)
-      const flock=waitForBirds?.({x:ahead.x,y:base.y,z:ahead.z})
-      if(waitForBirds?.(base)&&!last.has(id))continue
-      const halt=flock||sniff||following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
-        walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
-      if(halt)a.lag+=dt
-      const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
+      if(!known&&waitForBirds?.(base))continue
+      // Whoever is in the way of a tram already gets out of it, quickly.
+      const caught=hazard&&(conflict(base,0,0,rails,AHEAD)||conflict(base,0,0,bodies,AHEAD))
+      const halt=waitForBirds?.({x:ahead.x,y:base.y,z:ahead.z})||sniff||hazard&&!caught
+      // The path without its corners, on which people cut them.
+      const middle={x:(ahead.x+2*origin.x+behind.x)/4,z:(ahead.z+2*origin.z+behind.z)/4}
+      const beside=(side:number)=>ground.surface(middle.x-dz*side+dx*.6,middle.z+dx*side+dz*.6)
+      // Shoulders need room too, and shop fronts stand out from the wall. `tight` is for whoever has no other way.
+      const open=(side:number,tight=false)=>{
+        const p=beside(side),room=tight?.6*SHOULDER:SHOULDER
+        return !p.blocked&&!p.missing&&Math.abs(p.y-base.y)<.11&&(p.kind===base.kind||companionPath.has(p.kind)||!!origin.cross)&&
+          !beside(side-room).blocked&&!beside(side+room).blocked
+      }
+      // A few steps on: they slow down before a kerb, look both ways, and do not cut the corner of a wall.
+      const on=sampleInto(loop,s+sign*2.4,sign,nearSample),far=Math.hypot(on.x-origin.x,on.z-origin.z)||1
+      const kerb=!origin.cross&&!!on.cross,straight=((on.x-origin.x)*dx+(on.z-origin.z)*dz)/far>.97
+      const still=quick>1||a.aid==='chair'||origin.cross||on.cross?0:pause(id,clock)
+      const usual=tempo(id,clock)*(kerb?.66:1)*(1-still)
+      if(cut||!(clock<(a.settled??0))){
+        a.settled=clock+.9+id%8*.05
+        const wish=straight&&!origin.cross&&!on.cross?lane(id,clock)+(still?.35:0):0
+        // Away from the wall, and further where somebody walks beside them.
+        const mates=a.errand?.routine==='pulkka'?0:a.errand?.friends??0,near=[wish,wish/2,0,.4,-.4,.8,-.8]
+        const abreast=(side:number)=>open(side)&&open(side+.87)&&(mates<2||open(side-.84))
+        a.lane=(mates?near.find(abreast):undefined)??near.find(side=>open(side))??0
+        if(!known)a.side=a.lane
+      }
+      const posts=away<MINDFUL**2?upright?.({x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side},dx,dz)??[]:[]
+      if(away<MINDFUL**2)step(a,{id,x:middle.x-dz*a.side,y:base.y,z:middle.z+dx*a.side,dx,dz,speed:pace,room:a.aid==='pram'||a.aid==='chair'?.2:0,hurry:caught&&quick===1&&!a.aid,
+        lane:a.lane,pace:usual},last.values(),stranger,posts,open,!!halt,dt)
+      else{a.pace=halt?0:usual;a.side+=((a.lane??0)-a.side)*-Math.expm1(-dt)}
+      a.lag+=dt*(1-a.pace*quick)
+      const next=sampleInto(loop,s+speed*dt*a.pace*quick,sign,stepSample),nx=next.x-origin.x,nz=next.z-origin.z
+      const p={x:middle.x+nx-dz*a.side,z:middle.z+nz+dx*a.side}
       const clear=aroundStopped(p,base.y,dx,dz,bodies)
       const round=aside?.(clear,base.y,dx,dz)??clear
+      // Nobody jumps to the side. The way round a post or a bonnet takes its time.
+      const off=a.off??={x:round.x-p.x,z:round.z-p.z},ox=round.x-p.x-off.x,oz=round.z-p.z-off.z
+      const ease=Math.min(-Math.expm1(-12*dt),dt*.5/(Math.hypot(ox,oz)||1))
+      off.x+=ox*ease;off.z+=oz*ease
+      const spot={x:p.x+off.x,z:p.z+off.z}
       // Nobody out of view is drawn, so they need no ground to stand on.
-      if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
-      // Reuse `base` when the walker stayed at `origin` with no lateral detour.
-      let groundPoint=round===origin?base:ground.surface(round.x,round.z)
+      if(!inView(spot,dist(focus,spot)))continue
       // Keep to the path where a wall leaves no room beside it.
-      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))
-        groundPoint=p===origin?base:ground.surface(p.x,p.z)
-      if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
+      let groundPoint=ground.surface(spot.x,spot.z)
+      if(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4)groundPoint=ground.surface(next.x,next.z)
+      if(groundPoint.blocked||groundPoint.kind==='platform'||!known&&conflict(groundPoint,0,0,bodies,0))continue
       // Whoever cannot get clear of a tram any more is gone before it comes.
       if(conflict(groundPoint,halt?0:vx,halt?0:vz,rails,1.2))continue
       // Nobody first appears where a tram is about to pass, such as at the start of a journey.
-      if(!last.has(id)&&conflict(groundPoint,0,0,rails,AHEAD))continue
+      if(!known&&conflict(groundPoint,0,0,rails,AHEAD))continue
+      // Two who stop turn to each other, and one alone turns a little out of the way.
+      const {yaw,speed:walked}=moved(id,groundPoint,path,pace,still>.5?path-(a.errand?.friends?.8:.35*(id%3-1)):undefined)
       // The wheels of a pram are about a metre ahead.
       let climb:number|undefined
       if(a.aid==='pram'){
-        const front=ground.surface(p.x-Math.sin(yaw),p.z-Math.cos(yaw)),rise=front.y-groundPoint.y
+        const front=ground.surface(groundPoint.x-Math.sin(yaw),groundPoint.z-Math.cos(yaw)),rise=front.y-groundPoint.y
         if(!front.blocked&&Math.abs(rise)<.3)climb=Math.atan(rise)
       }
       const count=people.length
-      submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
-      if(people.length>count&&dogOwner){
-        const person=people[count]
-        for(const side of sniff?[a.sniffSide??.38]:[.38,0,-.38]){
-          const x=person.x+dx*.78-dz*side,z=person.z+dz*.78+dx*side
-          const foot=ground.surface(x,z)
-          if(foot.blocked||foot.missing||foot.kind==='water'||foot.kind==='tracks'||foot.kind==='track'||foot.kind==='ballast'||foot.kind==='platform'||
-            Math.abs(foot.y-person.y)>.24||conflict(foot,0,0,rails,1.2)||conflict(foot,0,0,bodies,0)||walker&&dist(walker,foot)<.65**2)continue
-          person.dog={side,rise:foot.y-person.y,sniff}
-          person.hands={right:[.29,1,-.23]}
-          break
-        }
+      submit(id,groundPoint,yaw,walked,false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
+      const person=people[count]
+      if(!person)continue
+      person.rank=chosen[idx].rank
+      if(dogOwner)for(const side of sniff?[a.sniffSide??.38]:[.38,0,-.38]){
+        const x=person.x+dx*.78-dz*side,z=person.z+dz*.78+dx*side
+        const foot=ground.surface(x,z)
+        if(foot.blocked||foot.missing||foot.kind==='water'||foot.kind==='tracks'||foot.kind==='track'||foot.kind==='ballast'||foot.kind==='platform'||
+          Math.abs(foot.y-person.y)>.24||conflict(foot,0,0,rails,1.2)||conflict(foot,0,0,bodies,0)||walker&&dist(walker,foot)<.65**2)continue
+        person.dog={side,rise:foot.y-person.y,sniff}
+        person.hands={right:[.29,1,-.23]}
+        break
       }
-      if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
-      if(season&&people.length>count&&people[count].d<58**2){
-        const person=people[count]
-        activity(person,ground,hour,winter,windows,schools,a,a.local)
-        const sled=person.routine==='pulkka'
-        const group=person.routine==='school'&&person.stage==='child'
-        const training=(person.routine==='run'||person.routine==='poles')&&(id%3!==0||hour>=16&&hour<19)
-        const errands=person.routine==='shopping'&&id%2===0
-        if(group||sled||training||errands){
-          const friends=group?1+((id>>>5)&1):1
-          for(let n=0;n<friends;n++){
-            const along=sled?-1.14:n?-.97:-.16,side=sled?0:n?-.29:.87
-            const x=person.x+dx*along-dz*side,z=person.z+dz*along+dx*side
-            const foot=ground.surface(x,z)
-            if(foot.blocked||foot.missing||Math.abs(foot.y-person.y)>.16||!companionPath.has(foot.kind)||
-              conflict(foot,vx,vz,bodies,1.6)||conflict(foot,vx,vz,rails,AHEAD)||walker&&dist(walker,foot)<1.15**2){
-              if(sled){person.routine=undefined;person.hands=undefined}
-              continue
-            }
-            const friend=-2*id-n
-            const before=people.length
-            submit(friend,foot,yaw,person.speed,false)
-            const companion=people[before]
-            if(!companion)continue
-            companion.leader=id
-            if(!training&&!errands)companion.stage='child'
-            companion.aid=undefined
-            companion.rank=person.rank+.01
-            if(errands){
-              carryShopping(companion)
-            }else if(training){
-              companion.routine=person.routine
-              companion.dress={kind:'kit',top:id%2?0xf96823:0x3886d5,bottom:0x1b2c47}
-              companion.footing=person.footing
-              companion.hands=person.hands
-              if(person.routine==='run')companion.speed*=1.65
-            }else if(sled){
-              companion.pose='sit'
-              companion.seat=.15
-              companion.look=[.12,.15]
-            }else{
-              companion.routine='school'
-              companion.look=[n?-.2:.3,0]
-            }
+      if(origin.cross||ahead.cross)person.crossing=true
+      if(kerb)person.kerb=true
+      if(still&&reads(id)&&!a.errand?.friends)person.reads=true
+      if(!season)continue
+      if(!a.errand){
+        a.errand=errandOf(person,ground,hour,winter,windows,schools,!!a.local)
+        if(a.errand.routine==='run')person.speed*=RUN
+      }
+      const {errand}=a
+      act(person,errand)
+      for(let n=0;n<errand.friends;n++){
+        const sled=errand.routine==='pulkka'
+        const slots=sled?SLED:n?errand.stage?FLOCK:LEFT:RIGHT
+        const place=(along:number,side:number)=>ground.surface(person.x+dx*along-dz*side,person.z+dz*along+dx*side)
+        const fits=([along,side]:readonly [number,number],reach=0)=>{
+          const foot=place(along+reach,side)
+          return !foot.blocked&&!foot.missing&&Math.abs(foot.y-person.y)<=.16&&companionPath.has(foot.kind)&&!place(along+reach,side+Math.sign(side)*SHOULDER).blocked&&
+            !conflict(foot,vx,vz,bodies,1.6)&&!conflict(foot,vx,vz,rails,AHEAD)&&
+            // They fall in behind the other in good time before a post, or before they meet the player.
+            !posts.some(q=>q.ahead-q.along<3.4&&q.ahead+q.along>along-.2&&Math.abs(q.across-side)<q.wide+.3)&&
+            !(walker&&Math.abs(walker.y-foot.y)<2&&meets(foot,{x:dx*walked,z:dz*walked},walker,roams,1.05,2.6))
+        }
+        const taken=(a.places??=[])[n]??={at:0,until:0,look:0,fits:false,on:walked,over:0}
+        const friend=-2*id-n,fellow=people.length,was=last.get(friend)
+        // The ground beside somebody changes slowly, so companions look for room a few times a second.
+        if(cut||!(clock<taken.look)){
+          taken.look=clock+.24
+          taken.fits=fits(slots[taken.at])
+          if(!taken.fits||taken.at&&clock>taken.until){
+            const free=slots.findIndex(slot=>fits(slot)&&(sled||fits(slot,1.4))),at=free<0&&was?slots.length-1:free
+            if(at>=0&&at!==taken.at)Object.assign(taken,{at,until:clock+3,fits:true})
           }
         }
-        if(person.routine==='run'&&person.speed){
-          a.lag-=dt*.65
-          person.speed*=1.65
+        // Nobody keeps an exact distance, and children least of all.
+        const own=friend*1.7,drift=sled?0:errand.stage?.32:.17
+        const along=slots[taken.at][0]+drift*Math.sin(clock*.31+own),side=slots[taken.at][1]*(1+.6*drift*Math.sin(clock*.23+own*1.3))
+        let foot:ReturnType<typeof place>
+        if(was&&dt&&!sled){
+          const direction={x:dx,z:dz},shy=upright?.(was,dx,dz)??[]
+          const follow=(ahead:number,right:number)=>{
+            const to=past({x:person.x+dx*ahead-dz*right,z:person.z+dz*ahead+dx*right},was,direction,shy),p=keep(taken,was,to,direction,walked,dt)
+            return ground.surface(p.x,p.z)
+          }
+          const good=(p:typeof foot)=>!p.blocked&&!p.missing&&Math.abs(p.y-was.y)<.3
+          foot=follow(along,side)
+          // Where a wall is in the way they fall in behind the other.
+          if(!good(foot)){
+            Object.assign(taken,{at:slots.length-1,until:clock+3})
+            foot=follow(-.95,0)
+          }
+          if(!good(foot)){
+            taken.on=0
+            foot={...foot,x:was.x,y:was.y,z:was.z}
+          }
+        }else{
+          Object.assign(taken,{on:walked,over:0})
+          foot=place(along,side)
+          if(!was&&(!taken.fits||known&&!cut&&plain(foot,dist(focus,foot)))){
+            if(sled){person.routine=undefined;person.hands=undefined}
+            continue
+          }
+        }
+        const way=sled?{yaw:path,speed:walked}:moved(friend,foot,path,walked,still>.5?facing(person.x-foot.x,person.z-foot.z):undefined)
+        submit(friend,foot,way.yaw,way.speed)
+        const companion=people[fellow]
+        if(!companion)continue
+        companion.leader=id
+        companion.aid=undefined
+        companion.rank=person.rank+.01
+        accompany(companion,person,errand)
+        if(sled)continue
+        companion.mate={x:person.x,y:person.y,z:person.z}
+        if(!n||!person.mate)person.mate={x:foot.x,y:foot.y,z:foot.z}
+        if(!errand.stage&&!n){
+          const talk=word(id,clock)
+          person.talks=Math.max(0,talk);companion.talks=Math.max(0,-talk)
         }
       }
     }
     if(season&&hour>=7&&hour<20)places(focus,site=>{
-      if(dist(site,focus)>58**2||!inView(site,dist(site,focus))||(site.bench?season!=='summer'||weather==='rain':hour>(winter?15:11)))return
-      if(conflict(site,0,0,rails,AHEAD)||conflict(site,0,0,bodies,AHEAD))return
+      const d=dist(site,focus)
+      if(d>FAR**2||!inView(site,d)||(site.bench?season!=='summer'||weather==='rain':hour>(winter?15:11)))return
+      if(!last.has(site.id)&&!cut&&plain(site,d)||conflict(site,0,0,rails,AHEAD)||conflict(site,0,0,bodies,AHEAD))return
       const count=people.length
       submit(site.id,site,site.yaw,0)
       const person=people[count]
@@ -713,9 +809,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       }
     })
     for(const spot of windows){
-      const {id,yaw,look}=spot
-      if(!inView(spot,dist(focus,spot))){lookers.delete(id);continue}
-      if(!lookers.has(id))lookers.set(id,taken(spot,clock))
+      const {id,yaw,look}=spot,d=dist(focus,spot)
+      if(!inView(spot,d)){lookers.delete(id);continue}
+      if(!lookers.has(id))lookers.set(id,looksIn(spot,clock))
+      if(!last.has(id)&&!cut&&plain(spot,d))continue
       const count=people.length
       if(lookers.get(id))submit(id,spot,yaw,0)
       if(people.length>count)people[count].look=look
@@ -724,12 +821,10 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     const visible:Visible[]=[],next=nextBuf
     next.clear()
     for(const p of people){
-      if(p.leader!==undefined&&!next.has(p.leader))continue
-      // Whoever found no room far away does not turn up close by either.
-      if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){turnAway(p.id,p);continue}
       if(visible.length>=limit)break
-      // In a crowd two people brush past each other. Neither blinks out for it.
-      if(!(thick&&last.has(p.id))&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2)){out.add(p.id);continue}
+      if(p.leader!==undefined&&!next.has(p.leader))continue
+      // Newcomers take no place that is taken. Whoever is here already steps aside instead.
+      if(!last.has(p.id)&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
       visible.push(p);next.set(p.id,p)
     }
     // A child needs a place in the same frame as the adult pulling the sled.
@@ -740,11 +835,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
     hadWalker=!!walker
     nextBuf=last
     last=next
-    outBuf=left
-    left=out
-    // After the rush, whoever found no room still does not turn up close by.
-    crowded=busy||extras>0||crowded&&out.size>0
     return visible
   }
-  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();nextBuf.clear();left.clear();outBuf.clear();occupied.clear();bucketPool.length=0;chosen.length=0;chosenPool.length=0;people.length=0;bodies.length=0;rails.length=0;exchange.reset()}}
+  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();nextBuf.clear();chosen.length=0;chosenPool.length=0;people.length=0;bodies.length=0;rails.length=0;exchange.reset()}}
 }

@@ -25,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler.bridge_scan import survey  # noqa: E402
 from compiler.bridge_stairs import DEPTH, flight, without_rail  # noqa: E402
 from compiler.crossings import grade, triangles  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import PATH_WIDTH, PAVE, ROAD_WIDTH, width  # noqa: E402
+from compiler.layout import PATH_WIDTH, PAVE, ROAD, ROAD_WIDTH, width  # noqa: E402
 from compiler.road_decks import DRAWN, SEAT  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.regional_rail import decks as slabs_below  # noqa: E402
@@ -254,9 +255,10 @@ class Standing:
 
     def over(self, area, line, deck, joined=()):
         """The ground of other ways in an area, up to a step in below a bridge."""
-        below, rows = line.buffer(.5), []
-        for n in self.tree.query(area, predicate='intersects'):
-            part = self.lines[n].intersection(area.buffer(1)).difference(deck.buffer(-LAP))
+        # A cell can straddle the cut even when the centre line misses it.
+        below, rows, edge = line.buffer(.5), [], area.buffer(1)
+        for n in self.tree.query(edge, predicate='intersects'):
+            part = self.lines[n].intersection(edge).difference(deck.buffer(-LAP))
             if part.length and n not in joined and not below.covers(part):
                 part = part.buffer(self.half[n], cap_style='flat')
                 # Beside its middle line too, a deck carries what is on a bridge.
@@ -495,10 +497,73 @@ def landings(ways, standing):
     return Ways([*ways.lines, *(u[0] for u in up)], [*ways.half, *(u[1] for u in up)], [*ways.ids, *(u[2] for u in up)])
 
 
-def banks(ground, ways, rails, decks, standing, bridges):
+def corner(ground, deck, way, half, line, top):
+    """Continue the road over an oblique cut until both outer lanes reach the bank."""
+    if deck.get('source') != 'road' or ROAD not in deck.get('kinds', ()) or line.length < 2:
+        return
+    s = np.arange(0., min(line.length, 2*REST)+.01, .5)
+    p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+    axis = np.asarray(deck['axis'])
+    u = np.gradient(p, axis=0)
+    u /= np.maximum(np.linalg.norm(u, axis=1), .01)[:, None]
+    sign = np.sign(u[0]@axis[2:4])
+    if abs(u[0]@axis[2:4]) < .9:
+        return
+    across = u[:, ::-1]*(-1, 1)
+    lanes = np.array([ground.at(p+t*half*across) for t in (-.9, -.65, 0, .65, .9)])
+    centre = lanes[2]
+    # A missing outer lane has good ground through the middle. If the
+    # whole road is low, the ordinary bank or the railway ramp carries it.
+    low = np.flatnonzero((s >= LAP) & (s <= REST) & (centre-lanes.min(axis=0) > ROOM))
+    if not len(low) or s[low[0]] > half or abs(centre[low[0]]-top) > NOTCH:
+        return
+    back = np.flatnonzero((s > s[low[-1]]) & (np.max(np.abs(lanes-centre), axis=0) < BANK) &
+                          (np.minimum.accumulate(u@u[0]) > .95))
+    if not len(back) or s[back[0]] > REST:
+        return
+    # A full width of ground can still lie under the road. Follow the
+    # continuous run of deck returns before meeting the bank.
+    slope = (sign*(axis[6]-axis[5])-4*axis[7])/axis[4]
+    road = sh.LineString(p[:back[-1]+1])
+    scan = survey().inside(road.buffer(half, cap_style='flat'))
+    at = road.project(sh.points(scan[:, :2]))
+    measured = np.sort(at[np.abs(scan[:, 2]-(top+slope*at)) < ROOM])
+    stop = np.flatnonzero(np.diff(measured, prepend=0.) > 8.)
+    if len(stop):
+        measured = measured[:stop[0]]
+    j = back[np.searchsorted(s[back], min(measured[-1], s[back[-1]]))] if len(measured) >= 4 else back[0]
+    length = np.linalg.norm(p[j]-p[0])
+    if not np.isfinite(lanes[:, :j+1]).all() or abs(centre[j]-top) > length*.15:
+        return
+    along = (p[j]-p[0])/length
+    # Match the tangent at the deck and the road height across the far end.
+    rise = (top+length*slope-centre[j])/4
+    profile = [*p[0], *along, length, top, centre[j], rise]
+    # Turn the road edge gradually from the deck normal to the approach.
+    across += (sign*axis[2:4][::-1]*(-1, 1)-across[0])*np.maximum(0., 1-s[:, None]/min(half, length))
+    left, right = (p[:j+1]+side*half*across[:j+1] for side in (-1, 1))
+    shape = sh.Polygon(np.vstack((left, right[::-1]))).buffer(0).simplify(.05)
+    if shape.geom_type != 'Polygon' or shape.is_empty:
+        return
+    ring = sh.get_coordinates(shape.segmentize(2.)).round(2)
+    edges = np.diff(ring, axis=0)
+    rail = np.abs(edges@along) > .8*np.linalg.norm(edges, axis=1)
+    rim = np.column_stack((ring[:, 0], grade(profile, ring).round(2), ring[:, 1], np.r_[rail, False]))
+    face = triangles(shape, profile, sample=lambda v: grade(profile, v), overhang=half)
+    return dict(way=f"{deck['way']}/bank-{way}", name=deck.get('name', ''), source='road', ties=False, depth=.45,
+                axis=profile, outline=ring[:-1].tolist(), rim=rim.tolist(), members=[way], kinds=[ROAD],
+                faces=[[ROAD, way, face]], supports=[])
+
+
+def banks(ground, ways, rails, decks, standing, bridges, cleared):
     """Close the notch between the end of a bridge and the street behind it. `bridges` gives the ways on bridges that
-    end at a point. Returns the places."""
+    end at a point. Return the raised banks and the road corners that span a lower way."""
     places = []
+    ramps, corners = {}, []
+    for deck in decks:
+        way, ramp, _ = deck['way'].partition('/ramp')
+        if ramp:
+            ramps.setdefault(way, []).append(sh.Polygon(deck['outline']))
     for deck in decks:
         if len(deck.get('outline') or ()) < 3 or not deck.get('axis'):
             continue
@@ -519,8 +584,17 @@ def banks(ground, ways, rails, decks, standing, bridges):
                 line = sh.LineString([*points, *on])
                 s = np.arange(0, min(REST, line.length)+.01, .5)
                 p, top = sh.get_coordinates(sh.line_interpolate_point(line, s)), float(grade(axis, np.array([tip]))[0])-SEAT
-                # The slab is the floor as far as it reaches past the end of its way.
-                h = np.where(sh.contains_xy(slab, *p.T), np.fmax(ground.at(p), top), ground.at(p))
+                if deck['way'].split('/')[0] in cleared:
+                    cap = corner(ground, deck, ways.ids[n], ways.half[n], sh.LineString(points), top+SEAT)
+                    if cap:
+                        corners.append(cap)
+                        continue
+                # A railway clearance ramp carries the approach past the mapped
+                # end too. Filling the gap there buries the descending ramp.
+                carried = sh.contains_xy(slab, *p.T)
+                for ramp in ramps.get(deck['way'].split('/')[0], ()):
+                    carried |= sh.intersects_xy(ramp, *p.T)
+                h = np.where(carried, np.fmax(ground.at(p), top), ground.at(p))
                 rest = np.flatnonzero((s >= 1) & (np.abs(h-top) <= np.maximum(GRADE*s, .1)))
                 if not np.isfinite(h).all() or not len(rest) or (top-h)[(s >= .5) & (s <= 2)].max() < NOTCH:
                     continue
@@ -543,7 +617,7 @@ def banks(ground, ways, rails, decks, standing, bridges):
                 ground.lift(rails.beside(area).difference(slab.buffer(-1.5)), level, others)
                 places.append((round(tip[0]), round(tip[1]), round(deep, 1), ways.ids[n], deck['way']))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
-    return places
+    return places, corners
 
 
 def landing_deck(name, cap, half, high, gap):
@@ -828,7 +902,10 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     for area in drawn:
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
-    print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
+    cleared = {name.split('/')[0] for *_, name in places}
+    closed, corners = banks(ground, ends, rails, paths['crossings'], standing, bridges, cleared)
+    print(len(closed), 'banks closed at bridge ends,', len(corners), 'corners over lower ways')
+    paths['crossings'].extend(corners)
     stairs = flights(ground, ways, rails, paths['crossings'], standing, rows)
     stairs += switchbacks(ground, ways, rails, paths['crossings'], rows)
     stairs += spirals(ground, rails, paths['crossings'], rows)
@@ -838,7 +915,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')
     joined = join_roofs(paths['crossings'])
     cracks = close_cracks(paths['crossings'])
-    if areas or stairs or joined or cracks:
+    if areas or stairs or joined or cracks or corners:
         data = packed(paths)
         write(stage/'city/paths.rc', data)
         release['files']['paths.rc'] = hashlib.sha256(data).hexdigest()

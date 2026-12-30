@@ -11,21 +11,21 @@ const mix=(a:Rgb,b:Rgb,t:number):Rgb=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2
 // variation. Deterministic in the plant seed: v and w are two independent
 // samples in [0,1) that choose a hue within a species and its habitat.
 const trees:Record<string,Record<Season,Rgb>>={
-  birch:{spring:[1.04,1.12,.84],summer:[1.12,.98,.88],autumn:[1.05,1.1,.78],winter:[1.1,1.16,1.3]},
-  linden:{spring:[1.04,1.1,.88],summer:[1.03,.91,.9],autumn:[1.15,1.15,.9],winter:[1.1,1.16,1.3]},
-  maple:{spring:[1.1,1.1,.88],summer:[.96,.87,.86],autumn:[1.5,.5,.5],winter:[1.1,1.14,1.28]},
-  oak:{spring:[1,1.06,.86],summer:[.9,.84,.82],autumn:[.95,.8,.9],winter:[1.12,1.14,1.24]},
-  rowan:{spring:[1.04,1.1,.9],summer:[1.05,.93,.9],autumn:[1.5,.45,.7],winter:[1.1,1.14,1.28]},
-  willow:{spring:[1,1.14,.82],summer:[1.12,1.02,.98],autumn:[.8,1,.9],winter:[1.12,1.16,1.22]},
-  cherry:{spring:[1.9,1.05,2.4],summer:[.9,.86,.95],autumn:[1.1,.9,1.2],winter:[1.1,1.14,1.28]},
-  pine:{spring:[.98,1.04,.92],summer:[1.03,.91,.96],autumn:[.92,.98,.95],winter:[1.12,1.04,1.16]},
-  spruce:{spring:[.98,1.04,.92],summer:[.99,.89,.98],autumn:[.9,.98,.97],winter:[1.1,1.05,1.2]},
+  birch:{spring:[1.04,1.12,.84],summer:[1.02,1,.88],autumn:[1.05,1.1,.78],winter:[1.1,1.16,1.3]},
+  linden:{spring:[1.04,1.1,.88],summer:[.97,.98,.88],autumn:[1.15,1.15,.9],winter:[1.1,1.16,1.3]},
+  maple:{spring:[1.1,1.1,.88],summer:[.92,.96,.86],autumn:[1.5,.5,.5],winter:[1.1,1.14,1.28]},
+  oak:{spring:[1,1.06,.86],summer:[.93,.94,.84],autumn:[.95,.8,.9],winter:[1.12,1.14,1.24]},
+  rowan:{spring:[1.04,1.1,.9],summer:[.98,.98,.88],autumn:[1.5,.45,.7],winter:[1.1,1.14,1.28]},
+  willow:{spring:[1,1.14,.82],summer:[1.06,1.06,1],autumn:[.8,1,.9],winter:[1.12,1.16,1.22]},
+  cherry:{spring:[1.9,1.05,2.4],summer:[.92,.9,.88],autumn:[1.1,.9,1.2],winter:[1.1,1.14,1.28]},
+  pine:{spring:[.98,1.04,.92],summer:[1.04,1,.9],autumn:[.92,.98,.95],winter:[1.02,1.04,1.06]},
+  spruce:{spring:[.98,1.04,.92],summer:[.96,.96,.9],autumn:[.9,.98,.97],winter:[1.02,1.05,1.08]},
 }
 
 // Four mixes for undergrowth: park meadow, rocky shore, street bed, courtyard.
 const bushes:Record<Season,readonly Rgb[]>={
   spring:[[.98,1.12,.84],[.9,1.05,.9],[1.1,1.08,.9],[1,1.1,.95]],
-  summer:[[1,1,.95],[.78,.92,.85],[1.05,.85,1.18],[.92,1,.9]],
+  summer:[[1,1,.95],[.84,.95,.85],[1.08,1,.9],[.92,1,.9]],
   autumn:[[1.12,1.06,.74],[.63,.93,.95],[1.15,.84,.83],[.76,.81,.65]],
   winter:[[.88,1,1.14],[.84,.93,1.06],[.81,.91,1.08],[.92,1,1.15]]
 }

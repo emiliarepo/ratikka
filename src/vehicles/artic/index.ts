@@ -1,15 +1,21 @@
+import { hubs } from '../../render/optics/cinema.js';
 import { lengths as x54, type Seat } from '../saloon/layout.js';
 import type { Train } from '../../travel/session.js';
 import { fleetFor, finishesByFleet, type Livery, type Variant } from './livery.js';
 import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
-import { dashboard } from './dashboard.js';
-import { shiftCard, wipers } from './cab.js';
+import { driverSeat } from '../desk/console.js';
+import { dashboard } from '../desk/dashboard.js';
+import { wipers, x54Nose } from './cab.js';
+import { articPanel, articCab } from './console.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
+import type { Shell } from './shell.js';
 import type { collector } from './running.js';
+import { modelled } from '../../render/models.js';
 
 export interface Service {
   line?: string;
@@ -22,6 +28,8 @@ export interface Instruments {
   doorSide: number;
   time: number;
   weather: string;
+  /** Whether the driver has the wipers on. Without a word from the driver they follow the weather. */
+  wipers: boolean;
   clock: number;
   limit: number;
   wireHeight: number;
@@ -46,6 +54,8 @@ export interface Vehicle {
   dispose(): void;
 }
 
+/** Is told where the eye is, for shapes that get finer close to it. Without a place it is inside. */
+type Seen = { look(eye?: THREE.Vector3): number };
 type Options = Partial<Service> & { variant?: Variant; livery?: Livery; fleetNumber?: number };
 
 export function createTram(options: Options = {}) {
@@ -60,7 +70,7 @@ export function* tramSteps({
   livery = fleetFor(line, variant),
   fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
-}: Options = {}): Work<Vehicle & { livery: Livery }> {
+}: Options = {}): Work<Vehicle & Seen & { livery: Livery }> {
   const palette = finishesByFleet[livery];
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
@@ -70,9 +80,10 @@ export function* tramSteps({
   const group = new THREE.Group(),
     doors: DoorMotion[] = [],
     collectors: ReturnType<typeof collector>[] = [],
-    joints: ReturnType<typeof joint>[] = [];
+    joints: ReturnType<typeof joint>[] = [],
+    shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setLamps } = finishes(line, destination, fleetNumber, low, palette);
+  const { materials, daylight, map, setService, setLamps, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
   let z = -length / 2;
   const sections: BodySection[] = [];
   for (const [i, length] of lengths.entries()) {
@@ -82,26 +93,35 @@ export function* tramSteps({
     section.group.position.z = z + length / 2;
     z += length;
     group.add(section.group);
-    yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
+    const shell = yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette, livery);
+    if (shell) shells.push(shell);
     sections.push(section);
   }
   yield;
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
-  materials.paint.userData.deskTip = tip;
-  materials.glass.userData.deskTip = tip;
-  if (!low) shiftCard(sections[0].group, tip, materials.paint);
-  const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
+  const desk = low ? null : articCab(x54Nose, {
+    rake: 0.345, bow: 0.196, width: 1.02, blade: { x: hubs(), y: 1.32, radius: 0.483, from: 1.225, to: 2.071, most: 0.97 },
+  }, 1.65);
+  if (desk) {
+    desk.position.z = tip;
+    sections[0].group.add(desk);
+  }
+  const screen = desk && dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + fleetNumber, [1, 1, 1, 1, 1]);
   const blades = low ? null : wipers(sections[0].group, tip);
-  if (screen && blades && !classic) {
+  if (desk && screen && blades && !classic) {
     const rear = new THREE.Group();
     rear.rotation.y = Math.PI;
     sections[sections.length - 1].group.add(rear);
-    shiftCard(rear, tip, materials.paint);
-    rear.add(screen.copy());
+    const other = desk.twin();
+    other.position.z = tip;
+    other.add(screen.copy());
+    rear.add(other);
     rear.add(blades.mesh.clone());
   }
+  const cabs = (classic ? [sections[0]] : [sections[0], sections[sections.length - 1]]).map(({ shell, length }) =>
+    cabIn(shell!, { eye: { x: 0, y: driverSeat.y, z: driverSeat.z - length / 2 }, desk: 1.35, top: 2.57, crew: fleetNumber }));
   const settle: ReturnType<typeof joinShut>[] = [];
   for (const root of new Set(doors.map(d => d.g.parent!))) {
     yield;
@@ -119,25 +139,32 @@ export function* tramSteps({
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
     }
     for (const join of settle) join();
+    for (const shell of shells) shell.settle();
     if (state.destination && (state.destination !== destination || state.line !== line)) {
       line = state.line ?? line;
       destination = state.destination;
       setService(line, destination);
     }
-    screen?.refresh(speed, f, reverse, state);
-    blades?.refresh(state.weather, state.time);
+    screen?.refresh(speed, f, state, undefined, reverse);
+    desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
+    desk?.wipe(state.wipers);
+    blades?.refresh(state);
     setLamps(reverse, night);
+    // The driver changes ends to go the other way.
+    for (const [i, drive] of cabs.entries()) drive(!cabs[1] || (i === 1) === reverse);
     daylight.value = 1 - 0.91 * night;
     for (const move of collectors) move(wireHeight);
     for (const connect of joints) connect();
   }
   update();
   function dispose() {
+    for (const { leave } of shells) leave();
     group.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry) o.geometry.dispose();
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BufferGeometry && !o.geometry.userData.shared) o.geometry.dispose();
     });
     new Set(Object.values(materials)).forEach((m) => m.dispose());
     map.dispose();
+    desk?.material.dispose();
     screen?.dispose();
     blades?.dispose();
     group.removeFromParent();
@@ -150,8 +177,12 @@ export function* tramSteps({
     livery,
     fleetNumber,
     update,
+    look(eye?: THREE.Vector3) {
+      for (const shell of shells) shell.look(eye);
+      return look(eye);
+    },
     dispose,
-    driverEye: { section: 0, position: new THREE.Vector3(0, 1.816, -2.962), yaw: 0, pitch: -0.087 },
+    driverEye: { section: 0, position: new THREE.Vector3(0, driverSeat.y, tip + driverSeat.z), yaw: 0, pitch: driverSeat.pitch },
     passengerEye: { section: 0, position: new THREE.Vector3(0.914, 1.525, 0.735), yaw: -1.22, pitch: -0.13 },
   };
 }

@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { batch, type Batch } from './geometry.js';
 import type { Materials } from './finishes.js';
+import { wheel } from '../wheel.js';
 
 const steel = 0x697786,
   dark = 0x252f39,
   alloy = 0xbfcbd0;
-export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boolean) {
+export function bogie(b: Batch, z: number, low: boolean) {
+  const { box, rod, strip, surface } = b;
   // Keep the 132.5 mm underside. The structural floor starts at 218.5 mm,
   // so the hidden top of the frame can stop below the passenger deck.
   box(dark, 0, 0.2375, z, 1.82, 0.21, 2.421);
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const p = z + 0.87 * t;
-      rod(steel, [0.434 * s, 0.302, p], [0.565 * s, 0.302, p], 0.302, 'paint', low ? 10 : 24);
+      wheel(b, s, 0.302, p, low);
       if (low) {
         box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);
         rod(dark, [0.888 * s, 0.23, p], [0.987 * s, 0.23, p], 0.069, 'paint', 8);
@@ -45,7 +47,7 @@ export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boole
       rod(steel, [0.583 * s, 0.302, p], [0.802 * s, 0.302, p], 0.127);
       box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);
       rod(dark, [0.888 * s, 0.23, p], [0.987 * s, 0.23, p], 0.069);
-      rod(steel, [0.895 * s, 0.182, p], [0.895 * s, 0.327, z], 0.05);
+      rod(steel, [0.895 * s, 0.182, p], [0.895 * s, 0.302, z], 0.05);
     }
     box(dark, 0.73 * s, 0.114, z, 0.154, 0.118, 0.954);
   }
@@ -70,7 +72,65 @@ export function equipment({ box, rod }: Batch, a: number, b: number, low: boolea
     }
   }
 }
-export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean) {
+/** Metres from the foot of the pantograph to its knee, and nearly as far from there to the head. */
+const REACH = 1.67;
+/** A pantograph with round tubes and all its joints, as [lower arm, upper arms, head, foot]. An arm lies along Y from its foot. */
+const fineParts = (b: Batch) => {
+  const { box, rod } = b;
+  const tube = (color: number, path: THREE.Vector3Tuple[], r: number, n = 12) => {
+    for (let i = 1; i < path.length; i++) rod(color, path[i - 1], path[i], r, 'paint', n);
+  };
+  const ends = [-1, 1];
+  const lower = () => {
+    tube(dark, [[0, 0, 0], [0, 0.34, 0]], 0.062, 18);
+    tube(dark, [[0, 0.34, 0], [0, REACH - 0.06, 0]], 0.05, 18);
+    // The knee turns on a shaft across, and a thin rod beside the arm leads the upper one.
+    tube(steel, [[-0.13, REACH, 0], [0.13, REACH, 0]], 0.046, 18);
+    for (const s of ends) tube(alloy, [[s * 0.13, REACH, 0], [s * 0.152, REACH, 0]], 0.034, 12);
+    tube(alloy, [[0.105, 0.16, -0.075], [0.105, REACH - 0.04, -0.085]], 0.012, 8);
+    tube(dark, [[0.105, 0.1, -0.075], [0.105, 0.24, -0.075]], 0.021, 10);
+  };
+  const upper = () => {
+    tube(alloy, [[0, 0.02, 0], [0, 0.5, 0]], 0.034, 16);
+    tube(alloy, [[0, 0.5, 0], [0, REACH, 0]], 0.027, 16);
+  };
+  const head = () => {
+    for (const t of ends) {
+      const w = t * 0.154;
+      // A strip of carbon in its metal shoe, and a horn that bends down at each end.
+      box(0x15181b, 0, -0.012, w, 1.18, 0.024, 0.042);
+      box(alloy, 0, -0.034, w, 1.24, 0.02, 0.05);
+      box(steel, 0, -0.056, w, 1.1, 0.026, 0.03);
+      for (const s of ends) {
+        const horn = Array.from({ length: 9 }, (_, i): THREE.Vector3Tuple => {
+          const a = (i / 8) * 1.05;
+          return [s * (0.6 + 0.37 * Math.sin(a)), -0.03 - 0.42 * (1 - Math.cos(a)), w];
+        });
+        tube(alloy, horn, 0.0135, 10);
+        tube(steel, [[s * 0.32, -0.06, w], [s * 0.32, -0.13, w * 0.55], [s * 0.32, -0.16, 0]], 0.013, 8);
+        tube(dark, [[s * 0.32, -0.075, w * 0.92], [s * 0.32, -0.128, w * 0.58]], 0.022, 10);
+      }
+    }
+    for (const s of ends) tube(steel, [[s * 0.53, -0.05, -0.154], [s * 0.53, -0.05, 0.154]], 0.011, 8);
+    tube(steel, [[-0.412, -0.16, 0], [0.412, -0.16, 0]], 0.026, 14);
+  };
+  const foot = () => {
+    for (const s of ends) {
+      tube(steel, [[s * 0.36, 0.045, -0.4], [s * 0.36, 0.045, 0.4]], 0.026);
+      tube(steel, [[-0.36, 0.045, s * 0.4], [0.36, 0.045, s * 0.4]], 0.026);
+      box(steel, s * 0.12, 0.05, 0, 0.035, 0.13, 0.15);
+      // Two springs pull the arm up.
+      tube(0x3b444c, [[s * 0.2, 0.075, -0.36], [s * 0.2, 0.095, -0.06]], 0.03);
+      tube(alloy, [[s * 0.2, 0.095, -0.06], [s * 0.2, 0.1, 0.02]], 0.011, 8);
+      for (const t of ends) for (let i = 0; i < 3; i++)
+        tube(i % 2 ? 0x4a2a24 : 0x5c342c, [[s * 0.36, -0.03 + i * 0.018, t * 0.4], [s * 0.36, -0.012 + i * 0.018, t * 0.4]], i % 2 ? 0.034 : 0.048, 14);
+    }
+    tube(steel, [[-0.38, 0.05, 0], [0.38, 0.05, 0]], 0.03, 14);
+    box(dark, 0, 0.06, 0.4, 0.2, 0.09, 0.14);
+  };
+  return [lower, upper, upper, head, foot];
+};
+export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean, fine = false) {
   interface Part {
     pos: Float32Array;
     norm: Float32Array;
@@ -98,19 +158,25 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
     });
     g.dispose();
   };
-  capture(b => b.rod(dark, [0, 0, 0], [0, 1, 0], 0.062));
-  for (let i = 0; i < 2; i++) capture(b => b.rod(alloy, [0, 0, 0], [0, 1, 0], 0.032));
-  capture(b => {
-    for (const t of [-1, 1]) {
-      b.rod(dark, [-0.65, -0.022, t * 0.154], [0.65, -0.022, t * 0.154], 0.022);
-      b.rod(steel, [-0.71, -0.063, t * 0.154], [0.71, -0.063, t * 0.154], 0.025);
-      for (const s of [-1, 1]) {
-        b.rod(steel, [s * 0.66, -0.057, t * 0.154], [s * 0.918, -0.236, t * 0.154], 0.019);
-        b.rod(steel, [s * 0.32, -0.081, t * 0.154], [s * 0.32, -0.169, 0], 0.024);
+  if (fine) for (let i = 0; i < 5; i++) {
+    capture(b => fineParts(b)[i]());
+    // An arm is stretched to its length later.
+    if (i < 3) for (let j = 1, { pos } = templates[i]; j < pos.length; j += 3) pos[j] /= REACH;
+  } else {
+    capture(b => b.rod(dark, [0, 0, 0], [0, 1, 0], 0.062));
+    for (let i = 0; i < 2; i++) capture(b => b.rod(alloy, [0, 0, 0], [0, 1, 0], 0.032));
+    capture(b => {
+      for (const t of [-1, 1]) {
+        b.rod(dark, [-0.65, -0.022, t * 0.154], [0.65, -0.022, t * 0.154], 0.022);
+        b.rod(steel, [-0.71, -0.063, t * 0.154], [0.71, -0.063, t * 0.154], 0.025);
+        for (const s of [-1, 1]) {
+          b.rod(steel, [s * 0.66, -0.057, t * 0.154], [s * 0.918, -0.236, t * 0.154], 0.019);
+          b.rod(steel, [s * 0.32, -0.081, t * 0.154], [s * 0.32, -0.169, 0], 0.024);
+        }
       }
-    }
-    b.rod(steel, [-0.412, -0.16, 0], [0.412, -0.16, 0], 0.032);
-  });
+      b.rod(steel, [-0.412, -0.16, 0], [0.412, -0.16, 0], 0.032);
+    });
+  }
   const total = templates.reduce((n, t) => n + t.pos.length / 3, 0);
   const pos = new Float32Array(total * 3),
     norm = new Float32Array(total * 3),
@@ -182,13 +248,17 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
         norm[d + 2] = p.z;
       }
     }
-    const carriage = parts[3];
-    for (let j = 0; j < carriage.count; j++) {
-      const k = j * 3,
-        d = (carriage.offset + j) * 3;
-      pos[d] = carriage.pos[k];
-      pos[d + 1] = carriage.pos[k + 1] + height;
-      pos[d + 2] = carriage.pos[k + 2] + z;
+    // The head follows the wire, and the foot stands on the roof.
+    for (const [i, y] of [[3, height], [4, 3.506]]) {
+      const part = parts.at(i);
+      if (!part) continue;
+      for (let j = 0; j < part.count; j++) {
+        const k = j * 3,
+          d = (part.offset + j) * 3;
+        pos[d] = part.pos[k];
+        pos[d + 1] = part.pos[k + 1] + y;
+        pos[d + 2] = part.pos[k + 2] + z;
+      }
     }
     posAttr.needsUpdate = true;
     normAttr.needsUpdate = true;

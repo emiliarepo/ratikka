@@ -1,17 +1,20 @@
-import type {TreeModel} from './trees.js'
+import {ROOT,type TreeModel} from './trees.js'
 import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
-import { SRGBColorSpace } from 'three'
+import {SRGBColorSpace,Vector3} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
 
-const size = 512
+/** Pixels along a side of the sheet. */
+export const SHEET=2048
+const size=SHEET/4,up=new Vector3(0,1,0)
 export type Season='summer'|'autumn'|'spring'|'winter'
+// Birch, linden, pine, spruce, shrubs and grass. Real leaves are duller and yellower than one thinks.
 const palettes:Record<Season,readonly string[]> = {
-  summer: ['5b854c','4b773f','487565','365e57','63865a','91a565'],
-  autumn: ['d4a543','bc782e','49683f','38573d','867537','bb984d'],
-  spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
-  winter: ['988067','8c755c','506851','405b50','836849','ac9674']
+  summer: ['5f743f','4f683a','586a45','435338','5a7140','84995a'],
+  autumn: ['c0952c','b28a2c','525a3b','3b472d','6d6430','bb984d'],
+  spring: ['8c9f40','7d9538','586142','43502f','71853a','8fb64f'],
+  winter: ['988067','8c755c','505944','3d4838','836849','ac9674']
 }
 
 function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string|CanvasGradient) {
@@ -28,7 +31,7 @@ function twig(c:CanvasRenderingContext2D,x:number,y:number,angle:number,l:number
   let forks=order?3+Math.floor(r()*2):0
   for(let i=0;i<4;i++) {
     const u=x+Math.sin(angle)*l*.25,v=y-Math.cos(angle)*l*.25
-    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#514d4b':'#676765')
+    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#4f4842':'#665d55')
     x=u
     y=v
     // Turn towards the ground on a birch and towards the light elsewhere.
@@ -41,182 +44,199 @@ function twig(c:CanvasRenderingContext2D,x:number,y:number,angle:number,l:number
   if(forks>0)twig(c,x,y,angle,l*.5,w*.55,order-1,hang,r)
 }
 
-function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,fine:boolean) {
-  const needles = id===2 || id===3
-  const base = parseInt(palettes[season][id],16)
-  const bare = season==='winter' && !needles
-  // High shoots can exceed twice the base colour. Keep green from
-  // clipping before red when painting the leaves and their distant views.
-  const peak=season==='summer'&&id<2?255/(base>>8&255):Infinity
-  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*Math.min(k,peak))).join(',')+')'
+type Ink=(light:number,warm?:number)=>string
+/** Mixes the paint of a season. `warm` runs from old blue-green leaves at -1 to young yellow ones at 1. */
+function ink(id:number,season:Season):Ink {
+  const base=parseInt(palettes[season][id],16),parts=[base>>16,base>>8&255,base&255]
+  const least=255/Math.max(...parts)
+  return (light,warm=0)=>'rgb('+parts.map((v,i)=>Math.round(v*Math.min(light,least)*(1+warm*[.13,.03,-.2][i]))).join(',')+')'
+}
+
+/** The corner of a cell where a spray joins its twig. */
+const root={x:size/2,y:size*(.97-.94*ROOT)}
+
+/** What is left of a spray in a crown the size of a hand: some clusters of leaves, each with its own light, and air. */
+function clusters(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number){
+  // A phone draws the crowns beside the road from this picture too, where a big cluster would pass for one leaf.
+  const fine=initialLevel.compact?.55:1
+  const tint=ink(id,season),n=Math.round((season==='autumn'?12:15)/fine**1.5)
+  const leaves=Array.from({length:n},(_,i)=>{
+    const f=(i+r())/n
+    return {x:root.x+(r()+r()-1)*(70+300*Math.sin(Math.PI*(.12+.8*f))),y:root.y-46-f*355,w:(34+r()*22)*fine,light:r()}
+  }).sort((a,b)=>a.light-b.light)
+  for(const {x,y,w,light} of leaves){
+    c.fillStyle=tint(.62+.62*light,season==='autumn'?(r()<.2?-1.9:0):r()-.4)
+    c.beginPath()
+    c.ellipse(Math.max(60,Math.min(452,x)),y,w,w*(.55+r()*.3),r()*3,0,Math.PI*2)
+    c.fill()
+  }
+  if(season==='spring'&&id===1)for(const {x,y,w} of leaves.slice(0,8)){
+    c.beginPath()
+    c.ellipse(Math.max(60,Math.min(452,x)),y,w*.6,w*.4,r()*3,0,Math.PI*2)
+    c.fillStyle='#fff4f2'
+    c.fill()
+  }
+}
+
+/** A shoot of a birch, a linden or a shrub: a stem that forks, with a leaf at every step and air between the
+ * forks. */
+function foliage(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) {
+  const birch=id===0,shrub=id===4,tint=ink(id,season),thin=(season==='autumn'?.62:1)*(id===1?.74:1)
+  const wood=birch?'#5b4e45':shrub?'#6a5a43':'#51453a'
+  const leaves:[x:number,y:number,l:number,lean:number,light:number][]=[]
+  const l=birch?8.4:shrub?12:9.6
+  function shoot(x:number,y:number,angle:number,length:number,order:number){
+    const steps=order?6:5
+    for(let i=1;i<=steps;i++){
+      const u=x+Math.sin(angle)*length/steps,v=y-Math.cos(angle)*length/steps
+      line(c,x,y,u,v,Math.max(1.3,(order+1)*1.9-i*.35),wood)
+      x=u;y=v
+      angle+=(r()-.5)*.36+(birch?.07*Math.sign(angle):0)
+      if(order&&i<steps){
+        const side=i%2?1:-1
+        shoot(x,y,angle+side*(.55+r()*.5),length*(.62-.06*i)*(.7+r()*.5),order-1)
+        if(order>1||r()<.45)shoot(x,y,angle-side*(.6+r()*.5),length*(.44-.04*i)*(.6+r()*.5),order-1)
+      }
+      if(order<2)for(let k=0;k<(order?2:3);k++){
+        if(r()>.8*thin)continue
+        const lean=angle+(r()<.5?-1:1)*(.5+r()*1.1),own=l*(.68+r()*.55)
+        leaves.push([x+Math.sin(lean)*own,y-Math.cos(lean)*own,own,lean,r()])
+      }
+    }
+  }
+  if(shrub)for(let i=0;i<7;i++)shoot(root.x+(i-3)*9,root.y,(i-3)*.2+(r()-.5)*.22,270+r()*130,1)
+  else{
+    shoot(root.x,root.y,(r()-.5)*.2,365,2)
+    for(const side of [-1,1])shoot(root.x,root.y-14,side*(.72+r()*.3),225,1)
+  }
+  // The leaves on top catch the light. Those painted first lie in their shade.
+  const inside=(v:number)=>v<40?40-(40-v)*.2:v>472?472+(v-472)*.2:v
+  leaves.sort((a,b)=>a[4]-b[4])
+  for(const [i,[x,y,own,lean,order]] of leaves.entries()){
+    const w=own*(birch?.72:shrub?.62:.86),light=.44+.76*i/leaves.length+(r()-.5)*.36
+    // A few show the paler side that is turned from the sun.
+    const turned=r()<.09,warm=season==='autumn'?(r()<.2?-1.9:r()<.2?1.2:0):(r()-.45)*1.1+order*.25
+    c.save()
+    c.translate(inside(x),inside(y))
+    c.rotate(lean)
+    c.scale(1,.72+r()*.4)
+    c.fillStyle=tint(turned?light*1.14:light,turned?-.8:warm)
+    c.beginPath()
+    c.moveTo(0,-own*1.15)
+    c.bezierCurveTo(w*.42,-own*.55,w*1.2,-own*.1,w*.86,own*.5)
+    c.quadraticCurveTo(w*.45,own*.95,0,own*.74)
+    c.quadraticCurveTo(-w*.45,own*.95,-w*.86,own*.5)
+    c.bezierCurveTo(-w*1.2,-own*.1,-w*.42,-own*.55,0,-own*1.15)
+    c.fill()
+    if(own>9){
+      // One half of a folded leaf faces away from the light.
+      c.beginPath()
+      c.moveTo(0,-own*1.1)
+      c.bezierCurveTo(w*.42,-own*.55,w*1.2,-own*.1,w*.86,own*.5)
+      c.quadraticCurveTo(w*.45,own*.95,0,own*.74)
+      c.fillStyle='rgba(22,30,12,.2)'
+      c.fill()
+    }
+    c.restore()
+  }
+  if(season==='spring'&&id===1) {
+    // Pale petals in loose clusters. Blossoming species tint them pink.
+    for(let i=0;i<60;i++) {
+      const [x,y]=leaves[Math.floor(r()*leaves.length)]??[root.x,root.y],b=7
+      for(let j=0;j<5;j++){
+        c.beginPath()
+        c.ellipse(inside(x+Math.sin(j*1.3)*b),inside(y+Math.cos(j*1.3)*b*.8),b*(.7+r()*.4),b*(.5+r()*.3),j,0,Math.PI*2)
+        c.fillStyle='#fff4f2'
+        c.fill()
+      }
+    }
+  }
+}
+
+/** A branch of a pine with a tuft of long needles on every shoot, or the flat comb of a spruce. In winter the share
+ * `bare` of the shoots has no snow. */
+function needles(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far:boolean,bare:number) {
+  const pine=id===2,tint=ink(id,season),bark=pine?'#7d5f45':'#4f4234',caps:[number,number,number][]=[]
+  const wide=far?4:1
+  function tuft(x:number,y:number,angle:number,l:number,light:number){
+    const n=far?30:34
+    for(let i=0;i<n;i++){
+      // Needles lean forward, and those underneath are older and darker.
+      const lean=angle+(r()+r()-1)*2.1,own=l*(.6+r()*.5),up=i/n
+      line(c,x,y,x+Math.sin(lean)*own,y-Math.cos(lean)*own,(1.1+r()*.9)*wide,tint(light*(.58+.56*up+(r()-.5)*.22),(r()-.5)*1.2))
+    }
+    caps.push([x+Math.sin(angle)*l*.3,y-Math.cos(angle)*l*.3,l*.62])
+  }
+  function comb(x:number,y:number,angle:number,length:number,light:number){
+    const u=x+Math.sin(angle)*length,v=y-Math.cos(angle)*length,n=Math.round(length/(far?22:3.4))
+    line(c,x,y,u,v,2.2*wide,bark)
+    for(let i=0;i<=n;i++)for(const side of [-1,1]){
+      const f=i/n,lean=angle+side*(.72-.3*f+(r()-.5)*.4),l=(far?22:6.5+r()*4.5)*(1-.35*f)
+      const a=x+(u-x)*f,b=y+(v-y)*f
+      // The shoots of this year are paler.
+      line(c,a,b,a+Math.sin(lean)*l,b-Math.cos(lean)*l,(1+r()*.7)*wide,tint(light*(.68+.34*f*f+(r()-.5)*.3),f>.8?.9:-.2))
+    }
+    caps.push([x+(u-x)*.55,y+(v-y)*.55,length*.2])
+  }
+  if(pine){
+    const tufts:[number,number,number,number][]=[]
+    for(let i=0;i<7;i++){
+      const a=(i-3)*.28+(r()-.5)*.2,length=215+r()*160
+      let x=root.x,y=root.y
+      for(let j=1;j<=4;j++){
+        const u=x+Math.sin(a+(r()-.5)*.3)*length/4,v=y-Math.cos(a)*length/4
+        if(!far)line(c,x,y,u,v,5.5-j,bark)
+        x=u;y=v
+        if(j>1)for(const side of far?[-1,1]:[-1,1,-.55,.6,-1.5,1.4]){
+          if(j<4&&r()<.3)continue
+          const lean=a+side*(.55+r()*.6),out=24+r()*44
+          const p=Math.max(64,Math.min(448,x+Math.sin(lean)*out)),q=Math.max(60,y-Math.cos(lean)*out)
+          if(!far)line(c,x,y,p,q,2,bark)
+          tufts.push([p,q,lean,r()])
+        }
+      }
+      tufts.push([x,Math.max(60,y),a,r()])
+    }
+    tufts.sort((a,b)=>a[3]-b[3])
+    for(const [i,[x,y,a]] of tufts.entries())tuft(x,y,a,far?56+r()*13:21+r()*9,.72+.42*i/tufts.length)
+  }else{
+    const twigs:[number,number,number,number,number][]=[]
+    const pairs=far?12:21
+    for(let i=0;i<=pairs;i++)for(const side of [-1,1]){
+      const f=i/pairs,y=root.y-20-f*372-r()*8,length=(196-140*f)*(.62+r()*.5)
+      const a=side*(1.12-.42*f+(r()-.5)*.3)
+      twigs.push([root.x,y,a,length,r()])
+      for(const g of far?[.5]:[.26,.44,.6,.76])if(length>60)
+        twigs.push([root.x+Math.sin(a)*length*g,y-Math.cos(a)*length*g,a-side*(.6+r()*.25),length*(.5-.34*g)*(.7+r()*.5),r()])
+    }
+    line(c,root.x,root.y,root.x,58,5*Math.sqrt(wide),bark)
+    twigs.push([root.x,120,0,72,1])
+    twigs.sort((a,b)=>a[4]-b[4])
+    for(const [i,[x,y,a,length]] of twigs.entries())comb(x,y,a,length,.74+.36*i/twigs.length)
+  }
+  if(season!=='winter')return
+  // Snow rests on the shoots in separate cushions. Blue shade and dark needles stay in view under them.
+  for(const [x,y,l] of caps){
+    if(r()<bare)continue
+    const w=l*(1.15+r()*.5),h=l*(.62+r()*.3),snow=c.createLinearGradient(0,y-h,0,y+h)
+    snow.addColorStop(0,'#ffffff')
+    snow.addColorStop(.55,'#ecf3fa')
+    snow.addColorStop(1,'#93abc1')
+    c.fillStyle=snow
+    c.beginPath()
+    for(let j=-1;j<=1;j++)c.ellipse(x+j*w*.5,y+(r()-.5)*h*.5,w*.62,h*(.7+r()*.3),0,0,Math.PI*2)
+    c.fill()
+  }
+}
+
+/** One spray, or with `far` the few strokes that are left of it in a crown the size of a thumb. */
+function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,far=false,bare=.5) {
   c.lineCap='round'
+  if(id===2||id===3)needles(c,id,season,r,far,bare)
+  else if(season!=='winter')(far?clusters:foliage)(c,id,season,r)
   // Winter shrubs use solid forks. Thin painted tips break into dots as the
   // card turns away from the viewer, leaving the snow suspended in the air.
-  if(bare&&id===4)return
-  if(bare) {
-    for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
-    return
-  }
-  if(!needles) {
-    // Keep a dense middle for the smallest mips, with gaps between the outer tufts.
-    const birch=id===0
-    function oval(x:number,y:number,w:number,h:number,a:number,color:string) {
-      c.beginPath()
-      c.ellipse(x,y,w,h,a,0,Math.PI*2)
-      c.fillStyle=color
-      c.fill()
-    }
-    /** Broad at the stalk and pointed at the tip, as birch and linden leaves are. */
-    function leaf(x:number,y:number,w:number,h:number,a:number,color:string) {
-      c.save()
-      c.translate(x,y)
-      c.rotate(a)
-      c.beginPath()
-      c.moveTo(0,h)
-      c.bezierCurveTo(-w*.35,h*.45,-w*1.25,h*.1,-w*.85,-h*.5)
-      c.quadraticCurveTo(-w*.45,-h*.95,0,-h*.7)
-      c.quadraticCurveTo(w*.45,-h*.95,w*.85,-h*.5)
-      c.bezierCurveTo(w*1.25,h*.1,w*.35,h*.45,0,h)
-      c.fillStyle=color
-      c.fill()
-      c.restore()
-    }
-    if(fine&&id!==4){
-      // A shoot has space on either side of its stem. Dense rows of
-      // overlapping leaves fuse to one ribbon when the texture shrinks.
-      const wood=birch?'#817a6a':'#5d503b'
-      for(let i=0;i<9;i++){
-        const angle=i*2.4+r()*.43,span=136+r()*83
-        const dx=Math.cos(angle)*span*(birch?.76:1),dy=Math.sin(angle)*span
-        let x=256,y=256
-        const light=.76+r()*.39-dy*.001
-        for(let j=1;j<=6;j++){
-          const f=j/6,u=256+dx*f+Math.sin(j)*9,v=256+dy*f+(birch?48:-19)*f*f
-          line(c,x,y,u,v,3.8-.49*j,wood)
-          const side=(j%2?1:-1)*(.51+r()*.88)
-          const a=angle+side,reach=(1.34-f)*66
-          const endX=u+Math.cos(a)*reach,endY=v+Math.sin(a)*reach+(birch?23:-7)
-          line(c,x,y,endX,endY,1.7,wood)
-          const shade=light*(.67+r()*.65)
-          for(let k=0;k<14;k++){
-            const t=r(),lean=a+(k%2?1:-1)*(.42+r()*.96)
-            const length=11+r()*22
-            const px=x+(endX-x)*t+Math.cos(lean)*length
-            const py=y+(endY-y)*t+Math.sin(lean)*length
-            const l=4.2+r()*4.6
-            leaf(px,py,l*(birch?.67:.84),l*1.14,lean+1.57,tint(shade*(.66+r()*.69+t*.19)))
-          }
-          x=u
-          y=v
-        }
-      }
-    }else if(id!==4) {
-      // The centre of a folded spray sits on the end of a wooden branch. Leave
-      // air between its forks, with pendulous birch shoots and rising linden tips.
-      const count=birch?7:8
-      const wood=birch?'#817a6a':'#5d503b'
-      for(let i=0;i<count;i++){
-        const a=i*2.4+r()*.6,reach=105+r()*95
-        const dx=Math.sin(a)*reach*(birch?.73:1),dy=Math.cos(a)*reach
-        const x=256+dx*.44,y=256+dy*.39-17
-        line(c,256,256,x,y,4,wood)
-        // Each shoot carries alternating leaves along the stem. Varying
-        // their length and pitch leaves daylight between neighbouring tips.
-        for(const side of [-1,1]){
-          const u=256+dx*.83+side*29,v=256+dy*.72+(birch?31:-25)+side*16
-          line(c,x,y,u,v,2.4,wood)
-          const light=.69+r()*.45+(256-v)*.0011
-          for(let shoot=0;shoot<7;shoot++){
-            const t=.32+shoot*.11,ax=x+(u-x)*t,ay=y+(v-y)*t
-            const angle=a+(shoot%2?1:-1)*(.46+r()*.93)
-            const length=31+r()*42
-            const bx=ax+Math.sin(angle)*length,by=ay+Math.cos(angle)*length*.72+(birch?34:-16)
-            line(c,ax,ay,bx,by,1.55,wood)
-            const n=11,shade=light*(.72+.54*r())
-            for(let j=0;j<n;j++){
-              const f=(j+.7)/n,lean=(j%2?1:-1)*(.51+r())+Math.atan2(ax-bx,by-ay)
-              const l=4.7+r()*4.1
-              const px=ax+(bx-ax)*f-Math.sin(lean)*l,py=ay+(by-ay)*f+Math.cos(lean)*l
-              leaf(px,py,l*(birch?.65:.82),l*1.24,lean,tint(shade*(.71+r()*.54+f*.23)))
-            }
-          }
-        }
-      }
-    } else {
-      const lobes=[]
-      for(let i=0;i<17;i++) {
-        const a=i*2.4,d=165*Math.sqrt(i/17)
-        const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
-        const w=32+34*r(),h=w*(.65+r()*.45)
-        lobes.push({x,y,w,h,light:1.22-y*.00116+r()*.21})
-      }
-      for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
-        line(c,256,300,x,y,4,'#594935')
-        const core=.44
-        oval(x,y,w*core,h*core,0,tint(light*.87))
-        for(let j=0;j<54;j++) {
-          const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
-          const u=x+w*Math.sin(a)*d,v=y+h*dy
-          const l=10+r()*11
-          const angle=(r()-.5)*3
-          const k=light*(.99-dy*.18+(r()-.5)*.24)
-          oval(u,v,l*.59,l,angle,tint(k))
-          if(j%3===0) oval(u+12,v-8,l*.43,l*.86,angle+.8,tint(k*1.14))
-          if(j%4===0) oval(u-10,v+15,l*.47,l*.92,angle-.7,tint(k*.95))
-        }
-      }
-    }
-    if(season==='spring'&&id===1) {
-      // Pale petals in loose clusters. Blossoming species tint them pink.
-      for(let i=0;i<46;i++) {
-        const a=i*2.4,d=140*Math.sqrt(r()),x=256+Math.sin(a)*d,y=256+Math.cos(a)*d*.9
-        const size=initialLevel.compact?.35:1
-        for(let j=0;j<5;j++) oval(x+Math.sin(j*1.3)*11*size,y+Math.cos(j*1.3)*9*size,(9+r()*5)*size,(6+r()*4)*size,j,'#fff4f2')
-      }
-    }
-    return
-  }
-  // Needle fans.
-  const tips:[x:number,y:number][]=[]
-  for(let i=-4;i<=4;i++) {
-    const x=256+i*(id===2?43:32)+r()*34-17, y=(id===2?99+i*i*3:44+i*i*12)+r()*80
-    const sx=256,sy=424
-    tips.push([x,y])
-    line(c,sx,sy,x,y,3,tint(.76))
-    for(let j=0;j<11;j++) {
-      const t=.18+j*.074, a=sx+(x-sx)*t,b=sy+(y-sy)*t
-      const u=a+(j%2?1:-1)*(26+r()*55),v=b-15-r()*43
-      line(c,a,b,u,v,2,tint(.74))
-      const light=.71+.58*t+r()*.28
-      for(let k=0;k<19;k++) {
-        const f=r(), angle=(k%2?1:-1)*(.35+r()*1.25)
-        const px=a+(u-a)*f,py=b+(v-b)*f,l=13+r()*13
-        line(c,px,py,px+Math.sin(angle)*l,py-Math.cos(angle)*l,2+r()*3,tint(light*(.76+r()*.46)))
-      }
-    }
-  }
-  if(season==='winter') {
-    // Several tips support one drift. Overlap lobes in a single bank,
-    // leaving a blue-grey underside and the lower needles in view.
-    const banks=id===2?[[0,3],[3,7],[7,9]]:[[1,4],[4,8]]
-    for(const [first,end] of banks){
-      const start=tips[first][0],finish=tips[end-1][0]
-      const y=Math.min(...tips.slice(first,end).map(t=>t[1]))+40
-      const w=(finish-start)*.5+43,h=29+r()*22,x=(start+finish)*.5
-      const snow=c.createLinearGradient(0,y-h,0,y+h)
-      snow.addColorStop(0,'#ffffff')
-      snow.addColorStop(.58,'#ecf3fa')
-      snow.addColorStop(1,'#93abc1')
-      c.fillStyle=snow
-      c.beginPath()
-      for(let j=-1;j<=1;j++){
-        const a=x+j*w*.52,b=y+(j?1:-1)*h*(.12+r()*.37)
-        c.moveTo(a+w*.58,b)
-        c.ellipse(a,b,w*.58,h*(1-r()*.23),0,0,Math.PI*2)
-      }
-      c.fill()
-    }
-  }
+  else if(id!==4)for(let i=0;i<5;i++)twig(c,root.x,root.y,(i-2)*.36+(r()-.5)*.3,250+r()*110,4,2,id===0,r)
 }
 
 function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) {
@@ -243,103 +263,136 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
   }
 }
 
-/** Paint the existing fine shoots in groups. At the scale of a street
- * tree, each leaf covers only one or two pixels of the portrait. */
-function roadside(c:CanvasRenderingContext2D,sprays:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
-  const front=view%2===1,rotation=view-Number(front)
-  const r=random(315+rotation*13+id),birch=id===0,maple=id===2,street=view>=2
-  const bark=birch?'#84837e':'#56534a'
-  // The lowest sprays must clear a walker as they do on the nearby mesh.
-  // Leave room for both the outer twigs and the leaves below each fork.
-  const foot=street?260:birch?273:280
-  const axis=(y:number)=>256+Math.sin(y*.022+rotation)*15*(1-y/498)
-  c.lineCap='round'
-  // End the leader inside the upper fork, below the loose terminal sprays.
-  for(let y=498;y>118;y-=10){
-    const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
-    line(c,x,y,u,y-10,w,bark)
-    if(birch)line(c,x-w*.26,y,u-w*.26,y-10,w*.26,'#bcbdba')
-    if(birch&&r()<.63)line(c,x,y,x+w*.42,y-1,2,'#514c47')
-  }
-  if(!birch){
-    // Crop a narrow strip from the same bark used on the full mesh.
-    // Follow the taper with a continuous highlight instead of separate dashes.
-    c.save()
-    c.beginPath()
-    for(const side of [-1,1])for(let i=0;i<=40;i++){
-      const y=side<0?498-i*9.5:118+i*9.5
-      c.lineTo(axis(y)+side*(1+7.5*y/498),y)
-    }
-    c.clip()
-    if(photo)c.drawImage(photo,592+rotation*68,0,66,512,239,98,34,400)
-    const light=c.createLinearGradient(247,0,265,0)
-    light.addColorStop(0,'rgba(200,192,161,.55)')
-    light.addColorStop(.58,'rgba(65,60,48,.06)')
-    light.addColorStop(1,'rgba(32,29,25,.75)')
-    c.fillStyle=light
-    c.fillRect(230,98,52,400)
-    c.restore()
-  }
-  // Draw all the wood before the first leaf. A few front boughs cross
-  // the trunk, breaking the gap between the left and right leaders.
-  const shoots=[]
-  for(let i=0;i<10;i++){
-    const side=i%2?1:-1,t=i/9
-    const spread=i===9?16:i===3||i===6?38:94+r()*51
-    const x=256+side*spread*(1-t*t*(maple?.23:.49))*(i<2?.61:1)
-    const y=foot-(foot-85)*t+(r()-.5)*43
-    const low=Math.max(118,Math.min(foot+32,y+54+r()*55)),joint=axis(low)
-    const elbow=joint+(x-joint)*(.18+r()*.37),rise=y+(low-y)*(.22+.46*r())
-    const limb=birch?'#524e4b':bark
-    const knee=joint+(elbow-joint)*.36,high=low+(rise-low)*.59
-    line(c,joint,low,knee,high,6-3*t,limb)
-    line(c,knee,high,elbow,rise,5-1.5*t,limb)
-    line(c,elbow,rise,x,y,4,limb)
-    const length=(birch?68:maple?90:82)*(.76+.31*r())
-    for(let j=0;j<10;j++){
-      const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
-      const u=x+Math.sin(a)*d*.74,v=y+Math.cos(a)*d*(street?.55:.61)
-      // The half-size atlas and its first mip must both retain a stem
-      // across the gaps between sprays, even on a diagonal.
-      line(c,x,y,u,v,4,limb)
-      shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
-    }
-  }
-  // Adjacent atlas cells hold the sheltered branches and the leading
-  // sprays of the same tree. Only the rear cell carries the wood.
-  if(front)c.clearRect(0,0,size,size)
-  for(const [i,{u,v,w,a}] of shoots.entries()){
-    if(front!==(i%10<4))continue
-    c.save()
-    c.translate(u,v)
-    c.rotate(a)
-    c.scale(1,birch?1.36:maple?.77:.91)
-    c.drawImage(sprays,birch?0:512,0,512,512,-w/2,-w/2,w,w)
-    c.restore()
-  }
-  if(!front){
-    c.globalCompositeOperation='source-atop'
-    const shade=c.createLinearGradient(0,40,0,foot+38)
-    shade.addColorStop(0,'rgba(24,43,51,.12)')
-    shade.addColorStop(.58,'rgba(17,34,41,.51)')
-    shade.addColorStop(1,'rgba(16,28,37,.68)')
-    c.fillStyle=shade
-    c.fillRect(0,0,size,size)
-  }
-}
-
-/** Turn both ends of each branch together with the sprays it carries. */
-function turnCrown(tree:TreeModel,view:number):TreeModel{
-  const angle=view*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle)
-  const turn=(p:TreeModel['cards'][number]['p'])=>{
-    const x=p.x*c+p.z*s,z=p.z*c-p.x*s
-    return p.clone().set(x,p.y,z)
-  }
+/** The same tree seen from another side. */
+function turnCrown(tree:TreeModel,angle:number):TreeModel{
+  const turn=(p:Vector3)=>p.clone().applyAxisAngle(up,angle)
   return {
     width:tree.width,
     limbs:tree.limbs.map(([a,b,w,v,n])=>[turn(a),turn(b),w,v,n]),
-    cards:tree.cards.map(q=>({...q,p:turn(q.p),yaw:q.yaw+angle})),
+    cards:tree.cards.map(q=>({...q,p:turn(q.p),u:turn(q.u),v:turn(q.v)})),
   }
+}
+
+const DAB=64,SORTS=4
+/** Small sprays for crowns seen from afar, of each kind from the shade below a bough on the left to its lit top on the
+ * right. Snow lies on top. */
+function dabs(season:Season){
+  const canvas=document.createElement('canvas')
+  canvas.width=DAB*SORTS
+  canvas.height=DAB*5
+  const c=canvas.getContext('2d')
+  if(c)for(let id=season==='winter'?2:0;id<5;id++)for(let i=0;i<SORTS;i++){
+    c.save()
+    c.translate(i*DAB,id*DAB)
+    c.beginPath()
+    c.rect(0,0,DAB,DAB)
+    c.clip()
+    c.scale(DAB/size,DAB/size)
+    spray(c,id,season,random(97+id*31+i*7),true,[1,.95,.87,.68][i])
+    c.globalCompositeOperation='source-atop'
+    // On a phone a crown is a few dozen pixels high, and needs deeper shade and wider gaps to be more than a ball.
+    const [low,middle]=initialLevel.compact?[.43,.2]:[.34,.16]
+    c.fillStyle=[`rgba(12,20,12,${low})`,`rgba(12,20,12,${middle})`,'rgba(12,20,12,0)',`rgba(214,220,120,${season==='winter'?0:.13})`][i]
+    c.fillRect(0,0,size,size)
+    c.restore()
+  }
+  return canvas
+}
+
+type Half='whole'|'front'|'rear'
+/** A whole tree in one cell, each spray where the model has it. The rear and the front half can go to two cells. */
+function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeModel,id:number,season:Season,half:Half='whole'){
+  const {width,limbs,cards}=tree,sx=481/width,sy=481,X=(x:number)=>256+x*sx,Y=(y:number)=>497-y*sy
+  const leafy=id<2,winter=season==='winter',shrub=id===4&&winter,phone=initialLevel.compact,finer=leafy&&phone?1.19:1
+  const bark=id===0?'#c4c0b5':id===2?'#8c6a50':'#6b6257',twigs=id===0?'#5b5049':id===2?'#7d6049':shrub?'#5c5650':'#54483f'
+  c.lineCap=id===4?'round':'butt'
+  const wood=(front:boolean)=>{
+    for(const [a,b,w,v,sides] of limbs){
+      if(front?sides===8||a.z+b.z<.06:sides===8&&id===4)continue
+      const x=X(a.x),y=Y(a.y),u=X(b.x),t=Y(b.y),thick=Math.max(shrub?3:1.8,(w+v)*sy*(id===4?.45:1))
+      line(c,x,y,u,t,thick,sides===8?bark:twigs)
+      if(sides===8){
+        // The trunk is round, and dark where the crown shades it.
+        line(c,x+thick*.27,y,u+thick*.27,t,thick*.42,'rgba(18,16,14,.42)')
+        if(id===0&&thick>3)for(let k=0;k<3;k++){const f=(k+.5)/3;line(c,x-thick*.3+(u-x)*f,y+(t-y)*f,x+thick*.2+(u-x)*f,y+(t-y)*f,1.6,'#4c4640')}
+      }else if(winter&&Math.abs(u-x)>.4*Math.abs(t-y))line(c,x,y-thick*.42,u,t-thick*.42,Math.max(1.5,thick*(shrub?1.1:.5)),'#e2eaf1')
+    }
+  }
+  if(half!=='front')wood(false)
+  const sorted=shrub?[]:cards.toSorted((a,b)=>a.p.z+a.v.z*.5-b.p.z-b.v.z*.5),layers=5
+  for(let layer=0;layer<layers;layer++){
+    const rear=layer<layers-2
+    if(half==='rear'&&!rear||half==='front'&&rear)continue
+    if(layer===layers-2&&half==='whole'&&leafy)wood(true)
+    for(let i=Math.floor(sorted.length*layer/layers);i<Math.floor(sorted.length*(layer+1)/layers);i++){
+      const {p,u,v,shade,lobe}=sorted[i]
+      if(winter&&leafy){
+        // A bare spray is one thin twig. Together they are a haze round the boughs.
+        const side=(i%3-1)*.35
+        line(c,X(p.x),Y(p.y),X(p.x+v.x+u.x*side),Y(p.y+v.y+u.y*side),1.3,twigs)
+        continue
+      }
+      let ax=u.x*sx,ay=-u.y*sy
+      let bx=v.x*sx,by=-v.y*sy,long=Math.hypot(bx,by)||1
+      // One that points at the eye still shows its leaves, so it never shrinks to a stroke.
+      const own=(id===2?.8:1)/finer,wide=u.length()*sy*.86*own,deep=v.length()*sy*.74*own
+      if(long<deep||id===2){bx*=deep/long;by*=deep/long;long=deep}
+      // Leaves of a spray seen on edge still stand out from its plane.
+      const across=(ax*by-ay*bx)/long,least=wide*(leafy?.55:.8)
+      // The full tree hides a spray that is seen on edge. Without the same gaps the crown would be a ball.
+      if(leafy&&Math.abs(across)<wide*(phone?.37:.24))continue
+      if(Math.abs(across)<least){const more=(across<0?-1:1)*least-across;ax+=by/long*more;ay-=bx/long*more}
+      const k=1/(.94*DAB),x=X(p.x)-ax*.5/.94+bx*(.97/.94-ROOT),y=Math.max(24-by*.92+Math.abs(ay)*.5,Y(p.y))-ay*.5/.94+by*(.97/.94-ROOT)
+      c.save()
+      c.transform(ax*k,ay*k,-bx*k,-by*k,x,y)
+      // Each bough is lit on top and dark below, which is what makes a crown more than a ball.
+      const sort=Math.max(0,Math.min(SORTS-1,Math.floor((shade-.52)*3.4+(p.y+v.y*.5-lobe.y)*(id===4?5:15)+i%3*.45)))
+      c.drawImage(dab,sort*DAB,id*DAB,DAB,DAB,0,0,DAB,DAB)
+      c.restore()
+    }
+    if(layer<layers-1){
+      // Every layer of leaves takes light from those behind it.
+      c.globalCompositeOperation='source-atop'
+      c.fillStyle=winter?'rgba(40,46,56,.08)':'rgba(15,24,12,.1)'
+      c.fillRect(0,0,size,size)
+      c.globalCompositeOperation='source-over'
+    }
+  }
+  if(shrub)return
+  const shadow=c.createLinearGradient(0,40,0,470)
+  shadow.addColorStop(0,'rgba(18,26,14,0)')
+  shadow.addColorStop(1,winter?'rgba(18,24,30,.14)':phone?'rgba(18,26,14,.22)':'rgba(18,26,14,.18)')
+  c.globalCompositeOperation='source-atop'
+  c.fillStyle=shadow
+  c.fillRect(0,0,size,size)
+  c.globalCompositeOperation='source-over'
+}
+
+/** What a square of the lower half holds. */
+interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
+function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
+  const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>portrait(c,dab,turnCrown(models[model],turn),id,season,half)
+  const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}
+  // In a park and pruned above a street.
+  const kinds=[[0,0,12],[1,1,13],[1,7,14]] as const
+  if(!initialLevel.compact){
+    // Broadleaves from the front and from the side, in a park on the left and pruned above a street on the
+    // right. The other kinds from four sides. The shader mirrors them for the way back.
+    for(let q=0;q<4;q++){
+      const at={x:q%2*256,y:(q>>1)*256,side:256}
+      for(const [i,[id,park,street]] of kinds.entries())yield {...at,cell:[8,9,14][i],paint:crown(id,q%2?street:park,-(q>>1)*Math.PI/2)}
+      for(const id of [2,3,4])yield {...at,cell:8+id,paint:crown(id,id,-q*Math.PI/4)}
+      yield {...at,cell:13,paint:herb(q%2?6:5)}
+    }
+    return
+  }
+  // A phone draws the crowns nearby larger, in a rear and a front half.
+  for(let i=0;i<4;i++)for(const [slot,[id,park,street]] of kinds.entries())
+    yield {cell:8+i,x:slot%2*256,y:(slot>>1)*256,side:256,paint:c=>{if(season==='winter')winterCrown(c,slot,i);else crown(id,i<2?park:street,0,i%2?'front':'rear')(c)}}
+  for(const [slot,[id,park,street]] of kinds.entries())for(let view=0;view<4;view++)
+    yield {cell:slot<2?8+slot:13,x:256+view%2*128,y:(slot<2?256:0)+(view>>1)*128,side:128,paint:crown(id,view<2?park:street,view*Math.PI/4)}
+  for(const id of [2,3,4])yield {cell:8+id,x:256,y:256,side:256,paint:crown(id,id,0)}
+  for(const id of [5,6])yield {cell:8+id,x:256,y:256,side:256,paint:herb(id)}
 }
 
 /** A winter silhouette for each bearing. Split the leader at unequal
@@ -406,290 +459,96 @@ function winterCrown(c:CanvasRenderingContext2D,kind:number,view:number){
   fork(x,y,lean*.008,33,2.4,2)
 }
 
-function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
-  for(let i=0;i<16;i++) {
-    if(i)yield
-    // The crowns are made of the sprays in the first two rows. They come from a copy, because a canvas that is drawn on
-    // itself is copied whole for every single spray. That took an iPhone 15 seconds, longer than Safari puts up with.
-    if(i===8){
-      sprays.width=canvas.width
-      sprays.height=canvas.height/2
-      sprays.getContext('2d')?.drawImage(canvas,0,0)
+function bark(c:CanvasRenderingContext2D,white:boolean,season:Season,r:()=>number,photo?:HTMLImageElement){
+  c.fillStyle=white?'#e2e2d5':'#64635e'
+  c.fillRect(0,0,size,size)
+  // Split ridges follow the grain. The bright lip beside each
+  // fissure also drives the relief sampled by the trunk material.
+  for(let j=0;j<(white?640:1170);j++){
+    let x=r()*size,y=r()*size
+    const w=.6+4*r()**2,drift=r()-.5
+    c.globalAlpha=.22+r()*(white?.7:.47)
+    for(let k=0;k<6;k++){
+      const u=x+(white?12*r():drift*4+r()*5-2.5),v=y+(white?r()*2-1:r()*17)
+      line(c,x+w,y-1,u+w,v-1,w*.62,white?'#fffafa':'#b0a28b')
+      line(c,x,y,u,v,w*(1-k*.13),white?'#332f2b':'#302b26')
+      x=u
+      y=v
     }
+  }
+  if(photo){
+    c.globalAlpha=1
+    c.drawImage(photo,white?0:512,0,512,512,14,14,484,404)
+  }
+  // The caps disappear with the snow, leaving just the bark.
+  c.clearRect(0,size*.87,size,size*.13)
+  if(season==='winter'){
+    c.globalAlpha=1
+    c.fillStyle='#e2eaf1'
+    c.fillRect(0,size*.87,size,size*.13)
+  }
+}
+
+function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCanvasElement,models:readonly TreeModel[],season:Season,barkPhoto?:HTMLImageElement) {
+  for(const i of [0,1,2,3,4,5,6,7,15]) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
     c.beginPath()
-    if(i>=8&&i<15)c.rect(0,0,size,size)
-    else c.rect(14,14,484,484)
+    c.rect(14,14,484,484)
     c.clip()
     const r=random(752+i)
-    if(i<5) spray(c,i,season,r,fine)
-    else if(i<7){if(season!=='winter')herbs(c,i,season,r)}
-    else if(i===7 || i===15) {
-      const white=i===7
-      c.fillStyle=white?'#e2e2d5':'#64635e'
-      c.fillRect(0,0,size,size)
-      // Split ridges follow the grain. The bright lip beside each
-      // fissure also drives the relief sampled by the trunk material.
-      for(let j=0;j<(white?640:1170);j++){
-        let x=r()*size,y=r()*size
-        const w=.6+4*r()**2,drift=r()-.5
-        c.globalAlpha=.22+r()*(white?.7:.47)
-        for(let k=0;k<6;k++){
-          const u=x+(white?12*r():drift*4+r()*5-2.5),v=y+(white?r()*2-1:r()*17)
-          line(c,x+w,y-1,u+w,v-1,w*.62,white?'#fffafa':'#b0a28b')
-          line(c,x,y,u,v,w*(1-k*.13),white?'#332f2b':'#302b26')
-          x=u
-          y=v
-        }
-      }
-      if(barkPhoto){
-        c.globalAlpha=1
-        c.drawImage(barkPhoto,white?0:512,0,512,512,14,14,484,404)
-      }
-      // The caps disappear with the snow, leaving just the bark.
-      c.clearRect(0,size*.87,size,size*.13)
-      if(season==='winter'){
-        c.globalAlpha=1
-        c.fillStyle='#e2eaf1'
-        c.fillRect(0,size*.87,size,size*.13)
-      }
-    } else {
-      // Grass is flat. Its empty rear slice has room for a maple projection,
-      // so compact tiles need neither another texture nor another draw.
-      // Three depth slices and a far view. The distant trees share the
-      // latter square between four bearings, each with its own silhouette.
-      const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
-      for(let slot=0,view=0;slot<4;){
-        // Compact streets use one card. The three unused depth slices
-        // in each of four cells hold a larger birch, lime and maple.
-        if(initialLevel.compact&&i<12&&slot<3){
-          c.save()
-          c.translate(slot%2*256,Math.floor(slot/2)*256)
-          c.scale(.5,.5)
-          c.beginPath()
-          c.rect(14,14,484,484)
-          c.clip()
-          if(season==='winter')winterCrown(c,slot,i-8)
-          else roadside(c,sprays,slot,i-8,barkPhoto)
-          c.restore()
-          slot++
-          yield
-          continue
-        }
-        const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
-        // The lower two broadleaf views show the actual street trees.
-        // Their first boughs start much higher than those in the park.
-        const views=layer===3&&cell<12?4:1
-        const pruned=views===4&&view>=2&&cell<10
-        const tree=models[pruned?(maple?14:cell+4):maple?7:i-8]
-        const {limbs,cards,width}=view?turnCrown(tree,view):tree
-        const shoots=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
-        c.save()
-        c.translate(slot%2*256,Math.floor(slot/2)*256)
-        if(views===4)c.translate(view%2*128,Math.floor(view/2)*128)
-        const scale=views===4?.25:.5
-        c.scale(scale,scale)
-        c.beginPath()
-        c.rect(14,14,484,484)
-        c.clip()
-        // The tall outer sprays used to hit the top edge of the atlas.
-        // Arch their supporting branches and tips together, keeping the trunk fixed.
-        const broad=cell===8||cell===9
-        const X=(x:number)=>256+x*500/width
-        const Y=(y:number,x=0)=>{
-          const shoulder=broad?Math.max(0,y-.8)*(.06+1.5*(x/width)**2):0
-          return 498-(y-shoulder)*484
-        }
-        // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
-        const shrub=i===12&&season==='winter'
-        let bark:string|CanvasGradient=i===8?'#f4f3e7':'#514e48'
-        if(shrub){
-          bark=c.createLinearGradient(0,Y(0),0,Y(.45))
-          bark.addColorStop(0,'#626667')
-          bark.addColorStop(1,'#454542')
-        }
-        const bare=broad&&season==='winter'
-        // On a single card the foliage and the supporting wood share
-        // one normal. Bake light on the upper side of each visible fork.
-        const portrait=layer===3&&broad
-        if(layer===0||layer===3)for(const [a,b,w,v,sides] of limbs){
-          const x=X(a.x),y=Y(a.y,a.x),u=X(b.x),t=Y(b.y,b.x)
-          if(!bare){
-            const thick=Math.max(1,w*(portrait?640:850)/width)
-            line(c,x,y,u,t,thick,bark)
-            if(portrait&&thick>3)line(c,x-thick*.21,y-thick*.21,u-thick*.21,t-thick*.21,thick*.47,'#bfac8d')
-            if(shrub&&sides!==8&&(v===0||Math.abs(u-x)>.22*Math.abs(t-y))){
-              // White ridges need to stay wider than a pixel in the small
-              // projection. Keep the dark end of each shoot visible.
-              const fraction=v===0?.73:.9,cap=Math.max(6,thick*1.35)
-              line(c,x,y-thick*.45,x+(u-x)*fraction,y+(t-y)*fraction-thick*.45,cap,'#e2eaf1')
-            }
-            continue
-          }
-          // Taper the outer limbs into their forks. Draw the forks directly
-          // at projection scale so they survive a second reduction to phone size.
-          // Match the open sky between the nearby model's bare limbs.
-          // Compact streets keep the heavier drawing for their single card.
-          const slim=portrait&&!initialLevel.compact,trunk=sides===8,birch=cell===8
-          const wood=birch&&trunk?'#d7d6c9':slim?'#646464':portrait?'#3d3c3a':'#424447'
-          const radius=(slim?(trunk?715:292):trunk?840:portrait?400:565)/width
-          for(let j=0;j<4;j++){
-            const f=j/4,g=f+.25
-            const thick=Math.max(slim?.86:1.35,(w+(v-w)*f)*radius)
-            const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
-            line(c,left,top,right,end,thick,wood)
-            if(portrait&&thick>(fine?2.2:1.8)){
-              const horizontal=Math.abs(u-x)>.46*Math.abs(y-t)
-              const lift=horizontal?thick*.41:0,side=horizontal?0:thick*.28
-              line(c,left-side,top-lift,right-side,end-lift,Math.max(horizontal&&!fine?1.8:1.2,thick*.39),horizontal?'#d6dfe1':'#827f79')
-            }
-            if(trunk&&birch&&thick>5){
-              // Broken horizontal scars, clustered on older bark. Keep
-              // their random sequence independent of the crown above.
-              const side=r()<.5?1:-1,scar=random(Math.floor(r()*65536))
-              const count=scar()<.41?0:scar()<.54?1:3
-              for(let k=0;k<count;k++){
-                const along=scar(),cx=left+(right-left)*along,cy=top+(end-top)*along
-                const reach=thick*(.43+.46*scar()),start=cx+side*thick*.43
-                c.fillStyle=scar()<.28?'#847a6e':'#433e39'
-                c.fillRect(start,cy,-side*reach,.85+scar()*1.38)
-                if(k===0)c.fillRect(start,cy-1,-side*reach*.46,1.3)
-              }
-            }else if(!portrait&&!trunk&&thick>2.8&&Math.abs(x-u)>Math.abs(y-t)*.64&&r()<.8){
-              line(c,left,top-thick*.39,right,end-thick*.39,thick*.36,'#d7e2ea')
-            }
-          }
-          if(!v&&(!portrait||r()<.36)){
-            const angle=Math.atan2(u-x,y-t)*.48
-            for(const sign of [-1,1]){
-              const dir=angle+sign*(.28+r()*.64),length=portrait?19+r()*29:12+r()*21
-              const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
-              line(c,u,t,tip,high,portrait?1.55:1.75,portrait?'rgba(73,68,61,.81)':wood)
-              for(const fork of [-1,1]){
-                const bend=dir+fork*(.24+r()*.66)+(birch?sign*1.1:0)
-                line(c,tip,high,tip+Math.sin(bend)*14,high-Math.cos(bend)*14,portrait?1.14:1.35,portrait?'rgba(83,78,71,.72)':wood)
-              }
-            }
-          }
-        }
-        let behind=portrait
-        if(!bare&&!shrub)for(const {p,w,h,yaw,angle,shade} of shoots) {
-          if(behind&&p.z>=0){
-            // The front half of the crown shelters the leaves behind it.
-            c.save()
-            c.globalCompositeOperation='source-atop'
-            c.fillStyle='rgba(18,34,43,.46)'
-            c.fillRect(0,0,size,size)
-            c.restore()
-            behind=false
-          }
-          const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
-          if(layer!==3&&layer!==slice)continue
-          c.save()
-          // Match the folded broadleaf skirt and foreshorten edge-on sprays.
-          // Keep some width for the raised centre of each fold.
-          const inset=broad?w*.16*Math.sin(yaw):0
-          // Pull the low sprays down around the stems of a projected
-          // bush. Keep the high shoots and the surveyed crown unchanged.
-          const drop=cell===8?.10:cell===9?.05:cell===12&&shade<.7?.37:0
-          c.translate(X(p.x-inset),Y(p.y-h*drop,p.x))
-          c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
-          c.rotate(-angle)
-          if(cell===12&&shade<.7){
-            c.scale(1.08,1.22)
-            // Individual, shaded shoots at the foot of the bush. Break
-            // up the straight lower edge before the atlas is filtered.
-            c.globalAlpha=.78
-            c.drawImage(sprays,0,512,512,512,-181*w,26*h,360*w,390*h)
-          }
-          // Preserve gaps between whorls and between broadleaf sprays in the
-          // flattened image. Keep the same branch anchors as the near mesh.
-          if(broad||cell===10){
-            const spread=fine?.88+.22*Math.sin(p.x*8+p.y*13+p.z*11):.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
-            const fullness=fine?.76:cell===8?.84:.93
-            const size=portrait?fullness+(fine?.13:.16)*Math.cos(p.z*18+p.x*25):1
-            c.scale(.76*spread*size,(cell===10?.56:.78)*spread*size)
-          }
-          // Shade the rear shoots before the front layer is painted.
-          // The phone sees one projection of the whole crown.
-          c.globalAlpha=Math.min(1,.55+shade*.5)
-          if(portrait&&!fine&&!bare&&p.z<0)c.globalAlpha*=.82
-          if(portrait&&cell>=10&&cell<=12&&!bare){
-            // Thin the outer whorls and let the sky show between them.
-            c.globalAlpha*=.78
-            c.scale(.88,.9)
-          }
-          c.drawImage(sprays,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
-          c.restore()
-        }
-        if(cell===12&&!shrub){
-          // Low sprays overlap the edge of the card. Leave a ragged
-          // skirt around the roots and let grass show under the sides.
-          const tuft=random(2301+layer)
-          c.globalCompositeOperation='destination-out'
-          c.beginPath()
-          c.moveTo(0,size)
-          for(let x=0;x<=size;x+=4){
-            const side=Math.abs(x-256)/256
-            const gap=16*Math.sin(x*.066)+8*Math.cos(x*.204)+tuft()*14
-            c.lineTo(x,Math.min(498,485-112*side*side-gap))
-          }
-          c.lineTo(size,size)
-          c.fill()
-          c.globalCompositeOperation='source-over'
-        }
-        // Preserve the open silhouette while shading the underside of the crown.
-        if(cell<13&&!shrub&&(!bare||!portrait)) {
-          const shadow=c.createLinearGradient(0,30,0,410)
-          shadow.addColorStop(0,'rgba(15,44,49,0)')
-          shadow.addColorStop(.54,'rgba(15,39,42,.22)')
-          shadow.addColorStop(1,portrait?'rgba(26,38,33,.19)':'rgba(13,30,31,.49)')
-          c.globalCompositeOperation='source-atop'
-          c.fillStyle=shadow
-          c.fillRect(0,0,size,size)
-        }
-        c.restore()
-        yield
-        if(++view===views){slot++;view=0}
-      }
-    }
+    if(i<5)spray(c,i,season,r)
+    else if(i>6)bark(c,i===7,season,r,barkPhoto)
+    else if(season!=='winter')herbs(c,i,season,r)
     c.restore()
+    yield
   }
+  // Grass is drawn once more below. It comes from a copy, because a canvas that is drawn on itself is
+  // copied whole for every single picture. That took an iPhone 15 seconds, longer than Safari puts up with.
+  sprays.width=canvas.width
+  sprays.height=canvas.height/2
+  sprays.getContext('2d')?.drawImage(canvas,0,0)
+  const dab=dabs(season)
+  yield
+  for(const {cell,x,y,side,paint} of views(models,season,dab,sprays)){
+    c.save()
+    c.translate(cell%4*size+x,Math.floor(cell/4)*size+y)
+    c.scale(side/size,side/size)
+    c.beginPath()
+    c.rect(14,14,484,484)
+    c.clip()
+    paint(c)
+    c.restore()
+    yield
+  }
+  dab.width=dab.height=0
   // Clear texels are black. The filter would mix that black into every leaf
   // edge, so give the empty space a trace of the colour beside it. The trace
   // stays below every cutout.
-  const leaves:Record<Season,string>={summer:'#4b6d30',autumn:'#916d30',spring:'#6d9248',winter:'#6d6d6d'}
+  // On a phone, where shade is deeper, a brighter trace would draw a line round every dark leaf.
+  const leaves:Record<Season,string>={summer:initialLevel.compact?'#3c4b2e':'#566a3a',autumn:'#8c6f30',spring:'#6d8a45',winter:'#5c5650'}
   c.save()
   c.globalCompositeOperation='destination-over'
   c.globalAlpha=7/255
   for(let i=0;i<16;i++){
     const kind=i&7
-    c.fillStyle=kind===2||kind===3?'#486d48':kind===7?'#6d6d6d':leaves[season]
-    const x=i%4*size,y=Math.floor(i/4)*size
-    if(initialLevel.compact&&(i===8||i===10)){
-      // The three rear portraits contain exposed wood. Filtering green
-      // into their silhouettes puts a bright rim around every branch.
-      c.fillRect(x+256,y+256,256,256)
-      c.fillStyle='#494642'
-      c.fillRect(x,y,size,256)
-      c.fillRect(x,y+256,256,256)
-    }else c.fillRect(x,y,size,size)
+    c.fillStyle=kind===2||kind===3?'#4e5b3e':kind===7?'#6d6d6d':leaves[season]
+    c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
   }
   c.restore()
 }
 
-/** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
-export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
+/** Set `needsUpdate` after the season has changed. */
+export function atlas(models:readonly TreeModel[],season:()=>Season) {
   let bark:HTMLImageElement|undefined
   const texture=drawnPicture(size*4,size*4,function*(c,canvas){
     // A season change or the bark photograph can arrive between crown views.
     // In that case clear the old drawing and finish with the current colours.
     const sprays=document.createElement('canvas')
     try{for(;;){
-      const when=season(),detail=fine(),photo=bark
-      yield* draw(c,canvas,sprays,models,when,detail,photo)
-      if(when===season()&&detail===fine()&&photo===bark)return
+      const when=season(),photo=bark
+      yield* draw(c,canvas,sprays,models,when,photo)
+      if(when===season()&&photo===bark)return
       c.clearRect(0,0,canvas.width,canvas.height)
     }}finally{sprays.width=sprays.height=0}
   })

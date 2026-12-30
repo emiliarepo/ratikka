@@ -11,6 +11,8 @@ interface PhotoPlayer extends BirdPlayer {
   game:BirdPlayer['game']&Pick<Session,'view'|'clock'|'walking'>
   settings:BirdPlayer['settings']&{season:Season;weather:Weather}
   stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void}
+  /** A day in a minute, from this camera and back to it. */
+  watchDay():void
 }
 const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 // Focal lengths of a full frame camera held level: its picture is 24 mm high.
@@ -31,6 +33,7 @@ const controls=(app:PhotoPlayer)=>{
   return `<nav aria-label="Photo mode">
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
+      ${button('day','A day in a minute','clock')}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>
@@ -125,6 +128,7 @@ export class Photo extends Bird{
     // Space, and A on a gamepad.
     if(a==='shoot'||a==='doors'||a==='cruise')return this.shoot(false)
     if(a==='share')return this.shoot(true)
+    if(a==='day')return this.player.watchDay()
     return super.action(a)
   }
   override leave(action:string){

@@ -6,12 +6,12 @@ import type {StationContact} from '../../parts/access/walk-surface.js'
 import type {siiliLiftMotion} from '../siilitie/lift.js'
 import type {DepartureRoom} from '../../parts/displays/index.js'
 import {hertsiDepartureScreens} from '../hertsi/access.js'
-import {createHerttoniemiStudy} from '../hertsi/model.js'
+import {herttoniemiSteps} from '../hertsi/model.js'
 import {hertsiHallTerrainFragment,hertsiMiddle,hertsiShown} from '../hertsi/hall-ground-render.js'
-import {buildItisHalls,itisDepartureScreens} from '../itakeskus/halls.js'
-import {buildItisPlatforms,itisPlatformObstacles} from '../itakeskus/platform.js'
-import {buildItisInterchange} from '../itakeskus/surface.js'
-import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
+import {buildItisHallsSteps,itisDepartureScreens} from '../itakeskus/halls.js'
+import {buildItisPlatformsSteps,itisPlatformObstacles} from '../itakeskus/platform.js'
+import {buildItisInterchangeSteps} from '../itakeskus/surface.js'
+import {buildItisStreetProofSteps,itisProofSurface} from '../itakeskus/street-proof.js'
 import {ITAKESKUS,itisLocal,itisDeckAt,itisHallAt} from '../itakeskus/layout.js'
 import {siilitieSteps,siiliDepartureScreens} from '../siilitie/model.js'
 import {siiliPublicFloor} from '../siilitie/surface.js'
@@ -92,13 +92,13 @@ export function* easternAccessSteps(quality:'high'|'light',trial?:ReturnType<typ
   })
   yield
   const itis=yield* place(new Group(),itisMiddle,325,defer,function*(host){
-    const halls=buildItisHalls(host,quality)
+    const halls=yield* buildItisHallsSteps(host,quality)
     yield
-    const disposeDeck=buildItisPlatforms(host,quality,trial?.itis)
+    const disposeDeck=yield* buildItisPlatformsSteps(host,quality,trial?.itis)
     yield
-    const disposeStreet=buildItisStreetProof(host,itisStreets)
+    const disposeStreet=yield* buildItisStreetProofSteps(host,itisStreets)
     yield
-    const disposeInterchange=buildItisInterchange(host,quality==='high',false,itisStreets)
+    const disposeInterchange=yield* buildItisInterchangeSteps(host,quality==='high',false,itisStreets)
     yield
     const probe=eastMeshProbe(host,halls.dynamic)
     return {probe,update:halls.update,
@@ -108,7 +108,7 @@ export function* easternAccessSteps(quality:'high'|'light',trial?:ReturnType<typ
   group.add(itis.group,siili.group)
   yield
   const hertsi=withHertsi?yield* place(new Group(),hertsiMiddle,hertsiShown,defer,function*(host){
-    const model=createHerttoniemiStudy(quality,'all',trial?.hertsi,hasCorridorRails)
+    const model=yield* herttoniemiSteps(quality,'all',trial?.hertsi,hasCorridorRails)
     host.add(model.group)
     yield
     return {...model,probe:eastMeshProbe(model.group,model.dynamic)}

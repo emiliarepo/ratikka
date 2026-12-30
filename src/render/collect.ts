@@ -60,8 +60,20 @@ export function keepTidy(pace:()=>number,later=(work:()=>void,ms:number)=>{setTi
 }
 
 /** Have Safari look through everything again and again, this many milliseconds after the last time. Quick collections leave
- * what has grown old, and on a phone more than 200 MB of it can come together before Safari looks by itself. */
-export function sweep(every:number,all:()=>Promise<unknown>=collect,later=(work:()=>void,ms:number)=>{setTimeout(work,ms)},hidden=()=>document.hidden){
-  const turn=()=>{void (hidden()?Promise.resolve():all()).then(()=>{later(turn,every)})}
+ * what has grown old, and on a phone more than 200 MB of it can come together before Safari looks by itself.
+ * The picture stops for a quarter of a second meanwhile, so it waits up to half as long again for a moment when that is `calm`. */
+export function sweep(every:number,all:()=>Promise<unknown>=collect,later=(work:()=>void,ms:number)=>{setTimeout(work,ms)},hidden=()=>document.hidden,calm=()=>true){
+  let waited=0
+  const turn=()=>{
+    if(!hidden()&&!calm()&&waited<every/2){
+      waited+=LOOK
+      later(turn,LOOK)
+      return
+    }
+    waited=0
+    void (hidden()?Promise.resolve():all()).then(()=>{later(turn,every)})
+  }
   later(turn,every)
 }
+/** Milliseconds between two looks for a calm moment. */
+const LOOK=500

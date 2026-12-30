@@ -18,7 +18,8 @@ export interface Frame {
   contactHeight?(p:{x:number;y:number;z:number}):number
 }
 export interface Seen {entry:SessionTraffic;run:WorkRun;pos:Pose;dist:number}
-export interface WorkSound {stock:WorkStock;job:Job;working:boolean;distance:number;pan:number;speed:number}
+/** A working car for the ears. */
+export interface WorkSound {stock:WorkStock;x:number;y:number;z:number;speed:number}
 
 export const captions:Readonly<Record<WorkStock,string>>={
   sf50:'Väistäkää banaania. / Se upp för bananen.',
@@ -69,8 +70,9 @@ export function createYard(puffs:Puffs){
         const {tool,working}=game.work,{s,speed}=game.train
         player.pose(game.route,s,false,{...ctx,working})
         trail?.update()
-        own={stock:'sf50',job:tool,speed,working,pan:0,distance:5}
-        if(flows&&working)work(player.group.children[0],own,false,speed,game.route.pose(s),now,step,mobile?.5:1)
+        const pos=game.route.pose(s)
+        own={stock:'sf50',x:pos.x,y:pos.y,z:pos.z,speed}
+        if(flows&&working)work(player.group.children[0],{stock:'sf50',job:tool},false,speed,pos,now,step,mobile?.5:1)
       }
       visible.length=0
       const range=quality===0?260:quality===1?420:520,near=mobile?35:quality===0?50:90
@@ -114,14 +116,12 @@ export function createYard(puffs:Puffs){
           list.push([x,y+.3,z,6,beam*(2.4+1.4*Math.sin(clock%60*71)*Math.sin(clock%60*43)),1,.6,.22])
       }
     },
-    sound(camera:T.PerspectiveCamera):WorkSound|undefined{
+    sound():WorkSound|undefined{
       if(own)return own
       const near=visible.reduce<Seen|undefined>((a,b)=>a&&a.dist<=b.dist?a:b,undefined)
       if(!near||near.dist>150**2)return
-      const {entry,run,pos}=near,p=camera.position,side=camera.matrixWorld.elements
-      const distance=Math.hypot(pos.x-p.x,pos.y+1-p.y,pos.z-p.z)
-      return {...run.work,working:entry.speed>.4,distance,speed:entry.speed,
-        pan:((pos.x-p.x)*side[0]+(pos.z-p.z)*side[2])/Math.max(distance,.1)}
+      const {entry:{speed},run:{work:{stock}},pos:{x,y,z}}=near
+      return {stock,x,y,z,speed}
     },
     dispose(){
       yard.reset()

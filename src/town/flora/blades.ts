@@ -1,6 +1,7 @@
 import {complete,type Work} from '../../core/works.js'
 import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
+import {trodden} from '../ground/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
@@ -9,12 +10,15 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
+import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
 
 export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
 // Paving is looked up at points this far apart. Grass keeps at least as far away from it.
 const PAVED=.5
+/** Patches along a side of a cell where the blades reach only a few metres, as on a phone. */
+const PATCHES=3
 // Milliseconds a frame to look where stations have taken the ground.
 const SURVEY=2
 /** Metres of bare gravel on each side of the middle of a train track. */
@@ -23,7 +27,8 @@ const GRAVEL=2
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
-interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
+interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
+interface Cell {patches:Patch[];x:number;z:number}
 
 // Blade height in metres and share of the full density for each ground identity.
 const growth:Record<number,readonly [height:number,share:number]>={
@@ -56,16 +61,19 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     const short=one.sub(smoothstep(6,11,reach)).toVar()
     const kept=one.sub(smoothstep(reach.mul(mix(.42,.73,short)),reach.mul(mix(.93,.99,short)),away.add(pick.mul(reach).mul(mix(.19,.07,short))))).mul(spare).toVar()
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
-    const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
+    // In autumn some blades lie down as fallen leaves, in drifts. On the ground itself the grass would hide them.
+    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar()
+    const fallen=step(mix(1.01,.72,autumn.mul(smoothstep(.34,.66,stain))),fract(own.mul(29.3))).toVar()
+    const tall=mix(kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
-    const breadth=max(pick.mul(.0055).add(.0065),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const breadth=max(mix(pick.mul(.0055).add(.0065),.024,fallen),away.mul(pixel).mul(.7)).mul(step(.001,kept))
     const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
     const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
     const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
     const base=groundTint(kind.y).toVar()
-    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar(),m=grain(p.mul(.71)).toVar()
+    const m=grain(p.mul(.71)).toVar()
     base.assign(select(kind.y.lessThan(.5),base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)),
       mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain).mul(mix(.80,1.17,m))))
     const beyond=smoothstep(6,20,away).toVar()
@@ -73,20 +81,23 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
-    // Mown lawns stay green between the worn strips beside the rails.
-    base.assign(mix(base,base.mul(vec3(.58,.93,.89)),step(.5,kind.y).mul(step(kind.y,1.5))))
-    base.mulAssign(mix(vec3(1),vec3(.52,.81,.94),step(2.5,kind.y)))
-    base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
+    // The swatches are pale and bluish. Grass that grows in the sun is a warm green, and a little darker in the woods.
+    base.mulAssign(mix(vec3(.62,.67,.48),vec3(1.1,.86,.5),step(1.5,kind.y).mul(step(kind.y,2.5))))
+    base.assign(mix(base,base.mul(vec3(1.3,.95,.74)),autumn))
     const reed=mix(vec3(.026,.089,.023),vec3(.32,.208,.069),autumn)
     const head=smoothstep(.72,1,up).mul(pick)
     base.assign(mix(base,mix(reed,vec3(.31,.245,.097),head),step(.31,kind.x)))
+    base.assign(mix(base,mix(mix(vec3(.47,.31,.045),vec3(.36,.135,.03),step(.55,turn.fract())),vec3(.17,.092,.044),step(.72,pick)),fallen))
     const top=smoothstep(0,1,up).toVar()
     // Far blades are finer than a pixel. Bring them to one shade so
     // they do not sparkle as the tram moves.
     const shade=mix(mix(.42,1.45,top).mul(fract(own.mul(17.7)).mul(.42).add(.80)),1.02,calm.mul(.85))
     colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
     tip.assign(top)
-    return vec3(p.x.add(out.x),root.y.add(up.mul(tall).mul(one.sub(bend.mul(.22)))).sub(.012),p.y.add(out.y))
+    // A leaf rests on the grass, so it stands at the height of the mown tips and hardly rises.
+    const rise=mix(up.mul(tall).mul(one.sub(bend.mul(.22))),kind.x.min(.09).mul(.8).mul(kept).add(up.mul(.012)),fallen)
+    out.addAssign(vec2(across.y.negate(),across.x).mul(fallen).mul(up).mul(.055))
+    return vec3(p.x.add(out.x),root.y.add(rise).sub(.012),p.y.add(out.y))
   })()
 }
 
@@ -160,7 +171,7 @@ function railSquares(x:number,z:number,near:readonly number[]){
 }
 
 /** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY){
+export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY,fine=false){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
@@ -190,6 +201,10 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
     return false
   }
   const rails=near.length?railSquares(x,z,near):undefined
+  // The mower leaves the grass at the foot of trees and posts. Feet wear it down inside the corners of paths.
+  const worn=fine?Float32Array.from({length:side*side},(_,n)=>trodden((x,z)=>surfaceId(tile,x,z),x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)):undefined
+  const feet=fine?[...tile.plants.filter(([,,,h,kind])=>h>3&&kind!=='bush').map(([x,,z,h])=>[x,z,.16+h*.022]),
+    ...tile.props.map(([,x,,z])=>[x,z,.2])].filter(([a,b])=>a>x-1&&a<x+CELL+1&&b>z-1&&b<z+CELL+1):[]
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -217,6 +232,15 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
+    if(worn&&at.id!==3){
+      const share=(worn[(Math.round((pz-z)/PAVED)+1)*side+Math.round((px-x)/PAVED)+1]-.47)/.2
+      if(share>pick*1.1)continue
+      if(share>0)tall*=1-.55*share
+    }
+    for(const [a,b,r] of feet){
+      const off=Math.hypot(px-a,pz-b)-r
+      if(off<.22+.16*chance){tall=Math.max(tall,(.15+.13*pick)*(1-Math.max(0,off)*1.4));break}
+    }
     // Wetlands share the meadow code. Only raise clusters on the
     // low fringe touching open water, using the blades already here.
     let rx=px,rz=pz,y=at.y
@@ -259,6 +283,24 @@ export function aboveReach(tile:Tile,i:number,k:number,eyeY:number,reach:number)
   return true
 }
 
+/** Metres that a blade can stand out from its root, bent by the wind. */
+const LEAN=1.2
+/** Share the tufts of a cell out between squares, `side` along each side. They keep their random order. The box holds the roots and
+ * the height of the blades. */
+export function patchesOf(root:Float32Array,kind:Float32Array,n:number,x:number,z:number,side:number){
+  const place=new Uint8Array(n),counts=new Array<number>(side*side).fill(0),at=(v:number)=>Math.min(side-1,Math.max(0,Math.floor(v/CELL*side)))
+  for(let i=0;i<n;i++)counts[place[i]=at(root[i*4]-x)*side+at(root[i*4+2]-z)]++
+  const patches=counts.map(count=>({count:0,root:new Float32Array(count*4),kind:new Float32Array(count*2),box:new T.Box3()}))
+  for(let i=0;i<n;i++){
+    const patch=patches[place[i]],k=patch.count++,{min,max}=patch.box,u=root[i*4],y=root[i*4+1],w=root[i*4+2]
+    for(let j=0;j<4;j++)patch.root[k*4+j]=root[i*4+j]
+    patch.kind[k*2]=kind[i*2];patch.kind[k*2+1]=kind[i*2+1]
+    min.set(Math.min(min.x,u),Math.min(min.y,y),Math.min(min.z,w))
+    max.set(Math.max(max.x,u),Math.max(max.y,y+kind[i*2]),Math.max(max.z,w))
+  }
+  return patches.filter(({count})=>count)
+}
+
 // Short grass around the eye. Every blade stands on the compiled
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
@@ -292,7 +334,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   let planting:ReturnType<typeof fill>|undefined
 
   function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
-    const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
+    const x=i*CELL,z=k*CELL,cell:Cell={patches:[],x:x+CELL/2,z:z+CELL/2}
     // Skip paved cells before placing anything.
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
@@ -304,28 +346,33 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       else yield
     }
     laying=undefined
-    const {n,root,kind,low,high}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
+    const {n,root,kind}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68,!initialLevel.compact)
     if(!n)return cell
-    const g=new T.InstancedBufferGeometry()
-    g.setAttribute('position',new T.BufferAttribute(shape,3))
-    // The shader makes its own normals. Three still asks for this attribute.
-    g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
-    g.setIndex(index)
-    g.setAttribute('root',new T.InstancedBufferAttribute(root.slice(0,n*4),4))
-    g.setAttribute('kind',new T.InstancedBufferAttribute(kind.slice(0,n*2),2))
-    g.instanceCount=n
-    g.boundingSphere=new T.Sphere(new T.Vector3(cell.x,(low+high)/2,cell.z),CELL*.75+(high-low)/2)
-    const mesh=new T.Mesh(g,material)
-    mesh.receiveShadow=true
-    mesh.matrixAutoUpdate=false
-    cell.mesh=mesh
-    cell.count=n
-    group.add(mesh)
+    for(const {count,root:roots,kind:kinds,box} of patchesOf(root,kind,n,x,z,reach.value===REACH?1:PATCHES)){
+      const g=new T.InstancedBufferGeometry()
+      g.setAttribute('position',new T.BufferAttribute(shape,3))
+      // The shader makes its own normals. Three still asks for this attribute.
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
+      g.setIndex(index)
+      g.setAttribute('root',new T.InstancedBufferAttribute(roots,4))
+      g.setAttribute('kind',new T.InstancedBufferAttribute(kinds,2))
+      g.instanceCount=count
+      // Blades lean out of their patch, up to about their own height.
+      g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+      g.boundingSphere.radius+=LEAN
+      const mesh=new T.Mesh(g,material)
+      mesh.receiveShadow=true
+      mesh.matrixAutoUpdate=false
+      cell.patches.push({mesh,box,count})
+      group.add(mesh)
+    }
     return cell
   }
   function drop(key:string,cell:Cell){
-    cell.mesh?.removeFromParent()
-    cell.mesh?.geometry.dispose()
+    for(const {mesh} of cell.patches){
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+    }
     cells.delete(key)
   }
   function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
@@ -365,17 +412,18 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
       const cell=step.value
       planting=undefined
       cells.set(key,cell)
-      if(cell.mesh)budget--
+      if(cell.patches.length)budget--
     }
     for(const [key,cell] of cells){
       const d=Math.hypot(cell.x-eye.x,cell.z-eye.z)
       if(d>radius+CELL*1.6){drop(key,cell);continue}
-      if(cell.mesh){
-        cell.mesh.visible=d<radius+CELL*.75
+      for(const {mesh,box,count} of cell.patches){
+        // The shader takes a blade down to nothing at the end of its reach.
+        mesh.visible=radius<REACH?box.distanceToPoint(eye)<radius:d<radius+CELL*.75
         // Blades are in random order, so a prefix is an even thinning.
         const edge=d-CELL*.75
-        cell.mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
-        cell.mesh.geometry.instanceCount=radius<REACH?cell.count:Math.ceil(cell.count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
+        mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
+        mesh.geometry.instanceCount=radius<REACH?count:Math.ceil(count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
       }
     }
   }

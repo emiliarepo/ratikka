@@ -14,13 +14,26 @@ export function screenCorners(stock:MetroStock,side:number,door:number){
   return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]):T.Vector3Tuple=>
     [side*(across+u*WIDE/2),Y+v*HIGH/2,door+side*(along+.035)])
 }
-/** The case of one screen beside a door. It is lit towards the seats and has a grey back. */
+/** The picture faces the seats. The removable back faces the doorway. */
 export function screenCase({box,strip}:Batch,stock:MetroStock,side:number,door:number){
   const {across,along}=middle(stock),z=door+side*along,x=side*across
-  box(0x24282b,x,Y,z,.4,.69,.05,'glow')
-  box(0xa9abaa,x,Y,z-side*.03,.4,.69,.01,'glow')
-  const row=(y:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*WIDE/2,Y+y,z+side*.027])
-  strip(0x2d6f9e,row(-HIGH/2),row(HIGH/2),'glow')
+  box(0x292e31,x,Y,z,.4,.69,.058,'glow')
+  const panel=(colour:number,w:number,h:number,y:number,d:number)=>{
+    const row=(v:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*w/2,Y+y+v,z+side*d])
+    strip(colour,row(-h/2),row(h/2),'glow')
+  }
+  panel(0x2d6f9e,WIDE,HIGH,0,.031)
+  // The charcoal rim of the case shows through around the service panel.
+  panel(0x9ca3a5,.372,.656,0,-.031)
+  for(const y of [.224,.254])panel(0x343b3e,.25,.015,y,-.033)
+  // Fold a steel strap from the back into the door post. Its top
+  // flange meets the service panel along the full width of the strap.
+  const post=door+side*(stock==='M300'?.93:.748)
+  const span=(y:number,d:number):T.Vector3Tuple[]=>[-.068,.19].map(u=>[x+side*u,Y+y,z-side*d])
+  const bracket=(y:number):T.Vector3Tuple[]=>[
+    ...span(y,.069),[side*1.445,Y+y,post]]
+  strip(0x4c5459,bracket(-.054),bracket(.019),'glow')
+  strip(0xc1c5c6,span(.019,.069),span(.038,.031),'glow')
 }
 
 const WIDTH=432,HEIGHT=768,BAND=214
@@ -61,7 +74,7 @@ export function trainScreens(stock:MetroStock,sections:readonly {readonly group:
   function picture(name:Picture){
     if(!loaded.has(name)){
       loaded.set(name,undefined)
-      void fetch(address(name)).then(r=>r.ok?r.blob():Promise.reject(Error(r.statusText))).then(createImageBitmap).then(image=>{
+      void fetch(address(name)).then(r=>r.ok?r.blob():Promise.reject(Error(r.statusText))).then(blob=>createImageBitmap(blob)).then(image=>{
         if(gone)return image.close()
         loaded.set(name,image)
         shown=''

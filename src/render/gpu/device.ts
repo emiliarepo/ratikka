@@ -54,6 +54,20 @@ export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(
   }
 }
 
+/** Three asks after every pipeline whether it went well. A device that is lost meanwhile drops the question with an error
+ * that nobody catches. It has no fault to tell of then, and `lost` has said the rest. */
+export function dropQuestions(device:Pick<GPUDevice,'popErrorScope'|'lost'>){
+  const ask=device.popErrorScope.bind(device)
+  let gone=false
+  void device.lost.then(()=>{gone=true})
+  device.popErrorScope=()=>ask().catch(async(fault:unknown)=>{
+    // The answer to a question may come a moment before the news of the loss.
+    if(!gone)await Promise.race([device.lost,rest(GRACE)])
+    if(gone)return null
+    throw fault
+  })
+}
+
 const slot='ratikka.v1.webgl'
 /** A phone keeps its tabs for weeks. A later visit tries WebGPU again. */
 const WHILE=3600_000

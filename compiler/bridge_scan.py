@@ -85,11 +85,27 @@ class Span:
     clearance: list
     fixed: bool = False
     shared: bool = False
+    rise: float = 0.
 
     def weights(self, distance):
         right = min(max(self.at.searchsorted(distance), 1), len(self.at)-1)
         t = (distance-self.at[right-1])/(self.at[right]-self.at[right-1])
         return ((right-1, 1-t), (right, t))
+
+
+def measured_crest(span, sections):
+    """A continuous survey of a long straight slab can show a curve in elevation."""
+    if len(span.at) != 2 or len(sections) < 6:
+        return False
+    distance, height = np.array(sections).T
+    length = span.at[-1]
+    # Require evidence at both banks and across the gap. A cluster of
+    # returns over another road is no reason to bend the whole deck.
+    if max(np.diff(np.r_[0., distance, length])) > 24.:
+        return False
+    t = distance/length
+    a, b, c = np.polyfit(t, height, 2)
+    return -a/4 > .5 and max(abs((a*t+b)*t+c-height)) <= .24
 
 
 class Fit:
@@ -152,6 +168,8 @@ def seams(spans):
 
 def fit(spans, scan):
     """Fit the survey, shared edges, approaches and clearance together. The original is always feasible."""
+    for s in spans:
+        s.rise = 0.
     observations = {n: rows for n, s in enumerate(spans) if not s.fixed and (rows := list(scan.sections(s)))}
     if not observations:
         return [s.original for s in spans]
@@ -174,8 +192,23 @@ def fit(spans, scan):
                 high = min(high, max(h, max(sampled)))
             model.variable(low, high)
 
+    crests = {}
+    for n, sections in observations.items():
+        s = spans[n]
+        if measured_crest(s, sections):
+            # The derivative of 4t(1-t) is greatest at the banks.
+            r = crests[n] = model.variable(0., None)
+            a, b = starts[n], starts[n]+1
+            climb = max(abs(s.original[1]-s.original[0]), s.at[-1]*s.limit)
+            for i, j in ((a, b), (b, a)):
+                model.upper([(i, 1.), (j, -1.), (r, 4.)], climb)
+
     def row(n, x):
-        return [(starts[n]+i, w) for i, w in spans[n].weights(x)]
+        terms = [(starts[n]+i, w) for i, w in spans[n].weights(x)]
+        if n in crests:
+            t = x/spans[n].at[-1]
+            terms.append((crests[n], 4*t*(1-t)))
+        return terms
 
     for n, s in enumerate(spans):
         for i, h in enumerate(s.original):
@@ -203,7 +236,7 @@ def fit(spans, scan):
             model.upper([(j, -w) for j, w in terms], -floor)
             # If room is already short, protect both neighbouring joints.
             # A crest at the centre must not lower a shoulder over the track.
-            for j, w in terms:
+            for j, w in terms[:2]:
                 if w and floor < y:
                     model.upper([(j, -1.)], -min(s.original[j-starts[n]], floor))
         for x, y in observations.get(n, ()):
@@ -222,6 +255,8 @@ def fit(spans, scan):
         if i in observations or j in observations:
             model.within(terms, 0., .015, .07)
     solution = model.solve()
+    for n, index in crests.items():
+        spans[n].rise = float(solution[index])
     result = []
     for start, s in zip(starts, spans):
         heights = solution[start:start+len(s.at)]

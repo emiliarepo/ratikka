@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Cab} from '../web/travel/drive.js'
-import {drive,Separation,type RoadRoom} from '../web/travel/separation.js'
+import {drive,Separation,type RoadRoom,type RoadTram} from '../web/travel/separation.js'
 import {Route,type Point,type Routes} from '../web/core/route.js'
 import {Session,type JourneyGround} from '../web/travel/session.js'
 import {Timetable} from '../web/travel/service.js'
@@ -10,6 +10,8 @@ import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {loadTiles,openRegion} from '../qa/region.mjs'
 import {load} from '../qa/flow_sweep.mjs'
+import {bodySections} from '../web/travel/duties.js'
+import {lengths} from '../web/vehicles/saloon/layout.js'
 import {createClearance,trainBody} from '../web/life/traffic/clearance.js'
 
 const key='11-0',week='2026-12-07'
@@ -1077,6 +1079,29 @@ test('coincident clearance samples keep separate bodies, routes, directions and 
 })
 
 const packedCity=fileURLToPath(new URL('../web/city/',import.meta.url))
+test('a moving tram on a run with a layover keeps the next second of track clear',t=>{
+  if(!['city.json','paths.rc','timetable.rc','traffic.rc'].every(f=>existsSync(packedCity+f))){
+    t.skip('Requires the packed city');return
+  }
+  const {routes,table,ground}=load(packedCity)
+  const game=new Session(routes,table,ground),time=21*3600+2*60+15
+  let sent:readonly RoadTram[]=[]
+  game.roads={room:()=>Infinity,advance(_dt,trams){sent=trams}}
+  game.start({mode:'drive',key:'12-0',time})
+  const clearance=createClearance(routes,lengths,bodySections,overlaps,a=>a.p)
+  for(const key of ['13-0','13-1']){
+    const run=game.traffic.find(t=>t.key===key&&t.speed&&'layover' in t.run&&t.run.layover)
+    assert.ok(run,key+' moving with a layover at 21:02:15')
+    const tram=sent.find(t=>t.uid===run.uid)
+    assert.ok(tram)
+    const bike={...routes[key].pose(tram.s+20),h:.93,w:.38}
+    assert.equal(clearance.occupied({...tram,speed:0},bike),false,key+' clear now')
+    assert.ok(clearance.occupied({...tram,s:tram.s+run.speed,speed:0},bike),key+' occupied in a second')
+    assert.ok(clearance.occupied(tram,bike),key+' must reject the bicycle before it joins')
+    assert.equal(tram.service,undefined,'the layover has no passenger departure to wait for')
+  }
+})
+
 for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn with '+(jitter?'jittered inputs':'continuous power'),async t=>{
   if(!['city.json','paths.rc','timetable.rc','traffic.rc'].every(f=>existsSync(packedCity+f))){
     t.skip('Requires the packed city');return

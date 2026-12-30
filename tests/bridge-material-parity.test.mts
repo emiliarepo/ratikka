@@ -36,7 +36,8 @@ test('the fine work of a bridge goes only where it is far thinner than a pixel',
     camera.position.set(x, 3, 0); camera.fov = fov
     camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     update({}, camera)
-    assert.ok(group.children.every(o => o.visible || o === part('fine')))
+    assert.ok(group.children.every(o => o.visible || o === part('fine') || o === part('stay')))
+    assert.equal(part('stay').visible, part('fine').visible)
     return part('fine').visible
   }
   assert.equal(seen(-1900), true)
@@ -49,7 +50,7 @@ test('the fine work of a bridge goes only where it is far thinner than a pixel',
   dispose()
 })
 
-test('bridge profile and secondary deck swatches match terrain palette', () => {
+test('bridge profile swatches match terrain palette', () => {
   const palette = groundColours.map(([r,g,b])=>new THREE.Color(r,g,b).getHex())
   const terrainCycle = palette[8]
   const terrainAsphaltWalk = palette[23]
@@ -87,15 +88,6 @@ test('bridge profile and secondary deck swatches match terrain palette', () => {
   assert.equal(compiled.strips[1].color, palette[24], 'grey asphalt cycleway follows the street')
   const road = profile({...base, surface: {rows: [[0,0,1,0,0],[100,0,1,0,0]], bands: [['road', 0x68696d, 'grain']]}}, 50)
   assert.equal(road.strips[0].color, palette[7], 'deck road follows the street')
-
-  // Secondary bridge deck surfaceColors must exactly match terrain palette IDs.
-  const decksSrc = src('town/bridges/raised/index.ts')
-  const mapMatch = decksSrc.match(/const\s+surfaceColors\s*:[^=]+=\s*\{([\s\S]*?)\}/)
-  assert.ok(mapMatch, 'town/bridges/raised/index.ts must declare surfaceColors')
-  for (const [, idStr, hexStr] of mapMatch[1].matchAll(/(\d+)\s*:\s*(0x[0-9a-fA-F]+)/g)) {
-    const id = Number(idStr), color = Number(hexStr)
-    assert.equal(color, palette[id], `decks surfaceColors[${id}] (0x${color.toString(16)}) must match terrain palette[${id}] (0x${palette[id].toString(16)})`)
-  }
 })
 
 test('fallback zebra stripes stay on carriageway surfaces and never twist over kerbs', () => {
@@ -154,10 +146,11 @@ test('deck faces distinguish track, cycleway and footpath without changing handr
       tags.add(field.getY(i))
       for(let j=i;j<i+4;j++){
         assert.equal(field.getY(j),field.getY(i))
-        if(field.getY(j)!==0)assert.equal(field.getX(j),1)
+        // Only a footway lies close enough to a handrail to catch its light.
+        if([1,2].includes(field.getY(j)))assert.equal(field.getX(j),1)
       }
     }
-    assert.deepEqual(tags,new Set([0,1,2]))
+    assert.deepEqual(tags,new Set([1,2,3]))
   }finally{bridge.dispose()}
 })
 

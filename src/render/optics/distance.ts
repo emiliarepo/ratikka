@@ -5,7 +5,9 @@ import type {Display} from '../gpu/display.js'
 import {lightMap} from '../gpu/passes.js'
 import type {Sky} from '../weather.js'
 
-const HALF=460,REACH=1500,STEP=48
+const STEP=48
+/** Metres to each side of the middle, from the sun to the middle, and from the eye to the middle, and the pictures between two looks at a sun that moves. */
+const STREET={half:460,reach:1500,ahead:190,age:20},CITY={half:1500,reach:2600,ahead:1150,age:2}
 /** `ground` holds what covers each spot, `dim` to a row and `factor` to a metre. */
 interface Tile {
   tile?:{x:number;z:number;ground:Uint8Array;dim:number;height?:number;factor:number}
@@ -82,8 +84,15 @@ export type Casters=ReturnType<typeof createCasters>
 // no city material gains a texture or another shader.
 export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters){
   const light=new T.DirectionalLight(),{shadow}=light
-  Object.assign(shadow.camera,{near:1,far:REACH*2,left:-HALF,right:HALF,bottom:-HALF,top:HALF})
-  shadow.camera.updateProjectionMatrix()
+  let span:typeof STREET|undefined
+  function fit(next:typeof STREET){
+    if(next===span)return
+    span=next
+    const {half,reach}=next
+    Object.assign(shadow.camera,{near:1,far:reach*2,left:-half,right:half,bottom:-half,top:half})
+    shadow.camera.updateProjectionMatrix()
+    ready=false
+  }
   shadow.mapSize.set(2048,2048)
   // The same kind of picture as Three's own sun map.
   const map=lightMap(display),depth=map.depthTexture
@@ -99,7 +108,10 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     matrix.copy(shadow.matrix)
     ready=true
   }
-  function update(camera:T.Camera,enabled:boolean,size=2048){
+  /** `city` takes in everything that an eye high above sees, while the hours pass by. */
+  function update(camera:T.Camera,enabled:boolean,size=2048,whole=false){
+    const {half,reach,ahead,age:rest}=whole?CITY:STREET
+    fit(whole?CITY:STREET)
     if(shadow.mapSize.x!==size){
       shadow.mapSize.set(size,size)
       ready=false
@@ -109,26 +121,26 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     age++
     camera.getWorldDirection(forward)
     forward.y=0
-    wanted.copy(camera.position).addScaledVector(forward.normalize(),190)
+    wanted.copy(camera.position).addScaledVector(forward.normalize(),ahead)
     direction.copy(sky.u.sunDir.value)
     direction.y=Math.max(direction.y,.09)
     direction.normalize()
     const moved=wanted.distanceToSquared(centre)>STEP**2
-    const turned=direction.dot(drawn)<.99999
+    const turned=direction.dot(drawn)<(whole?.9999999:.99999)
     const built=city.changed!==changed&&age>90
-    if(!ready||(moved||turned)&&age>20||built||casters.due(map)){
+    if(!ready||(moved||turned)&&age>=rest||built||casters.due(map)){
       centre.copy(wanted)
       drawn.copy(direction)
       changed=city.changed??0
       age=0
       // Whole texels in the light's own axes keep edges still between redraws.
-      const texel=2*HALF/shadow.mapSize.x
+      const texel=2*half/shadow.mapSize.x
       right.crossVectors(shadow.camera.up,direction).normalize()
       up.crossVectors(direction,right)
       const target=light.target.position.set(centre.x,0,centre.z)
       const x=target.dot(right),y=target.dot(up)
       target.addScaledVector(right,Math.round(x/texel)*texel-x).addScaledVector(up,Math.round(y/texel)*texel-y)
-      light.position.copy(light.target.position).addScaledVector(direction,REACH)
+      light.position.copy(light.target.position).addScaledVector(direction,reach)
       light.updateMatrixWorld()
       light.target.updateMatrixWorld()
       draw()

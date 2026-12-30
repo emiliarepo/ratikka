@@ -162,8 +162,6 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 For a mapped retaining wall that turns a corner, the survey must show a continuous drop along at least a third of the line. Looking up to 6 m out on both sides must confirm the same two shelves over at least two thirds. Compare with the ground without the return. Keep the old tile if the change moves a tile edge, blocks a way or leaves a new peak, dip or exposed steep face over a metre high or 2.1 m long.
 
-The final fit against the wall keeps each mapped way and the 30 cm width of the wall face beside it. A triangle can carry the last stride even if its corner lies just outside the path. Where a mapped bridge has no separate deck, keep its ground along the span as well as at both landings.
-
 For short returns, sample the finished ground at both faces every 10 cm. Omit a new wall when the median rise is below 30 cm. If a shallow bank leaves the coping high above the rear shelf, bring the coping down to the actual ground and omit the rail. A wall supporting a fitted stair keeps the two landing heights.
 
 ## Rock and steep banks
@@ -209,3 +207,16 @@ The 2021 terrain still puts reclaimed ground at +0.34 m on parts of Hakaniemenra
 | Did a rebuild lose anything? | `python -m qa.city_quality web/city --json REPORT`, see [testing](testing.md) |
 
 Known defects and unverified places are in the [issues labelled "city data"](https://github.com/emiliarepo/ratikka/issues?q=is%3Aopen+label%3A%22city+data%22).
+
+## Things on the pavement
+
+Two rules fill one pool of instances around the eye ([`pavement.ts`](../src/scene/pavement.ts)). `pavementBudget` in [levels.ts](../src/render/levels.ts) says how many things and how many flat marks each level draws. Phones leave out gum, stains and scraps.
+
+- [`pavementSites`](../src/town/buildings/shopfronts/pavement.ts) puts goods, boxes, bins, bikes and rubbish by the walls. [`clutter`](../src/town/streets/clutter/index.ts) then adds what people leave by lamp posts, racks, bins, doors and stops.
+- Everything that stands keeps 1.9 m free for people to pass, stays 1.1 m from doors and off crossings, stairs, tracks and the 24 m around a stop. `footprintOf` is its solid body. `sizes` is the room that a shape may use, and `tests/street-clutter.test.mts` holds the shapes to it.
+- `loose` says how far a thing stands off the line of the wall. Give a new kind some, because nobody puts things down straight.
+- [`greens.ts`](../src/town/streets/clutter/greens.ts) draws what stands in the pots and on the boards by a shop door. `plantOf` goes by the season: box, thin leaves and pansies in summer, no pansies in autumn, twigs in winter, when a third of the shops take their pot in. Boards carry strokes instead of letters, and none sells ice cream in winter. With `few`, phones share one look of each kind: fewer, broader leaves and larger writing, which still read across the street. The limits are 236 triangles a pot and 124 a board.
+- [`bicycle.ts`](../src/town/streets/clutter/bicycle.ts) draws every parked bicycle, at the racks, by the walls and by the shops. `tube` makes round tubes. The seed picks a low frame or a basket, and one bicycle stays under 530 triangles.
+- Marks lie flat, follow the slope and stop nobody. Under snow they are gone.
+
+[`layMarket`](../src/town/streets/market/index.ts) sets out stalls on squares whose name on the map ends in *tori*. It fills the open paving around the name, 2.6 m from its edge, in pairs of rows that share a lane of 4.6 m, and leaves the ways across the square free. By the water that is a market of up to 44 stalls. Elsewhere it is five at most. `trading` decides who comes by season, hour and rain. Tents come and go only while nobody looks. A square without a name on the map, such as Hakaniementori, has no stalls yet.

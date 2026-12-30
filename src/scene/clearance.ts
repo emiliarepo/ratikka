@@ -36,6 +36,7 @@ function slims(tile:ClearTile){
   for(const [kind,x,y,z,,size] of tile.props??[]){
     if(kind==='light')add(cells,{x,y,z,top:y+8*Math.max(size,.65),r:.12})
     else if(kind==='signal')add(cells,{x,y,z,top:y+3.6,r:.2})
+    else if(kind==='sign')add(cells,{x,y,z,top:y+2.9,r:.32})
   }
   for(const [x,y,z,height,kind] of tile.plants??[]){
     if(low.has(kind)||height<2.5)continue

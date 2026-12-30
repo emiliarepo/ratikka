@@ -1,12 +1,17 @@
 import * as T from 'three'
 import {Batch} from '../../../render/mesh.js'
-import {bicycle} from '../../places/leonkatu/index.js'
+import {bicycle} from '../../streets/clutter/bicycle.js'
 import type {Piece} from './pavement.js'
+import type {Draw} from '../../streets/clutter/draw.js'
+import {boards,plants} from '../../streets/clutter/greens.js'
+import {shapes} from '../../streets/clutter/shapes.js'
 
 const iron=0x283336,wood=0xb47c49,pine=0xe6be82,linen=0xffefd7,zinc=0x858d87,green=0x225348
 const origin={x:0,y:0,z:0,tx:0,tz:-1}
-export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial){
+/** One kind of thing for the pool. `draw` gives it another look than its usual one. */
+export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial,draw?:Draw){
   const m=new Batch(),sides=[-1,1]
+  let leans=false
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>m.axis(origin,x,y,-z,w,h,d,c)
   function leaf(x:number,y:number,z:number,h:number,bloom:boolean){
     for(let i=0;i<8;i++){
@@ -22,7 +27,8 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       m.quad([x,y,z],point(i*2+2),point(i*2+1),point(i*2),c)
     }
   }
-  switch(kind){
+  if(draw)draw(m)
+  else switch(kind){
     case 'table':
       m.post([0,.66,0],.415,.07,wood,.415,14)
       cap(.73,.416,pine)
@@ -36,19 +42,6 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
         box(s*.75,.47,0,.42,.055,.44,wood)
         for(const z of sides)box(s*.95,.66,.17*z,.034,.45,.038,iron)
         for(const y of [.72,.847])box(s*.96,y,0,.054,.096,.43,0xae4a32)
-      }
-      break
-    case 'board':
-      for(const s of sides){
-        box(s*.264,-.018,0,.088,.18,.646,iron)
-        for(const t of sides)m.beam([s*.27,.046,t*.29],[0,1.05,t*.29],.051,.045,wood)
-        const at=(y:number,z:number):[number,number,number]=>[s*(.279-y*.24),y,z]
-        m.quad(at(.19,-.27),at(.19,.27),at(.99,.27),at(.99,-.27),green)
-        for(let j=0;j<4;j++){
-          const y=.84-j*.15,w=j%3?.18:.127
-          const ink=(h:number,z:number):[number,number,number]=>[s*(.285-h*.24),h,z]
-          m.quad(ink(y,-w),ink(y,w),ink(y+.025,w),ink(y+.025,-w),j%3?linen:0xf9bd54)
-        }
       }
       break
     case 'flowers':case 'crate':
@@ -84,15 +77,12 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
         box(x,1.17,.23,.105,.23,.094,c)
       }
       break
-    case 'pot':
-      m.post([0,0,0],.19,.47,0x93503c,.26)
-      m.post([0,.41,0],.28,.071,0xbc7452)
-      cap(.481,.27,0x3e3223)
-      leaf(0,.42,0,.53,false)
-      leaf(0,.46,0,.69,false)
-      break
+    case 'pot':plants(false).leaves(m);break
+    case 'board':boards(false).chalk(m);break
     case 'bike':
-      bicycle({...origin,z:.25},m,9)
+      // Each one gets its colour from the pool.
+      bicycle(m,(x,y,d=0)=>[x,y,d],48,0xf4f4f0)
+      leans=true
       break
     case 'grit':
       box(0,.335,0,1,.64,.56,0xbe7934)
@@ -140,8 +130,11 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       for(const z of [-.6,.01,.62])box(0,.012,z,3,.008,.016,0x524e4b)
       for(let i=0;i<5;i++)box(i*.6-1.49,.012,0,.016,.008,1.23,0x524e4b)
       break
+    default:shapes[kind](m)
   }
   const mesh=m.mesh(material,kind)!
+  // The wheels stand further out than the bars, which rest on the wall or the post.
+  if(leans)mesh.geometry.rotateX(-.13).translate(0,0,-.03)
   const instances=new T.InstancedMesh(mesh.geometry,material,capacity)
   instances.name=kind
   instances.receiveShadow=true

@@ -7,6 +7,8 @@ interface Place extends Horizontal {y:number}
 export interface VehicleBox extends Place {tx:number;tz:number;h:number;w:number}
 /** Something upright that a walker goes round: a point, or a line for a bench, with a radius. */
 export interface Solid extends Place {r:number;dx?:number;dz?:number;car?:VehicleBox}
+/** A solid as somebody on the way sees it: metres ahead and to the right, and half its size both ways. */
+export interface Upright {ahead:number;across:number;along:number;wide:number}
 /** Anybody else on foot or on a bicycle. */
 export interface Bystander extends Place {id:string|number;aboard?:boolean}
 export interface SolidTile {
@@ -20,6 +22,8 @@ export interface SolidGround {
   move(p:Place,dx:number,dz:number,slide?:boolean):boolean
 }
 type Cells=Map<number,Solid[]>
+/** How many metres ahead a pedestrian looks for something to go round. */
+const SIGHT=4.8
 const CELL=6,body=.25,person=.3,tyreReach=.92,glancing=Math.cos(Math.PI/6)
 /** The player's own figure in the list of people. */
 export const playerId=98231
@@ -48,6 +52,7 @@ function solids(tile:SolidTile){
   indexed.set(tile,cells=new Map())
   for(const [kind,x,y,z,yaw] of tile.props??[]){
     if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
+    else if(kind==='sign')file(cells,{x,y,z,r:.05})
     else if(kind==='cabinet')file(cells,line(x,y,z,yaw,.24,.2))
     else if(kind==='bin')file(cells,{x,y,z,r:.2})
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
@@ -190,27 +195,40 @@ export class Solids{
     }else this.press=Math.max(0,this.press-dt)
     if(p.x!==previous.x||p.z!==previous.z)return slide
   }
-  /** Bend a pedestrian's straight path round furniture. The detour grows and fades along the way. */
-  aside<P extends Horizontal>(p:P,y:number,dx:number,dz:number):P{
-    const reach=2.1,seen=new Set<Solid>()
-    let shift=0
-    const visit=(s:Solid)=>{
+  /** Every solid that touches a square around a place, once. */
+  private around({x,z}:Horizontal,y:number,reach:number,visit:(s:Solid)=>void){
+    const seen=new Set<Solid>(),take=(s:Solid)=>{
       if(seen.has(s))return
       seen.add(s)
-      if(Math.abs(s.y-y)>1.4)return
+      if(Math.abs(s.y-y)<=1.4)visit(s)
+    }
+    for(let i=Math.floor((x-reach)/CELL);i<=Math.floor((x+reach)/CELL);i++)for(let k=Math.floor((z-reach)/CELL);k<=Math.floor((z+reach)/CELL);k++){
+      const key=i+65536*k
+      this.fixed.get(key)?.forEach(take)
+      this.displays.get(key)?.forEach(take)
+      const tile=this.ground.tiles?.get(Math.floor((i+.5)*CELL/SIZE)+'_'+Math.floor((k+.5)*CELL/SIZE))
+      if(tile)solids(tile).get(key)?.forEach(take)
+    }
+  }
+  /** What stands in front of somebody who walks this way, as far as they look ahead. */
+  ahead(p:Place,dx:number,dz:number):readonly Upright[]{
+    const found:Upright[]=[],middle={x:p.x+dx*SIGHT/2,z:p.z+dz*SIGHT/2}
+    this.around(middle,p.y,SIGHT/2,({x,z,r,dx:hx=0,dz:hz=0})=>{
+      const u=x-p.x,v=z-p.z,ahead=u*dx+v*dz,across=v*dx-u*dz,along=Math.abs(hx*dx+hz*dz)+r,wide=Math.abs(hz*dx-hx*dz)+r
+      if(ahead+along>-.3&&ahead-along<SIGHT&&Math.abs(across)<wide+SIGHT/2)found.push({ahead,across,along,wide})
+    })
+    return found
+  }
+  /** Bend a pedestrian's straight path round furniture. The detour grows and fades along the way. */
+  aside<P extends Horizontal>(p:P,y:number,dx:number,dz:number):P{
+    let shift=0
+    this.around(p,y,2.1,s=>{
       const {dx:hx=0,dz:hz=0}=s,x=p.x-s.x,z=p.z-s.z
       const left=x*-dz+z*dx,need=s.r+.3+Math.abs(hx*-dz+hz*dx)-Math.abs(left)
       if(need<=0)return
       const along=Math.max(0,Math.abs(x*dx+z*dz)-Math.abs(hx*dx+hz*dz)-s.r-.15)
       shift+=(left<0?-need:need)*smooth(1-along/1.4)
-    }
-    for(let i=Math.floor((p.x-reach)/CELL);i<=Math.floor((p.x+reach)/CELL);i++)for(let k=Math.floor((p.z-reach)/CELL);k<=Math.floor((p.z+reach)/CELL);k++){
-      const key=i+65536*k
-      this.fixed.get(key)?.forEach(visit)
-      this.displays.get(key)?.forEach(visit)
-      const tile=this.ground.tiles?.get(Math.floor((i+.5)*CELL/SIZE)+'_'+Math.floor((k+.5)*CELL/SIZE))
-      if(tile)solids(tile).get(key)?.forEach(visit)
-    }
+    })
     if(!shift)return p
     shift=clamp(shift,-1.4,1.4)
     return {...p,x:p.x-dz*shift,z:p.z+dx*shift}

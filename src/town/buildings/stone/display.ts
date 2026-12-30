@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,abs,bool,cameraPosition,clamp,dot,float,fwidth,instanceColor,max,normalWorldGeometry,normalize,positionLocal,positionWorld,pow,referenceAttribute,
-  reflect,sqrt,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,bool,cameraPosition,clamp,dot,float,fract,fwidth,instanceColor,max,normalWorldGeometry,normalize,positionLocal,positionWorld,referenceAttribute,
+  sqrt,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {streetRoom} from '../shopfronts/room.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
-import {number,steady} from '../../../render/gpu/nodes.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {keepTint} from '../../../render/gpu/varyings.js'
+import type {SkyUniforms} from '../../../render/weather.js'
+import {SHOP,facing,lampShare,lean,thrown,twoPanes} from '../glass.js'
 
 // Unlabelled display cases behind the bronze frames. The room is sampled
 // behind the glass and the sky is sampled in front, so the two slip in
@@ -15,9 +17,9 @@ export interface DisplayCase {
   x:number;y:number;z:number;nx:number;nz:number;w:number;h:number;arch:number;id:number;house:number
 }
 
-export function displays(){
+export function displays(sky?:SkyUniforms){
   const plane=new T.PlaneGeometry()
-  const night=number(),mat=steady(new MeshBasicNodeMaterial())
+  const mat=steady(new MeshBasicNodeMaterial())
   const ray=varyingProperty('vec3','displayRay'),code=varyingProperty('vec3','displayCode'),pane=varying(uv())
   mat.positionNode=Fn(builder=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
@@ -33,14 +35,15 @@ export function displays(){
   mat.maskNode=pane.y.lessThanEqual(one.sub(code.x.mul(one.sub(sqrt(max(0,one.sub(radius.mul(radius))))))))
   mat.colorNode=Fn(()=>{
     const dir=clamp(ray.xy.div(max(.4,ray.z)),vec2(-2),vec2(2)).toVar()
-    const size=fwidth(pane).toVar()
-    const room=streetRoom(pane,dir,code.y,code.z,bool(true),night,max(size.x,size.y))
-    const n=normalWorldGeometry,reflected=reflect(positionWorld.sub(cameraPosition).normalize(),n)
-    const edge=pow(one.sub(clamp(normalize(ray).z,0,1)),2)
+    const size=fwidth(pane).toVar(),n=normalWorldGeometry,v=cameraPosition.sub(positionWorld).normalize().toVar()
+    const room=streetRoom(pane,dir,code.y,code.z,bool(true),max(size.x,size.y)),gloss=twoPanes(facing(v,n)).toVar()
+    const by=lean({at:pane.mul(2).sub(1),own:vec3(code.y,fract(code.z.mul(.38)),fract(code.y.add(code.z.mul(.62)))),old:float(1),metres:pane.mul(2.4)})
     // These arches appear in the shop reflection pass itself. Read the
     // street grid directly so the pass never samples its own target.
-    const street=houseView(positionWorld,reflected,skyAt(tones,reflected),tones.sunDir)
-    return room.add(street.mul(edge.mul(.55).add(.16)))
+    const away=thrown(v,n,by).toVar(),street=houseView(positionWorld,away,skyAt(tones,away),tones.sunDir)
+    // This material takes no light, so the light of the shaded street comes from the sky.
+    const lit=sky?room.day.mul(sky.skyMid).mul(2).add(room.lamps.mul(lampShare(sky,SHOP))):room.day
+    return lit.mul(one.sub(gloss)).add(street.mul(gloss))
   })()
   function make(list:readonly DisplayCase[]){
     if(!list.length)return
@@ -52,5 +55,5 @@ export function displays(){
     })
     return m
   }
-  return {make,update(ctx:{night?:number}){night.value=ctx.night??0},dispose(){plane.dispose();mat.dispose()}}
+  return {make,dispose(){plane.dispose();mat.dispose()}}
 }

@@ -10,6 +10,7 @@ import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
@@ -59,8 +60,8 @@ function fakeSky(){
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill']
-    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill','small']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'small',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
@@ -76,27 +77,35 @@ test('composite and extract branch around spill sampling, wet beads, and field b
     return shaders[shaders.length-1]??''
   }
 
-  const extractCode=compile(new Pass('Extract',steps.extract))
+  const extractCode=compile(new Pass('Extract',steps.extract()))
   // Four calls to lampLight must each sit inside an `if (...)` branch, never unconditional `select(...)`.
   assert.ok(extractCode.includes('if ('), 'extract should guard spill samples with an if branch')
   assert.equal((extractCode.match(/if \(/g)??[]).length>=4,true,'every extract tap guards spill sampling')
 
+  // Around the pass that settles the picture, the first half has all the light and the second all the glass.
+  const light=compile(new Pass('Light',steps.composite(6,false,true,'light'))),lens=compile(new Pass('Lens',steps.composite(6,false,true,'lens')))
+  const lit=compile(new Pass('Extract from the lit picture',steps.extract(true)))
+  const taps=(code:string)=>(code.match(/textureSample|textureLoad/g)??[]).length
+  assert.ok(taps(lit)<taps(extractCode),'the lit picture has its lamps already')
+  assert.ok(light.length<lens.length+light.length&&!light.includes('fwidth')&&lens.includes('fwidth'),'only the lens has drops of rain')
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
   for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
   assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
+
+  const gathered=compile(new Pass('Bounce',steps.gather(34,9)))
+  assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,1,'each of the many taps reads one small picture once')
 })
 
 test('mist skips its 3D compute dispatch when scattering and low mist are both zero',async()=>{
   const {display,computes,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
   const space=createSpace(hdr.texture,range.texture),{sky}=fakeSky(),u=opticsUniforms()
-  const banks=new T.Data3DTexture(new Uint8Array(64),4,4,4)
-  banks.needsUpdate=true
+  const clouds=createClouds(display,sky,{across:64,frames:8,cells:16})
   const depth=lightMap(display).depthTexture
   const loaded={sun:{value:depth} as never,distantSun:{value:depth} as never}
-  const mist=createMist(display,space,sky,u,banks,loaded)
+  const mist=createMist(display,space,sky,u,clouds,loaded)
   const camera=new T.PerspectiveCamera(50,16/9,.1,1000)
 
   // Clear noon looking away from the sun (scattering=0, mist=0, lowSun=0): no work needed.
@@ -161,8 +170,10 @@ test('WebGPU lamp air glow skips Balanced night and uses a single-load shader on
   display.beginFrame()
   lights.draw({night:1,hour:23,weather:'rain',dynamicLamps:[[0,4,-12,15,100,1,1,1]]},320,180)
   assert.equal(spill.value,1)
-  assert.equal(shaders.length,2,'compiles airDepth pass and dedicated airMaterial')
-  const [depthFrag,glowFrag]=shaders
+  // The noise of the rain in the glow makes its mipmaps with a small shader of its own.
+  const drawn=shaders.filter(code=>code.includes('textureLoad'))
+  assert.equal(drawn.length,2,'compiles airDepth pass and dedicated airMaterial')
+  const [depthFrag,glowFrag]=drawn
   assert.equal((depthFrag.match(/textureLoad/g)??[]).length,7,'airDepth resolves the 7-tap wire skip once per half-res pixel')
   assert.equal((glowFrag.match(/textureLoad/g)??[]).length,1,'airMaterial does a single half-res depth load per overlapping lamp quad')
   assert.ok(!glowFrag.includes('16383'),'airMaterial omits surface octahedral unpack')

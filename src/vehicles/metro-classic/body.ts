@@ -1,8 +1,8 @@
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch,Finish} from '../artic/geometry.js'
-import {cabLining} from '../m300/model.js'
 import {signUV,printSide,bicycle} from '../m300/finishes.js'
 import {bogies,coupler} from '../m300/gear.js'
+import type {Opening} from '../saloon/sunlight.js'
 
 export const sides=[-1,1]
 export const rubber=0x171b21, charcoal=0x353942, chrome=0xb7bdbe, orange=0xff4a17, pane=0x203541
@@ -15,16 +15,17 @@ function corners(w:number,h:number,r:number){
   })
 }
 
-export function windowPane({strip}:Batch,side:number,z:number,width:number,modern:boolean,near:boolean,door=false,cab=false){
+export function windowPane({strip}:Batch,side:number,z:number,width:number,modern:boolean,near:boolean,door=false,cab=false):Opening{
   const y=door&&modern?2.16:cab?2.46:2.41
   const h=door?(modern?1.57:1.04):cab?1.23:1.01
   const rim=modern?.06:.036, r=modern?.045:.085
   const x=door?(modern?1.574:1.542):1.546
+  const opening={side,left:z-width/2+rim,right:z+width/2-rim,base:y-h/2+rim,top:y+h/2-rim}
   const frame=(inset:number,distance:number,round=r):Point[]=>corners(width-2*inset,h-2*inset,round).map(([a,b])=>[side*distance,y+b,z+a])
   if(!near){
     const row=(y:number):Point[]=>sides.map(s=>[side*x,y,z+s*width/2])
     strip(pane,row(y-h/2),row(y+h/2),'glass')
-    return
+    return opening
   }
   const glass=frame(rim,x,r*.68)
   strip(pane,glass.slice(0,9),glass.slice(8).reverse(),'glass')
@@ -35,6 +36,7 @@ export function windowPane({strip}:Batch,side:number,z:number,width:number,moder
   const depth=door?.022:.064
   strip(0x4a4644,glass,frame(rim,x-depth,r*.68),'glow')
   strip(0x232226,frame(rim,x-depth,r*.68),frame(-.015,x-depth),'glow')
+  return opening
 }
 
 export function markings(kit:Batch,side:number,i:number,modern:boolean,z:number,near:boolean){
@@ -106,7 +108,6 @@ export function face(kit:Batch,modern:boolean,near:boolean,i:number,front:number
     }
   }
   if(!near)return
-  cabLining(kit,-1,8.65,-z(sign)-.217,sign-.208,modern?0xb3b4b1:0x928e84)
   if(!modern)print(-1.095,1.796,.19,.193,front-.016,[180/768,.50,236/768,312/512])
   if(!modern)box(0x7d1a09,0,1.978,z(1.978)-.008,2.828,.012,.013)
   const bladeX=modern?.97:-.241

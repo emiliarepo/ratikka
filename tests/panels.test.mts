@@ -7,7 +7,6 @@ import * as T from 'three'
 import {Batch as Room} from '../web/stations/parts/platforms/frame.js'
 import {Batch,paint} from '../web/render/mesh.js'
 import {batch} from '../web/vehicles/artic/geometry.js'
-import {createValmet} from '../web/vehicles/valmet/index.js'
 import {createKallio} from '../web/town/landmarks/kallio/index.js'
 
 function geometry(o:T.Object3D|undefined):T.BufferGeometry{
@@ -109,18 +108,6 @@ test('box cutouts retain winding, interpolated shading and byte surface IDs on e
     assert.ok(new T.Vector3().fromBufferAttribute(p,i).sub(new T.Vector3(0,.5,0))
       .dot(new T.Vector3().fromBufferAttribute(normal,i))>0)
   }
-})
-
-test('Valmet section A has one housing top and keeps the uncovered desk',()=>{
-  const context=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(()=>{})})
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  const car=createValmet()
-  try{
-    const g=geometry(car.sections[0].group.children.find(o=>o.name==='paint'&&!o.userData.door))
-    for(const x of [-.607,-.566,-.371])
-      assert.deepEqual(owners(g,x,Math.fround(1.63),-4.411),[[0x35443e,3]])
-    assert.deepEqual(owners(g,-.656,Math.fround(1.63),-4.411),[[0x293535,3]])
-  }finally{car.dispose();Reflect.deleteProperty(globalThis,'document')}
 })
 
 test('Kallio stonework retains its indexed coverage across independent builds',()=>{

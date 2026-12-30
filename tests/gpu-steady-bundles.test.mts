@@ -81,7 +81,8 @@ test('shopfronts and stone displays settle into render bundles and still update 
     const group=fronts.makeTile(tile as never,0)
     if(group){group.position.set(i*12+2,0,0);scene.add(group)}
   }
-  const cases=displays()
+  const {u}=createSky(new Scene(),display),cases=displays(u)
+  u.sunDir.value.set(0,1,0)
   for(let i=0;i<4;i++){
     const mesh=cases.make([{x:i*12+6,y:1.5,z:1,nx:0,nz:1,w:2,h:2,arch:.2,id:i,house:1}])
     if(mesh)scene.add(mesh)
@@ -95,18 +96,18 @@ test('shopfronts and stone displays settle into render bundles and still update 
   // All 16 static meshes (4 solid, 8 PrintMaterial, 4 stone displays) should be repeated from bundles.
   assert.equal(display.recorder?.repeated,16)
 
-  // 1. Stone displays night uniform (renderGroup) updates without dropping the bundle.
+  // 1. The light of the street (renderGroup) reaches stone displays without dropping the bundle.
   card.take()
   display.beginFrame();display.render(scene,cam)
   const dayDraw=card.take()
-  cases.update({night:1})
+  u.sunDir.value.set(0,-1,0)
   display.beginFrame();display.render(scene,cam)
   const displayNightDraw=card.take()
-  assert.notDeepEqual(displayNightDraw,dayDraw,'stone display night uniform must reach the GPU while bundled')
+  assert.notDeepEqual(displayNightDraw,dayDraw,'the height of the sun must reach the GPU while bundled')
   assert.equal(display.recorder?.repeated,16)
 
   // 2. PrintMaterial emissiveIntensity change also reaches the GPU.
-  fronts.update({night:1})
+  fronts.update({night:1,hour:23})
   display.beginFrame();display.render(scene,cam)
   const frontsNightDraw=card.take()
   assert.notDeepEqual(frontsNightDraw,displayNightDraw,'PrintMaterial emissiveIntensity change must reach the GPU')

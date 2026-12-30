@@ -1,3 +1,4 @@
+import { CHECKS } from '../saloon/fabric.js';
 import { rubber, slate, steel } from './cab.js';
 import { GLASS, LED, SALOON } from './finish.js';
 import { pantograph } from './gear.js';
@@ -26,9 +27,9 @@ export const sm4Type: TrainType = {
   leaf: { ink: green, inside: 0xc9ccc4, frame: 0.6, glass: 0.54, pane: doorPane, oval: true },
   print: { button, paint: printSm4 },
   trim: {
-    cushion: 0x3f7f4c, cushionSide: 0x2f6239, fabric: 0x3a7546, headrest: 0x3f7f4c, headrestEdge: 0x2f6239,
+    cushion: 0x3f7f4c, cushionSide: 0x2f6239, fabric: 0x3a7546, headrest: 0x3f7f4c, headrestEdge: 0x2f6239, weave: CHECKS,
     floor: 0x7d7a78, partition: 0xd9d6c9, wall: 0xe9e5d8, frame: 0x2b2f31, handles: [-0.295, 0.745], legs: [-0.745, 0.745],
-    rails: [-0.095, 0.546], screens: [-0.2, 0.68], passage: [-0.344, 0.783], strips: false, shelves: true,
+    rails: [-0.095, 0.546], screens: [-0.2, 0.68], passage: [-0.344, 0.783], strips: false, light: 0xffefd4, shelves: true,
   },
   roof({ box, rod }, s, high) {
     for (const [z, len, top] of [

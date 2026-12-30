@@ -42,11 +42,77 @@ Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/
 
 Estimated: the length of the Ananas, which is two Valmet end sections, its tank and spray nozzles, the width and height of the brush cars, every working speed, all routes and times, and the roof equipment, brush drive and grinding stones in detail. Which lines a car visits on a night is a game choice.
 
+## How a car rides
+
+The track places every body of a car, as it does for doors, boarding, collision and traffic. Then `Springs` in `src/vehicles/springs.ts` moves the drawn bodies on their suspension. Nothing in the game reads that back, and a car that stands ends up exactly where the track has it.
+
+- `src/core/trackbed.ts` holds what the wheels run over: welds, worn joints, points, crossings and long waves in the track. Each belongs to a place on the route, so the same spot knocks the same bogie on every ride. Points come from where shared track ends, and crossings from the packed rail crossings.
+- `src/core/suspension.ts` moves each body up, sideways and in three turns. The driver's real acceleration, the bends and hills under each body and the bed under each bogie drive it, in steps of 1/120 s. It looks the same at 15 and 60 pictures a second.
+- `src/core/balance.ts` is a head or an upper body on such a floor. `src/scene/head.ts` puts the player's eyes there. They keep 70% of the lean and nod out of the view, so the horizon is steadier than the cab.
+- `Fleet.jolts()` lists what the wheels of the player's car ran over in this picture: the kind, bogie, axle, force and place along the car.
+
+| | Tram | Train and Metro |
+| --- | --- | --- |
+| Lean for each m/s² to the side | 1.1° | 0.9°, and a third of the push |
+| Nod under full service braking | 0.4° | below 0.1° |
+| Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
+| Share of a knock that shakes the body | 55% | 26% |
+
+A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
+
+`Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
+
+Check a change with `tests/springs.test.mts`.
+
+## Cars on the street
+
+[`coachwork.ts`](../src/vehicles/cars/coachwork.ts) presses seven bodies of our own. None copies a make, and none may.
+
+- Lamps, grille, bumpers and lids are strips that `around` lays on the body, so they turn where the pressing turns. Never put a flat part in front of a curved end. `tests/parked-cars.test.mts` checks that no paint cuts through a lens.
+- A door, a lid or a bumper ends in a true gap: `Press.gap` leaves a strip 2 cm wide, and `gap` in the paintwork draws a dark line of 7 mm in it that stays smooth at any distance. Do not paint shut lines or add dark ribs.
+- Vans, buses and lorries come from [`heavy.ts`](../src/vehicles/cars/heavy.ts), pressed with the tools in [`pressing.ts`](../src/vehicles/cars/pressing.ts). `faces` gives the skin of a body, and seams, plates, lamps and sunken panels lie on it, so they follow its bow. Wheels stand in wells. A van stays under 4,300 triangles.
+- `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) has one mirror, the clear coat. It shows the houses, the sky between them and the street in its own light. three's blurred reflection is taken out, because it lies like a mist over paint and glass. Phones read a drawn row of roofs instead of the houses. `tintedGlass` is darker than the paint and has no colour of its own. In rain, everything level gleams like the wet street. So the shelf behind the windows has normals that lean.
+- Body and glass of a car together stay under 3,000 triangles. Beyond 60 m, or 35 m on a phone, the light body in [`hull.ts`](../src/vehicles/cars/hull.ts) takes over. The paint of a phone hands two values to the pixels, and shows no plate numbers, panel gaps or flakes.
+- A car is drawn whole or not at all. Its body, glass and wheels are separate crowds that many cars share, so each could reach the graphics card at its own time. `createFleet` and `parkedCars` ask `hold.able` for all of them together. Until that says yes, the car keeps its light shape, which is one mesh with its wheels, and without that the car is not there yet: no lamps, no shade. A new part of a car goes into that question. Three writes the number of places of a crowd into its shader, so all crowds of a material have the same number, and a full one gets a second mesh instead of a larger one.
+- [`paintwork.ts`](../src/vehicles/cars/paintwork.ts) goes by the shape before it is placed (`positionGeometry`), because an instance has already moved to its street when the material runs. Dirt gathers on the sills, behind the wheels and on the tail. It is dust in summer, slush in rain and salt in winter.
+- `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate, the dirt and the place of the axles in the colour of a car. Film from the road lies round those axles, so pass them for a new body. The number starts with a zero, which no real plate does.
+
 ## Cab and seat views
 
-The X54 driver's eye is at (0, 1.816, −2.962) with the view tilted down 0.087 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest.
+Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle. Hang everything of the cab on it, the screens too, since a phone hides it from outside.
 
-Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+Share the parts, not the layouts. Every type has its own desk after photographs of it, in the `controls.ts` or `console.ts` of the vehicle. The desk of a train is a `well()`: a shelf, a leaning panel and a cowl over it. The switches on it come from `switches.ts`. What a desk once had must not get lost, so each part counts itself, and `tests/desks.test.mts` has the list for every type. Add to it what you add to a desk.
+
+The desk of a tram takes the lowest fifth of a wide picture, and that of a train up to half. Behind every desk, on every screen, there must be at least as much street or track as in the version before. When a new desk or frame takes some of it, move the seat and the desk nearer to the glass, or lean the eye forward or down in `sights`, before you make the desk smaller. The X54 driver's eye is at (0, 1.9, −2.87) with the view tilted down 0.05 radians and a 66° vertical field of view. A tall phone sees too much roof from there. `sight.ts` raises the eye by up to 28 cm, moves it back over the headrest, tilts it down until all instruments fit the width, and ends the picture at the upper edge of the windscreen. Give a new cab its line in `sights`, and `tests/sight.test.mts` checks that nothing hangs into the picture. The material of a phone has no mirrors, so it takes more plain daylight. That light has less and less effect on paper, skin and white keys, so their print and shape stay in the picture at noon.
+
+A phone held upright shows the desk down to the driver's knees and not its wings. Its lowest fifth must be full of cab too. `consoles()` in `knees.ts` puts a console on each side of the knees, with keys and buttons on the right. Give the lever a `tall` frame there. `lookThrough` moves it, with its scale and the hand, when the picture is less than .64 times as wide as it is tall, and back again. A Valmet has the running sheet, more switches and the heater there instead. Put print on `legends.ts` at the size that a phone shows, and draw paper as grey as it is in the shade.
+
+In a tunnel the screens, the passing lamps and a small reading light over the driver keep the shapes of the desk readable, and the corners stay dark. The picture of a phone does not get used to the dark, so there the screens keep 60% of their light at night, where others go down to 28%, and `trim.ts` adds an even light from the screens and a grey sheen from the street. The desk stays dark, but its switches, their marks and the hands show. By day the picture is exposed for the street alone. What is nearer than 2.4 m belongs to the own car and does not count, else a dark desk would wash the street out.
+
+The light in a cab comes from `light.ts`. The sun falls on the desk only where the street lets it through, so houses and trees shade the desk as the car passes them. `sunReaches` asks the sun's own map at a place 2 m outside, since the roof of the car throws a shadow too. At night the nearest street lamp counts most and its light sweeps over the desk, and the red of tail lights ahead comes in low. `pane.ts` is the inner face of the windscreen. It mirrors the top of the desk and the glow of the screens, and shows dust and the scratches of the wiper around a low sun or a lamp. It adds light and never hides the street. Phones do without it.
+
+One driver sits in the cab that the player looks out of: `lookThrough` says which one, and nobody sits in any other. Both arms are one mesh and one draw. `arm.ts` has their shape and 19 bones each, `reach.ts` bends the shoulder, elbow, wrist and fingers to a goal, and `driver.ts` decides where the hands go. Give the lever of a new desk a `grip`, the middle of its handle. Draw `kit.rest` where the other hand lies: flat on the desk, around a rail, or on a wheel. Without one it lies in the lap.
+
+- `driver.press(action)` sends a hand to the switch when the player opens the doors, rings the bell, reverses or turns the wipers, and `driver.pull` to the emergency brake. The action itself never waits for the hand. Call it only when the player drives.
+- The hand takes the nearest switch of that `action` that is in the picture. It is there after .25 to .45 seconds, and the switch goes down and lights up under the finger. The next errand begins where the hand is, so nothing jumps. Give each desk a `kit.control` for every action where a wide picture and an upright phone show it.
+- The hand on the lever stays there while the vehicle moves, except for the emergency brake.
+- The arms cost nothing while they are still. `driver.live` works out the bones only when the lever, the seat or a hand moves.
+
+From the street a cab is dark glass that mirrors the sky and the houses, with the driver behind it in a dark blue jacket. `cab-glass.ts` in `src/vehicles/saloon` works out the figure, the seat, the desk and the wall behind them where a ray from the eye meets them, so no vehicle carries a body and the player's own cab doubles nothing. Give each car body that has a cab `cabIn(body, …)` with the place of the driver's eye, the rail of the desk and the top of the glass, and call what it returns when the driver changes ends. The eyes belong a third to two thirds up the windscreen, and beside the post where one divides it. In a batch, draw the windscreen as `'windscreen'`, so that it comes after the partition behind the seat. `tests/cab-glass.test.mts` checks all of this for each vehicle. Phones keep the plain glass.
+
+No sky reaches the street under a long vehicle. `Undershade` in `src/vehicles/undershade.ts` lays one soft dark patch under each body, all of them in one draw, by day, in the shade and at night. Phones do without it.
+
+What lies or hangs loose in a cab moves with the car. Draw it inside `kit.loose(slack, draw)`, in a frame whose middle is where it hangs from and whose z axis points away from the wall. `loose.ts` has one swing for each kind: coffee, a cord, keys, a coat and paper. They feel the same springs as the driver's head, stop at the wall behind them and end exactly where they were drawn, so that a parked cab uploads nothing. With **Reduce camera motion** they hang still, and on a phone only the coffee moves. `belongings.ts` has the jacket, the lanyard and the fire extinguisher. An old cab has more scratches on its enamel and a jacket that has hung there for years, a new one a joint in the ceiling.
+
+The cup on the desk shows how smoothly somebody drives. `coffee()` in `cup.ts` draws it with its holder and with the drops that may lie around it, once for a wide picture and once for a tall one. Give each new desk a cup where the driver sees it and where it covers no control. `Coffee` in `src/core/coffee.ts` belongs to the trip. A gentle stop, a bend at its limit and a crossing must spill nothing, the full service brake a little, and an emergency stop half a cup. When you change the springs or the brakes, run `tests/coffee.test.mts` and adjust `BRIM` there rather than the picture. On a phone the cup stands only in the X54, the Sm2, the Valmet and the Metro, and neither steams nor leaves drops. `tests/sight.test.mts` keeps every cab on a phone below 25,000 triangles, with nothing loose but the coffee.
+
+The wipers have a switch (Z) in every tram. They follow the weather until the player turns it. `Rounds` in `src/core/rounds.ts` keeps the time of the blade for the picture and for the drops on the glass. A blade that is switched off ends its round first. Blades and arms of the articulated trams come from `wiperMesh` in `artic/cab.ts`, which fades their edges over two pixels on a computer. Four samples in a pixel leave steps where black rubber crosses a lamp.
+
+Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+
+The side windows mirror the lit room without a second picture of it. `src/vehicles/saloon/window.ts` follows the mirrored line of sight to the lamps, rails, poles and seats, which each vehicle lists in metres as its `Fittings`. A mirror is as strong as the street behind it is dark, and it fades around the driver, who must see out. The same code adds mist above the lower edge and finger marks against the sun. When you move a lamp or a rail, change its number there too.
+
+Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
 
@@ -70,10 +136,11 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ## Known gaps
 
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
+- No photograph from the seat of an M200 was found. Its desk is an estimate, and only the horseshoe of round buttons is taken over from earlier versions of the game.
 - The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
-- In the SpåraKOFF the bar and taps do nothing, the cab is blocky up close, and seat changes and stepping out still snap.
-- Rotary knobs on the X54 desk are decorative.
+- In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
+- The rotary knobs, the radio and the keys for the lights and the heating are decorative in every cab.
 - Independent wheel and trailing motion on tight curves is simplified.
 
 ## Sources
@@ -108,7 +175,14 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ### M300
 
 - [Kaupunkiliikenne’s fleet data and photograph](https://kaupunkiliikenne.fi/liikennointi/metrolla/metrokalusto/) give the 88.22 m length, 3.2 m width, 3.7 m height and 228 seats. The photograph guided the orange shell, raked windscreen, black lamp apron and two-line display. [Raitio’s M300 technical table](https://www.raitio.org/vanhasivusto/metro/kalusto/m300/m300.htm) gives 22 m driving cars, 22.11 m intermediate cars, 15.7 m bogie centres, 2 m axle spacing and 850 mm new wheels.
-- [HKL’s M300 brochure](https://www.hel.fi/static/hkl/m300_v2.pdf#page=2) and [interior photographs](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) informed the orange seating, handrails, lighting and desk. The seat layout is an approximation with 192 seats between the doors, 32 at intermediate car ends and four beside the driving-car gangways. The instruments are an original gameplay layout. The controller pivots with traction and braking. The other switches are decorative. The floor height of 1.1 m, 1.3 m clear door width, 7 m door pitch, eye heights, nose profile and joint clearances are modelling estimates. The open leaves project about 8 cm beyond the closed body. The bellows use overlapping ends aligned between neighbouring cars.
+- [HKL’s M300 brochure](https://www.hel.fi/static/hkl/m300_v2.pdf#page=2) and [interior photographs](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) informed the orange seating, handrails, lighting and desk. The seat layout is an approximation with 192 seats between the doors, 32 at intermediate car ends and four beside the driving-car gangways. The screens show an original gameplay layout. The controller pivots with traction and braking. Most other switches are decorative. The floor height of 1.1 m, 1.3 m clear door width, 7 m door pitch, eye heights, nose profile and joint clearances are modelling estimates. The open leaves project about 8 cm beyond the closed body. The bellows use overlapping ends aligned between neighbouring cars.
+
+### Metro desks
+
+We only looked at these pictures. None of them is stored.
+
+- **M300.** Photographs and drawings in the city's documents ([1](https://ahjojulkaisu.hel.fi/4932F60B-4224-C8FD-8EFB-685790E00000.pdf), [2](https://ahjojulkaisu.hel.fi/33E289DE-B6EF-C31E-8C97-685792B00000.pdf)) show the field of buttons with its groups, the ball of the controller between two cheeks, nine more buttons beside the screens, the tablet and the pale cowl. The words on the switches are partly guessed.
+- **M100.** A [photograph of the cab](https://www.raitio.org/vanhasivusto/metro/kalusto/m100/m100.htm) shows the black desk, paddles on steel plates, a field of amber lamps, ringed buttons, the controller on a grey box, the microphone and the loudspeaker. The coloured square keys and the round gauges over the cabinet are the game's own.
 
 ### M300 cab door
 

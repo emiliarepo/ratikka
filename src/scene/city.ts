@@ -1,9 +1,11 @@
-import type {Level} from '../render/levels.js'
+import {overlooked,type Level} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
+import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
 import type {EasternScene} from '../stations/metro/admission/scene.js'
 import {createEastTracks} from '../stations/metro/east/tracks.js'
+import {platformOver} from '../stations/parts/platforms/paving.js'
 import type {createBranchLining} from '../stations/metro/east/branch-lining.js'
 import {eastShells,fitEastTile} from '../stations/metro/admission/masks.js'
 import {createMetrosilta} from '../town/bridges/metro/index.js'
@@ -31,6 +33,7 @@ import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
+import {trackFinder,type TramWays} from '../town/streets/signals/tracks.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {hills} from '../town/ground/hills.js'
@@ -55,6 +58,8 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import type {PackedSheets} from '../town/flora/packed.js'
+import {drawInStretches} from '../render/stretches.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
@@ -63,7 +68,7 @@ import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
-import type {Pose,RouteData} from '../core/route.js'
+import {clamp,type Pose,type RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -103,6 +108,10 @@ export interface CityParts {
   parts?:StationParts
   /** Builds what the stations add to the city. */
   stations?:readonly NonNullable<StationModule['scenery']>[]
+  /** The signals that trams obey. */
+  signals?:readonly {x:number;z:number}[]
+  /** Ready-made sheets of leaves. */
+  trees?:PackedSheets
   /** Leaves out what the houses hide. */
   screen?:Pick<Screen,'behind'|'keep'>
 }
@@ -138,6 +147,8 @@ export function layer(scene:T.Object3D,name:string){
 
 /** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
 const NEAR=96
+/** Milliseconds that the menu waits for the picture of the trees once its streets stand. */
+const MENU_TREES=2000
 /** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
 const EARLY=2.5,FARTHEST=384
 /** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
@@ -220,7 +231,7 @@ type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'e
   'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
-export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
+export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,trees,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
   const piers=paths.piers?createPiers(paths.piers):undefined
   if(piers)paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
   if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
@@ -241,7 +252,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   const eastTrack=atlas&&metro?createEastTracks(metro.directions,metro.stations,fine,atlas.westFormation===true,weather.u):undefined
   const eastLining=atlas?.lining()
   yield
-  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u)
+  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u,trees)
   const skyline=makeHorizon(horizon,weather,flora,true,replacements,level.compact)
   yield
   const bridges=yield* bridgeSteps(paths.bridges,weather)
@@ -299,6 +310,8 @@ export class CityView {
   level:Level
   get mobile(){return this.level.compact}
   reader:TileReader
+  /** The tracks and signals of the trams in a tile. */
+  private readonly trams:(key:string)=>TramWays
   active:Map<string,Active>
   pending:Map<string,Promise<void>>
   loaded:Map<string,Tile>
@@ -322,7 +335,7 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
-  hold?:Pick<Hold,'ready'>
+  hold?:Pick<Hold,'ready'|'able'>
   /** Metres a second of the eye, with a train at its chosen speed, and where the eye was when. */
   private readonly travel={x:0,z:0}
   private seen?:{x:number;z:number;at:number}
@@ -498,13 +511,16 @@ export class CityView {
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
+      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
-    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed)
+    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
+      ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets))
     this.eaves=createRoofs(this.terrain.shared)
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
+    for(const {group} of [this.bridges,{group:this.crossings.root},this.rata,this.pasila].filter(model=>!!model))drawInStretches(group,mobile)
     // Subtrees with runtime child additions or moving lifts stay walked.
     for(const g of [
       this.crossings.root,this.rata?.group,this.terrain.distant,this.university.group,
@@ -531,7 +547,9 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    this.reader=new TileReader()
+    const find=trackFinder(paths.routes??{},SIZE,options.signals)
+    this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
+    this.reader=new TileReader(this.trams)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -578,7 +596,24 @@ export class CityView {
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
-  private lod(){return this.recording??this.level.tiles}
+  /** The place that stays in detail while the eye is far above, and how far the city stands around it. */
+  private heart?:Position&{readonly tiles:Level['tiles']}
+  private lod(){return this.recording??this.heart?.tiles??this.level.tiles}
+  /** Shows the whole city around a place to an eye far above, or follows the eye again. */
+  overlook(at?:Position,towards:Position={x:0,z:0}){
+    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles)}
+    const {x,z}=at??this.origin
+    this.select(x,z,towards.x,towards.z,1.5)
+  }
+  /** Builds more of the skyline for some milliseconds. */
+  raiseSkyline(budget:number){
+    if(this.horizon.pump(budget,1))this.layHills()
+  }
+  /** The plain houses beyond the skyline. From above they stand in until the real ones are there. */
+  private layHills(){
+    const {coarse,radius}=this.lod()
+    this.hills.update(this.heart?clamp(Math.floor(this.horizon.reach/100)*100,radius,coarse):coarse,this.origin.x,this.origin.z)
+  }
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
     this.origin={x,z}
@@ -631,7 +666,7 @@ export class CityView {
   private layLand(hurry:boolean|'ahead'){
     // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
     // on the first open selection, even if the camera barely moved.
-    if(!this.underCover)this.hills.update(this.lod().coarse,this.origin.x,this.origin.z)
+    if(!this.underCover)this.layHills()
     this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
@@ -644,7 +679,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key))):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
@@ -750,9 +785,10 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
-    const retained=row?.field.material,field=this.terrain.create(tile,level,retained)
+    const retained=row?.field.material,field=this.terrain.create(tile,level,retained,ground)
     if(!row)for(const group of extra){
       this.layers.buildings.add(group)
       freezeTree(group)
@@ -928,12 +964,12 @@ export class CityView {
       }
     }finally{this.preparing=false}
     if(deferHorizon){
-      await this.rata?.prepareTracks(p,pause)
+      await Promise.all([this.rata?.prepareTracks(p,pause),this.flora.ready(MENU_TREES)])
       if(this.generation!==generation)return
       if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
       return
     }
-    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
+    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience),this.flora.ready(patience)])
     if(this.generation!==generation)return
     this.layLand(true)
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
@@ -991,8 +1027,8 @@ export class CityView {
     this.terrain.prepare(this.mobile?.9:1.5)
   }
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'|'warm'=false){
-    const p=camera.position,sealed=!!cover&&cover!=='warm'
-    this.follow(p,now)
+    const p=camera.position,at=this.heart??p,sealed=!!cover&&cover!=='warm'
+    this.follow(at,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
     this.east?.updateStreet(p,ctx.time)
@@ -1001,9 +1037,9 @@ export class CityView {
     if(this.unready.size)this.settle()
     let selected=false
     // The first open view must finish the street even if the camera has not moved.
-    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-at.x,this.origin.z-at.z)>34){
       selected=!this.force
-      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
+      this.select(at.x,at.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
       this.force=false
     }
     if(this.landmarks.length||this.zooJob)this.landmarkWork.run(3,1)
@@ -1027,6 +1063,7 @@ export class CityView {
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
+    this.hills.follow(p.x,p.z,at)
     this.skyline.update(ctx)
     if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)
@@ -1060,7 +1097,7 @@ export class CityView {
     // Parked cars take their round bodies as one comes close.
     for(const {props} of this.active.values()){
       const approach:unknown=props?.userData.approach
-      if(typeof approach==='function')approach.call(props,p.x,p.z)
+      if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

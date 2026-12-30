@@ -11,6 +11,8 @@ import {createMetroTrain} from '../web/vehicles/m300/index.js'
 import {signUV} from '../web/vehicles/m300/finishes.js'
 import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
 
+const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing})},configurable:true})
 const straight={pose:(s:number)=>({x:s,y:0,z:0,tx:1,tz:0})}
 const curve={pose:(s:number)=>({x:180*Math.sin(s/180),z:180*(1-Math.cos(s/180)),y:.023*s,
   tx:Math.cos(s/180),tz:Math.sin(s/180)})}
@@ -99,7 +101,7 @@ test('the route and speed stay in view at the physical seat in portrait and land
     assert.equal(own?.model.geometry.stock,stock)
     assert.ok(own)
     fleet.desk(own,'cab',.01,0)
-    const panel=own.model.group.getObjectByName(stock+' instruments')
+    const panel=own.model.group.getObjectByName('Driver display')
     assert.ok(panel instanceof Mesh)
     panel.updateWorldMatrix(true,false)
     const vertices=panel.geometry.getAttribute('position')
@@ -110,8 +112,10 @@ test('the route and speed stay in view at the physical seat in portrait and land
       eyes.frame(own,1/60,false)
       camera.updateMatrixWorld()
       const seat=own.model.cab()
-      assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)
-      for(let i=0;i<8;i++){
+      // The driver sits up and leans to see the desk, but stays in the seat.
+      const lean=camera.position.clone().sub(seat)
+      assert.ok(Math.hypot(lean.x,lean.z)<.2&&lean.y>-.06&&lean.y<.32,`${stock} at aspect ${aspect}: ${lean.toArray().map(v=>v.toFixed(2))}`)
+      for(let i=0;i<12;i++){
         const point=new Vector3().fromBufferAttribute(vertices,i).applyMatrix4(panel.matrixWorld).project(camera)
         assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<1,stock+' at aspect '+aspect)
       }

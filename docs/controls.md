@@ -14,7 +14,7 @@ Press **P** to pause or resume. In menus the arrow keys move to the control in t
 | In the aisle | Use **W A S D** to move. Look down at a free seat and press **E** to sit, or press **K** to choose a seat. |
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
 | Riding | Press **X** to cycle through 1×, 2×, 4× and 8× speed. Press **Q** to take the controls at normal speed. |
-| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. When the wheels slip, press **E** or the gamepad’s main button to [sand the rails](events.md#winter-on-the-street). |
+| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**, and switch the wipers of a tram with **Z**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. When the wheels slip, press **E** or the gamepad’s main button to [sand the rails](events.md#winter-on-the-street). |
 | On a city bike | Press **E** at a rack to take a bike, and at a rack with room to return it. Elsewhere, stop and press **E** to get off and push. Pedal with **W**, brake with **S**, steer with **A** and **D** and ring with **B**. On a touchscreen, the stick pedals, brakes and steers. A wheel can catch in a tram rail at a shallow angle: when the handlebars wobble, steer away. |
 | Ticket | Press **L** at a stop or on board to buy one, or to show it to an [inspector](events.md#ticket-inspectors). **E** and the gamepad’s main button also work while the prompt offers it. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
@@ -39,21 +39,22 @@ In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or 
 
 Boarding, sitting down and taking the controls move the view in at most 0.7 seconds in trams, trains and the Metro. The controls answer at once, and looking around stops the turn. The same length is set for all of them in `src/core/glide.ts`.
 
-**Reduce camera motion** removes the walking bob and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
+**Reduce camera motion** removes the walking bob and the sway of a ride, and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 
 ## X54 driver's desk
 
-In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the grip and drag up for power or down for braking. Releasing it returns the command to neutral. **V** restores the forward view.
+In Drive, select the driver camera with **1**. Drag on the windscreen to look down and left. Hold the lever and drag up for power or down for braking. Releasing it returns the lever to the middle. **V** restores the forward view.
 
 | Control | Action | Keyboard |
 | --- | --- | --- |
-| Plus and minus between the screens | Hold for power or braking | W / S |
-| Amber key or round amber button | Ring bell | B |
-| Blue key or outer rocker | Change ends when stopped with the doors closed | R |
-| Green key or round green button | Toggle doors | Space |
-| Round red button | Hold for emergency braking | F |
+| Lever on the left | Drag up for power, down to brake | W / S |
+| Key with a bell | Ring bell | B |
+| Key with two arrows | Change ends when stopped with the doors closed | R |
+| Green and red door buttons | Toggle doors | Space |
+| Knob on the right | Start or stop the wipers | Z |
+| Red button on a yellow plate | Hold for emergency braking | F |
 
-The wing keys repeat power, doors, bell and brake, starting at the inside of the forward row. Each successive row starts one action later so amber always rings the bell. These assignments are game shortcuts. The existing controls and touch pedals remain available. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
+The bell has a key on both wings of the desk. The driver’s hands also move the lever and press the switches when you drive with the keyboard, a gamepad or the touch pedals, and the door buttons stay lit while a door is open. The wipers follow the weather until you turn their knob. The other trams have the same controls in places of their own. On a small screen, pinch on the windscreen to zoom before using the smaller keys. Hovering shows a native tooltip with the keyboard equivalent.
 
 ## Gamepad
 
@@ -101,11 +102,21 @@ Press **Space**, **A** on a gamepad or the camera button to save a PNG without t
 
 Photo mode is not available inside the Metro.
 
+## A day in a minute
+
+Choose **A day in a minute** in Pause or in Photo mode. The camera leaves through the window, rises over the roofs and shows the next 24 hours in 68 seconds. From Photo mode it starts and ends with your picture, in its season and weather. The journey stands still, and you are back in the same seat at the same second.
+
+**N**, **G**, **Esc** or **Return to journey** brings you home early, in about two seconds. Move the mouse or tap the picture to see the buttons. **Save the film** keeps the day as a video with the line, the stop and the date. It appears on computers whose browser can write films.
+
+It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
+
 ## How the flying camera works
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 
-All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
+The chase view rides below the contact wire and up to 3.1 m to the right of the track, so that neither wires nor masts cross the tram. All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
+
+In an upright picture the outside eye stands 9.5 m from the nearer end of a vehicle, whatever its length, and the horizon lies 9% lower than the middle. The front then fills more than a third of the width and stands above the controls, with houses instead of paving in the rest of the picture. `orbit` and `sink` in `scene/lens.ts` hold these numbers for every tram and train, on foot and at a Metro platform. `tests/lens.test.mts` measures the picture for each vehicle.
 
 ## How input works
 
@@ -125,7 +136,7 @@ A turn uses the midpoint heading for travel. Forward and sideways input share on
 
 **On the track.** [`StepAside`](../src/travel/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
 
-**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. Steps are 0.8 m in a walk and 1.75 m in a run, or about three a second. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
+**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. A walk goes at 1.8 m/s with steps of 0.84 m, about 129 a minute: the brisk walk of somebody with a train to catch. A run goes at 5.6 m/s with steps of 1.75 m. Between them, on a stick, a brisk walk ends at 2.2 m/s and the run begins. The body has weight: the knees give at every step, the upper body stays back at a start and goes on at a stop, the eyes drop to a kerb or stair ahead, and after a long run the breath shows for about ten seconds. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
 
 **Follow camera.** It stays back a little while the player sets off, turns or stops, and looks ahead along the walk for corners. Changing between the eyes and the camera behind takes 0.4 seconds, and the walk goes on.
 

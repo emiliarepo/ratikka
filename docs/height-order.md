@@ -46,6 +46,16 @@ Water keeps its surveyed level. At a level crossing the track wins, and its heig
 6. Bank the soil between them.
 7. Set walls, then house feet. A wall reads the owner and level on both sides of a step, and decks count as ground there, so no parapet crosses a road that runs on over a bridge.
 
+A walk through a stop under a bridge belongs to the paths that meet its ends. If the ground survey at the crossing rises more than 2.5 m above both entrances, the street solver carries their grade through the stop. Bridleways crossing under a bridge keep the survey on the open stretches. A path running entirely under a road deck takes its grade from the paths at both ends if an approach rises more than 2.5 m in one road width. Clear all four corners of each metre cell its centre line crosses.
+
+At a bridge end the road owns its landing, even at the edge of a railway cutting. A path crossing below the corner of the road keeps its own floor. So does a lower path leading to a separate bridge alongside. Where a ramp carries the path over the railway, meet the ground at the outer edge of the last slab and leave the space under the ramp open.
+
+When clearing the lower path leaves an outer lane over the cut, the bridge carries the road until all its lanes meet the bank. Follow continuous deck returns past the first strip of level ground. Match the slope at the bridge joint and the height across the road at the bank.
+
+The bridge solver measures clearance from that floor and fits the deck to the laser returns in sections up to 24 m long. Check the whole way from bank to bank. Each slab should be within 0.5 m of the scan, with at most three percentage points of grade change at a joint.
+
+On a long straight slab, a continuous scan can show a crest that a straight line between the banks would miss. Fit the rise together with both ends, checking the grade at each bank and the clearance along the curve. At a fork the packed edges share the junction point. A ramp may raise its own approach, but a separate lower street beside it keeps its level.
+
 Several passes work against this today. Tram beds and water are laid before the streets and again after them. `train_room.py` lifts a deck when its streets can no longer follow. `retaining_walls.py` and `ramp_ground.py` reshape streets that are finished, and the ramps run a second time after the walls. `restore_ground.py` puts back the published ground in the places where the rules still do worse. Each of those places is a fault of the rules and goes when its rule is right.
 
 ## How a pass is stopped

@@ -1,5 +1,5 @@
 import {complete} from '../../../core/works.js'
-import {platformLight} from '../../parts/platforms/illumination.js'
+import {platformLightSteps} from '../../parts/platforms/illumination.js'
 import {plazaFront} from './plaza.js'
 import {eastHallFront,eastPassage,liftOutline,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
 import {ainoaFloor,ainoaGallery} from './ainoa.js'
@@ -446,11 +446,12 @@ export function* tapiolaSteps(station:Station,quality:'light'|'high',profile:Tap
   }
   yield
   const frontage=publicRoom?plazaFront(group,plain,screen,boundary):undefined
-  const release=[plain,deck,studs,name,trim,ceilingGrid,rock,screen].map(batch=>batch.finish(group))
+  const release:(()=>void)[]=[]
+  for(const batch of [plain,deck,studs,name,trim,ceilingGrid,rock,screen])release.push(yield* batch.finishing(group))
   if(frontage)release.push(frontage)
   if(mall)release.push(mall.finish(group))
-  release.push(island.finish(group,labels),directions.finish(group),glass.finish(group,.19))
-  const lamps=platformLight(group,frame,maps.stone,'diffuse',maps.tactile)
+  release.push(island.finish(group,labels),yield* directions.finishing(group),yield* glass.finishing(group,.19))
+  const lamps=yield* platformLightSteps(group,frame,maps.stone,'diffuse',maps.tactile)
   if(lamps)release.push(lamps)
   function updateStreet(eye:{x:number;y:number;z:number},time:number,tiles:ReadonlyMap<string,unknown>){
     const near=Math.hypot(eye.x-H_POINT[0],eye.z-H_POINT[2])<180&&eye.y<25

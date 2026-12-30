@@ -4,6 +4,8 @@ import {stockGeometry,type MetroStock} from '../metro-stock.js';
 import * as T from 'three';
 import {complete,type Finished} from '../../core/works.js';
 import {keepDry} from '../../render/dry.js';
+import {cabIn} from '../saloon/cab-glass.js';
+import {driverSeat} from '../desk/console.js';
 import { buildDesk, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
 import { buildCar, buildGangway } from './model.js';
@@ -57,7 +59,8 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     up = new T.Vector3(),
     axes = new T.Matrix4();
   let leadingS = 0;
-  function update(route: M300Rail, s: number, doorOpenness = 0, side: M300Side = 'right') {
+  /** `settle` may move the bodies before the gangways join them. */
+  function update(route: M300Rail, s: number, doorOpenness = 0, side: M300Side = 'right', settle?: () => void) {
     leadingS = s + cars[3].centre;
     const open = T.MathUtils.clamp(doorOpenness, 0, 1);
     for (const car of cars) {
@@ -65,6 +68,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
       car.body.quaternion.setFromRotationMatrix(axes.makeBasis(right, up, forward.negate()));
       car.open(side === 'left' ? open : 0, side === 'right' ? open : 0);
     }
+    settle?.();
     for (const [i, joint] of links.entries()) {
       const a = cars[i].body,
         b = cars[i + 1].body;
@@ -93,11 +97,15 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const i = Math.floor(index / 3);
     return point(i, (m300Side(side) * M300_WIDTH) / 2, M300_FLOOR, cars[i].doors[index % 3]);
   }
-  let instruments: ReturnType<typeof buildDesk> | undefined;
-  function desk(state: DeskState) {
-    if (!near) return;
-    instruments ??= buildDesk(cars[3].body, materials,stock);
-    instruments.update(state);
+  // The shell of the last classic car is turned round.
+  for (const {body, shell} of [cars[3], cars[0]]) {
+    const first = body === cars[3].body, turned = first || shell !== body;
+    cabIn(shell, {eye: {x: cab.cabX, y: cab.cabY, z: turned ? cab.cabZ : -cab.cabZ}, desk: 2.02, top: stock === 'M200' ? 2.84 : 3.2, crew: 7}, first);
+  }
+  const cabs = near ? buildDesk(cars[3].body, cars[0].body, stock) : undefined;
+  /** What the driver sees. `darkness` is how dark it is around the screens. */
+  function desk(state: DeskState, darkness = 0) {
+    cabs?.update(state, line, fi, darkness);
   }
   let lighting: ReturnType<typeof saloonLighting> | undefined;
   function saloonLight(darkness: number) {
@@ -111,7 +119,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   function dispose() {
     lighting?.dispose();
-    instruments?.dispose();
+    cabs?.dispose();
     const geometries = new Set<T.BufferGeometry>();
     group.traverse((object) => {
       if (object instanceof T.Mesh) geometries.add(object.geometry);
@@ -124,7 +132,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   return {
     group,geometry,
-    driverEye:{position:new T.Vector3(cab.cabX,cab.cabY,cab.cabZ),yaw:0,pitch:-.12},
+    driverEye:{position:new T.Vector3(cab.cabX,cab.cabY,cab.cabZ),yaw:0,pitch:driverSeat.pitch},
     passengerEye:{position:seat('left'),yaw:.47,pitch:-.09},
     /** Car bodies from the leading cab. */
     sections:cars.map(car=>({group:car.body})).reverse(),

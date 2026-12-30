@@ -1,20 +1,23 @@
 import {initialLevel} from '../../render/levels.js'
 import {deck} from './roof.js'
 import {houseView} from '../../render/rainlight/fronts.js'
-import {skyAt} from '../../render/rainlight/shaders.js'
+import {skySeen,tones} from '../../render/rainlight/shaders.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
-import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
-import {showing,streetSeen} from '../streets/furniture/shader.js'
+import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
+import {ashlar,concrete,cut,granite,plaster as render,skywards,weathering,type Face} from './masonry.js'
+import {HOME,SHOP,drapes,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
+import {burning,occupied} from '../../render/lit-windows.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -64,6 +67,12 @@ export function line(d:F,w:Number,aa:F){
   const half=typeof w==='number'?float(w):w
   return one.sub(smoothstep(half.sub(aa),half.add(aa),d))
 }
+/** How much of a pixel, `w` to each side of `t`, lies in an opening that every cell repeats from `low` up over `tall`.
+ * It is the exact mean at any distance, so a far row of windows turns into a calm tone and not into a flicker. */
+export function repeated(t:F,w:F,low:F,tall:F){
+  const before=(s:F)=>floor(s).mul(tall).add(clamp(fract(s).sub(low),0,tall))
+  return before(t.add(w)).sub(before(t.sub(w))).div(w.mul(2))
+}
 const turn=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
 /** A shop is a ground floor of several bays in a style that has shops. */
@@ -74,46 +83,14 @@ export function glint(toSun:F,pixel:F){
   const close=one.sub(smoothstep(.05,.36,pixel)).toVar()
   return pow(toSun,mix(18,56,close)).mul(mix(.38,.92,close)).add(pow(toSun,150).mul(.95).mul(close))
 }
-interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F}
-/** What hangs in a window, and the light behind it.
- * Homes and offices draw curtains and blinds. Shops show their goods. */
-export function dressing({shop,office,room,glassID,x,y,halfW,night,trading}:Room){
-  const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
-  const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
-  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).toVar()
-  const open=step(.12,glassID).mul(.24).add(night).mul(trading)
-  const lit=lamp.mul(select(shop,open,night)).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
-  return {curtain,blind,lamp,lit}
-}
-
-// Trace the view from the sash to the first wall, ceiling or floor.
-// X and Y are fractions of a bay, travel is in metres. A lamp hanging
-// inside the room moves against the far wall as the observer passes.
-function roomSection(at:V2,slope:V2,size:V2,seed:F,width:V2){
-  const direction=slope.negate().div(size).toVar()
-  const edge=step(vec2(0),direction).mul(.96).add(.02)
-  const stop=abs(edge.sub(at)).div(max(abs(direction),vec2(.0001))).toVar()
-  const depth=seed.mul(2.1).add(2.8)
-  const distance=min(depth,min(stop.x,stop.y)).toVar()
-  const hit=at.add(direction.mul(distance)).toVar()
-  const side=smoothstep(.03,.11,depth.sub(distance))
-  const up=smoothstep(.92,.98,hit.y)
-  const ceiling=up.mul(side)
-  const falloff=one.div(distance.mul(.45).add(1))
-  const paint=mix(vec3(.82,.74,.62),vec3(.39,.55,.63),seed).mul(mix(.52,1.36,side))
-  const lining=mix(paint,vec3(1,.95,.81),ceiling)
-  const upright=mix(hit.x,distance.div(depth),side)
-  const panel=abs(vec2(upright.sub(.48),hit.y.sub(.55))).sub(vec2(.18,.115))
-  const picture=one.sub(smoothstep(-.02,width.x.add(.015),max(panel.x,panel.y)))
-  const furniture=one.sub(smoothstep(.26,width.y.add(.31),hit.y)).mul(smoothstep(.19,.26,upright))
-  const room=lining.mul(one.sub(picture.mul(.71))).mul(one.sub(furniture.mul(.86)))
-  const source=vec2(seed.mul(.36).add(.31),.76)
-  const offset=at.add(direction.mul(1.46)).sub(source).mul(size)
-  const lamp=one.sub(smoothstep(.07,width.x.mul(size.x).add(.21),length(offset)))
-    .mul(smoothstep(1.42,1.48,distance))
-  const toLight=hit.sub(source).mul(size)
-  const pool=one.div(dot(toLight,toLight).add(distance.sub(1.46).pow2()).mul(.46).add(1))
-  return {day:room.mul(falloff),lit:room.mul(pool.mul(3.1).add(.29)).add(lamp.mul(4.2))}
+interface Room {shop:Yes;office:Yes;room:F;glassID:F;night:F;trading:F;awake:V2}
+/** Which rooms burn a lamp, and how brightly. `night` is what a lamp counts for beside the street, and `awake` the share of
+ * homes and of offices where somebody is up. */
+export function dressing({shop,office,room,glassID,night,trading,awake}:Room){
+  const on=select(shop,1,select(office,occupied(glassID,awake.y),burning(glassID,night,awake.x))).toVar()
+  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).mul(on).toVar()
+  const lit=lamp.mul(night).mul(select(shop,trading,1)).mul(room.mul(.37).add(.42)).toVar()
+  return {lamp,lit,on}
 }
 
 /** The walls and roofs of ordinary houses. One shader draws them all.
@@ -128,6 +105,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     return vec2(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w)).mul(16/257)
   }
   const {noise,cloudSun}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
+  const grit=(p:V2)=>seen.sample(p.div(256)) as unknown as V4
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   // Each shop closes at its own time and leaves a dim light on.
   const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
@@ -177,9 +155,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const tone=hash(floor(q).add(7)).mul(.1).add(.95),gap=min(f,vec2(1).sub(f)).mul(size)
     const joint=vec2(1).sub(smoothstep(vec2(.012),aa.add(.012),gap)).mul(min(vec2(1),vec2(.03).div(aa))).toVar()
     const along=select(pattern.lessThan(.5),p.x.mul(4),p.y.mul(5)).toVar()
-    const fold=select(pattern.greaterThan(.5).and(pattern.lessThan(1.5)),0,cos(along.mul(6.2831853)).mul(one.sub(smoothstep(.18,.5,fwidth(along)))))
+    const kept=select(pattern.greaterThan(.5).and(pattern.lessThan(1.5)),0,one.sub(smoothstep(.18,.5,fwidth(along)))).toVar(),fold=cos(along.mul(6.2831853)).mul(kept)
+    if(deep){
+      const lean=sin(along.mul(6.2831853)).mul(kept).mul(.42)
+      relief.assign(select(pattern.lessThan(.5),vec2(lean,0),vec2(0,lean)))
+      rough.assign(.58)
+    }
     const dust=noise(vec2(p.x.mul(.9),p.y.mul(.12)).add(3)).sub(.5)
-    return wall.mul(mix(1,tone,one.sub(smoothstep(60,180,dist)))).mul(fold.mul(.09).add(dust.mul(.10)).add(1))
+    return wall.mul(mix(1,tone,one.sub(smoothstep(60,180,dist)))).mul(fold.mul(deep?.04:.09).add(dust.mul(.10)).add(1))
       .mul(one.sub(max(joint.x,joint.y).mul(.38)))
   }
   function halls(wall:V3,p:V2,rise:F,headRoom:F,n:V3,v:V3,refl:V3,dist:F,seed:F){
@@ -199,6 +182,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       If(bay.x.greaterThan(0),()=>{
         const x=abs(uv.x.sub(.5)).toVar(),reach=select(bay.x.greaterThan(.49),.6,bay.x).toVar()
         const inner=smoothstep(dd.x.negate(),dd.x,reach.sub(x)).mul(smoothstep(dd.y.negate(),dd.y,min(uv.y.sub(bay.y),bay.z.sub(uv.y)))).toVar()
+        if(deep)relief.mulAssign(one.sub(inner))
         If(bay.w.greaterThan(.9),()=>{
           // Sectional door with a row of small lights.
           const slat=line(abs(fract(uv.y.sub(bay.y).mul(8)).sub(.5)),.44,dd.y.mul(8))
@@ -209,50 +193,43 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(mix(wall,vec3(.12),rim),mix(panel,vec3(.07,.09,.10),lights),inner))
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
-          const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.7).add(.12)
-          const reflected=houseView(surface,refl,skyAt(u,refl),sunDir).toVar()
-          If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
+          const gloss=twoPanes(facing(v,n)).toVar()
+          const reflected=trueMirror(inner.greaterThan(.01).and(dist.lessThan(120)),surface.add(n.mul(.2)),refl,()=>houseView(surface,refl,skySeen(u,refl),sunDir))
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
           mullion.mulAssign(one.sub(smoothstep(.02,.12,dd.x)))
           const shelf=noise(vec2(floor(uv.x.mul(8)).add(cell.x.mul(8)),floor(uv.y.mul(9))).add(seed))
-          const glass=select(shop,vec3(.13,.12,.10),vec3(.05,.06,.065)).mul(shelf.mul(.8).add(.6))
+          const glass=select(shop,vec3(.05,.047,.04),vec3(.028,.03,.032)).mul(shelf.mul(.8).add(.6))
           const pane=inner.mul(one.sub(mullion)).toVar()
           const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.69,hash(cell.add(seed))).mul(.25))
-          glow.assign(reflected.mul(fresnel).add(vec3(1,.82,.55).mul(night).mul(lit)).mul(pane))
+          glow.assign(reflected.mul(gloss).add(vec3(1,.82,.55).mul(lampShare(u,SHOP).mul(u.shutter)).mul(lit)).mul(pane))
           wall.assign(mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane))
         })
       })
     })
   }
 
-  type Pane={office:Yes;shop:Yes;tint:F;room:F;glassID:F;fullRow:F;fade:F;blind:F;curtain:F;lamp:F;inset:V2;ang:V2;sill:F;lintel:F;halfW:F;refl:V3}
-  // The curtain, blind, bay and parallax are those of the window, so the same
-  // room is visible from the street and in reflections.
-  function windowLight(reflected:V3,warmth:V3,lit:F,w:Pane){
-    If(high.greaterThan(0),()=>{
-      const shine=max(0,dot(w.refl,sunDir))
-      reflected.addAssign(sunlight.mul(lowSun).mul(pow(shine,240)).mul(w.fullRow.mul(.62).add(.44)))
-      const strength=high.mul(night).toVar()
-      If(strength.greaterThan(.001).and(w.lamp.greaterThan(0)),()=>{
-        // Temperature and intensity are fixed to the room. A few cooler
-        // offices and shop interiors break up the warm residential rows.
-        const cool=smoothstep(select(w.office,.43,.70),1,w.tint)
-        const bulb=mix(mix(vec3(1,.27,.055),vec3(1,.62,.27),w.room),vec3(.69,.86,1),cool)
-        warmth.assign(mix(warmth,bulb,strength))
-        const st=w.inset.sub(vec2(.5,w.sill)).div(vec2(w.halfW.mul(2),max(.14,w.lintel.sub(w.sill))))
-        const back=st.sub(clamp(w.ang.mul(vec2(.081,.073)),vec2(-.26),vec2(.26))).toVar()
-        const source=back.sub(vec2(w.tint.sub(.5).mul(.49),mix(.59,.83,w.glassID))).mul(vec2(1,.79)).toVar()
-        const pool=one.div(dot(source,source).mul(23).add(1)).toVar()
-        // Diffuse falloff onto the back wall, softer behind a blind. Keep
-        // the silhouette of the furniture below the illuminated ceiling.
-        const ledge=w.room.mul(.115).add(.13).toVar()
-        const foot=one.sub(smoothstep(ledge.sub(.018),ledge.add(.026),back.y))
-        const shaded=one.sub(foot.mul(.44).mul(one.sub(smoothstep(.26,.46,abs(back.x)))))
-        const shade=mix(pool.mul(1.79).add(.42).mul(shaded),pool.mul(.26).add(.55),w.blind).mul(one.sub(w.curtain.mul(.36)))
-        const radiance=mix(w.room.mul(.44).add(.57),shade,one.sub(w.fade))
-        lit.mulAssign(mix(1,radiance.mul(w.glassID.mul(.64).add(.77)),strength))
-      })
+  type Pane={office:Yes;tint:F;room:F;glassID:F;fade:F;drape:F;lamp:F;inset:V2;ang:V2;sill:F;lintel:F;halfW:F}
+  // The drapes, bay and parallax are those of the window, so the same room is visible from the street and in reflections.
+  function windowLight(warmth:V3,lit:F,w:Pane){
+    If(high.greaterThan(0).and(w.lamp.greaterThan(0)),()=>{
+      // Temperature and intensity are fixed to the room. A few cooler
+      // offices and shop interiors break up the warm residential rows.
+      const cool=smoothstep(select(w.office,.43,.70),1,w.tint)
+      const bulb=mix(mix(vec3(1,.27,.055),vec3(1,.62,.27),w.room),vec3(.69,.86,1),cool)
+      warmth.assign(mix(warmth,bulb,high))
+      const st=w.inset.sub(vec2(.5,w.sill)).div(vec2(w.halfW.mul(2),max(.14,w.lintel.sub(w.sill))))
+      const back=st.sub(clamp(w.ang.mul(vec2(.081,.073)),vec2(-.26),vec2(.26))).toVar()
+      const source=back.sub(vec2(w.tint.sub(.5).mul(.49),mix(.59,.83,w.glassID))).mul(vec2(1,.79)).toVar()
+      const pool=one.div(dot(source,source).mul(23).add(1)).toVar()
+      // Diffuse falloff onto the back wall, softer behind a blind. Keep
+      // the silhouette of the furniture below the illuminated ceiling.
+      const ledge=w.room.mul(.115).add(.13).toVar()
+      const foot=one.sub(smoothstep(ledge.sub(.018),ledge.add(.026),back.y))
+      const shaded=one.sub(foot.mul(.44).mul(one.sub(smoothstep(.26,.46,abs(back.x)))))
+      const shade=mix(pool.mul(1.79).add(.42).mul(shaded),pool.mul(.26).add(.55),w.drape)
+      const radiance=mix(w.room.mul(.44).add(.57),shade,one.sub(w.fade))
+      lit.mulAssign(mix(1,radiance.mul(w.glassID.mul(.64).add(.77)),high))
     })
   }
 
@@ -289,8 +266,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     // Keep the original lighting datum for facades without deep trim.
     // Reapplying all the basement shading to them blacks out the plinth.
     const rise=wp.y.sub(select(deep?grounded.or(carved):grounded,soil,0)).toVar()
-    wall.mulAssign(mix(select(finer,.42,.46),1,smoothstep(-.05,select(finer,.42,.36),rise)))
-    wall.mulAssign(one.sub(one.sub(smoothstep(0,.24,headRoom)).mul(.11)))
+    // The pavement and the wall shut each other off from the sky.
+    wall.mulAssign(deep?mix(.6,1,smoothstep(-.03,.22,rise)):mix(select(finer,.42,.46),1,smoothstep(-.05,select(finer,.42,.36),rise)))
+    if(!deep)wall.mulAssign(one.sub(one.sub(smoothstep(0,.24,headRoom)).mul(.11)))
     wall.mulAssign(noise(surface.xz.mul(.19).add(surface.y.mul(.11))).mul(u.wallGrain.y).add(u.wallGrain.x))
     const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar(),metre=fwidth(metres).toVar()
     const footed=select(grounded,max(.05,soil.add(.16)),.168).toVar()
@@ -309,84 +287,148 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const end=one.sub(smoothstep(.02,.46,side)).mul(select(field.w.greaterThan(1.5),1,0))
     const crown=one.sub(smoothstep(.015,.42,headRoom))
     const street=one.sub(smoothstep(.08,1.64,rise.add(wash.mul(.84))))
-    const deposit=end.mul(.26).add(crown.mul(.36)).add(street.mul(.61)).mul(worn).mul(clearWall)
+    const deposit=(deep?end.mul(.14).add(crown.mul(.16)).add(street.mul(.12)):end.mul(.26).add(crown.mul(.36)).add(street.mul(.61))).mul(worn).mul(clearWall)
     const pigment=luminance(wall).toVar()
     // Carry the house paint across distance. Only the relief fades.
     const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,rooms?.66:select(old,1.08,.66)))
     wall.assign(lime.mul(wash.mul(.41).mul(worn).mul(clearWall).add(1)).mul(one.sub(deposit)))
-    const wallReach=select(finer,151,80).toVar()
-    If(masonry.and(dist.lessThan(wallReach)),()=>{
-      // Granite blocks along the pavement carry the same stone as the slabs outside.
-      const stone=wp.y.lessThan(footed).and(grounded.or(office.not()))
-      const layer=select(stone,SLAB,select(brick,BRICK,PLASTER)),size=select(stone,METRES[SLAB],select(brick,METRES[BRICK],METRES[PLASTER]))
-      const at=metres.div(size).add(vec2(seed.mul(.37),seed.mul(.73))).toVar()
-      const a=dx.div(size),b=dy.div(size),sample=scan(layer,at,a,b).toVar()
-      const strength=one.sub(smoothstep(wallReach.mul(.44),wallReach,dist)),light=luminance(sample.rgb)
-      const tone=mix(vec3(light),sample.rgb,select(brick,.39,.08)).div(MEAN)
-      const broad=noise(turn(metres).mul(.11).add(seed)).sub(.5)
-      const grain=sample.w.sub(.5).mul(select(brick,.6,.28))
-      const streak=noise(metres.mul(vec2(2.1,.16)).add(seed)).sub(.5)
-      const runoff=smoothstep(-.04,.25,streak).mul(exp(max(0,headRoom).mul(-1.1)))
-      // Repairs follow a scaffold lift and end at a bay. Feather their
-      // margins with the original plaster instead of painting round spots.
-      const lift=vec2(wp.x.mul(.5),wp.y.add(.07)).add(broad.mul(.061)).toVar()
-      const patch=smoothstep(.76,.86,hash(floor(lift).add(seed))).mul(one.sub(smoothstep(27,65,dist)))
-      const newCoat=patch.mul(select(brick.or(stone),0,.18)).mul(worn)
-      const mottling=streak.mul(deep?.43:.27).add(broad.mul(deep?.64:.4))
-      const age=grain.add(mottling).sub(runoff.mul(.69)).mul(worn).add(newCoat)
-      const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.15,1.1,rise))).mul(one.sub(sample.w.mul(.46)))
-      wall.mulAssign(mix(vec3(1),tone,select(brick,.94,.76).mul(strength)).mul(age.mul(strength).add(1)).mul(one.sub(damp.mul(.31))))
-      const slope=scanSlope(layer,at,a,b).mul(select(stone,1.36,select(brick,1.16,.52))).mul(strength).toVar()
-      relief.assign(slope)
-      // Only masonry joints trap light. Darkening pits in render makes the scan look perforated.
-      If(brick.or(stone),()=>{
-        const occluded=clamp(slope.y.negate().mul(.56).add(float(.43).sub(sample.w).mul(.67)),-.12,.44)
-        wall.mulAssign(one.sub(occluded.mul(strength).mul(.85)))
-        // Read joints from the scanned bond. A pale lime bed sits under
-        // the lit lower edge of the fired clay, even on a shaded street.
-        If(brick.and(stone.not()).and(homes.or(wood)),()=>{
-          const mortar=one.sub(smoothstep(.22,.45,sample.w)).mul(strength)
-          wall.assign(mix(wall,vec3(.39,.36,.31),mortar.mul(.57)))
-          wall.mulAssign(one.add(clamp(slope.y.mul(.71),-.46,.36)))
+    /** What the wall is made of, at the scales of its grains, of its stones and boards, and of the weather. */
+    function coat(){
+      const reach=extended?190:151,strength=one.sub(smoothstep(reach*.44,reach,dist)).toVar(),pixel=max(metre.x,metre.y).toVar()
+      const wear=(face:Face,amount:Number)=>{
+        wall.mulAssign(mix(vec3(1),face.paint,strength.mul(amount)))
+        relief.assign(face.lean.mul(strength).mul(amount))
+        rough.assign(mix(.84,face.rough,strength))
+      }
+      If(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(dist.lessThan(reach)),()=>{
+        If(brick,()=>{
+          const at=metres.div(METRES[BRICK]).add(vec2(seed.mul(.37),seed.mul(.73))).toVar(),a=dx.div(METRES[BRICK]),b=dy.div(METRES[BRICK])
+          const clay=scan(float(BRICK),at,a,b).toVar(),slope=scanSlope(float(BRICK),at,a,b).toVar()
+          // Pale lime lies in the beds, a little deeper than the fired face.
+          const mortar=one.sub(smoothstep(.22,.45,clay.w))
+          wear({paint:mix(vec3(luminance(clay.rgb)),clay.rgb,.62).div(MEAN).mul(one.sub(mortar.mul(.16))),lean:slope.mul(1.25),rough:clay.w.mul(.14).add(.73)},scanned)
+          wall.assign(mix(wall,vec3(.42,.39,.34),mortar.mul(strength).mul(scanned).mul(.46)))
+        }).ElseIf(wood,()=>{
+          // Painted boards overlap. Each has its own shade, and its lower edge stands out over the next.
+          const row=metres.y.div(.145).toVar(),face=fract(row).toVar(),board=hash(vec2(seed,floor(row))),aa=metre.y.div(.145).toVar()
+          const seen=one.sub(smoothstep(.3,.9,aa)).toVar(),grain=grit(vec2(metres.x.mul(1.3),metres.y.mul(74)).add(board.mul(11))).sub(.5).toVar()
+          const under=one.sub(smoothstep(.02,aa.add(.12),one.sub(face))),lip=one.sub(smoothstep(.03,aa.add(.1),face))
+          const peeled=smoothstep(.66,.8,grit(metres.mul(vec2(2.1,9))).x).mul(worn).mul(seen).mul(.4)
+          wear({paint:mix(vec3(board.sub(.5).mul(.14).mul(seen).add(grain.x.mul(.2).mul(seen)).add(1).mul(one.sub(under.mul(.38).mul(seen)))),vec3(.72,.68,.62),peeled),
+            lean:vec2(grain.y.mul(.1),lip.mul(-.55).add(.09).add(grain.z.mul(.3))).mul(seen),rough:float(.62)},1)
+        }).ElseIf(office,()=>{
+          // Sawn slabs hang in front of the wall with open joints.
+          const bond=ashlar(metres,vec2(1.2,.75),.004,metre),own=hash(bond.stone.add(seed)).toVar(),stone=granite(grit,metres.add(own.mul(7)),pixel,float(.05))
+          wear({paint:stone.paint.mul(own.mul(.12).add(.94)).mul(one.sub(bond.shade.mul(.7))),lean:stone.lean.add(own.sub(.5).mul(.02)).add(bond.lean.mul(.5)),rough:stone.rough},1)
+        }).ElseIf(homes.and(era.greaterThanEqual(2)),()=>{wear(concrete(grit,metres,pixel),1)}).Else(()=>{
+          const at=metres.div(METRES[PLASTER]).add(vec2(seed.mul(.37),seed.mul(.73))).toVar(),a=dx.div(METRES[PLASTER]),b=dy.div(METRES[PLASTER])
+          const lime=scan(float(PLASTER),at,a,b).toVar(),face=render(grit,metres.add(seed),pixel,worn)
+          // A repair follows one lift of the scaffold and ends at a bay.
+          const lift=vec2(wp.x.mul(.5),wp.y.add(.07)).add(wash.mul(.05)),patch=smoothstep(.76,.8,hash(floor(lift).add(seed))).mul(worn)
+          const tone=mix(vec3(1),vec3(luminance(lime.rgb)).div(MEAN),scanned.mul(.7)).mul(patch.mul(.1).add(1))
+          wear({paint:face.paint.mul(tone),lean:face.lean.add(scanSlope(float(PLASTER),at,a,b).mul(scanned).mul(.75)),rough:face.rough},1)
+        })
+        const foot=rise.mul(3.2).toVar()
+        If(foot.lessThan(2.6).and(office.or(wood).not()).and(dist.lessThan(70)),()=>{
+          // Somebody has rolled fresh paint over a scrawl, and the shade never quite matches.
+          const span=metres.x.div(8.3).add(seed.mul(.37)).toVar(),own=hash(vec2(floor(span),seed.add(91))).toVar(),half=vec2(own.mul(1.7).add(.3),fract(own.mul(17)).mul(.35).add(.28))
+          const at=abs(vec2(fract(span).sub(.5).mul(8.3),foot.sub(1.2))).sub(half),edge=max(at.x,at.y).add(grit(metres.mul(vec2(7,11))).x.sub(.5).mul(.09))
+          const rolled=one.sub(smoothstep(pixel.negate(),pixel.add(.008),edge)).mul(step(own,.36)).mul(one.sub(smoothstep(45,70,dist)))
+          wall.mulAssign(mix(1,fract(own.mul(31)).mul(.24).add(.86),rolled))
+        })
+        wall.mulAssign(mix(vec3(1),weathering({p:metres.add(seed.mul(3.7)),grains:grit,foot,head:headRoom.mul(3.2),n,worn}),strength.mul(select(newbuild,.6,1))))
+        const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.3,3.2,foot))).toVar()
+        wall.mulAssign(one.sub(damp.mul(.34)))
+        rough.subAssign(damp.mul(.36))
+      })
+    }
+    // Each house took its stone from one quarry: red, grey or nearly black.
+    const quarry=deep?select(hash(vec2(seed,19)).lessThan(.42),vec3(.35,.25,.2),select(hash(vec2(seed,19)).lessThan(.8),vec3(.33,.3,.263),vec3(.2,.184,.165))).toVar():vec3(0)
+    /** Lays cut granite over `share` of the wall. */
+    function lay(size:V2,half:number,dressed:Number,share:F,tint:V3=quarry){
+      const bond=ashlar(metres,size,half,metre),own=hash(bond.stone.add(seed)).toVar()
+      const stone=granite(grit,metres.add(own.mul(7)),max(metre.x,metre.y),typeof dressed==='number'?float(dressed):dressed)
+      wall.assign(mix(wall,tint.mul(own.mul(.3).add(.85)).mul(stone.paint).mul(one.sub(bond.shade.mul(.55))),share))
+      relief.assign(mix(relief,stone.lean.mul(one.sub(bond.shade)).add(bond.lean.mul(.62)).add(vec2(own.sub(.5),fract(own.mul(9)).sub(.5)).mul(.03)),share))
+      rough.assign(mix(rough,stone.rough,share))
+    }
+    /** The same walls with one scan and painted light, where there is less to spend. */
+    function print(){
+      const wallReach=select(finer,151,80).toVar()
+      If(masonry.and(dist.lessThan(wallReach)),()=>{
+        // Granite blocks along the pavement carry the same stone as the slabs outside.
+        const stone=wp.y.lessThan(footed).and(grounded.or(office.not()))
+        const layer=select(stone,SLAB,select(brick,BRICK,PLASTER)),size=select(stone,METRES[SLAB],select(brick,METRES[BRICK],METRES[PLASTER]))
+        const at=metres.div(size).add(vec2(seed.mul(.37),seed.mul(.73))).toVar()
+        const a=dx.div(size),b=dy.div(size),sample=scan(layer,at,a,b).toVar()
+        const strength=one.sub(smoothstep(wallReach.mul(.44),wallReach,dist)),light=luminance(sample.rgb)
+        const tone=mix(vec3(light),sample.rgb,select(brick,.39,.08)).div(MEAN)
+        const broad=noise(turn(metres).mul(.11).add(seed)).sub(.5)
+        const grain=sample.w.sub(.5).mul(select(brick,.6,.28))
+        const streak=noise(metres.mul(vec2(2.1,.16)).add(seed)).sub(.5)
+        const runoff=smoothstep(-.04,.25,streak).mul(exp(max(0,headRoom).mul(-1.1)))
+        // Repairs follow a scaffold lift and end at a bay. Feather their
+        // margins with the original plaster instead of painting round spots.
+        const lift=vec2(wp.x.mul(.5),wp.y.add(.07)).add(broad.mul(.061)).toVar()
+        const patch=smoothstep(.76,.86,hash(floor(lift).add(seed))).mul(one.sub(smoothstep(27,65,dist)))
+        const newCoat=patch.mul(select(brick.or(stone),0,.18)).mul(worn)
+        const mottling=streak.mul(.27).add(broad.mul(.4))
+        const age=grain.add(mottling).sub(runoff.mul(.69)).mul(worn).add(newCoat)
+        const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.15,1.1,rise))).mul(one.sub(sample.w.mul(.46)))
+        wall.mulAssign(mix(vec3(1),tone,select(brick,.94,.76).mul(strength)).mul(age.mul(strength).add(1)).mul(one.sub(damp.mul(.31))))
+        const slope=scanSlope(layer,at,a,b).mul(select(stone,1.36,select(brick,1.16,.52))).mul(strength).toVar()
+        relief.assign(slope)
+        // Only masonry joints trap light. Darkening pits in render makes the scan look perforated.
+        If(brick.or(stone),()=>{
+          const occluded=clamp(slope.y.negate().mul(.56).add(float(.43).sub(sample.w).mul(.67)),-.12,.44)
+          wall.mulAssign(one.sub(occluded.mul(strength).mul(.85)))
+          // Read joints from the scanned bond. A pale lime bed sits under
+          // the lit lower edge of the fired clay, even on a shaded street.
+          If(brick.and(stone.not()).and(homes.or(wood)),()=>{
+            const mortar=one.sub(smoothstep(.22,.45,sample.w)).mul(strength)
+            wall.assign(mix(wall,vec3(.39,.36,.31),mortar.mul(.57)))
+            wall.mulAssign(one.add(clamp(slope.y.mul(.71),-.46,.36)))
+          })
+        })
+        rough.assign(mix(.82,sample.w.mul(.14).add(.73),strength).sub(damp.mul(.32)))
+      }).ElseIf(masonry.not().and(finer).and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
+      If(homes.or(wood).and(scanned.greaterThan(0)).and(dist.lessThan(48)).and(house.z.greaterThanEqual(0)).and(brick.not()).and(wp.y.greaterThan(footed)),()=>{
+        const resolved=one.sub(smoothstep(19,48,dist))
+        If(wood,()=>{
+          // Painted weatherboards overlap. Light catches the bevel above
+          // the shadow of each lap. Run the grain along the board.
+          const row=metres.y.div(.145),face=fract(row),board=hash(vec2(seed,floor(row)))
+          const aa=metre.y.div(.145),clear=one.sub(smoothstep(.18,.67,aa)).mul(resolved)
+          const gap=one.sub(smoothstep(.03,aa.add(.115),face)),lip=smoothstep(.80,.98,face)
+          const grain=noise(vec2(metres.x.mul(.95),metres.y.mul(42)).add(board.mul(11))).sub(.5)
+          wall.mulAssign(one.add(board.sub(.5).mul(.31).add(grain.mul(.19)).add(lip.mul(.34)).sub(gap.mul(.67)).mul(clear)))
+          relief.y.addAssign(lip.mul(.62).sub(gap.mul(.44)).mul(clear))
+          rough.assign(mix(.8,.56,clear))
+        }).ElseIf(homes,()=>{
+          // Aggregate is exposed on precast faces. Render keeps the scan
+          // under broad washes of lime and vertical runoff below the roof.
+          const rainwash=noise(metres.mul(vec2(.54,.083)).add(seed)).sub(.5)
+          const foot=one.sub(smoothstep(.13,1.35,rise))
+          const washout=noise(metres.mul(vec2(1.8,.18)).add(seed)).sub(.5)
+          const splash=smoothstep(.04,.31,washout).mul(foot)
+          const washed=rainwash.mul(.43).sub(splash.mul(.26)).sub(foot.mul(.1)).mul(resolved)
+          wall.mulAssign(one.add(washed))
+          If(era.greaterThanEqual(2),()=>{
+            // Use just the stone relief from the road scan. Paving would
+            // stamp its square joints across the full-height panels.
+            const scale=METRES[ASPHALT]*1.8
+            const at=metres.div(scale),a=dx.div(scale),b=dy.div(scale)
+            const grit=scan(float(ASPHALT),at,a,b).toVar()
+            const pores=grit.w.sub(.5).mul(.53).add(luminance(grit.rgb).div(MEAN).sub(1).mul(.41))
+            const aggregate=select(prefab,1,.52).mul(resolved)
+            const drain=one.sub(smoothstep(.012,.097,min(uv.x,one.sub(uv.x)))).mul(one.sub(smoothstep(.08,.57,y)))
+            wall.mulAssign(one.add(pores.sub(drain.mul(.41)).mul(aggregate)))
+            relief.addAssign(scanSlope(float(ASPHALT),at,a,b).mul(.76).mul(aggregate))
+          })
         })
       })
-      rough.assign(mix(.82,sample.w.mul(.14).add(.73),strength).sub(damp.mul(.32)))
-    }).ElseIf(masonry.not().and(finer).and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
-    If(homes.or(wood).and(scanned.greaterThan(0)).and(dist.lessThan(48)).and(house.z.greaterThanEqual(0)).and(brick.not()).and(wp.y.greaterThan(footed)),()=>{
-      const resolved=one.sub(smoothstep(19,48,dist))
-      If(wood,()=>{
-        // Painted weatherboards overlap. Light catches the bevel above
-        // the shadow of each lap. Run the grain along the board.
-        const row=metres.y.div(.145),face=fract(row),board=hash(vec2(seed,floor(row)))
-        const aa=metre.y.div(.145),clear=one.sub(smoothstep(.18,.67,aa)).mul(resolved)
-        const gap=one.sub(smoothstep(.03,aa.add(.115),face)),lip=smoothstep(.80,.98,face)
-        const grain=noise(vec2(metres.x.mul(.95),metres.y.mul(42)).add(board.mul(11))).sub(.5)
-        wall.mulAssign(one.add(board.sub(.5).mul(.31).add(grain.mul(.19)).add(lip.mul(.34)).sub(gap.mul(.67)).mul(clear)))
-        relief.y.addAssign(lip.mul(.62).sub(gap.mul(.44)).mul(clear))
-        rough.assign(mix(.8,.56,clear))
-      }).ElseIf(homes,()=>{
-        // Aggregate is exposed on precast faces. Render keeps the scan
-        // under broad washes of lime and vertical runoff below the roof.
-        const rainwash=noise(metres.mul(vec2(.54,.083)).add(seed)).sub(.5)
-        const foot=one.sub(smoothstep(.13,1.35,rise))
-        const washout=noise(metres.mul(vec2(1.8,.18)).add(seed)).sub(.5)
-        const splash=smoothstep(.04,.31,washout).mul(foot)
-        const washed=rainwash.mul(.43).sub(splash.mul(.26)).sub(foot.mul(.1)).mul(resolved)
-        wall.mulAssign(one.add(washed))
-        If(era.greaterThanEqual(2),()=>{
-          // Use just the stone relief from the road scan. Paving would
-          // stamp its square joints across the full-height panels.
-          const scale=METRES[ASPHALT]*1.8
-          const at=metres.div(scale),a=dx.div(scale),b=dy.div(scale)
-          const grit=scan(float(ASPHALT),at,a,b).toVar()
-          const pores=grit.w.sub(.5).mul(.53).add(luminance(grit.rgb).div(MEAN).sub(1).mul(.41))
-          const aggregate=select(prefab,1,.52).mul(resolved)
-          const drain=one.sub(smoothstep(.012,.097,min(uv.x,one.sub(uv.x)))).mul(one.sub(smoothstep(.08,.57,y)))
-          wall.mulAssign(one.add(pores.sub(drain.mul(.41)).mul(aggregate)))
-          relief.addAssign(scanSlope(float(ASPHALT),at,a,b).mul(.76).mul(aggregate))
-        })
-      })
-    })
+    }
+    if(deep)coat();else print()
     If(house.z.lessThan(-2.5),()=>{
       wall.assign(clad(wall,metres,one,dist).mul(mix(vec3(.62,.64,.66),vec3(1),smoothstep(.10,.18,wp.y))))
     }).ElseIf(house.z.lessThan(-.5),()=>{
@@ -415,35 +457,44 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     }).ElseIf(style.equal(15),()=>{halls(wall,metres,rise,headRoom,n,v,refl,dist,seed)}).Else(()=>{
       // Set two courses of stone into the foot of the wall. The upper
       // course stays level on sloping streets, even where the soil rises.
-      If(wp.y.lessThan(footed.add(.085)).and(grounded.or(office.not())),()=>{
-        const top=footed.add(select(wood.or(newbuild),0,.085))
-        const row=wp.y.sub(top).mul(8).toVar()
-        const block=vec2(metres.x.div(1.16).add(mod(floor(row),2).mul(.5)),row).toVar()
-        const inside=fract(block),edge=min(inside,one.sub(inside))
-        const gap=min(edge.x.mul(1.16),edge.y.mul(.4))
-        const width=max(metre.x,metre.y).mul(.53).add(.002)
-        const join=one.sub(smoothstep(.004,width.add(.019),gap)).mul(min(1,float(.035).div(width)))
-        const grain=noise(metres.mul(vec2(8,15)).add(seed))
-        const granite=mix(vec3(.114,.112,.12),vec3(.39,.357,.31),hash(block.add(seed)))
-        const stone=mix(granite,wall,select(masonry,.26,.12)).mul(grain.mul(.58).add(.71))
-        const reveal=line(abs(top.sub(wp.y).sub(.009)),.008,dd.y)
-        const face=stone.mul(one.sub(join.mul(.79)).add(reveal.mul(.81)))
-        wall.assign(mix(wall,face,one.sub(smoothstep(top.sub(dd.y),top.add(dd.y),wp.y)).mul(close)))
+      if(deep)If(wp.y.lessThan(footed.add(.085)).and(grounded),()=>{
+        const top=footed.add(.085),up=top.sub(wp.y).toVar()
+        lay(vec2(1.16,.4),.004,.8,smoothstep(dd.y.negate(),dd.y,up).mul(close))
+        // The upper edge is cut to a slope that sheds the rain.
+        const slope=line(abs(up.sub(.008)),.008,dd.y).mul(close)
+        relief.y.addAssign(slope.mul(.6))
       })
-      // Road spray rises unevenly above the stone base. Keep it below
-      // the windows, with a damp band near the foot of the wall.
-      If(rise.lessThan(.48).and(office.not()),()=>{
-        const grime=noise(metres.mul(vec2(1.7,.64)).add(seed))
-        const damp=one.sub(smoothstep(.05,grime.mul(.31).add(.17),rise))
-        wall.mulAssign(mix(vec3(1),vec3(.38,.34,.30),damp.mul(close)))
-      })
-      // A thin dark seam follows the pavement even on a sloping street. The lip above it catches the sky.
-      If(rise.lessThan(.25).and(office.not()),()=>{
-        const lip=footed.add(select(wood.or(newbuild),0,.085)).sub(wp.y),width=dd.y.add(.001)
-        const edge=line(abs(lip.sub(.009)),.008,width).mul(.32).sub(line(abs(lip.sub(.026)),.008,width).mul(.38))
-        const shade=one.sub(smoothstep(0,.11,rise)).mul(.68)
-        wall.mulAssign(one.add(edge.mul(close)).mul(one.sub(shade)))
-      })
+      if(!deep){
+        If(wp.y.lessThan(footed.add(.085)).and(grounded.or(office.not())),()=>{
+          const top=footed.add(select(wood.or(newbuild),0,.085))
+          const row=wp.y.sub(top).mul(8).toVar()
+          const block=vec2(metres.x.div(1.16).add(mod(floor(row),2).mul(.5)),row).toVar()
+          const inside=fract(block),edge=min(inside,one.sub(inside))
+          const gap=min(edge.x.mul(1.16),edge.y.mul(.4))
+          const width=max(metre.x,metre.y).mul(.53).add(.002)
+          const join=one.sub(smoothstep(.004,width.add(.019),gap)).mul(min(1,float(.035).div(width)))
+          const grain=noise(metres.mul(vec2(8,15)).add(seed))
+          const granite=mix(vec3(.114,.112,.12),vec3(.39,.357,.31),hash(block.add(seed)))
+          const stone=mix(granite,wall,select(masonry,.26,.12)).mul(grain.mul(.58).add(.71))
+          const reveal=line(abs(top.sub(wp.y).sub(.009)),.008,dd.y)
+          const face=stone.mul(one.sub(join.mul(.79)).add(reveal.mul(.81)))
+          wall.assign(mix(wall,face,one.sub(smoothstep(top.sub(dd.y),top.add(dd.y),wp.y)).mul(close)))
+        })
+        // Road spray rises unevenly above the stone base. Keep it below
+        // the windows, with a damp band near the foot of the wall.
+        If(rise.lessThan(.48).and(office.not()),()=>{
+          const grime=noise(metres.mul(vec2(1.7,.64)).add(seed))
+          const damp=one.sub(smoothstep(.05,grime.mul(.31).add(.17),rise))
+          wall.mulAssign(mix(vec3(1),vec3(.38,.34,.30),damp.mul(close)))
+        })
+        // A thin dark seam follows the pavement even on a sloping street. The lip above it catches the sky.
+        If(rise.lessThan(.25).and(office.not()),()=>{
+          const lip=footed.add(select(wood.or(newbuild),0,.085)).sub(wp.y),width=dd.y.add(.001)
+          const edge=line(abs(lip.sub(.009)),.008,width).mul(.32).sub(line(abs(lip.sub(.026)),.008,width).mul(.38))
+          const shade=one.sub(smoothstep(0,.11,rise)).mul(.68)
+          wall.mulAssign(one.add(edge.mul(close)).mul(one.sub(shade)))
+        })
+      }
       const broad=max(dd.x,dd.y).toVar()
       // Metres to a bay and to a storey.
       const size=held(vec2(3,3.2)),fine=held(dd.mul(size))
@@ -490,14 +541,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           stoneTop.assign(crest.add(tall.div(size.y)))
           base.assign(one.sub(smoothstep(tall.sub(fine.y),tall.add(fine.y),up)).mul(nearby))
           // The courses lie level and the pavement cuts them where the street slopes.
-          const row=metres.y.div(tall).mul(2).toVar(),stone=vec2(metres.x.div(1.15).add(mod(floor(row),2).mul(.5)),row).toVar(),joint=min(fract(stone),vec2(1).sub(fract(stone))).mul(vec2(1.15,tall.div(2))).toVar()
-          const seam=one.sub(smoothstep(.004,fine.y.add(.012),min(joint.x,joint.y))).mul(min(1,float(.02).div(fine.y)))
-          const speck=noise(metres.mul(23)).mul(.22).add(noise(metres.mul(3.1)).mul(.2)).add(.79)
-          const rock=select(historic.or(civic).or(funz),vec3(.25,.222,.205).mul(hash(stone.add(seed)).mul(.22).add(.89)).mul(one.sub(seam.mul(.5))),wall.mul(vec3(.56,.55,.55)))
-          const lip=line(abs(up.sub(tall).add(.03)),.03,fine.y)
-          wall.assign(mix(wall,rock.mul(speck).mul(lip.mul(.45).add(1)),base))
-          wall.mulAssign(one.sub(one.sub(smoothstep(0,.5,foot)).mul(.35).mul(noise(metres.mul(vec2(1.7,5))).mul(.6).add(.5)).mul(nearby)))
-          wall.mulAssign(one.sub(line(abs(up.sub(tall).add(.085)),.022,fine.y).mul(.35).mul(nearby)))
+          const rich=historic.or(civic).or(funz)
+          lay(vec2(1.15,.475),.005,select(rich,.95,.35),base,select(rich,quarry,mix(quarry,wall.mul(.62),.6)))
+          relief.y.addAssign(line(abs(up.sub(tall).add(.025)),.025,fine.y).mul(.7).mul(base))
         })
       }
       If((deep?brick.and(base.lessThan(.5)):brick).and(masonry.not()).and(wp.y.greaterThan(select(grounded,footed,.17))),()=>{
@@ -508,53 +554,69 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }).ElseIf(wood.and(scanned.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
         wall.mulAssign(one.sub(close.mul(.21).mul(line(abs(fract(wp.x.mul(12)).sub(.5)),.05,dd.x.mul(5)))))
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
-        If(ground.or(classic),()=>{
-          const band=fract(wp.y.mul(select(ground,7,5)))
-          // Return the horizontal courses around corners. A short
-          // vertical joint and a worn lower lip pick out the blocks.
-          If(funz.and(ground).and(dist.lessThan(35)).and(occupied.not()),()=>{
-            const row=floor(wp.y.mul(7).sub(.08)),unit=metres.x.div(1.13).add(fract(row.mul(.5)))
-            const joint=abs(fract(unit.add(.5)).sub(.5)).mul(1.13)
-            const reveal=line(joint,.006,metre.x.add(.003))
-            const block=hash(vec2(floor(unit),row).add(seed)).sub(.5)
-            const lip=line(abs(band.sub(.155)),.031,dd.y.mul(5))
-            const stain=one.sub(smoothstep(.008,.11,joint)).mul(one.sub(smoothstep(.08,.65,band)))
-            const stone=block.mul(.16).add(lip.mul(.14)).sub(reveal.mul(.46)).sub(stain.mul(.18))
-            wall.mulAssign(one.add(stone.mul(one.sub(smoothstep(16,35,dist)))))
+        if(deep)If(ground.and(historic.or(civic)).and(brick.not()).and(occupied.not()).and(nearby.greaterThan(0)),()=>{
+          // The render of the street floor is drawn into blocks while it is soft.
+          const bond=ashlar(metres,vec2(1.05,.42),.011,metre),share=nearby.mul(one.sub(base)).toVar(),own=hash(bond.stone.add(seed)).sub(.5)
+          wall.mulAssign(one.add(own.mul(.07).sub(bond.shade.mul(.34)).mul(share)))
+          relief.addAssign(bond.lean.mul(.75).mul(share))
+        })
+        if(!deep){
+          If(ground.or(classic),()=>{
+            const band=fract(wp.y.mul(select(ground,7,5)))
+            // Return the horizontal courses around corners. A short
+            // vertical joint and a worn lower lip pick out the blocks.
+            If(funz.and(ground).and(dist.lessThan(35)).and(occupied.not()),()=>{
+              const row=floor(wp.y.mul(7).sub(.08)),unit=metres.x.div(1.13).add(fract(row.mul(.5)))
+              const joint=abs(fract(unit.add(.5)).sub(.5)).mul(1.13)
+              const reveal=line(joint,.006,metre.x.add(.003))
+              const block=hash(vec2(floor(unit),row).add(seed)).sub(.5)
+              const lip=line(abs(band.sub(.155)),.031,dd.y.mul(5))
+              const stain=one.sub(smoothstep(.008,.11,joint)).mul(one.sub(smoothstep(.08,.65,band)))
+              const stone=block.mul(.16).add(lip.mul(.14)).sub(reveal.mul(.46)).sub(stain.mul(.18))
+              wall.mulAssign(one.add(stone.mul(one.sub(smoothstep(16,35,dist)))))
+            })
+            const joints=select(ground,.26,.09).mul(one.sub(fade)).mul(line(abs(band.sub(.08)),.043,dd.y.mul(5)))
+            wall.mulAssign(one.sub(joints))
           })
-          const joints=select(ground,.26,.09).mul(one.sub(fade)).mul(line(abs(band.sub(.08)),.043,dd.y.mul(5)))
-          wall.mulAssign(one.sub(deep?joints.mul(one.sub(base)):joints))
-        })
-        // The band above the street floor ends where the stone of the base reaches it.
-        const free=deep?step(stoneTop,.93):one
-        wall.mulAssign(one.sub(line(abs(wp.y.sub(1.024)),.033,dd.y).mul(.31).mul(free)))
-        wall.assign(mix(wall,vec3(.86,.77,.60),line(abs(wp.y.sub(1.068)),.021,dd.y).mul(.71).mul(free)))
-        wall.mulAssign(one.sub(line(abs(headRoom.sub(.145)),.032,dd.y).mul(.22)))
-        If(historic.or(civic),()=>{
-          const crown=line(abs(headRoom.sub(.079)),.044,dd.y)
-          const dental=mix(step(.51,fract(uv.x.mul(6))),.49,smoothstep(.02,.09,dd.x))
-          wall.mulAssign(crown.mul(dental.mul(.22).add(.15)).add(1))
-        })
+          // The band above the street floor ends where the stone of the base reaches it.
+          wall.mulAssign(one.sub(line(abs(wp.y.sub(1.024)),.033,dd.y).mul(.31)))
+          wall.assign(mix(wall,vec3(.86,.77,.60),line(abs(wp.y.sub(1.068)),.021,dd.y).mul(.71)))
+          wall.mulAssign(one.sub(line(abs(headRoom.sub(.145)),.032,dd.y).mul(.22)))
+          If(historic.or(civic),()=>{
+            const crown=line(abs(headRoom.sub(.079)),.044,dd.y)
+            const dental=mix(step(.51,fract(uv.x.mul(6))),.49,smoothstep(.02,.09,dd.x))
+            wall.mulAssign(crown.mul(dental.mul(.22).add(.15)).add(1))
+          })
+        }
       })
       // A storey-high precast panel ends at a bay. Brick and older
       // rendered walls keep their continuous piers between the windows.
       If(upperBay.and(nearby.greaterThan(0)),()=>{
-        const joint=select(prefab,.017,.009)
-        const cross=min(y,one.sub(y)),end=min(uv.x,one.sub(uv.x))
-        const bed=line(cross,joint,dd.y),vertical=line(end,joint,dd.x)
-        const run=one.sub(smoothstep(.03,.24,one.sub(y))).mul(nearby)
-        const weather=select(prefab,1,select(era.equal(3),.38,.73))
-        wall.mulAssign(one.sub(run.mul(weather).mul(.32)))
-        If(brick.not().and(era.greaterThanEqual(2)),()=>{
-          const seam=max(bed,select(rectangular,vertical,0)).mul(one.sub(fade))
-          const lip=line(abs(y.sub(.032)),.012,dd.y)
-          const tone=glassID.sub(.5).mul(select(prefab,.43,.21))
-          // Recessed sealant and a chamfer on the sunward edge. Use
-          // the same bay boundaries as the lower wall and the windows.
-          const bevel=vec2(select(rectangular,line(abs(uv.x.sub(.029)),.012,dd.x),0),lip)
-          relief.addAssign(bevel.mul(.54).mul(one.sub(fade)).mul(nearby))
-          wall.mulAssign(one.add(select(rectangular,tone,0).add(lip.mul(.22)).sub(seam.mul(.72)).mul(nearby)))
-        })
+        if(deep){
+          // Sealant lies between storey-high panels, and rain has washed the edges of each one.
+          const at=vec2(uv.x.sub(step(.5,uv.x)),y.sub(step(.5,y))).mul(size),bed=cut(at.y,.011,metre.y),post=cut(at.x,.011,metre.x)
+          const jointed=select(brick.not().and(era.greaterThanEqual(2)),nearby,0).toVar(),upright=select(rectangular,jointed,0).toVar()
+          const washed=exp(abs(at.y).mul(-5)).mul(step(at.y,0)).mul(grit(metres.mul(vec2(4.1,.5))).x)
+          wall.mulAssign(one.add(glassID.sub(.5).mul(select(prefab,.15,.07)).mul(upright)).sub(max(bed.shade.mul(jointed),post.shade.mul(upright)).mul(.5)).sub(washed.mul(jointed).mul(.24)))
+          relief.addAssign(vec2(post.lean.mul(upright),bed.lean.mul(jointed)).mul(.7))
+        }else{
+          const joint=select(prefab,.017,.009)
+          const cross=min(y,one.sub(y)),end=min(uv.x,one.sub(uv.x))
+          const bed=line(cross,joint,dd.y),vertical=line(end,joint,dd.x)
+          const run=one.sub(smoothstep(.03,.24,one.sub(y))).mul(nearby)
+          const weather=select(prefab,1,select(era.equal(3),.38,.73))
+          wall.mulAssign(one.sub(run.mul(weather).mul(.32)))
+          If(brick.not().and(era.greaterThanEqual(2)),()=>{
+            const seam=max(bed,select(rectangular,vertical,0)).mul(one.sub(fade))
+            const lip=line(abs(y.sub(.032)),.012,dd.y)
+            const tone=glassID.sub(.5).mul(select(prefab,.43,.21))
+            // Recessed sealant and a chamfer on the sunward edge. Use
+            // the same bay boundaries as the lower wall and the windows.
+            const bevel=vec2(select(rectangular,line(abs(uv.x.sub(.029)),.012,dd.x),0),lip)
+            relief.addAssign(bevel.mul(.54).mul(one.sub(fade)).mul(nearby))
+            wall.mulAssign(one.add(select(rectangular,tone,0).add(lip.mul(.22)).sub(seam.mul(.72)).mul(nearby)))
+          })
+        }
       })
       // A ledge that stands out by `out` metres: its face, the dark line under it, and the shadow that it throws down the wall.
       const ledge=(down:F,tall:F,out:F,colour:V3,span:F,built=false)=>{
@@ -563,7 +625,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const below=down.sub(tall).toVar(),reach=out.mul(clamp(ray.y,.25,deep?4:3)).toVar()
         const under=smoothstep(fine.y.negate(),fine.y,below).mul(along).toVar()
         sunShare.mulAssign(one.sub(under.mul(one.sub(smoothstep(reach.mul(.82),reach.mul(1.06).add(fine.y),below))).mul(inSun).mul(.9)))
-        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(-1.48)))).mul(.86)))
+        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(deep?-1.1:-1.48)))).mul(deep?.5:.86)))
+        if(deep)relief.y.addAssign(line(abs(down.sub(.012)),.012,fine.y).sub(line(abs(below.add(.012)),.012,fine.y)).mul(.6).mul(along))
         // A surveyed house has the ledge itself in stone, so only its shade is painted.
         if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
       }
@@ -586,18 +649,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // windows and shop interiors are cut into this surface afterwards.
           // A basement can put the first visible floor a full storey
           // above the building datum. Align the coping with the next sill.
-          const coping=max(1,floor(soil.add(.64)).add(1)).toVar()
+          // Take the lower end of the wall, so that the stone never steps up in the middle of a front.
+          const end=(bay:Node<'int'>)=>{const g=openingAt(table,offset.add(bays.mul(int(floorNo.add(.5)))).add(bay)).toVar();return min(g.x.mul(256).add(g.y),g.z.mul(256).add(g.w)).div(257).sub(.5).mul(16)}
+          const coping=float(1).toVar()
+          If(funz.or(old),()=>{coping.assign(max(1,floor(min(end(int(0)),end(bays.sub(int(1)))).add(.64)).add(1)))})
           If(funz.and(brick.not()).and(occupied.not()).and(wp.y.lessThan(coping.add(.04))),()=>{
-            const z=wp.y.mul(size.y).toVar(),row=z.div(.54).toVar()
-            const block=vec2(metres.x.div(1.18).add(mod(floor(row),2).mul(.5)),row)
-            const inset=fract(block).toVar(),edge=min(inset,one.sub(inset)).mul(vec2(1.18,.54))
-            const cut=max(line(edge.x,.012,fine.x),line(edge.y,.016,fine.y))
-            const lip=line(abs(inset.y.sub(.065)),.032,fine.y.div(.54))
-            const tint=hash(floor(block).add(seed)).mul(.34).add(.76)
-            const granite=wall.mul(vec3(.35,.38,.43)).add(vec3(.047,.046,.048))
-            const course=granite.mul(tint).mul(one.sub(cut.mul(.72)).add(lip.mul(.33)))
-            const share=smoothstep(0,.04,coping.sub(wp.y)).mul(nearby).mul(one.sub(base))
-            wall.assign(mix(wall,course,share))
+            lay(vec2(1.18,.54),.005,.3,smoothstep(0,.04,coping.sub(wp.y)).mul(nearby).mul(one.sub(base)),mix(quarry,wall.mul(.7),.5))
             ledge(coping.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
           })
           // Rendered functionalist fronts have a plain upper wall.
@@ -605,13 +662,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // keeping the broad plaster panels above the stonework.
           If(funz.and(brick.not()).and(wp.y.greaterThan(coping)),()=>{
             const rise=wp.y.sub(coping).mul(size.y)
-            const overlap=exp(rise.mul(-1.5)).mul(nearby)
-            const upper=fract(wp.y).mul(size.y)
-            const bed=line(abs(upper.sub(.19)),.018,fine.y)
-            const lip=line(abs(upper.sub(.23)),.017,fine.y)
-            const finish=one.sub(smoothstep(.05,.13,fine.y)).mul(nearby)
-            wall.mulAssign(one.sub(overlap.mul(.35)).add(lip.mul(.33).sub(bed.mul(.56)).mul(finish)))
-            relief.addAssign(vec2(0,lip.sub(bed).mul(.29).mul(finish)))
+            const bed=cut(fract(wp.y).mul(size.y).sub(.19),.012,metre.y)
+            wall.mulAssign(one.sub(bed.shade.mul(.4).add(exp(rise.mul(-3)).mul(.14)).mul(nearby)))
+            relief.y.addAssign(bed.lean.mul(.6).mul(nearby))
           })
           // Recesses between projecting piers catch skylight at the
           // sunward arris. Stop them at the string course and the eaves.
@@ -619,21 +672,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const edge=min(uv.x,one.sub(uv.x)).mul(size.x)
             const pier=select(funz,.24,.17)
             const face=line(edge,pier,fine.x)
-            const cut=edge.sub(pier)
-            const side=sign(uv.x.sub(.5))
-            const extent=smoothstep(0,.08,wp.y.sub(coping)).mul(smoothstep(.07,.17,headRoom)).mul(nearby)
-            const lit=ray.x.mul(side).clamp(-1,1).mul(inSun)
-            const cast=exp(max(0,cut).mul(-4.3)).mul(one.sub(face))
-            const rim=line(abs(cut),.031,fine.x)
-            wall.mulAssign(one.sub(cast.mul(lit.mul(.22).add(.46)).mul(extent)))
-            wall.assign(mix(wall,stucco.mul(lit.mul(.24).add(1.05)),extent.mul(face.mul(.26).add(rim.mul(.62)))))
-          })
-          // Rusticated ground storeys catch light on a bevel above each recessed bed.
-          If(surveyed.not().and(historic.or(civic)).and(brick.not()).and(wp.y.lessThan(1.04)),()=>{
-            const joint=fract(wp.y.mul(8).add(.5)).sub(.5).mul(size.y.div(8)).toVar()
-            const cut=line(abs(joint),.018,fine.y),lip=line(abs(joint.sub(.032)),.017,fine.y)
-            const weight=nearby.mul(one.sub(smoothstep(.03,.14,fine.y)))
-            wall.mulAssign(one.add(lip.mul(.53).sub(cut.mul(.65)).mul(weight)))
+            const off=edge.sub(pier).toVar(),side=select(uv.x.lessThan(.5),1,-1).toVar()
+            const extent=smoothstep(0,.08,wp.y.sub(coping)).mul(smoothstep(.07,.17,headRoom)).mul(nearby).toVar()
+            // It stands out by 5 cm: one return faces the sun and the other throws a narrow shadow.
+            const reach=ray.x.mul(side).negate().max(0).mul(.05).toVar(),beside=one.sub(face)
+            sunShare.mulAssign(one.sub(beside.mul(one.sub(smoothstep(reach.mul(.85),reach.mul(1.05).add(fine.x),off))).mul(step(.001,reach)).mul(inSun).mul(extent).mul(.9)))
+            wall.mulAssign(one.sub(exp(max(0,off).mul(-14)).mul(beside).mul(.2).mul(extent)))
+            wall.assign(mix(wall,stucco,extent.mul(face).mul(.3)))
+            relief.x.addAssign(line(abs(off),.012,fine.x).mul(side).mul(.7).mul(extent))
           })
           If(surveyed.not().and(classic).and(ground.not()).and(headRoom.greaterThan(.5)),()=>{
             ledge(float(.225).sub(y).mul(size.y),float(.13),float(.14),stucco,one)
@@ -720,13 +766,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         function window(){
           // The granite ends at doors and shop windows.
           if(deep)If(shop.or(entry),()=>{wall.assign(mix(wall,bare,base.mul(line(x,halfW.add(.02),dd.x))))})
-          // Water leaves the ends of each sill and streaks the render below.
-          If(ground.not().and(balcony.not()).and(uv.y.lessThan(sill)).and(dist.lessThan(65)),()=>{
-            const ends=line(abs(x.sub(halfW).sub(.012)),noise(metres.mul(vec2(7,.9))).mul(.02).add(.022),dd.x.add(.012))
-            const below=sill.sub(uv.y).mul(3.2),dirt=noise(vec2(metres.x.mul(13),metres.y.mul(.35)).add(seed))
-            const stain=one.sub(fade).mul(ends.mul(.26).add(step(x,halfW).mul(.13).mul(dirt))).mul(exp(below.mul(-2.1))).mul(select(tower,.5,1))
-            wall.mulAssign(one.sub(initialLevel.compact?stain:stain.mul(one.sub(smoothstep(33,65,dist)))))
-          })
+          if(!deep){
+            // Water leaves the ends of each sill and streaks the render below.
+            If(ground.not().and(balcony.not()).and(uv.y.lessThan(sill)).and(dist.lessThan(65)),()=>{
+              const ends=line(abs(x.sub(halfW).sub(.012)),noise(metres.mul(vec2(7,.9))).mul(.02).add(.022),dd.x.add(.012))
+              const below=sill.sub(uv.y).mul(3.2),dirt=noise(vec2(metres.x.mul(13),metres.y.mul(.35)).add(seed))
+              const stain=one.sub(fade).mul(ends.mul(.26).add(step(x,halfW).mul(.13).mul(dirt))).mul(exp(below.mul(-2.1))).mul(select(tower,.5,1))
+              wall.mulAssign(one.sub(initialLevel.compact?stain:stain.mul(one.sub(smoothstep(33,65,dist)))))
+            })
+          }
           const arched=civic.or(historic).and(ground.or(jugend.and(headRoom.lessThan(1.01)))).toVar()
           // The top of a door leaf stays level under an arch.
           const level=lintel.toVar()
@@ -735,11 +783,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             lintel.subAssign(one.sub(sqrt(max(0,one.sub(a.mul(a))))).mul(.175))
           })
           const edge=vec2(halfW.sub(x),min(y.sub(sill),lintel.sub(y))).toVar()
-          const inner=smoothstep(dd.x.negate(),dd.x,edge.x).mul(smoothstep(dd.y.negate(),dd.y,edge.y)).toVar()
+          const far=deep?smoothstep(.09,.34,dd.x.add(dd.y)).toVar():float(0)
+          const inner=(deep?repeated(uv.x,dd.x.mul(.9),float(.5).sub(halfW),halfW.mul(2)).mul(repeated(y,dd.y.mul(.9),sill,max(lintel.sub(sill),.01)))
+            :smoothstep(dd.x.negate(),dd.x,edge.x).mul(smoothstep(dd.y.negate(),dd.y,edge.y))).toVar()
           const plaster=historic.or(civic).and(brick.not()).and(plain.not()).toVar()
           const rim=select(plaster.or(funz.and(plain.not())),vec2(.16).div(size),select(wood,vec2(.021,.016),vec2(0))).toVar()
           const outer=smoothstep(dd.x.negate(),dd.x,edge.x.add(rim.x)).mul(smoothstep(dd.y.negate(),dd.y,edge.y.add(rim.y)))
-          const crown=max(0,outer.sub(inner)).toVar()
+          const crown=max(0,outer.sub(inner)).mul(far.mul(-.6).add(1)).toVar()
           // Keep stair bays aligned from floor to floor. All finishes stay on
           // the admitted wall, including the return beside a recessed balcony.
           const facade=mod(seed,7).toVar()
@@ -751,7 +801,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const low=select(cell.y.greaterThan(.5).and(stair(-1)),-1,sill.sub(.055)).toVar(),high=select(headRoom.add(y).greaterThan(1.5).and(stair(1)),2,lintel.add(.055)).toVar()
             const strip=line(x,halfW.add(.039),dd.x).mul(smoothstep(low.sub(dd.y),low.add(dd.y),y)).mul(one.sub(smoothstep(high.sub(dd.y),high.add(dd.y),y))).toVar()
             wall.assign(mix(wall,tile.mul(y.mul(.4).add(.74)),strip.mul(one.sub(fade)).mul(.79)))
-            wall.mulAssign(one.sub(strip.mul(.26).mul(line(abs(y.sub(lintel).sub(.028)),.02,dd.y))))
+            if(!deep)wall.mulAssign(one.sub(strip.mul(.26).mul(line(abs(y.sub(lintel).sub(.028)),.02,dd.y))))
           }).ElseIf(ground.not().and(office).and(plain.not()),()=>{
             const backing=line(x,halfW.add(.018),dd.x).toVar()
             wall.assign(mix(wall,select(facade.lessThan(3),vec3(.095,.145,.16),vec3(.226,.217,.207)),backing.mul(one.sub(fade)).mul(.79)))
@@ -770,22 +820,18 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const shadowEdge=edge.add(rim).mul(size).toVar()
             const foot=min(shadowEdge.x,shadowEdge.y)
             const shade=smoothstep(-.044,0,foot).mul(one.sub(outer)).mul(one.sub(fade))
-            wall.mulAssign(one.sub(shade.mul(.29)))
-            wall.assign(mix(wall,trim,max(cap,crown.mul(.94))))
-            wall.mulAssign(one.sub(shadow.mul(.29)))
-            if(deep)If(funz.and(ground.not()),()=>{
-              const down=lintel.sub(y).mul(size.y)
-              const band=line(x,halfW.add(float(.18).div(size.x)),dd.x)
-              wall.mulAssign(one.sub(band.mul(exp(abs(down.add(.19)).mul(-5))).mul(.38).mul(nearby)))
-              const under=sill.sub(y).mul(size.y)
-              wall.mulAssign(one.sub(band.mul(smoothstep(0,.14,under)).mul(exp(max(0,under.sub(.14)).mul(-3.4))).mul(.57).mul(nearby)))
-            })
+            wall.mulAssign(one.sub(shade.mul(deep?.12:.29)))
+            wall.assign(mix(wall,trim,deep?crown.mul(.9):max(cap,crown.mul(.94))))
+            if(!deep)wall.mulAssign(one.sub(shadow.mul(.29)))
             If(classic.and(ground.not()),()=>{
               const over=select(facade.lessThan(3),lintel.add(.054),lintel.add(.071).sub(x.mul(.132))
                 .sub(select(facade.greaterThanEqual(5),x.mul(x).mul(.41),0))).toVar()
               const wide=line(x,halfW.add(.054),dd.x).toVar()
-              wall.assign(mix(wall,trim,line(abs(y.sub(over)),.024,dd.y).mul(wide)))
-              wall.mulAssign(one.sub(wide.mul(.19).mul(line(abs(y.sub(over).add(.028)),.012,dd.y))))
+              if(deep)If(surveyed.not(),()=>{ledge(over.add(.024).sub(y).mul(size.y),float(.15),float(.13),trim,wide.mul(one.sub(fade)))})
+              else{
+                wall.assign(mix(wall,trim,line(abs(y.sub(over)),.024,dd.y).mul(wide)))
+                wall.mulAssign(one.sub(wide.mul(.19).mul(line(abs(y.sub(over).add(.028)),.012,dd.y))))
+              }
             })
             If(arched.and(headRoom.greaterThan(.4)),()=>{
               const key=line(x,max(y.sub(lintel),0).mul(.048).add(.039),dd.x).mul(line(abs(y.sub(lintel).sub(.042)),.044,dd.y))
@@ -801,10 +847,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const joint=line(abs(fract(x.mul(size.x).div(.089)).sub(.5)),.052,dd.x.mul(size.x).div(.089))
               wall.assign(mix(wall,mix(wall.mul(.83),vec3(.31,.28,.24),joint.mul(.72)),course))
             })
-            // A strip of zinc on the sill, with its shade on the render below.
-            const flash=line(x,halfW.add(.026),dd.x).mul(select(shop.or(entry).or(balcony).or(office),0,1)).mul(one.sub(fade)).toVar()
-            wall.assign(mix(wall,vec3(.47,.49,.49),line(abs(y.sub(sill).add(.013)),.009,dd.y).mul(flash).mul(.85)))
-            wall.mulAssign(one.sub(line(abs(y.sub(sill).add(.036)),.013,dd.y).mul(flash).mul(.34)))
+            if(!deep){
+              // A strip of zinc on the sill, with its shade on the render below.
+              const flash=line(x,halfW.add(.026),dd.x).mul(select(shop.or(entry).or(balcony).or(office),0,1)).mul(one.sub(fade)).toVar()
+              wall.assign(mix(wall,vec3(.47,.49,.49),line(abs(y.sub(sill).add(.013)),.009,dd.y).mul(flash).mul(.85)))
+              wall.mulAssign(one.sub(line(abs(y.sub(sill).add(.036)),.013,dd.y).mul(flash).mul(.34)))
+            }
           })
           if(deep){
             If(detailed.and(surveyed.not()).and(shop.not()).and(entry.not()).and(balcony.not()).and(y.lessThan(sill)),()=>{
@@ -814,144 +862,113 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               ledge(sill.sub(y).mul(size.y),float(.14),float(.16),stucco,line(x,halfW.add(float(.155).div(size.x)),dd.x).mul(one.sub(fade)),true)
             })
           }
-          // A folded front edge catches the sky. The projecting sill leaves a drip line
-          // below it, even when the sun is behind the house.
-          If(dist.lessThan(91).and(shop.or(entry).or(balcony).or(office).not()),()=>{
-            const down=sill.sub(y).mul(size.y).toVar()
-            const span=line(x,halfW.add(float(.105).div(size.x)),dd.x).mul(one.sub(smoothstep(38,91,dist)))
-            // Water runs from the two ends of the projecting sill.
-            const offset=x.sub(halfW).mul(size.x)
-            const stain=one.sub(smoothstep(.018,fine.x.add(.38),abs(offset.sub(.052).add(wash.mul(.18)))))
-            // End the run before the next floor resets the window coordinates.
-            const reach=sill.mul(size.y).mul(glassID.mul(.33).add(.65))
-            const tail=one.sub(smoothstep(reach.mul(.12),reach,down)).mul(smoothstep(.04,.12,down))
-            const dirt=noise(metres.mul(vec2(12,1.4)).add(seed)).mul(.46).add(.54)
-            wall.mulAssign(one.sub(stain.mul(tail).mul(dirt).mul(worn).mul(.83).mul(one.sub(smoothstep(38,91,dist)))))
-            const cast=span.mul(smoothstep(.025,.075,down)).mul(one.sub(smoothstep(.1,.24,down)))
-            wall.mulAssign(one.sub(cast.mul(.53)))
-            const lip=line(abs(down.sub(.032)),.023,fine.y).mul(span)
-            const drip=line(abs(down.sub(.082)),.021,fine.y).mul(span)
-            wall.assign(mix(wall,mix(stucco,vec3(.68,.72,.74),.38),lip).mul(one.sub(drip.mul(.49))))
+          if(deep)If(dist.lessThan(91).and(y.lessThan(sill)).and(shop.or(entry).or(balcony).or(office).not()),()=>{
+            // Rain runs off the two ends of the sill and takes the soot along.
+            const down=sill.sub(y).mul(size.y).toVar(),off=abs(x.sub(halfW).mul(size.x).sub(.05).add(wash.mul(.12)))
+            const run=one.sub(smoothstep(.01,fine.x.add(.13),off)).add(line(x,halfW,dd.x).mul(.3)),reach=glassID.mul(1.1).add(.5)
+            const soot=grit(metres.mul(vec2(14,.9)).add(seed)).x.mul(1.3).sub(.15).max(0)
+            wall.mulAssign(one.sub(vec3(.42,.45,.49).mul(run.mul(soot).mul(exp(down.div(reach).negate())).mul(smoothstep(.04,.2,down)).mul(worn).mul(one.sub(smoothstep(50,91,dist))))))
+          })
+          if(!deep){
+            // A folded front edge catches the sky. The projecting sill leaves a drip line
+            // below it, even when the sun is behind the house.
+            If(dist.lessThan(91).and(shop.or(entry).or(balcony).or(office).not()),()=>{
+              const down=sill.sub(y).mul(size.y).toVar()
+              const span=line(x,halfW.add(float(.105).div(size.x)),dd.x).mul(one.sub(smoothstep(38,91,dist)))
+              // Water runs from the two ends of the projecting sill.
+              const offset=x.sub(halfW).mul(size.x)
+              const stain=one.sub(smoothstep(.018,fine.x.add(.38),abs(offset.sub(.052).add(wash.mul(.18)))))
+              // End the run before the next floor resets the window coordinates.
+              const reach=sill.mul(size.y).mul(glassID.mul(.33).add(.65))
+              const tail=one.sub(smoothstep(reach.mul(.12),reach,down)).mul(smoothstep(.04,.12,down))
+              const dirt=noise(metres.mul(vec2(12,1.4)).add(seed)).mul(.46).add(.54)
+              wall.mulAssign(one.sub(stain.mul(tail).mul(dirt).mul(worn).mul(.83).mul(one.sub(smoothstep(38,91,dist)))))
+              const cast=span.mul(smoothstep(.025,.075,down)).mul(one.sub(smoothstep(.1,.24,down)))
+              wall.mulAssign(one.sub(cast.mul(.53)))
+              const lip=line(abs(down.sub(.032)),.023,fine.y).mul(span)
+              const drip=line(abs(down.sub(.082)),.021,fine.y).mul(span)
+              wall.assign(mix(wall,mix(stucco,vec3(.68,.72,.74),.38),lip).mul(one.sub(drip.mul(.49))))
+            })
+          }
+          if(deep)If(dist.lessThan(48).and(shop.or(entry).or(balcony).or(office).or(wood).not()).and(glassID.greaterThan(.3)).and(glassID.lessThan(.58)).and(float(.5).sub(halfW).mul(size.x).greaterThan(.42)),()=>{
+            // A fresh air valve beside the window: a small sheet grille with a streak of dust below it.
+            const at=vec2(uv.x.sub(.5).mul(size.x).sub(halfW.mul(size.x).add(.3)),lintel.sub(y).mul(size.y).sub(.3)).toVar()
+            const plate=line(abs(at.x),.085,fine.x).mul(line(abs(at.y),.085,fine.y)),hole=line(abs(at.x),.066,fine.x).mul(line(abs(at.y),.066,fine.y)).toVar()
+            const slats=cos(at.y.mul(6.2831853/.022)).mul(one.sub(smoothstep(.004,.012,fine.y))),shown=one.sub(smoothstep(30,48,dist)).toVar()
+            const dust=line(abs(at.x),.07,fine.x.add(.03)).mul(smoothstep(.07,.1,at.y)).mul(exp(at.y.max(0).mul(-2.6))).mul(.2)
+            wall.mulAssign(one.sub(dust.mul(shown)))
+            wall.assign(mix(wall,mix(mix(wall,vec3(.62,.61,.58),.5),vec3(slats.mul(.09).add(.17)),hole),plate.mul(shown)))
+            relief.y.addAssign(slats.mul(hole).mul(shown).mul(.35))
           })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
-          const setback=select(balcony,.84,select(upperBay,select(prefab,.55,.44),select(historic.or(civic),.48,.38)))
-          // Near a normal window the front of the sash sits behind
-          // the render. Deep shopfronts, doors and loggias retain their setbacks.
+          // A frame stands 13 cm behind the face of the wall, and only a loggia is a room of its own.
+          const setback=select(balcony,.84,select(entry,.32,select(shop,.2,.13)))
           const shallow=shop.or(entry).or(balcony).or(surveyed).not()
           const closeFrame=one.sub(smoothstep(34,63,dist)).mul(select(shallow,1,0)).toVar()
-          const depth=mix(mix(.09,setback,nearby),select(plaster,deep?.39:.235,deep?.31:.198),closeFrame).toVar()
-          const shift=ang.mul(vec2(depth).div(size))
+          const depth=mix(.09,setback,nearby).toVar()
           const opening=streetView.mul(select(shop.or(entry).or(balcony),0,1))
-          // Limit the projected recess on narrow bays so the jamb cannot
-          // cover the entire pane when seen down the street.
-          const recess=rooms?shift:mix(shift,shift.clamp(vec2(halfW.mul(-.65),-.14),vec2(halfW.mul(.65),.14)),opening)
-          const inset=vec2(uv.x,y).sub(recess).toVar()
+          const inset=vec2(uv.x,y).sub(ang.mul(depth).div(size)).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
+          if(deep)pane.assign(mix(pane,.82,far))
           const room=hash(address.add(27)).toVar(),tint=hash(address.add(53)).toVar()
-          const inside=inset.sub(ang.mul(.094)).toVar()
-          const interior=mix(vec3(.035,.045,.054),vec3(.166,.128,.09),tint.mul(.84)).toVar()
-          if(!deep)If(close.greaterThan(.01),()=>{
-            const back=inset.sub(ang.mul(room.mul(.34).add(.42).mul(.38).add(.11))).toVar()
-            const ceiling=smoothstep(lintel.sub(.06),lintel.add(.02),back.y),floorBand=one.sub(smoothstep(sill.sub(.02),sill.add(.08),back.y))
-            const shelf=smoothstep(.25,.75,sin(back.x.mul(22).add(seed.mul(3.1)))).mul(smoothstep(.3,.7,back.y))
-            const lined=mix(mix(interior.mul(.78),interior.mul(1.28),shelf.mul(.45)),vec3(.58,.54,.47),ceiling.mul(.55))
-            interior.assign(mix(interior,mix(lined,vec3(.11,.09,.08),floorBand.mul(.55)),close.mul(.85)))
+          const postwar=rhythm.greaterThan(.1).and(rhythm.lessThan(.25)).toVar()
+          // Each casement hangs in its own frame, so the picture in the glass breaks at the bar between two.
+          const across=inset.x.sub(.5).toVar()
+          const bar=select(postwar,halfW.mul(.49),select(shop.or(office).or(historic).not().and(glassID.greaterThan(.33)),-.128,0)).toVar()
+          const right=across.greaterThan(bar).toVar(),leaf=max(.02,select(right,halfW.sub(bar),halfW.add(bar)).mul(.5)).toVar()
+          const at=vec2(across.sub(select(right,bar.add(leaf),bar.sub(leaf))).div(leaf),inset.y.sub(sill).div(max(.1,level.sub(sill))).mul(2).sub(1)).clamp(-1,1).toVar()
+          const by=lean({at,own:select(right,vec3(tint,glassID,room),vec3(room,tint,glassID)),old:select(historic.or(civic).or(wood),1,select(old,.7,.1)),metres}).mul(one.sub(fade)).toVar()
+          // A ventilation light that stands ajar sees more of the sky. Its lower edge is hinged to the frame.
+          const tilt=deep?select(shop.or(entry).or(office),0,step(.76,glassID).mul(step(.54,room)).mul(smoothstep(.585,.62,inset.y)).mul(close)):float(0)
+          if(deep)by.y.addAssign(tilt.mul(.3))
+          const away=thrown(v,n,by).toVar(),height=max(0,wp.y).mul(size.y)
+          const reflected=opposite(u,away,n,height).toVar()
+          If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
+            reflected.assign(trueMirror(bool(true),surface.add(n.mul(.2)),away,()=>{
+              If(dist.lessThan(rooms?106:68),()=>{
+                const near=one.sub(smoothstep(rooms?64:40,rooms?106:68,dist))
+                reflected.assign(mix(reflected,houseView(surface,away,skySeen(u,away),sunDir),near))
+              })
+              return reflected
+            }))
           })
-          // Three neighbouring bays belong to the same distant shop.
-          // Skip its shelves while the street room fills the pane.
-          const roomFade=smoothstep(42,65,dist).toVar()
-          const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)).toVar()
-          if(rooms)If(roomy,()=>{
+          reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
+          const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
+          // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
+          const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
+          const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
+          const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+          const hung=drapes({at:vec2(across,inset.y.sub(sill)).mul(size).sub(ang.mul(.07)),half:halfW.mul(size.x),high:level.sub(sill).mul(size.y),
+            own:vec3(room,tint,glassID),shop:shop.or(entry),office,pixel:deep?fine:dd.mul(size)})
+          const drape=(deep?mix(hung.share,.24,far):hung.share).toVar(),cloth=hung.paint.toVar()
+          const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
+          windowLight(warmth,lit,{office,tint,room,glassID,fade,drape,lamp,inset,ang,sill,lintel,halfW})
+          // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
+          const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
+          if(rooms)If(shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)),()=>{
             const bay=deep?size:baySize(offset).toVar()
             const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
-            stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
-              slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
-          })
-          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(inShop)})
-          const burns=lit.toVar()
-          const roomLight=held(vec3(1))
-          if(deep)If(shop.or(entry).not().and(pane.mul(inner).greaterThan(.01)).and(dist.lessThan(155)),()=>{
-            const section=roomSection(inset,ang,size,room,dd)
-            const clear=one.sub(max(curtain,blind)).mul(one.sub(smoothstep(110,155,dist)))
-            interior.assign(mix(interior,section.day.mul(1.06),clear))
-            roomLight.assign(mix(roomLight,section.lit.mul(1.78),clear))
-          })
-          interior.assign(mix(interior,vec3(.41,.37,.31),curtain.mul(.74)))
-          interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
-          // A tilted ventilation light sees the sky at a steeper angle.
-          // Its lower edge stays hinged to the frame.
-          const tilt=deep?select(shop.or(entry).or(office),0,step(.76,glassID).mul(step(.54,room)).mul(smoothstep(.585,.62,inset.y)).mul(close)):float(0)
-          if(deep)If(shop.or(entry).or(office).not().and(dist.lessThan(extended?120:80)),()=>{
-            const furnishings=one.sub(smoothstep(extended?52:38,extended?120:80,dist)).toVar()
-            const st=inset.sub(vec2(.5,sill)).mul(size).toVar()
-            const up=st.y.sub(ang.y.mul(.18)),across=st.x.sub(ang.x.mul(.18))
-            const hem=lintel.sub(sill).mul(size.y).mul(room.mul(.71).add(.09))
-            const shade=smoothstep(hem.sub(fine.y),hem.add(fine.y),up).mul(step(.61,tint))
-            const slats=cos(up.mul(89)).mul(one.sub(smoothstep(.013,.05,fine.y))).mul(.16).add(.84)
-            interior.assign(mix(interior,vec3(.85,.76,.58).mul(slats),shade.mul(furnishings)))
-            const pleats=cos(across.mul(36)).mul(.27).add(.73)
-            interior.assign(mix(interior,vec3(.81,.75,.67).mul(pleats),curtain.mul(furnishings)))
-            If(room.lessThan(.22),()=>{
-              const x=across.sub(halfW.mul(size.x).mul(select(tint.lessThan(.5),.44,-.44))).toVar()
-              const pot=line(abs(x),up.mul(.16).add(.08),fine.x).mul(line(abs(up.sub(.12)),.096,fine.y))
-              // A stem rises through two sprays at different heights.
-              const top=glassID.mul(.32).add(.39),stem=x.add(up.mul(tint.sub(.5)).mul(.36))
-              const q=vec2(stem,up.div(top)).toVar()
-              const leaves=min(length(q.sub(vec2(.077,.94)).mul(vec2(7.7,2.4))),
-                length(q.sub(vec2(-.087,.74)).mul(vec2(8.6,3.2))))
-              const edge=leaves.add(noise(q.mul(vec2(19,11))).mul(.63))
-              const plant=one.sub(smoothstep(.88,1.12,edge))
-              interior.assign(mix(interior,mix(vec3(.38,.107,.041),vec3(.62,.54,.48),glassID),pot.mul(furnishings)))
-              interior.assign(mix(interior,vec3(.045,.105,.047).mul(q.y.mul(.73).add(.3)),plant.mul(furnishings)))
-            })
-          })
-          // A slight tilt per pane. Reuse three independent samples from
-          // this opening instead of fetching three more for the reflection.
-          const lean=vec3(tint,glassID,room).sub(.5).mul(.024)
-          const reflectedRay=normalize(refl.add(lean).add(vec3(0,tilt.mul(.59),0))).toVar()
-          const reflected=skyAt(u,reflectedRay).toVar()
-          If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
-            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),reflectedRay))})
-              .Else(()=>{reflected.assign(houseView(surface,reflectedRay,reflected,sunDir))})
-          })
-          reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(refl,sunDir)).toVar(),dd.x.add(dd.y))))
-          const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)
-          const glass=interior.mul(deep?.25:.40).add(vec3(.007,.027,.039)).toVar()
-          If(shop,()=>{glass.assign(mix(glass,vec3(.051,.077,.081),.58))})
-          const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
-          windowLight(reflected,warmth,lit,{office,shop,tint,room,glassID,fullRow,fade,blind,curtain,lamp,inset,ang,sill,lintel,halfW,refl})
-          if(rooms)If(roomy,()=>{
-            // By day the street outshines the lamps. A distant window falls back to the plain one.
+            const goods=shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
+              slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar(),
+              open:hash(inShop).add(.004).greaterThan(u.closed),time:u.t})
             const share=one.sub(fade)
-            glass.assign(mix(glass,stocked.mul(.30).add(vec3(.007,.02,.027)),share))
-            warmth.assign(mix(warmth,stocked.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))),share))
-            lit.assign(mix(lit,burns.mul(night.mul(1.5).add(1.1)),share))
+            inside.assign(mix(inside,goods.day,share))
+            lamps.assign(mix(lamps,goods.lamps.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))).mul(lit).mul(2.6),share))
           })
-          // Replacement glass and coatings differ between adjoining lights.
-          // Blend across the mullion over a pixel to keep them still in motion.
-          const side=smoothstep(dd.x.negate(),dd.x,inset.x.sub(.5))
-          const coating=mix(tint,room,side).toVar()
-          const daylight=one.sub(night).mul(one.sub(fade))
-          reflected.mulAssign(mix(vec3(1),mix(vec3(.74,.91,1.08),vec3(1.09,1,.85),coating),daylight))
-          const reflection=deep?coating.mul(1.35).add(.26):coating.mul(1.87).add(.11)
-          glass.mulAssign(mix(1,reflection,daylight))
-          const sheen=mix(1,reflection.mul(deep?1.26:.74),daylight).toVar()
-          if(deep){
-            // Daylight reflected in the outer pane is strongest where
-            // the room behind it is dark. Preserve the warmth of blinds.
-            // The opposite roof cuts the reflection at a different height on
-            // each floor. Oblique glass catches a longer stretch of sky.
-            const skyline=reflectedRay.y.add(cell.y.mul(.052)).add(fullRow.mul(.09))
-            const visibleSky=smoothstep(.22,.46,skyline).mul(.74).add(.26)
-            const horizon=mix(vec3(.83,.57,.32),skyMid.mul(1.95),visibleSky)
-            const flash=visibleSky.mul(fresnel.add(.16)).mul(glassID.add(.46))
-            reflected.addAssign(horizon.mul(flash).mul(middle).mul(sunBright))
-            const sky=smoothstep(.03,.46,reflectedRay.y)
-            const clear=sunBright.mul(smoothstep(.13,.5,sunDir.y)).mul(daylight)
-            sheen.mulAssign(mix(1,mix(2.26,1.48,sky),clear))
-            glass.mulAssign(mix(vec3(1),vec3(.39,.61,.8),clear))
-          }
+          If(entry.not().and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
+            // The arch masks the room. Keep its blinds and shelves level.
+            const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
+            const pixel=dd.div(span).toVar()
+            const view=streetRoom(vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),ang.mul(select(ground,1,.54)),fullRow,cell.x,
+              office.or(ground.and(historic.or(funz))),max(pixel.x,pixel.y),ground.not(),glassID)
+            inside.assign(mix(view.day,inside,roomFade))
+            lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
+          })
+          lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),drape))
+          const dust=grime(at,noise(metres.mul(vec2(6.1,9.7)).add(seed)),noise(vec2(metres.x.mul(17),metres.y.mul(.8)).add(glassID.mul(31)))).mul(one.sub(fade)).toVar()
+          const glass=mix(inside,cloth.mul(.3),drape).mul(clear).add(vec3(.52,.49,.43).mul(dust)).toVar()
+          const polish=float(1).toVar()
           If(entry,()=>{
             // Two leaves with a light above them. Old houses have panels of dark wood with small panes, new ones tall glass.
             const q=abs(inset.x.sub(.5)).div(halfW).toVar(),t=inset.y.sub(sill).div(max(.1,level.sub(sill))).toVar(),aq=dd.x.div(halfW).toVar(),at=dd.y.mul(1.4).toVar()
@@ -969,24 +986,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             timber.mulAssign(one.sub(line(q,.012,aq).mul(.7)).mul(one.sub(line(abs(t.sub(.805)),.014,at).mul(.45))))
             const pull=select(airy,within(.075,.125,.36,.62),within(.075,.125,.40,.47)),plate=within(.17,.86,-.1,.05).mul(select(airy,0,1))
             timber.assign(mix(timber,vec3(.52,.40,.20),max(pull,plate.mul(.7))))
-            const clear=max(above,panes).mul(one.sub(fade)).toVar()
-            glass.assign(mix(timber,glass,clear))
+            const glazed=max(above,panes).mul(one.sub(fade)).toVar()
+            glass.assign(mix(timber,glass,glazed))
             // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
-            lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1))))))
+            const stairs=vec3(1,.72,.38).mul(lamplit).mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1)))
             // From afar the panes blur into the leaf, and the door keeps the mean of its light.
-            lit.addAssign(night.mul(glassID.mul(.16).add(.16)).mul(fade))
-            warmth.assign(mix(warmth,vec3(1,.72,.38),select(shop,0,1)))
-            sheen.assign(clear.mul(.94).add(.06))
+            lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(night).mul(glassID.mul(.16).add(.16)).mul(fade)))
+            polish.assign(glazed.mul(.94).add(.06))
           })
           // On surveyed houses the sash lies in the masonry plane.
           const fitted=step(1.5,abs(flag)).mul(one.sub(smoothstep(65,125,dist))).toVar()
           const sash=mix(inset,uv,fitted).toVar()
-          const vertical=line(abs(sash.x.sub(.5)),select(historic.or(wood),.013,select(office,.009,.011)),dd.x).toVar()
-          If(shop.or(office).or(historic).not().and(glassID.greaterThan(.33)),()=>{vertical.assign(line(abs(sash.x.sub(.372)),.013,dd.x))})
+          const vertical=line(abs(sash.x.sub(.5).sub(bar)),select(historic.or(wood),.013,select(office,.009,.011)),dd.x).toVar()
           const transom=line(abs(sash.y.sub(select(shop,.727,.61))),.011,dd.y).toVar()
           If(newbuild.and(shop.not()).or(works),()=>{transom.mulAssign(.24)})
           If(office.or(works),()=>{vertical.assign(max(vertical,line(abs(abs(sash.x.sub(.5)).sub(.238)),.009,dd.x)))})
-          const postwar=rhythm.greaterThan(.1).and(rhythm.lessThan(.25)).toVar()
           If(postwar,()=>{
             // A narrow opening light beside the fixed picture window.
             vertical.assign(line(abs(sash.x.sub(.5).sub(halfW.mul(.49))),.017,dd.x))
@@ -1025,7 +1039,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const sideBar=line(abs(sash.x.sub(.5).add(travel.x.mul(.5))),abs(travel.x).mul(.5).add(.013),dd.x)
           const crossBar=line(abs(sash.y.sub(.61).add(travel.y.mul(.5))),abs(travel.y).mul(.5).add(.011),dd.y)
           const barEdge=select(simple,max(sideBar,crossBar),0).toVar()
-          const muntins=clamp(max(bars,barEdge),0,1).mul(one.sub(fade))
+          const muntins=deep?mix(clamp(max(bars,barEdge),0,1),.13,far):clamp(max(bars,barEdge),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
           const coat=mod(seed,11).toVar()
@@ -1037,21 +1051,20 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
             const bed=mix(mix(trim,wall,.4).mul(1.13),vec3(.74,.78,.84),snow)
             const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.83).add(.23))
-            lining.assign(mix(lining,select(least.equal(over),wall.mul(deep?.09:.17),select(least.equal(under),bed,jamb)),nearby))
+            lining.assign(mix(lining,select(least.equal(over),wall.mul(deep?.3:.17),select(least.equal(under),bed,jamb)),nearby))
             // The joint against the frame is deepest in the corners. Fade it before
             // the jamb and its contact shadow fall into the same pixel.
             const gap=min(reveal.x.mul(size.x),reveal.y.mul(size.y))
             const contact=one.sub(smoothstep(.012,.085,abs(gap.sub(.045)))).mul(close)
-            lining.mulAssign(one.sub(contact.mul(.60)))
+            lining.mulAssign(one.sub(contact.mul(deep?.34:.6)))
             // The wall in front throws its edge onto the frame and the curtain.
             const from=inset.add(ray.mul(depth).div(size)).toVar()
             const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),lintel.sub(from.y))))
             sunShare.mulAssign(mix(1,mix(.1,1,open),inSun.mul(inner).mul(nearby)))
             // Even without sun the head and the sides of the opening keep the sky out.
             const head=lintel.sub(y).mul(size.y),aside=halfW.sub(x).mul(size.x)
-            shaded.assign(one.sub(exp(max(head,0).div(-.45)).mul(.75)).mul(one.sub(exp(max(aside,0).div(-.21)).mul(.51))))
-            // The sky in the glass stays when the sun is shut out, or painted doors would turn orange in the shade.
-            mirrored.assign(mix(1,shaded,nearby.mul(.66)))
+            const deepest=setback.mul(size.y).mul(-.45)
+            shaded.assign(one.sub(exp(max(head,0).div(deepest)).mul(.6)).mul(one.sub(exp(max(aside,0).div(deepest)).mul(.35))))
             shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
           })
           if(!rooms){
@@ -1066,63 +1079,39 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const light=select(uv.x.lessThan(.5),ray.x,ray.x.negate()).clamp(0,1).mul(inSun)
             const face=wall.mul(cheek.mul(.25).add(.11).add(light.mul(.64))).mul(one.sub(head.mul(.75)))
             lining.assign(mix(lining,face,opening))
-            mirrored.mulAssign(one.sub(head.mul(.69).mul(opening)))
           }
           const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
-          If(upperBay,()=>{
-            // A recessed opening sees little sky at the head and jambs.
-            // Keep the outside sill and the projecting balcony rail lit.
-            const across=halfW.sub(x),below=lintel.sub(y)
-            const returnShade=one.sub(smoothstep(.01,.105,min(across,below)))
-            const recess=select(balcony,.44,.67)
-            const occluded=returnShade.mul(recess).mul(inner).mul(nearby)
-            result.mulAssign(one.sub(occluded))
-            mirrored.mulAssign(one.sub(occluded))
-            const down=sill.sub(y)
-            const span=line(x,halfW.add(.036),dd.x)
-            const ledge=line(abs(down.sub(.021)),.019,dd.y)
-            const drip=line(abs(down.sub(.064)),.027,dd.y)
-            const tail=one.sub(smoothstep(.04,.23,down)).mul(smoothstep(.03,.08,down))
-            const ends=line(abs(across.add(.006)),.052,dd.x)
-            const dirt=tail.mul(ends).mul(glassID.mul(.32).add(select(prefab,.43,.22)))
-            const edge=span.mul(ledge.mul(.59).sub(drip.mul(.61))).sub(dirt)
-            result.mulAssign(one.add(edge.mul(nearby)))
-          })
+          if(!deep){
+            If(upperBay,()=>{
+              // A recessed opening sees little sky at the head and jambs.
+              // Keep the outside sill and the projecting balcony rail lit.
+              const across=halfW.sub(x),below=lintel.sub(y)
+              const returnShade=one.sub(smoothstep(.01,.105,min(across,below)))
+              const recess=select(balcony,.44,.67)
+              const occluded=returnShade.mul(recess).mul(inner).mul(nearby)
+              result.mulAssign(one.sub(occluded))
+              mirrored.mulAssign(one.sub(occluded))
+              const down=sill.sub(y)
+              const span=line(x,halfW.add(.036),dd.x)
+              const ledge=line(abs(down.sub(.021)),.019,dd.y)
+              const drip=line(abs(down.sub(.064)),.027,dd.y)
+              const tail=one.sub(smoothstep(.04,.23,down)).mul(smoothstep(.03,.08,down))
+              const ends=line(abs(across.add(.006)),.052,dd.x)
+              const dirt=tail.mul(ends).mul(glassID.mul(.32).add(select(prefab,.43,.22)))
+              const edge=span.mul(ledge.mul(.59).sub(drip.mul(.61))).sub(dirt)
+              result.mulAssign(one.add(edge.mul(nearby)))
+            })
+          }
           if(deep){
             const open=line(abs(inset.y.sub(.605)),.014,dd.y).mul(tilt).mul(inner)
             result.assign(mix(result,vec3(.044,.04,.031),open))
           }
-          const mirror=reflected.mul(fresnel).mul(fullRow.mul(.52).add(.67)).mul(sheen)
-          glow.assign(mirror.mul(mirrored).add(warmth.mul(lit).mul(roomLight)).mul(aperture))
+          glow.assign(reflected.mul(gloss).mul(mirrored).add(lamps.mul(clear)).mul(polish).mul(aperture))
           if(deep){
-            // Daylight reaches into a room even when the street wall is
-            // shaded. At night the same opening lights the return and sill.
-            const sky=mix(skyMid,u.horizon,.62).mul(smoothstep(.04,.31,sunDir.y))
-            const transmission=one.sub(smoothstep(.29,.92,abs(dot(n,v)).oneMinus()))
-            glow.addAssign(interior.mul(sky).mul(.13).mul(transmission).mul(shaded).mul(aperture).mul(close))
+            // At night the opening lights the return and the sill.
             const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))
-            const spill=lit.mul(night).mul(nearby).mul(one.sub(aperture)).mul(rim)
-            glow.addAssign(warmth.mul(spill).mul(mix(.09,.42,inner)))
+            glow.addAssign(lamps.mul(nearby).mul(one.sub(aperture)).mul(rim).mul(mix(.09,.42,inner)))
           }
-          if(!rooms){
-            const horizon=smoothstep(.18,.37,reflectedRay.y.add(cell.y.mul(.051)).add(coating.mul(.12)))
-            const sky=mix(vec3(.024,.019,.016),skyMid.mul(.52),horizon)
-            const flash=sky.mul(coating.mul(.92).add(.09)).mul(mirrored)
-            glow.assign(mix(glow,glow.mul(.38).add(flash.mul(aperture)),opening))
-          }
-          // A wide ground-floor bay need not have a business in it.
-          // Named shops have their own glazing in front of this wall.
-          If(entry.not().and(dist.lessThan(65)).and(aperture.greaterThan(.01)),()=>{
-            // The arch masks the room. Keep its blinds and shelves level.
-            const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar()
-            const at=inset.sub(vec2(one.sub(span.x).mul(.5),sill)).div(span)
-            const pixel=dd.div(span).toVar()
-            const business=office.or(ground.and(historic.or(funz)))
-            const view=streetRoom(at,ang.mul(select(ground,1,.54)),fullRow,cell.x,business,night,max(pixel.x,pixel.y),ground.not(),glassID)
-            const share=one.sub(roomFade)
-            result.assign(mix(result,vec3(.014,.023,.028),share.mul(aperture)))
-            glow.assign(mix(glow,view.mul(shaded).add(mirror.mul(mirrored).mul(.64)).mul(aperture),share))
-          })
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
@@ -1143,7 +1132,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const bars=max(line(x,.008,dd.x),line(abs(x.sub(.125)),.012,dd.x)).mul(one.sub(fade)),panel=hole.mul(one.sub(bars)).toVar()
             const someone=step(.8,hash(cell.add(seed).add(39)))
             result.assign(mix(mix(result,result.mul(.62),round),mix(painted.mul(.8),vec3(.018,.024,.028),panel),hole))
-            glow.assign(mix(glow,reflected.mul(fresnel).mul(.5).add(vec3(1,.66,.34).mul(night).mul(someone).mul(.42)),panel))
+            glow.assign(mix(glow,reflected.mul(gloss).add(vec3(1,.66,.34).mul(lamplit).mul(someone).mul(.42)),panel))
           })
           // A passing tram sees fascia, painted metal mullions and recessed shop glass.
           If(shop,()=>{
@@ -1194,9 +1183,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const hollow=mix(vec3(.026,.034,.045),wall.mul(.34),tint)
             result.assign(mix(result,hollow,inner.mul(narrow).mul(.87)))
           }
-          glassShare.assign(aperture.mul(sunBright))
+          glassShare.assign(aperture)
           rough.assign(mix(rough,.24,aperture))
-          wall.assign(mix(result,wall.mul(.79),fade.mul(deep?middle.mul(-.4).add(.75):.75)))
+          wall.assign(deep?result:mix(result,wall.mul(.79),fade.mul(.75)))
         }
       })
       // Only solid bays take fittings. The opening table excludes the
@@ -1205,15 +1194,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const bay=baySize(offset).toVar()
         const up=wp.y.sub(soil).mul(bay.y).toVar(),aa=metre.max(vec2(.003)),visible=one.sub(smoothstep(27,52,dist))
         const before=vec3(wall).toVar()
-        If(up.lessThan(.77),()=>{
-          const row=up.div(.31),block=vec2(metres.x.div(.93).add(fract(floor(row).mul(.5))),row)
-          const joint=abs(fract(block.add(.5)).sub(.5)).mul(vec2(.93,.31))
-          const gap=max(line(joint.x,.009,aa.x),line(joint.y,.009,aa.y))
-          const granite=vec3(.27,.247,.225).mul(hash(floor(block)).mul(.27).add(.83))
-          const face=mix(granite,wall,.28).mul(one.sub(gap.mul(.58)).add(line(abs(up.sub(.595)),.02,aa.y).mul(.55)))
-          wall.assign(mix(wall,face,one.sub(smoothstep(.62,aa.y.add(.62),up))))
-          wall.mulAssign(one.sub(line(abs(up.sub(.66)),.024,aa.y.add(.012)).mul(.45)))
-        })
+        if(!deep){
+          If(up.lessThan(.77),()=>{
+            const row=up.div(.31),block=vec2(metres.x.div(.93).add(fract(floor(row).mul(.5))),row)
+            const joint=abs(fract(block.add(.5)).sub(.5)).mul(vec2(.93,.31))
+            const gap=max(line(joint.x,.009,aa.x),line(joint.y,.009,aa.y))
+            const granite=vec3(.27,.247,.225).mul(hash(floor(block)).mul(.27).add(.83))
+            const face=mix(granite,wall,.28).mul(one.sub(gap.mul(.58)).add(line(abs(up.sub(.595)),.02,aa.y).mul(.55)))
+            wall.assign(mix(wall,face,one.sub(smoothstep(.62,aa.y.add(.62),up))))
+            wall.mulAssign(one.sub(line(abs(up.sub(.66)),.024,aa.y.add(.012)).mul(.45)))
+          })
+        }
         // A missing opening can be the end of a wall or a solid pier.
         // Leave the masonry continuous between the windows we do have.
         If(up.greaterThan(.24).and(up.lessThan(.57)).and(glassID.greaterThan(.53)),()=>{
@@ -1242,41 +1233,41 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     // A wall near the pavement sees little open sky. The side facing
     // away from the sun receives warm light from the opposite frontage.
     // Apply this after the trim and plinth, leaving emitted light alone.
+    // Where the grid of bounced light knows all this, a wall must not guess, or it outshines its own trim.
+    const guessed=one.sub(u.bounced)
     const diffuseSky=smoothstep(.65,.94,u.cloud).mul(smoothstep(-.05,.16,sunDir.y)).toVar()
     const daylight=sunBright.mul(smoothstep(-.02,.18,sunDir.y)).toVar()
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,4.7,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
-    const fill=deep?mix(vec3(.52,.63,.88),vec3(.88,1.07,1.4),skyView):mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView)
+    const clear=deep?mix(vec3(.63,.65,.7),vec3(.96,1.05,1.2),skyView):mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView)
+    const fill=mix(mix(vec3(.66),vec3(1.05),skyView),clear,u.unaided)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
-    // A low sun reaches over the opposite roof before it reaches the shopfronts.
-    const upper=smoothstep(.97,4.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
-    wall.mulAssign(mix(.54,1.54,skyView).sub(1).mul(diffuseSky).add(1))
+    wall.mulAssign(mix(.6,1,skyView).sub(1).mul(diffuseSky).mul(guessed).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
     wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
-    wall.mulAssign(vec3(1.26,.71,.22).mul(upper).add(1))
-    wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade).mul(one.sub(foot.mul(.39))))
+    wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade.mul(guessed)).mul(one.sub(foot.mul(deep?.14:.39))))
+    if(deep)wall.mulAssign(mix(skywards(relief),1,glassShare))
     if(deep){
       // Carry the eave and the downpipe shadow past the modelled trim.
       // Measure across the wall in bays and filter the pipe over a pixel.
       const mid=middle.mul(daylight).mul(one.sub(glassShare)).toVar()
       const pipe=line(abs(wp.x.sub(.085)),.031,dd.x).mul(step(2,field.w))
-      wall.mulAssign(one.sub(crown.mul(.54).add(pipe.mul(.69)).mul(mid)))
+      wall.mulAssign(one.sub(crown.mul(.3).add(pipe.mul(.34)).mul(mid)))
       // Secondary light climbs the wall across from a sunlit block. Recessed
       // panes have their own reflected scene, so only masonry receives it.
-      const returned=max(shade,u.raking.mul(.63)).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
-      const gold=mix(vec3(.085,.084,.103),vec3(.97,.41,.094),u.raking)
+      const returned=vec3(.085,.084,.103).mul(shade).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
       const warm=vec3(.85,.435,.16).mul(one.sub(exposure.mul(.8))).mul(one.sub(smoothstep(.05,.81,dot(n,sunDir))))
       const sky=vec3(.09,.17,.24).mul(exposure)
-      glow.addAssign(wall.mul(gold.mul(returned).add(warm.add(sky).mul(mid))))
+      glow.addAssign(wall.mul(returned.add(warm.add(sky).mul(mid))).mul(guessed))
       // Paving and the opposite sunlit wall return light from below.
       // Rise is in storeys. The plinth sees the pavement and the first
       // two floors see the opposite house before the blue sky takes over.
       const pavement=smoothstep(.04,.48,height).mul(one.sub(smoothstep(.65,3.55,height)))
       const reflectedSun=pavement.mul(mix(shade,daylight,.28)).mul(smoothstep(.25,.60,sunDir.y))
         .mul(one.sub(glassShare)).mul(one.sub(snow)).mul(clearWall)
-      glow.addAssign(wall.mul(vec3(.57,.295,.092)).mul(reflectedSun))
+      glow.addAssign(wall.mul(vec3(.57,.295,.092)).mul(reflectedSun).mul(guessed))
       // At night a window above the street sees a cooler sky than the
       // lower storeys, which catch the light of nearby lamps and shops.
       const upperSky=smoothstep(.86,4.7,height).mul(night).mul(clearWall)
@@ -1428,6 +1419,6 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.emissiveNode=glow
     m.userData.panes=true
     Object.assign(m,{receivedShadowNode:receive})
-    return steady(m,scanned,m.shadowWeight)
+    return steady(m,scanEdition,m.shadowWeight)
   }
 }

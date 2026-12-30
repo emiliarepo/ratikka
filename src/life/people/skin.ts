@@ -1,55 +1,95 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
+import {sendRows} from '../../render/gpu/uploads.js'
 import type {Shape} from '../../render/gpu/lit.js'
+import {frustumOf} from '../../render/depth.js'
 import {speckle} from '../../render/optics/space.js'
+import {shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {boneCount,UNIT,type Form} from './body/clay.js'
+import {FleshLight,strands} from './flesh.js'
+import {fine,kind,rest,surface} from './surface.js'
+import {shadeOf} from './body/shade.js'
+import {boneCount,drape,stuffs,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
- * This file has all the shader code of people. */
+ * This file places them, and `surface.ts` says what they are made of. */
 
 /** Texels of one person: place, turn with lamps and fade, and three rows for each bone. */
-const ROW=2+3*boneCount
+const PLACE=2,ROW=PLACE+3*boneCount
+/** Three gives only three values of a place or a normal. So the numbers of the two bones, which are less than `BONE`,
+ * share their sixteen bits with what `across`, in steps of `FINE`, and `thin` say about the point. */
+export const BONE=64
+const MOST=1023,FINE=.0003
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Give a material the shape and colours of people, who stand as `poses` says. */
 function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
-  const shade=varyingProperty('float','personContact')
+  const shade=varyingProperty('float','personContact'),detailed=fine()
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
     const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
-    const i=int(skin.x).mul(3).add(2).toVar(),j=int(skin.y).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
-    const [a,b,c]=[0,1,2].map(k=>mix(texel(i.add(k)),texel(j.add(k)),t).toVar())
+    const [first,second]=[skin.x,skin.y].map(v=>int(v).toVar()),bone=first.bitAnd(int(BONE-1)).toVar()
+    const i=bone.mul(3).add(2).toVar(),j=second.bitAnd(int(BONE-1)).mul(3).add(2).toVar(),t=skin.z.div(65535).toVar()
+    const own=[0,1,2].map(k=>[texel(i.add(k)).toVar(),texel(j.add(k)).toVar()] as const)
+    const [a,b,c]=own.map(([from,to])=>mix(from,to,t).toVar())
     const at=texel(int(0)).toVar(),way=texel(int(1)).toVar()
     const turn=(p:V3)=>vec3(way.x.mul(p.x).add(way.y.mul(p.z)),p.y,way.x.mul(p.z).sub(way.y.mul(p.x)))
     const n=normalGeometry,q=vec4(positionGeometry.div(UNIT),1).toVar()
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
+    const stuff=attribute<'vec4'>('color','vec4').w.mul(255).toVar(),gone=float(second.div(int(BONE))).div(MOST).toVar()
+    // On a phone thin hair is made of dots, like somebody who fades in.
+    if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
-    // A raised foot loses the shade at the sole as it leaves the ground.
-    shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
+    // A raised foot loses the shade at the sole as it leaves the ground. Paws are not dark like shoes.
+    shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,smoothstep(0,.14,posed.y)))
+    if(detailed){
+      // Two bones that point apart draw a point between them inwards.
+      const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
+      // Skirts and long coats hang between two legs, and that is no bend.
+      rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(float(bone),drape.front-.5))))
+      // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
+      kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
+      strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))
+    }
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  return Object.assign(dress(material,{colorNode:ink.mul(ink).mul(shade),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  const cloth=detailed?surface():undefined,colour=ink.mul(ink).mul(shade)
+  const made=Object.assign(dress(material,{...cloth&&{normalNode:cloth.normalNode,roughnessNode:cloth.roughnessNode},colorNode:cloth?colour.mul(cloth.tint):colour,emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  // A strand that covers part of a pixel fills as many of its samples.
+  return cloth?Object.assign(made,{setupLightingModel:()=>new FleshLight(cloth.flesh,light),alphaToCoverage:true,outputNode:vec4(output.rgb,cloth.cover)}):made
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9350,faces:13800,pages:[4,7],few:[2,1]}]
+
+/** A body throws its shadow with at most one in this many of its triangles where the points of the map are coarse. */
+const SHARE=5
+const shades=new WeakMap<Form,Uint16Array>()
+
+/** Metres around the middle of a person that hold all of them, however they stand. */
+const SIZE=1.6
+const view=new T.Frustum(),clip=new T.Matrix4(),around=new T.Sphere(),eye=new T.Vector3()
+/** What a limb may be off, as a share of half the height of the picture. That is less than a point of a phone's. */
+const SLACK=.0002
 
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
   readonly mesh:T.Mesh<T.BufferGeometry,T.Material>
   readonly rows:number[]
-  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode){
+  /** Triangles for the shadow of one person. Their list follows that of all bodies. */
+  private readonly shade:number
+  /** `ball` puts a person in a ball and says whether they are shown at all. `tell` hears how much each person in view may be off. */
+  constructor(private readonly room:Room,size:number,material:T.Material,poses:TextureNode,ball:(row:number,ball:T.Sphere)=>boolean,slack:(row:number,metres:number)=>void,tell:(display:object)=>void){
     const {vertices,faces}=room,geometry=new T.BufferGeometry()
     const add=(name:string,array:T.TypedArray,normalized=false)=>
       geometry.setAttribute(name,new T.BufferAttribute(array,4,normalized).setUsage(T.DynamicDrawUsage))
@@ -57,23 +97,57 @@ class Page {
     add('normal',new Int8Array(size*vertices*4),true)
     add('color',new Uint8Array(size*vertices*4),true)
     add('skin',new Uint16Array(size*vertices*4))
-    geometry.setIndex(new T.BufferAttribute(new Uint16Array(size*faces*3),1).setUsage(T.DynamicDrawUsage))
+    this.shade=shadowGrain?Math.ceil(faces/SHARE):0
+    geometry.setIndex(new T.BufferAttribute(new Uint16Array(size*(faces+this.shade)*3),1).setUsage(T.DynamicDrawUsage))
     this.mesh=new T.Mesh(geometry,material)
     this.mesh.frustumCulled=this.mesh.matrixAutoUpdate=this.mesh.visible=false
     this.mesh.receiveShadow=true
     this.mesh.userData.pose=poses
     this.rows=Array.from({length:size},()=>-1)
+    const whole=geometry.drawRange,part={start:0,count:0}
+    let casting=false
+    if(this.shade){
+      this.mesh.onBeforeShadow=()=>{casting=true;geometry.drawRange={start:size*faces*3,count:whole.count/faces*this.shade}}
+      this.mesh.onAfterShadow=()=>{casting=false;geometry.drawRange=whole}
+    }
+    // Each camera draws from the first to the last person whom it can see. In a cab most of them sit behind it.
+    this.mesh.onBeforeRender=(display,_scene,camera)=>{
+      const {elements}=camera.projectionMatrix,deep=elements[11]!==0,blur=SLACK/Math.abs(elements[5])
+      eye.setFromMatrixPosition(camera.matrixWorld)
+      frustumOf(view,clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+      let first=0,end=0
+      for(let i=0;i<whole.count/faces/3;i++){
+        if(this.rows[i]<0||!ball(this.rows[i],around)||!view.intersectsSphere(around.applyMatrix4(this.mesh.matrixWorld)))continue
+        slack(this.rows[i],deep?blur*around.center.distanceTo(eye):blur)
+        if(!end)first=i
+        end=i+1
+      }
+      tell(display)
+      if(casting)return
+      part.start=first*faces*3
+      part.count=(end-first)*faces*3
+      geometry.drawRange=part
+    }
+    this.mesh.onAfterRender=()=>{if(!casting)geometry.drawRange=whole}
+  }
+  /** Name the corners of one person's triangles, and the same one for the rest of their room. */
+  private list(slot:number,body:ArrayLike<number>,shade:ArrayLike<number>){
+    const {vertices,faces}=this.room,index=this.mesh.geometry.index!,order=index.array as Uint16Array,first=slot*vertices
+    for(const [from,room,list] of [[slot*faces,faces,body],[this.rows.length*faces+slot*this.shade,this.shade,shade]] as const){
+      if(!room)continue
+      order.fill(first,from*3,(from+room)*3)
+      for(let i=0;i<list.length;i++)order[from*3+i]=first+list[i]
+      index.addUpdateRange(from*3,room*3)
+    }
+    index.needsUpdate=true
   }
   /** Take a body away. Its person may still be drawn from another mesh. */
   clear(slot:number){
-    const {faces,vertices}=this.room,index=this.mesh.geometry.index!,at=slot*faces*3
     this.rows[slot]=-1
-    ;(index.array as Uint16Array).fill(slot*vertices,at,at+faces*3)
-    index.addUpdateRange(at,faces*3)
-    index.needsUpdate=true
+    this.list(slot,[],[])
   }
   write(slot:number,row:number,form:Form){
-    const {vertices,faces}=this.room,{attributes,index}=this.mesh.geometry,from=slot*vertices,at=slot*faces*3
+    const {vertices,faces}=this.room,{attributes}=this.mesh.geometry,from=slot*vertices
     if(form.vertices>vertices||form.index.length>faces*3)throw Error(`No room for ${form.vertices} points and ${form.index.length/3} faces`)
     this.rows[slot]=row
     const {position,normal,color,skin}=attributes as Record<string,T.BufferAttribute>
@@ -82,12 +156,15 @@ class Page {
       a.addUpdateRange(from*4,values.length)
       a.needsUpdate=true
     }
-    for(let i=0;i<form.vertices;i++)skin.array[(from+i)*4+3]=row
-    const order=index!.array as Uint16Array
-    order.fill(from,at,at+faces*3)
-    for(let i=0;i<form.index.length;i++)order[at+i]=from+form.index[i]
-    index!.addUpdateRange(at,faces*3)
-    index!.needsUpdate=true
+    const held=skin.array,spare=(share:number)=>Math.round(Math.min(1,Math.max(0,share))*MOST)*BONE
+    for(let i=0,o=from*4;i<form.vertices;i++,o+=4){
+      held[o]+=spare(form.grain[i*2]/FINE/MOST)
+      held[o+1]+=spare(form.grain[i*2+1])
+      held[o+3]=row
+    }
+    let shade=shades.get(form)
+    if(this.shade&&!shade)shades.set(form,shade=shadeOf(form,shadowGrain,this.shade))
+    this.list(slot,form.index,shade??[])
   }
   /** Draw up to the last person who is here. */
   finish(here:ReadonlySet<number>){
@@ -121,7 +198,11 @@ export class Skins {
   readonly material:T.MeshStandardMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
-  private uploaded=new Float32Array(0)
+  /** What the card has of them. */
+  private sent=new Float32Array(0)
+  private places=new Float32Array(0)
+  /** Metres by which the limbs of those in view may be off, or -1. */
+  private slack=new Float32Array(0)
   private readonly poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode
   readonly shelves:readonly Shelf[]
   private rows=0
@@ -131,7 +212,7 @@ export class Skins {
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
-      const page=new Page(room,size,this.material,this.poses)
+      const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
       return page
@@ -145,8 +226,12 @@ export class Skins {
     const next=new Float32Array(this.rows*ROW*4)
     next.set(this.data)
     this.data=next
+    this.sent=new Float32Array(next.length).fill(NaN)
+    this.places=new Float32Array(this.rows*PLACE*4)
+    this.slack=new Float32Array(this.rows).fill(-1)
     const old=this.poses.value
     this.poses.value=new T.DataTexture(next,ROW,this.rows,T.RGBAFormat,T.FloatType)
+    this.poses.value.needsUpdate=true
     old.dispose()
   }
   /** `fade` is the share of the body that is drawn, in fine dots. */
@@ -162,21 +247,50 @@ export class Skins {
     data[o]+=x;data[o+1]+=y;data[o+2]+=z
     data[o+4]=cos*c-sin*s;data[o+5]=sin*c+cos*s
   }
+  private ball(row:number,ball:T.Sphere){
+    const o=row*ROW*4,{data}=this,size=data[o+3]
+    ball.center.set(data[o],data[o+1]+.9*size,data[o+2])
+    ball.radius=SIZE*size
+    return size>0
+  }
   hide(row:number){this.data[row*ROW*4+3]=0}
-  /** Upload the pose texture only when at least one float changed since the last send (or after resize). */
+  /** Upload the pose texture only when at least one float changed since the last send (or after resize). On a phone each camera
+   * sends what it needs instead. */
   send(){
-    const {data,uploaded}=this
-    if(uploaded.length!==data.length){
-      this.uploaded=new Float32Array(data)
-      this.poses.value.needsUpdate=true
-      return true
-    }
-    let changed=-1
-    for(let i=0;i<data.length;i++)if(data[i]!==uploaded[i]){changed=i;break}
-    if(changed<0)return false
-    uploaded.set(data.subarray(changed),changed)
+    const {data,sent}=this
+    if(smallCrowd())return false
+    let changed=0
+    while(changed<data.length&&data[changed]===sent[changed])changed++
+    if(changed===data.length)return false
+    sent.set(data.subarray(changed),changed)
     this.poses.value.needsUpdate=true
     return true
+  }
+  /** Whether some of these numbers are further than `by` from what the card has, which is not a number at first. */
+  private differs(from:number,count:number,by:number){
+    const {data,sent}=this
+    for(let i=from;i<from+count;i++)if(!(Math.abs(data[i]-sent[i])<=by))return true
+    return false
+  }
+  /** Send where everybody is, as a mesh is drawn from the first to the last in view, and the limbs of those in view who moved. */
+  private tell(display:object){
+    if(!smallCrowd())return
+    const {data,sent,places,slack,rows,poses:{value}}=this,map=value as T.DataTexture,long=ROW*4,short=PLACE*4
+    let moved=false
+    for(let row=0;row<rows&&!moved;row++)moved=this.differs(row*long,short,0)
+    if(moved){
+      for(let row=0;row<rows;row++)places.set(data.subarray(row*long,row*long+short),row*short)
+      if(sendRows(display,map,places,0,PLACE))for(let row=0;row<rows;row++)sent.set(places.subarray(row*short,(row+1)*short),row*long)
+    }
+    for(let row=0,first=-1;row<=rows;row++){
+      const due=row<rows&&slack[row]>=0&&this.differs(row*long+short,long-short,slack[row])
+      if(due&&first<0)first=row
+      if(due||first<0)continue
+      const part=data.subarray(first*long,row*long)
+      if(sendRows(display,map,part,first,ROW))sent.set(part,first*long)
+      first=-1
+    }
+    slack.fill(-1)
   }
   finish(here:ReadonlySet<number>){
     for(const shelf of this.shelves)for(const page of shelf.pages)page.finish(here)

@@ -23,10 +23,11 @@ const DEBT=4*2**20
 export interface Books {
   _attributes:{has(of:object):boolean;update(of:object,kind:number):void}
   _textures:{has(map:Texture):boolean;get(map:Texture):{version?:number};updateTexture(map:Texture,...rest:unknown[]):unknown}
+  /** Sends the lists of a shape that the shader of this draw reads, and no others. */
+  _geometries:{updateForRender(drawn:{geometry:BufferGeometry;scene:{overrideMaterial?:unknown}}):void}
 }
-const lists=(o:Object3D,{attributes,index}:BufferGeometry)=>[...Object.values(attributes),...index?[index]:[],
-  ...o instanceof InstancedMesh?[o.instanceMatrix,...o.instanceColor?[o.instanceColor]:[]]:[]]
-  .map((a:BufferAttribute|InterleavedBufferAttribute)=>'data' in a?a.data:a)
+type Numbers=BufferAttribute|InterleavedBufferAttribute
+const listOf=(a:Numbers)=>('data' in a?a.data:a) as BufferAttribute
 const wide=(map:Texture)=>{
   const {data}=map.image as {data?:ArrayBufferView}
   return data?.byteLength
@@ -53,8 +54,11 @@ export class Sending {
   /** Something had to wait, and when pictures that are kept were last asked to take it in. */
   private waited=false
   private asked=0
+  /** Shapes that were drawn in their own paint, and those that a shadow was drawn of. The card then has all that is read of them. */
+  private readonly drawn=new WeakSet<BufferGeometry>()
+  private readonly cast=new WeakSet<BufferGeometry>()
   constructor(private readonly books:Books,private readonly arrived:()=>Promise<void>,private readonly again=()=>{}){
-    const {_attributes,_textures}=books,{update}=_attributes,{updateTexture}=_textures
+    const {_attributes,_textures,_geometries}=books,{update}=_attributes,{updateTexture}=_textures,{updateForRender}=_geometries
     _attributes.update=(list,kind)=>{
       const fresh=!_attributes.has(list)
       update.call(_attributes,list,kind)
@@ -65,21 +69,39 @@ export class Sending {
       this.frame+=fresh
       return updateTexture.call(_textures,map,...rest)
     }
+    _geometries.updateForRender=drawn=>{
+      updateForRender.call(_geometries,drawn)
+      ;(drawn.scene.overrideMaterial?this.cast:this.drawn).add(drawn.geometry)
+    }
   }
   /** Must these bytes wait for a later frame? What is large goes when little else is on its way. */
   private waits(bytes:number){
     const all=this.way+this.frame,owed=this.owed+this.frame
     return bytes>SMALL&&(owed>TOGETHER/2||all>WAY/4&&all+bytes>WAY)
   }
-  /** Bytes of this shape that are not on the card yet. */
-  bytes(o:Object3D,shape:BufferGeometry){
+  /** Bytes of this shape that have yet to go to the card, for its own paint or for its `shadow`. No shader may read some of its
+   * lists. Three keeps those off the card, so a shape that was drawn has nothing left to send, or it would wait again and
+   * again and blink. */
+  bytes(o:Object3D,shape:BufferGeometry,shadow=false){
+    const {_attributes}=this.books,{attributes,index}=shape,{position}=attributes as Record<string,Numbers|undefined>
+    const complete=(this.drawn.has(shape)||shadow&&this.cast.has(shape))&&!!position&&_attributes.has(listOf(position))
     let bytes=0
-    for(const list of lists(o,shape))if(!this.books._attributes.has(list))bytes+=sizeOf(list as BufferAttribute)
+    const count=(list:BufferAttribute)=>{if(!_attributes.has(list))bytes+=sizeOf(list)}
+    if(!complete){
+      for(const key in attributes)count(listOf(attributes[key]))
+      if(index)count(listOf(index))
+    }
+    if(o instanceof InstancedMesh){
+      count(o.instanceMatrix)
+      if(o.instanceColor)count(o.instanceColor)
+    }
     return bytes
   }
   /** Must this shape wait? One that is on the card already never does. `more` goes with it. */
-  shape(o:Object3D,shape:BufferGeometry,more=0){
-    const bytes=this.bytes(o,shape)
+  shape(o:Object3D,shape:BufferGeometry,more=0,shadow=false){
+    // When nothing is owed and little is in flight, `waits(bytes)` is false for every size.
+    if(more===0&&this.owed+this.frame<=TOGETHER/2&&this.way+this.frame<=WAY/4)return false
+    const bytes=this.bytes(o,shape,shadow)
     const waits=bytes>0&&(this.waits(bytes+more)||more>0&&bytes+more>TOGETHER)
     this.waited||=waits
     return waits

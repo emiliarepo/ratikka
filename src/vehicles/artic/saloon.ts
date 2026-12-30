@@ -1,19 +1,55 @@
-import type { Vector2Tuple, Vector3Tuple } from 'three';
+import type { Group, Vector2Tuple, Vector3Tuple } from 'three';
+import type { Work } from '../../core/works.js';
+import { initialLevel } from '../../render/levels.js';
+import { strap, Straps } from '../straps.js';
 import type { Row, Opening } from '../saloon/layout.js';
-import type { Batch } from './geometry.js';
+import { batch, type Batch } from './geometry.js';
 import { inside } from './finishes.js';
+import { places, seat } from './seat.js';
 
 const alloy = 0xb3c2ca,
   trim = 0x46525c,
   shell = 0xd4dcdd,
-  ochre = 0xe29b38;
+  ochre = 0xe29b38,
+  yellow = 0xffbc22;
+/** Height of the rails that the hand straps hang from, in metres. */
+const STRAP = 2.38;
+/** Three straps at each door. They swing, so they have a mesh of their own. */
+export function* hangStraps(root: Group, finishes: Parameters<typeof batch>[1], openings: Record<number, Opening[]>, first: number): Work {
+  const places = [-1, 1].flatMap((s) => openings[s].flatMap((door) => [-1, 0, 1].map((j) => [s * 0.412, door.z + j * 0.31] as const)));
+  if (!places.length) return;
+  const straps = new Straps(places.map(([x, z], n) => strap(x, z, first + n)), STRAP), { surface, rod, finishing } = batch(straps, finishes);
+  root.add(straps);
+  straps.draw((from, to, part) => {
+    surface(part === 'band' ? 3 : 4);
+    rod(part === 'band' ? trim : alloy, from, to, part === 'band' ? 0.014 : 0.012);
+  });
+  yield* finishing();
+  straps.settle();
+}
+/** The yellow stop button around a pole, which bulges towards the door on its side `d`. */
+function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, d: number) {
+  if (initialLevel.compact) {
+    box(yellow, x, y, z, 0.075, 0.176, 0.073);
+    box(0xad2417, x, y, z + d * 0.039, 0.049, 0.051, 0.011);
+    return;
+  }
+  const count = 16, rows = [[-0.09, 0.55], [-0.085, 0.8], [-0.07, 0.95], [-0.042, 1], [0.042, 1], [0.07, 0.95], [0.085, 0.8], [0.09, 0.55], [0.09, 0.3]];
+  grid(yellow, count, rows.length, (i, j) => {
+    const [h, w] = rows[j], a = (i / count) * 2 * Math.PI, swell = Math.abs(h) < 0.05 ? 0.012 : 0;
+    // Between a circle and a square.
+    const r = 0.034 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) ** 0.55;
+    return [x + d * r * w * Math.sin(a), y + h, z + d * (r * w * Math.cos(a) + swell * Math.max(0, Math.cos(a)))];
+  }, true);
+  rod(0xad2417, [x, y, z + d * 0.042], [x, y, z + d * 0.052], 0.019, 'paint', 16);
+}
 export function saloon(
-  { box, rod, strip, grid, surface }: Batch, a: number, b: number,
+  b: Batch, start: number, stop: number,
   rows: Record<number, Row[]>, openings: Record<number, Opening[]>, classic: boolean,
 ) {
-  const seat = classic ? 0x337894 : ochre;
-  const z = (a + b) / 2,
-    d = b - a;
+  const { box, rod, strip, grid, surface } = b, cloth = classic ? 0x337894 : ochre;
+  const z = (start + stop) / 2,
+    d = stop - start;
   surface(5);
   box(0x555e68, 0, 0.353, z, 2.29, 0.014, d);
   box(0xe2e6e5, 0, 2.73, z, 2.26, 0.087, d);
@@ -28,11 +64,11 @@ export function saloon(
     ];
     grid(shell, cove.length, 2, (i, j) => {
       const [x, y, tone] = cove[i];
-      return [s * x, y, j ? b : a, tone];
+      return [s * x, y, j ? stop : start, tone];
     });
     for (const x of [0.885, 0.903, 0.921]) box(trim, s * x, 2.497, z, 0.01, 0.01, d);
     for (let i = 1; i <= 3; i++) {
-      const p = a + (i * d) / 4;
+      const p = start + (i * d) / 4;
       rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
       rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
@@ -40,28 +76,18 @@ export function saloon(
     box(trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
     box(0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
-    rod(alloy, [s * 0.412, 2.383, a], [s * 0.412, 2.383, b], 0.019);
+    rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
     for (const door of openings[s]) {
       for (const t of [-1, 1]) {
         const pos = door.z + t * (door.width / 2 + 0.065);
         rod(alloy, [s * 0.603, 0.36, pos], [s * 0.603, 2.197, pos], 0.021);
         rod(alloy, [s * 0.603, 2.197, pos], [s * 0.412, 2.383, pos], 0.021);
         surface(3);
-        box(0xffbc22, s * 0.606, 1.408, pos, 0.075, 0.176, 0.073);
-        box(0xad2417, s * 0.606, 1.409, pos + t * -0.039, 0.049, 0.051, 0.011);
+        stopButton(b, s * 0.606, 1.408, pos, -t);
         surface(4);
       }
       surface(3);
       box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
-      for (let j = -1; j < 2; j++) {
-        const p = door.z + j * 0.31;
-        surface(3);
-        rod(trim, [s * 0.412, 2.38, p], [s * 0.412, 2.18, p], 0.014);
-        surface(4);
-        rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p - 0.067], 0.012);
-        rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p + 0.067], 0.012);
-        rod(alloy, [s * 0.412, 2.075, p - 0.067], [s * 0.412, 2.075, p + 0.067], 0.012);
-      }
     }
     for (const [p, facing] of rows[s]) {
       const centre = s * 0.711;
@@ -77,104 +103,7 @@ export function saloon(
         p + [-0.369, -0.19, 0.19, 0.369][j],
         i === 0 || j === 0 || j === 3 ? 1 : 0.16,
       ]);
-      for (const x of [s * 0.495, s * 0.926]) {
-        // Horizontal sections wrap from the centre of the face around both
-        // bolsters to the reverse. The lumbar roll projects into the seat.
-        const contour = [
-          [0, 1],
-          [0.7, 1],
-          [0.93, 0.88],
-          [1, 0.38],
-          [0.95, 0],
-          [0, 0],
-          [-0.95, 0],
-          [-1, 0.38],
-          [-0.93, 0.88],
-          [-0.7, 1],
-        ];
-        function pad(
-          color: number, levels: [y: number, width: number, offset: number, depth: number, shade: number][],
-          cup: number, base = 0.192,
-        ) {
-          grid(
-            color,
-            contour.length,
-            levels.length,
-            (i, j) => {
-              const [u, t] = contour[i],
-                [y, w, offset, depth, shade] = levels[j];
-              const z = base + offset - t * depth - cup * u * u;
-              // Taper only the outer bolster into the window lining.
-              const width = Math.abs(x) > 0.7 && u * s > 0 ? Math.min(w, 0.143) : w;
-              return [x + width * u, y, p + facing * z, shade * (0.83 + 0.17 * t + 0.12 * u)];
-            },
-            true,
-          );
-        }
-        surface(5);
-        pad(
-          0xd0d5d3,
-          [
-            [0.751, 0.189, 0.026, 0.015, 0.32],
-            [0.793, 0.206, 0.047, 0.068, 0.56],
-            [1.23, 0.203, 0.082, 0.062, 0.9],
-            [1.381, 0.198, 0.094, 0.056, 1],
-            [1.419, 0.172, 0.074, 0, 1.14],
-          ],
-          0.027,
-        );
-        surface(2);
-        pad(
-          seat,
-          [
-            [0.808, 0.175, -0.025, 0, 0.26],
-            [0.854, 0.193, 0.007, 0.084, 0.43],
-            [0.989, 0.19, 0.018, 0.104, 0.98],
-            [1.18, 0.184, 0.033, 0.08, 0.83],
-            [1.349, 0.187, 0.052, 0.082, 1.06],
-            [1.39, 0.174, 0.059, 0.071, 1.15],
-            [1.404, 0.154, 0.038, 0, 0.84],
-          ],
-          0.034,
-        );
-        // Rolled waterfall edge, slight transverse dish and shaded rear seam.
-        pad(
-          seat,
-          [
-            [0.758, 0.184, 0.159, 0.372, 0.38],
-            [0.782, 0.203, 0.17, 0.414, 0.66],
-            [0.843, 0.201, 0.152, 0.39, 1],
-            [0.863, 0.183, 0.135, 0.343, 1.04],
-            [0.862, 0.18, 0.086, 0.238, 1.02],
-            [0.865, 0.18, -0.034, 0, 1.02],
-          ],
-          0.014,
-          0,
-        );
-        surface(4);
-        for (const u of [-0.061, 0.061]) {
-          rod(
-            alloy,
-            [x + u, 1.391, p + facing * 0.257],
-            [x + u, 1.49, p + facing * 0.267],
-            0.012,
-            'paint',
-            6,
-          );
-        }
-        surface(2);
-        pad(
-          seat,
-          [
-            [1.444, 0.116, 0.068, 0, 0.51],
-            [1.46, 0.145, 0.116, 0.108, 0.82],
-            [1.551, 0.15, 0.126, 0.125, 1],
-            [1.599, 0.132, 0.109, 0.094, 1.15],
-            [1.61, 0.101, 0.063, 0, 1],
-          ],
-          0.017,
-        );
-      }
+      for (const place of places) seat(b, cloth, s, place, p, facing);
       surface(4);
       const hand = (u: number, y: number): Vector3Tuple => [s * u, y, p + facing * (0.172 + 0.09 * (y - 0.74))];
       const bends: Vector2Tuple[] = [

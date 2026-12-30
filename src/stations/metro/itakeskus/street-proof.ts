@@ -1,4 +1,5 @@
 import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three'
+import {complete} from '../../../core/works.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {exitBoard,signSymbol} from '../../parts/platforms/wayfinding.js'
@@ -123,7 +124,7 @@ function mallEntrance(b:Batch,x:number,z:number){
   b.box(x,13.47,z-.238,4.35,.567,.125,frame)
 }
 
-function vestibuleSigns(group:Group,x:number,out:number,back:number){
+function* vestibuleSignsSteps(group:Group,x:number,out:number,back:number){
   if(typeof document==='undefined')return ()=>{}
   const height=1696
   const map=batchArtwork(1024,height,p=>{
@@ -163,11 +164,11 @@ function vestibuleSigns(group:Group,x:number,out:number,back:number){
     0xffffff,undefined,1,142/height,145/height)
   b.quad([r,y,18.64],[r,y,21.37],[r,y+.371,21.37],[r,y+.371,18.64],
     0xffffff,undefined,1,142/height,1/height)
-  const dispose=b.finish(group)
+  const dispose=yield* b.finishing(group)
   return ()=>{dispose();map.dispose()}
 }
 
-function vestibuleShell(group:Group) {
+function* vestibuleShellSteps(group:Group) {
   const b=new Batch(itisWorld),g=windowBatch()
   const z=itisVestibule.outer.p[1],x=itisVestibule.outer.p[0]
   const top=streetY+3.01,bottom=11.04,back=21.52
@@ -260,7 +261,7 @@ function vestibuleShell(group:Group) {
   b.box(x,bottom+2.45,back,r-l,.183,.123,0x3b4143)
   for(const h of [1.01,1.086,2.311])b.box(x,bottom+h,back,r-l,.042,.093,0x777e81)
   for(const k of [-1,1])b.box(x+k*.133,bottom+.838,back-.07,.043,.54,.041,0xcac9c1)
-  const a=b.finish(group),d=g.finish(group),signs=vestibuleSigns(group,x,z,back)
+  const a=yield* b.finishing(group),d=g.finish(group),signs=yield* vestibuleSignsSteps(group,x,z,back)
   return ()=>{a();d();signs()}
 }
 
@@ -289,8 +290,12 @@ function pavementEdges(b:Batch){
   }
 }
 
+export function buildItisStreetProof(...args:Parameters<typeof buildItisStreetProofSteps>){
+  return complete(buildItisStreetProofSteps(...args))
+}
+
 // With onStreets, the map has this pavement on the roof of the hall. It is still the ground that people walk on, unseen.
-export function buildItisStreetProof(group:Group,onStreets=false){
+export function* buildItisStreetProofSteps(group:Group,onStreets=false){
   const xyz:number[]=[],rgb:number[]=[],uv:number[]=[]
   const color=new Color()
   for(const [a,b,c,tint] of streetFaces){
@@ -311,9 +316,10 @@ export function buildItisStreetProof(group:Group,onStreets=false){
   const mesh=new Mesh(geo,mat)
   mesh.visible=!onStreets
   group.add(mesh)
+  yield
   const edges=new Batch(itisWorld)
   if(!onStreets)pavementEdges(edges)
-  const vestibule=vestibuleShell(group),rim=edges.finish(group)
+  const vestibule=yield* vestibuleShellSteps(group),rim=yield* edges.finishing(group)
   return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();map?.dispose();vestibule();rim()}
 }
 

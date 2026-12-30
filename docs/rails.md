@@ -86,7 +86,9 @@ In the published city of December 2026 the pass changes 1,770 plants: 766 beside
 
 ## Rail finish
 
-[`src/town/track/groove/index.ts`](../src/town/track/groove/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
+[`src/town/track/groove/index.ts`](../src/town/track/groove/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Wheels keep only a band of about 26 to 34 mm of the 49 mm head bright: one line leaves it narrow and dull, and three or four polish it. The rest of the head is rusty and dusty, and sand lies in the groove. The steel shines pale, without the blue of the sky. Slivers of paving can show between the strips at a very low angle.
+
+Junctions and bridges take the same steel from `railFinish`, so never give a rail a plain colour of its own. `railHead` draws one rail of a junction and narrows the head of a blade. `BRANCH` and `BLADE` in [`points/index.ts`](../src/town/track/points/index.ts) say how much they are used: a branch without a line stays dull, and a blade lies in the way of every tram. On bridges the shoulders beside the rail collect snow, and the steel between them wears as in the street.
 
 ## Line 15
 

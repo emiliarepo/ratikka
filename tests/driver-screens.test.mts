@@ -3,9 +3,14 @@ import test from 'node:test'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,type Material,type Object3D,type Texture,type WebGLRenderer} from 'three'
 import {painted} from '../web/vehicles/seen.js'
 import {createTram} from '../web/vehicles/artic/index.js'
-import {instruments} from '../web/vehicles/commuter/instruments.js'
+import type {VehicleState} from '../web/vehicles/artic/index.js'
+import {runningTrain} from '../web/vehicles/commuter/service.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
 
 const noop=()=>{},written:string[]=[]
+// A screen that was painted a moment ago waits. The test moves the clock on instead.
+let clock=0
+performance.now=()=>clock
 Object.defineProperty(globalThis,'document',{configurable:true,value:{
   createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),fillText:(said:string)=>{written.push(said)}},{get:(target,key)=>Reflect.get(target,key)??noop})})
 }})
@@ -53,44 +58,42 @@ test('a tram that nobody looks at sends no picture of its driver’s screens, an
   car.dispose()
 })
 
-test('the screens of a commuter train follow the same rule',()=>{
-  const panel=instruments([1,2,2,1]),mesh=panel.watch(new Mesh()),before=panel.texture.version
-  for(let i=0;i<50;i++)panel.draw({speed:i/2,clock:i})
-  assert.equal(panel.texture.version,before)
+const shown=(paint:(state:VehicleState)=>unknown,mesh:Object3D,state:VehicleState)=>{
+  written.length=0
+  paint(state)
   draw(mesh,1)
-  assert.equal(panel.texture.version,before+1)
-})
+  return written
+}
 
-test('the desk of a train drives forward, whichever end of the vehicle leads',()=>{
-  const shows=(state:Parameters<ReturnType<typeof instruments>['draw']>[0])=>{
-    // A first look shows the newest numbers at once.
-    const panel=instruments([1,2,2,1]),mesh=panel.watch(new Mesh())
-    written.length=0
-    panel.draw(state)
-    draw(mesh,1)
-    return ['AJO ETEEN','PERUUTUS','OVET AUKI'].filter(said=>written.includes(said)).join()
-  }
-  for(const reverse of [false,true]){
-    assert.equal(shows({speed:22,reverse,...{direction:1}}),'AJO ETEEN')
-    assert.equal(shows({speed:22,reverse}),'AJO ETEEN')
-    assert.equal(shows({speed:-3,reverse,...{direction:-1}}),'AJO ETEEN')
-    assert.equal(shows({reverse,doors:1}),'OVET AUKI')
-  }
-})
-
-test('the four commuter cabs put different working instruments in the same canvas budget',()=>{
+test('every commuter cab shows the speed, the pressures or the next stop, and always drives forward',()=>{
   for(const stock of ['sm2','sm4','sm5','sm7'] as const){
-    const panel=instruments(stock==='sm2'||stock==='sm4'?[2,2]:[1,2,2,1],stock)
-    const mesh=panel.watch(new Mesh())
-    written.length=0
-    panel.draw({speed:15,limit:80,nextStop:'Pasila',doors:1,clock:43200})
-    draw(mesh,1)
-    assert.equal(panel.texture.image.width*panel.texture.image.height,2400*320)
-    assert.ok(written.includes('km/h'))
-    assert.equal(written.includes('Pasila'),stock!=='sm2')
-    assert.equal(written.includes('bar'),stock!=='sm7')
-    assert.equal(written.includes('JUNAN TILA'),stock==='sm5')
-    assert.equal(written.includes('OVET AUKI'),stock!=='sm2')
-    panel.texture.dispose()
+    const train=runningTrain({line:'R',destination:'Helsinki',number:7,detail:'high'},stock),mesh=train.group.getObjectByName('Driver display')
+    assert.ok(mesh)
+    const said=shown(state=>{train.update(state)},mesh,{speed:15,limit:80,nextStop:'Pasila',doors:1,clock:43200,reverse:true})
+    // The oldest type has no screens, and the newest no dials.
+    const has={sm2:['km/h','bar'],sm4:['km/h','bar','Pasila','JUNAN TILA','12:00','OVET'],sm5:['km/h','bar','Pasila','JUNAN TILA','12:00:00','OVET'],sm7:['km/h','Pasila','12:00','OVET']}[stock]
+    for(const word of has)assert.ok(said.some(text=>text.includes(word)),word+' in the '+stock)
+    assert.equal(said.includes('bar'),stock!=='sm7')
+    assert.equal(said.includes('Pasila'),stock!=='sm2')
+    train.dispose()
+  }
+})
+
+test('a Metro driver sees the next station and whether the train may leave',()=>{
+  const state={speed:0,limit:20,distance:210,doors:0,power:0,brake:1,clock:86400,stop:'Kamppi',ready:true}
+  for(const stock of ['M100','M200','M300'] as const){
+    const train=createMetroTrain({stock})
+    train.desk(state)
+    const mesh=train.group.getObjectByName('Driver display')
+    assert.ok(mesh)
+    for(const [change,word] of [[{},'VALMIS'],[{ready:false},'SEIS'],[{speed:15},'AJOSSA'],[{doors:1},'OVET AUKI']] as const){
+      written.length=0
+      train.desk({...state,...change})
+      clock+=1000
+      draw(mesh,1)
+      assert.ok(written.includes(word),stock+' '+word)
+      assert.ok(written.includes('Kamppi')&&written.includes('72')&&written.includes('210 m'))
+    }
+    train.dispose()
   }
 })

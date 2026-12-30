@@ -1,41 +1,70 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bool,property} from 'three/tsl'
+import {bool,float,property,vec2,vec3} from 'three/tsl'
 import {closedLight} from '../web/render/weather.js'
 import {dressing,shopFloor} from '../web/town/buildings/facade.js'
 import {closedShops} from '../web/render/weather.js'
-import {backWall,roomLights,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
+import {number,triple} from '../web/render/gpu/nodes.js'
+import {awake} from '../web/render/lit-windows.js'
+import {HOME,SHOP,drapes,lampShare,twoPanes} from '../web/town/buildings/glass.js'
+import {backWall,roomLights,stir,streetRoomKind,upstairsKind} from '../web/town/buildings/shopfronts/room.js'
 import {valueOf} from './tsl-value.mjs'
 
 const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
-const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),x:at('x'),y:at('y'),
-  halfW:at('halfW'),night:at('night'),trading:at('trading')})
-function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1){
-  const all:Record<keyof typeof dressed,number>[]=[]
-  for(let room=0;room<1;room+=.05)for(let glassID=0;glassID<1;glassID+=.05)for(const x of [.12,.3,.5,.88])for(const y of [.2,.5,.8]){
-    const given={office:false,...kind,room,glassID,x,y,halfW:.4,night,trading}
-    const look=(name:keyof typeof dressed)=>valueOf(dressed[name],given)[0]
-    all.push({curtain:look('curtain'),blind:look('blind'),lamp:look('lamp'),lit:look('lit')})
+const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),night:at('night'),trading:at('trading'),
+  awake:vec2(at('homes'),at('offices'))})
+const hung=drapes({at:vec2(at('x'),at('y')),half:float(.6),high:float(1.7),own:vec3(at('room'),at('glassID'),float(.3)),
+  shop:yes('shop'),office:yes('office'),pixel:vec2(.002)})
+function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1,share=1){
+  const all:{share:number;lit:number}[]=[]
+  for(let room=.025;room<1;room+=.05)for(let glassID=.025;glassID<1;glassID+=.05)for(const x of [-.55,0,.3])for(const y of [.2,.9,1.6]){
+    const given={office:false,...kind,room,glassID,x,y,night,trading,homes:share,offices:share}
+    all.push({share:valueOf(hung.share,given)[0],lit:valueOf(dressed.lit,given)[0]})
   }
   return all
 }
 
 test('no shop window gets a curtain or a blind, open or closed',()=>{
-  for(const night of [0,1])for(const trading of [1,closedLight])for(const office of [false,true])for(const c of cells({shop:true,office},night,trading)){
-    assert.equal(c.curtain,0)
-    assert.equal(c.blind,0)
-  }
+  for(const night of [0,1])for(const trading of [1,closedLight])for(const office of [false,true])
+    for(const c of cells({shop:true,office},night,trading))assert.equal(c.share,0)
 })
 
 test('homes and offices keep their curtains, blinds and lit rooms',()=>{
   for(const [office,threshold] of [[false,.69],[true,.84]] as const){
     const all=cells({shop:false,office},1)
-    assert.ok(all.some(c=>c.curtain>.5)&&all.some(c=>c.curtain===0))
-    assert.ok(all.some(c=>c.blind>.5)&&all.some(c=>c.blind===0))
+    assert.ok(all.some(c=>c.share>.8)&&all.some(c=>c.share===0))
     const share=all.filter(c=>c.lit>0).length/all.length
     assert.ok(Math.abs(share-(1-threshold))<.06,`${share} of the rooms are lit`)
     for(const c of cells({shop:false,office},0))assert.equal(c.lit,0)
   }
+})
+
+test('a lamp indoors is lost at noon, shows under cloud and owns the night',()=>{
+  const share=(up:number,cloud=0,lamps=HOME)=>valueOf(lampShare({sunDir:triple(0,up,0),cloud:number(cloud)},lamps))[0]
+  assert.ok(share(.75)<.01)
+  assert.ok(share(.75,1)>3*share(.75)&&share(.75,1)<.05)
+  assert.ok(share(0)>.3&&share(0)<.6)
+  assert.ok(share(-.2)>.99)
+  assert.ok(share(.75,1,SHOP)>4*share(.75,1))
+  let last=0
+  for(let up=.8;up>-.3;up-=.02){const now=share(up);assert.ok(now>last);last=now}
+})
+
+test('two panes mirror a seventh of the light straight on and all of it along the wall',()=>{
+  const mirror=(cos:number)=>valueOf(twoPanes(at('cos')),{cos})[0]
+  assert.ok(mirror(1)>.13&&mirror(1)<.17)
+  assert.ok(mirror(.5)>.2&&mirror(.5)<.32)
+  assert.ok(mirror(0)>.99)
+})
+
+test('lamps go on one by one at dusk and out one by one after midnight',()=>{
+  const lit=(night:number,share:number,office=false)=>cells({shop:false,office},night,1,share).filter(c=>c.lit>0).length
+  const row=[.03,.15,.3,.45,1].map(night=>lit(night,1))
+  assert.ok(row.every((n,i)=>!i||n>=row[i-1])&&row[0]<row[2]&&row[2]<row[4],String(row))
+  assert.ok(lit(1,.1)<lit(1,.5)&&lit(1,.5)<lit(1,1))
+  assert.equal(lit(.1,1,true),lit(1,1,true),'the lamps of an office burn all day')
+  const [evening,small]=[awake(20),awake(3)]
+  assert.ok(evening[0]>.9&&small[0]<.15&&small[1]>0,'somebody is always up')
 })
 
 test('a closed shop is dim at night but never black',()=>{
@@ -91,4 +120,26 @@ test('ten adjacent flats have different back walls and none opens onto the stair
     assert.deepEqual(new Set(sequence(row)),new Set([0,1,2,3,4,5,8,9,10,11]))
   }
   assert.notDeepEqual(sequence(.28),sequence(.66))
+})
+
+test('people in a shop shift their weight and turn their heads, and all else stays in its place',()=>{
+  const moved=stir(vec2(at('x'),at('y')),at('who'),at('own'),at('time'))
+  const path=(x:number,y:number,who:number,own=.4)=>Array.from({length:400},(_,i)=>valueOf(moved,{x,y,who,own,time:3600+i/10}))
+  const span=(list:readonly number[][])=>Math.max(...list.map(p=>p[0]))-Math.min(...list.map(p=>p[0]))
+  // The pictures are 2.5 m wide, and a head is half way up or a little higher.
+  for(const [who,head] of [[12,.5],[13,.62],[14,.62],[15,.62]]){
+    const own=path(.75,head,who)
+    assert.ok(span(own)*2.5>.08&&span(own)*2.5<.25,`${span(own)*2.5} m`)
+    assert.equal(span(path(.75,.05,who)),0,'the feet stay')
+    const steps=own.slice(1).map((p,i)=>Math.abs(p[0]-own[i][0])*2.5*10)
+    assert.ok(Math.max(...steps)<.5,'nobody jumps')
+    assert.ok(steps.filter(v=>v<.005).length>120,'and they keep still in between')
+  }
+  assert.ok(span(path(.24,.5,12))>.02,'both at the table move')
+  assert.equal(span(path(.3,.6,14)),0,'the coats hang still')
+  assert.equal(span(path(.48,.5,15)),0,'nobody turns under the scissors')
+  const [left,right]=[path(.24,.5,12),path(.76,.5,12)]
+  assert.ok(left.filter((p,i)=>Math.sign(p[0])!==Math.sign(right[i][0])).length>60,'each for themselves')
+  const other=path(.75,.62,13,.7),one=path(.75,.62,13,.2)
+  assert.ok(other.filter((p,i)=>Math.abs(p[0]-one[i][0])>.01).length>100,'and not as in the next window')
 })

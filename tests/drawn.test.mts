@@ -73,7 +73,10 @@ test('the tree atlas can pause and change seasons before its upload',page(async(
   let season:'summer'|'winter'='summer',clears=0,sprays=0,itself=0
   const context=new Proxy({},{get:(_,key)=>key==='drawImage'?(from:unknown)=>{sprays++;if(from===canvas)itself++}:key==='clearRect'?(_x:number,_y:number,w:number)=>{if(w===2048)clears++}:
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined})
-  const map=atlas(species.map((_,i)=>model(i)),()=>season,()=>false)
+  // The small sprays of far crowns are painted on a canvas of their own.
+  const aside=new Proxy({},{get:(_,key)=>String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined})
+  Object.assign(document,{createElement:()=>({getContext:()=>aside})})
+  const map=atlas(species.map((_,i)=>model(i)),()=>season)
   const canvas=canvasOf(map.source)!
   Object.assign(canvas,{getContext:()=>context})
   const steps=paintAhead(map)
@@ -94,7 +97,7 @@ test('a picture that is to be small goes up halved, but whoever paints another p
   const sign=drawnPicture(1024,512,()=>{}),seen:number[]=[],board=drawnPicture(256,256,()=>{seen.push((sign.image as HTMLCanvasElement).width)})
   const upload=paintOnlyFor((t:T.Texture)=>{const {width,height}=t.image as HTMLCanvasElement;return [width,height]})
   shrink(sign,2)
-  assert.deepEqual(shrunk(sign),{width:1024,height:512,small:true})
+  assert.deepEqual(shrunk(sign),{width:1024,height:512,halvings:2})
   assert.deepEqual(upload(sign),[256,128])
   await Promise.resolve()
   assert.deepEqual(upload(board),[256,256])

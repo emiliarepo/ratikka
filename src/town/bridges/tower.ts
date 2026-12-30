@@ -60,7 +60,7 @@ export function tower(b:DeckProfile,m:BridgeBatch){
     m.tube(point(.008),point(.011),.218,0x9ca5a9)
     m.tube(point(.011),point(.021),.164,0xc8ccca,8,'plain',.11)
     const r=.08+.0325*f
-    for(let j=0;j<6;j++)m.tube(point(j/6),point((j+1)/6),r,0xedece4,6)
+    for(let j=0;j<6;j++)m.tube(point(j/6),point((j+1)/6),r,0xedece4,6,'stay')
     m.tube(point(.995),c,.166,0x747979)
   }
 }

@@ -96,16 +96,17 @@ export const halfTrain=(route:Pick<Route,'line'>,t?:Typed & Coupled|null)=>train
 export const MOST=4
 const MARGIN=1.15 // Half a door, and a little more platform.
 type Shifts=readonly number[]
-const known=new WeakMap<Pick<Route,'line'|'stops'>,Map<string,Shifts|null>>()
+const known=new WeakMap<Pick<Route,'line'|'stops'>,(Shifts|null|undefined)[]>()
+const stockSlot=(stock:TrainStock)=>stock==='sm5'?0:stock==='sm7'?1:stock==='sm4'?2:3
 /**
  * How far the middle of a longer train stands ahead of each stopping place, so that every door has a platform and
  * the train stays off the buffers. Null when it does not fit somewhere on the way.
  */
 export function docking(route:Pick<Route,'line'|'stops'>,units:number,stock:TrainStock):Shifts|null{
-  const id=stock+units
+  const slot=(stockSlot(stock)<<3)|units
   let all=known.get(route)
-  if(!all)known.set(route,all=new Map())
-  let shifts=all.get(id)
+  if(!all)known.set(route,all=[])
+  let shifts=all[slot]
   if(shifts!==undefined)return shifts
   const {half,doorCentres}=trains[stock],extra=(units-1)*half,last=route.stops.length-1
   const reach=extra+Math.max(...doorCentres)+MARGIN,found:number[]=[]
@@ -119,7 +120,7 @@ export function docking(route:Pick<Route,'line'|'stops'>,units:number,stock:Trai
     if(lo>hi+1e-9){shifts=null;break}
     found.push(Math.min(Math.max(0,lo),hi))
   }
-  all.set(id,shifts)
+  all[slot]=shifts
   return shifts
 }
 /** As many of the units as fit every platform on the way. */
@@ -149,7 +150,8 @@ export function shiftAt(route:Pick<Route,'line'|'stops'>,units:number,stock:Trai
   if(units<2)return 0
   const shifts=docking(route,units,stock),{stops}=route
   if(!shifts)return 0
-  const i=stops.findIndex(stop=>stop.s>s)
+  let i=-1
+  for(let k=0;k<stops.length;k++)if(stops[k].s>s){i=k;break}
   if(i<0)return shifts[shifts.length-1]
   if(!i||shifts[i-1]===shifts[i])return shifts[i]
   const from=stops[i-1].s,t=(s-from)/(stops[i].s-from)

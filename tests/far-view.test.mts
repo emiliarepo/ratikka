@@ -2,10 +2,12 @@ import {hills} from '../web/town/ground/hills.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
-import {Group,Mesh} from 'three'
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {BoxGeometry,Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Scene,Vector3} from 'three'
+import {freezeStaticSubtree,markStaticLayer,staticBoundsOf,staticLayerOf,syncStaticLayer} from '../web/render/gpu/still.js'
+import {colour,number,pair} from '../web/render/gpu/nodes.js'
 import {FarGround,SQUARE,readLand,type Land} from '../web/town/ground/far-ground.js'
 import {SkylineSquares,readSkyline} from '../web/town/ground/skyline-squares.js'
+import {createScreen} from '../web/render/screen.js'
 import {farView} from '../web/scene/far-view.js'
 import {skirtDrop,terrainKit} from '../web/town/ground/terrain.js'
 import {makeHorizon} from '../web/town/buildings/index.js'
@@ -29,7 +31,7 @@ function skyline(tiles:Tiles){
     ...parts.map(p=>Buffer.from(p.trees.buffer)),...parts.map(p=>p.houses)]))).buffer
 }
 const unzipped=async(bytes:ArrayBuffer)=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
+const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),horizon:colour(),unaided:number(),night:number(),snow:number(),awake:pair(1,1),shutter:number(1)}},
   {makeTile(items){planted.push(items);return new Group()}},true,new Set(),mobile)
 async function quietly(run:()=>Promise<void>){
   const {warn}=console
@@ -201,6 +203,19 @@ test('a slow skyline leaves the first view usable and appears where the player i
   assert.equal(h.root.children.length,1)
 })
 
+test('the skyline knows how far it stands without a gap',async()=>{
+  const h=distant(new SkylineSquares(new Set(['0_0','1_0']),async id=>id==='0_0'?
+    skyline({'1_0':{houses:[house('a',200)]},'4_0':{houses:[house('b',780)]}}):skyline({'8_0':{houses:[house('c',1540)]}})))
+  h.update(0,96,new Set(),1700)
+  assert.equal(h.reach,0,'nothing has loaded')
+  await h.ready()
+  const reached=[h.reach]
+  while(h.pump(Infinity,1))reached.push(h.reach)
+  assert.deepEqual(reached,[...reached].sort((a,b)=>a-b))
+  assert.equal(reached.length,4)
+  assert.ok(reached[0]<200&&reached[1]>300&&reached[1]<780&&reached[3]===1700,String(reached))
+})
+
 test('a damaged square leaves a gap without stopping the game or the lights',()=>quietly(async()=>{
   let asked=0
   const files=new Map([['0_0',new TextEncoder().encode('lost').buffer],['1_0',skyline({'8_0':{houses:[house('b',1540)]}})]])
@@ -283,21 +298,94 @@ test('the shore keeps the signed map page and the optional regional grid replace
 test('the relief omits the centre, stays out of shadows and restores its inner ring on phone',async()=>{
   const land=await landOf(bounds,heights,kinds),sky=calm()
   const layer=hills(land,sky.u,terrainKit({bounds},land,sky))
-  const [surface,blocks]=layer.mesh.children
-  assert.ok(surface instanceof Mesh&&blocks instanceof Mesh)
-  assert.ok(!surface.castShadow&&!blocks.castShadow)
-  const grid=surface.geometry,triangles=[]
+  const pieces=layer.mesh.children.filter(o=>o instanceof Mesh),shore=pieces.filter(o=>o.name==='Kaukoranta')
+  assert.ok(shore.length>1&&pieces.length>shore.length&&pieces.length===layer.mesh.children.length)
+  assert.ok(pieces.every(o=>!o.castShadow))
+  const triangles=[]
   for(const reach of [720,1850,720]){
     layer.update(reach,0,0)
-    const size=grid.drawRange.count
-    assert.ok(size>0&&size<grid.index!.count)
-    triangles.push(size/3)
-    const p=grid.attributes.position
-    for(let i=0;i<size;i+=6){
-      const ids=[0,1,2,5].map(j=>grid.index!.getX(i+j))
-      assert.ok(ids.some(id=>Math.hypot(p.getX(id),p.getZ(id))>=reach-96))
+    let all=0
+    for(const {geometry:grid} of shore){
+      const size=grid.drawRange.count,p=grid.attributes.position
+      assert.ok(size>0&&size<grid.index!.count)
+      all+=size/3
+      for(let i=0;i<size;i+=6){
+        const ids=[0,1,2,5].map(j=>grid.index!.getX(i+j))
+        assert.ok(ids.some(id=>Math.hypot(p.getX(id),p.getZ(id))>=reach-96))
+      }
     }
+    triangles.push(all)
   }
   assert.equal(triangles[0],triangles[2])
   assert.ok(triangles[1]<triangles[0])
+})
+
+test('a piece of the far ground is left out only while none of it is in view',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm(),layer=hills(land,sky.u,terrainKit({bounds},land,sky)),place=new Vector3()
+  const eye=new PerspectiveCamera(60,.55,.1,8000),shore=layer.mesh.children.filter(o=>o instanceof Mesh&&o.name==='Kaukoranta') as Mesh[]
+  layer.update(720,300,-200)
+  let drawn=0,looks=0
+  for(let turn=0;turn<24;turn++)for(const tilt of [-.5,0,.3]){
+    eye.position.set(320,9,-215)
+    eye.rotation.set(tilt,turn/24*2*Math.PI,0,'YXZ')
+    eye.updateMatrixWorld(true)
+    layer.follow(eye.position.x,eye.position.z)
+    const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+    for(const piece of shore){
+      looks++
+      if(piece.intersectsFrustum(view)){
+        drawn++
+        continue
+      }
+      const {index,drawRange,attributes:{position:p}}=piece.geometry
+      // The shader lays the grid on whole steps, and its height is anywhere up to a wooded hill.
+      for(let i=0;i<drawRange.count;i+=7)for(const y of [-12,127])
+        assert.ok(!view.containsPoint(place.set(eye.position.x-30+p.getX(index!.getX(i)),y,eye.position.z-30+p.getZ(index!.getX(i)))))
+    }
+  }
+  assert.ok(drawn<looks*.5,`${drawn} of ${looks}`)
+})
+
+test('no piece of the far town takes numbers of another along when it grows',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm(),layer=hills(land,sky.u,terrainKit({bounds},land,sky))
+  layer.update(720,300,-200)
+  const lists=(layer.mesh.children.filter(o=>o instanceof Mesh&&o.name==='Kaupunkikuva') as Mesh[])
+    .flatMap(({geometry:{index,attributes}})=>[index,...Object.values(attributes)])
+  assert.ok(lists.length>3)
+  assert.equal(new Set(lists).size,lists.length)
+})
+
+test('the far ground is not left out as a group by the size of its shapes',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm(),layer=hills(land,sky.u,terrainKit({bounds},land,sky)),city=new Group()
+  city.add(layer.mesh)
+  markStaticLayer(city)
+  freezeStaticSubtree(layer.mesh)
+  assert.ok(staticBoundsOf(layer.mesh)!.radius>=1e5)
+  syncStaticLayer(city)
+  const {cells,unbounded}=staticLayerOf(city)!
+  assert.equal(cells.length,0)
+  assert.equal(unbounded.length,layer.mesh.children.length)
+})
+
+test('a house in front of the middle of the map does not hide the far ground',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm(),layer=hills(land,sky.u,terrainKit({bounds},land,sky))
+  const scene=new Scene(),camera=new PerspectiveCamera(60,1,.1,8000),houses=new Group(),wall=new BoxGeometry(60,40,10).translate(0,10,20),house=new Mesh(wall)
+  const screen=createScreen(scene,camera)
+  screen.behind(houses)
+  screen.keep(house,[Array.from(wall.toNonIndexed().attributes.position.array,v=>v*100)],0,0)
+  houses.add(house)
+  scene.add(houses,layer.mesh)
+  // It looks north, and the middle of the map lies behind the house.
+  camera.position.set(0,2,60)
+  layer.update(720,0,60)
+  layer.follow(0,60)
+  // Drawing measures a shape that has no size yet.
+  for(const piece of layer.mesh.children as Mesh[])if(!piece.geometry.boundingSphere)piece.geometry.computeBoundingSphere()
+  for(let i=0;i<6;i++){
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    scene.onBeforeRender({} as never,scene,camera,null as never,null as never,null as never)
+    assert.equal(screen.hidden.length,0)
+    screen.restore()
+  }
 })

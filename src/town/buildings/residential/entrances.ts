@@ -4,6 +4,7 @@ import {streetRows} from '../shopfronts/model.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
 import {clearance,frame,LAMP,type Instance} from './place.js'
+import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
@@ -13,7 +14,7 @@ const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
 
 /** Steps, surrounds and canopies at the street doors of a house, and the frames, gates and lamps of its gateways.
  * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
-export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number){
+export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number,plates?:Plate[]){
   const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind)
   for(const {ceiling,mouths,length} of gateways(b.tri,b.base)){
     // One gate for each passage, at the end on the street.
@@ -21,7 +22,7 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     mouths.forEach((m,i)=>mouth(m,ceiling,i===street,i===0,mouths.length>1?length:6))
   }
   if(streetRows(fronts).length)return
-  const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
+  const painted=paintedWalls(shell,cx,cz,fronts,tile.h),number=plates&&houseNumber(b.address)
   if(painted)for(const wall of painted.walls)if(wall.upright&&wall.hi-wall.lo>5)for(const {left,right,bottom,top,door} of wall.openings)if(door){
     const w=right-left,{x,z}=wall.at((left+right)/2,bottom),{dx,dz}=wall
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
@@ -32,6 +33,19 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
       for(let k=0;k<n;k++){
         const h=rise*(1-k/n)
         box(0,ground+h/2-.06,(k+1)*.15,w+.36+k*.24,h+.12,(k+1)*.3,old?granite:concrete)
+      }
+    }
+    if(wall.covers(right,right+.46,bottom+1.2,bottom+1.55)){
+      // The door phone, with the names of the flats behind a small pane.
+      box(w/2+.36,bottom+1.37,.02,.13,.29,.05,sheet)
+      box(w/2+.36,bottom+1.42,.046,.09,.13,.01,0xd9d5c8)
+      box(w/2+.36,bottom+1.29,.046,.05,.04,.012,iron)
+    }
+    if(number){
+      const wide=plateWidth(number),u=-(w/2+(old?.32:.16)+wide/2),y=Math.min(top-.2,ground+2.35)
+      if(wall.covers((left+right)/2+u-wide/2,(left+right)/2+u+wide/2,y-.12,y+.12)){
+        box(u,y,.045,wide,plateHeight,.09,0xefece2)
+        plates.push([x+dx*u-dz*.092,y,z+dz*u+dx*.092,dx,dz,number])
       }
     }
     if(old){

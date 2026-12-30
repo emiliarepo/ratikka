@@ -121,14 +121,11 @@ test('daylight opens only the western pair and seals each throat against the bor
       const field=terrain.create(tile,2)
       assert.ok(field instanceof Mesh)
       const grid=daylight&&i>=5?193:49
-      assert.equal(field.geometry.getAttribute('position').count,grid*grid+4*grid)
-      // The single-mesh renderer must still retain the 1 m bore opening,
-      // all four skirts, and the same faces on desktop and mobile.
-      assert.equal(field.geometry.index!.count,6*((grid-1)**2+4*(grid-1)))
-      // A correctly sized, partially unfilled index buffer still leaves holes.
-      const skirts=field.geometry.index!.array.subarray(6*(grid-1)**2)
-      const skirtVertices=new Set([...skirts].filter(index=>index>=grid*grid))
-      assert.equal(skirtVertices.size,4*grid)
+      // The single-mesh renderer must still retain the 1 m bore opening and
+      // all four skirts whole, however few triangles the even ground takes.
+      const index=field.geometry.index!.array,skirts=index.subarray(index.length-24*(grid-1))
+      assert.equal(new Set(skirts).size,4*grid+4*(grid-1))
+      assert.ok(index.length>skirts.length)
       const streamed=terrain.create(tile,2,field.material)
       assert.ok(streamed instanceof Mesh)
       assert.equal(streamed.children.length,0)

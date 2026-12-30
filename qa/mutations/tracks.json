@@ -18,7 +18,7 @@
   {
     "name": "a driver gives way to the merge queue waiting for the same tram",
     "file": "life/traffic/flow/index.js",
-    "from": "c.v[j] < .05 && !bound(j, u, d)",
+    "from": "!bound(j, u, d)",
     "to": "false",
     "check": "tests/one-network.test.mjs",
     "fails": "a merge queue leaves room for the car holding its tram"
@@ -34,7 +34,7 @@
   {
     "name": "a bus plans another lap across the tracks with no place to stop",
     "file": "life/traffic/flow/index.js",
-    "from": "if (!leaveRing && turns.some(v => this.goal[v] === this.goal[u]))",
+    "from": "if (!leaveRing && (this.goal[u] === a || turns.some(v => this.goal[v] === this.goal[u])))",
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a bus takes a free exit instead of reserving a second lap"

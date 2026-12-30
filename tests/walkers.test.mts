@@ -10,7 +10,7 @@ import {x54} from '../web/life/walkers/exchange.js'
 import {Route} from '../web/core/route.js'
 import {bodySections} from '../web/travel/duties.js'
 
-test('walker identity, yielding, density and clock resets match the original simulation',()=>{
+test('walker identity, yielding, density and clock resets give the same people every time',()=>{
   const bundle:Parameters<typeof createWalkers>[0]={version:1,loops:[
     {hot:true,points:[[0,0,31,0,1,1],[63,0,32],[63,66,33],[0,66,34]]},
     {hot:false,points:[[7,-13,41],[7,84,42],[19,84,43],[19,-13,44]]}
@@ -39,31 +39,44 @@ test('walker identity, yielding, density and clock resets match the original sim
       }
     }
     assert.ok(count>400&&dogs>0)
-    assert.equal(hash.digest('hex'),'2f8e636d1f1cfc686aa208840d55adf2025e0d60f1e8ee5d21c2eb9b1b52cea5')
+    assert.equal(hash.digest('hex'),'d61794f42d70f80b80ef5d6544e944d0ccb771d57f40d38bfcb3800d26a0867a')
   } finally {walkers.dispose()}
 })
 
-test('a pedestrian keeps a crossing delay across cells and rejoins the clock after leaving view',()=>{
+test('strangers walk round a player who stands in their way, and nobody is lost',()=>{
   const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
-  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
-  const make=()=>createWalkers({version:1,loops:[
-    {points:[[100,0,1],[145,0,2],[145,5,3],[100,5,4]]}
-  ]},ground,{},{platforms:[]})
-  const sim=make(),focus={x:127,y:0,z:30}
-  const [first]=sim.update({clock:28800,focus})
-  assert.ok(first.speed>0)
-  const walker={x:first.x+.82,y:0,z:first.z}
-  for(const [x,clock] of [[127,28800.5],[128,28801]]){
-    const [held]=sim.update({clock,focus:{...focus,x},walker})
-    assert.equal(held.id,first.id)
-    assert.equal(held.speed,0)
-    assert.equal(held.x,first.x)
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=Array.from({length:6},(_,i)=>({hot:true,points:[[-60,i*.01,i*4+1],[60,i*.01,i*4+2],[60,30,i*4+3],[-60,30,i*4+4]] as [number,number,number][]}))
+  for(const hz of [15,60]){
+    const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),player={x:0,y:0,z:0}
+    let before=new Map<number,{x:number;z:number;speed:number}>(),passed=0,closest=9,slide=0,steps=0
+    for(let i=0;i<60*hz;i++){
+      const people=sim.update({clock:28800+i/hz,focus:player,walker:player,limit:60})
+      const now=new Map(people.map(p=>[p.id,{...p}]))
+      if(i>hz)for(const [id,p] of now){
+        const was=before.get(id)
+        assert.ok(was||Math.hypot(p.x,p.z)>80,`${id} appeared ${Math.hypot(p.x,p.z).toFixed(1)} m away`)
+        if(!was)continue
+        if(Math.abs(p.z)<4&&was.x*p.x<0)passed++
+        if(p.speed>.1)closest=Math.min(closest,Math.hypot(p.x,p.z))
+        const x=(p.x-was.x)*hz,z=(p.z-was.z)*hz
+        assert.ok(Math.hypot(x,z)<3.6,`${id} jumped`)
+        steps++
+        // Feet that go another way than the body slide over the ground.
+        if(Math.abs(x*-Math.cos(p.yaw)+z*Math.sin(p.yaw))>.25&&Math.abs(p.x)<40)slide++
+      }
+      if(i>hz)for(const [id,p] of before)assert.ok(now.has(id)||Math.hypot(p.x,p.z)>80,`${id} vanished ${Math.hypot(p.x,p.z).toFixed(1)} m away`)
+      before=now
+    }
+    assert.ok(passed>8,`${passed} passed at ${hz} Hz`)
+    assert.ok(closest>.7,`somebody came within ${closest.toFixed(2)} m at ${hz} Hz`)
+    assert.ok(slide<.02*steps,`${slide} of ${steps} steps slid at ${hz} Hz`)
+    // Whoever has been out of view follows the clock again.
+    const away={clock:28900,focus:{x:800,y:0,z:0}},fresh=createWalkers({version:1,loops},ground,{},{platforms:[]})
+    assert.deepEqual(sim.update(away),[])
+    fresh.update(away)
+    assert.deepEqual(sim.update({clock:28901.5,focus:player}),fresh.update({clock:28901.5,focus:player}))
   }
-  const away={clock:28801.5,focus:{...focus,x:800}},fresh=make()
-  assert.deepEqual(sim.update(away),[])
-  fresh.update(away)
-  const frame={clock:28802,focus}
-  assert.deepEqual(sim.update(frame),fresh.update(frame))
 })
 
 for(const half of [undefined,.35])test('nobody is run over by a tram on a curve, or appears in front of it'+(half?', seen from its cab':''),()=>{
@@ -183,7 +196,8 @@ test('rush hour fills busy places near the eye, and nobody appears close by',()=
   assert.ok(near(full)>=1.8*near(usual),`${near(usual)} people within 30 m became ${near(full)}`)
   assert.ok(full.length<=50)
   assert.deepEqual(show(many,rushAt,true),full,'the same people at the same time')
-  assert.deepEqual(show(many,13*3600,true),show(many,13*3600,false),'only at rush hour')
+  assert.ok(near(show(many,13*3600,true))<near(full),'fewer in the middle of the day')
+  assert.deepEqual(show(many,3*3600,true),show(many,3*3600,false),'and no more than usual at night')
   assert.deepEqual(show(['3','6','6T','9'],rushAt,true),show(['3','6','6T','9'],rushAt,false),'only where many lines call')
   const walkers=town(many)
   let before=new Map(walkers.update({clock:rushAt,focus,limit:50,rush:true}).map(p=>[p.id,p.d]))
@@ -277,5 +291,50 @@ test('the shopping trip uses mapped pavements in the afternoon and leaves evenin
   assert.ok(afternoon.some(p=>p.routine==='shopping'))
   assert.ok(afternoon.length>sample([]).length)
   assert.deepEqual(at(22,shops).map(p=>p.id),at(22,[]).map(p=>p.id))
+  sim.dispose()
+})
+
+test('nobody brushes along a wall, not even company that passes the player',()=>{
+  // A pavement between a wall and a kerb, and the player in the middle of it.
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]}),WALL=1.6
+  ground.surface=(x,z)=>({x,y:0,z,blocked:z>WALL,kind:z<-1.4?'asphalt':'pavement',tile:'fixture'})
+  const loops=Array.from({length:8},(_,i)=>({points:[[-60,.9,i],[60,.9,i+40]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),player={x:0,y:0,z:0},hz=15
+  let company=0,seen=0,least=9
+  for(let i=0;i<60*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus:player,walker:player,season:'summer',weather:'clear',limit:60})){
+    // The path turns back on itself at its ends.
+    if(i<hz*4||p.speed<.1||Math.abs(p.x)>55)continue
+    seen++
+    if(p.leader!==undefined)company++
+    least=Math.min(least,WALL-p.z)
+  }
+  assert.ok(company>.1*seen,`${company} of ${seen} came along with somebody`)
+  assert.ok(least>.25,`${least} m from the wall`)
+  sim.dispose()
+})
+test('people walk in company, change their pace, slow down before a kerb and stop now and then',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'pavement',tile:'fixture'})
+  const loops=Array.from({length:14},(_,i)=>({points:[[-60,i*7,i,0,0],[-4,i*7,i+40,0,1],[4,i*7,i+60,0,0],[60,i*7,i+80,0,0],[60,i*7+3,i+120,0,0],[-60,i*7+3,i+160,0,0]] as const}))
+  const sim=createWalkers({version:1,loops},ground,{},{platforms:[]}),focus={x:0,y:0,z:45},hz=15
+  const paces=new Map<number,number[]>(),company=new Set<number>(),alone=new Set<number>(),kerb:number[]=[],free:number[]=[]
+  let stood=0,all=0
+  for(let i=0;i<90*hz;i++)for(const p of sim.update({clock:46800+i/hz,focus,season:'summer',weather:'clear',limit:200})){
+    if(p.id<0||Math.hypot(p.x,p.z-45)>44)continue
+    ;(p.mate?company:alone).add(p.id)
+    all++
+    if(p.speed<.1)stood++
+    else if(p.kerb)kerb.push(p.speed)
+    else free.push(p.speed)
+    const own=paces.get(p.id)
+    if(own)own.push(p.speed)
+    else paces.set(p.id,[p.speed])
+  }
+  const mean=(list:readonly number[])=>list.reduce((a,b)=>a+b,0)/list.length
+  assert.ok(company.size>.25*(company.size+alone.size),`${company.size} with somebody, ${alone.size} alone`)
+  assert.ok(stood>.01*all&&stood<.12*all,`${stood/all} of the time standing`)
+  assert.ok(mean(kerb)<.85*mean(free),`${mean(kerb)} m/s before a kerb, ${mean(free)} elsewhere`)
+  const steady=[...paces.values()].filter(v=>v.length>300&&Math.max(...v)-Math.min(...v)<.05)
+  assert.equal(steady.length,0,'nobody walks like a clock')
   sim.dispose()
 })

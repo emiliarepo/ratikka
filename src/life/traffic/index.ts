@@ -2238,9 +2238,10 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     const jumped=focus&&centre&&(centre.x-focus.x)**2+(centre.z-focus.z)**2>85**2
     if(actors&&elapsed+1e-9<step&&!jumped){claims.clear();return}
     const moving:typeof departing=new Map()
+    const poseScratch={} as ReturnType<Routes[string]['pose']>
     const trains=trams.map(t=>{
       if(!timed(t))return t
-      const {x,y,z,tx,tz}=routes[t.key].pose(t.s)
+      const {x,y,z,tx,tz}=routes[t.key].pose(t.s,0,poseScratch)
       return {x,y,z,tx,tz,uid:t.uid,key:t.key,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,parked:t.parked,stock:t.stock,clearing:t.clearing,claim:priority(t,moving)}
     })
     claims.clear()

@@ -5,6 +5,7 @@ import {streetImage} from '../street-sky.js'
 import {four} from '../gpu/nodes.js'
 import {lying as winter} from '../materials.js'
 
+type F=Node<'float'>
 type V3=Node<'vec3'>
 interface Car {
   stock:string
@@ -36,10 +37,9 @@ export function passingGlass(player:Car|undefined,traffic:readonly {train:Car;di
 /** March the reflected ray through four-metre cells. Intersect the actual
  * plane inside a cell before laying out bays in world metres. The grid
  * locates the wall but never becomes the coordinate system of its paint. */
-const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
+const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun,road,spread]:[V3,V3,V3,V3,V3,F])=>{
   const {map,centre}=streetImage,one=float(1)
   const day=smoothstep(-.13,.14,sun.y).toVar(),dark=one.sub(day)
-  const road=sky.mul(vec3(.13,.135,.14))
   const result=mix(road,sky,smoothstep(-.11,.055,r.y)).toVar()
   const range=length(p.sub(cameraPosition)).toVar()
   // On compact steps a distant window is only a few pixels wide. Fade its
@@ -75,10 +75,13 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
             const edge=abs(fract(bay).sub(.5)).toVar(),aa=t.add(range).mul(.00125).add(.012)
             const id=fract(dot(floor(bay),vec2(.618,.377)).add(seed)).toVar()
             const frame=max(edge.x.sub(.208),edge.y.sub(.262)).toVar()
-            const opening=one.sub(smoothstep(0,aa,frame))
+            // In bent paint a whole house can be a few pixels high. Its windows run together there, and never into dots.
+            const merged=initialLevel.compact?undefined:smoothstep(.1,.45,t.mul(spread).div(pitch)).toVar()
+            const run=(value:F,average:number)=>merged?mix(value,average,merged):value
+            const opening=run(one.sub(smoothstep(0,aa,frame)),.22)
             const mullion=one.sub(smoothstep(.011,aa.add(.011),min(edge.x,abs(fract(bay.y).sub(.37)))))
-            const glass=one.sub(smoothstep(-.037,aa.sub(.037),frame)).mul(one.sub(mullion.mul(.74)))
-            const lit=smoothstep(.68,.75,id).mul(dark)
+            const glass=run(one.sub(smoothstep(-.037,aa.sub(.037),frame)).mul(one.sub(mullion.mul(.74))),.6)
+            const lit=run(smoothstep(.68,.75,id),.28).mul(dark)
             const direct=max(0,dot(n,sun.xz)).mul(day)
             const lintel=one.sub(smoothstep(.08,.38,roof.sub(hit.y))).mul(.42)
             const wall=paint.rgb.pow2().mul(direct.mul(vehicles?2.54:1.34).add(vehicles?.34:.44)).mul(day.mul(.96).add(.04))
@@ -138,4 +141,9 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
   })
   return result
 })
-export const houseView=opposite(true),vehicleView=opposite(false)
+const seenFrom=(vehicles:boolean)=>{
+  const view=opposite(vehicles)
+  /** `spread` is how much the ray turns from one pixel to the next, where a surface is bent. */
+  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)),spread:F=float(0))=>view(p,r,sky,sun,road,spread)
+}
+export const houseView=seenFrom(true),vehicleView=seenFrom(false)

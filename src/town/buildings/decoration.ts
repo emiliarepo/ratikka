@@ -3,11 +3,13 @@ import {createSompa} from '../places/sompa/index.js'
 import {createVerkko} from '../track/wire-supports/index.js'
 import {mallLights} from '../landmarks/jokeri/index.js'
 import {sites} from '../landmarks/jokeri/sites.js'
-import {genericParts,replacements} from '../landmarks/replacements.js'
+import {genericParts,replacements,shopWalls} from '../landmarks/replacements.js'
 import {createKivitalo} from './stone/index.js'
 import {group} from '../../render/mesh.js'
+import {initialLevel} from '../../render/levels.js'
 import {streetSteps} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
+import {modelRows} from './shopfronts/model.js'
 import {createResidential} from './residential/index.js'
 import {createRoofs} from './roofs/index.js'
 import {createQuays} from '../water/quays/index.js'
@@ -17,7 +19,7 @@ import {createKarhupuisto} from '../places/karhupuisto/index.js'
 import {createHaakon} from '../places/haakon/index.js'
 import type {Object3D} from 'three'
 import type {Tile} from '../ground/spatial.js'
-import type {Season,SkyUniforms} from '../../render/weather.js'
+import type {Season} from '../../render/weather.js'
 import type {buildingKit} from './index.js'
 import type {Work} from '../../core/works.js'
 
@@ -37,13 +39,21 @@ interface TileDetail {
   dispose?():void
 }
 
+/** The houses that get shop fronts: those of the city, and the walls that a model leaves to it. Phones keep the plain ones. */
+function shopping(tile:Tile,parts:Tile):Tile{
+  const own=initialLevel.compact||parts===tile?[]:tile.buildings.flatMap(b=>{
+    const walls=shopWalls.get(b.id)
+    return walls?[{...b,sompa:{fronts:modelRows(tile,b,walls)}}]:[]
+  })
+  return own.length?{...parts,buildings:[...parts.buildings,...own]}:parts
+}
 
 /** Detailed streets share the sky with the window and wall shaders. */
-export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
+export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<typeof createKivitalo>[3]){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const quays=createQuays()
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky?.film),createResidential(fronts,city),createRoofs(city),quays,
+  const quays=createQuays(),shops=createFronts(fronts,sky)
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),shops,createResidential(fronts,city,sky?.grains.value),createRoofs(city),quays,
     createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
@@ -52,7 +62,7 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
       const parts=genericParts(tile,excluded)
       for(const kit of kits){
         yield
-        const detail=kit.steps?yield* kit.steps(parts,l):kit.makeTile(parts,l)
+        const of=kit===shops?shopping(tile,parts):parts,detail=kit.steps?yield* kit.steps(of,l):kit.makeTile(of,l)
         if(!detail)continue
         if(!base)base=group('Ranta '+tile.key)
         base.add(detail)

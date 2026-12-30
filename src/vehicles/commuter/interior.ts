@@ -17,8 +17,6 @@ interface Plan {
   units:number
   /** From the coupler to the wall behind the driver. */
   cabDepth:number
-  /** How far the driver's desk stands behind the place it has in the Sm5. */
-  deskBack:number
   /** How far the accessible toilet, in the first car of the second half, is from its place in the Sm5. */
   wc?:number
   /** Spacing of evenly spread windows, or every window. */
@@ -77,7 +75,7 @@ export const sm5Interior=trainInterior({
   // The low vestibules remain level across the full width of every door.
   stairs:[{at:2.55,up:-1},{at:14.48,up:1},{at:20.62,up:-1},{at:28.85,up:1}],
   seats:bank(rows.map((z,i)=>({z,facing:i%2?1:-1})),z=>z>5&&z<12?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]),
-  lane,bounds:()=>[lane-.105,lane+.105],units:81,cabDepth:3.89,deskBack:0,wc:0,windows:1.64,
+  lane,bounds:()=>[lane-.105,lane+.105],units:81,cabDepth:3.89,wc:0,windows:1.64,
 })
 export const {lengths,centres,doorCentres,doors,seats,sectionAt,floorAt,unit,saloon:sm5}=sm5Interior
 
@@ -94,7 +92,7 @@ export const sm7Interior=trainInterior({
   stairs:[{at:6.25,up:-1},{at:19.48,up:1},{at:32.02,up:-1},{at:43.56,up:1}],
   seats:bank([...pairs,...pairs.map(({z,facing})=>({z:-z,facing:-facing})).reverse()],
     z=>z>wc7[0]&&z<wc7[1]?[.7,1.16]:[-1.16,-.7,.7,1.16]),
-  lane:.1,bounds:z=>z>wc7[0]&&z<wc7[1]?[.12,.22]:[-.2,.2],units:41,cabDepth:4.9,deskBack:.15,wc:3.96,
+  lane:.1,bounds:z=>z>wc7[0]&&z<wc7[1]?[.12,.22]:[-.2,.2],units:41,cabDepth:4.9,wc:3.96,
   windows:[...half7,...half7.map(at=>-at).reverse()].map(at=>({at,width:1.31})),
 })
 
@@ -113,7 +111,7 @@ export const sm4Interior=trainInterior({
   stairs:[{at:8.2,up:-1},{at:19,up:1}],
   seats:bank([...rows4.map(({z,facing})=>({z:-z,facing:-facing})).reverse(),...rows4],
     z=>z>wc4[0]&&z<wc4[1]?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]),
-  lane,bounds:()=>[lane-.105,lane+.105],units:30,cabDepth:3.3,deskBack:0,wc:5.55,
+  lane,bounds:()=>[lane-.105,lane+.105],units:30,cabDepth:3.3,wc:5.55,
   windows:[...windows4.map(({at,width})=>({at:-at,width})).reverse(),...windows4],
 })
 
@@ -127,6 +125,6 @@ export const sm2Interior=trainInterior({
   doorCentres:[...doors2.map(z=>-z).reverse(),...doors2],
   stairs:doors2.flatMap(z=>[{at:z-step2,up:-1},{at:z+step2,up:1}]),
   seats:bank([...rows2.map(({z,facing})=>({z:-z,facing:-facing})).reverse(),...rows2],()=>[-1.195,-.745,-.295,.745,1.195]),
-  lane,bounds:()=>[lane-.105,lane+.105],units:50,cabDepth:2.9,deskBack:0,
+  lane,bounds:()=>[lane-.105,lane+.105],units:50,cabDepth:2.9,
   windows:[...windows2.map(({at,width})=>({at:-at,width})).reverse(),...windows2],
 })

@@ -43,6 +43,23 @@ def build(*ways, taken=NONE, land=None):
     return road_decks.build(Layer(ways), NONE, land or Land(), taken)
 
 
+def test_a_measured_crest_on_one_straight_slab_meets_both_banks_and_the_visible_surface(monkeypatch):
+    over = way('over', [(0, 0), (90, 0)], highway='primary', bridge='yes', layer='1')
+    east = way('east', [(90, 0), (120, 0)], highway='primary')
+    scan = road_decks.bridge_scan
+    points = np.array([(x, z, 10+4.8*x*(90-x)/90**2) for x in range(90) for z in (-1, 0, 1)])
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    deck, = build(APPROACH[0], over, east)
+    assert deck.id == 'over'
+    axis = deck.get('axis')
+    np.testing.assert_allclose(axis[5:], [10., 10., 1.2], atol=.05)
+    for _, _, face in deck.get('faces'):
+        centre = np.reshape(face, (-1, 3, 3)).mean(axis=1)
+        np.testing.assert_allclose(centre[:, 1], grade(axis, centre[:, ::2]), atol=.02)
+    rim = np.array(deck.get('rim'))
+    assert max(rim[:, 1]) == pytest.approx(11.2, abs=.05)
+
+
 def test_bridge_over_a_cutting_meets_both_banks_and_leaves_the_street_below():
     land = Land()
     decks = build(*APPROACH, BRIDGE, LOWER, land=land)
@@ -318,6 +335,33 @@ def test_a_terrace_beside_a_bridge_end_keeps_its_height():
     assert abs(land.at(31, 0)-road_decks.run([deck], [[30, 0]])[0]) < .1
 
 
+def test_extending_a_measured_ramp_leaves_the_lower_parallel_road_open(monkeypatch):
+    land = Land()
+    scan = road_decks.bridge_scan
+    points = np.array([(x, z, 11.) for x in range(30) for z in (-1, 0, 1)])
+    monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
+    lower = way('low', [(-20, 8), (60, 8)], highway='primary_link', lanes='1', oneway='yes')
+    land.h[66:71] = 8.
+    ways = [*APPROACH, BRIDGE, lower]
+    [deck] = build(*ways, land=land)
+    road_decks.settle(land, deck, ways=Layer(ways))
+    assert land.at(31, 0) == pytest.approx(11., abs=.05)
+    assert land.h[66:71, 90:105] == pytest.approx(8., abs=.01)
+
+
+def test_parallel_cycle_bridge_keeps_its_own_approach():
+    land = Land()
+    land.h[66:71, 90:] = 7.
+    deck = road_decks.Deck('bridge', BRIDGE.g.buffer(4, cap_style='flat'),
+                           dict(axis=[0, 0, 1, 0, 30, 11., 11., 0], members=['bridge']))
+    deck.ends, deck.extra = (False, True), (0., 12.)
+    path = way('path', [(30, 8), (60, 8)], highway='cycleway')
+    cycle = way('cycle', [(0, 8), (30, 8)], highway='cycleway', bridge='yes')
+    road_decks.settle(land, deck, ways=Layer([*APPROACH, BRIDGE, path, cycle]))
+    assert land.h[68, 91:105] == pytest.approx(7., abs=.01)
+    assert land.at(31, 0) == pytest.approx(11., abs=.05)
+
+
 def test_a_bridge_the_client_draws_gets_no_second_slab():
     city = SimpleNamespace(junatie_outline=sh.box(-1, -8, 31, 8))
     assert not build(*APPROACH, BRIDGE, taken=Layer(list(road_decks.drawn(city))))
@@ -520,6 +564,15 @@ def test_slabs_with_the_same_street_get_names_that_later_steps_can_read(monkeypa
     names = [d.id for d in build(road, OUTLINE)]
     assert len(set(names)) == len(names) and {n.split('/')[0] for n in names} == {'w1'}
     assert sorted(half for _, half in map(place, names)) == [0]*(len(names)//2)+[1]*(len(names)//2)
+
+
+def test_rounding_the_outlines_at_a_fork_leaves_no_hole_under_a_walker():
+    west = way('west', [(-27, -4.5), (0, 0)], highway='primary', bridge='yes', layer='1')
+    east = way('east', [(0, 0), (87, 7)], highway='primary', bridge='yes', layer='1')
+    ramp = way('ramp', [(0, 0), (19.5, 9.6), (27.5, 18.6)], highway='primary_link', bridge='yes', layer='1')
+    decks = {d.id: sh.Polygon(d.get('outline')) for d in build(west, east, ramp)}
+    for name in ('east', 'west'):
+        assert decks[name].covers(sh.Point(0, 0))
 
 
 def test_a_ramp_that_parts_from_its_road_does_not_fold_the_centre_line():

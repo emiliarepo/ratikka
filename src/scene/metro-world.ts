@@ -7,6 +7,7 @@ import {eastStation} from '../stations/metro/admission/geometry.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {stationRooms} from '../stations/parts/access/station-rooms.js'
+import {inHall} from '../stations/parts/access/street-portal.js'
 import {platformTrains} from '../stations/parts/platforms/gleam.js'
 import type {Point} from '../stations/parts/platforms/frame.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
@@ -27,11 +28,13 @@ import {Lens,type MetroGame,type MetroView} from './lens.js'
 import {createExchange} from '../life/metro-exchange/index.js'
 import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
+import {tunnel} from '../vehicles/m300/shades.js'
 import {M300_WIDTH} from '../vehicles/m300/geometry.js'
+import {enter,lookThrough} from '../vehicles/desk/driver.js'
 import {cars as trainCars} from '../travel/step-aside.js'
 import {createMetroSound} from '../audio/metro/index.js'
 import {MetroJourney} from '../travel/metro/journey.js'
-import {callAt,outOfService,type MetroService} from '../travel/metro/service.js'
+import {outOfService,platformOf,type MetroService} from '../travel/metro/service.js'
 import type {MetroData} from '../travel/metro/data.js'
 import type {Stage} from './stage.js'
 import type {ClearGround} from './clearance.js'
@@ -296,7 +299,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
-  let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
+  let fresh=true,previousSpeed=0,shade=0,boarded:ReturnType<typeof updateCars>['own']
   const skylit=skylitStations(data.stations,street?.portals,westRooms)
   const eyes=metroSight(journey,camera,stage.city.ground,settings)
   // Keep the program until the train reaches the next platform. The real
@@ -348,14 +351,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       !westRooms.some(west=>west.station===station&&(west.streetSight(at)||west.skylit(at)))
   }
   /** Metres of open sky ahead of the eye (negative inside a tunnel), how much a roof covers it, and whether daylight
-   * is in sight from under it. */
+   * is in sight from under it. In a `hall` the lamps give the light, even where the street is in sight. */
   function openSky(eye:T.Vector3){
     const j=journey,p=j.person
     if(j.mappedWalk&&j.walking){
       const position:Point=[p.x,p.y,p.z],doors=street?.portals.componentsAt(j.station.id)??[]
       const outside=doors.some(d=>d.aboveGround||d.contains(position)&&(d.streetSight?.(position)??true))||
         westRooms.some(west=>j.station.id===west.station&&west.streetSight(position))
-      return outside?{daylight:30,cover:0}:
+      return outside?{daylight:30,cover:0,hall:inHall(doors,position)||westRooms.some(west=>west.station===j.station.id&&west.walk.contains(position))}:
         {daylight:-165,cover:1,sight:nearDaylight(j.route.direction,j.route.stops[j.index()].s)}
     }
     const {surface,underpass,corridorSections}=j.route.direction
@@ -389,8 +392,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
     if(sourceEast&&!sourceEast.live())return true
-    const {own,nearest}=updateCars()
+    const {own,nearest}=updateCars(undefined,step,settings.reduced)
     boarded=own
+    own?.springs?.serve(j.coffee)
     const view=eyes.frame(own,dt,paused)
     const eye=camera.position
     approach.follow(eye,true)
@@ -398,14 +402,20 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     branch?.update(step)
     const near=[...cars.values()].filter(car=>car.near)
     people.begin()
-    for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
+    for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season,car.springs?.aboard)
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
-    let light=own?fleet.desk(own,view,dt,previousSpeed):1
-    const {daylight,cover,sight}=openSky(eye)
+    let light=own?fleet.desk(own,view,dt,previousSpeed,shade):1
+    enter(own&&(view==='cab'||view==='saloon')?own.model.group:null)
+    lookThrough(own&&view==='cab'?own.model.group:null,camera,step,{speed:own?.frame.speed,cold:settings.season==='winter'||settings.weather==='snow',
+      springs:settings.reduced?undefined:own?.springs,coffee:j.coffee})
+    const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
-    network.roof=1-sun*(1-cover)
+    network.roof=hall?1:1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
+    shade=1-light
+    // Only passengers see themselves in the windows.
+    tunnel.value.y=view==='saloon'?shade:0
     for(const car of near)if(car===own)fleet.darken(car,trains==='high'&&view==='saloon'?1-light:0)
       else car.model.saloonLight(0)
     stations.animate(j.clock)
@@ -492,8 +502,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
       const r=j.routeFor(direction,frame.run)
-      const i=frame.stop??frame.next,call=callAt(frame.run,i)
-      if(!call)return []
+      const i=platformOf(frame)
+      if(i===undefined)return []
       return [{station:r.stations[i].id,direction,doors:frame.doors,seconds:j.seconds(frame,i)}]
     })
     mix?.level(settings)

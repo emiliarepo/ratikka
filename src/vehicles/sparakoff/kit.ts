@@ -1,24 +1,33 @@
-import { brushing, tread, moulding, paneLight } from "../saloon/wear.js";
+import { brushing, tread, pixel } from "../saloon/wear.js";
+import { buttoned } from "../saloon/fabric.js";
 import { dress } from "../../render/dress.js";
 import * as T from "three";
-import { MeshPhongNodeMaterial } from "three/webgpu";
 import {
   Fn,
+  If,
   abs,
   cos,
   diffuseColor,
   float,
+  frontFacing,
   max,
   mix,
   materialEmissive,
   positionGeometry,
   sin,
   smoothstep,
+  step,
+  vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
-import { GlossMaterial, seen } from "../../render/gpu/lit.js";
-import { roomOf, saloonBehind, type Behind } from "../saloon/glass.js";
+import { initialLevel } from "../../render/levels.js";
+import { GlossMaterial, seen, type Shape } from "../../render/gpu/lit.js";
+import { cabGlass, glazed } from "../saloon/cab-glass.js";
+import { fromInside, mirror, place, backs, roomOf, saloonBehind, sight, sill, lintel, wall, type Behind } from "../saloon/glass.js";
+import { windowFrom } from "../saloon/window.js";
+import { indoors, roofed, sunBeam } from "../saloon/sunlight.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -43,6 +52,25 @@ const pub: Behind = {
   seat: 0x8a2a35,
   wall: 0x7a4322,
   heights: [2.05, 1.64, 2.72, 5.85],
+  fittings: {
+    glass: 1.1,
+    ceiling: 2.85,
+    driver: 5.39,
+    strip: [0.82, 0.031, 1.2],
+    rail: [0.38, 2.804, 1.77],
+    light: 0xffd08a,
+  },
+};
+
+const cabin = roofed
+  .mul(step(abs(place.x), 1.09))
+  .mul(step(0.86, place.y))
+  .mul(step(place.y, 3));
+/** The saloon has the sun that its windows let in, and the outside that of the street. */
+const indoorSun: Shape = ({ directDiffuse, directSpecular, indirectDiffuse }) => {
+  directDiffuse.assign(mix(directDiffuse, diffuseColor.rgb.mul(sunBeam), cabin));
+  directSpecular.mulAssign(cabin.oneMinus());
+  indirectDiffuse.assign(mix(indirectDiffuse, indoors(indirectDiffuse), cabin));
 };
 
 export function finishes(low: boolean) {
@@ -50,13 +78,15 @@ export function finishes(low: boolean) {
     typeof document === "undefined"
       ? undefined
       : document.createElement("canvas");
+  // On a phone as on the other trams, see `finishes` of the Artic.
+  const half = low || initialLevel.compact;
   if (canvas) {
-    canvas.width = low ? 768 : 1536;
-    canvas.height = low ? 512 : 1024;
+    canvas.width = half ? 768 : 1536;
+    canvas.height = half ? 512 : 1024;
   }
   const ctx = canvas?.getContext("2d");
   const map = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
-  if (low) ctx?.scale(0.5, 0.5);
+  if (half) ctx?.scale(0.5, 0.5);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   function label(
@@ -155,16 +185,17 @@ export function finishes(low: boolean) {
     }
   }
   setService("Ravintola");
-  const attrs = { side: T.DoubleSide, vertexColors: true };
-  const metal = new MeshPhongNodeMaterial({
+  const attrs = { side: T.DoubleSide, vertexColors: true },
+    sun = initialLevel.compact ? undefined : indoorSun;
+  const metal = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 48,
-    specular: 0x706151,
+    specular: new T.Color(0x706151),
   });
-  const timber = new MeshPhongNodeMaterial({
+  const timber = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 22,
-    specular: 0x372822,
+    specular: new T.Color(0x372822),
   });
   // The colour of each vertex multiplies this.
   timber.colorNode = Fn(() => {
@@ -178,10 +209,10 @@ export function finishes(low: boolean) {
       sin(grain).mul(0.09).add(0.91).add(cos(grain.mul(3.2)).mul(0.047)),
     );
   })();
-  const paint = new MeshPhongNodeMaterial({
+  const paint = Object.assign(new GlossMaterial(sun), {
     ...attrs,
     shininess: 36,
-    specular: 0x353439,
+    specular: new T.Color(0x353439),
   });
   // Local falloff under the ceiling lamps, without adding scene lights.
   const lamps = number();
@@ -191,7 +222,7 @@ export function finishes(low: boolean) {
     metal.colorNode = vec3(brushing);
     const floor = smoothstep(0.001, 0.008, abs(p.y.sub(.872))).oneMinus();
     const booths = smoothstep(1.19,1.32,p.y).mul(smoothstep(1.97,2.1,p.y).oneMinus());
-    paint.colorNode = vec3(mix(mix(1,moulding,booths),tread,floor));
+    paint.colorNode = vec3(mix(mix(1, buttoned(vec2(positionGeometry.x, positionGeometry.y.add(positionGeometry.z)), pixel), booths),tread,floor));
     const indoor = one
       .sub(smoothstep(1.02, 1.105, p.x))
       .mul(one.sub(smoothstep(5.85, 6.42, p.z)))
@@ -213,14 +244,32 @@ export function finishes(low: boolean) {
   const inside = seen((sum, light) => {
     const sky = light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001)));
     const lamp = vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12));
-    sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+    glazed(() => {
+      sum.assign(cabGlass(sky, lamp));
+    }, () => {
+      sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+    });
   });
-  const pane = low
-    ? Object.assign(new GlossMaterial(inside), { room: roomOf(pub) })
-    : dress(new T.MeshPhongMaterial(), { emissiveNode: paneLight });
+  // The glasses on the counter share the material of the windows.
+  const looking = seen((sum, light) => {
+    glazed(() => {
+      sum.assign(cabGlass(light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001))), vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12))));
+      diffuseColor.a.assign(1);
+    }, () => {
+      If(frontFacing.not(), () => fromInside(sum));
+      If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(abs(place.z).lessThan(5.82)), () => {
+        const clear = vec4(sum.mul(diffuseColor.a), diffuseColor.a);
+        const film = windowFrom({ ...mirror, place, sight, sill, lintel, wall, dark: smoothstep(0.4, 1, lamps), clear, seats: backs }).toVar();
+        sum.assign(film.xyz);
+        diffuseColor.a.assign(film.w);
+      });
+    });
+  });
+  const pane = Object.assign(low ? new GlossMaterial(inside) : dress(new T.MeshPhongMaterial(), {}, looking), { room: roomOf(pub) });
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
+    forceSinglePass: true,
     depthWrite: low,
     opacity: low ? 1 : 0.21,
     shininess: 100,

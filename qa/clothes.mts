@@ -4,6 +4,7 @@ import {buildFigure,hip,type Detail} from '../web/life/people/body/figure.js'
 import {bones,limb,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {lookOf,type Look,type Role} from '../web/life/people/body/look.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
+import {gaitOf,stepping} from '../web/life/people/steps.js'
 import type {StreetPerson} from '../web/life/people/index.js'
 
 /** One look for each pair of top and bottom that the wardrobe gives, thin, heavy and small. */
@@ -21,7 +22,7 @@ function wardrobe(){
   return found
 }
 
-const arms=new Set([-1,1].flatMap(s=>(['upper','fore','hand','shoulder','elbow','fingers'] as const).map(k=>limb(s,k))))
+const arms=new Set([-1,1].flatMap(s=>(['upper','fore','hand','shoulder','elbow','fingers','tips','thumb'] as const).map(k=>limb(s,k))))
 interface Layers {under:Uint8Array;body:Uint8Array}
 /** Mark each point that lies under other clothes while the person stands straight. */
 function layers(look:Look,level:Detail,seated:boolean):{form:Form}&Layers{
@@ -54,8 +55,9 @@ function layers(look:Look,level:Detail,seated:boolean):{form:Form}&Layers{
 }
 
 const poses:[string,Partial<StreetPerson>,number][]=[
-  ...[0,.35,.7,1.05].map((d):[string,Partial<StreetPerson>,number]=>['walk',{pose:'walk',speed:1.4},d]),
-  ...[0,1.6,3.1,4.7].map((phase):[string,Partial<StreetPerson>,number]=>['run',{pose:'walk',speed:3,footing:{phase,effort:1,run:1}} as Partial<StreetPerson>,0]),
+  // The last number is the moment of the stride.
+  ...[0,.25,.5,.75].map((d):[string,Partial<StreetPerson>,number]=>['walk',{pose:'walk',speed:1.4},d]),
+  ...[0,.25,.5,.75].map((d):[string,Partial<StreetPerson>,number]=>['run',{pose:'walk',speed:3},d]),
   ['stand',{pose:'stand'},0],['sit',{pose:'sit'},0],['chair',{pose:'sit',aid:'chair'},0],['bow',{pose:'stand',bow:.5},0],
 ]
 const W=150,H=330,STEP=.006
@@ -64,7 +66,9 @@ export const canvas={W,H,seen,face:new Int32Array(W*H)}
 /** How many pixels of a body show what should be covered, and how many look into a hole. */
 export function faults({form,under,body}:{form:Form}&Layers,look:Look,actor:Partial<StreetPerson>,distance:number,views=8){
   const pose=new Float32Array(poseSize),n=form.vertices,p=new Float32Array(n*3),q=new Float32Array(n*3)
-  strike({id:41,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...actor} as StreetPerson,look,3,distance,pose,0)
+  const person={id:41,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...actor} as StreetPerson,gait=gaitOf(41,look,person)
+  if(person.pose!=='sit')gait.follow(person,{walked:0,time:0,speed:person.speed,run:person.speed>2?1:0,chance:distance})
+  strike(person,look,3,0,pose,0,person.pose==='sit'?undefined:stepping(gait,0))
   for(let v=0;v<n;v++){
     const [x,y,z]=[0,1,2].map(k=>form.position[v*4+k]/UNIT),a=form.skin[v*4]*12,b=form.skin[v*4+1]*12,t=form.skin[v*4+2]/65535
     for(let r=0;r<3;r++){

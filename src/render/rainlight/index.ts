@@ -4,7 +4,7 @@ import {floorBelow,reflectFloor,drawReflection,spread,type PolishedHall} from '.
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {windowSun,shopPlane,mirrorNormal,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {streetSun,windowSun,shopPlane,mirrorNormal,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import type {ShopLight} from '../optics/lamps.js'
 import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
@@ -77,13 +77,13 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }
     return best<Infinity
   }
-  function fillStreets(source:typeof street,w:number){
+  function fillStreets(source:typeof street){
     const list=pass.children,{eye}=source
     const p=eye.position
     const isStreet=source===street
     const compact=lastQuality===0
-    const houseRange=compact?36**2:isStreet?(w>1000?260:145)**2:180**2
-    const treeRange=compact?0:isStreet?(w>1000?120:50)**2:65**2
+    const houseRange=compact?36**2:isStreet?145**2:180**2
+    const treeRange=compact?0:isStreet?50**2:65**2
     for(const {tile,field,house,trees,props} of city.active.values()){
       const d=Math.max(0,Math.abs(tile.x+96-p.x)-96)**2+Math.max(0,Math.abs(tile.z+96-p.z)-96)**2
       if(!isStreet&&d<(compact?32:80)**2&&field&&city.layers.terrain.visible)list.push(field)
@@ -121,13 +121,15 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
     pass.fogNode=scene.fogNode
+    // The same light from the sky, or every wall and window needs a second shader for its own mirror.
+    pass.environmentNode=scene.environmentNode
     const list=pass.children
     list.push(sun,fill,sky.sky)
     if(source===hall){
       const people=city.terminus?.travellers
       if(people?.visible)list.push(people)
       if(pedestrians)list.push(...pedestrians)
-    }else fillStreets(source,w)
+    }else fillStreets(source)
     if(body)list.push(...body)
     // Nobody misses a shape in a blurred picture for a moment. Its shader would stop the whole game for that long.
     const {patient}=display
@@ -152,10 +154,22 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     return result
   }
 
+  const noShadow=streetSun.map.value
   function update(ctx:Frame,quality:Level['rainlight']=1,defer=false,pedestrians?:readonly T.Object3D[]){
     tick++
     windowSun.value=sky.u.sunBright.value*(1-sky.u.mist.value)
+    const {shadow}=sky.sun,depth=shadow.map?.depthTexture
+    // A cab is drawn before the shadows of its picture, so it must leave a map alone that this picture will make anew.
+    const known=display.shadowMap.enabled&&shadow.intensity>0&&shadow.map?.width===shadow.mapSize.x&&depth?.compareFunction!=null
+    const map=known?depth:noShadow
+    if(map!==streetSun.map.value)streetSun.edition.value++
+    streetSun.map.value=map
+    streetSun.clip.value=shadow.matrix
+    streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
+    // The filter sits before the lens. What a window mirrors never went through it.
+    const {r,g,b}=sky.u.held.value
+    for(const {value} of [tones.skyMid,tones.skyTop])value.setRGB(value.r/r,value.g/g,value.b/b)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
     let distance=75**2,inside=false
@@ -182,31 +196,36 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
-    street.probe.live.value=0
     // A polished floor uses its own room and the people crossing it.
     // The floor itself must never render back into its reflection.
     const room=high&&city.rata?.polishedHall
     hall.probe.live.value=room?1:0
     if(room){
-      pane.probe.live.value=0
+      street.probe.live.value=pane.probe.live.value=0
       reflectFloor(camera,hall.eye,room.floor)
       draw(hall,ultra?960:640,room.objects,pedestrians)
       street.last=pane.last=-100
       return
     }
+    const floor=wet?floorBelow(city.ground,p):0
+    // Below the ground nobody sees the street, and drawing it would compile its shaders again.
+    const strength=!wet||p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
+    street.probe.live.value=strength
+    // Ultra traces the street, and needs none of these pictures.
+    if(ultra){
+      pane.probe.live.value=0
+      street.last=pane.last=-100
+      return
+    }
     const exterior=live&&!inside&&(!compact||distance<32**2)&&selection.candidate
-    const shop=live&&!ultra&&!exterior&&!inside&&shopAhead()
+    const shop=live&&!exterior&&!inside&&shopAhead()
     let drewStreet=false
     if(wet){
-      const floor=floorBelow(city.ground,p)
-      // Below the ground nobody sees the street, and drawing it would compile its shaders again.
-      const strength=p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
-      street.probe.live.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
-      const streetStride=streetMoved?(ultra?1:high?3:compact?7:4):compact?20:10
+      const streetStride=streetMoved?(high?3:compact?7:4):compact?20:10
       const overdue=cut||tick-street.last>=streetStride+2
-      // On Ultra a moving eye asks for the street every frame. Leave the next one for older glass.
+      // Leave the next frame for older glass.
       const paneTurn=!cut&&(exterior||shop)&&street.last===tick-1&&pane.last<street.last
       if(strength>0&&!paneTurn&&(overdue||(!defer&&(tick-street.last>=streetStride||
           Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>3.5||
@@ -214,7 +233,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
         streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
         reflectFloor(camera,eye,floor)
-        draw(street,ultra?1280:high?384:compact?192:288,nearest&&!inside?carData(nearest).body:null)
+        draw(street,high?384:compact?192:288,nearest&&!inside?carData(nearest).body:null)
         drewStreet=true
       }
     }
@@ -244,7 +263,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     // to the street as the observer walks alongside a stopped vehicle.
     const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
       direction.dot(lastSide)<.9999
-    const paneStride=paneMoved?(ultra?1:high?2:compact?5:3):compact?20:10
+    const paneStride=paneMoved?(high?2:compact?5:3):compact?20:10
     const paneOverdue=cut||switched||tick-pane.last>=paneStride+2
     if(paneOverdue||(!defer&&(tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>3.2||
        Math.abs(camera.quaternion.dot(paneRotation))<.995||

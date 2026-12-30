@@ -1,13 +1,16 @@
+import {initialLevel} from '../../render/levels.js'
 import {errands,purchase} from './errands.js'
-import {dogs} from './dog.js'
+import {leads,Pet,type Dog} from './dog.js'
 import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
-import type {Form} from './body/clay.js'
-import {buildFigure,type Detail} from './body/figure.js'
+import {ease,type Form} from './body/clay.js'
+import {ANKLE,buildFigure,type Detail} from './body/figure.js'
 import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
-import {pramFrame,strike} from './body/pose.js'
+import {pramFrame,strike,type Air} from './body/pose.js'
 import {aids} from './aid.js'
+import {gaitOf,stepping} from './steps.js'
+import type {Gait} from '../../core/gait.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles,riderGloves,riderJacket} from './bike.js'
 import {smallCrowd} from './budget.js'
@@ -15,7 +18,8 @@ import {suitOf} from './body/suit.js'
 import {costumesEnabled} from './costumes.js'
 import type {Glide} from './glide.js'
 import {headphones,studentCap} from './headwear.js'
-import type {StreetPerson} from './index.js'
+import {umbrellaOf,umbrellas} from './umbrella.js'
+import type {Footing,StreetPerson} from './index.js'
 import {seed,transform,type Instance,type Part} from './kit.js'
 import {Skins,type Slot} from './skin.js'
 
@@ -29,10 +33,21 @@ const COMPLETE=3,PLAIN=24
 /** Without a jump of the camera, people farther than this many metres are made one by one. */
 const SOON=60
 
-interface Body {
-  row:number;level:Detail;slot:Slot;key:string;look:Look;seen:number
+interface Drawn {
+  row:number;level:Detail;slot:Slot;seen:number
   /** The half step that is still to come, or -1. */
   owner:number
+  make:(level:Detail)=>Form
+}
+interface Leashed extends Drawn {pet:Pet}
+interface Body extends Drawn {
+  key:string;look:Look
+  /** How somebody on their own feet walks, and what the pose reads of it. */
+  gait:Gait;footing:Partial<Footing>
+  /** Who was drawn with their own steps, for the frame after an update. */
+  walker?:StreetPerson;time:number;distance:number
+  /** Whether they dressed for rain before they came. */
+  wet:boolean
 }
 
 const ground=new Matrix4(),frame=new Matrix4()
@@ -63,7 +78,7 @@ function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolea
 }
 
 interface CastEntry {
-  away:number;body?:Body;id:number;grouped?:boolean
+  away:number;body?:Drawn;id:number;grouped?:boolean;leashed?:boolean
   person?:StreetPerson;time:number;season:string;distance:number;suit:boolean;slot:number;key:string
 }
 const rankOf=(c:CastEntry)=>c.away/(c.body?.level?SLACK**2:1)
@@ -73,14 +88,18 @@ const byRank=(a:CastEntry,b:CastEntry)=>rankOf(a)-rankOf(b)
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
 export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
-  const skins=new Skins(group,light),bodies=new Map<number,Body>(),spare:number[]=[]
+  const skins=new Skins(group,light),bodies=new Map<number,Body>(),pets=new Map<number,Leashed>(),drawn:readonly Map<number,Drawn>[]=[bodies,pets],spare:number[]=[]
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
+  /** Since when it rains, or since when it is dry. Before the first look at the street it was already so. */
+  let turned=-Infinity,now=0
+  const air:Air={cold:0,wet:0,umbrella:0}
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let props:ReturnType<typeof errands>|undefined
-  let dog:ReturnType<typeof dogs>|undefined
+  let lead:ReturnType<typeof leads>|undefined
   let helps:ReturnType<typeof aids>|undefined
   let shade:Instance|undefined
+  let umbrella:ReturnType<typeof umbrellas>|undefined
   function footShade(){
     return part(32,({add})=>{
       const plane=new PlaneGeometry(1.68,1.93).rotateX(-Math.PI/2)
@@ -105,12 +124,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const kept=new Map<string,Form>()
   let bytes=0
   const weight=(f:Form)=>f.position.byteLength+f.normal.byteLength+f.color.byteLength+f.skin.byteLength+f.index.byteLength
-  function form(name:string,look:Look,level:Detail,seated:boolean){
+  function form(name:string,create:()=>Form){
     let made=kept.get(name)
     // The latest is the last to go.
     if(made)kept.delete(name)
     else{
-      made=buildFigure(look,level,{},seated)
+      made=create()
       bytes+=weight(made)
     }
     kept.set(name,made)
@@ -121,31 +140,36 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }
     return made
   }
-  function free({slot:{page,at}}:Body){page.clear(at)}
-  function forget(id:number,body:Body){
+  function free({slot:{page,at}}:Drawn){page.clear(at)}
+  function forget(from:Map<number,Drawn>,id:number,body:Drawn){
     free(body)
     spare.push(body.row)
-    bodies.delete(id)
+    from.delete(id)
+  }
+  function newRow(){
+    const row=spare.pop()??rows++
+    skins.reserve(rows)
+    return row
   }
   // A full shelf may still contain neighbours from a previous street.
   // build() can reclaim their slots without growing the crowd.
   function available(level:Detail){
     if(skins.shelves[level].open)return true
-    for(const body of bodies.values())if(body.level===level&&body.seen<round-1)return true
+    for(const list of drawn)for(const body of list.values())if(body.level===level&&body.seen<round-1)return true
     return false
   }
-  function build(id:number,key:string,row:number,look:Look,level:Detail){
+  function build(row:number,level:Detail,make:Drawn['make']){
     const shelf=skins.shelves[level]
     let slot=shelf.take(false)
     // Rather take the place of somebody who left than ask for more memory.
-    if(!slot)for(const [other,body] of bodies)if(body.level===level&&body.seen<round-1){
+    if(!slot)search:for(const list of drawn)for(const [other,body] of list)if(body.level===level&&body.seen<round-1){
       skins.hide(body.row)
-      forget(other,body)
+      forget(list,other,body)
       slot=shelf.take(false)
-      break
+      break search
     }
     slot??=shelf.take(true)!
-    slot.page.write(slot.at,row,form(`${id} ${level} ${key}`,look,level,key.endsWith('s')))
+    slot.page.write(slot.at,row,make(level))
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
@@ -162,32 +186,62 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,rain)
+    const appearance=(person.sunbath?'sun ':person.routine==='school'?'school ':person.routine==='shopping'?'shopping ':'')+personKey(season,person,suit,sitting,bodies.get(id)?.wet??rain)
     const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
-    const slot=glide?.slot??-1
+    // The lead goes to where the dog is now.
+    if(person.dog)walk(person,person.dog,time,away,unseen)
     if(body&&body.seen>=round-1)known++
     if(body&&body.key!==key){
       // Who sits down or puts on something else changes at once.
       const {level}=body
-      forget(id,body)
+      forget(bodies,id,body)
       start(id,key,person,time,season,distance,level,suit)
       body=bodies.get(id)
     }else if(body)show(person,body,time,distance,unseen)
-    const idx=cast.length
-    let entry=castPool[idx]
-    if(!entry)entry=castPool[idx]={away,body,id,time,season,distance,suit,slot,key}
-    else{entry.away=away;entry.body=body;entry.id=id}
+    const entry=enter(id,away,body)
     entry.grouped=person.routine==='school'||person.routine==='shopping'
     if(!body){
       entry.person=person;entry.time=time;entry.season=season;entry.distance=distance
-      entry.suit=suit;entry.slot=slot;entry.key=key
-    }else entry.person=undefined
+      entry.suit=suit;entry.key=key
+    }
+  }
+  function enter(id:number,away:number,body:Drawn|undefined){
+    const entry=castPool[cast.length]??={away,id,time:0,season:'',distance:0,suit:false,slot:-1,key:''}
+    entry.away=away;entry.id=id;entry.body=body;entry.person=undefined;entry.slot=glide?.slot??-1
+    entry.grouped=entry.leashed=false
     cast.push(entry)
+    return entry
+  }
+  /** A dog is one more body, beside that of its owner. */
+  function walk(person:StreetPerson,dog:Dog,time:number,away:number,unseen:boolean){
+    const {id}=person,body=pets.get(id),entry=enter(id,away,body)
+    entry.leashed=true
+    if(body)follow(body,person,dog,time,unseen)
+    else{entry.person=person;entry.time=time}
+  }
+  function unleash(id:number,person:StreetPerson,dog:Dog,time:number,level:Detail){
+    const pet=new Pet(id),row=newRow(),make=(level:Detail)=>form(`dog ${pet.breed} ${level}`,()=>pet.form(level))
+    const body:Leashed={row,level,slot:build(row,level,make),seen:round,owner:-1,make,pet}
+    pets.set(id,body)
+    follow(body,person,dog,time,false)
+  }
+  function follow(body:Leashed,person:StreetPerson,dog:Dog,time:number,unseen:boolean){
+    const {pet,row}=body
+    body.seen=round
+    body.owner=glide?.slot??-1
+    pet.follow(person,dog,time)
+    skins.place(row,pet.x,pet.y,pet.z,pet.yaw,night*(person.lamps??0),person.fade)
+    if(unseen)return
+    pet.strike(skins.data,skins.bones(row))
+    if((person.fade??1)<.5)return
+    const under=shade??=footShade(),at=transform(null,pet.x,pet.y,pet.z,0,pet.yaw,0,1,1,1,ground)
+    // Lower than that of a shoe, or it would lie over the paws.
+    under(at,undefined,0,.012,0,0,0,0,.42*pet.size,1,.62*pet.size)
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,person.sunbath?'winter':season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const wet=key.includes(' rain'),look=lookOf(id,person.sunbath?'winter':season,{rain:wet,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     if(person.sunbath)look.eyesClosed=true
     if(person.routine==='shopping'){
       const item=purchase(id)
@@ -209,35 +263,62 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // A long skirt would hang into the wheels.
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
-    const row=spare.pop()??rows++
-    skins.reserve(rows)
-    const body:Body={row,level,slot:build(id,key,row,look,level),key,look,seen:round,owner:-1}
+    const row=newRow(),quality=smallCrowd()?'spare':initialLevel.crowd===2?'portrait':'normal'
+    const make=(level:Detail)=>form(`${id} ${level} ${quality} ${key}`,()=>buildFigure(look,level,{},key.endsWith('s'),quality))
+    const body:Body={row,level,slot:build(row,level,make),make,key,look,seen:round,owner:-1,gait:gaitOf(id,look,person),footing:{},time,distance,wet}
     bodies.set(id,body)
     show(person,body,time,distance)
   }
+  /** The weather as this person feels it. Umbrellas open one after the other when it starts to rain. */
+  function weather({id,pose,aboard,hands,aid,grip,dog,cityBike,officer}:StreetPerson,{look,wet,key}:Body,time:number){
+    const outside=!aboard&&pose!=='sit'&&pose!=='cycle',since=time-turned,late=.6+seed(id+71)%32/9
+    air.cold=outside&&key.includes('winter')?1:0
+    air.umbrella=outside&&!hands&&!aid&&!grip&&!dog&&!cityBike&&!officer&&umbrellaOf(id,look)?rain?ease((since-late)/.8):since<9?1-ease((since-late)/.9):0:0
+    air.wet=rain&&outside&&!wet?1-air.umbrella:0
+    return air
+  }
   function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
+    now=time
     body.seen=round
     body.owner=glide?.slot??-1
+    body.walker=undefined
     skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
-    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
+    let {footing}=person
+    if(pose!=='sit'&&pose!=='cycle'&&footing?.phase===undefined){
+      const {gait}=body
+      gait.follow(person,{walked:distance,time,speed:Math.abs(person.speed),run:.62*(footing?.run??0),chance:(id>>>3)%16/16})
+      footing=stepping(gait,y,body.footing)
+      if(body.owner>=0&&body.level)Object.assign(body,{walker:person,time,distance})
+    }
+    const at=strike(person,look,time,distance,skins.data,skins.bones(body.row),footing,weather(person,body,time)),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
-    if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
+    if(!person.aboard&&pose!=='sit'&&!person.sill){
+      const under=shade??=footShade()
+      under(standing(person),undefined,0,.026,0,0,0,0,.62,1,.62)
+      // Close by, each shoe darkens the ground it comes down on.
+      if(body.level)for(const {elements:e} of at.foot){
+        const near=1-(e[13]-y-ANKLE*look.height)/.13
+        if(near>.25)under(transform(null,e[12],y,e[14],0,yaw,0,1,1,1,ground),undefined,0,.028,-.055,0,0,0,.13*Math.min(1,near),1,.2*Math.min(1,near))
+      }
+    }
     if(person.cityBike==='pushing'){
       const base=standing(person).multiply(frame.makeTranslation(.47,0,-.12))
       ;(hireBike??=bicycles(part,true))(base,0xffc400,0)
     }else if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
     else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
-    if(person.routine)(props??=errands(part))(standing(person),person,time)
-    if(person.dog)(dog??=dogs(part,shade??=footShade()))(standing(person),id,person.dog,distance,!person.speed,body.level===0)
+    if(person.routine)(props??=errands(part))(standing(person),person,time,at.palms)
+    const pet=person.dog&&pets.get(id)?.pet
+    if(pet)(lead??=leads(part))(standing(person),at.palms[1],pet,!body.level)
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
-    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
+    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level||smallCrowd())
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
+    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
     person.worn?.(at.head,size)
@@ -251,7 +332,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // Whoever is closer already keeps a small lead, so that two people do not take turns.
     cast.sort(byRank)
     // People who come into range far away can wait for their turn.
-    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),most=smallCrowd()?FEW:MOST
+    const all=cast.length>0&&(!known&&(fresh||cast[0].away<SOON**2)||moved),small=smallCrowd(),most=small?FEW:MOST
     if(all)opening=true
     if(cast.length)fresh=false
     // While a scene opens, everybody gets a body before anybody gets details.
@@ -264,18 +345,21 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
       // At the back of a group the plain body still carries its bags. Keep the
       // closest faces detailed without opening another page for the whole group.
-      const level:Detail=within(1)&&(!groups||i<3)?2:within(0)&&(!entry.grouped||i<12)?1:0
+      // The middle body of a dog is enough on a phone.
+      const level:Detail=within(1)&&(!groups||i<3)&&!(small&&entry.leashed)?2:within(0)&&(!entry.grouped||i<12)?1:0
       if(person){
         if(quota-->0){
           if(glide)glide.slot=entry.slot
-          start(id,entry.key,person,entry.time,entry.season,entry.distance,opening&&!(all&&i<COMPLETE)?0:level,entry.suit)
+          const first=opening&&!(all&&i<COMPLETE)?0:level
+          if(!entry.leashed)start(id,entry.key,person,entry.time,entry.season,entry.distance,first,entry.suit)
+          else if(person.dog)unleash(id,person,person.dog,entry.time,first)
         }else waiting=true
         made=true
       }else if(body&&body.level!==level){
         const change=()=>{
           free(body)
           body.level=level
-          body.slot=build(id,body.key,body.row,body.look,level)
+          body.slot=build(body.row,level,body.make)
         }
         if(level>body.level){if(!up&&available(level))up=change}
         else down=change
@@ -286,17 +370,18 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     cast.length=0
     if(!made)(up??down)?.()
     if(!waiting)opening=false
-    for(const [id,body] of bodies)if(body.seen!==round){
-      skins.hide(body.row)
-      if(round-body.seen>600)forget(id,body)
-    }
     here.clear()
-    for(const body of bodies.values())if(body.seen===round)here.add(body.row)
+    for(const list of drawn)for(const [id,body] of list)if(body.seen===round)here.add(body.row)
+    else{
+      skins.hide(body.row)
+      if(round-body.seen>600)forget(list,id,body)
+    }
     skins.finish(here)
     if(here.size)skins.send()
   }
   return {
     begin(dark=0,wet=false){
+      if(wet!==rain)turned=round?now:-Infinity
       round++;night=dark;rain=wet
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}
@@ -308,7 +393,19 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       if(!glide)return
       let moved=false
       for(const body of bodies.values())if(body.seen===round&&body.owner>=0){
-        skins.shift(body.row,glide.rest(body.owner))
+        const rest=glide.rest(body.owner),{walker,row}=body
+        skins.shift(row,rest)
+        // Close by, the legs move on over the shoes, which stay where they are.
+        if(walker){
+          const {x,y,z,yaw}=walker,[u,v,w,c,s]=rest,at={...walker,x:x+u,y:y+v,z:z+w,yaw:yaw+Math.atan2(s,c)}
+          strike(at,body.look,body.time,body.distance,skins.data,skins.bones(row),stepping(body.gait,at.y,body.footing),weather(walker,body,body.time))
+        }
+        moved=true
+      }
+      for(const {seen,owner,row,pet} of pets.values())if(seen===round&&owner>=0){
+        const rest=glide.rest(owner)
+        skins.shift(row,rest)
+        pet.strike(skins.data,skins.bones(row),Math.hypot(rest[0],rest[2]))
         moved=true
       }
       if(moved)skins.send()

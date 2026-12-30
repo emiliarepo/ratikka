@@ -24,6 +24,16 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 - A tram that wants to leave keeps its claim while the queue ahead clears. A parked tram releases it but is still a solid obstacle.
 - Test every fix at 15 and 60 Hz, and with the order of the vehicles changed.
 
+## Signals and signs
+
+Nobody obeys a lamp. Drivers, walkers and trams settle who goes first by the rules below, and [`lights.ts`](../src/life/traffic/lights.ts) shows what they settled. Never give a lamp a clock of its own, and never let a lamp decide who drives. People change their minds faster than a lamp may. So each lamp goes round in one order and keeps every colour for the least time in `lights.ts`: red, red with amber, green and amber for drivers, red, green and blinking green for walkers. Red with amber always leads to green, and it waits until walkers have red and the road across has it by the time of the green. Only two who both have the right to go may have green together.
+
+- A driver has green with the right to go and red while they wait or somebody walks in front of them. The main road rests on green. Walkers have red until one of them walks up, and then green when nobody drives over their crossing within the next seconds.
+- Drivers hear only one to three seconds before the line that they may go, and a lamp needs longer than that for its colours. So it turns green for whoever will be there within seven seconds, unless somebody else comes first, and stays green while the first in line waits for a moment. `node qa/one_ride.mjs web/city 12-0 6-0` counts the colours on which cars pass. About 2 in 100 pass on red. On red with amber it is 5 to 8, nearly all of them from a standstill.
+- A tram has its arrow when its doors are shut and nothing stands in its way as far as the other side of the crossing, and S otherwise.
+- [`roadside.ts`](../src/town/streets/signals/roadside.ts) places every post when a tile is read: signals at the crossings and stop lines that the map marks, signs at other crossings, where a lesser street meets a main road, and along the kerbs. A post needs firm ground, 2.1 m to the middle of any tram track and a free way over each crossing. The posts are among the props of the tile, so walkers, cameras and goods on the pavement go round them. At a crossing with signals the post stands before the strip. Where a lane, a track or a cycle way takes that room it stands past the strip or behind the cycle way. A sign on the same post hangs below every signal, so that neither hides the other. Around the centre 247 of 254 crossings have posts.
+- The map stores only the tracks that no line uses. The tile reader sends those of the lines along with each request.
+
 ## How a movement gets space
 
 `src/life/traffic/` runs ten times per simulated second and the view interpolates one tick behind.

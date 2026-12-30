@@ -6,6 +6,78 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.10.0',
+    date:'2026-12-30',
+    notes:[
+      'The outside view on phones runs far smoother and no longer loses its graphics on a fast ride. Street lamps stay lit when you look down on them, and shop fronts no longer blink.',
+      'Close your eyes: every tram, car, bicycle, footstep and bird is heard from where it is, and the walls answer with an echo. Trams click over joints, their motors climb with the speed, and in the cab rain hisses on the windscreen.',
+      'People up close have calm faces, natural eyes, hair, clothes that fold and fingers that hold things, and everybody walks in their own way. Dogs wag, sniff and sit down when their owner waits.',
+      'Bridges wear the same snow as the streets beside them, and snowy streets show worn lanes that wander and fade instead of even stripes.',
+      'Cars have doors with real gaps, number plates and paint that mirrors the street. Parked bicycles, scooters and road signs are properly round.',
+      'Sunlight slides over the seats and the passengers as a tram turns, commuter trains have new walls and fold-down tables, and every driver has a cup of coffee. Brake gently.'
+    ]
+  },
+  {
+    version:'3.9.0',
+    date:'2026-12-29',
+    notes:[
+      'Watch a whole day of Helsinki in a minute. From the pause menu or photo mode the camera rises over the roofs, every tram, train and Metro of the timetable draws a trail of light, and you land back in your seat. You can save it as a film.',
+      'Every tram, train and Metro has a new driver’s cab with its own desk, more of the street in view and hands that work the lever, doors, bell and wipers. Trams and trains lean in bends and nod when they brake, and a stop that ends with a jerk costs you smoothness.',
+      'Clear days have bright sun, deep shade and white clouds. House walls are of rough granite, plaster, brick and concrete, and windows mirror the street by day and light up in the evening.',
+      'Rain slants with the wind, lights up around the lamps and is wiped off the windscreen. Streets dry in patches afterwards. Winter has much more snow, with long wheel tracks and ploughed banks.',
+      'People walk on planted feet, look about, step aside for you and open umbrellas when it rains. Shops and cafés have people in them.',
+      'Trees have real branches with light through the leaves, lawns have worn corners, market stalls stand on the squares, and traffic lights show who really goes first.'
+    ]
+  },
+  {
+    version:'3.8.0',
+    date:'2026-12-29',
+    notes:[
+      'Grass now runs between the rails on more of line 15, including stretches in Maunula, Vermo and Otaranta.',
+      'Footpaths along paved quays stay above the water where the shoreline used to cut through the paving.',
+      'Fewer bushes and tufts of grass grow through asphalt cycleways and cobbled roads.',
+      'More retaining walls follow the corners of yards, paving meets them more cleanly and low banks have fewer unnecessary railings.',
+      'Fewer spikes of earth stick out beside railway bridges and Metro tunnel mouths, and steep grass banks look smoother.',
+      'Cars waiting at a fork leave the way clear if the driver in front loses the turn.'
+    ]
+  },
+  {
+    version:'3.7.0',
+    date:'2026-12-29',
+    notes:[
+      'In summer, phones draw up to two fifths less in grassy places. Every blade you could see is still there.',
+      'Phones leave out what stands behind the houses or is too fine to see, and draw long bridges such as Kruunuvuorensilta a stretch at a time.',
+      'The game needs about a tenth less work to move the trams, cars and people around you.',
+      'When two queues block each other, drivers take a clear way out, and two stopped drivers agree who goes first.',
+      'At a merge before the tram tracks, cars no longer wait for each other when only one can cross. If the way ahead closes, the car behind makes room for another turn.',
+      'Cars and bicycles leave room for trams moving around bends between trips.'
+    ]
+  },
+  {
+    version:'3.6.0',
+    date:'2026-12-29',
+    notes:[
+      'In winter, trodden and gritted paths lead to shop doors, tram stops and crossings, polished wheel tracks run between ridges of loose snow, and ploughed snow lies in rough heaps along the kerb.',
+      'You can walk between the Metro platforms and Espoonlahdenkatu through Espoonlahti E, and reach Jousenpuistonpolku through Urheilupuisto C.',
+      'Phones draw about a sixth less in a busy street. Trams and people cast lighter shadows, and the far shore is drawn only where you look.',
+      'Drivers check for a queue beyond the tram tracks while turning, so fewer cars end up waiting for each other in a circle.',
+      'At Pohjois-Haaga and other train stations, handrails keep you on the stairs and leave room to turn on the landing.',
+      'On phones, painted houses keep their warm colours at noon. From a window seat, daylight reaches the upper walls and the shop lamps recede behind the glass. The Metro screens have a proper back.'
+    ]
+  },
+  {
+    version:'3.5.1',
+    date:'2026-12-29',
+    notes:[
+      'On an iPhone the game uses less graphics memory in busy streets, and the picture answers sooner to what you do.',
+      'On clear days, small wisps of cloud drift across a bluer sky.',
+      'At noon, light reflected from tall buildings brings out the road and shopfronts in narrow streets.',
+      'Dry roads show pale wheel paths, darker patches, sealed cracks and grit along the kerb.',
+      'Grass wears down to straw and earth along streets and park paths, and planting beds have soil between the plants.',
+      'Tram stops have staggered paving with a darker row of stone beside the warning ribs, and the pale arc in tram windows is gone.'
+    ]
+  },
+  {
     version:'3.5.0',
     date:'2026-12-29',
     notes:[

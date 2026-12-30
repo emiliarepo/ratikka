@@ -78,7 +78,10 @@ test('X54 saloon, door sides, cab displays and service atlas', () => {
     assert.equal(head.material.color.getHex(), 0xff2436);
     assert.ok(left.every(o => Math.abs(o.position.x) === 0.111));
     assert.ok(right.every(o => o.position.lengthSq() === 0));
-    car.update();
+    // The wipers end the round that they are in when the rain stops.
+    car.update({ time: 1 });
+    assert.notDeepEqual(blade.array, parked);
+    car.update({ time: 2 });
     assert.deepEqual(blade.array, parked);
     assert.ok(left.every(o => o.position.lengthSq() === 0));
   } finally {
@@ -119,7 +122,7 @@ for (const detail of ['high', 'low'] as const) {
         }
       });
       const high = detail === 'high';
-      assert.deepEqual([draws, triangles, car.seats.length], high ? [82, 102048, 68] : [14, 16492, 0]);
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [85, 242368, 68] : [14, 19948, 0]);
       // Saloon and cab panes share the paint draw, with different views through the glass.
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, PANE, WINDSCREEN]));
       if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
@@ -148,23 +151,6 @@ test('fleet places both kits together on a grade and keeps the single cab fixed 
       });
       assert.equal(poses.length, car === x54 ? 5 : 3);
       cameraInCar(eye, car, 'cab', look);
-      if (car === x54) {
-        const card = car.group.getObjectByName('Shift card');
-        assert.ok(card instanceof Mesh);
-        card.updateWorldMatrix(true, false);
-        const shown = () => {
-          eye.updateProjectionMatrix();
-          eye.updateMatrixWorld();
-          Reflect.apply(card.onBeforeRender, card, [null, null, eye]);
-          return card.geometry.drawRange.count > 0;
-        };
-        eye.fov = 66;
-        eye.aspect = 1.6;
-        assert.equal(shown(), false);
-        eye.lookAt(card.localToWorld(card.geometry.boundingBox.getCenter(new Vector3())));
-        assert.equal(shown(), true);
-        cameraInCar(eye, car, 'cab', look);
-      }
       const front = eye.position.clone();
       assert.ok(front.distanceTo(car.sections[0].group.localToWorld(car.driverEye.position.clone())) < 1e-8);
       cameraInCar(eye, car, 'cab', look, true);

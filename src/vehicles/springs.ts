@@ -1,0 +1,150 @@
+import {Matrix4,Quaternion,Euler,Vector3,type Object3D} from 'three'
+import {clamp,type Pose} from '../core/route.js'
+import {PIVOT,Suspension,type CarSpec,type Jolt,type Offset,type Path,type Travel} from '../core/suspension.js'
+import {Aboard} from '../core/balance.js'
+import type {Coffee} from '../core/coffee.js'
+import type {LooseThings} from './desk/loose.js'
+import {Straps} from './straps.js'
+import type {Trackbed} from '../core/trackbed.js'
+import {valmetSpec} from './valmet/spec.js'
+import {x34Spec} from './x34/spec.js'
+import {sparakoffSpec} from './sparakoff/spec.js'
+import {trainTypes} from './commuter/index.js'
+import {isTrain} from './train-type.js'
+import {x54Bogies} from './artic/body.js'
+import type {Stock} from './stock.js'
+import type {StockGeometry} from './metro-stock.js'
+import type {M300Rail} from './m300/geometry.js'
+
+const descending=(places:readonly number[])=>[...places].sort((a,b)=>b-a)
+/** The bodies of a car from its front, end to end, on their bogies. */
+export function carSpec(lengths:readonly number[],bogies:readonly number[],rest:Partial<CarSpec>={}):CarSpec{
+  let at=lengths.reduce((sum,length)=>sum+length,0)/2
+  const bodies=lengths.map(length=>{
+    at-=length
+    return {length,at:at+length/2}
+  })
+  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,...rest}
+}
+/** Trains lean less: the rails tilt in their bends, and air springs hold them and keep out the knocks. */
+const train={axle:1.25,lean:.016,felt:.36,hard:.26}
+function springsOf(stock:Stock,lengths:readonly number[]):CarSpec{
+  if(isTrain(stock)){
+    const {motor,trailing,shared}=trainTypes[stock].bogies,half=[...motor,...trailing]
+    return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],train)
+  }
+  if(stock==='valmet')return carSpec(lengths,valmetSpec.bogies)
+  if(stock==='x34')return carSpec(lengths,x34Spec.bogies)
+  if(stock==='sparakoff')return carSpec(lengths,sparakoffSpec.bogies)
+  return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2})
+}
+
+const turn=new Quaternion(),before=new Quaternion(),none=new Quaternion(),euler=new Euler(),shift=new Vector3(),low=new Vector3(),place=new Matrix4()
+/** How a body has moved in its own frame, as a turn and the way that its floor went. */
+function displace({up,right,pitch,yaw,roll,hop,rock}:Offset){
+  turn.setFromEuler(euler.set(pitch,yaw,roll+rock,'YXZ'))
+  // It leans about a point under its floor.
+  return shift.set(right,up+hop+PIVOT,0).sub(low.set(0,PIVOT,0).applyQuaternion(turn))
+}
+
+/** The bodies of one vehicle, moved on their springs after the track has placed them. */
+export class Springs{
+  readonly car:Suspension
+  readonly aboard:Aboard
+  private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
+  private readonly straps:readonly (Straps|undefined)[]
+  private moved=false
+  private coffee?:Coffee
+  constructor(private readonly sections:readonly {group:Object3D;length?:number}[],spec:CarSpec|Stock){
+    this.car=new Suspension(typeof spec==='string'?springsOf(spec,sections.map(s=>s.length??0)):spec)
+    this.aboard=new Aboard(this.car)
+    // Bogies that are made on their own stay on the rails. The others are part of a body, and out of sight below it.
+    this.frames=sections.map(({group})=>group.children.filter(o=>o.name==='Bogie').map(object=>({object,rest:object.position.clone()})))
+    this.straps=sections.map(({group})=>{
+      const hanging=group.getObjectByName('Straps')
+      return hanging instanceof Straps?hanging:undefined
+    })
+  }
+  /** What the wheels ran over in the last step, for whoever makes the sound of it. */
+  get jolts():readonly Jolt[]{return this.car.jolts}
+  /** Put the bodies back where the track has them, as their next placing expects. */
+  clear(){
+    if(!this.moved)return
+    this.moved=false
+    for(const frames of this.frames)for(const {object,rest} of frames)object.position.copy(rest)
+  }
+  /** Show the hand straps to whoever can see them. */
+  hang(shown:boolean){for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)}
+  /** Let what is loose in a cab feel the body that the cab is a part of. */
+  shake(loose:LooseThings,cab:Object3D){
+    loose.body=this.sections.findIndex(({group})=>{
+      let o:Object3D|null=cab
+      while(o&&o!==group)o=o.parent
+      return o
+    })
+    const group=this.sections[loose.body]?.group
+    if(!group)return
+    const {elements}=place.copy(group.matrixWorld).invert().multiply(cab.matrixWorld)
+    loose.way=Math.sign(elements[10])
+    loose.along=-elements[14]
+    this.car.loads.add(loose)
+  }
+  /** Stand the cup of whoever drives at the end of the car that they look out of. */
+  serve(coffee:Coffee|undefined,last=false){
+    if(coffee!==this.coffee){
+      if(this.coffee)this.car.loads.delete(this.coffee)
+      if(coffee)this.car.loads.add(coffee)
+      this.coffee=coffee
+    }
+    if(!coffee)return
+    coffee.body=last?this.car.bodies.length-1:0
+    coffee.along=(last?-1:1)*(this.car.bodies[coffee.body].length/2-.8)
+  }
+  rest(){
+    this.clear()
+    this.car.rest()
+  }
+  /** The bodies have just been placed on the track. They stay there if they are `still`, and the wheels meet the same places. */
+  ride(path:Path,bed:Trackbed,travel:Travel,dt:number,still=false){
+    this.car.advance(path,bed,travel,dt)
+    if(still)return
+    this.moved=true
+    for(const [i,{group}] of this.sections.entries()){
+      const by=displace(this.car.bodies[i])
+      group.position.add(low.copy(by).applyQuaternion(group.quaternion))
+      group.quaternion.multiply(turn)
+      turn.invert()
+      for(const {object,rest} of this.frames[i]){
+        object.position.copy(rest).sub(by).applyQuaternion(turn)
+        object.quaternion.premultiply(turn)
+      }
+      const hanging=this.straps[i]
+      if(hanging?.visible)hanging.sway()
+    }
+  }
+  /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */
+  carry(body:number,thing:Object3D,share:number){
+    const {group}=this.sections[body],by=displace(this.car.bodies[body])
+    before.copy(group.quaternion).multiply(turn.clone().invert())
+    thing.position.sub(group.position).add(low.copy(by).applyQuaternion(before)).applyQuaternion(before.invert())
+    thing.position.applyQuaternion(group.quaternion).add(group.position)
+    thing.quaternion.premultiply(before.premultiply(group.quaternion).slerp(none,1-share))
+  }
+}
+
+/** A Metro train. Its cars have two bogies each, and are named from the leading cab. */
+export const metroSpec=({centres,bogie}:StockGeometry):CarSpec=>({...train,weight:2,
+  bodies:[...centres].reverse().map(at=>({length:22.1,at})),bogies:descending(centres.flatMap(at=>[at-bogie,at+bogie]))})
+
+/** A track that only knows its places, as the springs ask for it. */
+export function pathOfRail(rail:M300Rail):Path{
+  return {run(s){
+    const {tx,tz,y}=rail.pose(s-3),b=rail.pose(s+3)
+    return {curvature:Math.asin(clamp(tx*b.tz-tz*b.tx,-1,1))/6,grade:(b.y-y)/6}
+  }}
+}
+/** A route as the springs ask for it. */
+export function pathOf(route:{run(s:number,out:Pose):Pose}):Path{
+  const out={} as Pose
+  return {run:s=>route.run(s,out)}
+}

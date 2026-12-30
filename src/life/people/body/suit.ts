@@ -1,4 +1,4 @@
-import {blend,bones,bump,ease,ink,lerp,limb,shade,type Clay,type Ink,type Skin,type XYZ} from './clay.js'
+import {blend,bones,bump,ease,ink,inShoe,lerp,limb,shade,type Clay,type Ink,type Skin,type XYZ} from './clay.js'
 import {headPivot} from './head.js'
 import {dice,draw,pick} from './dice.js'
 
@@ -423,14 +423,15 @@ export function bigFoot(clay:Clay,suit:Suit,side:number,x:number,ankle:number,de
   const on:Skin=[limb(side,'foot'),limb(side,'shin'),0],near=detail===2,colour=limbTone(suit,1),m=near?14:detail?9:6
   const ring=(y:number,w:number,f:number,b:number,c:Ink)=>Array.from({length:m},(_,i)=>{
     const a=i*2*Math.PI/m,s=Math.sin(a),k=Math.cos(a)
-    return clay.vertex([x+side*.008+Math.sign(s)*Math.abs(s)**.7*w,y,-(k>0?k**.75*f:k*b)],c,on)
+    const z=-(k>0?k**.75*f:k*b)
+    return clay.vertex([x+side*.008+Math.sign(s)*Math.abs(s)**.7*w,y,z],c,inShoe(side,z))
   })
   const rows=[ring(ankle+.03,.052,.058,.06,colour),ring(ankle-.012,.062,.1,.072,colour),ring(ankle-.042,.068,.15,.078,colour),ring(.022,.07,.165,.08,shade(colour,.95)),ring(0,.063,.152,.072,shade(colour,.6))]
   clay.lid(rows[0],[x,ankle+.04,0],colour,on,true)
   clay.sheet(near?rows:[rows[0],rows[2],rows[4]],true)
   clay.lid(rows[4],[x,0,-.04],shade(colour,.5),on)
   if(detail)for(const i of [-1,0,1])
-    ball(clay,[x+side*.008+i*.043,.034,-.162+.014*Math.abs(i)],[.0265,.034,.038],near&&i===2?colour:shade(colour,1.04),near?8:5,near?4:2,on,([x,y,z])=>[x,Math.max(.001,y),z])
+    ball(clay,[x+side*.008+i*.043,.034,-.162+.014*Math.abs(i)],[.0265,.034,.038],near&&i===2?colour:shade(colour,1.04),near?8:5,near?4:2,inShoe(side,-.162),([x,y,z])=>[x,Math.max(.001,y),z])
 }
 
 /** Where the tail begins and how long the first half is, for the pose. */

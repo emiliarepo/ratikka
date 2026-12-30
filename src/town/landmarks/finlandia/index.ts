@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import {Batch,group,lerp3,paint,type Point} from '../../../render/mesh.js'
 import {auditorium,chamber,edge,granite,marble,slate,terrace,triangle,type Plan} from './roof.js'
 
@@ -128,7 +129,7 @@ export function createFinlandia(quality=1){
   const root=group('Finlandia-talo'),stone=new Batch(),light=new Batch()
   root.position.set(-690,0,-670)
   exterior(stone,light,quality>0)
-  const walls=paint(),windows=paint()
+  const walls=paint(),windows=cityGlass(paint())
   stone.add(root,walls,'Finlandia · marmori',true)
   light.add(root,windows,'Finlandia · lämpiö')
   function update(night:number){

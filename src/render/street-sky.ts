@@ -1,5 +1,5 @@
 import {DataTexture,LinearFilter} from 'three'
-import {abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {If,abs,cameraPosition,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
@@ -10,6 +10,8 @@ export interface Block {
   house?:{userData:{skyline?:Float32Array;walls?:Uint8Array;planes?:Uint8Array}}|null
 }
 type V3=Node<'vec3'>
+/** The height of the sun below which the sky counts for nothing beside the lamps. */
+const DUSK=-.06
 // Four metres to a sample, matching the roof raster. Twelve extra cells
 // on each side let the last street see houses beyond the light map.
 const SIZE=96,PAD=12,SIDE=SIZE+2*PAD
@@ -120,12 +122,36 @@ export function streetSky(){
       map.needsUpdate=true
     }
   }
-  return {map,centre,update}
+  /** The share of the ground ahead that lies in the sun, from the roofs around the eye. */
+  function sunlit(eye:{x:number;z:number},way:{x:number;z:number},sun:{x:number;y:number;z:number}){
+    const long=Math.hypot(way.x,way.z)||1,u=way.x/long,v=way.z/long,flat=Math.hypot(sun.x,sun.z)||1
+    let free=0,lit=0
+    for(let i=0;i<20;i++){
+      const ahead=5+7*Math.floor(i/4),aside=(i%4-1.5)*4
+      let x=(eye.x+u*ahead-v*aside-cx)/4+SIDE/2,z=(eye.z+v*ahead+u*aside-cz)/4+SIDE/2
+      if(!(x>=0&&z>=0&&x<SIDE&&z<SIDE))continue
+      let y=ground[Math.floor(z)*SIDE+Math.floor(x)]
+      if(roof[Math.floor(z)*SIDE+Math.floor(x)]>y+2)continue
+      free++
+      let open=1
+      for(let k=0;k<16&&open;k++){
+        x+=sun.x/flat;z+=sun.z/flat;y+=4*sun.y/flat
+        if(!(x>=0&&z>=0&&x<SIDE&&z<SIDE))break
+        if(roof[Math.floor(z)*SIDE+Math.floor(x)]>y)open=0
+      }
+      lit+=open
+    }
+    return free?lit/free:1
+  }
+  return {map,centre,update,sunlit}
 }
 
 /** Change only skylight. Direct sun, lit windows and street lamps keep their colour. */
 export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
-  return streetLight(u,p,normal).fill
+  const fill=vec3(1).toVar()
+  // The grid of bounced light already knows the houses, and at night there is nothing to share out.
+  If(u.bounced.lessThan(1).and(u.sunDir.y.greaterThan(DUSK)),()=>{fill.assign(streetLight(u,p,normal).fill)})
+  return fill
 }
 
 /** Keep the roof opening before the wall shading curve saturates in deep shade. */
@@ -142,14 +168,25 @@ export function streetLight(u:SkyUniforms,p:V3,normal?:V3){
   // publishing a new origin cannot switch the light on a whole block.
   const away=abs(p.xz.sub(cameraPosition.xz)).toVar()
   const coverage=smoothstep(84,136,max(away.x,away.y)).oneMinus().toVar()
-  const reach=coverage.mul(smoothstep(-.06,.14,u.sunDir.y))
-  // Upper storeys see the bright part of the sky. Near the pavement
-  // a sun-facing wall across the street returns a warmer band of light.
-  const open=normal?vec3(1.76,1.82,1.93):vec3(1.34,1.31,1.28)
-  const shade=mix(open,vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
+  const reach=coverage.mul(smoothstep(DUSK,.14,u.sunDir.y))
+  // Upper storeys see the bright part of the sky, and a wall no more of it than a car or a tree, or it outshines its own
+  // window frames. Near the pavement a sun-facing wall across the street returns a warmer band of light.
+  const shade=mix(vec3(1.34,1.31,1.28),vec3(.37,.415,.51),smoothstep(.06,.57,blocked))
   const across=normal?dot(normal,u.sunDir).negate().clamp(0,1):float(.16)
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
-  return {fill:mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach),visible:t.r.mul(coverage).oneMinus()}
+  // The open-air light balance cuts the sky at noon. Down between
+  // buildings the missing half of the sky is a lit wall. It returns
+  // diffuse daylight even under cloud, though little of that to a wall. Use roofs alone, never trees.
+  const storeys=normal?smoothstep(5,21,height).oneMinus():lower
+  const street=smoothstep(.24,.52,t.r).mul(smoothstep(.77,.97,t.r).oneMinus()).mul(storeys)
+  const noon=street.mul(smoothstep(.31,.65,u.sunDir.y))
+  const reflected=vec3(1.33,1.29,1.18).mul(noon).mul(normal?mix(1,.4,smoothstep(.65,.94,u.cloud)):1)
+  // On a clear day the sky has its real strength. A wall sees half of it at most, and the sunlit street and the
+  // houses opposite in place of the rest. So its shade is warmer than that of open ground, as the grid finds it too.
+  const wide=normal?vec3(2.07,1.31,.77):vec3(1.15,.97,.82)
+  const plain=mix(wide,normal?vec3(1.35,.855,.555):vec3(1.22,.89,.59),smoothstep(.06,.57,blocked))
+  const fill=mix(shade.add(vec3(1.08,.54,.16).mul(bounce)).add(reflected),plain,u.unaided)
+  return {fill:mix(mix(vec3(1),wide,u.unaided),fill,reach.mul(u.bounced.oneMinus())),visible:t.r.mul(coverage).oneMinus()}
 }
 
 // The vehicle and building shaders share the same world, like the rain mirrors.

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {Color,CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {float} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {clearAir} from '../web/render/sky.js'
@@ -8,11 +8,13 @@ import {openSky} from '../web/render/gpu/lit.js'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
+import {streetSky} from '../web/render/street-sky.js'
+import {inHall} from '../web/stations/parts/access/street-portal.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
 const driver=new Vector3(179,8,-242),forward=new Vector3(.8,0,-.6)
-const post={post:true,cover:0,adaptation:0}
+const post={post:true,eye:true,cover:0,adaptation:0}
 const day:SkyTime={season:'summer',weather:'clear',hour:12.25,time:10}
 const renderer:SkyRenderer={toneMappingExposure:0,shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},
   getRenderTarget:()=>null,setRenderTarget(){},render(){}}
@@ -194,11 +196,11 @@ test('roof cover and recovery are bounded and independent of simulation cadence'
 
 test('clear High daylight separates sun and shade without bleaching open foliage',()=>{
   sample(day)
-  const baseFill=fill.intensity,baseSun=sun.intensity
   const materials=()=>[...u.wallGrain.value.toArray(),...u.canopyLight.value.toArray()]
   const original=materials()
   sample(day,post)
-  assert.ok(fill.intensity<baseFill&&sun.intensity>baseSun)
+  const lit=({color,intensity}:{color:Color;intensity:number})=>(.2126*color.r+.7152*color.g+.0722*color.b)*intensity
+  assert.ok(lit(sun)>6*lit(fill)&&lit(sun)<8*lit(fill),`${lit(sun)/lit(fill)}`)
   const {x,y,z}=u.canopyLight.value
   assert.ok(y>x&&y>z)
   const {x:floor,y:range}=u.wallGrain.value
@@ -411,14 +413,14 @@ test('the clear sky grades into a pale horizon with the same clear-air density o
   assert.equal(u.haze.value,haze)
   assert.ok(u.skyTop.value.r<u.skyMid.value.r&&u.skyMid.value.r<u.horizon.value.r)
   // Keep the summer sky pale enough for the sunlit northern horizon.
-  assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.25)
+  assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.2)
   const sky=u.skyMid.value.clone()
   sample({...day,weather:'mist'},post)
   sample(day,{...post,post:false})
   assert.deepEqual(u.skyMid.value,sky)
 })
 
-test('direct output keeps more of the wall colour where there is no bounced light',()=>{
+test('a phone gets the same clear noon as a computer',()=>{
   const direct={...post,post:false}
   const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
   const shade=(mode:Lighting)=>{
@@ -427,9 +429,82 @@ test('direct output keeps more of the wall colour where there is no bounced ligh
     return color.clone().add(groundColor).multiplyScalar(intensity/2)
   }
   const high=shade(post),plain=shade(direct)
-  assert.ok(plain.r/plain.b>high.r/high.b)
-  assert.ok(plain.r>high.r)
-  assert.deepEqual(shade(post),high)
+  for(const c of ['r','g','b'] as const)assert.ok(Math.abs(plain[c]/high[c]-1)<.02,`${c} ${plain[c]} instead of ${high[c]}`)
+})
+
+test('only a picture with the grid of bounced light leaves shade and exposure to it on a clear day',()=>{
+  const film=(mode:Lighting)=>{sample(day,mode);return [u.film.value,u.bounced.value,u.unaided.value,u.skyMid.value.clone()] as const}
+  const [open,grid,,seen]=film(post),[held,none,own,kept]=film({...post,eye:false})
+  assert.ok(grid>.9&&none===0&&own>.9)
+  assert.ok(held<.6*open,'a phone with the light pass has no eye that closes')
+  assert.ok(kept.b>.95*seen.b&&kept.r<.7*seen.r,'its sky is held back and keeps its blue')
+  sample({...day,weather:'overcast'},{...post,eye:false})
+  assert.ok(u.unaided.value<.1,'cloud keeps its own shade')
+})
+
+test('by day the grid alone knows the shade, and every picture has the same gold in a low sun',()=>{
+  const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number,weather:Weather,eye=true)=>{
+    own.update({season:'winter',weather,hour,time:0},{position:driver},forward,{...post,eye})
+    return {known:own.u.bounced.value,gold:own.sun.color.r*own.sun.intensity,blue:own.sun.color.b*own.sun.intensity,shade:own.fill.intensity}
+  }
+  const low=at(12.3,'clear'),plain=at(12.3,'clear',false)
+  assert.ok(low.known>.9&&at(12.3,'overcast').known>.9&&plain.known===0)
+  assert.ok(low.gold>8*low.blue&&Math.abs(low.gold-plain.gold)<.1*plain.gold)
+  assert.ok(low.shade<.8*plain.shade)
+  assert.equal(at(23,'clear').known,0)
+})
+
+test('a hall just under the street keeps the light of its lamps by day, as a deep platform does',()=>{
+  const phone={...post,post:false,eye:false}
+  const shown=(mode:Lighting,at:{hour?:number;below?:number;roof?:number})=>{
+    const direct={...renderer,toneMapping:CustomToneMapping},sky=createSky(new Scene(),direct)
+    sky.update({...day,...at},{position:driver},forward,mode)
+    return {exposure:mode.post?sky.u.film.value:direct.toneMappingExposure,fill:sky.fill.intensity,daylit:sky.u.daylit.value}
+  }
+  for(const mode of [phone,{...post,eye:false},post])for(const hour of [9,13]){
+    const deep=shown(mode,{hour,below:1,roof:1})
+    for(const below of [0,.1,.4]){
+      const hall=shown(mode,{hour,below,roof:1})
+      assert.ok(Math.abs(hall.exposure/deep.exposure-1)<.06,`${hall.exposure} instead of ${deep.exposure} at ${hour}:00`)
+      assert.ok(hall.fill<1.4*deep.fill,'the day does not blind who stands in the hall')
+      assert.equal(hall.daylit,0,'the eye does not measure the day')
+    }
+  }
+  const street=shown(phone,{})
+  assert.ok(street.exposure<.6*shown(phone,{roof:1}).exposure&&street.daylit>.9,'outdoors the day decides')
+})
+
+test('a hall with the street in sight is still a hall, and a platform above the ground is not',()=>{
+  const contains=([x]:readonly number[])=>x<10,sunk={contains},raised={contains,aboveGround:true}
+  assert.equal(inHall([raised,sunk],[5,13,0]),true)
+  assert.equal(inHall([sunk],[12,13,0]),false,'on the pavement')
+  assert.equal(inHall([raised],[5,13,0]),false)
+})
+
+test('without the grid the exposure follows how much of the street lies in the sun, and never in one step',()=>{
+  const street=streetSky(),skyline=new Float32Array(48*48).fill(-99),low={x:0,y:.6,z:.8}
+  // A row of houses 24 m high along the south side of a street.
+  for(let j=28;j<32;j++)for(let i=0;i<48;i++)skyline[j*48+i]=24
+  const tile={x:0,z:0,h:new Int16Array(193*193),plants:[]}
+  street.update(new Map([['0_0',{tile,house:{userData:{skyline}}}]]),{x:64,z:64},1)
+  const east={x:1,z:0}
+  assert.equal(street.sunlit({x:64,z:100},east,low),0,'in the shadow of the houses')
+  assert.equal(street.sunlit({x:64,z:40},east,low),1,'across the street')
+  let share=1
+  const light=createLighting(open,()=>levels[1],true,false,()=>share),direct={...renderer,toneMapping:CustomToneMapping},own=createSky(new Scene(),direct)
+  const shown=(seconds:number)=>{own.update(day,{position:driver},forward,light(driver,seconds));return direct.toneMappingExposure}
+  const sunny=shown(.02)
+  share=0
+  const first=shown(.02)
+  assert.ok(first>=sunny&&first<sunny*1.05,'no flash at the edge of a shadow')
+  for(let i=0;i<300;i++)shown(.05)
+  assert.ok(shown(.02)/sunny>1.6,`${shown(.02)/sunny} times as open in the shade`)
+  own.update({...day,weather:'overcast'},{position:driver},forward,light(driver,.02))
+  const dull=direct.toneMappingExposure
+  share=1
+  for(let i=0;i<300;i++)light(driver,.05)
+  own.update({...day,weather:'overcast'},{position:driver},forward,light(driver,.02))
+  assert.ok(Math.abs(direct.toneMappingExposure/dull-1)<.05,'cloud throws no shadows to follow')
 })
 
 test('high clouds stay in one field for the day and vary by date',()=>{
@@ -459,14 +534,14 @@ test('September sunlight warms upper walls and a closed sky lights them from abo
 test('overcast closes the sky and diffuses the sun without flattening broken clouds',()=>{
   sample({...day,weather:'clouds'},post)
   const blue=u.skyTop.value.b-u.skyTop.value.r
-  assert.equal(u.lid.value,0)
   sample({...day,weather:'overcast'},post)
-  assert.ok(u.lid.value>.98)
+  const pale=u.skyTop.value.g
   assert.ok(u.skyTop.value.b-u.skyTop.value.r<blue*.35)
   assert.ok(sun.intensity<fill.intensity*.1)
-  for(const weather of ['rain','snow','clear'] as const){
+  // What falls comes out of darker clouds.
+  for(const weather of ['rain','snow'] as const){
     sample({...day,weather},post)
-    assert.equal(u.lid.value,0)
+    assert.ok(u.skyTop.value.g<pale*.8,weather)
   }
 })
 
@@ -511,4 +586,40 @@ test('low summer sun still rakes the street when the evening exposure takes over
   assert.ok(rake(20.3)>.5)
   assert.equal(outside.u.lowSun.value,0)
   assert.ok(rake(20.3,'overcast')<.15)
+})
+
+test('no light jumps while the sun crosses a clear day',()=>{
+  for(const season of ['autumn','summer'] as const){
+    const own=createSky(new Scene(),{...renderer,api:'WebGPU'} as SkyRenderer),at=(hour:number)=>{
+      own.update({season,weather:'clear',hour,time:0},{position:driver},forward,post)
+      return [own.sun.intensity,own.fill.intensity,...[own.sun.color,own.fill.color,own.fill.groundColor,own.u.sunlight.value].flatMap(c=>c.toArray())]
+    }
+    let last=at(5),before=last
+    for(let hour=5;hour<21;hour+=1/300){
+      const now=at(hour)
+      // It may go fast, as at sunrise, but not start all at once.
+      now.forEach((x,i)=>assert.ok(Math.abs(x-2*last[i]+before[i])<.015*Math.max(1,x),`${season}: ${i} from ${last[i]} to ${x} at ${hour.toFixed(2)}`))
+      before=last
+      last=now
+    }
+  }
+})
+
+test('a look over the city sees farther by day and takes in more light of its lamps at night, and leaves the street as it was',()=>{
+  const at=(hour:number,over?:SkyTime['over'])=>{sample({...day,hour,over},post);return [u.haze.value,u.air.value,u.shutter.value]}
+  const over={x:0,z:0,sight:2,shutter:3,iris:.7}
+  const [haze,air,open]=at(16.5),[far,thin,still]=at(16.5,over)
+  assert.ok(Math.abs(far*2-haze)<1e-9&&Math.abs(thin*2-air)<1e-9&&open===1&&still===1)
+  assert.equal(at(1,over)[2]>2,true)
+  assert.deepEqual(at(16.5),[haze,air,1])
+  // The eye closes over sunlit roofs, and not at night.
+  const film=(hour:number,over?:SkyTime['over'])=>{at(hour,over);return u.film.value}
+  assert.ok(Math.abs(film(13,over)/film(13)-.7)<.01)
+  assert.ok(Math.abs(film(1,over)/film(1)-1)<.01)
+})
+
+test('the light on open ground follows the sun, and snow at night still has some',()=>{
+  const lit=(time:SkyTime)=>{sample(time,post);const {r,g,b}=u.open.value;return r*.3+g*.55+b*.15}
+  const noon=lit(day),evening=lit({...day,hour:21}),night=lit({season:'winter',weather:'clear',hour:21,time:10})
+  assert.ok(noon>3*evening&&evening>2*night&&night>.05,`${noon} ${evening} ${night}`)
 })

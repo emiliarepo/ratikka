@@ -30,6 +30,7 @@ export interface SavedScore {
   inHardBrake:boolean
   overspeedSeconds:number
   slipSeconds:number
+  rough?:number
 }
 
 export function isSavedScore(value:unknown,route:Route):value is SavedScore {
@@ -37,8 +38,11 @@ export function isSavedScore(value:unknown,route:Route):value is SavedScore {
     value.served.every(i=>Number.isInteger(i)&&i>=0&&i<route.serviceCount)&&
     finite(value.hardBrakes)&&Number.isSafeInteger(value.hardBrakes)&&value.hardBrakes>=0&&
     typeof value.inHardBrake==='boolean'&&finite(value.overspeedSeconds)&&value.overspeedSeconds>=0&&
-    finite(value.slipSeconds)&&value.slipSeconds>=0
+    finite(value.slipSeconds)&&value.slipSeconds>=0&&(value.rough===undefined||finite(value.rough)&&value.rough>=0)
 }
+
+/** Braking in the last half second of a stop, in m/s², that nobody minds, and that throws people about. */
+const GENTLE=.6,ROUGH=1.3
 
 /** One trip in this cab, including time spent parked. */
 export class ShiftTracker {
@@ -48,6 +52,10 @@ export class ShiftTracker {
   private inHardBrake: boolean
   private overspeedSeconds: number
   private slipSeconds: number
+  /** Stops that ended with a jerk, each as a part of the worst that the brake can do. */
+  rough: number
+  /** How hard the brake has held for the last half second. */
+  private braking = 0
 
   constructor(route: Pick<Route, 'serviceCount'>, score?: SavedScore) {
     this.totalStops = route.serviceCount
@@ -56,11 +64,12 @@ export class ShiftTracker {
     this.inHardBrake = score?.inHardBrake ?? false
     this.overspeedSeconds = score?.overspeedSeconds ?? 0
     this.slipSeconds = score?.slipSeconds ?? 0
+    this.rough = score?.rough ?? 0
   }
 
   save():SavedScore {
-    const {served,hardBrakes,inHardBrake,overspeedSeconds,slipSeconds}=this
-    return {served:[...served],hardBrakes,inHardBrake,overspeedSeconds,slipSeconds}
+    const {served,hardBrakes,inHardBrake,overspeedSeconds,slipSeconds,rough}=this
+    return {served:[...served],hardBrakes,inHardBrake,overspeedSeconds,slipSeconds,rough}
   }
 
   sample(dt: number, cab: Handled & Pick<Cab, 'doors' | 'stop'>, route: Pick<Route, 'pose' | 'serviceCount'>) {
@@ -80,6 +89,11 @@ export class ShiftTracker {
     if (slipping) {
       this.slipSeconds += dt
     }
+    if (cab.speed) this.braking += (Math.abs(cab.acceleration) - this.braking) * -Math.expm1(-dt * 4)
+    else {
+      this.rough += clamp((this.braking - GENTLE) / (ROUGH - GENTLE), 0, 1)
+      this.braking = 0
+    }
   }
 
   summary(): ShiftSummary {
@@ -87,7 +101,8 @@ export class ShiftTracker {
     const penalty =
       this.hardBrakes * 8 +
       Math.round(this.overspeedSeconds * 1.5) +
-      Math.round(this.slipSeconds * 2)
+      Math.round(this.slipSeconds * 2) +
+      Math.round(this.rough)
     const comfort = clamp(100 - penalty, 0, 100)
     const grade: ShiftSummary['grade'] = comfort >= 85 ? 'A' : comfort >= 65 ? 'B' : 'C'
     const summaryLine = `${stopsServed}/${this.totalStops} stops · Smoothness ${comfort}% (${grade})`

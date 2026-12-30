@@ -3,12 +3,14 @@ import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
 import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
-  reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
+  reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
-import {pictureNode,scenePicture} from '../gpu/passes.js'
+import {showing} from './around.js'
+import {streetMirror,streetMirrors} from './trace.js'
+import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
 type F=Node<'float'>
@@ -27,15 +29,29 @@ const probe=():Probe=>{
 // Ground and vehicles each have one shader for all their materials, so these
 // belong to the page and not to a stage.
 export const street=probe(),pane=probe(),hall=probe()
+/** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
+const groundMirror=streetMirrors(street.image,false)
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
 export const windowSun=number()
+/** The map of what the sun reaches in the street, for its light in a cab. */
+export const streetSun={map:pictureNode(lightMap({}).depthTexture),clip:matrix(),known:number(),
+  /** Goes up when the map is another one. Steady materials that read it must watch this. */
+  edition:{value:0}}
+streetSun.map.mergeable=false
+/** Whether the sun reaches a place in the world. Ask for one outside the vehicle, as its own roof throws a shadow too. */
+export const sunReaches=(world:V3)=>{
+  const at=streetSun.clip.mul(vec4(world,1)).xyz.toVar(),edge=min(at,at.oneMinus()).toVar()
+  return mix(1,passes(streetSun.map,at),streetSun.known.mul(step(0,min(edge.x,min(edge.y,edge.z)))))
+}
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
 export const skyAt=(sky:Tones,ray:V3)=>
   rimmed(sky as Record<keyof Tones,V3>,ray,mix(mix(sky.horizon,sky.skyMid,smoothstep(-.05,.32,ray.y)),sky.skyTop,smoothstep(.22,.96,ray.y)) as V3)
+/** The same with the clouds of the moment, for panes and wet ground. */
+export const skySeen=(u:SkyUniforms,ray:V3)=>u.mirrored.value?.(ray)??skyAt(tones,ray)
 const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 
 /** What a probe shows at a point of the world. Its outer edge fades into the
@@ -45,7 +61,7 @@ export function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F)
   If(from.live.greaterThan(.001).and(watched(from)),()=>{
     const projected=from.clip.mul(vec4(point,1)).toVar()
     const uv=projected.xy.div(max(.01,projected.w)).mul(.5).add(.5).add(warp??vec2(0)).toVar(),edge=min(uv,one.sub(uv))
-    const valid=smoothstep(0,.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
+    const valid=smoothstep(0,from===street?.015:.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
     const at=clamp(vec2(uv.x,one.sub(uv.y)),vec2(0),vec2(1))
     // Main clipped these pictures at white, and lamps would sparkle without it.
     const image=min((from.image.sample(at) as unknown as TextureNode).level(blur) as unknown as Node<'vec4'>,from===hall?5:1).rgb
@@ -72,6 +88,8 @@ export interface Wet {
   grain:F;tone:F;recess:F;near:F
   /** Submerged fraction and remaining slope of scanned paving. */
   flood?:F;lean?:V2
+  /** How much of its water this place still holds. A street that dries as a whole goes by the rain. */
+  held?:F
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
@@ -79,7 +97,8 @@ const AWAY=14
 /** Polished crowns reflect the same street as the water either side of them. */
 export function steelReflection(ray:V3){
   const sky=skyAt(tones,ray)
-  const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7))
+  const mirror=seenIn(street,sky,positionWorld.add(ray.mul(AWAY)),undefined,float(.7)).toVar()
+  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{mirror.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),ray).light(float(.012)))})
   return mix(sky,mirror,street.live.mul(.86))
 }
 
@@ -91,8 +110,15 @@ export function wetMarking(lean:V2,wear:F){
   const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
   const warp=slope.mul(vec2(.045,.15)).add(vec2(.01,.078).mul(wear.sub(.5)))
   const point=positionWorld.add(ray.mul(AWAY)).toVar()
-  const image=seenIn(street,vec3(0),point,warp,wear.mul(-1.6).add(2))
-  const halo=seenIn(street,image,point,warp.add(vec2(0,.044)),float(3.2))
+  const image=seenIn(street,vec3(0),point,warp,wear.mul(-1.6).add(2)).toVar()
+  const halo=seenIn(street,image,point,warp.add(vec2(0,.044)),float(3.2)).toVar()
+  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+    const way=reflect(view,normalize(vec3(lean.x.mul(.25),1,lean.y.mul(.25)))).toVar()
+    way.y.assign(max(way.y,.012))
+    const seen=groundMirror(positionWorld.add(vec3(0,.02,0)),normalize(way))
+    image.assign(seen.light(float(.03)))
+    halo.assign(seen.streak(float(.3)))
+  })
   const lit=smoothstep(.1,.55,max(image.r,max(image.g,image.b)))
   const shine=wear.mul(.54).add(.23).add(pow(one.sub(clamp(ray.y,0,1)),3).mul(.22))
   return image.add(max(halo.sub(image),vec3(0)).mul(.65)).mul(shine).mul(lit.mul(underLamps.wet).mul(2.35).add(1))
@@ -106,8 +132,41 @@ export function slopeOf({high}:SkyUniforms):V3{
   })
   return up
 }
+/** Drops that burst on the stone: a thin sheet that opens for a few hundredths of a second, uneven and half transparent, with a few beads
+ * that fly on. Most drops are too small to have a shape. Each splash stands upright, so the ground behind it, seen from the eye, shows it.
+ * That needs no height and no geometry. */
+function crowns(grains:TextureNode,p:V2,view:V3,time:F,footprint:F){
+  const away=view.xz.negate().div(max(.001,length(view.xz))).toVar(),rise=view.y.div(max(.05,length(view.xz))).toVar(),sum=float(0).toVar()
+  for(const [scale,rate,shift] of [[3.7,2.3,.19],[5.3,2.9,.61]] as const){
+    // The crown of a drop shows on the ground up to 9 cm / rise behind it, which is about one square further.
+    for(const back of [0,1]){
+      const cell=floor(p.mul(scale).sub(away.mul(back*.7))).toVar(),own=grains.sample(cell.add(.5).div(256).add(shift)).level(float(0)) as unknown as Node<'vec4'>
+      const clock=time.mul(rate).add(own.b.mul(7.3)).toVar(),turn=floor(clock),age=fract(clock).mul(4.5).toVar()
+      // Most of the time no drop falls here.
+      If(age.lessThan(1),()=>{
+        // Another place, size and outline for every drop.
+        const pick=fract(vec4(own.rg.mul(vec2(3.7,5.3)),own.ga.mul(vec2(7.1,6.7))).add(turn.mul(vec4(.618,.414,.732,.236)))).toVar()
+        const off=p.sub(cell.add(pick.xy.mul(.5).add(.25)).div(scale)).toVar(),far=dot(off,away),side=off.x.mul(away.y).sub(off.y.mul(away.x)).toVar(),high=far.mul(rise).toVar()
+        const size=pick.w.pow2().mul(.02).add(.006).toVar(),open=size.mul(age.sqrt().mul(.9).add(.3)).toVar(),tall=size.mul(age.mul(age.oneMinus()).mul(4)).mul(pick.z.add(.5)).toVar()
+        const blur=footprint.mul(.7).add(.0012),turned=side.div(open.max(.001)).toVar()
+        const torn=sin(turned.mul(pick.z.mul(4).add(2)).add(pick.x.mul(40))).mul(.3).add(sin(turned.mul(pick.w.mul(6).add(7)).add(pick.y.mul(40))).mul(.22)).add(.62)
+        const wall=smoothstep(blur.negate(),blur,tall.mul(torn).sub(high)).mul(smoothstep(-.004,0,high)).mul(smoothstep(open.add(blur),open.sub(blur),side.abs()))
+        // The sheet is seen edge-on at its two sides and at the rim.
+        const sheet=turned.pow2().mul(.7).add(smoothstep(0,1,high.div(tall.max(.001))).mul(.5)).add(.12)
+        const bead=(x:F,y:F)=>one.sub(smoothstep(.0006,blur.add(.0014),length(vec2(side.sub(x),high.sub(y)))))
+        const thrown=age.mul(age.mul(-1.2).add(1.5)).mul(size).mul(2.4),beads=bead(open.mul(pick.x.add(1)),thrown).add(bead(open.mul(pick.y.add(.7)).negate(),thrown.mul(pick.z)))
+        // The ring it leaves on the water, wider than the crown.
+        const ring=one.sub(smoothstep(0,blur.add(.0012),length(off).sub(size.mul(age.sqrt().mul(1.9).add(.2))).abs()))
+        // A drop thinner than a pixel is only a flicker.
+        sum.addAssign(wall.mul(sheet).add(beads.mul(.8)).add(ring.mul(.3)).mul(age.oneMinus()).mul(smoothstep(0,footprint.mul(2.5),size)))
+      })
+    }
+  }
+  return min(sum,1)
+}
+
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean,held=u.rain}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
@@ -118,7 +177,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const fleck=at(p.mul(vec2(4.2,8.7)).add(patina.mul(.43)),lod).gb.sub(.5).toVar()
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
-    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(rain).mul(.42)).toVar()
+    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(held).mul(.42)).toVar()
   const pool=max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road))).toVar()
   const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
@@ -140,14 +199,28 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
-  // Rough wet cobbles spread a window down the reflection. The wider
-  // lobe uses the same guarded mirror and mips as the sharp centre.
-  if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
-    const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
-    const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.018).mul(grit),spread)),grit.mul(2).add(2.4))
-    env.assign(mix(env,halo,high.mul(grit.mul(.32).add(night.mul(.09)).add(.08))))
-    env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
+  const plain=()=>seenIn(street,skySeen(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
+  const env=initialLevel.compact?plain():vec3(0).toVar(),facet=vec3(0,1,0).toVar()
+  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+    // Each stone turns its own way under the film, and water lies level.
+    const slope=(lean??vec2(0)).add(fleck.mul(.07)).mul(grit).mul(.62).add(warp.mul(.12)).toVar()
+    facet.assign(normalize(up.add(vec3(slope.x,0,slope.y))))
+    const way=reflect(view.negate(),facet).toVar()
+    way.y.assign(max(way.y,.012))
+    // Still water shows the street, and the stone that rises out of it only long lines of light.
+    const rough=smoothstep(.09,.4,grit).mul(mix(.95,1,step(.4,grit))).toVar(),mirror=groundMirror(world.add(vec3(0,.02,0)),normalize(way))
+    If(rough.lessThan(1),()=>{env.assign(mirror.light(grit.mul(grit).mul(.03).add(.004)).min(6))})
+    If(rough.greaterThan(0),()=>{env.assign(mix(env,mirror.streak(grit.mul(.84).add(.03)),rough))})
+  }).Else(()=>{
+    env.assign(plain())
+    // Rough wet cobbles spread a window down the reflection. The wider
+    // lobe uses the same guarded mirror and mips as the sharp centre.
+    If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
+      const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
+      const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.018).mul(grit),spread)),grit.mul(2).add(2.4))
+      env.assign(mix(env,halo,high.mul(grit.mul(.32).add(night.mul(.09)).add(.08))))
+      env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
+    })
   })
   const shine=mix(.132,.156,road).add(grazing.mul(.21)).add(pool.mul(.36)).toVar()
   shine.mulAssign(mix(.18,.95,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
@@ -156,7 +229,23 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
-  const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
+  let glitter:F=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
+  // After the rain the sky is far brighter than the street. Seen from above, water then shows the dark stone below it.
+  if(initialLevel.compact)shine.mulAssign(mix(1,grazing.mul(.85).add(.24).min(1),one.sub(falling).mul(one.sub(night))))
+  else{
+    // By day the angle decides. Still water is a mirror towards the horizon only. The round top of a stone leans every way and shares a
+    // broken part of that shine, and the joint between two stones is the darkest place.
+    const level=one.sub(clamp(ray.y,0,1)),tilt=lean?dot(lean,view.xz).mul(-.8).mul(one.sub(pool)):0
+    const top=clamp(level.add(tilt),0,1).pow3().mul(.42).add(.035).mul(mix(.4,1,film)).mul(tile.mul(.6).add(.7))
+    const bright=mix(top,level.pow(5).mul(.98).add(.02),pool).mul(one.sub(recess.mul(near).mul(.9)))
+    shine.assign(mix(bright,shine,night))
+    glitter=glitter.mul(night.mul(.7).add(.3))
+  }
+  if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
+    // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. Among many stones some always lean towards the eye.
+    const edge=one.sub(clamp(dot(view,facet),0,1)).toVar(),glance=pow(edge,mix(5,3.8,grit))
+    shine.assign(glance.mul(grit.mul(-.3).add(.96)).add(.03).add(night.mul(.1)).mul(mix(.3,1,film)).mul(one.sub(joint.mul(.84))))
+  })
   const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
@@ -166,6 +255,11 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
   // The old lamp pass brightened mirrored windows along with the ground.
   wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(2.35))
+  if(!initialLevel.compact)If(falling.greaterThan(0).and(high.greaterThan(0)).and(footprint.lessThan(.011)),()=>{
+    // Broken water throws the light of the place back in all directions.
+    const burst=crowns(grains,p,view,u.t,footprint).mul(falling).mul(one.sub(smoothstep(.005,.011,footprint)))
+    wet.assign(mix(wet,dry.mul(3.1).add(env.mul(.5)).add(skyAt(tones,vec3(0,1,0)).mul(.18)),burst.mul(.6)))
+  })
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }
@@ -178,14 +272,18 @@ export function glazing(ray:V3,world:V3){
   const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
   // Sample the prefiltered mip level without world-space wobble so low-res
   // planar street reflections stay steady on moving tram windows.
-  return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  const planar=()=>mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
+  if(initialLevel.compact)return planar()
+  const out=vec3(0).toVar()
+  If(showing.greaterThan(0),()=>{out.assign(streetMirror(world.add(ray.mul(.06)),ray).light())}).Else(()=>{out.assign(planar())})
+  return out
 }
 
 /** Only panes in the chosen wall share its reflection. Across a corner
- * the reflected street gives way to the sky at the same hour. */
-export function shopGlazing(ray:V3,world:V3,face:V3){
+ * the reflected street gives way to the sky at the same hour. `warp` is how far the pane bends it, in parts of the picture. */
+export function shopGlazing(ray:V3,world:V3,face:V3,warp?:V2){
   const sky=houseView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
   const offset=dot(shopPlane.xy,world.xz).add(shopPlane.z).abs()
   const onWall=shopPlane.w.mul(smoothstep(.992,.999,dot(face.xz,shopPlane.xy))).mul(one.sub(smoothstep(.15,.55,offset)))
-  return mix(sky,seenIn(pane,sky,world,undefined,float(.7)),onWall)
+  return mix(sky,seenIn(pane,sky,world,warp,float(.7)),onWall)
 }

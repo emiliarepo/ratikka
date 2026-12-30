@@ -13,5 +13,5 @@ const emit:ContactEmit<Object3D>=(mesh,layer)=>{
 const defer:ContactDefer<Object3D>=(_mid,_range,build)=>build(emit)
 const {covered,contactHeight:height}=kansiWires(data),clearance={covered,height}
 const bases:Point[]=buildSupports(routes,records,emit,layer,finish,finish,data,clearance,defer)
-const contactAt=networkWires(routes,data,emit,layer,finish,clearance,defer)
+const contactAt=networkWires(routes,data,emit,layer,clearance,defer)
 const wire:Point=contactAt('12-0',12.5)

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {levels,maximum,recommended,validLevel} from '../web/render/levels.js'
+import {levels,maximum,overlooked,recommended,validLevel} from '../web/render/levels.js'
 
 test('each step describes the whole picture and fits its budget',()=>{
   assert.ok(validLevel(recommended)&&recommended<=maximum)
@@ -16,6 +16,10 @@ test('each step describes the whole picture and fits its budget',()=>{
     if(index)assert.ok(level.grassReach>levels[index-1].grassReach)
     if(index)assert.ok(pixels>=levels[index-1].pixels)
     if(level.compact){assert.equal(level.passes,0);assert.notEqual(level.scans,'full')}
+    // From above every step has houses to look at, and none has fewer than on the street.
+    const {coarse,...rest}=overlooked(tiles)
+    assert.ok(coarse>=1300&&coarse>=tiles.coarse)
+    assert.deepEqual({...rest,coarse:tiles.coarse},tiles)
   }
 })
 

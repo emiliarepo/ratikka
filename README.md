@@ -67,7 +67,7 @@ Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timeke
 
 | Action | Keyboard and mouse |
 | --- | --- |
-| Drive | Hold **W** for power, **S** to brake and **F** for emergency brake. **Space** operates doors, **B** rings the bell, **R** changes ends when stopped and **E** sands slippery rails. See the [X54 desk](docs/controls.md#x54-drivers-desk). |
+| Drive | Hold **W** for power, **S** to brake and **F** for emergency brake. **Space** operates doors, **B** rings the bell, **Z** switches the wipers of a tram, **R** changes ends when stopped and **E** sands slippery rails. See the [X54 desk](docs/controls.md#x54-drivers-desk). |
 | Walk or ride | Move with **WASD** and drag to look. Press **E** to board, sit, stand or step out, **L** for a ticket and **T** to wait at a stop. See [all controls](docs/controls.md). |
 | Cycle | Press **E** at a yellow rack to take or return a bike. Pedal with **W**, brake with **S**, steer with **A** and **D**, and ring with **B**. Cross tram rails at a good angle. |
 | Map and pause | Press **M** for the live map and **Esc** or **P** to pause or resume. |
@@ -105,6 +105,10 @@ For client changes, run `npm run build && npm run typecheck`. With a prepared ci
 - [Architecture](docs/architecture.md) explains how the Python compiler builds [city tiles](docs/city.md) for the TypeScript and Three.js client.
 - [Sources and licences](docs/sources.md) documents the data; [web edition](docs/web-edition.md) covers Cloudflare Pages and R2.
 - [Contributor instructions](AGENTS.md) cover building and checks; plans and defects live in [issues](https://github.com/emiliarepo/ratikka/issues).
+
+## Licence
+
+The code is under the [MIT License](LICENSE). Map data, fonts, voices, scanned materials and other third-party parts keep their own licences, listed in [sources and licences](docs/sources.md).
 
 ---
 

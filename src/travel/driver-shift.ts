@@ -24,6 +24,10 @@ export interface DrivenCar {
   lost?:number
   /** Signals passed at stop, counted since the game was loaded. */
   signals?:number
+  /** Stops that ended with a jerk, counted since the vehicle was taken over. */
+  rough?:number
+  /** The share of a cup that the driver has left. */
+  coffee?:number
 }
 
 /** Leaving up to half a minute early or two minutes late counts as on time. */
@@ -38,16 +42,19 @@ export interface ShiftResult {
   readonly excused:number
   /** Signals passed at stop. Each costs ten points. */
   readonly signals:number
+  /** The share of all the coffee of the shift that arrived. */
+  readonly coffee:number
 }
 
 const zero=()=>({leg:0,next:0,stand:-1,left:-1,opened:false,served:0,passed:0,timed:0,punctual:0,
-  harsh:0,braking:false,moving:0,fast:0,slip:0,signals:0,excused:0,late:0,over:false})
+  harsh:0,rough:0,braking:false,moving:0,fast:0,slip:0,signals:0,excused:0,late:0,cups:0,coffee:0,over:false})
 type Tally=ReturnType<typeof zero>
 
 /** The driver's side of a vehicle duty: which trip is next and how well it goes. */
 export class DriverShift{
   private readonly t:Tally=zero()
   private seen?:number
+  private jerks?:number
   /** What goes wrong, on a shift that asked for it. */
   trouble?:TroubleCase
   constructor(readonly legs:readonly ShiftLeg[],tally?:Tally){
@@ -94,6 +101,10 @@ export class DriverShift{
       t.signals+=car.signals-(this.seen??car.signals)
       this.seen=car.signals
     }
+    if(car.rough!==undefined){
+      if(!car.held)t.rough+=Math.max(0,car.rough-(this.jerks??car.rough))
+      this.jerks=car.rough
+    }
     const count=this.leg.depart.length
     t.excused+=car.held?dt:car.lost??0
     if(car.harsh&&!t.braking&&!car.held&&car.speed>.2)t.harsh++
@@ -122,16 +133,18 @@ export class DriverShift{
     if(stop!==count-1)return
     // A terminus has no departure to judge, only the arrival. Early is fine.
     this.judge(clock,this.leg.arrive[stop],-Infinity)
+    t.cups++
+    t.coffee+=car.coffee??1
     if(!this.onward)t.over=true
   }
   result():ShiftResult{
     const {t}=this,stops=t.served+t.passed
     const share=(part:number,all:number)=>all?part/all:0
     const onTime=share(t.punctual,t.timed),doors=share(t.served,stops)
-    const smooth=stops?clamp(1-(t.harsh*1.5+t.slip*.2)/stops,0,1):0
+    const smooth=stops?clamp(1-(t.harsh*1.5+t.slip*.2+t.rough*.3)/stops,0,1):0
     const speed=t.moving?clamp(1-2*t.fast/t.moving,0,1):0
     return {score:Math.max(0,Math.round(40*onTime+25*smooth+20*doors+15*speed)-10*t.signals),onTime:[t.punctual,t.timed],doors:[t.served,stops],
-      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals}
+      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals,coffee:t.cups?t.coffee/t.cups:1}
   }
   save(){return {legs:this.legs,tally:{...this.t},...this.trouble&&{trouble:this.trouble.save()}}}
   /** A damaged or older record ends the shift, never the trip. */

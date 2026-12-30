@@ -11,6 +11,7 @@ import type {Stock} from '../web/vehicles/stock.js'
 import {Lens} from '../web/scene/lens.js'
 import {Fleet,aisleCamera,cameraInCar,makeCar,loadValmet} from '../web/scene/fleet.js'
 import {x34Spec,sectionPoint} from '../web/vehicles/x34/spec.js'
+import {occupied} from '../web/vehicles/saloon/layout.js'
 import {valmet} from '../web/vehicles/valmet/interior.js'
 
 const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
@@ -19,6 +20,14 @@ await loadValmet()
 globalThis.innerWidth=1200
 globalThis.innerHeight=750
 const close=(a:number,b:number,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`)
+/** Metres that whoever sits here moves back from the window. Nobody's head may be nearer than a seat's width to the eye. */
+function back({interior:{seats},number}:Session,i:number,x:number){
+  const s=seats[i],moved=(s.x-x)*Math.sign(s.x),folds='fold' in s&&s.fold===true
+  if(folds)return
+  assert.ok(Math.abs(moved)<1e-6||Math.abs(s.x)>.7&&Math.abs(moved-.42)<1e-6,`seat ${i} moves ${moved}`)
+  for(const [n,other] of seats.entries())
+    if(n!==i&&occupied(number,n)&&other.section===s.section&&Math.abs(other.z-s.z)<.2)assert.ok(Math.abs(other.x-x)>.4,`seat ${i} looks out of the head on ${n}`)
+}
 const direction=(c:PerspectiveCamera)=>c.getWorldDirection(new Vector3())
 
 function setup(t:TestContext,stock:Exclude<Stock,'sparakoff'>){
@@ -50,18 +59,19 @@ for(const stock of ['x54','valmet'] as const){
       const dir=direction(cam)
       const fold='fold' in s&&s.fold===true
       const eyeY='eyeY' in s&&typeof s.eyeY==='number'?s.eyeY:1.56
-      close(cam.position.x,s.x+(fold?.055:0))
+      if(fold)close(cam.position.x,s.x+.055)
+      else back(g,i,cam.position.x)
       close(cam.position.y,eyeY)
       if(fold)assert.ok(dir.x>.99)
       else assert.ok(dir.z*s.facing<0,'seat '+i)
       if(stock==='valmet'){
         const original=cam.clone()
         cameraInCar(original,car,'saloon',{yaw:0,pitch:0},false,i)
-        close(original.position.distanceTo(cam.position),0)
+        close(original.position.z,cam.position.z)
       }
       if(fold||Math.abs(s.x)<.7&&i>2)continue
       ray.setFromCamera(new Vector2(),cam)
-      ray.far=1.5
+      ray.far=2.6
       const hits=ray.intersectObject(car.sections[s.section].group,true)
       assert.ok(hits.some(h=>h.object.name==='glass'),`seat ${i} missed glazing`)
       assert.ok(hits.every(h=>h.object.name==='glass'),`seat ${i} faces frame`)
@@ -138,7 +148,7 @@ for(const stock of ['x54','valmet'] as const){
   test(stock+' • seat plan from one end to the other comes up the nearby aisle within a second',t=>{
     const {g,car,cam,lens,step}=setup(t,stock)
     const seat=g.seat=car.seats.length-1
-    const {x,z}=g.interior.seats[seat]
+    const {z}=g.interior.seats[seat]
     for(const hz of [15,60]){
       g.seat=0
       step(0,true)
@@ -158,11 +168,11 @@ for(const stock of ['x54','valmet'] as const){
         previous.copy(cam.position)
       }
       assert.ok(settled<=.7+1/hz,'settles after '+settled)
-      close(cam.position.x,x)
+      back(g,seat,cam.position.x)
     }
     const last=g.interior.seats.at(-1)
     assert.ok(last)
-    close(cam.position.x,last.x)
+    back(g,g.interior.seats.length-1,cam.position.x)
     assert.ok(cam.position.z>8)
   })
 }
@@ -254,8 +264,14 @@ test('X34 fleet, collector, driver and rider cameras share the three section tra
     step(0,true)
     const expected=cam.clone()
     cameraInCar(expected,car,'saloon',{yaw:0,pitch:0},false,i)
-    close(cam.position.distanceTo(expected.position),0)
-    close(direction(cam).distanceTo(direction(expected)),0)
+    back(g,i,cam.position.x)
+    close(cam.position.y,expected.position.y)
+    const seat=g.interior.seats[i],ray=new Raycaster()
+    if(Math.abs(seat.x)<.7||'fold' in seat&&seat.fold)continue
+    ray.setFromCamera(new Vector2(),cam)
+    ray.far=2.6
+    const hits=ray.intersectObject(car.sections[seat.section].group,true)
+    assert.ok(hits.length&&hits.every(h=>h.object.name==='glass'),`seat ${i} faces ${hits.map(h=>h.object.name).join()}`)
   }
   fleet.addPassengers(car)
   const [driver,...seated]=fleet.passengers

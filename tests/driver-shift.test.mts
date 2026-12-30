@@ -21,7 +21,7 @@ test('a clean trip scores 100 and ends when the last doors open',()=>{
   assert.equal(shift.done,false)
   shift.observe(1,1190,car({stop:2,doorsOpen:true}))
   assert.equal(shift.done,true)
-  assert.deepEqual(shift.result(),{score:100,onTime:[3,3],doors:[3,3],smooth:100,speed:100,excused:0,signals:0})
+  assert.deepEqual(shift.result(),{score:100,onTime:[3,3],doors:[3,3],smooth:100,speed:100,excused:0,signals:0,coffee:1})
 })
 
 test('time lost to traffic is forgiven, time lost by the driver is not',()=>{
@@ -122,7 +122,7 @@ test('the driver reads one short line',()=>{
 })
 
 test('passengers comment on what went worst',()=>{
-  const fine={score:80,onTime:[9,10],doors:[10,10],smooth:90,speed:100,excused:0,signals:0} as const
+  const fine={score:80,onTime:[9,10],doors:[10,10],smooth:90,speed:100,excused:0,signals:0,coffee:1} as const
   assert.match(passengerRemark({...fine,doors:[3,10]},0)[1],/stop go by/)
   assert.match(passengerRemark({...fine,smooth:20},0)[1],/cinnamon bun/)
   assert.match(passengerRemark({...fine,score:100},0)[1],/Nothing to report/)
@@ -164,4 +164,20 @@ test('the driver starts on the scheduled Helsinki track even when the line has s
 test('the shift planner ends the duty where the train has no drivable turn',()=>{
   const {trip}=commuterShift()
   assert.deepEqual(trip['shifts'](),[[1,tripsLabel(1,200)]])
+})
+
+test('stops that end with a jerk cost part of the smoothness',()=>{
+  const ride=(jerk:number)=>{
+    const shift=new DriverShift([leg('a',1000)])
+    let rough=5
+    for(const [stop,at] of [[0,980],[1,1090],[2,1190]]){
+      shift.observe(1,at-1,running({rough}))
+      rough+=jerk
+      shift.observe(1,at,car({stop,doorsOpen:true,rough}))
+      if(stop<2)shift.observe(1,at+22,running({rough}))
+    }
+    return shift.result().smooth
+  }
+  assert.equal(ride(0),100)
+  assert.equal(ride(1),70)
 })

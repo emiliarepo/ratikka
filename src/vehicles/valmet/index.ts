@@ -1,8 +1,9 @@
+import { CORD } from '../saloon/fabric.js';
 import {seating} from '../saloon/portraits.js'
+import { letIn, type Opening } from '../saloon/sunlight.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import type { CarSection, Materials, Move } from './panels.js';
-import type { CabSound } from './cab.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
@@ -11,6 +12,7 @@ import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
 import { valmetSpec as spec, valmetSections } from './spec.js';
 import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
+import { cabIn } from '../saloon/cab-glass.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
@@ -19,8 +21,7 @@ import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
-type State = VehicleState & { wipers?: boolean };
-type Options = Partial<Service> & { number?: number; onCabSound?: CabSound };
+type Options = Partial<Service> & { number?: number };
 
 export interface Valmet extends Vehicle {
   livery: 'valmet';
@@ -28,7 +29,9 @@ export interface Valmet extends Vehicle {
   seats: ValmetSeat[];
   desk?: ReturnType<typeof cab>['desk'];
   place(route: Route, s: number): Section[];
-  update(state?: State): void;
+  update(state?: VehicleState): void;
+  /** Is told where the eye is, or nothing while it is inside. */
+  look(eye?: T.Vector3): number;
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
 
@@ -49,8 +52,9 @@ export function sides(
     [-2.025, -0.76, d, 2.025, end],
     [-3.67, e, -0.477, 1.137, 2.75, f],
   ];
+  const lights: Opening[] = [];
   for (const s of [-1, 1]) {
-    wall(b, section, i, s, start, end, s === 1 ? right[i] : left[i], materials, low, moves);
+    wall(b, section, i, s, start, end, s === 1 ? right[i] : left[i], materials, low, moves, lights);
     if (i === 1) {
       if (!low && s === 1) {
         // Original wheelchair pictogram on the accessible entrance.
@@ -125,6 +129,7 @@ export function sides(
       );
     }
   }
+  if (!low) letIn(section.group, 1.13, lights, i === 1 ? 0 : i === 0 ? -2.61 : 2.61);
   roof(b, i, start, end, low);
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
@@ -148,7 +153,11 @@ export function sides(
   return [start, end];
 }
 
-const behind: Behind = { seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55] };
+const behind: Behind = {
+  seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55],
+  fittings: { glass: 1.1, ceiling: 2.92, driver: 3.67, strip: [0, 0.076, 1.36], rail: [0.39, 2.743, 1.484], light: 0xffe3b4 },
+  row: [0.427, 0.857, CORD],
+};
 
 export function createValmet(options: Options = {}): Valmet {
   return complete(valmetSteps(options));
@@ -157,7 +166,6 @@ export function createValmet(options: Options = {}): Valmet {
 /** The same tram, made in steps. */
 export function* valmetSteps({
   number = 109,
-  onCabSound,
   detail = 'high',
   line = '4',
   destination = 'Katajanokka',
@@ -170,7 +178,7 @@ export function* valmetSteps({
     seats: ValmetSeat[] = [],
     moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials: finishesByName, map, daylight, setService, setLamps } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService, setLamps, look } = finishes(line, destination, number, low, {
     mark: 0xffffff,
   }, false, behind);
   finishesByName.paint.userData.valmet = true;
@@ -212,7 +220,7 @@ export function* valmetSteps({
   yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
   const screen = low ? undefined : {
-    ...cab(body, a.group, materials, number, onCabSound),
+    ...cab(body, a.group, materials, number),
     wipe: blade(a.group, materials),
   };
   yield* body.finishing();
@@ -261,9 +269,12 @@ export function* valmetSteps({
       tangent.set(Math.atan(track.grade), -track.bearing, 0, 'YXZ');
       truck.quaternion.setFromEuler(tangent).premultiply(inverse.copy(g.quaternion).invert());
     }
+    inverse.copy(c.group.quaternion).invert();
+    for (const [i, section] of pivots)
+      trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
     return poses;
   }
-  function update(state: State = {}) {
+  function update(state: VehicleState = {}) {
     const open =
       state.doorSide === undefined || state.doorSide === 1 ? T.MathUtils.clamp(state.doors ?? 0, 0, 1) : 0;
     for (const move of moves) move(open);
@@ -280,22 +291,20 @@ export function* valmetSteps({
     wire(state.wireHeight ?? spec.collector.nominalHeight);
     if (screen) screen.wipe(screen.draw({ ...state, reverse, doors: open }), state.time);
     for (const connect of joints) connect();
-    for (const [i, section] of pivots) {
-      inverse.copy(c.group.quaternion).invert();
-      trucks[i].quaternion.multiplyQuaternions(inverse, section.group.quaternion).slerp(identity, 0.5);
-    }
   }
   update();
   const driver = spec.driver;
+  cabIn(a.group, { eye: driver, desk: 1.76, top: 2.8, crew: number });
   const driverEye = {
     section: 0,
     position: new T.Vector3(driver.x, driver.y, driver.z),
     yaw: 0,
-    pitch: -0.17,
+    pitch: -0.08,
   };
   const orientation = new T.Quaternion();
   return {
     group,
+    look,
     sections,
     length: spec.length,
     livery: 'valmet',

@@ -1,7 +1,8 @@
-import {Batch,porcelain,xyz,type Ink,type LinePose} from '../../../render/mesh.js'
+import {Batch,xyz,type Ink,type LinePose} from '../../../render/mesh.js'
+import {JOINT,railFinish,railHead} from '../groove/index.js'
 import {finite,list} from '../../../core/rc.js'
 import {complete,type Work} from '../../../core/works.js'
-import type {BufferGeometry,Mesh,MeshPhongMaterial} from 'three'
+import type {BufferGeometry,Material,Mesh} from 'three'
 
 type RailSample=readonly [x:number,y:number,z:number,tx?:number|null,tz?:number|null,
   minus?:number|null,plus?:number|null,blade?:number,left?:number,right?:number]
@@ -17,13 +18,14 @@ function railSample(value:unknown):value is RailSample{
     (value[9]===undefined||finite(value[9]))
 }
 
-function packedRail(value:unknown):value is PackedRail{
+export function packedRail(value:unknown):value is PackedRail{
   if(!list(value)||typeof value[0]!=='string'||!list(value[1])||!value[1].length)return false
   for(const sample of value[1])if(!railSample(sample))return false
   return true
 }
 
-const finish=porcelain()
+/** Branches without a line are dull, and only a few trams a day polish them. The blades lie in the way of all. */
+const BRANCH=.3,BLADE=.7
 
 // The first three fields are also sufficient to read an older city.
 function frame(points:readonly RailSample[],i:number,side:number):RailFrame{
@@ -37,41 +39,26 @@ function frame(points:readonly RailSample[],i:number,side:number):RailFrame{
 
 type Offset=(frame:RailFrame)=>number
 
-function head(m:Batch,a:RailFrame,b:RailFrame,side:number,near:boolean){
-  // Keep the 1000 mm inside faces and the crown identical at both LODs.
-  const strip=(l:number,r:number,h:number,c:Ink,k=h)=>m.stripe(a,b,side*l,side*r,h,c,k)
-  const band=(l:Offset,r:Offset,h:number,c:Ink,k=h)=>{
-    const at=(p:RailFrame,fn:Offset,y:number)=>xyz(p,side*fn(p),y)
-    m.quad(at(a,l,h),at(a,r,k),at(b,r,k),at(b,l,h),c)
+function head(m:Batch,a:RailFrame,b:RailFrame,side:number,from:number,to:number,near:boolean){
+  const band=(l:Offset,r:Offset,h:number,c:Ink)=>{
+    const at=(p:RailFrame,fn:Offset)=>xyz(p,side*fn(p),h)
+    m.quad(at(a,l),at(a,r),at(b,r),at(b,l),c)
   }
-  strip(.413,.612,-.012,0x473e38)
-  if(near){
-    strip(.413,.468,-.011,0x64564c)
-    strip(.468,.5,-.009,0x211d1e)
-    strip(.413,.413,-.012,0x5e4d44,-.072)
-    strip(.612,.612,-.072,0x5b4b42,-.012)
-  }
-  strip(.5,.51,-.008,0x7e736d,.001)
-  if(a.blade<1||b.blade<1){
-    band(p=>.51,p=>.51+.049*p.blade,.0015,0xc0c6c6)
-    band(p=>.51+.049*p.blade,p=>.51+.057*p.blade,.001,0x8c9393,-.008)
-  }else{
-    strip(.51,.559,.001,0xb7bdbe)
-    if(near)strip(.559,.567,.001,0x8c9393,-.008)
-  }
+  railHead(m,a,b,side,from,to,a.blade<1||b.blade<1?BLADE:BRANCH,near)
+  const {inner,outer,top,head}=JOINT
   if(a.wing||b.wing){
-    band(p=>.612,p=>.612+.078*p.wing,-.011,0x403936)
-    band(p=>.612+.008*p.wing,p=>.612+.048*p.wing,-.002,0x807d76)
+    band(()=>outer,p=>outer+.078*p.wing,top,0x403936)
+    band(p=>outer+.008*p.wing,p=>outer+.048*p.wing,head,0x5b544c)
   }
   if(a.check||b.check){
-    band(p=>.413-.095*p.check,p=>.413,-.011,0x393434)
-    band(p=>.413-.086*p.check,p=>.413-.046*p.check,-.002,0x95948d)
+    band(p=>inner-.095*p.check,()=>inner,top,0x393434)
+    band(p=>inner-.086*p.check,p=>inner-.046*p.check,head,0x6d675e)
   }
 }
 
 export const sideRails=(tile:{rails:unknown},level:number)=>complete(railSteps(tile,level))
 /** The same in steps. */
-export function* railSteps(tile:{rails:unknown},level:number):Work<Mesh<BufferGeometry,MeshPhongMaterial>|null>{
+export function* railSteps(tile:{rails:unknown},level:number):Work<Mesh<BufferGeometry,Material>|null>{
   if(level>1)return null
   const {rails}=tile
   if(!list(rails))throw new Error('Bad RC tile rails')
@@ -81,14 +68,16 @@ export function* railSteps(tile:{rails:unknown},level:number):Work<Mesh<BufferGe
     if(!packedRail(row))throw new Error('Bad RC tile rail span')
     const [,points]=row
     for(const side of [-1,1]){
-      let a=frame(points,0,side)
+      // Where the grain of the steel begins, so that no two rails of a junction are alike.
+      let a=frame(points,0,side),s=Math.abs(a.x*7+a.z*13)%4000+side*18
       for(let i=1;i<points.length;i++){
-        const b=frame(points,i,side)
-        head(mesh,a,b,side,level===0)
+        const b=frame(points,i,side),next=s+Math.hypot(b.x-a.x,b.z-a.z)
+        head(mesh,a,b,side,s,next,level===0)
         a=b
+        s=next
       }
     }
     yield
   }
-  return yield* mesh.meshing(finish,'junctions')
+  return yield* mesh.meshing(railFinish().material,'junctions')
 }

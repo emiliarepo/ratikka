@@ -7,6 +7,16 @@ export function seeded(seed: number) {
 }
 export const unit = (x: number) => Math.max(0, Math.min(1, x));
 
+/** Moves parameters towards a goal. The same goal twice asks for nothing, so it can be told in every frame. */
+export function glider(c: BaseAudioContext) {
+  const targets = new WeakMap<AudioParam, number>();
+  return (param: AudioParam, value: number, tau = .045) => {
+    if (targets.get(param) === value) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, c.currentTime, tau);
+  };
+}
+
 interface Tuning {
   /** Length of the noise loop. */
   seconds: number;
@@ -18,19 +28,13 @@ interface Tuning {
   bend: number;
 }
 
-/** Oscillators and filtered noise, which every vehicle sound is made of. */
-export function createVoices(c: AudioContext, random: () => number, { seconds, slide, rest, attack: rise, bend }: Tuning) {
+/** Oscillators and filtered noise, which the sounds of the Metro and of a day from above are made of. */
+export function createVoices(c: AudioContext, random: () => number, { seconds, slide, rest, attack, bend }: Tuning) {
   const noise = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
 
-  // Avoid re-queuing identical automation every frame.
-  const targets = new WeakMap<AudioParam, number>();
-  function glide(param: AudioParam, value: number, tau = .045) {
-    if (targets.get(param) === value) return;
-    targets.set(param, value);
-    param.setTargetAtTime(value, c.currentTime, tau);
-  }
+  const glide = glider(c);
   function bus(target: AudioNode, pan = 0, cutoff = 9000, q = -.5) {
     const input = c.createGain(), filter = c.createBiquadFilter(), output = c.createStereoPanner();
     filter.frequency.value = cutoff;
@@ -89,14 +93,10 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
       glide(level, volume);
     };
   }
-  /** One short sound. A chirp rises first, as a bird does. */
-  function hit(out: AudioNode, hz: number, volume: number, duration: number, delay = 0, q = 0, end = hz, attack = rise, chirp = false) {
+  /** One short sound. */
+  function hit(out: AudioNode, hz: number, volume: number, duration: number, delay = 0, q = 0, end = hz) {
     const t = c.currentTime + delay, { src, pitch, level } = source(out, q, t, hz);
     pitch.setValueAtTime(hz, t);
-    if (chirp) {
-      pitch.exponentialRampToValueAtTime(hz * 1.21, t + attack);
-      pitch.exponentialRampToValueAtTime(hz * 1.17, t + attack + .055);
-    }
     pitch.exponentialRampToValueAtTime(end, t + duration * bend);
     level.setValueAtTime(0, t);
     level.linearRampToValueAtTime(volume, t + attack);

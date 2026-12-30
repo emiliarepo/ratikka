@@ -76,7 +76,7 @@ export interface TemporarySignal {readonly x:number;readonly y:number;readonly z
 export function createSignals(data:unknown){
   const group=new T.Group()
   group.name='Opastimet'
-  if(data==null)return {group,priority:undefined,temporary:undefined as TemporarySignal|undefined,update(){},dispose(){}}
+  if(data==null)return {group,priority:undefined,heads:[],temporary:undefined as TemporarySignal|undefined,update(){},dispose(){}}
   if(!validData(data))throw Error('Invalid Hopealaakso signals')
   const priority=new Priority(data.movements)
   const shell=housing(),metal=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
@@ -130,6 +130,6 @@ export function createSignals(data:unknown){
       material.dispose()
     }
   }
-  const signals={group,priority,temporary:undefined as TemporarySignal|undefined,update,dispose}
+  const signals={group,priority,heads:data.heads,temporary:undefined as TemporarySignal|undefined,update,dispose}
   return signals
 }

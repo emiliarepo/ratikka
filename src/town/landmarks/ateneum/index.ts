@@ -1,3 +1,4 @@
+import {cityGlass} from '../../buildings/glass.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {normalSteps,spend} from '../../../render/panels.js'
 import {complete} from '../../../core/works.js'
@@ -377,7 +378,7 @@ export function* ateneumSteps(){
     return material
   }
   yield
-  const masonry=yield* mesh(solid),windows=yield* mesh(bright),glass=yield* mesh(dim)
+  const masonry=yield* mesh(solid),windows=cityGlass(yield* mesh(bright)),glass=cityGlass(yield* mesh(dim))
   spend(solid,bright,dim)
   const map=drawnPicture(1024,112,pen=>{
     pen.fillStyle='#ffdc96'

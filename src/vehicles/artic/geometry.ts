@@ -1,10 +1,10 @@
+import { initialLevel } from '../../render/levels.js';
 import { panelSteps, spend } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
 import { PANE, WINDSCREEN } from '../saloon/glass.js';
 
-export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 export type Batch = ReturnType<typeof batch>;
 export type Finish = keyof Materials | 'windscreen';
 type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
@@ -13,6 +13,8 @@ interface Buffer {
   p: number[];
   c: number[];
   i: number[];
+  /** Triangles that are drawn after all the others. */
+  last: number[];
   uv: number[];
   color: THREE.Color;
   hasLivery: boolean;
@@ -51,7 +53,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
-      b = { p: [], c: [], i: [], uv: [], color: rgb(color), hasLivery: false };
+      b = { p: [], c: [], i: [], last: [], uv: [], color: rgb(color), hasLivery: false };
       buffers.set(type, b);
     } else b.color = rgb(color);
     return b;
@@ -104,16 +106,18 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   }
   function strip(
     color: number, lower: THREE.Vector3Tuple[], upper: THREE.Vector3Tuple[],
-    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1],
+    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1], shade = 1,
   ) {
     const b = buffer(color, type),
-      base = b.p.length / 3;
+      base = b.p.length / 3,
+      // The windscreen shows the driver, so the partition behind them goes before it.
+      order = type === 'windscreen' && !pane ? b.last : b.i;
     for (let i = 0; i < lower.length; i++) {
       const u = THREE.MathUtils.lerp(uv[0], uv[2], i / (lower.length - 1));
-      point(b, ...lower[i], u, uv[1]);
-      point(b, ...upper[i], u, uv[3]);
+      point(b, ...lower[i], u, uv[1], shade);
+      point(b, ...upper[i], u, uv[3], shade);
       const j = base + 2 * i;
-      if (i) b.i.push(j - 2, j, j - 1, j - 1, j, j + 1);
+      if (i) order.push(j - 2, j, j - 1, j - 1, j, j + 1);
     }
   }
   // Shared grid vertices give rounded forms continuous normals within the paint batch.
@@ -147,7 +151,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
         g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
         if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
         if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-        g.setIndex(b.i);
+        g.setIndex(b.last.length ? [...b.i, ...b.last] : b.i);
       }
       yield;
       g.computeVertexNormals();
@@ -180,7 +184,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
 
 /** Recessed door control. The press face and its opposed arrows travel with the leaf. */
 export function doorButton(b: Batch, side: number, x: number, y: number, z: number, low: boolean) {
-  const count = 10;
+  const count = low || initialLevel.compact ? 10 : 24;
   const point = (r: number, depth: number, i: number): THREE.Vector3Tuple => {
     const a = ((i + 0.5) * 2 * Math.PI) / count;
     return [side * (x + depth), y + r * Math.cos(a), z + side * r * Math.sin(a)];
@@ -221,11 +225,13 @@ export function gasket(
   strip: Batch['strip'], side: number, x: number, z: number, width: number, bottom: number, top: number, depth: number, simple = false,
 ) {
   if (width < 0.24 || top - bottom < 0.24) return;
+  // A passenger looks at these corners from half a metre.
+  const turns = simple || initialLevel.compact ? 2 : 8, each = turns + 1;
   const ring = (inset: number, radius: number, out: number): THREE.Vector3Tuple[] =>
-    Array.from({ length: 13 }, (_, j) => {
-      const i = j % 12, a = (Math.floor(i / 3) + (i % 3) / 2) * Math.PI / 2;
-      const along = (i < 3 || i >= 9 ? 1 : -1) * (width / 2 - inset - radius) + radius * Math.cos(a);
-      const y = (i < 6 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
+    Array.from({ length: 4 * each + 1 }, (_, j) => {
+      const corner = Math.floor(j / each) % 4, a = ((corner + (j % each) / turns) * Math.PI) / 2;
+      const along = (corner % 3 ? -1 : 1) * (width / 2 - inset - radius) + radius * Math.cos(a);
+      const y = (corner < 2 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
       return [side * (x + out), y, z - side * along];
     });
   // Passing stock shares one curved return with the detailed rubber lip.

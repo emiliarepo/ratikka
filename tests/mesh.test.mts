@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/render/mesh.js'
-import {railPair} from '../web/town/track/groove/index.js'
+import {railHead,railPair} from '../web/town/track/groove/index.js'
 import {batch,frame} from '../web/town/bridges/mesh.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {deck} from '../web/town/bridges/deck.js'
@@ -56,33 +56,49 @@ test('scene batches keep precision until packing and dispose only owned geometry
 
 test('street rails close both shoulders against the crown and walls on a graded bend',()=>{
   const a=linePose(-234,3.98,-58,-.05),b=linePose(-233,3.97,-58.05,-.04)
-  const street=new Batch(),bridge=new Batch()
-  railPair(street,a,b,100,101,false)
-  railPair(bridge,a,b,100,101,true)
+  const street=new Batch()
+  railPair(street,a,b,100,101)
   for(const sign of [-1,1]){
     for(const p of [a,b]){
       const corners=(m:Batch,r:number,y:number)=>{
-        const [x,h,z]=xyz(p,sign*r,y)
+        const [x,h,z]=xyz(p,sign*r,y-.018)
         let count=0
         for(let i=0;i<m.p.length;i+=3){
           if(m.p[i]===x&&m.p[i+1]===h&&m.p[i+2]===z)count++
         }
         return count
       }
-      assert.equal(corners(street,.413,-.013),2)
-      assert.equal(corners(street,.612,-.011),2)
-      for(const r of [.510,.559]){
-        assert.equal(corners(street,r,.001),2)
-        assert.equal(corners(bridge,r,.001),2)
-      }
-      assert.equal(corners(bridge,.325,-.013),2)
-      assert.equal(corners(bridge,.715,-.011),2)
-      assert.equal(corners(bridge,.500,-.008),1)
-      assert.equal(corners(bridge,.500,-.011),1)
+      assert.equal(corners(street,.429,-.013),2)
+      assert.equal(corners(street,.594,-.011),2)
+      for(const r of [.510,.559])assert.equal(corners(street,r,.001),2)
     }
   }
   assert.equal(street.i.length,2*5*6)
-  assert.equal(bridge.i.length,2*8*6)
+})
+
+test('a rail lies in the street: its head is a finger above the paving and its sides are below it',()=>{
+  const paving=-.035,street=new Batch()
+  railPair(street,linePose(0,0,0,0),linePose(1,0,0,0),0,1)
+  const heights=Array.from({length:street.p.length/3},(_,i)=>street.p[i*3+1]),crown=Math.max(...heights)
+  assert.ok(crown-paving>.01&&crown-paving<.022,`${crown-paving}`)
+  const shoulders=heights.filter(h=>h<crown-.008&&h>paving-.02)
+  assert.ok(shoulders.length&&shoulders.every(h=>h-paving<.007))
+})
+
+test('a junction keeps the head of the line, and a blade narrows without leaving its running edge',()=>{
+  const a={...linePose(-234,3.98,-58,-.05),blade:1},b={...linePose(-233,3.97,-58.05,-.04),blade:.2}
+  const line=new Batch(),plain=new Batch(),blade=new Batch()
+  railPair(line,a,b,100,101,.3)
+  for(const sign of [-1,1]){
+    railHead(plain,a,{...b,blade:1},sign,100+(sign<0?37:0),101+(sign<0?37:0),.3,true)
+    railHead(blade,a,b,sign,100,101,.7,false)
+  }
+  assert.deepEqual([plain.p,plain.c,plain.i],[line.p,line.c,line.i])
+  // Across the head at the narrow end, the shader still sees the full profile in millimetres.
+  const across:number[]=[]
+  for(let i=0;i<blade.p.length;i+=3)if(blade.c[i]===559&&blade.c[i+1]===101)across.push(Math.abs((blade.p[i]-b.x)*-b.tz+(blade.p[i+2]-b.z)*b.tx))
+  assert.ok(across.length===4&&across.every(d=>Math.abs(d-.51-.049*.2)<1e-6))
+  assert.equal(blade.i.length,2*3*6)
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}
@@ -106,7 +122,7 @@ test('station offsets use unit tangents and both rails fit by plane intersection
 
 test('bridge batches retain graded faces and linear tint within six shading bytes per vertex',()=>{
   const root=new Group(),mat=new MeshStandardMaterial()
-  const m=batch('grade',root,{plain:mat,fine:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
+  const m=batch('grade',root,{plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat},[0,0,0])
   const tint=new Color(0x995646)
   m.quad([0,0,0],[0,0,1],[4,3,1],[4,3,0],tint)
   for(let x=4;x<4+16384;x++)m.quad([x,3,0],[x,3,1],[x+1,3,1],[x+1,3,0],0xffffff)
@@ -137,7 +153,7 @@ test('cable deck, supports and tower pack matching vertex channels and valid ind
   const b:RenderBridge={...span,name:'span',kind:'cable',left:4.5,right:13,b:520,pylon:260,piers:[55,465],
     points:Array.from({length:53},(_,i)=>[i*10,8,0,1,0])}
   const group=new Group(),mat=new MeshStandardMaterial()
-  const materials={plain:mat,fine:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat}
+  const materials={plain:mat,fine:mat,stay:mat,hull:mat,grain:mat,pave:mat,stone:mat,fins:mat,tower:mat,pier:mat,beacon:mat,lamp:mat}
   assert.ok(b.pylon!==undefined)
   const m=batch(b.name,group,materials,frame(b,b.pylon)(0))
   deck(b,m);supports(b,m);tower(b,m);m.finish()

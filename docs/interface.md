@@ -146,7 +146,7 @@ Measured on a busy M-series Mac on 22 December 2026 with `qa.minimap_memory`, th
 
 ## On phones
 
-A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left.
+A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left. Outside, the vehicle [stands above them](controls.md#how-the-flying-camera-works).
 
 ## Icon
 

@@ -34,7 +34,7 @@ class ShapedLight extends PhongLightingModel {
     this.shape?.(lightOf(builder))
   }
 }
-class ShapedSheen extends PhysicalLightingModel {
+export class ShapedSheen extends PhysicalLightingModel {
   constructor(private readonly shape?:Shape){super()}
   override start(builder:NodeBuilder){
     super.start(builder)
@@ -57,6 +57,19 @@ export class LitMaterial extends MeshLambertNodeMaterial {
   constructor(private readonly _shape?:Shape){super()}
   override setupLightingModel():PhongLightingModel{return new ShapedLight(false,this._shape)}
   override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
+}
+/** How much light of the sky comes in through the ends of a covered stretch. */
+const COVERED=.12
+class CoveredLight extends ShapedLight {
+  constructor(){super(false,({indirectDiffuse})=>{indirectDiffuse.mulAssign(COVERED)})}
+  /** Only the sun arrives here. The lamps have their own way in. */
+  override direct(){}
+}
+/** Lambert for the inside of a covered stretch of track. It lies too shallow to count as underground, and no map of
+ * shadows or of the sky holds its roof. So it keeps the day out itself. */
+export class CoveredMaterial extends MeshLambertNodeMaterial {
+  override setupLightingModel(){return new CoveredLight()}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+'-covered'}
 }
 /** Phong, for what gleams in lamp light. */
 export class GlossMaterial extends MeshPhongNodeMaterial {

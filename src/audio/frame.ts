@@ -1,0 +1,92 @@
+import type {Bicycle} from '../core/cycling.js'
+import type {Rave} from '../life/encounters/popups.js'
+import type {Call} from './engine/nature.js'
+import type {Kind} from './engine/packet.js'
+import type {Floor} from './engine/people.js'
+import type {Drum} from './engine/rain.js'
+import type {Wheels} from './engine/road.js'
+import type {Machine} from './engine/tram.js'
+
+export type TramVoice=Machine
+export type {Call,Drum,Floor,Wheels}
+/** Something in the city that makes a sound, and where it is from the ears: metres to the right, up and ahead. */
+export interface Placed {
+  /** The same for as long as it is the same thing. */
+  id:number
+  kind:Exclude<Kind,'none'>
+  type?:Machine|Wheels|Call|Floor
+  x:number;y:number;z:number
+  /** What a wall in between leaves of it, and from which pitch on it keeps the rest. */
+  gain:number
+  cut:number
+  /** In the same car as the ears. */
+  indoor?:boolean
+  /** Which of three trams, and which part of it: front, middle, end or body. */
+  machine?:number
+  part?:number
+  /** Another tram than the player's. */
+  other?:boolean
+  speed?:number
+  power?:number
+  brake?:number
+  bend?:number
+  doors?:number
+  /** How rough the stones under it are. For a tram, 1 on a bridge. */
+  setts?:number
+  /** Two of a kind sound different when these differ. */
+  seed?:number
+  amount?:number
+  /** Axles that run over a gap in the rail in this step: how hard, and after how many seconds. */
+  knocks?:readonly number[]
+  /** A foot that comes down in this step, and how much of a run it is. */
+  foot?:number
+  ring?:boolean
+}
+/** How the place answers. */
+export interface Room {
+  /** Seconds until an echo has died away, how loud it is against its source at one metre, and up to which pitch it goes. */
+  tail:number;echo:number;dull:number
+  /** Metres from wall to wall. */
+  wide:number
+  /** Walls that face the ears: the way to each, as right and ahead, the metres to it and how much of it stands there. */
+  walls:readonly number[]
+  /** Leaves around the ears, from 0 to 1. */
+  leaves:number
+  /** How much of the rain something overhead keeps off the ears, from 0 to 1, and what the rain drums on there. */
+  roof?:number
+  drum?:Drum
+  /** How near a parked car stands, whose tin rings under the drops, from 0 to 1. */
+  tin?:number
+}
+export interface SoundFrame {
+  stock?:TramVoice
+  view?:'cab'|'saloon'|'walk'|'exterior'
+  weather?:'clear'|'clouds'|'rain'|'snow'|'overcast'|'mist'
+  time?:number
+  dt?:number
+  speed?:number
+  traction?:number
+  brake?:number
+  curvature?:number
+  doors?:number
+  cycling?:Pick<Bicycle,'speed'|'surface'|'pedalling'|'railHits'|'crank'>
+  /** The foot that has just come down, -1 for left and 1 for right, and how much of a run it is. */
+  footfall?:-1|0|1
+  running?:number
+  distance?:number
+  hour?:number
+  wind?:number
+  /** The wiper before the driver, if it moves: seconds since it left its rest, and how many it takes out and back. */
+  wiper?:{at:number;sweep:number}
+  volume?:number
+  muted?:boolean
+  city?:number
+  rave?:{set:Rave['set'];distance:number;pan:number}
+  /** Everything around the ears. Without it only the tram sounds, straight ahead. */
+  placed?:readonly Placed[]
+  room?:Room
+  floor?:Floor
+  /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
+  lying?:number
+  fall?:number
+}

@@ -258,6 +258,9 @@ export function joinStationContact(upper:StationContact,lower:StationContact):St
   }
 }
 
+/** Whether somebody stands inside a station. Those above the ground have the light of the day. */
+export const inHall=(doors:readonly Pick<StreetPortal,'aboveGround'|'contains'>[],at:Point)=>
+  doors.some(door=>!door.aboveGround&&door.contains(at))
 
 export function stationWalk(doors:readonly StreetPortal[],core?:Pick<StreetGeometry,'contact'|'contains'>){
   let contact=core?.contact

@@ -10,6 +10,7 @@ import {DutyTable} from '../web/travel/duties.js'
 import {Route} from '../web/core/route.js'
 import {makeCar} from '../web/scene/fleet.js'
 import type {RoofTile} from '../web/ui/photo/roofs.js'
+import {trains} from '../web/vehicles/train-type.js'
 import type {Polygon} from '../web/town/buildings/walls.js'
 
 const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
@@ -57,7 +58,8 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   lens.choose(g,'cab')
   g.train.direction=-1
   update()
-  assert.equal(eye.position.z,3)
+  // On a wide screen the driver leans a few centimetres to the windscreen.
+  assert.ok(eye.position.z>=3&&eye.position.z<3.06)
   Object.defineProperty(globalThis,'innerWidth',{value:390})
   for(const stock of ['x54','valmet','x34'] as const){
     g.stock=stock
@@ -146,4 +148,49 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   assert.equal(eye.fov,28)
   lens.choose(g,'walk')
   assert.equal(lens.free,null)
+})
+
+test('an upright picture from outside shows every vehicle equally large, above the controls, and a wide one stays as it was',t=>{
+  const screen=(innerWidth:number,innerHeight:number)=>{
+    for(const [key,value] of Object.entries({innerWidth,innerHeight}))Object.defineProperty(globalThis,key,{value,configurable:true})
+  }
+  t.after(()=>{for(const key of ['innerWidth','innerHeight'])Reflect.deleteProperty(globalThis,key)})
+  screen(390,844)
+  const eye=new PerspectiveCamera(),lens=new Lens(eye,{surface:(x,z)=>({x,y:0,z,blocked:false,kind:'street',tile:'0_0'})})
+  const route=new Route('line',{length:900,first:0,last:900,points:[[0,0,0],[0,0,-900]],speed:[10,10],stops:[{s:0,side:1},{s:900,side:1}]})
+  const g:CameraGame=new Session({line:route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
+  g.key='line';g.mode='drive';g.train.s=450;g.train.direction=1
+  /** The place of a point beside the middle of the vehicle, from 0 to 1 across and down the picture. */
+  const seen=(lead:number,aside:number,up:number)=>{
+    const p=route.pose(450+lead,aside),{x,y}=new Vector3(p.x,p.y+up,p.z).project(eye)
+    return {across:.5+x/2,down:.5-y/2}
+  }
+  const look=(view:'chase'|'exterior')=>{
+    lens.choose(g,view)
+    lens.update(g,{player:null},1/15,{fov:66,reduced:true,touch:false},{})
+    eye.updateMatrixWorld()
+  }
+  const halves={x54:16.4,x34:13.4,valmet:13,sparakoff:5,sm2:trains.sm2.half,sm4:trains.sm4.half,sm5:trains.sm5.half,sm7:trains.sm7.half}
+  for(const stock of ['x54','x34','valmet','sparakoff','sm2','sm4','sm5','sm7'] as const)for(const view of ['chase','exterior'] as const){
+    g.stock=stock
+    look(view)
+    const end=halves[stock]*(view==='chase'?-1:1),corners=[-1.2,1.2].flatMap(aside=>[seen(end,aside,.3),seen(end,aside,3.6)])
+    const across=corners.map(p=>p.across),down=corners.map(p=>p.down),what=`${stock} ${view} ${JSON.stringify(corners)}`
+    assert.ok(Math.min(...across)>0&&Math.max(...across)<1,`whole end in the picture: ${what}`)
+    assert.ok(Math.max(...across)-Math.min(...across)>.3,`large: ${what}`)
+    assert.ok(Math.max(...down)>.7&&Math.max(...down)<.83,`above the controls, without empty ground: ${what}`)
+    // Turned half round, the eye looks the other way along the vehicle.
+    const way=eye.getWorldDirection(new Vector3()).z
+    for(let i=0;i<10;i++)lens.look(g,Math.PI/10,0)
+    lens.update(g,{player:null},1/15,{fov:66,reduced:true,touch:false},{})
+    assert.ok(eye.getWorldDirection(new Vector3()).z*way<-.5,`turned: ${what}`)
+  }
+  screen(1280,720)
+  g.stock='x54'
+  for(const [view,fov,behind,high] of [['chase',63,30.7,4.7],['exterior',53,-32,3.64]] as const){
+    look(view)
+    assert.ok(!eye.view?.enabled)
+    assert.equal(eye.fov,fov)
+    assert.ok(Math.abs(eye.position.z+450-behind)<.01&&Math.abs(eye.position.y-high)<.01)
+  }
 })

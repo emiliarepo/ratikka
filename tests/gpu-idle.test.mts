@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
+import {BoxGeometry,OrthographicCamera,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
 import {Idle,IdlePictures} from '../web/render/gpu/idle.js'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
@@ -25,6 +25,38 @@ test('what was built ahead and is not drawn for half a minute leaves the card, a
   assert.deepEqual([...card],[street])
   run(1,[street,corner])
   assert.ok(card.has(corner))
+})
+
+test('what is in view stays, far from the middle of the map too, where the finished picture is put on the screen',()=>{
+  const {card,idle}=setup(),street=new BoxGeometry(),screen=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
+  eye.matrixWorld.elements[12]=2000
+  card.add(street).add(screen)
+  for(let i=0;i<600;i++){
+    idle.step(i*1000/60)
+    idle.drawn([{geometry:street}],eye)
+    idle.drawn([{geometry:screen}],new OrthographicCamera())
+    assert.ok(card.has(street))
+  }
+})
+
+test('streets far behind leave the card sooner, but not those that a turn of the eye brings back',()=>{
+  const {card,idle}=setup(),own=new BoxGeometry(),passed=new BoxGeometry(),beside=new BoxGeometry(),eye={matrixWorld:{elements:new Float32Array(16)}}
+  idle.eye=eye
+  for(const shape of [own,passed,beside])card.add(shape)
+  let now=0
+  // 48 metres a second is four times the speed of a tram.
+  const ride=(from:number,to:number,shapes:BufferGeometry[])=>{for(let x=from;x<to;x+=.8){
+    eye.matrixWorld.elements[12]=x
+    idle.step(now+=1000/60)
+    idle.drawn(shapes.map(geometry=>({geometry})),eye)
+  }}
+  ride(0,300,[own,passed,beside])
+  ride(300,600,[own])
+  assert.equal(card.size,3)
+  ride(600,610,[own,beside])
+  ride(610,900,[own])
+  assert.deepEqual([card.has(own),card.has(passed),card.has(beside)],[true,false,true])
 })
 
 test('a page that was away does not lose what it showed',()=>{

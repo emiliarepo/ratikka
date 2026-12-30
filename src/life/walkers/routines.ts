@@ -30,54 +30,58 @@ export function campuses(ground:Ground,focus:{x:number;z:number}){
   return found
 }
 
-const verges=new WeakMap<object,{x:number;z:number;yaw:number;green:boolean}>()
-export function activity(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,actor:object=p,local=false){
-  if(p.dog||p.aid||p.crossing)return
-  const age=ageOf(p.id)
-  if((local||p.id%4===0)&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2)){
-    p.stage='child'
-    p.routine='school'
-    return
-  }
-  if(age<17){
-    if(hour>=7&&hour<9||hour>=13&&hour<16)p.routine='school'
-    return
-  }
-  if(hour<6||hour>=21)return
-  if((local||p.id%3!==1)&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2)){
-    shopping(p)
-    return
-  }
-  if(p.id%5>(hour<10||hour>=16||winter?3:1))return
+/** What somebody is out for. They keep it, with their clothes and their company, as long as they can be seen. */
+export interface Errand {routine?:Routine;stage?:'child';friends:number}
+export function errandOf(p:StreetPerson,ground:Ground,hour:number,winter:boolean,windows:readonly Spot[],schools:ReturnType<typeof campuses>,local:boolean):Errand{
+  const {id}=p,age=ageOf(id)
+  // Half of the people walk in twos and threes, and fewer on the way to work.
+  const lot=(id>>>7)%20,alone={friends:p.dog||p.aid||age<17||hour>=6&&hour<9&&id%2?0:lot<6?1:lot<8?2:0}
+  if(p.dog||p.aid||p.crossing)return alone
+  if((local||id%4===0)&&schools.some(b=>(b.x-p.x)**2+(b.z-p.z)**2<105**2))return {routine:'school',stage:'child',friends:1+((id>>>5)&1)}
+  if(age<17)return hour>=7&&hour<9||hour>=13&&hour<16?{routine:'school',friends:lot<8?1:0}:alone
+  if(hour<6||hour>=21)return alone
+  if((local||id%3!==1)&&windows.some(w=>(w.x-p.x)**2+(w.z-p.z)**2<42**2))return {routine:'shopping',friends:id%2?0:1}
+  if(id%5>(hour<10||hour>=16||winter?3:1))return alone
   const dx=Math.cos(p.yaw),dz=-Math.sin(p.yaw)
-  // A path's verge stays the same between steps. Recheck after a corner or two metres.
-  let verge=verges.get(actor)
-  if(!verge||Math.abs(verge.yaw-p.yaw)>.35||(verge.x-p.x)**2+(verge.z-p.z)**2>4){
-    const green=(s:number)=>greenEdge.has(ground.surface(p.x+s*dx,p.z+s*dz).kind)
-    verge={x:p.x,z:p.z,yaw:p.yaw,green:green(4)||green(-4)||green(10)||green(-10)}
-    verges.set(actor,verge)
+  if(!(winter&&id%4===0)&&![4,-4,10,-10].some(s=>greenEdge.has(ground.surface(p.x+s*dx,p.z+s*dz).kind)))return alone
+  if(winter&&id%7<5){
+    const sign=id%2?1:-1,foot=ground.surface(p.x+sign*dz,p.z-sign*dx)
+    if(!foot.blocked&&!foot.missing&&Math.abs(foot.y-p.y)<.12&&snowPath.has(foot.kind))return id%2?{routine:'pulkka',friends:1}:{routine:'kick',friends:0}
   }
-  if(!verge.green&&!(winter&&p.id%4===0))return
-  const phase=p.id%2
-  if(winter&&p.id%7<5){
-    const sign=phase?1:-1
-    const foot=ground.surface(p.x+sign*dz,p.z-sign*dx)
-    if(!foot.blocked&&!foot.missing&&Math.abs(foot.y-p.y)<.12&&snowPath.has(foot.kind)){
-      p.routine=phase?'pulkka':'kick'
-      p.hands=phase?{right:[.26,.9,.28]}:{left:[-.25,1,-.38],right:[.25,1,-.38]}
-      return
+  return {routine:age>48||winter?'poles':'run',friends:id%3!==0||hour>=16&&hour<19?1:0}
+}
+/** How much faster a runner is than somebody who walks. */
+export const RUN=1.65
+/** Dress somebody for their errand and put things in their hands. */
+export function act(p:StreetPerson,{routine,stage}:Errand){
+  if(stage)p.stage=stage
+  if(routine==='shopping'){shopping(p);return}
+  p.routine=routine
+  if(routine==='pulkka')p.hands={right:[.26,.9,.28]}
+  else if(routine==='kick')p.hands={left:[-.25,1,-.38],right:[.25,1,-.38]}
+  else if(routine==='poles'||routine==='run'){
+    p.dress={kind:'kit',top:sports[(p.id>>>5)%sports.length],bottom:0x22334a}
+    if(routine==='poles'){
+      const swing=.22*Math.sin(p.z*Math.sin(p.yaw)*4-p.x*Math.cos(p.yaw)*4)
+      p.hands={left:[-.31,1,-.17+swing],right:[.31,1,-.17-swing]}
+    }else{
+      const run=Math.min(1,p.speed/2)
+      p.footing={effort:run,run}
+      p.wears='headphones'
     }
   }
-  p.dress={kind:'kit',top:sports[(p.id>>>5)%sports.length],bottom:0x22334a}
-  if(age>48||winter){
-    p.routine='poles'
-    const swing=.22*Math.sin(p.x*dz*4-p.z*dx*4)
-    p.hands={left:[-.31,1,-.17+swing],right:[.31,1,-.17-swing]}
-  }else{
-    p.routine='run'
-    p.footing={effort:p.speed?1:0,run:p.speed?1:0}
-    p.wears='headphones'
+}
+/** The same for whoever comes along. */
+export function accompany(friend:StreetPerson,p:StreetPerson,{routine}:Errand){
+  if(routine==='shopping'){shopping(friend);return}
+  if(routine==='run'||routine==='poles'){
+    Object.assign(friend,{routine,dress:{kind:'kit',top:p.id%2?0xf96823:0x3886d5,bottom:0x1b2c47},footing:p.footing,hands:p.hands,speed:p.speed})
+    return
   }
+  if(!routine)return
+  friend.stage='child'
+  if(routine==='pulkka')Object.assign(friend,{pose:'sit',seat:.15,look:[.12,.15]})
+  else friend.routine='school'
 }
 
 interface Place {id:number;x:number;y:number;z:number;yaw:number;bench:boolean}
@@ -102,7 +106,7 @@ export function localPlaces(ground:Ground,ways:Pavement['ways']){
   }
   return (focus:{x:number;z:number},visit:(place:Place)=>void)=>{
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-      if(cellDistance(focus.x,focus.z,Math.floor(focus.x/SIZE)+i,Math.floor(focus.z/SIZE)+j)>58)continue
+      if(cellDistance(focus.x,focus.z,Math.floor(focus.x/SIZE)+i,Math.floor(focus.z/SIZE)+j)>126)continue
       const tile=ground.tiles?.get(cellKey(focus.x+i*SIZE,focus.z+j*SIZE))
       if(tile)for(const site of cache.get(tile)??places(tile))visit(site)
     }

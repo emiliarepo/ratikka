@@ -12,8 +12,8 @@ const caf={...shared,stock:'M300',centres:m300CarCentres,doors:M300_DOORS,length
 
 function pair(stock:ClassicStock,centres:readonly number[],length:number,bogie:number,frontDoor:number,pitch:number){
   const left=stock==='M100'
-  const shift=-9.65-m300CabLayout.cabZ
-  const cab={...m300CabLayout,cabX:left?-.54:0,standX:left?.075:.63,cabZ:-9.65,partitionZ:-8.65,
+  const cabZ=left?-9.57:-9.65,shift=cabZ-m300CabLayout.cabZ
+  const cab={...m300CabLayout,cabX:left?-.54:0,standX:left?.075:.63,cabZ,partitionZ:-8.65,
     seatZ0:m300CabLayout.seatZ0+shift,seatZ1:m300CabLayout.seatZ1+shift,
     backZ0:m300CabLayout.backZ0+shift,backZ1:m300CabLayout.backZ1+shift}
   const doors=centres.flatMap((centre,i)=>[-1,0,1].map(n=>centre+n*pitch+(i%2?1:-1)*(frontDoor-pitch)))

@@ -1,4 +1,3 @@
-import { footwell, panels } from '../desk/footwell.js';
 import {screenCase} from '../metro-screens/index.js'
 import {bicycle,printSide,signUV,type Materials} from './finishes.js'
 import type {MetroStock,StockGeometry} from '../metro-stock.js';
@@ -7,6 +6,7 @@ import {bogies,coupler} from './gear.js';
 import {M300_LEAF_TRAVEL} from './geometry.js';
 import * as T from 'three';
 import { batch, gasket, type Batch } from '../artic/geometry.js';
+import { letIn, type Opening } from '../saloon/sunlight.js';
 
 const orange = 0xff4c15,
   edge = 0xc82f0c,
@@ -119,49 +119,6 @@ function saloon(kit: Batch, doors: number[], start: number, end: number) {
     }
   }
 }
-export function cabLining({box,rod}:Batch,d:number,back:number,front:number,sill:number,trim:number){
-  const centre=d*(back+front)/2,length=front-back;
-  box(trim,0,3.347,centre-d*.315,2.966,.094,length-.63,'glow');
-  box(trim,0,3.347,d*(front-.315),2.566,.094,.63,'glow');
-  box(trim,0,(3.344+sill)/2,d*front,2.566,3.344-sill,.074,'glow');
-  box(0x282d31,0,sill+.017,d*(front-.044),2.55,.042,.038,'glow');
-  for(const s of sides){
-    box(0x66696b,s*.828,3.293,centre,.023,.014,length,'glow');
-    box(0x969899,s*1.14,3.286,centre,.256,.028,.737,'glow');
-    box(0xecefe8,s*1.14,3.272,centre,.202,.014,.683,'glow');
-    if(sill>3.18)continue;
-    const x=s*.651,y=sill+.125,z=d*(front-.044);
-    box(0x474d51,x,y,z,1.238,.154,.016,'glow');
-    for(let i=-2;i<=2;i++)box(0x1d2123,x,y+.024*i,z-d*.009,1.173,.013,.012,'glow');
-    for(const k of sides)rod(steel,[x+k*.6,y,z],[x+k*.6,y,z-d*.014],.009,'glow');
-  }
-}
-
-// The runners sit outside the mat. A dark floor strip under each flange
-// keeps its polished edge visible even in a tunnel.
-export function seatTrim(strip:Batch['strip'],x:number,z:number,dir:number){
-  for(const s of sides){
-    const edge=(u:number,y:number):T.Vector3Tuple[]=>[.56,-.49].map(d=>[x+s*u,y,z+dir*d])
-    const band=(ink:number,u:number,v:number,h:number,k=h)=>strip(ink,edge(u,h),edge(v,k),'glow')
-    band(0x14191c,.276,.374,1.106)
-    band(0x32383d,.293,.308,1.107,1.13)
-    band(0x7f888c,.308,.32,1.13)
-    band(0x171b1f,.32,.341,1.129)
-    band(0x677076,.341,.353,1.13)
-    band(0x252a30,.353,.36,1.13,1.107)
-    // The cushion is just under the eye in portrait. Round the front piping
-    // over the seat pan and inset the seam between the pad and side bolster.
-    const pad=(u:number,h:number):T.Vector3Tuple[]=>[
-      [x+s*u,1.593,z+dir*.276],[x+s*u,h-.006,z+dir*.261],[x+s*u,h,z+dir*.236],[x+s*u,h,z-dir*.205],
-    ]
-    if(s===-dir)strip(0x283344,pad(-.178,1.622),pad(.178,1.622),'glow')
-    strip(0x111921,pad(.178,1.622),pad(.186,1.618),'glow')
-    strip(0x647075,pad(.186,1.618),pad(.189,1.624),'glow')
-    strip(0x354153,pad(.189,1.624),pad(.241,1.625),'glow')
-    strip(0x202935,pad(.241,1.625),pad(.27,1.61),'glow')
-  }
-}
-
 function cab(kit: Batch, d: number, near: boolean) {
   const {box,rod,strip,grid}=kit;
   // The inset screen leans inwards above the lamp apron.
@@ -243,89 +200,10 @@ function cab(kit: Batch, d: number, near: boolean) {
   if (!near) return;
 
   box(0x525965, 0, 1.089, d * 9.39, 3, 0.03, 2.55, 'glow');
-  const cowl=0x9ca5a6,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
-  cabLining(kit,d,8.15,10.643,3.221,0xb5b7b7);
-  footwell(panels(strip,'glow'),0,1.104,d*10.023,.652,.66,-d);
-  box(cowl,0,1.881,d*10.216,2.24,.249,.855,'glow');
-  box(deck,0,2.007,d*10.074,1.62,.028,.496,'glow');
-  box(hood,0,2.138,d*10.428,1.56,.258,.09,'glow',d*.32);
-  box(cowl,0,2.279,d*10.467,1.72,.035,.157,'glow');
-  box(0x9ea5a7,0,2.263,d*10.391,1.658,.014,.024,'glow');
-  box(0x272929,0,2.326,d*10.583,.346,.108,.032,'glow');
-  box(0x36393b,0,2.326,d*10.563,.286,.076,.011,'glow');
-  box(0x141619,0,2.322,d*10.554,.255,.055,.008,'glow');
-  for(const s of sides){
-    const edge=(x:number):T.Vector3Tuple[]=>[[s*x,2.029,d*9.826],[s*x,2.086,d*9.853],
-      [s*x,2.202,d*10.069],[s*x,2.262,d*10.266],[s*x,2.293,d*10.441]];
-    strip(cowl,edge(.795),edge(1.104),'glow');
-    strip(0xb9bdbb,edge(.795),edge(.795).map(([x,,z]):T.Vector3Tuple=>[x,1.99,z]),'glow');
-    strip(cowl,edge(1.104),edge(1.104).map(([x,,z]):T.Vector3Tuple=>[x,1.99,z]),'glow');
-    box(cowl,s*.949,2.013,d*9.821,.315,.036,.014,'glow');
-    box(rubber,s*1.546,2.36,d*9.845,.086,1.25,.056);
-    box(orange,s*1.55,2.37,d*9.99,.1,.436,.228);
-    box(0xc9cbc8,s*1.192,2.543,d*10.526,.09,1.028,.116,'glow');
-    box(0x313739,s*1.099,2.554,d*10.522,.154,.329,.074,'glow');
-    box(0x141c21,s*1.099,2.554,d*10.474,.132,.299,.022,'glow');
-    box(0x455356,s*1.099,2.57,d*10.463,.111,.212,.013,'glow');
-    for(let j=0;j<4;j++)box(j?trim:0x4abc73,s*(1.056+j*.026),2.441,d*10.463,.014,.009,.012,'glow');
-    rod(rail,[s*1.1,2.314,d*10.52],[s*1.1,2.473,d*10.52],.016,'glow');
-  }
-  box(0x343a3c,d*.668,2.119,d*10.367,.121,.083,.012,'glow',d*.32);
-  for(let n=0;n<6;n++)box(0x14191c,d*.668,2.094+n*.011,d*(10.342+n*.0036),.089,.005,.009,'glow');
-  for(const x of [-.74,-.594,-.15,.173,.466,.72]){
-    box(0x101214,-d*x,2.138,d*10.378,.01,.238,.012,'glow',d*.32);
-    for(const y of [2.035,2.236]){
-      const z=10.372+(y-2.138)*.331;
-      rod(rail,[-d*x,y,d*z],[-d*x,y,d*(z-.009)],.005,'glow',7);
-    }
-  }
-  const yellow=0xe6b829,red=0xbe2921;
-  for(const [i,tint] of [red,yellow,yellow,red,yellow,yellow,hood,yellow,hood].entries()){
-    const x=-d*(.231+i%3*.083),y=2.21-Math.floor(i/3)*.07,z=10.371+(y-2.138)*.331;
-    rod(rail,[x,y,d*z],[x,y,d*(z-.018)],.023,'glow',14);
-    rod(tint,[x,y,d*(z-.018)],[x,y,d*(z-.023)],.018,'glow',14);
-    box(0xa6a59b,x,y-.029,d*(z-.019),.04,.002,.003,'glow');
-  }
-  for(const [i,tint] of [0xe8ecdb,0x68b145,red,yellow].entries())
-    box(tint,-d*(.53+i*.041),2.197,d*10.38,.025,.02,.012,'glow');
-  for(const [x,tint] of [[.537,hood],[.663,red]]){
-    rod(rail,[-d*x,2.11,d*10.36],[-d*x,2.11,d*10.349],.033,'glow',16);
-    rod(tint,[-d*x,2.11,d*10.349],[-d*x,2.11,d*10.309],.025,'glow',16);
-  }
-  seatTrim(strip,0,d*9.23,d);
-  box(0x1e2022,d*.277,2.023,d*10.063,.767,.008,.345,'glow');
-  for(const x of [.641,.476,.152,-.089])box(trim,d*x,2.029,d*10.06,.002,.002,.305,'glow');
-  for(const z of [9.908,10.212])box(trim,d*.277,2.029,d*z,.73,.002,.002,'glow');
-  const panel=[
-    [0x22a266,yellow,yellow,0,yellow,yellow,yellow,0],
-    [0,yellow,yellow,yellow,hood,yellow,0,0],
-    [red,-1,0,red,-1,hood,0,0x2894d8],
-  ];
-  for(const [row,colors] of panel.entries())for(const [col,tint] of colors.entries()){
-    if(!tint)continue;
-    const x=d*(.604-col*.092),z=d*(10.155-row*.096);
-    rod(rail,[x,2.028,z],[x,2.033,z],.024,'glow',12);
-    rod(tint<0?hood:tint,[x,2.033,z],[x,2.039,z],.018,'glow',12);
-    if(tint<0)rod(0x101214,[x,2.036,z],[x,2.087,z+d*.004],.007,'glow',10);
-    box(trim,x,2.029,z+d*.032,.038,.002,.002,'glow');
-  }
-  box(hood,-d*.255,2.035,d*10.045,.17,.029,.251,'glow');
-  box(0x101418,-d*.255,2.051,d*10.045,.037,.005,.173,'glow');
-  rod(rail,[-d*.392,2.023,d*10],[-d*.392,2.04,d*10],.015,'glow',12);
-  for(const x of [.482,.712]){
-    rod(rail,[-d*x,2.033,d*9.93],[-d*x,2.033,d*10.126],.009,'glow');
-    for(const z of [9.93,10.126])rod(rail,[-d*x,2.023,d*z],[-d*x,2.034,d*z],.01,'glow');
-  }
-  box(rubber,-d*.598,2.057,d*10.066,.045,.072,.062,'glow');
-  box(0x11151c,-d*.598,2.101,d*10.066,.073,.018,.062,'glow');
-  rod(0xe4aa37,[d*.61,1.956,d*9.769],[-d*.12,1.956,d*9.769],.017,'glow',12);
-  for(const x of [.61,-.12])rod(0xe4aa37,[d*x,1.956,d*9.769],[d*x,1.981,d*9.81],.017,'glow');
-  box(0x1d2125,0,1.54,d*9.23,.54,.13,.55,'glow');
-  box(0x252930,0,1.91,d*8.95,.55,.88,.16,'glow');
   rod(rubber,[-d*.96,1.91,d*10.981],[d*.31,1.838,d*10.98],.017);
   rod(rubber,[d*.31,1.838,d*10.98],[d*.863,1.79,d*10.98],.012);
 }
-function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[]) {
+function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors: number[], lights: Opening[]) {
   const moving = new T.Group();
   body.add(moving);
   const { box, rod, strip, finishing } = batch(moving, materials);
@@ -342,6 +220,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         for(const y of [1.487,1.855,2.862])box(rubber,x,y,z,.068,.036,.365);
         strip(pane,[[x,1.502,z-.17],[x,1.502,z+.17]],[[x,2.847,z-.17],[x,2.847,z+.17]],'glass');
         gasket(strip,side,1.564,z,.34,1.502,2.847,.034,!near);
+        lights.push({side,left:z-.155,right:z+.155,base:1.505,top:2.844});
         box(0x42474c,side*1.599,1.225,z,.006,.173,.573);
         box(steel,side*1.599,1.117,z,.008,.024,.607);
         if (near) {
@@ -392,7 +271,8 @@ export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAV
 export function* buildCar(materials: Materials, near: boolean, i: number, doors: number[]) {
   const cabEnd = i===0 ? 1 : i===3 ? -1 : 0;
   const body = new T.Group(),
-    kit = batch(body, materials);
+    kit = batch(body, materials),
+    lights: Opening[] = [];
   const { box, strip, grid } = kit;
   const start = cabEnd === -1 ? -10.08 : cabEnd ? -10.6 : -10.655,
     end = cabEnd === 1 ? 10.08 : cabEnd ? 10.6 : 10.655;
@@ -457,6 +337,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
           'glass',
         );
         gasket(strip,side,1.531,c,step-.418,1.845,2.8,.061,!near);
+        lights.push({side,left:c-step/2+.215,right:c+step/2-.215,base:1.85,top:2.795});
         box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
         box(orange,side*1.59,1.731,c,.010,.038,step-.3);
         if (near) {
@@ -507,7 +388,9 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
   if (cabEnd) cab(kit, cabEnd, near);
   const partition=near&&cabEnd?cabPartition(body,materials,cabEnd):undefined;
   yield* kit.finishing();
-  return { body, partition, open: yield* slidingDoors(body, materials, near, doors) };
+  const open = yield* slidingDoors(body, materials, near, doors, lights);
+  if (near) letIn(body, 1.531, lights);
+  return { body, shell: body, partition, open };
 }
 
 // Opaque M300 cab/saloon leaf seen at both ends of unit 311. Its

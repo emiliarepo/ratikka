@@ -1,6 +1,9 @@
 type Limb=[Vector3,Vector3,number,number,number]
-interface Card {p:Vector3;w:number;h:number;yaw:number;angle:number;tilt:number;shade:number}
+/** A spray grows from `p` along `v` and spreads along `u`. `lobe` is the middle of the foliage on its bough. */
+interface Card {p:Vector3;u:Vector3;v:Vector3;shade:number;lobe:Vector3}
 export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
+/** The share of a spray that lies behind its root. */
+export const ROOT=.08
 import { BufferGeometry, Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three'
 import {initialLevel} from '../../render/levels.js'
 import { random } from '../../core/random.js'
@@ -16,28 +19,65 @@ export const species=['birch','linden','pine','spruce','bush','grass','flower',
 // Atlas cell and card layout shared by each plant. New broadleaf species reuse
 // the birch or linden spray and differ in silhouette and seasonal tint.
 export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1,0,1,1,1]
-interface Profile {width:number;base:number;trunk:number;droop:number;reach:number}
-const plain:Profile={width:1,base:0,trunk:1,droop:0,reach:1}
-// Width, crown start (fraction of height), trunk girth, branch droop and leaf size.
+interface Profile {
+  width:number
+  /** Where the crown begins, as a fraction of the height. */
+  base:number
+  trunk:number
+  /** How many boughs leave the trunk, and how far each climbs to its tip. */
+  boughs:number
+  rise:number
+  /** From 0, straight out, to 1, up first and then over. */
+  arch:number
+  /** How far the last shoots hang, and how long a spray is. */
+  hang:number
+  spray:number
+}
+const broad:Profile={width:.84,base:.2,trunk:1,boughs:12,rise:.3,arch:.6,hang:.1,spray:.146}
+const slim:Profile={...broad,base:.36,rise:.27,spray:.118}
 const profiles:Record<number,Profile>={
-  7:{width:1.04,base:.22,trunk:1.15,droop:0,reach:1.12},
-  8:{width:1.3,base:.17,trunk:1.7,droop:.01,reach:1.05},
-  9:{width:.8,base:.3,trunk:.8,droop:.02,reach:.85},
-  10:{width:1.18,base:.1,trunk:1.1,droop:-.05,reach:.9},
-  11:{width:.9,base:.26,trunk:.9,droop:0,reach:.95},
-  12:{width:.65,base:.48,trunk:1,droop:0,reach:1},
-  13:{width:.65,base:.48,trunk:1,droop:0,reach:1},
-  14:{width:.68,base:.48,trunk:1.15,droop:0,reach:1.12},
-  15:{width:.85,base:.48,trunk:1.4,droop:.01,reach:1.05}
+  0:{...broad,width:.64,base:.17,trunk:.7,boughs:11,rise:.27,arch:.8,hang:.6,spray:.124},
+  1:broad,
+  7:{...broad,width:.86,base:.18,trunk:1.15,boughs:11,rise:.34,arch:.4,hang:.02,spray:.15},
+  8:{...broad,width:1.05,base:.16,trunk:1.7,boughs:10,rise:.25,arch:.2,hang:.04,spray:.155},
+  9:{...broad,width:.53,base:.28,trunk:.6,boughs:11,rise:.3,arch:.7,hang:.1,spray:.095},
+  10:{...broad,width:.64,base:.12,trunk:.85,boughs:12,rise:.3,arch:.9,hang:.85,spray:.13},
+  11:{...broad,width:.76,base:.2,trunk:.9,boughs:11,rise:.33,arch:.4,hang:.05,spray:.13},
+  12:{...slim,width:.44,trunk:.7,boughs:11,arch:.8,hang:.5,spray:.096},
+  13:{...slim,width:.55},
+  14:{...slim,width:.6,trunk:1.1,boughs:11,rise:.31,arch:.4,hang:.02,spray:.125},
+  15:{...slim,width:.68,trunk:1.35,boughs:11,rise:.26,arch:.3,hang:.03,spray:.13}
+}
+/** How far a crown may reach at a height. compiler/crowns.json holds the same limits, and keeps trees clear of trains. */
+function outline(width:number,base:number,y:number){
+  const t=(y-base)/(1-base)
+  if(t<=0)return 0
+  return .455*width*Math.min(1,(t/.34)**.6)*(t<.38?1:1-.84*((t-.38)/.62)**1.8)
 }
 
+/** Places on a spray that have to stay inside the outline, across and along it. */
+const HELD=[[0,.42],[-.35,.6],[.35,.6],[-.25,.85],[.25,.85],[0,.92]] as const
+const widths=[.66,.84,.64,.5,1.64,1.6,1.6]
 export function model(species:number):TreeModel {
-  const id=crown[species],profile=profiles[species]??plain
-  const r=random(3209+species), limbs:Limb[]=[],cards:Card[]=[]
-  const width=[.66,.84,.64,.5,1.64,1.6,1.6][id]*profile.width
-  const card=(p:Vector3,w:number,h:number,yaw:number,angle:number,tilt:number,shade:number)=>cards.push({p,w,h,yaw,angle,tilt,shade})
+  const id=crown[species],r=random(3209+species),limbs:Limb[]=[],cards:Card[]=[]
+  const width=id<2?profiles[species].width:widths[id]
+  /** A spray that leaves `p` in the direction `d`, turned about its stem by `roll`. */
+  const spray=(p:Vector3,d:Vector3,w:number,l:number,roll:number,shade:number,lobe:Vector3)=>{
+    const v=d.clone().normalize(),flat=V(v.z,0,-v.x)
+    if(flat.lengthSq()<1e-4)flat.set(1,0,0)
+    const u=flat.normalize().applyAxisAngle(v,roll).multiplyScalar(w)
+    v.multiplyScalar(l)
+    if(id===4){
+      // A shrub keeps off the path beside it, and clear of the ground.
+      const far=Math.hypot(p.x+v.x,p.z+v.z),over=Math.max(0,1-(.38+.14*r())/far)
+      v.x-=(p.x+v.x)*over;v.z-=(p.z+v.z)*over
+      p=p.clone()
+      p.y+=Math.max(0,.056-p.y-(.5-ROOT)*v.y+.5*Math.hypot(u.y,v.y))
+    }
+    cards.push({p,u,v,shade,lobe})
+  }
   if(id>=5) {
-    for(let i=0;i<4;i++) card(V(0,.5,0),width,1,i*.785,0,.15,.95)
+    for(let i=0;i<4;i++) cards.push({p:V(0,ROOT,0),u:radial(i*.785+Math.PI/2,width,0),v:V(0,1,0),shade:.95,lobe:V(0,.5,0)})
     return {limbs,cards,width}
   }
   if(id===4){
@@ -45,10 +85,11 @@ export function model(species:number):TreeModel {
     // leaving gaps between the high shoots and the spreading lower boughs.
     const stump=V(0,.044,0)
     limbs.push([V(0,0,0),stump,.055,.04,8],[stump,V(0,.14,0),.04,.024,8])
-    for(let i=0;i<13;i++){
+    for(let i=0;i<12;i++){
       const a=i*2.4+r()*.55,reach=.17+.53*r()
       const root=radial(a,.16*r(),0),joint=radial(a,reach*.57,.17+r()*.19)
-      const height=.98-.54*reach-.17*r()
+      // A few shoots of this year stand above the rest.
+      const height=i%4===1?.93-.2*reach:.8-.42*reach-.24*r()
       const knee=root.clone().lerp(joint,.42)
       knee.add(radial(a+1.57,.026,.015))
       limbs.push([root,knee,.026,.017,4],[knee,joint,.017,.01,4])
@@ -56,25 +97,28 @@ export function model(species:number):TreeModel {
         const yaw=a+side*(.22+r()*.52)
         const tip=radial(yaw,reach,height+(r()-.5)*.24)
         const crook=joint.clone().lerp(tip,.63).add(radial(yaw+side*1.57,.032,0))
-        limbs.push([joint,crook,.011,.007,3],[crook,tip,.007,.005,3])
+        limbs.push([joint,crook,.011,.007,3],[crook,tip,.007,0,3])
         // Woody tips survive even when a leaf spray is seen edge on.
         for(const fork of [-1,1]){
           const end=tip.clone().add(radial(yaw+fork*(.84+.3*Math.sin(a)),.067,.083+side*fork*.033))
           end.y=Math.min(.99,end.y)
           limbs.push([tip,end,.005,0,3])
         }
-        card(tip,.33+r()*.21,.38+r()*.2,yaw,(r()-.5)*.8,.41,.72+tip.y*.48)
-        card(tip.clone().lerp(joint,.6),.42,.43,yaw+1.6,-.4,.15,.65)
+        const low=joint.clone().lerp(crook,.5),lobe=joint.clone().lerp(tip,.5)
+        // Where a shrub stands in the light its leaves reach the ground.
+        spray(radial(a+side*.26,.12+.2*r(),.1),radial(a+side*(.3+r()*.5),1,.2+r()*.3),.36,.32+r()*.1,(r()-.5)*.8,.5,lobe)
+        spray(crook,radial(yaw+side*.3,.6,.9),.3+r()*.12,.33+r()*.12,(r()-.5)*1.9,.74+tip.y*.44,lobe)
+        spray(low,radial(yaw-side*.9,.9,.55),.32,.34+r()*.1,(r()-.5)*2.2,.62+tip.y*.3,lobe)
+        spray(low,radial(yaw+side*1.1,1,.12+r()*.2),.32,.36,(r()-.5)*1.2,.55,lobe)
       }
     }
     return {limbs,cards,width}
   }
-  const birch=id===0,pine=id===2,spruce=id===3
-  const base=profile.base||[.28,.25,.49,.09,.04][id]
-  const radius=[.009,.014,.011,.011,.018][id]*profile.trunk
-  const broad=birch || id===1
-  const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
-    .016*t*t+(broad?.012*Math.sin(13*t):0))
+  const leafy=id<2,pine=id===2
+  const form=leafy?profiles[species]:{...broad,base:pine?.47:.05,trunk:1}
+  const radius=[.0125,.014,.0115,.011][id]*form.trunk
+  const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(leafy?.011*Math.sin(t*11)*t:pine?.012*Math.sin(t*9):0),t,
+    .012*t*t+(leafy?.006*Math.sin(13*t)*t:0))
   const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9,.97]
   const girth=(t:number)=>radius*(1-.98*t)*(1+.48*Math.exp(-57*t))
   for(let i=1;i<rings.length;i++) {
@@ -86,71 +130,126 @@ export function model(species:number):TreeModel {
     const i=rings.findIndex(t=>t>=y),a=rings[i-1],b=rings[i]
     return spine(a).lerp(spine(b),(y-a)/(b-a))
   }
-  // On a broadleaf the secondary leaders divide again. Use the nearest
-  // lower fork on the same side, leaving occasional gaps up the trunk.
-  const forks:Vector3[]=[]
-  const count=[25,26,21,68,18][id]
-  for(let i=0;i<count;i++) {
-    const t=(i+r()*.65)/count,a=i*2.4+r()*.6
-    const top=spruce?.956:pine?.925:.92
-    const y=base+t*(top-base)
-    const shape=broad?Math.sin(.61+t*2.42)**.53:spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
-    const d=width*.315*shape*(broad?.66+r()*.55:.75+r()*.36)
-    const dy=(spruce?-.035:pine?.065:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
-    const root=spine(broad?y-.044*(1-t):y)
-    // Deciduous leaders turn up into the light, then fork outwards.
-    // Keep tips and spray hinges at their measured clearance envelopes.
-    const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
-    const tip=root.clone().add(radial(a+.16,d,dy))
-    const b=radius*(spruce?.32:broad?.61:.58)*(1-t*.75)
-    let stem=attachment(root.y)
-    if(broad){
-      let best=.132
-      for(const fork of forks){
-        const rise=joint.y-fork.y
-        if(rise<.054||rise>.128||fork.x*joint.x+fork.z*joint.z<=0)continue
-        const score=Math.hypot(joint.x-fork.x,joint.z-fork.z)+Math.abs(.115-rise)
-        if(score<best){stem=fork;best=score}
+  const reach=(y:number)=>leafy?outline(width,form.base,Math.min(1,y)):pine
+    ?.3*Math.min(1,Math.max(0,(y-.43)/.09))**.5*(1-.62*Math.max(0,(y-.58)/.42)**1.15):.246*(1-Math.min(1,y))**.86+.012
+  // The square of the least reach in each 64th of the height. Most sprays lie within it and need no closer look.
+  const free=Array.from({length:66},(_,i)=>reach(i/64)).map((v,i,all)=>(Math.min(v,all[i+1]??0)*.96)**2)
+  /** Hold a spray inside the outline, and away from the ground below the crown. */
+  const hold=({p,u,v}:Card)=>{
+    for(let turn=0,moved=true;moved&&turn<3;turn++){
+      moved=false
+      for(const [x,y] of HELD){
+        const ax=p.x+u.x*x+v.x*y,ay=p.y+u.y*x+v.y*y,az=p.z+u.z*x+v.z*y
+        if(ax*ax+az*az<(free[Math.floor(ay*64)]??0))continue
+        const far=Math.hypot(ax,az),over=far-reach(ay)*.97
+        if(over<=0)continue
+        moved=true
+        const k=over/far/(y+.3)
+        v.x-=ax*k;v.z-=az*k
+        u.multiplyScalar(1-Math.min(.2,over*2))
       }
-      forks.push(joint)
     }
-    const elbow=stem.clone().lerp(joint,.54)
-    if(broad){
-      // A secondary leader starts well away from the trunk. Bend it in
-      // proportion to its own span, or short forks turn back on themselves.
-      const span=joint.distanceTo(stem)
-      elbow.add(radial(a+1.57,.14*span*Math.sin(i*3.7),span*((birch?.072:-.06)+.09*Math.cos(i*2.7))))
-    }else elbow.y+=d*(spruce?.12:-.09)
-    const sides=t<.5?4:3
-    if(broad||t<.5)limbs.push([stem,elbow,b,b*.88,sides],[elbow,joint,b*.88,b*.69,sides])
-    else limbs.push([stem,joint,b,b*.69,3])
-    // The main shoot bends towards the light. Side shoots leave it
-    // successively, instead of forming a fan of equally heavy spokes.
-    const bend=broad?joint.clone().lerp(tip,.49).add(radial(a+1.57,.087*d*Math.cos(i*4),-.061*d)):joint
-    if(broad)limbs.push([joint,bend,b*.64,b*.39,3],[bend,tip,b*.39,b*.12,3])
-    else limbs.push([joint,tip,b*.69,b*.19,3])
-    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
-    for(let j=0;j<(spruce?3:broad?4:5);j++) {
-      const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
-      const w=[.236,.29,.238,.152,.56][id]*scale*profile.reach
-      const h=[.267,.278,.154,.194,.44][id]*scale*profile.reach
-      const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*(broad?.14:.18),(r()-.47)*h*.51))
-      if(!spruce && !j) p.copy(joint)
-      p.y=Math.max(0,Math.min(1,p.y))
-      if(broad&&j){
-        const start=j===1?joint:j===2?bend:tip
-        if(j===3||j===2&&t>=.5)limbs.push([start,p,b*.16,0,3])
-        else{
-          const knee=start.clone().lerp(p,.46).add(radial(yaw,.076*w,h*(.049*Math.sin(i*2.8+j)-.014)))
-          const thick=b*(j===1?.37:.26)
-          limbs.push([start,knee,thick,thick*.48,3],[knee,p,thick*.48,0,3])
-        }
-      }else if(!spruce&&j)limbs.push([joint,p,b*.42,0,3])
-      const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
-      card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:(r()-.44)*(birch?.84:broad?1.28:pine?1.1:1.85),
-        (.65+.38*t+.18*r())*(j?1:.78))
+    const high=p.y+v.y-.985
+    if(high>0)v.y-=high
+    const low=form.base+.02-p.y-v.y
+    if(leafy&&low>0)v.y+=low
+  }
+  if(id===3){
+    // Tiers of boughs that sag from the stem and lift their tips. Every bough
+    // carries one flat spray and a curtain of twigs that hang below it.
+    const count=66
+    for(let i=0;i<count;i++){
+      const t=(i+r()*.6)/count,y=.045+t**.92*.895,a=i*2.4+r()*.5
+      const d=reach(y)*(.62+r()*.37),sag=d*(.34-.62*t+r()*.12)
+      const root=attachment(y),tip=root.clone().add(radial(a+.1,d*.74,-sag)),b=radius*.3*(1-t*.75)
+      limbs.push([root,tip,b,b*.2,t<.5?4:3])
+      const out=radial(a+.1,1,.12-sag/d*.72),shade=.62+.3*t+r()*.22
+      // Two sprays follow each other along the bough, each with twigs that hang below it.
+      for(const [f,l] of [[.12,.6],[.46,.62]] as const){
+        const start=root.clone().lerp(tip,f),side=(f<.2?-1:1)*(i%2?.3:-.3)
+        spray(start,out.clone().add(radial(a+1.57,side,0)),d*(.5+r()*.24)+.018,d*l,(r()-.5)*.8,shade*1.12,V(0,y,0))
+        spray(start,out,d*.42+.018,d*l,1.3+r()*.6,shade*.84,V(0,y,0))
+      }
+      if(i%3===0)spray(root.clone().lerp(tip,.36),radial(a+(r()<.5?-1:1)*.85,1,-.2),d*.4+.018,d*.5,(r()-.5)*1.3,shade,V(0,y,0))
+    }
+    // The leader stands free above the last tier.
+    for(let i=0;i<3;i++)spray(attachment(.915),radial(i*2.1,.12,1),.045,.075,i*1.05,1,V(0,.9,0))
+    for(const c of cards)hold(c)
+    return {limbs,cards,width}
+  }
+  if(pine){
+    // Boughs of very unequal length carry flat clouds of needles at their ends, with sky between them.
+    const count=15
+    for(let i=0;i<count;i++){
+      const t=(i+r()*.7)/count,y=.5+t*.405,a=i*2.4+r()*.8
+      const strong=i%3===1?.55:1,d=reach(Math.min(.95,y+.05))*(.55+r()*.4)*strong,climb=(.012+.1*t+r()*.045)
+      const root=attachment(y),b=radius*.52*(1-t*.6)
+      const bend=root.clone().add(radial(a-.2,d*.45,climb*.1-.012*(1-t))),knee=root.clone().add(radial(a+.12,d*.76,climb*.55))
+      const tip=root.clone().add(radial(a,d*.95,climb))
+      limbs.push([root,bend,b,b*.8,4],[bend,knee,b*.8,b*.55,4],[knee,tip,b*.55,b*.25,3])
+      const ends:[Vector3,number][]=[[tip,a]]
+      for(const [from,side,far] of [[bend,1,.5],[bend,-1,.42],[knee,1,.34],[knee,-1,.36]] as const){
+        if(r()<.14)continue
+        const yaw=a+side*(.75+r()*.5),end=from.clone().add(radial(yaw,d*far*(.7+r()*.5),climb*.45+.012))
+        limbs.push([from,end,b*.36,b*.12,3])
+        ends.push([end,yaw])
+      }
+      const lobe=knee.clone()
+      for(const [end,yaw] of ends)for(let j=0;j<3;j++){
+        const l=.092+r()*.036
+        spray(end,radial(yaw+(j-1)*1.15+r()*.4,1,.42+r()*.5),l*1.12,l,(r()-.5)*1.7,.7+.24*t+.2*r(),lobe)
+      }
+    }
+    for(let i=0;i<5;i++)spray(attachment(.93),radial(i*1.26,.8,.9),.1,.085,(r()-.5)*1.5,1.05,V(0,.93,0))
+    for(const c of cards)hold(c)
+    return {limbs,cards,width}
+  }
+  // Every bough climbs away from the trunk and divides again and again. The last
+  // shoots carry small sprays, so that the wood shows through the gaps between them.
+  const {boughs}=form
+  for(let i=0;i<boughs;i++){
+    const t=(i+r()*.55)/boughs,a=i*2.4+r()*.7
+    // A weak bough here and there leaves a window in the crown.
+    const weak=i%4===2?.5+.2*r():.84+.24*r(),high=form.base+.09+(.95-form.base-.09)*t**.82+(r()-.5)*.05
+    const y=Math.max(form.base*.94+.02*r(),Math.min(.9,high-form.rise*(1.05-.5*t)*(.8+.35*r()))),d=reach(high)*.8*weak
+    const root=attachment(y),b=radius*(.62-.28*t)
+    // Leaders keep to the steep line of the trunk before they arch over.
+    const along=(f:number)=>{
+      const out=f+(form.arch*.5)*(f*f-f)*(1.4-.5*t),up=f+form.arch*.62*(f-f*f)
+      return root.clone().add(radial(a+.22*Math.sin(f*5+i),d*out,(high-y)*up))
+    }
+    const joints=[root,along(.3),along(.55),along(.79),along(1)]
+    const lobe=joints[2].clone().lerp(joints[4],.35)
+    for(let j=1;j<5;j++){
+      const k=1-(j-1)*.235
+      limbs.push([joints[j-1],joints[j],b*(k+.1),b*(j===4?.13:k-.13),j<3?4:3])
+    }
+    const shoots:[Vector3,number,number][]=[[joints[4],a,1]]
+    for(let j=1;j<4;j++)for(const side of [-1,1]){
+      if(j===1&&(side>0)===(i%2>0)&&t>.25)continue
+      const yaw=a+side*(.62+r()*.62),long=d*(.5-.075*j)*(.72+r()*.55)+.022
+      const lift=(high-y)*(.22+.2*r())*(1-form.hang)+long*(.16-.3*form.hang)
+      const knee=joints[j].clone().add(radial(yaw-side*.22,long*.52,lift*.72)),end=joints[j].clone().add(radial(yaw+side*.12,long,lift))
+      const far=Math.hypot(end.x,end.z),most=reach(end.y)*.86
+      if(far>most){end.x*=most/far;end.z*=most/far}
+      end.y=Math.max(form.base+.05,Math.min(.95,end.y))
+      const w=b*(.42-.07*j)
+      limbs.push([joints[j],knee,w,w*.62,3],[knee,end,w*.62,0,3])
+      shoots.push([end,yaw,.94],[knee,yaw-side*.5,.8])
+    }
+    for(const [p,yaw,size] of shoots){
+      const rel=Math.min(1,Math.hypot(p.x,p.z)/Math.max(.05,reach(p.y)))
+      for(let j=0;j<3;j++){
+        const l=form.spray*size*(.8+r()*.42),turn=(j-1)*(.95+r()*.35)
+        const droop=.18+.75*t-.3*Math.abs(j-1)-form.hang*(1.05+.6*r())*(1.1-.6*t)+(r()-.5)*.9
+        spray(p,radial(yaw+turn,1,droop),l*(.86+r()*.2),l,(r()-.5)*2.9,(.52+.44*rel+.16*r())*(.86+.18*t),lobe)
+      }
     }
   }
+  // The leader ends in a fork of its own.
+  const crest=attachment(.94)
+  for(let i=0;i<6;i++)spray(crest,radial(i*2.4,.45+.2*(i%3),1-form.hang*.4),form.spray*.8,form.spray*.85,(r()-.5)*2,1.05,V(0,.86,0))
+  for(const c of cards)hold(c)
   return {limbs,cards,width}
 }
 
@@ -163,11 +262,6 @@ export function geometry(m:TreeModel,species:number) {
   // supporting twig, the last varies the fullness of whole clusters together.
   const sprig:number[]=[]
   const phone=initialLevel.compact&&id<2
-  // Tuck isolated outer tips and their sprays back into the crown.
-  function inset(p:Vector3){
-    const low=Math.min(1,Math.max(0,(.59-p.y)*8))
-    return Math.min(.27,Math.max(0,Math.hypot(p.x,p.z)/(.5*m.width)-.58)*.76+low*.18)
-  }
   let secondary=false
   const summer:number[]=[]
   function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number,tip?:Vector3) {
@@ -175,8 +269,7 @@ export function geometry(m:TreeModel,species:number) {
       const offset=(v:number)=>Math.round(Math.max(-1,Math.min(1,v*3))*127)
       sprig.push(offset(tip.x-p.x),offset(tip.y-p.y),offset(tip.z-p.z),Math.round(127*Math.sin(tip.x*8+tip.y*13+tip.z*11)))
     }else sprig.push(0,0,0,0)
-    const scale=phone&&!tip?1-inset(p)*Math.min(1,Math.max(0,(Math.hypot(p.x,p.z)-.04)*8)):1
-    position.push(p.x*scale,p.y,p.z*scale)
+    position.push(p.x,p.y,p.z)
     normal.push(...n)
     uv.push((cell%4+u)/4,(secondary?-1:1)*(1-(Math.floor(cell/4)+v)/4))
     // The grey shade needs only red and blue. Green stores one fade
@@ -246,86 +339,30 @@ export function geometry(m:TreeModel,species:number) {
       index.push(k,k+1,k+2,k,k+2,k+3,k+2,k+1,k+4,k+3,k+2,k+4)
     }
   }
-  // One rounded envelope per species plus a smaller lobe around each twig.
-  // Bake the falloff into the shared mesh, independent of wind and camera.
-  const centre=[.59,.57,.72,.44,.47][id]
-  function leaf(q:Vector3,p:Vector3,w:number,h:number,s:number,u:number,v:number) {
-    if(id>=5) {
-      const n=V(q.x,.17+q.y*.15,q.z).addScaledVector(q.clone().sub(p),.36)
-      vertex(q,n.normalize(),id,u,v,s)
-      return
-    }
-    const r=.5*m.width
-    const n=V(q.x/r,(q.y-centre)/(1-centre)+.25,q.z/r)
-    n.x+=1.05*(q.x-p.x)/w
-    n.y+=1.05*(q.y-p.y)/h
-    n.z+=1.05*(q.z-p.z)/w
-    // The centre of a dense spray has less open sky than the outer tips.
-    const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
-    s*=id===4?.67+.42*openness:id<2?.16+1.28*openness**1.6:.35+.78*openness
-    // Keep each spray on its own twig. At arm's length the projected
-    // crown's full spread would put a leaf the size of a hand overhead.
-    if(phone){
-      q.lerp(p,secondary?.52:.39)
-      const amount=inset(p)
-      q.x-=p.x*amount
-      q.z-=p.z*amount
-    }
-    vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
-  }
-  secondary=phone
-  // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
-  if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
-    const {p,w,h,yaw,shade}=m.cards[i],across=radial(yaw,1,0)
-    const k=position.length/3
-    for(const y of [-.5,.5])for(const x of [-.5,.5]){
-      const q=p.clone().addScaledVector(across,x*w*.46)
-      q.y=Math.max(0,Math.min(1,p.y+h*(y*.55-.12*Math.abs(x+y))))
-      leaf(q,p,w,h,shade*.9,x*.94+.5,.5-y*.94)
-    }
-    quad(k,phone?summer:index)
-  }
-  for(const [i,{p,w,h,yaw,angle,tilt,shade}] of m.cards.entries()) {
+  // A leaf faces out of the crown, out of its own bough and off the plane of its spray, and always
+  // somewhat towards the sky. So every bough has a light and a dark side, and not every spray.
+  const centre=[.55,.55,.7,.4,.45,.5,.5][id],r=.5*m.width,face=V(0,0,0),n=V(0,0,0)
+  for(const [i,{p,u,v,shade,lobe}] of m.cards.entries()) {
     secondary=phone&&i%2===1
-    const axis=radial(yaw,1,0)
-    const right=radial(yaw+Math.PI/2,1,0).applyAxisAngle(axis,angle)
-    const vertical=up.clone().applyAxisAngle(axis,angle).applyAxisAngle(right,tilt)
-    const k=position.length/3
-    const curved=id<2&&!phone
-    if(curved) {
-      // The centre sits on the twig. Fold the skirt back toward the branch.
-      index.push(k,k+1,k+4,k+1,k+3,k+4,k+3,k+2,k+4,k+2,k,k+4)
-    } else quad(k,secondary?summer:index)
-    for(const y of [-.5,.5]) for(const x of [-.5,.5]) {
-      const q=p.clone().addScaledVector(right,x*w).addScaledVector(vertical,y*h)
-      if(curved) {
-        q.addScaledVector(axis,-w*.21)
-        q.y-=h*(id===0?.12:.065)
-      } else if(id<5) {
-        // Twist the fan around the supporting diagonal, keeping the
-        // attachment at p without spending extra triangles on needles.
-        q.addScaledVector(axis,-w*.16*Math.abs(x+y))
+    quad(position.length/3,secondary?summer:index)
+    const long=v.length()
+    face.crossVectors(v,u).normalize()
+    if(face.y+.4*(face.x*p.x+face.z*p.z)/r<0)face.negate()
+    for(const y of [0,1]) for(const x of [-.5,.5]) {
+      const q=p.clone().addScaledVector(u,x).addScaledVector(v,y-ROOT)
+      // Leaves weigh down the far end of a spray, one corner more than the other.
+      if(id<4&&y)q.y-=long*(x>0?.17:.05)
+      if(id<5)q.y=Math.max(0,Math.min(1,q.y))
+      if(id>=5)n.set(q.x,.17+q.y*.15,q.z)
+      else{
+        n.set(q.x/r,(q.y-centre)/(1-centre)+.2,q.z/r).multiplyScalar(id===3?.9:.62)
+        n.addScaledVector(q.clone().sub(lobe),(id===3?.4:.52)/Math.max(.04,q.distanceTo(lobe))).addScaledVector(face,.5)
+        n.y+=.22
       }
-      if(id<5) q.y=Math.max(0,Math.min(1,q.y))
-      leaf(q,p,w,h,shade*(.88+.39*(q.y-p.y)/h),x*.94+.5,.5-y*.94)
-    }
-    if(curved) leaf(p,p,w,h,shade*.96,.5,.5)
-    if(phone){
-      // A pair of short lateral shoots curls around each outer fork.
-      // Snow and bare twigs belong to the woody centre only.
-      secondary=false
-      for(const side of [-1,1]){
-        const spread=radial(yaw+side*1.1,1,0)
-        const lift=up.clone().applyAxisAngle(spread,side*.73+angle*.4)
-        const tip=p.clone().addScaledVector(right,w*.21*side).addScaledVector(vertical,h*(.12+.09*side))
-        const start=position.length/3
-        for(const y of [-.5,.5])for(const x of [-.5,.5]){
-          const q=tip.clone().addScaledVector(spread,x*w*.94).addScaledVector(lift,y*h*.91)
-          q.y=Math.min(1,q.y)
-          leaf(q,tip,w,h,shade*(.91+.24*y),x*.94+.5,.5-y*.94)
-        }
-        quad(start,summer)
-      }
+      // The root of a spray and the middle of the crown see less of the sky than the tips.
+      const open=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)*1.15+.55*q.y*q.y)
+      const s=id>=5?shade*(.88+.39*(y-.5)):shade*(.8+.36*y)*(id===4?.67+.42*open:.34+.78*open**1.25)
+      vertex(q,n.normalize(),id,x*.94+.5,.97-y*.94,s,id<4?p:undefined)
     }
   }
   // The leaf-only triangles follow the woody crown in the same index
@@ -338,21 +375,17 @@ export function geometry(m:TreeModel,species:number) {
   return mesh
 }
 
-export function distant(layered:boolean) {
-  const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
-  for(const layer of layered?[2,0,1]:[3]) {
-    const k=position.length/3
-    const depth=[0,-.21,.21,0][layer]
-    for(const y of [0,1]) for(const x of [-.5,.5]) {
-      position.push(x,y,depth)
-      normal.push(0,1,0)
-      uv.push((layer%2+x*.94+.5)*.5,(1-Math.floor(layer/2)+.03+y*.94)*.5)
-      const s=y?.96:.32
-      color.push(s,s,s)
-    }
-    index.push(k,k+1,k+2,k+2,k+1,k+3)
+/** The card of a tree far away. It turns to the eye in the shader. */
+export function distant() {
+  const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[]
+  for(const y of [0,1]) for(const x of [-.5,.5]) {
+    position.push(x,y,0)
+    normal.push(0,1,0)
+    uv.push((x*.94+1.5)*.5,(.03+y*.94)*.5)
+    const s=y?.96:.5
+    color.push(s,s,s)
   }
-  return buffers(position,normal,uv,color,index)
+  return buffers(position,normal,uv,color,[0,1,2,2,1,3])
 }
 
 function buffers(position:number[],normal:number[],uv:number[],color:number[],index:number[]) {

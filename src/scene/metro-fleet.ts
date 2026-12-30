@@ -6,6 +6,8 @@ import {createCarriage} from '../life/metro-passengers/index.js'
 import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
 import {outOfService,type MetroFrame} from '../travel/metro/service.js'
 import type {MetroStock} from '../vehicles/metro-stock.js'
+import {metroSpec,pathOfRail,Springs} from '../vehicles/springs.js'
+import {heavy,Trackbed} from '../core/trackbed.js'
 import {programme} from '../vehicles/metro-screens/programme.js'
 import {trainScreens,type TrainScreens} from '../vehicles/metro-screens/index.js'
 import type {MetroSoundFrame} from '../audio/metro/index.js'
@@ -16,6 +18,8 @@ export interface Car {
   frame:MetroFrame
   near:boolean
   riders?:ReturnType<typeof createCarriage>
+  /** Only a detailed train moves on them. */
+  springs?:Springs
   /** Metres from the eye in the last frame. */
   span:number
   /** The shaders of its dark saloon on their way to the graphics card, or whether they are there. */
@@ -72,7 +76,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
     const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
     const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock,calls[0].depart):undefined
-    return {model,direction,frame,near,riders,span}
+    return {model,direction,frame,near,riders,span,springs:near?new Springs(model.sections,metroSpec(model.geometry)):undefined}
   }
   function entertain({model,frame}:Car){
     if(typeof document==='undefined')return
@@ -134,7 +138,9 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       }
     }
   }
-  function updateCars(surfaceEye?:Vector3){
+  const beds=[0,1].map(direction=>new Trackbed('metro '+direction,[],heavy))
+  /** `dt` is the time since the last picture, and `still` keeps the bodies of the player's train on the track. */
+  function updateCars(surfaceEye?:Vector3,dt=0,still=false){
     const visible=new Set<string>(),coming=new Set<string>()
     const {service,train}=journey
     const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
@@ -212,7 +218,10 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
           car.direction=direction
         }
         car.frame=row
-        car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
+        const {springs}=car
+        springs?.clear()
+        car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left',
+          springs&&(()=>springs.ride(pathOfRail(track),beds[direction],{s:row.s,facing:1,speed:row.speed},dt,still&&player)))
         if(player){
           own=car
           entertain(car)
@@ -229,7 +238,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     work(own)
     return {own,nearest}
   }
-  function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
+  function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number,darkness=0){
     const j=journey
     const f=own.frame,index=f.stop??f.next
     const eyeS=f.s+(view==='cab'?42:26)
@@ -238,9 +247,9 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     const auto={power:clamp(acceleration/1.2,0,1),brake:clamp(-acceleration/1.2,0,1)}
     if(stop)own.model.desk({speed:f.speed,limit:j.route.limit(f.s),distance:Math.max(0,stop.s-f.s),
       clock:j.clock,stop:j.route.stations[index].fi,doors:f.doors,...(j.mode==='drive'?j.handle:auto),
-      ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)})
+      ready:!f.doors&&(f.stop===undefined||index<j.route.stops.length-1&&j.seconds(f,index)<=0)},darkness)
     else if(j.turning)own.model.desk({speed:f.speed,limit:14,distance:0,clock:j.clock,stop:'Tapiola',
-      doors:0,power:auto.power,brake:auto.brake,ready:false})
+      doors:0,power:auto.power,brake:auto.brake,ready:false},darkness)
     const delta=j.turning?Infinity:Math.min(...j.route.stops.map(stop=>Math.abs(stop.s-eyeS)))
     return clamp((80-delta)/31,0,1)
   }

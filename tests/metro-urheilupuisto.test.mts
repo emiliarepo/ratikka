@@ -12,7 +12,7 @@ import {platformModels,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroService} from '../web/travel/metro/service.js'
 import {stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
-import {urheiluCut,westHall} from '../web/stations/metro/urheilupuisto/index.js'
+import {open,urheiluCut,westHall} from '../web/stations/metro/urheilupuisto/index.js'
 
 const station:Station={id:'2000104',fi:'Urheilupuisto',sv:'Idrottsparken',entrances:[],platform:[
   [-9173.5922,-20,-532.4783],[-9083.5994,-20,-531.3422],[-9082.7413,-20,-546.5614],[-9172.7196,-20,-548.5357],
@@ -223,6 +223,45 @@ test('Urheilupuisto packed paving and wall handoffs',{skip:!city},t=>{
   assert.equal(room.crossing([-9071.1,3.63,-535.09],exterior,true),undefined)
   assert.ok(ground.surface(-9072.58,-535.09).blocked)
   assert.ok(!ground.surface(-9071.34,-535.09).blocked)
+})
+
+for(const hz of [15,60])test('C connects the path to the garage lifts at '+hz+' Hz',{skip:!city},async t=>{
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{bridges:[],platforms:[]})
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(city+'/tiles/-48_-3.rc')).toString()))
+  ground.tiles.set(tile.key,tile)
+  const room=await open({stations:[structuredClone(station)],quality:'light',ground,
+    reader:{read:async key=>{assert.equal(key,tile.key);return tile}},suppressed:new Set()})
+  t.after(()=>room.dispose())
+  const door=room.points.find(p=>p.label==='C')
+  assert.equal(door?.entrance,'n7249487158')
+  const fitted=await room.street.fitTile!(tile)
+  const garage=fitted.buildings.find(b=>b.id==='bw542621510')!
+  assert.ok(garage.renderTri)
+  const changed=new Set<number>()
+  for(const [i,n] of garage.renderSource!.entries())if(garage.tri.slice(9*n,9*n+9).some((v,j)=>v!==garage.renderTri![9*i+j]))changed.add(n)
+  assert.ok(changed.size&&[...changed].every(n=>n===27||n===42))
+  room.group.updateMatrixWorld(true)
+  for(const dz of [0,.45,-.45,1.75]){
+    const ray=new Raycaster(new Vector3(-9073.02,5.15,-535.092+dz),new Vector3(1,0,0),0,1.5)
+    assert.equal(ray.intersectObject(room.group).length>0,dz===1.75)
+  }
+  const p={x:-9069.563,y:3.61,z:-534.013,bearing:0,pitch:0}
+  const surface=new StationWalkSurface(room.walk.contact,{x:0,z:0})
+  let inside=false
+  for(const inward of [true,false]){
+    let crossed=0
+    const path=[[-9069.563,-534.013],[-9072.585,-535.092],[-9073.15,-535.3]]
+    for(const [x,z] of inward?path:path.reverse()){
+      const n=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.6)
+      for(let i=n;i>0;i--){
+        const from:Point=[p.x,p.y,p.z]
+        assert.ok((inside?surface:ground).move(p,(x-p.x)/i,(z-p.z)/i),String(from))
+        assert.ok(Math.abs(from[1]-p.y)<.08)
+        if(room.crossing(from,p,inward)?.id==='n7249487158'){inside=inward;crossed++}
+      }
+    }
+    assert.equal(crossed,1)
+  }
 })
 
 test('Urheilupuisto keeps the unmapped island closed and clears only the C doorway',t=>{

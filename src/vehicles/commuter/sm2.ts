@@ -1,3 +1,4 @@
+import { CHECKS } from '../saloon/fabric.js';
 import { Vector3 } from 'three';
 import type { Batch } from './batch.js';
 import { rubber, steel } from './cab.js';
@@ -47,9 +48,9 @@ export const sm2Type: TrainType = {
   },
   print: { button, paint: printSm2 },
   trim: {
-    cushion: 0x4a8a5a, cushionSide: 0x376b45, fabric: 0x427d51, headrest: 0x4a8a5a, headrestEdge: 0x8d9391,
+    cushion: 0x4a8a5a, cushionSide: 0x376b45, fabric: 0x427d51, headrest: 0x4a8a5a, headrestEdge: 0x8d9391, weave: CHECKS,
     floor: 0x9aa79b, partition: 0xe6ddb0, wall: 0xecebe4, frame: 0x3a3f41, handles: [-0.295, 0.745], legs: [-0.745, 0.745],
-    rails: [-0.095, 0.546], screens: [-0.2, 0.68], passage: [-0.344, 0.783], strips: true, shelves: true,
+    rails: [-0.095, 0.546], screens: [-0.2, 0.68], passage: [-0.344, 0.783], strips: true, light: 0xffeac8, shelves: true,
   },
   roof(b, s, high) {
     for (const z of sm2Interior.doorCentres) if (z * s > 0) hood(b, z, 1.35, 0.95, 3.72, 4.17, 0.24, high);

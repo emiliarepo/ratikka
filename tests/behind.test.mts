@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera} from 'three'
-import {createBehind,type Roofs} from '../web/render/behind.js'
-import {chill} from '../web/render/cold.js'
+import {BoxGeometry,Group,Mesh,MeshBasicMaterial,MeshStandardMaterial,Matrix4,PerspectiveCamera} from 'three'
+import {createBehind,facesOf,type Roofs} from '../web/render/behind.js'
+import {chill,isPacked} from '../web/render/cold.js'
 
 /** One tile with a street along x from the eye, and a row of houses 20 m high and 12 m deep across it at x=100, with or without a gap. */
 function street(gap=false){
@@ -101,5 +101,66 @@ test('a list for the city is drawn without what is hidden, and another view of i
   const {camera,thing,behind}=street(),far=thing(180,10),near=thing(90,10),list=[{object:far},{object:near}]
   behind.begin(camera,true)
   assert.deepEqual(behind.clear(list,camera),[list[1]])
+  assert.equal(behind.hides(far),true,'repeated lookup in the same frame keeps the hidden result')
+  assert.equal(behind.hides(near),false,'repeated lookup in the same frame keeps the visible result')
   assert.deepEqual(behind.clear(list,new PerspectiveCamera()),list)
+})
+
+test('the sides of a shape are measured, packed or not, and it stays packed',()=>{
+  const box=new BoxGeometry(2,4,6,30,30,30),turned=new Matrix4().makeRotationY(.7).setPosition(9,9,9),open=facesOf(box,turned)
+  assert.ok(Math.abs(open.side-2*(4*2+4*6))<.01)
+  assert.ok(Math.abs(open.flat-2*2*6)<.01)
+  assert.equal(open.triangles,6*30*30*2)
+  chill(box.attributes.position as never)
+  chill(box.index as never,true)
+  assert.deepEqual(facesOf(box,turned),open)
+  assert.ok(isPacked(box.attributes.position))
+  const large=facesOf(new BoxGeometry(2,4,6,90,90,90),turned)
+  assert.equal(large.triangles,6*90*90*2)
+  assert.ok(Math.abs(large.side/open.side-1)<.02&&Math.abs(large.flat/open.flat-1)<.02,'a sample is enough')
+})
+
+test('a fine railing far away is left out, near by it is not, and neither is a lamp or a plain wall',()=>{
+  const {camera,root,hides,skyline}=street()
+  skyline.fill(-99)
+  const add=(x:number,parts:number,material=new MeshStandardMaterial())=>{
+    const mesh=new Mesh(new BoxGeometry(.1,.4,40,1,1,parts),material)
+    mesh.position.set(x,1,98)
+    root.add(mesh)
+    mesh.updateMatrixWorld()
+    return mesh
+  }
+  const railing=add(1500,1000)
+  assert.equal(hides(railing),true)
+  assert.equal(hides(add(1500,20)),false,'few triangles cost nothing')
+  assert.equal(hides(add(1500,1000,new MeshStandardMaterial({emissive:0xffc577,emissiveIntensity:0}))),false,'it glows at night')
+  camera.position.x=1350
+  camera.updateMatrixWorld()
+  assert.equal(hides(railing),false)
+})
+
+test('a longer lens brings back what was too fine',()=>{
+  const {camera,root,hides,skyline}=street()
+  skyline.fill(-99)
+  const railing=new Mesh(new BoxGeometry(.1,.4,40,1,1,1000),new MeshStandardMaterial())
+  railing.position.set(1500,1,98)
+  root.add(railing)
+  railing.updateMatrixWorld()
+  assert.equal(hides(railing),true)
+  camera.fov=4
+  camera.updateProjectionMatrix()
+  assert.equal(hides(railing),false)
+})
+
+test('houses far away hide things too, until their own tile takes over',()=>{
+  const {camera,root,thing}=street(),far=new Int8Array(48*48).fill(-99),behindFar=thing(480,10)
+  // A row of houses across the street, 104 m into the second tile.
+  for(let k=0;k<48;k++)for(let i=26;i<30;i++)far[k*48+i]=20
+  const near=new Map<string,Roofs>(),behind=createBehind(near,()=>0,[root],()=>0,undefined,key=>key==='1_0'?far:undefined)
+  behind.begin(camera,true)
+  assert.equal(behind.hides(behindFar),true)
+  near.set('1_0',{tile:{x:192,z:0},house:null})
+  const again=createBehind(near,()=>0,[root],()=>0,undefined,key=>key==='1_0'?far:undefined)
+  again.begin(camera,true)
+  assert.equal(again.hides(behindFar),false,'the houses near by are not there yet')
 })
