@@ -1,13 +1,17 @@
+import {driverFigure} from '../../people/crowd.js'
+import {smallCrowd} from '../../people/budget.js'
+import {bones,gazing,UNIT} from '../../people/body/clay.js'
+import {EYES,headPivot} from '../../people/body/head.js'
 import {lookOf} from '../../people/body/look.js'
 import {passengerLoad} from '../../../vehicles/saloon/layout.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
-import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
+import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade} from '../../../render/dress.js'
-import {initialLevel} from '../../../render/levels.js'
+import {driverReach,initialLevel} from '../../../render/levels.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {register} from '../../../vehicles/cars/plates.js'
 import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
@@ -118,6 +122,37 @@ const PLACES=32
 /** This much further away than the round bodies start, their parts are made ready. */
 const AHEAD=1.5
 
+/** One rigid head about the eyes. Retain the iris, lids, brows, glasses
+ * and hair, leaving the jacket and hands to the car's own mesh. */
+function motorist(id:number){
+  const look=lookOf(id,'summer',{driving:true,proportions:true})
+  const form=driverFigure(look)
+  if(!form)return
+  const {skin,position,normal,color,index,vertices}=form
+  const remap=new Int16Array(vertices).fill(-1),p:number[]=[],n:number[]=[],c:number[]=[],uv:number[]=[],tri:number[]=[]
+  for(let i=0;i<vertices;i++){
+    const j=i*4,bone=skin[j]
+    if(bone!==bones.head&&bone!==bones.neck&&bone!==gazing.eyes&&bone!==gazing.lids)continue
+    remap[i]=p.length/3
+    for(let k=0;k<3;k++){
+      const v=(position[j+k]/UNIT-headPivot[k])/look.head
+      p.push(k===1?v-EYES:v)
+      n.push(normal[j+k]/127)
+      c.push((color[j+k]/255)**2)
+    }
+    uv.push(-2,0)
+  }
+  for(let i=0;i<index.length;i+=3){
+    const a=remap[index[i]],b=remap[index[i+1]],c=remap[index[i+2]]
+    if(a>=0&&b>=0&&c>=0)tri.push(a,b,c)
+  }
+  const g=new T.BufferGeometry()
+  for(const [name,data] of [['position',p],['normal',n],['color',c]] as const)g.setAttribute(name,new T.Float32BufferAttribute(data,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(tri)
+  return g
+}
+
 /** `able` says whether all of these can be drawn in this picture. A car that lacks a part keeps its light shape, and one
  * that lacks that too is not there yet. */
 export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
@@ -149,7 +184,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       first:meshes[0],
       reset(){count=0;for(const m of meshes)m.count=0},
       // Yaw, pitch and lean, written straight into the instance buffer.
-      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0){
+      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0,offset?:T.Matrix4){
         const k=Math.floor(count++/places),mesh=meshes[k]??more()
         owners[k][mesh.count]=glide?.slot??-1
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch),a=Math.sin(lean),b=Math.cos(lean)
@@ -157,6 +192,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         m[o+4]=(s*p*b-c*a)*sy;m[o+5]=q*b*sy;m[o+6]=(c*p*b+s*a)*sy;m[o+7]=0
         m[o+8]=s*q*sz;m[o+9]=-p*sz;m[o+10]=c*q*sz;m[o+11]=0
         m[o+12]=x;m[o+13]=y;m[o+14]=z;m[o+15]=1
+        if(offset)driver!.at.fromArray(m,o).multiply(offset).toArray(m,o)
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
       },
       flush(){
@@ -208,6 +244,37 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
   // At night the far side of the saloon hides the dark street behind it.
   const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,'far side')
   const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
+  // Prepare only the faces and car shapes that actually come within
+  // reach. Until both parts can draw, keep the complete simpler car.
+  const reachHead=driverReach()
+  const driver=reachHead?{
+    faces:new Map<number,ReturnType<typeof crowd>>(),cabs:new Map<number,ReturnType<typeof crowd>>(),
+    at:new T.Matrix4(),local:new T.Matrix4(),angle:new T.Euler(),size:new T.Vector3(),
+  }:undefined
+  function driven(shape:number,h:number,a:FleetCar,tilt:number,lean:number){
+    if(!driver||smallCrowd())return false
+    const {faces,cabs,angle,local,size}=driver,id=[108,144,184,291][h%4]
+    let face=faces.get(id),car=cabs.get(shape)
+    if(!face){
+      const geometry=motorist(id)
+      if(!geometry)return false
+      face=crowd(geometry,paint,'driver '+id)
+      faces.set(id,face);all.push(face)
+    }
+    if(!car){
+      car=crowd(separateDriver(fine[shape].first.geometry),paint,'car '+shape+' close cabin',true)
+      cabs.set(shape,car);all.push(car)
+    }
+    if(!able([car.first,face.first]))return false
+    const {x,y,z,h:height}=driverPlace(coachworks[shape])
+    // Glance beside the lane, with a different rhythm in each car.
+    const phase=h%53
+    angle.set(.024*Math.sin(1.73*now+phase),.09*Math.sin(1.29*now+phase),0,'YXZ')
+    local.makeRotationFromEuler(angle).scale(size.set(1,height/.143,1)).setPosition(x,y,z)
+    car.add(a.x,a.y,a.z,a.yaw,tilt,1,1,ink,1,lean)
+    face.add(a.x,a.y,a.z,a.yaw,tilt,1,1,plain,1,lean,local)
+    return true
+  }
   /** Whether all of a round body can be drawn, or a light one. Asked once for each shape in a picture. */
   const answers=new Map<string,boolean>()
   function whole(shape:number,level?:number){
@@ -270,7 +337,9 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       // The body swings on its springs. The wheels and the shade stay on the road, and a trailer only leans.
       const lean=close?.lean??0,tilt=pitch+(type==='artic'?0:close?.dive??0)
       const body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
-        (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,tilt,1,1,ink,1,lean)
+        const separate=close&&driver&&shape<CARS&&a.d<=reachHead*reachHead&&driven(shape,h,a,tilt,lean)
+        if(!separate)
+          (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,tilt,1,1,ink,1,lean)
         if(close)windows.get(shape)?.add(x,y,z,yaw,tilt,1,1,smoke,1,lean)
       }
       body(shape,a.x,a.y,a.z,a.yaw)

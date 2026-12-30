@@ -277,6 +277,7 @@ export class Fleet{
       body.localToWorld(tmp)
       people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel,...tram.springs.aboard.sway(0,seed,0,false)})
     }
+    const first=people.length
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
       if(i===selected||!occupied(tram.fleetNumber,i))continue
@@ -296,7 +297,12 @@ export class Fleet{
           beside={id:j+315+seed,side:Math.sign((other.x-seat.x)*Math.cos(turn))}
         }
       }
+      // Space readers and sleepers by occupied seats, even in a sparse
+      // carriage. Four consecutive neighbours cannot all be looking down.
+      const resting=(people.length-first+1)%8===0
+      const drowsy=resting&&id%3===0
       people.push({id,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel,beside,
+        reads:resting&&!drowsy,drowsy,
         ...tram.springs.aboard.sway(seat.section,i,turn,false)})
     }
   }

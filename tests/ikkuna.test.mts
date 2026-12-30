@@ -299,3 +299,18 @@ test('Sm5 cushion sides stop at the upholstery on both facing banks',t=>{
     assert.equal(ray.intersectObject(group).length,0)
   }
 })
+
+test('readers and sleepers are spaced by occupied seats, even when a rider takes a seat',t=>{
+  for(const stock of ['x54','x34','valmet','sm5'] as const){
+    const {g,car}=setup(t,stock),fleet=new Fleet(g.routes)
+    t.after(()=>fleet.carriages.dispose())
+    for(const seat of [undefined,0,9,23]){
+      fleet.passengers.length=0
+      fleet.addPassengers(car,seat,false)
+      const riders=fleet.passengers
+      const down=riders.map((p,i)=>p.reads||p.drowsy?i:-1).filter(i=>i>=0)
+      assert.ok(down.length<=riders.length/8)
+      for(let i=1;i<down.length;i++)assert.ok(down[i]-down[i-1]>=8)
+    }
+  }
+})

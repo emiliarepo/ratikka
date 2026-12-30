@@ -60,8 +60,10 @@ export interface StreetPerson extends MovingActor {
   talks?:number
   /** Shortly before they step off a kerb. */
   kerb?:boolean
-  /** Standing still to read a phone. */
+  /** Reading a phone, standing or seated. */
   reads?:boolean
+  /** A passenger who sometimes nods off in the seat. */
+  drowsy?:boolean
   /** Where the tram that somebody waits for will come from. */
   watch?:Position
   /** One short step away from the platform edge, drawn inside the standing pose. */
@@ -133,7 +135,7 @@ export function createLife(glide?:Glide,light?:Shape) {
     update({time,sofa,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       if(sofa)(couch??=pool.part(1,sofaShape))(origin,undefined,sofa.x,sofa.y,sofa.z,0,sofa.yaw)
-      people.begin(night,rain)
+      people.begin(night,rain,time)
       for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()

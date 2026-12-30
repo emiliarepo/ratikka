@@ -293,6 +293,10 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Everyone pursed the same small mouth | The packed passenger test measures the width and height of the lip loops independently and compares the corners at rest. |
 | A planted shoe sinks through the tram doorway or floats above the platform | The packed passenger tests board and leave over a 16 cm change of floor at 15 and 60 Hz. The attention tests let a phone reader look back down after the tram stops. |
 | Hair poked through the vents when the helmet sat lower | The helmet test in `tests/people-sculpt.test.mts` checks the rim at the brow and looks down through the vents on three riders. |
+| Whole rows of seated riders stared into their laps | The aisle tests count readers and sleepers among occupied seats. The pose tests check the head angle, the phone in the hand and the eyelids of a sleeper. |
+| A passenger watching one point could stand frozen | Sample the head over two seconds in `tests/people-sculpt.test.mts`, including a wait between blinks. |
+| A jump back to an earlier time opened umbrellas on a dry street | The rain test in `tests/people.test.mts` repeats the jump in both dry and wet weather. |
+| Random spray counts made the wheel test fail intermittently | The spray test in `tests/wake.test.mts` uses a seeded sequence, restored at the end of the test. |
 | A glove stopped short of the scarf | The scarf test in `tests/people-sculpt.test.mts` checks the distance from the posed fingertips to the folds at three points in the lift. |
 | Young children had a dark line beneath the nose and put their hands through their coats | Check children 108 and 144 walking to school in summer at two metres. The school tests in `tests/people-sculpt.test.mts` cover hand clearance, nose projection, eye placement and eyelid closure. |
 | Light skin went white in sun and beside the open doors | Compare the same faces in sun, shade and at night on High and Ultra, including the view down the aisle at an open door. |

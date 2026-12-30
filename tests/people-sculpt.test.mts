@@ -541,7 +541,7 @@ test('a seated passenger nods off with closed eyes, then wakes up',()=>{
   const id=62,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look,true)!
   const out=new Float32Array(poseSize)
   const head=(time:number)=>{
-    const pose=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1},look,time,0,out,0,undefined,undefined,form.fit)
+    const pose=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',windowSide:1,drowsy:true},look,time,0,out,0,undefined,undefined,form.fit)
     const drop=new Vector3(0,0,-1).transformDirection(pose.head).y
     // Compare the same pivot in the skull and in the moving lids.
     const pivot=new Vector3(0,1.483,-.036)
@@ -736,6 +736,38 @@ test('a waiting passenger touches the scarf with the fingertips through the lift
         for(const v of tips)gap=Math.min(gap,fold.closestPointToPoint(v,near).distanceTo(v))
       }
       assert.ok(gap<.003,`passenger ${id} at ${t} s leaves ${Math.round(1000*gap)} mm of air`)
+    }
+  }
+})
+
+test('seated riders look level unless the hand carries a phone or the eyes close',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [108,144,184,291,308,390,62,4801]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look,true)!
+    for(const fit of [form.fit,undefined])for(const reads of [true,false]){
+      const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit' as const,windowSide:1,reads}
+      for(let i=0;i<60;i++){
+        const {head,phone}=strike(actor,look,i*.5,0,b,0,undefined,undefined,fit)
+        const pitch=new Vector3(0,0,-1).transformDirection(head).y
+        assert.equal(!!phone,reads)
+        if(!reads)assert.ok(Math.abs(pitch)<Math.sin(Math.PI/18),`passenger ${id} at ${i*.5} s`)
+        else assert.ok(pitch<-.2)
+      }
+    }
+  }
+})
+
+test('a neighbour watching one spot still moves between blinks',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [108,144,184,291]){
+    const look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)!
+    const actor={id,x:0,y:0,z:0,yaw:0,speed:0,pose:'wait' as const,look:[.41,0] as const}
+    for(let start=0;start<20;start++){
+      const way=(t:number)=>new Vector3(0,0,-1).transformDirection(strike(actor,look,t,0,b,0,undefined,undefined,form.fit).head)
+      const first=way(start)
+      let turn=0
+      for(let i=1;i<=8;i++)turn=Math.max(turn,first.angleTo(way(start+i/4)))
+      assert.ok(turn>Math.PI/180,`passenger ${id} from ${start} s`)
     }
   }
 })

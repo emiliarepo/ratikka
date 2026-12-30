@@ -197,7 +197,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const stroke=rolling?push:0
   // Some passengers sit forward to read. Others lean back and watch
   // through the window. Keep shoulders and heads on different rhythms.
-  const seated=sitting&&look.legs!==undefined&&actor.windowSide!==undefined
+  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
+  const seated=rider&&look.legs!==undefined
   const back=seated?.065-.26*other:-.11-.05*(b%3)
   const forward=stoop*(look.legs?.73+.27*stride:.45+.55*stride)
   const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?back:-.03-forward-.045*stride-.05*hurry-.15*run+.012*sway-.016*moving*Math.cos(2*gait))-.13*old-bow-
@@ -212,23 +213,24 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // Some read their phone on the way.
   const calm=sitting?1:walking&&!run&&a%11===3?1:idle
   const still=!hands&&!gaze&&!grip&&calm>0
-  const companion=fit&&seated&&still?actor.beside:undefined
+  const companion=fit&&seated&&still&&!actor.reads&&!actor.drowsy?actor.beside:undefined
   const pair=companion?seed(Math.min(id,companion.id)+317):0
   const chat=companion&&pair%3===0?companion:undefined
-  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||b%3===1&&!actor.mate))
+  const texting=still&&!chat&&!aid&&!air.umbrella&&(officer?!!checking:!costume&&(actor.reads||!sitting&&b%3===1&&!actor.mate))
   // The reader lowers the phone as the tram catches their eye. Between
   // glances the thumb moves in short strokes with a pause to read.
   const reading=fit&&texting?calm*(1-(heed?.[2]??0)):0
   const scroll=reading?reading*ease(3*Math.sin(time*(2.5+.35*own)+beat)-1.9):0
   // One in a dozen of those who are alone is on the phone.
   const calls=!hands&&!gaze&&!grip&&!sitting&&!cycling&&!aid&&!air.umbrella&&!texting&&!costume&&!officer&&!robe&&!actor.mate&&!actor.aboard&&!actor.dog&&!run&&(b>>>13)%12===0
-  const rider=sitting&&actor.windowSide!==undefined&&!costume&&!actor.towel
   const lap=rider&&look.bag!=='none'
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   // The head stays level and looks ahead while the body under it turns and leans.
-  const free=.05*Math.cos(time+beat)-.05+chin+(seated?.07+.19*(own-.5)-lean*.68:sitting||cycling?0:-lean*.7)-.13*air.wet-.04*air.cold,around=lerp(seated?.31:.16,fit?.22:.41,idle)*glance
+  const free=rider?.085*(own-.5)+.035*sway-lean:
+    .05*Math.cos(time+beat)-.05+chin-(sitting||cycling?0:lean*.7)-.13*air.wet-.04*air.cold
+  const around=lerp(seated?.31:.16,fit?.22:.41,idle)*glance
   const quiet=fit&&rider&&still&&!texting&&!chat
-  const doze=quiet&&b%7===2?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
+  const doze=quiet&&actor.drowsy?ease(2.4*Math.sin(time*(.19+.047*own)+beat)-1.2):0
   const outside=quiet?ease(1.7*Math.sin(time*(.31+.085*other)+beat)+.34)*(1-doze):Number(b%3===0&&!chat)
   const window=rider&&still&&actor.windowSide?lerp(around,-actor.windowSide*((quiet?.8:.74)+.12*glance),outside):around
   let nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):window
@@ -241,6 +243,12 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   }
   if(doze){nod-=.48*doze;turn*=1-doze}
   if(heed){turn=lerp(turn,heed[0],heed[2]);nod=lerp(nod,heed[1]-(sitting?0:lean*.7),heed[2])}
+  // A quiet breath and small changes of focus continue between looks,
+  // even when a waiting passenger watches one point down the track.
+  if(fit&&(rest||rider)&&!actor.driving&&!doze){
+    turn+=.043*Math.sin(time*(1.9+.43*other)+beat)
+    nod+=.018*sway
+  }
   const level=moving||heed?turn-wring*.9:turn,upright=.043*sway*(1-moving)-(sitting?0:slant*.8)
   // Cold and rain pull the shoulders up to the ears.
   const hunch=.014*air.cold+.012*air.wet
@@ -255,7 +263,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   // The sculpted eyes follow a shallower arc. Keep the centre of each iris
   // just ahead of the cornea as the gaze shifts to either side.
   const eyeY=EYES*look.head,arcZ=fit?.eyePivot??(-.02*look.head)
-  transform(head,0,eyeY-(texting?.0021*(fit?reading:calm):0),arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
+  const lowered=texting?(fit?reading:calm):rider?ease((-nod-lean-.05)/.19):0
+  transform(head,0,eyeY-.0021*lowered,arcZ,0,(fit?.092:.17)*Math.sin(heed?.[3]??wander),0,1,1,1,eyes)
   put(out,at,gazing.eyes,eyes,headPivot[0],headPivot[1]+eyeY,headPivot[2]+arcZ)
   const since=(time+beat*1.7)%(2.4+3.4*own),open=since<.08?1-1.7*since/.08:since<.24?-.7+1.7*ease((since-.08)/.16):1
   if(fit){
