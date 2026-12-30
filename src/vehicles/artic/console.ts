@@ -146,7 +146,7 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
   const knees=consoles(kit,desk,grey,nose.floor)
   kit.on(desk.place(-.644,.42),-LEAN*.94,()=>kit.control('lever',{pivot:[0,0,-.05],swing:-.35,grip:[0,0,.125],girth:.0205,tall:knees.frame(-.345,1.06,.1,.06)},()=>lever(kit,.125),
     // The scale beside the slot of the lever.
-    ()=>kit.on([.062,.017,deep?.0019:.0014],deep?0:-.067,()=>{
+    ()=>kit.on([.062,.017,deep?.0045:.0014],deep?0:-.067,()=>{
       kit.use(deep?PLATE:BLACK,GRAINED)
       kit.print(0,0,.032,.1,.0006,legend.scale)
     },.237)),.1)
