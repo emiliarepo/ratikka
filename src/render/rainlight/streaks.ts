@@ -4,7 +4,7 @@ import {Fn,Loop,atan,clamp,cos,dot,exp2,float,floor,fract,length,log2,max,min,mi
 import type {Display} from '../gpu/display.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
 import {number,triple} from '../gpu/nodes.js'
-import {FAR,HIGH,ROWS,WIDE,around,aroundEye,sheet,smooth,viewOf} from './around.js'
+import {FAR,HIGH,LONG,ROWS,around,aroundEye,sheet,smooth,viewOf} from './around.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -23,7 +23,7 @@ const COMES=.1
  * `horizon` is the light of the sky low over the roofs. */
 export function createStreaks(horizon:V3){
   // Half as many points each way, as stone smears them anyway. They read a smaller copy of the views, or lamps would flicker.
-  const across=WIDE/2,make=()=>{
+  const across=LONG/2,make=()=>{
     const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
     flat.setSize(across,ROWS/2)
     return flat
@@ -50,10 +50,10 @@ export function createStreaks(horizon:V3){
     const y=float(1).sub(place.y).mul(ROWS).toVar(),level=floor(log2(float(ROWS).div(float(ROWS).sub(y)))).add(1).toVar()
     const rows=exp2(level).toVar(),top=floor(y.sub(ROWS).add(float(2*ROWS).div(rows))).mul(rows).toVar(),sum=vec4(0).toVar()
     // Seen along the ground a stone that leans aside moves the picture far less than one that leans towards the eye.
-    const aside=rows.mul(SIDE*WIDE*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
+    const aside=rows.mul(SIDE*LONG*HEIGHT/(2*Math.PI*ROWS)).toVar(),soft=max(0,log2(rows.div(2*TAPS)))
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const off=fract(float(i).mul(.618).add(.31)).sub(.5).toVar()
-      sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(WIDE)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft) as unknown as Node<'vec4'>)
+      sum.addAssign(map.sample(vec2(place.x.add(off.mul(aside).div(LONG)),top.add(rows.mul(float(i).add(.5).div(TAPS))).div(ROWS))).level(soft) as unknown as Node<'vec4'>)
     })
     return sum.div(TAPS)
   })())
@@ -66,7 +66,7 @@ export function createStreaks(horizon:V3){
       map.value=flat.texture
       unroll.draw(display,flat)
       beforeEye.value.copy(aroundEye.value)
-      sheet.viewport.set(0,2*HIGH,WIDE,ROWS)
+      sheet.viewport.set(0,2*HIGH,LONG,ROWS)
       smear.draw(display,sheet)
     },
     release(){
@@ -85,7 +85,7 @@ export function streakAt(map:TextureNode,p:V3,way:V3,tall:F){
   const t=float(14).toVar(),d=from.add(ahead.mul(t)).toVar()
   const at=(level:F)=>{
     const rows=exp2(level.negate()).mul(ROWS).toVar(),down=float(1).sub(atan(d.y,length(d.xz)).sub(LOW).div(HEIGHT))
-    return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(WIDE),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
+    return smooth(map,vec2(atan(d.z,d.x).div(2*Math.PI).add(.5).mul(LONG),float(2*HIGH+ROWS).sub(rows.mul(2)).add(clamp(down.mul(rows),.5,rows.sub(.5)))))
   }
   for(let i=0;i<2;i++){
     const gap=at(float(AWAY)).a.max(1/FAR).reciprocal().toVar()
