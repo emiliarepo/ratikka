@@ -28,8 +28,9 @@ const one=float(1)
 
 /** Metres from the camera within which a window is a model. The shader of the wall paints the others. */
 export const REACH=60
-/** From this share of its reach on, a model gives way to its simple shape or to the paint of the wall. */
-const GIVES=.7
+/** From this share of its reach on, a model gives way to its simple shape or to the paint of the wall. Meanwhile it is drawn point by point, and
+ * seen from the side those points show in a narrow window. So only few windows are ever on their way. */
+const GIVES=.9
 /** How much of a part is its model: 1 close by, and 0 where its reach ends. */
 export const given=(metres:F,reach:F)=>smoothstep(reach.mul(GIVES),reach,metres).oneMinus()
 /** Whether the model has this point of the screen while its share is `share`. The two throw the same dice, so together they fill every point,
