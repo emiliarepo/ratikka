@@ -75,6 +75,8 @@ const darkHair=[0x2a201c,0x1d1817,0x3a2a22,0x48352a,0x171314]
 const grey=[0xcfcac2,0xb0aca6,0xd3cec5,0x928e89,0xc0b7a8]
 const dyed=[0x8a3f4a,0x3d596e,0xb58795,0x54445f,0xb6a366]
 const muted=[0x232b38,0x46503f,0x5b4a3e,0x6d6f72,0x1f2124,0x9a8a72,0x47505e,0x26282b,0x2c3b4a,0x584048,0x565c48,0x1d2530]
+// The same swatches as muted, dyed for summer T-shirts.
+const jersey=[0x243b59,0x446051,0x78483d,0x737475,0x285b65,0xac8254,0x546d90,0x382b3e,0x30516c,0x863e52,0x58683f,0x372e4b]
 const bright=[0x853d37,0xb8863f,0x3a6f74,0x48648c,0x704052,0x4f7357,0xa4664a,0x755a7a,0xb59a55,0x33547c,0xa8737d,0x668a8c]
 // Washed cotton and wool. In the sun, anything lighter burns out to plain white.
 const pale=[0xc4beb1,0xaeb5bb,0xb9a88f,0x9eaaa0,0xb5a2aa,0xcac7bf]
@@ -270,6 +272,12 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
       ...(full&&!role.officer&&!role.robe?{top:'suit',topInk:fur,second:belly,pattern:'plain',bottom:'slim',bottomInk:fur,scarf:w()<.3?pick(w,bright):undefined,
         bag:w()<.45?bag:'none'}:look.top==='tee'||look.top==='dress'?{top:'hoodie',pattern:'plain'}:{}),
       ...(look.bottom==='shorts'||look.bottom==='skirt'?{bottom:'jeans'}:{})})
+  }
+  // Choose the dye once the final garment is known. A raincoat can
+  // replace a T-shirt, and prescribed colours take precedence.
+  if(warm&&role.proportions&&look.top==='tee'&&!role.dress){
+    const swatch=muted.indexOf(look.topInk)
+    if(swatch>=0)look.topInk=jersey[swatch]
   }
   return look
 }

@@ -363,6 +363,23 @@ test('bystanders leave the room that a scene asks for, and come back after it',(
   keepClear([])
   life.dispose()
 })
+test('summer jersey dyes stay on T-shirts and leave prescribed colours alone',()=>{
+  let dyed=0
+  for(let id=1;id<=500;id++){
+    const plain=lookOf(id,'summer'),close=lookOf(id,'summer',{proportions:true})
+    if(plain.topInk===close.topInk)continue
+    assert.equal(close.top,'tee')
+    assert.equal(plain.top,'tee')
+    assert.equal(close.pattern,plain.pattern)
+    const prescribed=lookOf(id,'summer',{proportions:true,dress:{top:plain.topInk}})
+    assert.equal(prescribed.topInk,plain.topInk)
+    const wet=lookOf(id,'summer',{proportions:true,rain:true})
+    if(wet.top==='raincoat')assert.equal(wet.topInk,plain.topInk)
+    dyed++
+  }
+  assert.ok(dyed>70)
+})
+
 test('a scene decides height and colours, and never the person',()=>{
   for(let id=1;id<200;id++){
     const free=lookOf(id,'winter',{tall:1}),asked=lookOf(id,'winter',{tall:1,dress:{top:0x123456,bottom:0x654321,cap:0xffffff,kind:'work'}})
