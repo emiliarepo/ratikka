@@ -452,7 +452,7 @@ const saloon=seen((sum,light)=>{
       })
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
       // Wet rubber is darker, and shows the lamps and the doors in long soft streaks.
-      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.42).add(1)).add(streaking(one.sub(bright)).mul(glancing(.045,.95)).mul(film)))})
+      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(one.sub(bright)).mul(glancing(.07,1)).mul(film)))})
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
