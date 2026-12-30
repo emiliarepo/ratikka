@@ -66,7 +66,7 @@ test('the ground unpacks whole numbers without a power of two that only comes cl
   const before=levels.indexOf(initialLevel)
   startGraphics(5)
   try{
-    const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}),tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
+    const ground=createGround({...u,autumn:number(0),late:number(0),rcHigh:flag(),rcRockTier:number(1)}),tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
     assert.doesNotMatch(fragmentOf(boxOf(tile)),/floor\([^\n]*exp2\(/)
   }finally{startGraphics(before)}
 })
