@@ -32,8 +32,8 @@ export interface Kerb {
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
   mix(vec3(...GREY),vec3(...RED),lot).mul(SAWN).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
-/** A stone of a kerb. Most are grey, and a few in every row are the red granite of the coast. */
-export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.72,1.05,lot),tone,crystals,clouds)
+/** A stone of a kerb. Nearly all are grey. One in twelve is the red granite of the coast, so that few stand side by side. */
+export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.91,.97,lot),tone,crystals,clouds)
 /** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
  * foot to 1 at the top. */
 export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
@@ -63,8 +63,8 @@ export function dividing(land:TextureNode,uv:V2,factor:F){
 }
 /** The stones between street and pavement, 11 cm high. The ground is flat there, and everybody walks on it as it is. So this asks where the line
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
-export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,speck,patina,crystals,clouds,chance}:{lines:Lines;origin:V3;p:V2;height:F
-  across:V2;down:V2;dry:F;reach:F;sun:V3;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
+export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,night,speck,patina,crystals,clouds,chance}:{lines:Lines;origin:V3;p:V2;height:F
+  across:V2;down:V2;dry:F;reach:F;sun:V3;night:F;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
   const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar()
   // As far above the ground, the line from the eye is this much closer.
   const shift=p.sub(cameraPosition.xz).mul(HEIGHT).div(cameraPosition.y.sub(height).max(HEIGHT*3)).toVar()
@@ -110,7 +110,8 @@ export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,spec
     colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.75).add(1)))
     // The front edge is worn round, so it takes light from the sky and from the street.
     const round=smoothstep(0,.028,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4)),brow=smoothstep(.72,1,up)
-    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),mix(7,1.3,brow),face.div(stone.max(.001)))))
+    // Street lamps stand behind it. At night all the light on its face comes back from the street, so it is painted as if it looked up a little.
+    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),mix(mix(7,1.2,night),1.3,brow),face.div(stone.max(.001)))))
     // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the lines reach, so it fades out before that.
     const reached=away.add(dot(way,sun.xz).mul(HEIGHT).mul(tall).div(max(sun.y,.06)))
     shade.assign(share(reached).mul(share(away).oneMinus()).mul(smoothstep(-.88,-.6,away)))
