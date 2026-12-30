@@ -157,6 +157,17 @@ A second run on 30 December used the same cameras, the same sample lengths and C
 
 The median paired change at the stop was within the budgets of 1.5 ms on Ultra and 0.5 ms on High. One High pair exceeded 0.5 ms. In the Ultra saloon the draw count differed by up to 514 calls between samples in a pair, so this includes changes to the surrounding scene. There were no missing GPU samples or missed draws. Frame gaps were not measured under load.
 
+At 23:48 the same comparison used `e623ed77e` and the passenger changes through `99abcdcda` with the adjustments to the neck, nape and bag straps. This covered the new spread of lamplight on skin. It preceded the change to the roughness constant and the final poses at window seats. Both driver heads drew behind the tram on Ultra.
+
+| GPU time in ms with lamps on | Before | After | Median paired change | Range of changes |
+| --- | ---: | ---: | ---: | ---: |
+| Ultra, 28 waiting | 13.24 | 12.98 | −0.26 | −0.33 to −0.26 |
+| High, 28 waiting | 13.63 | 13.37 | −0.06 | −0.33 to 0.00 |
+| Ultra, 68 seated | 13.83 | 13.57 | −0.20 | −0.26 to 0.00 |
+| High, 68 seated | 13.24 | 12.98 | −0.06 | −1.57 to +0.07 |
+
+All 40 samples had complete GPU timestamps and no missed draws. The High saloon had equal draw counts within each pair. The other views varied by up to 537 draws, so these numbers measure the whole scene. Frame gaps were not measured under load.
+
 ## Cab drives on a Mac
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
