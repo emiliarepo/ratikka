@@ -72,10 +72,10 @@ Compared with ten field recordings of midnight on New Year’s Eve from Freesoun
 | | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | loudest 10% | loudest 1% |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Recordings, middle of ten | −14 | −6 | 0 | −1 | −6 | −10 | −17 | −30 | 8.6 | 15 |
-| Street, 20 s after midnight | −4 | −2 | 0 | −2 | −7 | −11 | −17 | −22 | 4.0 | 6.2 |
-| Bridge | −2 | 0 | 0 | −4 | −10 | −13 | −18 | −21 | 6.5 | 9.9 |
+| Street, 5 to 23 s after midnight | −7 | −2 | 0 | −1 | −7 | −13 | −19 | −24 | 2.7 | 5.8 |
+| Bridge | −1 | 0 | −2 | −6 | −14 | −16 | −20 | −26 | 7.6 | 10.6 |
 
-Recorders cut low tones, so 63 Hz says little. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-street`, `midnight-doors`, `midnight-bridge`, `midnight-late` and `midnight-film` of `qa.ride` run through it in the game.
+Recorders cut low tones, so 63 Hz says little. The street has so many rockets that single bangs stand out less than in the recordings. A block of 2.67 ms takes 0.19 ms with the settings of a phone and 0.33 ms with those of a computer, both on a Mac, and the ears take 0.2 ms of a step. `node qa/midnight_sound.mjs street 5 20 out.f32` renders the night without a browser, and the rides `midnight-street`, `midnight-doors`, `midnight-bridge`, `midnight-late` and `midnight-film` of `qa.ride` run through it in the game.
 
 ### Checks and costs
 
