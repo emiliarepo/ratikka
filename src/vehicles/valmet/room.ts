@@ -191,7 +191,7 @@ export function room(b: Batch, i: number, start: number, end: number, seats: Val
     b.surface(4);
     const line = (y: number): Vector2Tuple[] => [[-1.062, y], ...bend([-1.062, y], [-1.0, y], [-1.0, y + 0.05], 0.03)];
     for (const y of [1.0, 1.24]) {
-      b.rod(steel, [-1.0, y, -0.72], [-1.0, y, 0.86], 0.0165, 'paint', 16);
+      b.rod(steel, [-1.0, y, -0.72], [-1.0, y, 0.72], 0.0165, 'paint', 16);
       for (const t of [-0.6, 0.6]) tube(b, t, line(y), 0.011);
     }
   }
