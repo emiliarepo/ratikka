@@ -19,6 +19,23 @@ def test_closed_heads():
         assert changed.vertices != base.vertices
 
 
+def test_ears_face_outwards():
+    # A closed ear can still have every face turned towards the skull.
+    # Each shell must enclose positive signed volume before packing.
+    mesh = head(Shape())
+    for side in (-1, 1):
+        start = mesh.parts[f'ear {side}']
+        end = min((i for i in mesh.parts.values() if i > start), default=len(mesh.vertices))
+        volume = 0
+        for face in mesh.faces:
+            if not start <= face[0] < end:
+                continue
+            (x, y, z), *points = [mesh.vertices[v] for v in face]
+            for (a, b, c), (d, e, f) in zip(points, points[1:]):
+                volume += x*(b*f-c*e) + y*(c*d-a*f) + z*(a*e-b*d)
+        assert volume > 0
+
+
 def test_head_landmarks():
     for shape in [Shape(), Shape(feminine=1), Shape(age=1), Shape(weight=1)]:
         mesh = head(shape)

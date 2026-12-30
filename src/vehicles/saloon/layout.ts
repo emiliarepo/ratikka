@@ -1,4 +1,15 @@
 import {initialLevel} from '../../render/levels.js'
+import type {Stock} from '../stock.js'
+import type {MetroStock} from '../metro-stock.js'
+
+// From the centreline to the inside of the panel or the sill, whichever
+// projects further into the seats. The glass is further out.
+export const lining:Record<Stock|MetroStock,number>={
+  x54:1.073,x34:1.041,valmet:1.0315,sparakoff:.9555,
+  sm2:1.4385,sm4:1.4385,sm5:1.4385,sm7:1.4385,
+  M100:1.42,M200:1.42,M300:1.3755,
+}
+
 // Body construction and passenger interaction share these dimensions (metres).
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
 /** How strongly the saloon lamps light the seats and the people on them. */

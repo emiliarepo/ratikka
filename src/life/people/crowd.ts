@@ -44,6 +44,13 @@ export function prepareSculptor(){
   })
 }
 
+/** The traffic fleet uses the same optional model, without reserving
+ * a place among the nearest pedestrians for each car. */
+export function driverFigure(look:Look){
+  if(!sculpt)void prepareSculptor()
+  return sculpt?.(look,true)
+}
+
 interface Drawn {
   row:number;level:Detail;slot:Slot;seen:number
   /** The half step that is still to come, or -1. */
@@ -105,7 +112,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
   /** Since when it rains, or since when it is dry. Before the first look at the street it was already so. */
-  let turned=-Infinity,now=0
+  let turned=-Infinity,now=-Infinity
   const air:Air={cold:0,wet:0,umbrella:0}
   let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let props:ReturnType<typeof errands>|undefined
@@ -311,7 +318,6 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
-    now=time
     body.seen=round
     body.owner=glide?.slot??-1
     body.walker=undefined
@@ -410,8 +416,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(here.size)skins.send()
   }
   return {
-    begin(dark=0,wet=false){
-      if(wet!==rain)turned=round?now:-Infinity
+    begin(dark=0,wet=false,time=now){
+      // A new clock belongs to another visit. There is no transition
+      // from its future, even when both visits have the same weather.
+      if(time<now)turned=-Infinity
+      else if(wet!==rain)turned=round?time:-Infinity
+      now=time
       round++;night=dark;rain=wet
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}
