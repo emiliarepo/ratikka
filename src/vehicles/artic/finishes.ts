@@ -29,7 +29,7 @@ const lampColour = painted.mul(select(ceilingLamp, cover, 1));
 /** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
 const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
 
-import { prints } from './prints.js';
+import { prints, type StopName } from './prints.js';
 import { WHITE, chartLight, follows } from '../saloon/daylit.js';
 export type Materials = ReturnType<typeof finishes>['materials'];
 const own = (get: (material: { coat: { daylight: { value: number } } }) => number) => ownNumber(get);
@@ -138,7 +138,7 @@ export function finishes(
   const chart: THREE.MeshBasicMaterial = Object.assign(new THREE.MeshBasicMaterial(opts), { room, coat: { daylight, outdoors } });
   if (follows()) dress(chart, { colorNode: painted.mul(chartLight(own(({ coat }) => coat.daylight.value))).mul(aglow) });
   /** Hang up the map of this line. */
-  const setStops = (line: string, stops: readonly string[]) => { if (follows()) chart.map = prints(line, stops); };
+  const setStops = (line: string, stops: readonly StopName[]) => { if (follows()) chart.map = prints(line, stops); };
   setStops(line, []);
   const materials = {
     chart,
