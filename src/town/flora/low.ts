@@ -8,7 +8,7 @@ import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {byKind,type Row} from './bark.js'
-import {LOW_FADE,LeafLight,needled,spray,wood,type FloraUniforms} from './shader.js'
+import {LOW_FADE,LeafLight,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {herbs,thicketSteps,type Ground,type Shoots} from './thicket.js'
 
 type F=Node<'float'>
@@ -20,9 +20,10 @@ const FULL=6
 const LEAF=.075
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
-// As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long.
-const SUMMER:readonly Row[]=[[.075,.125,.028],[.1,.15,.034],[.125,.165,.052],[.042,.08,.026],[.11,.16,.06]]
-const AUTUMN:readonly Row[]=[[.3,.15,.03],[.42,.31,.05],[.36,.2,.05],[.3,.045,.03],[.21,.05,.055]]
+// As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long. These are what real leaves throw back.
+// Privet and lilac are darker than one thinks, and have a good deal of blue.
+const SUMMER:readonly Row[]=[[.045,.078,.029],[.056,.09,.031],[.064,.1,.038],[.032,.058,.025],[.062,.1,.043]]
+const AUTUMN:readonly Row[]=[[.17,.085,.022],[.23,.16,.032],[.2,.11,.032],[.17,.032,.022],[.125,.036,.035]]
 const SHAPE:readonly Row[]=[[.15,0,0],[.19,0,0],[.15,1,0],[.12,0,0],[.25,0,0]]
 
 /** Collects flat pieces with a colour of their own. */
@@ -73,7 +74,7 @@ function shoot(){
   stalk([0,-.25,0],[0,.85,0],.012,[1,0,.4,1])
   for(let i=0;i<many;i++){
     const t=(i+.6)/many,turn=i*2.4+r()*.5
-    leaf([0,t*.85,0],turn,.42-.13*t+r()*.08,.13-.03*t,.95-.75*(1-t)+r()*.25,.18,[.68+.64*r(),i>=many-3?1:0,t,0],1)
+    leaf([0,t*.85,0],turn,.42-.13*t+r()*.08,.13-.03*t,.95-.75*(1-t)+r()*.25,.18,[.78+.44*r(),i>=many-3?1:0,t,0],1)
   }
   return build()
 }
@@ -141,7 +142,7 @@ class LowMaterial extends SheenMaterial {
   constructor(private readonly _u:FloraUniforms,private readonly _bark:F){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F
-    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0)})
+    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true})
   }
 }
 
@@ -177,8 +178,8 @@ export function createLow(u:FloraUniforms){
         bark.assign(0)
       }else{
         const turned=u.autumn.mul(smoothstep(.1,.6,own.mul(.5).add(ink.z.mul(.5)))),fresh=mix(byKind(SUMMER,sort),byKind(AUTUMN,sort),turned)
-        // Young leaves at the end of a shoot are lighter.
-        tint.assign(vec4(mix(fresh.mul(mix(.74,1.25,ink.z)),mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.8,fract(root.x.div(9)))),flower).mul(ink.x),way.w.mul(.7).add(ink.z.mul(.3)).clamp(0,1)))
+        // Only the youngest leaves at the end of a shoot are lighter.
+        tint.assign(vec4(mix(fresh.mul(mix(.8,1.25,smoothstep(.45,1,ink.z))),mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.8,fract(root.x.div(9)))),flower).mul(ink.x),way.w.mul(.7).add(ink.z.mul(.3)).clamp(0,1)))
         bark.assign(ink.w)
       }
       return at
@@ -186,6 +187,7 @@ export function createLow(u:FloraUniforms){
     m.colorNode=Fn(()=>{
       wood.assign(bark)
       needled.assign(1)
+      sunk.assign(1)
       spray.assign(weeds?.05:.12)
       const seen=faceDirection as unknown as F,ink=mix(tint.rgb,vec3(.075,.05,.035),bark).toVar(),under=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.25).mul(1.35)
       ink.assign(mix(ink,under,step(seen,0).mul(far.oneMinus()).mul(weeds?0:1)))
