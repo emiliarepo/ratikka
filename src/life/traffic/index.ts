@@ -5,7 +5,7 @@ import {Cells} from '../../core/cells.js'
 type XYZ=readonly [number,number,number]
 interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
-interface Box extends Axis {h:number;w:number}
+export interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
 interface Tram extends Axis {clearing?:number;stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
@@ -22,7 +22,7 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number,rider?:number)=>Box[]}
 interface Cyclist extends Foreign {
   cycle:true
   ahead(seconds:number,accelerate?:boolean):Box
@@ -99,7 +99,7 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
 import {bends} from './flow/rolling.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
-import {headOn,stranded,type Track as Ahead} from './order.js'
+import {headOn,lookahead,stranded,type Track as Ahead} from './order.js'
 import {createClearance,sight,type Hold} from './clearance.js'
 import {awake} from './flow/day.js'
 import {complete,type Work as Job} from '../../core/works.js'
@@ -108,8 +108,6 @@ import {lengths} from '../../vehicles/saloon/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
 const step=.1, cell=40
 const brakePerTick=.55
-// Keep 3 m for the heading beyond the last sample of the 40 m route.
-const lookahead=36
 const furthest=4*lookahead // anybody looks, around a roundabout
 // Seconds between a car that comes out of a side road and the next one along the street.
 const headway=1.5
@@ -1269,6 +1267,11 @@ function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin
   }
   return false
 }
+// Use the same path and the same points between samples for a rider
+// in a driver's way and for a driver in a rider's way.
+function crossesBody(a:Actor,b:Box,margin:number){
+  return inWay(a,courseOf(a,lookahead),{d:0,p:a.p,end:lookahead},{...b,v:0},margin)
+}
 interface Way {
   course:Course
   /** How far to look from the next stop on. */
@@ -1829,9 +1832,9 @@ function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draini
 
 // Hold short of flow vehicles on the path. Oncoming ones keep to their own
 // side, and two drivers waiting for each other across a junction give way in turn.
-function besides(p:RoadSample,b:Foreign,wait:number){
+function besides(p:RoadSample,b:Foreign){
   const dot=p.tx*b.tx+p.tz*b.tz
-  return Math.abs(p.y-b.y)<2.6&&dot>-.7&&(dot>.7||wait<20)
+  return Math.abs(p.y-b.y)<2.6&&dot>-.7
 }
 // A cyclist returning at the edge of the view must leave room for a
 // moving driver to brake. The previous position is one traffic tick old.
@@ -1853,7 +1856,7 @@ function blocksReturn(p:RoadSample,b:Foreign){
 }
 function brakingPath(b:Foreign){
   const half=(step*b.speed+brakingTravel(b.speed))/2
-  return {...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half}
+  return {x:b.x+half*b.tx,y:b.y,z:b.z+half*b.tz,tx:b.tx,tz:b.tz,h:b.h+half,w:b.w}
 }
 // A rider already beside a stopped car can pass within the usual safety
 // margin. Keep five centimetres clear of the actual body at every step.
@@ -1864,26 +1867,46 @@ function canPassClose(a:Actor,b:Foreign){
   return !b.speed&&(b.waitingFor===a.id||p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35))
 }
 function yieldTo(a:Request,others:readonly Foreign[]){
-  const {p,wait}=a.actor,last=a.path.length-1
+  const {p}=a.actor
+  // At rest the braking path shrinks to three samples. Keep the extra
+  // bicycle and one sample used by the stop below, or the same car
+  // disappears every other tick and the rider inches into its bonnet.
+  const last=a.path.length-1,reach=last+Math.ceil(2*p.h+1)
   a.actor.outside=undefined
   for(const b of others){
-    if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2)continue
+    const dx=b.x-p.x,dz=b.z-p.z
+    const radius=reach+p.h+b.h+2+Math.max(b.turn??0,brakingRange(b.speed))
+    if(dx*dx+dz*dz>radius*radius||Math.abs(b.y-p.y)>=2.6)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz
-    const oncoming=a.actor.kind==='cycle'&&dot<=-.7&&wait<20
-    if(!oncoming&&!besides(p,b,wait))continue
+    const oncoming=a.actor.kind==='cycle'&&dot<=-.7
+    if(!oncoming&&!besides(p,b))continue
     const margin=canPassClose(a.actor,b)?.05:.35
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
+    const extra=across?2*p.h+1:0
+    // If the car already blocks a later bend, it must be able to
+    // drive through the first one before the rider enters it.
+    let through:Box[]|undefined
+    if(b.id!==undefined&&across&&b.through&&(b.turn||crossesBody(a.actor,body,margin))){
+      // Even the first rider in a queue must leave room if the car
+      // itself already blocks the far side of the crossing.
+      const draining=b.waitingFor!==undefined&&!crossesBody(a.actor,body,margin)
+      const path=b.through(b.id,draining?a.actor.id:undefined)
+      // If the rider already occupies the lane, the driver cannot
+      // clear it first. Keep checking the body while the rider leaves.
+      if(path.length&&!path.some(c=>overlaps(c,p,.2)))through=path
+    }
+    for(let d=1;d<=last+extra&&d-extra<a.limit;d++){
+      const q=a.path[d]??sample(a.actor,d)
+      if(!overlaps(q,body,margin)&&!through?.some(c=>overlaps(q,c,.2)))continue
       // A gradual turn can move the rider a full bicycle width into the
       // lane while the two headings are still nearly opposite.
-      const q=a.path[d]
       // Even on a straight cycle path a turning car can point across it.
-      // Project the nose onto the rider's lateral axis. A small difference
-      // in headings stays within the width of the two vehicles.
-      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w+p.w)continue
+      // Only treat the driver as parallel while the projected nose
+      // stays within the car's own width.
+      if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,body,0))continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -1978,7 +2001,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
-      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)){
+      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b)){
         const margin=canPassClose(a,b)?.05:.15
         if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
       }
@@ -2291,7 +2314,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
           return sample(a,Math.min(speed*time+1.1*pull*(time-pull/2),a.remaining-1))
         }}
         bike.x=p.x;bike.y=p.y;bike.z=p.z;bike.tx=p.tx;bike.tz=p.tz;bike.speed=speed
-        bike.waitingFor=a.outside===undefined?undefined:Math.floor(a.outside/2)
+        bike.waitingFor=a.outside!==undefined?Math.floor(a.outside/2):
+          a.blockedBy&&'id' in a.blockedBy?a.blockedBy.id:undefined
         visit(bike)
       }
     },
