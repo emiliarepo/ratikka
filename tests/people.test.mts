@@ -488,6 +488,11 @@ test('a commuter lowers the umbrella beside the leg under a roof and keeps the t
       for(const m of life.group.children)if(m instanceof InstancedMesh&&m.visible&&m.count){
         m.computeBoundingBox()
         props.union(m.boundingBox!)
+        if(!covered&&m.boundingBox!.max.x-m.boundingBox!.min.x>.95){
+          const p=m.geometry.getAttribute('position')
+          for(let i=0;i<p.count;i++)if(p.getY(i)>.16)
+            assert.ok(Math.hypot(p.getX(i),p.getZ(i))<.00364,'daylight shows around the shaft')
+        }
       }
       if(covered){
         assert.ok(props.min.y>0&&props.min.y<.2&&props.max.y<1.2)

@@ -11,8 +11,9 @@ export const umbrellaOf=(id:number,{age,top,hat,suit}:Look,waiting=false)=>age>1
 
 const RIBS=8,HANDLE=.69
 /** Cloth between eight ribs, seen from above and from below. */
-function canopy(){
-  const at:number[]=[],index:number[]=[],rows=[[.02,.17],[.27,.135],[.42,.06],[.5,-.03]]
+function canopy(close:boolean){
+  // The top ring tucks inside the five-sided shaft, even between two corners.
+  const at:number[]=[],index:number[]=[],rows=[[close?.0035:.02,.17],[.27,.135],[.42,.06],[.5,-.03]]
   for(const [j,[r,y]] of rows.entries())for(let i=0;i<RIBS*2;i++){
     // The hem hangs lower at the ribs than between them.
     const a=i*Math.PI/RIBS,sag=i%2*j/3
@@ -36,9 +37,9 @@ function canopy(){
   for(let i=0;i<points;i++)normal.setXYZ(points+i,normal.getX(i),normal.getY(i),normal.getZ(i))
   return g
 }
-export function umbrellas(part:Part){
+export function umbrellas(part:Part,close=false){
   let bundle:Instance|undefined,drop:Instance|undefined
-  const cloth=part(16,({add})=>add(canopy()))
+  const cloth=part(16,({add})=>add(canopy(close)))
   const shaft=part(16,({rod})=>{
     rod(0x2a2c30,new V(0,-.13,0),new V(0,-.02,0),.013,.013,6)
     rod(0x8b9196,new V(0,-.02,0),new V(0,HANDLE+.2,0),.0045,.0045,5)

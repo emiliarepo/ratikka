@@ -357,7 +357,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin,!body.level||smallCrowd())
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
-    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part))(standing(person),id,at.umbrella,air.umbrella,air.stop,time)
+    if(at.umbrella&&air.umbrella>.42)(umbrella??=umbrellas(part,initialLevel.deep&&!smallCrowd()))(standing(person),id,at.umbrella,air.umbrella,air.stop,time)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
     person.worn?.(at.head,size)
