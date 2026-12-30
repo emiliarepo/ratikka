@@ -40,9 +40,10 @@ interface Making {
 }
 
 // Trains are on screen within SHOWN metres, and are made from SOON metres (further ahead while riding the Metro so
-// fast approaches finish building and uploading before coming into view). A train this side of ABRUPT that has no
-// model at all is made on the spot, and so is the detail of one that has come within CLOSE.
-const SHOWN=310,SOON=450,RIDE_SOON=1400,ABRUPT=200,CLOSE=25
+// fast approaches finish building and uploading before coming into view). On phones, keep the approach window tight
+// so no extra distant trains sit in memory. A train this side of ABRUPT that has no model at all is made on the spot,
+// and so is the detail of one that has come within CLOSE.
+const SHOWN=310,SOON=450,RIDE_SOON=1400,COMPACT_RIDE_SOON=600,ABRUPT=200,CLOSE=25
 // No train in a tunnel is in sight from BELOW metres above it.
 // Detailed within DETAIL metres until DETAIL_END. The making starts LEAD metres before, or as far off as the train
 // comes in FRAMES frames when time runs fast.
@@ -55,15 +56,22 @@ interface Pooled {
   stock:MetroStock
 }
 
-/** `pace` is how many milliseconds of a frame may go to making trains that are still on their way. */
-export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=2){
+/** `pace` is how many milliseconds of a frame may go to making trains that are still on their way.
+ *  When `compact` is set (phone presets), no idle models are pooled so GPU and CPU memory stay within the phone budget. */
+export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=2,compact=false){
   const cars=new Map<string,Car>()
   const makings=new Map<string,Making>()
   const pool=new Map<string,Pooled[]>()
   const seenSpan=new Map<string,number>()
   let last:{x:number;z:number}|undefined
+  let allowPool=!compact
   const poolKey=(near:boolean,stock:MetroStock)=>(near?'near/':'far/')+stock
   const hasPooled=(near:boolean,stock:MetroStock)=>(pool.get(poolKey(near,stock))?.length??0)>0
+  function drainPool(){
+    if(!pool.size)return
+    for(const list of pool.values())for(const pooled of list)pooled.model.dispose()
+    pool.clear()
+  }
   // Sampled track anchors [x, y, z, deepBore] so surface cameras far from open-air or shallow Metro tracks skip timetable scans.
   const anchors:number[]=[]
   const ANCHOR_STEP=100,ANCHOR_REACH2=(SOON+ANCHOR_STEP)**2
@@ -128,9 +136,13 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     detach(car)
     car.model.dispose()
   }
-  /** Keep at most one finished idle model per (detail, stock) so passing trains avoid rebuilding and re-uploading. */
+  /** Keep at most one finished idle model per (detail, stock) during desktop Metro rides so passing trains avoid rebuilding. */
   function park(car:Car|undefined){
     if(!car)return
+    if(!allowPool){
+      discard(car)
+      return
+    }
     detach(car)
     car.model.group.removeFromParent()
     car.model.saloonLight(0)
@@ -146,7 +158,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   function forget(id:string){
     const making=makings.get(id)
     if(!making)return
-    if(making.sending){
+    if(!making.made)making.steps.return(undefined as never)
+    else if(making.sending){
       making.sending.return()
       discard(making.made)
     }else park(making.made)
@@ -194,6 +207,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   function updateCars(surfaceEye?:Vector3,dt=0,still=false){
     const visible=new Set<string>(),coming=new Set<string>(),seen=new Set<string>()
     const {service,train}=journey
+    allowPool=!compact&&!surfaceEye
+    if(!allowPool)drainPool()
     const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
     // After a jump nothing may come into view late.
     const jumped=!last||Math.hypot(viewpoint.x-last.x,viewpoint.z-last.z)>60
@@ -202,7 +217,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       seenSpan.clear()
       return {own:undefined,nearest:undefined}
     }
-    const reach=surfaceEye?SOON:RIDE_SOON
+    const reach=surfaceEye?SOON:compact?COMPACT_RIDE_SOON:RIDE_SOON
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
       for(const row of journey.frames(direction)){
@@ -337,13 +352,13 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   function dispose(){
     for(const car of cars.values())discard(car)
     for(const making of makings.values()){
+      if(!making.made)making.steps.return(undefined as never)
       making.sending?.return()
       discard(making.made)
     }
-    for(const list of pool.values())for(const pooled of list)pooled.model.dispose()
+    drainPool()
     cars.clear()
     makings.clear()
-    pool.clear()
     seenSpan.clear()
   }
   return {cars,updateCars,desk,darken,dispose}
