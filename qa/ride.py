@@ -54,9 +54,9 @@ RIDES = {
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
     # A clear, still winter night over the sea, with ice in the air.
-    'deep-frost': glide('12-0', 3868, 12, 22.3, 'clear', 'winter', 20, [
-        (0, (3850, 46, -19.3), (4030, -2, 10), 64), (20, (3925, 72, -17.5), (4080, 0, 16), 60)]),
-    'deep-frost-cab': drive('12-0', 3700, 22.3, 'clear', 'winter', 'cab', 14, speed=13),
+    'deep-frost': glide('12-0', 3850, 13, 22.3, 'clear', 'winter', 20, [
+        (0, (3880, 84, -19.2), (4060, 0, 16), 62), (20, (3935, 104, -8), (4075, 0, 8), 58)]),
+    'deep-frost-cab': drive('12-0', 3780, 22.3, 'clear', 'winter', 'cab', 14, speed=13),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
