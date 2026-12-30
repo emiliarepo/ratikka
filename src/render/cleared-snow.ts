@@ -17,17 +17,20 @@ export interface Swept {
   pavement:F
   /** A track bed that no car uses. */
   own?:Node<'bool'>
+  /** How much people walk there, where the map of wheels and feet knows nothing. */
+  trodden?:F
 }
 
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
  * they pass, and it stays in lumps where nobody goes. So it has a thickness and a ragged rim, and never lies as a film. The ground, the decks
  * of bridges and the paint on the road all ask here. */
-export function clearedSnow({p,across,down,reach,pavement,own}:Swept){
+export function clearedSnow({p,across,down,reach,pavement,own,trodden}:Swept){
+  const marked=(q:V2)=>trodden?vec4(0,trodden,0,0):rutAt(q)
   const at=(scale:number,shift:number)=>(texture(grit).sample(p.mul(scale/256).add(shift)) as unknown as TextureNode).grad(across.mul(scale/256),down.mul(scale/256)) as unknown as Node<'vec4'>
   const pixel=max(across.length(),down.length()).toVar(),bed=own?select(own,1,0):float(0)
   // From afar only the mean of tracks and snow is left.
   const seen=smoothstep(50,61,reach).oneMinus().mul(smoothstep(.3,.9,min(across.length(),down.length())).oneMinus()).toVar()
-  const wide=at(.43,.13).toVar(),lump=clods(p,across,down).toVar(),here=rutAt(p).toVar()
+  const wide=at(.43,.13).toVar(),lump=clods(p,across,down).toVar(),here=marked(p).toVar()
   const loose=wide.r.sub(.5).mul(.05).add(wide.g.sub(.5).mul(.03)).toVar()
   const height=(marks:Node<'vec4'>,lumps:F)=>{
     const mark=marks.r.mul(wide.b.sub(.5).mul(.9).add(1)),tread=marks.g.mul(wide.b.sub(.5).mul(.7).add(1))
@@ -38,7 +41,7 @@ export function clearedSnow({p,across,down,reach,pavement,own}:Swept){
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
-    const step=max(pixel,.035).toVar(),rise=(e:V2)=>height(rutAt(p.add(e)),clods(p.add(e),across,down)).sub(high).div(step)
+    const step=max(pixel,.035).toVar(),rise=(e:V2)=>height(marked(p.add(e)),clods(p.add(e),across,down)).sub(high).div(step)
     slope.assign(vec2(rise(vec2(step,0)),rise(vec2(0,step))).negate().mul(smoothstep(30,44,reach).oneMinus()))
   })
   const soft=pixel.mul(.1).add(.005),cover=smoothstep(soft.negate(),soft,high).toVar()
