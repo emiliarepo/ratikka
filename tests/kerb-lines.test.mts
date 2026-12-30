@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,MAPPED,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
 import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
@@ -134,4 +134,11 @@ test('the picture says where the map brings the stone, and which road lies befor
   assert.equal(word(50,68)&3,1)
   assert.equal(word(90,68)>>2&3,1)
   assert.equal(word(90,68)&3,RAISED)
+})
+
+test('the picture knows how high a stone of the map is, down to the street at a way in',()=>{
+  const {data}=linePicture({...tile(straight),kerbRuns:[[4000,6800,11,1000,0,0,200,0,-10]]}),column=(x:number)=>Math.round(x*LINE_SCALE+.5)
+  const high=(x:number)=>(data[2*(Math.round(68*LINE_SCALE+.5)*LINE_SIDE+column(x))]>>>24)/255*MOST,middle=(column(51)-.5)/LINE_SCALE
+  assert.ok(Math.abs(high(45)-.11)<.001)
+  assert.ok(Math.abs(high(51)-.11+(middle-50)*.05)<.001)
 })

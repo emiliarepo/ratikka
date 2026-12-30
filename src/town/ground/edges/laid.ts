@@ -8,6 +8,8 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 type Four=Node<'vec4'>
 
+/** Metres behind the front of a stone of the map where the paving below it begins. The traced line may lie a little off, and no paving may show at the foot. */
+const BELOW=.06
 /** How high a lowered stone stands, as a share of a full one. */
 const LOW=.18
 const CORNERS=[[0,0],[1,0],[0,1],[1,1]] as const
@@ -34,31 +36,38 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
   /** The kerb nearest to a place. `away` is negative on the road, `way` points to the pavement and `along` counts metres.
    * Where it is `mapped`, the map brings the stone and none is `laid` here. */
   function kerbAt(at:V2){
-    const four=around(at,0),best=float(0).toVar(),lead=vec2(0).toVar(),start=float(0).toVar(),road=float(7).toVar()
+    const four=around(at,0),best=float(0).toVar(),first=float(0).toVar(),lead=vec2(0).toVar(),start=float(0).toVar(),road=float(7).toVar()
     for(const c of four)If(c.v.notEqual(uint(0)).and(c.share.greaterThan(best)),()=>{
       best.assign(c.share)
       lead.assign(c.way)
       // Without a kind of road here, the map brings the stone and the road stands where the stone would.
       const own=bits(c.v,22,2),kind=select(own.equal(0),bits(c.v,20,2),own)
       road.assign(select(kind.equal(1),7,select(kind.equal(2),22,25)))
-      start.assign(bits(c.v,24,8).mul(RUN/256).add(dot(c.off,vec2(c.way.y,c.way.x.negate()))))
     })
-    const known=best.greaterThan(0),sum=float(0).toVar(),away=float(0).toVar(),way=vec2(0).toVar(),tall=float(0).toVar(),laid=float(0).toVar(),level=float(0).toVar(),mapped=float(0).toVar(),more=float(0).toVar()
+    // A stone of the map has its height in the place of the metres along the row.
+    const metres=(c:(typeof four)[number])=>bits(c.v,24,8).mul(RUN/256).add(dot(c.off,vec2(c.way.y,c.way.x.negate()))),brought=(c:(typeof four)[number])=>bits(c.v,22,2).equal(0)
+    for(const c of four)If(c.v.notEqual(uint(0)).and(brought(c).not()).and(c.share.greaterThan(first)),()=>{
+      first.assign(c.share)
+      start.assign(metres(c))
+    })
+    const known=best.greaterThan(0),sum=float(0).toVar(),away=float(0).toVar(),way=vec2(0).toVar(),tall=float(0).toVar(),laid=float(0).toVar(),level=float(0).toVar(),mapped=float(0).toVar(),more=float(0).toVar(),counted=float(0).toVar()
     If(known,()=>{
       for(const c of four){
         // The far side of an island has a line of its own. Both sides of a sharp corner count, or the stone would break off there.
-        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=bits(c.v,22,2).equal(0).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
+        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=brought(c).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
         sum.addAssign(w)
         away.addAssign(w.mul(c.away))
         way.addAssign(c.way.mul(w))
-        tall.addAssign(w.mul(select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0))))
+        tall.addAssign(w.mul(select(map,bits(c.v,24,8).div(255),select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0)))))
         laid.addAssign(w.mul(select(kind.equal(NOTHING),0,1)))
         mapped.addAssign(w.mul(select(map,1,0)))
         level.addAssign(w.mul(select(kind.equal(LEVEL),1,0)))
-        const s=bits(c.v,24,8).mul(RUN/256).add(dot(c.off,vec2(c.way.y,c.way.x.negate()))).sub(start)
-        more.addAssign(w.mul(s.sub(floor(s.div(RUN).add(.5)).mul(RUN))))
+        const s=metres(c).sub(start),row=select(map,0,w).toVar()
+        counted.addAssign(row)
+        more.addAssign(row.mul(s.sub(floor(s.div(RUN).add(.5)).mul(RUN))))
       }
-      for(const part of [away,tall,laid,level,mapped,more])part.divAssign(sum)
+      for(const part of [away,tall,laid,level,mapped])part.divAssign(sum)
+      more.divAssign(counted.max(1e-4))
       way.assign(normalize(way))
     })
     return {known,away,way,tall,road,along:start.add(more),laid:known.and(laid.greaterThan(.5)),level:level.greaterThan(.5),mapped:known.and(mapped.greaterThan(.5))}
@@ -95,7 +104,7 @@ export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;dra
   const kerbed=line.laid.or(line.mapped).toVar()
   drainage.assign(select(kerbed,smoothstep(.04,.77,abs(line.away).div(.48).oneMinus()),0))
   kerb.assign(select(kerbed,line.away,1))
-  const beside=select(line.known,line.away.greaterThanEqual(0),road.not()).toVar()
+  const beside=select(line.known,line.away.greaterThanEqual(select(line.mapped,BELOW,0)),road.not()).toVar()
   If(beside,()=>{
     If(seam.known,()=>{
       const green=(v:F)=>v.lessThan(3.5)
@@ -123,5 +132,5 @@ export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;dra
       turf.assign(max(turf,lawn(line.away)))
     })
   })
-  return {joint}
+  return {joint,line}
 }

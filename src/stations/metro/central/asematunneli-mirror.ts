@@ -69,7 +69,7 @@ export function hallMirror(lights:HallLights){
   const lampsOver=(at:Node<'vec2'>)=>select(at.y.lessThan(steps.north),float(LAMPS.high),float(LAMPS.low))
   /** A polished stone floor. The lamps draw out towards the eye on it. */
   const polish=(plain:()=>V):V=>{
-    const {at,h,way}=sight(),ray=normalize(way),down=max(ray.y.negate(),.05)
+    const {at,h,way}=sight(),ray=normalize(way),down=ray.y.negate().clamp(.05,1)
     const slope=ray.xz.div(down).div(scale),rise=lampsOver(at).sub(h),far=length(way)
     const blur=clamp(far.mul(.1).add(2.1),2.1,3.8)
     let lamps:F=float(0),windows:F=float(0)
@@ -91,7 +91,7 @@ export function hallMirror(lights:HallLights){
     const lamp=seen(at.add(r.xz.mul(go).div(scale)),brushed).r.mul(smoothstep(.03,.2,r.y)).mul(exp(go.mul(-.07)))
     const side=seen(at.add(r.xz.mul(float(3.2).div(scale))),4.5).g.mul(abs(r.y).oneMinus())
     const room=mix(float(.2),float(.62),smoothstep(-.55,.5,r.y)).add(sin(r.x.mul(4.3).add(r.z.mul(2.9)).add(a.mul(.8))).mul(streaks)).add(sin(a.mul(2.1).add(h.mul(.9))).mul(.06))
-    const edge=abs(dot(n,ray)).oneMinus().pow(4)
+    const edge=abs(dot(n,ray)).min(1).oneMinus().pow(4)
     return painted.mul(room.mul(h.mul(.16).add(.8)).add(lamp.mul(3.8)).add(side.mul(.9)).add(edge.mul(.35))).add(vec3(1,.95,.86).mul(lamp.mul(.42)))
   }
   const bright=!!picture

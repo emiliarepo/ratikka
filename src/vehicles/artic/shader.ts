@@ -117,7 +117,8 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
     if(follows()){
       // From the saloon the wall of the cab is black glass, which mirrors the room and shows the driver as a dark shape. From the street it stays clear.
       const dark=one.sub(ruling(daylight)).toVar(),way=reflect(normalize(sight),normalFacing).toVar()
-      const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
+      // Straight on the ray runs the length of the car, where seats and people hide the corners. Sharp ones would draw a black triangle of floor.
+      const room=backs(mirrored(mix(.004,.12,smoothstep(.86,.98,abs(way.z))),dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
       // Its frame, the band above the door and the posts beside it are black right through.
       const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),flat=max(max(step(2.27,place.y),step(1.0,aside)),post),frame=stable?step(2.3,place.y):flat
       const share=glancing(.045,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
@@ -444,7 +445,7 @@ const saloon=seen((sum,light)=>{
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
-    const face=abs(dot(normalView,positionViewDirection)).toVar()
+    const face=abs(dot(normalView,positionViewDirection)).min(1).toVar()
     const ray=paneRay()
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.

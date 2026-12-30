@@ -9,6 +9,7 @@ import type {Neighbours} from '../../scene/street.js'
 import {breathAll,breathe,exhales} from './breath.js'
 import {Crossing,pavement,type Visitors} from './crossing.js'
 import {findSite,ParkedCar,type Cue,type Street} from './parked.js'
+import {exhaustAll} from './exhaust.js'
 import {throwSnow} from './plough.js'
 import {createPuffs} from './puffs.js'
 
@@ -98,6 +99,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
       }else offer=0
       if(cold&&flows){
         breathAll(puffs,life.people,camera.position,before,now)
+        exhaustAll(puffs,life.cars,camera.position,before,now)
         throwSnow(puffs,life.cars,camera.position,now,step)
         const w=game.walker
         if(game.mode==='walk'&&game.view==='walk'&&w&&exhales(5,game.pace,before,now)){

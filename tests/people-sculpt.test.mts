@@ -430,6 +430,32 @@ test('a bob falls beside both cheeks and closes the gap above the collar',()=>{
   }
 })
 
+test('turning the head keeps the ends of loose hair outside the shirt collar',()=>{
+  const pose=new Float32Array(poseSize),down=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3()
+  for(const id of [88,1486,263,619,300,693,159]){
+    const look=lookOf(id,'summer',{proportions:true})
+    look.bag='none'
+    const form=sculpt(model,look)!,{index,color}=form
+    for(const turn of [-.5,.5]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[turn,0]},look,18.16,0,pose,0,undefined,undefined,form.fit)
+      const points=Array.from({length:form.vertices},(_,i)=>posedPoint(form,pose,i).divideScalar(look.height))
+      const shirt:Triangle[]=[]
+      for(let j=0;j<index.length;j+=3){
+        const i=index[j],material=color[4*i+3]
+        if(points[i].y>1.28&&(material===stuffs.cloth||material===stuffs.knit))
+          shirt.push(new Triangle(points[i],points[index[j+1]],points[index[j+2]]))
+      }
+      let gap=Infinity
+      for(const [i,p] of points.entries()){
+        if(color[4*i+3]!==stuffs.hair||p.y>1.5)continue
+        down.origin.set(p.x,1.65,p.z)
+        for(const {a,b,c} of shirt)if(down.intersectTriangle(a,b,c,false,hit))gap=Math.min(gap,p.y-hit.y)
+      }
+      assert.ok(gap>=0&&gap<.025,`${id} turned ${turn} rad, clearance ${gap} m`)
+    }
+  }
+})
+
 test('the sweep behind the loose ends stays opaque beside the neck',()=>{
   for(const [id,hair] of [[23,'long'],[60,'waves'],[82,'bob']] as const){
     const look={...lookOf(id,'summer',{proportions:true}),hair}

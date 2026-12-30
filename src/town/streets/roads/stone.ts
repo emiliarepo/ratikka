@@ -1,13 +1,14 @@
 import {BufferAttribute,BufferGeometry,Mesh} from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,cameraViewMatrix,dFdx,dFdy,float,floor,length,min,mix,normalWorldGeometry,normalize,positionWorld,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {attribute,cameraViewMatrix,dFdx,dFdy,diffuseColor,float,floor,length,min,mix,normalWorldGeometry,normalize,positionWorld,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {lampLit,nightLight,sunWay} from '../../../render/lamplight.js'
+import {lightFrom} from '../../../render/gpu/surroundings.js'
 import {grain} from '../../../render/gpu/grain.js'
 import {grit} from '../../../render/grit.js'
 import {SNOW,lying,surfaceWater} from '../../../render/materials.js'
 import type {Tile} from '../../ground/spatial.js'
 import {cornered,kerbRuns,lengthOf} from '../../ground/edges/runs.js'
-import {STONE,behindFront,stoneOf,uprightLean} from '../../ground/kerb.js'
+import {STONE,frontLean,frontSky,frontSun,stoneOf} from '../../ground/kerb.js'
 import {ground} from './record.js'
 
 type V2=Node<'vec2'>
@@ -16,7 +17,8 @@ type StoneTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {kerbRuns?:unkno
 /** Metres that the front edge is worn round, and how deep the stone goes into the ground. */
 const ROUND=.024,SUNK=.02
 /** The kerbs that the map brings itself, as raised stones on Ultra. They are as wide as those that the ground paints beside them, of the same stone, and begin at the
- * same line. For each corner `stone` holds the metres along the row, across it from the front, up its face, and to the nearest end. */
+ * same line. For each corner `stone` holds the metres along the row, from the front edge to the back
+ * and below zero down the front, above the street, and to the nearest end. */
 export function stoneShape(tile:StoneTile){
   const runs=kerbRuns(tile.kerbRuns)
   if(!runs.length)return
@@ -37,7 +39,7 @@ export function stoneShape(tile:StoneTile){
         const u=x+nx*across,v=z+nz*across,out=flat===2?1:-Math.sqrt(1-flat*flat)
         position.push(tile.x+u,ground(tile,u,v)+up,tile.z+v)
         normal.push(nx*out,flat===2?0:flat,nz*out)
-        stone.push(.5+s*count/total,across,up/high,Math.min(s,total-s))
+        stone.push(.5+s*count/total,across-(high-up),up,Math.min(s,total-s))
       }
       if(before>=0)for(let j=0;j<around.length-1;j++)if(j!==4)index.push(before+j,before+j+1,first+j+1,before+j,first+j+1,first+j)
       before=first
@@ -54,22 +56,24 @@ export function stoneShape(tile:StoneTile){
 let material:ReturnType<typeof lampLit>|undefined
 function granite(){
   if(material)return material
-  const at=attribute<'vec4'>('stone','vec4'),across=at.y,up=at.z.clamp(0,1),face=step(across,ROUND*.5).mul(step(.02,normalWorldGeometry.y.oneMinus()))
+  const at=attribute<'vec4'>('stone','vec4'),across=at.y,up=at.z.max(0),face=step(across,0)
   const chance=(uv:V2)=>texture(grit,floor(uv).add(.5).div(256)).level(float(0)).y
   const place=positionWorld,p=mix(place.xz,vec2(at.x,place.y),step(.7,normalWorldGeometry.y).oneMinus()),pixel=length(dFdx(place)).max(length(dFdy(place))).max(.0015)
   const ahead=dFdx(at.x).abs().add(dFdy(at.x).abs()),speck=grain(p.mul(6.2)),patina=grain(place.xz.mul(.9))
   const crystals=texture(grit,p.mul(340/256)).rgb,clouds=texture(grit,p.mul(97/256)).rgb
   const {paint}=stoneOf({along:at.x,row:floor(place.x.add(place.z).div(256)),chance,ahead,behind:across.sub(STONE),pixel,end:at.w})
-  const dry=paint({up,face,speck,patina,crystals,clouds}).mul(surfaceWater.mul(-.28).add(1))
-  material=lampLit({vertexColors:false})
+  const dry=paint({up,face,edge:across,speck,patina,crystals,clouds}).mul(surfaceWater.mul(-.28).add(1))
+  const n=normalWorldGeometry,front=smoothstep(.3,.7,n.y).oneMinus()
+  // The upright side has the same light as that of the painted stones.
+  material=lampLit({vertexColors:false},({indirectDiffuse:sky})=>{
+    const above=lightFrom(place,vec3(0,1,0)).toVar()
+    sky.assign(mix(sky,frontSky(sky,mix(sky,diffuseColor.rgb.mul(above.rgb),above.w),above.rgb),front))
+  })
   material.colorNode=mix(dry,vec3(...SNOW),lying.mul(smoothstep(.3,.8,normalWorldGeometry.y)).mul(min(1,speck.mul(.6).add(.6))))
   material.roughnessNode=mix(.74,.3,surfaceWater)
-  // The upright side gets the light of the street as the painted stones do.
-  const lean=uprightLean(nightLight()??float(0)),n=normalWorldGeometry,tilted=normalize(n.add(vec3(0,float(1).div(lean),0).mul(n.y.clamp(0,1).oneMinus())))
-  material.normalNode=cameraViewMatrix.transformDirection(tilted)
-  // As the front looks up, the sun behind the stone would reach it.
-  const sun=sunWay(),front=sun&&behindFront(n.xz.negate(),sun).mul(smoothstep(.3,.7,n.y).oneMinus())
-  if(front)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>shadow.mul(front.oneMinus())})
+  const night=nightLight()??float(0),sun=sunWay()
+  material.normalNode=cameraViewMatrix.transformDirection(normalize(n.add(vec3(0,float(1).div(frontLean(night)),0).mul(n.y.clamp(0,1).oneMinus()))))
+  if(sun)Object.assign(material,{receivedShadowNode:(shadow:Node<'vec3'>)=>shadow.mul(mix(1,frontSun(n.xz.negate(),sun,night),front))})
   return material
 }
 export function kerbstones(tile:StoneTile){

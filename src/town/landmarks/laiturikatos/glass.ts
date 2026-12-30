@@ -22,7 +22,7 @@ export function glazing(dusk:ReturnType<typeof number>) {
     const tile=uv(),px=fwidth(tile).toVar()
     const rib=grid(tile.y.mul(.5),.014,px.y.mul(.5)).toVar(),frame=max(max(grid(tile.x,.019,px.x),grid(tile.y,.014,px.y)),rib).toVar()
     const n=normalize(varying(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz)).toVar(),v=normalize(positionWorld.sub(cameraPosition)).toVar()
-    const grazing=pow(one.sub(abs(dot(n,v))),3).toVar(),gleam=smoothstep(.52,.98,abs(reflect(v,n).y)).toVar()
+    const grazing=pow(one.sub(abs(dot(n,v)).min(1)),3).toVar(),gleam=smoothstep(.52,.98,abs(reflect(v,n).y)).toVar()
     const hash=fract(dot(floor(tile),vec2(.719,.381))),facet=hash.sub(.5).mul(one.sub(smoothstep(.15,.9,max(px.x,px.y)))).toVar()
     const day=mix(vec3(.085,.245,.31),vec3(.57,.81,.87),gleam).add(vec3(.18,.21,.23).mul(facet)).add(vec3(.14).mul(grazing))
     const blue=mix(day,vec3(.012,.036,.076).add(vec3(.062,.079,.102).mul(gleam)),dusk)

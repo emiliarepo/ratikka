@@ -24,13 +24,13 @@ export function kerbRuns(value:unknown):RunPoint[][]{
   return out
 }
 
-/** The place on a run that is nearest to another: how far away, metres along the run, which way the pavement lies, and whether the run goes on past it. */
+/** The place on a run that is nearest to another: how far away, metres along the run, how high the stone is, which way the pavement lies, and whether the run goes on past it. */
 export function nearestOn(run:readonly RunPoint[],x:number,z:number){
-  let best={away:Infinity,s:0,x:0,z:0,nx:0,nz:0,inside:false},length=0
+  let best={away:Infinity,s:0,x:0,z:0,high:0,nx:0,nz:0,inside:false},length=0
   for(let i=0;i<run.length-1;i++){
     const [ax,az]=run[i],dx=run[i+1][0]-ax,dz=run[i+1][1]-az,long=Math.hypot(dx,dz),free=((x-ax)*dx+(z-az)*dz)/(long*long),t=Math.min(1,Math.max(0,free))
     const away=Math.hypot(x-ax-dx*t,z-az-dz*t)
-    if(away<best.away)best={away,s:length+t*long,x:ax+dx*t,z:az+dz*t,nx:-dz/long,nz:dx/long,inside:(i>0||free*long>-.05)&&(i<run.length-2||(free-1)*long<.05)}
+    if(away<best.away)best={away,s:length+t*long,x:ax+dx*t,z:az+dz*t,high:run[i][2]+(run[i+1][2]-run[i][2])*t,nx:-dz/long,nz:dx/long,inside:(i>0||free*long>-.05)&&(i<run.length-2||(free-1)*long<.05)}
     length+=long
   }
   return best
