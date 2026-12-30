@@ -639,6 +639,18 @@ test('the underside of a turning scarf fringe has no open tips',()=>{
   }
 })
 
+test('the resting mouth follows the two bends of the upper lip without stretching across the cheeks',()=>{
+  const look=lookOf(37,'summer',{proportions:true})
+  const {position:p}=sculpt(model,look)!
+  const span=(p[landmark(24,47.5)]-p[landmark(-24,47.5)])/UNIT/look.head
+  assert.ok(span>.05&&span<.058)
+  const middle=p[landmark(0,47.5)+1]
+  for(const side of [-1,1]){
+    const rise=(p[landmark(7*side,47.5)+1]-middle)/UNIT
+    assert.ok(rise>.0001&&rise<.0012)
+  }
+})
+
 test('the lips can widen and fill out independently, with both corners at rest',()=>{
   const look=lookOf(184,'winter',{proportions:true})
   const left=landmark(-22,48),right=landmark(22,48),centre=landmark(0,47.5)

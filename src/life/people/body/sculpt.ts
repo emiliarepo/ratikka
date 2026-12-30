@@ -64,7 +64,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const fullness=(face.round-.54)*(1-child)*.68
   const length=(.105*(face.chin-.5)-.14*fullness-.45*(face.width-1))*(1-child)
   const eyeSpacing=.017*(face.eyes-1)*(1-child)
-  const lipWidth=lerp(1.17+1.2*(face.mouth-1),.92,child*.65)
+  // The sculpt already includes both corners. Vary their separation
+  // around the original width, keeping the philtrum on the midline.
+  const lipWidth=lerp(1+1.2*(face.mouth-1),.92,child*.65)
   const lipHeight=lerp(face.lips*(1.09-.15*old),.92,child*.62)
   const eyeDrop=.007*child,eyeSize=1+.14*child
   const freckled=look.beard==='none'&&face.lids>.71
@@ -138,9 +140,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       z-=.004*fullness*cheek
       // Full cheeks carry down towards the chin. A narrow bulge just
       // under the outer corner of each eye would leave a pointed cheek.
-      x*=1+.105*child*bump(y,.065,.044)*ease((a-.02)/.039)
-      z-=.0038*child*bump(y,.069,.032)*bump(a,.038,.023)*ease(-z/.052)
-      y+=.016*jaw*child
+      if(child){
+        const side=ease((a-.02)/.039)
+        z-=.0038*child*bump(y,.069,.032)*bump(a,.038,.023)*ease(-z/.052)
+        y+=.016*jaw*child*(1-.48*side)
+        // Round the angle of the shortened mandible into the cheek.
+        x*=1+child*side*(.034*bump(y,.095,.028)-.092*bump(y,.055,.018))
+      }
       const tip=bump(x,0,.015)*bump(y,.08,.019)
       y+=.006*(face.wings-face.nose)*tip*grown
       const bridge=bump(x,0,.019)*bump(y,.083,.019)
@@ -154,11 +160,12 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       z-=.007*(face.chin-.5)*jaw*bump(x,0,.03)
       z-=.019*grown*(face.nose-1)*bump(x,0,.013)*bump(y,.082,.015)
       if(z<-.04&&mouth>.001){
-        // Widen the lip loops together. Keep the line of contact level
-        // while the upper and lower lobes fill out on either side.
+        // The middle of the upper lip sits between two shallow arcs.
+        // Bend the loops together so the lower lip meets both of them.
+        const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
         x*=1+(lipWidth-1)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
-        y+=mouth*(seam*(fullnessAtLip-1)+part)*width
+        y+=mouth*(seam*(fullnessAtLip-1)+part+bow)*width
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
       }
     }
@@ -199,7 +206,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       .32*bump(y,.144,.0024)+.24*bump(y,.155,.0023)):0
     const bridge=bump(a,.013,.006)*bump(y,.096,.018)
     const value=1-.31*orbit-.18*grown*bridge+.04*lower-.25*jaw-cap-brow-(.58-.51*child)*nostril-
-      (.095+.53*old)*fold-.33*old*hollow-.32*corners-.21*grown*philtrum
+      (.095+.53*old)*fold-.33*old*hollow-.19*corners-.21*grown*philtrum
     const front=ease((.01-z)/.079)
     let paint=shade(colour,lerp(.86-.16*jaw-cap,value,front)),bone=onHead
     if(group==='skin'&&mouth>.001&&z<-.04){
