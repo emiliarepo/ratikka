@@ -14,7 +14,7 @@ const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gon
 const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:58,talk:64,bird:80,shore:64,vent:64,gutter:60,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66}
 /** Small wheels that somebody pushes are far below a car. */
 const PUSHED=60
-const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'?PUSHED:
+const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'||type==='case'?PUSHED:
   loudness[kind]+(kind==='road'||kind==='tram'?26*Math.log10(.12+Math.abs(speed)/11):0)
 /** How much of the street comes into a car, and up to which pitch, as its doors open. */
 export function shellOf(view:SoundFrame['view'],doors:number){
@@ -131,6 +131,8 @@ export class Packer{
     packet[W.muffle]=shell.cut
     packet[W.rain]=weather==='rain'?Math.max(.06,frame.fall??1):0
     packet[W.soak]=unit(frame.wet??(packet[W.rain]?1:0))
+    // At night a tram that waits with its doors shut is a quiet place.
+    packet[W.hush]=view==='cab'&&!speed&&!doors&&!packet[W.rain]&&!frame.rockets&&(hour<6||hour>=21.5)?1:0
     packet[W.wind]=unit(frame.wind??0)
     const snow=packet[W.snow]=Math.max(frame.lying??0,weather==='snow'?.85:0)
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5

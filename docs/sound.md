@@ -59,7 +59,8 @@ A car is so small that its echoes come back within 3 to 10 ms. If their lengths 
 | Open doors | `through` in [the ears](../src/scene/ears/index.ts) | More comes from the side of the doors |
 | Tyres | [road.ts](../src/audio/engine/road.ts) | Wet for as long as the street is, setts from the ground, snow that packs, and studs in winter on two cars of three |
 | People who wait | `Crowd` in [people.ts](../src/audio/engine/people.ts) | From four who stand within 5 m of each other. No words, nobody in particular |
-| Whoever drives | [driver.ts](../src/audio/engine/driver.ts) | A sleeve at the lever and the bell, a seat that creaks at a joint harder than the last ones, breath only while the tram stands |
+| Whoever drives | [driver.ts](../src/audio/engine/driver.ts) | A sleeve at the lever and the bell, a seat that creaks at a joint harder than the last ones. Breath only while the tram stands, and clear only when the night is quiet: doors shut, no rain, and the fans slowed down after five seconds |
+| What rushes past the window | [rush.ts](../src/scene/ears/rush.ts) | Masts, signs, trees, shelters, piers and vehicles within 5.5 m of the car. A short push of air, deeper from something big and higher at speed, on the side where it stands. A bridge overhead gives one at each end |
 | Relays, contactors, the valve of the compressor | [tram.ts](../src/audio/engine/tram.ts) | Relays with doors and brakes. Contactors only in the old cars, one after the other as they start |
 | Sand and slipping wheels | [tram.ts](../src/audio/engine/tram.ts) | From the front wheels, for as long as the train says so |
 | A train far away | [long-distance](../src/vehicles/long-distance/index.ts) | Up to 900 m, where houses and the noise of the day leave something of it |
@@ -68,7 +69,7 @@ A phone does not look for corners and looks up for roofs only in the rain. Every
 
 What has no place of its own reaches the echo of the street through one entry, `answer` in [the engine](../src/audio/engine/engine.ts): the rockets, the own wheels, thunder. Pass a block and how loud it is at one metre. The shape of the street does the rest.
 
-Sounds in the cab need a look at their peak as well as their level. A seat that creaked 25 dB too loudly passed a test of levels and was found by the one that compares the loudest second with the bell.
+Sounds in the cab need a look at their peak as well as their level. A sound of a few hundredths of a second starts 55 ms late, or it is over before its place has faded in. A seat that creaked 25 dB too loudly passed a test of levels and was found by the one that compares the loudest second with the bell.
 
 ### Seen and heard
 
@@ -77,7 +78,7 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | What | Told by | Where one hears it | On a whole ride on line 12 |
 | --- | --- | --- | ---: |
 | A wheel in the middle of a puddle or of slush | [wake.ts](../src/life/winter/wake.ts) | Everywhere | 3 a minute under the own tram on a soaked street |
-| An arc on a frosty wire | [arcs.ts](../src/life/winter/arcs.ts) | Everywhere, and softly | 0 to 3, about 5 on a frosty morning |
+| An arc on a frosty wire | [arcs.ts](../src/life/winter/arcs.ts) | Everywhere, and softly | 0 to 3, at most 5 on a frosty morning. The same tram gets 2.1 km of rest after each |
 | Keys on their band | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | up to 5 |
 | Coffee that goes over | [loose.ts](../src/vehicles/desk/loose.ts) | Cab | 4 with a brisk driver, none with a gentle one |
 | A hand strap that swings far out | [straps.ts](../src/vehicles/straps.ts) | Saloon | 19 |
@@ -85,6 +86,10 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | A crossing, slow on red and fast on green | the drawn lamp | On foot, within 17 m | |
 | A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 13 m | |
 | The blade of a snow tractor | the vehicle | Everywhere | |
+| Leaves behind the wheels | [wake.ts](../src/life/winter/wake.ts) | Everywhere but under the own cab, which covers them | |
+| A suitcase, which clatters on setts | the passenger at the central station | On foot | |
+| A stick with every other step | the walker | On foot, near | |
+| The brake of a bicycle, more often in rain | the cyclist who slows down | On foot, within 26 m | |
 
 Wheels find some water all the time, so only the deepest part of a puddle is heard, and the same wheels not again for ten seconds. Count a new sound over a whole ride before it goes in.
 

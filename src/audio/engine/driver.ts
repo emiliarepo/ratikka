@@ -4,10 +4,10 @@ import {BLOCK,Band,Drift,Hits,Knocks,Modes,Noise,db,ease,ramp} from './dsp.js'
 const SHIFT=[24,80] as const,SIGH=[150,480] as const
 /** Seconds that the seat stays quiet after it has creaked. */
 const REST=7
-/** Loudness in dB of a sleeve, a creak of the seat, its air spring and a breath, at the ears of whoever has them. */
-const CLOTH=69,SEAT=55,CUSHION=62,BREATH=57
+/** Loudness in dB of a sleeve, a creak of the seat, its air spring and a breath, and how much more of that breath one hears when everything else is quiet, at the ears of whoever has them. */
+const CLOTH=69,SEAT=55,CUSHION=62,BREATH=50,HUSH=15
 
-/** Whoever drives wears a jacket, sits on a sprung seat and breathes. All of it is soft, and only a standing tram lets one hear the breath. */
+/** Whoever drives wears a jacket, sits on a sprung seat and breathes. All of it is soft, and only a tram that waits at night lets one hear the breath. */
 export class Driver{
   private readonly sleeve:Band
   private readonly folds:Band
@@ -64,7 +64,8 @@ export class Driver{
       this.creaks.add(at,strong*noise.between(.5,1)*Math.sin(Math.PI*(i+.6)/n),.0022)
     }
   }
-  run(out:Float32Array,speed:number){
+  /** `hush` is 1 where a tram waits at night with its doors shut. */
+  run(out:Float32Array,speed:number,hush=0){
     const {noise,rate,push}=this,dt=BLOCK/rate,v=Math.abs(speed)
     this.rested+=dt
     this.shift-=dt
@@ -85,9 +86,9 @@ export class Driver{
     this.creaks.run(push)
     this.seat.run(push,out,db(SEAT)*6)
     this.hits.run(out)
-    this.breathe(out,dt,1-ramp(v,.5,5))
+    this.breathe(out,dt,1-ramp(v,0,.3),hush)
   }
-  private breathe(out:Float32Array,dt:number,still:number){
+  private breathe(out:Float32Array,dt:number,still:number,hush:number){
     const {noise}=this
     this.sigh-=dt
     this.phase+=dt/this.pace
@@ -99,7 +100,7 @@ export class Driver{
       if(this.sigh<0&&still>.9){this.sigh=noise.between(...SIGH);this.deep=1;this.pace=5.4}
     }
     const u=this.phase,draws=u<.38,s=draws?Math.sin(Math.PI*u/.38)**1.5:u<.46?0:Math.sin(Math.PI*((u-.46)/.54)**.55)**1.4
-    const loud=db(BREATH+9*this.deep)*still*Math.max(0,s)
+    const loud=db(BREATH+HUSH*hush+6*this.deep)*still*Math.max(0,s)
     if(loud<1e-6)return
     // One's own breath reaches the ear through the head, which keeps the hiss.
     this.throat.to(draws?1050:560,1.3)

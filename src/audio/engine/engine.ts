@@ -212,6 +212,7 @@ export class Engine{
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
         motion.indoor=now[o+S.indoor]>0
+        motion.rests=motion.indoor&&now[W.hush]>0
       }
       if(part===0||part===1||part===2){
         motion.bend[part]=now[o+S.bend]
@@ -376,7 +377,7 @@ export class Engine{
       for(let i=0;i<BLOCK;i++)own[i]+=b[i]
       this.breath.run(own,w[W.effort],w[W.frost])
     }
-    if(w[W.inside]>1.5)this.driver.run(own,w[W.speed])
+    if(w[W.inside]>1.5)this.driver.run(own,w[W.speed],unit(w[W.hush]))
     this.hits.run(own)
     self.x=0;self.y=-.9;self.z=.5
     self.gain=1

@@ -1,6 +1,6 @@
 import {BLOCK,Band,Drift,Hits,Low,Modes,Noise,db,ease,ramp,wave} from './dsp.js'
 
-export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko','plough','pram','chair'] as const
+export const wheels=['car','van','lorry','artic','bus','cycle','harja','sf50','ananas','kauko','plough','pram','chair','case'] as const
 export type Wheels=typeof wheels[number]
 /** What a road user does now. The seed decides what drives it. */
 export interface Trip {type:number;speed:number;power:number;brake:number;wet:number;snow:number;setts:number;seed:number;/** Steel in the tyres, from 0 to 1. */studs:number}
@@ -65,7 +65,7 @@ export class Road{
     const slow=this.drift.step(dt)
     if(this.kind==='cycle')this.cycle(v,t)
     else if(this.kind==='kauko')this.express(v,slow)
-    else if(this.kind==='pram'||this.kind==='chair')this.pushed(v,t)
+    else if(this.kind==='pram'||this.kind==='chair'||this.kind==='case')this.pushed(v,t)
     else{
       this.tyres(v,t,slow)
       // Every third car and nearly half of the buses drink no fuel.
@@ -184,21 +184,21 @@ export class Road{
     this.stone%=1
     this.fire%=1
   }
-  /** The small wheels of a pram or a wheelchair. They hum on asphalt, and every stone shakes the frame. */
+  /** The small wheels of a pram, a wheelchair or a suitcase. They hum on asphalt, and every stone shakes the frame. */
   private pushed(v:number,t:Trip){
-    const {out,noise,rate,push}=this,on=ramp(v,.1,.5),chair=this.kind==='chair',loud=db(chair?55:58)*on
+    const {out,noise,rate,push}=this,on=ramp(v,.1,.5),chair=this.kind==='chair',bag=this.kind==='case',loud=db(chair?55:bag?63:58)*on
     if(on<=0)return
-    this.tread.to((chair?700:1050)*(1-.4*t.snow),.7)
+    this.tread.to((chair?700:bag?1500:1050)*(1-.4*t.snow),.7)
     for(let i=0;i<BLOCK;i++)out[i]+=loud*Math.sqrt(v/1.4)*(1+.5*t.wet)*1.6*this.tread.run(noise.next())
     if(t.setts<.02)return
     push.fill(0)
-    const next=v*2/.12/rate
+    const next=v*2/(bag?.09:.12)/rate
     for(let i=0;i<BLOCK;i++){
       this.stone+=next*this.pace
       if(this.stone>=1){this.stone-=1;this.strength=noise.between(.25,1.1);this.pace=noise.between(.6,1.5)}
       if(this.stone<.3)push[i]=this.strength*wave(this.stone/.6)
     }
-    this.cobbles.run(push,out,db(chair?74:77)*on*t.setts*3.4*(1-.7*t.snow))
+    this.cobbles.run(push,out,db(chair?74:bag?88:77)*on*t.setts*3.4*(1-.7*t.snow))
   }
   /** Steel over a street: a scrape that jumps from one bump to the next, and the plate rings with it. */
   private blade(v:number,slow:number){

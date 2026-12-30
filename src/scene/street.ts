@@ -500,7 +500,7 @@ export class Neighbours{
   get signalled(){return this.lamps.glows}
 
   /** How often a drawn shoe of this person has come down, once the crowd tells. Nothing before they are drawn. */
-  footfalls(id:number){return (this.life as {footfalls?(id:number):number|undefined}).footfalls?.(id)}
+  footfalls(id:number){return this.life.footfalls(id)}
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],

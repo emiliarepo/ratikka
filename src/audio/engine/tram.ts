@@ -80,6 +80,8 @@ export interface Motion {
   /** Sand falls before the front wheels, and the wheels slip, from 0 to 1. */
   sand:number
   slip:number
+  /** It waits in the cool of the night and needs little air. */
+  rests:boolean
 }
 
 /** The wheels of one or two bogies. */
@@ -167,6 +169,8 @@ class Truck{
 
 /** Slots in a motor that pass a pole in one electric turn. */
 const SLOTS=22
+/** Seconds at a red light at night until the fans slow down. */
+const LULL=5
 const PARTIALS=4
 /** A bogie in a bend. Its wheels are dragged sideways, and now and then one of them sticks and slips at the pitch of
  * one of its modes. The flange that rubs along the rail hisses far above that. Both come and go with every few metres
@@ -251,7 +255,7 @@ class Song{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false,sand:0,slip:0}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],indoor:false,sand:0,slip:0,rests:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
   /** Relays have a chance of their own, so that the rest of a tram sounds as it did. */
@@ -298,6 +302,7 @@ export class Tram{
   private stopped=0
   private notch=0
   private pouring=0
+  private lull=0
   private skids=0
   private chatter=0
   constructor(private readonly rate:number,private readonly noise:Noise){
@@ -441,10 +446,11 @@ export class Tram{
     const [front,middle,rear,body]=parts
     for(let i=0;i<3;i++)if(!(m.far&&i===1))this.trucks[i].render(parts[i],nature,m,m.bend[i],m.bridge[i])
     this.motors(m.far?front:middle,front,rear,body,nature,m,v,dt)
-    // The fans on the roof never stop, and the air they move is most of what they say.
+    // The fans on the roof slow down after a while where nobody needs them. Otherwise they never stop, and the air they move is most of what they say.
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
-    const loud=db(m.indoor?72:77)*level*(1+.12*lazy),tone=loud*.022
+    this.lull+=(Number(m.rests&&this.stopped*dt>LULL)-this.lull)*ease(dt,this.lull<.99&&m.rests?2.2:.5)
+    const loud=db(m.indoor?72:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.fan.run(noise.next())*1.6+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))

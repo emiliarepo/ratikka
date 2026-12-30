@@ -133,9 +133,9 @@ const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(drift(x*.19+31,z*.19)*.72+drift(x*.61,z*.61+17)*.28,.5,.72)
 
 /** Spray, slush, powder and leaves behind all vehicles near the eye. */
-export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void){
+export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void){
   const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
-  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>()
+  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
   /** The vehicle, or half of a tram, that throws now. */
   const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,dist:0},eye=new T.Vector3()
   /** Leaves lie where a tree stands within some ten metres. */
@@ -191,6 +191,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         put('bead',when(),axle(),side*wide,.04,.25+.35*rand(),side*(.1+1.1*rand()),.5+1.9*rand()*rand()*(.4+power),.5,.004+.006*rand()*rand(),.005,.75)
       }
     }
+    const whole=tram?String(w.id).slice(0,-1):w.id
+    if(autumn&&near&&power>.4&&clock-(rustled.get(whole)??-99)>AGAIN&&leafy(w.x,w.z)){
+      rustled.set(whole,clock)
+      happen?.('leaves',{x:w.x-w.tx*half,y:w.y+.1,z:w.z-w.tz*half},power*(1-.7*wet),{own:whole==='own'})
+    }
     if(autumn&&near&&leafy(w.x,w.z))for(let n=times((tram?16:9)*power*(1-.8*wet));n>0;n--)
       put('leaf',when(),half*(rand()*1.6-1.3),either()*(wide+.8*rand()),.015,.15+.35*rand(),either()*rand()*1.1,.3+1.5*rand()*power,8+5*rand(),.075+.05*rand(),.09,1)
     // The first wheel into deep water throws it aside all at once.
@@ -200,7 +205,6 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     if(strength<.35)return
     splashed.set(w.id,clock)
     // Wheels find some water all the time. Only the middle of a puddle is worth a sound, or a wet ride would never stop splashing.
-    const whole=tram?String(w.id).slice(0,-1):w.id
     if(clock-(heard.get(whole)??-99)>AGAIN&&power>.5&&puddle(x,z,1)>DEEP){
       heard.set(whole,clock)
       happen?.(snow?'slush':'splash',{x,y:w.y+.1,z},power*(snow?.8:wet),{own:whole==='own'})
@@ -233,11 +237,11 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
         }
         for(const one of trams)tram(one)
         if(own)tram(own)
-        if(splashed.size>400){splashed.clear();heard.clear()}
+        if(splashed.size>400){splashed.clear();heard.clear();rustled.clear()}
       }
       pool.update(clock,ctx.night)
     },
-    clear(){pool.clear();splashed.clear();heard.clear()},
+    clear(){pool.clear();splashed.clear();heard.clear();rustled.clear()},
     dispose(){pool.dispose()}
   }
 }

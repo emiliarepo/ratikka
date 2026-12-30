@@ -249,6 +249,6 @@ test('over a whole ride what is rare stays rare',t=>{
   within(counts.strap,1,30)
   within(counts.splash,20,80)
   within(evening.found.length,0,5)
-  within(morning.found.length,1,14)
+  within(morning.found.length,1,5)
   t.diagnostic(text)
 })

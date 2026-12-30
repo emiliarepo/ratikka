@@ -1,6 +1,6 @@
 import {angle,local,sample} from './surface.js'
 import {deckMaterial,paving,type PavingWeather} from './finish.js'
-import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2} from 'three'
+import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2,Vector3} from 'three'
 import {Batch,group,paint,lerp3,xyz,type Point} from '../../../render/mesh.js'
 import {list,numbers,record} from '../../../core/rc.js'
 import {inDoorway,onSouthStair} from '../../landmarks/tripla/stairs.js'
@@ -268,6 +268,8 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,ope
     yard.beam([u,top-.24,v-1.42],[u,top-.24,v+1.42],2,.46,concrete)
     yard.post(lift(p,.62),.78,.2,0x495d5e,.78,10)
   }
+  root.updateMatrix()
+  root.userData.posts=piers.map(([u,v,base,top])=>{const {x,y,z}=new Vector3(u,base,v).applyMatrix4(root.matrix);return {x,y,z,top:y+top-base,r:.8}})
   for(const line of lines)lower(yard,line)
   platforms(yard,data.islands)
   retainingWall(yard,lights,data.wall)

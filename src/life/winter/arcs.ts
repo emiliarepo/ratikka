@@ -20,6 +20,8 @@ const STRIKES=.07
 /** The first trams of the morning meet a wire that has grown white all night. They strike so many times more, and this share of theirs lights up the
  * street. */
 const FIRST=3,BRIGHTER=.2
+/** Metres that a tram goes after an arc before it can strike another. On the longest line that leaves five at most. */
+const CLEAN=2100
 /** So many times in a second the spark itself flickers. What it lights only swells once, as a whole street that flickers can set off a seizure. */
 const FLICKER=75
 /** For the same reason, seconds between two arcs that light up what one sees, and the metres from which they do. */
@@ -59,7 +61,7 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
   mesh.renderOrder=21
   mesh.visible=false
   const lamps:Lamp[]=[],at=new T.Vector3(),seen=new T.Vector3()
-  let burning:Arc[]=[],last=-1,before=new Map<Runner['uid'],{key:string;s:number}>()
+  let burning:Arc[]=[],last=-1,before=new Map<Runner['uid'],{key:string;s:number;rest:number}>()
   function shoeOf({group}:Tram){
     let shoe=shoes.get(group)
     if(shoe===undefined){
@@ -79,13 +81,13 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
     lamps,
     /** One frame, after the trams have moved. */
     update(now:number,step:number,hour:number,camera:T.Camera,runners:Iterable<Runner>){
-      const eye=camera.position,here=new Map<Runner['uid'],{key:string;s:number}>()
+      const eye=camera.position,here=new Map<Runner['uid'],{key:string;s:number;rest:number}>()
       lamps.length=0
       burning=burning.filter(arc=>now<arc.until&&now>=arc.from)
       const share=rime.value,white=uncombed(hour)
       if(step>0&&step<1&&share>.02)for(const {uid,train,key,s,speed} of runners){
-        const was=before.get(uid),fast=Math.abs(speed)
-        here.set(uid,{key,s})
+        const was=before.get(uid),fast=Math.abs(speed),one={key,s,rest:Math.max(0,(was?.rest??0)-fast*step)}
+        here.set(uid,one)
         if(fast<1.5)continue
         const {x,y,z}=shoeOf(train),far=Math.hypot(x-eye.x,z-eye.z)
         if(far>SIGHT)continue
@@ -99,7 +101,8 @@ export function createArcs({puffs,bed,happen}:Parts,random:()=>number=Math.rando
         bed(key).visit(Math.min(s,was.s),Math.max(s,was.s),({kind})=>{
           if(kind==='points'||kind==='crossing')strikes||=random()<STRIKES*share*(1+(FIRST-1)*white)
         })
-        if(!strikes||burning.length>=MOST)continue
+        if(!strikes||one.rest||burning.length>=MOST)continue
+        one.rest=CLEAN
         const bright=random()<BRIGHTER*white&&!(far<BRIGHT&&now>=last&&now<last+APART)
         const seconds=bright?.2+random()**2*.42:.05+random()*.09
         const arc:Arc={uid,from:now,until:now+seconds,seed:random()*97,strong:bright?.45+random()*.75:.12+random()*.16,bright,x,y,z}

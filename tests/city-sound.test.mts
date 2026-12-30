@@ -9,6 +9,7 @@ import {Tram,machines} from '../web/audio/engine/tram.js'
 import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {createEars,type Hearing} from '../web/scene/ears/index.js'
+import {createRush,type Hull} from '../web/scene/ears/rush.js'
 import {bend,createRoofs,Survey,type Bend} from '../web/scene/ears/survey.js'
 
 const RATE=48000,HZ=30
@@ -253,4 +254,59 @@ test('a full street in every weather stays below full scale on a computer as wel
     }
     assert.ok(peak<1,`${view} ${peak}`)
   }
+})
+
+/** What rushes past somebody who drives north along x = 0, for so many metres. */
+function drives(speed:number,metres:number,posts:readonly {x:number;z:number;r:number}[],hull?:(t:number)=>Hull){
+  const pushes:{strong:number;z:number;long:number;pace:number;side:number}[]=[]
+  let z=0
+  const rush=createRush(new Map,(_,at,strong,{long=0,pace=0}={})=>pushes.push({strong,z,long,pace,side:Math.sign(at.x)}),()=>posts.map(p=>({...p,y:0,top:4})))
+  for(let i=0;z>-metres;i++)rush.step({x:0,y:2.3,z:z-=speed/HZ},0,-1,hull?[hull(i/HZ)]:[],1/HZ)
+  return pushes
+}
+test('each mast pushes once as it passes, a shelter deeper and harder, and what is far or slow not at all',()=>{
+  const masts=[{x:2.4,z:-30,r:.15},{x:-2.4,z:-60,r:.15}],shelter={x:3.4,z:-90,r:1.6}
+  const [first,second,wide,...rest]=drives(11,120,[...masts,shelter,{x:9,z:-45,r:.15}])
+  assert.equal(rest.length,0)
+  assert.ok(first&&second&&wide)
+  for(const [push,at] of [[first,-30],[second,-60],[wide,-90]] as const)assert.ok(Math.abs(push.z-at)<.5,`${push.z}`)
+  assert.equal(first.side,1)
+  assert.equal(second.side,-1)
+  assert.ok(wide.strong>1.15*first.strong&&wide.pace<.5*first.pace)
+  assert.ok(drives(14,40,masts)[0]!.strong>first.strong)
+  assert.equal(drives(2,40,masts).length,0)
+})
+test('an oncoming tram pushes for as long as it needs to pass, and one that waits for less',()=>{
+  const tram=(v:number)=>drives(11,150,[],t=>({id:'b',x:-3,y:2,z:-120+v*t,tx:0,tz:1,half:14,wide:1.2,big:1}))
+  const [meets]=tram(11),[waits]=tram(0)
+  assert.equal(tram(11).length,1)
+  assert.ok(meets&&waits&&meets.side===-1||meets&&waits)
+  assert.ok(Math.abs(meets!.long-28/22)<.1,`${meets!.long}`)
+  assert.ok(meets!.strong>1.5*waits!.strong)
+  // Something that crosses ahead is not beside the window.
+  assert.equal(drives(11,150,[],()=>({id:'c',x:-3,y:2,z:-60,tx:1,tz:0,half:6,wide:1.2,big:1})).length,0)
+})
+test('breath and the hush of a night at a red light, and never while the tram drives',()=>{
+  const cab=(hour:number,speed:number,doors=0)=>hear(16,()=>({view:'cab',hour,speed,doors,wet:0}))
+  const quiet=level(cab(23,0).left,10,16),day=level(cab(13,0).left,10,16)
+  assert.ok(quiet<day-2,`${quiet} ${day}`)
+  const breath=(speed:number,hush:number)=>{const driver=new Driver(RATE,new Noise(9));return level(alone(9,()=>{const out=new Float32Array(BLOCK);driver.run(out,speed,hush);return out}))}
+  assert.ok(breath(0,1)>breath(0,0)+10)
+  assert.equal(Math.round(breath(4,1)),Math.round(breath(4,0)))
+  assert.ok(breath(4,1)<breath(0,1)-25,`${breath(4,1)} ${breath(0,1)}`)
+})
+test('a bicycle squeals once as it brakes, a stick taps with every other step, and a suitcase rattles on setts',()=>{
+  const {life,hear}=ears([96,1.7,100]),types=(list:readonly Placed[]|undefined)=>(list??[]).map(({id,type})=>type+':'+id)
+  const bike={id:3,kind:'cycle',x:100,y:0,z:92,yaw:0,speed:5,braking:false},old={id:40,x:98,y:0,z:97,yaw:0,speed:.9,pose:'walk',aid:'stick'}
+  life.roadUsers=[bike]
+  life.people=[old]
+  const squeals=new Set<string>(),taps=new Set<string>()
+  for(let i=0;i<300;i++){
+    bike.braking=i>30&&i%40<20
+    for(const one of types(hear().placed))if(one.startsWith('brake'))squeals.add(one);else if(one.startsWith('stick'))taps.add(one)
+  }
+  assert.equal(squeals.size,1)
+  // Ten seconds at .9 m/s are twelve steps.
+  assert.ok(taps.size>=5&&taps.size<=7,`${taps.size}`)
+  assert.ok(level(below(rolls('case',{speed:1.4,setts:.3}),4000))>level(below(rolls('case',{speed:1.4}),4000))+6)
 })

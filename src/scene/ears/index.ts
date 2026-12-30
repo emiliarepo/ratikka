@@ -3,6 +3,7 @@ import type {Route} from '../../core/route.js'
 import type {Session} from '../../travel/session.js'
 import type {CityView} from '../city.js'
 import type {Fleet} from '../fleet.js'
+import type {Slim} from '../clearance.js'
 import type {Neighbours} from '../street.js'
 import type {PassingSound} from '../../vehicles/long-distance/index.js'
 import type {WorkSound} from '../../vehicles/workcars/index.js'
@@ -16,6 +17,7 @@ import {clearsSnow} from '../../life/winter/plough.js'
 import {createEvents} from './events.js'
 import {Happenings} from './happenings.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
+import {createRush,type Hull} from './rush.js'
 import {createOverhead} from './overhead.js'
 import {bend,createRoofs,shade,Survey,type Spot} from './survey.js'
 import {awayFrom,createTrams,type Heard} from './trams.js'
@@ -23,7 +25,7 @@ import {awayFrom,createTrams,type Heard} from './trams.js'
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
 export type Put=(kind:Placed['kind'],id:number,x:number,y:number,z:number,hidden?:boolean)=>Placed
 interface Sources {
-  city:Pick<CityView,'active'|'horizon'|'ground'>
+  city:Pick<CityView,'active'|'horizon'|'ground'>&{layers?:Pick<CityView['layers'],'bridges'>;terminus?:Pick<CityView['terminus'],'rolling'>}
   fleet:Pick<Fleet,'visible'|'player'>
   life:Pick<Neighbours,'roadUsers'|'people'|'wildlife'>&{
     lights?:Pick<Neighbours['lights'],'rows'>
@@ -38,6 +40,8 @@ interface Sources {
   /** The bed under each route, whose joints the wheels meet. */
   bed?:(key:string)=>Bed
   happenings?:Happenings
+  /** Masts, signs and shelters beside the tracks. */
+  stands?:()=>Iterable<Slim>
 }
 export interface Hearing {
   game:Session
@@ -63,9 +67,11 @@ export interface Hearing {
   night?:Pick<MidnightMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
-interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number
+interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean
   /** Whether it comes round a corner, the way to that one, and how far the ear has already turned there. */
-  bent:boolean;wx:number;wz:number;ox:number;oz:number;turned:number}
+  bent:boolean;wx:number;wz:number;ox:number;oz:number;turned:number
+  /** Whether a cyclist is on the brake, and when it may squeal again. */
+  pads?:boolean;squeals:number}
 
 const calls:Partial<Record<string,Call>>={pigeon:'pigeon',seagull:'gull',duck:'duck',mallard_hen:'duck',jackdaw:'crow',crow:'crow',goose:'goose',magpie:'magpie',great_tit:'tit'}
 /** Metres within which cars, feet, voices and animals are looked for, and how many of each are followed. */
@@ -81,6 +87,10 @@ const UNSEEN=1.2,PUSHED=3e8
 const HAPPENED=5e8
 /** What the floor and the roof of a car let in of the water under its own wheels and the arc on its own wire. */
 const FLOOR={gain:.35,cut:4200}
+/** Metres within which a bicycle's brake and a suitcase are heard, and where the numbers of suitcases begin. */
+const BRAKE=26,CASES=30,ROLLING=3.2e8
+/** Half the length and half the width of a vehicle, and how much air it pushes. */
+const HULLS:Partial<Record<string,readonly [half:number,wide:number,big:number]>>={car:[2.2,.9,.12],van:[2.6,1,.35],lorry:[4.6,1.25,.8],bus:[5.9,1.27,.85],artic:[8.6,1.27,.9]}
 /** Seconds for which the sander blows, and what still runs out of its pipe after that. */
 const POURS=2.4,DRIPS=.12
 /** Metres from one foot to the next. */
@@ -101,14 +111,14 @@ const floorOf=(kind:string|undefined):Floor=>{
 }
 
 /** Finds everything around the ears that makes a sound, and how the street answers. The same few objects are filled again in every step. */
-export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},happenings=new Happenings()}:Sources){
+export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},happenings=new Happenings(),stands=()=>[]}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
   const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
   let time=0,pace=0,covered=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
   function remember(id:number){
     let row=known.get(id)
-    if(!row)known.set(id,row={gain:1,cut:2e4,due:-1,way:0,ring:0,paved:-1,setts:0,still:0,bent:false,wx:0,wz:0,ox:0,oz:0,turned:0})
+    if(!row)known.set(id,row={gain:1,cut:2e4,due:-1,way:0,ring:0,paved:-1,setts:0,still:0,bent:false,wx:0,wz:0,ox:0,oz:0,turned:0,squeals:0})
     return row
   }
   const put:Put=(kind,id,x,y,z,hidden=true)=>{
@@ -152,6 +162,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.seed=0
     return sound
   }
+  const rush=createRush(city.ground.tiles,happenings.add,stands,city.layers?.bridges)
   const trams=createTrams(bed,put),events=createEvents(put,survey)
   let midnight:ReturnType<typeof createMidnightEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],cast:Heard[]=[]
@@ -165,7 +176,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     }
     return row.setts
   }
-  function traffic({dt,season}:Hearing){
+  function traffic({dt,season,weather}:Hearing){
+    const wet=weather==='rain'
     nearest(life.roadUsers??[],ROAD,CARS,cars)
     for(const a of cars){
       const sound=put('road',a.id,a.x,a.y+.5,a.z),cycle=a.kind==='cycle'
@@ -179,6 +191,13 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       // Two cars of three have studs in their tyres. Buses and lorries have none.
       if(season==='winter'&&(a.type==='car'||a.type==='van'))sound.amount=a.id%3?1:0
       if(!cycle)continue
+      // A hand on the lever before the lights. Some pads squeal, and all of them do in the rain.
+      const pads=a.braking&&a.speed>2.2
+      if(pads&&!row.pads&&row.squeals<time&&(a.id%3===0||wet)&&Math.hypot(sound.x,sound.z)<BRAKE){
+        happenings.add('brake',a,.5+.1*Math.min(5,a.speed),{long:.35+.07*a.speed})
+        row.squeals=time+15
+      }
+      row.pads=!!pads
       // Somebody who comes up close behind a walker rings once.
       const d=Math.hypot(sound.x,sound.z)
       if(row.ring<time&&d<11&&d>4&&a.speed>2.5&&dt>0){
@@ -208,7 +227,11 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         feet++
         sound.type=floor
         // Nobody walks in a wheelchair.
-        if(a.aid!=='chair'&&lands(row,a,dt))sound.foot=a.speed>2.2?1:0
+        if(a.aid!=='chair'&&lands(row,a,dt)){
+          sound.foot=a.speed>2.2?1:0
+          // The stick comes down with every other foot.
+          if(a.aid==='stick'&&(row.stick=!row.stick))happenings.add('stick',a,.8)
+        }
         if(a.aid==='pram'||a.aid==='chair'||a.cityBike==='pushing'){
           const wheels=put('road',PUSHED+a.id,a.x-Math.sin(a.yaw)*.6,a.y+.2,a.z-Math.cos(a.yaw)*.6,false)
           wheels.type=a.aid==='pram'||a.aid==='chair'?a.aid:'cycle'
@@ -226,6 +249,30 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         sound.seed=who.id*2+k
         sound.amount=(a.id%4)/4
       }
+    }
+  }
+  /** Hard little wheels behind somebody who has a train to catch. */
+  function cases(){
+    let n=0
+    for(const a of city.terminus?.rolling??[]){
+      if((a.x-eye.x)**2+(a.z-eye.z)**2>CASES**2||n++>2)continue
+      const sound=put('road',ROLLING+a.id%1e7,a.x,a.y+.1,a.z,false)
+      sound.type='case'
+      sound.speed=a.speed
+      sound.seed=a.id
+      sound.setts=rough(remember(sound.id),a)
+    }
+  }
+  /** What drives beside the own car and pushes the air: trams, buses, lorries, and softly a car. */
+  function* hulls(own:string|undefined):Generator<Hull>{
+    for(const {entry,train:{route,sections},dist} of fleet.visible){
+      if(dist>70**2||entry.uid===own)continue
+      const {x,y,z,tx,tz}=route.pose(entry.s)
+      yield {id:entry.uid,x,y:y+2,z,tx,tz,half:sections.reduce((sum,{length})=>sum+length/2,0),wide:1.2,big:1}
+    }
+    for(const {id,x,y,z,yaw,type='',kind} of life.roadUsers??[]){
+      const hull=kind==='cycle'?undefined:HULLS[type]
+      if(hull&&(x-eye.x)**2+(z-eye.z)**2<70**2)yield {id,x,y:y+1.5,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),half:hull[0],wide:hull[1],big:hull[2]}
     }
   }
   /** Where many wait close to each other, one hears that they talk, and nobody in particular. */
@@ -357,7 +404,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       }
       // A phone only looks up in the rain.
       const above=!inside&&(weather==='rain'||view==='walk'&&!initialLevel.compact)?overhead.over(eye,leafy):undefined
-      covered+=(Number(!!above&&above.share===1&&above.drum==='stone'&&!deep&&!hall)-covered)*(1-Math.exp(-dt/.25))
+      covered+=(Number((inside?rush.covered:!!above&&above.share===1&&above.drum==='stone')&&!deep&&!hall)-covered)*(1-Math.exp(-dt/.25))
       survey.cover(covered)
       survey.turn(from,eye,right,ahead)
       if(weather==='rain'&&above){
@@ -377,6 +424,10 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:awayFrom(eye,view,route,car.s),
           traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined,
           sand:'sand' in t&&t.sand>0&&Math.abs(car.speed)>.2?t.sand>SANDING-POURS?1:DRIPS:0,slip:'slip' in t?t.slip:0})
+        if(inside){
+          const {tx,tz}=route.pose(car.s),way=car.flip?-1:1
+          rush.step(eye,tx*way,tz*way,hulls(controlled??'own'),dt)
+        }else rush.rest()
         if(inside&&doors>0){
           const {tx,tz}=route.pose(car.s),way=(car.flip?-1:1)*('doorSide' in t&&t.doorSide===-1?-1:1)
           aside.x=-tz*way
@@ -392,6 +443,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         traffic(now)
         people(now)
         crowds(dt)
+        cases()
         if(!inside||doors>.3)nature(now)
         if(!inside){
           takeOffs()
