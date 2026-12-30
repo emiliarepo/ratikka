@@ -172,9 +172,9 @@ test('WebGPU lamp air glow skips Balanced night and uses a single-load shader on
   assert.equal(spill.value,1)
   // The noise of the rain in the glow makes its mipmaps with a small shader of its own.
   const drawn=shaders.filter(code=>code.includes('textureLoad'))
-  assert.equal(drawn.length,2,'compiles airDepth pass and dedicated airMaterial')
-  const [depthFrag,glowFrag]=drawn
-  assert.equal((depthFrag.match(/textureLoad/g)??[]).length,7,'airDepth resolves the 7-tap wire skip once per half-res pixel')
+  assert.equal(drawn.length,3,'compiles the farthest metres, airDepth and dedicated airMaterial')
+  const [farFrag,depthFrag,glowFrag]=drawn
+  for(const code of [farFrag,depthFrag])assert.equal((code.match(/textureLoad/g)??[]).length,9,'nine looks past thin things in each of two steps, once per half-res pixel')
   assert.equal((glowFrag.match(/textureLoad/g)??[]).length,1,'airMaterial does a single half-res depth load per overlapping lamp quad')
   assert.ok(!glowFrag.includes('16383'),'airMaterial omits surface octahedral unpack')
 

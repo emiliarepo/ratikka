@@ -52,7 +52,7 @@ export function createPillars(haze:F){
   // Some plates lie much farther out of the level than most, so high up it fades more slowly than 1 / e.
   const near=far.mul(ROCK*.5).add(.8).toVar()
   const real=high.max(0).mul(ROCK).add(.14).toVar(),drawn=max(real,pixel.mul(.7)).toVar()
-  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
+  const light=mirrored.mul(density).mul(SHARE).div(near.pow(.3).mul(e.add(near).pow(.7))).mul(min(slant.div(far),4)).mul(real.div(drawn)).mul(exp(e.div(drawn).mul(-1.1)).oneMinus()).mul(smoothstep(0,ROCK,high.div(far))).mul(smoothstep(55,320,far).pow(1.4).mul(.98).add(.02))
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
   material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))

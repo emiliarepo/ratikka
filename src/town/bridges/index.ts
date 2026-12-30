@@ -8,7 +8,9 @@ import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type Mesh
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
 import {supports} from './supports.js'
-import {tower} from './tower.js'
+import {tower as diamond} from './tower.js'
+import {pylon} from './profile.js'
+import {floodlit} from './floodlight.js'
 
 type Lighting={time?:number;night?:number;weather?:string}
 
@@ -34,11 +36,16 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   // The girders are warm from below, where the water is open. Railings and stays are thin, and turn white all around.
   const frosted=(share:number)=>frosts()?dress(material(),{colorNode:rimed(painted,share)}):undefined
   const plain=frosted(.42)??material(),thin=frosted(.95)??plain
+  const tower=material({emissive:0xffd9ae,emissiveIntensity:0}),cable=bridges.find(b=>b.kind==='cable')
+  if(cable){
+    const at=frame(cable,pylon(cable)),[x,y,z]=at(0),[u,v,w]=at(0,0,1)
+    floodlit(tower,y,[u-x,v-y,w-z])
+  }
   const materials={
     plain, fine:thin, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
-    tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
+    tower,
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),
     lamp:material({emissive:0xffe6c6,emissiveIntensity:0}),
@@ -46,10 +53,10 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   }
   for(const b of bridges){
     const finish=b.kind==='granite'?{...materials,grain:materials.pitka}:materials
-    const m=batch(b.name,group,finish,frame(b,b.pylon||0)(0))
+    const m=batch(b.name,group,finish)
     deck(b,m)
     supports(b,m)
-    if(b.kind==='cable')tower(b,m)
+    if(b.kind==='cable')diamond(b,m)
     m.finish()
     yield
   }
@@ -72,7 +79,7 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
     materials.pier.emissiveIntensity=night*.14
     materials.lamp.emissiveIntensity=night*5.2
     materials.strip.emissiveIntensity=night*3.6
-    materials.tower.emissiveIntensity=night*1.15
+    materials.tower.emissiveIntensity=night*1.3
     materials.beacon.emissiveIntensity=.2+night*(Math.cos(time*Math.PI)> .78?3:.2)
   }
   function dispose(){

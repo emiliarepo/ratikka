@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,acos,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
+import {Fn,If,abs,acos,atan,attribute,clamp,cross,dot,exp,exp2,float,floor,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
   screenCoordinate,select,smoothstep,sqrt,step,texture,uint,uvec2,uvec4,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {four,number,triple} from '../gpu/nodes.js'
@@ -159,9 +159,20 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
  * so seen from less than 10 m, it looks as it does from there. */
 export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
 
+/** Places around a point, in points of half the picture. Every row and column has one, so that no wire fits between them. */
+export const AROUND:readonly (readonly [x:number,y:number])[]=[[0,0],[2,1],[-2,-1],[-1,2],[1,-2],[2,2],[-2,-2],[2,-2],[-2,2]]
+/** The farthest metres around each point, at half resolution. The next step takes the nearest of these around each point. So whatever has no room for
+ * all places of `AROUND` disappears as a whole, wires that cross too, and what is larger stays as it is up to its edge. */
+function farthestNode({pixel,size,rangeAt}:Space){
+  return Fn(()=>{
+    const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
+    return vec4(AROUND.map(([x,y])=>rangeAt(uv.add(vec2(x,y).mul(pixel).mul(2)))).reduce<F>((far,at)=>max(far,at),float(0)),0,0,1)
+  })()
+}
 /** How far the air reaches in each pixel, past thin wires, and how the rain in it shines. Resolved once at half resolution,
  * so that glows which overlap need one load each. */
-function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:N}){
+function airMetresNode({pixel,size,ray}:Space,farthest:T.Texture,{past,gone}:{past:V4;gone:N}){
+  const far=pictureNode(farthest)
   // Rain that falls past the eye along one way comes from one point of the picture and goes to another. Streaks lie on
   // the lines between the two, and near ones go by faster.
   const noise=texture(grit)
@@ -176,13 +187,9 @@ function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:
   }
   return Fn(()=>{
     const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
-    const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar(),metres=z.toVar()
-    // The air glows evenly past a wire, as `surfaceNode` does it for light.
-    // Ultra draws them up to four points wide, and as wide in its map of metres.
-    for(const [x,y] of initialLevel.passes===3?[[2,0],[6,0],[0,2],[0,6]]:[[2,0],[0,2],[0,4]]){
-      const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
-      If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
-    }
+    // The air glows evenly past a wire. Without that the few points of one lose the glow behind them, and a broken dark band runs up the sky.
+    const last=floor(size.mul(.5)).sub(1).max(0).toVar()
+    const metres=AROUND.map(([x,y])=>(far.load(ivec2(screenCoordinate.xy.floor().add(vec2(x,y)).clamp(vec2(0),last))) as unknown as V4).r).reduce<F>((near,at)=>min(near,at),float(1e9)).toVar()
     const streaks=one.toVar()
     If(past.w.greaterThan(0).and(metres.greaterThan(5)),()=>{streaks.addAssign(past.w.mul(curtain(uv).mul(.85).sub(.29)))})
     return vec4(metres,streaks,0,1)
@@ -409,10 +416,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     map.dispose()
     surface.dispose()
     airMetres.dispose()
+    farthest.dispose()
   }
   const settle=new Pass('Lit surface',surfaceNode(shared.space))
   const rain={past:four(),gone:number()}
-  const airDepth=new Pass('Air metres',airMetresNode(shared.space,rain))
+  const farthest=numberPicture({type:T.FloatType,format:T.RedFormat}),spread=new Pass('Farthest metres',farthestNode(shared.space))
+  const airDepth=new Pass('Air metres',airMetresNode(shared.space,farthest.texture,rain))
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
   const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -545,6 +554,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       v.copy(way).transformDirection(camera.matrixWorldInverse)
       rain.past.value.set(v.x,v.y,v.z,amount)
       rain.gone.value=gone
+      farthest.setSize(width,height)
+      spread.draw(display,farthest)
       airDepth.draw(display,airMetres)
       mesh.material=airShader
     }else{
@@ -581,10 +592,11 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     map.dispose()
     surface.dispose()
     airMetres.dispose()
+    farthest.dispose()
   }
   function dispose(){
     clearTimeout(timer)
-    for(const resource of [g,shader,airShader,map,surface,airMetres,settle,airDepth])resource.dispose()
+    for(const resource of [g,shader,airShader,map,surface,airMetres,farthest,settle,spread,airDepth])resource.dispose()
     distant?.dispose()
     dust?.dispose()
   }
