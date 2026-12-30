@@ -790,7 +790,7 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
 
 const spread=(from:number,to:number,k:number)=>Array.from({length:k},(_,i)=>lerp(from,to,i/(k-1)))
 
-export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surface:(a:number,y:number,lift:number)=>XYZ){
+export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surface:(a:number,y:number,lift:number)=>XYZ,sculpted=false){
   const near=detail===2,cut=cuts[look.top],furry=look.suit&&look.top==='suit',second=ink(look.second)
   const {bag}=look
   if(bag==='none')return
@@ -845,7 +845,11 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       const d=Math.max(deep[Math.max(0,i-1)],deep[i],deep[Math.min(deep.length-1,i+1)])
       return [p[0]+c[0]/l*d*(1-up),p[1]+d*up,p[2]+c[2]/l*d*(1-up)]
     })
-    if(ends){pts.unshift(ends[0]);pts.push(ends[1]);fine.unshift(fine[0]);fine.push(fine[fine.length-1])}
+    // Sew the strap into the same rigid panel as the bag. Otherwise
+    // the hip pulls its end away from the torso on a long step.
+    const fastened=sculpted&&ends&&bag!=='tote'
+    if(fastened){pts[0]=ends[0];pts[pts.length-1]=ends[1]}
+    else if(ends){pts.unshift(ends[0]);pts.push(ends[1]);fine.unshift(fine[0]);fine.push(fine[fine.length-1])}
     const rows=pts.map((p,i)=>{
       const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
       // Flat on the cloth, across the way it runs. On the shoulder the cloth faces up.
@@ -855,7 +859,7 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):y>.214&&y<.244?shade(strapInk,.35):strapInk,skin))
     })
     clay.sheet(rows,false)
-    if(ends)clay.sheet([...rows].reverse(),false)
+    if(ends&&!fastened)clay.sheet([...rows].reverse(),false)
   }
   const back=trunk(look,Math.PI,.25,cut.ease)[2]
   if(bag==='backpack'||bag==='school'){
@@ -873,7 +877,11 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       clay.sheet(hoop,false)
       clay.sheet([...hoop].reverse(),false)
     }
-    if(detail)for(const side of [-1,1])strap(([[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16],[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]] as const).map(([a,y])=>[side*a,y] as const),.019)
+    if(detail)for(const side of [-1,1]){
+      const under=sculpted?[[2.6,.128],[2.12,.154],[1.55,.175],[1.04,.19],[.71,.211]]:[[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16]]
+      const path=[...under,[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]]
+      strap(path.map(([a,y])=>[side*a,y]),.019,sculpted?[[side*.099,TORSO+.126,z-.018],[side*.071,TORSO+.384,z-.028]]:undefined)
+    }
   }else if(bag==='tote'){
     const x=trunk(look,Math.PI/2,.1,cut.ease)[0]+.06
     box([[.13,.02,.15,x+.03,.05],[.1,.036,.147,x+.033,.05],...near?[[.04,.047,.15,x+.037,.05],[-.02,.053,.156,x+.04,.05]] as const:[],[-.08,.058,.162,x+.042,.05],[-.14,.058,.16,x+.041,.05],[-.17,.045,.148,x+.036,.05]],colour)
@@ -899,7 +907,8 @@ export function buildBag(clay:Clay,look:Look,detail:Detail,seated:boolean,surfac
       const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.63,.11],[.82,.044]] as const
       // Up the front, over the shoulder and down the back.
       strap([...front.map(([a,y])=>[side*a,y] as const).reverse(),[-side*1.57,.48],
-        ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const),[-side*(2*Math.PI-1.11),.035]],.014)
+        ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const),[-side*(2*Math.PI-1.11),.035]],.014,
+        sculpted?[[x-side*.023,TORSO+.028,z-.017],[x+side*.022,TORSO+.028,z+.019]]:undefined)
     }
   }
 }

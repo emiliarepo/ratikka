@@ -46,9 +46,9 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
     [vec3(.56,.64,.76),.022,0],
     [vec3(.12,.106,.1),.001,.13],
   ] as const
-  for(const hex of tones){
+  for(const deep of [false,true])for(const hex of tones){
     const base=ink(hex),pigment=vec3(...base).mul(skinTint(float(1)))
-    const {sky,sheen,sun}=skinLight(float(1),pigment)
+    const {sky,sheen,sun}=skinLight(float(1),pigment,deep)
     for(const [fill,reflection,key] of scenes){
       const light=pigment.mul(fill.mul(sky).add(key)).add(sheen.mul(reflection)).add(sun.mul(key*.017))
       const [r,g,b]=valueOf(develop(light)).map(srgb)
@@ -61,7 +61,7 @@ test('all twelve skin tones keep their hue and saturation under blue sky and war
 })
 
 test('skin lighting leaves the reflections of eyes and clothing alone',()=>{
-  const {sky,sheen,sun}=skinLight(float(0),vec3(.055,.032,.02))
+  const {sky,sheen,sun}=skinLight(float(0),vec3(.055,.032,.02),true)
   assert.deepEqual(valueOf(sky),[1,1,1])
   assert.deepEqual(valueOf(sheen),[1])
   assert.deepEqual(valueOf(sun),[1])

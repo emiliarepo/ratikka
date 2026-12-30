@@ -307,6 +307,45 @@ test('the winter stop fits the ordinary pages, with its coats, bags and hats',()
   }
 })
 
+test('the two ends of each strap stay inside the moving bag',()=>{
+  const b=new Float32Array(poseSize)
+  for(const id of [10,108,144]){
+    const school=id!==10
+    const look=lookOf(id,'summer',{stage:school?'child':undefined,proportions:true})
+    if(school)look.bag='school'
+    const form=sculpt(model,look)!,bare=sculpt(model,{...look,bag:'none'})!
+    // Each sewn piece has its own connected triangles. Last come
+    // the straps, four points across, outer face in the middle.
+    const count=school?2:1,starts:number[]=[]
+    let next=bare.vertices
+    for(let i=bare.index.length;i<form.index.length;i+=3){
+      const [a,b,c]=form.index.subarray(i,i+3)
+      if(Math.min(a,b,c)>=next)starts.push(next)
+      next=Math.max(next,a+1,b+1,c+1)
+    }
+    const first=starts[starts.length-count],length=(form.vertices-first)/count
+    assert.ok(length>40&&length%4===0)
+    for(const phase of [0,Math.PI/2,Math.PI]){
+      strike({id,x:0,y:0,z:0,yaw:0,speed:1,pose:'walk',footing:{phase,effort:.5}},look,20,0,b,0,undefined,undefined,form.fit)
+      const point=(v:number)=>posedPoint(form,b,v)
+      const middle=(v:number)=>point(v+1).lerp(point(v+2),.5)
+      const panels=[]
+      for(let j=bare.index.length;j<form.index.length;j+=3){
+        const [u,v,w]=form.index.subarray(j,j+3)
+        if(u<first)panels.push(new Triangle(point(u),point(v),point(w)))
+      }
+      for(let i=first;i<form.vertices;i+=length){
+        for(const v of [i,i+length-4])for(const side of [-1,1]){
+          const ray=new Ray(middle(v),new Vector3(0,side,0))
+          assert.ok(panels.some(t=>ray.intersectTriangle(t.a,t.b,t.c,false,new Vector3())),`bag ${id}, end ${v}, phase ${phase}`)
+        }
+        // Under the elbow the strap slopes down towards the bag.
+        if(school)assert.ok(middle(i+16).y>middle(i).y+.015)
+      }
+    }
+  }
+})
+
 test('schoolchildren swing both hands clear of their coat through the stride',()=>{
   const b=new Float32Array(poseSize)
   for(const id of [108,144]){
@@ -419,6 +458,13 @@ test('the lips can widen and fill out independently, with both corners at rest',
   }
   const left=landmark(-22,48),right=landmark(22,48),centre=landmark(0,47.5)
   const top=landmark(0,53),bottom=landmark(0,43)
+  // The lips and cheek stay close to the surrounding complexion.
+  for(const id of [10,14,207]){
+    const tone=lookOf(id,'summer').skin
+    const {color}=sculpt(model,{...look,skin:tone,beard:'none'})!
+    const red=(tone>>16)/255,base=((red+.055)/1.055)**1.2*255
+    for(const v of [top,bottom,landmark(43,78)])assert.ok(color[v]<base*1.1,`red ${color[v]} on ${base}`)
+  }
   const measure=(mouth:number,lips:number)=>{
     const face={...look.face,mouth,lips,smile:-.9}
     const {position:p}=sculpt(model,{...look,face})!

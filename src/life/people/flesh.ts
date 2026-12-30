@@ -16,11 +16,14 @@ export const skinTint=(skin:Node<'float'>)=>skin.mul(vec3(-.12,-.17,-.18)).add(1
 /** The broad reflection of the sky can be brighter than the light that
  * returns through dark skin. Keep a little of its colour in the diffuse
  * light, and let the small reflection of the sun stand out against it. */
-export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>){
+export function skinLight(skin:Node<'float'>,pigment:Node<'vec3'>,deep:boolean){
   const dark=smoothstep(.04,.44,pigment.r).oneMinus().mul(skin).toVar()
+  // Ultra also shades the skin under a brim and beside glasses in
+  // the contact pass. Keep more of the indirect light from the street
+  // there, especially on downward-facing planes lit by paving.
   return {
-    sky:mix(vec3(1),vec3(1.33,1.04,.83),dark),
-    sheen:skin.mul(.76).add(dark.mul(.19)).oneMinus(),
+    sky:mix(vec3(1),deep?vec3(1.76,1.58,1.41):vec3(1.33,1.04,.83),dark),
+    sheen:skin.mul(.76).add(dark.mul(deep?.03:.19)).oneMinus(),
     sun:skin.mul(.37).add(dark.mul(.28)).oneMinus(),
   }
 }
@@ -31,7 +34,7 @@ export class FleshLight extends ShapedSheen {
   readonly glows=true
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
-      const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb)
+      const {sky,sheen,sun}=skinLight(of.skin,diffuseColor.rgb,initialLevel.deep)
       light.indirectDiffuse.mulAssign(sky)
       light.indirectSpecular.mulAssign(sheen)
       light.directSpecular.mulAssign(sun)

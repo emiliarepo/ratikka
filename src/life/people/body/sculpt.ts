@@ -101,8 +101,10 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   // The blood showing through cold cheeks follows the depth of the
   // complexion. A fixed pale tint would wash out darker faces.
   const warm:Ink=[skin[0]*1.03,skin[1],skin[2]*.98]
-  const rose=blend(warm,ink(0xe65c4a),Math.min(.33,.56*skin[0]))
-  const lip=blend(ink(0x70342e),ink(0xd76760),Math.min(1,skin[0]*1.3))
+  const rose:Ink=[warm[0]*1.055,warm[1]*.92,warm[2]*.94]
+  // The lips share the surrounding pigment, with less green in
+  // the thin skin and a cooler lower lip.
+  const lip:Ink=[skin[0]*1.025,skin[1]*.68,skin[2]*.81]
   const beardInk=blend(hair,ink(look.hairBase),look.hairLeft*.63)
   part('head','skin',(x,y,z,group,i)=>{
     const a=Math.abs(x),ear=group.startsWith('ear')
@@ -167,7 +169,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
       clay.of('wet',()=>clay.vertex(p,shade(white,i<15?.51:i<30?.94:.8),onHead))
       return
     }
-    const cheeks=bump(a,.043,.022)*bump(y,.078,.022)
+    const cheeks=bump(a,.043,.031)*bump(y,.078,.029)
     const nose=bump(a,0,.015)*bump(y,.08,.012)
     const orbit=bump(a,.031,.023)*bump(y,.115,.013)
     const flush=blend(warm,rose,ear?.85:Math.max(nose,cheeks)*(1-.8*child))
@@ -207,7 +209,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     // the small folds at the wing of the nose and under the eye.
     const soft=child&&group==='skin'&&z<-.035?child*bump(y,.079,.031)*ease((.072-a)/.025):0
     if(soft)paint=shade(paint,1+.11*soft)
-    const v=clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.25)+soft*.23)
+    const v=clay.vertex(p,paint,bone,stubble+freckles,ear?.78:Math.max(nose*.42,lips*.1)+soft*.23)
     if(soft>.01)clay.comb(v,[x*9,(y-.088)*5,-1],.54*soft)
   })
   clay.of('hard',()=>{
@@ -536,16 +538,14 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
     clay.sheet(rows.reverse(),true)
   })
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
-    const point=trunk(look,a,y,lift+(lightClothes?.015:padded?.042:.032))
-    // Let the strap die into the bag even where a broad coat narrows at the hip.
-    if(look.bag==='crossbody'&&y<.095){
-      const blend=ease((.095-y)/.058)
-      point[0]*=1-.12*blend
-      point[2]*=1-.11*blend
-    }
-    point[1]-=.028*ease((y-.403)/.069)
+    // The rolled shoulder of the coat is higher than the plain trunk.
+    // Keep the strap clear of the hip until it reaches its fastening.
+    const extra=look.bag==='crossbody'?.016*ease((.15-y)/.08):0
+    const point=trunk(look,a,y,lift+extra+(lightClothes?.015:padded?.042:.032))
+    point[1]-=(lightClothes?.022:.006)*ease((y-.403)/.069)
     return point
-  }))
+  },true))
+
   const result=clay.form()
   result.fit={eyePivot:.022*head,blink:.0123*head*eyeSize,lap:.086*(1+.11*mass-.06*form)+(coat?.022:0)}
   return result
