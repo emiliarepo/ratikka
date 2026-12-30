@@ -85,15 +85,23 @@ def swelling(u):
 
 
 #: Where the bumper is in two: a joint over its lower edge.
-SPLIT = .612
+SPLIT = .628
+#: The middle of the bumper is a flap over the coupling, and its corners are apart, so that a scrape costs one of them.
+FLAP = .5
 
 
 def bumper(u, y):
-    """The bumper is round from the lamps down to the joint, and its lower edge draws back to the apron."""
+    """The bumper has a shoulder under the lamps that catches the sky, a round edge, and a hollow below it that lies in its shade."""
     top = sill(u)-.006
     k = min(1, max(0, (y-SPLIT)/(top-SPLIT)))
-    over = .054+.03*math.sin(math.pi*min(1, k*1.12+.06))**.8-.036*k**3 if y > SPLIT else .054-.012*smooth((SPLIT-y)/.06)
+    # From the joint up: the hollow, the edge that stands out most, and the shoulder that runs back to the glass.
+    over = .036+.066*smooth(k/.62) if k < .62 else .102-.072*((k-.62)/.38)**1.7
     return .004+over*swelling(u)
+
+
+def grille(u, y):
+    """The dark lower part lies behind the bumper."""
+    return .004+.03*swelling(u)
 
 
 def hood(u, y):
@@ -153,11 +161,16 @@ def front(level):
     more = [.9, .93, .97, 1.01, 1.05, 1.09, 1.12]
     s.panel([(end, 1.139, .02), (-end, 1.139, .02), *edge], 'white', out=hood, bevel=.007, depth=.07, vs=more)
     s.panel([(end, .71), (end, .95), (-end, .95), (-end, .71)], 'black', () if level.far else sockets(level), out=.002, bevel=0, depth=0)
-    lip = [(u, sill(u)-.006) for u in reversed(span(-end, end, .09 if level.bevel else .3))]
-    s.panel([(-end, SPLIT+.0035, .004), (end, SPLIT+.0035, .004), *lip], 'grey', out=bumper, bevel=.009, depth=.07, vs=() if level.far else span(SPLIT, .78, .0135 if level.bevel else .05))
-    s.panel([(-end, .552, .004), (end, .552, .004), (end, SPLIT-.0035, .004), (-end, SPLIT-.0035, .004)], 'grey', out=bumper, bevel=.007, depth=.07,
-            vs=span(.552, SPLIT, .015) if level.bevel else ())
-    s.panel([(-end, .5), (end, .5), (end, .64), (-end, .64)], 'rubber', out=lambda u, y: -.006+.018*swelling(u), bevel=0, depth=0)
+    for a, b in [(-end, end)] if level.far else [(-end, -FLAP-.003), (-FLAP+.003, FLAP-.003), (FLAP+.003, end)]:
+        lip = [(u, sill(u)-.006) for u in reversed(span(a, b, .09 if level.bevel else .3))]
+        s.panel([(a, SPLIT, .004), (b, SPLIT, .004), *lip], 'grey', out=bumper, bevel=.006, depth=.07,
+                vs=() if level.far else span(SPLIT, .78, .0115 if level.bevel else .035))
+    s.panel([(-end, .55), (end, .55), (end, SPLIT+.02), (-end, SPLIT+.02)], 'plastic', out=grille, bevel=0, depth=0)
+    if level.bevel:
+        # Three ribs of rubber along it.
+        for y in (.566, .588, .61):
+            s.panel([(-end, y-.006, .003), (end, y-.006, .003), (end, y+.006, .003), (-end, y+.006, .003)], 'edge', out=lambda u, y: grille(u, y)+.016*swelling(u), bevel=.005, depth=.02)
+    s.panel([(-end, .5), (end, .5), (end, .735), (-end, .735)], 'rubber', out=lambda u, y: -.006+.018*swelling(u), bevel=0, depth=0)
     s.made += apron(level, end)
     if not level.far:
         # A plain round badge.
@@ -536,7 +549,7 @@ def leaf(level, w, side):
     d = Wall(level)
     low, high = .366, 2.424
     a, b = -w/2+.012, w/2-.012
-    upper, under = rect(a+.075, 1.215, b-.075, 2.27, .05), rect(a+.075, .62, b-.075, 1.085, .05)
+    upper, under = rect(a+.048, 1.2, b-.048, 2.31, .045), rect(a+.048, .56, b-.048, 1.1, .045)
     d.panel(rect(a, low, b, high, .02), 'black', [upper, under], out=.001, bevel=.004, depth=.014)
     for hole in (upper, under):
         d.panel(hole, 'glass', out=0, bevel=0, depth=0)
@@ -548,7 +561,7 @@ def leaf(level, w, side):
             t = min(1, max(0, u if way > 0 else 1-u))
             k = math.pi*t
             round_ = min(1, 2.2*max(0, math.sin(k)))**.6
-            return HALF+.003-.034*t, y, z+way*(round_*(.0095+.008*abs(math.sin(2*k))**.6)-.0075)
+            return HALF+.003-.02*t, y, z+way*(round_*(.0095+.008*abs(math.sin(2*k))**.6)-.0075)
         d.made.append(patch(lip, [i/20 for i in range(21)] if level.bevel else [0, .5, 1] if level.far else [0, .15, .5, .85, 1], [low, high], 'edge'))
     steps = 32 if level.bevel else 12
     at = (HALF, 1.15, side*(w/2-.1))

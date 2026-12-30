@@ -35,11 +35,12 @@ export interface DoorMotion {
 /** `out` takes what faces the street. */
 function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolean) {
   const { box } = b;
-  box(dark, s * 1.176, 0.482, z, 0.066, 0.235, w);
-  box(dark, s * 1.176, 2.33, z, 0.066, 0.189, w);
-  // A model brings its own thick rubber, and the frame behind it is of grey metal.
+  // A model brings its own face and rubber, and the frame behind them is of bare metal.
+  const solid = modelled(), frame = solid ? 0xa3adb3 : dark, deep = solid ? 0.05 : 0.066, from = solid ? 1.168 : 1.176;
+  box(frame, s * from, 0.482, z, deep, 0.235, solid ? w - 0.008 : w);
+  box(frame, s * from, 2.33, z, deep, 0.189, solid ? w - 0.008 : w);
   for (const t of sides)
-    if (modelled()) box(0x66717a, s * 1.1555, 1.41, z + t * (w / 2 - 0.026), 0.028, 1.733, 0.044);
+    if (solid) box(frame, s * from, 1.41, z + t * (w / 2 - 0.026), deep, 1.733, 0.044);
     else box(black, s * 1.176, 1.41, z + t * (w / 2 - 0.022), 0.065, 1.733, 0.044);
   box(black, s * 1.176, 1.153, z, 0.066, 0.056, w);
   for (const [a, d] of [
@@ -205,6 +206,8 @@ export function* bodySteps(
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;
         b.box(dark, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
+        // The doorway is lined with the light panels of the saloon, up to the seal of the doors.
+        if (street && (j === 0 && start > a || j === n && stop < h)) b.box(0xc5cfd1, s * 1.128, 1.766, p + (j ? 0.0255 : -0.0255), 0.096, 1.22, 0.007);
         if (j < n) {
           const pitch = (l - 0.054) / n;
           gasket(out.strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022, low);

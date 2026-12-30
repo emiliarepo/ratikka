@@ -1,3 +1,4 @@
+import {modelled} from '../../render/models.js'
 // Body construction and passenger interaction share these dimensions (metres).
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
 /** How strongly the saloon lamps light the seats and the people on them. */
@@ -67,10 +68,10 @@ for(const [section,length] of lengths.entries()){
 }
 seats.sort((a,b)=>a.z-b.z||a.x-b.x)
 
-// Preserve the existing fleet distribution and stable rider identities.
+/** Which seats are taken, by the number of the car. The same people sit in a fuller car on Ultra, and more beside them. */
 export function occupied(number:number,index:number){
   const code=index+171+number*101
-  return ((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111<=.227
+  return ((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111<=(modelled()?.42:.227)
 }
 
 /** The quiet hours and the two commuting peaks, in seconds since midnight. */
