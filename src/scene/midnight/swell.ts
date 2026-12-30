@@ -44,7 +44,7 @@ export class Swell {
 interface Eye {x:number;y:number;z:number}
 interface Lit {r:Rocket;y:number;/** Its own strength now, as the smoke and the water see it. */now:number;/** How large it is from here. */near:number}
 /** How much of its light arrives. The eye makes little of a difference between strong lights, so a small near one still colours a house front. */
-const strengthOf=(r:Rocket,away:number)=>golden(r)?1.6*Math.min(1,1600/away):Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
+const strengthOf=(r:Rocket,away:number)=>golden(r)?1.15*Math.min(1,1600/away):Math.min(1.6,((r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1))**.6)
 const LIGHTS=8
 /** Seconds without any before the next burst lights the street. */
 const DARK=.35
