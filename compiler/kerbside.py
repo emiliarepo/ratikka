@@ -17,6 +17,7 @@ from shapely.affinity import rotate, translate
 from .geo import CACHE, GEODATA, OUT, T, Layer, compact, digest, osm, pack, points_at, read, write, xz
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CURB, CYCLE, PATH_WIDTH, PAVE, ROAD, ROADSETTS,
                      ROAD_WIDTH, SETT, STONE, TRAM, main_surface)
+from . import parking_surface
 from .sources.traffic.extract import lanes
 from .spread import spread
 from .streetlamps import City, Spots, closer, read_tile
@@ -219,7 +220,9 @@ def parking_strips(areas, register, hydrants):
     """
     marked = sh.STRtree([sh.Polygon(xz(ring)).buffer(0) for *_, parts in register for ring in parts])
     hydrant_tree = sh.STRtree([sh.Point(p) for p in hydrants])
-    for ident, ring in areas:
+    for ident, material, ring in areas:
+        if material not in parking_surface.SURFACES:
+            continue
         polygon = sh.Polygon(xz(ring)).buffer(0)
         if polygon.is_empty:
             continue
@@ -230,7 +233,7 @@ def parking_strips(areas, register, hydrants):
             shape = footprint(p, heading)
             if (paint.covers(shape) and not marked.query(shape, predicate='dwithin', distance=.5).size
                     and not hydrant_tree.query(shape, predicate='dwithin', distance=3.).size):
-                yield p, heading, key, 0
+                yield p, heading, key, parking_surface.SURFACES[material]
 
 
 def within_bay(lines, paint, p, heading):
@@ -514,12 +517,20 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
         elif f.get('amenity') == 'parking':
             places.extend(parking_rows(f, tags[f.id]))
     # Existing bays and lanes have first pick. A strip must not move any of them.
-    places.sort(key=lambda r: (*order(r[0]), r[2]))
     areas = source.with_name('parking.json')
+    surfaces, strips = {}, {}
     if areas.is_file():
-        strips = parking_strips(read(areas), register['bays'], hydrants)
-        places.extend(sorted((r for r in strips if along_street(street.road, tags, r[0], r[1])),
-                             key=lambda r: (*order(r[0]), r[2])))
+        # The area register is two-dimensional. Where a road bridge crosses
+        # the bay it cannot tell us which level the space belongs to.
+        bridges = sh.STRtree([f.g for f in ways if f.get('highway') in ROAD_WIDTH
+                              and f.get('bridge') not in (None, 'no')])
+        for p, heading, key, material in parking_strips(read(areas), register['bays'], hydrants):
+            if bridges.query(footprint(p, heading, width=MIRRORS), predicate='intersects').size:
+                continue
+            if along_street(street.road, tags, p, heading):
+                surfaces[key] = material
+                places.append((p, heading, key, 0))
+    places.sort(key=lambda r: (r[2] in surfaces, *order(r[0]), r[2]))
     occupied_bays = {}
     for p, heading, key, sign in places:
         if sign:
@@ -555,6 +566,12 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
         if isinstance(y, str):
             report['car '+y] += 1
             continue
+        if key in surfaces:
+            patch = parking_surface.join(street, p, heading, PITCH, CARRIAGEWAY, PARKING)
+            if patch is None:
+                report['parking strip apart from road'] += 1
+                continue
+            parking_surface.distribute(strips, *patch, surfaces[key])
         occupied_bays.setdefault((i, k), []).append((shape, aisle))
         street.cars.add(*p)
         # Most face the way that traffic on their side goes, and some do not.
@@ -638,8 +655,10 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
                 return False
             return not p[6].startswith(OURS)
         kept = [p for p in tile['props'] if keep(p)]
-        if len(kept) == len(tile['props']) and key not in props:
+        if len(kept) == len(tile['props']) and key not in props and key not in strips:
             return count
+        if key in strips:
+            parking_surface.surface(tile, strips[key], PARKING)
         tile['props'] = kept+sorted(props.get(key, []), key=lambda p: p[6])
         pack(root/'tiles'/f'{key}.rc', tile)
         count['tiles'] = 1

@@ -379,3 +379,13 @@ test('iron covers stay on asphalt and saw cuts follow the concrete bed',()=>{
   assert.equal(cast(1).length,0)
   assert.equal(cast(7,32).length,0)
 })
+
+test('surveyed parking kerbs rise on the pavement side and stop at the bay ends',()=>{
+  const value=tile({parkingKerbs:[[2000,4000,11,150,0,0,150,0,0],[9000,9000,11,800,0,-12]]})
+  for(const level of [0,1]){
+    const kerb=points(value,level,'street furniture')
+    assert.ok(kerb.some(([,y,z])=>Math.abs(y-3.31)<.001&&z>40.19))
+    assert.ok(kerb.every(([x,,z])=>x>=20&&x<=23&&z>39.97&&z<40.24))
+  }
+  assert.equal(points(value,2,'street furniture').length,0)
+})

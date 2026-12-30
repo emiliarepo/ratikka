@@ -5,7 +5,7 @@ import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,r
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
-type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown}
+type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;parkingKerbs?:unknown}
 type Sink=Pick<Batch,'quad'>
 const white=0xe2dfd1,kerb=0xb9b3a8,zinc=0x9aa3a6,post=0x737c80,panel=0x8a8f7f,frame=0x5f665f
 const paved=new Set([7,22,25])
@@ -252,7 +252,42 @@ function castings(tile:RoadTile,street:Street,paint:Sink){
   }
 }
 
+// A run follows the pavement side of the bay. Each triple advances x, z and
+// the height above the local ground, all in centimetres.
+function parkingKerbs(tile:RoadTile,solid:Sink){
+  if(!Array.isArray(tile.parkingKerbs))return
+  for(const row of tile.parkingKerbs){
+    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
+    const points:Vertex[]=[]
+    let x=0,z=0,h=0
+    for(let i=0;i<row.length;i+=3){
+      x+=row[i];z+=row[i+1];h+=row[i+2]
+      if(x<0||x>19200||z<0||z>19200||h<1||h>11)break
+      points.push([x*.01,h*.01,z*.01])
+    }
+    if(points.length*3!==row.length)continue
+    let previous:Vertex[]|undefined
+    for(const [i,[u,height,v]] of points.entries()){
+      const a=points[i-1]??points[i],b=points[i+1]??points[i]
+      const length=Math.hypot(b[0]-a[0],b[2]-a[2])
+      if(!length)break
+      const at=(d:number,lift:number):Vertex=>{
+        const x=u+d*(a[2]-b[2])/length,z=v+d*(b[0]-a[0])/length
+        return [tile.x+x,ground(tile,x,z)+lift,tile.z+z]
+      }
+      const next=[at(-.02,-.02),at(0,height*.78),at(.024,height),at(.2,height),at(.23,-.02)]
+      if(previous){
+        const stone=[0x858685,0x7d7e7e,0x8a8b8b,0x7f7e7d][i%4]
+        const tones=[stone,0x9ea09f,stone,0x6d6e6e]
+        for(let j=0;j<4;j++)solid.quad(previous[j],previous[j+1],next[j+1],next[j],tones[j])
+      }
+      previous=next
+    }
+  }
+}
+
 export function roads(tile:RoadTile,level:number,paint:Sink,solid:Pick<Batch,'quad'|'beam'>){
+  if(level<2)parkingKerbs(tile,solid)
   for(const street of readStreets(tile.streets)){
     paintStreet(tile,street,level,paint)
     if(level<2)castings(tile,street,paint)

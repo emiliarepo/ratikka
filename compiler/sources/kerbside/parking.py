@@ -6,7 +6,7 @@ from urllib.request import urlopen
 
 from .fetch import CREDIT, ROOT, url
 
-ADDRESS = url('YLRE_Katu_ja_viherosat_kaikki_alue', 'osan_id,alatyyppi,geom',
+ADDRESS = url('YLRE_Katu_ja_viherosat_kaikki_alue', 'osan_id,alatyyppi,materiaali,geom',
               CQL_FILTER="alatyyppi='Pysäköintialue'")
 
 
@@ -20,9 +20,9 @@ def rows(register):
         if not geometry or geometry['type'] != 'Polygon' or len(geometry['coordinates']) != 1:
             continue
         ring = [[round(x, 3), round(y, 3)] for x, y, *_ in geometry['coordinates'][0]]
-        result.append([feature['properties']['osan_id'], ring])
+        result.append([feature['properties']['osan_id'], feature['properties'].get('materiaali'), ring])
     result.sort()
-    if len({key for key, _ in result}) != len(result):
+    if len({key for key, *_ in result}) != len(result):
         raise ValueError('Repeated parking area ID')
     return result
 
