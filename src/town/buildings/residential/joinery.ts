@@ -1,9 +1,9 @@
 import type {BufferGeometry,Texture} from 'three'
-import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4} from 'three'
+import {CustomBlending,DoubleSide,InstancedInterleavedBuffer,InterleavedBufferAttribute,OneFactor,OneMinusSrcAlphaFactor,Vector4,ZeroFactor} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dot,faceDirection,float,fract,frameId,fwidth,int,interleavedGradientNoise,ivec2,floor,length,max,min,mix,mod,normalGeometry,normalWorldGeometry,normalize,positionGeometry,positionLocal,positionWorld,property,
   referenceAttribute,renderGroup,screenCoordinate,select,smoothstep,step,texture,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {rebuilt,withSwap} from '../../../render/gpu/beyond.js'
+import {withSwap} from '../../../render/gpu/beyond.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning,occupied} from '../../../render/lit-windows.js'
@@ -177,12 +177,12 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     return view.day.mul(u.skyMid).mul(1.7).add(view.lamps.mul(night).mul(on))
   })()
 
-  if(rebuilt)solid.outputNode=room.outputNode=withSwap(shown)
+  solid.outputNode=room.outputNode=withSwap(shown)
 
   const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
   pane.positionNode=place(fitted)
-  // It lies over what is behind, but takes its turn among the solid things, before the wall.
-  Object.assign(pane,{blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor,premultipliedAlpha:true,depthWrite:false})
+  // It lies over what is behind, whose mark it keeps, but takes its turn among the solid things, before the wall.
+  Object.assign(pane,{blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor,premultipliedAlpha:true,depthWrite:false})
   const local=varying(fitted) as unknown as V3
   const second=varying(select(only('inner'),1,0)) as unknown as F
   pane.outputNode=Fn(()=>{

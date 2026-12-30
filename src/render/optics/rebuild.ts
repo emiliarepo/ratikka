@@ -25,7 +25,7 @@ export const besideAt=(i:number)=>[halton(i%STEPS+1,2)-.5,halton(i%STEPS+1,3)-.5
 /** Light above this weighs less and less, or one bright lamp would outweigh all the pictures without it. */
 const KNEE=6
 /** What a new picture counts at most where paint and its model stand side by side as a mesh. */
-const SWAP=.12
+const SWAP=.2
 // Brightness and two differences of colour. The colours of a neighbourhood lie close together in them.
 const pack=(c:V3)=>{
   const s=max(c,0).toVar(),y=dot(s,vec3(.25,.5,.25)).toVar()
@@ -97,18 +97,30 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const known=keep.greaterThan(0).and(min(rim.x,rim.y).greaterThan(0))
       .and(seen.greaterThan(m.z.mul(.97).sub(.06))).and(seen.lessThan(m.w.mul(1.03).add(.06))).toVar()
     const mean=vec3(0).toVar(),square=vec3(0).toVar(),lo=vec3(1e4).toVar(),hi=vec3(-1e4).toVar(),speed=length(m.xy.mul(screen)).toVar()
-    const raws=AROUND.map(([x,y])=>read(source,tap.add(vec2(x,y))).toVar()),around=raws.map(raw=>{
-      const c=pack(raw.rgb).toVar()
+    const raws=AROUND.map(([x,y])=>read(source,tap.add(vec2(x,y))).toVar()),around=raws.map(raw=>pack(raw.rgb).toVar())
+    // Half of a house that comes nearer may still be paint. The points of its model and of its paint each have a mean here. Both move
+    // to what lies between them by its share, and what differs from point to point stays.
+    const model=vec4(0).toVar(),paint=vec4(0).toVar(),part=float(0).toVar()
+    const plain=(mark:F)=>mark.greaterThan(.99).and(mark.lessThan(1.3))
+    for(const [i,{a}] of raws.entries()){
+      model.addAssign(select(swapping(a),vec4(around[i],1),vec4(0)))
+      paint.addAssign(select(plain(a),vec4(around[i],1),vec4(0)))
+      part.assign(max(part,a.sub(4)))
+    }
+    const mesh=model.w.mul(paint.w).greaterThan(0).toVar()
+    If(mesh,()=>{
+      const m=model.rgb.div(model.w).toVar(),p=paint.rgb.div(paint.w).toVar(),both=mix(p,m,part).toVar()
+      for(const [i,{a}] of raws.entries())around[i].addAssign(select(swapping(a),both.sub(m),select(plain(a),both.sub(p),vec3(0))))
+    })
+    for(const c of around){
       lo.assign(min(lo,c))
       hi.assign(max(hi,c))
       mean.addAssign(c)
       square.addAssign(c.mul(c))
-      return c
-    })
+    }
     // A point drawn now speaks for the points of the screen close to it. At the strong edge of a rail or a wire that moves it speaks for all
     // around: read more sharply, that edge would show the steps of the smaller picture. Without a past every edge would, so look wider still.
-    const mesh=raws.reduce<Node<'bool'>>((any,raw)=>any.or(swapping(raw.a)),swapping(raws[0].a)).toVar()
-    const share=select(known.and(mesh.not()),min(screen.x.div(inner.x),1.99),.65).toVar()
+    const share=min(screen.x.div(inner.x),select(known,select(mesh,1,1.99),.65)).toVar()
     const strong=smoothstep(.5,.9,hi.x.sub(lo.x).div(hi.x.add(.05))).mul(clamp(speed.div(2),0,1)),narrow=mix(share,min(share,1),strong).toVar()
     const sum=vec3(0).toVar(),weight=float(0).toVar()
     for(const [i,[x,y]] of AROUND.entries()){
@@ -118,7 +130,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       weight.addAssign(w)
     }
     mean.divAssign(9)
-    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3)
+    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3).and(swapping(raws[0].a).not())
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
