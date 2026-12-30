@@ -25,7 +25,7 @@ function gap(across:F){
 }
 
 /** Film of the road on a car, from 0 to 1. `p` is a place on the body, from its middle on the ground, and `up` how far it faces the sky. */
-function grime(p:Node<'vec3'>,up:F,marks:Node<'vec3'>){
+export function grime(p:Node<'vec3'>,up:F,marks:Node<'vec3'>){
   const {dirt,front,rear}=registered(marks),own=dirt.div(7),s=p.z.mul(5.3).add(marks.x)
   const ragged=sin(s).mul(.5).add(sin(s.mul(2.7).add(p.y.mul(9))).mul(.3)).add(sin(s.mul(6.1).sub(p.y.mul(21))).mul(.2))
   // Large wheels throw it higher.
@@ -59,7 +59,7 @@ function swatch(){
 }
 
 /** Dust in summer, black slush off a wet street, and salt in the winter. */
-const roadFilm=()=>mix(mix(vec3(.135,.118,.096),vec3(.06,.052,.044),carRain),vec3(.36,.37,.385),roofSnow)
+export const roadFilm=()=>mix(mix(vec3(.135,.118,.096),vec3(.06,.052,.044),carRain),vec3(.36,.37,.385),roofSnow)
 
 /** Lacquer for phones. The corners of the triangles know all that they can, and hand on no more than two values. */
 function plainLacquer(parked:boolean){

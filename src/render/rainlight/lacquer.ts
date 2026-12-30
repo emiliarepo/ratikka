@@ -77,9 +77,9 @@ const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
   if(pane)diffuseColor.a.assign(mix(diffuseColor.a,1,share))
 })
 /** What each point of an instanced car is made of, from 0 to 1. */
-export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Bare metal. */metal:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;wet:F}
+export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Bare metal. */metal:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;wet:F;/** How much of the street a point sees, if the shape knows. */open?:F}
 /** Colour under a clear coat, with glass, lamps and people in the same mesh. */
-export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)=>seen((sum,{indirectSpecular})=>{
+export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Finish)=>seen((sum,{indirectSpecular})=>{
   const {ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane)),clean=film.oneMinus().toVar()
   // Polish has one mirror. The blurred one of three would lie over it like a mist, and make tyres as pale as their rims.
   sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
@@ -92,7 +92,7 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet}:Finish)
   const varnish=steep.mul(away).mul(.88).add(.065).add(wet.mul(.05)).mul(clean)
   const glass=steep.mul(.69).add(.07).mul(film.mul(-.5).add(1))
   const plastic=steep.mul(.09).add(.008).mul(clean).add(wet.mul(.03))
-  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).toVar()
+  const share=mix(mix(plastic,varnish,enamel),glass,max(pane,lamp)).mul(occupant.oneMinus()).mul(openSky).mul(open?open.mul(open):float(1)).toVar()
   sum.assign(mix(sum,mirrored(ray,share,.03,.85,max(pane,lamp).lessThan(.5)),share))
 })
 /** The same for phones. `kind` is 0 for plastic, 1 for enamel, 2 for a pane or a lamp and 3 for skin and cloth. */
@@ -115,6 +115,15 @@ export const tintedGlass=(through:number,curved=false)=>seen((sum,{directSpecula
   const {ray,steep}=seenAt(curved?normalView:normalFlat),share=steep.mul(.7).add(least).mul(openSky).toVar()
   const cover=share.oneMinus().mul(clear).oneMinus().toVar()
   sum.assign(glint.add(mirrored(ray,share,curved?.06:.16).mul(share)).div(cover))
+  diffuseColor.a.assign(cover)
+})
+/** The same with a film on it: dust, frost or a red dye, in the colour of the material and in the light of the street.
+ * `through` and `film` are set by the colour of the material, from 0 to 1. */
+export const stainedGlass=({through,film}:{through:F;film:F})=>seen((sum,{directDiffuse,indirectDiffuse,directSpecular})=>{
+  const {ray,steep}=seenAt(normalView),clean=film.oneMinus().toVar(),share=steep.mul(.72).add(.055).mul(openSky).mul(clean).toVar()
+  const cover=share.oneMinus().mul(through).mul(clean).oneMinus().toVar()
+  const dull=directDiffuse.add(indirectDiffuse).mul(film).toVar()
+  sum.assign(directSpecular.min(8).mul(clean).add(dull).add(mirrored(ray,share,.06).mul(share)).div(cover))
   diffuseColor.a.assign(cover)
 })
 export const carPaint=lacquer(.115,.54),carGlass=lacquer(.26,.64,true)

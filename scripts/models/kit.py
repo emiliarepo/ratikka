@@ -176,11 +176,12 @@ def _inside(p, ring):
 
 
 def plate(skin, outline, material, holes=(), out=0, bevel=.003, segments=2, depth=.012, bends=((), ()), drawn=(), flush=False,
-          name='plate'):
+          name='plate', half=False):
     """A panel that lies `out` metres over a skin, with an edge that is `bevel` round and turns `depth` inwards.
     `out` can be a function of (u, v). `bends` are the u and the v where the panel gets points to follow the skin.
     `material` can be a function of (u, v) as well, if the lines between the colours are `drawn` as lists of points.
-    The holes have the same edge, unless they are `flush` with what fills them."""
+    The holes have the same edge, unless they are `flush` with what fills them. With `half` only what lies right of X 0 is kept, for a
+    twin on the other side. One of the bends must run along that line."""
     over = out if callable(out) else lambda u, v: out
     lie = (lambda u, v: Vector(skin(u, v))+outward(skin, u, v)*over(u, v)) if callable(out) else skin
     points, places, normals, wear, faces, rims = [], [], [], [], [], []
@@ -261,6 +262,11 @@ def plate(skin, outline, material, holes=(), out=0, bevel=.003, segments=2, dept
             ring.reverse()
         faces.append(tuple(own[i] for i in ring))
     bm.free()
+    if half:
+        faces = [f for f in faces if sum(points[i].x for i in f) > 0]
+        kept = {i: k for k, i in enumerate(sorted({i for f in faces for i in f}))}
+        faces = [tuple(kept[i] for i in f) for f in faces]
+        points, places, normals, wear = ([row[i] for i in kept] for row in (points, places, normals, wear))
     if callable(material):
         material = [material(*(sum(places[i][axis] for i in f)/len(f) for axis in (0, 1))) for f in faces]
     return _smooth(points, faces, normals, wear, material, name)
@@ -479,20 +485,21 @@ def _pack(corners, tree, reach):
     return place[first], coded[first], np.round(sky*255), np.round(wear[first]*255), kind[first], solid.reshape(-1)
 
 
-def save(parts, out, script, around=None, reach=.5):
-    """Write the family. `around` gives shapes for the name of a part that only throw shade on it."""
+def save(parts, out, script, around=None, reach=.5, beside=None):
+    """Write the family. `around` gives shapes for the name of a part that only throw shade on it, and `beside` has a list of them
+    for each of its levels."""
     materials, header, sections, triangles = [], [], [[] for _ in range(6)], {}
     points = corners = 0
     for name, levels in parts.items():
         made = []
-        for level in levels:
+        for k, level in enumerate(levels):
             names, data = _corners(level)
             for n in names:
                 if n not in materials:
                     materials.append(n)
             data[3] = np.array([materials.index(n) for n in names])[data[3]]
             bm = bmesh.new()
-            for o in (*level, *(around(name) if around else ())):
+            for o in (*level, *(around(name) if around else ()), *(beside[name][k] if beside and name in beside else ())):
                 bm.from_mesh(o.data)
             made.append(_pack(data, BVHTree.FromBMesh(bm), reach))
             bm.free()
