@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,positionGeometry,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,diffuseColor,dot,float,fract,int,ivec2,length,materialEmissive,mix,normalGeometry,normalLocal,normalize,output,select,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
@@ -39,7 +39,8 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     const [a,b,c]=own.map(([from,to])=>mix(from,to,t).toVar())
     const at=texel(int(0)).toVar(),way=texel(int(1)).toVar()
     const turn=(p:V3)=>vec3(way.x.mul(p.x).add(way.y.mul(p.z)),p.y,way.x.mul(p.z).sub(way.y.mul(p.x)))
-    const n=normalGeometry,q=vec4(positionGeometry.div(UNIT),1).toVar()
+    const vertex=attribute<'vec4'>('position','vec4')
+    const n=normalGeometry,q=vec4(vertex.xyz.div(UNIT),1).toVar()
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
@@ -53,7 +54,11 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))
       // Skirts and long coats hang between two legs, and that is no bend.
-      rest.assign(vec4(q.xyz,length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(float(bone),drape.front-.5))))
+      const bend=length(vec3(a.y,b.y,c.y)).div(mix(along(0),along(1),t)).oneMinus().mul(step(float(bone),drape.front-.5))
+      // Skin needs no fabric folds. Bring its base pigment through the
+      // same channel, independent of the colour of the lip or crease.
+      const tone=vertex.w
+      rest.assign(vec4(q.xyz,initialLevel.deep&&!smallCrowd()?select(tone.greaterThan(0),tone.div(-UNIT),bend):bend))
       // Their height tells people apart, and stays theirs when they come closer and get another place in the list.
       kind.assign(vec2(stuff,fract(at.w.mul(991)).mul(29)))
       strands.assign(vec2(float(first.div(int(BONE))).mul(FINE),gone))

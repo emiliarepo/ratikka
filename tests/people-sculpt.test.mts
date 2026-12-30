@@ -22,7 +22,7 @@ import {prepareSculptor} from '../web/life/people/crowd.js'
 import {doorFloor,gaitOf,stepping} from '../web/life/people/steps.js'
 import {ramp} from '../web/life/walkers/pose.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
+import {UNIT,boneCount,bones,gazing,ink,limb,smile,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -556,6 +556,20 @@ function landmark(x:number,y:number){
   assert.ok(nearest<3)
   return 4*v
 }
+
+test('skin shares one base pigment across a close face, bare arms and fingertips',()=>{
+  for(const id of [29,52,170,207]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position,color,skin}=sculpt(model,{...look,top:'tee',bare:true,gloves:undefined})!
+    const red=Math.round(ink(look.skin)[0]*UNIT),seen=new Set<number>()
+    for(let i=0;i<position.length;i+=4){
+      const exposed=color[i+3]===stuffs.skin
+      assert.equal(position[i+3],exposed?red:0)
+      if(exposed)seen.add(skin[i+2]>32767?skin[i+1]:skin[i])
+    }
+    for(const bone of [bones.head,limb(1,'fore'),limb(1,'hand'),limb(1,'tips')])assert.ok(seen.has(bone))
+  }
+})
 
 test('the folds beside the nose and the stubble stay close to the colour of the hand',()=>{
   for(const id of [52,65,170]){

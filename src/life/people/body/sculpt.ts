@@ -372,7 +372,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(ear){
       // The bowl is in shade inside the rolled lip.
       const bowl=bump(z,.003,.008)*bump(y,.099,.016)
-      paint=shade(rose,.81-.31*bowl)
+      paint=shade(blend(skin,rose,.22),.89-.29*bowl)
     }
     if(group.startsWith('eye')){
       const layer=Math.floor(i/32),upper=i%32<=16
@@ -410,7 +410,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const soft=group==='skin'?front*bump(y,.079,.035)*(.51+.49*child+.19*softFace*grown-.27*old):0
     const outer=soft*ease((a-.021)/.032)
     if(soft)paint=shade(paint,1+.11*child*soft+.06*outer)
-    const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.95:Math.max(nose*.56,lips*.14)+soft*.16)
+    const v=clay.vertex(p,paint,bone,Math.max(stubble,freckles),ear?.46:Math.max(nose*.28,lips*.12)+soft*.09)
     if(group.startsWith('eye')&&i<64&&i%32>16){
       // Carry the cheek normal part way through the tear trough where
       // the narrow lower lid meets the wider triangles of the cheek.
@@ -702,7 +702,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     clay.vertex([x,y,z],shade(bottom,.96-.18*ease((y-.76)/.15)),bone,.018+.06*bump(y,.53,.077)+.075*bump(y,.15,.07))
   })
   const gloves=look.gloves!==undefined
-  const handStart=base,pad=blend(rose,ink(0xe4aa8e),.1)
+  const handStart=base,pad=blend(skin,rose,.24)
   part('hands',gloves?'knit':'skin',(x,y,z,group,i)=>{
     const side=Math.sign(x),thumb=group.startsWith('thumb'),finger=group.startsWith('finger')
     x+=side*(jointAt-(.153-.021*handForm))
@@ -712,9 +712,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       [limb(side,'fore'),limb(side,'hand'),ease((t+.03)/.038)]
     // Warm pads and a crease at the middle joint.
     const tip=finger||thumb,back=tip&&i>6&&(i-1)%6<3
-    const pigment=thumb&&t<.026?skin:tip?back?rose:pad:blend(skin,rose,bump(t,.072,.013))
+    const pigment=tip&&!back&&t>.026?pad:skin
     const crease=finger?.055*bump(t,.11,.008):0
-    const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.96-crease),bone,0,tip?.13:0)
+    const v=clay.vertex([x,y,z],gloves?ink(look.gloves!):shade(pigment,.99-crease),bone,0,tip?.07:0)
     // Let the highlight flow across the webs into each finger.
     if(tip?t<(thumb?.053:.104):t>.058){
       const out=(Math.abs(x)-jointAt)*Math.cos(SPREAD)+(y-1.362)*Math.sin(SPREAD)
@@ -929,7 +929,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     return point
   },true))
 
-  const result=clay.form()
+  const result=clay.form(skin[0])
   // A skirt spans both legs above the trousers. Measure the front
   // panel where the wrist will rest, before the seated pose turns it up.
   let lap=.086*(1+.11*mass-.06*form)+(coat?.011:0)
