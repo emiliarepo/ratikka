@@ -1,3 +1,4 @@
+import {finish,fitCuts} from '../web/stations/rail/ground-cuts.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
@@ -61,6 +62,15 @@ const my:Myyrmaki={hall,one:hall,two:hall,
   east:{...hall,id:'east',deck:34.9,stairs:[[12,-13],[12,0]]}}
 const batch=new StationBatch()
 const station=westVantaa(new Set(),my,batch,new Group(),(_x,_z,y)=>y,undefined)
+// The moving steps and lift cars can be elsewhere when the ground is fitted.
+const {removed}=finish(fitCuts(station.cuts,[],{x:-96,z:-96,h:new Int16Array(193*193).fill(3500)}))
+for(const side of [-1,1]){
+  assert.ok(removed(side*12,side*2.61),'lift shaft')
+  for(const offset of [1.76,2.96])for(let s=1.86;s<11.92;s+=.25)
+    assert.ok(removed(side*(12-offset),-side*s),'moving steps')
+  assert.ok(!removed(side*14,side*2.61),'outside the pavilion')
+}
+
 // Halfway up each Liesikuja ramp, the rails stop a sideways step but leave the centre clear.
 for(const [x,y,z] of [[-5051.04,33.22,-10320.07],[-5036.82,33.09,-10320.68]]){
   assert.ok(!batch.solid.meets(x,z,y))
