@@ -17,7 +17,7 @@ import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {initialLevel,levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
-import {rideBegun,rideNears} from '../render/models.js'
+import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
@@ -1075,7 +1075,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu'&&display.gathers){
       rideNears()
       started=true
-      changing=Promise.all([details.units?.built,fetchScans()])
+      // Who walks first may drive next, and then finds it here.
+      const desk=model('desk-artic','ultra',gameMode==='drive')
+      changing=Promise.all([details.units?.built,fetchScans(),gameMode==='drive'?desk:undefined])
     }
     note('city tiles')
     void city.flora.load(opening?.season??settings.season)
