@@ -75,8 +75,14 @@ export const modelled=(least:Least='ultra')=>initialLevel.models>=(least==='high
 const files=new Map<string,Promise<ArrayBuffer>>(),models=new Map<string,Promise<Model|undefined>>(),there=new Map<string,Model>()
 let begin=()=>{}
 const begun=new Promise<void>(done=>{begin=done})
+let riding=false,coming=0
 /** A ride is on the screen, so models no longer hold up its start. */
-export const rideBegun=()=>begin()
+export function rideBegun(){
+  riding=true
+  begin()
+}
+/** Whether models that the ride asked for are still on their way. */
+export const modelsComing=()=>riding&&coming>0
 
 async function fetched(name:string){
   const answer=await fetch(new URL(`../models/${name}.bin`,import.meta.url))
@@ -90,22 +96,32 @@ const during=<T>(steps:()=>Steps<T>)=>new Promise<T>((done,fail)=>{
   },20)
 })
 
+/** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it. */
+export async function readied(made:Object3D){
+  coming++
+  try{await during(function*(){if(works.prepare)yield* works.prepare(made)})}finally{coming--}
+}
+
 /** A model, or nothing on the steps that do without it and when it cannot be had. The shape in the code then stays. */
 export function model(name:string,least?:Least):Promise<Model|undefined>{
   if(!modelled(least))return Promise.resolve(undefined)
   let own=models.get(name)
-  if(!own)models.set(name,own=begun.then(()=>{
-    const file=files.get(name)??fetched(name)
-    files.set(name,file)
-    return file
-  }).then(file=>during(()=>readModel(file))).then(made=>{
-    files.delete(name)
-    there.set(name,made)
-    return made
-  }).catch((error:unknown)=>{
-    console.warn('The shape in the code stays instead of the model '+name,error)
-    return undefined
-  }))
+  if(!own){
+    coming++
+    own=begun.then(()=>{
+      const file=files.get(name)??fetched(name)
+      files.set(name,file)
+      return file
+    }).then(file=>during(()=>readModel(file))).then(made=>{
+      files.delete(name)
+      there.set(name,made)
+      return made
+    }).catch((error:unknown)=>{
+      console.warn('The shape in the code stays instead of the model '+name,error)
+      return undefined
+    }).finally(()=>{coming--})
+    models.set(name,own)
+  }
   return own
 }
 /** A model that is here already, for what is built later in the ride. */
@@ -122,7 +138,7 @@ export function bring<T extends Object3D>(parent:Object3D,name:string,make:(mode
     if(!made||left)return
     made.visible=false
     parent.add(made)
-    await during(function*(){if(works.prepare&&!left)yield* works.prepare(made)})
+    await readied(made)
     if(left)return
     made.visible=true
     show(made)
