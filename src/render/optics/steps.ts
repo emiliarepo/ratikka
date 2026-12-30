@@ -240,6 +240,18 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
       const comes=(q:V2)=>swapping(pick(marks,q,space.size).a),own=comes(uv).toVar()
       const mixed=([[0,1],[0,-1],[1,0],[-1,0]] as const).reduce<Node<'bool'>>((any,way)=>any.or(comes(uv.add(vec2(...way).mul(pixel)))),own).toVar()
+      If(mixed,()=>{
+        // Nor does one say which way the other faces. A normal from both looked up the light inside the wall, which is black.
+        const along=(by:V2)=>{
+          const best=vec3(0).toVar(),least=float(1e9).toVar()
+          for(const far of [1,-1,2,-2,3,-3]){
+            const q=uv.add(by.mul(far)).toVar(),step=eyeAt(q).sub(p).div(far).toVar(),bend=abs(step.z).add(select(comes(q).xor(own),1e3,0)).toVar()
+            If(bend.lessThan(least),()=>{least.assign(bend);best.assign(step)})
+          }
+          return best
+        }
+        n.assign(normalize(cross(along(vec2(pixel.x,0)),along(vec2(0,pixel.y)))))
+      })
       const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(float(reach).div(metres),float(.36).div(pixel.y)).toVar()
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
       const seed=fract(float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).add(u.turn)).toVar()

@@ -14,7 +14,8 @@ type V3=Node<'vec3'>
 type Yes=Node<'bool'>
 const one=float(1)
 
-/** How many lux on the street drown a lamp indoors by half. A shop burns far brighter ones than a home. */
+/** How many lux on the street drown a lamp indoors by half. A shop burns far brighter ones than a home. An office does not, or its rooms outshine
+ * the wall on a grey day. */
 export const HOME=300,SHOP=2200
 /** On a grey day people light their rooms as if the street never had more than so many lux, as a power of ten. A home in four or five burns a lamp at noon
  * then, and every shop shines. */
@@ -35,12 +36,9 @@ export const daylightAt=(metres:F|number)=>{
 
 /** A room gets its share of what falls on the front, and `SKYLIT` of the sky besides. Most of the sun lands on the floor, which nobody sees
  * from the street, and lights the walls from there. So `SUNLIT` times as much of it comes back out. Under a cloud a room is darker than its wall. */
-export const SKYLIT=.35
-const SUNLIT=4
+export const SKYLIT=.35,SUNLIT=4
 /** A closed sky has no sun to send in, and most of its light falls from above and stays outside. */
-export const sunlit=({lid}:{readonly lid:F})=>mix(SUNLIT,1,lid),roomShare=({lid}:{readonly lid:F})=>mix(1,.45,lid)
-/** What cloth behind the glass gets of the sun, by whether its ray comes in through the opening. */
-export const clothSun=({lid}:{readonly lid:F},open:F)=>mix(open.mul(4.2),.6,lid)
+export const roomShare=({lid}:{readonly lid:F})=>mix(1,.35,lid)
 
 /** Two panes throw back light from four surfaces: a seventh of it straight on, all of it along the wall. */
 export function twoPanes(facing:F){

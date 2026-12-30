@@ -13,7 +13,7 @@ import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {closedLight,type SkyUniforms} from '../../../render/weather.js'
 import {glint,masonryLight} from '../facade.js'
-import {HOME,SHOP,SKYLIT,clothSun,facing,grime,lampShare,lean,roomShare,sunlit,throughGlass,thrown,twoPanes} from '../glass.js'
+import {HOME,SHOP,SKYLIT,SUNLIT,facing,grime,lampShare,lean,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
@@ -94,7 +94,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const address=bay.xy.add(mod(bay.z,SEEDS)).add(bay.w),marks=floor(bay.z.div(SEEDS)),office=marks.greaterThan(7.5),age=mod(marks,8)
   const thrownFor=()=>vec3(hash(address.add(53)),hash(address.add(27)),hash(address)).toVar()
   const tenant=()=>{
-    const dice=thrownFor(),glassID=dice.z,night=lampShare(u,select(office,SHOP,HOME)).mul(u.shutter).toVar()
+    const dice=thrownFor(),glassID=dice.z,night=lampShare(u,HOME).mul(u.shutter).toVar()
     return {dice,night,on:select(office,occupied(glassID,u.awake.y),burning(glassID,night,u.awake.x)).toVar()}
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
@@ -124,7 +124,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const ray=varying(vec4(enters.x.div(grow.z.mul(.5).max(.01)),enters.y.div(grow.w.max(.01)),depth.add(.04).div(toSun),fitted.x.div(grow.z.mul(.5).max(.01)))) as unknown as V4
   const shaft=()=>{
     const gap=min(one.sub(abs(ray.x)),min(ray.y,one.sub(ray.y))),soft=fwidth(ray.xy)
-    return clothSun(u,smoothstep(0,max(soft.x,soft.y).add(.01),gap))
+    return smoothstep(0,max(soft.x,soft.y).add(.01),gap).mul(4.2)
   }
   const solid=Object.assign(new SheenMaterial(light=>{
     masonryLight(light,u,n)
@@ -200,7 +200,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
 
   // The sun is in the room when it is on the middle of the window.
-  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunlit(u))}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(SUNLIT)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))

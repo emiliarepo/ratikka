@@ -45,7 +45,7 @@ export function leafOf({at,half,high,post}:Glass){
 export const diceOf=(right:Node<'bool'>,{x:tint,y:room,z:glass}:V3)=>select(right,vec3(tint,glass,room),vec3(room,tint,glass)) as unknown as V3
 
 /** What the side of an opening gets of the lamp behind its glass, `out` metres in front of that. */
-export const sideLit=(out:F)=>one.sub(out.div(sqrt(out.mul(out).add(.8)))).mul(.45)
+export const sideLit=(out:F)=>one.sub(out.div(sqrt(out.mul(out).add(.8)))).mul(.34)
 /** What somebody sees of the glass who looks along the wall, where `at` is a point of the wall and not of the glass, and `slope` how far the
  * view moves for every metre towards the camera. `gap` is in metres how far the sides and the sill are from hiding the glass there, below 0 where
  * they do. `share` is how much of the whole glass is free. `out` is how far in front of the glass the view meets the side that hides it. */

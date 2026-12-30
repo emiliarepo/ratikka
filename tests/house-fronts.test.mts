@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
-import {CLOTHS,clothOf,roomShare,sunlit} from '../web/town/buildings/glass.js'
+import {CLOTHS,HOME,clothOf,lampShare,roomShare} from '../web/town/buildings/glass.js'
 import {given,lanes} from '../web/town/buildings/residential/joinery.js'
 import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {AGES,clothOver,diceOf,freeOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
@@ -126,10 +126,13 @@ test('who looks along a wall sees the glass of a deep window neither as paint no
   assert.ok(seen('timber',4).share>.5&&seen('timber',4).gap>0)
 })
 
-test('a room under a closed sky gets no sun and is far darker than its wall, and a sunny one stays as bright as it was',()=>{
-  const light=(lid:number)=>[valueOf(sunlit({lid:float(lid)}))[0],valueOf(roomShare({lid:float(lid)}))[0]]
-  assert.deepEqual(light(0),[4,1])
-  assert.ok(light(1)[0]<=1&&light(1)[1]<.5)
+test('on a grey day a room is far darker than its wall, with its lamp on too',()=>{
+  startGraphics(ULTRA)
+  const day=(lid:number)=>valueOf(roomShare({lid:float(lid)}))[0],lamp=(up:number,cloud:number)=>valueOf(lampShare({sunDir:vec3(0,up,1),cloud:float(cloud)},HOME))[0]
+  assert.equal(day(0),1)
+  assert.ok(day(1)<.5)
+  assert.ok(lamp(.5,1)>.1&&lamp(.5,1)<.3)
+  assert.ok(lamp(.5,0)<.02&&lamp(-.2,0)>.95)
 })
 
 test('both leaves of a window hang by dice of their own',()=>{
