@@ -646,6 +646,7 @@ export class Display extends WebGPURenderer {
       has:map=>pictures.there(map),
       renew:map=>{if(map instanceof CanvasTexture)pictures.renew(map,()=>{this.initTexture(map)})},
       height:()=>this.domElement.height,
+      waits:(map,halvings)=>!!this.sending?.paint(map,halvings),
     })
     if(pictures){
       const {_bindings}=this as unknown as Records,{getForRender}=_bindings
