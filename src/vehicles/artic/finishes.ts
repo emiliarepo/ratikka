@@ -129,9 +129,9 @@ export function finishes(
     (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
   }
   /** Whether somebody sees the saloon from the street, where it is the brightest thing at dusk. A rider's eyes are used to its light.
-   * Returns how much brighter it is, for the people who sit in it. */
-  const look = (eye?: unknown) => {
-    outdoors.value = eye ? 1 : 0;
+   * `outside` is 1 for the street and 0 in the saloon. Returns how much brighter it is, for the people who sit in it. */
+  const look = (eye?: unknown, outside = 1) => {
+    outdoors.value = eye ? outside : 0;
     return modelled() ? glowing({ daylight, outdoors }) : 1;
   };
   return { materials, daylight, map, setService, setLamps, look };

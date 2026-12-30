@@ -1,7 +1,8 @@
 import type {Object3D,Vector3} from 'three'
 import {clamp} from '../core/route.js'
 import {complete,works,type Steps,type Work} from '../core/works.js'
-import {trainSteps,type createMetroTrain} from '../vehicles/m300/index.js'
+import {M300_WIDTH,trainSteps,type createMetroTrain} from '../vehicles/m300/index.js'
+import type {MovingCar} from '../render/optics/velocity.js'
 import {createCarriage} from '../life/metro-passengers/index.js'
 import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
 import {outOfService,type MetroFrame} from '../travel/metro/service.js'
@@ -22,6 +23,8 @@ export interface Car {
   springs?:Springs
   /** Metres from the eye in the last frame. */
   span:number
+  /** For the pictures that follow what moves. */
+  moving:MovingCar
   /** The shaders of its dark saloon on their way to the graphics card, or whether they are there. */
   shading?:Steps|true
 }
@@ -76,7 +79,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
     const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
     const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock,calls[0].depart):undefined
-    return {model,direction,frame,near,riders,span,springs:near?new Springs(model.sections,metroSpec(model.geometry)):undefined}
+    const sections=model.sections.map(({group})=>({group,length:22.1}))
+    return {model,direction,frame,near,riders,span,moving:{train:{sections,halfWidth:M300_WIDTH/2},dist:0,entry:{uid:''}},springs:near?new Springs(model.sections,metroSpec(model.geometry)):undefined}
   }
   function entertain({model,frame}:Car){
     if(typeof document==='undefined')return

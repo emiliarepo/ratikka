@@ -25,6 +25,8 @@ const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36,OPEN=.8
+/** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
+const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
 const BEAM=120
 /** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
@@ -35,8 +37,8 @@ const HEAD=30,EVEN=(64+HEAD)/67.5
  * The grid already softens the sum of overlapping lamps on dark surfaces. */
 export function lampPool(more:V3,grid:boolean){
   const peak=max(more.r,max(more.g,more.b)).toVar()
-  // The film of Ultra has room for what is bright.
-  if(grid&&initialLevel.passes===3)return more.div(peak.mul(OPEN).add(1))
+  // The film of Ultra has room for what is bright, but not for snow beside a lit tram or a pale kerb in a beam.
+  if(grid&&initialLevel.passes===3)return more.div(max(peak.sub(BRIGHT),0).mul(PAPER).add(peak.mul(OPEN).add(1)))
   const shoulder=max(peak.sub(.18),0).mul(1.7)
   return more.div(shoulder.add(grid?peak.mul(.9).add(1):1))
 }
