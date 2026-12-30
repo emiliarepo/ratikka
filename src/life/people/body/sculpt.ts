@@ -48,13 +48,65 @@ export function unpack(bytes:ArrayBuffer):Model {
   return parts
 }
 
+/** Rings from the crown to the shoulders. The opening narrows at the
+ * brow and under the jaw. Each edge turns back towards the skin. */
+function headCover(clay:Clay,look:Look,up:(x:number,y:number,z:number)=>XYZ){
+  const hood=look.hat==='hood',cloth=ink(look.hatInk)
+  // Height above chin, half width, depth in front and behind (mm), half opening in radians.
+  const profile=[
+    [237,26,22,32,0],[229,49,44,58,0],[213,67,70,89,0],[196,77,86,101,0],
+    [180,82,96,112,0],[177,83,97,113,.23],[170,84,98,115,.44],[157,85,99,117,.64],
+    [136,86,100,118,.77],[109,87,101,117,.83],[79,87,102,112,.79],
+    [53,84,104,105,.69],[29,78,105,98,.54],[13,75,104,94,.36],
+    [1,76,103,94,0],[-13,80,100,98,0],[-25,89,106,108,0],[-43,102,97,122,0],
+    [-68,124,111,135,0],[-92,142,125,133,0],[-119,151,115,128,0],
+  ]
+  const count=26,lip:number[]=[],lining:number[]=[]
+  const rows=profile.map(([h,width,front,back,gap],r)=>{
+    const fall=ease((32-h)/120),peak=hood?bump(h,180,31):0,crown=hood?ease((h-170)/70):0
+    const bone:Skin=h>=-43?[bones.head,bones.neck,ease((7-h)/50)]:[bones.neck,bones.torso,ease((-43-h)/61)]
+    const row=Array.from({length:gap?count+1:count},(_,i)=>{
+      const rim=Math.min(i,count-i),turn=gap>0&&rim===0
+      const open=gap*(hood?1.13:1)
+      const t=gap>0?(Math.max(1,Math.min(count-1,i))-1)/(count-2):i/count
+      const a=lerp(open,2*Math.PI-open,t),c=Math.cos(a),s=Math.sin(a)
+      const wrap=hood?0:Math.sin(h*.12+4*s)*ease((26-h)/35)
+      const fold=hood?ease((115-h)/150)*(5*Math.sin(5*a+h*.04)+4*Math.cos(3*a-h*.076))
+        :fall*(5*Math.sin(6*a+h*.072)+3*Math.cos(3*a-h*.083))+7*wrap
+      const lift=(hood?8+4*ease((120-h)/60)-36*fall:0)+fold+(turn?-4:0)
+      // Clear the raised back of the collar, including broad shirts.
+      const nape=hood?0:bump(h,-43,43)*Math.max(0,-c)*(15+112*Math.max(0,look.girth-1))
+      const x=s*(width+lift+nape)
+      const z=-c*((c>0?front:back)+lift+nape)+crown*(29-14*c)-peak*22*Math.max(0,c)
+      const y=h+peak*5+crown*(7-10*c)+fall*(hood?38-16*c+8*s:19*s-20*c*c)
+      const light=turn?.44:gap&&rim===1?1.09:1+.027*fold-.24*fall+.1*wrap
+      const v=clay.vertex(up(x*.001,y*.001,z*.001),shade(cloth,light),bone,.026*fall,.13*fall)
+      // Run the lining back towards the temples. A cone to the middle
+      // of the head would bring its point down over the forehead.
+      if(turn||!i&&!gap&&(profile[r-1]?.[4]||profile[r+1]?.[4])){
+        const inner=clay.vertex(up(x*.00055,(y+8)*.001,z*.00028),shade(cloth,.17),bone)
+        if(i){lip.unshift(v);lining.unshift(inner)}
+        else{lip.push(v);lining.push(inner)}
+      }
+      return v
+    })
+    if(!gap)row.push(row[0])
+    return row
+  })
+  clay.sheet(rows,false)
+  clay.sheet([lip.map(v=>clay.copy(v,shade(cloth,.44))),lining],true)
+  clay.lid(lining,up(0,.085,0),shade(cloth,.12),[bones.head,bones.head,0])
+  clay.lid(rows[0].slice(0,count),up(0,hood?.253:.241,hood?.042:.005),cloth,[bones.head,bones.head,0],true)
+}
+
 export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undefined{
   if(look.suit||look.age<18&&!look.legs||look.eyesClosed||look.vest||
     !['jacket','puffer','sweater','parka','coat','work','raincoat','dress','tee','shirt','hoodie'].includes(look.top)||
     !['wide','slim','jeans','work','shorts','skirt','midi'].includes(look.bottom)||
-    !['none','beanie','pompom','earflaps','sunhat','cap','beret','helmet'].includes(look.hat))return
+    !['none','beanie','pompom','earflaps','sunhat','cap','beret','helmet','headscarf','hood'].includes(look.hat))return
   const lightClothes=['dress','tee','shirt','hoodie'].includes(look.top)||['shorts','skirt','midi'].includes(look.bottom)
   const brim=look.hat==='cap'||look.hat==='sunhat',helmet=look.hat==='helmet'
+  const covered=look.hat==='headscarf'||look.hat==='hood'
   const {face,form}=look,old=ease((look.age-23)/47),mass=Math.max(-.25,Math.min(1.38,(look.girth-.95)*3.3))
   const child=ease((17-look.age)/7.5),head=look.head,round=look.legs?ease((look.belly-.25)/.55):0
   const grown=1-child
@@ -123,6 +175,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       y+=(.099-y)*.1*child
       z+=(.002-z)*.1*child
       x+=Math.sign(x)*tip*(.007-.003*child+.004*fullness+.002*ease((.11-y)/.04))
+      if(covered)x*=.82
     }
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
@@ -274,7 +327,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   })
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  if(look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
+  if(!covered&&look.hair!=='bald')part('hair',curls?'curls':'hair',(x,y,z,group,i)=>{
     // Rotate the parting around the oval of the crown. Sliding it
     // sideways would push the temple locks through the scalp.
     if(!cropped&&!curls){
@@ -353,7 +406,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const v=clay.vertex(p,colour,root,wisp?i%3*.004:Math.min(column,40-column)*.012,(1-fall)*Math.max(edge,wisp?.12:.29*nape*nape,temple*(wisp?.37:.5)))
     clay.comb(v,scalpNormal(x,y,z,long))
   })
-  if(look.hat!=='none'&&!helmet)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
+  if(look.hat!=='none'&&!helmet&&!covered)part('beanie',brim?'cloth':'knit',(x,y,z,_,i)=>{
     const row=Math.floor(i/40)
     if(look.hat==='beret'){
       const crown=ease((y-.155)/.085),flared=.26*bump(y,.205,.048)
@@ -646,6 +699,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     })
     clay.sheet(rows.reverse(),true)
   })
+  if(covered)clay.of(look.hat==='headscarf'?'cloth':look.top==='raincoat'?'shell':'knit',()=>headCover(clay,look,up))
   if(sweep.length)dressHair(clay,look,sweep,fringe,hair)
   if(look.bag!=='none')clay.of('shell',()=>buildBag(clay,look,1,seated,(a,y,lift)=>{
     // The rolled shoulder of the coat is higher than the plain trunk.
