@@ -27,5 +27,6 @@ A normal has 16 bits instead of 8, because lacquer that mirrors a street shows s
 
 - The file is fetched after the first picture of a ride. `models` in [levels.ts](../src/render/levels.ts) says which steps draw any: Ultra all of them, High only those asked for with `'high'`, phones none.
 - Paint with the materials of the game, so that rain, snow, dirt and lamps go on working. Vehicles use `coated` in [modelled.ts](../src/vehicles/modelled.ts), which gives a model the same lists of points as the shapes in the code. Then no new shader has to be built. Others can start from `geometryOf`, which has `open`, `wear` and the number of the material in the attribute `baked`.
+- Things on the pavement are parts of `furniture`. Draw the simple shape into `Fine.simple`, push a `Stand` with the part and its place, and [furniture.ts](../src/town/streets/furniture.ts) makes one mesh of all of them in a tile. Its material knows rain, snow, dirt, scratches and worn edges, and a new material of the model needs only a line in `finishes`.
 - Keep the simple shape as the one that throws the shadow.
 - `make` returns nothing if a part or a material is missing, for a page that is older than the file.

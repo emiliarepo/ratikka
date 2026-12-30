@@ -16,13 +16,13 @@ export interface Stand {part:string;at:Matrix4;paint?:number}
 /** `bare` is what shows where an edge has lost its colour. `shine` runs from dull to polished. */
 interface Finish {color:number;shine:number;metal?:number;bare?:number}
 
-const zinc={color:0x8f9696,shine:.52,metal:.8}
+const zinc={color:0x9aa1a1,shine:.55,metal:.4}
 const finishes:Readonly<Record<string,Finish>>={
   paint:{color:0x2b4a42,shine:.6,bare:0x8a8d8b},lid:{color:0x25403a,shine:.66,bare:0x8a8d8b},iron:{color:0x2a2d2d,shine:.38,bare:0x5b5a56},
-  drum:{color:0x161a1a,shine:.3},bag:{color:0x8b9192,shine:.74},paper:{color:0xd9d6cc,shine:.35},card:{color:0x9b7a55,shine:.15},
+  drum:{color:0x161a1a,shine:.3},bag:{color:0x5a6164,shine:.8},paper:{color:0xd9d6cc,shine:.35},card:{color:0x9b7a55,shine:.15},
   black:{color:0x17191a,shine:.55},hole:{color:0x070808,shine:0},plate:{color:0x1d5a86,shine:.72},white:{color:0xe6e5de,shine:.6},
-  zinc,steel:{color:0xb4b8b8,shine:.68,metal:.9},rubber:{color:0x141617,shine:.3},glass:{color:0x0d1214,shine:.95},
-  pole:{color:0x2c3d46,shine:.6,bare:0x8a8d8b},mast:{color:0x4a585a,shine:.46,bare:0x7c7d79},alu:{color:0x8b9192,shine:.5,metal:.7},'signal-yellow':{color:0xd0a01c,shine:.6,bare:0x9a9688},
+  zinc,steel:{color:0xb9bdbc,shine:.7,metal:.6},rubber:{color:0x141617,shine:.3},glass:{color:0x0d1214,shine:.95},
+  pole:{color:0x2c3d46,shine:.6,bare:0x8a8d8b},mast:{color:0x4a585a,shine:.46,bare:0x7c7d79},alu:{color:0x959b9b,shine:.5,metal:.25},'signal-yellow':{color:0xd0a01c,shine:.6,bare:0x9a9688},
   'lens-red':{color:0x43100c,shine:.93},'lens-amber':{color:0x4a300c,shine:.93},'lens-green':{color:0x0c3328,shine:.93},
   'sticker-red':{color:0xb23a2c,shine:.5},'sticker-white':{color:0xdedbd0,shine:.42},'sticker-black':{color:0x1d1c20,shine:.45},'sticker-yellow':{color:0xd9ab2a,shine:.5},
 }
@@ -39,7 +39,7 @@ function furnished(){
   const near=smoothstep(6,14,positionWorld.distance(cameraPosition)).oneMinus().toVar()
   const blotch=mx_noise_float(p.mul(23)).toVar(),fine=mx_noise_float(p.mul(210)).mul(near).toVar()
   // Keys and buckles leave long thin marks. Each noise is stretched along its own way.
-  const mark=(a:Node<'vec3'>):F=>smoothstep(.56,.7,mx_noise_float(a))
+  const mark=(a:Node<'vec3'>):F=>smoothstep(.6,.72,mx_noise_float(a))
   const scratches=max(mark(p.mul(vec3(300,17,300)).add(blotch.mul(2))),mark(vec3(p.x.add(p.y).mul(210),p.y.sub(p.x).mul(13),p.z.mul(40)))).mul(near).mul(shine).toVar()
   const up=normalGeometry.y.toVar(),sky=smoothstep(.55,.9,up).mul(smoothstep(.5,.85,open)).toVar()
   const bare=smoothstep(.42,.75,wear.add(blotch.mul(.4)).add(fine.mul(.2))).toVar()
@@ -49,7 +49,7 @@ function furnished(){
   const drops=smoothstep(.05,.16,mx_noise_float(p.mul(95))).mul(near).toVar()
   const film=mix(trail.mul(smoothstep(.35,.8,open)),float(1),sky).mul(carRain).toVar()
   const snow=smoothstep(.62,.86,up.add(blotch.mul(.16))).mul(smoothstep(.45,.75,open)).mul(roofSnow).toVar()
-  const base=mix(ink.rgb.pow(2.2),vec3(.33,.34,.335),max(bare,scratches.mul(.6))).toVar()
+  const base=mix(ink.rgb.pow(2.2),vec3(.33,.34,.335),max(bare,scratches.mul(.45))).toVar()
   const dirty=mix(base.mul(blotch.mul(.14).add(1)),vec3(.075,.066,.055),grime)
   const colour=mix(dirty.mul(film.mul(-.36).add(1)),vec3(.82,.85,.9),snow).mul(mix(float(.42),float(1),open))
   const dull=mix(shine.oneMinus().add(grime.mul(.35)).add(fine.mul(.12)),float(.42),max(bare,scratches).mul(.8)).clamp(.08,1)
@@ -63,7 +63,7 @@ function furnished(){
 
 const spot=new Vector3(),dye=new Color()
 /** All stands as one shape, or nothing if the model lacks one of them. */
-function gathered({materials,parts}:Model,stands:readonly Stand[]){
+export function gathered({materials,parts}:Model,stands:readonly Stand[]){
   const own=stands.map(s=>parts.get(s.part)?.[0]),points=own.reduce((n,s)=>n+(s?.open.length??0),0),corners=own.reduce((n,s)=>n+(s?.index.length??0),0)
   const position=new Float32Array(3*points),normal=new Float32Array(3*points),inks=new Uint8Array(4*points),makes=new Uint8Array(4*points),index=new Uint32Array(corners)
   let first=0,corner=0
@@ -101,14 +101,18 @@ export function upright(p:LinePose,x=0,y=0,z=0){
 }
 
 /** Put the modelled furniture of a tile in the place of its simple shapes, once the model is here. */
-export function furnish(simple:Object3D,stands:readonly Stand[],shadow=true){
+export function furnish(simple:Object3D,stands:readonly Stand[]){
   const release:unknown=simple.userData.dispose,leave=replace(simple,'furniture',model=>{
     const geometry=gathered(model,stands)
     if(!geometry)return
     const mesh=new Mesh(geometry,furnished())
     mesh.name='street furniture'
-    mesh.castShadow=shadow
+    mesh.castShadow=true
     mesh.receiveShadow=true
+    // A stop stands still, and so do the places of all its parts.
+    mesh.matrixWorld.copy(simple.matrixWorld)
+    mesh.matrixAutoUpdate=simple.matrixAutoUpdate
+    mesh.matrixWorldAutoUpdate=simple.matrixWorldAutoUpdate
     mesh.userData.dispose=()=>geometry.dispose()
     return mesh
   })

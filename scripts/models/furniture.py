@@ -28,10 +28,20 @@ def around(r, angle, y=0.):
     return (r*math.cos(angle), y, r*math.sin(angle))
 
 
+def rubbed(o, much):
+    """Say by hand where hands and brushes take the colour off. The kit would spread the wear of a corner over the whole face beside it."""
+    if 'wear' not in o.data.attributes:
+        o.data.attributes.new('wear', 'FLOAT', 'POINT')
+    for v, row in zip(o.data.vertices, o.data.attributes['wear'].data):
+        row.value = much(v.index, v.co)
+    return o
+
+
 def bar(path, wide, thick, material, soft=.0016):
     """A flat bar along points of (radius, height), standing upright and looking outwards along X."""
     w, t = wide/2, thick/2
-    ring = [(t, -w+soft), (t, w-soft), (t-soft, w), (-t+soft, w), (-t, w-soft), (-t, -w+soft), (-t+soft, -w), (t-soft, -w)]
+    # Three millimetres from an edge its paint is whole again.
+    ring = [(t, -w+soft), (t, -w+soft+.003), (t, w-soft-.003), (t, w-soft), (t-soft, w), (-t+soft, w), (-t, w-soft), (-t, -w+soft), (-t+soft, -w), (t-soft, -w)]
     rows = []
     for i, (r, y) in enumerate(path):
         a, b = path[max(i-1, 0)], path[min(i+1, len(path)-1)]
@@ -42,7 +52,7 @@ def bar(path, wide, thick, material, soft=.0016):
     points = [p for row in rows for p in row]
     faces = [(j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i) for j in range(len(rows)-1) for i in range(n)]
     faces += [tuple(range(n-1, -1, -1)), tuple(range((len(rows)-1)*n, len(rows)*n))]
-    return mesh(points, faces, material, 'bar')
+    return rubbed(mesh(points, faces, material, 'bar'), lambda i, _: (i % n in (0, 3))*.85)
 
 
 def dome(at, out, r, material, steps=8):
@@ -113,7 +123,7 @@ def bin_near():
                                 (.2, .815), (.186, .77), (.168, .72), (.12, .692), (.06, .684), (.0005, .682)]):
         deep = [.0052, .005, .0036, .0016, .0009, .001, .0022, .0046, .0075, .0105, .012, .008, 0][k]
         hem = [1, .55, .2][k] if k < 3 else 0
-        rows.append([around(r+crease(a, deep), a, y+hem*(.016*math.sin(3*a+.7)+.009*math.sin(8*a)+.004*math.sin(23*a))
+        rows.append([around(r+crease(a, deep), a, y+hem*(.024*math.sin(2*a+.7)+.012*math.sin(5*a+1)+.006*math.sin(11*a)+.003*math.sin(29*a))
                             + (crease(a, .012) if 8 < k < 12 else 0)) for a in (-TAU*i/n for i in range(n))])
     parts.append(sheet(rows, 'bag', round_=True, name='bag'))
     # What people threw in last: two cups and a crushed carton.
@@ -132,7 +142,7 @@ def bin_near():
     # A spun lid: a lip that turns down, a groove where water stands, and a low crown.
     lid = [(.196, .968), (.226, .966), (.2375, .9615), (.2405, .957), (.2435, .9595), (.2445, .967), (.2425, .976), (.234, .984),
            (.226, .9865), (.219, .9855), (.213, .987), (.19, .9985), (.15, 1.0115), (.105, 1.0195), (.082, 1.0215), (.079, 1.0195), (.0765, 1.0135)]
-    parts.append(lathe(lid, 'lid', steps=48))
+    parts.append(rubbed(lathe(lid, 'lid', steps=48), lambda _, p: .8*(math.hypot(p.x, p.z) > .2415)+.5*(.0785 < math.hypot(p.x, p.z) < .0795)))
     # For cigarettes: a steel plate with holes, sunk into the crown.
     parts.append(lathe([(.0765, 1.0135), (.074, 1.0155), (.0705, 1.0145), (0, 1.0145)], 'steel', steps=40))
     for ring, count in ((.0, 1), (.021, 6), (.042, 12), (.06, 16)):
@@ -206,9 +216,11 @@ def hull(levels, material, at=(0, 0, 0), front=True, back=True):
 
 def casing(w, h, back, front, r, material, at=(0, 0, 0), soft=.006, taper=0.):
     """A box with round corners and soft edges at both ends. Its back can be smaller."""
-    return hull([(loop(w-taper-2*soft, h-taper-2*soft, r), back), (loop(w-taper-.6*soft, h-taper-.6*soft, r), back+.3*soft),
+    made = hull([(loop(w-taper-2*soft, h-taper-2*soft, r), back), (loop(w-taper-.6*soft, h-taper-.6*soft, r), back+.3*soft),
                  (loop(w-taper, h-taper, r), back+soft), (loop(w, h, r), front-soft), (loop(w-.6*soft, h-.6*soft, r), front-.3*soft),
                  (loop(w-2*soft, h-2*soft, r), front)], material, at)
+    n = len(loop(w, h, r))
+    return rubbed(made, lambda i, _: .75*(i//n in (1, 4)))
 
 
 def band(r, y, high, material, ears=True, n=20, bolt=.0052):
@@ -361,13 +373,13 @@ def stop_post(high):
 
 
 def case():
-    """A case for the timetable, .23 by .3 m of paper behind glass. The paper lies 5.4 cm in front of the middle of the post."""
-    w, h = .262, .334
+    """A case for the timetable, .3 by .234 m of paper behind glass. The paper lies 5.4 cm in front of the middle of the post."""
+    w, h = .334, .268
     parts = [hull([(loop(w, h, .012), .05), (loop(w, h, .012), .068), (loop(w-.004, h-.004, .011), .0705), (loop(w-.028, h-.028, .005), .0705),
                    (loop(w-.03, h-.03, .004), .068), (loop(w-.03, h-.03, .004), .0545)], 'pole', front=False)]
     parts.append(prism([(-w/2-.006, h/2-.002, .048), (-w/2-.006, h/2+.018, .048), (-w/2-.006, h/2+.004, .086), (-w/2-.006, h/2-.002, .086)][::-1],
                        (w+.012, 0, 0), 'pole', .0015, 1))
-    for y in (-.1, .1):
+    for y in (-.08, .08):
         parts += band(.0475, y, .024, 'zinc')
         parts.append(tube([(-w/2-.003, y-.016, .064), (-w/2-.003, y+.016, .064)], .0048, 'zinc', 8))
     parts.append(lathe([(.0078, 0), (.0078, .0022), (.0062, .003), (.004, .003), (.0036, .0006), (0, .0006)], 'steel', FRONT, (w/2-.0075, 0, .0702), 14))
@@ -487,7 +499,7 @@ def shapes():
             triangle.append((.46*math.cos(a)+.03*math.cos(b), .06+.46*math.sin(a)+.03*math.sin(b)))
     small = [(x*.95, .06+(y-.06)*.95) for x, y in triangle]
     eight = ring(.4, 8, math.pi/8)
-    return {
+    parts = {
         'bin': [bin_near()],
         'sign-disc': [sign(ring(.32, 36), ring(.306, 36), ((-.13, .25), (.13, .25)), (-.13, -.02))],
         'sign-square': [sign(square, loop(.572, .572, .02, 5), ((-.17, .26), (.17, .26)), (-.15, -.03))],
@@ -511,3 +523,7 @@ def shapes():
         'mast-tube': [mast_tube()],
         'mast-clamp': [mast_clamp()],
     }
+    for o in {o.name: o for levels in parts.values() for level in levels for o in level}.values():
+        if 'wear' not in o.data.attributes:
+            rubbed(o, lambda *_: 0)
+    return parts

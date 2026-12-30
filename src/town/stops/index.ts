@@ -204,10 +204,10 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   box(p,py+.483,zPole,flag+.036,.027,.118,silver)
   for(const x of [-1,1])box(p+x*flag*.31,py-.484,zPole,flag*.38,.026,.057,steel)
   if(post!==body){
-    // The first column of the timetable, turned towards those who wait.
+    // A small print of the timetable, turned towards those who wait.
     const way=full?side:-1
     stand('timetable',p,1.46,zPole,way>0?0:Math.PI)
-    panel(print,p,1.46,zPole+way*.0548,.228,.3,way,[.386,0,.194,.5])
+    panel(print,p,1.46,zPole+way*.0548,.3,.234,way,[.375,0,.625,.75])
   }
   const dx=full?front+.12:narrow?p-.16:p, dz=full?1.14:narrow?0:.59
   stand('display',dx,2.34,dz,-Math.PI/2)
