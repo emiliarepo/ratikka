@@ -225,6 +225,8 @@ export class Clay {
       const scale=share===1?0:(1-share)*Math.hypot(...way)/(Math.hypot(sum[o],sum[o+1],sum[o+2])||1)
       for(let k=0;k<3;k++)sum[o+k]=way[k]*share+sum[o+k]*scale
     }
+    // A stripe follows the finished curve of the sculpted sleeve too.
+    if(complexion)for(const [a,b] of this.twins)for(let k=0;k<3;k++)sum[b*3+k]=sum[a*3+k]
     const position=new Int16Array(n*4),normal=new Int8Array(n*4),color=new Uint8Array(n*4),skin=new Uint16Array(n*4)
     for(let i=0;i<n;i++){
       const x=sum[i*3],y=sum[i*3+1],z=sum[i*3+2],k=127/(Math.hypot(x,y,z)||1)

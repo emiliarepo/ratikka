@@ -1,5 +1,5 @@
-import {ClampToEdgeWrapping,Data3DTexture,DataUtils,HalfFloatType,LinearFilter,RGBAFormat,Vector3,Vector4,type Object3D} from 'three'
-import {Fn,If,abs,dot,exp,faceDirection,float,max,min,mix,modelWorldMatrix,normalWorldGeometry,normalize,pow,select,sign,smoothstep,step,texture3D,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {ClampToEdgeWrapping,Data3DTexture,DataUtils,HalfFloatType,LinearFilter,RGBAFormat,Vector2,Vector3,Vector4,type Object3D} from 'three'
+import {Fn,If,Loop,abs,dot,exp,faceDirection,float,fract,max,min,mix,modelWorldMatrix,normalWorldGeometry,normalize,pow,select,sign,smoothstep,step,texture3D,uniform,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
@@ -19,13 +19,14 @@ const DEEP=416,WIDE=ACROSS*6
 let map:Data3DTexture|undefined,used=0
 /** What a body knows of its daylight: where its grid begins, the end of the room that it starts from, how many slices it has and the
  * other end; half the width of the room as a ray meets it, its ceiling and its floor, and 1 for the Artic; X and half the width of its
- * white and its warm lamps; and where along the car the doors on its right and on its left are. */
-export class Daylight{constructor(readonly plan:Vector4,readonly shell:Vector4,readonly lamps:Vector4,readonly doors:Vector4){}}
+ * white and its warm lamps; where along the car the doors on its right and on its left are; and from where to where each white lamp is, if
+ * they are not one line. */
+export class Daylight{constructor(readonly plan:Vector4,readonly shell:Vector4,readonly lamps:Vector4,readonly doors:Vector4,readonly tubes:Vector2){}}
 /** The lamps of a room, as X and half the width. */
 type Lamps=readonly [white:readonly [number,number],warm:readonly [number,number]]
-export interface Look {half:number;ceiling:number;floor:number;artic:boolean;lamps:Lamps}
+export interface Look {half:number;ceiling:number;floor:number;artic:boolean;lamps:Lamps;/** Metres from one white lamp to the next, and where one begins. */tubes?:readonly [pitch:number,from:number]}
 const FAR=99
-const known=new Map<string,Daylight>(),none=new Daylight(new Vector4(-1,0,0,0),new Vector4(1.12,2.69,.36,1),new Vector4(1,.01,1,.01),new Vector4(FAR,FAR,FAR,FAR))
+const known=new Map<string,Daylight>(),none=new Daylight(new Vector4(-1,0,0,0),new Vector4(1.12,2.69,.36,1),new Vector4(1,.01,1,.01),new Vector4(FAR,FAR,FAR,FAR),new Vector2)
 /** The middle of each door of a body, two on its right and two on its left. Their panes reach lower than any window. */
 export function doorsOf(panes:Hall['panes']){
   const own=[1,-1].flatMap(side=>{
@@ -64,8 +65,8 @@ export function* dayIn(body:Object3D,hall:Hall,look=ARTIC):Work{
     for(let c=0;c<3;c++)cells[to+c]=DataUtils.toHalfFloat(light[from+c])
   }
   sheet().needsUpdate=true
-  const {half,ceiling,floor,artic,lamps:[white,warm]}=look
-  const plan=new Daylight(new Vector4(used,hall.from,deep,hall.to),new Vector4(half,ceiling,floor,Number(artic)),new Vector4(...white,...warm),doorsOf(hall.panes))
+  const {half,ceiling,floor,artic,lamps:[white,warm],tubes=[0,0]}=look
+  const plan=new Daylight(new Vector4(used,hall.from,deep,hall.to),new Vector4(half,ceiling,floor,Number(artic)),new Vector4(...white,...warm),doorsOf(hall.panes),new Vector2(...tubes))
   used+=deep
   known.set(key,plan)
   body.userData.daylit=plan
@@ -74,8 +75,9 @@ const planOf=(o:Object3D|null|undefined):Daylight=>{
   for(;o;o=o.parent)if(o.userData.daylit instanceof Daylight)return o.userData.daylit
   return none
 }
-const ownFour=(of:keyof Daylight)=>uniform(none[of],'vec4').onObjectUpdate(({object})=>planOf(object)[of])
+const ownFour=(of:Exclude<keyof Daylight,'tubes'>)=>uniform(none[of],'vec4').onObjectUpdate(({object})=>planOf(object)[of])
 const plan=ownFour('plan'),shell=ownFour('shell'),lamps=ownFour('lamps'),doors=ownFour('doors')
+const tubes=uniform(none.tubes,'vec2').onObjectUpdate(({object})=>planOf(object).tubes)
 /** The height of the ceiling, and 1 in the saloon of the long Artic. */
 export const ceilingAt=shell.y,artic=shell.w
 /** Metres along the car to the middle of the nearest door on this side. */
@@ -148,6 +150,21 @@ export const mirrored=(rough:F|number,dark?:F,shown?:Shown)=>{
   const view=normalize(sight)
   return roomSeen(place.add(facing.mul(.004)),view.sub(facing.mul(dot(view,facing).mul(2))),rough,dark,shown)
 }
+/** The room in a wet floor. The film has small waves, which draw each lamp and pane out towards the eye and hardly to its sides. A tube is far
+ * brighter than what else is in the room, so it keeps most of its light on the way. Where one lamp ends and the next begins the streak has a
+ * gap, and a wide lamp behind a cover is less bright than a slim one. */
+export const streaking=(dark:F)=>Fn(()=>{
+  const view=normalize(sight).toVar(),out=vec3(0).toVar(),turn=float(.7).toVar(),apart=step(.01,tubes.x)
+  const met=place.z.add(view.z.div(abs(view.y).max(.02)).mul(shell.y.sub(place.y))).sub(tubes.y).div(tubes.x.max(.01)),off=float(.5).sub(abs(fract(met).sub(.5))).mul(tubes.x)
+  const shines=mix(1,smoothstep(.05,.3,off),apart).toVar(),gain=mix(6,2.3,apart)
+  Loop(8,()=>{
+    const one=roomSeen(place.add(vec3(0,.004,0)),normalize(vec3(view.x,abs(view.y).mul(turn),view.z)),.03,dark).toVar()
+    const over=dot(one,vec3(.3,.5,.2)).sub(.8).max(0).toVar()
+    out.addAssign(one.mul(mix(1,shines,smoothstep(0,.5,over))).add(vec3(1,.9,.76).mul(over).mul(gain).mul(shines)))
+    turn.mulAssign(1.105)
+  })
+  return out.div(8)
+})()
 /** The share that a smooth face mirrors, which grows as the eye looks along it. */
 export const glancing=(straight:number,along=1)=>pow(one.sub(abs(dot(normalize(sight),facing))).clamp(0,1),4).mul(along-straight).add(straight)
 

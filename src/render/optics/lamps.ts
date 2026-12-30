@@ -32,6 +32,8 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number,
   /** The size of a window. Only Ultra knows it. */
   pane?:Pane]
+/** How far the wind has moved the light of a lamp that hangs, in metres. */
+export const swaying=new WeakMap<Lamp,Readonly<{x:number;z:number}>>()
 const beamReach=45,fullReach=110
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=initialLevel.compact?510:40):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
@@ -367,7 +369,10 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)street(x,y,z,range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+    for(const lamp of lamps){
+      const [x,y,z,range,watt,r,g,b]=lamp,sways=swaying.get(lamp)
+      street(x+(sways?.x??0),y,z+(sways?.z??0),range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+    }
   }
 }
 

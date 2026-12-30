@@ -2,12 +2,12 @@ import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
 import {ceiling,heater,moulded,moulding,scratched,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
+import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorld,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
-import {SheenMaterial,openSky,seen,shelter,type Light} from '../../render/gpu/lit.js'
+import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
@@ -15,8 +15,8 @@ import {windowFrom} from '../saloon/window.js'
 import {HIDE,TWILL,cover,leather,piping,routes,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
 import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/sunlight.js'
-import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,toDoor} from '../saloon/daylit.js'
-import {carriedIn,fingered,grease,handled,satOn} from '../saloon/lived.js'
+import {artic,ceilingAt,daylit,facing as normalFacing,followed,follows,glancing,lampsByDay,mirrored,ruling,sheet,streaking,toDoor} from '../saloon/daylit.js'
+import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
@@ -137,7 +137,7 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
     }
   }).Else(street)
 })
-const liveGlass=glass(false),stableGlass=glass(true)
+const liveGlass=tunnelled(glass(false)),stableGlass=tunnelled(glass(true))
 
 // Apply the original at its native aspect ratio, before decals receive
 // lighting and shadows. Both sides read left to right from outside.
@@ -332,7 +332,7 @@ const saloon=seen((sum,light)=>{
       sum.assign(mix(inked,bare,step(METAL-.5,surface)).mul(openSky.mul(.5).add(.5)))
     })
   },modelled()?surface.lessThan(BLACK-.5):undefined)).ElseIf(surface.greaterThan(1.5),()=>{
-    const floor=step(4.5,surface).mul(step(.8,dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz))).mul(step(p.y,windows.y.sub(.1).min(1.15))).toVar()
+    const floor=step(4.5,surface).mul(step(.8,normalWorld.y)).mul(step(p.y,windows.y.sub(.1).min(1.15))).toVar()
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
@@ -398,7 +398,7 @@ const saloon=seen((sum,light)=>{
       const held=max(one.sub(smoothstep(.1,.42,abs(p.y.sub(windows.y.add(.16))))),one.sub(smoothstep(.02,.06,abs(p.y.sub(mirror.rail.y)))))
       sum.assign(glint.add(reflection.mul(mix(brushing.mul(.93),1,held)).mul(held.mul(strip.add(.35)).mul(.55).add(1))))
     }).Else(()=>{
-      const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+      const up=normalWorld.y
       If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.76)).and(abs(up).lessThan(.1)),()=>{
         sum.mulAssign(select(valmet.greaterThan(.5),heater(.91,.85,1.48),heater(.36,.77,1.53)))
       })
@@ -434,8 +434,12 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
-      const brought=vec4(0).toVar(),bright=ruling(daylight).toVar()
-      If(floor.mul(followed).greaterThan(.5),()=>{brought.assign(carriedIn(toDoor()))})
+      const brought=vec4(0).toVar(),film=float(0).toVar(),bright=ruling(daylight).toVar()
+      If(floor.mul(followed).greaterThan(.5),()=>{
+        const door=toDoor().toVar()
+        brought.assign(carriedIn(door))
+        film.assign(trodden(door))
+      })
       If(surface.lessThan(2.5),()=>{
         const sat=satOn().toVar()
         sum.mulAssign(mix(vec3(1),EVENING_WORN,followed.mul(step(row.z,HIDE+.5))).mul(sat.x))
@@ -448,6 +452,8 @@ const saloon=seen((sum,light)=>{
         sum.addAssign(mirrored(lying.mul(.1).add(.1),one.sub(bright)).mul(glancing(.05,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
       })
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
+      // Wet rubber is darker, and shows the lamps and the doors in long soft streaks.
+      If(film.greaterThan(.01),()=>{sum.assign(sum.mul(film.mul(-.34).add(1)).add(streaking(one.sub(bright)).mul(glancing(.07,1)).mul(film)))})
     }
     if(modelled())sum.mulAssign(aglow)
   }).Else(()=>{
@@ -506,12 +512,12 @@ const finish=select(surface.lessThan(1.5),.38,select(surface.lessThan(2.5),.88,
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
 
-const interiorLight:typeof saloon=light=>{
+const interiorLight=tunnelled(light=>{
   const body=one.sub(step(1.5,surface))
   light.indirectSpecular.mulAssign(one.sub(body.mul(.89)))
   shelter(light,inside)
   saloon(light)
-}
+})
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
 export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room,outdoors:Coat['outdoors']):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{

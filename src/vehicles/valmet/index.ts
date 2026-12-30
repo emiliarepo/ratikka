@@ -225,7 +225,7 @@ export function* valmetSteps({
     if (i !== 1) end(b, i === 0, low);
     seating(section.group,layout.filter(s=>s.section===i&&!s.fold));
     if (!low && follows()) {
-      yield* dayIn(section.group, hall(i, a, c, panes), roomLook(i));
+      yield* dayIn(section.group, hall(i, a, c, panes), roomLook(i, a));
       room(b, i, a, c, seats, foldedUp(number));
     } else if (!low) saloon(b, i, a, c, seats, foldedUp(number));
     return { section, body: b };

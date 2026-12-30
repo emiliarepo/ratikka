@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,BufferGeometry,Mesh,Sphere,type Material} from 'three'
-import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,fract,max,min,mix,normalFlat,normalize,positionGeometry,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
@@ -16,6 +16,8 @@ type F=Node<'float'>
 const [START,END]=LOW_FADE,REACH=END+1,WEEDS=26
 /** Within so many metres all shoots stand. Further away fewer and larger ones do. */
 const FULL=6
+/** Metres that a painted leaf inside a hedge is long. */
+const LEAF=.075
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
 // As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long.
@@ -205,10 +207,19 @@ export function createLow(u:FloraUniforms){
     return p.sub(vec3(0,inside.x.add(.1).mul(standing(p.xz).oneMinus()).add(.03),0))
   })()
   body.colorNode=Fn(()=>{
-    const lumps=texture(grit,spot.xz.add(spot.y).mul(37).div(256)).r,fine=texture(grit,vec2(spot.x.add(spot.z),spot.y).mul(83).div(256)).g
-    const leaf=mix(byKind(SUMMER,inner.z),byKind(AUTUMN,inner.z),u.autumn)
+    const n=normalWorldGeometry.abs(),flat=vec2(select(n.x.greaterThan(n.z),spot.z,spot.x),spot.y)
+    const on=select(n.y.greaterThan(.7),spot.xz,flat).div(LEAF).toVar(),far=smoothstep(.25,.9,length(fwidth(on))).toVar()
     // Leaves deeper in, each a little darker or lighter than the next. Two colours here would look like a camouflage net.
-    return vec4(leaf.mul(lumps.mul(.12).add(fine.mul(.14)).add(.05)).mul(inner.y.mul(.8).add(.2)),1)
+    const row=(shift:number)=>{
+      const p=on.add(shift).toVar(),lot=(texture(grit) as TextureNode).sample(floor(p).add(shift*20+.5).div(256)).level(float(0)).toVar()
+      const f=fract(p).sub(.5).add(lot.zw.sub(.5).mul(.3)).toVar(),turn=lot.x.mul(6.283),c=cos(turn),s=sin(turn)
+      const along=f.x.mul(c).add(f.y.mul(s)),aside=f.y.mul(c).sub(f.x.mul(s))
+      // One half of a folded leaf is darker.
+      return vec2(smoothstep(.55,.42,length(vec2(along,aside.mul(2)))),lot.y.mul(.5).add(.42).mul(step(0,aside).mul(.3).add(.8)))
+    }
+    const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.16,lower.y.mul(.6),lower.x),upper.y,upper.x)
+    const leaf=mix(byKind(SUMMER,inner.z),byKind(AUTUMN,inner.z),u.autumn)
+    return vec4(leaf.mul(mix(shade,.45,far)).mul(inner.y.mul(.6).add(.4)),1)
   })()
   body.roughness=1
   steady(body)
