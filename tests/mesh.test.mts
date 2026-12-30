@@ -4,6 +4,7 @@ import {BufferAttribute,BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} fr
 import {Batch,group,paint,linePose,xyz,lerp3} from '../web/render/mesh.js'
 import {HEAD,SET} from '../web/core/rail.js'
 import {railHead,railPair} from '../web/town/track/groove/index.js'
+import {sideRails} from '../web/town/track/points/index.js'
 import {batch,frame} from '../web/town/bridges/mesh.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {deck} from '../web/town/bridges/deck.js'
@@ -117,6 +118,17 @@ test('a junction keeps the head of the line, and a blade narrows without leaving
   // It lies a hair higher than the rail that it closes against, or the two flicker.
   const top=(batch:Batch)=>Math.max(...batch.p.filter((_,i)=>i%3===1))
   assert.ok(top(blade)-top(plain)>.0003&&top(blade)-top(plain)<.001)
+})
+
+test('a siding is too rarely used for a bright line, and one line of trams is enough for it',()=>{
+  // The shader reads how much a rail is used from its tag, and draws a bright line from .1 to .3 on.
+  const used=(tags:number[])=>[...new Set(tags.map(tag=>Math.round((tag+1.4)*250)/100))]
+  const mesh=sideRails({rails:[['siding',[[0,0,0],[4,0,0]]]]},1),colour=mesh?.geometry.getAttribute('color')
+  assert.ok(colour)
+  assert.ok(used(Array.from({length:colour.count},(_,i)=>colour.getZ(i))).every(use=>use<=.1))
+  const line=new Batch()
+  railPair(line,linePose(0,0,0,0),linePose(1,0,0,0),0,1,.35)
+  assert.deepEqual(used(line.c.filter((_,i)=>i%3===2&&line.c[i]>-1.9)),[.35])
 })
 
 const span:RenderBridge & {s0:number;s1:number;r0:number;r1:number}={way:'fixture',name:'span',piers:[],a:0,b:10,left:5,right:9,kind:'slab',points:[[0,2,0,1,0],[10,2,0,1,0]],s0:1,s1:11,r0:1,r1:11}

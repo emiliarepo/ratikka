@@ -26,6 +26,8 @@ export interface Coachwork {
 // Four colours, five whites and seven shades from silver to charcoal.
 export const carColours=[0x18202b,0xd2d3cf,0x454954,0x620e12,0x235786,0xdcdbd4,0x184637,0xd8d8d4,
   0x8a7458,0x686f76,0xadb0b4,0xcfcec7,0x20344a,0x767d82,0x222428,0xd2d3cf]
+/** What stands and drives on Finnish roads: grey, black and white, some dark blue, a red one now and then. */
+const roadColours=[0x5b6065,0x17191b,0xd4d6d6,0x8b9093,0x1f3560,0x2b2e31,0xcfd0cd,0x74797c,0x111315,0xa4a8aa,0xd6d7d5,0x3a4148,0x6e1216,0x2a4a72,0x44484b,0xc6c8c8]
 const estate:Coachwork={l:2.33,w:.89,belt:.97,roof:1.49,foot:-1.26,front:-.4,back:1.84,tail:2.24,nose:.81,deck:1,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
 export const coachworks:readonly Coachwork[]=[
   {l:1.93,w:.84,belt:.93,roof:1.49,foot:-1.13,front:-.46,back:1.37,tail:1.77,nose:.8,deck:.95,axles:[-1.22,1.21],r:.31,clear:.19},
@@ -56,6 +58,32 @@ export const carWheels=({axles,w,r}:Coachwork):Wheels=>({axles,x:w-.012,r,steel:
 /** Which body a car has, by chance. Hatchbacks and estates are common, with occasional taxis, tall vans and older saloons. */
 const common=[0,3,1,2,0,3,1,2,6,4,0,1,3,6,4,5]
 export const bodyOf=(chance:number)=>common[chance%common.length]
+/** What one takes for the same from across a street: white, silver, light grey, dark grey, black, blue and red paint, and an estate with or without its taxi light. */
+const alike=[2,4,0,1,5,4,0,2,4,1,0,3,6,5,3,1],kin=(shape:number)=>shape===5?3:shape
+/** The region lies under a honeycomb, and each cell holds one of so many sets of looks. No look is in two sets. Cells with the same set are so far apart that
+ * two cars within 7 m of each other never look the same, whichever tiles they are in. A cell is as wide as the least distance of two cars. */
+const SETS=21,CELL=2.42
+/** Shapes and paints in their ordinary shares, dealt out so that all sets hold about as many. */
+const looks=(()=>{
+  const found=new Map<number,(readonly [shape:number,paint:number])[]>(),sets=Array.from({length:SETS},():(readonly [number,number])[]=>[])
+  for(const shape of common)for(const [i,paint] of roadColours.entries()){
+    const key=kin(shape)*8+alike[i]
+    found.set(key,[...found.get(key)??[],[shape,paint]])
+  }
+  for(const [,look] of [...found].sort((a,b)=>b[1].length-a[1].length||a[0]-b[0]))sets.reduce((a,b)=>b.length<a.length?b:a).push(...look)
+  return sets
+})()
+/** The body and the paint of a car that waits at a place in the world. `chance` picks one of the looks that belong there. */
+export function parkedLook(x:number,z:number,chance:number):{shape:number;paint:number}{
+  // Round to the middle of a cell, in steps along two sides of the honeycomb.
+  const r=z/(CELL*.75),q=x/(CELL*Math.sqrt(3)/2)-r/2,s=-q-r
+  let i=Math.round(q),k=Math.round(r)
+  const a=Math.abs(i-q),b=Math.abs(k-r),c=Math.abs(Math.round(s)-s)
+  if(a>b&&a>c)i=-k-Math.round(s)
+  else if(b>c)k=-i-Math.round(s)
+  const set=looks[((i+17*k)%SETS+SETS)%SETS],[shape,paint]=set[chance%set.length]
+  return {shape,paint}
+}
 
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u
 const clamp=(u:number)=>Math.max(0,Math.min(1,u))
