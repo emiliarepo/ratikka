@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {ceilingLight,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -82,6 +82,14 @@ test('full sun leaves more headroom on pale skin without dimming clothes or shad
   assert.equal(sun(1,.2,4),sun(1,.2,4,false))
   assert.ok(sun(1,.7,4)<.9*sun(1,.7,4,false))
   assert.ok(sun(1,.7,4)>sun(1,.7,2))
+})
+
+test('the crown of dark hair reflects less white light than blond hair',()=>{
+  const shade=(ink:number,hair=1)=>valueOf(darkHair(float(Math.sqrt(ink)),float(hair)))[0]
+  assert.equal(shade(.015),1)
+  assert.ok(shade(.03)>shade(.12)&&shade(.12)>shade(.2))
+  assert.equal(shade(.45),0)
+  assert.equal(shade(.015,0),0)
 })
 
 test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{

@@ -1,1 +1,1 @@
-On Ultra, short hair and pigtails show finer strands when you sit beside another passenger.
+On Ultra, hair shows finer strands around the forehead and the ties of a ponytail. Dark hair keeps its colour across the crown.
