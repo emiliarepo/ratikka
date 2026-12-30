@@ -80,7 +80,6 @@ export interface Fit {
   /** Pivot for the arc that the two irises follow, behind the chin. */
   eyePivot:number
 }
-export const sculptRoom={vertices:16300,faces:31000}
 
 export interface Form {
   fit?:Fit
@@ -99,17 +98,9 @@ export interface Form {
 
 // Room to work in. One body is made at a time, and `form` copies it out.
 const MOST=9350
-let at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
-let grain=new Float32Array(MOST*2)
-let kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
-
-/** Only the first close Ultra body needs more temporary space. */
-export function reserveClay(points:number){
-  if(points<=kinds.length)return
-  at=new Float32Array(points*3);paint=new Float32Array(points*3)
-  hold=new Float32Array(points*3);sum=new Float32Array(points*3)
-  grain=new Float32Array(points*2);kinds=new Uint8Array(points);faces=new Uint16Array(points*6)
-}
+const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
+const grain=new Float32Array(MOST*2)
+const kinds=new Uint8Array(MOST),faces=new Uint16Array(MOST*6)
 
 export class Clay {
   private kind:number=stuffs.cloth

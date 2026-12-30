@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,Ray,Vector3,type DataTexture} from 'three'
+import {Mesh,Ray,Triangle,Vector3,type DataTexture} from 'three'
 import {faults} from '../qa/clothes.mjs'
 import {readFileSync} from 'node:fs'
 import {sculpt,unpack} from '../web/life/people/body/sculpt.js'
 import {lookOf} from '../web/life/people/body/look.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createLife} from '../web/life/people/index.js'
+import {rooms} from '../web/life/people/skin.js'
 import {prepareSculptor} from '../web/life/people/crowd.js'
 import {poseSize,strike} from '../web/life/people/body/pose.js'
-import {UNIT,boneCount,bones,gazing,limb,sculptRoom,stuffs,type Form,type XYZ} from '../web/life/people/body/clay.js'
+import {UNIT,boneCount,bones,gazing,limb,stuffs,type Form} from '../web/life/people/body/clay.js'
 
 const data=readFileSync(new URL('../web/people.mesh',import.meta.url))
 const model=unpack(Uint8Array.from(data).buffer)
@@ -31,7 +32,7 @@ test('each close jacket and coat fits the page and keeps its accessories',()=>{
     const look=lookOf(id,'winter')
     const body=sculpt(model,look)
     assert.ok(body)
-    assert.ok(body.vertices<=sculptRoom.vertices&&body.index.length<=sculptRoom.faces*3)
+    assert.ok(body.vertices<=rooms[2].vertices&&body.index.length<=rooms[2].faces*3)
     assert.ok(body.fit&&body.fit.lap>.06&&body.fit.lap<.15)
     assert.equal(body.skin.length,body.vertices*4)
     for(let i=0;i<body.skin.length;i+=4){
@@ -51,18 +52,25 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
     const b=new Float32Array(poseSize)
     strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},look:[.04,0],windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
     for(const side of [-1,1]){
-      const fingers:XYZ[]=[],legs:XYZ[]=[]
+      const fingers:Vector3[]=[],legs=new Map<number,Vector3>()
       let sole=Infinity,seat=Infinity
       for(let i=0;i<body.skin.length;i+=4){
         const bone=body.skin[i],{x,y,z}=posedPoint(body,b,i/4)
-        if(bone===limb(side,'hand')||bone===limb(side,'fingers'))fingers.push([x,y,z])
-        if(bone===limb(side,'thigh'))legs.push([x,y,z])
+        if(bone===limb(side,'hand')||bone===limb(side,'fingers'))fingers.push(new Vector3(x,y,z))
+        if(bone===limb(side,'thigh'))legs.set(i/4,new Vector3(x,y,z))
         if(bone===limb(side,'foot'))sole=Math.min(sole,y)
         if(x*side>.05&&x*side<.11&&Math.abs(z)<.08)seat=Math.min(seat,y)
       }
       assert.ok(Math.abs(sole)<.001)
       assert.ok(Math.abs(seat-.45)<.012)
-      assert.ok(fingers.some(([x,y,z])=>legs.some(([u,v,w])=>Math.hypot(u-x,v-y,w-z)<.015)))
+      // Measure to the cloth itself. A hand may lie in the middle of
+      // a broad triangle, away from all three of its corners.
+      const hits=new Vector3(),thigh:Triangle[]=[]
+      for(let i=0;i<body.index.length;i+=3){
+        const a=legs.get(body.index[i]),b=legs.get(body.index[i+1]),c=legs.get(body.index[i+2])
+        if(a&&b&&c)thigh.push(new Triangle(a,b,c))
+      }
+      assert.ok(fingers.some(p=>thigh.some(t=>t.closestPointToPoint(p,hits).distanceTo(p)<.015)))
     }
   }
 })
@@ -174,7 +182,7 @@ test('the first frame with a new mesh already uses its own blink and hand pose',
     await prepareSculptor()
     Reflect.deleteProperty(globalThis,'document')
     const close=frame(2)
-    assert.ok(close.corners>original.corners)
+    assert.equal(close.corners,original.corners)
     assert.notDeepEqual(close.bones,original.bones)
     assert.deepEqual(close,frame(2))
     const away=frame(8)

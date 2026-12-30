@@ -27,7 +27,9 @@ import {Skins,type Slot} from './skin.js'
  * and how much further a person goes before the level changes back. */
 const EDGES=[24,5] as const,MOST=[36,10] as const,FEW=[10,3] as const,SLACK=1.15
 /** Bodies that nobody shows are kept up to this many bytes, for whoever returns. */
-const KEEP=3e6,KEEP_FEW=4e5
+// Once loaded, the packed shapes and unpacked arrays share this budget
+// with unused figures. The largest two copies together fit in 400 kB.
+const KEEP=3e6,KEEP_FEW=4e5,SHAPES=400000
 /** Of a new scene, this many people are complete at once, and this many get a plain body in each update. */
 const COMPLETE=3,PLAIN=24
 /** Without a jump of the camera, people farther than this many metres are made one by one. */
@@ -144,7 +146,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     }
     kept.set(name,made)
     for(const [old,f] of kept){
-      if(bytes<=(smallCrowd()?KEEP_FEW:KEEP))break
+      if(bytes<=(smallCrowd()?KEEP_FEW:KEEP-(sculpt?SHAPES:0)))break
       kept.delete(old)
       bytes-=weight(f)
     }
@@ -169,10 +171,10 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     return false
   }
   function build(row:number,level:Detail,make:Drawn['make']){
-    const form=make(level),shelf=skins.shelves[form.fit?3:level]
+    const form=make(level),shelf=skins.shelves[level]
     let slot=shelf.take(false)
     // Rather take the place of somebody who left than ask for more memory.
-    if(!slot)search:for(const list of drawn)for(const [other,body] of list)if(body.level===level&&body.seen<round-1&&!!body.slot.fit===!!form.fit){
+    if(!slot)search:for(const list of drawn)for(const [other,body] of list)if(body.level===level&&body.seen<round-1){
       skins.hide(body.row)
       forget(list,other,body)
       slot=shelf.take(false)

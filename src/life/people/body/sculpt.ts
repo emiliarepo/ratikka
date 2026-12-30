@@ -1,9 +1,10 @@
-import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,limb,reserveClay,sculptRoom,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,drape,ease,gazing,ink,inShoe,joint,limb,shade,type Form,type Ink,type Skin,type Stuff,type XYZ} from './clay.js'
 import {armSkin,SPREAD,shoulderOf,sleeveFolds,trunkFolds} from './figure.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
 
 interface Part {
+  ordinals:Uint16Array
   rest:Int16Array
   keys:{axis:number;scale:number;offset:Int8Array}[]
   triangles:Uint16Array
@@ -19,10 +20,11 @@ export function unpack(bytes:ArrayBuffer):Model {
   const byte=()=>view.getUint8(at++)
   const word=()=>{const v=view.getUint16(at,true);at+=2;return v}
   const string=(length=byte())=>{const s=decoder.decode(new Uint8Array(bytes,at,length));at+=length;return s}
-  if(string(4)!=='RAT2')throw Error('Unknown passenger mesh')
+  if(string(4)!=='RAT3')throw Error('Unknown passenger mesh')
   while(at<bytes.byteLength){
     const name=string(),count=word(),faces=word()
     const groups=Array.from({length:word()},()=>({name:string(),start:word()}))
+    const ordinals=Uint16Array.from({length:count},word)
     const rest=new Int16Array(count*3),triangles=new Uint16Array(faces*3),keys:Part['keys']=[]
     for(let i=0;i<rest.length;i++)rest[i]=word()
     for(let axis=0;axis<6;axis++){
@@ -36,7 +38,7 @@ export function unpack(bytes:ArrayBuffer):Model {
       if(v>=count)throw Error('Passenger vertex out of range')
       triangles[i]=v
     }
-    parts.set(name,{rest,keys,triangles,groups})
+    parts.set(name,{ordinals,rest,keys,triangles,groups})
   }
   return parts
 }
@@ -45,7 +47,6 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
   if(look.suit||look.age<18||look.eyesClosed||look.bare||look.vest||look.bag!=='none'||look.glasses!=='none'||
     !['jacket','puffer','sweater','parka','coat'].includes(look.top)||!['wide','slim','jeans'].includes(look.bottom)||
     !['none','beanie'].includes(look.hat)||!['none','stubble'].includes(look.beard))return
-  reserveClay(sculptRoom.vertices)
   const {face,form}=look,old=ease((look.age-31)/48),mass=Math.max(-.25,Math.min(1,(look.girth-.95)*3.3))
   const axes=[form,old,mass,(face.width-1)*6,(face.bridge-.5)*1.1,(face.cheek-.5)*1.25]
   const clay=new Clay(),skin=ink(look.skin),top=ink(look.topInk),bottom=ink(look.bottomInk),hair=ink(look.hairInk)
@@ -66,7 +67,7 @@ export function sculpt(model:Model,look:Look,seated=false):Form|undefined{
         const {name,start}=groups[g],end=groups[g+1]?.start??rest.length/3
         for(let v=start;v<end;v++){
           const i=v*3
-          vertex(points[i]*.001,points[i+1]*.001,points[i+2]*.001,name,v-start)
+          vertex(points[i]*.001,points[i+1]*.001,points[i+2]*.001,name,part.ordinals[v])
         }
       }
     })

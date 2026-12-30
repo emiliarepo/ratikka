@@ -12,7 +12,7 @@ import {smallCrowd} from './budget.js'
 import {FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
-import {boneCount,drape,sculptRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
+import {boneCount,drape,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file places them, and `surface.ts` says what they are made of. */
@@ -211,10 +211,7 @@ export class Skins {
     // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
-    // Only a model that needs the extra space opens a page on the fourth
-    // shelf. Ordinary close passengers keep their smaller draw ranges.
-    const sizes=initialLevel.deep&&!smallCrowd()?[...rooms,{...sculptRoom,pages:[3,4,4],few:rooms[2].few}]:rooms
-    this.shelves=sizes.map(room=>new Shelf(room,(room,size)=>{
+    this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
       page.mesh.castShadow=this.shadows
       group.add(page.mesh)
