@@ -37,6 +37,38 @@ def smooth(t):
     return x*x*(3-2*x)
 
 
+class Sea:
+    """The municipal sea polygons, separate from the combined lake and sea mask."""
+    def __init__(self, water, ways):
+        self.ways = ways
+        self.area = sh.union_all([f.g for f in water if f.get('tyyppi') == 'Merialue'])
+        sh.prepare(self.area)
+
+    def inland(self, survey, wet, x, z):
+        """Keep high returns from bridge decks and old fill out of the sea.
+
+        Only examine candidates. A river flowing into the sea still uses the
+        low coastal samples to bring its mouth down to the sea plane.
+        """
+        level = inland_level(survey, wet)
+        rows, cols = np.nonzero(np.isfinite(level))
+        if len(rows):
+            tidal = sh.intersects_xy(self.area, x+cols, z+rows)
+            if tidal.any():
+                from .layout import PATH_WIDTH, ROAD_WIDTH, main_surface, width
+                # A surveyed path or road may be on reclaimed land outside
+                # the older sea outline. Preserve its width and the adjacent
+                # metre of lattice supporting the last walking surface.
+                points = sh.points(x+cols[tidal], z+rows[tidal])
+                clear = np.ones(len(points), bool)
+                for f in self.ways.near(sh.MultiPoint(points), 16):
+                    kind = f.get('highway')
+                    if (kind in ROAD_WIDTH or kind in PATH_WIDTH) and main_surface(f):
+                        clear &= ~sh.dwithin(points, f.g, width(f, kind)/2+1.5)
+                level[rows[tidal][clear], cols[tidal][clear]] = np.nan
+        return level
+
+
 def inland_level(survey, wet):
     """Surface of ponds and rivers above the sea plane, NaN elsewhere.
 

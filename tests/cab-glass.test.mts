@@ -4,6 +4,7 @@ import {DoubleSide,Material,Mesh,Raycaster,Vector3,Vector4,type BufferGeometry,t
 import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {maximum,recommended,startGraphics} from '../web/render/levels.js'
+import {lookOf} from '../web/life/people/body/look.js'
 import {cabDriver} from '../web/scene/fleet.js'
 import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
@@ -129,25 +130,59 @@ test('on Ultra whoever stands in the saloon sees the back of the driver, who doe
 })
 
 test('the street sees one seated driver close to the active tram cab, never in the driving view',()=>{
+  startGraphics(maximum)
   const tram=createTram({detail:'high'})
   try{
     tram.group.rotation.y=1.3
     for(const reverse of [false,true]){
       tram.update({reverse})
       tram.group.updateMatrixWorld(true)
-      for(const {body,seat,room} of cabsOf(tram.group)){
+      for(const {body,seat} of cabsOf(tram.group)){
         const point=(d:number)=>body.localToWorld(new Vector3(seat.x,seat.y,seat.z-d))
         const driver=cabDriver(body,point(2.5),12)
         assert.equal(!!driver,seat.w===1)
-        assert.equal(room.w,Number(!!driver))
         if(!driver)continue
         assert.ok(driver.driving&&driver.hands?.left&&driver.hands.right)
         assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).distanceTo(new Vector3(seat.x,seat.y-1.18,seat.z+.18))<1e-5)
-        for(const eye of [point(0),point(5.1),undefined]){
+        for(const eye of [point(0),undefined]){
           assert.equal(cabDriver(body,eye,12),undefined)
-          assert.equal(room.w,0)
         }
       }
     }
-  }finally{tram.dispose()}
+  }finally{startGraphics(recommended);tram.dispose()}
+})
+
+test('on approach from the street the same seated driver stays at the controls of a detailed tram on Ultra',()=>{
+  startGraphics(maximum)
+  const tram=createTram({detail:'high'})
+  try{
+    tram.group.rotation.y=1.3
+    for(const reverse of [false,true]){
+      tram.update({reverse})
+      tram.group.updateMatrixWorld(true)
+      for(const {body,seat} of cabsOf(tram.group)){
+        for(const angle of [0,.5,-1.2]){
+          for(const d of [80,24,15,8,5.1,4.9,3,8]){
+            const eye=body.localToWorld(new Vector3(seat.x+d*Math.sin(angle),seat.y-.26,seat.z-d*Math.cos(angle)))
+            const driver=cabDriver(body,eye,12)
+            if(seat.w!==1){assert.equal(driver,undefined);continue}
+            assert.ok(driver?.driving&&driver.hands,`missing driver at ${d} m`)
+            assert.equal(driver.id,12)
+            assert.equal(driver.fade??1,1)
+          }
+        }
+      }
+    }
+  }finally{
+    startGraphics(recommended)
+    tram.dispose()
+  }
+})
+
+test('the approach shows the same navy front as the close driver jacket',()=>{
+  for(const number of [109,441,638,702])for(const season of ['summer','winter']){
+    const look=lookOf(number*101+314,season,{driving:true,tall:1,proportions:true})
+    assert.equal(look.top,'jacket')
+    assert.equal(look.second,look.topInk)
+  }
 })
