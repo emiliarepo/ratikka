@@ -239,8 +239,8 @@ function wireMaterial(){
   // adjacent pixel even when the centre line crosses a sample.
   m.transparent=true
   m.forceSinglePass=true
-  // The light pass of Ultra has to know where a wire hangs, however little of the point it covers.
-  if(initialLevel.passes===3)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
+  // The light pass has to know where a wire hangs, however little of the point it covers.
+  if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
   m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   m.normalNode=positionViewDirection
   if(frosts()){

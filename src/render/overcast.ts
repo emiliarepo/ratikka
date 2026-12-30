@@ -16,7 +16,7 @@ type V3=Node<'vec3'>
 /** The mean height of what lights level ground under an even sky, as the height of a unit vector. The sky is as bright there as `vault`. */
 const MIDDLE=2/3
 /** How much more light comes from overhead than from the horizon, over bare ground and over snow, which lights the clouds from below. */
-const RISE=[.6,.36] as const
+const RISE=[.35,.22] as const
 /** How much brighter the sky is before the sun. */
 const PALE=.3
 /** The share of the light that clouds full of rain keep. */
@@ -56,7 +56,7 @@ export function vaultAt(u:Pick<SkyUniforms,'vault'|'rise'|'pale'|'sunDir'>,d:V3,
 }
 
 /** Slow long waves of thinner cloud: how fast each turns along x and z, by the metre, its share, and how fast it passes. */
-const WAVES=[[.00098,.00041,.6,.052],[-.00037,.00125,.4,.037]] as const
+const WAVES=[[.00098,.00041,.6,.09],[-.00037,.00125,.4,.061]] as const
 const wave=({thin}:Pick<SkyUniforms,'thin'>,far:V2)=>{
   const [one,two]=WAVES.map(([x,z,share],i)=>sin(dot(far,vec2(x,z)).add(i?thin.y:thin.x)).mul(share))
   return one.add(two)

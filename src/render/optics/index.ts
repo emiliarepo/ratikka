@@ -85,7 +85,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const bodies=createBodies(city),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
-    bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,
+    bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
   const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear}:undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)

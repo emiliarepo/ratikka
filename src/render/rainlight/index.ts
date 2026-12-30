@@ -173,7 +173,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     streetSun.known.value=Number(known)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const {r:red,g:green,b:blue}=sky.u.vault.value,{value:low}=tones.horizon
-    skyIn.value.setRGB(low.r+.9*red,low.g+.9*green,low.b+.9*blue)
+    skyIn.value.setRGB(low.r+.75*red,low.g+.75*green,low.b+.75*blue)
     // The filter sits before the lens. What a window mirrors never went through it.
     const {r,g,b}=sky.u.held.value
     for(const {value} of [tones.skyMid,tones.skyTop])value.setRGB(value.r/r,value.g/g,value.b/b)

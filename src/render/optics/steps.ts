@@ -39,7 +39,7 @@ export const opticsUniforms=()=>({
   /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
   turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over'|'smoke',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over'|'smoke'|'marks',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1),smoke:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -476,11 +476,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const lies=place.toVar()
     // What shows through a wire takes the shade of the wall or the sky beside it. In the shade of the wire itself the wall shone in full sun
     // while a cloud darkened all around, and a dark band lay before a bright sky.
-    if(part==='light')If(thin(look(image,place).a),()=>{
+    const marks=picture('marks'),markAt=(q:V2)=>pick(marks,q,space.size).a
+    if(part!=='lens'&&initialLevel.passes>=2)If(thin(markAt(place)),()=>{
       const found=float(0).toVar()
       for(const far of [2.5,5,8])for(const way of [[0,1],[0,-1],[1,0],[-1,0]] as const)If(found.lessThan(.5),()=>{
         const q=place.add(vec2(...way).mul(pixel).mul(far)).toVar()
-        If(inwards(q).greaterThan(0).and(thin(look(image,q).a).not()),()=>{lies.assign(q);found.assign(1)})
+        If(inwards(q).greaterThan(0).and(thin(markAt(q)).not()),()=>{lies.assign(q);found.assign(1)})
       })
       z.assign(rangeAt(lies))
       p.assign(ray(lies).mul(z))
