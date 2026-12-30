@@ -143,7 +143,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
+  cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
   ride?:Ride
@@ -1523,6 +1523,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
     ctx.hours=!!lapse
+    if(!menu&&life.group.visible)ctx.glows=life.signalled
     ctx.road=passes===3?life.roadUsers:undefined
     ctx.people=passes===3&&!inMetro?life.people:undefined
     if(passes===3&&!inMetro)ctx.cars=fleet.visible

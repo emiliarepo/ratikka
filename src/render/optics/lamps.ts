@@ -16,15 +16,16 @@ import {frost,iceIn} from '../frost.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
+import {createDust} from './dust.js'
 import {initialLevel} from '../levels.js'
 import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'> {
+export interface LightTime extends Pick<SkyTime,'time'|'weather'|'wet'|'turning'|'over'> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
-  night:number,hour:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+  night:number,hour:number,dynamicLamps?:readonly Lamp[],/** What shines without lighting the street, such as signals. Ice in the air mirrors it too. */glows?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number,
@@ -83,6 +84,8 @@ interface Inputs {
   space:Space
   spill:{value:number}
   high:N;film:N;skyFill:V3;haze:N;water?:Water
+  /** On Ultra, how much shows of what is so many metres along the view, over the finished picture. */
+  over?:(ahead:F)=>F
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -460,6 +463,16 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     frost.value=iceIn({...ctx,season:ctx.season??'summer'})*(1-(ctx.below??0))
     darkCar(ctx.below)
     const open=sightline(city)
+    const icy=!!dust&&frost.value>0&&ctx.night>.005
+    if(dust){
+      dust.mesh.visible=icy
+      dust.night.value=ctx.night
+      dust.time.value=ctx.time%4096
+      dust.begin()
+    }
+    const mirror=(u:number,y:number,w:number,watt:number,r:number,g:number,b:number)=>{
+      if(icy)dust?.add(u-x,y-camera.position.y,w-z,watt,r,g,b)
+    }
     const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=1.52*(initialLevel.passes===3?POSTS:1)*sooner
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
@@ -470,14 +483,21 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+      mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     })
-    eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>
-      lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane))
+    eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
+      lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane)
+      mirror(u,y,w,watt,r,g,b)
+    })
+    for(const [u,y,w,,watt,r,g,b] of icy?ctx.glows??[]:[])mirror(u,y,w,watt,r,g,b)
+    dust?.end()
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
-    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,ctx.over)
+    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,
+      {over:ctx.over,time:ctx.time,closed:closedShops(ctx.hour),glows:icy?[...ctx.glows??[],...ctx.dynamicLamps??[]]:undefined})
   }
+  const dust=city&&display.lamps&&!initialLevel.compact&&initialLevel.detail===2?createDust(shared.over):undefined
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
@@ -536,6 +556,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     // The street is dark without this chain.
     if(display.lamps)display.lamps.lit.value=false
     distant?.off()
+    if(dust)dust.mesh.visible=false
     underLamps.wet.value=underLamps.snow.value=0
     headGlare.value=1
     clearTimeout(timer)
@@ -548,6 +569,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     clearTimeout(timer)
     for(const resource of [g,shader,airShader,map,surface,airMetres,settle,airDepth])resource.dispose()
     distant?.dispose()
+    dust?.dispose()
   }
-  return {map,light,draw,dispose,release,dots:distant?.dots}
+  return {map,light,draw,dispose,release,dots:distant?.dots,dust:dust?.mesh}
 }

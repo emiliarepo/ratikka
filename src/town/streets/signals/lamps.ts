@@ -2,6 +2,7 @@ import {Color,DataTexture,InstancedBufferAttribute,InstancedMesh,LinearFilter,Li
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {attribute,texture,uv,vec2,vec3} from 'three/tsl'
 import {xyz} from '../../../render/mesh.js'
+import type {Lamp} from '../../../render/optics/lamps.js'
 import {HEIGHT,LENS,SIDE,facing} from './posts.js'
 import type {Head,TramHead} from './roadside.js'
 
@@ -74,8 +75,10 @@ export function createLamps(most=640){
   mesh.count=0
   mesh.visible=false
   mesh.setColorAt(0,ink)
+  const glows:Lamp[]=[]
   function update(rows:Iterable<Lit>,clock:number,night:number,eye:Vector3){
     let n=0
+    glows.length=0
     for(const [head,look,kind] of rows){
       // About as fast as a heart.
       if(look==='blink'&&clock%1>.5)continue
@@ -87,6 +90,7 @@ export function createLamps(most=640){
         const [x,y,z]=xyz(p,side,middle+row*(walk?LENS.walk:LENS.drive),out),i=symbols.indexOf(name)
         // Behind the glare of a lamp the eye makes it larger than its glass.
         const far=Math.hypot(x-eye.x,y-eye.y,z-eye.z),size=(walk?.185:.21)*(1+.45*Math.min(1,Math.max(0,(far-25)/90)))
+        glows.push([x,y,z,0,kind==='walk'?9:22,r,g,b])
         place.position.set(x,y,z)
         place.rotation.y=Math.atan2(p.tx,p.tz)
         place.scale.setScalar(size)
@@ -101,5 +105,5 @@ export function createLamps(most=640){
     mesh.instanceMatrix.needsUpdate=cells.needsUpdate=true
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return {mesh,update,dispose(){mesh.dispose();quad.dispose();material.dispose();map.dispose()}}
+  return {mesh,glows,update,dispose(){mesh.dispose();quad.dispose();material.dispose();map.dispose()}}
 }

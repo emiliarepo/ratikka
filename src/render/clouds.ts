@@ -47,7 +47,7 @@ const GLARE=4
 /** Cloudiness moves this much at once only when the weather is another one. A slow turn moves far less in a frame. */
 const LEAP=.02
 /** The share of the sky with heaps in it, and how far a closed deck covers it. A few heaps stand in clear air by day. */
-export const heapsOf=(cloud:number)=>cloud<.59?between(.34,.8,smooth((cloud-.23)/.36)):between(.8,0,smooth((cloud-.64)/.27))
+export const heapsOf=(cloud:number)=>cloud<.23?.34*smooth((cloud-.05)/.18):cloud<.59?between(.34,.8,smooth((cloud-.23)/.36)):between(.8,0,smooth((cloud-.64)/.27))
 export const deckOf=(cloud:number)=>smooth((cloud-.6)/.3)
 
 const lift=(x:F)=>clamp(x,0,1)

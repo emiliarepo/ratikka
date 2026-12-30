@@ -2,6 +2,7 @@ import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
+import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
 import {clamp,screenUV,vec2,vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
@@ -70,13 +71,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix,picture:pictureNode(hdr.texture),range:pictureNode(range.texture)}):undefined
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
-  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass})
+  const clear=(ahead:Node<'float'>)=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)
+  const above=initialLevel.passes===3&&!!history
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city)
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies)
-  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),
-    clear:ahead=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)}:undefined
+  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear}:undefined
+  if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
   function rain(){
     const falls=over?.scene.children.some(drop=>drop.visible)
