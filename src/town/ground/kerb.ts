@@ -1,6 +1,7 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import type {Lines} from './edges/laid.js'
 import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,max,min,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {DIRT,GREY,RED,SAWN} from './stones.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -29,20 +30,16 @@ export interface Kerb {
 }
 /** Granite of the street. `lot` and `tone`, from 0 to 1, tell one stone from the next, and `crystals` and `clouds` are noise 3 mm and 1 cm wide. */
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
-  mix(vec3(.19,.183,.174),vec3(.228,.19,.167),lot).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
+  mix(vec3(...GREY),vec3(...RED),lot).mul(SAWN).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
-/** The same stone where it stands as a kerb. Beside setts in the sun it is a little lighter than they are, never white. */
-export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>{
-  const stone=graniteOf(lot,tone,crystals,clouds)
-  // Most are grey. A few in every row are the brown granite of older streets.
-  return mix(vec3(stone.dot(vec3(.24,.62,.14))).mul(vec3(1,.985,.945)),stone.mul(vec3(1.12,.97,.8)),smoothstep(.35,1,lot).mul(.85).add(.1)).mul(.7)
-}
+/** A stone of a kerb. Most are grey, and a few in every row are the red granite of the coast. */
+export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.45,.95,lot),tone,crystals,clouds)
 /** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
  * foot to 1 at the top. */
 export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
   const splash=smoothstep(.1,.8,up.add(speck.sub(.5).mul(.5)).add(patina.sub(.5).mul(.35))).oneMinus()
   const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
-  return mix(granite.mul(.86),vec3(.07,.06,.048),splash.mul(.66).max(rubbed.mul(.6)))
+  return mix(granite.mul(.86),vec3(...DIRT).mul(1.7),splash.mul(.66).max(rubbed.mul(.6)))
 }
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */

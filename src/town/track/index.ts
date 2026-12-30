@@ -139,7 +139,7 @@ const wetSlabs=seen((sum,{indirectSpecular})=>{
   })
 })
 
-/** On Ultra the stones along the edge are the granite of the street kerbs, and the slabs have the grey of trodden concrete. */
+/** On Ultra the stones along the edge are the granite of the street kerbs, and dirt lies on the slabs where people stand. */
 function aged(colour:Node<'vec3'>){
   const own=speck(floor(paving).add(11)),coarse=(scale:number,by:number)=>vec3(grain(metres.mul(scale).add(by)),grain(metres.mul(scale).add(by+37)),.5)
   // Grains of three millimetres run together far off. Their mean stays.
@@ -149,15 +149,17 @@ function aged(colour:Node<'vec3'>){
   // Soles and bags polish the top a little and leave their dirt towards the joint behind it.
   const top=granite.mul(trampled.sub(.5).mul(.3).add(1))
   const stone=mix(top,side,front).mul(soaking.oneMinus()).mul(joint.mul(-.85).add(1)).mul(max(lip.x,lip.y).mul(joint.oneMinus()).mul(.12).add(1))
-  const trodden=colour.mul(vec3(.42,.405,.375)).mul(mix(1,spots.mul(.3).add(trampled.mul(.3)).add(.68),strip.oneMinus()))
+  const trodden=colour.mul(mix(1,spots.mul(.3).add(trampled.mul(.3)).add(.68),strip.oneMinus()))
   // Between the ribs lies what shoes carried there.
-  const strips=colour.mul(vec3(.42,.4,.36)).mul(relief.mul(.16).add(.92)).mul(trampled.sub(.5).mul(.34).add(1))
+  const strips=colour.mul(relief.mul(.16).add(.92)).mul(trampled.sub(.5).mul(.34).add(1))
   return mix(mix(trodden,strips,strip),stone,kerb)
 }
 
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
-  let concrete:Node<'vec3'>=stone
+  // Beside worn granite, clean concrete looks like plaster. Its edge is the granite of the kerbs, SAWN in ground/stones.ts.
+  const worn=initialLevel.passes===3?stone.mul(mix(vec3(.5,.465,.41),vec3(.235,.21,.205),kerb)):stone
+  let concrete:Node<'vec3'>=worn
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
@@ -178,7 +180,7 @@ function platformFinish(){
       const aggregate=grain.dot(vec3(.24,.62,.14))
       const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
       const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
-      concrete=stone.mul(mix(vec3(1),weathered,use))
+      concrete=worn.mul(mix(vec3(1),weathered,use))
       slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(front.mul(1.4).add(1.35)))
       steady(platform,scanEdition)
     }
