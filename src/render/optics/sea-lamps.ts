@@ -1,14 +1,16 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,mix,min,positionGeometry,screenSize,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,mix,min,normalize,positionGeometry,screenSize,smoothstep,sqrt,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 import {grit} from '../grit.js'
 import type {SkyUniforms} from '../weather.js'
+import {UNSEEN,slopesAt,type Waves} from '../sea-waves.js'
 import type {Lamp} from './lamps.js'
 import type {Space} from './space.js'
 
 /** What the streaks need of the sea: its height, where it is open, and its weather. `space` is the depth of the last picture. */
-export interface Water {level:number;open(x:number,z:number):boolean;u:Pick<SkyUniforms,'t'|'wind'|'snow'|'sunDir'|'sunlight'|'sunBright'|'lid'>;space:Pick<Space,'rangeAt'|'pixel'>}
+export interface Water {level:number;open(x:number,z:number):boolean;u:Pick<SkyUniforms,'t'|'wind'|'snow'|'sunDir'|'sunlight'|'sunBright'|'lid'>;space:Pick<Space,'rangeAt'|'pixel'>;
+  /** The waves of Ultra. The lamps shine on the same ones that the player sees. */swells?:Waves}
 /** Metres from a lamp towards the eye within which its light must find open water, and the steps on the way. */
 const SHORE=90,STEP=13
 /** Crests reach this far above the level of the sea. */
@@ -23,7 +25,7 @@ export function byTheWater(open:Water['open'],[x,,z]:readonly [x:number,y:number
 
 /** Every lamp by the sea draws a long broken streak on the water, towards whoever looks. Each streak lies on the water as a narrow
  * strip, along which waves of the right slope send the light to the eye. So quays, ships and bridges hide it like the water itself. */
-export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,space}:Water,tint:readonly [r:number,g:number,b:number]){
+export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,space,swells}:Water,tint:readonly [r:number,g:number,b:number]){
   const g=new T.InstancedBufferGeometry(),at=new T.InstancedBufferAttribute(new Float32Array(most*4),4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
@@ -59,6 +61,21 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
   material.vertexNode=vec4(clip.xyz,clip.w).mul(shown)
   material.fragmentNode=Fn(()=>{
     const d=vFlat.dot(vWay.xy).toVar(),left=max(vWay.z.sub(d),.5).toVar(),side=vFlat.dot(vec2(vWay.y.negate(),vWay.x)).toVar(),place=vFlat.add(vBase).toVar()
+    if(swells){
+      // Every face that sends the lamp to the eye, as with the path of the sun.
+      const [big,middle,small]=[0,1,2].map(i=>slopesAt(swells,place,i).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
+      const ripples=u.wind.mul(1.6).add(.1).min(1).toVar(),s=big.xy.add(middle.xy).add(small.xy.mul(ripples)).mul(.9).toVar()
+      const wide=max(big.zw.sub(big.xy.mul(big.xy)),0).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0)).add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(ripples)).add(.0011)
+        .add(min(s.dFdx().pow(2).add(s.dFdy().pow(2)).mul(.3),.02)).toVar()
+      const eyeward=normalize(vec3(vFlat.x.negate(),vEye,vFlat.y.negate())).toVar(),lampward=normalize(vec3(vWay.x.mul(vWay.z).sub(vFlat.x),vLamp.x,vWay.y.mul(vWay.z).sub(vFlat.y))).toVar()
+      const half=eyeward.add(lampward).toVar(),off=half.xz.div(max(half.y,.01)).add(s).toVar(),fresnel=eyeward.dot(normalize(half)).clamp(0,1).oneMinus().pow(5).mul(.98).add(.02)
+      const share=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).mul(float(.0035).div(sqrt(wide.x.mul(wide.y))).min(.8))
+      // The strip ends where this reaches zero.
+      const reach=max(rough.mul(.7).mul(vEye.add(vLamp.x.mul(d).div(left))),pixel.mul(d)),tilt=vLamp.x.div(left).sub(vEye.div(d)).mul(.5).div(rough),across=side.div(reach)
+      const border=exp(across.mul(across).mul(.55).add(tilt.mul(tilt).mul(.35)).negate()).sub(.03).max(0)
+      const light=share.mul(fresnel.mul(1.6).add(.09)).mul(border).mul(vLamp.y)
+      return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(light.mul(night).mul(clear).mul(u.snow.oneMinus()).mul(2.1).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
+    }
     // Long crests lie across the wind. Two trains that pass through each other make the water flicker in place.
     const crest=(turn:readonly [number,number],size:readonly [number,number],pace:number)=>{
       const p=vec2(place.x.mul(turn[0]).sub(place.y.mul(turn[1])),place.x.mul(turn[1]).add(place.y.mul(turn[0])))
