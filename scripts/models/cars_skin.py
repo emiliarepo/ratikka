@@ -51,8 +51,8 @@ def crease(d, r):
 
 class Plan:
     """An outline seen from above, by metres `u` from the middle of the front over the right side to the middle of the rear."""
-    def __init__(self, w, front, back, p, q):
-        self.w, self.m, self.p, self.q = w, (front+back)/2, p, q
+    def __init__(self, w, front, back, p, q, middle=None):
+        self.w, self.m, self.p, self.q = w, (front+back)/2 if middle is None else middle, p, q
         self.a, self.b = self.m-front, back-self.m
         self.angles = [math.pi*i/1600 for i in range(1601)]
         points = [self.unit(a) for a in self.angles]
@@ -119,7 +119,9 @@ class Skin:
         self.low = Plan(self.w, -self.l, self.l, style.get('p', 4.2), style.get('q', 5.2))
         # The rear window stands within the shoulder of the tailgate.
         self.heel = min(self.tail+.07, self.l-style.get('hatch', .05)-.07)
-        self.top = Plan(self.w-.1, self.foot-.1, self.heel, 4.4, 5)
+        self.tall = bool(car.get('van'))
+        # The load room of a van has the outline of the sides below it, so that both are one wall.
+        self.top = Plan(self.w, self.foot-.1, self.l, 7, self.low.q, 0) if self.tall else Plan(self.w-.1, self.foot-.1, self.heel, 4.4, 5)
         self.arch = self.r+style.get('arch', .032)
 
     # The lower shape.
@@ -150,7 +152,7 @@ class Skin:
         """The height of such a line at a u."""
         x, z = self.low.at(u)
         z = self.low.m+z*(self.low.a if z < 0 else self.low.b)
-        return self.clear+self.creases(z)[which]*(self.rim(u)+self.shoulder-self.clear)
+        return self.clear+self.creases(z)[which]*(self.rim(u)+self.bend(z)-self.clear)
 
     def tuck(self, y, z, top):
         """How far the side lies inside its widest line."""
@@ -190,11 +192,42 @@ class Skin:
     def rim(self, u):
         """The highest line of the side, where the shoulder begins to roll."""
         x, z = self.low.at(u)
-        return self.height(x*self.w, self.low.m+z*(self.low.a if z < 0 else self.low.b))-self.shoulder
+        z = self.low.m+z*(self.low.a if z < 0 else self.low.b)
+        return self.height(x*self.w, z)-self.bend(z)
+
+    def bend(self, z):
+        """How round the shoulder is. Beside the doors of a van there is none: the wall goes on up."""
+        return mix(self.shoulder, .006, smooth((z-self.foot+.1)/.25)) if self.tall else self.shoulder
+
+    def wall_at(self, x, z, y):
+        """A place on the one wall of a van from the sill to the roof, by the shares x and z of its outline and the height."""
+        side = self.low.m+z*(self.low.a if z < 0 else self.low.b)
+        top = self.height(x*self.w, side)
+        edge = top-self.bend(side)
+        def inset(of, total):
+            if y <= edge:
+                return of(y)
+            # It leaves the side below in the same direction, and leans in a little on its way to the roof.
+            t, far = y-edge, self.roof_at(side)-.075-edge
+            slope = (of(edge)-of(edge-.02))/.02
+            return of(edge)+slope*t+(total-slope*far)*(t/far)**2
+        across, along = inset(lambda v: self.tuck(v, side, top), .075), inset(lambda v: self.end(v, top, z > 0), .07)
+        return x*(self.w-across), y, side-math.copysign(1, z)*abs(z)**9*along
+
+    def wall(self, u, v):
+        return self.wall_at(*self.low.at(u), v)
+
+    def eaves(self, u):
+        """The height at which the roof of a van begins."""
+        z = self.low.at(u)[1]
+        return self.roof_at(self.low.m+z*(self.low.a if z < 0 else self.low.b))-.075
 
     def lower(self, u, v):
         """`v` is the height, and past the shoulder the metres along the skin."""
         edge, r = self.rim(u), self.shoulder
+        if self.tall:
+            z = self.low.at(u)[1]
+            r = self.bend(self.low.m+z*(self.low.a if z < 0 else self.low.b))
         if v <= edge:
             x, z = self.plan(u, v, edge+r)
             return x, v, z
@@ -219,7 +252,9 @@ class Skin:
 
     def over(self, u, d):
         """The v of a place d metres in from the edge of the shoulder."""
-        return self.rim(u)+self.shoulder*math.pi/2+d-self.shoulder
+        z = self.low.at(u)[1]
+        r = self.bend(self.low.m+z*(self.low.a if z < 0 else self.low.b))
+        return self.rim(u)+r*math.pi/2+d-r
 
     # The upper shape. h is 0 at the foot of the windows and 1 where the roof begins.
 
@@ -229,7 +264,14 @@ class Skin:
 
     def upper(self, u, h):
         x, z = self.top.at(u)
-        roof = self.w-(.15 if getattr(self, 'van', False) else self.style.get('narrow', .235))
+        if self.tall:
+            front = mix(self.foot-.1, self.front-.1, max(0, h))-.03*math.sin(math.pi*clamp(h))
+            along = -z*front if z < 0 else z*self.l
+            y = mix(self.height(x*self.w, along)-.02, self.roof_at(along)-.075, h)
+            if z >= 0:
+                return self.wall_at(x, z, y)
+            return x/max(.5, abs(self.low.at(self.low.u(along))[0]))*abs(self.wall_at(self.low.at(self.low.u(along))[0], along/self.l, y)[0]), y, along
+        roof = self.w-self.style.get('narrow', .235)
         # The sides bow out a little on their way up.
         half = mix(self.w-.085, roof, clamp(h)**1.12)+.016*math.sin(math.pi*clamp(h))
         front, back = mix(self.foot-.1, self.front-.1, max(0, h))-.03*math.sin(math.pi*clamp(h)), mix(self.heel, min(self.heel, self.back+.07), max(0, h))+.04*math.sin(math.pi*clamp(h))

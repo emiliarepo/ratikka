@@ -112,11 +112,11 @@ function enamelled(use:Use){
     // The car itself keeps the sky from the road beside it, and what lies in a hollow sees little of anything.
     const low=smoothstep(.02,.5,p.y).mul(.26).add(smoothstep(.3,1.25,p.y).mul(.12)).add(.62)
     c.mulAssign(mix(float(1),mix(low,1,smoothstep(.45,.9,spot.w)),known).mul(mix(open.mul(open).mul(.8).add(.2),1,plate)))
-    // Rubber is dark grey. The road has polished the blocks of the tread, dust lies on the wall, and the letters and the edge of the rim have rubbed it thin.
+    // Rubber is dark grey. The road has polished the blocks of the tread, dust stays on the wall near the rim. Red holds how far out a point lies.
     If(tyre.greaterThan(.5),()=>{
       const wall=smoothstep(.45,.8,abs(way.x)).toVar(),block=abs(fract(finish.w.mul(4)).sub(.5)).toVar(),near=fading(.002,.007,pixel)
-      const cut=smoothstep(.36,.42,block).mul(wall.oneMinus()).mul(near),dusty=wall.mul(cloud.mul(.75).add(.3)).add(.12).mul(own.mul(.3).add(.75)).clamp(0,.8).toVar()
-      c.assign(mix(vec3(.036,.0365,.038),mix(roadFilm(),vec3(.1),.7).mul(.85),dusty).mul(cut.mul(-.6).add(1)).mul(open.mul(.6).add(.4)))
+      const cut=smoothstep(.36,.42,block).mul(wall.oneMinus()).mul(near),dusty=wall.mul(smoothstep(.75,.1,coat.r)).mul(cloud.mul(.6).add(.25)).add(.05).mul(own.mul(.3).add(.75)).clamp(0,.7).toVar()
+      c.assign(mix(vec3(.04,.0405,.042),mix(roadFilm(),vec3(.11),.75),dusty).mul(cut.mul(-.6).add(1)).mul(open.mul(.6).add(.4)))
       film.assign(.7)
     })
     c.assign(mix(c,plateInk(vec2(finish.z,finish.w),first,second,true).mul(film.mul(-.3).add(1)),plate.mul(known)))

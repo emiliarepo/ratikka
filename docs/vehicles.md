@@ -93,6 +93,7 @@ Check a change with `tests/springs.test.mts`.
 
 [`scripts/models/cars.py`](../scripts/models/cars.py) cuts eight bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars` writes `web/models/cars.bin`. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
 
+- What waits at the kerb is chosen by `parkedLook` from its place in the world alone. Places within 7 m of each other have different sets of looks, so neighbours never share both model and colour, across tiles too. Keep every look in one set only, and `CELL` no wider than the least distance between two cars in the map, 2.44 m.
 - The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
 - `STYLES` gives each body its own shoulder line, windows, lamps, grille, wheels and stance. Its `size` moves the plain sizes by a few centimetres for the eye alone.
 - The file holds one side of a body as `N-half`, and the game mirrors it.

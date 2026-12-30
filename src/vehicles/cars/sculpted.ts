@@ -30,6 +30,8 @@ function joined(pieces:readonly Piece[],names:readonly string[]){
   let from=0,corner=0
   for(const {shape,at,wheel} of pieces){
     const {position,normal,open,wear,material}=shape,kinds=[...names].map(name=>materials[name]??materials.trim)
+    let size=0
+    if(wheel)for(let i=0;i<open.length;i++)size=Math.max(size,position[3*i+1])
     const inks=kinds.map(([hex])=>colour.set(hex).toArray().map(v=>Math.round(v*65535)))
     // The number of a plate runs over its own height, whichever end of the car it is on.
     const plates=[-1,1].map(end=>{
@@ -63,7 +65,7 @@ function joined(pieces:readonly Piece[],names:readonly string[]){
       }
       if(at){p.applyMatrix4(at);n.transformDirection(at)}
       p.toArray(place,3*o);n.toArray(way,3*o)
-      ink.set([...inks[material[i]],Math.round(Math.min(1,Math.max(0,a))*65535)],4*o)
+      ink.set([...(own===KIND.tyre?[Math.round(65535*Math.min(1,Math.max(0,(Math.hypot(position[3*i+1],position[3*i+2])/size-.7)/.3))),0,0]:inks[material[i]]),Math.round(Math.min(1,Math.max(0,a))*65535)],4*o)
       finish.set([own,Math.round(rough*255),Math.round(metal*255),Math.round(Math.min(1,Math.max(0,b))*255)],4*o)
     }
     // In a mirror, a triangle turns the other way.

@@ -103,6 +103,8 @@ export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Fi
     const up=smoothstep(.4,.62,face.y).mul(enamel).toVar()
     image.mulAssign(mix(float(1),mix(wetNight.mul(.15).add(.85),1,smoothstep(-.1,.4,face.y)),enamel))
     image.assign(mix(image,skyAt(tones,normalize(vec3(ray.x,max(ray.y,0).add(.3),ray.z))),up.mul(wetNight.mul(-.7).add(.88))))
+    // The lit street shines back up on the sills and the lower half of the doors.
+    sum.addAssign(tones.horizon.mul(vec3(.02,.0195,.0185)).mul(smoothstep(.25,-.35,ray.y)).mul(enamel).mul(open.mul(open)).mul(openSky))
     share.assign(max(share,up.mul(away.mul(away).mul(.5).add(.16).add(wetNight.mul(.14))).mul(clean).mul(occupant.oneMinus()).mul(openSky).mul(open.mul(open))))
   }
   sum.assign(mix(sum,image,share))

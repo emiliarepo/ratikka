@@ -2,9 +2,9 @@ import {Parking,touchesBay} from '../web/life/traffic/flow/parking.js'
 import {Solids,updateParking} from '../web/town/ground/solids.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
+import {Color,DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4,SRGBColorSpace} from 'three'
 import {streetScene} from '../web/scene/street.js'
-import {carLights,chrome,coachGlass,coachwork,coachworks,glazing,lens,Press,tailLamp} from '../web/vehicles/cars/coachwork.js'
+import {carLights,chrome,coachGlass,coachwork,coachworks,glazing,lens,parkedLook,Press,tailLamp} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {register} from '../web/vehicles/cars/plates.js'
 import {parkedCars} from '../web/town/streets/parked.js'
@@ -369,4 +369,51 @@ test('a lane arriving across a tile edge clears only its own level, including sh
   parking.set(0,1.28);check(1)
   parking.remove(0);check(2)
   street.userData.dispose()
+})
+
+/** What one tells apart from across a street: an estate with a taxi light is still that estate, and three whites are one. */
+const looksLike=(x:number,z:number,chance:number)=>{
+  const {sculpt,paint}=parkedLook(x,z,chance),{h,s,l}=new Color(paint).getHSL({h:0,s:0,l:0},SRGBColorSpace)
+  return `${sculpt===7?1:sculpt===5?3:sculpt} ${s>.25?h>.4&&h<.8?'blue':'red':l>.8?'white':l>.5?'silver':l>.33?'grey':l>.2?'dark':'black'}`
+}
+const chances=(n:number,seed=5)=>Array.from({length:n},()=>seed=Math.imul(seed^seed>>>13,0x5bd1e995)+0x6b43a9b5>>>0)
+
+test('no two cars next to each other look the same, along a kerb, side by side or across a street',()=>{
+  for(let turn=0;turn<Math.PI;turn+=.13)for(const pitch of [2.44,2.5,4.9,5.6,6.4,7]){
+    const from=[-19090+turn*311,8123-turn*97],c=Math.cos(turn),s=Math.sin(turn),row=chances(50,1+turn*100|0).map((h,i)=>looksLike(from[0]+c*pitch*i,from[1]+s*pitch*i,h))
+    for(let i=1;i<row.length;i++)assert.notEqual(row[i],row[i-1],`${turn} ${pitch} ${i}`)
+    assert.ok(new Set(row).size>10,'a street has many kinds of cars')
+    // The other side of a narrow street, seven metres over.
+    const over=chances(50,900+turn*100|0).map((h,i)=>looksLike(from[0]+c*pitch*i-s*7,from[1]+s*pitch*i+c*7,h))
+    over.forEach((look,i)=>assert.notEqual(look,row[i]))
+  }
+})
+
+test('a row across the edge of two tiles is the same whichever of them comes first',()=>{
+  const dim=194,tile=(west:boolean)=>({key:west?'0_0':'1_0',x:west?0:192,z:0,h:new Float32Array(193*193),dim,factor:1,ground:new Uint8Array(dim*dim),blocked:new Uint8Array(8000),
+    props:Array.from({length:20},(_,i)=>192-5.6*9.5+5.6*i).flatMap((x,i)=>x<192===west?[['parked_car',x,0,50,0,1,`bay:9.${i}:0`]]:[])}) as unknown as Tile
+  const drawn=(...order:boolean[])=>order.flatMap(west=>{
+    const at=new Matrix4(),ink=new Color()
+    return parkedCars(tile(west))!.children.flatMap(mesh=>mesh instanceof InstancedMesh&&mesh.name==='parked cars far'?Array.from({length:mesh.count},(_,i)=>{
+      mesh.geometry.computeBoundingBox()
+      const body=mesh.geometry.boundingBox!.max,size=`${body.x.toFixed(3)} ${body.y.toFixed(3)} ${body.z.toFixed(3)}`
+      mesh.getMatrixAt(i,at);mesh.getColorAt(i,ink)
+      return {x:at.elements[12],look:`${size} ${[ink.r,ink.g,ink.b].map(v=>(v%2).toFixed(3))}`}
+    }):[])
+  }).sort((a,b)=>a.x-b.x)
+  const row=drawn(true,false)
+  assert.equal(row.length,20)
+  assert.deepEqual(drawn(false,true),row)
+  for(let i=1;i<20;i++)assert.notEqual(row[i].look,row[i-1].look)
+})
+
+test('the colours of parked cars keep their ordinary shares',()=>{
+  const count=new Map<string,number>(),n=40000
+  chances(n).forEach((h,i)=>{
+    const look=looksLike(i%200*5.6,Math.floor(i/200)*7.3,h).split(' ')[1]
+    count.set(look,(count.get(look)??0)+1/n)
+  })
+  // How often each paint comes up among sixteen.
+  for(const [look,share] of Object.entries({white:3,silver:3,grey:2,dark:2,black:3,blue:2,red:1}))
+    assert.ok(Math.abs((count.get(look)??0)-share/16)<.035,`${look}: ${count.get(look)} for ${share/16}`)
 })

@@ -43,7 +43,7 @@ STYLES = [
     # A quick estate whose roof falls to a raked tailgate.
     dict(line=.8, rise=.06, low=.21, climb=.07, p=5.2, narrow=.235, wedge=.065, haunch=.022, hips=.016, spokes=5, twin=True, face='angular', box=True, bar=True, fall=.065, spoiler=.11,
          windows=dict(kick=.17, start=.56, fall=.07, lean=.2), size=dict(back=-.2, roof=-.055, belt=.01, nose=.0, foot=.06, front=.05, w=.015), rake=.06, chin=.52),
-    dict(line=.66, p=4.8, q=8, narrow=.15, lean=.02, groove=.005, ledge_=.006, sill=.004, wedge=.0, spokes=0, face='van', mirror='trim', shoulder=.05, fall=.0),
+    dict(line=.66, p=4.8, q=8, narrow=.15, lean=.02, groove=.005, ledge_=.006, sill=.004, wedge=.0, spokes=0, face='van', mirror='trim', shoulder=.05, fall=.0, ledge=.25, rise=.0, climb=.0),
     # The estate of a taxi firm: long flat roof, upright tail, one straight line from end to end.
     dict(line=.85, rise=-.005, low=.22, climb=.02, p=5.4, q=6.4, narrow=.22, wedge=.02, spokes=10, face='blade', fall=.03, lid=.8, spoiler=.06,
          windows=dict(kick=.07, lean=.05, wrap=True), size=dict(front=.0, foot=.05, back=.0, belt=.0, roof=-.04, nose=.0, w=.015), rake=.05, chin=.55),
@@ -97,7 +97,7 @@ TAILS = {
     'angular': (.4, ((0, .034, .014), (.45, .03, -.02), (.7, .024, -.036), (1, .022, -.036))),
     'blade': (.2, ((0, .026, -.09), (.4, .026, -.09), (.46, .026, -.026), (1, .024, -.026))),
     'electric': (.36, ((0, .02, .002), (1, .018, -.018))),
-    'van': (.15, ((0, .17, -.17), (1, .17, -.17))),
+    'van': (.13, ((0, .24, -.24), (1, .24, -.24))),
     'old': (.19, ((0, .045, -.07), (1, .045, -.07))),
 }
 #: How far the red runs on over the lid towards the middle, in metres. None is all the way across.
@@ -147,6 +147,8 @@ class Car:
         self.body, self.glass, self.driver, self.head = [], [], [], []
         self.van, self.old, self.clad = car.get('van'), style.get('face') == 'old', style.get('clad')
         s = self.skin
+        # What the rear corner is cut from: the wall of a van runs up to its roof.
+        self.flank = s.wall if self.van else s.lower
         self.rows = sorted({round(s.clear+k*(1.05-s.clear), 4) for k in (.06, .15, .36, .52, .88)}) if level.near else [s.clear+.12, .5, .7]
 
     def panel(self, skin, outline, material='paint', holes=(), out=0, depth=.016, bends=None, into=None, bevel=None, flush=False, both=True, drawn=()):
@@ -195,18 +197,18 @@ class Car:
                 before = x, z, None
         return out
 
-    def flow(self, outline):
+    def flow(self, outline, tall=False):
         """The bends and the drawn lines of a panel in the side. All rows run with the two lines of the side, so that a highlight does as well."""
         us, vs = [p[0] for p in outline], [p[1] for p in outline]
         a, b = min(us), max(us)
         if not self.level.near:
-            return dict(bends=self.bends(outline, self.rows+[self.skin.rim((a+b)/2)+k for k in (0, .05)]))
+            return dict(bends=self.bends(outline, self.rows+[self.skin.rim((a+b)/2)+k for k in ((0, .2, .4, .6) if tall else (0, .05))]))
         s, across = self.skin, self.turns(a, b)
         points = [a-.02, *across, b+.02]
         def heights(u):
             sharp, soft, rim = s.crease_v(u, 0), s.crease_v(u, 1), s.rim(u)
             return [mix(s.clear, soft, .5), soft-.004, soft+.014, soft+.03, mix(soft, sharp, .5), sharp-.035, sharp-.004, sharp+.012, sharp+.028,
-                    mix(sharp+.028, rim, .5), *(rim+k for k in (0, .025, .055, .085, .12))]
+                    mix(sharp+.028, rim, .5), *(rim+k for k in ((-.02, .06, .16, .28, .42, .56, .68) if tall else (0, .025, .055, .085, .12)))]
         lines = [[(u, v) for u, v in zip(points, row)] for row in zip(*(heights(u) for u in points))]
         return dict(bends=(across, []), drawn=[line for line in lines if any(min(vs)-.02 < v < max(vs)+.02 for _, v in line)])
 
@@ -269,9 +271,20 @@ class Car:
         behind = [*(p for p in back if p[0] < u(r) or p[1] > meet+.02), rim_at(r, 1)]
         first = [p for p in behind if p[0] > A+.01]
         start = [(A, sill), (first[0][0]-.002, sill)] if first[0][0]-A > .02 and first[0][1] < sill+.05 else [(A, over_wheel(end+GAP))]
-        side = [*start, *first, (joint_r-GAP, meet), (joint_r-GAP, ledge_rear), (B, ledge_rear), *top(A, B, ledge)]
+        eaves = lambda a, b: [(at, s.eaves(at)) for at in reversed(span(a, b, .09 if near else .3))]
+        side = [*start, *first, (joint_r-GAP, meet), (joint_r-GAP, ledge_rear), (B, ledge_rear), *(eaves(A, B) if self.van else top(A, B, ledge))]
         lamp = self.tail_lamp(lid)
-        self.panel(s.lower, side, holes=[lamp[0]], **self.flow(side), flush=True)
+        holes = [lamp[0]]
+        if self.van:
+            # The sliding door hangs from a rail in a groove that runs on to the lamp, and closes against the opening of the wheel.
+            rail = rounded([(A+.12, .985, .012), (lamp[0][0][0]-.09, .985, .012), (lamp[0][0][0]-.09, 1.02, .012), (A+.12, 1.02, .012)], 2)
+            holes.append(rail)
+            self.hollow(self.flank, rail, .014, 'trim', self.body)
+            for z, low_ in ((r-.12, s.r+s.arch+.012),):
+                line = [[s.wall(u(z)+k, v) for v in span(low_, s.eaves(u(z))-.05, .1)] for k in (.0035, -.0035)]
+                seam = thin(sheet([[(x+.003, y, z_) for x, y, z_ in row] for row in line], 'void'))
+                self.body += [seam, mirrored(seam)]
+        self.panel(self.flank, side, holes=holes, **self.flow(side, self.van), flush=True)
         # Bumpers. They take the stones, so the lowest part is bare plastic.
         end_u = s.low.long
         nose_top = [(at, self.over_shoulder(at, bonnet)) for at in reversed(span(-joint_f, joint_f, .08 if near else .25))]
@@ -297,8 +310,18 @@ class Car:
         lid_top = [(at, self.over_shoulder(at, bonnet)) for at in reversed(span(C, 2*end_u-C, .09 if near else .3))]
         gate = [(C, ledge_rear), (2*end_u-C, ledge_rear), *lid_top]
         well = [(end_u+k, v) for k, v in rounded([(-.29, self.number()-.075, .02), (.29, self.number()-.075, .02), (.29, self.number()+.075, .02), (-.29, self.number()+.075, .02)], 3)]
-        halves = [gate] if not self.van else [[(C, ledge_rear), (end_u-GAP, ledge_rear), (end_u-GAP, self.over_shoulder(end_u-GAP, bonnet)), *[p for p in lid_top if p[0] < end_u-GAP]]]
-        for half in halves:
+        if self.van:
+            # No daylight between the rear doors.
+            self.body.append(box((0, 1.17, s.l-.17), (.08, 1.3, .01), 'void', 0))
+        halves = [gate] if not self.van else [[(C, ledge_rear), (end_u-GAP, ledge_rear), *eaves(C, end_u-GAP)]]
+        for half in halves if self.van else ():
+            # Each rear door is one sheet from the bumper to the roof, and its window lies in the same surface.
+            pane = rounded([(C+.09, 1.2, .05), (end_u-.07, 1.2, .05), (end_u-.07, 1.7, .05), (C+.09, 1.7, .05)], 5)
+            lines = span(C, end_u-GAP, .08 if near else .25)[1:-1], span(ledge_rear, 1.86, .09 if near else .3)[1:-1]
+            self.panel(s.wall, half, holes=[pane], bends=lines)
+            self.panel(s.wall, pane, 'gloss', holes=[[(p+((C+end_u)/2-p)*.05, v+(1.45-v)*.06) for p, v in pane]], out=-.002, bevel=0, depth=0, bends=lines)
+            self.panel(s.wall, [(p+((C+end_u)/2-p)*.04, v+(1.45-v)*.05) for p, v in pane], 'glass', out=-.003, bevel=0, depth=0, bends=lines, into=self.glass)
+        for half in halves if not self.van else ():
             self.panel(s.lower, half, holes=[well] if not self.van else [], bends=self.bends(half, [ledge_rear+.06, ledge_rear+.12, ledge_rear+.2, ledge_rear+.3, *rim_rows(end_u)]), both=self.van, flush=True)
         if not self.van:
             self.hollow(s.lower, well, .022, 'paint', self.body, both=False)
@@ -366,7 +389,7 @@ class Car:
     def number(self):
         """The height of the plate at the back."""
         s = self.skin
-        return s.clear+.3 if self.van else mix(s.clear+.36, s.deck, .46 if self.old else .36)
+        return s.clear+.46 if self.van else mix(s.clear+.36, s.deck, .46 if self.old else .36)
 
     def face(self, limit):
         """The openings of the front: two lamps, a grille, an air intake and two slots."""
@@ -401,7 +424,7 @@ class Car:
     def tail_lamp(self, lid):
         s, kind = self.skin, self.style['face']
         long, shape = TAILS[kind]
-        a, b, y = lid-long, lid-.012, s.deck*(.8 if self.old or self.van else .83)+.012
+        a, b, y = lid-long, lid-.012, 1.11 if self.van else s.deck*(.8 if self.old else .83)+.012
         return ring_of(shape, a, b, y), a, b, y, shape
 
     def hollow(self, skin, ring, depth, material, into, floor=None, both=True):
@@ -492,10 +515,10 @@ class Car:
         self.hollow(s.lower, f['slot'], .03, 'void', self.body)
         # Tail lamps: a red glass over a tray with a bright bar, and the end of it amber.
         ring, a, b, y, shape = tail
-        self.hollow(s.lower, ring, .045 if self.old or self.van else .022, 'red', self.body)
-        self.panel(s.lower, ring, 'red-glass', out=-.001, bevel=0, depth=0, into=self.glass)
+        self.hollow(self.flank, ring, .045 if self.old or self.van else .022, 'red', self.body)
+        self.panel(self.flank, ring, 'red-glass', out=-.001, bevel=0, depth=0, into=self.glass)
         def bar(t0, t1, k0, k1, name):
-            rows = [[self.sunk(s.lower, mix(a, b, t), y+between(shape, t, k), .02) for t in span(t0, t1, .12)] for k in (k0, k1)]
+            rows = [[self.sunk(self.flank, mix(a, b, t), y+between(shape, t, k), .02) for t in span(t0, t1, .12)] for k in (k0, k1)]
             o = sheet(rows, name)
             self.body.extend([o, mirrored(o)])
         for row in ((.12, .88, .7, .92, 'glow'), (.12, .88, .06, .3, 'glow'), (.12, .88, .4, .6, 'amber')) if self.old or self.van else ((.05, .99, .5, .86, 'glow'), (.42, .97, .1, .34, 'amber')):
@@ -527,7 +550,7 @@ class Car:
         s, near = self.skin, self.level.near
         top = s.top
         u = lambda z, h: self.top_u(z, h)
-        ws, rw = top.across((s.w-.1)*.86), top.across((s.w-.1)*(.8 if not self.van else .9), rear=True)
+        ws, rw = top.across((s.w-.1)*.86 if not self.van else s.w*.93), top.across((s.w-.1)*.8, rear=True) if not self.van else u(s.front+1.25, .5)-GAP
         rise = [.0, .2, .4, .6, .8, 1]
         post_z = (s.front+s.back)/2-.04 if not self.van else s.front+1.25
         # The side of the cabin is one pressing with an opening for the glass.
@@ -569,14 +592,9 @@ class Car:
             self.panel(s.upper, window, 'glass', out=-.006, bevel=0, depth=0, bends=lines, into=self.glass, both=False)
             if middle_u and self.old is False:
                 self.panel(s.upper, [(middle_u-half, low-.1), (middle_u+half, low-.1), (middle_u+half, low), (middle_u-half, low)], both=False, bends=(lines[0], []))
-        if self.van:
-            r = [(rw-.0, -.04), (top.long-GAP, -.04), (top.long-GAP, 1), (rw, 1)]
-            hole = rounded([(rw+.12, .3, .03), (top.long-.1, .3, .03), (top.long-.1, .8, .03), (rw+.12, .8, .03)], 3)
-            self.panel(s.upper, r, holes=[hole], bends=(span(rw, top.long, .1), [.3, .6]))
-            self.panel(s.upper, hole, 'glass', out=-.006, bevel=0, depth=0, into=self.glass)
         # The roof in one piece, down to the gutter.
         drops = [0, .025, .055, .085, .13, .22, .42] if near else [0, .05, .1, .25, .42]
-        ring = [q for q in span(0, 2*top.long, .14 if near else .3)][:-1]
+        ring = [q for q in span(0, 2*top.long, (.07 if self.van else .14) if near else .3)][:-1]
         rows = [[s.crown(q, d*min(1, 1)) for q in ring] for d in drops]
         middle_z = (s.front+s.back)/2
         def shaped(p, d):
@@ -670,7 +688,7 @@ class Car:
             self.panel(s.lower, [(A, y0-.022), (B, y0-.022), (B, y0+.022), (A, y0+.022)], 'trim', out=.009)
         if near:
             flap = u(s.axles[1]+.12)
-            top = s.rim(flap)-.02
+            top = s.rim(flap)-.02 if not self.van else .955
             low = max(top-.16, s.r+s.arch+.02)
             o = plate(s.lower, rounded([(flap-.08, low, .02), (flap+.08, low, .02), (flap+.08, top, .02), (flap-.08, top, .02)], 3), 'paint', out=.0012, bevel=.0025, segments=1, depth=.006, bends=([], []))
             self.body.append(o)
