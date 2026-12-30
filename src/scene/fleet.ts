@@ -90,9 +90,10 @@ export function cabDriver(body:T.Object3D,eye:Position|undefined,id:number):Stre
   const behind=dz>.45&&dz<30&&Math.abs(p.x)<1.2&&dy<.9
   if(!behind&&(dx*dx+dy*dy+dz*dz>25||!(dz< -1.15||Math.abs(p.x)>1.3||dy>1.3)))return
   room.w=1
+  // Whoever looks from behind sees no pedals, but would see a back that leans through the wall.
   // Seat the driver a hand's breadth behind the controls, with the
   // right hand a little further forward on the lever.
-  const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-1.18,seat.z+.18))
+  const {x,y,z}=body.localToWorld(p.set(seat.x,seat.y-1.18,seat.z+(behind?-.14:.18)))
   const m=body.matrixWorld.elements,desk=room.x+1.18+.052
   return {id,x,y,z,yaw:Math.atan2(m[8],m[10]),pose:'sit',driving:true,tall:1,speed:0,look:[0,.045],
     hands:{left:[-.2,desk,-.44],right:[.19,desk,-.53]}}

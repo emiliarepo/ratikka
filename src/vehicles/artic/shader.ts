@@ -113,7 +113,9 @@ const glass=(stable:boolean)=>seen((sum,light)=>{
       // From the saloon the wall of the cab is black glass, which mirrors the room and shows the driver as a dark shape. From the street it stays clear.
       const dark=one.sub(ruling(daylight)).toVar(),way=reflect(normalize(sight),normalFacing).toVar()
       const room=backs(mirrored(.004,dark),place,way.add(1e-4),mix(vec3(.3,.29,.27),vec3(.34,.27,.19),dark)).toVar()
-      const share=glancing(.085,1).toVar(),inside=vec4(room.mul(share).div(.62),.62)
+      // Its frame, the band above the door and the posts beside it are black right through.
+      const aside=abs(place.x),post=smoothstep(.03,.034,abs(aside.sub(.41))).oneMinus(),frame=max(max(step(2.27,place.y),step(1.0,aside)),post)
+      const share=glancing(.12,1).toVar(),hidden=mix(.5,.985,frame).toVar(),inside=vec4(room.mul(share).div(hidden),hidden)
       const own=mix(inside,clear,outdoorsNow).toVar()
       sum.assign(own.xyz)
       diffuseColor.a.assign(own.w)
@@ -200,24 +202,26 @@ const coved=()=>{
   for(let i=1;i<COVE.length;i++)tone=mix(tone,COVE[i][1],x.sub(COVE[i-1][0]).div(COVE[i][0]-COVE[i-1][0]).clamp(0,1))
   return mix(1,tone,step(2.44,place.y).mul(step(COVE[0][0]-.001,x)).mul(step(x,1.12)).mul(followed))
 }
+const WORN=vec3(.6,.79,1.9)
 /** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
 const byDay=(floor:Node<'float'>)=>Fn(()=>{
   const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
   If(surface.lessThan(2.5),()=>{
     tone.assign(hide())
-    // Used leather is browner by day than under the warm lamps.
-    worn.assign(vec3(.6,.79,1.9))
+    worn.assign(WORN)
     shine.assign(mirrored(.3).mul(glancing(.045,.5)).mul(tone))
   }).ElseIf(surface.lessThan(3.5),()=>{
-    tone.assign(moulding)
+    tone.assign(moulding.sub(1).mul(.3).add(1))
     shine.assign(mirrored(.22).mul(glancing(.04,.5)))
   }).ElseIf(surface.lessThan(4.5),()=>{
-    matt.assign(.12)
-    shine.assign(mirrored(.05).mul(rgb).mul(brushing).mul(1.05))
+    // Brushed steel spreads what it mirrors, so its dark side is grey and not black.
+    matt.assign(.5)
+    shine.assign(mirrored(.24).mul(rgb).mul(brushing).mul(.72))
   }).Else(()=>{
     const smooth=smoothstep(2.4,2.5,p.y).toVar(),side=float(1).toVar()
     If(abs(p.x).greaterThan(1.05).and(abs(p.x).lessThan(1.08)).and(p.y.lessThan(1.14)).and(abs(normalLocal.y).lessThan(.1)),()=>{side.assign(heater(.36,.77,1.53))})
-    tone.assign(side.mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)))
+    // Between its lamps the ceiling is a light grey, so that their edges show.
+    tone.assign(side.mul(mix(1,.74,smooth)).mul(ceiling(windows.z,1.5)).mul(scuffs(windows.y.sub(.81),.55)).mul(moulded(windows.y)))
     // The ceiling is lacquered and the walls are satin. The rubber on the floor shines only against the light.
     shine.assign(mirrored(mix(.2,.008,smooth),undefined,board).mul(mix(glancing(.035,.45),glancing(.22,.75),smooth)))
     If(floor.greaterThan(.5),()=>{
@@ -372,6 +376,7 @@ const saloon=seen((sum,light)=>{
     })
     if(follows()){
       sum.mulAssign(coved())
+      If(surface.lessThan(2.5),()=>{sum.mulAssign(mix(vec3(1),WORN,followed))})
       const bright=ruling(daylight).toVar()
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor),bright))})
     }

@@ -48,7 +48,7 @@ function stopButton({ box, rod, grid }: Batch, x: number, y: number, z: number, 
 }
 /** The boxes that keep the daylight from the floor behind them: what each pair of seats stands on, their cushions, backs and headrests. */
 export function furniture(rows: Record<number, Row[]>): Solid[] {
-  const hide = [0.6, 0.29, 0.06] as const, grey = [0.42, 0.43, 0.43] as const;
+  const hide = [0.44, 0.26, 0.1] as const, grey = [0.42, 0.43, 0.43] as const;
   return [-1, 1].flatMap((s) => rows[s].flatMap(([z, facing]) => {
     const solid = (x: Vector2Tuple, y: Vector2Tuple, along: Vector2Tuple, ink: Solid['ink']): Solid => {
       const [l, r] = x.map((v) => s * v).sort((a, b) => a - b), [n, m] = along.map((v) => z + facing * v).sort((a, b) => a - b);
@@ -92,10 +92,10 @@ export function saloon(
       if (!lit || !end) rod(trim, [s * 0.412, 2.383, p - 0.028], [s * 0.412, 2.383, p + 0.028], 0.024, 'paint', 6);
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
-    box(lit ? 0x8d979b : trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
+    box(lit ? 0x6b7478 : trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
     // A warm lamp shines up along the edge of the raised ceiling.
     if (lit) box(0xffdca8, s * WARM[0], 2.671, z, 2 * WARM[1], 0.016, d - 0.01, 'glow');
-    box(0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
+    box(lit ? 0xe0dacb : 0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
     if (!lit || !end) rod(alloy, [s * 0.412, 2.383, start], [s * 0.412, 2.383, stop], 0.019);
     for (const door of openings[s]) {
@@ -138,7 +138,8 @@ export function saloon(
         [0.382, 1.367],
       ];
       for (let i = 1; i < bends.length; i++)
-        rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), 0.016, 'paint', 6);
+        rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), lit ? 0.0125 : 0.016, 'paint', lit ? 14 : 6);
+      if (lit) continue;
       surface(3);
       rod(trim, hand(0.27, 1.16), hand(0.271, 1.363), 0.021);
       rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.026);

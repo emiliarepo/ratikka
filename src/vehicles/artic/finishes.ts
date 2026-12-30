@@ -90,7 +90,27 @@ export function finishes(
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  let ahead = '', shown = [line, destination] as const;
+  /** The display in the saloon: the line, and on Ultra the next stop below it in larger letters. */
+  function display() {
+    const [line, destination] = shown, next = follows() ? ahead : '';
+    c.fillStyle = tone('#0c2437');
+    c.fillRect(0, 384, 1024, 128);
+    if (!next) text(line + '   ' + destination, 512, 447, 94, 966, tone('#e1fbff'));
+    else {
+      text(line + '   ' + destination, 512, 412, 42, 966, tone('#9fc4d0'));
+      text(next, 512, 471, 70, 966, tone('#f4fdff'));
+    }
+    map.needsUpdate = true;
+  }
+  /** Announce the next stop on the display. */
+  function setNext(stop = '') {
+    if (!follows() || low || stop === ahead) return;
+    ahead = stop;
+    display();
+  }
   function setService(line: string, destination: string) {
+    shown = [line, destination];
     c.fillStyle = '#080e14';
     c.fillRect(0, 0, 1024, 176);
     if (!lamplit) {
@@ -100,10 +120,7 @@ export function finishes(
       for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
       for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
     } else lampSign(c, line, destination);
-    c.fillStyle = tone('#0c2437');
-    c.fillRect(0, 384, 1024, 128);
-    text(line + '   ' + destination, 512, 447, 94, 966, tone('#e1fbff'));
-    map.needsUpdate = true;
+    display();
   }
   setService(line, destination);
   const opts = { side: THREE.DoubleSide, vertexColors: true } satisfies THREE.MaterialParameters;
@@ -144,7 +161,7 @@ export function finishes(
     outdoors.value = eye ? outside : 0;
     return modelled() ? glowing({ daylight, outdoors }) : 1;
   };
-  return { materials, daylight, map, setService, setLamps, setStops, look };
+  return { materials, daylight, map, setService, setNext, setLamps, setStops, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

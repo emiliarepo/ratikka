@@ -86,7 +86,7 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
+  const { materials, daylight, map, setService, setNext, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() });
   setStops(line, stops);
   let z = -length / 2;
   const sections: BodySection[] = [];
@@ -149,6 +149,7 @@ export function* tramSteps({
       destination = state.destination;
       setService(line, destination);
     }
+    setNext(state.nextStop);
     screen?.refresh(speed, f, state, undefined, reverse);
     desk?.follow(state.brake ? -state.brake : state.traction ?? 0, f > 0, state.time);
     desk?.wipe(state.wipers);

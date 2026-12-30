@@ -127,7 +127,7 @@ export const lampsByDay=()=>{
   const {x,y}=place,aside=abs(x),up=facing.y
   const above=smoothstep(2.6,2.66,y).mul(up.negate().max(0)),beside=exp(abs(aside.sub(WARM[0])).mul(-7))
   const from=vec2(aside.sub(WHITE[0]),y.sub(LAMPS_AT)).toVar(),below=max(0,up).mul(.1).div(dot(from,from).add(.55))
-  return vec3(1,.76,.45).mul(above).mul(beside).mul(.5).add(LAMPS.mul(below))
+  return vec3(1,.76,.45).mul(above).mul(beside).mul(.3).add(LAMPS.mul(below))
 }
 /** How far the light of the day rules the room, from 0 to 1. */
 export const ruling=(daylight:F)=>smoothstep(.2,.75,daylight).mul(followed).mul(openSky)

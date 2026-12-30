@@ -197,8 +197,14 @@ export function* bodySteps(
       // The pane of the model lies further out than the one in the code.
       if (street) side(0xffffff, 1.2035, 1.948, board, 0.297, 1.16, sign, b, BEHIND);
       if (lined) {
+        // A blind hides the back of the sign. It hangs from the lintel down to a rail of steel.
         b.surface(5);
-        b.box(0xaeb8ba, s * 1.139, 2.155, board, 0.014, 0.455, 1.206);
+        const [low, high, x] = [1.918, 2.38, 1.112];
+        b.box(0xc9ceca, s * x, (low + high) / 2, board, 0.003, high - low, 1.214);
+        for (const t of sides) b.box(0xc9ceca, s * (x + 1.196) / 2, (low + high) / 2, board + t * 0.605, 1.196 - x, high - low, 0.004);
+        b.box(0xc9ceca, s * (x + 1.196) / 2, low, board, 1.196 - x, 0.004, 1.214);
+        b.surface(4);
+        b.rod(0xb3bbbf, [s * x, low, board - 0.612], [s * x, low, board + 0.612], 0.009, 'paint', 12);
         b.surface(0);
       }
     }
