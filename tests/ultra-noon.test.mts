@@ -482,7 +482,7 @@ test('cabin-sun invalidates cache when a loose object moves',()=>{
   assert.equal(mock.renders,2,'moving loose object triggers redraw')
 })
 
-test('portraitSun skips redraws when nothing moved and respects frustum/receiver reach',()=>{
+test('portraitSun skips redraws when nothing moved and leaves out who stands outside its light',()=>{
   const mock=mockDisplay()
   const people=createPeopleSun(mock.display)
   const world=new T.Scene(),scratch=new T.Scene(),like=lightMap(mock.display)
@@ -499,14 +499,12 @@ test('portraitSun skips redraws when nothing moved and respects frustum/receiver
   mesh.userData.pose={value:poseTex}
   world.add(mesh)
 
-  let inReceiver=true
   const forget=portraitPage(
     mesh,
     (_centre,frustum)=>{
       const sphere=new T.Sphere(mesh.position.clone(),0.9)
       return frustum?frustum.intersectsSphere(sphere):true
     },
-    ()=>inReceiver,
   )
   try{
     people.prepare(view,1)
@@ -536,19 +534,12 @@ test('portraitSun skips redraws when nothing moved and respects frustum/receiver
     people.draw(sun,world,scratch,like)
     assert.equal(mock.renders,2,'person outside orthographic frustum skips pass')
 
-    // Back inside frustum but no receiver within 3.5 m skips redraw.
+    // Whoever comes back is drawn again: the ground beside them shows their shade too.
     mesh.position.set(0,0.9,-1.8)
     mesh.updateMatrixWorld(true)
-    inReceiver=false
     people.prepare(view,1)
     people.draw(sun,world,scratch,like)
-    assert.equal(mock.renders,2,'no close receiver skips pass')
-
-    // Receiver back triggers redraw.
-    inReceiver=true
-    people.prepare(view,1)
-    people.draw(sun,world,scratch,like)
-    assert.equal(mock.renders,3,'receiver returning redraws pass')
+    assert.equal(mock.renders,3,'coming back redraws pass')
   }finally{
     forget()
     poseTex.dispose()

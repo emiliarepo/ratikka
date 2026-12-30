@@ -8,15 +8,12 @@ import {lightMap,passes,pictureNode} from './gpu/passes.js'
 import {streetSun} from './rainlight/shaders.js'
 import {portraitSun} from './levels.js'
 
-interface PageEntry {
-  near:(centre:Vector3,frustum?:Frustum)=>boolean
-  receives?:(eye:Vector3)=>boolean
-}
+type Near=(centre:Vector3,frustum?:Frustum)=>boolean
 /** One patch of the street in front of the eye, shared by all the close bodies.
  * A person on its boundary still casts on somebody inside. */
-const pages=new Map<Mesh,PageEntry>()
-export function portraitPage(mesh:Mesh,near:(centre:Vector3,frustum?:Frustum)=>boolean,receives?:(eye:Vector3)=>boolean){
-  pages.set(mesh,{near,receives})
+const pages=new Map<Mesh,Near>()
+export function portraitPage(mesh:Mesh,near:Near){
+  pages.set(mesh,near)
   return ()=>pages.delete(mesh)
 }
 
@@ -159,16 +156,14 @@ export function createPeopleSun(display:Display){
       shadow.updateMatrices(light)
       frustumOf(frustum,projScreen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
       casters.length=riders.length=0
-      let anyReceiver=false
-      for(const [mesh,{near,receives}] of pages){
+      for(const [mesh,near] of pages){
         if(!mesh.visible)continue
         let root:Object3D=mesh
         while(root.parent&&root.visible)root=root.parent
         if(root!==world)continue
-        if(!anyReceiver&&(!receives||receives(eye.value)))anyReceiver=true
         if(near(centre,frustum))casters.push(mesh)
       }
-      if(!anyReceiver||!casters.length){ready=false;return}
+      if(!casters.length){ready=false;return}
       if(!target){
         target=like.clone()
         target.setSize(portraitSun.size,portraitSun.size)

@@ -617,7 +617,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     If(sky.air.greaterThan(0),()=>{atmosphere(c,z)})
     if(through)If(u.misty.greaterThan(0),()=>{
-      const air=through(place,z).toVar()
+      // A wire takes its metres from beside it, and the air knows only those of its own neighbourhood.
+      const air=through(lies,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
     // Other air has a shader without all this, as even a branch that is never taken makes it slower.

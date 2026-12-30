@@ -17,11 +17,10 @@ import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createLast} from '../rainlight/trace.js'
-import {street as streetProbe} from '../rainlight/shaders.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
 import {createPanes} from '../rain/panes.js'
-import {rainfall} from '../wetness.js'
+import {rainfall,wetness} from '../wetness.js'
 import {createSpace,farthestOf} from './space.js'
 import {createSmoke} from './smoke.js'
 import {frost,rime} from '../frost.js'
@@ -353,7 +352,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // From here on the points are those of the screen, and the lens looks straight ahead.
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         space.pixel.value.set(1/made.x,1/made.y)
-        kept?.draw(display,streetProbe.live.value>0||rainfall(ctx)>0)
+        // Only standing water looks this up. In winter that is slush, which no rain announces.
+        kept?.draw(display,wetness(ctx)>0||ctx.season==='winter')
         rain()
       }else{
         // Keep rails, wires and window edges stable through the windscreen.

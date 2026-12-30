@@ -120,9 +120,7 @@ class Page {
       this.forget=portraitPage(this.mesh,
         (centre,frustum)=>this.rows.some(row=>row>=0&&ball(row,around)&&(frustum?
           frustum.intersectsSphere(around.applyMatrix4(this.mesh.matrixWorld)):
-          around.applyMatrix4(this.mesh.matrixWorld).center.distanceToSquared(centre)<(1.6+around.radius)**2)),
-        at=>this.rows.some(row=>row>=0&&ball(row,around)&&
-          around.applyMatrix4(this.mesh.matrixWorld).center.distanceToSquared(at)<(3.5+around.radius)**2))
+          around.applyMatrix4(this.mesh.matrixWorld).center.distanceToSquared(centre)<(1.6+around.radius)**2)))
     }
     const whole=geometry.drawRange,part={start:0,count:0}
     let casting=false
