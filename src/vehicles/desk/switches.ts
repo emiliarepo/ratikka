@@ -1,5 +1,5 @@
 import {CLOTH,ENAMEL,LAMP,RUBBER,SMOOTH,STEEL,type CabKit,type Point} from './kit.js'
-import {BLACK,METAL,SEAL,paper,rim} from './fittings.js'
+import {BLACK,METAL,SEAL,pages,rim} from './fittings.js'
 import {label,legend,markOf,type Mark,type Word} from './legends.js'
 
 export const WHITE=0xcfd0c9,YELLOW=0xe0ad22,RED=0xb02a1c,BLUE=0x2c5f9e,GREEN=0x3f9a5c,DARK=0x2b2f33,IVORY=0xcfc7a4,AMBER=0xc98325
@@ -104,9 +104,9 @@ export function sheet(kit:Kit,w:number,h:number){
   kit.fit('timetable')
   kit.use(0x2a2e31,SMOOTH)
   kit.block(w+.022,h+.03,.004,.0012,.006)
-  kit.on([0,h/2-.004,.0052],0,()=>paper(kit,w,h,legend.sheet))
+  kit.on([0,h/2-.004,.006],0,()=>pages(kit,w,h,legend.sheet,legend.nextSheet))
   kit.use(METAL,STEEL)
-  kit.on([0,h/2+.002,.0056],0,()=>kit.block(w*.45,.014,.004,.0012))
+  kit.on([0,h/2+.002,.0064],0,()=>kit.block(w*.45,.014,.004,.0012))
 }
 /** A polished bar to hold on to, on two feet. */
 export function loop(kit:Kit,l:number){
@@ -146,7 +146,7 @@ export function quadrant(kit:Kit,w=.112,h=.24){
 /** The controller itself: a ball on its stem, low enough that a hand on it leaves the screens free, or a grip across it with caps of another colour. */
 export function controller(kit:Kit,caps?:number){
   kit.fit('lever')
-  kit.control('lever',{pivot:[0,0,-.03],swing:-.42,grip:[0,0,caps===undefined?.1:.118]},()=>{
+  kit.control('lever',{pivot:[0,0,-.03],swing:-.42,grip:[0,0,caps===undefined?.088:.118],girth:caps===undefined?.0315:.0216},()=>{
     kit.use(METAL,STEEL,.6)
     kit.turned([[.0125,.012,.5],...caps===undefined?[[.0125,.034],[.0105,.04],[.0095,.065]] as const:[[.0125,.05],[.0105,.056],[.0095,.105]] as const])
     if(caps===undefined){

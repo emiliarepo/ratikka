@@ -16,6 +16,8 @@ import {glint,masonryLight} from '../facade.js'
 import {HOME,SHOP,SKYLIT,clothSun,facing,grime,lampShare,lean,roomShare,sunlit,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
+import {onLedges} from '../../../render/cleared-snow.js'
+import {cleared} from '../../../render/winter-day.js'
 import {shopMirror} from '../shopfronts/pane.js'
 import {homeLight,homeRoom} from './rooms.js'
 import {depthOf,diceOf,leafOf,postOf,sideLit} from './sashes.js'
@@ -162,6 +164,11 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     out.mulAssign(cloud.z.sub(.5).mul(.12).add(1))
     // What looks up holds dust and soot.
     out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.4)).mul(one.sub(inside))))
+    if(cleared){
+      const snow=onLedges(positionWorld,n.y).toVar(),lies=snow.a.mul(one.sub(inside)).toVar()
+      out.assign(mix(out,snow.rgb,lies))
+      rough.assign(mix(rough,.9,lies))
+    }
     return out.mul(mix(evening(u.night,above),vec3(shut?.3:.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)

@@ -272,9 +272,10 @@ function strolled(name:string,[x0,y0,z0]:Point){
     assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.5&&Math.abs(p[1]-y)<.4),what)
 }
 
-test('Kera has a handrail on both sides of the first and last steps between landings',()=>{
-  const flights=built.links.filter(l=>l.steps&&['w1419898051','w1419898049'].includes(l.id))
-  assert.equal(flights.length,14)
+test('both sides of the first and last steps are guarded at Kera and Kauniainen',()=>{
+  const stairs=['w1419898051','w1419898049','w1545216862','w1545216872','w1545216867']
+  const flights=built.links.filter(l=>l.steps&&stairs.includes(l.id))
+  assert.equal(flights.length,17)
   for(const flight of flights){
     const m=new StationBatch(),[a,b]=flight.points,length=flat(a,b)
     accessDeck(flight,m)
@@ -282,13 +283,13 @@ test('Kera has a handrail on both sides of the first and last steps between land
     for(const s of [.05,length-.05]){
       const x=a[0]+u*s,z=a[2]+v*s,y=a[1]+(b[1]-a[1])*s/length
       assert(!m.solid.meets(x,z,y))
-      for(const r of [-.65,.65])assert(m.solid.meets(x-v*r,z+u*r,y),flight.id+' at '+s)
+      for(const r of [-flight.width/2,flight.width/2])assert(m.solid.meets(x-v*r,z+u*r,y),flight.id+' at '+s)
     }
   }
 })
 
-test('the walkway out of the Mäkkylä lift stays at least as clear as the door',()=>{
-  const {id}=station('Mäkkylä').shafts![0]
+for(const [name,id] of [['Mäkkylä','n3264278025'],['Kauniainen','n301316612']])
+test(`the walkway out of the ${name} lift stays at least as clear as the door`,()=>{
   const {center:[x,z],direction:[u,v],levels:[y]}=built.lifts.find(l=>l.id===id)!
   for(const distance of [1.6,2,2.4])for(const side of [-1,1]){
     const blocked=(r:number)=>batch.solid.meets(x+u*distance-v*r*side,z+v*distance+u*r*side,y)

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {balanceOf,filmOf,loadFilm} from '../film.js'
+import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
-import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
+import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
 import {clamp,screenUV,vec2,vec4} from 'three/tsl'
@@ -18,6 +18,7 @@ import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
+import {createLaying} from '../rain/spray.js'
 import {createPanes} from '../rain/panes.js'
 import {rainfall} from '../wetness.js'
 import {createSpace} from './space.js'
@@ -47,7 +48,7 @@ function drawsLight(display:Display){
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
-  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** Called once the lamps around the eye are known. */lit?:()=>void}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.marks=1
@@ -59,8 +60,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Rain and snow, on their own at the size of the screen.
-  const drops=passPicture()
-  const targets=[drops,hanging,hdr,disc,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo,lit,small,smallRange]
+  const drops=passPicture(),clouds=passPicture()
+  const targets=[drops,clouds,hanging,hdr,disc,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo,lit,small,smallRange]
   // The sun map appears with the first lit shader. Until then nothing is read of this one.
   const noSun=lightMap(display).depthTexture
   const space=createSpace(hdr.texture,range.texture),metres=pair()
@@ -83,26 +84,35 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     seat:(at,z)=>u.world.mul(vec4(space.ray(at).mul(z),1)).xyz}):undefined
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
-  const clear=(ahead:Node<'float'>)=>clamp(space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead).mul(4),0,1)
+  const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass,over:above?clear:undefined})
-  const bodies=createBodies(city),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
+  const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
-  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear}:undefined
+  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
+  if(over&&laying)over.scene.add(laying.mesh)
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
   function rain(){
+    const hangs=!!over?.veil.children.some(cloud=>cloud.visible)
+    if(laying)laying.mesh.visible=hangs
     const falls=over?.scene.children.some(drop=>drop.visible)
     u.over.value=falls?1:0
     if(!over||!falls)return
     const alpha=display.getClearAlpha()
     display.getClearColor(plain)
     display.setClearColor(0,0)
-    display.setRenderTarget(drops)
-    try{display.render(over.scene,camera)}
+    try{
+      if(hangs){
+        display.setRenderTarget(clouds)
+        display.render(over.veil,camera)
+      }
+      display.setRenderTarget(drops)
+      display.render(over.scene,camera)
+    }
     finally{display.setClearColor(plain,alpha)}
   }
   const plain=new T.Color()
@@ -141,8 +151,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
-    if(tier===3&&over)drops.setSize(size.x,size.y)
-    else drops.dispose()
+    if(tier===3&&over){
+      drops.setSize(size.x,size.y)
+      clouds.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
+      laying?.size.value.set(clouds.width,clouds.height)
+    }else{
+      drops.dispose()
+      clouds.dispose()
+    }
     if(tier>=2)history?.resize(size.x,size.y,tier===3?{x:w,y:h}:undefined)
     else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4*share],[wide,8*share],[glow,8*share],[near,q],[indirect,q],[hanging,smoke&&tier>=2?2:Infinity],[small,tier>=2?4:Infinity],[smallRange,tier>=2?4:Infinity],[spread,far*share],[halo,far*share],
@@ -227,7 +243,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera: the shade falls and the sky burns, as they do in a photograph of such a street.
+    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
     // A grey day gets a slightly harder one, for dark doorways below white walls.
     const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
@@ -236,11 +252,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear+.12*known*closed,.27+.15*dull-.14*clear-.08*known*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*known*closed,.27+.15*dull-.18*clear-.08*known*closed,.3*clear))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
+      roofs?.lit?.()
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun
@@ -368,7 +385,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     bounce?.dispose()
     cells?.dispose()
     cover?.dispose()
-    const passes=[smoke,visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
+    const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,settle,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
