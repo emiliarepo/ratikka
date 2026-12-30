@@ -62,8 +62,12 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves):T
     return count++
   }
   const quad=(to:number[],a:number,b:number,c:number,d:number)=>{to.push(a,b,c,c,b,d)}
+  const ranks=new Map<Stem,number>()
   for(const stem of stems){
-    const {points,radii,order}=stem.order?stem:rooted(stem),last=points.length-1,rank=r()
+    // A flat twig goes before the one that it grows from, or its end would hang in the air.
+    const {parent,node}=stem,held=parent&&parent.radii[node]<=FLAT?ranks.get(parent)??0:0
+    const {points,radii,order}=stem.order?stem:rooted(stem),last=points.length-1,rank=Math.max(held,r())
+    ranks.set(stem,rank)
     const course=(i:number)=>axis.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize()
     let round=0,along=0
     while(round<last&&radii[round]>FLAT)round++

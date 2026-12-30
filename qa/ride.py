@@ -72,9 +72,9 @@ RIDES = {
     'midnight-walk': walk([94, -210], [202, -315], 23.9955, season='winter', seconds=45, midnight=True),
     'midnight-late': walk([94, -210], [202, -315], .5, season='winter', seconds=20, midnight=True),
     # Along a row of limes with the sun behind: gusts that run down it, the tram that stirs the leaves in autumn, and crowns that come near from the cab.
-    'row-june': glide('4-0', 7265, 8, 12.5, 'clear', 'summer', 16, [(0, (7327, 3.6, 1.5), (7370, 5.5, 5), 58), (16, (7331, 3.6, 1.6), (7374, 5.5, 5.2), 58)]),
-    'row-october': glide('4-0', 7265, 8, 12.5, 'clear', 'autumn', 16, [(0, (7327, 3.6, .9), (7355, 3.5, 2.2), 58), (16, (7331, 3.6, 1), (7359, 3.5, 2.4), 58)], wet=.3),
-    'row-cab': drive('4-0', 7265, 12.5, seconds=14, speed=10),
+    'row-june': glide('4-1', 780, 8, 14.5, 'clear', 'summer', 16, [(0, (826, 3.4, 1.5), (870, 4.5, 5), 58), (16, (832, 3.4, 1.6), (876, 4.5, 5.2), 58)]),
+    'row-october': glide('4-1', 780, 8, 14.5, 'clear', 'autumn', 16, [(0, (826, 3.3, .9), (854, 1.6, 2.4), 58), (16, (832, 3.3, 1), (860, 1.6, 2.6), 58)], wet=.3),
+    'row-cab': drive('4-1', 760, 12.5, seconds=14, speed=10),
     # The time-lapse from dusk to dawn, out of the window and back into the seat.
     'night-saloon': drive('12-0', 245, 12.3, 'clear', 'winter', 'saloon', 24, night=True),
     'night-cab': drive('12-0', 1500, 12.3, 'clear', 'winter', 'cab', 24, night=True),
