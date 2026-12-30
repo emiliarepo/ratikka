@@ -12,9 +12,9 @@ type V4=Node<'vec4'>
 /** Rockets of one size in the picture: how many may fly at once, the stars of each, and the pieces of a star's trail. */
 interface Tier {rockets:number;stars:number;pieces:number;/** Radians across, from which on a burst belongs here. */from:number}
 interface Budget {tiers:readonly Tier[];/** Metres to the farthest rocket of the plan, and to the farthest great shell over the water. */reach:number;sea:number}
-const ULTRA:Budget={reach:1300,sea:6500,tiers:[{rockets:28,stars:460,pieces:6,from:.13},{rockets:360,stars:130,pieces:3,from:.028},{rockets:2200,stars:24,pieces:1,from:0}]}
-const HIGH:Budget={reach:900,sea:4200,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:1700,stars:10,pieces:1,from:0}]}
-const FEW:Budget={reach:520,sea:1800,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:640,stars:6,pieces:1,from:0}]}
+const ULTRA:Budget={reach:1300,sea:5200,tiers:[{rockets:40,stars:460,pieces:6,from:.13},{rockets:460,stars:130,pieces:3,from:.028},{rockets:2700,stars:20,pieces:1,from:0}]}
+const HIGH:Budget={reach:900,sea:3600,tiers:[{rockets:12,stars:240,pieces:4,from:.13},{rockets:120,stars:70,pieces:2,from:.028},{rockets:2300,stars:8,pieces:1,from:0}]}
+const FEW:Budget={reach:480,sea:1500,tiers:[{rockets:6,stars:100,pieces:2,from:.13},{rockets:40,stars:36,pieces:1,from:.028},{rockets:800,stars:6,pieces:1,from:0}]}
 export const budgetOf=({deep,compact}:Pick<Level,'deep'|'compact'>)=>deep?ULTRA:compact?FEW:HIGH
 
 /** Texels that say all about one rocket. */
@@ -169,7 +169,9 @@ function tier(data:T.DataTexture,first:number,{rockets,stars,pieces}:Tier,u:Cloc
         eye.xy.addAssign(vec2(along.y.negate(),along.x).mul(side.mul(wide)).add(along.mul(cap.mul(wide))))
         // A thinner one keeps the width of a point and gives up light for it. A far burst has fewer stars, and each stands for several.
         const less=thick.div(wide)
-        light.assign(colour.mul(bright).mul(fade).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?1.35:1))
+        // Eyes and film see deep blue and violet as darker than they burn.
+        const dull=float(1).sub(colour.dot(vec3(.21,.72,.07))).mul(1.5).add(.75)
+        light.assign(colour.mul(dull).mul(bright).mul(fade).mul(less.pow(.85)).mul(exp(far.div(-7500))).mul(u.gain).mul(stars<60?3.2:stars<200?2:1.7))
         across.assign(vec2(side,cap))
         eye.mulAssign(min(1,edge().div(far)))
         out.assign(cameraProjectionMatrix.mul(vec4(eye,1)))

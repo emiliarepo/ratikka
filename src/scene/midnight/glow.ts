@@ -11,7 +11,7 @@ export function shining({burst,burn,kind}:Pick<Rocket,'burst'|'burn'|'kind'>,t:n
   return smooth(age/.14)*(1-age/burn)**(kind==='willow'?1.6:1.1)
 }
 /** How much of its light arrives. */
-const strengthOf=(r:Rocket,away:number)=>(r.size/22)**1.3*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1)
+const strengthOf=(r:Rocket,away:number)=>(r.size/22)**1.75*(75/Math.max(45,away))**2*(r.kind==='comet'?.12:r.kind==='salute'?1.2:1)
 /** Seconds in which the light of the whole town follows. Slow enough for eyes that suffer from flicker. */
 const TOWN=.45,CALM=1.6
 
@@ -57,7 +57,7 @@ export function createGlow(sky:Sky){
     flares.places.forEach((place,i)=>{
       const one=mirrored[i],tint=flares.tints[i]
       if(!one){tint.set(0,0,0,0);place.set(0,1e5,0,1);return}
-      const {r}=one,[a,b,c]=SALTS[r.salt],age=t-r.burst,now=shining(r,t)*open*2.6
+      const {r}=one,[a,b,c]=SALTS[r.salt],age=t-r.burst,now=shining(r,t)*open*4.5
       place.set(r.x+r.dx,height(r.x,r.z)+r.up-Math.min(40,age*age*2),r.z+r.dz,r.size*Math.min(1,age))
       tint.set(a*now,b*now,c*now,0)
     })

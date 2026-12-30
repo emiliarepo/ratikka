@@ -66,7 +66,7 @@ const BLOCK=192,BAY=576
 /** Seconds in which a block sends up single rockets, a battery burns, and a raft shows one picture. */
 const BEAT=2,BATTERY=32,ACT=12
 /** Metres from which on the lower half of a show hides behind the shore. */
-const LOW=2600
+const LOW=2400
 /** Seconds before midnight at which the first great shells leave, so that they burst with the first stroke. */
 const RISE=5
 /** How many of each a busy block sends up in that time. */
@@ -234,12 +234,12 @@ export class Plan {
       }
       const beside=(start:Start,along:number)=>({...start,x:mx+Math.cos(way)*along,z:mz+Math.sin(way)*along})
       // Great ones, high above all others. Each opens at a time, a height and in a colour of its own.
-      for(let n=0;n<4;n++)send(n,n*2.9+first(hash(id,n,1))*1.3,(start,roll)=>shell(beside(start,(roll()-.5)*60),largest*mix(.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
+      for(let n=0;n<6;n++)send(n,n*2+first(hash(id,n,1))*1.3,(start,roll)=>shell(beside(start,(roll()-.5)*60),largest*mix(.78,1,roll()),pick(SHELLS,roll()),n%2?other:salt,pick(LIT,roll()),roll))
       // Smaller ones to all sides under them. The more people look, the more there are.
-      for(let n=0;n<5+Math.round(9*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?170:110,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
+      for(let n=0;n<15+Math.round(13*crowd);n++)send(10+n,first(hash(id,n,2))*ACT,(start,roll)=>shell(beside(start,(roll()*2-1)*(wide?165:70)),mix(75,wide?200:115,roll()),pick(LOWER,roll()),n%3?n%2?salt:other:pick(LIT,roll()),n%2?other:salt,roll))
       // And low over the water a fan of comets, or strobes that hang there.
-      if(low<.45)for(let n=0;n<9;n++)send(40+n,2+low*8+Math.abs(n-4)*.09,(start,roll)=>made(start,'comet',75,n%2?salt:other,salt,mix(76,96,1-Math.abs(n-4)/4),40,Math.abs(n-4)*.2,n<4?way+Math.PI:way,3.1,roll()))
-      else if(low<.8)for(let n=0;n<6;n++)send(40+n,3+n*.5,(start,roll)=>shell(beside(start,(n-2.5)*(wide?48:22)),75,'strobe','titanium','titanium',roll))
+      if(low<.45)for(let n=0;n<9;n++)send(50+n,2+low*8+Math.abs(n-4)*.09,(start,roll)=>made(start,'comet',75,n%2?salt:other,salt,mix(76,96,1-Math.abs(n-4)/4),40,Math.abs(n-4)*.2,n<4?way+Math.PI:way,3.1,roll()))
+      else if(low<.8)for(let n=0;n<6;n++)send(50+n,3+n*.5,(start,roll)=>shell(beside(start,(n-2.5)*(wide?48:22)),75,'strobe','titanium','titanium',roll))
     }
   }
 
