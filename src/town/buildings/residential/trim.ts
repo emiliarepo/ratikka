@@ -198,7 +198,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     // An iron grate for the air of the cellar, below some of the windows.
     if(kit&&levels>1&&spec.plinthColor)for(let i=b.seed%3;i<wall.spans;i+=3){
       const u=wall.lo+(i+.5)*wall.pitch,{x,z}=wall.at(u,b.base),y=localSurface(tile,x-wall.dz*.3,z+wall.dx*.3).y+.27
-      if(wall.covers(u-.15,u+.15,y-.1,y+.1)&&![...wall.openings,...shopSides(wall,rows)].some(o=>o.left<u+.42&&o.right>u-.42&&o.bottom<y+.14&&o.top>y-.1))
+      if(wall.covers(u-.15,u+.15,y-.1,y+.1)&&![...wall.openings,...shopSides(wall,rows)].some(o=>o.left<u+.42&&o.right>u-.42&&o.bottom<y+.26&&o.top>y-.1))
         kit.fit('vent',[x,y,z,wall.dx,wall.dz],[1,1],{reach:14,out:.075})
     }
 
@@ -219,7 +219,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
 
 // Cut the casing back to a zinc sill where the wall cannot take a full surround.
 // The doors and shopfronts have their own thresholds and glazing.
-export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number})=>boolean){
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[],modelled?:(wall:PaintedWall,opening:Opening,house:{levels:number;paint:number},free:boolean)=>boolean){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -236,7 +236,7 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
   for(const wall of painted.walls){
     for(const opening of wall.openings){
       const {left,right,top,bottom,door,balcony,cellar}=opening,w=right-left,h=top-bottom,at=wall.at((left+right)/2,bottom)
-      const own=!!modelled&&!door&&!balcony&&!cellar&&!taken(at.x,at.z,bottom,w/2)&&wall.covers(left+.03,right-.03,bottom+.03,top-.03)&&modelled(wall,opening,painted)
+      const own=!!modelled&&!door&&!balcony&&!cellar&&!taken(at.x,at.z,bottom,w/2)&&wall.covers(left+.03,right-.03,bottom+.03,top-.03)&&modelled(wall,opening,painted,!taken(at.x,at.z,bottom-.2,w/2+.2))
       if(!wall.upright)continue
       // The ground floor of a furnished frontage belongs to its shop kit.
       // Keep thresholds, balcony doors and the mouths of loggias open.

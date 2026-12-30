@@ -13,7 +13,7 @@ import {sashFlag} from '../stone/survey.js'
 import {decorateWalls,eaves,windowSills} from './trim.js'
 import {registerFacts} from './typology.js'
 import {finite,record} from '../../../core/rc.js'
-import type {Building,Tile} from '../../ground/spatial.js'
+import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
 import {ringArea} from '../solid/outline.js'
 import {frame,clearance,type Instance} from './place.js'
@@ -209,7 +209,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
-    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],fitter=units&&createFitter()
+    const surrounds:Instance[]=[],flats:Balcony[]=[],plates:Plate[]=[],fitter=units&&createFitter((x,_,z)=>localSurface(tile,x,z).y)
     let refresh:(()=>void)|undefined
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
@@ -348,9 +348,9 @@ function joiner(b:Building,models:Unit[]){
   const age=typeof b.kind==='string'?ageOf(b.kind,finite(b.year)?b.year:null):undefined
   if(!age||!finite(b.seed))return
   const seed=b.seed%251
-  return (wall:PaintedWall,opening:Opening,{levels,paint}:{levels:number;paint:number})=>{
+  return (wall:PaintedWall,opening:Opening,{levels,paint}:{levels:number;paint:number},free:boolean)=>{
     const row=opening.bay?.[1]??0,arched=(age==='jugend'||age==='classic')&&row===0||age==='jugend'&&row===levels-1
-    const found=[...unitsFor(wall,opening,age,arched,seed,paint)]
+    const found=[...unitsFor(wall,opening,age,arched,seed,paint,free)]
     models.push(...found)
     return found.length>0
   }

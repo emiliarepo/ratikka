@@ -15,7 +15,7 @@ import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
-import {ashlar,concrete,cut,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
+import {ashlar,concrete,cut,evening,granite,history,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {HOME,SHOP,drapes,dyeOf,facing,grime,lampShare,lean,opposite,thrown,twoPanes} from './glass.js'
 import {homeLight} from './residential/rooms.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
@@ -863,6 +863,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               wall.mulAssign(one.sub(line(abs(y.sub(sill).add(.036)),.013,dd.y).mul(flash).mul(.34)))
             }
           })
+          if(aged)If(dist.lessThan(75).and(shop.or(entry).or(balcony).or(office).not()),()=>{
+            // The surround and the bench of the sill stand on the wall here. Their weight shows in the corner between them and in the
+            // dark below, where the rain drips past.
+            const heavy=select(plaster,1,.4),close=one.sub(smoothstep(45,75,dist)).toVar(),rimmed=select(plaster,.15,.02)
+            const gap=length(max(edge.negate().mul(size).sub(rimmed),0)),down=sill.sub(y).mul(size.y).sub(select(plaster,.14,.03)).toVar()
+            const span=line(x,halfW.add(float(.17).div(size.x)),fine.x.add(.03).div(size.x))
+            const under=exp(max(0,down).mul(-7)).mul(step(0,down)).mul(span)
+            wall.mulAssign(one.sub(max(exp(gap.mul(-13)).mul(.34).mul(one.sub(inner)),under.mul(.62)).mul(heavy).mul(close)))
+          })
           if(deep){
             If(detailed.and(surveyed.not()).and(shop.not()).and(entry.not()).and(balcony.not()).and(y.lessThan(sill)),()=>{
               ledge(sill.sub(y).mul(size.y),float(.085),float(.165),stucco,line(x,halfW.add(float(.07).div(size.x)),dd.x).mul(one.sub(fade)))
@@ -1286,7 +1295,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       // At night a window above the street sees a cooler sky than the
       // lower storeys, which catch the light of nearby lamps and shops.
       const upperSky=smoothstep(.86,4.7,height).mul(night).mul(clearWall)
-      glow.addAssign(wall.mul(skyMid).mul(upperSky).mul(.38))
+      glow.addAssign(wall.mul(skyMid).mul(upperSky).mul(aged?.1:.38))
+      if(aged)wall.mulAssign(mix(evening(night,height.mul(3.2)),vec3(1),glassShare))
     }
     // Compact streets lack the full bounce from the sunlit frontage.
     // Count storeys from the pavement, not the buried survey datum.

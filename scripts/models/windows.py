@@ -4,7 +4,7 @@ A window has one size here. The game moves its edges apart, as every bar runs st
 x runs along the wall from the middle of the opening, y up from its sill, z out of the wall."""
 import math
 
-from shape import CLOTH, GLOW, INNER, LEAF, METAL, OUTER, PLASTER, POT, PUTTY, ROOM, TURN, WHITE, WOOD, Shape, around, box, put, rect, run, tube, turned
+from shape import CLOTH, GLOW, INNER, LEAF, METAL, OUTER, PLASTER, POT, PUTTY, ROOM, TURN, WHITE, WOOD, Shape, box, outwards, put, rect, run, tube, turned
 
 WIDE, HIGH = 1.3, 1.8
 #: How high the arch of a window rises over its springing line.
@@ -30,11 +30,11 @@ def smooth(points, r=.004):
 
 #: Mouldings round an opening, from the wall at their outer edge to the edge of the opening.
 MOULDS = {
-    # A smooth band of plaster, a little proud and rounded by many coats of paint.
-    'jugend': smooth([(.15, -.004), (.15, .02), (.146, .026), (.012, .026), (0, .018)], .006),
-    # Fillet, hollow, broad fascia and a bead beside the opening.
-    'classic': [(.148, -.004), (.148, .05), (.138, .054), (.13, .054), (.127, .046), (.122, .037), (.114, .031), (.104, .028), (.1, .022),
-                (.096, .022), (.036, .022), (.033, .017), (.03, .017), (.026, .024), (.018, .028), (.009, .026), (.003, .018), (0, .008)],
+    # A smooth, heavy band of plaster, rounded by many coats of paint.
+    'jugend': smooth([(.15, -.004), (.15, .05), (.143, .062), (.02, .062), (.006, .052), (0, .036)], .008),
+    # Fillet, hollow, broad fascia and a bead beside the opening. It stands far enough out to throw a shadow on the wall.
+    'classic': [(.148, -.004), (.148, .088), (.138, .095), (.126, .095), (.122, .083), (.115, .07), (.106, .062), (.1, .06), (.098, .052),
+                (.094, .052), (.04, .052), (.036, .043), (.031, .043), (.027, .053), (.019, .058), (.009, .055), (.003, .044), (0, .03)],
     'functional': smooth([(.012, -.002), (.004, .001), (0, -.006)], .003),
     'modern': [(.006, -.001), (0, -.006)],
     'timber': smooth([(.115, -.004), (.115, .024), (.105, .03), (.03, .03), (.024, .02), (.006, .02), (0, .014)], .004),
@@ -47,7 +47,7 @@ def leaf_frame(s, outline, z, wide, deep, kind, glass, putty, detail):
     front = [(0, z - deep), (0, z - .003), (-.003, z), (-(wide - .009), z), (-(wide - .003), z - .004), (-wide, z - .012), (-wide, pane)] if detail > 1 else \
         [(0, z - deep), (0, z), (-wide, z), (-wide, pane)]
     run(s, outline, front, kind)
-    path, ways = around(outline)
+    path, ways = outwards(outline)
     inside = [tuple(p - w * wide) for p, w in zip(path, ways)]
     if putty and detail > 1:
         run(s, inside, [(0, pane + .011), (-.01, pane)], PUTTY)
@@ -120,8 +120,8 @@ def opening(kind, wide=WIDE, high=HIGH):
 
 FAMILY = {
     # Depth of the frame behind the wall, then what divides the window.
-    'jugend': dict(deep=.13, transom=.66, mullion=.5, reach=.052, extra=.17),
-    'classic': dict(deep=.12, transom=None, mullion=.5, reach=.075, extra=.19),
+    'jugend': dict(deep=.155, transom=.66, mullion=.5, reach=.06, extra=.17, bench=.1),
+    'classic': dict(deep=.155, transom=None, mullion=.5, reach=.065, extra=.19, bench=.12),
     'functional': dict(deep=.075, transom=None, mullion=.745, reach=.035, extra=.06),
     'modern': dict(deep=.1, transom=None, mullion=.7, reach=.03, extra=.02),
     'timber': dict(deep=.02, transom=.68, mullion=.5, reach=.075, extra=.13),
@@ -150,9 +150,36 @@ def window(kind, detail=2, wide=WIDE, high=HIGH, arched=False):
         s.face([(-w - .16, h + .2, .085), (w + .16, h + .2, .085), (w + .16, h + .232, -.004), (-w - .16, h + .232, -.004)], METAL)
         s.face([(-w - .16, h + .188, .085), (w + .16, h + .188, .085), (w + .16, h + .2, .085), (-w - .16, h + .2, .085)], METAL)
         s.face([(-w - .16, h + .188, -.004), (w + .16, h + .188, -.004), (w + .16, h + .188, .085), (-w - .16, h + .188, .085)], METAL)
+    if kind == 'classic' and not arched:
+        hood(s, w + .148, h + .146, detail)
     sill(s, 2 * w + f['extra'] * 2 if kind != 'modern' else 2 * w, f['reach'] + max(p[1] for p in mould), z - .004, detail)
     frame(s, kind, w, h, z, detail, arched and steps)
     return s
+
+
+def ledge(s, w, line, kind=PLASTER):
+    """A moulding from the wall and back to it, with its profile on both ends."""
+    for (z0, y0), (z1, y1) in zip(line, line[1:]):
+        s.face([(-w, y1, z1), (w, y1, z1), (w, y0, z0), (-w, y0, z0)], kind)
+    for side in (-1, 1):
+        ring = [(side * w, y, z) for z, y in line]
+        s.face(ring[::-1] if side < 0 else ring, kind)
+
+
+def bench(kind, detail=2):
+    """The stone or plaster under the sheet of the sill, where nothing hangs below the window. Its foot draws back, so a dark line runs along it."""
+    f, s = FAMILY[kind], Shape()
+    w, out, high = WIDE / 2 + f['extra'] - .02, max(p[1] for p in MOULDS[kind]), f['bench']
+    top, front = -.022, out + .034
+    line = [(-.004, top), (front, top), (front, top - high * .45), (front - .012, top - high * .5), (front - .016, top - high * .62), (front - .05, top - high * .9), (front - .055, top - high), (-.004, top - high)]
+    ledge(s, w, line if detail > 1 else [line[0], line[1], line[2], line[5], line[7]])
+    return s
+
+
+def hood(s, w, y, detail):
+    """A small cornice over the head of the window, with sheet on top."""
+    line = [(-.004, y + .085), (.15, y + .07), (.15, y + .046), (.138, y + .04), (.13, y + .026), (.112, y + .014), (.1, y + .01), (.1, y), (-.004, y)]
+    ledge(s, w + .035, line if detail > 1 else [line[0], line[1], line[2], line[5], line[8]])
 
 
 def thin(profile):
@@ -249,7 +276,7 @@ def fanlight(s, kind, w, spring, rise, y, z, detail, steps):
 
 def inner(s, w, h, z, x):
     """The second pane, a finger's length further in, in a plain white leaf of its own."""
-    back = z - .115
+    back = z - .1
     for a, b in ((-w + .02, x), (x, w - .02)):
         run(s, rect(a, .02, b, h - .02), [(0, back - .03), (0, back), (-.05, back), (-.05, back - .02)], WHITE)
         s.face([(a + .05, .07, back - .015), (b - .05, .07, back - .015), (b - .05, h - .07, back - .015), (a + .05, h - .07, back - .015)], INNER)
@@ -270,7 +297,7 @@ def curtain(side, level=0, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
             t = u * folds * TURN + (TURN / 4 if level else 0)
             deep = (.016 + .02 * v) * (1 + .4 * math.sin(i * .9 + 2.1))
             bend = .22 * math.sin(3.1 * v + u * 9)
-            row.append((side * (wide / 2 + .05 - reach * u), y, -.36 + deep * math.sin(t + bend) + .008 * math.sin(2 * t + 1.3)))
+            row.append((side * (wide / 2 + .05 - reach * u), y, -.375 + deep * math.sin(t + bend) + .008 * math.sin(2 * t + 1.3)))
         grid.append(row)
     for a, b in zip(grid, grid[1:]):
         for i in range(columns):
@@ -282,8 +309,8 @@ def curtain(side, level=0, wide=WIDE, high=HIGH, share=.3, folds=6, tied=False):
 def blind(share=.45, wide=WIDE, high=HIGH):
     s, y = Shape(), high * (1 - share)
     w = wide / 2 - .03
-    s.face([(-w, y, -.27), (w, y, -.27), (w, high, -.27), (-w, high, -.27)], CLOTH)
-    box(s, (-w, y - .018, -.276), (w, y + .004, -.262), WHITE, .002)
+    s.face([(-w, y, -.295), (w, y, -.295), (w, high, -.295), (-w, high, -.295)], CLOTH)
+    box(s, (-w, y - .018, -.301), (w, y + .004, -.287), WHITE, .002)
     return s
 
 
@@ -310,7 +337,7 @@ def leaf(s, root, way, long, wide, droop, kind=LEAF, fold=.25):
             s.face(ring if s_ < 0 else ring[::-1], kind)
 
 
-def plant(kind, x=0, z=-.33):
+def plant(kind, x=0, z=-.36):
     """What stands on the board inside: a rubber plant, a pelargonium or the leaves of a mother-in-law's tongue."""
     s = Shape()
     golden = TURN * .381966
@@ -347,7 +374,7 @@ def plant(kind, x=0, z=-.33):
     return s
 
 
-def lamp(x=0, z=-.36):
+def lamp(x=0, z=-.38):
     """A small lamp on the board, with a shade of paper."""
     s = Shape()
     turned(s, [(0, .012), (.055, .012), (.058, .004), (.05, .02), (.014, .035), (.02, .09), (.028, .13), (.012, .19), (.007, .23)], (x, 0, z), WHITE, 12)
@@ -356,7 +383,7 @@ def lamp(x=0, z=-.36):
     return s
 
 
-def candles(x=0, z=-.3):
+def candles(x=0, z=-.32):
     """Seven electric candles on a bridge of wood, which most Finnish windows have in December."""
     s = Shape()
     box(s, (x - .2, 0, z - .025), (x + .2, .022, z + .025), WHITE, .004, True)
@@ -371,7 +398,7 @@ def candles(x=0, z=-.3):
     return s
 
 
-def star(x=0, y=1.25, z=-.27):
+def star(x=0, y=1.25, z=-.32):
     """A folded paper star with a lamp inside, hung in the window for the dark weeks."""
     s, long, short = Shape(), .24, .095
     ring = [((long if i % 2 == 0 else short) * math.sin(TURN * i / 14), (long if i % 2 == 0 else short) * math.cos(TURN * i / 14)) for i in range(14)]
@@ -401,6 +428,7 @@ def shapes():
         put(parts, 'window-'+age, window(age), window(age, 1))
     for age in ('jugend', 'classic'):
         put(parts, f'window-{age}-arched', window(age, arched=True), window(age, 1, arched=True))
+        put(parts, 'bench-'+age, bench(age), bench(age, 1))
     put(parts, 'plug-arched', plug())
     put(parts, 'curtain', *(curtain(-1, level).join(curtain(1, level)) for level in (0, 1)))
     put(parts, 'gathered', *(curtain(-1, level, tied=True, share=.44).join(curtain(1, level, tied=True, share=.44)) for level in (0, 1)))
