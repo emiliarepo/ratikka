@@ -17,7 +17,7 @@ import {finite,list,record} from '../../core/rc.js'
 import {complete,type Work} from '../../core/works.js'
 import {skyline} from './heights.js'
 import {dress,neighbours,outlines,skylineRows,type Row,type Finish} from './residential/dress.js'
-import {accentOf,blankGable,blindEnd,frontScore,registerFacts,slabHouse} from './residential/typology.js'
+import {blankGable,blindEnd,frontScore,registerFacts,secondTone,slabHouse,tiled} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
 import type {Ring} from './solid/outline.js'
 import type {PitchedRoof} from './solid/pitched.js'
@@ -53,8 +53,8 @@ interface Plane extends WallExtent,BayPlane {
   drain?:number
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
-  /** The tone of a short end without windows. */
-  gable?:number
+  /** A short end without windows, in the second tone of the house. */
+  gable?:boolean
   /** The passage that this wall lines. It has no windows. */
   lane?:Gateway
   /** The triangles of a warped front that do not lie on its broadest plane. */
@@ -665,9 +665,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     atlas.push(...size(pitch),...size(step))
     p.offset=atlas.length/4
     const closed=blankGable(b,p.hi-p.lo,longest)
-    if(p.finish===0&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=accentOf(b.seed)
-    if(closed||p.gable!==undefined){
-      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,p.gable===undefined?0:CLAD)
+    if(p.finish===0&&modelled()&&ordinary(b)&&(b.mesh?blindEnd(b,p.hi-p.lo,longest):closed&&slabHouse(b)))p.gable=true
+    if(closed||p.gable){
+      for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,p.gable&&tiled(b.seed)?CLAD:0)
       describe(p)
       continue
     }
@@ -1050,7 +1050,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     // A flat face that looks down is a ceiling, not the back of a roof.
     const under=!plane&&ny<-.95||!!lane
     if(under)color.setHex(facade).lerp(ceilingPaint,.6)
-    else color.setHex(p?p.gable??facade:cap)
+    else color.setHex(p?facade:cap)
+    if(p?.gable)color.setRGB(...secondTone(b.seed,color))
     const finish=lane?vault:under?soffit:buried&&ny>.999&&Math.abs(a[q+1]*.01-b.top)<.05?deck:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.

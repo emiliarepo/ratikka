@@ -101,9 +101,19 @@ export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:
   const year=typeof b.year==='number'&&b.year||(registerFacts(b.register)?b.register[0]:0)||0
   return (b.kind==='apartment'||b.kind==='modern')&&year>=1960&&year<1990&&b.top-b.base>11&&!(typeof b.floors==='number'&&b.floors>0&&b.floors<4)&&!b.landmark&&!b.sompa
 }
-/** What the blind gables and the stairs of such a house are clad in: brown and ochre tile, brick red, or washed gravel. */
-const accents=[0x8d7459,0x7a5c47,0x9c8462,0x85633f,0x8c8579,0x8a5a45,0x746d63]
-export const accentOf=(seed:number)=>pick(accents,chance(seed,40))
+/** What the second tone of a slab house is made of: how its light divides over red, green and blue, how light it is beside the first tone,
+ * and whether it is tile. In a photograph of Pasila sunlit brown tile gives back 1.6 to 2.1 times as much red as blue. The film of the
+ * camera makes that stronger, so the paint stays well below it. */
+const pairs:readonly (readonly [r:number,g:number,b:number,light:number,tile:boolean])[]=[
+  [1.3,.94,.71,.7,true],[1.19,.97,.8,.68,true],[1.15,.99,.79,.8,true],[1.1,.98,.87,.74,false],
+  [1.07,1,.89,.79,false],[1.03,1,.94,.66,false],[.98,1,1.03,.72,false],[.99,1,1.01,1.14,false]]
+const pairOf=(seed:number)=>pairs[Math.floor(chance(seed,40)*pairs.length)]
+export const tiled=(seed:number)=>pairOf(seed)[4]
+/** The second tone of a slab house, for its gables, stairs or parapets: a sister of the first, which is `wall`. Both and the result are linear. */
+export function secondTone(seed:number,wall:{r:number;g:number;b:number}):[number,number,number]{
+  const [r,g,b,light]=pairOf(seed),value=Math.min(.62,(.2126*wall.r+.7152*wall.g+.0722*wall.b)*light)/(.2126*r+.7152*g+.0722*b)
+  return [r*value,g*value,b*value]
+}
 /** Whether the short end of a slab house has no windows. */
 export const blindEnd=(b:Parameters<typeof slabHouse>[0]&{seed:number},width:number,longest:number)=>
   width>5&&width<16&&longest>width*1.5&&slabHouse(b)&&chance(b.seed,39)<.72

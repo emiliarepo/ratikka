@@ -58,7 +58,7 @@ export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:T
 
 /** One mounting point per full-depth balcony. The same flat keeps its
  * screen and lights when a tile reloads. */
-export type Balcony={x:number;z:number;dx:number;dz:number;floor:number;w:number;depth:number;rail:number;glazed:boolean;storey?:number;ceiling?:number;/** Few of its neighbours hang cloth on the rail. */bare?:boolean}
+export type Balcony={x:number;z:number;dx:number;dz:number;floor:number;w:number;depth:number;rail:number;glazed:boolean;storey?:number;ceiling?:number;/** Whether cloth hangs on its rail in summer. Without this its seed decides. */cloth?:boolean}
 
 const lining=new Color(1.2,.64,.34),bulb=new Color(1.3,.52,.11)
 const cloth=[0xb73427,0x195d75,0xcb721d,0x13796c,0x913d60,0x294a84]
@@ -66,7 +66,7 @@ const linen=0xffeed1,oak=0xab6742
 
 export function furnish(flats:readonly Balcony[],winter:boolean){
   const batch:Instance[]=[]
-  for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,bare,storey=Math.round(floor/3)} of flats){
+  for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,cloth:hung,storey=Math.round(floor/3)} of flats){
     const box=frame(batch,x,z,dx,dz)
     const column=Math.imul(Math.round(x*37)+Math.round(z*83),0x9e3779b1)>>>0
     const seed=Math.imul(column^Math.imul(storey,0x45d9f3b),0x85ebca6b)>>>0
@@ -89,7 +89,7 @@ export function furnish(flats:readonly Balcony[],winter:boolean){
       for(let i=-2;i<=2;i++)box(i*span/5,top+.568+Math.abs(i)*.144,front-.19,.078,.092,.078,bulb)
       continue
     }
-    if(bare&&seed%7)continue
+    if(hung===false)continue
     // A roller blind under the slab, or a windbreak on an open rail.
     const closed=(seed>>>13)%5===0,paint=cloth[(seed>>>8)%cloth.length]
     const edge=glazed?front-.24:front+.108
