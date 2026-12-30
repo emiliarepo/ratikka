@@ -61,6 +61,13 @@ def main():
             assert now['error'] == 0, (what, now)
 
         ride()
+        # Phone sun shadows warm across the first pictures before turning on.
+        try:
+            page.wait_for_function('ratikka.stage.sky.sun.shadow.intensity===1', timeout=30000)
+        except Exception:
+            steps = page.evaluate("(JSON.parse(localStorage['ratikka.v1.trace']||'{}').steps||[]).slice(-8)")
+            shadow = page.evaluate('ratikka.stage.sky.sun.shadow.intensity')
+            raise AssertionError(f'sun shadow did not warm in time: shadow {shadow}\n' + '\n'.join(steps)) from None
         page.evaluate(SETUP)
         full = page.evaluate('full')
         assert full['shadow'] == 1, full

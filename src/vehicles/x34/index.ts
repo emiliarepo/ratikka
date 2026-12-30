@@ -139,7 +139,7 @@ export function* x34Steps({
   function cab() {
     const desk = articCab(x34Nose, {
       rake: 0.107, bow: 0.156, width: 0.95, blade: { x: 0, y: 1.375, radius: 0.96, from: 0.755, to: 1.665, most: 0.688 },
-    }, 1.39);
+    }, 1.39, 'posts-x34');
     desk.position.z = tip;
     a.add(desk);
     return { desk, screen: dashboard(desk, [0, 0, 0], articPanel, { line, destination }, 'VAUNU  ' + number, [1, 1, 1, 1, 1]), wipe: wiper(a) };

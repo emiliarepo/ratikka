@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {balanceOf,filmOf,loadFilm} from '../film.js'
+import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
@@ -48,7 +48,7 @@ function drawsLight(display:Display){
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
-  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** Called once the lamps around the eye are known. */lit?:()=>void}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.marks=1
@@ -243,7 +243,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera: the shade falls and the sky burns, as they do in a photograph of such a street.
+    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
     // A grey day gets a slightly harder one, for dark doorways below white walls.
     const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
@@ -252,11 +252,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.35*clear+.12*known*closed,.27+.15*dull-.14*clear-.08*known*closed,.88*clear,balanceOf(sky.sun.color,.9*clear)))
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*known*closed,.27+.15*dull-.18*clear-.08*known*closed,.3*clear))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
       lights.light(ctx)
+      roofs?.lit?.()
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun

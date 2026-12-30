@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 3.14.0 · 2026-12-30
+
+- Winter streets on Ultra are cleared as in Helsinki. Pavements are dark, wet stone, wheels keep the road bare with brown slush between them, and a low bank of trodden snow lies along the kerb. Parks, roofs and parked cars stay white.
+- Heavy rain fills the street on Ultra. Wheels throw up spray, water runs along kerbs and rails into the drains, lamps break up on the ripples, and autumn trees glow gold under the street lamps.
+- The desk of the Artic looks like the real one on Ultra, with rows of small lit keys, toggles and deep screens behind glass. In every cab the driver’s fingers now close around the lever.
+- Streets and house fronts look used on Ultra, with patches, sealed cracks, worn kerbs, soot under the sills and mended plaster. Bright fronts and distant windows no longer flicker as you pass.
+- Passengers near you on Ultra cast fine shadows in the sun, down to a chin on a collar. Beards end in strands, and hair sweeps back into a bun or a ponytail.
+- At Kauniainen the stairs have full handrails, and the way out of the lift is clear. On phones the yellow tram seats look like cloth, not wood.
+
 ## 3.13.0 · 2026-12-30
 
 - Passengers near you on Ultra look like people you might really meet on a tram. They smile with their eyes, have proper haircuts and age gradually. They scroll on their phones, hold a coffee or lean towards the window.

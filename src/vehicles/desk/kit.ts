@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {complete,type Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
+import type {Pane} from './film.js'
 import type {Loose,Slack} from './loose.js'
 import type {DeskAction} from './parts.js'
 
@@ -12,7 +13,7 @@ export type Region=readonly [number,number,number,number]
 /** What a part of a cab is made of. The shader of `trim` reads the number. */
 export const GRAINED=0,SMOOTH=1,RUBBER=2,ENAMEL=3,STEEL=4,LAMP=5,CLOTH=6,SKIN=7,GLASS=8
 /** Vertices from one number up to another that move and light up together. */
-export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it. */grip?:Point
+export interface Control {action:DeskAction;from:number;to:number;pivot?:Point;axis?:Point;swing?:number;travel?:Point;/** Where a hand holds it, and half how thick it is there. A handle without that is not closed around but lies under the palm. */grip?:Point;girth?:number
   /** From its place to the one that it has in a picture taller than wide. */
   tall?:T.Matrix4
   /** How many of its first points stay where they are when it moves. */
@@ -25,7 +26,7 @@ export type CabKit=ReturnType<typeof cabKit>
 
 /** Collects the parts of a cab in one mesh. Neighbouring faces share their points, so every edge is a little round. */
 export function cabKit(){
-  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={}
+  const p:number[]=[],c:number[]=[],uv:number[]=[],trim:number[]=[],index:number[]=[],shells:(readonly [from:number,to:number])[]=[],controls:Control[]=[],loosened:Loose[]=[],shifted:Shift[]=[],fitted:Record<string,number>={},panes:Pane[]=[]
   let resting:Rest|undefined
   const ink=new T.Color(),v=new T.Vector3(),frames:T.Matrix4[]=[new T.Matrix4()]
   let mirrored=false
@@ -34,6 +35,8 @@ export function cabKit(){
   const count=()=>p.length/3
   /** Counts what a desk is fitted with, so that a test can tell when something goes missing. */
   const fit=(name:string)=>{fitted[name]=(fitted[name]??0)+1}
+  /** The glass of a screen lies here, wide along x and high along y. */
+  const glazed=(w:number,h:number)=>{panes.push({w,h,frame:frames[frames.length-1].clone()})}
   function use(colour:number,finish=kind,worn=0){
     ink.set(colour)
     kind=finish
@@ -129,14 +132,14 @@ export function cabKit(){
   }
   /** Everything drawn here moves as one: along `travel` like a key, or around `pivot` like a lever, by `swing` radians for the whole way.
    * What `base` draws stays still. In a picture taller than wide the frame of both is `tall`. */
-  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point;tall?:T.Matrix4}|{travel:Point},draw:()=>void,base?:()=>void){
+  function control(action:DeskAction,motion:{pivot:Point;axis?:Point;swing:number;grip?:Point;girth?:number;tall?:T.Matrix4}|{travel:Point},draw:()=>void,base?:()=>void){
     const from=count()
     base?.()
     const fixed=count()-from
     draw()
     const own=frames[frames.length-1],moved=(at:Point):Point=>v.fromArray(at).applyMatrix4(own).toArray()
     const turned=(way:Point):Point=>v.fromArray(way).transformDirection(own).multiplyScalar(Math.hypot(...way)).toArray()
-    controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)}}:{travel:turned(motion.travel)}})
+    controls.push({action,from,to:count(),fixed,...'pivot' in motion?{...motion.tall&&{tall:motion.tall.clone().multiply(own.clone().invert())},pivot:moved(motion.pivot),axis:turned(motion.axis??[1,0,0]),swing:motion.swing,...motion.grip&&{grip:moved(motion.grip)},...motion.girth&&{girth:motion.girth}}:{travel:turned(motion.travel)}})
   }
   /** Everything drawn here is loose, and hangs from the middle of the frame or stands there. On a phone only the coffee moves. */
   function loose(slack:Exclude<Slack,'stain'>,draw:()=>void){
@@ -163,6 +166,25 @@ export function cabKit(){
     const at=new T.Matrix4().makeRotationZ(aside).premultiply(frames[frames.length-1]),turn=new T.Quaternion().setFromRotationMatrix(at)
     resting={at:v.setFromMatrixPosition(at).toArray(),turn:turn.toArray() as [number,number,number,number],on}
   }
+  /** What a model may replace: the faces drawn here have nothing that moves. */
+  function shell(draw:()=>void){
+    const from=index.length
+    draw()
+    shells.push([from,index.length])
+  }
+  /** A finished shape in two, without its shell and the shell alone. Both have the points of the whole. */
+  function split(whole:T.BufferGeometry){
+    const rest:number[]=[],shell:number[]=[]
+    for(let i=0,k=0;i<index.length;i++){
+      while(k<shells.length&&i>=shells[k][1])k++
+      ;(k<shells.length&&i>=shells[k][0]?shell:rest).push(index[i])
+    }
+    return [rest,shell].map(index=>{
+      const part=new T.BufferGeometry().setIndex(index)
+      for(const [name,attribute] of Object.entries(whole.attributes))part.setAttribute(name,attribute)
+      return part
+    })
+  }
   function* building():Work<T.BufferGeometry>{
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -180,5 +202,5 @@ export function cabKit(){
     return g
   }
   const build=()=>complete(building())
-  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,build,building}
+  return {use,frame,on,mirror,both,vertex,face,sheet,turned,slab,block,tube,print,control,controls,loose,stain,loosened,shift,shifted,rest,get resting(){return resting},fit,fitted,glazed,panes,shell,split,build,building}
 }
