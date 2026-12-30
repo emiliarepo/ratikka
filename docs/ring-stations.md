@@ -266,7 +266,7 @@ underpass, then turn at the foot of the stairs to reach the lower
 lift door. The divider ends at that turn. Check the exit signs
 for Uomatie / Strömfåravägen and Kivivuorenkuja / Stenbergsgränden.
 Follow each north ramp between the rails, including both approaches
-from Liesikuja at Myyrmäki. On map 17 all 72 local walks reached
+from Liesikuja at Myyrmäki. On map 18 all 72 local walks reached
 the other end at 15 and 60 Hz. Sideways walks stopped at all four
 pairs of ramp rails.
 
