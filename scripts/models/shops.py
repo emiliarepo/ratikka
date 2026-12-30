@@ -118,17 +118,28 @@ def entry(kind, detail=2, wide=1.15, high=HIGH):
 
 
 def stage(kind, detail=2, wide=WIDE, high=HIGH):
-    """Floor, sides and ceiling behind the glass."""
+    """Floor and ceiling behind the glass, and what closes the ends of the floor towards a door."""
     s, w, y = Shape(), wide / 2, SILL[kind] - .012
     a, b = GLASS - .005, -DEEP
     s.face([(-w, y, a), (w, y, a), (w, y, b), (-w, y, b)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, y, b + .012), (w, y, b + .012), (w, y + .075, b + .012), (-w, y + .075, b + .012)], OAK if kind == 'timber' else WHITE)
     s.face([(-w, high, b), (w, high, b), (w, high, a), (-w, high, a)], LINEN)
     for side in (-1, 1):
-        ring = [(side * w, y, a), (side * w, y, b), (side * w, high, b), (side * w, high, a)]
-        s.face(ring if side < 0 else ring[::-1], LINEN)
+        ring = [(side * w, .01, a), (side * w, .01, b), (side * w, y, b), (side * w, y, a)]
+        s.face(ring[::-1] if side < 0 else ring, OAK if kind == 'timber' else WHITE)
     # The track of the spotlights.
     box_down(s, (-w, high - .035, -.34), (w, high, -.3), INK)
+    return s
+
+
+def side(kind, high=HIGH):
+    """The wall at the end of a shop, in the light of its spots: plaster over a panel. Both its faces show."""
+    s, a, b = Shape(), GLASS - .005, -DEEP
+    levels = [.01, .5, 1, 1.4, 1.8, 2.1, 2.35, 2.55, high]
+    depths = [a + (b - a) * i / 5 for i in range(6)]
+    for low, top in zip(levels, levels[1:]):
+        for near, far in zip(depths, depths[1:]):
+            s.face([(0, low, near), (0, low, far), (0, top, far), (0, top, near)], LINEN if low > .4 else OAK if kind == 'timber' else WHITE)
     return s
 
 
@@ -377,6 +388,7 @@ def shapes():
         put(parts, 'bay-'+kind, bay(kind), bay(kind, 1))
         put(parts, 'entry-'+kind, entry(kind), entry(kind, 1))
         put(parts, 'stage-'+kind, stage(kind))
+        put(parts, 'side-'+kind, side(kind))
     put(parts, 'lobby', lobby())
     for name in ('fascia', 'swan', 'awning', 'bust', 'flowers', 'cakes', 'table', 'bottles', 'plinths', 'pendant'):
         make = globals()[name]
