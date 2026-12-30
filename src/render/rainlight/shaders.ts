@@ -107,8 +107,9 @@ export function steelReflection(ray:V3){
   const share=street.live.mul(.86).toVar()
   if(!initialLevel.compact)If(showing.greaterThan(0),()=>{
     If(share.greaterThan(0),()=>{mirror.assign(groundStreak(ray,float(.3)).min(.5))})
-    // On a dry street only the steel shines. Between the houses it shows the houses, and the sky where there is sky. At night no lamp may burn it out.
-    .Else(()=>{mirror.assign(paintMirror(positionWorld,ray,float(.3)).min(sky.mul(2.5).max(.5)));share.assign(1)})
+    // On a dry street only the steel shines. Between the houses it shows the houses, and the sky where there is sky. Worn steel gives
+    // back little more than half of it. At night no lamp may burn it out.
+    .Else(()=>{mirror.assign(paintMirror(positionWorld,ray,float(.3)).min(sky.mul(2.5).max(.5)).mul(.55));share.assign(1)})
   })
   return mix(sky,mirror,share)
 }
