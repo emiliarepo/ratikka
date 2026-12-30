@@ -17,7 +17,7 @@ import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
 import {createClouds,type Clouds} from './clouds.js'
-import {createStormMap,createStormSky,type StormSky} from './storm.js'
+import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
@@ -228,10 +228,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
   const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined
-  const gale=clouds&&webGPU(renderer)?createStormSky(u,clouds.shape,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale):undefined
+  const towers=clouds&&webGPU(renderer)?createTowers():undefined,gale=clouds&&towers?createStormSky(u,clouds.shape,towers.look,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale,towers):undefined
   if(gale&&all)u.storm.value={close:gale,kept:all.look}
   const sky=createDome(u,u.grains.value)
-  if(all)sky.material.addEventListener('dispose',all.dispose)
+  if(all)sky.material.addEventListener('dispose',()=>{all.dispose();towers?.dispose()})
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
