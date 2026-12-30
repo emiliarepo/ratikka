@@ -15,7 +15,7 @@ import { seam, tip, x34Nose } from './ends.js';
 /* The saloon of the short Artic on Ultra: grey cloth with red lines, white boxes on black steps, bent poles, and light that comes out of
  * two gaps beside the raised ceiling. */
 
-const steel = 0xb3bbbf, black = 0x202326, wall = 0xcbc6bd, lining = 0xd6d6d1, grey = 0x40484c, cloth = 0x59626d, red = 0x8a3035;
+const steel = 0xb3bbbf, black = 0x3a3d40, wall = 0xcbc6bd, lining = 0xd6d6d1, grey = 0x40484c, cloth = 0x59626d, red = 0x8a3035;
 const sides = [-1, 1];
 /** The gap that the warm light comes from, and the lamp beside it, as X and half the width. */
 const GAP = [0.375, 0.024] as const, LAMP = [0.53, 0.025] as const;
@@ -173,7 +173,7 @@ export function room(b: Batch, i: number) {
   b.surface(5);
   if (i === 2) {
     block(b, wall, [0, 3.65], [0.87, 0.42], 0.06, 0.36, 0.74);
-    b.box(0x2b2f33, 0, 0.361, 3.6, 2.02, 0.004, 0.84);
+    b.box(0x5e6163, 0, 0.361, 3.6, 2.02, 0.004, 0.84);
     // The panel below the rear window follows its curve.
     b.grid(wall, 41, 3, (k, j) => {
       const [x, y, z] = x34Nose.at(-1.38 + (2.76 * k) / 40, j ? 1.425 : 0.62, -0.05);
@@ -233,7 +233,7 @@ export function hall(i: number, panes: Hall['panes']): Hall {
     const [l, r] = x.map((v) => s * v).sort((a, b) => a - b);
     solids.push({ from: [l, y[0], z[0]], to: [r, y[1], z[1]], ink });
   };
-  const rubber = [0.06, 0.062, 0.064] as const, white = [0.58, 0.59, 0.56] as const, cherry = [0.4, 0.03, 0.04] as const, dark = [0.12, 0.13, 0.15] as const;
+  const rubber = [0.13, 0.133, 0.136] as const, white = [0.58, 0.59, 0.56] as const, cherry = [0.4, 0.03, 0.04] as const, dark = [0.12, 0.13, 0.15] as const;
   for (const pivot of spec.bogies) {
     const z = pivot - centres[i];
     if (Math.abs(z) > half) continue;

@@ -2,7 +2,7 @@ import {vehicleView} from '../../render/rainlight/fronts.js'
 import {initialLevel} from '../../render/levels.js'
 import {ceiling,heater,moulded,moulding,pile,pixel,scuffs,tread,tramRibs,brushing} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,exp,faceDirection,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalLocal,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
@@ -220,8 +220,10 @@ const EVENING_WORN=vec3(.46,.6,1.6)
 /** The panels below the windows are a darker grey than those above. */
 const shady=(floor:Node<'float'>)=>select(floor.greaterThan(.5),1,smoothstep(1.1,2,place.y).mul(.36).add(.64))
 /** The saloon by day: every face throws back the light that reaches it, and mirrors the room as smoothly as it is. */
+/** The sun on a worn grey floor lights the seats and panels above it from below. */
+const floorLight=()=>vec3(1,.93,.8).mul(windowSun).mul(openSky).mul(exp(place.y.sub(.36).max(0).mul(-1.1))).mul(normalFacing.y.mul(-.5).add(.55)).mul(.34)
 const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
-  const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
+  const {rgb}=diffuseColor,p=place,light=daylit().add(lampsByDay()).add(floorLight()).toVar(),tone=float(1).toVar(),shine=vec3(0).toVar(),worn=vec3(1).toVar(),matt=float(1).toVar()
   const foot=windows.y.sub(.81),dirt=vec4(0).toVar()
   If(surface.lessThan(2.5),()=>{
     const sat=satOn().toVar()
@@ -256,12 +258,12 @@ const byDay=(floor:Node<'float'>,brought:Node<'vec4'>)=>Fn(()=>{
       const rubber=select(rgb.r.greaterThan(.5),one,tread.mul(tramRibs.mul(.54).add(1))).toVar()
       // The rubber of the aisle has ribs along the car.
       const aisle=one.sub(smoothstep(.279,.283,abs(p.x))),rib=smoothstep(.2,.8,abs(fract(p.x.div(.0145)).sub(.5)).mul(2)),near=one.sub(smoothstep(.0025,.008,pixel))
-      rubber.mulAssign(mix(1,mix(.72,rib.mul(.9).add(.27),near),aisle))
-      tone.assign(rubber.mul(.75))
+      rubber.mulAssign(mix(1,mix(.83,rib.mul(.6).add(.5),near),aisle))
+      tone.assign(rubber.mul(1.4))
       const {x:water,y:salt,z:slush,w:sand}=brought,filmed=grain(p.xz.mul(vec2(11,19))).mul(.8).add(grain(p.xz.mul(67)).mul(.5)).add(.25)
-      tone.mulAssign(water.mul(-.5).add(1))
+      tone.mulAssign(water.mul(-.62).add(1))
       // Water fills the ribs. Its film is thin and uneven, so it shines and shows no picture of the windows.
-      shine.assign(mirrored(mix(.16,.22,water)).mul(mix(1,filmed.mul(lying.mul(-1.4).add(2.4)),water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
+      shine.assign(mirrored(mix(.16,lying.mul(.1).add(.12),water)).mul(mix(1,mix(1.5,filmed,lying),water)).mul(glancing(.04,.9)).mul(mix(rubber,1.25,water)))
       dirt.assign(vec4(mix(vec3(.21,.205,.19),vec3(.36,.27,.17),sand.div(max(sand.add(salt).add(slush),.001))),max(salt.mul(.42),max(slush.mul(.85),sand))))
       shine.mulAssign(dirt.w.mul(-.8).add(1))
     })
@@ -421,7 +423,7 @@ const saloon=seen((sum,light)=>{
         // The lamps lie in the puddles after dark.
         const dry=max(brought.y.mul(.42),max(brought.z.mul(.85),brought.w)).toVar()
         sum.assign(mix(sum.mul(brought.x.mul(-.45).add(1)),vec3(.15,.13,.1),dry))
-        sum.addAssign(mirrored(.2,one.sub(bright)).mul(glancing(.04,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
+        sum.addAssign(mirrored(lying.mul(.1).add(.1),one.sub(bright)).mul(glancing(.05,.9)).mul(brought.x).mul(one.sub(dry)).mul(.7))
       })
       If(bright.greaterThan(.004),()=>{sum.assign(mix(sum,byDay(floor,brought),bright))})
     }
