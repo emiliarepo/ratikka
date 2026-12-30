@@ -443,7 +443,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(!surrounded)c.mulAssign(one.sub(fx.x.mul(one.sub(sunny)).mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
-      const near=vec4(0).toVar(),total=float(1e-4).toVar()
+      // A twig before the sky finds none of these at its own depth. It stands in the open.
+      const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
         const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),dz=rangeAt(q).sub(z).div(z.mul(.05).add(.05)).toVar()
         const w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).div(dz.mul(dz).mul(4).add(1)).toVar()
