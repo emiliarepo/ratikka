@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,dot,exp,float,length,max,min,mod,normalize,positionGeometry,renderGroup,screenSize,sin,smoothstep,uniformArray,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,acos,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,dot,exp,float,length,max,min,mod,normalize,positionGeometry,renderGroup,screenSize,sin,smoothstep,uniformArray,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {frost} from '../frost.js'
-import {number} from '../gpu/nodes.js'
+import {colour as colour3,number,triple} from '../gpu/nodes.js'
 import {ROCK} from './pillars.js'
 
 type F=Node<'float'>
@@ -24,7 +24,7 @@ export function createDust(clear?:(ahead:F)=>F){
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
   g.instanceCount=MANY
-  const places=Array.from({length:LAMPS},()=>new T.Vector4()),lights=Array.from({length:LAMPS},()=>new T.Vector4()),count=number(),time=number(),night=number(),share=number(1)
+  const places=Array.from({length:LAMPS},()=>new T.Vector4()),lights=Array.from({length:LAMPS},()=>new T.Vector4()),count=number(),time=number(),night=number(),share=number(1),sun=triple(),shine=colour3()
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const at=list(places),colour=list(lights),seed=attribute<'vec4'>('seed','vec4'),half=CUBE/2
   const lit=varyingProperty('vec3','dustLit'),deep=varyingProperty('float','dustAhead')
@@ -49,6 +49,12 @@ export function createDust(clear?:(ahead:F)=>F){
         const sine=min(dot(normalize(middle),eye).abs(),1),mirrored=float(1).sub(sine).pow(5).mul(.96).add(.036)
         lit.addAssign(colour.element(i).rgb.mul(hit).mul(mirrored).div(far.mul(far).add(4)))
       })
+      lit.mulAssign(night)
+      If(shine.r.greaterThan(0),()=>{
+        // The sun goes through them too. Most is hardly bent, much of it by the angle of the halo, and one gleams for a blink as it turns.
+        const away=acos(min(dot(eye,sun).negate(),1)).toVar(),round=away.sub(.385).div(.05)
+        lit.addAssign(shine.mul(sin(time.mul(pace.mul(.8)).add(phase.mul(29))).max(0).pow(140)).mul(exp(away.mul(-4.2)).add(exp(round.mul(round).negate()).mul(.3)).add(.012)))
+      })
       const strength=max(lit.r,max(lit.g,lit.b))
       If(strength.greaterThan(.00002),()=>{
         deep.assign(ahead)
@@ -62,7 +68,7 @@ export function createDust(clear?:(ahead:F)=>F){
   })()
   const spot=Fn(()=>{
     const d=positionGeometry.xy.toVarying()
-    return vec4(lit.mul(exp(dot(d,d).mul(-4.5))).mul(night).mul(frost).mul(share).mul(clear?clear(deep):1),0)
+    return vec4(lit.mul(exp(dot(d,d).mul(-4.5))).mul(frost).mul(share).mul(clear?clear(deep):1),0)
   })()
   Object.assign(material,{name:'Diamond dust',fragmentNode:spot,lights:false,fog:false,transparent:true,depthWrite:false,depthTest:!clear,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
@@ -72,7 +78,7 @@ export function createDust(clear?:(ahead:F)=>F){
   mesh.renderOrder=9001
   mesh.visible=false
   const found:{score:number;x:number;y:number;z:number;r:number;g:number;b:number}[]=[]
-  return {mesh,time,night,share,
+  return {mesh,time,night,share,sun,shine,
     begin(){found.length=0},
     /** `x`, `y`, `z` is from the eye. */
     add(x:number,y:number,z:number,watt:number,r:number,g:number,b:number){

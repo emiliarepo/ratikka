@@ -2,6 +2,8 @@ import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
 import {deckFinish,studyWeather,underDeck} from './finish.js'
+import {dress,painted} from '../../render/dress.js'
+import {frosts,rimed} from '../../render/rime.js'
 import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
@@ -29,9 +31,11 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   })
   const glow=texture('glow')
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
-  const plain=material()
+  // The girders are warm from below, where the water is open. Railings and stays are thin, and turn white all around.
+  const frosted=(share:number)=>frosts()?dress(material(),{colorNode:rimed(painted,share)}):undefined
+  const plain=frosted(.42)??material(),thin=frosted(.95)??plain
   const materials={
-    plain, fine:plain, stay:plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, fine:thin, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),

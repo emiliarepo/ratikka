@@ -1,11 +1,14 @@
 import {Color,Vector3} from 'three'
-import {Fn,If,abs,cameraPosition,dot,exp,float,floor,fract,fwidth,length,max,min,mix,normalize,positionWorld,select,sign,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,cameraPosition,dot,exp,float,floor,fract,fwidth,length,max,min,mix,normalize,positionWorld,select,sign,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {tones,windowSun} from '../../render/rainlight/shaders.js'
+import {rime} from '../../render/frost.js'
+import {frosts} from '../../render/rime.js'
+import {flowers} from './flowers.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -162,6 +165,17 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     if(fine)smear.addAssign(step(.988,speck(floor(at.mul(330)))).mul(.35).mul(one.sub(smoothstep(.0015,.004,pixel))))
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
+  })
+  if(frosts())If(rime.mul(one.sub(driving)).greaterThan(.01).and(above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
+    // Some panes have been cold for longer than others.
+    const at=place.z.div(1.5).add(.5).toVar(),cold=speck(vec2(floor(at),sign(place.x).mul(5).add(9))).mul(.5).add(.5).mul(rime).toVar()
+    const ice=texture(flowers(),vec2(at.add(step(0,place.x)),above.div(lintel.sub(sill)))).toVar(),grown=smoothstep(one.sub(cold),one.sub(cold).add(.12),ice.y).toVar()
+    const needle=smoothstep(.16,.62,ice.x).mul(grown).toVar(),film=max(needle.mul(.8),grown.mul(.24)).toVar()
+    // By day it is white against the sky. A low sun behind it sets every barb alight, and after dark it holds the light of the saloon.
+    const lit=vec3(tones.horizon).mul(openSky).mul(one.sub(dark)).mul(needle.mul(.5).add(.55)).add(light.mul(dark).mul(needle.mul(.16).add(.03)))
+      .add(vec3(1,.8,.52).mul(sun).mul(ahead.max(0).pow(6).mul(1.5).add(ahead.max(0).mul(.16))).mul(needle.mul(.9).add(.1)))
+    glow.assign(mix(glow,lit,film))
+    hidden.assign(mix(hidden,1,film))
   })
   // What the glass gives must fit through what it hides, or a lamp could not be brighter than a wall.
   const peak=max(glow.x,max(glow.y,glow.z)),share=max(hidden,min(.9,peak)).toVar()

@@ -46,6 +46,7 @@ import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
 import {createMarine} from '../town/water/boats/index.js'
+import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {createWinter} from '../life/winter/index.js'
 import {createWake} from '../life/winter/wake.js'
 import {createHetki} from '../life/encounters/index.js'
@@ -737,6 +738,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
+  const arcs=createArcs({puffs:winter.puffs,crackle:sound.crackle})
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),wake=createWake(city.ground.tiles,routes,sky,display.lamps)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,
@@ -744,7 +746,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
   life.board=people=>fleet.board(people)
-  life.group.add(hetki.group,scenes.group,winter.puffs.mesh,wake.mesh)
+  life.group.add(hetki.group,scenes.group,winter.puffs.mesh,arcs.mesh,wake.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
@@ -775,6 +777,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
+  /** The trams under a wire. */
+  function* runners():Generator<Runner>{
+    if(!game.walking&&!isTrain(game.stock))yield {uid:'own',train:fleet.player,speed:game.train.speed,own:true}
+    for(const {entry,stock,train} of fleet.visible)if(!isTrain(stock))yield {uid:entry.uid,train,speed:entry.speed}
+  }
   const tramLamps:Lamp[]=[],standing=createStanding()
   let shading:ReturnType<typeof standing>=[]
   function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false){
@@ -1014,6 +1021,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    arcs.clear()
     damp.reset()
     passing.reset()
     scenes.reset()
@@ -1103,6 +1111,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     calls.reset()
     winter.reset()
     wake.clear()
+    arcs.clear()
     passing.reset()
     scenes.reset()
     yard.reset()
@@ -1398,6 +1407,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(lapse?.shown??game,ctx.night,camera,level.detail,level.compact)
       winter.update(step,ctx,camera)
+      if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,camera.position,runners())
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,
         game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player})
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
@@ -1520,7 +1530,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)
       farTrains.lamps(tramLamps,beam)
-      if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps)
+      if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps,...arcs.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)

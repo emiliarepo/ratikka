@@ -1,0 +1,97 @@
+import * as T from 'three'
+import {NodeMaterial} from 'three/webgpu'
+import {Fn,attribute,cameraProjectionMatrix,cameraViewMatrix,dot,exp,normalize,positionGeometry,varyingProperty,vec3,vec4} from 'three/tsl'
+import {rime} from '../../render/frost.js'
+import type {Lamp} from '../../render/optics/lamps.js'
+import type {Puffs} from './puffs.js'
+
+interface Tram {group:T.Object3D}
+/** A tram that is drawn, where its middle is and how fast it goes. */
+export interface Runner {uid:number|string;train:Tram;speed:number;own?:boolean}
+interface Arc {uid:Runner['uid'];from:number;until:number;seed:number;strong:number;x:number;y:number;z:number}
+interface Parts {puffs:Puffs;crackle(metres:number,seconds:number):void}
+
+/** Arcs that burn at once, and the metres from which one can be seen. */
+const MOST=8,SIGHT=900
+/** Arcs in a second under a wire that is white with frost, for the own tram and for each other one. */
+const OWN=.34,OTHERS=.2
+/** So many times in a second an arc goes out and strikes again. */
+const FLICKER=75
+/** The light of one, next to the 20 or 30 of a street lamp, and how far it reaches. */
+const WATT=780,REACH=75
+const shoes=new WeakMap<T.Object3D,T.Object3D|null>()
+
+/** Frost on the wire lifts the shoe of a pantograph off the copper, and the current jumps the gap: a blue-white arc that lights the whole street
+ * for a blink, with a crackle. What the shoe scrapes off falls behind the tram as powder. */
+export function createArcs({puffs,crackle}:Parts,random:()=>number=Math.random){
+  const g=new T.InstancedBufferGeometry(),rows=new T.InstancedBufferAttribute(new Float32Array(MOST*4),4).setUsage(T.DynamicDrawUsage)
+  g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
+  g.setIndex([0,1,2,2,1,3])
+  g.setAttribute('arc',rows)
+  const lit=varyingProperty('float','arcLit'),material=new NodeMaterial()
+  material.vertexNode=Fn(()=>{
+    const arc=attribute<'vec4'>('arc','vec4'),view=cameraViewMatrix.mul(vec4(arc.xyz,1)).toVar()
+    lit.assign(arc.w)
+    // In front of the shoe that it burns on.
+    view.xyz.subAssign(normalize(view.xyz).mul(.35))
+    return cameraProjectionMatrix.mul(vec4(view.xy.add(positionGeometry.xy.mul(1.5)),view.z,1))
+  })()
+  const glow=Fn(()=>{
+    const at=positionGeometry.xy.toVarying(),r=dot(at,at)
+    return vec4(vec3(.55,.76,1.35).mul(exp(r.mul(-9)).mul(1.6)).add(vec3(1,1.05,1.2).mul(exp(r.mul(-700)).mul(90))).mul(lit).mul(r.oneMinus().max(0)),1)
+  })
+  Object.assign(material,{name:'Arcs',fragmentNode:glow(),transparent:true,depthWrite:false,fog:false,lights:false,blending:T.AdditiveBlending,premultipliedAlpha:true})
+  const mesh=new T.Mesh(g,material)
+  mesh.name='Valokaaret'
+  mesh.frustumCulled=false
+  mesh.renderOrder=21
+  mesh.visible=false
+  const lamps:Lamp[]=[],at=new T.Vector3()
+  let burning:Arc[]=[]
+  function shoeOf({group}:Tram){
+    let shoe=shoes.get(group)
+    if(shoe===undefined){
+      shoe=null
+      group.traverse(o=>{if(!shoe&&typeof o.userData.shoe==='number')shoe=o})
+      shoes.set(group,shoe)
+    }
+    if(!shoe)return group.getWorldPosition(at).setY(at.y+5.5)
+    return shoe.localToWorld(at.set(0,shoe.userData.height as number,shoe.userData.shoe as number))
+  }
+  return {mesh,
+    /** What the arcs of this picture add to the light of the street. */
+    lamps,
+    /** One frame, after the trams have moved. */
+    update(now:number,step:number,eye:T.Vector3,runners:Iterable<Runner>){
+      lamps.length=0
+      burning=burning.filter(arc=>now<arc.until&&now>=arc.from)
+      const share=rime.value
+      if(step>0&&step<1&&share>.02)for(const {uid,train,speed,own} of runners){
+        const fast=Math.abs(speed)
+        if(fast<1.5)continue
+        const {x,y,z}=shoeOf(train),far=Math.hypot(x-eye.x,z-eye.z)
+        if(far>SIGHT)continue
+        for(const arc of burning)if(arc.uid===uid)Object.assign(arc,{x,y,z})
+        // Hoarfrost comes off in flakes, and hangs in the light of whoever drives behind.
+        if(far<150)for(let n=Math.floor(step*fast*share*1.5+random());n>0;n--)
+          puffs.add('spray',now-step*random(),x+(random()-.5)*.8,y-.05,z+(random()-.5)*.8,(random()-.5)*.5,-.35,(random()-.5)*.5,1.5+random(),.05,.34,.3)
+        if(burning.length<MOST&&random()<step*share*T.MathUtils.smoothstep(fast,1.5,8)*(own?OWN:OTHERS)){
+          const seconds=.07+random()**2*.5
+          burning.push({uid,from:now,until:now+seconds,seed:random()*97,strong:.45+random()*.75,x,y,z})
+          crackle(far,seconds)
+        }
+      }
+      let n=0
+      for(const {from,seed,strong,x,y,z} of burning){
+        const beat=Math.sin(Math.floor((now-from)*FLICKER)*12.9898+seed)*43758.5453,pulse=beat-Math.floor(beat),light=pulse<.2?0:strong*(.35+.65*pulse)
+        rows.setXYZW(n++,x,y,z,light)
+        if(light)lamps.push([x,y-.3,z,REACH,light*WATT,.5,.72,1.5])
+        if(random()<step*50)puffs.add('spark',now,x,y-.05,z,(random()-.5)*2.6,random()*1.2,(random()-.5)*2.6,.35+random()*.4,.035,.015,1)
+      }
+      g.instanceCount=n
+      rows.needsUpdate=n>0
+      mesh.visible=n>0
+    },
+    clear(){burning=[];lamps.length=0;mesh.visible=false},
+    dispose(){g.dispose();material.dispose();mesh.removeFromParent()}}
+}

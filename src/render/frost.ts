@@ -22,5 +22,14 @@ export function temperature({hour,season,weather,turning}:Air){
 }
 /** How full the air is of ice, from 0 to 1. Below about 15 degrees of frost the damp of still air freezes as it is, into plates that sink level. */
 export const iceIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-18,-13))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.35,.5))
+/** How far the damp in the air freezes out, from 0 to 1: as smoke over open water, and as white needles on twigs and wires. It does so from
+ * about ten degrees of frost, and a fresh wind takes both away. */
+export const rimeIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-16,-8))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.45,.7))
 /** The same for this picture. */
-export const frost=number()
+export const frost=number(),rime=number()
+/** Looks up the air of this picture. Nothing of it reaches a tunnel or a hall deep `below`. */
+export function freeze(air:Omit<Air,'season'>&{season?:Season;below?:number}){
+  const share=1-(air.below??0),own={...air,season:air.season??'summer'}
+  frost.value=iceIn(own)*share
+  rime.value=rimeIn(own)*share
+}

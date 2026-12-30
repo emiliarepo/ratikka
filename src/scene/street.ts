@@ -7,7 +7,8 @@ import {materialOpacity} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
-import {contactShade,lampHead} from '../render/dress.js'
+import {contactShade,lampHead,painted} from '../render/dress.js'
+import {rimed} from '../render/rime.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -63,6 +64,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
 const pore=lampLit(),contact=contactShade()
+if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
 

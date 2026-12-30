@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {float,floor,int,ivec2,positionWorld,texture,vec4} from 'three/tsl'
+import {float,floor,int,ivec2,positionWorld,select,smoothstep,texture,vec4} from 'three/tsl'
 import {frustumOf} from './depth.js'
 import {smooth} from '../core/route.js'
 import {flag,four,pair} from './gpu/nodes.js'
@@ -128,6 +128,11 @@ export function createLand(level:number){
   sheet.unpackAlignment=1
   sheet.needsUpdate=true
   const region=four(),winterMap=texture(sheet)
+  // Where the sea is, one grey sample per 32 metres.
+  const far=new T.DataTexture(new Uint8Array(1),1,1,T.RedFormat),farWater=texture(far),farRegion=four()
+  far.magFilter=far.minFilter=T.LinearFilter
+  far.unpackAlignment=1
+  far.needsUpdate=true
   let relief:RegionalRelief|undefined
   function survey(land:RegionalRelief,bridges:readonly Bridge[],
     sites:readonly {x:number;z:number;yaw:number;winterPassage?:number}[]=[]){
@@ -176,6 +181,10 @@ export function createLand(level:number){
     }
     sheet.image={data,width,height}
     sheet.needsUpdate=true
+    const across=Math.ceil(land.columns/4),down=Math.ceil(land.rows/4)
+    far.image={data:Uint8Array.from({length:across*down},(_,n)=>land.hills[2*n]<=16?255:0),width:across,height:down}
+    far.needsUpdate=true
+    farRegion.value.set(west-step/4,north-step/4,2/(step*across),2/(step*down))
     region.value.set(west-step/2,north-step/2,1/(step*width),1/(step*height))
   }
   let share=0,fresh=1,delayed=false,inView=false
@@ -223,6 +232,14 @@ export function createLand(level:number){
       return share
     },
     survey,
+    /** How much of the sea around a place in the world is open, from 0 to 1. Ice closes it in sheltered bays. */
+    water(at:Node<'vec2'>){
+      const cell=at.div(CELL),q=cell.sub(uniforms.landFrom),inside=q.x.greaterThan(2).and(q.y.greaterThan(2)).and(q.x.lessThan(WIDTH-2)).and(q.y.lessThan(WIDTH-2))
+      const shore=smoothstep(.2,.6,farWater.sample(at.sub(farRegion.xy).mul(farRegion.zw)).level(float(0)).r)
+      const land=select(inside,(uniforms.land.sample(cell.div(WIDTH)) as unknown as TextureNode).level(float(2)).r,0)
+      const frozen=smoothstep(.31,.45,winterMap.sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r)
+      return shore.mul(smoothstep(.15,.75,land).oneMinus()).mul(frozen.oneMinus())
+    },
     shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
     /** Whether the sea is open at a place: to 12 m where the city is loaded, and as the relief of the region has it farther out. */
     open(x:number,z:number){
@@ -291,6 +308,6 @@ export function createLand(level:number){
       }
       if(changed)map.needsUpdate=true
     },
-    dispose(){sheet.dispose();map.dispose()}
+    dispose(){sheet.dispose();far.dispose();map.dispose()}
   }
 }

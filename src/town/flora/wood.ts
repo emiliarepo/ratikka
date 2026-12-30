@@ -5,6 +5,8 @@ import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,dista
 import {raised} from '../../render/dress.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
+import {rime} from '../../render/frost.js'
+import {NEEDLES,frosts} from '../../render/rime.js'
 import {LeafLight,MARK,bareEnd,gale,wood,type FloraUniforms} from './shader.js'
 import {BARK,TWIG} from './habits.js'
 import {GRAIN,LINE,PIXEL} from './timber.js'
@@ -34,7 +36,7 @@ export class WoodMaterial extends SheenMaterial {
       const flat=step(.95,grain.w.abs()),way=normalize(matrix.mul(vec4(normalGeometry,0)).xyz).toVar()
       // A twig never gets thinner than a line that the picture can hold. So that the crown stays as open as it is, the
       // fewer of them are there the further away it stands.
-      const radius=grain.x.mul(wide).toVar(),range=length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(u.sparing),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).toVar()
+      const radius=grain.x.mul(wide).add(frosts()?rime.mul(flat).mul(.0032):0).toVar(),range=length(vec2(distance(origin.xz,u.eye.xz),tall.mul(.4))).mul(u.sparing),least=range.mul(range.mul(LINE[1]).add(LINE[0])).mul(PIXEL).toVar()
       const there=smoothstep(grain.y.mul(.8).sub(.01),grain.y.add(.01),radius.div(least))
       const full=max(radius,least.mul(flat)).mul(there).toVar()
       const toEye=normalize(cameraPosition.sub(p)),across=normalize(cross(way,toEye)).toVar()
@@ -71,6 +73,8 @@ export class WoodMaterial extends SheenMaterial {
       colour.mulAssign(exp(height.mul(-2.2)).mul(-.45).add(1))
       const lies=smoothstep(.36,.56,lay.x.add(lay.y.sub(.62).mul(.62)).sub(grey.mul(.25).mul(thick)).sub(smoothstep(.004,.02,radius).oneMinus().mul(.34)))
       colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(u.broadleaf.oneMinus())))
+      // Needles of ice cover a thin twig all around. On boughs and trunks they fill the furrows of the bark, from the side of the sky.
+      if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(mix(.94,smoothstep(.1,.9,lay.x.mul(.35).add(grey.mul(-1.6)).add(.75)).mul(smoothstep(.04,.17,radius).mul(-.5).add(.85)),thick))))
       return vec4(colour,1)
     })()
     this.normalNode=raised(relief.mul(.02),normalize(facing))

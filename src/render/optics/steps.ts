@@ -8,9 +8,11 @@ import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import {initialLevel} from '../levels.js'
+import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
+import {createHalo} from './halo.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -32,12 +34,14 @@ export const opticsUniforms=()=>({
   distantTexel:number(),
   /** Does rain or snow fall over the picture? */
   over:number(),
+  /** Does the sea smoke? */
+  smoky:number(),
   /** Turns the patterns of the looks from picture to picture, from 0 to 1. */
   turn:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange'|'over'|'smoke',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
-export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1)})
+export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1),smoke:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
 
 type Through=(uv:V2,z:F)=>V4
@@ -50,10 +54,10 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,frosty=false){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
-  const spill=picture('spill')
+  const spill=picture('spill'),halo=createHalo(space,sky,u)
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
   /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
@@ -443,7 +447,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(!surrounded)c.mulAssign(one.sub(fx.x.mul(one.sub(sunny)).mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
-      const near=vec4(0).toVar(),total=float(1e-4).toVar()
+      // A twig before the sky finds none of these at its own depth. It stands in the open.
+      const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
         const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),dz=rangeAt(q).sub(z).div(z.mul(.05).add(.05)).toVar()
         const w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).div(dz.mul(dz).mul(4).add(1)).toVar()
@@ -469,6 +474,19 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
+    if(frosty)If(u.smoky.greaterThan(0),()=>{
+      // Smoke that ends at a pier must not bleed over it, so take the looks that went as far as this one.
+      const smoke=picture('smoke'),size=sizes.smoke,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar(),total=float(0).toVar()
+      for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+        const q=base.add(vec2(x,y)).toVar(),to=q.add(.5).div(size).toVar(),dz=rangeAt(to).sub(z).div(z.mul(.08).add(.3)).toVar(),d=abs(q.sub(at)).toVar(),rest=float(1.5).sub(d)
+        const k=mix(float(.75).sub(d.mul(d)),rest.mul(rest).mul(.5),step(vec2(.5),d)).toVar(),w=k.x.mul(k.y).add(.001).div(dz.mul(dz).mul(4).add(1)).toVar()
+        sum.addAssign(look(smoke,to).mul(w))
+        total.addAssign(w)
+      }
+      sum.divAssign(total)
+      c.assign(c.mul(sum.a).add(sum.rgb))
+    })
+    if(frosty)If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
     if(part==='light'){

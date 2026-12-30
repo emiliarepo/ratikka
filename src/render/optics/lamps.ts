@@ -12,7 +12,7 @@ import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
 import {darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
-import {frost,iceIn} from '../frost.js'
+import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
 import {rainPast} from '../showers.js'
 import {createDistantLamps} from './distant-lamps.js'
@@ -174,7 +174,8 @@ function airMetresNode({pixel,size,rangeAt,ray}:Space,{past,gone}:{past:V4;gone:
     const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
     const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar(),metres=z.toVar()
     // The air glows evenly past a wire, as `surfaceNode` does it for light.
-    for(const [x,y] of [[2,0],[0,2],[0,4]]){
+    // Ultra draws them up to four points wide, and as wide in its map of metres.
+    for(const [x,y] of initialLevel.passes===3?[[2,0],[6,0],[0,2],[0,6]]:[[2,0],[0,2],[0,4]]){
       const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
       If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
     }
@@ -385,12 +386,15 @@ export function sightline(city:LightCity|undefined){
 /** Single lamps end this many metres from the eye. */
 const REACH=180
 const COUNT=160,POOL=1024,REST=20_000
+/** Metres of roofs that can keep the sun from the air around the eye, and how bright a crystal gleams in it. */
+const SHADED=220,GLINT=7
 export function localLights(display:Display,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=lampPicture(display),surface=numberPicture({type:T.UnsignedByteType})
   const airMetres=numberPicture({type:T.FloatType,format:T.RGFormat})
   // Both take memory from the first lit lamp until lamps have been off for a while.
   // A timer also covers a pause or a setting that skips this pass.
+  let glint=0
   let used=0,timer:ReturnType<typeof setTimeout>|undefined
   function rest(){
     const left=used+REST-performance.now()
@@ -460,12 +464,18 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
-    frost.value=iceIn({...ctx,season:ctx.season??'summer'})*(1-(ctx.below??0))
+    freeze(ctx)
     darkCar(ctx.below)
     const open=sightline(city)
     const icy=!!dust&&frost.value>0&&ctx.night>.005
     if(dust){
-      dust.mesh.visible=icy
+      // In the shade of a house nothing glitters.
+      const {sunDir,sunlight,sunBright}=shared.water!.u,{x:sx,y:sy,z:sz}=sunDir.value,sunny=frost.value>0&&sunBright.value>.02
+      glint+=((sunny&&sy>.005?open(camera.position,x+sx*SHADED,camera.position.y+sy*SHADED,z+sz*SHADED):0)-glint)*.06
+      if(!sunny)glint=0
+      dust.sun.value.copy(sunDir.value)
+      dust.shine.value.copy(sunlight.value).multiplyScalar(glint>.004?glint*sunBright.value*GLINT:0)
+      dust.mesh.visible=icy||glint>.004
       dust.night.value=ctx.night
       dust.time.value=ctx.time%4096
       dust.begin()

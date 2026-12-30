@@ -12,7 +12,8 @@ import {kansiWires} from '../ground/decks/index.js'
 import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
-import {lampHead} from '../../render/dress.js'
+import {dress,lampHead,painted} from '../../render/dress.js'
+import {rimed} from '../../render/rime.js'
 import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../../core/route.js'
@@ -46,7 +47,7 @@ type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=lampHead(0xffe0b0)
-const wireFinish=paint()
+const wireFinish=!initialLevel.compact?dress(paint(),{colorNode:rimed(painted)}):paint()
 let platform:ReturnType<typeof lampLit>|undefined
 // Metres across and along the raised platform, following its bends.
 // Outside the walking surface sample inside one slab. The warning strip
