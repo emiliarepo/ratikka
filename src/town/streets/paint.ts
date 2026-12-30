@@ -4,7 +4,7 @@ import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Discard,Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
-import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanEdition,scanSlope,scanned,setts,snowCover,surfaceWater,tyrePaths} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {clearedSnow} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
@@ -51,7 +51,14 @@ const worn=Fn(()=>{
       joint.assign(deep)
       bare.assign(seen.rgb.mul(.20/MEAN).mul(mix(1.12,.36,deep)))
       kept.assign(deep.mul(.9).oneMinus().mul(smoothstep(.62,.82,rub.add(seen.w.mul(.12))).mul(.55).oneMinus()))
-    }).Else(()=>{kept.assign((old?smoothstep(.54,.78,rub.add(grit.w.sub(.5).mul(.42))).mul(.74):smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5)).oneMinus())})
+    }).Else(()=>{
+      const worn=rub.add(grit.w.sub(.5).mul(.3))
+      if(initialLevel.passes===3){
+        // Wheels take the paint off where they cross it, down to the stones, and leave it whole between them.
+        const {mark,close}=tyrePaths(place,px,py),rolled=smoothstep(.1,.7,mark).mul(close).toVar()
+        kept.assign(smoothstep(.60,.80,worn.add(rolled.mul(.2))).mul(rolled.mul(.34).add(.46)).oneMinus())
+      }else kept.assign(smoothstep(.60,.80,worn).mul(.5).oneMinus())
+    })
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
       const lie=cleared?clearedSnow({p:place,across:px,down:py,reach,pavement:float(0)}):snowCover(place,px,py,{pavement:float(0)}),cover=(cleared?lie.cover:max(lie.cover,joint.mul(.7))).mul(lying).toVar()

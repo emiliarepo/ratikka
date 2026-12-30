@@ -20,8 +20,8 @@ const COMES=.1
  * as many rows as the one before, and a little aside. In rough wet stone a lamp is a long soft line.
  * A view is several pictures old before its next turn, and the lamps of a tram would jump along the street. So the old view fades into the
  * new one. The last picture of the eye would be newer, but it holds these very streaks, and the street would light itself until it burns.
- * `horizon` is the light of the sky low over the roofs. */
-export function createStreaks(horizon:V3){
+ * `sky` is the light of the sky over the roofs. */
+export function createStreaks(sky:V3){
   // Half as many points each way, as stone smears them anyway. They read a smaller copy of the views, or lamps would flicker.
   const across=LONG/2,make=()=>{
     const flat=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
@@ -41,7 +41,7 @@ export function createStreaks(horizon:V3){
     const light=mix(seen.rgb,about,glint).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
     // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
-    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(horizon.r,max(horizon.g,horizon.b)).mul(.9)).sub(.2).max(0)
+    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(sky.r,max(sky.g,sky.b)).mul(.9)).sub(.2).max(0)
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     const now=vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),near).toVar()

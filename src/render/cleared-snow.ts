@@ -59,7 +59,14 @@ export function clearedSnow({p,across,down,reach,pavement,own}:Swept){
     foot:smoothstep(-.035,.004,high).mul(cover.oneMinus()).mul(seen).toVar(),
     sand:vec4(mix(vec3(.17,.135,.1),vec3(.52,.45,.36),grains.b),max(single,laid.mul(.1)).mul(mix(.3,1,pavement)).mul(smoothstep(20,60,reach).oneMinus())).toVar()}
 }
-export type Cleared=ReturnType<typeof clearedSnow>
+export type Cleared={[K in keyof ReturnType<typeof clearedSnow>]:Node<K extends 'cover'|'dirt'|'shade'|'foot'?'float':K extends 'slope'?'vec2':K extends 'tone'?'vec3':'vec4'>}
+/** A place that no plough has looked at yet, for a shader that finds out in a branch. */
+export const untouched=()=>({cover:(float(0) as F).toVar(),tone:(vec3(0) as V3).toVar(),slope:(vec2(0) as V2).toVar(),dirt:(float(0) as F).toVar(),shade:(float(1) as F).toVar(),
+  foot:(float(0) as F).toVar(),sand:(vec4(0) as Node<'vec4'>).toVar()})
+export function sweep(into:ReturnType<typeof untouched>,place:Swept){
+  const {cover,tone,slope,dirt,shade,foot,sand}=clearedSnow(place)
+  into.cover.assign(cover);into.tone.assign(tone);into.slope.assign(slope);into.dirt.assign(dirt);into.shade.assign(shade);into.foot.assign(foot);into.sand.assign(sand)
+}
 
 /** Lays it over the colour of the stone. `snow` is how much of it is winter. */
 export function layCleared(albedo:VarNode<'vec3',V3>,{cover,tone,slope,dirt,shade,foot,sand}:Cleared,snow:F){

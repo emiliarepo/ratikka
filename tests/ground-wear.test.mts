@@ -27,10 +27,10 @@ test('phone asphalt resolves small chips in a dark grey road that leaves the blu
   const {groundColours}=await import('../web/town/ground/colours.js')
   // At least two texels across a 4 mm aggregate chip in the compact scan.
   assert.ok(METRES[ASPHALT]/512<=.002)
-  const [red,green,blue]=groundColours[7]
+  const [red,green,blue]=groundColours()[7]
   assert.ok(red>=green&&green>=blue&&red<blue*1.25&&red<.16)
-  assert.ok(groundColours[8][0]>groundColours[8][2])
-  assert.ok(groundColours[24][1]>green)
+  assert.ok(groundColours()[8][0]>groundColours()[8][2])
+  assert.ok(groundColours()[24][1]>green)
 })
 
 test('the lawn shares the road map, with sub-centimetre blades and scattered clover',()=>{
