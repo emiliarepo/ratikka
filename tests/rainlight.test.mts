@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget,type Vector2} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Texture,Vector3,type RenderTarget,type Vector2} from 'three'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {aroundEye,eyes,sheet,showing} from '../web/render/rainlight/around.js'
@@ -206,11 +206,36 @@ test('a reflection takes on many new shapes over several pictures',()=>{
     renderObject(o:Mesh){drawn+=o.name;if(!seen.has(o))clock+=5}}
   const picture=()=>{
     drawn='';display.missed=0
-    spread(display as unknown as Shown,seen,()=>{for(const o of shapes)paint!(o,null,null,o.geometry,o.material)},()=>clock)
+    spread(display as unknown as Shown,new PerspectiveCamera(),seen,()=>{for(const o of shapes)paint!(o,null,null,o.geometry,o.material)},()=>clock)
     return [drawn,display.missed,paint]
   }
   assert.deepEqual(picture(),['ab',2,null])
   assert.deepEqual(picture(),['abcd',0,null])
+})
+
+test('on a phone a reflection leaves out what has no room on the card yet, and asks for sheets of the size that it shows',()=>{
+  type Shown=Parameters<typeof spread>[0]
+  const eye=new PerspectiveCamera(),sign=new Mesh(undefined,new MeshBasicMaterial({map:new Texture()})),wall=new Mesh(undefined,new MeshBasicMaterial()),seen=new WeakMap()
+  sign.material.map!.needsUpdate=true
+  let paint:((...drawing:unknown[])=>void)|null=null,room=false,held=false,left=false
+  const drawn:unknown[]=[],met:unknown[]=[]
+  const display={missed:0,getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},renderObject(o:Mesh){drawn.push(o)},
+    holds:()=>held,idlePictures:{gone:()=>left},sheets:{meet(o:unknown,view:unknown){met.push(o,view)}},
+    sending:{shape:()=>false,picture:()=>false,paint:()=>!room}}
+  const picture=()=>{
+    drawn.length=display.missed=0
+    spread(display as unknown as Shown,eye,seen,()=>{for(const o of [wall,sign])paint!(o,null,null,o.geometry,o.material)},()=>0)
+    return [drawn.slice(),display.missed]
+  }
+  assert.deepEqual(picture(),[[wall],1])
+  assert.deepEqual(met,[sign,eye])
+  room=true
+  assert.deepEqual(picture(),[[wall,sign],0])
+  held=true;room=false
+  assert.deepEqual(picture(),[[wall,sign],0],'what is on the card stays in the mirror')
+  // Its picture left the card, so it is new again.
+  held=false;left=true
+  assert.deepEqual(picture(),[[wall],1])
 })
 
 test('Ultra redraws one side of the street a frame, most often the one behind the eye, and all of them after a jump',()=>{
