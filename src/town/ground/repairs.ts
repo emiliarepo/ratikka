@@ -19,8 +19,8 @@ export interface Mark {
   seed:number
 }
 type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown}
-/** Asphalt of a carriageway and of a pavement, by the numbers of the compiler. */
-const CARRIAGEWAY=7,PAVEMENT=23
+/** Asphalt of a carriageway and of a pavement, and granite setts, by the numbers of the compiler. */
+const CARRIAGEWAY=7,PAVEMENT=23,SETTS=22
 /** The iron lid, and the gully with its frame, in metres from the middle. */
 const LID_REACH=.3,GULLY_REACH=.24
 
@@ -105,8 +105,9 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
     }
     for(let s=a+3+22*rand();s<b-1.5;s+=24+34*rand()){
       const {lines}=lanes(street,street.at(s)),l=Math.floor(rand()*(lines.length-1)),off=(lines[l]+lines[l+1])/2+(rand()-.5)*.5
-      if(!asphalt(s,off,LID_REACH+.15))continue
-      if(rand()<.35)lay(PATCH,s-.62,1.24,off,1.24,.7+.15*rand())
+      const paved=asphalt(s,off,LID_REACH+.15)
+      if(!paved&&!asphalt(s,off,LID_REACH+.15,SETTS))continue
+      if(paved&&rand()<.35)lay(PATCH,s-.62,1.24,off,1.24,.7+.15*rand())
       lay(LID,s-LID_REACH,2*LID_REACH,off,2*LID_REACH,1)
     }
     // Cables lie below the pavement, and somebody digs for them more often than for a pipe in the road.
@@ -116,7 +117,7 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
     }
     if(street.rank>1)for(const side of [-1,1])for(let s=a+4+26*rand();s<b-2;s+=34+24*rand()){
       const p=street.at(s),off=side*((side<0?p.left:p.right)-GULLY_REACH-.12)
-      if(asphalt(s,off,GULLY_REACH+.04))lay(GULLY,s-GULLY_REACH,2*GULLY_REACH,off,2*GULLY_REACH,1)
+      if([CARRIAGEWAY,SETTS].some(kind=>asphalt(s,off,GULLY_REACH+.04,kind)))lay(GULLY,s-GULLY_REACH,2*GULLY_REACH,off,2*GULLY_REACH,1)
     }
   }
 }

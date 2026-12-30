@@ -60,6 +60,16 @@ test('a kerb keeps the sun off the street beside it, and never a lamp',()=>{
   }finally{startGraphics(before)}
 })
 
+// For exp2(2) a graphics card gave a hair more than 4. A mark numbered above 255 was then read as another one, and lids were missing.
+test('the ground unpacks whole numbers without a power of two that only comes close',()=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(5)
+  try{
+    const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}),tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
+    assert.doesNotMatch(fragmentOf(boxOf(tile)),/floor\([^\n]*exp2\(/)
+  }finally{startGraphics(before)}
+})
+
 // A graphics card takes no more than 16 and then draws nothing at all, without a word to the player.
 test('the windows, walls and ground of Ultra hand on no more than 16 values to a pixel',()=>{
   const before=levels.indexOf(initialLevel)

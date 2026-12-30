@@ -128,7 +128,10 @@ export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
         left.mulAssign(vehicleLight(clamp(hidden,0,1),max(0,returned),q.y.add(r.y)))
         // The underside, the wheels and the frame get only what the dark ground below them sends up.
         const within=max(abs(q.x).sub(r.x),abs(q.z).sub(r.z)).negate(),low=smoothstep(.1,.45,q.y.add(r.y)).oneMinus()
-        left.x.mulAssign(mix(1,.1,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
+        // Under the sills and behind the tyres the road is dark, and light again a hand's breadth outside. The corners are round.
+        const round=max(vec2(away.x,away.z).add(.35),0).length().sub(.35)
+        left.x.mulAssign(mix(1,.26,smoothstep(.17,-.03,round).mul(smoothstep(.02,.16,q.y.add(r.y).add(GAP)).oneMinus()).mul(smoothstep(.6,.9,m.y))))
+        left.x.mulAssign(mix(1,.24,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
       })
     })
     return pow(left.x,contrast).mul(left.y)

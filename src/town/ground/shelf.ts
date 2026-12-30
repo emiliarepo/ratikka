@@ -72,7 +72,9 @@ export function listed(p:V2,first:number,visit:(texel:F)=>void){
     Loop(CELL_MARKS,({i}:{i:Node<'int'>})=>{
       const n=mod(float(i),3).toVar()
       If(i.equal(3),()=>{list.assign(row(square.add(1)))})
-      const id=select(n.equal(0),list.x,select(n.equal(1),list.y,list.z)).add(mod(floor(list.w.div(n.mul(2).exp2())),4).mul(256)).toVar()
+      // Not `exp2`: on a graphics card its 4 is a hair too much, and a number above 255 was read as a smaller one.
+      const own=(a:F,b:F,c:F)=>select(n.equal(0),a,select(n.equal(1),b,c))
+      const id=two(own(list.x,list.y,list.z),mod(floor(own(list.w,list.w.mul(1/4),list.w.mul(1/16))),4)).toVar()
       If(id.lessThan(.5),()=>{Break()})
       visit(id.sub(1).mul(MARK_TEXELS).add(first+listTexels).toVar())
     })
