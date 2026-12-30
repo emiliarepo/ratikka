@@ -7,10 +7,8 @@ import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
+import {HEAD,SET} from '../../../core/rail.js'
 
-/** The city lays the paving 35 mm below the running height of the wheels. A grooved rail lies in it with little more than its head,
- * so the steel is drawn this much lower. At its full height the sides of the rail stand up as dark ridges. */
-const SET=.018
 /** Where the joints on either side of a rail end, inside and outside of the gauge, and how high they are drawn. */
 export const JOINT={inner:.429,outer:.594,top:-.011-SET,head:-.002-SET}
 
@@ -19,9 +17,9 @@ export const JOINT={inner:.429,outer:.594,top:-.011-SET,head:-.002-SET}
 // Separate millimetre-wide faces leave gaps and change normals within a
 // single pixel at grazing angles. Keep the running crown and seam heights.
 const section = [
-  [JOINT.inner, .510, -.013,  .001],
-  [.510, .559,  .001,  .001],
-  [.559, JOINT.outer,  .001, -.011],
+  [JOINT.inner, HEAD.inner, -.013,  .001],
+  [HEAD.inner, HEAD.outer,  .001,  .001],
+  [HEAD.outer, JOINT.outer,  .001, -.011],
   [JOINT.inner, JOINT.inner, -.013, -.086],
   [JOINT.outer, JOINT.outer, -.086, -.011]
 ] as const

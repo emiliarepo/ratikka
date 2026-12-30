@@ -13,6 +13,7 @@ import { dashboard } from '../desk/dashboard.js';
 import { articPanel, articCab } from '../artic/console.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
+import { wheel } from '../wheel.js';
 import { articulation, centres, x34Spec as spec } from './spec.js';
 import { seats } from './interior.js';
 import { seal, steel, tip, wiper, x34Nose } from './ends.js';
@@ -46,7 +47,7 @@ function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
     b.box(seal, s * 0.724, 0.127, 0, 0.14, 0.121, 0.929);
     for (const t of [-1, 1]) {
       const u = (t * spec.axleSpacing) / 2;
-      b.rod(steel, [s * 0.445, r, u], [s * 0.555, r, u], r, 'paint', low ? 12 : 24);
+      wheel(b, s, r, u, low);
       if (low) continue;
       b.rod(seal, [s * 0.555, r, u], [s * 0.592, r, u], 0.27, 'paint', 16);
       b.rod(steel, [s * 0.592, r, u], [s * 0.847, r, u], 0.127);
