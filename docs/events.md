@@ -100,6 +100,16 @@ On some winter nights the whole city sends up rockets at midnight. The first imp
 
 Home rockets rise from yards and streets where lamps say that people live. In every quarter the neighbours send wider ones from one place in a street. Great shells rise from open water with people around it, and most of them where the most people live around that water. The clouds of a fair night go away before the first rocket, and the smoke takes their place. [`plan.ts`](../src/scene/midnight/plan.ts) works out every rocket from the night, the block and the second, so picture, light, smoke, people and sound agree on it. No show has a place of its own in the code. The graphics level decides how many stars a rocket has and how far away the plan is read. Farther away the graphics chip makes up the rest. For checks, set `player.stage.midnight.lots.on=()=>true` in the page, or film `midnight-bridge`, `midnight-street` and `midnight-saloon` with `qa.ride`.
 
+## Summer thunderstorm
+
+On one in 14 rides on a clear or cloudy summer afternoon, with a sky that the player has picked, a thunderstorm crosses the city. It begins two and a half to 15 minutes into the ride and takes about ten minutes. With live weather it comes only while the station in Kaisaniemi reports thunder, and then within two minutes. Under the cloud most great strikes come down where the player looks. Four storms in ten leave a rainbow. None comes in a work shift or underground.
+
+[`plan.ts`](../src/scene/storm/plan.ts) is one storm in time and space: a bowed edge that crosses the city at 19 m/s, with the gust front 620 m before it, the first drops 90 m and the wall of water 420 m behind it, and every strike with its place, height and second. It comes from beside the sun, so the houses before it stay lit, and its back edge is turned so that the light returns under the cloud. Sky, shade, rain, wind, lamps, birds and thunder all read this plan. People do so through `ctx.storm`, whose type is [`Storm`](../src/core/storm.ts).
+
+A strike never flickers. Each is one smooth swell of 0.78 s, and at least 12 s lie between two that light the street. Weaker ones stay inside the cloud. With reduced motion there is no channel and no light on the street, only a soft glow in the cloud. `tests/storm.test.mts` holds these rules for 60 storms.
+
+For checks, set `player.stage.thunder.lots.fixed` to the second of the storm at which the ride should be, or to `false` for none, or film the rides named `storm-…` with `qa.ride`.
+
 ## Seasonal street scenes
 
 - In winter on line 12, look for a tram inside a snow globe at H0888 between 09:00 and 20:00. In autumn, look for a mushroom at H0883 between 08:00 and 17:00.

@@ -26,6 +26,7 @@ import {dividing,fallenLeaves,flushSetts,graniteOf,gutterDirt,kerbStones} from '
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
+import {storm} from '../../render/storm.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanEdition,scanSlope,scanned,setts,widened,tyrePaths} from '../../render/materials.js'
 
@@ -228,7 +229,7 @@ export function createGround(u:GroundUniforms){
     // Stones and surfaces meet along lines that were traced as the tile loaded.
     const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar()
     if(lines&&kerb){
-      const creep=grown(p,3.1).mul(.09).add(grown(p,19).sub(.35).mul(.05)).max(0)
+      const creep=grown(p,1.3).mul(.06).add(grown(p,41).sub(.4).mul(.07)).max(0)
       cutLine.assign(settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep).joint)
     }
     // Under continuous snow, small earth beds take the surrounding
@@ -653,9 +654,9 @@ export function createGround(u:GroundUniforms){
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
-            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018))
-            // As it dries, its rim turns from a line into a damp border.
-            puddle.assign(smoothstep(0,one.sub(rain).mul(.3).add(.05),standing({patina,scatter,speck},low)))
+            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018)).add(storm.pour.mul(.6))
+            // As it dries, its rim turns from a line into a damp border. Under a wall of water the pools run together.
+            puddle.assign(smoothstep(0,max(one.sub(rain),storm.pour).mul(.3).add(.05),standing({patina,scatter,speck},low)))
           })
           look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
         })
@@ -945,8 +946,17 @@ export function createGround(u:GroundUniforms){
       // Where two kinds of paving meet, the saw left a straight cut with dirt in it.
       albedo.mulAssign(cutLine.mul(snow.oneMinus()).mul(-.62).add(1))
       albedo.assign(mix(albedo,kerb.colour,kerb.stone))
+<<<<<<< HEAD
       look.lean.assign(mix(look.lean,kerb.lean,kerb.stone))
       look.flood.mulAssign(one.sub(kerb.stone))
+||||||| dccb15325
+      look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
+      look.flood.mulAssign(one.sub(kerb.stone))
+=======
+      look.lean.assign(mix(look.lean,kerb.lean,kerb.face))
+      // The stone hides what the paving behind it looks like.
+      for(const part of [look.flood,look.recess])part.mulAssign(one.sub(kerb.stone))
+>>>>>>> origin/main
       look.kerb.assign(kerb.stone)
       // A film of water lies on level stone. On the upright side it would mirror whatever is brightest far down the street, and a wet kerb turned white.
       look.soaked.mulAssign(smoothstep(.25,.9,length(kerb.lean)).mul(kerb.stone).oneMinus())
@@ -976,8 +986,9 @@ export function createGround(u:GroundUniforms){
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
       const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
       const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
-      const soil=mix(vec3(.172,.143,.063),vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
-      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+      // Along the traced line the grass ends in straw and moss. A dark rim all round would look burnt.
+      const soil=mix(vec3(.172,.143,.063),lines?vec3(.088,.078,.038):vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
+      albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(lines?.65:1).mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     // The quarter-metre wear map follows the rails. Its channels
     // switch to tyre pressure and footprints when snow settles.

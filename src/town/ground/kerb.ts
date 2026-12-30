@@ -33,7 +33,7 @@ export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
   mix(vec3(...GREY),vec3(...RED),lot).mul(SAWN).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
 /** A stone of a kerb. Most are grey, and a few in every row are the red granite of the coast. */
-export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.45,.95,lot),tone,crystals,clouds)
+export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.72,1.05,lot),tone,crystals,clouds)
 /** What the street leaves on the upright side of a kerb: splashed dirt on its foot, and black rubber where tyres rub. `up` goes from 0 at the
  * foot to 1 at the top. */
 export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>{
