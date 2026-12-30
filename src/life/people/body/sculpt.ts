@@ -451,7 +451,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   for(let i=browStart;i<base;i++)fibres.push(i)
   const sweep:XYZ[]=[]
   const fringe=look.hair==='fringe'?.021:look.hair==='short'?.012:look.hair==='side'?.009:look.hair==='buzz'?.012:0
-  const fitted=look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
+  const capped=brim&&(cropped||curls||look.hair==='fringe')
+  const fitted=capped||look.hat==='none'&&(gathered||look.age>=17&&(cropped||curls||look.hair==='bald'))
   if(look.hat==='none'&&(long||look.hair==='bob')){
     const before=clay.freeVertices
     clay.of('hair',()=>looseHair(clay,look,hair,sweep))
@@ -905,7 +906,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
   })
   if(roots.length)growBeard(clay,look,roots,beardInk)
-  if(locks&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
+  if(locks&&!capped&&sweep.length)dressHair(clay,look,sweep,fitted?0:fringe,hair)
   // A paper cup and a rolled lid take less room than a lap bag. Build
   // both in the hand frame so they follow the wrist without another draw.
   if(seated&&look.cup&&look.bag==='none')clay.of('shell',()=>{
