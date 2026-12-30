@@ -1,6 +1,6 @@
 import {DataTexture,HalfFloatType,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,clamp,dot,exp2,float,length,log2,max,min,mix,select,vec2,vec3} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,clamp,dot,exp2,float,int,length,log2,max,min,mix,select,vec2,vec3} from 'three/tsl'
 import {number,pair,triple} from '../gpu/nodes.js'
 import {passPicture,pictureNode} from '../gpu/passes.js'
 
@@ -22,6 +22,8 @@ nothing.needsUpdate=true
 /** Six views in one picture, along x, y and z, and below them the other way. Alpha is one over the metres along the axis of each view:
  * that runs evenly over a flat surface, so it may be blended. Each was drawn at its own moment, from its own place in `eyes`. The eye is at `aroundEye` now. */
 export const around=pictureNode(nothing),aroundEye=triple(),eyes=Array.from({length:6},()=>triple()),showing=number()
+/** 1 while one of the six views is drawn. Glass in there shows plain sky, as nobody can tell a mirror in a mirror. */
+export const viewing=number()
 around.mergeable=false
 /** All that mirrors look into lies in one picture, as a shader has room for so few: the six views, the streaks, and the last picture of the eye. */
 export const sheet=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),texel=pair()
@@ -42,14 +44,14 @@ export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
  * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
  * It stays between the last place in front of the street and the last one behind it. Without that, a fifth of the pixels in a pane swung to and
  * fro past the edges of things, and neighbours ended in different places. The second number is how far the street still lies off the ray at the
- * end, as a share of the way from the eye. */
-export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
+ * end, as a share of the way from the eye. What is `smeared` into a streak anyway needs half the looks. */
+export const lookAround=(map:TextureNode)=>Fn(([p,r,smeared]:[V3,V3,Node<'bool'>])=>{
   const t=float(14).toVar(),front=float(0).toVar(),behind=float(END).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
   Loop(LOOKS,({i}:{i:Node<'int'>})=>{
     const q=p.add(r.mul(t)).toVar(),v=viewOf(q),share=v.z.mul(smooth(map,v.xy).a).max(1e-4).toVar()
     // At the end of the ray there is only the sky, or a house that the haze has.
     off.assign(select(t.greaterThanEqual(END).and(share.lessThan(1)),0,abs(share.sub(1))))
-    If(off.lessThan(.003).or(i.equal(LOOKS-1)),()=>{Break()})
+    If(off.lessThan(select(smeared,.04,.003)).or(i.equal(select(smeared,int(LOOKS/2-1),int(LOOKS-1)))),()=>{Break()})
     If(share.greaterThan(1),()=>{behind.assign(t)}).Else(()=>{front.assign(t)})
     // Where the ray comes closest to what is seen that way.
     const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()

@@ -28,13 +28,15 @@ export const opticsUniforms=()=>({
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc'|'small'|'smallRange',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1),small:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
 
 type Through=(uv:V2,z:F)=>V4
 const one=float(1),TURN=6.2831853
+/** Looks further apart than this many pixels read the small picture. */
+const APART=16
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** Each step turns a direction by the same angle, so that the taps form a spiral. */
 const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).sub(d.y.mul(.73737)))
@@ -47,18 +49,27 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
+  /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
+  const kept=(at:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
+  const smallRange=picture('smallRange')
+  /** Where the surface stands that the small picture has at `q`. */
+  const eyeOf=(q:V2)=>ray(kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))).mul(pick(smallRange,q,sizes.small).r)
+
   /** Contact shade in X, sunbeams in Y and metres in Z. W is shopfront light at night, and by day, below zero, the sun
    * that something small keeps from a surface close behind it. */
-  function field(taps:number,steps:number,windows:boolean,far:number){
+  function field(taps:number,steps:number,windows:boolean,far:number,apart=false){
+    const small=apart?picture('small'):undefined
     const contact=(uv:V2,p:V3,seed:F)=>{
       const occlusion=float(0).toVar(),bounce=float(0).toVar(),depth=p.z.negate().toVar()
       If(depth.lessThanEqual(105),()=>{
         const n=normalAt(p,uv).toVar(),metres=depth.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(2.15,metres.mul(94)).toVar()
         const angle=seed.mul(TURN).toVar(),dir=vec2(cos(angle),sin(angle)).toVar(),sum=float(0).toVar()
         Loop(taps,({i})=>{
-          const f=float(i).add(.55).div(taps).toVar()
-          const d=round(dir.mul(radius.div(metres).mul(f).mul(f).add(1))).mul(pixel)
-          const delta=eyeAt(clamp(uv.add(d),pixel.mul(.5),one.sub(pixel.mul(.5)))).sub(p).toVar()
+          const f=float(i).add(.55).div(taps).toVar(),reach=radius.div(metres).mul(f).mul(f).add(1).toVar()
+          const d=round(dir.mul(reach)).mul(pixel),q=clamp(uv.add(d),pixel.mul(.5),one.sub(pixel.mul(.5))).toVar(),seen=vec3(0).toVar()
+          if(small)If(reach.greaterThan(APART),()=>{seen.assign(eyeOf(q))}).Else(()=>{seen.assign(eyeAt(q))})
+          else seen.assign(eyeAt(q))
+          const delta=seen.sub(p).toVar()
           const r2=dot(delta,delta).toVar(),facing=dot(n,delta).mul(inverseSqrt(max(r2,1e-10)))
           const range=max(0,one.sub(r2.div(radius.mul(radius)))).toVar()
           sum.addAssign(max(0,facing.sub(.085)).mul(range).mul(range))
@@ -96,9 +107,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
               const f=float(i).add(seed).div(6).toVar(),height=fract(f.mul(3).add(seed.mul(.62))).mul(1.93).add(.42)
               const shift=side.mul(f.sub(.5).mul(3.1)).add(axis.mul(height))
               const q=uv.add(shift.div(frustum.xy.mul(2).mul(max(depth,6)))).toVar(),valid=smoothstep(0,.018,inwards(q))
-              const delta=eyeAt(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
+              const delta=(small?eyeOf(q):eyeAt(q)).sub(p).toVar(),r2=dot(delta,delta).toVar()
               const facing=max(0,dot(n,delta).mul(inverseSqrt(max(.01,r2)))),falloff=max(0,one.sub(r2.div(21))).toVar()
-              const flux=clamp(dot(look(image,q).rgb,vec3(.55,.41,.04)).sub(.11),0,.86)
+              const flux=clamp(dot((small?pick(small,q,sizes.small):look(image,q)).rgb,vec3(.55,.41,.04)).sub(.11),0,.86)
               bounce.addAssign(valid.mul(flux).mul(facing).mul(falloff).mul(falloff))
             })
             bounce.mulAssign(select(bounce.greaterThan(0),upward.div(6),1))
@@ -151,14 +162,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })()
   }
 
-  /** The one pixel of the picture whose metres a pixel of `small` keeps. Its middle lies where four pixels meet, so a little beside. */
-  const kept=(at:V2)=>floor(at.div(pixel).add(.25)).add(.5).mul(pixel)
-  /** The light and the metres of the picture at a quarter of its size. The taps of `gather` lie far apart, and in the whole
+  /** The light of the picture at a quarter of its size, and the metres with it. The taps of `gather` lie far apart, and in the whole
    * picture nearly every one of them waits for memory. */
   const shrink=Fn(()=>{
     const at=(x:number,y:number)=>min(look(image,place.add(vec2(x,y).mul(pixel))).rgb,vec3(1.6))
-    return vec4(at(-1,-1).add(at(1,-1)).add(at(-1,1)).add(at(1,1)).mul(.25),rangeAt(kept(place)))
+    return vec4(at(-1,-1).add(at(1,-1)).add(at(-1,1)).add(at(1,1)).mul(.25),1)
   })()
+  const shrinkRange=vec4(rangeAt(kept(place)),0,0,1)
 
   // Light carried between surfaces a few metres apart, at quarter resolution.
   // RGB is sunlit colour seen from the receiver and alpha is the blocked sky.
@@ -176,8 +186,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const f=float(i).add(fract(seed.mul(7).add(.3))).div(taps).toVar()
         const q=uv.add(dir.mul(radius.div(metres).mul(f).mul(f.sqrt()).add(2)).mul(pixel)).toVar()
         If(inwards(q).greaterThan(.002),()=>{
-          const seen=pick(small,q,sizes.small).toVar(),at=kept(floor(q.mul(sizes.small)).add(.5).div(sizes.small))
-          const delta=ray(at).mul(seen.a).sub(p).toVar(),r2=dot(delta,delta).toVar()
+          const delta=eyeOf(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
           const direction=delta.mul(inverseSqrt(max(r2,1e-8))).toVar()
           const facing=max(0,dot(n,direction).sub(.06)),share=max(0,one.sub(r2.div(radius.mul(radius))))
           // An overhang takes away bright sky. A pavement below a wall
@@ -185,7 +194,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const above=dot(direction,u.vertical).toVar()
           const cover=mix(.56,2.38,smoothstep(-.6,.68,above))
           const lit=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
-          const light=seen.rgb.mul(lit.mul(1.35).add(.67))
+          const light=pick(small,q,sizes.small).rgb.mul(lit.mul(1.35).add(.67))
           sum.addAssign(vec4(light,cover).mul(facing).mul(share))
         })
         dir.assign(turned(dir))
@@ -411,5 +420,5 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return vec4((sRGBTransferOETF as unknown as (c:V3)=>V3)(shown),1)
   })()
-  return {field,shrink,gather,settle,smooth,extract,blur,composite,visibility}
+  return {field,shrink,shrinkRange,gather,settle,smooth,extract,blur,composite,visibility}
 }

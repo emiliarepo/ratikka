@@ -57,14 +57,21 @@ const melt=(a:F,b:F,k:number)=>{
   const h=max(float(k).sub(abs(a.sub(b))),0).div(k).toVar()
   return min(a,b).sub(h.mul(h).mul(k/4))
 }
+/** The head is bent so far that the eyes rest on the street some way ahead: this turns a point back to the upright head that the shapes describe. */
+const BENT=.2
+const upright=(p:V3)=>{
+  const y=p.y.add(.1),z=p.z.sub(.1),[s,c]=[Math.sin(BENT),Math.cos(BENT)]
+  return mix(p,vec3(p.x,y.mul(c).sub(z.mul(s)).sub(.1),y.mul(s).add(z.mul(c)).add(.1)),smoothstep(-.2,-.08,p.y))
+}
 const longHair=step(.5,fract(room.z.mul(.5)))
 /** How far a point is from the driver, and from the seat. */
 const figure=Fn(([p]:[V3])=>{
   // The hand on the lever reaches further than the other one.
   const m=vec3(abs(p.x),p.y,p.z.add(step(0,p.x).mul(.09).mul(smoothstep(-.56,-.42,p.y).oneMinus()).mul(smoothstep(-.1,.05,p.z).oneMinus()))).toVar()
-  const skull=melt(egg(m,[0,.035,.1],[.078,.098,.1]),egg(m,[0,-.05,.066],[.058,.078,.066]),.05)
-  const head=melt(min(min(melt(skull,limb(m,[0,0,.012],[0,-.034,-.012],.0105),.02),egg(m,[.079,-.012,.1],[.011,.03,.02])),
-    egg(m,[0,-.07,.135],[.088,.13,.065]).add(longHair.oneMinus())),limb(m,[0,-.09,.105],[0,-.22,.125],.053),.03)
+  const h=upright(m).toVar()
+  const skull=melt(egg(h,[0,.035,.1],[.078,.098,.1]),egg(h,[0,-.05,.066],[.058,.078,.066]),.05)
+  const head=melt(min(min(melt(skull,limb(h,[0,0,.012],[0,-.034,-.012],.0105),.02),egg(h,[.079,-.012,.1],[.011,.03,.02])),
+    egg(h,[0,-.07,.135],[.088,.13,.065]).add(longHair.oneMinus())),limb(m,[0,-.09,.105],[0,-.22,.125],.053),.03)
   const arm=melt(limb(m,[.195,-.3,.125],[.265,-.55,.05],.052),limb(m,[.265,-.55,.05],[.2,-.53,-.27],.043),.04)
   const jacket=melt(melt(egg(m,[0,-.53,.125],[.205,.36,.125]),limb(m,[0,-.24,.125],[.155,-.285,.13],.068),.09),arm,.035)
   const body=min(min(head,jacket),egg(m,[.19,-.53,-.34],[.04,.028,.07])).add(step(.75,seat.w).oneMinus().mul(9))
@@ -72,7 +79,8 @@ const figure=Fn(([p]:[V3])=>{
   return vec3(min(body,chair),body,chair)
 })
 /** The colours of the driver, by where on the body a point is. */
-const clothes=(p:V3)=>{
+const clothes=(at:V3)=>{
+  const p=upright(at).toVar()
   const crew=room.z,x=abs(p.x).toVar(),{y,z}=p,front=smoothstep(.09,.1,z).oneMinus().toVar()
   const shade=fract(crew.mul(.381)),dark=step(.8,shade)
   const skin=mix(mix(vec3(.5,.3,.21),vec3(.45,.26,.17),step(.4,shade)),vec3(.19,.1,.06),dark)
@@ -90,7 +98,8 @@ const clothes=(p:V3)=>{
   const ear=smoothstep(.079,.083,x).mul(smoothstep(.02,.04,abs(y.add(.012))).oneMinus()).mul(longHair.oneMinus())
   const crown=smoothstep(0,.012,y.sub(.066).add(z.mul(1.25))).mul(smoothstep(longHair.mul(-.05).sub(.15),longHair.mul(-.05).sub(.14),y)).mul(ear.oneMinus())
   const face=mix(skin.mul(mix(one,features,front)),mix(hair,vec3(.02,.014,.01),dark),max(crown,beard))
-  const bare=smoothstep(.1,.105,x).oneMinus().mul(smoothstep(-.205,-.195,y.add(z.sub(.1).mul(.2)))).toVar()
+  // The collar stands higher at the nape than under the chin.
+  const bare=smoothstep(.1,.105,x).oneMinus().mul(smoothstep(-.168,-.162,y.sub(z.sub(.1).mul(.5)))).toVar()
   return mix(mix(cloth,face,bare),skin,smoothstep(-.285,-.27,z).oneMinus().mul(smoothstep(-.45,-.4,y).oneMinus()))
 }
 
@@ -142,8 +151,10 @@ const cabBehind=(day:V3,lamp:V3,alone?:ReturnType<F['toVar']>)=>Fn(()=>{
         .mul(dot(n,sunward).max(0)).mul(windowSun).mul(openSky)
       const screens=vec3(0,-.42,-.78).sub(p).toVar(),glow=dot(n,normalize(screens)).max(0).div(dot(screens,screens).add(.2)).mul(lamp.g)
       const lit=day.mul(sky).add(vec3(1.5,1.24,.9).mul(sun)).add(vec3(.17,.24,.32).mul(glow)).add(lamp.mul(.03))
-      // A bright saloon behind the driver lights the edges of the hair and the shoulders.
-      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(3).add(.3))):lit))
+      // The bright saloon lights the edges of the hair and the shoulders from behind, and the pale wall of the cab throws its
+      // light back on one side of the face. The screens light the face, the collar and the hands from below.
+      const wall=dot(n,vec3(.78,.12,-.61)).mul(.5).add(.5).max(0)
+      out.assign(ink.mul(alone?lit.add(lamp.mul(dot(n,vec3(0,.45,.89)).max(0).mul(3).add(wall.mul(wall).mul(1.25)).add(.3))).add(vec3(.62,.8,1).mul(glow).mul(1.5)):lit))
       alone?.assign(step(near.y,near.z))
     })
   })
@@ -165,7 +176,7 @@ export const cabGlass=(day:V3,lamp:V3)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
   const away=clamp(abs(dot(eye,face)),0,1).oneMinus().toVar(),ray=reflect(eye,face).toVar()
   const share=away.mul(away).mul(away).mul(away).mul(.74).add(.1).mul(openSky)
-  return mix(cabBehind(day,lamp).mul(.74),truly(ray,vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),share),share)
+  return mix(cabBehind(day,lamp).mul(.74),truly(ray,()=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir),share),share)
 }
 /** Draws `cab` on the glass of a cab and `rest` on every other pane. `among` says what is glass where one mesh holds more. A phone keeps the same plain glass all round. */
 export function glazed(cab:()=>void,rest:()=>void,among?:Node<'bool'>){
