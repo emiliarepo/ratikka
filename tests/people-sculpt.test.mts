@@ -412,6 +412,24 @@ test('the two school cuts and the grey fringe have separate, tapering tips acros
   }
 })
 
+test('a bob falls beside both cheeks and closes the gap above the collar',()=>{
+  for(const id of [88,1486,263,619,300]){
+    const look=lookOf(id,'summer',{proportions:true})
+    assert.equal(look.hair,'bob')
+    const first=firstMaterial(sculpt(model,look,false,false)!)
+    for(const side of [-1,1])for(const y of [.005,.035]){
+      // Follow a row of rays out from the neck. The main surface
+      // should reach the jaw even without the individual strands.
+      for(let x=45;x<=65;x+=4){
+        const origin=new Vector3(side*x*.001*look.head,headPivot[1]+y*look.head,-.4)
+        const hit=first(new Ray(origin,new Vector3(0,0,1)),true)
+        assert.ok(hit===stuffs.skin||hit===stuffs.hair,`${id} gap at ${side*x},${y}`)
+        if(x===65)assert.equal(hit,stuffs.hair)
+      }
+    }
+  }
+})
+
 test('the sweep behind the loose ends stays opaque beside the neck',()=>{
   for(const [id,hair] of [[23,'long'],[60,'waves'],[82,'bob']] as const){
     const look={...lookOf(id,'summer',{proportions:true}),hair}

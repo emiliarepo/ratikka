@@ -179,7 +179,7 @@ export function behindEar({hair,face}:Look,x:number){
 }
 
 /** Draw the upper face of the parting, then return up the inside of the
- * same locks, leaving the space beside the neck open. */
+ * same locks. Let the ends turn in below the jaw. */
 export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
   const {hair,face}=look,bob=hair==='bob',wave=hair==='waves',plait=hair==='braids'
   const dir=face.bridge<.5?-1:1,part=parting(look),width=36*(face.width-1)
@@ -191,21 +191,25 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     const a=(i-20)*Math.PI/20,r=Math.abs(a),v=j/8
     const front=ease((1.65-r)/.95),side=Math.sin(a)*dir
     const tucked=behindEar(look,a)
-    const fall=ease((r-(tucked?1.57:1.04))/.57)
+    // Tuck the leading edge behind the ear, keeping the rest of the
+    // curtain wide enough to fall beside the jaw on both sides.
+    const fall=ease((r-(tucked?1.36:.97))/.51)
     const strand=.57*Math.cos(11*a)+.43*Math.sin(17*a+face.chin*4)
     const split=bump(i,part,.82)*front
     const crown=part===20?186:178,temples=bump(r,.86,.484)
     const line=crown-12*ease((17-look.age)/7.5)+7*split-12*temples+(part===20?0:14*dir*Math.sin(a*2.7))+3*strand
     const temple=lerp(line,tucked?141:125,ease((r-.61)/.76))
-    const end=bob?-.004-.034*face.chin:wave?-.081-.042*face.chin:plait?-.107:-.155
-    const height=lerp(temple,1000*end+18*strand+15*Math.cos(a*2)+11*Math.sin(5*a+face.lids*5),fall)
+    const end=bob?-.036-.022*face.chin:wave?-.081-.042*face.chin:plait?-.107:-.155
+    const height=lerp(temple,1000*end+(bob?8:15)*strand+8*Math.cos(a*2)+7*Math.sin(5*a+face.lids*5),fall)
     // Keep enough rings across the crown, even above the longest locks.
     const shoulder=8-4*ease((160-height)/166)
     const cap=lerp(227,Math.max(145,height),Math.min(1,j/shoulder)**1.68)
     const h=height>=145?cap:cap+(height-145)*Math.max(0,(j-shoulder)/(8-shoulder))
     const low=ease((145-h)/146),swing=side>0&&over?bump(r,1.58,.5):0
     const bend=(wave?.016:.006)*Math.sin(48*h*.001+2*a)*low
-    const theta=a+front*dir*(part===20?.03:.43)*Math.sin(Math.PI*v)+low*Math.sin(a)*((tucked?.42:.12)+.12*strand)
+    const cheek=ease((1.99-r)/.55),jaw=ease((98-h)/72)
+    const tuck=tucked?.36-.28*jaw:-.13*cheek
+    const theta=a+front*dir*(part===20?.03:.43)*Math.sin(Math.PI*v)+low*Math.sin(a)*(tuck+.05*strand)
     const lift=12+v*(3*strand+4*front-5*split)+7*bump(a,-dir*.63,.58)*(part===20?.35:1)
     // Seat the last few millimetres of the hairline against the brow.
     // The sweep still rises over the parting and flares over the shoulder.
@@ -216,15 +220,19 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     let [x,y,z]=scalp(Math.max(h,115),theta,width,loft)
     if(h<115){
       const drop=(115-h)*.001,flare=ease(drop/.19)
-      x+=Math.sin(a)*((bob?-.012:.012)*low+(plait?-.008:.012)*flare+bend+.006*strand-.002*sideFit)
-      z-=Math.cos(a)*((bob?-.012:.018)*low+bend)+swing*(.116+.013*strand)*Math.tanh(drop/.156)
+      x+=Math.sin(a)*((bob?.003:.012)*low+(bob?-.014:plait?-.008:.012)*flare+bend+.003*strand-.002*sideFit)
+      z-=Math.cos(a)*((bob?-.009:.018)*low+bend)+swing*(.116+.013*strand)*Math.tanh(drop/.156)
       // Near the collar a long lock falls down the chest. Let the
       // rest fall behind the shoulder instead of bridging the gap.
       if(over){
         z+=ease((drop-.095)/.084)*(.038*bump(r,2.1,.22)-.005*strand)
         x-=Math.sin(a)*.021*swing*ease((drop-.096)/.116)
       }
-      if(tucked)z+=.025*low
+      // Curving back in below the ear brings the front locks closer
+      // to the cheek without moving the hair across the throat.
+      if(tucked)z+=.016*low*(1-jaw)
+      else z-=.011*cheek*jaw
+      if(bob)x-=Math.sin(a)*.009*ease((40-h)/80)
       if(plait)x*=1-.16*flare
       y=h*.001
     }
@@ -233,14 +241,15 @@ export function looseHair(clay:Clay,look:Look,colour:Ink,sweep:XYZ[]){
     if(!tucked&&h<190)x+=Math.sign(x)*.015*bump(z,.003,.045)*bump(y,.087,.05)
     // Taper both the outline and the lining towards each point.
     if(j===8&&h<65){
-      x*=.94+.045*strand
-      z*=.94+.045*strand
+      const taper=bob?.945+.019*strand:.94+.045*strand
+      x*=taper
+      z*=taper
     }
     const p:XYZ=[x,y,z]
     sweep[40*j+i]=p
     const tone=shade(colour,(.96+.095*strand)*(1-.38*split))
     const fringe=ease((v-.78)/.22)*front
-    const thin=fringe*(.55+.18*strand)
+    const thin=fringe*(.55+.18*strand)*ease((y-.06)/.07)
     const skin:Skin=[bones.head,bones.neck,ease(-y/.1)]
     return clay.comb(clay.vertex(hairPoint(look,p),tone,skin,grain(i),thin),scalpNormal(x,y,z,true),.85)
   }))
