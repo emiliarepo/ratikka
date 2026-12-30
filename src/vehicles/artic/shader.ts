@@ -14,7 +14,7 @@ import {cabGlass,driverIn,glazed} from '../saloon/cab-glass.js'
 import {windowFrom} from '../saloon/window.js'
 import {HIDE,cover,leather,piping,stitched} from '../saloon/fabric.js'
 import {sidePane,through} from '../saloon/beams.js'
-import {dim,indoors,roofed,sunBeam} from '../saloon/sunlight.js'
+import {LAMPS,LIT,dim,indoors,roofed,sunBeam,underLamps} from '../saloon/sunlight.js'
 import {places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
 import {modelled} from '../../render/models.js'
@@ -159,15 +159,14 @@ const coachLight=Fn(()=>{
   const side=abs(p.x),height=windows.z.add(.28).sub(p.y)
   const direction=vec2(sign(p.x).mul(.565).sub(p.x),height)
   const direct=dot(n.xy,normalize(direction)).max(0)
-  const near=direct.add(.115).div(dot(direction,direction).mul(.86).add(.74)).toVar()
-  // What lies right under a lamp takes most of its light from others, and between two covers there is less of it.
-  const tube=near.div(near.mul(1.7).add(1)).mul(cos(p.z.mul(6.2832).div(mirror.strip.z)).mul(.11).add(.94))
+  // Between two covers there is less of it.
+  const tube=underLamps(direct,dot(direction,direction)).mul(cos(p.z.mul(6.2832).div(mirror.strip.z)).mul(.11).add(.94))
   const outside=smoothstep(windows.y.sub(.5),windows.y.add(.23),p.y)
     .mul(smoothstep(windows.z.sub(.13),windows.z.add(.28),p.y).oneMinus())
   const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
   // On Ultra the lamps shape the room at night: what looks up at them is bright, and what looks down or away lies in the shade.
-  const night=modelled()?mix(1.09,2.1,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
-  return vec3(.6,.79,1).mul(sky).add(vec3(1,.83,.57).mul(tube).mul(night))
+  const night=modelled()?mix(1.09,LIT,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
+  return vec3(.6,.79,1).mul(sky).add(LAMPS.mul(tube).mul(night))
 })
 /** The share of even light that is left between the lamps at night. */
 const EVEN=.38
