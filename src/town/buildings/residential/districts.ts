@@ -1,3 +1,5 @@
+import {finite,list} from '../../../core/rc.js'
+
 export type DistrictId=
   |'central'
   |'kallio'
@@ -346,4 +348,11 @@ export function resolveFacadeSpec(input:DistrictInput & {readonly seed:number}):
     stringCourse,
     cornerPilasters,
   }
+}
+
+/** Whether `trim.ts` puts a modelled ledge above the street floor of a house. Whoever would draw another one there leaves it out. */
+export function coursed(b:{rings?:unknown;kind?:unknown;facade?:unknown;year?:unknown;floors?:unknown;seed?:unknown;top:number;base:number;sompa?:unknown}){
+  const ring:unknown=list(b.rings)&&list(b.rings[0])?b.rings[0][0]:undefined,corner:unknown=list(ring)?ring[0]:undefined
+  if(!list(corner)||!finite(corner[0])||!finite(corner[1])||typeof b.kind!=='string'||!finite(b.year)||!finite(b.floors)||!finite(b.seed))return false
+  return resolveFacadeSpec({x:corner[0],z:corner[1],kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa}).stringCourse
 }
