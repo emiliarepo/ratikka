@@ -1,6 +1,6 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,min,mix,mod,
+import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,cross,diffuseColor,distance,dot,exp,float,floor,fract,fwidth,int,inverseSqrt,ivec2,length,max,min,mix,mod,
   metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
@@ -32,6 +32,8 @@ export const BODIES=24
 const POWER=2.8,STREAK=.36,OPEN=.8
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
 const CALM=.16
+/** The brightest that a lamp gets in wet lacquer. */
+const LACQUER=.75
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
@@ -374,7 +376,7 @@ export class Lamplight {
   shine(builder:NodeBuilder,lights:LampsNode){
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
-    const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
+    const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F;polish?:F}},seesThrough=!!lightingModel?.seesThrough
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
       const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
@@ -467,6 +469,7 @@ export class Lamplight {
         const more=sum.sub(before).toVar()
         sum.assign(before.add(lampPool(more,true)))
         this.streaks(dot(normalView,up))
+        if(initialLevel.passes===3&&lightingModel?.polish)this.polished(lightingModel.polish,first)
       },inside.not())
       const away=distance(p.xz,this.eye.xz).toVar()
       this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
@@ -487,6 +490,41 @@ export class Lamplight {
         const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
         this.gleam.addAssign(streaksOn(positionWorld,flat.mul(this.passes()),lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM}))
       }
+    })
+  }
+  /** Street lamps in wet lacquer. A pressed panel is flat along the car and round across it, which draws each lamp into a long thin
+   * line. What looks up shows the lamps ahead of the eye, and the shoulders and doors show those of the street beside them. */
+  private polished(polish:F,first:Node<'int'>){
+    const clear=polish.mul(underLamps.wet).toVar()
+    If(clear.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
+      const p=positionWorld,face=normalize3(normalWorld).toVar(),back=cameraPosition.sub(p).toVar(),view=normalize3(back).toVar(),sum=vec3(0).toVar()
+      const up=smoothstep(.55,.85,face.y).toVar(),facing=max(dot(face,view),.06).toVar()
+      // Far away one point of the picture covers a whole bend, so the line grows wider and fainter there and does not flicker.
+      const thin=length(fwidth(face)).mul(.5).add(.026).toVar(),long=thin.add(.17).toVar()
+      const line=(along:V3,place:V4,light:V4,share:F)=>{
+        const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),half=normalize3(l.add(view)).toVar()
+        const a=dot(half,along).div(long).toVar(),b=dot(half,cross(face,along)).div(thin).toVar()
+        const spread=exp(a.mul(a).add(b.mul(b)).negate()).div(long.mul(thin).mul(12.57)),mirror=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.93).add(.07)
+        sum.addAssign(light.rgb.mul(spread.mul(mirror).mul(smoothstep(0,.08,dot(face,l))).mul(share).div(d.add(6)).div(facing)))
+      }
+      If(up.greaterThan(.01),()=>{
+        const flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar(),ahead=vec3(flatWay.x,0,flatWay.y),along=normalize3(ahead.sub(face.mul(dot(ahead,face)))).toVar()
+        const way=int(floor(atan(flatWay.x,flatWay.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
+        this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,read)=>{
+          const off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar(),light=read()
+          line(along,place,light,max(0,float(1).sub(aside.mul(aside))).mul(fract(place.w).div(.9)).mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),.07,1)).mul(up))
+        })
+      })
+      If(up.lessThan(.99),()=>{
+        const along=normalize3(cross(face,vec3(0,1,0))).toVar()
+        this.each(first,MOST,(place,read)=>{
+          const light=read(),delta=place.xyz.sub(p),reach=floor(place.w).div(16),left=float(1).sub(dot(delta,delta).div(reach.mul(reach)))
+          // Windows are in the true mirror already.
+          If(light.w.equal(0).and(left.greaterThan(0)),()=>{line(along,place,light,smoothstep(0,.3,left).mul(up.oneMinus()))})
+        })
+      })
+      const bright=sum.mul(clear).mul(STREAK).toVar()
+      this.gleam.addAssign(bright.div(max(bright.r,max(bright.g,bright.b)).div(LACQUER).add(1)))
     })
   }
   /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between. */

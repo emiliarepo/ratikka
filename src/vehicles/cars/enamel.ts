@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,fract,instanceColor,length,luminance,max,mix,normalGeometry,normalViewGeometry,normalize,
+import {Fn,If,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,fract,instanceColor,length,luminance,max,mix,normalGeometry,normalViewGeometry,normalize,
   positionGeometry,positionLocal,property,sin,smoothstep,step,vec2,vec3,vec4,varyingProperty,fwidth} from 'three/tsl'
 import {GlossMaterial,SheenMaterial} from '../../render/gpu/lit.js'
 import {grain,grain3,speckAt} from '../../render/gpu/grain.js'
@@ -55,18 +55,18 @@ function enamelled(use:Use){
   const coat=varyingProperty('vec4','sculptCoat'),finish=varyingProperty('vec4','sculptFinish'),kinds=varyingProperty('vec4','sculptKind')
   const spot=varyingProperty('vec4','sculptSpot'),way=varyingProperty('vec3','sculptWay'),marks=varyingProperty('vec3','sculptMarks'),shine=varyingProperty('vec3','sculptShine')
   const film=property('float','sculptFilm'),pixel=length(fwidth(spot.xyz)).toVar('sculptPixel')
-  const enamel=kinds.x,bowl=kinds.y,cloth=kinds.z,plate=kinds.w,flake=coat.w
-  const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})))
+  const enamel=kinds.x,bowl=kinds.y,cloth=kinds.z,plate=kinds.w,flake=max(coat.w,0),tyre=step(coat.w,-.5)
+  const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})),enamel.mul(film.oneMinus()).mul(finish.z.mul(finish.z)).mul(carRain))
   // A thin sheet of the cabin shows both of its sides.
   paint.side=T.DoubleSide
   paint.positionNode=Fn(()=>{
     const ink=attribute<'vec4'>('ink','vec4'),made=attribute<'vec4'>('finish','vec4'),kind=floor(made.x.mul(255).add(.5)).toVar()
     const is=(...list:number[])=>list.map(k=>step(abs(kind.sub(k)),.5)).reduce((a,b)=>max(a,b))
     const code=floor(instanceColor.mul(.5)).toVar(),own=instanceColor.sub(code.mul(2)).toVar()
-    // No white car in a street is as white as its chip.
-    const grey=luminance(own).toVar(),dye=mix(own,vec3(grey),.18).mul(grey.mul(-.3).add(1)).toVar(),lacquer=is(KIND.enamel)
+    // No white car in a street is as white as its chip, and no black one as black.
+    const grey=luminance(own).toVar(),dye=max(mix(own,vec3(grey),.18).mul(grey.mul(-.3).add(1)),vec3(.026,.0265,.028)).toVar(),lacquer=is(KIND.enamel)
     const brightest=max(dye.r,max(dye.g,dye.b)),flakes=lacquer.mul(step(.012,brightest)).mul(step(brightest,.6))
-    coat.assign(vec4(ink.rgb.mul(mix(vec3(1),dye,max(lacquer,is(KIND.shirt)))),flakes))
+    coat.assign(vec4(ink.rgb.mul(mix(vec3(1),dye,max(lacquer,is(KIND.shirt)))),flakes.sub(is(KIND.tyre))))
     finish.assign(vec4(made.y,made.z,ink.w,made.w))
     kinds.assign(vec4(lacquer,is(KIND.bowl,KIND.headlamp,KIND.daylight,KIND.tail,KIND.amber),is(KIND.cloth,KIND.shirt),is(KIND.plate)))
     spot.assign(vec4(positionGeometry,normalGeometry.y))
@@ -88,14 +88,18 @@ function enamelled(use:Use){
     const {flat,along}=onWall(way,p),c=coat.rgb.toVar(),outside=max(enamel,cloth.oneMinus().mul(bare)).mul(known).toVar()
     c.assign(mix(c,vec3(.21,.2,.19),chips(p,front,pixel).mul(enamel).mul(known)))
     // Flakes glitter one by one from close by.
-    c.mulAssign(speckAt(floor(p.mul(900))).sub(.5).mul(.55).mul(coat.w).mul(fading(.0005,.0022,pixel)).add(1))
+    c.mulAssign(speckAt(floor(p.mul(900))).sub(.5).mul(.55).mul(flake).mul(fading(.0005,.0022,pixel)).add(1))
     const cloud=grain3(p.mul(3.4)).toVar(),dust=grime(p,spot.w,marks).mul(cloud.mul(.7).add(.62)).toVar()
     // Wheels are as dull as the sills: they carry the dust of the road and of their own brakes.
     film.assign(mix(cloud.mul(.35).add(.38),dust,known).mul(mix(float(.7),1,enamel)).mul(cloth.oneMinus()))
     // Rain and the wind of driving keep the paint above the sills clean, or no black car would be black.
     film.mulAssign(mix(float(1),mix(1,.3,smoothstep(.3,.62,p.y)),enamel.mul(known)))
+    // A thin even coat lies on all of it, most on what looks up.
+    film.addAssign(cloud.mul(.6).add(.5).mul(own.mul(.09).add(smoothstep(.5,.95,spot.w).mul(.07)).add(.04)).mul(enamel).mul(known))
     // Dust settles where no wind reaches: in seams, round handles and under the edges of the glass.
     film.assign(max(film,open.oneMinus().mul(.4).mul(outside).mul(own.mul(.6).add(.4))))
+    // Rain washes the panels, and what is left lies under the water.
+    film.mulAssign(carRain.mul(enamel).mul(known).mul(-.65).add(1))
     c.assign(mix(c,roadFilm(),film.mul(.8)))
     const white=salt(p,along,own,rear).mul(outside).mul(flat.mul(.75).add(.25)).toVar()
     c.assign(mix(c,vec3(.43,.435,.44),white))
@@ -106,8 +110,15 @@ function enamelled(use:Use){
     c.mulAssign(run.mul(-.3).add(1))
     film.mulAssign(run.oneMinus())
     // The car itself keeps the sky from the road beside it, and what lies in a hollow sees little of anything.
-    const low=smoothstep(.02,.5,p.y).mul(.36).add(smoothstep(.3,1.25,p.y).mul(.2)).add(.44)
+    const low=smoothstep(.02,.5,p.y).mul(.26).add(smoothstep(.3,1.25,p.y).mul(.12)).add(.62)
     c.mulAssign(mix(float(1),mix(low,1,smoothstep(.45,.9,spot.w)),known).mul(mix(open.mul(open).mul(.8).add(.2),1,plate)))
+    // Rubber is dark grey. The road has polished the blocks of the tread, dust lies on the wall, and the letters and the edge of the rim have rubbed it thin.
+    If(tyre.greaterThan(.5),()=>{
+      const wall=smoothstep(.45,.8,abs(way.x)).toVar(),block=abs(fract(finish.w.mul(4)).sub(.5)).toVar(),near=fading(.002,.007,pixel)
+      const cut=smoothstep(.36,.42,block).mul(wall.oneMinus()).mul(near),dusty=wall.mul(cloud.mul(.75).add(.3)).add(.12).mul(own.mul(.3).add(.75)).clamp(0,.8).toVar()
+      c.assign(mix(vec3(.036,.0365,.038),mix(roadFilm(),vec3(.1),.7).mul(.85),dusty).mul(cut.mul(-.6).add(1)).mul(open.mul(.6).add(.4)))
+      film.assign(.7)
+    })
     c.assign(mix(c,plateInk(vec2(finish.z,finish.w),first,second,true).mul(film.mul(-.3).add(1)),plate.mul(known)))
     return c
   })()

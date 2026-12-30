@@ -5,11 +5,11 @@ import {sizesOf,type Coachwork} from './coachwork.js'
 // The bodies that scripts/models/cars.py cuts out of smooth skins, made ready for `enamel` and `pane`. Only Ultra has them.
 
 /** What a point belongs to, for the paint. */
-export const KIND={plain:0,enamel:1,bowl:2,cloth:3,plate:4,headlamp:5,daylight:6,tail:7,amber:8,shirt:9,glass:10,cover:11,red:12,windscreen:13,rear:14} as const
+export const KIND={plain:0,enamel:1,bowl:2,cloth:3,plate:4,headlamp:5,daylight:6,tail:7,amber:8,shirt:9,glass:10,cover:11,red:12,windscreen:13,rear:14,tyre:15} as const
 type Kind=typeof KIND[keyof typeof KIND]
 /** A colour, how rough it is, and whether it is metal. */
 const materials:Readonly<Record<string,readonly [ink:number,rough:number,metal:number,kind:Kind]>>={
-  paint:[0xffffff,.2,0,KIND.enamel],trim:[0x1d1f22,.68,0,KIND.plain],gloss:[0x08090b,.14,0,KIND.bowl],rubber:[0x141518,.86,0,KIND.plain],
+  paint:[0xffffff,.2,0,KIND.enamel],trim:[0x27292c,.68,0,KIND.plain],gloss:[0x08090b,.14,0,KIND.bowl],rubber:[0x141518,.86,0,KIND.plain],
   chrome:[0xb4b9bc,.2,.9,KIND.plain],alloy:[0x8b9195,.36,.75,KIND.plain],rim:[0x3b3f43,.34,.6,KIND.plain],mirror:[0xc9cfd2,.12,.95,KIND.bowl],void:[0x050506,.95,0,KIND.cloth],
   cloth:[0x17181b,.95,0,KIND.cloth],dash:[0x131417,.8,0,KIND.cloth],lens:[0xaeb9c2,.08,0,KIND.headlamp],drl:[0xdfe6ea,.3,0,KIND.daylight],
   red:[0x4a070b,.2,0,KIND.bowl],glow:[0x8c1015,.25,0,KIND.tail],amber:[0xb35a10,.25,0,KIND.amber],plate:[0xd4d6d0,.5,0,KIND.plate],
@@ -19,14 +19,16 @@ const materials:Readonly<Record<string,readonly [ink:number,rough:number,metal:n
 /** Half the width and the height of the lettered part of a number plate. */
 const PLATE=[.234,.054] as const
 
-interface Piece {shape:Shape;at?:Matrix4}
+interface Piece {shape:Shape;at?:Matrix4;wheel?:true}
+/** Corners round the finest wheel. Every second one carries a 1, and `enamel` cuts the blocks of the tread from that. */
+const ROUND=30
 /** One shape for the graphics card out of several. `ink` holds the colour and how open a point is, `finish` its kind, roughness, metal and wear. */
 function joined(pieces:readonly Piece[],names:readonly string[]){
   const points=pieces.reduce((n,{shape})=>n+shape.open.length,0),corners=pieces.reduce((n,{shape})=>n+shape.index.length,0)
   const place=new Float32Array(3*points),way=new Float32Array(3*points),ink=new Uint16Array(4*points),finish=new Uint8Array(4*points),index=new Uint32Array(corners)
   const p=new Vector3(),n=new Vector3(),colour=new Color()
   let from=0,corner=0
-  for(const {shape,at} of pieces){
+  for(const {shape,at,wheel} of pieces){
     const {position,normal,open,wear,material}=shape,kinds=[...names].map(name=>materials[name]??materials.trim)
     const inks=kinds.map(([hex])=>colour.set(hex).toArray().map(v=>Math.round(v*65535)))
     // The number of a plate runs over its own height, whichever end of the car it is on.
@@ -48,6 +50,10 @@ function joined(pieces:readonly Piece[],names:readonly string[]){
         const end=p.z<0?-1:1
         a=(p.x*end/PLATE[0]+1)/2
         b=(p.y-plates[end<0?0:1])/(2*PLATE[1])
+      }
+      if(wheel&&names[material[i]]==='rubber'){
+        own=KIND.tyre
+        b=Math.abs(Math.round(Math.atan2(p.y,p.z)/Math.PI/2*ROUND))%2
       }
       const pane=paneOf(kind,n.z)
       if(pane>=0){
@@ -84,7 +90,7 @@ export interface Sculpted {
 
 /** The wheels where a body has them, with their outsides out. */
 function standing(shape:Shape,{axles,w,r}:Coachwork):Piece[]{
-  return axles.flatMap((z,k)=>[-1,1].map(side=>({shape,at:new Matrix4().makeRotationY(side<0?Math.PI:0)
+  return axles.flatMap((z,k)=>[-1,1].map(side=>({shape,wheel:true,at:new Matrix4().makeRotationY(side<0?Math.PI:0)
     .multiply(new Matrix4().makeRotationX(k*2.1+side*.8)).setPosition(side*(w-.012),r,z)})))
 }
 
@@ -101,7 +107,7 @@ function sculpt({materials:names,parts}:Model,i:number):Sculpted|undefined{
   // Both sides of a car come from one.
   const whole=(k:number):Piece[]=>[{shape:body[k]},{shape:half[k]},{shape:half[k],at:new Matrix4().makeScale(-1,1,1)}]
   return {
-    driven:body.map((_,k)=>joined([...whole(k),{shape:driver[k]},...k?[{shape:head[k]}]:[]],names)),head:of(head[0]),face:{x:at[0].middle,y:at[1].middle-.005,z:at[2].middle-.017,h:at[1].half-.005},glass:glass.map(shape=>of(shape)),wheel:wheel.map(shape=>of(shape)),
+    driven:body.map((_,k)=>joined([...whole(k),{shape:driver[k]},...k?[{shape:head[k]}]:[]],names)),head:of(head[0]),face:{x:at[0].middle,y:at[1].middle-.005,z:at[2].middle-.017,h:at[1].half-.005},glass:glass.map(shape=>of(shape)),wheel:wheel.map(shape=>joined([{shape,wheel:true}],names)),
     parked:body.map((_,k)=>joined([...whole(k),...standing(wheel[k],car)],names)),snow:of(snow[0]),
   }
 }
