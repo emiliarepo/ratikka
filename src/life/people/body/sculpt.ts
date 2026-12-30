@@ -130,6 +130,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   // The broader skull already carries extra width below the ears.
   // Keep the angle of the jaw inside the cheekbone on heavy builds.
   const taper=grown*ease((face.jaw-1.025)/.1)*(.047+.064*ease(mass))
+  // A narrower mandible turns inward below the ear. Leave the
+  // zygomatic arch and its attachment to the ear where they are.
+  const narrow=grown*ease((1.015-face.jaw)/.067)*(.027+.064*softFace)
   const jawWidth=(square?.06:roundFace?.046:longFace?-.019:-.044)*grown
   const cheekWidth=(square?.027:roundFace?.04:longFace?-.021:.018)*grown
   const eyeSpacing=.017*(face.eyes-1)*(1-child)
@@ -231,7 +234,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // together as the jaw widens or tapers towards the chin.
       const side=ease((a-.02)/.039)
       const angle=bump(y,square?.032:.041,.048)
-      x*=1+side*((jawWidth-taper)*angle+cheekWidth*cheek*ease((.11-y)/.033))
+      x*=1+side*((jawWidth-taper)*angle+cheekWidth*cheek*ease((.11-y)/.033)-narrow*bump(y,.048,.031))
       if(square)y-=(.004*grown-.075*taper)*angle*side
       if(roundFace)z-=.003*grown*cheek
       x*=1+.17*fullness*jaw+.041*round*bump(y,.045,.027)*side
