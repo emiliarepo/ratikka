@@ -75,7 +75,15 @@ export class Session{
     if(found===undefined)return this.press(find,tries-1)
     if(!found)throw new DriverError('no such element',find)
   }
-  async picture(){return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
+  /** Safari sometimes answers with an unknown error although the page is well. */
+  async picture(tries=3):Promise<Buffer>{
+    try{return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
+    catch(fault){
+      if(tries<2||fault instanceof DriverError&&GONE.has(fault.code))throw fault
+      await sleep(1500)
+      return this.picture(tries-1)
+    }
+  }
   /** Leave the game before ending automation. WebKit can otherwise keep its city
    * alive while the next session opens. A dead tab must not prevent DELETE. */
   async close(leaveGame=true){
