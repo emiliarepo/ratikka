@@ -1,9 +1,11 @@
 import {asset,cityRevision} from './city-url.js'
 
-/** What the planner needs before it can show a line, in the order it needs them. Each used to be asked for after the one before it had been read. */
+/** What the planner needs before it can show a line, and then the ride, in the order it needs them. Each used to be asked for after the one before it had been read. */
 export const PLANNED:readonly string[]=['release.json','city.json','paths-short.rc','timetable.rc','network.rc',
   'trunk/release.json','trunk/city.json','trunk/metro.rc','trunk/metro-world.rc',
-  'matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json','minimap.rc','map-index.rc']
+  'matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json','minimap.rc','map-index.rc',
+  // Every ride needs these, and nobody has to choose one first.
+  'horizon.rc','fronts.json','piers.rc','signals.rc','marine.rc']
 /** Files on the way at once. All of them together would hold up the code of the game. */
 const ABREAST=3
 const asked=new Map<string,Promise<Response>>()
