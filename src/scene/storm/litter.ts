@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,fwidth,length,max,mix,positionGeometry,select,sin,smoothstep,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {smooth} from '../../core/route.js'
 import type {Sky} from '../../render/weather.js'
-import {particles} from '../../life/winter/puffs.js'
+import {particles} from '../../render/particles.js'
 
 type F=Node<'float'>
 const kinds=['leaf','paper','dust'] as const

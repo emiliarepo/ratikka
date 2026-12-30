@@ -13,7 +13,7 @@ import type {Sky,SkyTime} from './weather.js'
 import {falling} from './wetness.js'
 import {behindAt,storm} from './storm.js'
 import {stormy} from './sky.js'
-import {blowAt,wind as air} from './wind.js'
+import {blowAt,wind as breath} from './wind.js'
 
 /** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
 const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
@@ -139,7 +139,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // Sheets of rain drift down the street with the gusts.
       if(lens&&gusts){
         // They lean with the wind, run faster than the drops in them, and leave the air between them nearly empty.
-        const front=at.xz.sub(blown.mul(1.35)).add(air.way.mul(at.y.mul(.5))).toVar(),thickly=gusts(front.div(17)).mul(.6).add(gusts(front.yx.div(6.1)).mul(.4))
+        const front=at.xz.sub(blown.mul(1.35)).add(breath.way.mul(at.y.mul(.5))).toVar(),thickly=gusts(front.div(17)).mul(.6).add(gusts(front.yx.div(6.1)).mul(.4))
         alpha.mulAssign(mix(smoothstep(.3,.72,thickly).mul(1.75).add(.3),1,flakes))
       }else alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
@@ -209,9 +209,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   /** Follow the wind and the camera. After a cut, drops fall as if it stood still. */
   function drift(time:number,eye?:T.Camera){
     // Without an eye it is the wind of the middle of the city.
-    const dt=time-last,gust=GALE*(eye?blowAt(eye.position.x,eye.position.z):air.strength.value)
+    const dt=time-last,gust=GALE*(eye?blowAt(eye.position.x,eye.position.z):breath.strength.value)
     last=time
-    wind.value.copy(air.way.value).multiplyScalar(gust)
+    wind.value.copy(breath.way.value).multiplyScalar(gust)
     const flows=dt>0&&dt<.5
     if(flows)blown.value.set((blown.value.x+wind.value.x*dt)%8192,(blown.value.y+wind.value.y*dt)%8192)
     airDrift.value.copy(blown.value)
