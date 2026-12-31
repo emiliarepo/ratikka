@@ -98,7 +98,7 @@ const eye=()=>modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
 const viewed=(pavilion:boolean)=>turned(positionGeometry.sub(eye()),pavilion)
 const placed=(pavilion:boolean)=>turned(pavilion?positionGeometry:positionGeometry.sub(vec3(x0,0,z0)),pavilion)
 const turned=(p:V3,pavilion:boolean)=>pavilion?p:vec3(dot(p.xz,axis),p.y,dot(p.zx,aside))
-const facing=(away:F)=>pow(away,2)
+const facing=(away:F)=>away.pow2()
 
 function pavilionGlass(leaves:Texture,sight:V3,glazing:V3,plain:V3){
   return Fn(()=>{

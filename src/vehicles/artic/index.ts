@@ -91,7 +91,7 @@ export function* tramSteps({
     joints: ReturnType<typeof joint>[] = [],
     shells: Shell[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService, setNext, setLamps, setStops, look } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() }, false, classic || !follows() ? undefined : slimLamps);
+  const { materials, daylight, map, setService, setNext, setLamps, setStops, look, ride } = finishes(line, destination, fleetNumber, low, { mark: palette.mark, lamps: modelled() }, false, classic || !follows() ? undefined : slimLamps);
   setStops(line, stops);
   let z = -length / 2;
   const sections: BodySection[] = [];
@@ -163,6 +163,7 @@ export function* tramSteps({
     desk?.wipe(state.wipers);
     blades?.refresh(state);
     setLamps(reverse, night);
+    ride(speed, reverse);
     // The driver changes ends to go the other way.
     for (const [i, drive] of cabs.entries()) drive(!cabs[1] || (i === 1) === reverse);
     daylight.value = 1 - 0.91 * night;

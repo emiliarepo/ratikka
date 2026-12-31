@@ -2,7 +2,7 @@ import {Color} from 'three'
 import {paintedWalls} from '../index.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 import {inside} from './layout.js'
-import {clearance,frame,type Instance} from './place.js'
+import {LAMP,clearance,frame,type Instance} from './place.js'
 import type {Fitter} from './units.js'
 
 const slab=0x928d84,iron=0x24282a,stone=0xa39c90
@@ -58,24 +58,53 @@ export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:T
 
 /** One mounting point per full-depth balcony. The same flat keeps its
  * screen and lights when a tile reloads. */
-export type Balcony={x:number;z:number;dx:number;dz:number;floor:number;w:number;depth:number;rail:number;glazed:boolean;storey?:number;ceiling?:number}
+export type Balcony={x:number;z:number;dx:number;dz:number;floor:number;w:number;depth:number;rail:number;glazed:boolean;storey?:number;ceiling?:number;/** Whether cloth hangs on its rail in summer. Without this its seed decides. */cloth?:boolean;/** The slab of a balcony in a tower. The roof of the uppermost has a height of its own. */tower?:{head:number;roof?:number;wide:number}}
 
 const lining=new Color(1.2,.64,.34),bulb=new Color(1.3,.52,.11)
 const cloth=[0xb73427,0x195d75,0xcb721d,0x13796c,0x913d60,0x294a84]
 const linen=0xffeed1,oak=0xab6742
 
-export function furnish(flats:readonly Balcony[],winter:boolean){
+/** What a tower has only in winter or in the dark: snow on parapets, glazing and roof, and here and there somebody's lamp or a string of bulbs. */
+function tended(box:ReturnType<typeof frame>,{floor,w,depth,rail,glazed,ceiling=2.6}:Balcony,{head,roof,wide}:NonNullable<Balcony['tower']>,seed:number,winter:boolean,dark:boolean){
+  const front=depth-.02,lot=(seed>>>7)%100
+  if(winter){
+    // On glazing it holds only on the sill outside.
+    if(glazed)box(0,floor+rail+.04,front+.085,w-.1,.05,.08,0xe9eef4)
+    else box(0,floor+rail+.04,front,w-.04,.085,.13,0xe9eef4)
+    if(roof!==undefined)box(0,roof+.05,depth/2+.02,wide,.1,depth+.08,0xe9eef4)
+  }
+  const string=lot<(winter?18:5),lamp=dark&&lot>=80&&lot<91
+  if(lamp||string&&dark){
+    // The lamp lights the wall above the door and the slab, and the parapet hides the rest.
+    box(0,floor+(head+ceiling)/2,.1,w*.8,ceiling-head-.04,.02,lining)
+    box(0,floor+ceiling-.03,depth*.4,w*.8,.02,depth*.6,lining)
+  }
+  if(lamp)box(w*.12,floor+head+.12,.16,.16,.16,.12,LAMP)
+  if(string){
+    for(let i=0;i<=8;i++)box((i/8-.5)*(w-.3),floor+rail+.2-.13*Math.sin(i*Math.PI/8*2)**2,front-.16,.05,.06,.05,dark?bulb:linen)
+    for(let i=0;i<8;i++){
+      const at=(n:number)=>rail+.23-.13*Math.sin(n*Math.PI/8*2)**2,long=(w-.3)/8
+      box((i/8-.5)*(w-.3)+long/2,floor+(at(i)+at(i+1))/2,front-.16,long,.014,.014,iron,at(i+1)-at(i))
+    }
+  }
+}
+
+export function furnish(flats:readonly Balcony[],winter:boolean,dark=false){
   const batch:Instance[]=[]
-  for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,storey=Math.round(floor/3)} of flats){
+  for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,cloth:hung,tower,storey=Math.round(floor/3)} of flats){
     const box=frame(batch,x,z,dx,dz)
     const column=Math.imul(Math.round(x*37)+Math.round(z*83),0x9e3779b1)>>>0
     const seed=Math.imul(column^Math.imul(storey,0x45d9f3b),0x85ebca6b)>>>0
     const front=depth-.04,top=floor+rail,span=Math.min(2.6,w-.24)
+    if(tower){
+      tended(box,{x,z,dx,dz,floor,w,depth,rail,glazed,ceiling},tower,seed,winter,dark)
+      if(winter||!hung)continue
+    }
     if(winter)box(0,top+.064,front+.037,w-.06,.106,.166,0xf5f9ff)
     // Choose one flat from each pair of floors. Adjacent pairs may
     // meet, but a whole stack should not switch on together.
     const pair=Math.imul(column^Math.imul(storey>>1,0x45d9f3b),0x85ebca6b)
-    if(((pair>>>14)&1)!==(storey&1)||span<1.1)continue
+    if(!tower&&((pair>>>14)&1)!==(storey&1)||span<1.1)continue
     if(winter){
       // Recessed canvas on the rear wall and a lining tight against
       // the slab above. Open balconies may have no slab overhead.

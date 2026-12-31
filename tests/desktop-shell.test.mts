@@ -49,7 +49,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   module.exports=exports
   function requireMock(name:string):unknown {
     if(name==='electron')return electron
-    if(name==='node:path')return path
+    if(name==='node:path')return path.posix
     if(name==='node:fs/promises')return {readFile}
     if(name==='./update.cjs')return {findUpdate:async()=>{throw Error('A test run must stay offline')}}
     if(name==='./assets.json')return {files,policy}
@@ -114,12 +114,13 @@ test('CommonJS launcher wires close before starting the shell',()=>{
     commandLine:{appendSwitch(name:string){flow.push(name)}}}}
   function requireMock(name:string):unknown {
     if(name==='electron')return host
+    if(name==='node:path')return path.posix
     if(name==='./shell.cjs'){
       flow.push('load shell')
       return {async start(){flow.push('start')}}
     }
     throw Error('Unexpected mocked module '+name)
   }
-  runInNewContext(cjs('main'),{exports:{},require:requireMock,console})
+  runInNewContext(cjs('main'),{exports:{},require:requireMock,console,process:{platform:'linux',execPath:'/opt/ratikka'}})
   assert.deepEqual(flow,['window-all-closed','force_high_performance_gpu','load shell','start'])
 })

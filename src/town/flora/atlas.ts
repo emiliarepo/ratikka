@@ -4,10 +4,7 @@ import {random} from '../../core/random.js'
 import {SRGBColorSpace,Vector3,type Texture} from 'three'
 import {initialLevel} from '../../render/levels.js'
 import {drawnPicture,paintAhead} from '../../render/drawn.js'
-import {grows} from './shader.js'
 import {palettes} from './seasons.js'
-import {paintGrown} from './silhouette.js'
-import {grownTrees,isGrown} from './habits.js'
 
 /** Pixels along a side of the sheet. */
 export const SHEET=2048
@@ -368,11 +365,7 @@ function portrait(c:CanvasRenderingContext2D,dab:HTMLCanvasElement,tree:TreeMode
 /** What a square of the lower half holds. */
 interface View {cell:number;x:number;y:number;side:number;paint:(c:CanvasRenderingContext2D)=>void}
 function* views(models:readonly TreeModel[],season:Season,dab:HTMLCanvasElement,sprays:HTMLCanvasElement):Generator<View>{
-  const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>{
-    // Until a tree has grown its simple model stands in. Growing it here would hold up the page.
-    if(grows()&&id<4&&isGrown(model))paintGrown(c,model,turn,season)
-    else portrait(c,dab,turnCrown(models[model],turn),id,season,half)
-  }
+  const crown=(id:number,model:number,turn:number,half?:Half)=>(c:CanvasRenderingContext2D)=>portrait(c,dab,turnCrown(models[model],turn),id,season,half)
   const herb=(id:number)=>(c:CanvasRenderingContext2D)=>{c.translate(14,14);c.scale(484/size,484/size);c.drawImage(sprays,(id-4)*size,size,size,size,0,0,size,size)}
   // In a park and pruned above a street.
   const kinds=[[0,0,12],[1,1,13],[1,7,14]] as const
@@ -540,7 +533,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,sprays:HTMLCa
 }
 
 /** Paint the sheet again, a picture at a time, and show it when all of it is there. */
-export async function repaint(sheet:Texture){
+async function repaint(sheet:Texture){
   for(const step of paintAhead(sheet)){
     if(step!=='wait')await new Promise(done=>setTimeout(done))
   }
@@ -555,9 +548,9 @@ export function atlas(models:readonly TreeModel[],season:()=>Season) {
     // In that case clear the old drawing and finish with the current colours.
     const sprays=document.createElement('canvas')
     try{for(;;){
-      const when=season(),photo=bark,trees=grownTrees()
+      const when=season(),photo=bark
       yield* draw(c,canvas,sprays,models,when,photo)
-      if(when===season()&&photo===bark&&(!grows()||trees===grownTrees()))return
+      if(when===season()&&photo===bark)return
       c.clearRect(0,0,canvas.width,canvas.height)
     }}finally{sprays.width=sprays.height=0}
   })

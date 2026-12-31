@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+import insides
 from doors import FIELD, leaf, plate, pull, turned_out
 from fittings import bar
 from shape import BRASS, BULB, CANVAS, CLOTH, CREAM, FRAME, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, OUTER, POT, RED, STONE, TEAL, TURN, WHITE, WOOD, Shape, box, put, rect, run, tube, turned
@@ -19,6 +20,7 @@ LOOKS = {
     'timber': dict(parts=['bay-timber', 'stage-timber', 'fascia', 'awning', 'bust', 'spot'], eye=(-1.6, 1.5, 3.4), aim=(0, 1.5, 0), fov=52),
     'entry': dict(parts=['entry-timber', 'lobby'], eye=(-1.2, 1.5, 2.6), aim=(0, 1.3, 0), fov=52),
     'metal': dict(parts=['bay-metal', 'stage-metal', 'books'], eye=(-1.6, 1.5, 3.0), aim=(0, 1.2, 0), fov=52),
+    **insides.LOOKS,
 }
 #: Height of the sill, by the kind of front.
 SILL = {'timber': .47, 'metal': .3}
@@ -155,7 +157,6 @@ def lobby(wide=1.15, high=HIGH):
     s, w = Shape(), wide / 2
     s.face([(-w, .006, GLASS), (w, .006, GLASS), (w, .006, -DEEP), (-w, .006, -DEEP)], OAK)
     s.face([(-w + .1, .012, -.16), (w - .1, .012, -.16), (w - .1, .012, -.8), (-w + .1, .012, -.8)], INK)
-    s.face([(-w, 0, -DEEP + .01), (w, 0, -DEEP + .01), (w, .34, -DEEP + .01), (-w, .34, -DEEP + .01)], INK)
     s.face([(-w, high, -DEEP), (w, high, -DEEP), (w, high, GLASS), (-w, high, GLASS)], LINEN)
     return s
 
@@ -395,4 +396,6 @@ def shapes():
         put(parts, name, make(), make(1))
     put(parts, 'books', books())
     put(parts, 'spot', spot())
+    for name, made in insides.shapes().items():
+        put(parts, name, *made)
     return parts

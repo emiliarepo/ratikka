@@ -3,7 +3,7 @@
 type TrailerKey=[beat:number,...value:number[]]
 type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'|'work'|'path'|'person'|'poster'
 type TrailerLine={pose(s:number):TrailerPose;stations:{fi:string}[]}
-type TrailerSky={season?:string;weather?:string;/** How wet the street is, from 0 to 1, whatever the weather. */wet?:number;hour?:TrailerKey[];air?:number|TrailerKey[];cloud?:number}
+type TrailerSky={season?:string;weather?:string;/** How wet the street is, from 0 to 1, whatever the weather. */wet?:number;hour?:TrailerKey[];air?:number|TrailerKey[];cloud?:number;/** 0 is a mirror of a sea, .5 a fair day. */wind?:number}
 type TrailerShot=FilmShot & {
   frames:number; fps:number; seed:number
   /** Keyframes against beats. Tram, track and metro positions are metres ahead, right and up.
@@ -46,7 +46,7 @@ type TrailerShot=FilmShot & {
   effect?:string
   effectArgs?:Record<string,number|number[]>
 }
-type TrailerContext={hour:number;season:string;weather:string;wet?:number;night:number;time:number}
+type TrailerContext={hour:number;season:string;weather:string;wet?:number;wind?:number;night:number;time:number}
 type TrailerCity={
   recording?:{radius:number;coarse:number;high:number;mid:number}
   origin:{x:number;z:number}; pending:Map<string,unknown>; loaded:Map<string,unknown>
@@ -223,6 +223,7 @@ async () => {
     if(sky?.season)ctx.season=sky.season
     if(sky?.weather)ctx.weather=sky.weather
     if(sky?.wet!==undefined)ctx.wet=sky.wet
+    if(sky?.wind!==undefined)ctx.wind=sky.wind
     if(sky?.hour)ctx.hour=((at(sky.hour,beat,[12])[0]%24)+24)%24
     if(cam){
       const c=stage.camera,[roll]=at(cam.roll,beat,[0])

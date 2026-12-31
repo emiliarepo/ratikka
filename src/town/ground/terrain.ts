@@ -15,6 +15,7 @@ import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
 import {carve,type Sheet} from './carve.js'
 import {levelled} from './level.js'
+import {wallNormal} from './slope.js'
 import {readHoles,type Box,type Solid} from './holes.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -208,18 +209,6 @@ function trim(g:T.BufferGeometry,faces:number[]){
   }
   g.setIndex(new T.BufferAttribute(used.length>65535?new Uint32Array(faces):new Uint16Array(faces),1))
 }
-/** Light the points beside a wall as the ground they belong to: leave the drop of the wall out of the slope. */
-function wallNormal(h:ArrayLike<number>,x:number,z:number):[number,number,number]{
-  const n=z*193+x
-  const slope=(stride:number,first:boolean,last:boolean)=>{
-    const rises=[first?null:h[n]-h[n-stride],last?null:h[n+stride]-h[n]]
-    const own=rises.filter(rise=>rise!==null&&Math.abs(rise)<60)
-    return own.reduce<number>((sum,rise)=>sum+rise!,0)*.01/(own.length||1)
-  }
-  const dx=slope(1,x===0,x===192),dz=slope(193,z===0,z===192),inv=1/Math.sqrt(1+dx*dx+dz*dz)
-  return [-dx*inv,inv,-dz*inv]
-}
-
 function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0,
   boundary?:readonly (number|null)[],coarseStep=8){
   const width=nx+1,height=nz+1
@@ -317,7 +306,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&namesOf(meta.cells)
   const {step}=far,nx=far.columns-1,nz=far.rows-1
-  const shared={...weather.u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
+  const shared={...weather.u,autumn:number(0),late:number(0),rcHigh:flag(),rcRockTier:number(1)}
   const ground=createGround(shared)
   const skins=new WeakMap<T.Material,OwnSkin>()
   // Tiles without rock share one empty texel.

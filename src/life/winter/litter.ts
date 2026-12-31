@@ -4,6 +4,7 @@ import {Fn,Loop,attribute,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
+import {initialLevel} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
 import type {Year} from '../../render/year.js'
 import {blow,wind} from '../../render/wind.js'
@@ -11,12 +12,13 @@ import {leafEdge,leafVein} from '../../town/flora/bark.js'
 import {foliage,growth} from '../../town/flora/seasons.js'
 import {kindOf} from '../../town/flora/habits.js'
 import {species,widthOf} from '../../town/flora/trees.js'
+import {patch} from '../../town/flora/sward.js'
 import {cellKey,localSurface,surfaceId,type Tile} from '../../town/ground/spatial.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** Leaves under a tree, those of them that are on their way down, and trees that have any. */
-const EACH=760,FALLING=9,TREES=84
+/** Leaves under a tree, on Ultra and below it, those of them that are on their way down, and trees that have any. */
+const MANY=1200,SOME=760,FALLING=9,TREES=84
 /** Metres from the eye to the last tree with leaves, and to where a single leaf ends. */
 const REACH=46,LAST=40
 /** Vehicles near the eye that stir them up. */
@@ -49,7 +51,7 @@ export interface Mover {x:number;z:number;speed:number;half:number}
 /** The leaves of autumn on the ground around the eye. They lie under the tree that they come from, in its colours, and along the kerbs. Now and
  * then one more comes down. What drives past lifts those beside it. */
 export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
-  const count=TREES*EACH,g=new T.InstancedBufferGeometry()
+  const deep=initialLevel.deep,EACH=deep?MANY:SOME,count=TREES*EACH,g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,-1,-.11,0,1,1.02,0,-1,1.02,0,1,-.11,0,0,1.02,0,0],3))
   g.setAttribute('normal',new T.Float32BufferAttribute(Array.from({length:18},(_,i)=>Number(i%3===1)),3))
   g.setIndex([0,4,5,0,5,2,4,1,3,4,3,5])
@@ -84,7 +86,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     // A gust skids it along the ground, and a tram throws it up from beside the rails.
     const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
     Loop(MOVERS,({i})=>{
-      const one=passing.element(i),d=spot.xz.sub(one.xy).toVar(),far=length(d).toVar(),near=exp(far.div(one.w.add(.01)).pow(2).mul(-1.1)).mul(one.z)
+      const one=passing.element(i),d=spot.xz.sub(one.xy).toVar(),far=length(d).toVar(),near=exp(far.div(one.w.add(.01)).pow2().mul(-1.1)).mul(one.z)
       stir.addAssign(near)
       aside.addAssign(d.div(max(far,.3)).mul(near))
     })
@@ -137,18 +139,22 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
-      const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
+      const i=slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
+      let [px,pz]=at()
+      // The wind sweeps them together, so that they lie on top of each other in one place and hardly at all in the next.
+      if(deep&&!falls&&patch(px,pz,2.3)<.55)[px,pz]=at()
       const home=falls?[px,pz,false] as const:settle(tile,px,pz,r)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
-      const age=r(),pile=home[2]?.022*r():.008*r()
+      // On a lawn they lie on the tips of the grass.
+      const age=r(),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],r()*Math.PI*2)
       // Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
       if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)
       dye.setXYZW(i,tint.r,tint.g,tint.b,shape+.02+.96*r())
-      form.setXYZW(i,size*(.72+.6*r()),.12+.5*r()*r()*(age>.55?1.6:1),(r()-.5)*(home[2]?.4:.22),falls?height*(.45+.4*r()):0)
+      form.setXYZW(i,size*(.72+.6*r()),(deep?.3:.12)+(deep?.9:.5)*r()*r()*(age>.55?1.6:1),(r()-.5)*(home[2]?.4:lawn?.9:deep?.45:.22),falls?height*(.45+.4*r()):0)
     }
     for(const row of Object.values(rows)){
       row.addUpdateRange(slot*EACH*4,EACH*4)
