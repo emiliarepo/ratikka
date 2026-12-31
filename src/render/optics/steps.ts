@@ -334,7 +334,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const fill=luminance(u.skyFill.add(u.groundFill)).mul(.5)
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
         // On a clear day the sky is all that lights the shade of a tram, and grass beside a train was nearly black.
-        beside.assign(bodies.open(p,n,sun,contrast.sub(sky.daylit.mul(.5))))
+        // Where light is traced nothing is missing that contrast could stand for.
+        beside.assign(bodies.open(p,n,sun,mix(contrast.sub(sky.daylit.mul(.5)),1,traced.w)))
         if(initialLevel.passes===3){
           // What water mirrors comes from what stands over there, and no car beside it hides that. Seen along the ground a wet street by night shows little else.
           const mirror=underLamps.wet.mul(smoothstep(.9,.98,dot(n,u.vertical))).mul(pow(one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)),3)).mul(.9).toVar()
@@ -349,12 +350,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         all.assign(max(all,vec3(luminance(all).mul(.35).add(.02))))
         light.assign(min(light.div(all),vec3(mix(2.2,1,night))))
         If(traced.w.greaterThan(0),()=>{
-          // Under a closed sky nothing but what stands in its way makes shade, and the dark of a doorway, of a cornice and below a car is all the
-          // weight that a grey street has. The film flattens it, so it counts for more here.
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
-          const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
+          const known=traced.rgb.div(traced.w).toVar()
+          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
