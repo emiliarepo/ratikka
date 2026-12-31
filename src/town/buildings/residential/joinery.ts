@@ -11,10 +11,11 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
-import {closedLight,type SkyUniforms} from '../../../render/weather.js'
+import type {SkyUniforms} from '../../../render/weather.js'
+import {LIGHTS,NIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
 import {glint,masonryLight} from '../facade.js'
-import {BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
+import {daylightAt,BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
@@ -77,13 +78,16 @@ export function yields(ready:F,camera:V3){
 const MADE:Readonly<Record<string,readonly [r:number,g:number,b:number,rough:number]>>={
   plaster:[0,0,0,.9],wood:[0,0,0,.55],putty:[0,0,0,.62],sheet:[.24,.255,.265,.5],white:[.62,.6,.55,.5],cloth:[0,0,0,.95],
   leaf:[.045,.12,.032,.45],pot:[.4,.16,.075,.7],iron:[.035,.037,.04,.5],glow:[1,.62,.26,.6],bulb:[1,.74,.42,.5],
-  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
+  frame:[0,0,0,.45],oak:[.28,.15,.07,.5],linen:[.7,.64,.54,.9],ink:[.03,.03,.034,.5],cream:[.76,.69,.55,.7],red:[.42,.05,.035,.55],teal:[.04,.2,.22,.4],goods:[0,0,0,.85],canvas:[0,0,0,.92],boards:[0,0,0,.42],tiles:[0,0,0,.35],chalk:[.72,.72,.68,.9],amber:[.62,.33,.07,.5],rose:[.62,.3,.32,.6],sky:[.3,.43,.52,.4],granite:[0,0,0,.8],door:[0,0,0,.34],brass:[.62,.42,.16,.3],stone:[.33,.31,.29,.72],
 }
 /** What stands behind the glass, where little of the day arrives and the lamp of the room does. */
 const INDOORS:ReadonlySet<string>=new Set(['white','cloth','leaf','pot','glow'])
-const COAT:ReadonlySet<string>=new Set(['wood','putty','door','frame'])
+const COAT:ReadonlySet<string>=new Set(['wood','putty','door','frame','boards','tiles'])
 /** What has the second colour of its unit. */
 const TRIM:ReadonlySet<string>=new Set(['plaster','goods','canvas','granite'])
+
+/** Goods that come in other colours on the next shelf. */
+const MIXED:ReadonlySet<string>=new Set(['red','teal','amber','rose','sky'])
 
 /** `camera` is where the parts were chosen for, and `ready` how much of them may show yet. `shut` is the share of shops that are closed, for the fronts of shops. */
 export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonly string[],ready:F,shut?:F){
@@ -100,7 +104,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   /** Bars and mouldings keep their size in a wider opening, and what lies between them stretches. */
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
-  const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shut?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w):0)
+  const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shut?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w).add(normalize(matrix.mul(vec4(0,0,1,0)).xyz).mul(lane('bay').z)):0)
   // What it stands for comes back by the same distance.
   const share=given(length(camera.sub(middle)),lane('trim').a).mul(ready),shown=varying(share),maskNode=taken(shown)
   const place=(local:V3)=>select(share.greaterThan(0),matrix.mul(vec4(local,1)).xyz,middle)
@@ -109,12 +113,27 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const row=table.element(kind),is=(names:ReadonlySet<string>)=>materials.reduce<Node<'bool'>>((any,name,i)=>names.has(name)?any.or(kind.equal(i)):any,kind.lessThan(0))
   const only=(name:string)=>kind.equal(materials.indexOf(name))
   const coat=lane('coat').rgb,trim=lane('trim').rgb
-  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,row.rgb)))) as unknown as V3
+  // What `fitOut` packs into the first number of a part of a shop: its light, what burns at night, whether it stands in the room behind the stage and
+  // turns its side to the street, and the colours of its goods.
+  const code=lane('bay').x,bits=(from:number,count:number)=>mod(floor(code.div(from)),count),inRoom=shut?bits(32,2).greaterThan(.5):bool(false)
+  const mixed=()=>{
+    const hue=bits(128,4),rgb=row.rgb
+    return select(is(MIXED),select(hue.equal(1),mix(vec3(dot(rgb,vec3(.3,.4,.3))),rgb.bgr,.6),select(hue.equal(2),mix(vec3(dot(rgb,vec3(.4,.4,.2))),rgb.brg,.5),select(hue.equal(3),mix(vec3(dot(rgb,vec3(.3,.5,.2))),rgb,.45),rgb))),rgb)
+  }
+  // The pale stripes of an awning, where it has none.
+  const plain=shut?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
+  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb))))) as unknown as V3
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
-  const indoors=shut?positionGeometry.z.lessThan(-.125):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
-    beam=varying(max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.62).div(dot(under,under).mul(1.3).add(1))).add(.3)) as unknown as F
+  const indoors=shut?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
+    // Metres behind the glass. Of what turns its side to the street all of it counts as equally deep.
+    pulled=length(matrix.mul(vec4(0,0,1,0)).xyz),behind=select(bits(64,2).greaterThan(.5),abs(lane('bay').w),abs(lane('bay').z).sub(fitted.z.mul(pulled)))
+  // In the room lamps hang from the whole ceiling: they lie on whatever looks up and in arcs on the walls.
+  const hangs=float(2.45).sub(fitted.y).mul(.5),arcs=sin(fitted.x.add(lane('bay').w).mul(Math.PI*2/1.3)).mul(.13).mul(smoothstep(.9,2.2,fitted.y)).add(1)
+  const pooled=max(0,normalGeometry.y).mul(.75).add(max(0,normalGeometry.y.negate()).mul(.12)).add(abs(normalGeometry.y).oneMinus().mul(.72).mul(arcs)).div(hangs.mul(hangs).mul(.45).add(1)).add(.14)
+  // A shader may hand on no more than 16 values, so three of them share one.
+  const lit=varying(vec3(select(inRoom,pooled,max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(select(normalGeometry.y.greaterThan(.9),.75,1.1)).add(abs(normalGeometry.x).mul(.42).div(dot(under,under).mul(1.3).add(1))).add(.3)),behind,select(inRoom,1,0))) as unknown as V3,beam=lit.x
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
-  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),lane('bay').x.add(fitted.y))) as unknown as V4
+  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),shut?fitted.y.add(bits(128,2).mul(3)):lane('bay').x.add(fitted.y))) as unknown as V4
   const upon=varying(vec3(spots,lane('coat').a.add(fitted.y))) as unknown as V3,open=upon.xy,above=upon.z,n=normalWorldGeometry
 
   // The wall has no hole in the map of the shadows. So cloth asks for the sun outside, where its ray comes in, and whether that is in the opening.
@@ -131,18 +150,18 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     masonryLight(light,u,n)
     if(!shut)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
     addLamplight(light,positionWorld,n)
-  }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
+  }),{maskNode,dry:true},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
   // Of the cloth in a shop, only an awning hangs outside.
   if(shut){
-    const z=positionGeometry.z,cloth=only('canvas').or(only('linen')).and(z.greaterThan(.25)),hangs=z.greaterThan(1.2)
+    const z=positionGeometry.z,cloth=only('canvas').or(only('linen')).and(z.greaterThan(.25)).and(inRoom.not()),hangs=z.greaterThan(1.2)
     const belly=select(cloth.and(hangs.not()),sin(z.sub(.27).clamp(0,1).mul(Math.PI)),0),hem=select(cloth.and(hangs),positionGeometry.y.add(.43).div(-.2).clamp(0,1),0)
     solid.positionNode=place(fitted).add(select(cloth.and(share.greaterThan(0)),billow(u)(matrix.mul(vec4(fitted,1)).xz,fitted.x,belly,hem,front),vec3(0)))
   }
   // Patterns lie on the side of the part that a face belongs to, not on the facet itself, or a chiselled stone would be all streaks.
-  const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,fitted.z)) as unknown as V3
+  const spot=varying(vec3(dot(matrix.mul(vec4(fitted.x,0,0,1)).xz,normalize(matrix.mul(vec4(1,0,0,0)).xz)),matrix.mul(vec4(0,fitted.y,0,1)).y,shut?fitted.z.mul(pulled):fitted.z)) as unknown as V3
   const turned=varying(normalGeometry) as unknown as V3,looks=abs(turned).toVar(),reach=fwidth(spot).toVar(),pixel=max(reach.x,max(reach.y,reach.z)).toVar()
   const metres=select(looks.z.greaterThan(max(looks.x,looks.y)),spot.xy,select(looks.x.greaterThan(looks.y),spot.zy,spot.xz)).toVar()
   const rough=property('float','joineryRoughness'),bent=property('vec2','joineryLean')
@@ -156,13 +175,27 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       // The foot of the house takes what wheels and boots throw up, and is wet for as long as the street.
       const stone=granite(grit,metres,pixel,one),low=one.sub(smoothstep(.02,.5,finish.w.add(grit(metres.mul(2.3)).x.sub(.5).mul(.3)))).toVar()
       const damp=u.rain.mul(one.sub(u.snow)).mul(one.sub(smoothstep(.2,1.5,finish.w))).toVar()
-      out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(-.3).add(1)).mul(one.sub(damp.mul(.34))))
+      // A band over a shop is washed with its windows, so the rain has drawn little on it.
+      const runs=shut?select(finish.w.greaterThan(2.9),-.1,-.3):float(-.3)
+      out.mulAssign(stone.paint.mul(threads(grit,metres,pixel).mul(runs).add(1)).mul(one.sub(damp.mul(.34))))
       // Dry dirt from the street, in grains, up to where the splashes reach.
       const splash=smoothstep(.3,.62,low.mul(.75).add(grit(metres.mul(31)).x.sub(.5).mul(.5)).add(.02))
       out.assign(mix(out,vec3(.105,.089,.072).mul(grit(metres.mul(27).add(5)).y.mul(.7).add(.65)),splash.mul(.6)))
       rough.assign(stone.rough.sub(damp.mul(.36)))
       bent.assign(stone.lean)
     })
+    if(shut){
+      const joint=(at:F,wide:F)=>smoothstep(0,max(.004,wide),abs(fract(at).sub(.5)).mul(-1).add(.5))
+      If(only('boards'),()=>{
+        const line=metres.x.div(.13),plank=floor(line),run=metres.y.div(1.9).add(fract(plank.mul(.618)))
+        out.mulAssign(grit(vec2(plank.mul(3),floor(run).mul(7))).x.mul(.5).add(.72).mul(threads(grit,metres.yx,pixel).mul(-.25).add(1)))
+        out.mulAssign(joint(line,pixel.mul(9)).mul(.5).add(.5))
+      })
+      If(only('tiles'),()=>{
+        const cell=metres.div(.3)
+        out.mulAssign(grit(floor(cell).mul(5)).x.mul(.16).add(.9).mul(min(joint(cell.x,pixel.mul(4)),joint(cell.y,pixel.mul(4))).mul(.4).add(.6)))
+      })
+    }
     // Dirt settles in the corners that no rain rinses, and paint wears through on the edges.
     const cloud=grit(metres.mul(9)).toVar(),hidden=smoothstep(.62,.12,open.x).mul(one.sub(inside)).mul(one.sub(finish.z))
     out.mulAssign(mix(vec3(1),vec3(.58,.545,.5),hidden.mul(cloud.x.mul(.6).add(.2)).clamp(0,1)))
@@ -176,18 +209,26 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       out.assign(mix(out,snow.rgb,lies))
       rough.assign(mix(rough,.9,lies))
     }
-    return out.mul(mix(evening(u.night,above),vec3(shut?.3:.16),inside))
+    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))):vec3(.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
-  solid.roughnessNode=rough
+  // Behind glass no sky lies on a floor.
+  solid.roughnessNode=shut?mix(rough,.95,flags.x):rough
   solid.metalnessNode=finish.y
   // The picture has a shade of its own for corners, so the baked one only helps where that ends.
-  solid.aoNode=mix(open.x.mul(.65).add(.35),open.x.mul(open.x),flags.x)
+  solid.aoNode=mix(open.x.mul(.65).add(.35),shut?mix(open.x.mul(open.x),open.x.mul(.6).add(.4),lit.z):open.x.mul(open.x),flags.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
     if(shut)If(flags.x.greaterThan(.5),()=>{
-      const seen=own.mul(beam).mul(open.x.mul(open.x)).toVar(),trading=mix(1,closedLight,step(bay.y.add(.004),shut))
-      out.assign(seen.mul(seen.mul(2).add(.25)).mul(vec3(1.86,1.47,.99)).mul(trading).mul(lampShare(u,SHOP)))
+      const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
+      const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
+      // After closing time only some of the lamps burn, in every shop others.
+      const night=NIGHTS.slice(1).reduce<V2>((all,two,i)=>select(mod(floor(bay.x.div(8)),4).equal(i+1),vec2(...two),all),vec2(...NIGHTS[0])),trading=mix(1,mix(night.x,night.y,within),closed)
+      // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
+      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
+      out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
+      // The lamps themselves.
+      If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(burns))})
     })
     else{
       // The sides of the opening and its sill, which look at the glass.
@@ -202,13 +243,13 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       })
     }
     // The lamp over a door burns all night.
-    If(flags.w.greaterThan(.2).and(flags.w.lessThan(.6)),()=>{out.assign(own.mul(lampShare(u,HOME).mul(1.9).add(.1)))})
+    If(flags.w.greaterThan(.2).and(flags.w.lessThan(.6)).and(shut?flags.x.lessThan(.5):bool(true)),()=>{out.assign(own.mul(lampShare(u,HOME).mul(1.9).add(.1)))})
     return out
   })()
 
   // The sun is in the room when it is on the middle of the window.
   const sunIn=property('float','roomSun')
-  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunIn)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunIn)}),{maskNode,dry:true,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))

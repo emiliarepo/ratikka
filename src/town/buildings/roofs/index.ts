@@ -1,3 +1,4 @@
+import {snowIn,type Year} from '../../../render/year.js'
 import * as T from 'three'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
 import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
@@ -132,9 +133,9 @@ export function createRoofs(city:{readonly mobile?:boolean}={}){
     }
     return group
   }
-  return {makeTile,update(ctx:{night?:number;season?:string;time?:number}){
+  return {makeTile,update(ctx:{night?:number;season?:string;time?:number;year?:Year}){
     night.value=ctx.night??0
-    snow.value=ctx.season==='winter'?1:0
+    snow.value=snowIn(ctx)
     steam?.update(ctx.time??0)
   },
     dispose(){for(const item of [cube,plane,solid,glass,...steam?[steam]:[]])item.dispose()}}

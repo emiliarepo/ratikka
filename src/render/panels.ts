@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {complete,type Work} from '../core/works.js'
+import {slimmed} from './slim.js'
 import {addNormals,unitNormals} from './measures.js'
 
 interface Channels {
@@ -7,6 +8,8 @@ interface Channels {
   c:number[]
   i:number[]
   surface?:number[]
+  /** Eight numbers for each corner that say what is thin, from `Slim`. */
+  thin?:Int16Array
   project?:(p:[number,number,number])=>[number,number,number]
 }
 interface StationChannels {
@@ -15,6 +18,7 @@ interface StationChannels {
   i:Uint16Array|Uint32Array
   project:NonNullable<Channels['project']>
   surface?:never
+  thin?:never
 }
 // Panels between two pauses.
 const STEP=3000
@@ -104,7 +108,7 @@ export function* normalSteps(geometry:T.BufferGeometry):Work{
 export function* panelSteps(source:Channels|StationChannels,offsets:number[]|number,material:T.Material):Work<T.BufferGeometry|undefined>{
   const panelCount=typeof offsets==='number'?offsets:offsets.length
   if(!panelCount||!panelMaterial(material,!!source.surface))return
-  const {p,c,i,surface,project}=source
+  const {p,c,i,surface,thin,project}=source
   // Planes of the three axes, then slopes, then rotated caps.
   const seen=Array.from({length:9},()=>new Map<number,number>())
   const across=surface?4:2,lastCorner=surface?2:5
@@ -255,7 +259,7 @@ export function* panelSteps(source:Channels|StationChannels,offsets:number[]|num
   // surviving patch. Never rewrite the source batch (it can be drawn twice).
   const count=p.length/3+extra*4
   const positions=new Float32Array(count*3),colors=new Float32Array(count*3)
-  const ids=surface?new Uint8Array(count):undefined
+  const ids=surface?new Uint8Array(count):undefined,slim=thin&&new Int16Array(count*8)
   const indices=count>65535?new Uint32Array(i.length+6*delta):new Uint16Array(i.length+6*delta)
   const from:[number,number,number]=[0,0,0]
   function put(n:number,a:number,b:number,c:number){
@@ -273,6 +277,7 @@ export function* panelSteps(source:Channels|StationChannels,offsets:number[]|num
   else positions.set(p)
   colors.set(c)
   if(surface)ids?.set(surface)
+  if(thin)slim?.set(thin)
   let cursor=0,out=0,tail=p.length/3
   yield
   for(const {face,parts} of changes){
@@ -300,6 +305,10 @@ export function* panelSteps(source:Channels|StationChannels,offsets:number[]|num
         colors[n*3+k]=lo+s*(hi-lo)
       }
       if(ids&&surface)ids[n]=surface[a/3]
+      if(thin&&slim)for(let k=0,[A,B,C,D]=[a,b,opposite,d].map(v=>v/3*8);k<8;k++){
+        const lo=thin[A+k]+t*(thin[B+k]-thin[A+k]),hi=thin[D+k]+t*(thin[C+k]-thin[D+k])
+        slim[n*8+k]=Math.round(lo+s*(hi-lo))
+      }
     }
     for(let j=0;j<parts.length;j++){
       const {l,r,b,t}=parts[j],n=j?tail:i[offset]
@@ -314,6 +323,7 @@ export function* panelSteps(source:Channels|StationChannels,offsets:number[]|num
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+  slimmed(geometry,slim)
   if(ids)geometry.setAttribute('surfaceId',new T.BufferAttribute(ids,1))
   geometry.setIndex(new T.BufferAttribute(indices,1))
   return geometry

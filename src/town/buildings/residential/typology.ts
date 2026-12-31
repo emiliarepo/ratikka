@@ -67,7 +67,7 @@ function hash(v:number){
   return (v^v>>>16)>>>0
 }
 // Independent fractions for one building.
-const chance=(seed:number,salt:number)=>hash(Math.imul(seed^Math.imul(salt,0x9e3779b1),0x2c1b3c6d))/4294967296
+export const chance=(seed:number,salt:number)=>hash(Math.imul(seed^Math.imul(salt,0x9e3779b1),0x2c1b3c6d))/4294967296
 const pick=(items:readonly number[],f:number)=>items[Math.floor(f*items.length)]
 
 const STARTS=[1920,1945,1960,1976,1990,2005]
@@ -95,6 +95,30 @@ const blockRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
   0:[.9,26],1:[.8,24],2:[.7,20],3:[.13,8],4:[.24,11],5:[.4,14],6:[.13,9]}
 
 const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern','works','campus','office'])
+
+/** A block of flats of the sixties to the eighties, by its known year. */
+export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:number;top:number;floors?:unknown;landmark?:unknown;sompa?:unknown}){
+  const year=typeof b.year==='number'&&b.year||(registerFacts(b.register)?b.register[0]:0)||0
+  return (b.kind==='apartment'||b.kind==='modern')&&year>=1960&&year<1990&&b.top-b.base>11&&!(typeof b.floors==='number'&&b.floors>0&&b.floors<4)&&!b.landmark&&!b.sompa
+}
+/** What the second tone of a slab house is made of: how its light divides over red, green and blue, how light it is beside the first tone,
+ * and whether it is tile. In a photograph of Pasila sunlit brown tile gives back 1.6 to 2.1 times as much red as blue. The film of the
+ * camera makes that stronger, so the paint stays well below it. */
+const pairs:readonly (readonly [r:number,g:number,b:number,light:number,tile:boolean])[]=[
+  [1.17,.97,.76,.56,true],[1.12,.99,.8,.55,true],[1.1,1,.77,.68,true],[1.06,1,.87,.62,false],
+  [1.05,1,.89,.72,false],[1.03,1,.94,.58,false],[.98,1,1.03,.66,false],[.99,1,1.01,1.14,false]]
+const pairOf=(seed:number)=>pairs[Math.floor(chance(seed,40)*pairs.length)]
+/** A pale second tone is for parapets. Beside it the gables and the stairs are of washed concrete. */
+const WASHED=pairs[5]
+export const tiled=(seed:number)=>pairOf(seed)[4]
+/** The second tone of a slab house, for its parapets or, `built`, for its gables and stairs: a sister of the first, which is `wall`. Both and the result are linear. */
+export function secondTone(seed:number,wall:{r:number;g:number;b:number},built=false):[number,number,number]{
+  const own=pairOf(seed),[r,g,b,light]=built&&own[3]>1?WASHED:own,value=Math.min(.62,(.2126*wall.r+.7152*wall.g+.0722*wall.b)*light)/(.2126*r+.7152*g+.0722*b)
+  return [r*value,g*value,b*value]
+}
+/** Whether the short end of a slab house has no windows. */
+export const blindEnd=(b:Parameters<typeof slabHouse>[0]&{seed:number},width:number,longest:number)=>
+  width>5&&width<16&&longest>width*1.5&&slabHouse(b)&&chance(b.seed,39)<.72
 
 // Slab blocks often close their short ends without windows.
 export const blankGable=(b:{type?:BuildingType;postwar?:boolean;seed:number},width:number,longest:number)=>

@@ -131,9 +131,10 @@ export function finishes(
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
   const daylight = { value: 1 },
-    outdoors = { value: 1 };
+    outdoors = { value: 1 },
+    drag = { value: 0 };
   const room = roomOf(behind, fleetNumber);
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors);
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, room, outdoors, drag);
   const lamps: THREE.MeshBasicMaterial = Object.assign(basic(), { room, coat: { daylight, outdoors } });
   dress(lamps, { colorNode: modelled() ? dazzling : lampColour });
   const chart: THREE.MeshBasicMaterial = Object.assign(new THREE.MeshBasicMaterial(opts), { room, coat: { daylight, outdoors } });
@@ -165,7 +166,9 @@ export function finishes(
     outdoors.value = eye ? outside : 0;
     return modelled() ? glowing({ daylight, outdoors }) : 1;
   };
-  return { materials, daylight, map, setService, setNext, setLamps, setStops, look };
+  /** Rain runs down straight on a tram that stands, and slants back on one that rides. */
+  const ride = (speed: number, reverse: boolean) => { drag.value = Math.min(1, Math.max(0, speed) / 16) * (reverse ? -1 : 1); };
+  return { materials, daylight, ride, map, setService, setNext, setLamps, setStops, look };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

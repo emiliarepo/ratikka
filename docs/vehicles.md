@@ -24,6 +24,7 @@ X54 runs on 4 and 5 only when the packed city says that both directions of the l
 Agents have taken these for faults more than once. Leave them alone. Before you call anything else on a vehicle a fault, find out in the code what draws it, and compare it with a photograph of the real one. When somebody tells you that a detail is right, add it here.
 
 - **Dots on the windows.** A curved line of 15 round stickers runs up each side of both ends of the long Artic, over panels and glass alike. From a seat you see some of them from behind, as a row of green ovals that floats on the pane (turquoise on line 15). They are the `dots` in [`livery.ts`](../src/vehicles/artic/livery.ts), paler towards the top, and no reflection, lamp or stray geometry.
+- **One wiper or two.** The short Artic has a single upright wiper in the middle, and the long Artic has two whose arms hold the blades in the middle. The single one leaves a patch of drops low in the middle, under its arc.
 - **Doors that do not face each other.** The two sides of the long Artic's middle body have their doors at different places.
 - **One pantograph down.** The long Artic has two, and only one touches the wire. The other lies folded.
 - **A side without doors.** The short Artic and the Valmet have doors on the right only, and one cab.
@@ -144,6 +145,8 @@ Seated views turn towards the glass, because several seats otherwise face a wind
 
 The side windows mirror the lit room without a second picture of it. `src/vehicles/saloon/window.ts` follows the mirrored line of sight to the lamps, rails, poles and seats, which each vehicle lists in metres as its `Fittings`. A mirror is as strong as the street behind it is dark, and it fades around the driver, who must see out. The same code adds mist above the lower edge and finger marks against the sun. When you move a lamp or a rail, change its number there too.
 
+On Ultra the Metro and the Sm5 have rooms of their own: `room.ts` in the folder of each builds one, `railparts.ts` in `src/vehicles/saloon` has the parts they share, and `railroom.ts` is the one material for all of it. Give each face a surface code from there, and list what throws shade as `solids`. `mouth.ts` knows where the train is in its tunnel, so daylight reaches the cars one after another.
+
 Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
@@ -169,7 +172,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
 - No photograph from the seat of an M200 was found. Its desk is an estimate, and only the horseshoe of round buttons is taken over from earlier versions of the game.
-- The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
+- On High and Ultra the Valmet desk follows a photograph of 1983. Its lamps, its display, the larger dial and the five controls on the right belong to the game, its pale plates are dark so that shadows do not make them flash, and it keeps the lever where the real car has pedals. The wear, the radio and the loose things are invented. Other levels keep the older, freer desk.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
 - In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
 - The rotary knobs, the radio and the keys for the lights and the heating are decorative in every cab.
@@ -190,6 +193,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ### Valmet
 
 - [Kaupunkiliikenne, Kalusto, figures 1–2](https://kaupunkiliikenne.fi/kalusto/) gives the end elevation, length, overhangs, truck spacing, door pattern and window rhythm. [Suomen Raitiotieseura, HKL 71–112](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/nivelvaunut-matalalattiainen-71-112-8-aks/) gives fleet data, wheel sizes, floor heights and the insert seating breakdown. The photographs of 77, 109, 110 and the insert of 74 guided the asymmetric body, visor, roof equipment and green waist. Treat the drawings and photographs as rights reserved. [Kalle Id, Nr II interior](https://commons.wikimedia.org/wiki/File:Nr_II_interior.jpg) shows the modernised high-floor saloon and is offered under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). All are visual or factual references. No image, diagram, logo or downloaded texture is embedded in the model.
+- The desk follows the maker's own photograph for the manual, "Kuvia Valmetin raitiovaunusta ohjekirjaa varten", in the photo archive of the Vapriikki museum, found through [Finna](https://finna.fi/) and licensed CC BY 4.0. It was only looked at and is not part of the game.
 
 ### SpåraKOFF
 

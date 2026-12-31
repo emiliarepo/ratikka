@@ -1,7 +1,7 @@
 import {BackSide,type Object3D} from 'three'
 import {lampLit} from '../../../render/lamplight.js'
 import {Batch,xyz,lerp3} from '../../../render/mesh.js'
-import {rail} from './rail.js'
+import {TrackBed} from './stones.js'
 import {eastLine,type EastDirection} from './east.js'
 import {mix} from '../../../core/route.js'
 import type {StationParts} from '../../landmarks/station-parts.js'
@@ -196,7 +196,7 @@ function portal(m:Batch,p:Section,west:boolean,open:boolean){
 }
 
 function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof lampLit>,daylight:boolean,east:boolean){
-  const structure=new Batch(),detail=new Batch()
+  const structure=new Batch(),detail=new Batch(),tracks=new TrackBed(structure,detail)
   let at=0
   for(let i=0;i<rows.length-1;i++){
     const a=rows[i],b=rows[i+1],bridge=west?i>=landing:i<landing
@@ -209,7 +209,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
     for(const sign of [-1,1]){
       const track=(p:Section)=>({x:p.x-p.tz*p.half*sign,z:p.z+p.tx*p.half*sign,
         tx:p.tx,tz:p.tz,y:sign<0?p.y:p.south})
-      rail(structure,detail,track(a),track(b),sign,bridge?'bridge':'cut',at,length)
+      tracks.lay(track(a),track(b),sign,bridge?'bridge':'cut',at,length)
     }
     at+=length
   }
@@ -227,6 +227,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
   const name=west?'Sörnäisten metrosilta':'Kulosaaren metrosilta'
   const main=structure.add(root,mat,name,true),fine=detail.add(root,mat,name+' – kaiteet')
   if(!main||!fine)throw Error('Missing approach mesh')
+  const rails=tracks.add(root,name+' – sepeli')
   if(west){
     const cleanup=main.userData.dispose
     main.userData.dispose=()=>{cleanup();mat.dispose()}
@@ -238,6 +239,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
     main.visible=d<2300
     main.castShadow=d<190
     fine.visible=d<435
+    if(rails)rails.visible=d<2300
   }}
 }
 

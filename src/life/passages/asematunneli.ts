@@ -67,16 +67,19 @@ const nodes={
   pFoot:[-202.2,LEVEL,-38.7,.3],pHead:[-192.3,pSill[1],-38.7,.3],p:[pSill[0]+3,pSill[1],-39.5,.5],
   bankNorth:plan(308,390,.7),bankSouth:plan(308,500,.7),
   bankHead:bank(centralBankRun+30,21.2,0,1.6),stepHead:bank(centralBankRun+28.4,21.2,0,1.2),stepFoot:bank(centralBankRun+18.6,17.8,0,1.2),
-  compass:bank(centralBankRun+9,17.8,0,1.6),gates:bank(centralBankRun+3,17.8,1.8,.5),metroHead:bank(centralBankRun-.6,17.8,1.8,.5),metro:bank(-6,0,1.8,.5),
+  compass:bank(centralBankRun+9,17.8,0,1.6),gates:bank(centralBankRun+4,17.8,0,.5),metro:bank(-6,0,0,.5),
+  // Up on the inner lane of one side and down on that of the other, each through the gate before it.
+  upFoot:bank(0,0,.9,.1),upHead:bank(centralBankRun,17.8,.9,.1),downHead:bank(centralBankRun,17.8,-.9,.1),downFoot:bank(0,0,-.9,.1),
+
 } satisfies Record<string,Node>
 type Name=keyof typeof nodes
-const links:readonly (readonly [Name,Name])[]=[
+const links:readonly (readonly [Name,Name,'one way'?])[]=[
   ['north','northWest'],['northWest','stepHead1'],['stepHead1','stepFoot1'],['stepFoot1','west'],['west','middle'],['middle','southWest'],['southWest','southBend'],['southBend','south'],['south','southEast'],['southEast','east'],['east','stepFoot2'],['stepFoot2','stepHead2'],['stepHead2','northEast'],['northEast','north'],
   ['north','jDoor'],['jDoor','jLobby'],['jLobby','jFoot'],['jFoot','jHead'],['jHead','j'],['northWest','kTurn'],['kTurn','kDoor'],['kDoor','kFoot'],['kFoot','kHead'],['kHead','k'],
   ['northEast','lTurn'],['lTurn','lFoot'],['lFoot','lHead'],['lHead','l'],['southEast','qFoot'],['qFoot','qHead'],['qHead','q'],
   ['southWest','rFoot'],['southBend','rFoot'],['rFoot','rHead'],['rHead','r'],['south','doorsWest'],['southEast','doorsEast'],['doorsWest','lobby'],['doorsEast','lobby'],
   ['lobby','lobbyEast'],['lobbyEast','pFoot'],['pFoot','pHead'],['pHead','p'],
-  ['middle','bankHead'],['west','bankNorth'],['bankNorth','bankHead'],['southWest','bankSouth'],['bankSouth','bankHead'],['bankHead','stepHead'],['stepHead','stepFoot'],['stepFoot','compass'],['compass','gates'],['gates','metroHead'],['metroHead','metro'],
+  ['middle','bankHead'],['west','bankNorth'],['bankNorth','bankHead'],['southWest','bankSouth'],['bankSouth','bankHead'],['bankHead','stepHead'],['stepHead','stepFoot'],['stepFoot','compass'],['compass','gates'],['metro','upFoot','one way'],['upFoot','upHead','one way'],['upHead','gates','one way'],['gates','downHead','one way'],['downHead','downFoot','one way'],['downFoot','metro','one way'],
 ]
 const ring=['north','northWest','west','middle','southWest','southBend','south','southEast','east','northEast','lobby','lobbyEast'] as const satisfies readonly Name[]
 

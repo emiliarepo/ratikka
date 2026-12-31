@@ -20,7 +20,11 @@ import {centralPlatform,centralThreshold} from '../../metro/central/platform.js'
 import {harbourPlatform} from '../../metro/ruoholahti/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../../metro/east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../../metro/sornainen/north-apron.js'
-import {type Material,type Plane,Group,Mesh} from 'three'
+import {MeshBasicMaterial,type Material,type Plane,type Texture,Group,Mesh} from 'three'
+import {initialLevel,onScreen} from '../../../render/levels.js'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {adverts} from '../adverts/index.js'
+import {dressLast,enamelled,rawConcrete,trodden} from './surfaces.js'
 import {cutOpening,outside} from '../../../render/gpu/openings.js'
 import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../../metro/espoonlahti/plan.js'
@@ -57,6 +61,7 @@ export function exactCompiledIsland(source:object,station:Station){
 
 // Metres from a platform up to a street that cannot look down on it.
 const DEEP=8
+const ultra=initialLevel.passes===3
 const steel=0x9ca3a6,black=0x282d33,white=0xfff7e6
 
 function* build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
@@ -76,8 +81,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
   const {face:sign,left,right,eastbound,westbound,diagram,ribbon,combined}=boards
   const roof=island||narrow||harbour?undefined:{height:4.15,half:(x:number)=>half(x)-7}
   const solid=new Batch(world,undefined,{floor:0,roof})
-  const rock=new Batch(world,maps.stone),tiles=Batch.platformFloor(world,kurvi?maps.stone:maps.floor)
-  const dots=new Batch(world,maps.tactile)
+  const rock=new Batch(world,maps.stone),tiles=kurvi?Batch.platformFloor(world,maps.stone,undefined,{tiles:[8,8],polish:.62}):Batch.platformFloor(world,maps.floor)
+  const dots=new Batch(world,maps.tactile),enamel=ultra&&kurvi?new Batch(world,maps.stone):undefined,papers=ultra&&kurvi?adverts(world,station.id):undefined
   const aaltoGlass=corten&&(nativeAaltoA||nativeAaltoB)?new Batch(world):undefined
   const aaltoBoards=aaltoGlass?endSigns(station):undefined
   const box=solid.box.bind(solid)
@@ -202,6 +207,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
       if(!island&&!blue){
         const color=harbour?0x273342:profile.trackPanel
         solid.quad(p(x+.03,.46,-4.65),p(end-.03,.46,-4.65),p(end-.03,2.21,-4.65),p(x+.03,2.21,-4.65),color,[.49,.49,.95,.95])
+        if(i%2)papers?.frame(p(m+s*1.28,.52,-4.62),p(m-s*1.28,.52,-4.62),1.66)
       }
       if(narrow){
         const z=s*(half(m)-1.04)
@@ -284,6 +290,9 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     if(corten){aaltoPaving(frame,tiles,s);continue}
     // Distance from the platform edge, then the light received from each fluorescent row.
     const bands=[[0,.52],[.42,.72],[.67,.81],[.98,.93],[1.32,1],[1.53,1.32],[1.78,1],[2.5,.83],[4,.59],[5.75,1.02],[7.2,.63],[8.45,.4],[9.6,.59]]
+    // At Sörnäinen pale tiles run up to a painted line, and dark stone lies behind it.
+    const pale=onScreen(kurvi,false)
+    if(pale)bands.splice(0,5,[0,.62],[.3,.78],[.62,.93],[.95,1.1],[1.07,1.05])
     if(island)bands.splice(8,5,[3.64,.86],[4,.97],[5.75,.91],[7.2,.69])
     if(narrow)bands.splice(9)
     const count=Math.round(length/period)*2
@@ -295,8 +304,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
         const [u,a]=bands[j],[v,b]=bands[j+1]??[half(x),.72]
         const [p,q]=strip(x,end,s,u,0)
         const [d,c]:Point[]=j===bands.length-1?[[x,0,0],[end,0,0]]:strip(x,end,s,v,0)
-        const batch=j===2&&!island?dots:tiles
-        const tint=kurvi?(j===1?0xf9cd3a:j===2?0xf2eee3:0xd9d3c7):island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
+        const batch=j===2&&!island&&!pale?dots:tiles
+        const tint=pale?(j===3?0xf9cd3a:j<3?0xf2eee3:0xaaa395):kurvi?(j===1?0xf9cd3a:j===2?0xf2eee3:0xd9d3c7):island?(j===1?0xeed465:j===2?0xeee9cf:hall.tile):j===1?0xebe0c3:j===2?0xffffed:hall.tile
         batch.quad(p,q,c,d,tint,[l*a,r*a,r*b,l*b],(end-x)/(batch===dots?.62:4),(v-u)/(batch===dots?.31:4),u/4)
       }
     }
@@ -449,7 +458,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
       const faceHalf=Math.max(1.2,half(cx)-6.6)
       // Solid central rock/concrete dividing mass closing off the middle between both platforms.
       box(cx,0,0,cw,4.15,faceHalf*2,0x23262a)
-      kurviEnds(solid,x0,x1,faceHalf,hall.lining,block)
+      kurviEnds(solid,x0,x1,faceHalf,hall.lining,block,enamel)
       if(shared&&x1===coreSpans.at(-1)![1])kurviLanding(solid,sign,diagram,x1,faceHalf,sornNorth?[length+2.2,0,0]:landings[0])
       // Register collision along the solid core perimeter while leaving cross-passages open.
       for(let bx=x0+.6;bx<=x1-.6;bx+=1.6){
@@ -466,7 +475,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
           for(let row=0;row<3;row++){
             const a=x0+col*colW+.02,b=a+colW-.04
             const y=.22+row*.66,d=faceZ+s*.055
-            solid.quad([a,y,d],[b,y,d],[b,y+.635,d],[a,y+.635,d],hall.lining,[.92,.92,1.16,1.16])
+            ;(enamel??solid).quad([a,y,d],[b,y,d],[b,y+.635,d],[a,y+.635,d],hall.lining,[.92,.92,1.16,1.16],col+.9999,.9999,row,col)
           }
         }
         // Continuous white info stripe (Ulos A–E) + bright orange-red Sörnäinen · Sörnäs band.
@@ -509,14 +518,15 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
       // From the tracks, turn across the apron towards the single off-centre landing.
       const turn=s*(half(length)-4.5)
       if(!sornNorth)sign([length-.24,2.4,turn-2.2],[length-.24,2.4,turn+2.2],.69,s>0?left:right)
-      // Speckled granite platform floor with dark-grey longitudinal & transverse accent bands.
-      for(const inset of [3.4,6.15]){
+      // Speckled granite with pairs of dark bands across the way. Phones keep the plainer bands along it as well.
+      for(const inset of onScreen<number[]>([],[3.4,6.15])){
         const [a,b]=strip(0,length,s,inset,.004),[d,c]=strip(0,length,s,inset+.34,.004)
         solid.quad(a,b,c,d,0x55585c)
       }
-      for(let tx=6;tx<length-4;tx+=8){
-        const [a,b]=strip(tx,tx+.42,s,1.1,.004),[d,c]=strip(tx,tx+.42,s,6.2,.004)
-        solid.quad(a,b,c,d,0x55585c)
+      const wide=onScreen(.24,.42)
+      for(let tx=6;tx<length-4;tx+=8)for(const x of onScreen([tx,tx+.62],[tx])){
+        const [a,b]=strip(x,x+wide,s,1.1,.004),[d,c]=strip(x,x+wide,s,6.2,.004)
+        solid.quad(a,b,c,d,onScreen(0x46464a,0x55585c))
       }
     }
   }
@@ -627,6 +637,9 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     dispose.push(yield* boards.finishing(group,world))
     const central=interior===rautatientori
     if(central)lightIsland(group,frame,maps.stone)
+    if(ultra&&profile.worn)wear(group,maps.stone,kurvi)
+    if(papers)dispose.push(yield* papers.finishing(group))
+    if(enamel){dispose.push(yield* enamel.finishing(group));dressLast(group,enamelled)}
     const bright=island&&island!=='sea'&&island!=='ice'
     const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile)
     if(lamps)dispose.push(lamps)
@@ -636,6 +649,15 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
       for(const m of materials)cutOpening(m,keep)
     }
     return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.()}}
+  }
+}
+
+/** Forty years of feet on the floor, and concrete that shows its age. */
+function wear(group:Group,stone:Texture,kurvi:boolean){
+  for(const mesh of group.children)if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial&&!mesh.material.colorNode){
+    const m=mesh.material
+    if(m.userData.platformFloor)dress(m,{colorNode:kurvi?trodden(ink.mul(.5).add(painted.mul(.32)),8,.05):trodden(painted,8,.17)})
+    else if(m.map===stone)dress(m,{colorNode:rawConcrete(kurvi?2.5:1.05)})
   }
 }
 

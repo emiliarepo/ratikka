@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,abs,bool,cameraPosition,cameraProjectionMatrix,cos,dot,float,interleavedGradientNoise,ivec2,length,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,select,shadowPositionWorld,sin,smoothstep,sqrt,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {liesIn,looksAround,softShade,underPixel} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -10,6 +11,8 @@ import {isNoShadowSubtree} from './gpu/still.js'
 
 /** Shapes on this layer are never in the picture and only throw the sun's shadow. */
 export const SHADE=1
+/** Shapes on this layer are only in what panes and puddles mirror. */
+export const GLIMPSED=2
 
 /** The corners of a part whose places lie within the same cube of `grain` metres become one, and triangles without a surface go.
  * A rounded edge has many that no map can show. */
@@ -199,33 +202,8 @@ class FirstSun {
   }
 }
 
-/** Half the width of the sun, as metres of soft edge for each metre to what throws the shadow, and the most metres. */
-const DISC=.00465,WIDEST=.42
-/** How far the edge of a shadow spreads around a place, in metres. A shadow is sharp at the foot of a post and soft where the
- * shadow of a roof ends, so look what stands nearest to the sun: at the place itself and at four around it. `off` is a turned
- * direction for each look, up to 1 long, `metre` a metre in the map, and `deep` a metre in its depths. They read the map that is
- * compared below, as a map of their own would take the last picture that some materials have room for. */
-function spreadOf(map:T.DepthTexture,at:Node<'vec3'>,off:(i:number)=>Node<'vec2'>,metre:Node<'vec2'>,deep:Node<'float'>,size:Node<'vec2'>,reversed:boolean){
-  const depth=(q:Node<'vec2'>)=>(texture(map).load(ivec2(q.mul(size).clamp(vec2(0),size.sub(1)))) as unknown as Node<'vec4'>).r
-  let nearest=depth(at.xy)
-  for(let i=0;i<4;i++){
-    const d=depth(at.xy.add(off(i).mul(metre).mul(WIDEST)))
-    nearest=reversed?max(nearest,d):min(nearest,d)
-  }
-  return (reversed?nearest.sub(at.z):at.z.sub(nearest)).div(deep).clamp(0,WIDEST/DISC).mul(DISC)
-}
-
-/** The most metres of ground along the view that one pixel looks at. */
-const REACH=1.5
-/** The piece of level ground behind a pixel, from its middle to its far end, in metres of the world. At 30 m a pixel is a few
- * centimetres wide, but half a metre long. One place of it is either sun or shade, so the sun between leaves came out torn. */
-function underPixel(){
-  const from=(shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),far=length(from),up=normalWorldGeometry
-  const along=from.sub(up.mul(dot(from,up))),high=abs(dot(from,up)).div(far).max(.02)
-  const wide=far.mul(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
-  return along.div(length(along).max(.001)).mul(min(wide.div(high),REACH)).mul(smoothstep(.75,.95,up.y)).mul(.5)
-}
-
+/** Texels around a place on a leaf in which two looks at the sun lie. */
+const LEAF=1.4
 interface Asked {depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>}
 
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
@@ -285,16 +263,28 @@ class LayeredShadow extends ShadowNode {
   override getShadowFilterFn(){
     // One for all that stands still, as only that may have the narrow edge below. A finer map has no use for it.
     const stands=uniform(0,'float').onObjectUpdate(({object})=>this.shadow.mapSize.x<1536&&object&&!this.moves(object)?1:0)
-    const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
+    const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>
     // Hand the last thirteen metres of the 152 m map to the distant sun.
     const fade=(within:Node<'float'>)=>smoothstep(0,.085,within)
-    const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>)=>{
-      const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
-      const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
-      const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
-      // The map is read from the top, and the slope counts from below. A wide edge shows that on every wall.
-      if(this.inside)slope.y.assign(slope.y.negate())
-      const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar()
+    const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>,bark?:Node<'float'>)=>{
+      const lies=liesIn(map,normalWorldGeometry),{slope,deep}=lies,pixels=reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>
+      const compare=(q:Node<'vec2'>,depth:Node<'float'>)=>texture(depthTexture,q).compare(depth) as unknown as Node<'float'>
+      const depth=(q:Node<'vec2'>)=>(texture(depthTexture).load(ivec2(q.mul(pixels).clamp(vec2(0),pixels.sub(1)))) as unknown as Node<'vec4'>).r
+      const sun={compare,depth,pixels,way:this.display.reversedDepthBuffer?1:-1}
+      const edge=min(at,at.oneMinus()).toVar(),within=fade(min(min(edge.x,edge.y),edge.z))
+      if(this.inside){
+        const share=float(1).toVar(),soft=()=>{
+          const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
+          const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
+          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy))
+        }
+        // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
+        if(bark)If(bark.greaterThan(.5),soft).Else(()=>{
+          share.assign(looksAround(sun,at,slope.mul(vec2(1,-1)).toVar()).lit(vec2(LEAF).div(pixels),0,2,2).div(2))
+        })
+        else soft()
+        return mix(1,share,within)
+      }
       // The wide edge that calms the walls of a moving tram on the coarse map of a phone is as wide as a person. Level
       // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
       // seats and roof of a tram are level too, but they move.
@@ -302,51 +292,18 @@ class LayeredShadow extends ShadowNode {
       // A second comparison, several metres nearer the sun, distinguishes
       // the foot of a post from the shadow of a distant roof. Read the
       // same depth texture with the same comparison sampler.
-      const probe=at.z.add(deep.mul(this.display.reversedDepthBuffer?5:-5))
-      const close=texture(depthTexture,at.xy).compare(probe) as unknown as Node<'float'>
-      const softness=mix(1.85,.78,close)
-      const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
-      const metre=vec2(sqrt(size.x),sqrt(size.y)),fine=!!this.inside
-      const around=(i:number,n:number)=>{
-        const angle=turn.add(i*2.399963)
-        return vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/n))
-      }
-      const pixels=reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>
-      // Not below the width of a texel, or the steps of the map show.
-      const spread=fine?spreadOf(depthTexture,at,i=>around(i,4),metre,deep,pixels,!!this.display.reversedDepthBuffer).toVar():undefined
-      const ring=(spread?max(spread.mul(metre),texel.mul(.7)):
-        texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness)).toVar()
-      // The map is read from the top here too.
-      const under=fine?underPixel().toVar():undefined,strip=under?map.mul(vec4(under,0)).xy.mul(vec2(1,-1)).toVar():undefined
-      // Each look also weighs its four nearest texels.
-      const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
-      const lit=(from:number,to:number,of:number)=>{
-        let sum:Node<'float'>=float(0)
-        for(let i=from;i<to;i++){
-          const off=around(i,of).mul(ring).toVar()
-          // Spread over the whole piece in another order than the ring, and by another start in each pixel.
-          if(strip)off.addAssign(strip.mul(turn.div(Math.PI*2).add(i*.618034).fract().mul(2).sub(1)))
-          sum=sum.add(texture(depthTexture,at.xy.add(off)).compare(z.add(dot(slope,off))) as unknown as Node<'float'>)
-        }
-        return sum
-      }
-      const share=spread?Fn(()=>{
-        const some=lit(0,5,9).div(5).toVar()
-        // Only a wide edge or a long piece of ground needs more looks.
-        If(spread.greaterThan(.05).or(length(under!).greaterThan(.05)),()=>{some.assign(mix(lit(5,9,9).div(4),some,5/9))})
-        return some
-      })():lit(0,5,5).div(5)
-      const edge=min(at,at.oneMinus()).toVar()
-      return mix(1,share,fade(min(min(edge.x,edge.y),edge.z)))
+      const close=compare(at.xy,at.z.add(deep.mul(this.display.reversedDepthBuffer?5:-5)))
+      const ring=vec2(1).div(pixels).mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(mix(1.85,.78,close)).toVar()
+      return mix(1,looksAround(sun,at,slope).lit(ring,0,5,5).div(5),within)
     }
     if(initialLevel.compact)return ({depthTexture,shadowCoord}:Asked)=>look(depthTexture,shadowCoord)
     const on=reference('intensity','float',this.shadow) as unknown as Node<'float'>
     return ({depthTexture,shadowCoord}:Asked)=>Fn((builder:NodeBuilder)=>{
-      const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
+      const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean;bark?:Node<'float'>}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
       // The normal that takes the light. A back, a blade, a wire and a crown have another one than their shape.
       const facing=dot(normalView,lightTargetDirection(this.sun)).toVar()
       // Nobody needs to ask without a sun, beyond the map, or where the sun adds nothing. Leaves and thin skin glow from behind.
-      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at))})
+      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at,lightingModel?.bark))})
       return share
     })()
   }

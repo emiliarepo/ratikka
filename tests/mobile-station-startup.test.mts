@@ -94,3 +94,19 @@ test('the page is cleaned up while many shaders are built, one time after the ot
   })(()=>display.render(scene,camera))
   assert.deepEqual(order,['tidy','shaders','tidy','tidy','tidy','tidy','built','tidy'])
 }))
+
+test('the picture does not wait for the shaders of what it does not show',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),mirror=new PerspectiveCamera(),house=new Object3D(),hidden=new Object3D()
+  const built:boolean[][]=[],asked:unknown[]=[]
+  let kept=(_:Object3D)=>true
+  const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},
+    withKeep(keep:typeof kept,draw:()=>unknown){const was=kept;kept=keep;try{return draw()}finally{kept=was}},
+    compileAsync:async()=>{built.push([house,hidden].map(kept))}} as unknown as Display
+  const warm=createWarmup(display,scene,()=>{},undefined,async()=>{},eye=>{
+    asked.push(eye)
+    return eye===camera?Promise.resolve((o:Object3D)=>o!==hidden):undefined
+  })
+  await warm(()=>{display.render(scene,mirror);display.render(scene,camera)})
+  assert.deepEqual(asked,[mirror,camera])
+  assert.deepEqual(built,[[true,false],[true,false]])
+}))

@@ -2,20 +2,22 @@ import {BackSide,Mesh,SphereGeometry,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,max,min,mix,normalize,
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
-import {MOON} from './clouds.js'
 import {flatClouds,flatShade} from './flat-clouds.js'
 import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
 import {initialLevel} from './levels.js'
+import {moonFace} from './night/moon.js'
+import {createStars} from './night/stars.js'
 
-export const moonPos=vec3(...MOON)
 /** The pole of the sky over Helsinki, and the direction of the south at a right angle to it. */
 const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
 /** Looks along the arc of a star. */
 const STEPS=9
-/** How fast the stars thin out as they get brighter. */
-const STARS=40
+
+/** What a camera leaves of a clear blue sky at noon, well above the roofs. It shows it half as bright as the film alone would, and deeper. Only the picture of
+ * the sky gets this. The light that falls on the street, the haze and the edge of the sky stay as they are. */
+const BLUE=vec3(.62,.69,.78)
 
 type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
 const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
@@ -103,9 +105,11 @@ export function createAir(u:SkyUniforms,grains:Texture){
   const gradient=Fn(([d]:[Node<'vec3'>])=>{
     const y=clamp(d.y,0,1)
     // Interpolate radiance more gently through the blue / amber transition.
-    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(5.7))))
+    const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(u.sheer.mul(7.3)).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
-    return rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar())
+    const seen=rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar()).toVar(),{value:aloft}=u.aloft
+    if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
+    return seen
   })
   const glow=Fn(([v]:[Node<'float'>])=>{
     const {amber,sunBright}=u
@@ -127,17 +131,41 @@ export function createAir(u:SkyUniforms,grains:Texture){
 
 export function createDome(u:SkyUniforms,grains:Texture){
   const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)
+  const stars=initialLevel.detail===2?createStars():undefined
   const {amber,night,cloud,sunBright}=u
   const {sunlight,horizon,sunDir}=u
   const look=Fn(()=>{
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
+    const deep=initialLevel.passes===3?mix(vec3(1),BLUE,u.noon.mul(u.daylit).mul(smoothstep(.015,.3,h))).toVar():undefined
+    if(deep)col.mulAssign(deep)
     if(flat)col.assign(flat.streaks(d,h,col))
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       // From above they come into view with their arcs.
       const turning=min(u.arcs.mul(40),1).toVar()
+      if(stars){
+        const q=vec3(dot(d,u.aries),dot(d,u.quarter),dot(d,POLE)).toVar(),light=vec3(0).toVar()
+        If(turning.greaterThan(0),()=>{
+          // Hours pass in seconds, so every star leaves an arc.
+          Loop(STEPS,({i})=>{
+            const back=float(i).div(STEPS).toVar(),angle=back.mul(u.arcs),c=cos(angle),s=sin(angle)
+            light.assign(max(light,stars(vec3(q.x.mul(c).sub(q.y.mul(s)),q.x.mul(s).add(q.y.mul(c)),q.z),.0014).mul(back.oneMinus())))
+          })
+        }).Else(()=>{
+          // Low stars flicker in the air.
+          const own=dot(floor(q.mul(120)),vec3(3.7,5.3,7.1))
+          light.assign(stars(q).mul(sin(u.t.mul(4.6).add(own)).mul(smoothstep(.1,.6,h).oneMinus()).mul(.25).add(1)))
+        })
+        // The light of the city drowns the faint ones low down.
+        const kept=smoothstep(.015,.4,h),drowned=kept.oneMinus().mul(.16)
+        col.addAssign(max(light.sub(drowned),0).mul(dark).mul(u.shutter).mul(kept.mul(.85).add(.15)))
+        const face=moonFace(d,u.moon,sunDir,POLE,u.moonlight.mul(.75).add(.25)).toVar(),shown=smoothstep(.02,-.1,sunDir.y).mul(smoothstep(-.015,.01,d.y)).toVar()
+        // The dark part of it hides what lies behind.
+        col.assign(mix(col,gradient(d),face.a.mul(shown)).add(face.rgb.mul(shown)))
+        return
+      }
       If(turning.greaterThan(0),()=>{
         // Hours pass in seconds, so the sky turns around its pole and every star leaves an arc.
         const flat=vec2(d.x,dot(d,NOON)).div(dot(d,POLE).add(1)).mul(300).toVar(),light=float(0).toVar()
@@ -151,20 +179,11 @@ export function createDome(u:SkyUniforms,grains:Texture){
       })
       If(turning.lessThan(1),()=>{
         const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
-        if(initialLevel.detail===2){
-          // Every step fainter there are three times as many, and the air makes the low ones flicker. Each stands off the middle of its cell.
-          const lots=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).toVar(),big=pow(lots.r.mul(255).add(lots.g).div(256),STARS).toVar()
-          const off=point.sub(lots.ga.sub(.5).mul(.5)).toVar(),twinkle=sin(u.t.mul(lots.a.mul(5).add(4)).add(lots.g.mul(40))).mul(smoothstep(.1,.7,h).oneMinus()).mul(.3).add(1)
-          const hue=mix(vec3(1,.78,.55),vec3(.62,.8,1.15),smoothstep(.1,.6,lots.b))
-          col.addAssign(hue.mul(step(.985,lots.b.mul(7.3).add(lots.a.mul(3.1)).fract()).mul(big.mul(1.7).add(.014)).mul(exp(dot(off,off).mul(mix(-17,-8,big)))))
-            .mul(twinkle).mul(dark).mul(turning.oneMinus()).mul(smoothstep(.02,.3,h)))
-          return
-        }
         const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
         col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
           .mul(dark).mul(turning.oneMinus()).mul(smoothstep(.04,.4,h))))
       })
-      const l=max(0,float(1).sub(dot(d,moonPos)))
+      const l=max(0,float(1).sub(dot(d,u.moon)))
       col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
         .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
     })
@@ -172,7 +191,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     col.assign(over.rgb)
     const through=mix(veil,1,amber.mul(flat?.76:.2)).toVar()
     col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
-    col.addAssign(glow(distSun).mul(mix(.53,1,through)))
+    col.addAssign(glow(distSun).mul(mix(.53,1,through)).mul(deep?mix(vec3(1),deep,smoothstep(.02,.3,distSun)):1))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))

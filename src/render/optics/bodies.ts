@@ -50,6 +50,11 @@ export function paintReturn(sun:F){
   return min(1,max(0,sun).add(1).mul(.52))
 }
 
+/** A roof is grey and dusty, and replaces what it hides of the street below only when it lies in the sun. The dark underside faces away from it. */
+export function roofReturn(sun:F){
+  return min(1,max(0,sun).mul(.35))
+}
+
 /** Below the sill the wheels and underside stay dark. Above it the
  * painted side replaces part of the obscured sky. Keep its share out
  * of the contrast curve for deep cavities. */
@@ -127,7 +132,9 @@ export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
           If(away[k].greaterThan(0),()=>{
             const share=faceShare(q,m,r,face).toVar()
             hidden.addAssign(share)
-            if(k!=='y')returned.addAssign(share.mul(paintReturn(dot(axes[k],sun).mul(sign(q[k])))))
+            const towards=dot(axes[k],sun).mul(sign(q[k]))
+            // What hangs over a roof gets the sun back from it, as the underside of a bridge does from a tram.
+            returned.addAssign(share.mul(k==='y'?roofReturn(towards):paintReturn(towards)))
           })
         }
         left.mulAssign(vehicleLight(clamp(hidden,0,1),max(0,returned),q.y.add(r.y)))

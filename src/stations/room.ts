@@ -114,6 +114,8 @@ export interface StationScenery {
   readonly near?:StreetFit['near']
   /** Builds onto a new tile, and names the map buildings that this replaces. */
   readonly furnish?:(tile:Tile)=>{group:Group;replaced:ReadonlySet<string>}|undefined
+  /** Whether the station roofs a place over, so that no grass, weed or hedge finds any light there. */
+  readonly roofs?:(x:number,z:number)=>boolean
   /** The plants of a tile that may stay. */
   readonly plants?:(tile:Pick<Tile,'key'|'plants'>)=>Tile['plants']
   readonly update?:(eye:Eye,time:number)=>void

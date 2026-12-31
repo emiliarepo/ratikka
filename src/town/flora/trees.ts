@@ -6,7 +6,7 @@ export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
 export const ROOT=.08
 import { BufferGeometry, Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three'
 import {initialLevel} from '../../render/levels.js'
-import {broad,evergreenOutline,outline,profiles} from './crowns.js'
+import {broad,evergreenOutline,evergreenWidth,outline,profiles} from './crowns.js'
 import { random } from '../../core/random.js'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
@@ -24,7 +24,7 @@ export const species=['birch','linden','pine','spruce','bush','grass','flower',
 export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1,0,1,1,1]
 /** Places on a spray that have to stay inside the outline, across and along it. */
 const HELD=[[0,.42],[-.35,.6],[.35,.6],[-.25,.85],[.25,.85],[0,.92]] as const
-const widths=[.66,.84,.64,.5,1.64,1.6,1.6]
+const widths=[.66,.84,evergreenWidth[2],evergreenWidth[3],1.64,1.6,1.6]
 /** How wide a tree is for its height. */
 export const widthOf=(id:number)=>crown[id]<2?profiles[id].width:widths[crown[id]]
 export function model(species:number):TreeModel {

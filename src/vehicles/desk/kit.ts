@@ -35,8 +35,8 @@ export function cabKit(){
   const count=()=>p.length/3
   /** Counts what a desk is fitted with, so that a test can tell when something goes missing. */
   const fit=(name:string)=>{fitted[name]=(fitted[name]??0)+1}
-  /** The glass of a screen lies here, wide along x and high along y. */
-  const glazed=(w:number,h:number)=>{panes.push({w,h,frame:frames[frames.length-1].clone()})}
+  /** The glass of a screen or of a `round` dial lies here, wide along x and high along y. */
+  const glazed=(w:number,h:number,round=false)=>{panes.push({w,h,frame:frames[frames.length-1].clone(),round})}
   function use(colour:number,finish=kind,worn=0){
     ink.set(colour)
     kind=finish

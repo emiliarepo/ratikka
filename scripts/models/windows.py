@@ -138,7 +138,7 @@ def window(kind, detail=2, wide=WIDE, high=HIGH, arched=False):
     f, s = FAMILY[kind], Shape()
     w, h, z = wide / 2, high, -f['deep']
     mould = MOULDS[kind] if detail > 1 else thin(MOULDS[kind])
-    steps = 20 if detail > 1 else 10
+    steps = 28 if detail > 1 else 18
     head = over(w, h - RISE, RISE, h - RISE, steps) if arched else [(w, h), (-w, h)]
     # The moulding stands on the sill, so its line runs up one side, over the head and down the other.
     run(s, [(w, -.012), *head, (-w, -.012)], mould, PLASTER, closed=False)
@@ -270,7 +270,7 @@ def fanlight(s, kind, w, spring, rise, y, z, detail, steps):
         c, n = math.cos(v), math.sin(v)
         far = 1 / math.sqrt((c / a) ** 2 + (n / b) ** 2)
         section(s, [(hub * c, low + hub * n), (far * c, spring + far * n)], .01, pane, z - .004, WOOD, detail)
-    ring = [(hub * math.cos(math.pi * i / 6), low + hub * math.sin(math.pi * i / 6)) for i in range(7)]
+    ring = [(hub * math.cos(math.pi * i / 12), low + hub * math.sin(math.pi * i / 12)) for i in range(13)]
     run(s, ring, [(.01, pane), (.005, z - .004), (-.005, z - .004), (-.01, pane)], WOOD, closed=False, ends=False)
 
 
@@ -413,7 +413,7 @@ def star(x=0, y=1.25, z=-.32):
 def plug():
     """A sheet as large as an arched opening. The game puts it over the wall there, as that has no hole."""
     s, w = Shape(), WIDE / 2 + .03
-    s.face([(x, y, .012) for x, y in [(-w, 0), (w, 0), *over(w, HIGH - RISE, RISE + .03, HIGH - RISE, 20)]], ROOM)
+    s.face([(x, y, .012) for x, y in [(-w, 0), (w, 0), *over(w, HIGH - RISE, RISE + .03, HIGH - RISE, 28)]], ROOM)
     return s
 
 

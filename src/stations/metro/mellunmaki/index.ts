@@ -12,7 +12,11 @@ import type {MetroDirection} from '../../../travel/metro/data.js'
 import {branchClearance} from './clearance.js'
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {stationWalk} from './walk.js'
+import {mural} from './mural.js'
+import {initialLevel} from '../../../render/levels.js'
+import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
 
+const ultra=initialLevel.passes===3
 const steel=0x505963,aluminium=0xc6cbca,white=0xfffbea,red=0xe63c26,glass=0x699eae
 
 // Exterior and soffit finishes follow the station photographs in the notes.
@@ -55,7 +59,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       [Math.min(b.x,b.end),Math.max(b.x,b.end),b.lanes===3?-1.95:-.26,b.lanes===3?1.95:2.34],
       [b.lift-1.04,b.lift+1.04,-2.27,-.43],
     ])
-    if(y===0)floorJoints(solid,{l,r,back:back+.78,front:front-.78},.001,
+    if(y===0&&!ultra)floorJoints(solid,{l,r,back:back+.78,front:front-.78},.001,
       cuts.map(([l,r,back,front])=>({l,r,back,front})),terminal?0x76584e:0x878583)
     const edges=(min:number,max:number,i:number)=>[min,...new Set(cuts.flatMap(c=>[c[i],c[i+1]])
       .filter(x=>x>min&&x<max)),max].sort((a,b)=>a-b)
@@ -80,10 +84,13 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   for(const side of [-1,1]){
     yield
     const z=side*(half+3.76)
+    if(ultra)box(length/2,-1.02,side*(half+3.1),length,.09,.2,0xc4962a)
     // Close the joint below the lining, including the sill under glazing.
-    if(!terminal)box((start+walls)/2,bed,z,walls-start,(mylly?-.9:-1)-bed,.12,concrete.base)
-    box(length/2,.002,side*(half-.19),length,.018,.3,0xf5ecd1)
-    box(length/2,.002,side*(half-.62),length,.019,.24,0xb6a77a)
+    if(ultra||!terminal)box((start+walls)/2,bed,z,walls-start,(mylly?-.9:-1)-bed,.12,concrete.base)
+    if(!ultra){
+      box(length/2,.002,side*(half-.19),length,.018,.3,0xf5ecd1)
+      box(length/2,.002,side*(half-.62),length,.019,.24,0xb6a77a)
+    }
     for(let x=start;x<walls;x+=2.5){
       yield
       const w=Math.min(2.5,walls-x),mid=x+w/2
@@ -91,7 +98,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       // The B hall floor crosses the platform walls below their usual top.
       const top=terminal&&upper.some(b=>x+w>b.l-.3&&x<b.r+.3)?upper[0].h-.24:4
       if(glazed)windows.box(mid,-.9,z,w,Math.min(4.92,top+.9),.06,glass)
-      else box(mid,-1,z,w,top+1,.12,terminal?0x916a50:0x313336)
+      else box(mid,-1,z,w,top+1,.12,terminal?ultra?0x503427:0x916a50:ultra?0x1b1e27:0x313336)
       box(x,-1,z,.1,top+1,.14,steel)
       box(mid,roof-.29,side*(half+.3),w-.12,.06,.22,white)
       if(!mylly&&!terminal){
@@ -101,8 +108,12 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
         box(mid,-1.3,z+side*.21,w,.7,.03,concrete.base)
         box(mid,4.52,z+side*.21,w,.13,.03,0x6f777b)
       }
-      if(!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:red)
-      if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,0x704734)
+      if(!ultra&&!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:red)
+      else if(!mylly&&!terminal){
+        solid.quad([x,2.36,z-side*.14],[x+w,2.36,z-side*.14],[x+w,2.76,z-side*.14],[x,2.76,z-side*.14],0xd42a2c,[1.2,1.2,1.2,1.2])
+        solid.quad([x,2,z-side*.14],[x+w,2,z-side*.14],[x+w,2.36,z-side*.14],[x,2.36,z-side*.14],0xdfe7ef,[1.2,1.2,1.2,1.2])
+      }
+      if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,ultra?0x3b251b:0x704734)
     }
     for(let x=10;x<length-3;x+=24){
       yield
@@ -116,7 +127,10 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   // A lined soffit runs over the island between the stairwells.
   const lined=gaps(.2,length-.2,upper.map(b=>[Math.min(b.x,b.end,b.lift-1.2)-.3,Math.max(b.x,b.end,b.lift+1.2)+.3]))
   for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:-half-.15,front:half+.15},roof-.235,
+    ultra?{color:mylly?0xb9b3a4:terminal?0x7b756d:0x85888b,joint:mylly?0x9c9585:terminal?0x6d6760:0x4c5053,pitch:mylly?1.6:2.2,lamp:'spot'}:
     {color:mylly?0xcdc8bb:terminal?0x9b958c:0xb4b7b7,joint:mylly?0xa8a294:terminal?0x7c766e:0x83888a,pitch:1.8,lamp:'spot'})
+  if(ultra&&terminal)for(const [a,b] of lined)for(let v=-half;v<half;v+=.24)
+    solid.quad([a,roof-.24,v],[b,roof-.24,v],[b,roof-.24,v+.05],[a,roof-.24,v+.05],0x4b4640)
   if(mylly){
     for(const side of [-1,1]){
       const z=side*(half+1.9)
@@ -128,6 +142,13 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     yield
     box(x,roof-.45,0,.14,.23,half*2+7.5,steel)
     if(x%12!==2)continue
+    if(ultra){
+      if(terminal)column(solid,x+1.12,0,.28,roof-.38,0xb5afa4,1.95)
+      else if(mylly)for(const u of [-1.28,1.28])column(solid,x+u,0,.075,roof-.38,0x26383d)
+      else box(x+1.12,0,0,.42,roof-.38,.3,0x8f9294)
+      slatBench(solid,mylly?x:x-.35,2.1)
+      continue
+    }
     box(x,0,0,.24,roof-.38,.24,steel)
     for(const side of [-1,1]){
       yield
@@ -321,7 +342,15 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     const dispose=yield* cab.finishing(car)
     cars.push({dispose(){dispose();belt?.dispose()},update(clock:number){car.position.y=lift.y;belt?.update(clock)}})
   }
-  const clean=[yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world)]
+  const clean:(()=>void)[]=[]
+  if(ultra){
+    const holes=banks.filter(b=>b.h<0).flatMap(b=>[
+      {l:Math.min(b.x,b.end),r:Math.max(b.x,b.end),back:b.lanes===3?-1.95:-.26,front:b.lanes===3?1.95:2.34},
+      {l:b.lift-1.04,r:b.lift+1.04,back:-2.27,front:-.43}])
+    clean.push(yield* layPaving(group,world,[0,length],()=>half,mylly?pavings.myllypuro:terminal?pavings.mellunmaki:pavings.kontula,.004,holes))
+  }
+  if(ultra&&station.id===kontula)clean.push(yield* mural(group,world,length,half+3.68))
+  clean.push(yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world))
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered')
   if(lamplight)clean.push(lamplight)
   let disposed=false
