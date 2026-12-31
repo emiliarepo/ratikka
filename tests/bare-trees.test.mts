@@ -6,7 +6,7 @@ import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {RINGS} from '../web/town/flora/timber.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
-import {growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
+import {LIFTED,MOST,growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
 import {bareReach,bareTrade} from '../web/town/flora/shader.js'
@@ -46,7 +46,7 @@ test('every stem grows out of its parent and is no thicker',()=>{
 test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
   const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   for(const id of kinds){
-    for(let form=0;form<formsOf(id,4);form++){
+    for(let form=0;form<formsOf(id,MOST);form++){
     const [tree]=bareTree(id,form),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
@@ -72,6 +72,23 @@ test('a trunk goes a metre into the ground, and no thick stem ends as an open pi
       if(Math.hypot(x-end.x,y-end.y,z-end.z)<thick*.6&&Math.hypot(x-end.x,y-end.y,z-end.z)>thick*.3)over++
     }
     assert.ok(over>=32,`${species[id]} is open where it divides`)
+  }
+})
+
+test('a lime or maple of a street is as wide as another one, with its low boughs gone over the road and small gaps in its crown',()=>{
+  for(const id of [1,7]){
+    const wide=(form:number,low:number,high:number,road=false)=>{
+      let most=0
+      for(const {points,order} of growWood(id,form))if(order)for(const {x,y,z} of points)if(y>=low&&y<high&&(!road||x<-Math.abs(z)))most=Math.max(most,Math.hypot(x,z))
+      return most
+    }
+    for(let form=LIFTED;form<MOST;form++){
+      assert.ok(wide(form,.4,.8)>wide(0,.4,.8)*.85,`${species[id]} ${form} is ${wide(form,.4,.8).toFixed(3)} wide`)
+      assert.ok(wide(form,.1,.3,true)<wide(0,.1,.3)*.5,`${species[id]} ${form} hangs over the road`)
+    }
+    // Only Ultra has more leaves.
+    const [deep,plain]=[true,false].map(more=>growTree(id,0,more).rings.map(({index})=>index.length))
+    assert.ok(deep[1]>plain[1]*1.15,`${deep[1]} ${plain[1]}`)
   }
 })
 

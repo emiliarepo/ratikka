@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import type {MeshLambertMaterial} from 'three'
-import {Fn,abs,cameraPosition,cos,dot,exp,float,floor,fract,length,luminance,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {Fn,abs,bool,cameraPosition,cos,dot,exp,float,floor,fract,length,luminance,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {mainsAt} from '../../render/mains.js'
@@ -8,6 +8,7 @@ import {modelled} from '../../render/models.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
+import {withPane} from '../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -91,7 +92,7 @@ const behind=(lamps:V3)=>{
   const metres=vec2(dot(positionWorld.xz,vec2(n.z,n.x.negate())),positionWorld.y),gloss=twoPanes(facing(v,n))
   const ray=thrown(v,n,lean({at:vec2(0),own:vec3(.5),old:float(.8),metres}))
   const street=Fn(()=>trueMirror(positionWorld.distance(cameraPosition).lessThan(90),positionWorld.add(n.mul(.2)),ray,()=>houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)))()
-  return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),emissiveNode:lamps.add(throughGlass(street).mul(gloss))}
+  return {colorNode:ink.mul(.17).mul(gloss.oneMinus()),emissiveNode:lamps.add(throughGlass(street).mul(gloss)),...modelled()&&{outputNode:withPane(bool(true))}}
 }
 let plain:ReturnType<typeof behind>|undefined
 /** Glass of a building with a model of its own: dark by day, with the street in it. Its lamps are the glow of the material, unless it says where they hang. */

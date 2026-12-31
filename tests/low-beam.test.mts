@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {DIPS,beamOf,packed,taken} from '../web/render/gpu/beam.js'
+import {DIPS,beamOf,lumps,packed,taken} from '../web/render/gpu/beam.js'
 import {POWER} from '../web/render/gpu/street-pool.js'
 import {createPairs} from '../web/life/traffic/flow/pairs.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
@@ -39,6 +39,14 @@ test('its upper edge keeps out of the eyes that come the other way and climbs at
 test('a kerb that faces the car is brighter than the road before it, and does not burn out',()=>{
   const share=light([0,.1,15],[0,0,-1])/light([0,0,15])
   assert.ok(share>3&&share<12,`${share} times`)
+})
+
+test('the side of a snow bank that leans away from the lamps fades and does not break into flakes',()=>{
+  const at=(level:number)=>valueOf(lumps(float(level)))[0]
+  assert.equal(at(.6),.6,'a side that faces the lamps keeps its light')
+  assert.ok(at(0)>.05&&at(0)<.1)
+  assert.equal(at(-.4),0)
+  for(let level=-.5;level<.6;level+=.01)assert.ok(at(level+.01)>=at(level)&&at(level+.01)-at(level)<.0101,`${level}`)
 })
 
 test('the beam lies on the road of a hill too',()=>{

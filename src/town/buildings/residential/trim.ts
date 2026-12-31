@@ -3,7 +3,7 @@ import {streetRows,streetSign,type StreetRow} from '../shopfronts/model.js'
 import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type Opening,type PaintedWall} from '../index.js'
-import {BAND,type FacadeSpec} from './districts.js'
+import {BAND,coursed,type FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 import {moulded,quarry,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
@@ -53,6 +53,8 @@ function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right'
 const PANE=2.75
 /** A ledge that ends at a shop is this long at least. */
 const STUB=4
+/** A hole in the survey of a wall that is shorter than this is a seam, and a moulding runs over it. */
+const SEAM=1.1
 /** A pier between two shops that is shorter than this has a foot of one stone. */
 const PIER=4.5
 /** The parts of a wall that shops and the doors between them take, from the pavement up. Their signs hang out a little `beside` them. */
@@ -140,7 +142,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   const age=fitter&&ageOf(b.kind,b.year),rows=streetRows(fronts)
   for(const wall of painted.walls){
     // A curved front is a row of narrow walls. The models meet at their corners.
-    if(wall.hi-wall.lo<(fitter?1:3.2))continue
+    if(wall.hi-wall.lo<(fitter?.2:3.2))continue
     const strip=(left:number,right:number,bottom:number,top:number,out:number,depth:number,color:number,foot=bottom,solids=batch)=>{
       if(!wall.covers(left,right,bottom,top))return
       const {x,z}=wall.at((left+right)/2,(bottom+top)/2),{dx,dz}=wall
@@ -160,11 +162,25 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       }
       return grade
     }
+    /** Where the pavement climbs to a ledge, in lengths of a metre. */
+    const bank=(bottom:number):Opening[]=>{
+      if(bottom>=footing()+.12)return []
+      const n=Math.ceil(wall.hi-wall.lo),each=(wall.hi-wall.lo)/n
+      return Array.from({length:n},(_,i)=>({left:wall.lo+i*each,right:wall.lo+(i+1)*each,bottom:-Infinity,top:Infinity})).filter(({left,right})=>[left,right].some(u=>{
+        const {x,z}=wall.at(u,b.base)
+        return localSurface(tile,x-wall.dz*.16,z+wall.dx*.16).y+.12>bottom
+      }))
+    }
+    /** Where the course above the street floor starts. On cut stone it lies on the last bed. */
+    const course=b.base+storey*(fitter?wall.coping??1:1)-(fitter&&b.kind==='functional'?.165:.08)
     // `clearRuns` stays 5 cm off everything. The foot of the wall meets the frame.
     const shops=shopSides(wall,rows),frames=shopSides(wall,rows,-.05)
     /** Where a ledge between two floors runs, with `beside` as what the shops take. Where the street climbs so far that it would run across
      * the glass of a shop, this wall has none, and no short piece hangs alone beside a shop. */
     const ledges=(bottom:number,top:number,beside:readonly Opening[])=>{
+      // The boards of the shops stand in front of it. Only glass, a window and the pavement stop it.
+      if(fitter)return clearRuns({openings:[...wall.openings,...beside.filter(o=>bottom<o.bottom+1+PANE&&top>o.bottom+1),...bank(bottom)]},wall.lo-.05,wall.hi+.05,bottom,top)
+        .map(([left,right]):[number,number]=>[Math.max(left,wall.lo),Math.min(right,wall.hi)]).filter(([left,right])=>right-left>=Math.min(STUB,(wall.hi-wall.lo)*.6))
       if(shops.some(o=>bottom<o.bottom+1+PANE&&top>o.bottom+1))return []
       const cuts=beside.filter(o=>o.top>bottom&&o.bottom<top)
       return clearRuns({openings:[...wall.openings,...beside]},wall.lo+.04,wall.hi-.04,bottom,top)
@@ -174,12 +190,26 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       if(foot===undefined&&bottom<footing()+.12)return
       for(const [left,right] of foot===undefined?ledges(bottom,top,shops):clearRuns({openings:[...wall.openings,...frames]},wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot,solids)
     }
+    /** The lengths of a run where the wall is there and looks out of the house. One hole, or a part that another wing hides, takes the ledge
+     * only there, and it runs on over a seam in the survey. A curved shell stands up to a metre off its outline. */
+    const bare=(left:number,right:number,bottom:number,top:number)=>{
+      const n=Math.max(1,Math.ceil((right-left)/.5)),each=(right-left)/n,runs:[number,number][]=[]
+      for(let i=0;i<n;i++){
+        const from=left+i*each,to=from+each,{x,z}=wall.at((from+to)/2,bottom)
+        if(!wall.covers(Math.max(from,wall.lo+.06),Math.min(to,wall.hi-.06),bottom,top)||inside(b,x-wall.dz*.28,z+wall.dx*.28)||![.28,.9].some(d=>inside(b,x+wall.dz*d,z-wall.dx*d)))continue
+        const last=runs.at(-1)
+        if(last&&from-last[1]<SEAM)last[1]=to
+        else runs.push([from-left<SEAM?left:from,to])
+      }
+      const end=runs.at(-1)
+      if(end&&right-end[1]<SEAM)end[1]=right
+      return runs.filter(([from,to])=>to-from>Math.min(1,(wall.hi-wall.lo)*.6))
+    }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
-      for(const [from,to] of ledges(y,y+high,shopSides(wall,rows,.3))){
+      for(const [from,to] of ledges(y,y+high,shopSides(wall,rows,.3)).flatMap(([l,r])=>bare(l,r,y,y+high))){
         const left=from<wall.lo+.05?wall.lo:from,right=to>wall.hi-.05?wall.hi:to,n=Math.max(1,Math.round((right-left)/2)),long=(right-left)/n
-        const spot=(u:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,wall.dx,wall.dz] as const},middle=spot((left+right)/2)
-        if(!wall.covers(from,to,y,y+high)||!inside(b,middle[0]+wall.dz*.28,middle[2]-wall.dx*.28)||inside(b,middle[0]-wall.dz*.28,middle[2]+wall.dx*.28))continue
+        const spot=(u:number)=>{const {x,z}=wall.at(u,y);return [x,y,z,wall.dx,wall.dz] as const}
         for(let i=0;i<n;i++)simple(left+i*long,left+(i+1)*long,fit(part,spot(left+(i+.5)*long),[long,high],{reach,trim,deep}))
         for(const [side,u,end] of [['left',left,left===wall.lo],['right',right,right===wall.hi]] as const){
           const wide=end?mitre(painted.walls,wall,side,y):.01
@@ -201,10 +231,10 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
         band(b.base+.08,b.base+height,depth/2+.02,depth,spec.plinthColor,b.base+height-.075)
       }
     }
-    if(spec.stringCourse&&levels>=2){
+    if((fitter?coursed(b).course:spec.stringCourse)&&levels>=2){
       const belt=b.base+storey
       if(kit){
-        if(belt-.09>=footing()+.12)mould(kit,'course',belt-.08,.165,plaster,40,(l,r,solids)=>strip(l,r,belt-.09,belt+.09,.065,.09,like(spec.slabColor),undefined,solids))
+        mould(kit,'course',course,.165,plaster,40,(l,r,solids)=>strip(l,r,course,course+.165,.065,.09,like(spec.slabColor),undefined,solids))
       }else{
         band(belt-.09,belt+.09,.065,.09,like(spec.slabColor))
         if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,like(spec.trimColor))
@@ -230,15 +260,15 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     }
 
     if(!near||levels<2||wall.spans<3||wall.pitch<2.2||wall.pitch>4.5||!wall.upright)continue
-    const low=b.base+storey+.12,high=b.base+storey*levels-.18
+    const low=(fitter?course+.165:b.base+storey+.12),high=b.base+storey*levels-.18
     const post=(u:number,half:number,out:number,depth:number,color:number,from=low)=>{
       if(!wall.openings.some(o=>o.left<u+half&&o.right>u-half&&o.top>from&&o.bottom<high))
         strip(u-half,u+half,from,high,out,depth,color)
     }
     /** A corner strip stands on the ledge above the street floor, or where that has none by the corner, on the foot of the wall. */
     const stand=(u:number)=>{
-      const belt=b.base+storey,[bottom,top]=spec.stringCourse?[belt-.09,belt+.09]:[belt-BAND,belt+BAND]
-      if(!spec.stringCourse&&!spec.ribbonBands||bottom>=footing()+.12&&ledges(bottom,top,shops).some(([l,r])=>l<u&&r>u))return low
+      const belt=b.base+storey,[bottom,top]=fitter&&coursed(b).course?[course,course+.165]:spec.stringCourse?[belt-.09,belt+.09]:[belt-BAND,belt+BAND]
+      if(!spec.stringCourse&&!spec.ribbonBands&&!(fitter&&coursed(b).course)||bottom>=footing()+.12&&ledges(bottom,top,shops).some(([l,r])=>l<u&&r>u))return low
       const {x,z}=wall.at(u,b.base),foot=localSurface(tile,x-wall.dz*.25,z+wall.dx*.25).y+(profile.plinth.enabled?profile.plinth.height-.1:-.05)
       return foot<low&&!shops.some(o=>o.left<u+.12&&o.right>u-.12)?foot:low
     }

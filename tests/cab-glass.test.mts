@@ -5,6 +5,8 @@ import {bePage} from './fixtures/gpu-card.mjs'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {maximum,recommended,startGraphics} from '../web/render/levels.js'
 import {lookOf} from '../web/life/people/body/look.js'
+import {poseSize,strike} from '../web/life/people/body/pose.js'
+import {Cab} from '../web/vehicles/desk/parts.js'
 import {cabDriver} from '../web/scene/fleet.js'
 import {cabAround} from '../web/vehicles/saloon/cab-glass.js'
 import {createX34} from '../web/vehicles/x34/index.js'
@@ -32,11 +34,14 @@ const ends=(root:Object3D)=>{
   return manned(root).map(({body,seat})=>Math.sign(root.worldToLocal(body.localToWorld(new Vector3(0,seat.y,seat.z))).z))
 }
 const trains=(['sm2','sm4','sm5','sm7'] as const).map(stock=>[stock,(detail:'high'|'low')=>runningTrain({line:'R',destination:'Helsinki',number:7,detail},stock)] as const)
-const vehicles=Object.entries({
+const trams={
   x54:(detail:'high'|'low')=>createTram({detail}),
   artic:(detail:'high'|'low')=>createTram({detail,variant:'Artic',line:'4'}),
   x34:(detail:'high'|'low')=>createX34({detail,number:410}),
   valmet:(detail:'high'|'low')=>createValmet({detail,number:80}),
+}
+const vehicles=Object.entries({
+  ...trams,
   sparakoff:(detail:'high'|'low')=>createSparakoff({detail}),
   ...Object.fromEntries((['M100','M200','M300'] as const).map(stock=>[stock,(detail:'high'|'low')=>createMetroTrain({stock,detail:detail==='high'?'near':'far'})])),
   ...Object.fromEntries(trains),
@@ -142,14 +147,46 @@ test('the street sees one seated driver close to the active tram cab, never in t
         const driver=cabDriver(body,point(2.5),12)
         assert.equal(!!driver,seat.w===1)
         if(!driver)continue
-        assert.ok(driver.driving&&driver.hands?.left&&driver.hands.right)
-        assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).distanceTo(new Vector3(seat.x,seat.y-1.18,seat.z+.18))<1e-5)
+        assert.ok(driver.driving&&driver.hands?.left&&!driver.hands.right)
+        assert.ok(body.worldToLocal(new Vector3(driver.x,driver.y,driver.z)).distanceTo(new Vector3(seat.x,seat.y-1.18,seat.z-.14))<1e-5)
         for(const eye of [point(0),undefined]){
           assert.equal(cabDriver(body,eye,12),undefined)
         }
       }
     }
   }finally{startGraphics(recommended);tram.dispose()}
+})
+
+test('the left hand closes around the actual lever from brake to full power at either end',()=>{
+  startGraphics(maximum)
+  try{
+    for(const [name,make] of Object.entries(trams)){
+      const tram=make('high')
+      try{
+        const cab=tram.sections[0].group.children.find(o=>o instanceof Cab)
+        assert.ok(cab)
+        const lever=cab.parts.find(p=>p.action==='lever')
+        assert.ok(lever?.grip&&lever.pivot&&lever.swing)
+        const axis=new Vector3(...lever.axis??[1,0,0]),pivot=new Vector3(...lever.pivot)
+        const look=lookOf(12,'summer',{driving:true,proportions:true,tall:1})
+        const out=new Float32Array(poseSize)
+        tram.group.rotation.y=1.3
+        for(const reverse of [false,true])for(const effort of [-1,0,1]){
+          tram.update({reverse,brake:Math.max(-effort,0),traction:Math.max(effort,0)})
+          tram.group.updateMatrixWorld(true)
+          assert.ok(Math.abs(lever.value-effort)<.01)
+          const [{body,seat}]=manned(tram.group)
+          const eye=body.localToWorld(new Vector3(seat.x,seat.y,seat.z-2.5))
+          const driver=cabDriver(body,eye,12)!
+          const grip=new Vector3(...lever.grip).sub(pivot).applyAxisAngle(axis,lever.swing*lever.value).add(pivot)
+          grip.sub(new Vector3(...cab.seat)).add(new Vector3(seat.x,seat.y,seat.z))
+          const pose=strike(driver,look,2,0,out,0)
+          const hand=body.worldToLocal(new Vector3(...pose.palms[0]).applyMatrix4(pose.base))
+          assert.ok(hand.distanceTo(grip)<.005,`${name} missed the handle by ${hand.distanceTo(grip)} m at ${effort}`)
+        }
+      }finally{tram.dispose()}
+    }
+  }finally{startGraphics(recommended)}
 })
 
 test('on approach from the street the same seated driver stays at the controls of a detailed tram on Ultra',()=>{

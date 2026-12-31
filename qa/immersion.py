@@ -331,6 +331,8 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         # On a busy computer the graphics card can answer too late. The game then draws with WebGL 2, which looks different.
         if os.environ.get('FALLBACK') or page.evaluate("player.stage.display.api??'WebGPU'") == 'WebGPU':
             keep_step(page)
+            # Every ride draws a real day of its season, so two pictures of eleven in January had a red sun and a white one.
+            page.evaluate('()=>{const {calendar}=player.stage;if(calendar)calendar.fixed=false}')
             return page
         del errors[heard:]
     raise SystemExit('The game got no WebGPU twice and drew with WebGL 2, so no picture was taken. Run it again when the computer is less busy.')
