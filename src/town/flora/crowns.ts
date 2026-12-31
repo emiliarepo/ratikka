@@ -35,6 +35,8 @@ export function outline(width:number,base:number,y:number){
   return .455*width*Math.min(1,(t/.34)**.6)*(t<.38?1:1-.84*((t-.38)/.62)**1.8)
 }
 
+/** How wide a pine and a spruce are for their height. */
+export const evergreenWidth={2:.64,3:.5} as const
 /** The same for a pine and for a spruce. */
 export const evergreenOutline=(pine:boolean,y:number)=>pine
   ?.3*Math.min(1,Math.max(0,(y-.43)/.09))**.5*(1-.62*Math.max(0,(y-.58)/.42)**1.15):.246*(1-Math.min(1,y))**.86+.012
