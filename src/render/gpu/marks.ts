@@ -17,3 +17,5 @@ export const swapping=(mark:F)=>mark.greaterThan(3)
 export const THIN=.99
 /** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. */
 export const thin=(mark:F)=>mark.greaterThan(.8).and(mark.lessThan(.9985))
+/** Do leaves hang here, in most samples of the point? */
+export const leafy=(mark:F)=>mark.lessThan(.5)

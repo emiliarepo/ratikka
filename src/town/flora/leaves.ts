@@ -15,7 +15,7 @@ export function seasonOf(u:FloraUniforms,tree:V3,kind:F,phase:F,sky:F,height:F,l
   return mix(tree,autumn,u.autumn)
 }
 /** No two leaves have the same green: old ones are blue and dark, and young ones at the light are yellower. */
-export const leafTone=(colour:V3,tone:F,sky:F)=>colour.mul(mix(vec3(.72,.82,.96),vec3(1.24,1.14,.86),tone.mul(.75).add(sky.mul(.25))))
+export const leafTone=(colour:V3,tone:F,sky:F)=>colour.mul(mix(vec3(.77,.81,.9),vec3(1.24,1.14,.86),tone.mul(.75).add(sky.mul(.25))))
 /** In the light a real leaf is a dull green with some of the sky in it. Autumn keeps its colours. */
 export function freshOf(u:FloraUniforms,own:V3){
   const plain=u.autumn.mul(-.8).add(1)

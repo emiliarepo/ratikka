@@ -4,7 +4,7 @@ import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,Hemisphe
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
-import {THIN,thin} from '../web/render/gpu/marks.js'
+import {THIN,leafy,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -123,6 +123,12 @@ test('the eye measures a street after a cloud has taken the sun, and a sunny one
   assert.equal(eye(.75,.25,0),.75,'in the sun nothing changes, whatever else the light pass did')
   assert.equal(eye(.75,.25,.5),.5)
   assert.equal(eye(.75,0,1),.75,'before the light pass has drawn anything')
+})
+
+test('a crown says that it is one, so that its card does not shade itself up to an upright line',()=>{
+  const says=(mark:number)=>valueOf(leafy(float(mark)))[0]
+  assert.ok(says(MARK),'leaves')
+  assert.ok(!says(1)&&!says(THIN)&&!says(4.5),'a wall, a wire and a model that comes or goes')
 })
 
 test('on High and Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
