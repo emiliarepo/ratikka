@@ -134,8 +134,8 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
   function begin(focus:Point,density:number,preferred:Layout=x54,roads?:Roads,rain=false){
     frame++
     for(const [key,car] of cars)if(frame-car.last>1)cars.delete(key)
-    for(const [i,bay] of bays.entries()){
-      const {platform:p,queue,left}=bay
+    for(let i=0;i<bays.length;i++){
+      const bay=bays[i],{platform:p,queue,left}=bay
       if(gap(bay.center,focus)>155){
         if(bay.loaded){
           queue.length=left.length=0

@@ -634,10 +634,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   /** The place where the journey on the trip page would begin. */
-  const chosen=()=>{
-    const choice=idle&&begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
+  const place=()=>{
+    const choice=begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
     return route&&stop?{name:choice!.key+' '+choice!.index,pose:route.pose(stop.s)}:undefined
   }
+  const chosen=()=>idle?place():undefined
   // Its tiles come while the rest is built, which takes longer.
   let expected=''
   expectTiles=()=>{
@@ -798,23 +799,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]
   /** The first picture of the chosen journey, once it has been rehearsed. */
   let foreseen:{views:readonly View[];rest:readonly View[]}|undefined
-  if(limitedMemory&&idle&&launch&&begins&&post&&display.api==='WebGPU'){
+  /** The journey now builds what is left by itself, or there is none. */
+  let ownShaders=false
+  if(limitedMemory&&!cautious&&launch&&begins&&post&&display.api==='WebGPU'){
     fitCity()
     const eye=camera.clone(),{terrain,buildings}=city.layers
+    // The page with the choice is gone after Ride.
+    let earlier:Pose|undefined
     const look=()=>{
       if(foreseen){
         const {views,rest}=foreseen,[first]=views
         return first?[...firstOfViews([...views,{...first,drawn:standIns(first.drawn)}]),...level.shadows&&!shadows.dark?firstShadows([scene,...shadows.joined()],first.eye):[],...firstOfViews(rest)]:[]
       }
-      const pose=chosen()?.pose
+      const pose=place()?.pose??earlier
       if(!pose)return []
+      earlier=pose
       eye.position.set(pose.x-12*pose.tx,pose.y+4,pose.z-12*pose.tz)
       eye.lookAt(pose.x+20*pose.tx,pose.y+3,pose.z+20*pose.tz)
       display.adopt(eye)
       return firstGuess([sky.sky,sky.water,fleet.player.group],[terrain,buildings,track.railLayer],eye,optics.city)
     }
-    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !!idle},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
-      .then(built=>note(built+' shaders built in the planner'),error=>console.warn('No shaders were built in the planner',error))
+    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !ownShaders},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
+      .then(built=>note(built+' shaders built early'),error=>console.warn('No shaders were built early',error))
   }
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
@@ -1258,6 +1264,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
+    if(gameMode==='menu')ownShaders=true
     storyRoute=undefined
     stories.reset(()=>0)
     midnight.reset()
@@ -1316,6 +1323,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       await collect()
     }
     if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
+    ownShaders=true
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)

@@ -6,7 +6,7 @@ import type {Suspension} from '../core/suspension.js'
 import type {Springs} from '../vehicles/springs.js'
 
 /** Share of the lean and nod of the car that reaches the eyes. The neck and the eyes hold on to the world for the rest. */
-const PASSED=.3
+const PASSED=.42
 /** The seconds in which most of a lean of the car that lasts is gone from the view. The neck finds the horizon again, also in a long bend. */
 const LEVEL=.45
 /** Seconds that a driver looks ahead in a bend, how much of the turn the eyes take, and the most in radians. */

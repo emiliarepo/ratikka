@@ -64,6 +64,8 @@ export interface Path {run(s:number):{curvature:number;grade:number}}
 /** Somebody or something that stands on a floor, and feels how it is pushed: m/s² forward, right and up, and rad/s² to the left. */
 export interface Load {body:number;along:number;high:number;push(dt:number,forward:number,right:number,up:number,tilt:number):void}
 
+/** Seconds on the track before a car appears on it. */
+const COMING=2
 const STEP=1/120,TAU=2*Math.PI,GRAVITY=9.81
 /** Natural speeds in rad/s and damping of what the springs carry. */
 const WHEEL=TAU*7.5,LINK=TAU*6
@@ -147,6 +149,7 @@ export class Suspension{
       this.rest()
       this.s=s;this.speed=v;this.facing=facing;this.bed=bed
       this.forward=this.wanted=(acceleration??0)*facing
+      this.arrive(s,facing,v)
       return
     }
     const before=bed===this.bed?this.s:s-moved*facing
@@ -187,7 +190,7 @@ export class Suspension{
       b.sharpen=far?(b.curve-b.curve0)/moved:0
     }
   }
-  private move(h:number,t:number,from:number,to:number,v:number,calm:number,after:number){
+  private move(h:number,t:number,from:number,to:number,v:number,calm:number,after:number,felt=true){
     const {spec,facing,bodies,heave:HEAVE,sway:SWAY,roll:ROLL}=this,YAW=SWAY,v2=v*v,rolling=v2/(v2+.6)*calm
     for(const b of bodies){
       const curve=mix(b.curve0,b.curve,t),aside=v2*curve*spec.felt
@@ -234,7 +237,8 @@ export class Suspension{
       b.vUp+=b.aUp*h;b.vRight+=b.aRight*h;b.vPitch+=b.aPitch*h;b.vYaw+=b.aYaw*h;b.vRoll+=b.aRoll*h
       b.up+=b.vUp*h;b.right+=b.vRight*h;b.pitch+=b.vPitch*h;b.yaw+=b.vYaw*h;b.roll+=b.vRoll*h
     }
-    if(this.loads.size)for(const b of bodies){
+    if(!felt||!this.loads.size)return
+    for(const b of bodies){
       const s=to+facing*b.at,much=spec.tremble*Math.abs(v)*calm
       b.jump+=much*this.bed!.grain(s,spec.lumps,0)
       b.twist+=much*this.bed!.grain(s,spec.lumps,1)
@@ -245,6 +249,12 @@ export class Suspension{
       const over=load.high-PIVOT,aside=v2*mix(b.curve0,b.curve,t)*spec.felt
       load.push(h,this.forward-b.aPitch*over+GRAVITY*b.pitch,aside+b.aRight-b.aRoll*over-b.aYaw*load.along+GRAVITY*(b.roll+b.tilted),b.aUp+v2*b.crest+b.jump+b.aPitch*load.along,b.twist)
     }
+  }
+  /** Lets a car that is put on the track at speed `v` come from a little before, so that it already sways as it does here. */
+  private arrive(s:number,facing:number,v:number){
+    const steps=v?Math.round(COMING/STEP):0
+    for(let i=steps;i>0;i--)this.move(STEP,1,s-facing*v*i*STEP,s-facing*v*(i-1)*STEP,v,1,0,false)
+    this.jolts.length=0
   }
   private get stiffness(){return this.bodies.reduce((sum,b)=>sum+b.length,0)/this.bogies.length}
   private wheels(g:Bogie,bogie:number,h:number,from:number,to:number,v:number,calm:number,after:number){
