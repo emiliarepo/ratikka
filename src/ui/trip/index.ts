@@ -13,6 +13,7 @@ import {nightLoop} from '../../vehicles/workcars/night-work.js'
 import {Errand,errands} from '../../travel/errands.js'
 import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
+import {finite,record} from '../../core/rc.js'
 import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
 import {landing} from './landing.js'
@@ -257,6 +258,51 @@ export class Trip{
     this.render('line')
     this.start()
     return true
+  }
+  /** The stop on the streets where the chosen journey would begin, if that is known before it starts. */
+  get begins(){
+    const {key,index,spot,trips}=this.form
+    return this.job||spot||trips||this.direction.metro?undefined:{key,index}
+  }
+  /** The choice and the view as plain data, for a page that starts again. */
+  get kept(){
+    const {mode,key,index,time,real,trips,trouble,spot}=this.form,{sub,query,before}=this
+    return {mode,key,index,time,real,trips,trouble,query,before,sub:sub==='night'||sub==='errand'?'':sub,
+      spot:spot&&{name:spot.name,point:spot.point&&{x:spot.point.x,z:spot.point.z},car:spot.car?.entry.uid},
+      scroll:this.pages.page.querySelector('.scroll')?.scrollTop??0,map:this.pages.map.seen()}
+  }
+  /** Go back to what `kept` held on the page before. The timetable or the city may have changed since, so check all of it. */
+  resume(kept:unknown){
+    if(!record(kept))return
+    const f=this.form,{spot,map,before}=kept
+    const chosen=(o:unknown)=>{
+      const d=record(o)&&this.pages.directions.find(d=>d.key===o.key)
+      return d&&record(o)&&finite(o.index)&&Number.isInteger(o.index)&&d.stops[o.index]?{key:d.key,index:o.index,trips:finite(o.trips)?o.trips:0}:undefined
+    }
+    if(record(spot)){
+      const {name,point,car}=spot,place=this.places.find(p=>p.name===name)
+      if(typeof car==='string')this.board({uid:car})
+      else if(record(point)&&finite(point.x)&&finite(point.z)){
+        const {x,z}=point,door=this.pages.map.entrances().find(e=>e.x===x&&e.z===z)
+        if(door)this.enter(door.entrance,'keep')
+        else this.spot(typeof name==='string'?name:'This spot',{x,z},'keep')
+      }else if(place)this.visit({name:place.name,note:'',point:null,lines:place.lines,from:''},undefined,'keep')
+      if(f.spot)this.before=chosen(before)??this.before
+    }
+    Object.assign(f,chosen(kept))
+    if(kept.mode==='drive'||kept.mode==='ride'||kept.mode==='walk')f.mode=kept.mode
+    if(typeof kept.real==='boolean'){f.real=kept.real;f.time=finite(kept.time)?kept.time:undefined}
+    f.trouble=kept.trouble===true
+    const sub=(['from','when','vehicle','shift'] as const).find(name=>name===kept.sub)
+    if(sub)this.sub=sub
+    this.render('keep')
+    if(typeof kept.query==='string'&&kept.query){
+      const input=this.pages.page.querySelector<HTMLInputElement>('#trip-find')
+      if(input){input.value=kept.query;this.search(kept.query)}
+    }
+    const scroll=this.pages.page.querySelector('.scroll')
+    if(scroll&&finite(kept.scroll))scroll.scrollTop=kept.scroll
+    if(record(map)&&finite(map.x)&&finite(map.z)&&finite(map.k))this.pages.map.look({x:map.x,z:map.z,k:map.k})
   }
   /** Focus where the choice begins, so one press of an arrow reaches a neighbouring line. */
   start(){

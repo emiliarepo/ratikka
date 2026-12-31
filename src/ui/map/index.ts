@@ -320,6 +320,13 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     view.x=x-left/2/view.k;view.z=z+low/2/view.k
     interact()
   }
+  /** Where the player has moved the map, or nothing if it still shows what it chose itself. */
+  const seen=()=>fitted?undefined:{x:view.x,z:view.z,k:view.k}
+  function look({x,z,k}:{x:number;z:number;k:number}){
+    input.stop();pendingFocus=null
+    Object.assign(view,{x,z,k:clamp(k,.015,4.5)})
+    interact()
+  }
   function tap(u:number,v:number){
     if(dirty){cancelAnimationFrame(frame);draw()}
     if(interactive){
@@ -590,5 +597,5 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
-  return {show,hide,update,move,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,/** Lines in view without room for their number, from the zoom where stops show. */ unnumbered:():readonly string[]=>unnumbered,services:():readonly MetroLine[]=>metro?.services??[]}
+  return {show,hide,update,move,focus,seen,look,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,/** Lines in view without room for their number, from the zoom where stops show. */ unnumbered:():readonly string[]=>unnumbered,services:():readonly MetroLine[]=>metro?.services??[]}
 }
