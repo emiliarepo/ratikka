@@ -108,12 +108,14 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
     hits.add(src);
     src.stop(t + duration);
   }
-  /** One footstep: a dull heel and the sole on a floor that rings at `sole` Hz. */
+  /** One footstep: a dull heel and the sole on a floor that rings at `sole` Hz. No two are alike: weight, pitch and the way from heel to toe change with each. */
   function step(out: ReturnType<typeof bus>, foot: -1 | 1, run: number, sole: number) {
-    const force = 1 + .35 * run;
+    const force = (1 + .35 * run) * (.68 + .56 * random()), ring = sole * (.88 + .24 * random()) * (1 + .035 * foot), roll = (.024 + .022 * random()) * (1 - .4 * run);
     glide(out.pan, foot * .21);
     hit(out.input, 119 + random() * 19, .046 * force, .16, 0, 0, 69);
-    hit(out.input, sole, .15 * force, .24, .029, .8);
+    hit(out.input, ring, .15 * force, .19 + .09 * random(), roll, .8);
+    // Now and then the sole drags a little as it leaves.
+    if (random() < .16) hit(out.input, ring * 1.9, .045 * force, .12, roll + .13, .7, ring * 2.6);
   }
   /** Cut off every hit that still sounds. */
   function hush() {
