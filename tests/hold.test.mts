@@ -5,6 +5,7 @@ import {railings} from '../web/town/bridges/raised/railings.js'
 import {createHold} from '../web/render/hold.js'
 import {chill,isPacked} from '../web/render/cold.js'
 import {drawnPicture} from '../web/render/drawn.js'
+import {MIRRORS} from '../web/render/depth.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
@@ -37,10 +38,10 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
     scene.add(o)
     return o
   }
-  function frame(){
+  function frame(view:T.Camera=camera){
     drawn.length=0
     clock+=16
-    display.render(scene,camera)
+    display.render(scene,view)
     return [...drawn]
   }
   return {scene,camera,display,hold,mesh,frame,orders,uploaded,versions,now:()=>clock,wait(ms:number){clock+=ms}}
@@ -610,6 +611,31 @@ test('a sign that waits to be painted does not keep back what stands behind it, 
     for(let i=0;i<8;i++)step()
     assert.equal(s.uploaded[0],first)
     assert.equal(s.frame().length,8)
+  }finally{Object.assign(globalThis,{document,matchMedia})}
+})
+
+test('a computer paints a large picture ahead instead of within a reflection or a far view',()=>{
+  const {document,matchMedia}=globalThis
+  Object.assign(globalThis,{document:{createElement:()=>({width:0,height:0,getContext:()=>({})})},matchMedia:()=>({matches:false})})
+  try{
+    let near=false
+    const s=setup(()=>false,(_,easy)=>easy||near),sea=new T.PerspectiveCamera(),painted:string[]=[]
+    MIRRORS.add(sea)
+    const paint=(name:string)=>drawnPicture(1024,512,function*(){for(let i=0;i<3;i++){yield;s.wait(6);painted.push(name)}})
+    const known=paint('known')
+    s.mesh('platform',new T.MeshBasicMaterial({map:known}))
+    s.versions.set(known,known.version)
+    s.hold.begin(1)
+    assert.deepEqual(s.frame(),['platform'])
+    assert.deepEqual(s.frame(sea),['platform'],'a new eye sees all of its first picture')
+    // Even what must not be missing beside the eye may be missing from a reflection.
+    near=true
+    s.mesh('floor',new T.MeshBasicMaterial({map:paint('floor')}))
+    assert.deepEqual([s.frame(sea),painted.length],[['platform'],1],'one part a frame')
+    near=false
+    assert.deepEqual(s.frame(),['platform'],'a far view waits as well, though the shader is known')
+    for(let i=0;i<8;i++)s.frame()
+    assert.deepEqual([s.frame(sea),s.uploaded.length,painted.length],[['platform','floor'],1,3])
   }finally{Object.assign(globalThis,{document,matchMedia})}
 })
 

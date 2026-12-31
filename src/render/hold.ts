@@ -148,7 +148,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
-  let on=false,cut=false,leapt=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
+  let on=false,cut=false,leapt=false,mirrors=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
   const standIn=(o:Drawn,material:T.Material)=>phone?.standIn(o,material)
   const inPlace=(o:Drawn,material:T.Material)=>Object.assign(new T.Mesh(o.geometry,material),{receiveShadow:o.receiveShadow})
   /** Milliseconds after which a shape is drawn even though its shader has not reported back. */
@@ -233,6 +233,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     else queue.push({...wanted(o,material,key,seen),soon,spare:spare||!!late.get(material)?.has(key)})
   }
+  /** Would the page have to paint a large picture in this very frame? One of them can stop a computer for a third of a second. */
+  const unpainted=(material:T.Material)=>missing(display,material).some(map=>(drawnSize(map)??0)>SIGN)
   /** The material to draw this with now. None if it has to wait. */
   function look(o:T.Object3D,material:T.Material){
     if(!drawable(o))return material
@@ -240,7 +242,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(last.get(o)===material&&!away)return material
     const key=shapeKey(o)
     if(away||!known.get(material)?.has(key)){
-      if(late.get(material)?.has(key)||on&&after<=0&&!never(o)&&!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key)))){
+      if(late.get(material)?.has(key)||on&&after<=0&&!never(o)&&(mirrors&&!cut&&unpainted(material)||!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key))&&!unpainted(material)))){
         want(o,material,key,!hidden(material,key))
         return standIn(o,material)
       }
@@ -499,6 +501,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       lacking.clear()
       target=display.getRenderTarget()
       cut=jumped(view)
+      mirrors=MIRRORS.has(view)
       // The sun's camera moves in steps, and the mirror of the water comes and goes. They need all at once only where the
       // player jumped.
       leapt=display.casting||MIRRORS.has(view)?strayed(camera):cut
