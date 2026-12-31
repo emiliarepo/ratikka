@@ -4,7 +4,7 @@ import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
 import {DEEPEST} from './stir/settled.js'
-import {fresh,lacking,wintry} from './winter-day.js'
+import {fresh,lacking,thawed,wintry} from './winter-day.js'
 import {wearTexture} from './wear.js'
 
 type F=Node<'float'>
@@ -119,7 +119,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown, and the dirt sinks between the crumbs. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.95).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
-  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).mul(buried.mul(-.9).add(1)).toVar()
+  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).mul(buried.mul(-.9).add(1)).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){

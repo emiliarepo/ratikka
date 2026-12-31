@@ -1,4 +1,4 @@
-import {CanvasTexture,type Texture} from 'three'
+import {CanvasTexture,NormalBlending,type Material,type Texture} from 'three'
 import {Node,NodeMaterial,type NodeBuilder} from 'three/webgpu'
 import {float,output,renderGroup,select,smoothstep,uniform,vec4} from 'three/tsl'
 import {bareReach,grows,initialLevel} from '../levels.js'
@@ -12,6 +12,30 @@ export const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(
   return target&&'isPostProcessingRenderTarget' in target?1:0
 })
 
+interface Into {context:{textures:Texture[]|null}}
+interface Blend {color:object;alpha:object}
+interface Mixing {
+  getRenderCacheKey(drawn:Into):string
+  createRenderPipeline(drawn:Into,links:Promise<unknown>[]|null):void
+  pipelineUtils:{_getBlending(look:Material):Blend}
+}
+/** What shows through a pane keeps its own mark. A pane that mixed its share of it in made a house wall look like wires, and the light pass then drew
+ * the wall in stripes along its windows. `drawn` may be a pane in a picture without marks too, so the two have a pipeline each. */
+export function keepMarks(backend:Mixing){
+  const {getRenderCacheKey,createRenderPipeline,pipelineUtils}=backend,{_getBlending}=pipelineUtils
+  const marked=({context}:Into)=>typeof context.textures?.[0]?.userData.marks==='number'
+  let into=false
+  backend.getRenderCacheKey=drawn=>getRenderCacheKey.call(backend,drawn)+(marked(drawn)?',marks':'')
+  backend.createRenderPipeline=(drawn,links)=>{
+    into=marked(drawn)
+    try{createRenderPipeline.call(backend,drawn,links)}finally{into=false}
+  }
+  pipelineUtils._getBlending=look=>{
+    const mix=_getBlending.call(pipelineUtils,look)
+    return into&&look.blending===NormalBlending?{...mix,alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}}:mix
+  }
+}
+
 /** The mark of a model that comes or goes point by point while its `share` lies between 0 and 1. The paint that stands for it has the other points, as
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
 export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
@@ -24,9 +48,10 @@ export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);ret
 const drawn=(map:unknown)=>map instanceof CanvasTexture||standIns.has(map as Texture)
 /** Tells the shaders of drawn and of other pictures apart. Three takes them for the same. */
 export const drawnKey=(material:object)=>initialLevel.passes===3&&Object.values(material).some(drawn)?'drawn':''
-const DRAWN=1.15
+/** So far above 1 that the wires before such a surface have room for their marks, clear of an edge that holds three samples of it and one of a wall. */
+export const DRAWN=1.28
 /** Does a surface with a drawn picture stand here? Ultra builds such a place anew where the picture has just changed. */
-export const mayChange=(mark:F)=>mark.greaterThan(1.07).and(swapping(mark).not())
+export const mayChange=(mark:F)=>mark.greaterThan(1.1).and(swapping(mark).not())
 /** The colour of a surface, with that mark if its shader has read a drawn picture. By now all of the shader is written but its last line. */
 class Marked extends Node<'vec4'> {
   constructor(readonly plain:Node<'vec4'>,readonly marked:Node<'vec4'>){super('vec4')}
@@ -43,8 +68,9 @@ all.setupOutput=function(builder,colour){
 }
 /** So much of the mark behind it does a wire leave. Most of what lies behind shows through a wire, but the depth is that of the wire. */
 export const THIN=.99
-/** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. */
-export const thin=(mark:F)=>mark.greaterThan(.8).and(mark.lessThan(.9985))
+/** Does a wire hang here, if only in one of the four samples of the point? Leaves and their edges leave far smaller marks. Most houses have a picture
+ * that the page draws. Before these a wire has a share of their mark, and one that was not known for a wire cut a bar out of the haze. */
+export const thin=(mark:F)=>mark.greaterThan(.8).and(mark.lessThan(.9985)).or(mark.greaterThan(1.2125).and(mark.lessThan(1.2782)))
 /** Do leaves hang here, if only in one of the four samples of the point? */
 export const leafy=(mark:F)=>mark.lessThan(.8)
 /** How much of a crown `away` metres from the eye is its flat picture. Such a card takes no shade from the detailed map of the sun, where its

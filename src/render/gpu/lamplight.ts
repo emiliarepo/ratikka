@@ -594,6 +594,9 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
 }
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
 
+/** Leaves, grass, walls and people hold no water that could show a line of light. The code for the lines is long, and a shader that only carries it is slower
+ * by day too, so a material that says it is `dry` goes without. */
+export interface Dry {dry?:boolean}
 class LampsNode extends LightsNode {
   constructor(private readonly lamps:Lamplight,private readonly around:Surroundings){super()}
   override setupLights(builder:NodeBuilder,nodes:LightingNode[]){
@@ -611,7 +614,7 @@ class LampsNode extends LightsNode {
   override setup(builder:NodeBuilder){
     const out=super.setup(builder) as Node<'vec3'>
     // Balanced does without.
-    return initialLevel.passes>1&&(builder.context as {lightingModel?:unknown}).lightingModel?out.add(this.lamps.lines()):out
+    return initialLevel.passes>1&&!(builder.material as Dry|null)?.dry&&(builder.context as {lightingModel?:unknown}).lightingModel?out.add(this.lamps.lines()):out
   }
 }
 /** Three's lights and all the lamps. */
