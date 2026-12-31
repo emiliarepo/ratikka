@@ -1,4 +1,5 @@
 import {seeded} from '../../audio/voices.js'
+import type {Happen} from './happenings.js'
 import type {Put} from './index.js'
 import {rooms,type createDoors,type Fixture} from './fixtures.js'
 import {roll,type Spot,type Survey} from './survey.js'
@@ -30,8 +31,16 @@ export function singers(hour:number,season:string){
   }
 }
 
+/** Metres to what is heard a street or two away. */
+const YONDER=[38,85] as const
+type Yonder='ring'|'kneel'
+/** How likely each sign of life is at this hour, in this season and in a street this busy. */
+export const signs=({hour,season,wet,density}:Pick<Moment,'hour'|'season'|'wet'|'density'>):Record<Yonder,number>=>({
+  ring:hour>6.5&&hour<22?density*(season==='winter'?.2:1)*(wet?.4:1):0,
+  kneel:hour>5&&hour<23.7?.8*density:0})
+
 /** What happens once, somewhere, and not again for a while. Nothing here repeats itself in the same way. */
-export function createEvents(put:Put,survey:Survey,doors:ReturnType<typeof createDoors>){
+export function createEvents(put:Put,survey:Survey,doors:ReturnType<typeof createDoors>,happen:Happen=()=>{}){
   const random=seeded(9241),between=(a:number,b:number)=>a+(b-a)*random()
   let siren:{x:number;z:number;tx:number;tz:number;left:number;id:number}|undefined,nextSiren=between(90,300)
   let tower:{x:number;z:number;strokes:number;left:number;pitch:number;id:number}|undefined,struck=NaN
@@ -39,6 +48,20 @@ export function createEvents(put:Put,survey:Survey,doors:ReturnType<typeof creat
   let sign:{x:number;y:number;z:number;left:number;id:number}|undefined,nextSign=between(12,60)
   let cry:{x:number;y:number;z:number;left:number;id:number;type:'crow'|'gull';tx:number;tz:number}|undefined,nextCry=between(10,50)
   let gull=0,count=0
+  // A chance of its own leaves everything else as it was.
+  const luck=seeded(4409),pick=(a:number,b:number)=>a+(b-a)*luck()
+  let next=pick(6,40),last:Yonder|undefined
+  /** The far street is more than an even hiss: now and then somebody is there. Seldom the same twice in a row, and never on a clock. */
+  function yonder(now:Moment){
+    const {eye,dt}=now,chances=signs(now),all=chances.ring+chances.kneel
+    next-=dt*Math.min(1.4,.2+all)
+    if(next>=0)return
+    next=pick(14,44)+(luck()<.3?pick(15,50):0)
+    const other=last==='ring'?'kneel':'ring',what=last&&luck()<.75?other:luck()*all<chances.ring?'ring':'kneel',turn=2*Math.PI*luck(),far=pick(...YONDER)
+    if(!chances[what])return
+    last=what
+    happen(what,{x:eye.x+Math.cos(turn)*far,y:eye.y,z:eye.z+Math.sin(turn)*far},1)
+  }
   function strike({eye,hour}:Moment,density:number){
     const now=Math.floor(hour)
     if(struck===now)return
@@ -59,6 +82,7 @@ export function createEvents(put:Put,survey:Survey,doors:ReturnType<typeof creat
   return (now:Moment)=>{
     const {eye,dt,hour,season,wet,density,watery,clock,wind,ahead,fixtures}=now,day=hour>6&&hour<22,birds=singers(hour,season)
     strike(now,density)
+    yonder(now)
     if(tower){
       const sound=put('church',tower.id,tower.x,eye.y+28,tower.z,false)
       sound.amount=tower.strokes
