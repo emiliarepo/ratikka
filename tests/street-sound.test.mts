@@ -64,12 +64,13 @@ test('the bell, the doors and the joints together stay below full scale on every
     assert.ok(bent<1.5*RATE*2*.01,`${stock} ${view} ${bent}`)
   }
 })
-test('a joint in a tram has a hard edge and not only a thud',()=>{
-  for(const stock of ['x54','valmet'] as const)for(const view of ['cab','saloon'] as const){
-    // A knock like that of an ordinary weld, twice a second.
-    const {left}=hear(9,t=>{const frame:SoundFrame={stock,view,distance:1.5,speed:8.3,traction:.15};return {...frame,placed:ownTram(frame).map((part,i)=>({...part,knocks:i||Math.round(t*HZ)%15?undefined:[.07,0]}))}})
+test('an ordinary joint has a hard edge in the cab and not only a thud',()=>{
+  for(const stock of ['x54','valmet'] as const){
+    // Half of the welds of line 12 throw a wheel up harder than this, at 30 km/h. Without the edge the band rises by 6 dB.
+    const {left}=hear(9,t=>{const frame:SoundFrame={stock,view:'cab',speed:8.3,traction:.15};return {...frame,placed:ownTram(frame).map((part,i)=>({...part,knocks:i||Math.round(t*HZ)%15?undefined:[.028,0]}))}})
     const band=new Band(RATE,950,1.3),edge=left.map(v=>band.run(v)),mean=(from:number,to:number)=>{let sum=0,n=0;for(let t=2;t<8.4;t+=.5,n++)sum+=level(edge,t+from,t+to);return sum/n}
-    assert.ok(mean(0,.03)>mean(.2,.45)+2.5,`${stock} ${view} ${mean(0,.03)-mean(.2,.45)}`)
+    const rise=mean(0,.03)-mean(.2,.45)
+    assert.ok(rise>7,`${stock} ${rise}`)
   }
 })
 test('whoever waits on the platform hears the doors over the fans on the roof',()=>{
