@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,dot,float,length,min,mix,normalGeometry,normalLocal,normalViewGeometry,
   normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {SNOW} from '../../render/materials.js'
@@ -10,7 +10,7 @@ import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {CLEAN,ROOT,SKIRT,crustMaterial,heaped as broken,type Winter} from './crust.js'
 import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
-import {cleared} from '../../render/winter-day.js'
+import {cleared,laidBy} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 import type {Removed} from '../../town/flora/blades.js'
 import {DECK,streetsOf,type Street} from '../../town/streets/roads/record.js'
@@ -437,9 +437,17 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     rise.assign(height.add(smoothstep(-.76,.21,p.z).mul(.32)).add(slab.z.mul(.055)))
     return place
   })():Fn(()=>{
+    const lifted=attribute<'float'>('rise','float')
     at.assign(positionLocal)
-    rise.assign(attribute<'float'>('rise','float'))
-    return positionLocal
+    rise.assign(lifted)
+    if(cleared){
+      // The wind takes the edge of a roof that it meets and builds a cornice on the other. The foot and the end on the roof stay where they are.
+      const lee=dot(normalGeometry.xz.div(normalGeometry.xz.length().max(.001)),laidBy).toVar(),edge=select(lifted.greaterThan(.9),float(1),select(lifted.equal(.5),float(.8),float(0)))
+      const uneven=(grains.sample(positionLocal.xz.mul(1.3/256)).level(float(0)) as unknown as Node<'vec4'>).x.mul(.9).add(.55)
+      const out=laidBy.mul(lee.max(0)).mul(edge).mul(uneven).mul(.13)
+      at.addAssign(vec3(out.x,edge.mul(select(lee.lessThan(0),lee.mul(.09),lee.mul(.05))),out.y))
+    }
+    return cleared?at:positionLocal
   })()
   // Unfold the steep faces, or the grain would run down them in streaks.
   const spread=at.xz.add(normalWorldGeometry.xz.mul(rise.mul(-1.4).add(.65)))

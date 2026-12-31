@@ -115,3 +115,18 @@ test('Three can write the shaders of the grass and of the ground below it',()=>{
   assert.ok(blades.group.visible)
   blades.dispose()
 })
+
+test('no grass grows on the ground below the sea',()=>{
+  const lawn=tile(()=>GRASS),{u}=calm(),kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),{u} as Parameters<typeof terrainKit>[2]),eye=new PerspectiveCamera(60,1.6)
+  Object.assign(globalThis,{innerHeight:900,devicePixelRatio:1})
+  eye.position.copy(new Vector3(28,4.6,28))
+  const grown=[-100,100].map(sea=>{
+    const blades=createBlades(kit.shared,{},()=>()=>false,()=>null,undefined,sea)
+    for(let i=0;i<40;i++)blades.update(eye,new Map([['0_0',{tile:lawn}]]),46,'summer')
+    const many=blades.group.children.length
+    blades.dispose()
+    return many
+  })
+  assert.ok(grown[0]>0)
+  assert.equal(grown[1],0)
+})

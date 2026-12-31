@@ -25,6 +25,8 @@ const told = (name: string, other: number) => uniform(other, 'float').onObjectUp
 });
 /** Where the wheels of this body are, in metres from its middle, or far away where it has none. */
 export const axle = told('axle', 99);
+/** Half the way between the bogies of a body that stands on two, and 0 with one. */
+export const apart = told('apart', 0);
 /** 1 where the body points along -z, and -1 where it is turned. */
 export const heading = told('heading', 1);
 

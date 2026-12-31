@@ -68,6 +68,8 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   return base
 }
 
+/** Whether a tree is in blossom in spring. Its petals fall and lie below it. */
+export const blossoms=(id:number,seed:number)=>seasonal(id,'spring',seed)[0]>1.5
 const linear=(v:number)=>((v/255+.055)/1.055)**2.4
 /** The mean colour in autumn by the kinds of `habits.ts`, for trees that turn before the eye. */
 export const GOLD:readonly Rgb[]=[[.55,.36,.035],[.53,.35,.045],[.5,.2,.03],[.3,.17,.05],[.42,.33,.05],[.45,.12,.04]]

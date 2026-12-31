@@ -177,7 +177,7 @@ test('straps creak in a hard bend and not on a straight track',()=>{
   const push=(seconds:number,side:(t:number)=>number)=>{
     heard.length=0
     for(let i=0;i<seconds*60;i++){
-      for(const load of car.loads)for(const _ of [0,1])load.push(1/120,0,side(i/60),0)
+      for(const load of car.loads)for(const _ of [0,1])load.push(1/120,0,side(i/60),0,0)
       straps.sway(1/60,(_,__,strong)=>heard.push(strong))
     }
     return heard.length

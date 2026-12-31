@@ -109,7 +109,7 @@ test('a joint is met by one bogie after the other, both ways',()=>{
 })
 test('the ears meet the same joints as the springs',()=>{
   const bed=new Trackbed('12-0',[{s:140,kind:'points'},{s:171,kind:'crossing'}]),path={run:()=>({curvature:0,grade:0})}
-  const car=new Suspension({...x54,bodies:[{length:28,at:0}],lean:.02,weight:1.2,felt:1,hard:.5}),axles=new Axles(),felt:number[]=[],heard:number[]=[]
+  const car=new Suspension({...x54,bodies:[{length:28,at:0}],lean:.02,weight:1.2,felt:1,hard:.5,tremble:0,lumps:1}),axles=new Axles(),felt:number[]=[],heard:number[]=[]
   for(let i=0;i<900;i++){
     const s=100+i*.3
     car.advance(path,bed,{s,facing:1,speed:9},1/30)

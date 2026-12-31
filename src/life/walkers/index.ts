@@ -5,6 +5,7 @@ import {createSkywatch,gather,watchingTogether,type Gathering} from '../people/s
 import {accompany,act,campuses,errandOf,localPlaces,RUN,type Errand} from './routines.js'
 import {SIZE,type Tile} from '../../town/ground/spatial.js'
 import {readBarriers} from '../../town/streets/roads/record.js'
+import {readEnclosures} from '../../town/streets/fences/record.js'
 import type {Upright} from '../../town/ground/solids.js'
 import {ageOf} from '../people/body/look.js'
 import type {Layout} from './exchange.js'
@@ -35,8 +36,9 @@ function pointer(id:number,friends:number){
 
 // Roadside rails are drawn from the packed lines, independently of
 // the posts and seats that walkers already step around.
-type RailTile=Pick<Tile,'x'|'z'>&{barriers?:unknown}
-const railings=new WeakMap<RailTile,ReturnType<typeof readBarriers>>()
+type RailTile=Pick<Tile,'x'|'z'>&{barriers?:unknown;enclosures?:unknown}
+type Railing=Pick<ReturnType<typeof readBarriers>[number],'points'>
+const railings=new WeakMap<RailTile,Railing[]>()
 const clearance=.5
 export function roomToStop(tiles:ReadonlyMap<string,RailTile>|undefined,p:Point,upright?:Frame['upright']){
   const {x,y,z}=p
@@ -46,9 +48,10 @@ export function roomToStop(tiles:ReadonlyMap<string,RailTile>|undefined,p:Point,
   for(let i=Math.floor((x-clearance)/SIZE);i<=Math.floor((x+clearance)/SIZE);i++){
     for(let k=Math.floor((z-clearance)/SIZE);k<=Math.floor((z+clearance)/SIZE);k++){
       const tile=tiles.get(i+'_'+k)
-      if(!tile?.barriers)continue
+      if(!tile?.barriers&&!tile?.enclosures)continue
       let lines=railings.get(tile)
-      if(!lines)railings.set(tile,lines=readBarriers(tile.barriers))
+      if(!lines)railings.set(tile,lines=[...readBarriers(tile.barriers),
+        ...readEnclosures(tile).map(({points}):Railing=>({points:points.map(([u,v])=>[u-tile.x,v-tile.z])}))])
       for(const {points} of lines)for(let j=1;j<points.length;j++){
         const [ax,az,ay]=points[j-1],[bx,bz,by]=points[j]
         if(ay!==undefined&&by!==undefined&&(y>Math.max(ay,by)+1.4||y<Math.min(ay,by)-1.4))continue
