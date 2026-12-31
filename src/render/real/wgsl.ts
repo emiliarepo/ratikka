@@ -336,6 +336,8 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let q=p+v*far*.0004+n*(.004+far*.0006);
   let front=select(q,now.eye.xyz-v*min(ahead,far)+n*.05,sheet);
   let glass=rough<.0205;
+  // The curved windscreen of a tram is no sheet, and burnt as brightly as the wet road.
+  let upright=glass||(rough<.3&&n.y<.5);
   let base=albedo*(1.-metal);let f0=mix(vec3f(select(.04,.1,glass)),albedo,metal);let alpha=max(rough*rough,.0009);
   paint[i]+=vec4f(base,far);faces[i]+=vec4f(n,rough);
   // Sun and lamps straight from here.
@@ -349,7 +351,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){
       e+=lamp.light*c/PI;
       // The mirrored ray below meets the windows by itself. Asked here as well, they turned wet stone white.
-      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,3.,glass));}
+      if(lamp.size<SHEET){s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),select(12.,1.2,upright));}
     }
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
@@ -361,7 +363,7 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),select(16.,4.,glass))*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true),select(16.,4.,upright))*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
   }
   if(!mirrors||glossy){

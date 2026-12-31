@@ -93,12 +93,14 @@ const STEP=1.2
 /** The rooms are lit evenly already, so the lamps only add a little warmth below them. */
 const SOFT=.15
 
+/** How bright the sky in the tall windows is drawn by day where the light is traced. */
+const WINDOW=.45
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   let shopLight:ReturnType<typeof shopsByDay>|undefined
-  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
+  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),sky=new Color(),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   let reflected:Group['children']=[],dined:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
   /** What stops people in these halls now. */
   const standing=()=>boards?.visible?[m,tables,slippery]:[m,tables]
@@ -647,7 +649,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+      clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:sky},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
     const paved=polished(roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced'),stone)
     const plain=roomLight(paint(),40,.56,3,.2,lighting,'traced'),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting,'traced')
@@ -745,7 +747,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       root.visible=d<SEEN
       if(restaurants)restaurants.visible=u> -92&&u< -5&&v> -56&&v<14
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      sky.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?1.3:1.4)*(1-night))
+      // With traced light the eye is open for the hall, and the panes would be blank paper. The floor keeps their full light.
+      pane.color.copy(sky).multiplyScalar(initialLevel.passes===3?1-(1-WINDOW)*(1-night):1)
       shopLight?.(night)
       show?.update(clock??43200,night)
       wet.update()
