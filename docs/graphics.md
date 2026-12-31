@@ -251,7 +251,9 @@ On High, the Metro platform projects the reflected eye ray onto the side of each
 
 ## Real light in Photo mode
 
-On High and Ultra, a button in Photo mode follows the light of the place before the camera on the graphics card, ray by ray. The picture comes after about a second and clears up for as long as nobody touches anything. `Still` in `src/scene/still.ts` waits until nothing moves, holds the game, and lets go as soon as the eye, the lens, the hour, the season, the weather or the window changes. Everything on the card is given back then.
+Photo mode has no button for this yet: one run in the city lost the graphics card. Add `button('real','Real light','lens')` in `src/ui/photo/photo.ts` and a change note once a run through several places has gone well.
+
+On High and Ultra, it follows the light of the place before the camera on the graphics card, ray by ray. The picture comes after about a second and clears up for as long as nobody touches anything. `Still` in `src/scene/still.ts` waits until nothing moves, holds the game, and lets go as soon as the eye, the lens, the hour, the season, the weather or the window changes. Everything on the card is given back then.
 
 - What the eye sees first is the game's own picture, drawn again every four samples through a lens moved by part of a pixel. Each of the four samples of a pixel is read alone, so edges, wires and lettering are smooth. Three pictures come out of one set of shaders (`surfaceOf` in `gpu/marks.ts`): the paint, the way a surface faces with its finish, and what it sends out by itself. `outputMode` picks one, so nothing has to be compiled when somebody presses the button.
 - A tracer that also finds the first hit among the triangles gave the same light at the same speed in a small scene. It has no textures, leaves or people, so it went.
@@ -260,6 +262,8 @@ On High and Ultra, a button in Photo mode follows the light of the place before 
 - Lamps come from the list of `Lamplight`, one for each ray. A lit window is a bright sheet. Scattered light asks it directly and mirrored rays meet it, never both.
 - `meter.ts` exposes like a camera, further by day than at night. The shade of a sunny street is 2.8 stops below the sun, as outside. `LIFT` brings it nearer, as a camera does when it develops, and changes only the light, so stones keep their contrast.
 - Metres in the fourth channel and `optics.develop` give the picture the same bloom and film as the game.
+
+The card gets the work in parcels of 32 rows (`parcels`), each sent by itself. A slice used to grow to the whole picture over the sky, and the next one held the card for so long on a wet street with a tram that Windows may have started its driver anew. Never send more at once.
 
 `joinTrees` must not write into what the workers sent, as it runs twice. It did once, and the houses across the street were gone.
 

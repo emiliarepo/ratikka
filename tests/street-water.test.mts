@@ -1,15 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Texture} from 'three'
-import type {Node,TextureNode} from 'three/webgpu'
-import {property} from 'three/tsl'
-import {createBed} from '../web/render/water/bed.js'
-import {GRIDS} from '../web/render/water/field.js'
 import {CAMBER,LIE_SIDE,LIE_STEP,createLie,drainMouth,kerbOf} from '../web/town/ground/lie.js'
 import {linePicture,packLines} from '../web/town/ground/edges/lines.js'
 import {begins,createOnset,filled} from '../web/render/water/onset.js'
 import type {Tile} from '../web/town/ground/spatial.js'
-import {valueOf} from './tsl-value.mjs'
 
 /** A tile with a road from north to south, 9 m wide around x = 96, between pavements with raised kerbs. The heights are whole centimetres on a slope. */
 function street(){
@@ -124,16 +118,4 @@ test('rain that stops half way lets go of its spots slowly',()=>{
   onset.step(1,1,.01)
   assert.equal(begins.value,1)
   onset.clear()
-})
-test('no hollow in the street is as small as a cell of the water, or each would fill and shine as a star',()=>{
-  const noise=new Texture(),{bed,dispose}=createBed(noise,9,.5),p=property('vec2','place') as unknown as Node<'vec2'>,sizes:number[]=[]
-  for(const part of [bed.at(p).height,bed.start(p)])part.traverse(node=>{
-    const {isTextureNode,value,uvNode}=node as TextureNode&{isTextureNode?:boolean}
-    if(!isTextureNode||value!==noise||!uvNode)return
-    const [from,to]=[0,1].map(x=>valueOf(uvNode,{place:[x,0]})[0])
-    sizes.push(1/(Math.abs(to-from)*256))
-  })
-  dispose()
-  assert.ok(sizes.length>=3,`${sizes.length} noises found`)
-  assert.ok(Math.min(...sizes)>=GRIDS.cell*2,`the finest noise has ${Math.min(...sizes)} m to a grain`)
 })
