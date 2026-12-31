@@ -74,12 +74,12 @@ for(const api of ['IdleCallback','AnimationFrame'])test(`planner waits for quiet
   await first
   assert.equal(ready,1)
   // Small steps go on without a pause, until enough of them have come together or somebody touches the screen.
-  now+=7
+  now+=15
   await idle()
   assert.equal(frames.size,0,'no pause after so little work')
   now+=1
   const rested=idle().then(()=>ready++)
-  assert.equal(frames.size,1,'a pause after 8 ms')
+  assert.equal(frames.size,1,'a pause after 16 ms')
   await frame(0)
   await rested
   now+=1
@@ -103,8 +103,22 @@ for(const api of ['IdleCallback','AnimationFrame'])test(`planner waits for quiet
 test('the planner builds the skyline whose files are still on their way',async()=>{
   let left=0,built=0
   const horizon={update(){},async ready(){left=3},get waiting(){return left>0},pump(){left--;built++}}
-  const city={select(){},generation:1,desired:new Map(),active:new Map(),failed:new Set(),lod:()=>({coarse:1}),mobile:true,
+  const city={expect(){},generation:1,desired:new Map(),active:new Map(),failed:new Set(),lod:()=>({coarse:1}),mobile:true,
     terminus:{underground:()=>true},rata:undefined,horizon}
   await CityView.prototype.approach.call(city as unknown as CityView,{x:0,z:0,tx:1,tz:0} as never,async()=>true)
   assert.equal(built,3)
+})
+
+test('tiles for the planner come six at a time, and on a ride two',()=>{
+  const asked:string[]=[]
+  const city={planned:false,preparing:false,mobile:true,fast:false,hurried:false,loaded:new Map(),pending:new Map(),loadQueue:[] as {key:string}[],
+    select(){this.loadQueue=Array.from({length:9},(_,i)=>({key:'t'+i}));CityView.prototype.pump.call(this as unknown as CityView)},
+    fetchTile(key:string){asked.push(key);return new Promise(()=>{})}}
+  const at={x:0,z:0,tx:1,tz:0} as never
+  city.select()
+  assert.equal(asked.length,2)
+  city.pending.clear()
+  asked.length=0
+  CityView.prototype.expect.call(city as unknown as CityView,at)
+  assert.equal(asked.length,6)
 })
