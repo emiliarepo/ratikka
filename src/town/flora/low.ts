@@ -249,7 +249,7 @@ export function createLow(u:FloraUniforms){
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())
       if(weeds){
-        const dry=mix(ink.rgb,vec3(.2,.13,.05),u.autumn.mul(max(ink.w,own.mul(.6))))
+        const dry=mix(ink.rgb,vec3(.095,.066,.032),u.autumn.mul(max(ink.w,own.mul(.45).add(.45))))
         tint.assign(vec4(dry.mul(own.mul(.4).add(.8)),0))
         bark.assign(0)
       }else{

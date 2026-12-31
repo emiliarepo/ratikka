@@ -1071,13 +1071,13 @@ export function createGround(u:GroundUniforms){
       }else albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
     })
     if(initialLevel.passes===3)If(snow.lessThan(.01).and(reach.lessThan(62)).and(rockLook.cover.lessThan(.5)),()=>{
-      const slid=float(0).toVar(),ragged=grown(p,9).sub(.5).mul(.5).add(grown(p,41).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
+      const slid=float(0).toVar(),ragged=grown(p,5).sub(.5).mul(.3).add(grown(p,29).sub(.5).mul(.3)).add(grown(p,120).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
       If(vergeGrass,()=>{
-        soil.assign(max(soil,smoothstep(.5,.78,trod.add(ragged.mul(.5)))))
+        soil.assign(max(soil,smoothstep(.3,.72,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
         // A bank slides where it is steep, and people tread a way up. The blades leave the same places free.
         If(rise.greaterThan(CLIMB*.7),()=>{
           slid.assign(smoothstep(-.03,.05,patchAt(p,SCAR).sub(slidFromAt(rise)).add(ragged.mul(.12))))
-          const path=smoothstep(TREAD*1.7,TREAD*.7,wayUpAt(p).add(ragged.mul(.22))).mul(smoothstep(CLIMB*.7,CLIMB*1.3,rise))
+          const path=smoothstep(TREAD*1.7,TREAD*.7,wayUpAt(p).add(ragged.mul(.22))).mul(smoothstep(CLIMB*.8,CLIMB*1.25,rise))
           soil.assign(max(soil,max(slid,path)))
           // The turf hangs over the upper edge of a scar and shades it.
           albedo.mulAssign(smoothstep(0,.5,slid).mul(smoothstep(1,.5,slid)).mul(-.45).add(1))
@@ -1086,12 +1086,12 @@ export function createGround(u:GroundUniforms){
         // Shoes carry sand from a worn place onto the paving beside it. It lies thinly, and first in the joints.
         const drift=vec2(grown(p,67),grown(p,67,.41)).sub(.5).mul(.34).add(vec2(patina,grown(p,1.7)).sub(.5).mul(.3)).toVar()
         const beside=(x:number,z:number)=>select(material(ivec2(clamp(groundUV.add(vec2(x,z).add(drift).mul(origin.z)).add(1),vec2(0),dim.sub(1)))).lessThan(1.5),1,0)
-        const near=beside(.3,.1).add(beside(-.3,-.1)).add(beside(-.1,.3)).add(beside(.1,-.3)).add(beside(0,0)).mul(.2).toVar()
+        const near=beside(.38,.12).add(beside(-.38,-.12)).add(beside(-.12,.38)).add(beside(.12,-.38)).add(beside(.17,.2)).add(beside(-.17,-.2)).add(beside(0,0)).div(7).toVar()
         // At the foot of a bank earth has run out over it.
         soil.assign(max(soil,smoothstep(.24,.36,rise.add(ragged.mul(.1))).mul(.95)))
         If(near.greaterThan(.05),()=>{
-          const worn=smoothstep(.56,.72,trodden(p,dim)).mul(one.sub(smoothstep(16,26,reach)))
-          soil.assign(max(soil,worn.mul(smoothstep(.18,.62,near.mul(.95).add(ragged.mul(.7)).add(recess.mul(.35)))).mul(.93)))
+          const worn=smoothstep(.44,.62,trodden(p.add(drift),dim)).mul(one.sub(smoothstep(16,26,reach)))
+          soil.assign(max(soil,worn.mul(smoothstep(.08,.6,near.mul(1.15).add(ragged.mul(.8)).add(recess.mul(.35)))).mul(.96)))
         })
       })
       If(soil.greaterThan(.01),()=>{

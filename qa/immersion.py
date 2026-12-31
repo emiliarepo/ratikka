@@ -23,6 +23,7 @@ The rainy cab covers a full wiper cycle so that a parked blade cannot win by cha
 import argparse
 import base64
 import json
+import os
 from pathlib import Path
 
 from qa.graphics import install
@@ -279,11 +280,17 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         start_on(page, level)
     expose_player(page)
     install(page)
-    # Open a live stage without the QA changes to door admission.
-    page.goto(url + '/?stage' if phone else url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
-    keep_step(page)
-    return page
+    heard = len(errors)
+    for _ in range(2):
+        # Open a live stage without the QA changes to door admission.
+        page.goto(url + '/?stage' if phone else url, wait_until='commit')
+        page.wait_for_function('window.player?.subway?.cityJourney')
+        # On a busy computer the graphics card can answer too late. The game then draws with WebGL 2, which looks different.
+        if os.environ.get('FALLBACK') or page.evaluate("player.stage.display.api??'WebGPU'") == 'WebGPU':
+            keep_step(page)
+            return page
+        del errors[heard:]
+    raise SystemExit('The game got no WebGPU twice and drew with WebGL 2, so no picture was taken. Run it again when the computer is less busy.')
 
 
 def cost(args, errors):

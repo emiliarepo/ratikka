@@ -49,7 +49,7 @@ export const slidFromAt=(rise:F)=>float(1).sub(rise.sub(.45).div(.7).clamp(0,1).
  * even, so it winds and never ends in the middle of a slope. */
 const TROD=.22,ASIDE=22,GAP=.4
 /** The rise from which a bank has such paths, and half their width. */
-export const CLIMB=.2,TREAD=.2
+export const CLIMB=.36,TREAD=.2
 export function wayUp(x:number,z:number){
   const from=x+ASIDE,at=patch(from,z,TROD)
   return Math.abs(at-.5)/(Math.hypot(patch(from+GAP,z,TROD)-at,patch(from,z+GAP,TROD)-at)/GAP+.004)
@@ -302,7 +302,7 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).mul(stalks).mul(winter).toVar()
     const {tone,lush,patina}=turfTone(p,kind.y,late,grain)
     // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by lie the true ones of `litter.ts`.
-    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(17,29,away)),autumn)
+    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(8,16,away)),autumn)
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
     const tall=mix(kind.x.mul(grown),pick.mul(.03).add(.045),fallen).mul(kept).toVar()
