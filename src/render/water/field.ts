@@ -31,7 +31,7 @@ const FALLEN=1e6
 
 /** What the water lies on. All of it is asked in metres east and south. */
 export interface Bed {
-  /** Height in metres, how fast the ground drinks (0 for stone, 1 for a lawn) and how fast it falls into a drain. Asked once, as the place comes near. */
+  /** Height in metres, how fast the ground drinks (0 for stone, 1 for a lawn, and less than 0 where more water comes than falls there) and how fast it falls into a drain. Asked once, as the place comes near. */
   at(p:V2):{height:F;drinks:F;drain:F;/** How much of that height only the water knows. The ground is drawn without its camber, its hollows and its kerbs, so what flies starts and lands that much lower. */unseen:F}
   /** Metres of water that stand there after a long rain, for a place that just came near. */
   start(p:V2):F
@@ -101,8 +101,8 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
         const drop=level.sub(other.x.add(there)).toVar(),deep=max(level,other.x.add(there)).sub(max(b.x,there)).toVar()
         const v=was.add(drop.mul(tick).mul(GRAVITY/cell)).toVar()
         // The thinner the film, the more it sticks.
-        // What only rocks to and fro comes to rest, or the outline of a puddle would creep for a minute.
-        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).add(exp(v.div(.12).pow2().negate()).mul(ROCKS)).mul(tick)
+        // What only rocks to and fro comes to rest, or the outline of a puddle would creep for a minute. The stream along a kerb is driven all the time and stays free of that.
+        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).add(exp(v.div(.12).pow2().negate()).mul(step(0,b.y)).mul(ROCKS)).mul(tick)
         const last=next.sub(wide.corner)
         out.push(select(deep.greaterThan(HOLDS).and(max(last.x,last.y).lessThan(side-.5)),v.div(drag.add(1)),0).toVar())
       }

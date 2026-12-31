@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {CAMBER,LIE_SIDE,LIE_STEP,createLie,kerbOf} from '../web/town/ground/lie.js'
+import {CAMBER,LIE_SIDE,LIE_STEP,createLie,drainMouth,kerbOf} from '../web/town/ground/lie.js'
 import {linePicture,packLines} from '../web/town/ground/edges/lines.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -15,7 +15,7 @@ function street(){
   for(let i=0;i<dim*dim-dim;i++)if(ground[i]!==ground[i+dim])down.push(128)
   const runs:number[]=[]
   for(let round=0;round<2;round++)for(let left=dim*dim;left>0;left-=256)runs.push(round?255:0,Math.min(256,left)-1)
-  const tile={key:'0_0',x:0,z:0,dim,factor,ground,h,blocked:new Uint8Array(193*193),props:[['gully',92,0,96,0,1,'g']]} as unknown as Tile
+  const tile={key:'0_0',x:0,z:0,dim,factor,ground,h,blocked:new Uint8Array(193*193),props:[['gully',92,0,96,0,1,'g'],['gully',91.1,0,110,0,1,'h']]} as unknown as Tile
   tile.lines=packLines(linePicture({factor,ground,edges:Uint8Array.from([...across,...down,...runs])}))
   return tile
 }
@@ -46,6 +46,15 @@ test('rails and drains lie where the city has them',()=>{
   assert.ok(Math.abs(lie.holds[at(96.5,96)+1]-.5)<1e-3)
   assert.equal(lie.holds[at(92,96)+2],1)
   assert.equal(lie.holds[at(92,99)+2],0)
+})
+// Water ran towards the lid on the pavement, across the top of the kerb.
+test('a drain with its lid behind the kerb drinks at the foot of the kerb, on the road',()=>{
+  const tile=tiles.get('0_0')!,mouth=drainMouth(tile,91.1,110)
+  assert.ok(mouth&&Math.abs(mouth.x-91.5)<.05&&mouth.wx<-.99&&Math.abs(mouth.off-.4)<.05)
+  assert.equal(drainMouth(tile,92,96),undefined)
+  const drinks=(x:number)=>lie.holds[at(x,110)+2]
+  assert.ok(drinks(91.5)+drinks(92)>.95&&lie.shape[at(92,110)+1]<0)
+  assert.equal(drinks(91),0)
 })
 test('a lattice follows the eye, and no place changes while it stays in sight',()=>{
   const before=new Map<string,number>()
