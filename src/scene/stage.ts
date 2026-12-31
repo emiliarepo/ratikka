@@ -94,6 +94,7 @@ import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
 import {createEyes} from '../render/unseen.js'
+import {watchSea} from '../render/unseen-sea.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -906,6 +907,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     streetPass++
     drawSealed(outdoors().filter(o=>!group.includes(o)),render)
   }
+  const farSea=watchSea(sky.water,display,camera)
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
   const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
@@ -1657,7 +1659,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(started&&dt>0&&!menu)city.ride()
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
-    const mirror=share>0
+    if(cut||city.recording)farSea.forget()
+    sky.rests.sea=farSea.hidden
+    const mirror=share>0&&!farSea.hidden
     streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow',ctx.day)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1769,7 +1773,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         }
         try{sky.reflect(camera,strength,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
-    }else sky.reflect(camera,strength,false,mirrorHide)
+    }else sky.reflect(camera,mirror?strength:0,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
