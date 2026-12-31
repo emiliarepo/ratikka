@@ -15,6 +15,8 @@ const STREET:ReadonlySet<number>=new Set([7,8,12,13,16,17,18,20,22,24,25,255])
 const LOOSE=Uint8Array.from({length:256},(_,id)=>Number(id===SOIL||PAVING.has(id))),KERB=Uint8Array.from({length:256},(_,id)=>Number(STREET.has(id)))
 /** Square metres of a piece of paving that is too small to be one of its own, and of the most setts or soil that a yard has. */
 const PIECE=320,YARD=2500
+/** Rock on the map, and the square metres of it that are too few to be a rock beside a quay. */
+const ROCK=4,SCRAP=220
 /** Metres from a block of flats that its yard reaches. */
 const NEAR=26
 /** Metres round the edge of a train platform where no piece changes. Fences, ramps and steps there follow the kinds of the survey. */
@@ -92,6 +94,33 @@ export function tidyCourts(tile:Court,i:number,k:number,platforms:Float32Array=n
     for(const c of p.cells)ground[c]=id
   }
   return repack(edges,before,ground,dim)
+}
+/** Beside a quay the survey calls some metres of the path bare rock, and rock grows moss. Such a scrap becomes what lies around it. */
+export function tidyQuays({ground,factor,edges}:Pick<Court,'ground'|'factor'|'edges'>,beside:Uint8Array):Uint8Array|undefined{
+  const dim=SIZE*factor+2,n=ground.length,seen=new Uint8Array(n),before=ground.slice()
+  let any=false
+  for(let start=0;start<n;start++){
+    if(seen[start]||before[start]!==ROCK)continue
+    const line=[start],around=new Map<number,number>()
+    let quay=false
+    seen[start]=1
+    for(let i=0;i<line.length;i++){
+      const c=line[i],u=c%dim,v=(c-u)/dim,x=Math.min(SIZE,Math.max(0,Math.round((u-1)/factor))),z=Math.min(SIZE,Math.max(0,Math.round((v-1)/factor)))
+      quay||=beside[z*(SIZE+1)+x]===1
+      for(const e of [u?c-1:-1,u<dim-1?c+1:-1,c-dim,c+dim]){
+        if(e<0||e>=n)continue
+        const id=before[e]
+        if(id===ROCK){if(!seen[e]){seen[e]=1;line.push(e)}}
+        else if(id===1||id===GRAVEL||id===SOIL||PAVING.has(id))around.set(id===SOIL?GRAVEL:id,(around.get(id)??0)+1)
+      }
+    }
+    if(!quay||line.length>SCRAP*factor**2)continue
+    const [id]=[...around].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]??[]
+    if(id===undefined)continue
+    for(const c of line)ground[c]=id
+    any=true
+  }
+  return any&&edges?repack(edges,before,ground,dim):edges
 }
 /** The entries of an edge picture that still lie between two kinds. The runs behind them hold on. */
 function repack(edges:Uint8Array,before:Uint8Array,after:Uint8Array,dim:number){
