@@ -24,7 +24,7 @@ import {MeshBasicMaterial,type Material,type Plane,type Texture,Group,Mesh} from
 import {initialLevel,onScreen} from '../../../render/levels.js'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {adverts} from '../adverts/index.js'
-import {drinksMachine,woodenSeats} from './belongings.js'
+import {curvedSeats,drinksMachine} from './belongings.js'
 import {dressLast,enamelled,rawConcrete,trodden} from './surfaces.js'
 import {cutOpening,outside} from '../../../render/gpu/openings.js'
 import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
@@ -408,7 +408,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
 
   function bench(x:number,z:number,s:number){
     for(const dx of [-1,0,1])block(x+dx,z,.64)
-    if(ultra)return woodenSeats(solid,x,z,s,5)
+    // Sörnäinen has the seats of Hakaniemi. Phones keep the plain ones.
+    if(kurvi&&initialLevel.reflections)return curvedSeats(solid,x,z-s*.3,[s],high)
     for(const dx of [-1.12,1.12]){
       box(x+dx,0,z,.12,.43,.48,steel)
       box(x+dx,.38,z,.08,.28,.055,steel)

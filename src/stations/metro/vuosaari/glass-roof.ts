@@ -108,7 +108,7 @@ function falling(roof:GlassRoof,origin:Point,axis:readonly number[],[from,to]:re
       const above=beams.oneMinus().mul(rows(hit.z,long.pitch,long.wide,soft).oneMinus()).mul(rows(hit.z,bar.pitch,bar.wide,soft).oneMinus())
         .mul(rows(hit.x.add(bar.across/2),bar.across,.04,soft).oneMinus())
       const rail=(y:number,wide:number)=>smoothstep(float(wide/2).sub(soft),float(wide/2).add(soft),abs(wall.y.sub(y)))
-      const beside=rows(wall.x,bar.across,.19,soft).oneMinus().mul(rail(1.46,.13)).mul(rail(3.86,.13)).mul(rail(2.48,.2)).mul(rail(5.44,.13)).mul(step(.1,wall.y))
+      const beside=rows(wall.x,bar.across,.19,soft).oneMinus().mul(rail(1.46,.13)).mul(rail(3.86,.13)).mul(rail(2.37,.7)).mul(rail(5.44,.13)).mul(step(.1,wall.y))
       share.assign(mix(above,beside,low).mul(smoothstep(0,.2,wall.x.sub(from)).mul(smoothstep(0,.2,float(to).sub(wall.x)))))
       // The housing of the lamps throws the broadest shadow of all.
       const beamAt=float(lamps.height).sub(p.y).div(way.y)

@@ -1,3 +1,4 @@
+import {bandRed} from '../../parts/platforms/symbols.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
 
 /** Kontula hangs brushed metal plates over its island, with ribs and thin lamps across them. The name runs along both edges on one lit band.
@@ -36,7 +37,7 @@ export function metalCeiling(solid:Batch,ranges:readonly (readonly [number,numbe
   for(const s of [-1,1]){
     const z=s*edge,face=(at:number,low:number,high:number,color:number,l:number)=>solid.quad([0,low,at],[length,low,at],[length,high,at],[0,high,at],color,[l,l,l,l])
     solid.box(length/2,2.96,z+s*.07,length,.68,.1,0xd9dbdc)
-    face(z,3.3,3.63,0xdf381e,1)
+    face(z,3.3,3.63,bandRed,1)
     face(z,2.96,3.3,0xdfe7f0,1.02)
     solid.quad([0,2.95,z],[length,2.95,z],[length,2.95,z+s*.12],[0,2.95,z+s*.12],0xfffaf0,[1.8,1.8,1.8,1.8])
     for(let x=6;x<length-5;x+=16)name([x+s*1.7,3.31,z-s*.012],[x-s*1.7,3.31,z-s*.012],.31)

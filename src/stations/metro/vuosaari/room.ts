@@ -4,6 +4,9 @@ import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {drawApproach,drawCanopy} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
+import {signPanels} from '../../parts/platforms/finishes.js'
+import {hallStrip} from '../../parts/platforms/wayfinding.js'
+import {bandRed,bandWhite,metroRed,signPaper} from '../../parts/platforms/symbols.js'
 import {initialLevel} from '../../../render/levels.js'
 import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
 import {letSunIn,rastilaRoof,roofBay,vuosaariRoof} from './glass-roof.js'
@@ -42,13 +45,19 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     const at=(i:number,y:number):Point=>[x+Math.cos(i*Math.PI/8)*.197,y,z+Math.sin(i*Math.PI/8)*.197]
     for(let i=0;i<16;i++)solid.quad(at(i,1.72),at(i+1,1.72),at(i+1,1.88),at(i,1.88),0xa03a2a,[.75,.75,.85,.85])
   }
+  // One band of red over white along both walls, with the name in it. All of it is one material, so that the reds cannot differ.
+  const band=signPanels<boolean>((c,named,h)=>{
+    if(named)return hallStrip(c,0,h,station.fi,station.sv)
+    c.fillStyle=metroRed;c.fillRect(0,0,1024,h/2)
+    c.fillStyle=signPaper;c.fillRect(0,h/2,1024,h/2)
+  })
   const labels=new Map<string,CanvasTexture>()
   function sign(text:string,at:Point,width:number,across:boolean,red=false){
     const key=(red?'red ':'')+text
     let map=labels.get(key)
     if(!map){
       map=batchArtwork(1024,112,ctx=>{
-        ctx.fillStyle=red?'#c9252b':'#17488a';ctx.fillRect(0,0,1024,112)
+        ctx.fillStyle=red?metroRed:'#17488a';ctx.fillRect(0,0,1024,112)
         ctx.fillStyle=red?'#ffffff':'#cc302b';ctx.fillRect(0,red?98:0,1024,16)
         ctx.fillStyle='white';ctx.font='bold 64px sans-serif';ctx.textAlign='center'
         ctx.fillText(text,512,red?76:87,986)
@@ -95,8 +104,6 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
         if(windows&&side>0&&b>windows[0]+.01&&a<windows[1]-.01)void 0
         else if(ultra){
           for(let k=0;k<3;k++)solid.quad([a+k*span/3+.02,.35,side*9.84],[a+(k+1)*span/3-.02,.35,side*9.84],[a+(k+1)*span/3-.02,1.95,side*9.84],[a+k*span/3+.02,1.95,side*9.84],white,[1.25,1.25,1.45,1.45])
-          solid.quad([a,1.98,side*9.82],[b,1.98,side*9.82],[b,2.12,side*9.82],[a,2.12,side*9.82],white,[1.5,1.5,1.5,1.5])
-          solid.quad([a,2.12,side*9.82],[b,2.12,side*9.82],[b,2.42,side*9.8],[a,2.42,side*9.8],red,[1.3,1.3,1.3,1.3])
         }else box(x,1.2,side*9.88,span,1.65,.1,j%7===0?0x9fabc0:white)
       }else{
         // Rastila has bare rock on this side.
@@ -117,14 +124,18 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
           box(x,2.44,side*10.8,span,.14,.36,0xc3c0b8)
         }
         if(!rocky)glass.box(x,0,side*10,span,5.6,.06,0xadd7e2)
-        if(ultra)box(x,2.14,side*9.91,span,.2,.08,0xeeeeea)
-        box(x,ultra?2.34:2.4,side*9.91,span,ultra?.26:.16,.08,red)
+        box(x,2.02,side*9.91,span,.35,.08,bandWhite,true)
+        box(x,2.37,side*9.91,span,.35,.08,bandRed,true)
       }
       if(ultra){
         box(x,-1.02,side*(half(x)+3.1),span,.09,.2,0xc4962a)
         box(x,-1.3,side*(half(x)+3.14),.08,.3,.08,0x4a4c4e)
       }
-      if(j%6===2)sign(station.fi+'  '+station.sv,[x,2.44,side*9.78],5.8,false,true)
+      // The coloured windows interrupt it.
+      if(!(windows&&side>0&&b>windows[0]+.01&&a<windows[1]-.01)){
+        const v=side*(buried?9.8:9.86)
+        band.face([x+side*span/2,2.02,v],[x-side*span/2,2.02,v],.7,j%6===2)
+      }
     }
     const aboveFlight=ends.some(e=>(x-e.toe)*e.sign>-4)
     if(!aboveFlight&&roof){
@@ -403,7 +414,7 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   for(const c of approach.canopies)drawCanopy(solid,c)
   if(windows)free.push(yield* colouredWindows(group,world,solid,...windows,9.9,1))
   if(ultra)free.push(yield* layPaving(group,world,[0,length],half,buried?pavings.puotila:terminal?pavings.vuosaari:pavings.rastila))
-  free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
+  free.push(yield* band.finishing(group,world),yield* solid.finishing(group),yield* glass.finishing(group,.29))
   const sunny=roof&&letSunIn(group,roof,world,open)
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open')
   if(lamplight)free.push(lamplight)

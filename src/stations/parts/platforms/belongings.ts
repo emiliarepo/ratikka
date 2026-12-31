@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Point} from './frame.js'
 
 /* The things a passenger walks past in every hall, close enough to touch. */
@@ -18,40 +19,57 @@ function block(batch:Batch,at:Place,l:number,r:number,y:number,top:number,back:n
   batch.quad(at(l,y,back),at(r,y,back),at(r,y,front),at(l,y,front),color,[.3,.3,.3,.3])
 }
 
-/** Single wooden seats on a steel beam. The slats run along the beam and bend up into the back, as in the photographs. */
-export function woodenSeats(batch:Batch,x:number,z:number,side:number,count:number,base=0){
-  const at=facing(x,z,[0,side],base),steel=0x8f9496,wood=[0xd0a666,0xc79a59,0xd8b074,0xc29353],pitch=.6
-  // From the rounded front edge over the hollow of the seat to the top of the back.
-  const line:[number,number][]=[[.292,.372],[.3,.412],[.272,.441],[.2,.449],[.125,.44],[.05,.43],[-.03,.424],[-.108,.428],[-.17,.452],[-.207,.505],[-.228,.575],[-.246,.648],[-.264,.72],[-.283,.792],[-.306,.858]]
-  for(let i=0;i<count;i++){
-    const mid=(i-(count-1)/2)*pitch,l=mid-.27,r=mid+.27
-    for(const [k,b] of line.slice(1).entries()){
-      const a=line[k],dy=b[1]-a[1],dz=b[0]-a[0],n=Math.hypot(dy,dz),gap=.0045/n,p=[a[0]+dz*gap,a[1]+dy*gap],q=[b[0]-dz*gap,b[1]-dy*gap]
-      // Slats that look up are bright, those of the back and of the front edge less so.
-      const up=Math.abs(dz)/n,shade=.6+.5*up,tone=wood[(i*5+k*3)%4],deep:[number,number]=[dy/n*.022,-dz/n*.022]
-      const face=(o:number,light:number)=>batch.quad(at(l,p[1]+deep[1]*o,p[0]+deep[0]*o),at(r,p[1]+deep[1]*o,p[0]+deep[0]*o),at(r,q[1]+deep[1]*o,q[0]+deep[0]*o),at(l,q[1]+deep[1]*o,q[0]+deep[0]*o),tone,[light*.94,light,light*1.04,light*.97])
-      face(0,shade);face(-1,.36)
-      for(const u of [l,r])batch.quad(at(u,p[1],p[0]),at(u,q[1],q[0]),at(u,q[1]-deep[1],q[0]-deep[0]),at(u,p[1]-deep[1],p[0]-deep[0]),tone,[.62,.62,.5,.5])
-    }
-    // Two flat irons carry each seat.
-    for(const u of [mid-.17,mid+.17]){
-      block(batch,at,u-.018,u+.018,.375,.405,-.18,.24,steel)
-      batch.quad(at(u-.018,.4,-.2),at(u+.018,.4,-.2),at(u+.018,.82,-.325),at(u-.018,.82,-.325),steel,[.6,.6,.9,.9])
-    }
+const steel=0xa7a6a6,ink=0x23222a,white=0xfaffff
+/** A round steel post. */
+export function post(batch:Batch,high:boolean,x:number,z:number,r:number,y:number,h:number,taper=1){
+  const n=high?16:10
+  for(let i=0;i<n;i++){
+    const p=(j:number,w:number,t:number):Point=>[x+w*Math.cos(j*2*Math.PI/n),t,z+w*Math.sin(j*2*Math.PI/n)]
+    const glow=.31+1.23*Math.cos(3.43*i/n*Math.PI)**6
+    batch.quad(p(i,r,y),p(i+1,r,y),p(i+1,r*taper,y+h),p(i,r*taper,y+h),steel,[glow*.6,glow*.6,glow,glow])
+    if(r>.1)batch.quad(p(i,r*taper,y+h),p(i+1,r*taper,y+h),p(i+1,r*taper-.012,y+h-.014),p(i,r*taper-.012,y+h-.014),white)
+    batch.quad(p(i,r*taper,y+h-.014),p(i+1,r*taper,y+h-.014),p(i,0,y+h-.014),p(i,0,y+h-.014),ink)
   }
-  const half=count*pitch/2
-  block(batch,at,-half+.06,half-.06,.3,.375,-.04,.045,steel,1.15)
-  const feet=count>3?[-pitch*(count/2-.95),pitch*(count/2-.95)]:[-.4,.4]
-  for(const u of feet){
-    block(batch,at,u-.045,u+.045,.012,.31,-.045,.045,steel,1.1)
-    block(batch,at,u-.1,u+.1,0,.014,-.16,.16,steel)
+}
+
+/** The wooden seats of Hakaniemi and Sörnäinen, five in a row, on steel feet. They stand back to back or along a wall:
+ * `sides` says which ways they look, and (x,z) is behind their backs. */
+export function curvedSeats(batch:Batch,x:number,z:number,sides:readonly number[],high:boolean){
+  const lone=sides.length===1
+  for(const k of [-1,1]){
+    batch.box(x+k*1.1,.268,lone?z+sides[0]*.24:z,.068,.078,lone?.42:.81,steel)
+    for(const s of sides)post(batch,high,x+k*1.1,z+s*.31,.039,0,.32)
+  }
+  const curve=[[.62,.415],[.61,.444],[.557,.46],[.209,.409],[.165,.423],[.132,.47],[.065,.843],[.043,.862],[.012,.854]]
+  const grooves=initialLevel.passes===3?[.24,.49,.74]:[1/3,2/3]
+  for(const s of sides){
+    batch.box(x,.31,z+.36*s,2.71,.075,.09,0x67636a)
+    batch.box(x,.34,z+.19*s,2.71,.065,.09,steel)
+    for(let j=-2;j<=2;j++){
+      const at=(u:number,d:number,h:number):Point=>[x+j*.55+u,h,z+s*d]
+      for(let i=1;i<curve.length;i++){
+        const [a,y]=curve[i-1],[b,h]=curve[i],r=.257
+        const glow=[.31,.86,1.53,1.05,.87,.96,1.16,1.46,.61]
+        batch.quad(at(-r,a,y),at(r,a,y),at(r,b,h),at(-r,b,h),0xbc874a,[glow[i-1],glow[i-1],glow[i],glow[i]])
+        for(const k of [-1,1])batch.quad(at(k*r,a,y),at(k*r,b,h),at(k*r,b-.018,h-.021),at(k*r,a-.018,y-.021),0x7d512c)
+      }
+      for(const i of [3,6]){
+        const [a,y]=curve[i-1],[b,h]=curve[i]
+        const seam=(k:number,t:number)=>at(k*.256,a+(b-a)*t+(i===6?.004:0),y+(h-y)*t+.003)
+        for(const t of grooves)batch.quad(seam(-1,t),seam(1,t),seam(1,t+.028),seam(-1,t+.028),0x513321)
+      }
+      for(const k of [-1,1]){
+        const u=k*.178
+        batch.quad(at(u,.174,.37),at(u,.106,.37),at(u,.023,.82),at(u,.046,.82),0x6a6867)
+      }
+    }
   }
 }
 
 /** A machine with cold drinks. The goods stand on lit shelves behind a pane, and invented wrappers are all it sells.
  * `rear` is where its back is, which two machines back to back share. */
 export function drinksMachine(batch:Batch,glass:Batch,x:number,z:number,front:readonly [number,number],base=0,rear=-.42){
-  const at=facing(x,z,front,base),red=0xa8161c,dark=0x1b1d21,steel=0x9a9ea1
+  const at=facing(x,z,front,base),red=0xa8161c,dark=0x1b1d21
   const [l,r,low,high,face,back]=[-.41,.2,.56,1.7,.4,-.06]
   // The body around the opening.
   block(batch,at,-.46,.46,.03,.09,rear+.02,.36,dark)

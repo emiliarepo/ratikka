@@ -3,6 +3,7 @@ import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Group} from 'three'
 import {Batch,type Obstacle,type Station} from '../../parts/platforms/frame.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
+import {bandRed,metroRed} from '../../parts/platforms/symbols.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {drawApproach} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,gaps,guard,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
@@ -46,7 +47,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   const {world,length,half,banks,station}=plan
   const solid=new Batch(world),windows=new Batch(world),box=solid.box.bind(solid)
   const signs=signPanels<string>((c,text,h)=>{
-    c.fillStyle=text.startsWith('↑')?'#17232f':'#df381e'
+    c.fillStyle=text.startsWith('↑')?'#17232f':metroRed
     c.fillRect(0,0,1024,h)
     c.fillStyle='white'
     c.textAlign='center'
@@ -111,9 +112,9 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
         box(mid,-1.3,z+side*.21,w,.7,.03,concrete.base)
         box(mid,4.52,z+side*.21,w,.13,.03,0x6f777b)
       }
-      if(!ultra&&!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:red)
+      if(!ultra&&!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:bandRed,true)
       else if(!mylly&&!terminal&&(x<0||x>=length)){
-        solid.quad([x,2.36,z-side*.14],[x+w,2.36,z-side*.14],[x+w,2.76,z-side*.14],[x,2.76,z-side*.14],0xd42a2c,[1.2,1.2,1.2,1.2])
+        solid.quad([x,2.36,z-side*.14],[x+w,2.36,z-side*.14],[x+w,2.76,z-side*.14],[x,2.76,z-side*.14],bandRed)
         solid.quad([x,2,z-side*.14],[x+w,2,z-side*.14],[x+w,2.36,z-side*.14],[x,2.36,z-side*.14],0xdfe7ef,[1.2,1.2,1.2,1.2])
       }
       if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,ultra?0x3b251b:0x704734)
@@ -121,7 +122,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     for(let x=10;x<length-3&&!hung;x+=24){
       yield
       const v=side*(half+3.55)
-      signs.face([x+3*side,2.35,v],[x-3*side,2.35,v],.62,station.fi+'   '+station.sv)
+      signs.face([x+3*side,2.38,v],[x-3*side,2.38,v],.56,station.fi+'   '+station.sv)
       const destination=!terminal&&side>0?'Mellunmäki • Mellungsbacka':station.id===kontula?
         'Tapiola / Kivenlahti   ·   Itäkeskus':'Tapiola / Matinkylä   ·   Itäkeskus'
       signs.face([x+3*side,1.85,v],[x-3*side,1.85,v],.46,'↑  '+destination)
