@@ -1,5 +1,6 @@
 import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,NodeBuilder,UniformNode} from 'three/webgpu'
+import {standsForDrawing} from './marks.js'
 import {dFdx,dFdy,dot,renderGroup,texture,uniform,varyingProperty} from 'three/tsl'
 
 // A uniform of the whole picture. It is an ordinary `{value}` for the code that
@@ -44,7 +45,7 @@ export function blankDrawing(){
   map.magFilter=LinearFilter
   map.minFilter=LinearMipmapLinearFilter
   map.needsUpdate=true
-  return map
+  return standsForDrawing(map)
 }
 
 // The nodes of a material can serve every material of its kind. Three then builds

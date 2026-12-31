@@ -302,6 +302,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
+      u.sunRing.value=shadow.radius
       u.distant.value=active?reach:0
       if(u.distant.value){
         u.distantTexel.value=1/(quality>=3?4096:2048)

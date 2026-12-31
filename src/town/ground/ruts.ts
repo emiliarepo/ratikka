@@ -310,6 +310,8 @@ type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number
 
 /** Metres from the middle of a track within which trams and cars wear down the snow of a cleared street. */
 const SWEPT=2.1
+/** How far the flange wears down the snow beside a rail, of 255. On High that draws the colour itself, and more than a grey rim would be a brown band. */
+const PRESS=initialLevel.compact||cleared?230:88
 // Outside winter the footfall channel is free. Lay the concrete and its
 // expansion joints there, so they cannot float over the ground or rails.
 function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
@@ -342,7 +344,7 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
         // lies between the wheels of cars, here more and there less, and thick only in the middle between two tracks.
         const X=(u+.5)/SCALE+x-RADIUS,Z=(v+.5)/SCALE+z-RADIUS
         const rubbed=cleared?fade((SWEPT-side)/.7)*(.08+.19*smooth((drift(X/2.3,Z/2.3)*.6+drift(X/9+31,Z/9)*.4-.3)*2.5)):0
-        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure),Math.round(255*rubbed))
+        data[offset-1]=Math.max(data[offset-1],8,Math.round(PRESS*pressure),Math.round(255*rubbed))
         continue
       }
       if(surface===1){

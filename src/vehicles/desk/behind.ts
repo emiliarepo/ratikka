@@ -25,7 +25,7 @@ const houses=Fn(([at]:[Node<'vec3'>])=>{
 export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
   const d=way.add(step(vec3(0),way).mul(2).sub(1).mul(1e-4)).toVar(),wall=from.add(d.mul(float(1.68).sub(from.z).div(d.z.max(.05)))).toVar(),edge=float(.006)
   // Three panes with their posts between them.
-  const glazing=under(wall.y.sub(1.98),edge).mul(under(float(2.9).sub(wall.y),edge)).mul(under(wall.x.add(1.03),edge)).mul(under(float(.565).sub(wall.x),edge)).mul(under(abs(wall.x.sub(.17)).sub(.02),edge)).toVar()
+  const glazing=under(wall.y.sub(1.98),edge).mul(smoothstep(2.93,2.72,wall.y)).mul(under(wall.x.add(1.03),edge)).mul(under(float(.565).sub(wall.x),edge)).mul(under(abs(wall.x.sub(.17)).sub(.02),edge)).toVar()
   const side=select(d.x.greaterThan(0),float(1.06),float(-1.06)).toVar(),across=side.sub(from.x).div(d.x).toVar()
   const up=select(d.y.greaterThan(0),float(2.97),float(.91)).sub(from.y).div(d.y).toVar(),end=float(13).sub(from.z).div(d.z.max(.05)).toVar()
   const far=min(across,min(up,end)).toVar(),q=from.add(d.mul(far)).toVar(),soft=far.mul(.0042).add(.003).toVar()
@@ -36,7 +36,7 @@ export const saloonSeen=Fn(([from,way]:[V3,V3])=>{
     room.assign(mix(vec3(.4,.39,.33).mul(light).mul(q.y.sub(.9).mul(.3).add(.3)),houses(modelWorldMatrix.mul(vec4(beyond,1)).xyz),pane))
   }).ElseIf(far.equal(up),()=>{
     If(d.y.greaterThan(0),()=>{
-      const tube=under(float(.075).sub(abs(q.x)),soft).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.02),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
+      const tube=smoothstep(.13,.03,abs(q.x)).mul(under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.05),soft)),joint=under(abs(fract(q.z.div(1.36)).sub(.5)).mul(1.36).sub(.008),soft)
       room.assign(vec3(.46,.45,.39).mul(light).mul(joint.mul(.4).add(.6)).mul(exp(abs(q.x).mul(-.7))).add(lamp.mul(tube.mul(1.3).add(exp(abs(q.x).mul(-7)).mul(.3)))))
     }).Else(()=>{room.assign(vec3(.06,.062,.06).mul(light).add(lamp.mul(.1).mul(smoothstep(.4,0,abs(q.x)))))})
   })
@@ -101,7 +101,7 @@ export function mirrors(opening:Opening,all:readonly Looking[]){
  * much of the saloon they hide and YZW their own light. */
 export function driverSeen(from:V3,ray:V3){
   const to=eye.sub(from).add(vec3(0,.02,.09)).toVar(),past=(down:number,size:V3)=>ray.mul(to.dot(ray).max(0)).sub(to).add(vec3(0,down,0)).div(size).toVar()
-  const head=past(0,vec3(.085,.125,.11)),body=past(.4,vec3(.25,.24,.2)),inside=(e:V3)=>smoothstep(1.06,.94,length(e)).toVar()
+  const head=past(0,vec3(.085,.125,.11)),body=past(.4,vec3(.25,.24,.2)),inside=(e:V3)=>smoothstep(1.3,.8,length(e)).toVar()
   const lit=(e:V3)=>dot(normalize(e.sub(ray.mul(one.sub(dot(e,e)).max(0).sqrt()))),vec3(0,-.62,-.78)).max(0)
   const face=inside(head),coat=inside(body)
   return vec4(max(face,coat),mix(vec3(.012,.012,.017).mul(lit(body)).mul(coat),vec3(.13,.062,.03).mul(lit(head)).add(vec3(.006,.005,.004)),face))

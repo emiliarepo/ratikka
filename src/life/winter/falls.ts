@@ -33,8 +33,8 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
   function veil(clock:number,{x,y,z}:Spot,wide:number,high:number,much:number){
     const {x:east,y:south}=wind.way.value,hard=1+2.2*blowAt(x,z)
     for(let i=0;i<much;i++){
-      const a=random()*Math.PI*2,r=Math.sqrt(random())*wide
-      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y-random()*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.5,1.4+random()*1.4,.2+random()*.14)
+      const a=random()*Math.PI*2,r=Math.sqrt(random())*wide*1.5
+      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y+(.3-1.3*random())*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.7,2+random()*1.8,.22+random()*.16)
     }
   }
   /** A lump breaks into a few pieces as it falls, with powder behind it. */
@@ -42,13 +42,13 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     const drop=Math.max(.5,y-floor),life=Math.sqrt(drop/4.9)
     for(let i=0;i<16;i++){
       const along=(random()-.5)*wide,late=random()*.35
-      puffs.add('lump',clock+late,x-away.z*along,y,z+away.x*along,away.x*(.3+random()*.5),0,away.z*(.3+random()*.5),life,.1+random()*.16,.08,1)
-      puffs.add('powder',clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.15,.7,.4)
+      puffs.add('lump',clock+late,x-away.z*along,y,z+away.x*along,away.x*(.3+random()*.5),0,away.z*(.3+random()*.5),life,.12+.3*random()**2,.09,1)
+      puffs.add('powder',clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.3,1.3,.26)
     }
     // It bursts on the pavement.
     for(let i=0;i<14;i++){
       const a=random()*Math.PI*2
-      puffs.add('powder',clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.2,.9,.5)
+      puffs.add('powder',clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.35,1.6,.36)
     }
   }
   function crown(eye:Spot,tiles:readonly Tile[]){

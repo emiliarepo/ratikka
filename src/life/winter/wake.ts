@@ -8,6 +8,7 @@ import {particles} from '../../render/particles.js'
 import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
 import {among} from '../../render/gpu/nodes.js'
+import {cornerSun} from '../../render/sun-at.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
 import {rainfall,wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
@@ -16,7 +17,7 @@ import {drift} from '../../core/random.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'>}
+interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'>}
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
 interface Cars {readonly sections:readonly {length:number;group?:T.Object3D}[]}
@@ -37,7 +38,7 @@ const DEEP=.9,AGAIN=10
 /** What the wheels throw up: spray from a wet street, slush, powder behind a tram and fallen leaves. */
 function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
   const at=varyingProperty('vec2','wakeAt'),own=varyingProperty('float','wakeOwn'),alpha=varyingProperty('float','wakeAlpha'),kind=varyingProperty('float','wakeKind')
-  const slim=varyingProperty('float','wakeSlim'),lit=varyingProperty('vec3','wakeLit'),spent=varyingProperty('float','wakeSpent'),high=varyingProperty('float','wakeHigh'),one=float(1)
+  const slim=varyingProperty('float','wakeSlim'),lit=varyingProperty('vec3','wakeLit'),spent=varyingProperty('float','wakeSpent'),high=varyingProperty('float','wakeHigh'),sunny=varyingProperty('float','wakeSunny'),one=float(1)
   const material=new NodeMaterial()
   Object.assign(material,{name:'Wake',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,forceSinglePass:true})
   material.vertexNode=Fn(()=>{
@@ -79,6 +80,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
           high.assign(p.y.add(off.y).sub(born.y).add(.12))
         })
       })
+      sunny.assign(cornerSun(view,born.y))
       lit.assign(vec3(0))
       if(lamps)If(u.night.greaterThan(.02),()=>{
         const sight=normalize(p.sub(cameraPosition)).toVar()
@@ -99,7 +101,8 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
     const i=floor(p).toVar(),s=p.sub(i).toVar(),f=s.mul(s).mul(float(3).sub(s.mul(2))).toVar()
     return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y)
   }) as unknown as (p:Node<'vec2'>)=>F
-  const air=mix(sky.u.skyMid,sky.u.horizon,.4) as unknown as V3
+  // In the shade there is only the light that the ground has there, and nothing of a warm horizon.
+  const air=mix(sky.u.shaded,mix(sky.u.skyMid,sky.u.horizon,.4),sunny) as unknown as V3
   material.fragmentNode=Fn(()=>{
     const out=vec4(0).toVar(),r=dot(at,at).toVar(),place=at.add(own.mul(37)).toVar(),texel=fwidth(at).toVar()
     If(kind.lessThan(1.5),()=>{

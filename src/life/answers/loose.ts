@@ -57,7 +57,8 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
           })
         })
         const there=floorAt(next.xz).toVar()
-        If(there.greaterThan(at.y.add(.4)),()=>{next.xz.assign(at.xz);way.x.mulAssign(-.2);way.z.mulAssign(-.2)}).ElseIf(there.greaterThan(UNKNOWN+1),()=>{ground.assign(there.add(lift).add(other.mul(.03)))})
+        // Nor up a kerb, unless it flies: there they gather.
+        If(there.greaterThan(at.y.add(select(aloft.lessThan(.1),.06,.4))),()=>{next.xz.assign(at.xz);way.x.mulAssign(-.2);way.z.mulAssign(-.2)}).ElseIf(there.greaterThan(UNKNOWN+1),()=>{ground.assign(there.add(lift).add(other.mul(.03)))})
         If(next.y.lessThanEqual(ground),()=>{
           // It slides a little and lies.
           next.y.assign(ground)

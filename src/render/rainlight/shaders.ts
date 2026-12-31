@@ -365,11 +365,14 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     if(worn)stone.mulAssign(mix(1,smoothstep(.04,.3,worn).mul(.9).add(.2),down.mul(.55).mul(step(0,worn))))
   })
   // As far as drops break its mirror, a puddle gives back as much as the wet stones, and lines of light run on through both.
-  const shine=mix(stone,pow(one.sub(clamp(dot(view,up),0,1)),5).mul(.98).add(.02),still).toVar()
+  const flat=pow(one.sub(clamp(dot(view,up),0,1)),5).mul(.98).add(.02).toVar(),shine=mix(stone,flat,still).toVar()
   // Lamps graze the street, and part of their light stays on the water. Wet stone is dark in them too, but never black.
   // Water also takes the grey out of stone and leaves its colour.
-  // By night too little light comes out of it for a colour: in photographs wet asphalt between the lamps is nearly black, and red setts are hardly brown.
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.6)),wet=mix(rich.mul(mix(.94,mix(.5,mix(.43,.33,underLamps.wet),night).sub(pour.mul(.12)).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))),tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)),min(shine,.94)).toVar()
+  // By night little light comes out of it: in photographs wet asphalt between the lamps is nearly black. Below a lamp its colour still shows.
+  // By night the mirror counts for more than water really gives back, so that lamps draw their lines. The stone below loses only the true share of its
+  // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
+  const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))

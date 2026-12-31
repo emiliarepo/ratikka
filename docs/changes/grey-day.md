@@ -1,1 +1,1 @@
-On a dry grey day on Ultra, streets no longer look wet, and trees and lawns are green instead of nearly black. Under a passing cloud, the sun between leaves no longer leaves brown spots with bright rims on the ground.
+On a dry grey day on Ultra, streets no longer look wet, and trees and lawns are green instead of nearly black. Under a passing cloud, the sun between leaves no longer leaves brown spots with bright rims on the ground. That also holds for High.

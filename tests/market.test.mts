@@ -77,17 +77,23 @@ test('goods lie on the counter and under the roof',()=>{
   }
 })
 
+/** A pool with one square at 500, 500, and one update of it with the eye at a place. */
+function pooled(){
+  const tiles=new Map<string,unknown>()
+  for(let i=0;i<6;i++)for(let k=0;k<6;k++)tiles.set(`${i}_${k}`,{props:[],plants:[]})
+  const surface=(x:number,z:number)=>Math.hypot(x-500,z-500)<60?{y:2,kind:'setts'}:{y:0,kind:'water'}
+  const city={changed:0,banks:{clearOfTracks:()=>true},ground:{surface,tiles}} as unknown as Parameters<typeof markets>[0]
+  const pool=markets(city,[],()=>undefined),clip=new Frustum(...Array.from({length:6},()=>new Plane(new Vector3(0,1,0),1e4)))
+  return {pool,draw:(x=500,z=500)=>pool.update({x,y:3.6,z},clip,'summer',12,false,[],false)}
+}
+const names=(async(url:URL|string)=>String(url).includes('map-0-0')?
+  new Response(JSON.stringify({names:[['Koetori',500,500,0,120]]})):new Response('',{status:404})) as typeof fetch
+
 test('the pool draws each open stall once, from the first picture on',async()=>{
   const {fetch}=globalThis
-  globalThis.fetch=(async(url:URL|string)=>String(url).includes('map-0-0')?
-    new Response(JSON.stringify({names:[['Koetori',500,500,0,120]]})):new Response('',{status:404})) as typeof fetch
+  globalThis.fetch=names
   try{
-    const tiles=new Map<string,unknown>()
-    for(let i=0;i<6;i++)for(let k=0;k<6;k++)tiles.set(`${i}_${k}`,{props:[],plants:[]})
-    const surface=(x:number,z:number)=>Math.hypot(x-500,z-500)<60?{y:2,kind:'setts'}:{y:0,kind:'water'}
-    const city={changed:0,banks:{clearOfTracks:()=>true},ground:{surface,tiles}} as unknown as Parameters<typeof markets>[0]
-    const pool=markets(city,[],()=>undefined),clip=new Frustum(...Array.from({length:6},()=>new Plane(new Vector3(0,1,0),1e4)))
-    const draw=()=>pool.update({x:500,y:3.6,z:500},clip,'summer',12,false,[],false)
+    const {pool,draw}=pooled()
     for(let i=0;i<400&&(draw()||pool.busy);i++)await new Promise(done=>setTimeout(done,1))
     const count=(name:string)=>{const m=pool.group.getObjectByName(name);return m instanceof InstancedMesh&&m.visible?m.count:0}
     const tents=count('tent')
@@ -95,5 +101,25 @@ test('the pool draws each open stall once, from the first picture on',async()=>{
     assert.equal(goods.reduce((sum,kind)=>sum+count(kind),0),tents)
     draw()
     assert.equal(count('tent'),tents)
+  }finally{globalThis.fetch=fetch}
+})
+
+test('a square left half laid out keeps nobody waiting elsewhere',async context=>{
+  const {fetch}=globalThis
+  globalThis.fetch=names
+  try{
+    const {pool,draw}=pooled()
+    // On a slow computer the time of a picture is over after one step.
+    let time=0
+    context.mock.method(performance,'now',()=>time+=30)
+    for(let i=0;i<400&&!(draw()&&i>2);i++)await new Promise(done=>setTimeout(done,1))
+    assert.equal(draw(),true)
+    assert.equal(pool.busy,true,'the square here is still being laid out')
+    for(let i=0;i<400&&draw(5000,5000);i++)await new Promise(done=>setTimeout(done,1))
+    assert.equal(pool.busy,false)
+    for(let i=0;i<3000&&draw();i++);
+    assert.equal(pool.busy,false)
+    const tent=pool.group.getObjectByName('tent')
+    assert.ok(tent instanceof InstancedMesh&&tent.count>12,'back at the square it is finished')
   }finally{globalThis.fetch=fetch}
 })

@@ -3,6 +3,7 @@ import {If,abs,clamp,float,max,min,mix,select,smoothstep,texture,vec2,vec3,vec4}
 import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
+import {DEEPEST} from './stir/settled.js'
 import {fresh,lacking,thawed,wintry} from './winter-day.js'
 import {wearTexture} from './wear.js'
 
@@ -42,6 +43,8 @@ export interface Swept {
   trodden?:F
   /** Where the sun stands, if the snow shall throw shadows. */
   sun?:V3
+  /** Powder that passing vehicles have laid there, from 0 to 1. */
+  dusted?:F
 }
 
 /** How much of a layer this deep is slush. */
@@ -54,7 +57,7 @@ export const lumps=(p:V2)=>[CLODS,LUMPS].map(([metres,tall,c,s],i)=>texture(wear
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
  * they pass, and it stays in lumps where nobody goes. So it has a thickness and a ragged rim, and never lies as a film. The ground, the decks
  * of bridges and the paint on the road all ask here. */
-export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept){
+export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted}:Swept){
   const marked=(q:V2)=>trodden?vec4(0,trodden,0,0):rutAt(q)
   const at=(scale:number,shift:number)=>(texture(grit).sample(p.mul(scale/256).add(shift)) as unknown as TextureNode).grad(across.mul(scale/256),down.mul(scale/256)) as unknown as Node<'vec4'>
   const pixel=max(across.length(),down.length()).toVar(),bed=own?select(own,1,0):float(0)
@@ -93,6 +96,15 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
     // At the rim they lie loose, so it breaks up into crumbs and small islands.
     high.addAssign(rise.mul(body).mul(smoothstep(.05,.005,high).mul(1.1).add(1)))
   })
+  /** How white the powder on top makes a place. */
+  const powdered=float(0).toVar()
+  if(dusted)If(dusted.greaterThan(.004),()=>{
+    // It gathers in patches first, and wheels and many feet carry it off.
+    const lies=dusted.mul(max(here.r,here.g.mul(.5)).mul(1.4).min(1).oneMinus()).toVar(),deep=lies.mul(DEEPEST).add(blot.r.sub(.72).mul(.03).add(lump.mul(.006)).mul(lies.mul(2.2).min(1).oneMinus())).toVar()
+    powdered.assign(smoothstep(0,.006,deep))
+    high.assign(max(high,deep).add(max(min(high,deep),0).mul(.6)))
+    slope.mulAssign(powdered.mul(-.5).add(1))
+  })
   /** The share of the sun that snow a hand and two hands away keeps off the stone. */
   const cast=float(0).toVar()
   if(old&&sun)If(high.lessThan(.02).and(high.greaterThan(-.09)).and(reach.lessThan(30)).and(sun.y.greaterThan(.01)),()=>{
@@ -106,7 +118,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown, and the dirt sinks between the crumbs. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.95).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
-  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).toVar()
+  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
