@@ -14,7 +14,7 @@ import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
-import {cinemaNodes,inOwnCar,type CinemaUniforms} from './cinema.js'
+import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
 import {speckle,standsFor,type Space} from './space.js'
 
@@ -504,6 +504,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         drop.assign(raindrops(on.xy,on.xy.fwidth(),on.w))
         drop.zw.mulAssign(glass)
         if(!initialLevel.compact)flake.mulAssign(glass)
+        // No water lies between the glass and a wiper. Drops bent the bright street into a fast blade, and the film made its arm grey.
+        if(initialLevel.passes>1){
+          const dry=select(wiperAt(p,cinema),0,1).toVar()
+          drop.zw.mulAssign(dry)
+          flake.mulAssign(dry)
+        }
         // Ease the refraction away at a bead's edge. A partly covered
         // pixel used to jump straight to a lamp many pixels away.
         const bend=drop.xy.mul(smoothstep(.03,.85,drop.z)).mul(vec2(.085,.17)).toVar()
