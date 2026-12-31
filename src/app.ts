@@ -27,6 +27,7 @@ import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
 import {Manners} from './travel/manner.js'
+import {packTraces,traced,tracesRevision,unpackTraces} from './render/traces.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
@@ -298,6 +299,7 @@ export class Player{
       if(node)node.hidden=true
       tell(line,4200)
     }
+    if(traced)unpackTraces(getItem('traces'))
     this.manners.onSigh=()=>{if(settings.captions)caption('Taas tuo.',3)}
     this.manners.onBell=()=>stage.sound.bell()
     const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
@@ -477,6 +479,18 @@ export class Player{
       console.warn('Typed word unavailable',error)
     }
   }
+  /** The whole city from high above, while the journey goes on. Without the houses of the region, and on a phone, the camera only flies over the roofs. */
+  async riseAbove(){
+    const {journeys,stage}=this
+    if(this.loading||this.metro)return
+    if(limitedMemory||!stage.city.meta.extras?.includes('houses.rc')||!stage.skyAbove())return void new Bird(this)
+    try{
+      const {Above}=await part(import('./scene/above/index.js'))
+      if(journeys===this.journeys&&!this.loading&&!stage.lens.bird)new Above(this)
+    }catch(error){
+      console.warn('The view from above is unavailable',error)
+    }
+  }
   /** The city from dusk to dawn above the place where the player is, and back. Below the ground there is no way up. */
   async watchNight(){
     const {journeys,stage}=this,{bird}=stage.lens
@@ -533,6 +547,15 @@ export class Player{
   }
   /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
    * and then the inspectors stay. */
+  private traced={wait:0,revision:0}
+  /** The player's prints in the snow stay on this device, for the next ride. */
+  private keepTraces(dt:number){
+    const {traced}=this
+    if((traced.wait-=dt)>0||traced.revision===tracesRevision())return
+    traced.wait=20
+    traced.revision=tracesRevision()
+    putItem('traces',packTraces())
+  }
   calm(){
     this.journeys++
     this.tickets.reset()
@@ -941,7 +964,7 @@ export class Player{
     const {game:g,stage:s}=this
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
-    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
+    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?void this.riseAbove():new Photo(this)
     if(a==='night'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchNight()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
@@ -1193,6 +1216,7 @@ export class Player{
           this.stage.frame(dt,input)
           if(mode!==g.mode)this.transition()
           this.manners.update(dt,g)
+          this.keepTraces(dt)
           this.subway?.surface()
         }
         g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)

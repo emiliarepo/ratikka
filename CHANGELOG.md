@@ -1,5 +1,20 @@
 # RATIKKA changelog
 
+## 3.17.1 · 2026-12-31
+
+- On Ultra, two short kerbs in the new map no longer keep the streets around them from loading.
+
+## 3.17.0 · 2026-12-31
+
+- Fences and garden walls stand where the real ones do, from the netting before the Kindergarten Museum to iron railings and the tall wire around football pitches. Gates and driveways are open.
+- Dozens of houses around the centre no longer lean, granite kerbs follow the grass verges, cars park in marked strips in more neighbourhoods, and 600 missing street lamps are lit.
+- Trams, cyclists and drivers no longer all wait for each other. Drivers leave room for bicycles to cross, and wait off the tracks when one stops just beyond them.
+- Look up under a tree and see its own leaves: hearts on a lime, lobes on an oak and a maple. No two street trees have the same crown any more.
+- From a seat, the cab or on foot, your view moves as a head does: back at a start, forward at the brake, and with every knock in the rails. Doors, straps and wipers tremble along.
+- On Ultra, walls and trams show their age, rain draws rings on the sea, low sun throws bright patches from windows onto the street, and Metro halls are lit by their own lamps.
+- Shops keep their own hours, so a street looks different at nine, at eleven and at three in the night. A flyer or an old newspaper may blow past behind a tram.
+- You feel a tram round the corner before you see it. The three kinds of Metro trains sound like themselves, and grass, setts and bridges can be heard under the wheels.
+
 ## 3.16.0 · 2026-12-31
 
 - On a phone, rides start much sooner, about ten seconds on the first ride after an update. The ride no longer stops for a moment when a street nearby gets its details.

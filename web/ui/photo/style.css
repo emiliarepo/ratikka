@@ -43,3 +43,4 @@
 #bird .ages input{width:min(38vw,420px);height:var(--tap);margin:0;opacity:0;accent-color:var(--amber);transition:opacity .8s}
 #bird.awake .ages input,#bird .ages input:focus-visible{opacity:1;transition-duration:.15s}
 @media(max-width:850px){#bird .ages{bottom:calc(var(--floor) + var(--tap) + var(--space-4))}}
+#bird.above p{position:absolute;left:0;top:0;margin:0;white-space:pre;font:var(--strong) var(--text-3)/1 var(--title);text-shadow:0 1px 3px var(--shade-deep),0 0 14px var(--shade-deep)}

@@ -1,4 +1,5 @@
 import {DoubleSide,Vector3} from 'three'
+import {mains} from '../../render/mains.js'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,texture3D,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
@@ -106,7 +107,7 @@ export function daylight(from:V3,n:V3){
   const front=opening(vec3(0,rim.x.add(rim.y).mul(.5),pane.x.mul(.95)),2.2)
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
-  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
+  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)).mul(mains.gone.oneMinus()),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
   const above=vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)
@@ -124,16 +125,21 @@ export const throughWindows=skyLight.mul(ownNumber<CabMaterial>(m=>m.daylight?.t
 /** Tinted glass that needs a wash. */
 const THROUGH=.72
 /** What the lining, the seat and the driver throw back of the light that has come in. */
-const WITHIN=.3,/** What finds its way below the desk after many turns. */FLOOR=.004
+const WITHIN=.5,/** What finds its way below the desk after many turns. */FLOOR=.02
+/** Eyes in the cab are used to the cab. A camera that is set for the street would show its plastic black. */
+export const ADAPTED=5
 /** The light that waits outside: above the bonnet, on the street ahead, on the left and on the right. The city knows it at points in the air, so it is blue under the sky,
  * warm beside a wall in the sun and dark under a bridge or a tree. The same for the whole cab, so each corner of a mesh may ask. */
-export const waiting=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>varying(Fn(()=>{
+const outdoors=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>Fn(()=>{
   const ray=normalize(modelWorldMatrix.mul(vec4(...way,0)).xyz).toVar(),from=modelWorldMatrix.mul(vec4(way[0]*2.6,2.1+way[1],.6+way[2]*2.4,1)).xyz
   const known=lightFrom(from,ray).toVar(),up=smoothstep(-.3,.6,float(way[1]))
   // Where the city has no points yet, as in the first pictures of a ride.
   const guess=mix(vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)),vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)),up)
   return mix(guess,known.rgb,known.w.clamp(0,1)).mul(THROUGH).mul(mix(.05,1,openSky))
-})()))
+})())
+// A card hands on sixteen values at most, and one with three numbers counts as much as one with four. So the last way travels beside the others.
+const carried=['x','y','z'].map((axis,i)=>varying(vec4(outdoors[i],outdoors[3][axis as 'x'])))
+export const waiting=[...carried.map(all=>all.xyz),vec3(carried[0].w,carried[1].w,carried[2].w)]
 /** The light of the day on a face at `from` that looks along `n`: what comes straight from outside through the windows that it sees, and the little that the cab hands on. */
 export const dayInside=Fn(([from,n]:[V3,V3])=>{
   // A little off the face, or a place right on a panel would mix with what lies behind it.

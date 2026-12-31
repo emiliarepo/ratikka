@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {texture} from 'three/tsl'
+import {mainsAt} from '../../../render/mains.js'
+import {texture,positionWorld} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {dress} from '../../../render/dress.js'
 import {drawnPicture} from '../../../render/drawn.js'
@@ -22,7 +23,7 @@ export function houseNumbers(night:Node<'float'>){
   })
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const material=dress(new T.MeshLambertMaterial({map}),{emissiveNode:(texture(map) as unknown as Node<'vec4'>).rgb.mul(night).mul(.8)})
+  const material=dress(new T.MeshLambertMaterial({map}),{emissiveNode:(texture(map) as unknown as Node<'vec4'>).rgb.mul(night).mul(mainsAt(positionWorld.xz)).mul(.8)})
   function mesh(plates:readonly Plate[]){
     const at:number[]=[],uv:number[]=[],normal:number[]=[],index:number[]=[]
     for(const [x,y,z,dx,dz,number] of plates)for(const [i,sign] of [...` ${number} `].entries()){

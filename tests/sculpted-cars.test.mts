@@ -12,9 +12,15 @@ import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicle
 import {seed} from '../web/life/people/kit.js'
 import {joined,sculpted,standing} from '../web/vehicles/cars/sculpted.js'
 
-const read=async()=>{
-  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
+const open=async(name:string)=>{
+  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL(`../web/models/${name}.bin`,import.meta.url)))
   return complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+}
+/** Both files as one. The second one numbers its materials anew. */
+const read=async()=>{
+  const files=await Promise.all(['cars','cars_more'].map(open)),materials=[...new Set(files.flatMap(f=>f.materials))]
+  const parts=new Map(files.flatMap(f=>[...f.parts].map(([name,levels])=>[name,levels.map(shape=>({...shape,material:shape.material.map(m=>materials.indexOf(f.materials[m]))}))] as const)))
+  return {materials,parts}
 }
 const box=(p:Float32Array)=>[0,1,2].map(k=>{
   let low=Infinity,high=-Infinity
@@ -24,7 +30,7 @@ const box=(p:Float32Array)=>[0,1,2].map(k=>{
 
 test('a sculpted car fills the place that traffic and parking keep for it, and its lamps lie where they shine',async()=>{
   const {materials,parts}=await read()
-  for(let i=0;i<=coachworks.length;i++){
+  for(let i=0;i<SCULPTS;i++){
     const {l,w,roof,r,nose}=sizesOf(i)
     for(const name of ['','-half','-glass','-driver','-head','-wheel','-snow'])assert.ok(parts.has(i+name),i+name)
     for(const shape of [...parts.get(String(i))!,...parts.get(i+'-half')!]){
@@ -54,14 +60,19 @@ test('a sculpted car stands on its wheels inside its own sides, and what looks u
       assert.ok(lip>w-.035&&lip<w+.03,`the opening of body ${i} at ${axle} lies at ${lip}`)
     }
     for(const shape of parts.get(String(i))!){
-      let up=0,down=0,open=0
-      for(let k=0;k<shape.material.length;k++){
-        const y=shape.position[3*k+1],n=shape.normal[3*k+1]
-        if(shape.material[k]!==paint&&shape.material[k]!==gloss||Math.abs(n)<.9||y<(van?roof-.25:belt-.05)||y>roof+.01)continue
-        if(n>0){up++;open+=shape.open[k]}else down++
+      const {position:at,normal,index}=shape
+      const level=(k:number)=>(shape.material[k]===paint||shape.material[k]===gloss)&&Math.abs(normal[3*k+1])>=.9&&at[3*k+1]>=(van?roof-.25:belt-.05)&&at[3*k+1]<=roof+.01
+      let up=0,open=0
+      for(let k=0;k<shape.material.length;k++)if(level(k)&&normal[3*k+1]>0){up++;open+=shape.open[k]}
+      // Square metres seen from above. Only the folded edge of a lid and the underside of a spoiler look down, and they are narrow.
+      const area=[0,0]
+      for(let t=0;t<index.length;t+=3){
+        const [i,j,k]=index.subarray(t,t+3)
+        if(![i,j,k].every(level))continue
+        const [ax,az,bx,bz]=[at[3*j]-at[3*i],at[3*j+2]-at[3*i+2],at[3*k]-at[3*i],at[3*k+2]-at[3*i+2]]
+        area[normal[3*i+1]>0?0:1]+=Math.abs(ax*bz-az*bx)/2
       }
-      // The inner edge of a lid looks down, and nothing else does.
-      assert.ok(up>4*down,`body ${i}: ${up} corners look up and ${down} down`)
+      assert.ok(area[0]>.5&&area[0]>12*area[1],`body ${i}: ${area[0].toFixed(2)} m² look up and ${area[1].toFixed(2)} m² down`)
       assert.ok(open/up>.8*255,`the roof of body ${i} sees ${open/up/255} of the sky`)
     }
   }
@@ -105,7 +116,8 @@ test('the side of every car is pressed sheet: along the doors its normal never s
       // A crease that climbs a little cuts one row on its way. A wave cuts them all.
       return Math.max(...rows.map(list=>list.toSorted((p,q)=>q-p)[1]))
     }
-    const doors=sway(.44,.68,front+r+.2,rear-r-.2)
+    // The flared lip of an arch ends 24 cm from the tyre.
+    const doors=sway(.44,.68,front+r+.24,rear-r-.24)
     assert.ok(doors<.04,`body ${i} sways by ${doors}`)
     if(!van)continue
     const wall=sway(1.12,1.75,belt-.6,rear+.45)
@@ -162,7 +174,9 @@ test('only Ultra asks for the sculpted cars, and the electric one shares the siz
     assert.ok(-front+r<l-.3&&rear+r<l-.3)
   }
   assert.deepEqual(new Set(Array.from({length:128},(_,h)=>sculptOf(1,h))),new Set([1,7]))
-  for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(3,h))),new Set([3,8]))
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(0,h))),new Set([0,9]))
+  for(const shape of [2,4,5,6])assert.equal(sculptOf(shape,255),shape)
 })
 
 test('below five degrees of frost some waiting cars steam from their pipes now and then, and an electric one never does',()=>{

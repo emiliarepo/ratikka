@@ -6,7 +6,7 @@ import {tell} from '../title.js'
 
 import type {PerspectiveCamera,Vector3} from 'three'
 import type {Session} from '../../travel/session.js'
-import type {Season,Weather} from '../../render/weather.js'
+import type {Overlook,Season,Weather} from '../../render/weather.js'
 import type {createSoundscape} from '../../audio/index.js'
 import type {Lens,LensSettings} from '../../scene/lens.js'
 
@@ -38,8 +38,12 @@ export interface Hours {
   readonly riding?:boolean
   /** What stands in the street changes from one picture to the next, and so does its shade. */
   readonly changing?:boolean
+  /** Whether it is behind the glass, where the vehicle is drawn as for somebody who sits in it. */
+  readonly inside?:boolean
   /** How much of the street is still heard, from 0 to 1. */
   readonly street:number
+  /** How far the ears are up in the wind, where the whole city is one hum, from 0 to 1. */
+  readonly air?:number
   /** The rockets of a midnight that goes by in seconds. */
   readonly rockets?:Lapse
   /** Seconds that lie on each other in one picture, for an eye that stands still, and those since the last one. The journey itself has none, as it waits. */
@@ -70,6 +74,10 @@ export class Bird extends Flight{
   dismiss:(e:PointerEvent)=>void
   declare lastCruise?:boolean
   declare hours?:Hours
+  /** How the camera sees the city from high above, in the light and the weather of the journey. */
+  declare readonly overlook?:Overlook
+  /** What the hands do on the journey while it goes on without them. */
+  declare readonly journey?:Readonly<{brake?:number}>
 
   constructor(app:BirdPlayer,controls=flightControls(app.settings.touch)){
     super(app.game.pose,app.stage.city.ground,app.settings.fov,app.stage.lens.clearance)

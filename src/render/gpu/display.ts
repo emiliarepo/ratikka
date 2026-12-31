@@ -571,6 +571,12 @@ export class Display extends WebGPURenderer {
     await Promise.all(links)
     return holes||this.kept?.whole()===false
   }
+  /** Draw something that nobody sees, and order the shaders that it lacks. Says when they are there. */
+  order(draw:()=>void):Promise<unknown>{
+    const links=this.gathered=[] as Promise<unknown>[]
+    try{draw()}finally{this.gathered=undefined}
+    return Promise.all(links)
+  }
   /** Wait for a turn to call `compileAsync`. Two at once would mix up their state inside Three. */
   alone<T>(build:()=>Promise<T>){
     const turn=this.orders.then(build)

@@ -1,10 +1,11 @@
 import {BoxGeometry,BufferAttribute,Color,DirectionalLight,HemisphereLight,InstancedMesh,PerspectiveCamera,Scene,type Light,type Material,type Mesh} from 'three'
 import {WebGPURenderer,type LightsNode,type Node} from 'three/webgpu'
+import {mix,output,positionView,positionWorld,vec3} from 'three/tsl'
 
 interface Builder{
   scene:Scene;camera:PerspectiveCamera;material:Material;lightsNode:LightsNode;context:{material?:Material}
   uniforms:Record<'vertex'|'fragment'|'compute',{node:Node}[]>
-  fragmentShader:string;vertexShader:string
+  fragmentShader:string;vertexShader:string;fogNode?:Node
   sortBindingGroups():void
   build():void
 }
@@ -25,7 +26,7 @@ export function boxOf(material:Material,extra:readonly string[]=[]):Mesh{
   return mesh
 }
 /** The shader of a mesh, which Three writes in full here. Only the graphics card is missing. */
-function written(mesh:Mesh):Builder{
+function written(mesh:Mesh,haze=false):Builder{
   const saved=globalThis.document,material=mesh.material as Material
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>anything})}})
   try{
@@ -37,6 +38,8 @@ function written(mesh:Mesh):Builder{
       // The order of the groups is kept with those of a real card.
       sortBindingGroups(){}})
     builder.context.material=material
+    // The haze of the game needs the way from the eye to a point and the height of it.
+    if(haze)builder.fogNode=mix(output,vec3(positionWorld.y),positionView.z.clamp(0,1))
     builder.build()
     return builder
   }finally{Object.assign(globalThis,{document:saved})}
@@ -53,8 +56,8 @@ export function uniformsOf(material:Material,part?:'vertex'|'fragment',extra?:re
   return (part?uniforms[part]:Object.values(uniforms).flat()).map(uniform=>uniform.node)
 }
 
-/** How many values the corners of a mesh hand on to its pixels. The side that a pixel sees takes the place of one. */
-export const handedOn=(mesh:Mesh):number=>{
-  const head=written(mesh).fragmentShader.split('fn main(')[1]?.split('->')[0]??''
+/** How many values the corners of a mesh hand on to its pixels, and with `haze` in that of the game. The side that a pixel sees takes the place of one. */
+export const handedOn=(mesh:Mesh,haze=false):number=>{
+  const head=written(mesh,haze).fragmentShader.split('fn main(')[1]?.split('->')[0]??''
   return head.match(/@location|@builtin\( front_facing/g)?.length??0
 }

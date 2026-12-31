@@ -11,6 +11,8 @@ import {stillThere} from '../years/cut.js'
 type F=Node<'float'>
 /** Steps of the picture for the light of one lamp right below it. The root of it is stored, so that a dark street keeps its shades. */
 export const LIT=150
+/** What the city itself has at the same place comes first, by some thousandths of the way to the eye. */
+export const BEHIND={polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:20000} as const
 /** The houses of one square, the largest first. Corners count from its north-west corner, in steps. */
 export interface HouseSquare {
   x:number;z:number;houses:number;corners:number
@@ -142,6 +144,7 @@ export class FarHouses {
   }
   /** Leave out what the city around the eye has, with a grain that nobody sees as an edge. */
   private fade(m:LitMaterial){
+    m.setValues(BEHIND)
     const away=positionWorld.xz.sub(this.middle).length() as unknown as F
     m.maskNode=min(away.sub(this.inner).div(this.soft),this.outer.sub(away).div(this.thin)).greaterThan(hash(floor(positionWorld.x.mul(2)).add(floor(positionWorld.z.mul(2)).mul(613)).add(1e6))) as unknown as Node<'bool'>
   }

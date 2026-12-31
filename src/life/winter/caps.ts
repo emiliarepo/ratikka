@@ -8,6 +8,7 @@ import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {laidBy,laden} from '../../render/winter-day.js'
+import {blizzard} from '../../render/blizzard.js'
 import {initialLevel} from '../../render/levels.js'
 import {settledOn} from '../../render/stir/settled.js'
 import type {Loose,Source} from '../../render/loose.js'
@@ -40,19 +41,36 @@ export interface Capping {
   most?:number
 }
 
+/** One name for three whole numbers. Up to half a kilometre from the origin it is a number, which is found much sooner than text. */
+const SPAN=2**17
+const keyOf=(x:number,y:number,z:number)=>Math.abs(x)<SPAN&&Math.abs(y)<SPAN/2&&Math.abs(z)<SPAN?((x+SPAN)*2*SPAN+z+SPAN)*SPAN+y+SPAN/2:x+','+y+','+z
+
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3()
 const moves=(g:T.BufferGeometry)=>{
   const {position}=g.attributes
   return !(position instanceof T.BufferAttribute)||position.usage!==T.StaticDrawUsage
 }
 
+/** Whether a face of a shape that stands so in the city may look up far enough. It lets a few through that just do not. */
+function leaning({elements:e}:T.Matrix4){
+  const xx=e[5]*e[10]-e[9]*e[6],xy=e[9]*e[2]-e[1]*e[10],xz=e[1]*e[6]-e[5]*e[2],yx=e[8]*e[6]-e[4]*e[10],yy=e[0]*e[10]-e[8]*e[2],yz=e[4]*e[2]-e[0]*e[6],
+    zx=e[4]*e[9]-e[8]*e[5],zy=e[8]*e[1]-e[0]*e[9],zz=e[0]*e[5]-e[4]*e[1]
+  return (p:ArrayLike<number>,i:number,j:number,k:number)=>{
+    const ux=p[j]-p[i],uy=p[j+1]-p[i+1],uz=p[j+2]-p[i+2],vx=p[k]-p[i],vy=p[k+1]-p[i+1],vz=p[k+2]-p[i+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
+    const up=yx*nx+yy*ny+yz*nz
+    if(up<=0)return false
+    const east=xx*nx+xy*ny+xz*nz,south=zx*nx+zy*ny+zz*nz
+    return up*up>LEVEL*LEVEL*.98*(east*east+up*up+south*south)
+  }
+}
+
 /** What a snowfall leaves on everything that looks up: each top gets a pillow with a round edge, as thick as its width can hold. `cap` carries which
  * way a point moves out, how much it rises, and how thick the snow is there. The shader makes it thinner as it ages. */
 export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0},most=DEEP}:Capping={}):Work<T.BufferGeometry|undefined>{
-  const points:number[]=[],corners:number[]=[],names=new Map<string,number>(),root:number[]=[]
+  const points:number[]=[],corners:number[]=[],names=new Map<number|string,number>(),root:number[]=[]
   const find=(i:number)=>{while(root[i]!==i)i=root[i]=root[root[i]];return i}
   const point=(p:T.Vector3)=>{
-    const key=Math.round(p.x/WELD)+','+Math.round(p.y/WELD)+','+Math.round(p.z/WELD)
+    const key=keyOf(Math.round(p.x/WELD),Math.round(p.y/WELD),Math.round(p.z/WELD))
     let i=names.get(key)
     if(i===undefined){
       names.set(key,i=root.length)
@@ -66,10 +84,12 @@ export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0}
     if(moves(geometry))continue
     const {position}=geometry.attributes,{index}=geometry,count=index?.count??position.count
     const read=(to:T.Vector3,k:number)=>to.fromBufferAttribute(position,index?index.getX(k):k)
+    // Most faces of a street are upright or look down, and the numbers of the shape itself tell that without moving a single point.
+    const list=position instanceof T.BufferAttribute&&!position.normalized&&position.itemSize===3?position.array:undefined,order=index?.array,upward=leaning(matrix)
     for(let k=0;k+2<count;k+=3){
       if(++done%6000===0)yield
+      if(list&&!upward(list,3*(order?order[k]:k),3*(order?order[k+1]:k+1),3*(order?order[k+2]:k+2)))continue
       read(a,k);read(b,k+1);read(c,k+2)
-      // Most faces of a street are upright. Find that out before any square root.
       a.applyMatrix4(matrix);b.applyMatrix4(matrix);c.applyMatrix4(matrix)
       const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z
       const ny=uz*vx-ux*vz
@@ -114,7 +134,7 @@ export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0}
     for(const p of [i,j]){out[p*2]-=dz/long;out[p*2+1]+=dx/long;shares[p]++}
   }
   yield
-  const deep=new Float32Array(size),wide=new Float32Array(size),roofs=new Map<string,number>(),cell=(x:number,z:number)=>Math.floor(x/CELL)+','+Math.floor(z/CELL)
+  const deep=new Float32Array(size),wide=new Float32Array(size),roofs=new Map<number,number>(),cell=(x:number,z:number)=>Math.floor(x/CELL)*2**26+Math.floor(z/CELL)
   for(let r=0;r<size;r++)if(area[r]&&around[r]){
     const w=wide[r]=2*area[r]/around[r]
     if(w>NARROW&&area[r]<BROAD)deep[r]=Math.min(most,LEAST+HOLDS*w)
@@ -197,7 +217,7 @@ export function capSnow(rides=false){
     const wide=far(spot.mul(1.9/256)).toVar(),fine=far(spot.mul(11/256))
     const wave=wide.x.mul(.55).add(fine.y.mul(.25)).add(.62),stays=smoothstep(.08,.3,laden.add(wide.z.mul(.6)).sub(.38))
     const open:F=!rides&&shelter?shelter.open(place.add(vec3(0,.35,0))):float(1)
-    const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).toVar()
+    const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).mul(blizzard.deep.mul(3.4).add(1)).toVar()
     const blown=vec2(0).toVar()
     // Trams that go by lay their powder on benches and bins.
     if(!rides&&initialLevel.passes===3)full.addAssign(settledOn(place).mul(wide.x.mul(.5).add(.7)).mul(open).mul(.9))
@@ -252,6 +272,8 @@ function placesOf(mesh:T.Mesh):Source[]{
 export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:number}){
   const group=new T.Group(),caps=new Map<T.Mesh,T.Mesh|null>(),roofs=new Map<T.Object3D,T.Mesh|null>(),others=new Map<Loose,T.Mesh|null>(),sphere=new T.Sphere(),at=new T.Vector3()
   group.name='Lumi esineillä'
+  /** What still waits for its snow, the farthest first. */
+  let waiting:{far:number;start():void}[]=[]
   let wait=0,making:Making|undefined
   function drop<K>(from:Map<K,T.Mesh|null>,key:K){
     const mesh=from.get(key)
@@ -273,7 +295,7 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
   }
   function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){
     const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>(),here=new Set<Loose>()
-    let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined,other:Loose|undefined
+    waiting=[]
     const visit=(o:T.Object3D,shown:boolean)=>{
       shown&&=o.visible
       if(o instanceof T.Mesh){
@@ -283,7 +305,7 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
         if((shown||cap!==undefined)&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
           const far=away(o,eye)
           if(far<GONE)seen.add(o)
-          if(shown&&far<best&&cap===undefined){best=far;next=o}
+          if(shown&&far<REACH&&cap===undefined&&making?.source!==o)waiting.push({far,start:()=>{if(o.parent)stand(o)}})
         }
       }
       for(const child of o.children)visit(child,shown)
@@ -292,20 +314,17 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
     for(const {sections} of trams)for(const {group} of sections){
       const far=group.getWorldPosition(at).distanceTo(eye)
       if(far<NEAR*1.5)riding.add(group)
-      if(far<NEAR&&far<best&&!roofs.has(group)){best=far;tram=group}
+      if(far<NEAR&&!roofs.has(group)&&making?.source!==group)waiting.push({far,start:()=>{if(group.parent)begin(group)}})
     }
     for(const one of loose){
       const far=Math.hypot(one.x-eye.x,one.z-eye.z)
       if(far<NEAR*1.3)here.add(one)
-      if(far<NEAR&&far<best&&!others.has(one)){best=far;other=one}
+      if(far<NEAR&&!others.has(one)&&making?.source!==one)waiting.push({far,start:()=>loosen(one)})
     }
     for(const key of [...others.keys()])if(!here.has(key))drop(others,key)
     for(const key of [...caps.keys()])if(!seen.has(key))drop(caps,key)
     for(const key of [...roofs.keys()])if(!riding.has(key))drop(roofs,key)
-    if(making)return
-    if(other)loosen(other)
-    else if(tram)begin(tram)
-    else if(next)stand(next)
+    waiting.sort((a,b)=>b.far-a.far)
   }
   function stand(mesh:T.Mesh){
     const sources=placesOf(mesh),{elements:e}=sources[0]?.matrix??mesh.matrixWorld,own=mesh.geometry.boundingSphere?.center
@@ -353,6 +372,7 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
       group.visible=on
       if(!on){
         making=undefined
+        waiting=[]
         for(const key of [...caps.keys()])drop(caps,key)
         for(const key of [...roofs.keys()])drop(roofs,key)
         for(const key of [...others.keys()])drop(others,key)
@@ -364,17 +384,17 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
         look(eye,layers,trams(),loose())
       }
       const until=performance.now()+SPEND
-      while(making&&performance.now()<until){
-        const step=making.steps.next()
-        if(!step.done)continue
+      // Looking around takes longer than most caps, so one look serves many.
+      while((making||waiting.length)&&performance.now()<until){
+        if(!making)waiting.pop()?.start()
+        const step=making?.steps.next()
+        if(!making||!step?.done)continue
         making.done(step.value)
         making=undefined
-        // Then the next one.
-        wait=0
       }
     },
-    /** Until a look around finds nothing more without a cap. */
-    get busy(){return group.visible&&(!!making||wait<=0)},
+    /** Until everything that the last look around found has its cap. */
+    get busy(){return !!making||waiting.length>0},
     dispose(){for(const key of [...others.keys()])drop(others,key);for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
   }
 }

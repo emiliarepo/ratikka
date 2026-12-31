@@ -30,6 +30,28 @@ export function shapeKey(o:Drawn){
   return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats,'morphs',...morphs].join()
 }
 
+const nodeIds=new WeakMap<object,number>()
+let nextNodeId=1
+const nodeId=(n:unknown)=>n&&typeof n==='object'?nodeIds.get(n)??(nodeIds.set(n,nextNodeId),nextNodeId++):0
+/** Distinguishes materials that compile to different shaders while grouping per-tile instances
+ * that share one shader (such as shopfront sign sheets and building facades). */
+export function shaderKey(m:T.Material,shape:string){
+  const n=m as T.Material&Partial<Record<'colorNode'|'emissiveNode'|'normalNode'|'roughnessNode'|'positionNode'|'opacityNode'|'maskNode',unknown>>
+  const maps=Object.entries(m).flatMap(([name,value])=>value instanceof T.Texture?name:[])
+  return [shape,m.type,m.constructor.name,m.transparent?1:0,m.alphaTest>0?1:0,m.vertexColors?1:0,m.side,
+    m.customProgramCacheKey(),nodeId(n.colorNode),nodeId(n.emissiveNode),nodeId(n.normalNode),
+    nodeId(n.roughnessNode),nodeId(n.positionNode),nodeId(n.opacityNode),nodeId(n.maskNode),...maps].join('|')
+}
+
+/** The same for the shader that draws only the shadow. It reads far less of a material, so most shapes share one. */
+export function shadowKey(o:Drawn,material:T.Material){
+  const m=material as T.Material&Partial<Record<'map'|'positionNode'|'castShadowPositionNode'|'colorNode'|'maskNode'|'maskShadowNode'|'depthNode',unknown>>
+  const moved=m.castShadowPositionNode??m.positionNode,holes=m.transparent||m.alphaTest>0||m.alphaHash,mask=m.maskShadowNode??m.maskNode
+  const {position}=o.geometry.attributes,list=position instanceof T.InterleavedBufferAttribute?position.data:position
+  return ['shadow',m.shadowSide??m.side,m.transparent,nodeId(moved),nodeId(m.depthNode),nodeId(mask),holes&&!!m.map,holes?nodeId(m.colorNode):0,
+    moved||mask||holes?shapeKey(o):[o.type,o instanceof T.InstancedMesh,position.itemSize,position.normalized,kind(list),list instanceof T.BufferAttribute?0:list.stride]].join()
+}
+
 /** The pictures of a material that are not on the graphics chip yet. */
 export function missing(display:Pick<Display,'holds'>,material:T.Material){
   const maps:T.Texture[]=[]
@@ -104,20 +126,9 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   const eye=new T.Vector3(),at=new T.Vector3()
   let on=false,cut=false,leapt=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,walk:Iterator<undefined>|undefined
   const standIn=(o:Drawn,material:T.Material)=>phone?.standIn(o,material)
+  const inPlace=(o:Drawn,material:T.Material)=>Object.assign(new T.Mesh(o.geometry,material),{receiveShadow:o.receiveShadow})
   /** Milliseconds after which a shape is drawn even though its shader has not reported back. */
   const longest=phone?20000:2500
-  const nodeIds=new WeakMap<object,number>()
-  let nextNodeId=1
-  const nodeId=(n:unknown)=>n&&typeof n==='object'?nodeIds.get(n)??(nodeIds.set(n,nextNodeId),nextNodeId++):0
-  /** Distinguishes materials that compile to different shaders while grouping per-tile instances
-   * that share one shader (such as shopfront sign sheets and building facades). */
-  function shaderKey(m:T.Material,shape:string){
-    const n=m as T.Material&Partial<Record<'colorNode'|'emissiveNode'|'normalNode'|'roughnessNode'|'positionNode'|'opacityNode'|'maskNode',unknown>>
-    const maps=Object.entries(m).flatMap(([name,value])=>value instanceof T.Texture?name:[])
-    return [shape,m.type,m.constructor.name,m.transparent?1:0,m.alphaTest>0?1:0,m.vertexColors?1:0,m.side,
-      m.customProgramCacheKey(),nodeId(n.colorNode),nodeId(n.emissiveNode),nodeId(n.normalNode),
-      nodeId(n.roughnessNode),nodeId(n.positionNode),nodeId(n.opacityNode),nodeId(n.maskNode),...maps].join('|')
-  }
   /** What the shaders so far were for. The street brings new materials all the time, and few of them need a new shader. */
   const shaders=new Set<string>()
   const add=(to:WeakMap<T.Material,Set<string>>,material:T.Material,key:string)=>{
@@ -498,7 +509,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       const key=shapeKey(o)
       for(const m of [o.material].flat()){
         const other=standIn(o,m)
-        if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,Object.assign(new T.Mesh(o.geometry,other),{receiveShadow:o.receiveShadow}))
+        if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,inPlace(o,other))
         if(!m.visible||known.get(m)?.has(key)&&!gone(m))continue
         if(sampled&&missing(display,m).length){
           if(display.behind?.hides(o))continue
@@ -548,6 +559,15 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   return {
     gather,
+    /** One stand-in of each kind that these would need. */
+    standIns(list:readonly Drawn[]){
+      const kinds=new Map<string,T.Mesh>()
+      for(const o of list)for(const material of [o.material].flat()){
+        const other=standIn(o,material),key=other&&shapeKey(o)
+        if(other&&key&&!kinds.has(key))kinds.set(key,inPlace(o,other))
+      }
+      return [...kinds.values()]
+    },
     /** Prepare a stand-in outside the scene, using the target of the street pass. */
     preview:(shape:T.Mesh)=>display.ahead(scene,camera,[shape],target),
     /** Whether something in view is still left out. A paused game must keep drawing. */

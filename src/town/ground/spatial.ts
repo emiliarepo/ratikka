@@ -249,7 +249,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
-    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
+    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},trams?.tracks.length?{tracks:trams.tracks}:{},
     lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
   hydrated.walls?.push(...fenceWalls(hydrated))
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()

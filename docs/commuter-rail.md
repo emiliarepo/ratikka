@@ -188,10 +188,12 @@ One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west
 | Part | Drawn in | Built from, drawn within |
 | --- | --- | --- |
 | Entrance hall, long hall, west and east ends | `central-hall.ts` | 240 m, 120 m |
-| The two restaurants beside the entrance hall | `hall-dining.ts` | with the halls, and shown to somebody who is near the halls |
+| The two restaurants beside the entrance hall | `hall-dining.ts`, after the tables in `asema/dining-plan.ts` | with the halls, and shown to somebody who is near the halls |
 | West wing: Postihalli, the gateway, the hallway and its rooms, west hall, north hall | `west-wing.ts` | 170 m, 75 m. Lit panes stand in its windows farther away |
 
-`hall-furniture.ts` holds the furniture, `hall-art.ts` the pictures and `hall-kit.ts` the walls and the baked light. The lamps of the wing and of the restaurants are left in the colours of the walls once (`lightUp`), so they cost phones nothing. The underpass and its stairs in the north hall belong to the tunnels: the plan leaves `underpassWay` open and hands people over at its south edge.
+`hall-furniture.ts` holds the furniture, `hall-art.ts` the pictures and `hall-kit.ts` the walls and the baked light. The lamps of the wing and of the restaurants are left in the colours of the walls once (`lightUp`), so they cost phones nothing. Every guest in `flow.ts` takes a seat from the dining plan, so tables and people cannot part. `parts/passage/goods.ts` fills the shelves of all shops, in the tunnels too. `hall-wet.ts` lays tracks inside the outer doors. They show while `surfaceWater` or `lying` is up, and are not drawn when it is dry.
+
+The sun that street windows throw back (`optics/thrown.ts`) and the sunbeams in the mist know nothing of the walls of the halls. Both are off for an eye inside, or patches of light lie on the back walls. The underpass and its stairs in the north hall belong to the tunnels: the plan leaves `underpassWay` open and hands people over at its south edge.
 
 | | |
 | --- | --- |
@@ -216,7 +218,13 @@ One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west
 | Estimated | The floor of both at +0.10: thirty risers of 13 cm below the platform at +4.10. The ceiling of the underpass at +2.70. The ceiling of Kaisantunneli at +3.02, under the track bed at +3.14. Heights of the walls beside the ramps. |
 | Moved | The stairs to the platforms keep clear of masts and edge markings. The west stair and the west lift stand a few metres from their real places, to clear the front of the building. |
 | Invented | Where the posters, bins, screens, clocks, cabinets and grilles hang. Wear: some joints are gone, a few tiles are whiter than the rest, and a dark line runs at the height of shoes. The coloured glass in the real underpass is a protected work and is left out. |
-| Left out | Service tunnels for deliveries. They are closed to the public. People see the bicycle garage through its glass and do not enter. Steps (w895813863) and a lift lead from the west mouth of Kaisantunneli to track 19, and neither is built yet. |
+| Left out | Service tunnels for deliveries. They are closed to the public. People see the bicycle garage through its glass and do not enter. The ten steps w895813863 lead from the street to platform 19 and not from the tunnel. The ground slopes up there. |
+
+Beside the west ramp of Kaisantunneli steps (w1270004819) and a lift (w1570456565) lead up to the paving at the end of platform 19.
+
+The ground of the city opens only where a face of the station that never moves lies below it. The treads of a moving stair do not count, so a fixed pan runs under them. Without it a block of ground stood on the stair.
+
+The round lamps have a bright beam and a wide skirt, so they make pools on the floor and arcs on the tiles. One in five is old and yellow, and one is out. Posters light the floor before them. In rain and snow, prints, water and slush reach about 15 m in from the mouths and stairs. The fourth channel of the floor pictures says where people tread.
 
 The hallway of the west wing hands people over at the head of its stairs, u −97.2 to −92.9 and v −169.6. The foundations of its north wall end at +3.00, above the way through. A test walks from the hallway to the underpass and back and looks along the whole way.
 

@@ -32,7 +32,7 @@ export interface StopOptions {
   destination?:string;destinationSV?:string;zone?:string;width?:number;side?:number;compact?:boolean;scale?:number
 }
 export interface StopDisplay {
-  time?:number;night?:number;departures?:readonly Departure[]|((time:number)=>readonly Departure[]);clock?:Caption
+  time?:number;night?:number;/** What is left of the current. */power?:number;departures?:readonly Departure[]|((time:number)=>readonly Departure[]);clock?:Caption
 }
 function departureArray(value:StopDisplay['departures']):value is readonly Departure[]{return Array.isArray(value)}
 
@@ -598,14 +598,15 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   }
   const posters=shelter==='standard'?stopPosters(group,code,width,side):undefined
   let previous='',disposed=false,table:DisplayRow[]=[],clockLabel:Caption=''
-  function update({time=0,night,departures,clock}:StopDisplay={}) {
+  function update({time=0,night,power=1,departures,clock}:StopDisplay={}) {
     if(disposed) return
     if(night!==undefined) {
       const dark=Math.min(1,Math.max(0,night))
       printedSigns.color.setScalar(1-.48*dark)
+      ledDisplay.color.setScalar(power)
       if(lamps) {
         wash.value=dark
-        lamps.color.setScalar(.78+.75*dark)
+        lamps.color.setScalar((.78+.75*dark)*power)
       }
     }
     const rows=typeof departures==='function'?departures(time):departures

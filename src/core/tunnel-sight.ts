@@ -64,13 +64,30 @@ export function underRoof(roofs:readonly Path[]){
   })
 }
 
+interface Box {x0:number;x1:number;z0:number;z1:number}
+const boxOf=(path:Path):Box=>{
+  const box={x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+  for(const [x,,z] of path){box.x0=Math.min(box.x0,x);box.x1=Math.max(box.x1,x);box.z0=Math.min(box.z0,z);box.z1=Math.max(box.z1,z)}
+  return box
+}
+const outside=({x0,x1,z0,z1}:Box,x:number,z:number,by:number)=>x<x0-by||x>x1+by||z<z0-by||z>z1+by
+/** A track in parts of a few pieces, so that a place looks only at those beside it. The first and the last piece run on past their
+ * mouths and stand alone. `from` and `to` are the second points of the pieces. */
+function boxes(path:Path){
+  const last=path.length-1,parts:(Box&{from:number;to:number;end:boolean})[]=[],add=(from:number,to:number,end=false)=>parts.push({from,to,end,...boxOf(path.slice(from-1,to+1))})
+  add(1,1,true)
+  for(let from=2;from<last;from+=12)add(from,Math.min(from+11,last-1))
+  if(last>1)add(last,last,true)
+  return {whole:boxOf(path),parts}
+}
+
 /** How many metres a place lies inside the nearest mouth of these roofs, and below zero how far outside one it is, down to -`FAR`. Along a straight
  * track it grows evenly, so what lies between two places can be read between their numbers. Where one roof goes on into the next there is no mouth. */
 export function depthUnder(roofs:readonly Path[]){
   const lines=roofs.filter(path=>path.length>1).map(path=>{
     const at=[0]
     for(let i=1;i<path.length;i++)at.push(at[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][2]-path[i-1][2]))
-    return {path,at,open:[true,true]}
+    return {path,at,open:[true,true],...boxes(path)}
   })
   const covered=underRoof(roofs)
   for(const {path,open} of lines)for(const end of [0,1]){
@@ -79,13 +96,15 @@ export function depthUnder(roofs:readonly Path[]){
   }
   return ({x,y,z}:Eye)=>{
     let deep=-FAR
-    for(const {path,at,open} of lines){
+    for(const {path,at,open,whole,parts} of lines){
+      if(outside(whole,x,z,FAR+HALF))continue
       let near=HALF,found=-FAR
-      for(let i=1;i<path.length;i++){
+      const last=path.length-1
+      for(const part of parts)if(part.end||!outside(part,x,z,HALF))for(let i=part.from;i<=part.to;i++){
         const [ax,ay,az]=path[i-1],[bx,by,bz]=path[i],l=at[i]-at[i-1]||1,dx=(bx-ax)/l,dz=(bz-az)/l
-        const s=(x-ax)*dx+(z-az)*dz,first=i===1&&s<0,last=i===path.length-1&&s>l
-        if(first&&!open[0]||last&&!open[1])continue
-        const t=first||last?s:Math.min(l,Math.max(0,s)),away=Math.hypot(ax+t*dx-x,az+t*dz-z),h=y-ay-(by-ay)*t/l
+        const s=(x-ax)*dx+(z-az)*dz,before=i===1&&s<0,after=i===last&&s>l
+        if(before&&!open[0]||after&&!open[1])continue
+        const t=before||after?s:Math.min(l,Math.max(0,s)),away=Math.hypot(ax+t*dx-x,az+t*dz-z),h=y-ay-(by-ay)*t/l
         if(away>=near||h<=-2||h>=TALL)continue
         near=away
         found=Math.min(open[0]?at[i-1]+t:FAR,open[1]?at[at.length-1]-at[i-1]-t:FAR)

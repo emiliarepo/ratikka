@@ -95,7 +95,7 @@ export class AgesFilm extends Bird {
     const train=own(game.train,{s:from,speed:SPEED,doors:0,acceleration:0})
     Object.defineProperties(shown,{train:{value:train,writable:true},traffic:{value:[],writable:true},clock:{value:game.clock,writable:true},view:{value:inside?'cab':game.view,writable:true},paused:{value:false,writable:true}})
     if(run.entry)shown.traffic=[{...run.entry,s:from,speed:SPEED,doors:0}]
-    this.hours={shown,aboard:inside,riding:inside,changing:true,street:0,drawn:()=>this.expose()}
+    this.hours={shown,aboard:inside,inside,riding:inside,changing:true,street:0,drawn:()=>this.expose()}
     if(!inside){
       const {x,y,z}=camera.position,at=route.pose(run.s0)
       this.seat=before?{x:before.x,y:before.y,z:before.z,yaw:before.yaw,pitch:before.pitch,fov:before.fov}:{x,y,z,yaw:this.yaw,pitch:this.pitch,fov:settings.fov}
