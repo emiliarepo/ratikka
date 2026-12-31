@@ -152,7 +152,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       })
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
       // Right before the eye a long streak would cross the whole picture.
-      const long=length(path).toVar(),kept=min(1,range.mul(lens?mix(.12,.09,flakes):.09).div(max(long,.0001))).toVar()
+      const long=length(path).toVar(),kept=min(1,range.mul(lens?mix(.075,.09,flakes):.09).div(max(long,.0001))).toVar()
       trail.mulAssign(kept)
       long.mulAssign(kept)
       const along=path.add(cameraViewMatrix.mul(vec4(0,.0001,0,0)).xyz).normalize().toVar(),aside=cross(along,back).toVar()
@@ -197,7 +197,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     above=new NodeMaterial()
     // On High the pictures before take up to half of the light from a bright drop. Nothing does here, and each one glared.
     Object.assign(above,{name:'Rain over the city',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
-      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:fly(true),fragmentNode:streak(2.7,.8,luminance(over.picture(vec2(screenUV.x,screenUV.y.oneMinus())))).mul(over.clear(deep))})
+      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:fly(true),fragmentNode:streak(1.8,.46,luminance(over.picture(vec2(screenUV.x,screenUV.y.oneMinus())))).mul(over.clear(deep))})
   }
   const rain=new T.Mesh(g,mat)
   rain.name='Sade'

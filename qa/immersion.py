@@ -23,6 +23,7 @@ The rainy cab covers a full wiper cycle so that a parked blade cannot win by cha
 import argparse
 import base64
 import json
+import os
 from pathlib import Path
 
 from qa.graphics import install
@@ -139,6 +140,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.midnight&&(s.midnight.lots.on=()=>!!v.midnight)
   s.flags&&(s.flags.lots.fixed=v.flags?new Date(v.flags):false)
   if(s.spells)s.spells.fixed=v.frost?1:0
+  if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.open){
@@ -278,11 +280,17 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         start_on(page, level)
     expose_player(page)
     install(page)
-    # Open a live stage without the QA changes to door admission.
-    page.goto(url + '/?stage' if phone else url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
-    keep_step(page)
-    return page
+    heard = len(errors)
+    for _ in range(2):
+        # Open a live stage without the QA changes to door admission.
+        page.goto(url + '/?stage' if phone else url, wait_until='commit')
+        page.wait_for_function('window.player?.subway?.cityJourney')
+        # On a busy computer the graphics card can answer too late. The game then draws with WebGL 2, which looks different.
+        if os.environ.get('FALLBACK') or page.evaluate("player.stage.display.api??'WebGPU'") == 'WebGPU':
+            keep_step(page)
+            return page
+        del errors[heard:]
+    raise SystemExit('The game got no WebGPU twice and drew with WebGL 2, so no picture was taken. Run it again when the computer is less busy.')
 
 
 def cost(args, errors):

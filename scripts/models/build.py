@@ -60,7 +60,7 @@ def inside(order):
         kit.finished(o)
     if not order['look']:
         answer = kit.save(parts, Path(order['out']), script, around=getattr(model, 'around', None), reach=getattr(model, 'REACH', .5),
-                          beside=getattr(model, 'BESIDE', None))
+                          beside=getattr(model, 'BESIDE', None), sheets=getattr(model, 'SHEETS', ()))
     else:
         answer = []
         for view in order['views'] or model.LOOKS:
