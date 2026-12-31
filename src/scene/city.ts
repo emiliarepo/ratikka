@@ -722,7 +722,7 @@ export class CityView {
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
     const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
-    if(initialLevel.compact)raw.props=fewer(raw.props)
+    if(initialLevel.compact)raw.props=fewer(raw.props,this.trams(key).tracks)
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
     const terminal=this.rata?.fitTerminal?.(street)

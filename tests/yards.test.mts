@@ -99,7 +99,9 @@ test('nothing stands before a gateway or on the way through it',{skip:!gated.eve
 test('a phone keeps the large things of a yard and half of its cars, and all that the map has',()=>{
   const row=(kind:string,id:string)=>[kind,0,0,0,0,1,id] as const
   const cars=Array.from({length:40},(_,i)=>row('parked_car',`parked_car ${i} 1 1`)),mapped=[row('parked_car','w17-3'),row('light','l1'),row('rack','rack 5 1 1')]
-  const kept=fewer([...cars,...mapped,row('shed','shed 1 1 1'),row('grill','grill 1 1 1')])
+  const all=[...cars,...mapped,row('shed','shed 1 1 1'),row('grill','grill 1 1 1')],kept=fewer(all,[40,0,1,0])
+  // Nobody sees the yards where no tram passes.
+  assert.deepEqual(fewer(all,[90,0,1,0]),mapped.slice(0,2))
   assert.equal(kept.filter(p=>p[0]==='parked_car').length,21)
   assert.deepEqual(kept.filter(p=>mapped.includes(p)),mapped)
   assert.ok(kept.some(p=>p[0]==='shed')&&!kept.some(p=>p[0]==='grill'))

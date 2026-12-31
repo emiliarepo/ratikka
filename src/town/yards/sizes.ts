@@ -8,9 +8,16 @@ export type Thing=keyof typeof sizes
 export const isThing=(kind:string):kind is Thing=>Object.hasOwn(sizes,kind)
 /** From further away, and on a phone, only what one still sees. */
 export const FAR:ReadonlySet<string>=new Set(['shed','trampoline','greenhouse','boat','skip','fence','hedge','swing','sandpit','flagpole','mail'])
-/** What a phone keeps of the yards of a tile: the large things, and every second car. */
-export const fewer=<P extends readonly [kind:string,x:number,y:number,z:number,yaw:number,size:number,id?:unknown]>(props:readonly P[])=>
-  props.filter(({0:kind,6:id})=>!isThing(kind)&&kind!=='parked_car'||FAR.has(kind)||kind==='parked_car'&&!(ownId(id)&&seedOf(id)%2))
+/** Metres from a tram within which a phone shows what stands in the yards. */
+const SEEN=60
+/** What a phone keeps of the yards of a tile: the large things and every second car, where a tram passes. `tracks` are rows of x, z and a direction. */
+export const fewer=<P extends readonly [kind:string,x:number,y:number,z:number,yaw:number,size:number,id?:unknown]>(props:readonly P[],tracks:ArrayLike<number>)=>{
+  const near=(x:number,z:number)=>{
+    for(let i=0;i<tracks.length;i+=4)if(Math.abs(tracks[i]-x)<SEEN&&Math.abs(tracks[i+1]-z)<SEEN)return true
+    return false
+  }
+  return props.filter(({0:kind,1:x,3:z,6:id})=>!ownId(id)||(FAR.has(kind)||!isThing(kind)&&(kind!=='parked_car'||!(seedOf(id)%2)))&&near(x,z))
+}
 /** Whether the rules put it there and not the map. */
 export const ownId=(id:unknown)=>typeof id==='string'&&/^\w+ \d+ -?\d+ -?\d+$/.test(id)
 /** Flat on the ground: the lines of a parking bay and a path that nobody planned. They stop nobody. */
