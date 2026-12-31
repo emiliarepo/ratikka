@@ -5,7 +5,8 @@ import {deck} from './roof.js'
 import {FIRST_LAMP,LAMP_EVERY,ONE_END} from './solid/gateways.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../render/rainlight/shaders.js'
-import {mainsAt} from '../../render/mains.js'
+import {batteryAt,mains,mainsAt} from '../../render/mains.js'
+import {byHand,comesBack} from './after-dark.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
@@ -1240,7 +1241,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
             const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
-            const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+            const shopBack=float(1).toVar()
+            if(deep)If(shop.and(mains.on.greaterThan(0)),()=>{shopBack.assign(comesBack(hash(inShop.add(vec2(0,13))),positionWorld.xz))})
+            const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop).mul(shopBack),awake:u.awake})
             if(aged)If(shop.not(),()=>{
               const seen=roomLamp(u).mul(u.shutter).toVar()
               lit.mulAssign(seen.div(lamplit.max(.0001)))
@@ -1313,6 +1316,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
             })
             lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),joined?select(joined,0,drape):drape))
+            if(deep)If(mains.on.greaterThan(0).and(shop.or(entry).or(office).not()),()=>{
+              const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar(),wide=dd.div(span)
+              lamps.addAssign(byHand({at:vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),own:vec3(tint,room,glassID),up:burning(glassID,one,u.awake.x),
+                pixel:max(wide.x,wide.y),time:u.t,place:positionWorld.xz}).mul(drape.mul(.75).oneMinus()))
+            })
             const dust=grime(at,noise(metres.mul(vec2(6.1,9.7)).add(seed)),noise(vec2(metres.x.mul(17),metres.y.mul(.8)).add(glassID.mul(31)))).mul(one.sub(fade)).toVar()
             const glass=mix(inside,cloth.mul(joined?select(joined,.16,.3):.3),drape).mul(clear).add(vec3(.52,.49,.43).mul(dust)).toVar()
             const polish=float(1).toVar()
@@ -1337,6 +1345,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               glass.assign(mix(timber,glass,glazed))
               // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
               const stairs=vec3(1,.72,.38).mul(lamplit).mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1)))
+                // In one house of three the stairs have a lamp with a battery.
+                .add(deep?vec3(.86,1,.9).mul(batteryAt(positionWorld.xz)).mul(step(glassID,.34)).mul(mix(.02,.1,t.clamp(0,1))):vec3(0))
               // From afar the panes blur into the leaf, and the door keeps the mean of its light.
               lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(burns).mul(glassID.mul(.16).add(.16)).mul(fade)))
               polish.assign(glazed.mul(.94).add(.06))

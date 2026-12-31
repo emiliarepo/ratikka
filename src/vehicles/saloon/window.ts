@@ -1,9 +1,9 @@
 import {Color,Vector3} from 'three'
-import {wired} from '../../render/mains.js'
 import {Fn,If,abs,cameraPosition,dot,exp,float,floor,fract,fwidth,length,max,min,mix,normalize,positionWorld,select,sign,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../../render/levels.js'
 import {grain,speck} from '../../render/gpu/grain.js'
+import {coverAt} from './sunlight.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {skyIn,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -70,7 +70,7 @@ const fittings=(p:V3,d:V3,{shell,strip,rail,light}:Shown,blur:F)=>{
   const aside=abs(abs(q.x).sub(strip.x)).toVar(),inside=step(abs(q.x),shell.x).mul(step(.002,d.y))
   // A cover is brightest over its tube, and its ends are dark.
   const cover=band(aside,strip.y,soft).mul(smoothstep(.006,soft.add(.02),abs(fract(q.z.div(strip.z)).sub(.5)).oneMinus().sub(.5).mul(strip.z)))
-  const sum=vec4(wired(light.mul(cover.mul(aside.div(strip.y).pow2().mul(-.45).add(1)).mul(LAMPS))),cover).mul(inside).toVar()
+  const sum=vec4(light.mul(cover.mul(aside.div(strip.y).pow2().mul(-.45).add(1)).mul(LAMPS).mul(coverAt(q.z,strip.z))),cover).mul(inside).toVar()
   for(const side of [-1,1]){
     const t=rail.x.mul(side).sub(p.x).div(d.x).toVar(),r=p.add(d.mul(t)).toVar(),near=blur.mul(t).add(.0025).toVar()
     const bar=band(abs(r.y.sub(rail.y)),.019,near)
