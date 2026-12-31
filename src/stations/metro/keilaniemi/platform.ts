@@ -268,7 +268,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   const releases=yield* finishEach([walls,rock,floors],group)
   releases.push(yield* atlas.finishing(group,world),yield* wayOut.finishing(group,world))
   polish(group,frame,reflection)
-  const lamps=yield* platformLightSteps(group,frame,maps.stone,'vault')
+  const lamps=yield* platformLightSteps(group,frame,maps.stone,'vault',undefined,false)
   if(lamps)releases.push(lamps)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
