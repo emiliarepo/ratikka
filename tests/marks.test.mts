@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
-import {drawMarks,markedShape,marksOn} from '../src/vehicles/marks.js'
-import {batch} from '../src/vehicles/artic/geometry.js'
+import {drawMarks,markedShape,marksOn} from '../web/vehicles/marks.js'
+import {batch} from '../web/vehicles/artic/geometry.js'
 
 const places=[{z:[-.03,.03],y:[.7,1.6],count:40,long:.5,half:.02,strong:.9,up:true}] satisfies Parameters<typeof marksOn>[0]
 
