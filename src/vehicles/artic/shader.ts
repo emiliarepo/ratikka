@@ -20,7 +20,7 @@ import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleamin
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
 import {beaded,carRain,onWall,streaked} from './weather.js'
-import {PANEL,bentRay,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
+import {PANEL,bentRay,deepened,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
 import {flowing,rivulets} from '../../render/rain/walls.js'
@@ -507,7 +507,7 @@ const saloon=seen((sum,light)=>{
       const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
       street.addAssign(lines(ray,p.y,along).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
-      sum.assign(sum.mul(skirt).mul(.9).mul(wetNight(p.y,dark)).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
+      sum.assign(sum.mul(skirt).mul(.9).mul(wetNight(p.y,dark)).mul(deepened(rgb,daylight,mix(.65,.75,calm))).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))
     }).Else(rough)
   })
   // The desk and the bulkhead of the old tram screen its cab floor from both the sky and the saloon.

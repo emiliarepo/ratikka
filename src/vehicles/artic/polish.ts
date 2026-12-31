@@ -83,6 +83,13 @@ export function lines(ray: V3, height: F, along: F) {
 /** What wet lacquer keeps of its own colour at night. The lamps stand above it, so the low panels get less and less of their light. */
 export const wetNight = (y: F, dark: F) => mix(1, smoothstep(0.25, 1.25, y).mul(0.34).add(0.42), dark.mul(carRain.mul(0.6).add(0.4)));
 
+/** By day the tones of the picture lift a deep green far more than the yellow and white beside it. This takes the livery greens back to what
+ * photographs show beside the yellow of the same tram, where it keeps the share `kept` of its light. The pale dots on the windows and the turquoise of line 15 are no such green. */
+export const deepened = (rgb: V3, daylight: F, kept: F) => {
+  const most = rgb.y.max(0.001), green = smoothstep(0.12, 0.05, rgb.x.div(most)).mul(smoothstep(0.75, 0.6, rgb.z.div(most))).mul(step(0.02, rgb.y));
+  return mix(1, kept, green.mul(daylight));
+};
+
 /** The sun in the clear coat: a small bright core with a soft shine around it. `lit` is how much of the sun gets here. */
 export const sunIn = (ray: V3, lit: F) => {
   const near = dot(ray, tones.sunDir).max(0).toVar();
