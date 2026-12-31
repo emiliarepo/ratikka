@@ -3,6 +3,7 @@ import type {Grown,Lump,Piece} from '../optics/lumps.js'
 import {pieceOf} from '../optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../optics/tree.js'
 import {crownsOf} from '../optics/rays.js'
+import {litRoots} from '../optics/rooms.js'
 import {complete,type Work} from '../../core/works.js'
 
 /** Metres to the last house whose shape counts, and the share of its distance that anything has to be large. */
@@ -58,7 +59,7 @@ interface Heap {name:string;pieces:Piece[];near:number}
 export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):Work<Lump[]>{
   const heaps=new Map<string,Heap>(),grounds:{lump:Lump;near:number}[]=[]
   let seen=0
-  const visit=function*(o:Object3D):Generator<undefined>{
+  const visit=function*(o:Object3D,housed=false):Generator<undefined>{
     if(!o.visible||o.userData.unsolid)return
     // A tram keeps its other bodies without a layer: open doors beside shut ones, and the plain shape for afar, a hand before the near one.
     if(o.layers.mask&&o instanceof Mesh&&o.geometry instanceof BufferGeometry&&!Array.isArray(o.material)&&!hidden(o.material as Material)){
@@ -66,7 +67,7 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
       if(!own.boundingSphere)own.computeBoundingSphere()
       const {center,radius}=ball.copy(own.boundingSphere!).applyMatrix4(o.matrixWorld),far=Math.max(0,center.distanceTo(eye)-radius)
       if(far<REACH&&radius>far*LEAST&&radius<5000){
-        const piece=pieceOf(o)
+        const piece=pieceOf(o,housed)
         if(piece){
           const name=radius>SQUARE?o.uuid:`${Math.floor(center.x/SQUARE)} ${Math.floor(center.z/SQUARE)}`,heap=heaps.get(name)??{name,pieces:[],near:Infinity}
           heap.pieces.push(piece)
@@ -76,7 +77,7 @@ export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):W
         }
       }
     }
-    for(const child of o.children)yield* visit(child)
+    for(const child of o.children)yield* visit(child,housed||litRoots().has(child))
   }
   yield* visit(scene)
   for(const tile of tiles){

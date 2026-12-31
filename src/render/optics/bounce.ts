@@ -143,11 +143,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return seen
   }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3})=>{
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F,lost?:{inside:Node<'bool'>;light:V3},beside?:(q:V3,n:V3)=>V3)=>{
     const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
     If(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
-      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,n.y.lessThan(-2),q.y))})
+      If(paint.w.lessThan(LEAF+.5),()=>{albedo.assign(vec3(.055,.085,.03))}).ElseIf(paint.w.lessThan(0),()=>{albedo.assign(colourAt(q.xz,abs(n.y).lessThan(.5),q.y))})
       const dry=indoors?albedo.toVar():albedo
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
@@ -160,8 +160,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
-      const around=surroundings.at(q.add(n.mul(.6)),n)
-      light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      if(beside)light.addAssign(beside(q,n))
+      else{
+        const around=surroundings.at(q.add(n.mul(.6)),n)
+        light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      }
       })
       seen.assign(light.mul(albedo))
     // No way out of a room leads to the roofs of the city. Its windows are among its lamps.
