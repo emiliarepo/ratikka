@@ -2,12 +2,13 @@ import {initialLevel} from '../levels.js'
 import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode,VarNode} from 'three/webgpu'
-import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,luminance,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
+import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,diffuseColor,distance,dot,exp,float,floor,fract,length,log2,luminance,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple,unevenness} from '../gpu/nodes.js'
 import {mirroredSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
+import {deepened} from '../soak.js'
 import {storm} from '../storm.js'
 import {showing} from './around.js'
 import {wavesAt} from '../water/seen.js'
@@ -82,9 +83,13 @@ export function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F)
   return out
 }
 
+/** Metres from the eye over which the mirror in wet paving ends. Beyond it a wet street can only guess, and it guesses the sky: between two houses it
+ * turned white where it could mirror nothing but their walls. A road seen that flat is a few rows of the picture, so it may go on to where the
+ * haze has it. */
+const MIRRORS=(end:0|1)=>initialLevel.compact?[46,96][end]:[220,400][end]
 /** Share of a place that the live street reflection covers. */
 export const soaked=({rain,snow}:Record<'rain'|'snow',F>,reach:F)=>
-  smoothstep(0,.35,rain).mul(one.sub(snow)).mul(one.sub(smoothstep(46,96,reach))).mul(step(distance(street.viewer,cameraPosition),.01))
+  smoothstep(0,.35,rain).mul(one.sub(snow)).mul(one.sub(smoothstep(MIRRORS(0),MIRRORS(1),reach))).mul(step(distance(street.viewer,cameraPosition),.01))
 
 /** What the wet film needs to know of the paving below. */
 export interface Wet {
@@ -127,6 +132,9 @@ export function steelReflection(ray:V3){
   return mix(sky,mirror,share)
 }
 
+/** What water does to the hue of the ground. It goes by the colour of the stone alone. When the lit colour was multiplied by itself, the colour of a
+ * lamp and of the low sun was deepened with it, and setts glowed orange. */
+const deeper=()=>{const wet=deepened(diffuseColor.rgb,1).div(diffuseColor.rgb.max(.004)).toVar();return wet.div(luminance(wet).max(.01))}
 /** What a film of rain on raised stone shows, and its share of all light there. `still` is 1 where water stands level: a mirror. Elsewhere the
  * grain of the stone comes through the film, and leaves only long lines of light. `up` is how that stone faces in the world. */
 export function filmReflection(up:V3,still:F):{image:V3;share:F}{
@@ -381,7 +389,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // By night the mirror counts for more than water really gives back, so that lamps draw their lines. The stone below loses only the true share of its
   // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
   const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
