@@ -2,7 +2,7 @@
 
 python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills] [--sound]
 `--trailer` is the cut of 20 seconds: dusk after rain, with sound. The last drops are heard on the pane.
-A film whose mean light changes by more than a tenth from one picture to the next fails, and so does one that flashes.
+The film is made first and judged afterwards, so that a fault never costs the pictures. A film whose mean light changes by more than a tenth from one picture to the next fails, and so does one that flashes.
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -46,7 +46,10 @@ START = """async ([key,at,hour,weather,season,level,rained,trailer])=>{
     const call=s.sound[name].bind(s.sound)
     s.sound[name]=(...args)=>{const kept=args.map(plain);if(name==='update'){kept[0].muted=false;const t=window.film?.t??0;if(trailer&&t<2.6)Object.assign(kept[0],{weather:'rain',fall:.6*(1-t/2.6)})};heard.push([window.film?.t??0,name,kept]);return call(...args)}
   }
-  window.film={paper,ink,t:0,done:0,took:[],since:0}
+  // Which shapes the picture had to do without.
+  const lines=s.display._pipelines,can=lines?.isReady,lacks=new Set()
+  if(can)lines.isReady=d=>{const is=can.call(lines,d);if(!is)lacks.add(d.object.name||d.material.name||d.material.type);return is}
+  window.film={lacks,paper,ink,t:0,done:0,took:[],since:0}
   return {line:g.route.line,at:g.train.s,vehicles:g.traffic.length,own:g.controlled,wet:+s.ctx.wet.toFixed(2),weather:s.ctx.weather,sun:+(Math.asin(s.sky.u.sunDir.value.y)*180/Math.PI).toFixed(1)}
 }"""
 # A few pictures at a time. The words are not in the canvas, so they are drawn onto the picture.
@@ -81,7 +84,8 @@ STEP = """async ([count,fps,stay,spot,after])=>{
     }
     out.push(paper.toDataURL('image/jpeg',.93).split(',')[1])
     const {x,y,z}=s.camera.position
-    log.push({t:+film.t.toFixed(2),phase:s.lens.bird?.phase??'seat',seen:+(s.lens.bird?.seen??0).toFixed(2),at:[x,y,z].map(Math.round),far:!!s.lens.bird?.far.ready,arrived:s.lens.bird?.arrived,waits:!!s.lens.bird?.rest?.wanted,label:label&&!label.hidden?label.textContent:'',calls:s.display.info.render.drawCalls,missed:s.display.missed,line:player.game.route.line,ms:Math.round(film.took.at(-1))})
+    log.push({t:+film.t.toFixed(2),phase:s.lens.bird?.phase??'seat',seen:+(s.lens.bird?.seen??0).toFixed(2),at:[x,y,z].map(Math.round),far:!!s.lens.bird?.far.ready,arrived:s.lens.bird?.arrived,waits:!!s.lens.bird?.rest?.wanted,label:label&&!label.hidden?label.textContent:'',calls:s.display.info.render.drawCalls,missed:s.display.missed,lacks:[...film.lacks].slice(0,12),seat:player.game.seat,line:player.game.route.line,ms:Math.round(film.took.at(-1))})
+    film.lacks.clear()
     if(!s.lens.bird&&(film.done+=1/fps)>=after)return {out,log,over:true}
   }
   const fault=s.gl.getError()
@@ -142,21 +146,29 @@ def main():
                 if found['over']:
                     break
             if args.sound and not args.stills:
-                heard = base64.b64decode(page.evaluate(HEAR, n/args.fps))
-                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', '-', str(args.out/'film.wav')], input=heard, check=True)
+                try:
+                    heard = base64.b64decode(page.evaluate(HEAR, n/args.fps))
+                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', '-', str(args.out/'film.wav')], input=heard, check=True)
+                except Exception as fault:
+                    # A film without sound is better than none.
+                    args.sound = False
+                    errors.append(f'No sound: {fault}')
         finally:
             (args.out/'log.json').write_text(json.dumps(rows))
             for error in errors[:5]:
                 print(error[:1500], flush=True)
     if not args.stills:
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(args.fps), '-i', str(args.out/'f-%05d.jpg'), *(['-i', str(args.out/'film.wav'), '-c:a', 'aac', '-b:a', '256k', '-shortest'] if args.sound else []), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(args.out/'film.mp4')], check=True)
-    assert not errors
     if not args.stills:
         found = flashes(args.out/'film.mp4')
         dark = uneven(light(args.out/'film.mp4')[1].mean((1, 2)), rows)
         (args.out/'light.json').write_text(json.dumps(dict(found, leaps=dark)))
         print(json.dumps(dict(found, leaps=dark)), flush=True)
-        assert not dark and not found['over'], 'The light of the film jumps'
+        if dark or found['over']:
+            errors.append('The light of the film jumps')
+    # The game asks for the weather outside when it opens. A check needs none, so its answer does not matter.
+    errors = [e for e in errors if not e.startswith('Failed to load resource: the server responded with a status of 400')]
+    assert not errors, errors[:5]
 
 
 if __name__ == '__main__':

@@ -17,7 +17,7 @@ import {FarCity} from './world.js'
 import {LowClouds} from './clouds.js'
 import {Lights,type Vehicle} from './lights.js'
 import {interior} from '../../vehicles/stock.js'
-import {BOARD,beside,Landing,smoother,wallAt,type Hull} from './landing.js'
+import {BOARD,Landing,places,smoother,STEP,wallAt,type Hull} from './landing.js'
 
 export interface AbovePlayer extends BirdPlayer {game:Session;stage:Stage;settings:LensSettings}
 type Lens=Parameters<Bird['update']>[0]
@@ -52,6 +52,7 @@ const MIDDLE=130
 const ROADS=9000
 /** Lower than this the lights on a street hide behind the houses, and higher up they glow over the roofs. */
 const HIDDEN=[520,1150] as const
+const NOTHING=new Float32Array()
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 /** Milliseconds of a picture for what still has to be built: as much of a second on a slow computer as on a fast one. */
 const part=(dt:number)=>clamp(dt*330,5,30)
@@ -105,7 +106,7 @@ export class Above extends Bird {
   readonly overlook:Overlook={x:0,z:0,sight:1,shutter:1,iris:1,above:0,pools:1,dim:1,arcs:0}
   /** The journey needs no hands meanwhile. A tram without its driver stops. */
   readonly journey:{brake?:number}
-  override hours:{shown:Session;aboard:boolean;street:number;air:number}
+  override hours:{shown:Session;aboard:boolean;inside:boolean;street:number;air:number}
 
   constructor(private readonly player:AbovePlayer){
     const {stage,game}=player,{camera:eye}=stage,inside=!game.walking&&INSIDE.includes(game.view)
@@ -119,7 +120,7 @@ export class Above extends Bird {
     // Nothing stands still up there: the timetable goes on, and so does the sound of the street.
     game.paused=false
     stage.sound.resume()?.catch(()=>{})
-    this.hours={shown:game,aboard:inside,street:1,air:0}
+    this.hours={shown:game,aboard:inside,inside,street:1,air:0}
     this.live=this.seat=this.seated(0)
     this.way=this.wayFrom(this.seat)
     const {x,z}=eye.position
@@ -181,7 +182,7 @@ export class Above extends Bird {
       view=compose(eye,{light:lightMap(new Float32Array(lines)),own:()=>0,sea:(x,z)=>(relief(x,z)??1)<=.05,glow:{x:x/flat,z:z/flat}},ROOF,frame)
     }
     const hull=this.hullAt(eye)
-    return new Way({eye,clearance:lens.clearance,...this.inside&&!this.landing&&fleet.player?{walls:around(fleet.player.group,eye),people:fleet.passengers,side:(dx:number,dz:number)=>wallAt(hull,dx,dz)}:{}},view,ROOF,frame,eye.y-(relief(eye.x,eye.z)??eye.y))
+    return new Way({eye,clearance:lens.clearance,...this.inside&&!this.landing&&fleet.player?{walls:around(fleet.player.group,eye),people:fleet.passengers,side:(dx:number,dz:number)=>wallAt(hull,dx,dz)}:{},...this.landing?{lamps:lens.clearance}:{}},view,ROOF,frame,eye.y-(relief(eye.x,eye.z)??eye.y))
   }
   /** Where the way is at a moment, as if its vehicle stood still. */
   private along(t:number):View{
@@ -224,6 +225,8 @@ export class Above extends Bird {
     eye.rotation.set(v.pitch,-v.yaw,0,'YXZ')
     if(held)eye.quaternion.premultiply(new Quaternion().slerp(this.lean,held))
     this.hours.aboard=boards||this.inside&&!this.landing&&!this.way.outside(this.seen)
+    // At the pane, where the glass itself goes out of the picture, the tram changes into the one that a passenger sees.
+    this.hours.inside=boards?this.landing!.left(this.boarded)<this.landing!.pane:this.hours.aboard
     lens.frame(v.fov,this.crop[0]*held,this.crop[1]*held,this.hours.aboard?.065:this.seen<2?.3:1)
     const far=v.y>60?40000:8000
     if(eye.far!==far){eye.far=far;eye.updateProjectionMatrix()}
@@ -298,6 +301,8 @@ export class Above extends Bird {
     const from=this.from!,left=this.seen/from.seen
     from.since+=dt
     this.moveStreets(dt)
+    // Whoever sits there, and all that only a passenger sees, has its shaders before the eye comes to the pane.
+    if(this.landing){const {fleet,hold}=this.player.stage;hold.ready([fleet.player.group,fleet.carriages.group])}
     this.seen=Math.max(0,this.seen-dt*from.seen/FALL*mix(.3,1.6,smooth(from.since/1.2)*Math.min(1,left*3.2+.12)))
   }
   private fall(dt:number){
@@ -417,35 +422,49 @@ export class Above extends Bird {
     this.rest.wanted=true
     this.aimed=undefined
   }
+  /** How far the seat goes in so many seconds, and how far it turns. */
+  private after({along}:{along:number},seconds:number){
+    const {route,car}=this.player.game,start=route.pose(car.s+along),{x,y,z,tx,tz}=route.pose(this.soon(seconds)+along)
+    return {x:x-start.x,y:y-start.y,z:z-start.z,turn:wrap(Math.atan2(tx,-tz)-Math.atan2(start.tx,-start.tz)),tx,tz}
+  }
+  private later(hull:{along:number}){return Array.from({length:Math.round((BOARD+1)/STEP)+1},(_,i)=>this.after(hull,FALL-1+i*STEP))}
+  /** Takes the best seat whose way in stays clear of the signs and lamps of a stop. A stop is shorter than a tram. */
+  private sit(){
+    const {game,stage}=this.player,{seats,freeSeat}=interior(game.stock)
+    let best=game.seat,least=Infinity
+    for(const i of places(game.stock,seats,i=>freeSeat(game.number,i)===i).slice(0,8)){
+      game.seat=i
+      stage.lens.reset()
+      const seat=this.seated(0),hull=this.hullAt(seat),{glare}=new Landing(seat,hull,{walls:NOTHING,people:[],clearance:stage.lens.clearance,later:this.later(hull)})
+      if(glare<least-.05){least=glare;best=i}
+      if(!least)break
+    }
+    game.seat=best
+  }
   private enter(entry?:SessionTraffic){
     if(this.from)return
     const {stage,game}=this.player,{fleet,lens}=stage,v=this.picture()
     this.label.hidden=true
+    this.phase='fall'
     if(entry){
-      const {stock,number}=game.boards({...entry,arrived:false} as Parameters<Session['follow']>[0]),{seats,freeSeat}=interior(stock)
-      game.seat=beside(seats,i=>freeSeat(number,i)===i)??game.seat
       game.follow({...entry,arrived:false} as Parameters<Session['follow']>[0],'saloon')
       game.refresh()
       fleet.setRoute(game.key,game.number,game.stock)
       const {car}=game
       fleet.player.pose(car.s,car,stage.ctx)
+      this.sit()
       lens.reset()
     }
-    this.phase='fall'
     this.inside=!game.walking&&INSIDE.includes(game.view)
     this.boarded=0
     let seat=this.live=this.seated(0)
     if(this.inside){
-      const hull=this.hull=this.hullAt(seat),{route}=game,start=route.pose(game.car.s+hull.along),fov=frameOf(this.eye.aspect).fov
-      const after=(seconds:number)=>{
-        const {x,y,z,tx,tz}=route.pose(this.soon(seconds)+hull.along)
-        return {x:x-start.x,y:y-start.y,z:z-start.z,turn:wrap(Math.atan2(tx,-tz)-Math.atan2(start.tx,-start.tz)),tx,tz}
-      }
+      const hull=this.hull=this.hullAt(seat),fov=frameOf(this.eye.aspect).fov
       fleet.passengers.length=0
       fleet.addPassengers(fleet.player,game.view==='saloon'?game.seat:null)
-      this.landing=new Landing(seat,hull,{walls:around(fleet.player.group,seat),people:fleet.passengers,clearance:lens.clearance,later:[-1,0,1,2,3,4].map(t=>after(FALL+t))})
+      this.landing=new Landing(seat,hull,{walls:around(fleet.player.group,seat),people:fleet.passengers,clearance:lens.clearance,later:this.later(hull)})
       // The way down leads to where it will be.
-      const there=after(FALL)
+      const there=this.after(hull,FALL)
       seat=this.landing.at(0,{...seat,x:seat.x+there.x,y:seat.y+there.y,z:seat.z+there.z},there,fov)
     }
     this.seat=seat

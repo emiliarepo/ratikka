@@ -132,7 +132,7 @@ import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../s
 import {CityView,cityFoundations,type CityFit} from './city.js'
 import {Fleet,INSIDE,loadOperatorMark,loadValmet,type Ride} from './fleet.js'
 import {Lens} from './lens.js'
-import {posts,wires} from './clearance.js'
+import {glows,posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
 import {createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
@@ -743,6 +743,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
+  lens.clearance.shine([...glows(track.furniture),...track.poleLamps.map(([x,y,z])=>({x,y:y-.3,z,top:y+.3,r:.4}))])
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
   await settleDown()
@@ -1675,7 +1676,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // A train opens its own cabs, and the Metro does it for its own.
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
-    fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
+    fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird&&!lapse?.inside?camera.position:undefined)
     // Behind the menu too the calendar decides, if the game follows the real clock.
     flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx.year?{...ctx,date:undefined}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){

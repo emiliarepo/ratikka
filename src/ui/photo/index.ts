@@ -34,6 +34,8 @@ export interface Hours {
   readonly shown:Session
   /** Whether the eye is still inside the vehicle. */
   readonly aboard:boolean
+  /** Whether it is behind the glass, where the vehicle is drawn as for somebody who sits in it. */
+  readonly inside?:boolean
   /** How much of the street is still heard, from 0 to 1. */
   readonly street:number
   /** How far the ears are up in the wind, where the whole city is one hum, from 0 to 1. */
