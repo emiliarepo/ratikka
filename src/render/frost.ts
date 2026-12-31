@@ -29,12 +29,14 @@ export const iceIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-18,-13))
 /** How far the damp in the air freezes out, from 0 to 1: as smoke over open water, and as white needles on twigs and wires. It does so from
  * about ten degrees of frost, and a fresh wind takes both away. */
 export const rimeIn=(air:Air)=>(1-MathUtils.smoothstep(temperature(air),-16,-8))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.45,.7))
+/** How far ice grows on the inside of a cold window, from 0 to 1. The rims freeze from about five degrees of frost, whatever the wind does outside. */
+export const iceOn=(air:Air)=>1-MathUtils.smoothstep(temperature(air),-15,-5)
 /** The share of chimneys that steam in the hardest frost. Nearly every house in Helsinki has district heating, so few have a fire or a warm shaft. */
 export const STEAMING=.24
 /** The share that steams in this air. The first plumes stand from 5 degrees of frost, and a fresh wind tears them all away. */
 export const steamIn=(air:Air)=>STEAMING*(1-MathUtils.smoothstep(temperature(air),-20,-5))*(1-MathUtils.smoothstep((air.turning??LOOKS[air.weather]).wind,.45,.7))
 /** The same for this picture. */
-export const frost=number(),rime=number(),steaming=number()
+export const frost=number(),rime=number(),steaming=number(),icing=number()
 /** What the light pillars over the lamps keep beside something far brighter in the sky, from 0 to 1. */
 export const outshone=number(1)
 /** Looks up the air of this picture. Nothing of it reaches a tunnel or a hall deep `below`. */
@@ -42,6 +44,7 @@ export function freeze(air:Omit<Air,'season'>&{season?:Season;below?:number}){
   const share=1-(air.below??0),own={...air,season:air.season??'summer'}
   frost.value=iceIn(own)*share
   rime.value=rimeIn(own)*share
+  icing.value=iceOn(own)*share
   steaming.value=steamIn(own)*share
 }
 

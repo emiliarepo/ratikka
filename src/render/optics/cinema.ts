@@ -174,6 +174,21 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
     const heaped=smoothstep(-.004,.004,ridge.add(frayed.mul(.008))).mul(smoothstep(deep.add(.001),deep.mul(.4),ridge.add(lumps.sub(.5).mul(.02)).add(frayed.mul(.01))))
     return max(white,heaped.mul(flaky).mul(lumps.mul(.4).add(.55)))
   }
+  /** Flakes on a window of the saloon, on Ultra. One hits the glass, sticks, draws together as it melts and hangs there as a drop, which slips down at last.
+   * XY is the place inside that drop, Z its cover and W the white of the flake. */
+  const thaws=(p:V2,texel:F)=>{
+    const frayed=grain(p.mul(2.3)).x.sub(.5).add(grain(p.mul(7.1)).y.sub(.5).mul(.6)).toVar(),out=vec4(0).toVar()
+    for(const [cells,shift] of [[19,7],[43,83]] as const){
+      const grid=p.mul(cells).toVar(),h=chance(floor(grid).add(shift)).toVar(),beat=seconds.mul(h.z.mul(.06).add(.05)).add(h.w).toVar(),age=fract(beat).toVar()
+      const lot=fract(h.x.add(floor(beat).mul(.618))).toVar(),place=fract(h.xy.add(floor(beat).mul(vec2(.37,.71)))).mul(.5).add(.25).toVar(),here=step(lot,flaky.mul(.42))
+      const slip=smoothstep(.72,1,age).pow2().mul(.22),q=fract(grid).sub(place).add(vec2(0,slip)).toVar(),far=length(q).toVar()
+      const wide=h.y.mul(.09).add(.07).toVar(),melt=smoothstep(.12,.55,age).toVar()
+      const flake=smoothstep(0,.012,age).mul(melt.oneMinus()).mul(here).mul(smoothstep(wide.add(texel.mul(cells)),wide.mul(.5),far.add(frayed.mul(wide).mul(.9))))
+      const ball=wide.mul(.52),lens=q.div(ball).toVar(),drop=smoothstep(1,.72,length(lens)).mul(smoothstep(.35,.6,age)).mul(smoothstep(.93,1,age).oneMinus()).mul(here)
+      out.assign(vec4(select(drop.greaterThan(out.z),vec3(lens,drop),out.xyz),max(out.w,flake)))
+    }
+    return out
+  }
   /** Z is the cover of the drop or of its trail, and W is where it has swept the others up. */
   const runner=(p:V2,side:F,wipe:V3)=>{
     // On a window the water leans back with the wind. The lean changes while the runners are gone for a moment.
@@ -244,7 +259,12 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       })
       flake.assign(0)
       If(flaky.greaterThan(0),()=>{
-        flake.assign(flakes(p,wipe,texel))
+        if(fine)If(abs(side).greaterThan(.5),()=>{
+          const own=thaws(p,texel).toVar(),clear=smoothstep(.003,.008,texel).oneMinus()
+          flake.assign(own.w.mul(.9))
+          drop.assign(select(own.z.mul(clear).greaterThan(drop.z),vec3(own.xy,own.z.mul(clear)),drop))
+        }).Else(()=>{flake.assign(flakes(p,wipe,texel))})
+        else flake.assign(flakes(p,wipe,texel))
         drop.z.mulAssign(flake.oneMinus())
       })
     }
@@ -549,7 +569,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }else sunLens.set(0,0,0,1)
 
     const cab=ctx.cabin,c=cab??ctx.carriage
-    const wet=on&&cab&&!cab.outside?rainfall(ctx)||(cab.front?.45*falling(ctx):0):0
+    const wet=on&&cab&&!cab.outside?rainfall(ctx)||(cab.front?.45:initialLevel.passes===3?.2:0)*falling(ctx):0
     const flaky=wet&&ctx.weather==='snow'?falling(ctx):0
     // Another shower, another ride: the drops lie elsewhere.
     if(wet&&(!u.wetGlass.value||!flaky!==!u.flaky.value||!(dt>=0&&dt<5))){
