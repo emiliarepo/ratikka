@@ -5,7 +5,7 @@ export type Way=readonly [number,number,number,number]
 /** Walking routes within reach of a point, or nothing until they have loaded. */
 export type Ways=(x:number,z:number,reach:number)=>readonly Way[]|null|undefined
 export interface Spot {x:number;y:number;z:number}
-export type Land=Pick<Ground,'surface'>&{tiles?:{get(key:string):(Pick<Tile,'plants'|'props'>&Partial<Pick<Tile,'buildings'|'ground'>>)|undefined}}
+export type Land=Pick<Ground,'surface'>&{tiles?:{get(key:string):(Pick<Tile,'x'|'z'|'plants'|'props'>&Partial<Pick<Tile,'buildings'|'ground'>>)|undefined}}
 
 // A stage faces positive z, with room for the kites and five rows of dancers.
 export const plot={side:7,back:6,front:7} as const
