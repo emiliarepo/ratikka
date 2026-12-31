@@ -47,14 +47,15 @@ function seen({half,clear,out,wide,every,gap,panel}:Shaft,normal:V3,rough:number
     const kind=fract(floor(t).mul(.381)),tint=mix(vec3(.95,.86,.5),vec3(.62,.8,1),step(.4,kind))
     wall=wall.add(tint.mul(print).mul(.8)) as V3
   }
-  const upward=smoothstep(-.02,.03,r.y).mul(step(up,aside))
+  // A hard change from ceiling to wall would tear along every dent.
+  const upward=smoothstep(-.03,.12,r.y).mul(smoothstep(.7,1.5,aside.div(up)))
   const across=step(aside,h.div(r.y.negate().max(.002))).max(step(0,r.y))
   return mix(mix(vec3(.045),wall,across),above,upward) as V3
 }
 
 /** Cloudy tilt of a sheet that is nowhere quite flat. */
 const dent=(q:Node<'vec2'>,by:number)=>vec2(grain(q).sub(.5),grain(q.add(31.7)).sub(.5)).mul(by)
-const tipped=(by:Node<'vec2'>)=>facing.add(vec3(by.x,by.y.mul(abs(facing.z)),by.y.mul(abs(facing.y)))) as V3
+const tipped=(by:Node<'vec2'>)=>facing.add(vec3(by.x,by.y.mul(abs(facing.z)),by.y.mul(abs(facing.y))).mul(abs(facing.y).mul(.7).add(.3))) as V3
 const fine=(q:Node<'vec2'>,size:number)=>grain(q).sub(.5).mul(one.sub(smoothstep(size*.3,size,pixel)))
 
 function polished(shaft:Shaft){
