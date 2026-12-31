@@ -56,7 +56,7 @@ test('snow falls seldom, and never when none lies',()=>{
   let count=0
   const puffs={add(){count++}} as unknown as Parameters<typeof createFalls>[0]['puffs']
   const tile={buildings:[],plants:[[5,0,5,12,'linden',1]]},tiles=new Map([['0_0',tile]]) as unknown as Parameters<typeof createFalls>[0]['ground']['tiles']
-  const falls=createFalls({puffs,eaves:new Object3D(),fronts:{},ground:{surface:()=>({y:0}),tiles}},()=>.3)
+  const falls=createFalls({puffs,powder:()=>{count++},eaves:new Object3D(),fronts:{},ground:{surface:()=>({y:0}),tiles}},()=>.3)
   const ride=(minutes:number)=>{count=0;let began=0;for(let t=0;t<minutes*60;t+=.1){const was=count;falls.update(t,.1,{x:0,y:2,z:0},[{tile}] as unknown as Parameters<typeof falls.update>[3],[]);if(count>was)began++}return began}
   laden.value=0
   assert.equal(ride(20),0)

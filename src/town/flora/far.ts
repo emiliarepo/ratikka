@@ -4,6 +4,8 @@ import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
+import {grit} from '../../render/grit.js'
+import {SUNKEN,cleared,laden,laidBy} from '../../render/winter-day.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {byKind} from './bark.js'
 import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
@@ -61,6 +63,7 @@ export function easel(){
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
   readonly dry=true
+  readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
     const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
@@ -126,6 +129,13 @@ export class PortraitMaterial extends SheenMaterial {
       // The crown shades its trunk.
       const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(mix(smoothstep(.1,.95,body.x).mul(.7).add(.3),1,bald)),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
       colour.assign(mix(colour,vec3(.72,.77,.84),snow))
+      if(cleared){
+        // The clumps on the trunks nearby, seen as a mean over the width of a trunk (`stuck` in `wood.ts`).
+        const height=tree.w.mul(kind.z).toVar(),clump=(texture(grit,vec2(tree.z.mul(19),height.mul(3.1)).div(256)) as unknown as V4).x
+        const meets=dot(vec2(tree.x,tree.y),laidBy).negate(),piled=laden.sub(SUNKEN).div(1-SUNKEN).max(0)
+        const stuck=smoothstep(-.1,.5,meets.mul(.75).add(clump.mul(1.8)).add(height.mul(-.35).exp().mul(.35)).add(piled.mul(.55)).sub(2.2)).mul(barked).mul(bare).mul(green.oneMinus())
+        colour.assign(mix(colour,vec3(.72,.77,.84),stuck.mul(.9)))
+      }
       if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
       // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.
       const own=trades?smoothstep(0,.7,shown):float(1),alpha=saturate(body.w.mul(1.12)).mul(own).toVar()

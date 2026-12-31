@@ -97,7 +97,7 @@ export function sides(
       b.box(0x007446, s * 1.157, 1.116, hatch, 0.006, 0.368, 0.995);
       for (const k of [-1, 1]) b.box(steel, s * 1.164, 1.257, hatch + k * 0.424, 0.011, 0.014, 0.047);
       if (s === -1) {
-        b.box(0x003522, -1.154, 1.188, z - 0.668, 0.012, 0.267, 0.61);
+        b.box(modelled() ? 0x020806 : 0x003522, -1.154, 1.188, z - 0.668, 0.012, 0.267, 0.61);
         for (let k = 0; k < 8; k++)
           b.box(0x11613f, -1.164, 1.078 + k * 0.031, z - 0.668, 0.012, 0.013, 0.602);
       }
@@ -256,6 +256,10 @@ export function* valmetSteps({
   namesake(sections, number);
   const strew = !low && follows() ? leftBehind(c.group, finishesByName, { from: -1.3, to: 1.3, aside: 0.3, floor: 0.3905 }, number) : undefined;
   const joints = [joint(a, c, materials, low), joint(c, b, materials, low)];
+  // Where the wheels throw dirt and slush: from two bogies under the middle and one under each end.
+  Object.assign(a.group.userData, { axle: -1.37, apart: 0 });
+  Object.assign(b.group.userData, { axle: 1.37, apart: 0 });
+  Object.assign(c.group.userData, { axle: 0, apart: 3.2 });
   const trucks = [
     truck(a.group, materials, -1.37, low),
     truck(c.group, materials, -3.2, low),

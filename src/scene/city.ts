@@ -1,6 +1,7 @@
 import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
 import {fence} from '../town/buildings/walls.js'
+import {fewer} from '../town/yards/sizes.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -66,6 +67,7 @@ import {createFlora,understory} from '../town/flora/index.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
+import {HEDGE,hedgerow} from '../town/yards/hedges.js'
 import {createBlades} from '../town/flora/blades.js'
 import {BED,createBeds} from '../town/flora/beds.js'
 import {planted} from '../town/places/karhupuisto/index.js'
@@ -80,6 +82,8 @@ import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
 import {underRoof} from '../core/tunnel-sight.js'
+/** The number of mown grass on the ground of a tile. */
+const LAWN=1
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -550,7 +554,7 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
-        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low,meta.sea)
     this.layers.terrain.add(this.blades.group)
     this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
     if(this.beds)this.layers.terrain.add(this.beds.group)
@@ -587,7 +591,7 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    const find=trackFinder(paths.routes??{},SIZE,options.signals)
+    const find=trackFinder(paths.routes??{},SIZE,options.signals,this.rata?.platforms)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
     this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
@@ -632,6 +636,8 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
+  /** The planner covers the city and the tiles are for the stop it shows. */
+  private planned=false
   /** High and Ultra draw recessed walls and individual leaves on desktop. */
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
@@ -721,6 +727,7 @@ export class CityView {
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
     const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
+    if(initialLevel.compact)raw.props=fewer(raw.props,this.trams(key).tracks)
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
     const terminal=this.rata?.fitTerminal?.(street)
@@ -738,13 +745,13 @@ export class CityView {
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
     // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
-    const limit=(this.preparing?6:this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
+    const limit=(this.preparing||this.planned?6:this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
     while(this.pending.size-Math.min(left,4)<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
       // Loading may take most of a frame. Play leaves the frame to the city.
-      const task=this.fetchTile(key,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,()=>pause(this.preparing?0:16),()=>this.desired.has(key)).then(tile=>{
+      const task=this.fetchTile(key,()=>this.preparing?12:this.fast||this.planned?6:this.mobile?1.5:2,()=>pause(this.preparing||this.planned?0:16),()=>this.desired.has(key)).then(tile=>{
         if(tile&&this.desired.has(key))this.loaded.set(key,tile)
       }).catch(e=>{
         if(this.desired.has(key)){
@@ -908,8 +915,9 @@ export class CityView {
       if(feet)groups.push(feet)
     }
     if(level<2){
-      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z])=>surfaceId(tile,x,z)===3))
+      // On Ultra a lawn grows blade by blade. The tufts of the map are four stiff leaves each and look like folded paper in it.
+      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).filter(([x,,z,,kind])=>!(this.level.passes===3&&kind==='grass'&&surfaceId(tile,x,z)===LAWN)).concat(hedgerow(tile))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
@@ -1001,10 +1009,15 @@ export class CityView {
       await pause()
     }
   }
+  /** Fetch the tiles around a stop where a journey may begin. Nothing moves in the planner, so they come faster than on a ride. */
+  expect(p:Heading){
+    this.planned=true
+    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+  }
   /** Build the tiles nearest to this place while a page covers the city, a few milliseconds at a time. `rest` waits between
    * them and says whether to go on. The next place that is asked for takes over. */
   async approach(p:Heading,rest:()=>Promise<boolean>){
-    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+    this.expect(p)
     const {generation}=this,near=[...this.desired.values()].filter(r=>r.distance<255)
     while(near.some(r=>!this.active.has(r.key)&&!this.failed.has(r.key))){
       if(!await rest()||this.generation!==generation)return
@@ -1017,10 +1030,13 @@ export class CityView {
     await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
     if(!await goes())return
     this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
-    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
+    // The files of the skyline come later, and until then nothing seems to wait.
+    await this.horizon.ready()
+    while(await goes()&&this.horizon.waiting)this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
+    this.planned=false
     this.preparing=true
     const deferHorizon=patience===0&&!all
     let generation=0
@@ -1178,6 +1194,8 @@ export class CityView {
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))
       const approach:unknown=props?.userData.approach
       if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
+      const yards:unknown=props?.userData.yards
+      if(typeof yards==='function')yards(ctx.year?'summer':ctx.season,ctx.weather==='rain'||ctx.weather==='snow',ctx.hour)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

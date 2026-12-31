@@ -2,6 +2,8 @@ import {complete,type Work} from '../../core/works.js'
 import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
 import {trodden} from '../../render/wear.js'
+import {slabsOf} from '../yards/approach.js'
+import {mown} from './mown.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
@@ -30,6 +32,8 @@ const SURVEY=2
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
+/** Metres above the sea that waves keep bare, and where nothing with a stalk grows. */
+const SHORE=.1,BANK=.4
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
 interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
@@ -223,7 +227,7 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
   // The mower leaves the grass at the foot of trees and posts. Feet wear it down inside the corners of paths.
   const worn=fine?Float32Array.from({length:side*side},(_,n)=>trodden((x,z)=>surfaceId(tile,x,z),x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)):undefined
   const feet=fine?[...tile.plants.filter(([,,,h,kind])=>h>3&&kind!=='bush').map(([x,,z,h])=>[x,z,.16+h*.022]),
-    ...tile.props.map(([,x,,z])=>[x,z,.2])].filter(([a,b])=>a>x-1&&a<x+CELL+1&&b>z-1&&b<z+CELL+1):[]
+    ...tile.props.map(([kind,x,,z,,size])=>[x,z,kind==='trod'?size:.2]),...slabsOf(tile)].filter(([a,b])=>a>x-1&&a<x+CELL+1&&b>z-1&&b<z+CELL+1):[]
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -239,7 +243,7 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
     if(!clear(px+.3,pz)||!clear(px-.3,pz)||!clear(px,pz+.3)||!clear(px,pz-.3))continue
     const at=localSurface(tile,px,pz)
     if(at.blocked||rockAt(tile,px,pz)>.35)continue
-    let tall=type[0],rail=false
+    let tall=at.id===0&&mown(tile,px,pz)?growth[1][0]:type[0],rail=false
     if(rails)for(const s of rails(px,pz)){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
       const along=((px-ax)*dx+(pz-az)*dz)/l2
@@ -343,7 +347,11 @@ function plainShape(){
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:Walked,low?:LowPlants){
+export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walked,low?:LowPlants,/** How high the sea stands. Nothing grows below it. */sea=-Infinity){
+  const removed:Removed=tile=>{
+    const gone=cut(tile)
+    return (x,y,z)=>y<sea+SHORE||gone(x,y,z)
+  }
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -403,7 +411,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     if(low&&reach.value===REACH){
       const {paved,gone}=coverOf(tile,i,k,walked,removed(tile),taken),map=yield* tracks()
       // The hedges of a neighbour are asked for too, beyond what the notes of this cell hold.
-      cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz):false)
+      cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz)||localSurface(tile,px,pz).y<sea+BANK:false)
     }
     // Skip paved cells before placing anything.
     let green=false

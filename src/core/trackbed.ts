@@ -15,6 +15,11 @@ export interface Unevenness {up:number;right:number;tilt:number}
 /** What another track does to this one. */
 export interface Meeting {s:number;kind:'points'|'crossing'}
 
+/** How the rails sound against ordinary ones, in decibels. */
+export interface Laid {rough:number;ground:number}
+/** Rails from weld to weld that make a stretch of the same age. */
+const STRING=5.4
+
 /** How a kind of railway is kept. */
 export interface Upkeep {
   /** Metres between two welds. */
@@ -61,6 +66,13 @@ export class Trackbed {
     }
     for(let i=this.after(from);i<this.hard.length&&this.hard[i].s<=to;i++)meet(this.hard[i])
   }
+  /** Decibels that the rail is rougher here than an ordinary one, and that the ground under it answers louder. Rails that
+   * were laid and ground at the same time run on for a few streets, and then older ones follow. */
+  laid(s:number):Laid{
+    const {seed}=this,long=this.upkeep.weld*STRING,at=s/long,i=Math.floor(at),t=Math.min(1,(at-i)*long/7),u=t*t*(3-2*t)
+    const string=(seed:number)=>2*mix(hash(seed,i-1),hash(seed,i),u)-1
+    return {rough:6*string(seed^21)+1.4*waves(seed^22,s/21),ground:4*string(seed^23)+1.6*waves(seed^24,s/37)}
+  }
   private after(s:number){
     let lo=0,hi=this.hard.length
     while(lo<hi){
@@ -69,6 +81,11 @@ export class Trackbed {
       else lo=mid+1
     }
     return lo
+  }
+  /** The grain of the running surface from about -1 to 1, in lumps `long` metres apart. `way` 0 lifts both wheels, and 1 one more than the other. */
+  grain(s:number,long:number,way:0|1){
+    const seed=this.seed^(21+2*way)
+    return .7*waves(seed,s/long)+.5*waves(seed^1,s/long/.56)
   }
   shape(s:number,out:Unevenness){
     const {seed,upkeep:{wave}}=this

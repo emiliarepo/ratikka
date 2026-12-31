@@ -181,6 +181,35 @@ for(const tail of [0,1])test(`drivers and a tram of length ${tail+1} always have
   assert.ok(none>alone&&alone>0,`${none} maps lock without the rule, ${alone} if only the mover is checked`)
 })
 
+for(const riders of [1,2])test(`one car, ${riders} cyclist${riders===1?'':'s'} and a tram can leave in every insertion order`,()=>{
+  // Each route visits two different places out of three. All actors may
+  // start at either place and take one or both steps. Repeated routes are
+  // allowed. Try the driver before, between and after the riders.
+  const paths=routes(3,2),track=[0,1,2]
+  let checked=0,separate=0
+  for(const car of paths)for(const first of paths)for(const next of riders===1?[undefined]:paths){
+    for(let driver=0;driver<=riders;driver++)for(const tail of [0,1]){
+      const group=next?[first,next]:[first]
+      group.splice(driver,0,car)
+      const admits=(split:boolean)=>({was,at,mover}:Move,k:number)=>{
+        const on=blockers(group,at),now=ahead(group,at,track,k,tail)
+        const waits=(i:number)=>split?on(i).filter(j=>(j===driver)===(i===driver)):on(i)
+        if(stranded(mover,waits,[now]))return false
+        const from=ahead(group,was,track,k,tail).stands.get(mover)
+        if(from===undefined||from===now.stands.get(mover))return true
+        // Moving the first blocker also moves the end of the tram's free track.
+        return at.every((n,i)=>i===mover||n===outside||n===group[i].length||!stranded(i,waits,[now]))
+      }
+      const lock=withTram(group,track,tail,admits(false))
+      assert.equal(lock,undefined,JSON.stringify({group,driver,tail,lock}))
+      if(withTram(group,track,tail,admits(true)))separate++
+      checked++
+    }
+  }
+  assert.equal(checked,2*(riders+1)*paths.length**(riders+1))
+  assert.ok(separate>0,'splitting the waits by vehicle kind must leave a counterexample')
+})
+
 const {roads,drivers}=junction
 type Point=[number,number,number]
 interface Lane {p:Point[];v:number;w:number;next:[number,Point[]][]}

@@ -1,4 +1,6 @@
 import type {PolishedHall} from '../../render/rainlight/reflection.js'
+import {packCopies,plainPiece} from '../../render/packed.js'
+import {initialLevel} from '../../render/levels.js'
 import {lightPlatforms,platformPaint} from '../../render/platform-light.js'
 import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
@@ -51,13 +53,13 @@ import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
-import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Points} from '../../core/survey.js'
+import {underDecks} from '../../core/decks.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
@@ -228,7 +230,7 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
       far.stripe(a,b,r-.102,r+.102,0,0x99918a)
     }
   }
-  const bed=base.add(root,gravel,'Sepeli'),distant=far.add(root,mat,'Kiskot')
+  const bed=base.add(root,gravel,'Sepeli'),distant=plainPiece(far.add(root,mat,'Kiskot'))
   if(!bed||!distant)throw new Error('Empty mainline ballast section')
   const g=bed.geometry,p=g.attributes.position,uv=new BufferAttribute(new Float32Array(p.count*2),2)
   for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/4,p.getZ(i)/4)
@@ -269,7 +271,7 @@ function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Bo
   }
   for(const data of row.portals)portal(data,detail)
   yield
-  row.near=detail.add(root,mat,'Raiteet ja vaihteet')
+  row.near=plainPiece(detail.add(root,mat,'Raiteet ja vaihteet'))
   row.sleepers=sleepers(ties,tieShape,tiePaint)
   root.add(row.sleepers)
 }
@@ -292,6 +294,7 @@ function sleepers(ties:readonly Tie[],geometry:BoxGeometry,mat:MeshLambertMateri
     mesh.setMatrixAt(i,matrix)
     mesh.setColorAt(i,wood?timber:cement)
   }
+  if(initialLevel.compact)packCopies(mesh)
   const userData:Record<string,unknown> & {dispose:()=>void}=Object.assign(mesh.userData,{dispose:()=>mesh.dispose()})
   return Object.assign(mesh,{userData})
 }
@@ -592,7 +595,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
   const slabbed=plainFloor(station.floor,root,data.islands)
   for(const batch of structures){
     yield
-    const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
+    const mesh=plainPiece(yield* batch.meshing(mat,'Sillat ja laiturit'))
     if(mesh)root.add(mesh)
     batch.clear()
     if(!(batch instanceof StationBatch))continue
@@ -608,7 +611,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
-    batch.add(details,mat,'Kalusteet')
+    plainPiece(batch.add(details,mat,'Kalusteet'))
     batch.glow.add(details,lit,'Valaisimet')
     lamps.push(...batch.lamps)
     root.add(details)
@@ -894,9 +897,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const lit=new MeshBasicMaterial({vertexColors:true})
   let lamps:readonly Lamp[]=[]
   const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
-  const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
-  // Rail bridges cast no shadow, but people stand dry under them.
-  for(const deck of decks)deck.userData.roof=true
+  const decks=structures.map(batch=>plainPiece(batch.add(root,mat,'Sillat ja laiturit'))).filter(mesh=>mesh!==null)
+  // People stand dry under rail bridges. Only Ultra knows how much light comes back from the street below, so only there do they cast a shadow.
+  const covers=(deck:Mesh)=>{deck.userData.roof=true;deck.castShadow=initialLevel.passes===3}
+  decks.forEach(covers)
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
   if(!stream)layFor(Infinity)
@@ -1172,8 +1176,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(d<SEEN&&!section.mesh&&!waits(d)){
         const batch=new Batch()
         section.draw(batch)
-        section.mesh=batch.add(root,mat,'Sillat ja laiturit')
-        if(section.mesh)section.mesh.userData.roof=true
+        section.mesh=plainPiece(batch.add(root,mat,'Sillat ja laiturit'))
+        if(section.mesh)covers(section.mesh)
       }
       if(section.mesh)section.mesh.visible=d<DRAWN&&(inside||!tubes.has(section))
     }
@@ -1234,7 +1238,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function near(eye:{x:number;z:number},reach:number){
     return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
   }
-  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),platforms:data.islands,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,decked:underDecks(data.spans),fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,finishSurvey,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){

@@ -8,6 +8,7 @@ import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
+import {drinksMachine} from '../../parts/platforms/belongings.js'
 import {Mesh,type Group} from 'three'
 import {Fn} from 'three/tsl'
 import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
@@ -564,7 +565,12 @@ export function* buildItisPlatformsSteps(group:Group,quality:'light'|'high',boar
     }
   }
   for(const [x,z] of seats)bench(b,x,z)
-  for(const [x,z] of vendingSites)vending(b,x,z)
+  if(ultra){
+    // One machine that sells to both sides.
+    const panes=new Batch(itisWorld)
+    for(const [x,z] of vendingSites)for(const k of sides)drinksMachine(b,panes,x+k*.07,z,[k,0],platformY,-.07)
+    finish.push(yield* panes.finishing(group,.2))
+  }else for(const [x,z] of vendingSites)vending(b,x,z)
   yield
   if(typeof document!=='undefined')finish.push(yield* informationSteps(group,b,ceil),yield* trackPanelsSteps(group,b))
 

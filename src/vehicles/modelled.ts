@@ -6,7 +6,7 @@ import {PANEL,PANELS} from './artic/polish.js'
 
 /** What a material of a model is in the game. `surface` is the code that the paint of a tram knows, and `worn` the colour where hands and brushes
  * have rubbed an edge. */
-export interface Coat {finish:Exclude<Finish,'windscreen'|'chart'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean}
+export interface Coat {finish:Exclude<Finish,'windscreen'|'chart'>;color:number;surface?:number;worn?:number;/** Hollows are dark although it is a lamp. */shaded?:boolean;/** Above 1 its hollows are darker than the light of the sky alone makes them, as dirt lies in them. */deep?:number}
 export type Coats=Readonly<Record<string,Coat>>
 /** A part of a model and where it goes. */
 export interface Placed {part:string;level?:number;at?:Matrix4}
@@ -68,7 +68,7 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
     known.set(position,sheet)
     turn+=11
     // A tram has a hundred thousand points, so nothing here looks up a name or makes a vector for each.
-    const e=at.elements,of=own.map(coat=>coat&&lists.get(coat.finish)),shaded=own.map(coat=>!!coat&&(coat.finish==='paint'||coat.finish==='print'||!!coat.shaded)),surface=own.map(coat=>coat?.surface??0)
+    const e=at.elements,of=own.map(coat=>coat&&lists.get(coat.finish)),shaded=own.map(coat=>!!coat&&(coat.finish==='paint'||coat.finish==='print'||!!coat.shaded)),surface=own.map(coat=>coat?.surface??0),deep=own.map(coat=>coat?.deep??1)
     for(let i=0;i<open.length;i++){
       const kind=material[i],colour=bare[kind]!,rubbed=worn[kind],to=of[kind]!,k=to.points++,o=3*k,x=position[3*i],y=position[3*i+1],z=position[3*i+2],u=normal[3*i],v=normal[3*i+1],w=normal[3*i+2]
       now[i]=k
@@ -78,7 +78,7 @@ export function* coatedSteps({materials,parts}:Model,placed:readonly Placed[],co
       const nx=e[0]*u+e[4]*v+e[8]*w,ny=e[1]*u+e[5]*v+e[9]*w,nz=e[2]*u+e[6]*v+e[10]*w,long=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1)
       to.n[o]=nx*long;to.n[o+1]=ny*long;to.n[o+2]=nz*long
       // Lamps light themselves.
-      const shade=shaded[kind]?open[i]/255:1,rub=rubbed?wear[i]/255:0
+      const shade=shaded[kind]?(open[i]/255)**deep[kind]:1,rub=rubbed?wear[i]/255:0
       to.c[o]=(colour.r+(rubbed?rubbed.r-colour.r:0)*rub)*shade
       to.c[o+1]=(colour.g+(rubbed?rubbed.g-colour.g:0)*rub)*shade
       to.c[o+2]=(colour.b+(rubbed?rubbed.b-colour.b:0)*rub)*shade

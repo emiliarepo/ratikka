@@ -2,6 +2,8 @@ import * as T from 'three'
 import type {NodeMaterial} from 'three/webgpu'
 import {number} from './gpu/nodes.js'
 
+/** Seconds that a puff may begin before the first one. */
+const EARLY=6
 /** Up to `count` small things of a few `kinds` in one draw call. They fly by themselves in the shader, and the oldest one makes room.
  * `paint` gets the clock and the night, and reads the rows `born`, `motion` and `look` that `add` writes. */
 export function particles<K extends string>(name:string,kinds:readonly K[],count:number,paint:(u:Record<'tm'|'night',ReturnType<typeof number>>)=>NodeMaterial){
@@ -30,7 +32,8 @@ export function particles<K extends string>(name:string,kinds:readonly K[],count
     mesh,
     /** Start one puff at a clock time, which may lie a little ahead. */
     add(kind:K,clock:number,x:number,y:number,z:number,vx:number,vy:number,vz:number,life:number,from:number,to:number,alpha:number){
-      if(clock>until||clock<epoch)epoch=clock-1
+      // Not everything begins in order. Whatever moves this moment changes the age of all that flies already.
+      if(clock>until||clock<epoch)epoch=clock-EARLY
       extent.center.set(x,y,z)
       rows[0].setXYZW(next,x,y,z,clock-epoch)
       rows[1].setXYZW(next,vx,vy,vz,life)

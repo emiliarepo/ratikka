@@ -42,12 +42,17 @@ export interface Placed {
   pace?:number
   /** Axles that run over a gap in the rail in this step: how hard, and after how many seconds. */
   knocks?:readonly number[]
+  /** How hard a loose door of the tram around the ears strikes in this step, from 0 to 1. */
+  rattle?:number
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
   ring?:boolean
   /** Sand that a tram blows on the rail, and wheels that slip, from 0 to 1. */
   sand?:number
   slip?:number
+  /** Decibels that a rail is rougher than others, and that the ground under it answers louder. */
+  rough?:number
+  ground?:number
 }
 /** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
 export interface Shot {
@@ -66,6 +71,10 @@ export interface Room {
   wide:number
   /** Walls that face the ears: the way to each, as right and ahead, the metres to it and how much of it stands there. */
   walls:readonly number[]
+  /** From where to where each of them runs, in metres to the left of its foot as seen from the ears. Without it a wall has no end. */
+  spans?:readonly number[]
+  /** How much stone is overhead, from 0 to 1. Then the answer belongs to what sounds under it. */
+  vault?:number
   /** Leaves around the ears, from 0 to 1. */
   leaves:number
   /** How much of the rain something overhead keeps off the ears, from 0 to 1, and what the rain drums on there. */
@@ -107,6 +116,8 @@ export interface SoundFrame {
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard drops from a tree fall on the roof of the car that the ears are in, next to steady rain, from 0 to 1. */
+  patter?:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
   wet?:number
   /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */

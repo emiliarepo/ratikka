@@ -61,7 +61,8 @@ The track places every body of a car, as it does for doors, boarding, collision 
 
 - `src/core/trackbed.ts` holds what the wheels run over: welds, worn joints, points, crossings and long waves in the track. Each belongs to a place on the route, so the same spot knocks the same bogie on every ride. Points come from where shared track ends, and crossings from the packed rail crossings.
 - `src/core/suspension.ts` moves each body up, sideways and in three turns. The driver's real acceleration, the bends and hills under each body and the bed under each bogie drive it, in steps of 1/120 s. It looks the same at 15 and 60 pictures a second.
-- `src/core/balance.ts` is a head or an upper body on such a floor. `src/scene/head.ts` puts the player's eyes there. They keep 70% of the lean and nod out of the view, so the horizon is steadier than the cab.
+- `src/core/balance.ts` is a head or an upper body on such a floor. `src/scene/head.ts` puts the player's eyes there. They keep 70% of the lean and nod out of the view, so the horizon is steadier than the cab. `Neck` adds what a neck does: the face goes up at a start, down at the brake and back when the wheels stop, each knock throws it for a moment, and it breathes. The horizon is level again about a second later, also while the push or the bend goes on, and nothing slower than half a swing a second turns it.
+- `tremble` and `lumps` in a `CarSpec` say how much and how coarsely a floor trembles. It belongs to the place on the rails and grows with the speed. An old tram trembles more than a new one, and a train least. Only what stands on a floor feels it. The body itself is not drawn with it.
 - `Fleet.jolts()` lists what the wheels of the player's car ran over in this picture: the kind, bogie, axle, force and place along the car.
 
 | | Tram | Train and Metro |
@@ -71,9 +72,11 @@ The track places every body of a car, as it does for doors, boarding, collision 
 | Slow waves of the body | 1.25 Hz up and down, 0.8 Hz from side to side | the same |
 | Share of a knock that shakes the body | 55% | 26% |
 
-A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
+A body leans up to 2° within the speed limits. The driver's head moves by one or two centimetres in a tram and three in a fast train, and a standing passenger's by about four. At 1080 lines the horizon goes by about 6 pixels at a start, 7 under the full service brake and 12 the other way as the wheels stop, rolls by 0.3° into a bend of 25 m where the car leans 1.1°, and trembles by half a pixel at 40 km/h. More than twice that makes people sick. Judge it in a film with a real driver: a scripted ride at one speed has no start and no brake. `sprung` in [levels.ts](../src/render/levels.ts) sets how near other vehicles must be to move. **Reduce camera motion** keeps the player's own car still around them.
 
 `Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
+
+`src/vehicles/shiver.ts` gives play to what is held loosely in the player's own vehicle: the leaves of the doors with their rubber in every tram and train, the arms of the wipers in the trams and the curtains of the pub tram. Mark a thing with `loosen(thing, kind)` and add `quiver(thing)` where the vehicle places it. The handles of the straps tremble at the same speed as the head. All of it stops with **Reduce camera motion**. While the shut doors of a new tram tremble, one more draw for each finish of a body has all of its leaves. A leaf that strikes its track is also the rattle that is heard: `Springs.rattled()` hands the blow to the ears, and the sound has no clock of its own. It sounds with reduced motion and on a phone as well.
 
 Check a change with `tests/springs.test.mts`.
 

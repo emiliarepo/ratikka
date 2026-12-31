@@ -3,7 +3,7 @@ import {looksOf} from './looks.js'
 import type {Look} from './looks.js'
 import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
-import {classifyDistrict} from '../residential/districts.js'
+import {classifyDistrict,described} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {BOARD,type FrontRow} from '../solid/fronts.js'
 import {gateways,type Gateway} from '../solid/gateways.js'
@@ -129,16 +129,15 @@ export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:Stre
 
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
- * Places to eat stay open late, and the others shut one by one. */
+ * With each comes the plan by which the shop shuts. */
 export function frontLights({wall:[x0,z0,x1,z1],shops}:StreetRow,shop:StreetRow['shops'][number]):ShopLight[]{
-  const {x,y,width,kind,id,store}=shop
-  const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
-  const cool=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)?.cool??.4
-  const shuts=eatery(kind)?.85:store&&kind==='supermarket'?.78:number*37%80/100
+  const {x,y,width}=shop
+  const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run
+  const {cool,plan}=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)??{cool:.4,plan:1}
   const count=Math.max(1,Math.round(width/4)),part=width/count
   return Array.from({length:count},(_,i)=>{
     const u=x-width/2+part*(i+.5)
-    return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),shuts]
+    return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),plan]
   })
 }
 
@@ -176,15 +175,43 @@ export function displayPanels(value:unknown):readonly DisplayPanel[]{
   return list(value)?value.filter(panel):[]
 }
 
+const PAVING:ReadonlySet<number>=new Set([6,10,11,19,23])
 const traders=[
   ['cafe','Kultamuru'],['books','Lukuraita'],['clothes','Helma & Havu'],['restaurant','Kattohaikara'],
   ['florist','Suvikimppu'],['hairdresser','Kampalaine'],['cafe','Paahtopilvi'],['optician','Prismapaja'],
   ['bakery','Kanelipiha'],['shoes','Askelpari'],['restaurant','Pikkukala'],['clothes','Villakajo'],
 ] as const
 
+/** At the foot of a block in a suburb are other shops than in the middle of the town, and one of them has stood empty for a while. */
+const corner=[
+  ['convenience','Kulmakioski'],['restaurant','Pizzeria Uunilintu'],['hairdresser','Parturi Saksiniekka'],['empty','Vapaa liiketila'],
+  ['second_hand','Kierrätyskellari'],['restaurant','Lounas-Lempi'],['convenience','Lähikauppa Eväsreppu'],['hairdresser','Kampaamo Kiharakulma'],
+  ['restaurant','Kebab Lyhtypiha'],['craft','Suutari Kantapää'],['pub','Baari Peräpöytä'],['florist','Kukka-Orvokki'],
+  ['restaurant','Pizzeria Kivijalka'],['empty','Vapaa liiketila'],['convenience','Kioski Karkkipussi'],['beauty','Jalkahoitola Askel'],
+  ['pet_grooming','Trimmaamo Tassu'],['craft','Ompelimo Neulansilmä'],['restaurant','Grilli Nakkipiha'],['hairdresser','Hiushuone Latva'],
+] as const
+/** Among offices and workshops people buy lunch, and little else. */
+const lunch=[
+  ['restaurant','Lounas-Lempi'],['cafe','Kahvila Vuorotauko'],['restaurant','Lounasravintola Tarjotin'],['cafe','Aamukahvio Termos'],['restaurant','Henkilöstöravintola Kauha'],
+] as const
+const OLD=new Set(['classic','jugend','functional']),old=new WeakMap<Tile,boolean>()
+/** Streets of the time before the war have a shop in every house. Later the shops moved together, and most blocks have none. */
+function oldStreets(tile:Tile){
+  let known=old.get(tile)
+  if(known===undefined){
+    const blocks=tile.buildings.filter(b=>finite(b.top)&&finite(b.base)&&b.top-b.base>11)
+    const before=blocks.filter(b=>OLD.has(String(b.kind))).length
+    old.set(tile,known=before>0&&before>=blocks.length*.3)
+  }
+  return known
+}
+/** Houses of a suburb that keep shops at their foot: one block of flats in five, and one office in three. */
+const keeps=(seed:number,one:number)=>(Math.imul(seed^seed>>>15,0x2c1b3c6d)>>>0)%one===0
+
 // Fill unsurveyed retail frontage only. Use the actual footprint and
 // pavement grade, leaving a break for the entrance between shops.
-function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>):StreetRow[]{
+function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>,sellers:readonly (readonly [string,string])[]=traders):StreetRow[]{
+  const suburb=sellers!==traders
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
     !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
     !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
@@ -213,6 +240,8 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
         if(kerb.blocked||![6,8,10,11,12,13,16,17,19,23,24].includes(kerb.id))continue
         if(!block&&!highStreet&&![4,7,10,14,18].some(d=>[7,13,22,24,25].includes(at(d).id)))continue
         const width=single?pitch:Math.min(9,pitch-1.42)
+        // Two or three of them, side by side at one end, where the paving is wide enough to stand and talk.
+        if(suburb&&((b.seed&16?count-1-j:j)>1+(b.seed>>5&1)||[1,2,3.2].some(d=>[-.45,0,.45].some(f=>!PAVING.has(at(d,f*width).id)))))continue
         // Nobody builds a shop across the way into the yard.
         const place=beside({x:u,width},open??=openings(tile,b,[x,z,a,c]),single?width:3)
         if(!place)continue
@@ -242,9 +271,9 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
           return p.blocked||Math.abs(p.y-kerb.y)>.33
         }))continue
         // No house has the same shop twice while another one is free.
-        let n=key%traders.length
-        if(taken.size<traders.length)while(taken.has(traders[n][1]))n=(n+1)%traders.length
-        const [kind,name]=traders[n]
+        let n=key%sellers.length
+        if(taken.size<sellers.length)while(taken.has(sellers[n][1]))n=(n+1)%sellers.length
+        const [kind,name]=sellers[n]
         taken.add(name)
         shops.push({...place,y:kerb.y,kind,name,id:'v'+key})
       }
@@ -293,7 +322,8 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
   // typology, leave taller offices and surveyed shells to their own finish.
   const block=retail.get(b.id)
   if(block&&(b.mesh!==false||b.kind!=='office'||!finite(b.floors)||b.floors>2))return []
-  const rows=block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]
+  const suburb=!block&&!highStreet&&!described(tile.x+96,tile.z+96)&&!oldStreets(tile)
+  const rows=!suburb?block||highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet,block):[]:finite(b.seed)&&keeps(b.seed,b.kind==='office'?3:5)?shoppingStreet(tile,b,false,undefined,b.kind==='office'?lunch:corner).slice(0,1):[]
   generated.set(b,rows)
   return rows
 }
