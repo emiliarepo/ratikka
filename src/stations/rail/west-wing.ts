@@ -382,7 +382,8 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       const wall=[hall.u0,porchEast.u1,end.u0,end.u1].reduce((a,b)=>Math.abs(b-d.from)<Math.abs(a-d.from)?b:a),u0=Math.min(wall,d.to),u1=Math.max(wall,d.to)
       floor.flat({u0,u1,v0:d.at-half,v1:d.at+half},h+.003,0x7d766d,false)
       const v0=d.at-.85,v1=d.at+.85,u=wall-s*1.5
-      floor.flat({u0:Math.min(u-.9,u+.9),u1:u+.9,v0,v1},h+.006,0x27282a,false)
+      // The stairs to the underpass begin close to the doors on that side.
+      floor.flat({u0:v1<underpassWay.v1&&u>underpassWay.u0?Math.max(u-.9,underpassWay.u1+.12):u-.9,u1:u+.9,v0,v1},h+.006,0x27282a,false)
       walls.flat({u0:Math.min(mid,wall),u1:Math.max(mid,wall),v0:d.at-half,v1:d.at+half},h+2.85,oakDark,false)
       for(const k of [-1,1])walls.wall(Math.min(mid,wall),d.at+k*half,Math.max(mid,wall),d.at+k*half,h,h+2.85,moulding,[],{foot:true})
     }

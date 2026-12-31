@@ -197,7 +197,9 @@ One plan, `hall-plan.ts`, holds every room, door, kiosk and screen. The drawing,
 | Estimated | The floor of both at +0.10: thirty risers of 13 cm below the platform at +4.10. The ceiling of the underpass at +2.70. The ceiling of Kaisantunneli at +3.02, under the track bed at +3.14. Heights of the walls beside the ramps. |
 | Moved | The stairs to the platforms keep clear of masts and edge markings. The west stair and the west lift stand a few metres from their real places, to clear the front of the building. |
 | Invented | Where the posters, bins, screens, clocks, cabinets and grilles hang. Wear: some joints are gone, a few tiles are whiter than the rest, and a dark line runs at the height of shoes. The coloured glass in the real underpass is a protected work and is left out. |
-| Left out | Service tunnels for deliveries. They are closed to the public. |
+| Left out | Service tunnels for deliveries. They are closed to the public. People see the bicycle garage through its glass and do not enter. Steps (w895813863) and a lift lead from the west mouth of Kaisantunneli to track 19, and neither is built yet. |
+
+The hallway of the west wing hands people over at the head of its stairs, u −97.2 to −92.9 and v −169.6. The foundations of its north wall end at +3.00, above the way through. A test walks from the hallway to the underpass and back and looks along the whole way.
 
 The floors lie below the sea of the game, which runs on under the city, so `tunnelSea` cuts it. Lamps and sky are worked out for each corner when the station is built. A phone keeps that light in the colours of the corners. Other devices also show the lamps in tiles and wet floors.
 

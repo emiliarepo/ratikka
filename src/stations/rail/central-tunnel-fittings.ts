@@ -1,6 +1,9 @@
 import {xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {adverts} from '../parts/adverts/index.js'
 import {accessDeck,type Walk} from './access.js'
+import {BELT} from './moving-stair.js'
+import {escalatorHeight} from '../parts/escalator/index.js'
+import {initialLevel} from '../../render/levels.js'
 import {Boards,type Sign} from './central-tunnel-signs.js'
 import {walls,type Corner,type Faces,type Shell,type Tint} from './central-tunnel-shell.js'
 import {bicycleGarage,type Parked} from './central-tunnel-garage.js'
@@ -79,9 +82,15 @@ function stairs(flight:Flight,m:StationBatch):Walk{
     m.solid.axis(p,r,DECK+1.02,l/2,.075,.05,l,worn)
     for(let i=0;i<=Math.round(l/1.5);i++)m.axis(p,r,DECK+.5,l*i/Math.round(l/1.5),.085,1,.05,dark)
     // The handrail on the wall, with its ends turned down.
-    if(own&&e>0)continue
+    if(own)continue
     const inside=e*(width/2-.075)
     for(const h of [.92,.66])m.beam(xyz(p,inside,FLOOR+h,.15),xyz(p,inside,DECK+h,l-.2),.042,.042,worn)
+  }
+  if(own){
+    // Steel closes the slots beside the moving stair, from the steps to the belt and from the belt to the wall.
+    const height=(t:number)=>FLOOR+escalatorHeight(t,l,DECK-FLOOR)+.1,n=initialLevel.compact?8:20
+    for(const [from,till] of [[wing.steps+wing.wide/2,wing.belt-BELT/2+.03],[wing.belt+BELT/2-.03,foot[0]+width/2]])
+      for(let i=0;i<n;i++)m.beam(xyz(p,foot[0]-(from+till)/2,height(l*i/n),l*i/n),xyz(p,foot[0]-(from+till)/2,height(l*(i+1)/n),l*(i+1)/n),till-from,.05,panel)
   }
   // Over the foot the edge of the platform shows, with a plate above it.
   m.axis(p,0,(LOW+DECK-.02)/2,-.06,width+.2,DECK-LOW+.04,.1,well)

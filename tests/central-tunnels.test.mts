@@ -1,12 +1,15 @@
+import './fixtures/quick-rays.mjs'
 import {mockCanvas} from './station-canvas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {BufferAttribute,Group,Mesh} from 'three'
+import {BufferAttribute,DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {centralPassage,centralBelow,centralOpening} from '../web/stations/rail/central-passage.js'
 import {BED,DECK,FLOOR,LOW,flights,inCity,inYard,ramps,rooms,shafts,tunnelFloor,tunnelSea,wallAway,wells,within,type Spot} from '../web/stations/rail/central-tunnel-plan.js'
 import {finish} from '../web/stations/rail/ground-cuts.js'
+import {centralHall} from '../web/stations/rail/central-hall.js'
+import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {centralUnderpass} from '../web/life/passages/central-underpass.js'
 import {ways} from '../web/life/passages/index.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
@@ -186,4 +189,43 @@ test('people who pass through keep to the floors and stairs',()=>{
       }
     }
   }
+})
+test('the hallway of the west wing leads down into the underpass and back, and nothing stands in the way or hides it',()=>{
+  const {surface,solid,outside,root}=passage(),building=new Group(),hall=centralHall(building,new MeshBasicMaterial(),[],{})
+  try{
+    const way:Spot[]=[[-92.67,-140],[-92.67,-168],[-95.95,-168.6],[-95.95,-182.8],[-91.2,-184],[-91.2,-186.6],[-87.4,-196.5]]
+    const go=(path:readonly Spot[],from:number)=>{
+      let y=from,[x,,z]=inCity(...path[0],0)
+      const seen:[number,number,number][]=[[x,y,z]]
+      for(const spot of path.slice(1)){
+        const [a,,b]=inCity(...spot,0),n=Math.ceil(Math.hypot(a-x,b-z)/.09),dx=(a-x)/n,dz=(b-z)/n
+        for(let i=0;i<n;i++){
+          const here=inYard(x,z).map(k=>k.toFixed(2))+' '+y.toFixed(2)
+          const room=hall.contact([x,y,z],x+dx,z+dz)
+          assert.notEqual(room,false,'the hall stops people at '+here)
+          assert.ok(!solid.stops([x,y,z],x+dx,z+dz)&&!outside.solid.stops([x,y,z],x+dx,z+dz),'something stands at '+here)
+          const next=typeof room==='number'?room:surface(x+dx,z+dz,y)?.y
+          assert.ok(next!==undefined&&Math.abs(next-y)<.45,'no floor at '+here)
+          x+=dx;z+=dz;y=next
+          seen.push([x,y,z])
+        }
+      }
+      return {y,seen}
+    }
+    const down=go(way,4.2)
+    assert.equal(down.y,FLOOR)
+    assert.ok(Math.abs(go([...way].reverse(),FLOOR).y-4.2)<.01)
+    const all=new Group()
+    all.add(building,root,createAsema(true).group)
+    all.updateMatrixWorld(true)
+    all.traverse(o=>{if(o instanceof Mesh)o.material=new MeshBasicMaterial({side:DoubleSide})})
+    const cast=new Raycaster(),step=8
+    for(const h of [.5,1.6,2])for(let i=0;i+step<down.seen.length;i+=step){
+      const [a,b]=[down.seen[i],down.seen[i+step]].map(([x,y,z])=>new Vector3(x,y+h,z))
+      cast.set(a,b.clone().sub(a).normalize())
+      cast.far=a.distanceTo(b)
+      const hit=cast.intersectObject(all,true)[0]
+      assert.ok(!hit,(hit?.object.name||hit?.object.parent?.name)+' hides the way at '+inYard(a.x,a.z).map(k=>k.toFixed(2))+' '+a.y.toFixed(2))
+    }
+  }finally{hall.dispose()}
 })

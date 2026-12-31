@@ -100,7 +100,7 @@ export function wings(g: ReturnType<typeof atelier>){
   }
 
   /** `from` leaves out what other parts of the building hide, and `open` are doors in its lowest row. */
-  function hotel(x: number,w: number,count: number,h: number,base: number,colour: number,attic=false,from=1.19,open:readonly Opening[]=[]){
+  function hotel(x: number,w: number,count: number,h: number,base: number,colour: number,attic=false,from=1.19,open:readonly Opening[]=[],foundation=1.13){
     const dx=w/count
     if(open.length){
       for(const z of [-.19,-.73])pierced(x-w/2,x+w/2,from,h,z,colour,open)
@@ -108,7 +108,7 @@ export function wings(g: ReturnType<typeof atelier>){
       pierced(x-w/2,x+w/2,1.13,base+.39,.063,plinth,open)
     }else{
       block(x,w,from,h,-.19,-.73,colour)
-      if(from<base)block(x,w,1.13,base+.39,.063,-.32,plinth)
+      if(from<base)block(x,w,foundation,base+.39,.063,-.32,plinth)
     }
     const dy=(h-base-.9)/4
     for(const y of [base+dy*2+.16,h-.56,h-.31])
@@ -322,14 +322,15 @@ export function wings(g: ReturnType<typeof atelier>){
     wall(-96.9,-182.3,PI)
     if(open){
       block(0,13.22,wingTop.end+.3,17.36,-.34,-16,0xe0bda0,true)
-      block(0,13.22,1.4,17.36,-.34,-.6,0xe0bda0,true)
+      // It ends in the ground, for the underpass goes on below it.
+      block(0,13.22,3,17.36,-.34,-.6,0xe0bda0,true)
     }else block(0,13.22,1.4,17.36,-.34,-16,0xe0bda0,true)
     for(const s of [-1,1]){
       wall(-96.9+s*6.66,-174.45,-s*PI/2)
       hotel(0,15.62,4,17.33,3.52,0xe0bda0,false,1.19,open?northBays.map(v=>[-s*(v+174.45),1,3.6,6.95] as const):[])
     }
     wall(-96.9,-182.3,PI)
-    hotel(0,13.22,4,17.35,3.37,0xe0bda0)
+    open?hotel(0,13.22,4,17.35,3.37,0xe0bda0,false,3,[],3):hotel(0,13.22,4,17.35,3.37,0xe0bda0)
     roof(0,13.22,0,15.63,17.37,3.51)
   }
 
