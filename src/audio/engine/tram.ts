@@ -94,7 +94,7 @@ const CRACK=4
 /** Seconds in which wheels and rail have rung out. */
 const RUNG=1.5
 /** How much of the hiss of the rails is in a car that lets it in. */
-const LEAK=4.6
+const LEAK=6.8
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
 
@@ -169,11 +169,11 @@ class Truck{
     // What stands and has rung out needs no work.
     this.quiet=v<.05&&!this.knocks.busy?this.quiet+dt:0
     if(this.quiet>RUNG)return
-    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2*10**((rough+ground)/40)
+    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2*10**((.9*rough+.6*ground)/20)
     const step=(goal-this.roll)/push.length
     let level=this.roll
     // An even rail takes the hiss from the wheels, and what lies under it takes the rumble.
-    const open=m.indoor&&leaky.has(machines[m.type]),top=(open?LEAK:.42)*10**((rough-ground)/40)
+    const open=m.indoor&&leaky.has(machines[m.type]),top=(open?LEAK:.42)*10**((.2*rough-.4*ground)/20)
     const grit=v*(3.5+3*nature.rattle)/rate
     this.roll=goal
     this.steel.to(2100+130*v,.45)

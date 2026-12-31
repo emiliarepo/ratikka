@@ -103,8 +103,8 @@ export class Blur{
     return out
   }
 }
-/** How much more of the lowest tones comes from all around. */
-const DEEP=.45
+/** How much less of the lowest tones comes from all around. The two sides of the body already hum apart. */
+const DEEP=-.35
 /** What fills a car comes from all of its walls and not from one point. Each ear gets the same sound with another smear of it, so nothing is lost where both are played as one. */
 export class Around{
   private readonly blur:readonly Blur[]
@@ -120,7 +120,7 @@ export class Around{
     let y=deep.y
     for(let i=0;i<BLOCK;i++){
       y+=k*(input[i]-y)
-      // The rumble under a floor stands around the ears more than anything else does.
+      // The rumble under a floor stands around the ears as well.
       const x=much*(input[i]+DEEP*y)
       left[i]+=x
       right[i]-=x
@@ -135,7 +135,7 @@ export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.00
 
 /** How a body takes up the shaking of its wheels, near 45, 70, 125, 180 and 300 Hz. Rubber and springs keep the lowest from it. */
 type Body=readonly [number,number,number,number,number]
-const usual:Body=[.06,1.7,4.4,.7,.8],bodies:Partial<Record<Machine,Body>>={
+const usual:Body=[.06,1.8,3.2,.7,.8],bodies:Partial<Record<Machine,Body>>={
   x34:[.1,.8,1,.7,1.2],valmet:[.1,2,2.4,.9,2.6],sparakoff:[.2,.9,1.5,.8,1]}
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
@@ -150,8 +150,8 @@ export class Shell{
     if(type===this.type)return
     this.type=type
     const [low,body,boom,drone,ring]=bodies[machines[type]]??usual
-    this.modes[0].set([[43,7,low],[71,8,body],[121,6,boom],[186,8,drone],[291,9,ring]])
-    this.modes[1].set([[46,7,low],[67,8,body],[130,6,boom],[177,8,drone],[312,9,ring]])
+    this.modes[0].set([[43,7,low],[71,8,body],[130,6,boom],[186,8,drone],[291,9,ring]])
+    this.modes[1].set([[46,7,low],[67,8,body],[121,6,boom],[177,8,drone],[312,9,ring]])
   }
   /** `other` is the same sound smeared, so that the two sides of the car do not shake alike. */
   hum(input:Float32Array,other:Float32Array,left:Float32Array,right:Float32Array,scale:number){
