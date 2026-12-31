@@ -27,6 +27,8 @@ const TRAMWAY=13,KERBSTONE=12,POND=31
 const PITCH=.5,STIFF=3
 /** Metres that a line may leave the surveyed edge. */
 const SLACK=.3
+/** The same for the border of two materials beside the road. */
+const SEAM_SLACK=.5
 /** Metres from a kerb of the map within which a traced line is the same kerb. */
 const SAME=.75
 /** Metres of the widest way in for cars whose stones all lie low. */
@@ -536,7 +538,7 @@ export function trace(tile:LineTile):Traced {
   const seams=follow(rest,n,factor,(i,below)=>{
     const j=below?i+n:i+1
     return rest[i]===ground[i]&&rest[j]===ground[j]?crossing((below?down:across)[i],ground[i],ground[j],id=>id):.5
-  }).filter(line=>line.x.length>1).map(line=>smooth(line,.5))
+  }).filter(line=>line.x.length>1).map(line=>smooth(line,SEAM_SLACK))
   return {kerbs,kinds,highs,seams,rest,runs:surveyed}
 }
 
@@ -596,13 +598,17 @@ export function linePicture(tile:LineTile){
   }))
   const kerbed=nearest.map(away=>away<LINE_REACH?1:0)
   nearest.fill(9)
-  for(const line of seams)lay(1,line,false,(i,t,s,_,x,z,wx,wz)=>{
+  for(const line of seams)lay(1,line,false,(i,t,s,texel,x,z,wx,wz)=>{
+    // A line lies no further off than that. Where the map has something else beyond, as past the end of a strip as narrow as a wall, the line is
+    // wrong. It painted the strip 90 cm wide.
+    const px=(texel%side-.5)/LINE_SCALE,pz=(Math.floor(texel/side)-.5)/LINE_SCALE,far=Math.hypot(px-x,pz-z)>SEAM_SLACK,behind=(px-x)*wx+(pz-z)*wz>=0
     // Smoothing cuts a corner by up to half a metre, and both sides of the line lie in one material there. Look further out until they differ,
     // with the higher one on the right as in the trace. Else a lawn or a bed was painted 90 cm out over the paving, in squares.
     for(const step of [.72/factor,.4,.6,.8]){
       const before=code(rest[sample(x-wx*step,z-wz*step)]),after=code(rest[sample(x+wx*step,z+wz*step)])
       // Far out on a road a side has no name, and the line says nothing.
-      if(step===.72/factor?before!==after||!before:after>before)return before|after<<6
+      if(step===.72/factor?before!==after||!before:after>before)
+        return far&&before&&after&&(behind?after:before)!==code(rest[sample(px,pz)])?undefined:before|after<<6
     }
     // The map alone knows better.
     return undefined
