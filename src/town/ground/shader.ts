@@ -28,7 +28,7 @@ import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
-import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
+import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,lampOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
 import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
@@ -1385,6 +1385,7 @@ export function createGround(u:GroundUniforms){
     // In a photograph all stones in the shade are nearly one brown. Their own colours show in the sun.
     if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(mix(vec3(1),look.even,look.near.mul(.62).mul(one.sub(look.snow))))
     if(!initialLevel.compact)skyOnGrass(light,look.grass,{cloud:u.cloud,night:u.night,snow:look.snow})
+    if(initialLevel.deep)lampOnGrass(light,look.grass.mul(look.snow.oneMinus()),u.night)
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))
