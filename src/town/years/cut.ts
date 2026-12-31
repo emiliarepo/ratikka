@@ -83,8 +83,10 @@ NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuil
     })
     return place
   }
-  const owned=geometry.hasAttribute('plot')
-  if(owned){fallen.assign(0);site.assign(vec2(0))}
+  // Only walls read where they end. Anything else would hand on a seventeenth value to its pixels, and a card then draws nothing.
+  const owned=geometry.hasAttribute('plot'),ends=!!(this as {ends?:boolean}).ends
+  if(owned)fallen.assign(0)
+  if(ends)site.assign(vec2(0))
   If(owned?running.greaterThan(0):running.greaterThan(0).and(own.y.greaterThanEqual(0)),()=>{
     const world=(modelWorldMatrix as unknown as Node<'mat4'>).mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
     If(own.y.greaterThan(0),()=>{down.assign(smoothstep(own.y.sub(SPREAD),own.y,now).oneMinus().mul(DEEP))})
@@ -93,7 +95,7 @@ NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuil
       down.assign(max(down,world.y.sub(house.x)))
       if('rate' in at){
         fallen.assign(down.mul(at.rate as F))
-        site.assign(vec2(house.x,select(house.w.greaterThan(0).and(house.w.lessThan(1)),float(1),float(0)) as unknown as F))
+        if(ends)site.assign(vec2(house.x,select(house.w.greaterThan(0).and(house.w.lessThan(1)),float(1),float(0)) as unknown as F))
       }
     })
     positionLocal.subAssign((modelWorldMatrixInverse as unknown as Node<'mat4'>).mul(vec4(vec3(0,down,0),0)).xyz)

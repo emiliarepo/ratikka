@@ -98,7 +98,7 @@ test('the windows, shops, walls and ground of Ultra hand on no more than 16 valu
     const kinds={...window,...Object.fromEntries(Object.entries(shop).map(([name,kind])=>['shop '+name,kind])),wall:createFacade(u,u.grains.value,true,true)(new Texture()),
       ground:ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)}
     for(const [name,kind] of Object.entries(kinds)){
-      const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo']))
+      const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo','plot']))
       assert.ok(inputs>0&&inputs<=16,`${name}: ${inputs}`)
     }
   }finally{startGraphics(before)}

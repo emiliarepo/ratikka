@@ -1883,7 +1883,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
-    Object.assign(m,{receivedShadowNode:receive})
+    Object.assign(m,{receivedShadowNode:receive,ends:true})
     return skins?steady(m,scanEdition,agedEdition,skinEdition,m.shadowWeight):steady(m,scanEdition,agedEdition,m.shadowWeight)
   }
 }
