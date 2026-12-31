@@ -246,7 +246,7 @@ test('Ultra redraws half a side of the street a frame, most often of the one beh
   let written=0,shrunk=0,late=0
   let target:RenderTarget|null=null
   const display={api:'WebGPU',reversedDepthBuffer:false,autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:false},rebind(){},initRenderTarget(){},getDrawingBufferSize:(out:Vector2)=>out.set(1280,720),
-    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},backend:{generateMipmaps(){shrunk++}},
+    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},backend:{generateMipmaps(){shrunk++}},withLeast:(_:number,draw:()=>void)=>draw(),
     render(what:unknown,eye:PerspectiveCamera){
       // The streaks are drawn from the smaller copies.
       if(target===sheet&&!shrunk)written++

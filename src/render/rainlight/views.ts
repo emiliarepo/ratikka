@@ -9,6 +9,8 @@ import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
 
 type Uniforms={showMirror:{value:number}}
+/** The smallest radius that a shape is drawn with, as a share of its distance. That is three texels, which no pane or puddle shows. */
+const LEAST=.007
 interface View {axis:number;row:number;/** For its left and its right half. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number}
 
 /** On wet ground lies what is ahead, and its lamps move. So that view has its turn again after about 5 pictures instead of 20. */
@@ -67,7 +69,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     view.viewport.set(0,0,half,HIGH)
     display.setRenderTarget(view)
     display.autoClear=true
-    display.render(scene,camera)
+    display.withLeast(LEAST,()=>display.render(scene,camera))
     display.autoClear=false
     metresOf(camera,metres.value)
     side.value.set(half,HIGH)
