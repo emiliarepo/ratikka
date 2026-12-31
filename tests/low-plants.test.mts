@@ -43,6 +43,12 @@ test('a clipped hedge has long new shoots, and each of their pieces stands on th
   for(const i of lowest)assert.ok(Array.from({length:shoots.n},(_,k)=>k).some(k=>shoots.sort[k]<LONG&&place(k).distanceTo(place(i))<.01),'a shoot in the air')
 })
 
+test('a hedge sinks between its masses, where it is darker, and its dead leaves lie at the foot',()=>{
+  const {shoots,weeds}=grow(tile(x=>x<30?3:6)),open=Array.from({length:shoots.n},(_,i)=>shoots.way[i*4+3])
+  assert.ok(open.filter(v=>v<.45).length>shoots.n*.1&&open.filter(v=>v>.8).length>shoots.n*.2,'deep and outer shoots side by side')
+  assert.ok(weeds[herbs.indexOf('fallen')].n>0,'nothing lies at its foot')
+})
+
 test('single leaves come with the eye and go with it',()=>{
   const u=floraUniforms(),low=createLow(u),bed=complete(low.plant(tile((x,z)=>z>29&&z<30.4?3:6),2,2,[],()=>false))
   assert.ok(bed)

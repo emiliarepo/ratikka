@@ -59,6 +59,22 @@ test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
   }
 })
 
+test('a trunk goes a metre into the ground, and no thick stem ends as an open pipe',()=>{
+  for(const id of kinds){
+    const {position,rings}=growTree(id),low=position.reduce((least,v,i)=>i%4===1?Math.min(least,v):least,0)/32767
+    assert.ok(low*15<-.8,`${species[id]} ends ${(low*15).toFixed(2)} m below the ground`)
+    // Every edge of round wood that only one triangle has lies in the ground or inside another stem, never around the end of a trunk.
+    const {index,twigs,wood}=rings[0],trunk=growWood(id)[0],end=trunk.points[trunk.points.length-1],thick=trunk.radii[trunk.radii.length-1]
+    if(thick<.004)continue
+    let over=0
+    for(let i=twigs;i<wood;i++){
+      const [x,y,z]=[0,1,2].map(k=>position[index[i]*4+k]/32767)
+      if(Math.hypot(x-end.x,y-end.y,z-end.z)<thick*.6&&Math.hypot(x-end.x,y-end.y,z-end.z)>thick*.3)over++
+    }
+    assert.ok(over>=32,`${species[id]} is open where it divides`)
+  }
+})
+
 test('the copies for further away share their points and have far fewer triangles',()=>{
   for(const id of kinds){
     const [near,middle,far]=bareTree(id),count=(g:typeof near)=>(g.index?.count??0)/3
