@@ -12,9 +12,15 @@ import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicle
 import {seed} from '../web/life/people/kit.js'
 import {joined,sculpted,standing} from '../web/vehicles/cars/sculpted.js'
 
-const read=async()=>{
-  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
+const open=async(name:string)=>{
+  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL(`../web/models/${name}.bin`,import.meta.url)))
   return complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+}
+/** Both files as one. The second one numbers its materials anew. */
+const read=async()=>{
+  const files=await Promise.all(['cars','cars_more'].map(open)),materials=[...new Set(files.flatMap(f=>f.materials))]
+  const parts=new Map(files.flatMap(f=>[...f.parts].map(([name,levels])=>[name,levels.map(shape=>({...shape,material:shape.material.map(m=>materials.indexOf(f.materials[m]))}))] as const)))
+  return {materials,parts}
 }
 const box=(p:Float32Array)=>[0,1,2].map(k=>{
   let low=Infinity,high=-Infinity
@@ -24,7 +30,7 @@ const box=(p:Float32Array)=>[0,1,2].map(k=>{
 
 test('a sculpted car fills the place that traffic and parking keep for it, and its lamps lie where they shine',async()=>{
   const {materials,parts}=await read()
-  for(let i=0;i<=coachworks.length;i++){
+  for(let i=0;i<SCULPTS;i++){
     const {l,w,roof,r,nose}=sizesOf(i)
     for(const name of ['','-half','-glass','-driver','-head','-wheel','-snow'])assert.ok(parts.has(i+name),i+name)
     for(const shape of [...parts.get(String(i))!,...parts.get(i+'-half')!]){
@@ -162,7 +168,9 @@ test('only Ultra asks for the sculpted cars, and the electric one shares the siz
     assert.ok(-front+r<l-.3&&rear+r<l-.3)
   }
   assert.deepEqual(new Set(Array.from({length:128},(_,h)=>sculptOf(1,h))),new Set([1,7]))
-  for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(3,h))),new Set([3,8]))
+  assert.deepEqual(new Set(Array.from({length:256},(_,h)=>sculptOf(0,h))),new Set([0,9]))
+  for(const shape of [2,4,5,6])assert.equal(sculptOf(shape,255),shape)
 })
 
 test('below five degrees of frost some waiting cars steam from their pipes now and then, and an electric one never does',()=>{
