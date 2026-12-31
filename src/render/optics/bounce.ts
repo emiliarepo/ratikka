@@ -143,7 +143,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return seen
   }
   /** What comes to a place `p` from the way `d`, found among the triangles of the city. */
-  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number)=>{
+  const arriving=(p:V3,d:V3,luck:F,rays:Rays,reach:number,indoors?:(q:V3,n:V3,light:V3)=>F)=>{
     const {metres,found}=rays.strike(p,d,float(reach),luck),seen=domeAt(d).toVar()
     If(found.greaterThanEqual(0),()=>{
       const {normal:n,paint}=rays.shapeAt(found,d),q=p.add(d.mul(metres)).toVar(),albedo=paint.rgb.mul(.8).toVar()
@@ -151,11 +151,15 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       albedo.mulAssign(float(1).sub(rain.mul(max(n.y,0)).mul(.45)))
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
       const off=q.add(n.mul(.12)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
+      // A room has no sky, and no map of the street knows its walls. There `indoors` finds the light and says so.
+      const housed=indoors?indoors(q,n,light):float(0)
+      If(housed.lessThan(.5),()=>{
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
       // Without the lamps on the wall across, the shadow of a tram was black.
       If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
       const around=surroundings.at(q.add(n.mul(.6)),n)
       light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+      })
       seen.assign(light.mul(albedo))
     }).ElseIf(d.y.lessThan(.35),()=>{
       // Beyond the triangles only the heights from above are known.
@@ -484,7 +488,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  /** The light that a window with this sky before it sends in from the way `d`. */
+  const dome=(d:V3)=>domeAt(vec3(d.x,max(d.y,.02),d.z)).mul(mix(.35,1,smoothstep(-.12,.06,d.y)))
+  return {update,again,dome,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()

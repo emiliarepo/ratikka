@@ -2,7 +2,7 @@ import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoothstep,sqrt,uv,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from '../gpu/nodes.js'
-import {mayChange,swapping} from '../gpu/marks.js'
+import {mayChange,roomy,swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
 import {inOwnCar,wiperAt,wiperBefore,type CinemaUniforms} from './cinema.js'
 import type {Limbs} from './limbs.js'
@@ -144,7 +144,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     // Half of a house that comes nearer may still be paint. The points of its model and of its paint each have a mean here. Both move
     // to what lies between them by its share. Little of what differs from point to point stays, or a bright edge that only one of them has breaks into dots.
     const model=vec4(0).toVar(),paint=vec4(0).toVar(),part=float(0).toVar()
-    const plain=(mark:F)=>mark.greaterThan(.99).and(mark.lessThan(1.3))
+    const plain=(mark:F)=>mark.greaterThan(.99).and(mark.lessThan(1.3)).or(roomy(mark))
     for(const [i,{a}] of raws.entries()){
       model.addAssign(select(swapping(a),vec4(around[i],1),vec4(0)))
       paint.addAssign(select(plain(a),vec4(around[i],1),vec4(0)))
@@ -176,7 +176,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       weight.addAssign(w)
     }
     mean.divAssign(9)
-    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3).and(swapping(raws[0].a).not())
+    const now=select(weight.greaterThan(.02),clamp(sum.div(max(weight,.02)),lo,hi),around[0]).toVar(),print=raws[0].a.greaterThan(1.3).and(raws[0].a.lessThan(2.3))
     If(known,()=>{
       const old=before(from).toVar()
       // The street in the coat of a vehicle stands still while the vehicle goes, so its past is not where the vehicle was. Taken from there every

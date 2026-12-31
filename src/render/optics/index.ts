@@ -393,7 +393,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
           denoise.draw(display,lighting)
         }
         if(film){
-          if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value)
+          if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value,1-(ctx.below??0))
           own.gather.draw(display,near)
           own.settle.draw(display,indirect)
         }

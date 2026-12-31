@@ -22,6 +22,7 @@ import * as has from './hall-furniture.js'
 import {diningRooms} from './hall-dining.js'
 import {mural,poster,timetable} from './hall-art.js'
 import {Printed,at,fit,hallStone,sheetOf,shopsByDay,yard,type Box,type Facing} from './hall-kit.js'
+import {centralRooms,traceIn} from './hall-rooms.js'
 import {wetWays} from './hall-wet.js'
 import {westWing} from './west-wing.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -648,8 +649,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
       clerestory:initialLevel.stations==='high'?low:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
-    const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)})
-    const plain=roomLight(paint(),40,.56,3,.2,lighting),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting)
+    const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)},'traced')
+    const plain=roomLight(paint(),40,.56,3,.2,lighting,'traced'),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting,'traced')
     const ink=new MeshBasicMaterial({map:text.map}),hung=new MeshBasicMaterial({map:pictures.map,color:0xd9d2c6}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
     disposables.push(stone,ribs,plain,paved,dressed,ink,hung,lamplit,clear,text.map,pictures.map,show)
@@ -680,6 +681,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     // A floor that shows the mirror must never be in it, or the card refuses the whole pass.
     reflected=root.children.filter(child=>child!==pavement&&child!==trodden&&child!==restaurants)
     dined=[...reflected,...restaurants?.children.filter(child=>child.name!=='Ravintoloiden lattia')??[]]
+    traceIn(root,centralRooms({rings,spring:SPRING}),disposables)
     lamps.push(...m.lamps)
     m.clear();m.glow.clear()
     root.updateMatrixWorld(true)
