@@ -19,12 +19,13 @@ import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {outputMode} from './marks.js'
-import {editionOf} from './nodes.js'
+import {also,editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
+import './slender.js'
 import {nearView} from './precise.js'
 import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 
@@ -633,7 +634,7 @@ export class Display extends WebGPURenderer {
         looked.add(monitor)
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
-      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)+(matEpoch.get(own)??0)
+      const need=needsRefresh.call(_nodes,drawn),now=also(also(edition??0,matEpoch.get(own)??0),this.epoch)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
@@ -710,7 +711,14 @@ export class Display extends WebGPURenderer {
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
-    _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    const send=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    _textures.updateTexture=(map,...rest)=>{
+      const blank=_textures.has(map)&&!!_textures.get(map).isDefaultTexture,done=send(map,...rest)
+      // Until a picture has something to show, all that reads it is bound to a blank one. What stands still would keep that, as streets first drawn
+      // by day did with the lamps of the night.
+      if(blank&&!_textures.get(map).isDefaultTexture)this.rebind()
+      return done
+    }
     if(lowMemory&&!backend.gl)this.queue=new FrameQueue(()=>this.drawn())
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return

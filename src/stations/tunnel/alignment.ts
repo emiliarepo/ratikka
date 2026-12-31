@@ -114,3 +114,14 @@ export function pocketRails(pocket:TapiolaPocket){
   const departure=alignment({id:0,points,stops:[]},[])
   return {approach,departure,sharedTail}
 }
+
+/** Where the Metro runs over open ground: a line along each side of every track. Trains keep their bed of stones bare, so nothing may grow
+ * between these lines or two metres beside them. The stones lie a little below the survey. */
+export function bareBeds(directions:readonly Pick<Direction,'points'>[]){
+  const beds:Record<string,{points:number[][];vehicle:string}>={}
+  for(const [i,{points}] of directions.entries())for(const side of [-1.4,1.4])beds[`metro ${i} ${side}`]={vehicle:'sm5',points:points.map(([,x,y,z],k)=>{
+    const [,a,,b]=points[Math.max(0,k-1)],[,c,,d]=points[Math.min(points.length-1,k+1)],far=Math.hypot(c-a,d-b)||1
+    return [x+(d-b)/far*side,y-.5,z-(c-a)/far*side]
+  })}
+  return beds
+}

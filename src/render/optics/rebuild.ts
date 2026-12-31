@@ -48,6 +48,10 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
   moved.mergeable=depth.mergeable=false
   const read=(map:TextureNode,at:V2)=>map.load(ivec2(at.clamp(vec2(0),inner.sub(1)))) as unknown as Node<'vec4'>
 
+  const samples=(at:V2)=>[0,1,2,3].map(i=>depth.load(ivec2(at)).level(int(i)).r as unknown as F)
+  /** Metres to what a sample of the depth shows. */
+  const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
+
   /** Where the nearest surface around each point was in the last picture, seen from here. Z and W are the metres to it and to
    * the farthest one, at that time. An edge moves with what stands in front. */
   const motion=Fn(()=>{
@@ -55,7 +59,7 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     for(const [x,y] of CORNERS){
       const q=at.add(vec2(x,y)).clamp(vec2(0),inner.sub(1)).toVar()
       // A wire may lie between the points, but one of the four samples of a point meets it.
-      const [a,b,c,d]=[0,1,2,3].map(i=>depth.load(ivec2(q)).level(int(i)).r as unknown as F)
+      const [a,b,c,d]=samples(q)
       const hi=max(max(a,b),max(c,d)).toVar(),lo=min(min(a,b),min(c,d)).toVar(),[front,back]=reversed?[hi,lo]:[lo,hi]
       If(reversed?front.greaterThan(near):front.lessThan(near),()=>{
         near.assign(front)
@@ -63,7 +67,6 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       })
       far.assign(reversed?min(far,back):max(far,back))
     }
-    const reach=(d:F)=>min(metres.x.div(d.add(metres.y)),6e4)
     const z=reach(near).toVar(),here=where.add(.5).div(inner).toVar(),seen=vec2(here.x,here.y.oneMinus()).toVar()
     const p=space.ray(seen).mul(z).toVar(),old=then(p)
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
@@ -136,8 +139,16 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
-      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar(),passing=float(0).toVar()
       If(apart,()=>{
+        // A point that holds a piece of what stands in front goes with it. To pick the past of the street behind for it, only because the
+        // new picture happens to show the street there, would throw away the settled edge and leave steps.
+        const [p,q,r,s]=samples(tap.clamp(vec2(0),inner.sub(1))),nearest=reach(reversed?max(max(p,q),max(r,s)):min(min(p,q),min(r,s)))
+        apart.assign(nearest.greaterThan(m.z.mul(1.1).add(.03)))
+      })
+      If(apart,()=>{
+        const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
+        passing.assign(smoothstep(.0005,.002,length(cinema.motion.before(front).sub(front)).div(m.z)))
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
           const behind=before(there).toVar()
@@ -151,8 +162,9 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
       const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
-      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
-      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture. At the edge of a
+      // pole or a house a new picture differs only because it looks a little to the side, and taking it would leave every edge in steps.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7).mul(passing))})
       now.assign(mix(old,now,clamp(fresh,.02,select(mesh,SWAP,1))))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))
