@@ -80,10 +80,14 @@ test('walk up, take a bike, ride 30 m and accept a return at every paved rack',{
         journeyCommand('transfer',game)
         assert.ok(game.bicycle,row.name)
         furnish()
-        for(let i=0;i<180;i++){
+        // Where a parked car or a wall ends the straight way, turn along it a few times.
+        for(let i=0,turns=0,since=0;i<300;i++,since++){
           game.stride(1/15,{forward:1})
           if(Math.hypot(p.x-pickup.x,p.z-pickup.z)>=30)return {hire:game.hire,pickup}
-          if(i>10&&game.bicycle.speed<.05)break
+          if(since<=10||game.bicycle.speed>=.05)continue
+          if(++turns>4)break
+          p.bearing+=Math.PI/4
+          since=0
         }
         game.hire.reset()
       }

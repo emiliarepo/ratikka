@@ -81,6 +81,11 @@ def survey(city, x, z, radius):
                 points = np.cumsum(np.reshape(steps, (-1, 2)), axis=0)*.01+[i*SIZE, k*SIZE]
                 if len(points) >= 2:
                     keep.append(sh.LineString(points).buffer(.6))
+            # Mapped fences and garden walls. Nobody meets the beam of a portal (11).
+            for kind, _, _, steps, *_ in t.get('enclosures', []):
+                points = np.cumsum(np.reshape(steps, (-1, 2)), axis=0)*.01+[i*SIZE, k*SIZE]
+                if kind != 11 and len(points) >= 2:
+                    keep.append(sh.LineString(points).buffer(.75))
     return xx, zz, paving, heights, axes, keep
 
 

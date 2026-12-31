@@ -8,7 +8,7 @@ import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import {brightOf,darkOf,exposure,metered} from './photographer.js'
+import {brightOf,comfortable,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
 import {WHITE,whiteIn} from '../film.js'
@@ -56,6 +56,8 @@ const LIT_PLACE=[.02,.07] as const,LIT_SHARE=[.05,.18] as const
 /** How far that eye opens below a bridge, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
  * open, the sunlit road there was white and the underside of the deck pale grey. */
 const BELOW=.68
+/** Until how dark a day it goes by the whole picture, and what a place in the sky counts beside one in the street. */
+const BY_DAY=.5,SKY_COUNTS=.35
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -333,6 +335,19 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       const seen=smoothstep(UNLIT,LAMPLIT,sum.x.div(max(sum.y,1))).oneMinus().mul(step(1,sum.y)).mul(smoothstep(...LIT_SHARE,sum.z.div(max(sum.y,1))).oneMinus())
       wanted.mulAssign(mix(1,DARK_STREET,seen.mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
+    })
+    // A grey day has no light of its own to go by: a narrow street in the rain was black under a white sky. So whatever the weather, the eye of Ultra brings a
+    // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.
+    if(initialLevel.passes===3)If(night.lessThan(BY_DAY),()=>{
+      const sum=vec2(0).toVar(),size=vec2(maps.lit.size(int(0) as unknown as Node) as unknown as V2).toVar(),shown=wanted.mul(exposure).toVar()
+      Loop(PLACES,({i}:{i:Node<'int'>})=>{
+        const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
+        const light=luminance(pick(maps.lit,at,size).rgb).toVar(),z=pick(maps.range,at,size).r.toVar()
+        const counts=step(ABOARD,z).mul(step(1e-5,light)).mul(mix(1,SKY_COUNTS,step(FAR_AWAY,z)))
+        sum.addAssign(vec2(log2(light.mul(shown).clamp(.004,1.5)),1).mul(counts))
+      })
+      const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
+      wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),smoothstep(0,BY_DAY,night).oneMinus().mul(step(PLACES/6,sum.y))))
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))

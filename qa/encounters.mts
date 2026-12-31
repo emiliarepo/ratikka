@@ -20,6 +20,7 @@ import {lineStock,stockGeometry} from '../web/vehicles/metro-stock.js'
 import {saloonFor} from '../web/vehicles/m300/saloon.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {batches} from '../web/life/people/kit.js'
+import {LOOKS} from '../web/render/passing.js'
 import {createHetki,place,scenes as stops,type Scene} from '../web/life/encounters/index.js'
 import {castId} from '../web/life/encounters/company.js'
 import {isGateOpen} from '../web/life/encounters/choreography.js'
@@ -358,13 +359,13 @@ export function judgeStaged(world:World):Verdict[]{
     // From the side, so that nobody of the winter lights comes into it.
     const eye={x:site.x+3,y:site.y+1.6,z:site.z+3},open={season:new Set<string>(),weather:new Set<string>(),hour:new Set<number>()}
     const look=(season:string,weather:string,hour:number,time:number,people:readonly Point[]=[])=>{
-      hetki.update({time,hour,season,weather,wind:0,people},eye)
+      hetki.update({time,hour,season,weather,wind:LOOKS[weather as keyof typeof LOOKS].wind,people},eye)
       const cast=hetki.cast.filter(p=>flat(p,site)<60)
       return {cast,all:drawn(hetki.group)+cast.length}
     }
     let shown:[string,string,number]|undefined
     for(const season of seasons)for(const weather of weathers)for(const hour of halfHours){
-      if(!isGateOpen(site.gate,{season,weather,hour,wind:0}))continue
+      if(!isGateOpen(site.gate,{season,weather,hour,wind:LOOKS[weather].wind}))continue
       if(!shown&&!look(season,weather,hour,1).all)continue
       shown??=[season,weather,hour]
       open.season.add(season);open.weather.add(weather);open.hour.add(hour)

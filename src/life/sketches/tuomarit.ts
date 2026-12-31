@@ -11,7 +11,7 @@ const segments=[[0,.1,0],[.05,.05,1],[.05,-.05,1],[0,-.1,0],[-.05,-.05,1],[-.05,
 
 /** Three judges score the landings of one pigeon, and of anyone else who comes by. */
 export const tuomarit:Scene={
-  id:'tuomarit',station:'Aviapolis',x:748,y:47.09,z:-15096,yaw:-.7,room:5.4,length:38,
+  id:'tuomarit',station:'Aviapolis',x:746.1,y:47.12,z:-15096.7,yaw:-.7,room:5.4,length:38,
   gate:{fromHour:8,toHour:21},
   build(part){
     const chair=part(3,({box})=>{
