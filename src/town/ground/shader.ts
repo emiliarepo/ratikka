@@ -730,8 +730,10 @@ export function createGround(u:GroundUniforms){
             // As it dries, its rim turns from a line into a damp border. Under a wall of water the pools run together.
             // Drops keep it moving, most where it is shallow, so in rain it has no line either.
             puddle.assign(smoothstep(0,max(max(one.sub(rain).mul(calm?.33:1),storm.pour).mul(.3),u.falling.mul(rain).mul(.12)).add(.05),standing({patina,scatter,speck},low)))
-            // Stones stand out of real water as high as they are cut.
-            if(calm)puddle.assign(mix(puddle,smoothstep(.0002,.0026,look.water.x.sub(HOLDS).sub(seen.w.sub(.5).mul(select(sett,.007,select(slab,.0012,.0024))))),look.water.w))
+            // Stones stand out of real water as high as they are cut. One scan of asphalt covers 80 cm, and the same dents in every copy of it filled with
+            // water like the print of a wallpaper. So there the fine grain stands out, which does not repeat.
+            const cut=select(sett,seen.w.sub(.5).mul(.007),select(slab,seen.w.sub(.5).mul(.0012),g.sub(.5).mul(.0024)))
+            if(calm)puddle.assign(mix(puddle,smoothstep(.0002,.0026,look.water.x.sub(HOLDS).sub(cut)),look.water.w))
           })
           look.flood.assign((puddle??brim).mul(water).mul(one.sub(snow)).mul(detail).mul(left()))
         })
