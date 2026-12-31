@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,InstancedBufferGeometry,Vector3} from 'three'
-import {createWake,puddle} from '../web/life/winter/wake.js'
+import {createWake} from '../web/life/winter/wake.js'
+import {puddle} from '../web/life/winter/puddle.js'
 import {random} from '../web/core/random.js'
 import {skyUniforms} from '../web/render/weather.js'
 
