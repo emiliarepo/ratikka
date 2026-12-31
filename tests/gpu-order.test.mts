@@ -64,3 +64,24 @@ test('a WebGL street keeps its program when the display orders it during a frame
   assert.deepEqual(gone,[pipeline])
   assert.equal(display.progress,2)
 })
+
+test('what may come late orders its shader and never builds it in the picture',async()=>{
+  const {bePage,createCard}=await import('./fixtures/gpu-card.mjs')
+  bePage()
+  const card=createCard()
+  card.plug()
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  const ways:boolean[]=[],object={name:'leaf'},pipeline={}
+  const backend=Object.assign(display.backend,{createRenderPipeline(_drawn:object,links:Promise<unknown>[]|null){ways.push(!!links)}})
+  display.adjust()
+  display.urgent=()=>true
+  const drawn={pipeline,object,context:{},material:{name:'leaves'}} as unknown as Parameters<typeof backend.createRenderPipeline>[0],build=()=>{backend.createRenderPipeline(drawn,null)}
+  build()
+  display.unhurried(build)
+  assert.deepEqual(ways,[false,true],'built at once, and ordered')
+  assert.throws(()=>{display.unhurried(()=>{throw new Error('lost')})})
+  build()
+  assert.deepEqual(ways,[false,true,false],'the next picture insists again')
+})

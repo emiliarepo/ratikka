@@ -557,6 +557,13 @@ export class Display extends WebGPURenderer {
     if(shape.index)send(shape.index,2)
     return bytes
   }
+  /** Draw what may come a moment late, such as drops and leaves. It leaves out what waits for its shader. Built within the picture, one of
+   * them stops the graphics process of a browser, and the whole game with it, for up to a second. */
+  unhurried(draw:()=>void){
+    const {patient}=this
+    this.patient='all'
+    try{draw()}finally{this.patient=patient}
+  }
   /** Nobody sees the picture that is being drawn, so it may take long and jump. */
   get unseen(){return !!this.gathered}
   /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
