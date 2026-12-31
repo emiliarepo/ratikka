@@ -256,7 +256,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // arrives here, and RGB is what the surfaces close by send back in place of the rest, as a share of the same light. Each
   // pixel looks along two lines in the picture and marks which of 32 parts of the half circle above it are taken, so a thin
   // pole takes little and nothing gets a halo. The trams and cars around count as boxes, seen or not.
-  const LINES=2,LOOKS=8,PARTS=32
+  const LINES=2,LOOKS=8,PARTS=32,ROOM=1.2
   const surround=(reach:number)=>Fn(()=>{
     const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
     If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
@@ -283,11 +283,14 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
       const traced=vec4(0).toVar(),fine=float(1e9).toVar()
       // A crown far away is a card, which cuts through the rough shape that the rays know in level slabs. Only those had cells, and each was a bright band.
-      if(cells)If(cells.share.greaterThan(0).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
+      // Between the walls of a room the few rays find next to nothing. There only what stands within reach of a hand makes shade.
+      const room=cinema.roofed.mul(one.sub(smoothstep(45,90,z))).toVar()
+      if(cells)If(cells.share.greaterThan(0).and(room.lessThan(.99)).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
         traced.assign(cells.at(at,up,far).mul(cells.share))
         // The cells know all that is larger than they are.
         fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
       })
+      fine.assign(mix(min(fine,1e3),ROOM,room))
       // A tram or a house goes on behind the side that the picture shows. A twig does not.
       const thick=z.mul(.02).add(.55).toVar()
       Loop(LINES,({i})=>{
@@ -355,7 +358,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           open.assign(mix(open,0,traced.w))
         })
       }
-      out.assign(vec4(light,open))
+      // Pale walls send light into every corner, so none is black.
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.2,1,pow(close,1.5))),room))
     })
     return out
   })()
@@ -674,7 +678,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
         const housed=seated.and(cinema.housed.greaterThan(.5))
         c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
+        // No sun reaches a room by that map, and a lamp or its glow on the ceiling is bright by itself.
+        const shining=smoothstep(.8,1.8,luminance(c).mul(u.exposure).mul(film))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,mix(sunny,shining,under))))
         // The eye is open for lamps there, not for the shade of a street.
         c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
         // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
