@@ -1,6 +1,7 @@
 import {complete,type Work} from '../core/works.js'
 import {chill} from './cold.js'
-import {Box3, Sphere, BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
+import {initialLevel} from './levels.js'
+import {BackSide, Box3, Color, DoubleSide, FrontSide, Sphere, BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, type InstancedMesh, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
 // linear colour together in one 16-byte stride. WebGPU has no format of three
@@ -41,6 +42,25 @@ export function packPiece({geometry,material}:Mesh){
   if(color||material instanceof Array||!unlit.every(m=>!m.map&&!m.vertexColors&&!m.transparent))return
   geometry.setAttribute('color',new BufferAttribute(new Float32Array(position.count*3).fill(1),3))
   for(const m of unlit)m.vertexColors=true
+}
+
+/** Packs a piece as it is made, if this is a phone. */
+export function plainPiece<M extends Mesh|null|undefined>(mesh:M){
+  if(mesh&&initialLevel.compact)packPiece(mesh)
+  return mesh
+}
+
+const white=new Color(1,1,1)
+/** The same for what is drawn many times at once: white corners, both sides and a colour for each copy, like the city bikes.
+ * What was drawn from one side only still casts its shadow with the other. */
+export function packCopies(mesh:InstancedMesh){
+  const {geometry,material}=mesh
+  if(!(material instanceof MeshLambertMaterial)||material.map||material.transparent)return
+  if(!geometry.attributes.color)geometry.setAttribute('color',new BufferAttribute(new Float32Array(geometry.attributes.position.count*3).fill(1),3))
+  if(!mesh.instanceColor)for(let i=0;i<mesh.count;i++)mesh.setColorAt(i,white)
+  if(material.side===FrontSide)material.shadowSide??=BackSide
+  material.vertexColors=true
+  material.side=DoubleSide
 }
 
 // Share repeated vertices of flat-shaded scenery. Every float of every

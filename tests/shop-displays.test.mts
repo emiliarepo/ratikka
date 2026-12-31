@@ -6,6 +6,7 @@ import {Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {readModel} from '../web/render/models.js'
 import {putOut,sizes} from '../web/town/buildings/shopfronts/pavement.js'
+import {planOf} from '../web/render/shop-hours.js'
 import {menus} from '../web/town/streets/clutter/greens.js'
 import {canWrite,lengthOf,write} from '../web/town/streets/clutter/letters.js'
 import {display,prices,shapeOf,slates} from '../web/town/streets/displays.js'
@@ -48,10 +49,10 @@ test('clothes hang by their hangers from the rail, and no two rails are alike',(
 })
 
 test('a shop takes in what it sells for the rain, the snow and the night, and leaves the rest',()=>{
-  const out=(kind:keyof typeof sizes,hour:number,rain=false,snowing=false,winter=false)=>putOut({kind,shuts:.3},hour,rain,snowing,winter)
+  const out=(kind:keyof typeof sizes,hour:number,rain=false,snowing=false,winter=false)=>putOut({kind,plan:planOf('clothes',2)},hour,rain,snowing,winter)
   for(const kind of ['rail','crate','flowers'] as const){
     assert.ok(out(kind,13))
-    for(const hour of [2,6,21.5,23])assert.ok(!putOut({kind,shuts:.85},hour,false,false,false),`${kind} at ${hour}`)
+    for(const hour of [2,6,21.5,23])assert.ok(!putOut({kind,plan:planOf('convenience',1)},hour,false,false,false),`${kind} at ${hour}`)
     assert.ok(!out(kind,13,true)&&!out(kind,13,false,true,true)&&!out(kind,20))
   }
   // Clothes stand a dry winter day, and nothing that grew does.

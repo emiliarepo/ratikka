@@ -8,6 +8,7 @@ import {joinery} from '../web/town/buildings/residential/joinery.js'
 import {createGround,pastKerb} from '../web/town/ground/shader.js'
 import {flag,number} from '../web/render/gpu/nodes.js'
 import {createSky} from '../web/render/weather.js'
+import {createHours} from '../web/render/shop-hours.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {develop} from '../web/render/film.js'
 import {floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
@@ -72,13 +73,14 @@ test('the ground unpacks whole numbers without a power of two that only comes cl
 })
 
 // A graphics card takes no more than 16 and then draws nothing at all, without a word to the player.
-test('the windows, walls and ground of Ultra hand on no more than 16 values to a pixel',()=>{
+test('the windows, shops, walls and ground of Ultra hand on no more than 16 values to a pixel',()=>{
   const before=levels.indexOf(initialLevel)
   startGraphics(5)
   try{
     const window=joinery(u,u.grains.value,vec3(0),['plaster','wood','putty','sheet','white','cloth','leaf','pot','iron','glow','bulb','outer','inner','granite'],number(1))
+    const shop=joinery(u,u.grains.value,vec3(0),['wood','white','linen','canvas','iron','bulb','boards','tiles','goods','outer','inner','granite'],number(1),createHours())
     const ground=createGround({...u,autumn:number(0),late:number(0),rcHigh:flag(),rcRockTier:number(1)})
-    const kinds={...window,wall:createFacade(u,u.grains.value,true,true)(new Texture()),
+    const kinds={...window,...Object.fromEntries(Object.entries(shop).map(([name,kind])=>['shop '+name,kind])),wall:createFacade(u,u.grains.value,true,true)(new Texture()),
       ground:ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)}
     for(const [name,kind] of Object.entries(kinds)){
       const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo']))

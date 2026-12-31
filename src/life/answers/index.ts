@@ -56,6 +56,7 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over,
     get patter(){return boughs?.patter??0},
     /** Once a picture, after the mirrors have been drawn. */
     settle(step:number,winter:boolean){settled?.update(display,step,winter)},
+    powder,
     clear(){boughs?.clear();powder?.clear();crumbs?.clear();groove?.clear();flock.clear();rattles?.clear();air.update(NaN,{x:0,z:0},[])},
     dispose(){air.dispose();powder?.dispose();crumbs?.dispose();groove?.dispose();settled?.dispose()}
   }

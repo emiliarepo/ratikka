@@ -26,8 +26,16 @@ export function crushed(p:V2,across:V2,down:V2,pixel:F){
     const here=at(0,0).rg.toVar()
     return {high:here.r.sub(.36).mul(tall),open:here.g.sub(.5).mul(2),lean:vec2(here.r.sub(at(step,0).r),here.r.sub(at(0,step).r)).mul(tall).div(step)}
   }
-  const huge=layer(CLODS),large=layer(LUMPS),small=layer(CRUMBS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
-  return {high:huge.high.mul(far).add(large.high).add(small.high),open:huge.open.mul(far).add(large.open.mul(.7)).add(small.open.mul(.5)),lean:huge.lean.mul(far).add(large.lean).add(small.lean)}
+  const huge=layer(CLODS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
+  const high=huge.high.mul(far).toVar(),open=huge.open.mul(far).toVar(),lean=huge.lean.mul(far).toVar()
+  // Where a pixel is wider than a lump, only its mean is left, and three more looks at the picture would add nothing.
+  for(const [size,sky,wide] of [[LUMPS,.7,.09],[CRUMBS,.5,.025]] as const)If(pixel.lessThan(wide),()=>{
+    const own=layer(size),near=smoothstep(wide*.5,wide,pixel).oneMinus().toVar()
+    high.addAssign(own.high.mul(near))
+    open.addAssign(own.open.mul(near).mul(sky))
+    lean.addAssign(own.lean.mul(near))
+  })
+  return {high,open,lean}
 }
 export interface Swept {
   p:V2
@@ -39,6 +47,8 @@ export interface Swept {
   pavement:F
   /** A track bed that no car uses. */
   own?:Node<'bool'>
+  /** Setts around the rails of a tram, where few cars drive. */
+  rails?:Node<'bool'>
   /** How much people walk there, where the map of wheels and feet knows nothing. */
   trodden?:F
   /** Where the sun stands, if the snow shall throw shadows. */
@@ -57,7 +67,7 @@ export const lumps=(p:V2)=>[CLODS,LUMPS].map(([metres,tall,c,s],i)=>texture(wear
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
  * they pass, and it stays in lumps where nobody goes. So it has a thickness and a ragged rim, and never lies as a film. The ground, the decks
  * of bridges and the paint on the road all ask here. */
-export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted}:Swept){
+export function clearedSnow({p,across,down,reach,pavement,own,rails,trodden,sun,dusted}:Swept){
   const marked=(q:V2)=>trodden?vec4(0,trodden,0,0):rutAt(q)
   const at=(scale:number,shift:number)=>(texture(grit).sample(p.mul(scale/256).add(shift)) as unknown as TextureNode).grad(across.mul(scale/256),down.mul(scale/256)) as unknown as Node<'vec4'>
   const pixel=max(across.length(),down.length()).toVar(),bed=own?select(own,1,0):float(0)
@@ -125,8 +135,19 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   if(old){
     // What wheels leave between them has been ground up with sand for weeks.
     tone.mulAssign(smoothstep(.02,.16,here.r).mul(pavement.oneMinus()).mul(over.oneMinus()).mul(-.3).add(1))
-    // The first wheels and boots press new snow into ice, which is darker than powder.
-    tone.mulAssign(mix(vec3(1),vec3(.7,.715,.74),pressed(here).mul(blot.g.mul(.4).add(.7)).mul(over)))
+    // The first boots press new snow into ice, with a little over half the light of powder. Tyres also mix the dirt of the road into it, and
+    // throw some of that over what lies between them. In a photograph a driven road has about a third of the light of the pavement.
+    tone.mulAssign(mix(vec3(1),vec3(.58,.595,.62),pressed(here).mul(mix(1,.72,bed)).mul(blot.g.mul(.4).add(.7)).min(1).mul(over).mul(max(pavement,bed))))
+    If(over.greaterThan(0).and(pavement.lessThan(1)),()=>{
+      // The map has squares of a quarter of a metre. Asked a little to one side, their edges break up into clumps instead of teeth.
+      const clump=at(5.3,.29).toVar(),mark=marked(p.add(clump.rg.sub(.5).mul(.5)).add(wide.rb.sub(.5).mul(.3))).r.toVar()
+      const torn=clump.b.sub(.5).mul(.3).add(lump.mul(.15)).add(blot.r.sub(.5).mul(.2)).add(fine.g.sub(.5).mul(.1)).toVar()
+      const rolled=smoothstep(.13,.27,mark.add(torn)).toVar(),sprayed=smoothstep(.02,.16,mark.add(torn.mul(.4))),share=over.mul(pavement.oneMinus()).mul(bed.oneMinus()).mul(rails?select(rails,.45,1):1).toVar()
+      // Clumps that the tyres have not crushed stay paler. Beside the rails of a tram nobody brings dirt from the road.
+      const dirty=mix(vec3(.55,.53,.505),vec3(.74,.72,.7),smoothstep(.5,.66,clump.a.mul(.6).add(blot.g.mul(.25)).add(fine.a.mul(.15))))
+      tone.mulAssign(mix(vec3(1),dirty,rolled.mul(share)))
+      tone.mulAssign(mix(vec3(1),vec3(.8,.785,.765),sprayed.mul(share)))
+    })
     // Exhaust, grit and salt stain what lies for weeks, here more and there less.
     tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(over.oneMinus())))
     // The last centimetres are slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it. Here a hand of it

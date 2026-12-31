@@ -132,8 +132,9 @@ export function gathering(season: string, clock: number) {
 export function sampleTileHabitats(ground: Habitat, tx: number, tz: number, season: string, clock = 43200, fronts?: unknown) {
   const dusk = gathering(season, clock)
   const cafes: [number, number][] = []
-  if (fronts) for (const building of ground.tiles?.get(tx + '_' + tz)?.buildings ?? []) {
-    for (const {wall:[x,z,u,v], shops} of frontsOf(fronts, building)) {
+  const tile = ground.tiles?.get(tx + '_' + tz)
+  if (fronts && tile) for (const building of tile.buildings ?? []) {
+    for (const {wall:[x,z,u,v], shops} of frontsOf(fronts, tile, building)) {
       const length = Math.hypot(u-x, v-z)
       for (const shop of shops) if (length && eatery(shop.kind))
         cafes.push([x+(u-x)*shop.x/length, z+(v-z)*shop.x/length])

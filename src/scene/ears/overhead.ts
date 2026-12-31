@@ -71,6 +71,11 @@ export function createOverhead({tiles,stops,fronts,stations=()=>[]}:Town){
     yield* drawn.look(eye)
   }
   return {
+    /** How high stone hangs over a place near the last look, or no height. */
+    stone(x:number,z:number,above:number){
+      for(const {corners,y,drum} of roofs)if(drum==='stone'&&y>above&&y<above+22&&under(corners,{x,y,z}))return y
+      return drawn.at(x,z)
+    },
     /** How much of the rain something keeps off the ears, and what the rain drums on there. `leafy` as in `Survey`. */
     over(eye:Spot,leafy:number):Readonly<typeof found>{
       if(!work&&(Math.hypot(eye.x-from.x,eye.z-from.z)>AGAIN||Math.abs(eye.y-from.y)>CLIMB||tiles.size!==loaded)){

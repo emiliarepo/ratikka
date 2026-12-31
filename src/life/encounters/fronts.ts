@@ -94,7 +94,7 @@ export function terraces(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
       if(!list){
         if(!ways(eye.x,eye.z,1))continue
         list=[]
-        for(const b of tile.buildings)for(const row of frontsOf(fronts,b)){
+        for(const b of tile.buildings)for(const row of frontsOf(fronts,tile,b)){
           const site=terrace(row,ground,ways)
           if(site)list.push(site)
         }
