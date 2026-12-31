@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Matrix4,BufferGeometry,Float32BufferAttribute,Object3D,Vector3} from 'three'
+import {BoxGeometry,Matrix4,BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Object3D,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 
 startGraphics(5)
-const {capSteps}=await import('../web/life/winter/caps.js'),{createFalls}=await import('../web/life/winter/falls.js'),{laden}=await import('../web/render/winter-day.js')
+const {capSteps,createCaps}=await import('../web/life/winter/caps.js'),{createFalls}=await import('../web/life/winter/falls.js'),{laden}=await import('../web/render/winter-day.js')
 const {drawSign}=await import('../web/town/streets/signals/posts.js'),{Batch}=await import('../web/render/mesh.js')
 
 const box=(w:number,h:number,l:number,x=0,y=0,z=0)=>({geometry:new BoxGeometry(w,h,l),matrix:new Matrix4().makeTranslation(x,y,z)})
@@ -63,4 +63,28 @@ test('snow falls seldom, and never when none lies',()=>{
   laden.value=1
   const often=ride(20)
   assert.ok(often<50,'at most every 24 seconds: '+often)
+})
+test('one look around the street serves many caps, the nearest first',()=>{
+  const caps=createCaps(()=>({y:-9})),street=new Group(),probe=new Object3D(),eye=new Vector3()
+  let looks=0
+  Object.defineProperty(probe,'visible',{get(){looks++;return true}})
+  street.add(probe)
+  for(let i=40;i>0;i--){
+    const bench=new Mesh(new BoxGeometry(.4,1,.4),new MeshBasicMaterial())
+    bench.name='bench '+i
+    bench.position.x=i*2
+    bench.updateMatrixWorld()
+    street.add(bench)
+  }
+  let pictures=0
+  do{caps.update(.001,true,eye,[street],()=>[]);pictures++}while(caps.busy&&pictures<4000)
+  assert.equal(caps.group.children.length,40)
+  assert.deepEqual(caps.group.children.slice(0,3).map(o=>o.name),['snow on bench 1','snow on bench 2','snow on bench 3'])
+  assert.ok(looks<=1+Math.ceil(pictures*.001/.7),'looks: '+looks)
+  // What has gone loses its snow at the next look.
+  street.children.at(-1)!.removeFromParent()
+  caps.update(1,true,eye,[street],()=>[])
+  assert.equal(caps.group.children.length,39)
+  caps.update(.01,false,eye,[street],()=>[])
+  assert.equal(caps.group.children.length,0)
 })

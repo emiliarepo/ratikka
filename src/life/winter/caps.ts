@@ -240,6 +240,8 @@ function placesOf(mesh:T.Mesh):Source[]{
 export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:number}){
   const group=new T.Group(),caps=new Map<T.Mesh,T.Mesh|null>(),roofs=new Map<T.Object3D,T.Mesh|null>(),others=new Map<Loose,T.Mesh|null>(),sphere=new T.Sphere(),at=new T.Vector3()
   group.name='Lumi esineillä'
+  /** What still waits for its snow, the farthest first. */
+  let waiting:{far:number;start():void}[]=[]
   let wait=0,making:Making|undefined
   function drop<K>(from:Map<K,T.Mesh|null>,key:K){
     const mesh=from.get(key)
@@ -261,13 +263,13 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
   }
   function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){
     const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>(),here=new Set<Loose>()
-    let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined,other:Loose|undefined
+    waiting=[]
     const visit=(o:T.Object3D)=>{
       if(!o.visible)return
       if(o instanceof T.Mesh&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
         const far=away(o,eye)
         if(far<GONE)seen.add(o)
-        if(far<best&&!caps.has(o)){best=far;next=o}
+        if(far<REACH&&!caps.has(o)&&making?.source!==o)waiting.push({far,start:()=>{if(o.parent)stand(o)}})
       }
       o.children.forEach(visit)
     }
@@ -275,20 +277,17 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
     for(const {sections} of trams)for(const {group} of sections){
       const far=group.getWorldPosition(at).distanceTo(eye)
       if(far<NEAR*1.5)riding.add(group)
-      if(far<NEAR&&far<best&&!roofs.has(group)){best=far;tram=group}
+      if(far<NEAR&&!roofs.has(group)&&making?.source!==group)waiting.push({far,start:()=>{if(group.parent)begin(group)}})
     }
     for(const one of loose){
       const far=Math.hypot(one.x-eye.x,one.z-eye.z)
       if(far<NEAR*1.3)here.add(one)
-      if(far<NEAR&&far<best&&!others.has(one)){best=far;other=one}
+      if(far<NEAR&&!others.has(one)&&making?.source!==one)waiting.push({far,start:()=>loosen(one)})
     }
     for(const key of [...others.keys()])if(!here.has(key))drop(others,key)
     for(const key of [...caps.keys()])if(!seen.has(key))drop(caps,key)
     for(const key of [...roofs.keys()])if(!riding.has(key))drop(roofs,key)
-    if(making)return
-    if(other)loosen(other)
-    else if(tram)begin(tram)
-    else if(next)stand(next)
+    waiting.sort((a,b)=>b.far-a.far)
   }
   function stand(mesh:T.Mesh){
     const sources=placesOf(mesh),{elements:e}=sources[0]?.matrix??mesh.matrixWorld,own=mesh.geometry.boundingSphere?.center
@@ -336,6 +335,7 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
       group.visible=on
       if(!on){
         making=undefined
+        waiting=[]
         for(const key of [...caps.keys()])drop(caps,key)
         for(const key of [...roofs.keys()])drop(roofs,key)
         for(const key of [...others.keys()])drop(others,key)
@@ -347,16 +347,16 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
         look(eye,layers,trams(),loose())
       }
       const until=performance.now()+SPEND
-      while(making&&performance.now()<until){
-        const step=making.steps.next()
-        if(!step.done)continue
+      // Looking around takes longer than most caps, so one look serves many.
+      while((making||waiting.length)&&performance.now()<until){
+        if(!making)waiting.pop()?.start()
+        const step=making?.steps.next()
+        if(!making||!step?.done)continue
         making.done(step.value)
         making=undefined
-        // Then the next one.
-        wait=0
       }
     },
-    get busy(){return !!making},
+    get busy(){return !!making||waiting.length>0},
     dispose(){for(const key of [...others.keys()])drop(others,key);for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
   }
 }
