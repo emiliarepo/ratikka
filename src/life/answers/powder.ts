@@ -30,7 +30,7 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         // Eddies as long as the tram is wide roll it over, slower and slower.
         const roll=age.mul(2.6).mul(slowed.mul(.6).add(.4)).add(lot.mul(6.28)).toVar(),wide=min(age,1.6).mul(.34).toVar()
         p.addAssign(vec3(cos(roll),sin(roll).mul(.55).add(.3),sin(roll.mul(.8).add(1))).mul(wide))
-        p.y.subAssign(max(age.sub(1.1),0).pow(2).mul(.05))
+        p.y.subAssign(max(age.sub(1.1),0).pow2().mul(.05))
         const size=mix(shape.x,shape.y,sqrt(f)).toVar(),mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),turn=lot.mul(6.28).add(age.mul(lot.sub(.5)).mul(1.4)).toVar(),c=cos(turn),s=sin(turn)
         own.assign(lot)
         spent.assign(f)
@@ -52,7 +52,7 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
           const lit=vec3(0).toVar()
           lamps.around(p,(source,glow)=>{
             const delta=source.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(source.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach))))
-            const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow(2).mul(1.6).add(.5)
+            const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow2().mul(1.6).add(.5)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(6)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
           lit.mulAssign(2.6)

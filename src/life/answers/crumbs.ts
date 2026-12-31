@@ -35,7 +35,7 @@ export function createCrumbs({u}:Pick<Sky,'u'>,over:Over){
     })()
     material.fragmentNode=Fn(()=>{
       const r=length(at).toVar(),turn=at.x.mul(own.mul(5).add(2)).add(at.y.mul(4)).add(own.mul(40)),air=mix(u.skyMid,u.horizon,.45) as unknown as Node<'vec3'>
-      const lump=smoothstep(.95,.7,r.add(sin(turn).mul(.16))),soft=max(0,one.sub(dot(at,at))).pow(2)
+      const lump=smoothstep(.95,.7,r.add(sin(turn).mul(.16))),soft=max(0,one.sub(dot(at,at))).pow2()
       const shape=select(kind.equal(1),soft,lump),tone=select(kind.equal(2),1.05,at.y.mul(.16).add(1.05))
       return vec4(air.mul(tone).add(u.sunlight.mul(u.sunBright).mul(select(kind.equal(2),.1,.5))),alpha.mul(shape).mul(over.clear(ahead)))
     })()

@@ -254,6 +254,16 @@ On desktop, snow uses the road wear mask for compressed grooves and banks. Footp
 - **Woods.** Moss, blueberry and brown needles cover the floor under trees. It must not be the green of a lawn, which turns teal in the shade.
 - **Autumn.** Fallen leaves lie in drifts, and thinner on gravel, out to 90 m on desktop and 10 m on a phone. Where a leaf gets smaller than a pixel, only its colour is left.
 
+## Wind of passing vehicles
+
+`render/stir/air.ts` keeps one field of wind on the graphics card, 64 m wide around the eye with cells of half a metre, on High and Ultra. `life/answers/passers.ts` lists what drives there as stiff pieces of about 10 m, and each piece pushes air ahead, drags some along its sides and leaves a wake that tumbles on. How much depends on speed and kind: a car moves a third of what a tram does.
+
+- **Reading it.** A shader asks `rush` for the wind at a place, and `lays` turns that into how far something bends. Grass, low plants and low boughs do that. What moves by itself runs a compute step after each step of the air, as fallen leaves do in `life/answers/loose.ts`.
+- **Time.** The field goes on in steps of a 60th of a second, however many pictures there are. Give new things that move the same steps.
+- **Leaves.** Their places live on the graphics card alone. A leaf stays where it lands until its tree leaves the range of the eye, and then it is laid out anew. `life/answers/rails.ts` knows where tracks lie. The number of the ground does not tell: a paved track has the same one as the asphalt beside it.
+- **Powder, dust and crumbs of the wire** need the clear depth and the half-size clouds of `Over`, so only Ultra has them. Things that move fast must be drawn there too, or the smoothing over earlier pictures makes them fade.
+- **Ground.** `render/stir/tremor.ts` sends the two heaviest bodies near the eye as plain numbers, as the shader of the street has no texture to spare. Waves must be slow and as long as a hand, or that same smoothing takes them away.
+
 ## Scanned ground
 
 Where the level enables scans, paved ground and walls take their grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.

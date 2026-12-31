@@ -70,12 +70,12 @@ export function createAir(display:Display){
         const {spot,shape,speed,along,side}=seen(p,i),half=shape.x,out=max(abs(side).sub(shape.y),0).toVar(),bulk=abs(shape.w).toVar(),nose=step(0,shape.w),tail=step(0,shape.z)
         const right=vec2(spot.w.negate(),spot.z).mul(sign(side)).toVar(),ahead=along.sub(half).toVar(),behind=along.negate().sub(half).toVar()
         // The bow wave parts before the nose.
-        const bow=exp(max(ahead,0).div(1.9).pow(2).negate()).mul(exp(out.div(1.7).pow(2).negate())).mul(step(-.6,ahead)).mul(nose).mul(bulk).toVar()
+        const bow=exp(max(ahead,0).div(1.9).pow2().negate()).mul(exp(out.div(1.7).pow2().negate())).mul(step(-.6,ahead)).mul(nose).mul(bulk).toVar()
         const parts=normalize(spot.zw.mul(ahead.add(1.4)).add(right.mul(abs(side).add(.01))))
         // Along its sides the layer that it drags grows with every metre.
         const thick=mix(.5,1.6,smoothstep(0,14,half.sub(along))).mul(bulk.mul(.5).add(.5)),beside=step(abs(along),half).mul(exp(out.div(thick).negate())).mul(bulk).toVar()
         // Behind the tail air rushes in from both sides and follows.
-        const gap=smoothstep(-.8,.3,behind).mul(exp(max(behind,0).div(-3.2))).mul(exp(out.div(2.1).pow(2).negate())).mul(tail).mul(bulk).toVar()
+        const gap=smoothstep(-.8,.3,behind).mul(exp(max(behind,0).div(-3.2))).mul(exp(out.div(2.1).pow2().negate())).mul(tail).mul(bulk).toVar()
         const wish=(share:F)=>min(share.mul(1-Math.exp(-BEAT*15)),1)
         air.xy.assign(mix(air.xy,parts.mul(speed).mul(.6),wish(bow)))
         air.xy.assign(mix(air.xy,spot.zw.mul(.46).add(right.mul(.07)).mul(speed),wish(beside)))
