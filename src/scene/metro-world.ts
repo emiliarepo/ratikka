@@ -504,7 +504,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     displays.update(eye,j.clock,j.changes)
     const closest=[Infinity,Infinity]
     for(const train of platformTrains)train.front.value.copy(train.rear.value)
-    // By day the open sky does this. By night the lamps of the platform light the train beside it.
+    // By day the open sky does this. By night and below a roof the lamps of the platform light the train beside it.
+    const lamplit=initialLevel.passes===3?Math.max(stage.ctx.night,network.roofed??0):stage.ctx.night
     for(const {model,frame,direction,span} of cars.values()){
       if(span<closest[direction]){
         closest[direction]=span
@@ -514,7 +515,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
-      model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
+      model.stationLight(lamplit*clamp((130-gap)/70,0,1))
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []

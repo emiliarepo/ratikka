@@ -600,6 +600,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))
         c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
         c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
+        // The eye is open for lamps there, not for the shade of a street.
+        c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
         // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
         deep.assign(smoothstep(.08,.55,luminance(near.rgb).add(near.a)))
       }

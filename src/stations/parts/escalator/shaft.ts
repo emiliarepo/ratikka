@@ -62,9 +62,9 @@ function polished(shaft:Shaft){
   // Each sheet hangs a little differently. Feet and bags have bent and scratched it.
   const own=vec2(fract(sheet.mul(.618)).sub(.5),fract(sheet.mul(.381)).sub(.5)).mul(.022)
   const scratch=fine(vec2(place.x.mul(2.3),across.mul(170)),.02)
-  const normal=tipped(own.add(dent(vec2(place.x.mul(1.9),across.mul(5.1)),.15)).add(dent(vec2(place.x.mul(6.1),across.mul(9)),.04)).add(vec2(0,scratch.mul(.09))))
+  const normal=tipped(own.add(dent(vec2(place.x.mul(1.9),across.mul(5.1)),.15)).add(dent(vec2(place.x.mul(4.3),across.mul(7)),.014)).add(vec2(0,scratch.mul(.09))))
   const worn=grain(vec2(place.x.mul(.9),across.mul(3))).mul(.3).add(.72),seam=smoothstep(.004,.012,float(1.05).sub(within))
-  const mirror=seen(shaft,normal,.03).mul(.62).add(seen(shaft,normal,.5).mul(1.1))
+  const mirror=seen(shaft,normal,.055).mul(.62).add(seen(shaft,normal,.5).mul(1.1))
   return vec3(.92,.925,.93).mul(mirror).mul(worn).add(painted.mul(scratch.mul(.5).add(1)).mul(.2)).mul(seam.mul(.7).add(.3)) as V3
 }
 
