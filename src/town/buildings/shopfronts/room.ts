@@ -19,9 +19,9 @@ export const COMMON=8
 const PEOPLED=!initialLevel.compact
 const ROWS=Math.ceil(TRADES.length/4)+(PEOPLED?1:0)
 const KINDS:Readonly<Record<string,Trade>>={
-  cafe:'cafe',bakery:'cafe',restaurant:'pub',pub:'pub',bar:'pub',casino:'pub',
+  cafe:'cafe',bakery:'cafe',fast_food:'cafe',kiosk:'cafe',ice_cream:'cafe',restaurant:'pub',pub:'pub',bar:'pub',casino:'pub',
   supermarket:'food',convenience:'food',kitchen:'food',greengrocer:'food',
-  florist:'flowers',hairdresser:'salon',beauty:'salon',pet_grooming:'salon',
+  florist:'flowers',hairdresser:'salon',beauty:'salon',pet_grooming:'salon',massage:'salon',tattoo:'salon',nails:'salon',
   pharmacy:'pharmacy',optician:'glasses',nutrition_supplements:'pharmacy',
   books:'books',music:'books',craft:'books',second_hand:'clothes',clothes:'clothes',shoes:'clothes',party:'clothes'
 }
