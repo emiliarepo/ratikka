@@ -261,7 +261,7 @@ On desktop, snow uses the road wear mask for compressed grooves and banks. Footp
 - **Reading it.** A shader asks `rush` for the wind at a place, and `lays` turns that into how far something bends. Grass, low plants and low boughs do that. What moves by itself runs a compute step after each step of the air, as fallen leaves do in `life/answers/loose.ts`.
 - **Time.** The field goes on in steps of a 60th of a second, however many pictures there are. Give new things that move the same steps.
 - **Leaves.** Their places live on the graphics card alone. A leaf stays where it lands until its tree leaves the range of the eye, and then it is laid out anew. `life/answers/rails.ts` knows where tracks lie. The number of the ground does not tell: a paved track has the same one as the asphalt beside it.
-- **Powder, dust and crumbs of the wire** need the clear depth and the half-size clouds of `Over`, so only Ultra has them. Things that move fast must be drawn there too, or the smoothing over earlier pictures makes them fade.
+- **Powder, dust and crumbs of the wire** are drawn in the layer of `Over`, which only Ultra puts on its picture. `Over` exists on High too, but nobody would see what is in it. Flying leaves go there while something stirs them, or the smoothing over earlier pictures would make them fade. High draws all leaves in one pass.
 - **Ground.** `render/stir/tremor.ts` sends the two heaviest bodies near the eye as plain numbers, as the shader of the street has no texture to spare. Waves must be slow and as long as a hand, or that same smoothing takes them away.
 
 ## Scanned ground

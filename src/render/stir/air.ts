@@ -92,12 +92,16 @@ export function createAir(display:Display){
     textureStore(sheet(),uvec2(x,y),state.element(int(instanceIndex).add(int(from.mul(SIDE*SIDE).add(.5))))).toStack()
   })().compute(SIDE*SIDE)
   show.setName('Air for the shaders')
-  let left=0,rests=0
+  let left=0,rests=0,calm=Infinity
   const followers:(()=>ComputeNode)[]=[]
   return {
     /** The field at a place, for whatever goes on in the same steps. */
     airAt:(p:V2)=>read(p,from),
     seen,count,
+    /** Whether anything passed within the last seconds. */
+    get stirred(){return calm<60*12},
+    /** Goes on for a while although nothing passes, for whoever has something new to lay out. */
+    wake(){rests=0},
     /** Has `node` run after every step of the air. */
     follow(node:()=>ComputeNode){followers.push(node)},
     /** How many steps that was. Whoever follows takes its time from it. */
@@ -108,8 +112,8 @@ export function createAir(display:Display){
       else left+=seconds
       const n=Math.min(MOST,Math.floor(left/BEAT+1e-4))
       if(left>MOST*BEAT)left=n*BEAT
-      if(passers.length)rests=0
-      else rests+=n
+      if(passers.length)rests=calm=0
+      else{rests+=n;calm+=n}
       // Long after the last one nothing moves any more.
       if(!n&&!leap||rests>60*20&&!leap)return
       count.value=Math.min(BODIES,passers.length)

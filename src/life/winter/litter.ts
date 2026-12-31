@@ -78,8 +78,8 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple(),lit:number(1)},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
-  const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=stirred?.over
+  const u={time:number(),eye:triple(),lit:number(1),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   const ahead=varyingProperty('float','litterAhead')
   /** The corners of a leaf in the world. Two drawings share the leaves: those that lie, and those that fly. */
@@ -93,7 +93,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
     long.mulAssign(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls))
     const speed=way?length(way.xyz).toVar():float(0),flies=smoothstep(...FLIES,speed).toVar()
-    if(part==='lying')long.mulAssign(step(flies,.5))
+    if(part==='lying')long.mulAssign(max(step(flies,.5),u.apart.oneMinus()))
     if(part==='flying')long.mulAssign(step(.5,flies))
     const p=vec3(spot.x,spot.y.add(up.mul(form.w)),spot.z).toVar()
     p.xz.subAssign(wind.way.mul(up.mul(form.w).mul(blows.mul(.35).add(.12))))
@@ -235,7 +235,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** The share of the sun that reaches the street here. */lit=1){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** The share of the sun that reaches the street here. */lit=1,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
@@ -249,10 +249,14 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
         const one=waiting.pop(),slot=free.pop()
         if(!one||slot===undefined)break
         shed(one,slot)
+        stirred?.air.wake()
         slots.set(one,slot)
       }
       mesh.visible=slots.size>0
-      if(high)high.visible=mesh.visible
+      // A pass of their own only while something flies. High draws all leaves in one.
+      const apart=!!high&&whole&&mesh.visible&&!!stirred?.air.stirred
+      if(high)high.visible=apart
+      u.apart.value=Number(apart)
       if(mesh.visible)loose?.update(eye,wet,jump>=30)
       u.time.value=time%4096
       u.eye.value.copy(eye)
