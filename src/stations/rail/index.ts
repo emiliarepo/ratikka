@@ -45,10 +45,8 @@ import {atTapanila,tapanilaBands,tapanilaRoof} from './tapanila.js'
 import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
-import {materialColor,normalWorldGeometry} from 'three/tsl'
-import type {Node} from 'three/webgpu'
-import {dress,painted} from '../../render/dress.js'
-import {SOAKS,deepened,dulled,rainedOn,streetWet} from '../../render/soak.js'
+import {SOAKS} from '../../render/soak.js'
+import {inRain,ROOFED,underSky,type Covered} from './exposure.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,Float32BufferAttribute,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {advertCases,posterLight} from './advert-cases.js'
@@ -67,7 +65,7 @@ import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Points} from '../../core/survey.js'
 import {underDecks} from '../../core/decks.js'
-import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
+import {eyeAt,tunnelSight,underRoof} from '../../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
 
@@ -161,13 +159,6 @@ function pose(p:Point,a:Point,b:Point):LinePose{
   return {x:p[0],y:p[1],z:p[2],tx:(b[0]-a[0])/n,tz:(b[2]-a[2])/n}
 }
 
-/** Sleepers and gravel in the rain. */
-function inRain(m:MeshLambertMaterial,soaks:number){
-  if(initialLevel.compact)return m
-  const wet=streetWet.mul(rainedOn(normalWorldGeometry)).mul(soaks),bare=(materialColor as unknown as Node<'vec4'>).rgb
-  // Every sleeper has a colour of its own, which Three multiplies in later.
-  return dress(m,{colorNode:m.vertexColors?deepened(painted,wet):bare.mul(dulled(wet))})
-}
 function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section):Work<void>{
   const {p,s,source}=track
   let next=.31,run:Run|undefined
@@ -218,7 +209,7 @@ function* segments({runs}:Section):Generator<Segment,void>{
 
 // Build the ballast and the distant rails separately from the masts, sleepers
 // and close rails. The latter account for most of the yard's geometry.
-function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number){
+function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number,covered:Covered){
   const base=new Batch(),far=new Batch(),places:Lay=[]
   for(const {a,b,track,s,n} of segments(row)){
     if(fine())layStones(base,places,a,b,track,s,n,oil)
@@ -237,13 +228,14 @@ function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,
   for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)-x0)/one,(p.getZ(i)-z0)/one)
   if(fine())g.setAttribute('lay',new Float32BufferAttribute(places,3))
   g.setAttribute('uv',uv)
+  if(!initialLevel.compact)underSky(g,covered)
   row.bed=bed
   row.distant=distant
   row.sphere=g.boundingSphere
   return {bed,distant}
 }
 
-function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BufferGeometry,tiePaint:Material,steel:Material|undefined,free:(x:number,z:number)=>boolean):Work<void>{
+function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BufferGeometry,tiePaint:Material,steel:Material|undefined,free:(x:number,z:number)=>boolean,covered:Covered):Work<void>{
   const detail=new Batch(),rails=steel?new Batch():detail,ties:Tie[]=[]
   for(const {a,b,n,track,s:from,depot,next,electrified} of segments(row)){
     const joints=jointsAlong(track,from,n)
@@ -280,8 +272,11 @@ function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Bu
   for(const data of row.portals)portal(data,detail)
   yield
   row.near=plainPiece(detail.add(root,mat,'Raiteet ja vaihteet'))
-  if(steel)row.steel=rails.add(root,steel,'Kiskoteräs')
-  row.sleepers=sleepers(ties,tieShape,tiePaint)
+  if(steel){
+    row.steel=rails.add(root,steel,'Kiskoteräs')
+    if(row.steel)underSky(row.steel.geometry,covered)
+  }
+  row.sleepers=sleepers(ties,tieShape,tiePaint,covered)
   root.add(row.sleepers)
 }
 
@@ -293,10 +288,11 @@ function release(row:Section,key:'bed'|'distant'|'near'|'sleepers'|'steel'){
   row[key]=null
 }
 
-function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material){
+function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material,covered:Covered){
   const mesh=new InstancedMesh(geometry,mat,ties.length)
   const matrix=new Matrix4(),size=new Vector3(),timber=new Color(0x73635a),cement=new Color(0xa69b8c),tint=new Color()
   mesh.name='Ratapölkyt'
+  mesh.receiveShadow=fine()
   for(let i=0;i<ties.length;i++){
     const [x,y,z,yaw,wood,length]=ties[i]
     matrix.makeRotationY(yaw).scale(size.set(length/2.6,1,1)).setPosition(x,y,z)
@@ -304,6 +300,7 @@ function sleepers(ties:readonly Tie[],geometry:BufferGeometry,mat:Material){
     tint.copy(wood?timber:cement)
     // Each was cast in another batch and has lain there for another time.
     if(fine())tint.multiplyScalar(.82+.36*hash(977,i))
+    if(!initialLevel.compact&&covered({x,y,z}))tint.addScalar(ROOFED)
     mesh.setColorAt(i,tint)
   }
   if(initialLevel.compact)packCopies(mesh)
@@ -928,13 +925,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   decks.forEach(covers)
   for(const batch of structures)batch.clear()
   const tieShape=fine()?sleeperShape():new BoxGeometry(2.6,.14,.236),tiePaint=fine()?sleeperPaint():inRain(paint({vertexColors:false}),SOAKS.concrete)
-  const stands=platformsBeside(data.islands)
+  const stands=platformsBeside(data.islands),covered=underRoof(trainTunnels(paths))
   const oil=(x:number,z:number)=>stands(x,z,3.4)?1:0,free=(x:number,z:number)=>!stands(x,z,1.1)
-  const nearTrack=fine()?new NearTrack(root,oil):undefined
+  const nearTrack=fine()?new NearTrack(root,oil,covered):undefined
   if(!stream)layFor(Infinity)
   if(!stream)for(const row of parts.values()){
-    const {distant}=ballast(row,root,gravel,mat,oil)
-    finish(closeTracks(row,root,mat,tieShape,tiePaint,steel,free))
+    const {distant}=ballast(row,root,gravel,mat,oil,covered)
+    finish(closeTracks(row,root,mat,tieShape,tiePaint,steel,free,covered))
     distant.visible=false
   }
   // Terrain and walking queries can precede the camera (including on restore).
@@ -1246,11 +1243,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       if(!row.bed){
         if(d>SEEN||waits(d))continue
-        ballast(row,root,gravel,mat,oil)
+        ballast(row,root,gravel,mat,oil,covered)
       }
       if(d<255&&!row.near){
         // Drawn from 185 m, so there is time to build it over several frames.
-        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint,steel,free)
+        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint,steel,free,covered)
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
         if(row.work)unfinished=true
         else nearTrack?.stale()

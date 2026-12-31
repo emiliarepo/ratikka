@@ -6,6 +6,7 @@ import {complete} from '../web/core/works.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {HEAPED} from '../web/stations/rail/bed.js'
+import {ROOFED} from '../web/stations/rail/exposure.js'
 
 const context={fillRect(){},fillText(){}}
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
@@ -52,5 +53,39 @@ test('only Ultra draws a railway from close by, and gives all of it back',()=>{
     const near=['Sepelikivet','Kiskonkiinnitykset','Kiskoteräs'],ultra=names(5),high=names(4)
     assert.ok(near.every(name=>ultra.has(name)))
     assert.ok(!near.some(name=>high.has(name)))
+  }finally{startGraphics(before)}
+})
+
+test('gravel, rails and sleepers in a tunnel know that no rain falls there',()=>{
+  const before=levels.indexOf(initialLevel)
+  const tunnels=[{width:14,points:[[3500,20,-8950],[3500,20,-9000]]}]
+  try{
+    for(const level of [5,4]){
+      startGraphics(level)
+      const rail=createRata({rata:{...data as object,tunnels}},true)
+      assert.ok(rail)
+      rail.update({},{x:3502,y:22,z:-8950})
+      let corners=0,ties=0
+      rail.group.traverse(o=>{
+        if(!(o instanceof Mesh))return
+        const geometry:unknown=o.geometry
+        assert.ok(geometry instanceof BufferGeometry)
+        const open=geometry.attributes.open,p=geometry.attributes.position
+        if(open)for(let i=0;i<p.count;i++){
+          const z=p.getZ(i)
+          if(z>-8948||z<-8952&&z>-8998){corners++;assert.equal(open.getX(i),z>-8948?1:0)}
+        }
+        if(o instanceof InstancedMesh&&o.name==='Ratapölkyt'){
+          const place=o.instanceMatrix.array,colour=o.instanceColor
+          assert.ok(colour)
+          for(let i=0;i<o.count;i++){
+            const z=place[i*16+14]
+            if(z>-8948||z<-8952&&z>-8998){ties++;assert.equal(colour.getX(i)>=ROOFED,z<-8950)}
+          }
+        }
+      })
+      assert.ok(corners>0&&ties>50,`${corners} corners, ${ties} sleepers`)
+      rail.dispose()
+    }
   }finally{startGraphics(before)}
 })

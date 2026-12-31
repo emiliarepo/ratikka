@@ -1,5 +1,5 @@
 import {BufferGeometry,DynamicDrawUsage,Float32BufferAttribute,InstancedBufferAttribute,InstancedMesh,Matrix4,Vector3,type Group} from 'three'
-import {attribute,cross,dFdx,dFdy,float,normalize,positionView,positionWorld,smoothstep,varying} from 'three/tsl'
+import {attribute,cross,dFdx,dFdy,mix,normalWorldGeometry,normalize,positionView,positionWorld,smoothstep,varying} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {brokenStone,KINDS,turned,type Heap} from '../../render/broken-stone.js'
 import {granite} from '../../render/gpu/ballast.js'
@@ -7,6 +7,8 @@ import {stonePicture,whenPoured} from '../../render/gpu/stone-picture.js'
 import {lampLit} from '../../render/lamplight.js'
 import {streetWet} from '../../render/soak.js'
 import {xyz,type LinePose} from '../../render/mesh.js'
+import {number} from '../../render/gpu/nodes.js'
+import {exposed,SNOW,snowOnTrack,type Covered} from './exposure.js'
 import {clipShape,fresh,HEAPED,levelled} from './bed.js'
 import {sleeperAt,type Track} from './turnouts.js'
 
@@ -42,19 +44,23 @@ function stoneShape(kind:number){
   g.computeVertexNormals()
   return g
 }
-function stonePaint(){
+function stonePaint(sky:Node<'float'>){
   const mat=lampLit({vertexColors:false}),own=varying(attribute<'vec4'>('stone','vec4')) as unknown as Node<'vec4'>
   // Between the stones hardly any sky gets in.
   const open=smoothstep(-.03,.022,positionWorld.y.sub(own.z)).mul(.72).add(.28)
-  mat.colorNode=granite(positionWorld.xz,own.x,own.y.mul(.5).add(.5).mul(open),{fresh:own.w.max(0),stop:own.w.negate().max(0),wet:streetWet})
+  const share=exposed(sky),wet=streetWet.mul(share),face=normalWorldGeometry.y
+  const snow=snowOnTrack(own.x,share,smoothstep(-.02,.05,positionWorld.y.sub(own.z))).mul(smoothstep(.1,.7,face)).toVar()
+  mat.colorNode=mix(granite(positionWorld.xz,own.x,own.y.mul(.5).add(.5).mul(open),{fresh:own.w.max(0),stop:own.w.negate().max(0),wet}),SNOW,snow)
   mat.normalNode=normalize(cross(dFdx(positionView),dFdy(positionView)))
-  mat.roughnessNode=streetWet.mul(-.5).add(.93)
+  mat.roughnessNode=wet.mul(-.5).add(.93)
   return mat
 }
 
 /** What only somebody close to a railway can see: each stone by itself, and the springs on the sleepers. */
 export class NearTrack {
-  private readonly paint=stonePaint()
+  /** 1 where the eye has the sky above it, and 0 in a tunnel. */
+  private readonly open=number(1)
+  private readonly paint=stonePaint(this.open)
   private readonly steel=lampLit({roughness:.66,metalness:.25})
   private readonly stones:readonly InstancedMesh[]
   private readonly own:readonly InstancedBufferAttribute[]
@@ -65,7 +71,7 @@ export class NearTrack {
   private last?:{x:number;z:number;time:number}
   private speed=0
   /** `oil` tells how much of it drips at a place, as for the stones farther out. */
-  constructor(root:Group,private readonly oil:(x:number,z:number)=>number){
+  constructor(root:Group,private readonly oil:(x:number,z:number)=>number,private readonly covered:Covered){
     this.stones=Array.from({length:KINDS},(_,kind)=>{
       const mesh=new InstancedMesh(stoneShape(kind),this.paint,MOST)
       mesh.name='Sepelikivet'
@@ -136,6 +142,7 @@ export class NearTrack {
     const x0=Math.floor((at.x-REACH)/metres),x1=Math.floor((at.x+REACH)/metres),z0=Math.floor((at.z-REACH)/metres),z1=Math.floor((at.z+REACH)/metres)
     // Trains stand on a whole stretch, so one answer will do for all stones.
     const stained=this.oil(at.x,at.z)
+    this.open.value=this.covered(at)?0:1
     if(beside.length)for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)for(const [ox,oy,oz,size,ta,tb,tc,kind,tone,share] of laid){
       // One that shows only a corner is as good in the picture.
       if(share<.14||counts[kind]===MOST)continue

@@ -1,5 +1,5 @@
 import {BoxGeometry,BufferGeometry,DataTexture,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
-import {abs,attribute,float,mix,positionGeometry,positionWorld,smoothstep,varying,vec3} from 'three/tsl'
+import {abs,attribute,float,instanceColor,mix,normalView,normalize,positionGeometry,positionWorld,smoothstep,varying,vec3} from 'three/tsl'
 import {sliced} from '../../core/works.js'
 import {hash,waves} from '../../core/trackbed.js'
 import {heap} from '../../render/broken-stone.js'
@@ -9,6 +9,7 @@ import {ballast,wheelDust} from '../../render/gpu/ballast.js'
 import {lampLit} from '../../render/lamplight.js'
 import {SOAKS,dulled,streetWet} from '../../render/soak.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
+import {exposed,openCorner,SNOW,sleeperPlace,sleeperSky,snowOnTrack} from './exposure.js'
 import type {Track} from './turnouts.js'
 
 /** From the middle of a track outwards: metres, and how high the stones lie there on average, below the head of the rail.
@@ -43,10 +44,11 @@ export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:nu
 /** Broken granite, brown beside the rails, black with oil where trains stand and pale where it is new. */
 export function stoneBed(){
   const mat=lampLit({vertexColors:false}),lay=varying(attribute<'vec3'>('lay','vec3')),at=attribute<'vec2'>('uv','vec2')
-  const stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet:streetWet},at)
-  mat.colorNode=stones.colour
-  mat.normalNode=stones.normal
-  mat.roughnessNode=mix(.94,.42,streetWet.mul(smoothstep(.25,.8,stones.height)))
+  const share=exposed(openCorner()),wet=streetWet.mul(share),stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet},at)
+  const snow=snowOnTrack(lay.x,share,smoothstep(.2,.75,stones.height)).toVar()
+  mat.colorNode=mix(stones.colour,SNOW,snow)
+  mat.normalNode=normalize(mix(stones.normal,normalView,snow.mul(.8)))
+  mat.roughnessNode=mix(.94,.42,wet.mul(smoothstep(.25,.8,stones.height)))
   return mat
 }
 
@@ -107,14 +109,18 @@ export function sleeperShape(){
 export function sleeperPaint(){
   const mat=lampLit({vertexColors:false}),at=positionWorld.xz,x=abs(positionGeometry.x)
   const cloud=grain(at.mul(3.1)).toVar(),grit=grain(at.mul(61)).toVar(),spot=grain(at.mul(17).add(5)).toVar()
-  const dust=wheelDust(x).toVar()
+  const dust=wheelDust(x).toVar(),share=exposed(sleeperSky()),wet=streetWet.mul(share)
+  const snow=snowOnTrack(x,share,float(.42)).mul(smoothstep(.02,.06,positionGeometry.y)).toVar()
+  mat.positionNode=sleeperPlace()
   // Rain has washed rust from the clips over the shoulders, more on one sleeper than on the next.
   const run=smoothstep(.45,.85,cloud.mul(.6).add(dust.mul(.55))).mul(.7)
   const dirt=mix(float(1),.52,smoothstep(.5,.85,spot.mul(.55).add(cloud.mul(.5))))
   // Its foot stands in dust.
   const low=smoothstep(-.02,.055,positionGeometry.y).mul(.45).add(.55)
-  mat.colorNode=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(dulled(streetWet.mul(SOAKS.concrete)))
-  mat.roughnessNode=mix(.93,.4,streetWet.mul(cloud.mul(.5).add(.5)))
+  const bare=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(dulled(wet.mul(SOAKS.concrete)))
+  // Three multiplies the colour of the sleeper in later, and snow must not take it on.
+  mat.colorNode=mix(bare,SNOW.div(instanceColor.max(.05)),snow)
+  mat.roughnessNode=mix(.93,.4,wet.mul(cloud.mul(.5).add(.5)))
   return mat
 }
 
@@ -154,9 +160,10 @@ const at=(p:LinePose,along:number):LinePose=>({...p,x:p.x+p.tx*along,z:p.z+p.tz*
 export function railPaint(){
   const mat=lampLit({vertexColors:false}),place=positionWorld.xz,bright=smoothstep(.28,.5,ink.g).toVar()
   const rust=grain(place.mul(37)).mul(.5).add(grain(place.mul(6)).mul(.5)).toVar()
-  mat.colorNode=ink.mul(mix(rust.mul(.75).add(.62),rust.mul(.14).add(.93),bright)).mul(mix(dulled(streetWet.mul(SOAKS.wood)),1,bright))
+  const wet=streetWet.mul(exposed(openCorner()))
+  mat.colorNode=ink.mul(mix(rust.mul(.75).add(.62),rust.mul(.14).add(.93),bright)).mul(mix(dulled(wet.mul(SOAKS.wood)),1,bright))
   mat.metalnessNode=bright.mul(.72)
-  mat.roughnessNode=mix(mix(.93,.5,streetWet),.27,bright)
+  mat.roughnessNode=mix(mix(.93,.5,wet),.27,bright)
   return mat
 }
 
