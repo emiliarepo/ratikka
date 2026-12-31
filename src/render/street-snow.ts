@@ -1,3 +1,4 @@
+import {DEPTH,blizzard} from './blizzard.js'
 import type {Node,VarNode} from 'three/webgpu'
 import {If,float,luminance,max,mix,select,smoothstep,vec2,vec3} from 'three/tsl'
 import type {Light} from './gpu/lit.js'
@@ -60,10 +61,20 @@ export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail
     })
   })
   const dirt=driven.mul(walk.oneMinus()).toVar()
+  // A snowstorm fills the tracks, and hides what lay there before.
+  const buried=initialLevel.compact?undefined:smoothstep(0,.34*DEPTH,blizzard.deep).toVar()
+  if(buried){
+    lain.assign(mix(lain,.985,buried))
+    dirt.mulAssign(buried.mul(-.94).add(1))
+    ice.mulAssign(buried.oneMinus())
+    slope.mulAssign(buried.mul(-.6).add(1))
+    shade.assign(mix(shade,shade.mul(.25).add(.75),buried))
+    powder.assign(max(powder,buried))
+  }
   // Wheels sweep the tops of the setts, not their joints.
   lain.assign(max(lain,joint.mul(.7)))
   const kerb=bank.mul(mix(.8,1,walk)),lies=snow.mul(open).toVar()
-  const cover=mix(mix(...COVERED,walk),mix(lain,1,kerb),detail).mul(lies).toVar()
+  const cover=mix(buried?mix(mix(...COVERED,walk),.985,buried):mix(...COVERED,walk),mix(lain,1,kerb),detail).mul(lies).toVar()
   tone.assign(mix(tone,slush(speck.sub(.5).mul(.4),float(.5)),kerb.mul(.6)))
   // Compacted snow still veils the warm pavement beneath it.
   albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),lies.mul(walk)))

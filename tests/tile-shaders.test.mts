@@ -34,7 +34,7 @@ test('all tiles of houses share a shader',()=>{
 })
 
 // The step is known only after all files are read. A constant at the head of a file would hold the step that most players start with.
-test('only Ultra asks for the traced light in its walls, its ground and its leaves, and for another film',()=>{
+test('only Ultra asks for the traced light in its walls, its ground and its leaves, and no step asks what film the hour has',()=>{
   const before=levels.indexOf(initialLevel)
   const asks=(step:number)=>{
     startGraphics(step)
@@ -45,7 +45,7 @@ test('only Ultra asks for the traced light in its walls, its ground and its leav
     return [...Object.values(kinds).map(kind=>uniformsOf(kind).includes(u.traced)),film>0]
   }
   try{
-    assert.deepEqual(asks(5),[true,true,true,true])
+    assert.deepEqual(asks(5),[true,true,true,false])
     assert.deepEqual(asks(4),[false,false,false,false])
   }finally{startGraphics(before)}
 })

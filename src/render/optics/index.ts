@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
@@ -21,7 +20,7 @@ import {createHistory} from './history.js'
 import {createLater} from './later.js'
 import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
-import {NOON,exposure as metered,photo} from './photographer.js'
+import {exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
 import {createWalk} from '../rainlight/walk.js'
 import type {Over} from '../showers.js'
@@ -43,11 +42,13 @@ const GRADES=[
 /** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
  * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
 const GREY_DAY=.4,SOFT=.2
-/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
-const DRY=1.25
+/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey. Any wider, and the folds of the sky
+ * run together. */
+const DRY=.92
 /** How far a clear day opens the shade. On open ground the sun gives as much more light than the sky as outside, but a camera also develops the shade of a
- * street brighter than its film alone would. In photographs asphalt in the sun is three times as bright as beside it in the shade, and here it was six. */
-const SHADE=2
+ * street brighter than its film alone would. `HIGH` is what a high sun takes from that. An eye that looks at sunlit setts at noon leaves the shaded side of the street
+ * three to four stops darker, and pictures with twice the light in it looked flat. */
+const SHADE=2,HIGH=.8
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -285,20 +286,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
-    // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    // A dry grey day gets a softer one, for open asphalt, walls and lawns.
-    // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
     // The traced light takes a second to settle after a jump. What the eye makes of the light does not wait for it, or the shade would brighten before one's eyes.
-    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
+    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
-    const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
-    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
+    const closed=sky.clouds?street*lid.value:0,clear=known*daylit.value*noon.value
+    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     sky.u.traced.value=known
-    const shot=photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry+NOON.contrast*shot,.27+.15*dull-.18*clear-.08*wet-.1*dry+NOON.meet*shot,.3*(clear+dry)+NOON.bend*shot,.015*dry+NOON.toe*shot,full*(1-sky.u.night.value)))
+    photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
@@ -341,7 +337,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
-      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
+      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
       metered.value=u.exposure.value*(sky.u.film.value||1)
