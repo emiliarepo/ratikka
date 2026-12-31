@@ -321,9 +321,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         If(traced.w.greaterThan(0),()=>{
           // Under a closed sky nothing but what stands in its way makes shade, and the dark of a doorway, of a cornice and below a car is all the
           // weight that a grey street has. The film flattens it, so it counts for more here.
+          // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
           const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(pow(min(close,beside).max(.001),sky.lid.mul(1.3).add(1))).mul(pow(hidden,sky.lid.mul(.35))),traced.w))
+          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
