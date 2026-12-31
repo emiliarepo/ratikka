@@ -14,6 +14,8 @@ export const DISTRICTS=24,GRID=[Math.cos(.39),Math.sin(.39)] as const
 export const districts=Array.from({length:DISTRICTS},()=>new Vector4(0,0,1,1e3))
 /** What is left of the light in a tram when its wire is dead: single lamps that hang on the battery. */
 export const BATTERY=.07
+/** Seconds until the last shop of a district has its light again. */
+export const LATEST=5
 /** Written by `src/scene/hush` from its one plan. */
 export const mains={
   /** 1 while some district has less than all of its current. */

@@ -107,6 +107,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
       const tint=uniform(m.color) as unknown as Node<'vec3'>,wet=rainOn(outside)
       const pigment=!close?m.vertexColors?painted:texel.rgb:laid&&m.map?paving(m.map,laid,m.vertexColors?tint.mul(ink):tint,wet):wornPaint(tint,wet)
       const skin=initialLevel.compact||close?pigment:wetted(pigment,wet)
+      m.userData.powered=true
       dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(skin.mul(shade),texel.a):skin.mul(shade),emissiveNode:close?glow.add(standingWater()):glow})
     }
   })

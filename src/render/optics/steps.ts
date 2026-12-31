@@ -11,9 +11,10 @@ import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
 import {initialLevel} from '../levels.js'
+import {mains} from '../mains.js'
 import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
-import {rimmed} from '../sky.js'
+import {rimmed,unlitAir} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
@@ -27,6 +28,8 @@ type V4=Node<'vec4'>
 
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
+/** Light in the picture above which an eye sees all colours in a street without lamps. Middle grey is .18. */
+const STARLIT=.3
 export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
@@ -360,8 +363,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         })
       }
       // Lamps hang from the ceiling, so what stands on a floor keeps more from it than a beam from the ceiling. Pale walls send light into every
-      // corner, and none is black.
-      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.1,1,pow(close,mix(1.5,3,smoothstep(.2,.9,dot(n,u.vertical)))))),room))
+      // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
+      const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
     })
     return out
   })()
@@ -439,7 +443,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(12,155,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
-      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
+      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28)))).toVar()
+      if(initialLevel.passes===3)haze.mulAssign(unlitAir(night))
       // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
       c.assign(mix(c,haze,clamp(amount.mul(shadow.mul(.22).mul(one.sub(night)).add(1)),0,.92)))
     })
@@ -744,6 +749,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(high.greaterThan(0),()=>{
       const vig=place.mul(2).sub(1)
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
+    })
+    // By starlight an eye sees hardly any colour, and what is left leans to blue. Lamps, and whatever they light, keep theirs.
+    if(initialLevel.detail===2)If(mains.gone.greaterThan(0),()=>{
+      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.gone).mul(.85)
+      c.assign(mix(c,vec3(.85,1,1.34).mul(l),blind))
     })
     const shown=vec3(0).toVar()
     If(film.greaterThan(0),()=>{

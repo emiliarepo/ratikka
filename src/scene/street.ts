@@ -572,6 +572,8 @@ export class Neighbours{
   /** What the traffic signals show, which is what everybody here does. */
   readonly lights=new Lights()
   private readonly lamps=createLamps()
+  /** Their lenses, which stand at the kerb and move with nobody. */
+  get lenses(){return this.lamps.mesh}
   /** The signals that are lit now, as lamps. */
   get signalled(){return this.lamps.glows}
 

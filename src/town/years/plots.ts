@@ -1,16 +1,16 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,RGFormat} from 'three'
 import {finite} from '../../core/rc.js'
 import type {Tile} from '../ground/spatial.js'
-import {GONE,SIDE,SIZE,TILES,houses,middle,nothing,now,plots,running,slotOf} from '../../render/standing.js'
+import {GONE,LAST,SIDE,SIZE,TILES,houses,middle,nothing,now,plots,running,slotOf} from '../../render/standing.js'
 import {yearOf,yearsFor,type Site} from './when.js'
 
 /** The most houses of one tile, and the numbers above them for trees in the open: those that grow where a street was, and those that somebody planted there. */
 const MOST=255
-export const STREET=255,PLANTED=254
+export const STREET=255,PLANTED=LAST+1
 /** Between these years a street goes back to land, and its avenues are not yet planted. A rule, as no map says it. */
 const LAND=[1752,1808],AVENUES=[1872,1896]
-/** Metres before its walls in which signs, lamps, steps and drainpipes belong to a house. */
-const BEFORE=1.5
+/** Metres before its walls in which signs, lamps, steps, drainpipes and eaves belong to a house. */
+const BEFORE=2.6
 /** So many times as long as a house takes, the wood takes to come back to its plot. */
 const WOODS=1.6
 type Town=Pick<Tile,'i'|'k'|'x'|'z'|'key'|'buildings'>
@@ -103,7 +103,10 @@ export class Plots {
       return out
     })
     cells.forEach((own,n)=>{for(const [x,z] of own)put(x,z,n+1,true)})
-    cells.forEach((own,n)=>{for(const [x,z] of own)for(let dz=-near;dz<=near;dz++)for(let dx=-near;dx<=near;dx++)if(dx*dx+dz*dz<=(BEFORE+.5)**2)put(x+dx,z+dz,n+1,false)})
+    const at=(x:number,z:number)=>(((z%SIDE)+SIDE)%SIDE*SIDE+((x%SIDE)+SIDE)%SIDE)*2
+    // Only the metres along the edge of a plot have free ones beside them.
+    const edge=(x:number,z:number,n:number)=>[at(x+1,z),at(x-1,z),at(x,z+1),at(x,z-1)].some(k=>this.ground[k]!==n)
+    cells.forEach((own,n)=>{for(const [x,z] of own.filter(([x,z])=>edge(x,z,n+1)))for(let dz=-near;dz<=near;dz++)for(let dx=-near;dx<=near;dx++)if(dx*dx+dz*dz<=(BEFORE+.5)**2)put(x+dx,z+dz,n+1,false)})
   }
   /** Shows a year. A house takes `years` to go up and stands whole in the year that is known for it. */
   show(year:number,years:number){

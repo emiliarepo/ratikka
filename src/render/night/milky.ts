@@ -33,6 +33,6 @@ export function createMilky(grains:Texture){
     const way=normalize(vec3(select(up.lessThan(0),abs(place.yx).oneMinus().mul(sideOf(place)),place),up)).toVar()
     const off=q.sub(way).toVar(),crowd=veil.mul(.075).add(.017),luck=dice.z.div(crowd).toVar()
     const star=step(luck,1).mul(mix(.2,.035,min(luck.mul(1.25),1).sqrt())).mul(exp(dot(off,off).div(9e-7).negate()))
-    return tint.mul(veil).mul(.03).add(mix(vec3(.72,.84,1.1),vec3(1.1,.93,.78),dice.x).mul(max(star,0)))
+    return tint.mul(veil).mul(.024).add(mix(vec3(.72,.84,1.1),vec3(1.1,.93,.78),dice.x).mul(max(star,0)))
   }) as unknown as (q:V3)=>V3
 }

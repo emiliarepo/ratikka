@@ -17,7 +17,7 @@ const AHEAD=[.08,.02,.14,-.3,.12,-.2]
 /** The share of its leaves that a kind still has then, beside the others. */
 const KEEPS=[.95,.95,1,1.35,.8,1.2]
 /** How much light the leaves of a kind let through: those of a birch are thin, and those of an oak are like leather. */
-const SHEER=[1.22,1.1,1.05,.66,.84,.95]
+const SHEER=[1.12,1.1,1.05,.66,.84,.95]
 const own=(table:readonly number[],kind:F)=>byKind(table.map(v=>[v,0,0] as const),kind).x
 export const sheerOf=(kind:F)=>own(SHEER,kind)
 /** From -1 to 1 by bough: neighbouring leaves have about the same. `at` is the place in the crown as shares of the height of the tree. */

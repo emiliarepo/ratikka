@@ -136,7 +136,7 @@ export class AgesFilm extends Bird {
     const {stage}=this.player,{x,z}=stage.camera.position,{city}=stage
     const fresh=this.plots.hold(city.ground.tiles,x,z)
     const {buildings,landmarks,objects,bridges,trees}=city.layers
-    if(this.fate.mark({houses:[buildings,...stage.homes()],landmarks:[landmarks],things:[objects,bridges,trees,stage.track.wireLayer,stage.track.stops,...stage.kerbside()]})||fresh)stage.display.rebind()
+    if(this.fate.mark({houses:[buildings,...stage.homes()],landmarks:[landmarks],things:[objects,bridges,trees,city.beds?.group,stage.track.wireLayer,stage.track.stops,...stage.kerbside()]})||fresh)stage.display.rebind()
     // Behind the closed picture there is time for more than one tile.
     const until=performance.now()+(this.t<0?14:3)
     do this.sowing=this.wild.step(city.ground.tiles,x,z)
@@ -204,7 +204,8 @@ export class AgesFilm extends Bird {
     pen.fillStyle='#fcf9eb'
     pen.shadowColor='rgb(0 0 0/.5)'
     pen.shadowBlur=size*.4
-    pen.fillText(String(Math.round(this.year)),width-size*1.2,height-size*1.2)
+    // In the cab the desk is below, and its buttons would shine through the number.
+    pen.fillText(String(Math.round(this.year)),width-size*1.2,this.inside?size*1.9:height-size*1.2)
     pen.restore()
   }
   private expose(){

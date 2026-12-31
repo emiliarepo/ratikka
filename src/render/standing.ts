@@ -33,17 +33,18 @@ export const running=number(),middle=pair(),now=number(2026)
  * they go at an even pace. */
 export const stillThere=(seed:F):F=>ages()?select(running.lessThan(.5),1,smoothstep(0,12,now.sub(seed.mul(120).add(1862)))) as unknown as F:float(1)
 /** The slot of the tile that a wall belongs to, and what becomes of the thing: 0 goes with the house whose plot it stands on, below 0 it stays as everything does that nobody marked,
- * and above it is the year in which its kind came to the city. The third is the year of a landmark that stands beyond the map of plots, or 0. */
+ * and above it is the year in which its kind came to the city. The third is the year in which those parts of a landmark go that stand on no plot, or 0. */
 const own=uniform(new Vector3(),'vec3').onObjectUpdate(({object},self)=>
   (self as unknown as {value:Vector3}).value.set(((object as Mesh|null)?.material as {slot?:number}|undefined)?.slot??0,(object?.userData.fate as number|undefined)??-1,(object?.userData.built as number|undefined)??0))
 
+/** The last number of a house. Those above it are for trees in the open. */
+export const LAST=253
 export const houseAt=(slot:F,index:F)=>houses.load(ivec2(int(index),int(slot))) as unknown as V4
 /** The house at a place in metres, as its slot and its number there. The number 0 is no house. */
 export function plotAt(p:V2){
   const cell=floor(p).toVar(),at=cell.sub(floor(cell.div(SIDE)).mul(SIDE)),two=(plots.load(ivec2(at)) as unknown as V4).mul(255).add(.5).floor().toVar()
   const off=abs(cell.sub(middle))
-  const within=max(off.x,off.y).lessThan(SIDE/2-SIZE).toVar()
-  return {slot:two.y,index:select(within,two.x,0) as F,within}
+  return {slot:two.y,index:select(max(off.x,off.y).lessThan(SIDE/2-SIZE),two.x,0) as F}
 }
 /** The least storey of a house in metres, and what the next number stands for. */
 const LOW=2.64,FINE=.021
@@ -92,8 +93,10 @@ NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuil
   if(ends)site.assign(vec2(0))
   If(owned?running.greaterThan(0):running.greaterThan(0).and(own.y.greaterThanEqual(0)),()=>{
     const world=(modelWorldMatrix as unknown as Node<'mat4'>).mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
-    If(own.y.greaterThan(0),()=>{down.assign(smoothstep(own.y.sub(SPREAD),own.y,now).oneMinus().mul(DEEP))})
-    if('within' in at)If(own.z.greaterThan(0).and(at.within.not()),()=>{down.assign(smoothstep(own.z.sub(SPREAD),own.z,now).oneMinus().mul(TALL))})
+    // A tall thing would still stand out of the ground when it has sunk, so it is gone after that.
+    If(own.y.greaterThan(0),()=>{const left=smoothstep(own.y.sub(SPREAD),own.y,now).toVar();down.assign(select(left.greaterThan(0),left.oneMinus().mul(DEEP),world.y.sub(GONE)))})
+    // The eaves of a landmark reach over its plot, and from afar there is no plot at all. The numbers of the trees are no houses either.
+    if(!owned)If(own.z.greaterThan(0).and(index.lessThan(.5).or(index.greaterThan(LAST+.5))),()=>{down.assign(smoothstep(own.z.sub(SPREAD),own.z,now).oneMinus().mul(TALL))})
     If(index.greaterThan(0),()=>{
       const house=houseAt(slot,index).toVar()
       down.assign(max(down,world.y.sub(house.x)))
