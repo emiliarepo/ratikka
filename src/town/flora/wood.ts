@@ -36,6 +36,7 @@ const vein=property('float','woodVein')
 /** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` leaves have their
  * true outline, veins and teeth. */
 export class WoodMaterial extends SheenMaterial {
+  readonly dry=true
   constructor(private readonly _u:FloraUniforms,close=false){
     super()
     // `lay` is, on wood, how far it looks up, the snow on it, where it is around the stem and along it. On a leaf it is the place on the leaf.
@@ -141,66 +142,73 @@ export class WoodMaterial extends SheenMaterial {
       const out=normalize(facing).toVar(),px=dFdx(positionView).toVar(),py=dFdy(positionView).toVar()
       sunk.assign(1)
       soak.assign(0)
-      const skin=vec3(0).toVar(),stands=float(0).toVar(),rough=float(0).toVar()
-      If(needle.lessThan(.5),()=>{
-        if(initialLevel.deep&&close){
-          const deep=deepest(kind.x,height).mul(smoothstep(.04,.12,radius)).mul(smoothstep(9,17,positionView.z.negate()).oneMinus()).toVar()
-          If(deep.greaterThan(.001),()=>{
-            // Which way lies around the trunk and which along it, as the eye sees them.
-            const a=cross(py,out).toVar(),b=cross(out,px).toVar(),area=dot(px,a).toVar(),flat=sign(area).div(max(area.abs(),1e-9))
-            const around=a.mul(right.x).add(b.mul(down.x)).mul(flat).toVar(),up=a.mul(right.y).add(b.mul(down.y)).mul(flat).toVar()
-            const slant=(to:V3)=>vec2(dot(to,around),dot(to,up)).div(max(dot(to,out),.28)).toVar()
-            const toSun=u.sky?cameraViewMatrix.mul(vec4(u.sky.sunDir,0)).xyz:out
-            const {place:seenAt,lit}=relieved({kind:kind.x,round:place.x,along:place.y,right,down},deep,slant(normalize(positionView.negate())),slant(toSun))
-            place.assign(seenAt)
-            sunk.assign(lit)
+      const colour=vec3(0).toVar()
+      relief.assign(0)
+      needled.assign(1)
+      // Most of a crown is leaves, and they need nothing of what follows for the bark.
+      If(leaf.greaterThan(.5),()=>{
+        // The underside of a leaf is paler, greyer and matt. Veins are lighter than the green between them.
+        const own=blade.rgb.mul(kind.y),fresh=freshOf(u,own).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.2,1.26,1.3))
+        fresh.assign(mix(mix(fresh,under,step(seen,0)),fresh,blade.w))
+        colour.assign(fresh.mul(vein.mul(.35).add(1)))
+      }).Else(()=>{
+        const skin=vec3(0).toVar(),stands=float(0).toVar(),rough=float(0).toVar()
+        If(needle.lessThan(.5),()=>{
+          if(initialLevel.deep&&close){
+            const deep=deepest(kind.x,height).mul(smoothstep(.04,.12,radius)).mul(smoothstep(9,17,positionView.z.negate()).oneMinus()).toVar()
+            If(deep.greaterThan(.001),()=>{
+              // Which way lies around the trunk and which along it, as the eye sees them.
+              const a=cross(py,out).toVar(),b=cross(out,px).toVar(),area=dot(px,a).toVar(),flat=sign(area).div(max(area.abs(),1e-9))
+              const around=a.mul(right.x).add(b.mul(down.x)).mul(flat).toVar(),up=a.mul(right.y).add(b.mul(down.y)).mul(flat).toVar()
+              const slant=(to:V3)=>vec2(dot(to,around),dot(to,up)).div(max(dot(to,out),.28)).toVar()
+              const toSun=u.sky?cameraViewMatrix.mul(vec4(u.sky.sunDir,0)).xyz:out
+              const {place:seenAt,lit}=relieved({kind:kind.x,round:place.x,along:place.y,right,down},deep,slant(normalize(positionView.negate())),slant(toSun))
+              place.assign(seenAt)
+              sunk.assign(lit)
+            })
+          }
+          const at=(round:F)=>bark({kind:kind.x,round,along:place.y,high:height,right,down,share,radius,north:south.negate()})
+          const one=at(place.x)
+          skin.assign(one.colour);stands.assign(one.height);rough.assign(one.rough)
+          // At the seam the bark of one side runs on into that of the other.
+          const near=smoothstep(.86,1,turn.abs()).mul(.5).toVar()
+          If(near.greaterThan(0),()=>{
+            const two=at(place.x.sub(sign(turn).mul(girth).mul(2)))
+            skin.assign(mix(skin,two.colour,near));stands.assign(mix(stands,two.height,near));rough.assign(mix(rough,two.rough,near))
           })
-        }
-        const at=(round:F)=>bark({kind:kind.x,round,along:place.y,high:height,right,down,share,radius,north:south.negate()})
-        const one=at(place.x)
-        skin.assign(one.colour);stands.assign(one.height);rough.assign(one.rough)
-        // At the seam the bark of one side runs on into that of the other.
-        const near=smoothstep(.86,1,turn.abs()).mul(.5).toVar()
-        If(near.greaterThan(0),()=>{
-          const two=at(place.x.sub(sign(turn).mul(girth).mul(2)))
-          skin.assign(mix(skin,two.colour,near));stands.assign(mix(stands,two.height,near));rough.assign(mix(rough,two.rough,near))
         })
+        relief.assign(stands.mul(thick))
+        // Rain comes with the wind, so one side of a trunk is dark for hours, and long tongues of water run down from it.
+        if(u.sky){
+          const towards=dot(vec4(out,0).mul(cameraViewMatrix).xyz.xz,wind.way).negate(),runs=sin(place.x.mul(23).add(kind.y.mul(50))).mul(.22).add(sin(place.x.mul(61).add(place.y.mul(1.3))).mul(.13))
+          soak.assign(u.sky.rain.mul(smoothstep(-.35,.3,towards.add(runs))).mul(thick))
+          skin.mulAssign(soak.mul(mix(.3,.52,step(.5,kind.x))).oneMinus())
+        }
+        // Only the trunk of a birch is white. Its boughs are dark.
+        const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),thick,step(.5,kind.x))
+        colour.assign(mix(byKind(TWIG,kind.x),skin,barked).mul(kind.y))
+        // Little light finds the foot of a tree.
+        colour.mulAssign(exp(height.mul(-2.2)).mul(-.3).add(1))
+        const up=lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)),fine=smoothstep(.004,.02,radius).oneMinus()
+        const lies=smoothstep(.36,.56,cleared?up.sub(fine.mul(mix(.34,.02,piled))).add(piled.mul(.1)):up.sub(fine.mul(.34)))
+        colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
+        // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
+        const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
+        colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+        // Blades of grass and fallen leaves lean against its foot.
+        const tip=place.x.mul(46).toVar(),each=floor(tip),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
+        const reach=fract(tip).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
+        const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
+        colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
+        // Needles are dark inside the crown. Snow lies on those that see the sky.
+        // Far needles are drawn wide, and a white one among dark ones would look like a petal. There the snow lies on whole tufts.
+        const facesSky=mix(lay.x.mul(.55),SNOWY,blade.w).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
+        const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.25).add(.75)).mul(kind.y)
+        needled.assign(snow.oneMinus())
+        colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
+        // Needles of ice cover a thin twig all around, and the outer needles of a conifer. On boughs and trunks they fill the furrows of the bark, from the side of the sky.
+        if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(mix(1,smoothstep(.2,.9,sky).mul(.7),leafy)).mul(mix(.94,smoothstep(.1,.9,lay.x.mul(.35).add(rough.mul(-.3)).add(.75)).mul(smoothstep(.04,.17,radius).mul(-.5).add(.85)),thick))))
       })
-      relief.assign(stands.mul(thick))
-      // Rain comes with the wind, so one side of a trunk is dark for hours, and long tongues of water run down from it.
-      if(u.sky){
-        const towards=dot(vec4(out,0).mul(cameraViewMatrix).xyz.xz,wind.way).negate(),runs=sin(place.x.mul(23).add(kind.y.mul(50))).mul(.22).add(sin(place.x.mul(61).add(place.y.mul(1.3))).mul(.13))
-        soak.assign(u.sky.rain.mul(smoothstep(-.35,.3,towards.add(runs))).mul(thick))
-        skin.mulAssign(soak.mul(mix(.3,.52,step(.5,kind.x))).oneMinus())
-      }
-      // Only the trunk of a birch is white. Its boughs are dark.
-      const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),thick,step(.5,kind.x))
-      const colour=mix(byKind(TWIG,kind.x),skin,barked).mul(kind.y).toVar()
-      // Little light finds the foot of a tree.
-      colour.mulAssign(exp(height.mul(-2.2)).mul(-.3).add(1))
-      const up=lay.x.add(lay.y.sub(.62).mul(.62)).sub(rough.mul(.1).mul(thick)),fine=smoothstep(.004,.02,radius).oneMinus()
-      const lies=smoothstep(.36,.56,cleared?up.sub(fine.mul(mix(.34,.02,piled))).add(piled.mul(.1)):up.sub(fine.mul(.34)))
-      colour.assign(mix(colour,vec3(.8,.85,.92),lies.mul(step(.12,lay.y)).mul(foot(height)).mul(u.broadleaf.oneMinus())))
-      // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
-      const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
-      colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
-      // Blades of grass and fallen leaves lean against its foot.
-      const tip=place.x.mul(46).toVar(),each=floor(tip),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
-      const reach=fract(tip).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
-      const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
-      colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
-      // Needles are dark inside the crown. Snow lies on those that see the sky.
-      // Far needles are drawn wide, and a white one among dark ones would look like a petal. There the snow lies on whole tufts.
-      const facesSky=mix(lay.x.mul(.55),SNOWY,blade.w).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
-      const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.25).add(.75)).mul(kind.y)
-      needled.assign(mix(snow.oneMinus(),1,leaf))
-      colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))
-      // The underside of a leaf is paler, greyer and matt. Veins are lighter than the green between them.
-      const own=blade.rgb.mul(kind.y),fresh=freshOf(u,own).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.2,1.26,1.3))
-      fresh.assign(mix(mix(fresh,under,step(seen,0)),fresh,blade.w))
-      colour.assign(mix(colour,fresh.mul(vein.mul(.35).add(1)),leaf))
-      // Needles of ice cover a thin twig all around, and the outer needles of a conifer. On boughs and trunks they fill the furrows of the bark, from the side of the sky.
-      if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(leaf.oneMinus()).mul(mix(1,smoothstep(.2,.9,sky).mul(.7),leafy)).mul(mix(.94,smoothstep(.1,.9,lay.x.mul(.35).add(rough.mul(-.3)).add(.75)).mul(smoothstep(.04,.17,radius).mul(-.5).add(.85)),thick))))
       return vec4(colour,1)
     })()
     this.normalNode=mix(raised(relief,normalize(facing)),normalize(mix(normalFlat,normalize(facing),blade.w.mul(.6).add(.15))),step(1.5,needle))

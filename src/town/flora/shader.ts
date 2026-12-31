@@ -97,6 +97,8 @@ const GOLD=vec3(.4,.17,.018)
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
+  /** 1 on wood, whose shade is soft at its edge, and 0 on leaves. */
+  readonly bark=wood
   private sun:V3|undefined
   constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:Blade){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
@@ -221,6 +223,7 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
+  readonly dry=true
   private _fine=false
   constructor(public atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F,private readonly _projected:boolean){
     super()

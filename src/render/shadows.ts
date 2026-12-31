@@ -202,6 +202,8 @@ class FirstSun {
   }
 }
 
+/** Texels around a place on a leaf in which two looks at the sun lie. */
+const LEAF=1.4
 interface Asked {depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>}
 
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
@@ -264,16 +266,24 @@ class LayeredShadow extends ShadowNode {
     const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>
     // Hand the last thirteen metres of the 152 m map to the distant sun.
     const fade=(within:Node<'float'>)=>smoothstep(0,.085,within)
-    const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>)=>{
+    const look=(depthTexture:T.DepthTexture,at:Node<'vec3'>,bark?:Node<'float'>)=>{
       const lies=liesIn(map,normalWorldGeometry),{slope,deep}=lies,pixels=reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>
       const compare=(q:Node<'vec2'>,depth:Node<'float'>)=>texture(depthTexture,q).compare(depth) as unknown as Node<'float'>
       const depth=(q:Node<'vec2'>)=>(texture(depthTexture).load(ivec2(q.mul(pixels).clamp(vec2(0),pixels.sub(1)))) as unknown as Node<'vec4'>).r
       const sun={compare,depth,pixels,way:this.display.reversedDepthBuffer?1:-1}
       const edge=min(at,at.oneMinus()).toVar(),within=fade(min(min(edge.x,edge.y),edge.z))
       if(this.inside){
-        const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
-        const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
-        return mix(1,softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy),within)
+        const share=float(1).toVar(),soft=()=>{
+          const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
+          const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
+          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy))
+        }
+        // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
+        if(bark)If(bark.greaterThan(.5),soft).Else(()=>{
+          share.assign(looksAround(sun,at,slope.mul(vec2(1,-1)).toVar()).lit(vec2(LEAF).div(pixels),0,2,2).div(2))
+        })
+        else soft()
+        return mix(1,share,within)
       }
       // The wide edge that calms the walls of a moving tram on the coarse map of a phone is as wide as a person. Level
       // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
@@ -289,11 +299,11 @@ class LayeredShadow extends ShadowNode {
     if(initialLevel.compact)return ({depthTexture,shadowCoord}:Asked)=>look(depthTexture,shadowCoord)
     const on=reference('intensity','float',this.shadow) as unknown as Node<'float'>
     return ({depthTexture,shadowCoord}:Asked)=>Fn((builder:NodeBuilder)=>{
-      const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
+      const {lightingModel}=builder.context as {lightingModel?:{seesThrough?:boolean;glows?:boolean;bark?:Node<'float'>}},at=shadowCoord.toVar(),share=float(1).toVar(),rim=min(at,at.oneMinus()).toVar(),within=min(min(rim.x,rim.y),rim.z).toVar()
       // The normal that takes the light. A back, a blade, a wire and a crown have another one than their shape.
       const facing=dot(normalView,lightTargetDirection(this.sun)).toVar()
       // Nobody needs to ask without a sun, beyond the map, or where the sun adds nothing. Leaves and thin skin glow from behind.
-      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at))})
+      If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at,lightingModel?.bark))})
       return share
     })()
   }

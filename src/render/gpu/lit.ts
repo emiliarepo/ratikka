@@ -89,6 +89,7 @@ class RoundLight extends ShapedLight {
 }
 /** Lambert for a flat ribbon that stands for a cable. `way` is the direction of the cable as the camera sees it. */
 export class RoundMaterial extends LitMaterial {
+  readonly dry=true
   constructor(private readonly way:Node<'vec3'>,private readonly _round?:Shape){super(_round)}
   override setupLightingModel():PhongLightingModel{return new RoundLight(this.way,this._round)}
   override customProgramCacheKey(){return super.customProgramCacheKey()+'-round'}
