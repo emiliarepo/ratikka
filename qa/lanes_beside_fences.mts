@@ -1,5 +1,5 @@
-// node qa/lanes_beside_fences.mjs CITY [PART PARTS]
-// Every road beside a fence, with the fences and without. Lists the roads that cars lose because of a fence.
+// node qa/lanes_beside_fences.mjs CITY [PART PARTS] [X,Z ...]
+// Every road beside a fence, with the fences and without. Lists the roads that cars lose because of a fence. With places, only the roads within 100 m of them.
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
@@ -16,7 +16,7 @@ import {createSite} from '../web/life/traffic/flow/site.js'
 import type {TrafficData} from '../web/life/traffic/index.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 
-const [,,dir='web/city',part='0',parts='1']=process.argv
+const [,,dir='web/city',part='0',parts='1',...near]=process.argv,places=near.map(p=>p.split(',').map(Number))
 const paths=readRC(dir,'paths'),meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
 if(!record(paths))throw Error('Bad paths')
 paths.bridges=fitBridges(bridgeFittings(paths.bridges),routesFrom(paths))
@@ -46,7 +46,7 @@ const order=Array.from(net.rank,(_,e)=>e).map(e=>{
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
   for(let i=0;i<q.length;i+=2){x0=Math.min(x0,q[i]);x1=Math.max(x1,q[i]);z0=Math.min(z0,q[i+1]);z1=Math.max(z1,q[i+1])}
   return {e,x0,z0,x1,z1,cell:Math.floor(x0/576)*1e4+Math.floor(z0/192)}
-}).sort((a,b)=>a.cell-b.cell)
+}).filter(q=>!places.length||places.some(([x,z])=>x>q.x0-100&&x<q.x1+100&&z>q.z0-100&&z<q.z1+100)).sort((a,b)=>a.cell-b.cell)
 const share=order.slice(Math.floor(order.length*Number(part)/Number(parts)),Math.floor(order.length*(Number(part)+1)/Number(parts)))
 let seen=0,closed=0
 for(const {e,x0,z0,x1,z1} of share){

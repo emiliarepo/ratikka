@@ -133,3 +133,18 @@ def test_no_fence_ends_across_a_pavement():
     # It goes on in another fence there, or runs along the street.
     assert not beside_a_road([(0, q) for q in z], (True, False)).any()
     assert not beside_a_road([(x, 1.) for x in range(8)]).any()
+
+
+def test_the_roads_of_the_cars():
+    # Rank, flags, lanes, speed and cars a day, then decimetres from point to point. The second one is a bridge.
+    roads = list(fences.driven_roads({'ways': [[1, 0, 1, 1, 30, 100, 100, 50, 200, 0], [1, 2, 1, 1, 30, 100, 0, 0, 200, 0]], 'access': [[1, 1, 1, 0, 30, 9, 0, 0, 0, -40]]}))
+    assert [list(q.coords) for q in roads] == [[(10, 5), (30, 5)], [(0, 0), (0, -4)]]
+
+
+def test_no_scraps_of_a_fence():
+    def line(x0, x1, z=0.):
+        return sh.LineString([(x0, z), (x1, z)])
+    whole = [line(0, 40), line(100, 103), line(200, 203), line(300, 303), line(303, 330)]
+    pieces = [line(0, 9), line(100, 103), line(200, 203), line(300, 303), line(303, 330)]
+    # Most of the first one is gone, the second stands alone, the third at a house and the fourth in a longer fence.
+    assert fences.left_over(pieces, [0, 1, 2, 3, 4], whole, [sh.box(203.3, -5, 210, 5)]) == {0, 1}
