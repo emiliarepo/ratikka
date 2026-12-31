@@ -179,6 +179,7 @@ def main():
     python('-m', 'compiler.far_houses', 'web/city')
     python('-m', 'compiler.short_paths', 'web/city')
     python('-m', 'compiler.validate')
+    python('-m', 'qa.far_houses', 'web/city')
     python('scripts/receipt.py')
 
 
