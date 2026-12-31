@@ -27,7 +27,7 @@ type V4=Node<'vec4'>
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
 export const opticsUniforms=()=>({
-  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
+  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
@@ -710,7 +710,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     }
-    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75).mul(one.sub(u.alike)))
+    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75))
     if(part==='light'){
       if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
       // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.
