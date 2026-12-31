@@ -1,6 +1,6 @@
 import {DoubleSide,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,MultiplyBlending,type Material,type Mesh,type Object3D} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,mix,normalViewGeometry,normalize,positionView,positionWorld,select,sign,sin,smoothstep,varying,vec2,vec4} from 'three/tsl'
+import {abs,attribute,cross,dFdx,dFdy,dot,float,floor,fwidth,length,materialColor,materialEmissive,max,mix,normalViewGeometry,normalize,positionView,positionWorld,select,sign,sin,smoothstep,varying,vec2,vec4} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
@@ -70,22 +70,31 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
 
 /** What a sign shows by itself without its lamps, in a winter night without current and under a storm by day. */
 const UNLIT=.012,BY_DAY=.5
-/** What is left of the light in a station that hangs on batteries. */
-const EMERGENCY=.075
+/** Metres between the lamps with batteries in a station, and what is left of its light below one of them and far from all. */
+const APART=17,BELOW=.4,BETWEEN=.026
 /** What is left of the light of a thing that hangs on the mains. One node for all of them, so that they share their shaders. */
-const powered=new Map<number,Node<'float'>>()
-const power=(left:number)=>powered.get(left)??powered.set(left,mix(select(mains.on.greaterThan(0),left,BY_DAY),1,varying(mainsAt(positionWorld.xz))) as unknown as Node<'float'>).get(left)!
+const share=(left:Node<'float'>)=>mix(select(mains.on.greaterThan(0),left,BY_DAY),1,varying(mainsAt(positionWorld.xz))) as unknown as Node<'float'>
+/** Each lamp stands somewhere in its own square of the hall and makes a pool of light on whatever is near. */
+const pools=()=>{
+  const square=positionWorld.xz.div(APART).toVar(),dice=sin(floor(square).x.mul(12.9898).add(floor(square).y.mul(78.233))).mul(vec2(43758.5453,22578.1459)).fract()
+  // It has faded out where its square ends.
+  const off=square.fract().sub(dice.mul(.2).add(.4)).div(.4).toVar()
+  return mix(BETWEEN,BELOW,max(0,dot(off,off).oneMinus()).pow(2.4)) as unknown as Node<'float'>
+}
+let board:Node<'float'>|undefined,hall:Node<'float'>|undefined
+const power=(station:boolean)=>station?hall??=share(pools()):board??=share(float(UNLIT))
 const shining=new Map<string,Node<'vec4'>>()
 const nodesOf=(material:Plain)=>material as unknown as Dress
 /** Gives a sign or a screen that shines by itself its place on the mains, so that it goes dark with its street. */
-export function onMains(material:MeshBasicMaterial,left=UNLIT){
+export function onMains(material:MeshBasicMaterial,station=false){
   if(initialLevel.detail<2)return material
-  const given=nodesOf(material).colorNode as Node<'vec4'>|undefined,key=`${left} ${given?.id} ${material.vertexColors}`
+  const given=nodesOf(material).colorNode as Node<'vec4'>|undefined,key=`${station} ${given?.id} ${material.vertexColors}`
   let colorNode=shining.get(key)
   if(!colorNode){
     const own=vec4(given??materialColor as unknown as Node<'vec4'>).toVar()
-    shining.set(key,colorNode=vec4((material.vertexColors?own.rgb.mul(ink):own.rgb).mul(power(left)),own.a) as unknown as Node<'vec4'>)
+    shining.set(key,colorNode=vec4((material.vertexColors?own.rgb.mul(ink):own.rgb).mul(power(station)),own.a) as unknown as Node<'vec4'>)
   }
+  material.userData.powered=true
   return dress(material,{colorNode})
 }
 /** The walls of a station are painted with the light of its lamps. This puts all of them on the mains, but for a few lamps with batteries. */
@@ -101,11 +110,11 @@ export function stationOnMains(root:Object3D){
       if(m.blending===MultiplyBlending)continue
       if(m instanceof MeshBasicMaterial){
         if(!nodesOf(m).colorNode&&m.vertexColors&&geometry.attributes.color?.itemSize===4)continue
-        onMains(m,EMERGENCY)
+        onMains(m,true)
       }else if(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial){
         const given=nodesOf(m).emissiveNode
         if(!given&&!m.emissive.getHex())continue
-        dress(m,{emissiveNode:(given??materialEmissive as unknown as Node<'vec3'>).mul(power(EMERGENCY))})
+        dress(m,{emissiveNode:(given??materialEmissive as unknown as Node<'vec3'>).mul(power(true))})
       }else continue
       m.userData.powered=true
     }

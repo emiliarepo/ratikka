@@ -120,7 +120,7 @@ const CRISP=initialLevel.passes===3?.23:.03
 const SNOWFALL=initialLevel.passes===3?.0022:0
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
-const ROOM={fill:2.5,develop:1}
+const ROOM={fill:2.5,develop:1,/** What its lamps with batteries leave of it. */unlit:.09}
 /** How much of the light of the evening the lamps give under the darkest cloud. */
 const NIGHTFALL=.5
 /** What is left of the light of a clear sky in a picture without an eye. Blue least held back, so it gains colour. */
@@ -374,7 +374,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,hush,gloom:dark=0,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,mains:current,wind=.57,below=0,platform=0,roof=0,over,storm,hush,gloom:dark=0,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -703,7 +703,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.dusk.value=night*(1-indoors)
       if(below>0){
         sun.intensity*=1-below
-        fill.intensity=mix(fill.intensity,ROOM.fill,below)
+        fill.intensity=mix(fill.intensity,ROOM.fill*mix(ROOM.unlit,1,current?.(camera.position.x,camera.position.z)??1),below)
         fill.color.lerp(color(0xfff8ee),below)
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)

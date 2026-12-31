@@ -33,7 +33,7 @@ export function agedGround({id,second,blend,p,height,slope,grown}:Place){
   If(running.greaterThan(0),()=>{
     const broad=grown(p,.021,5).mul(.65).add(grown(p,.09,3).mul(.35)).toVar(),fine=grown(p,.9).mul(.6).add(grown(p,4.1).mul(.4)).toVar()
     const lot=smoothstep(.22,.78,broad.mul(.6).add(fine.mul(.4))).toVar(),wild=wildAt(height,slope,broad,fine).toVar()
-    const tufts=grown(p,.34,11).mul(.5).add(broad.mul(.15)).add(fine.mul(.35)).toVar(),back=smoothstep(COUNTRY[0],COUNTRY[1],now).oneMinus()
+    const tufts=grown(p,.34,11).mul(.4).add(broad.mul(.12)).add(fine.mul(.26)).add(grown(p,11).mul(.22)).toVar(),back=smoothstep(COUNTRY[0],COUNTRY[1],now).oneMinus()
     const gravel=select(tufts.lessThan(mix(.37,.475,back)),MEADOW,select(tufts.greaterThan(mix(.66,.575,back)),SOIL,GRAVEL)).toVar()
     const older=(years:readonly number[])=>now.lessThan(mix(years[0],years[1],lot))
     const change=(m:F)=>{
