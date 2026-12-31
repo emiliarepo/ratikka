@@ -52,6 +52,8 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over,
       crumbs?.update(clock,step,ctx.night,eye,shoes(),winter?.4+.6*fresh.value:0,winter?0:wet)
       if(street)boughs?.update(clock,step,eye,passers,street.tiles.values(),winter?0:wet,winter?Math.max(0,laden.value-SUNKEN)/(1-SUNKEN):0,winter?+(ctx.weather==='snow'):rainfall(ctx))
     },
+    /** Drops from a tree on the roof above the ears, from 0 to 1. */
+    get patter(){return boughs?.patter??0},
     /** Once a picture, after the mirrors have been drawn. */
     settle(step:number,winter:boolean){settled?.update(display,step,winter)},
     clear(){boughs?.clear();powder?.clear();crumbs?.clear();groove?.clear();flock.clear();rattles?.clear();air.update(NaN,{x:0,z:0},[])},

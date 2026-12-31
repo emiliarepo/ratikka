@@ -12,6 +12,8 @@ const REACH=46,FAST=4,HEAVY=.8
 const GIVES=.7,MANY=620,AGAIN=240
 /** Seconds for which it goes on falling, and metres above the ground of the lowest bough over a street. */
 const LASTS=1.9,CLEAR=4.4
+/** How loud one tree falls on the roof above the ears, next to steady rain, and seconds until that has faded to a third. */
+const PATTER=.5,FADES=.9
 /** Seconds in which the trees of one stretch let go, one after the other as the tram goes by, and at least how long all is quiet after that. So it stays something that one sees two or three times on a ride. */
 const CURTAIN=6,HUSH=780
 /** How full a bough has to be. */
@@ -26,10 +28,10 @@ export function fallsFor(high:number,fast:number){
 }
 
 /** Metres between a tree and a vehicle, along its way, and whether the boughs reach it. */
-const along=(tree:Tree,{x,z,tx,tz}:Passer)=>Math.abs((tree.x-x)*tx+(tree.z-z)*tz),beside=(tree:Tree,{x,z,tx,tz,wide}:Passer)=>Math.abs((tree.x-x)*tz-(tree.z-z)*tx)<tree.wide+wide
+const along=(tree:{x:number;z:number},{x,z,tx,tz}:Passer)=>Math.abs((tree.x-x)*tx+(tree.z-z)*tz),beside=(tree:Tree,{x,z,tx,tz,wide}:Passer)=>Math.abs((tree.x-x)*tz-(tree.z-z)*tx)<tree.wide+wide
 /** Rain and snow that lie on the boughs beside a track or over it, until a tram or a bus shakes them down. The next one finds little left, until more has fallen. */
 export function createBoughs(drop:Let,random:()=>number=Math.random){
-  let groves=new WeakMap<Plants,Tree[]>(),fallen=0,due=HUSH*(.15+.4*random()),open=0
+  let groves=new WeakMap<Plants,Tree[]>(),fallen=0,due=HUSH*(.15+.4*random()),open=0,patter=0
   const grove=(tile:Plants)=>{
     let all=groves.get(tile)
     if(!all)groves.set(tile,all=tile.plants.flatMap(([x,y,z,height,name,seed])=>{
@@ -67,6 +69,7 @@ export function createBoughs(drop:Let,random:()=>number=Math.random){
       fallen+=step*falls
       due-=step
       open-=step
+      patter*=Math.exp(-step/FADES)
       if(wet<.4&&snow<.25)return
       const heavy=passers.filter(one=>one.bulk>=HEAVY&&one.speed>FAST)
       for(const tile of tiles){
@@ -75,7 +78,10 @@ export function createBoughs(drop:Let,random:()=>number=Math.random){
           if(!heavy.length){tree.met=false;continue}
           if(Math.hypot(tree.x-eye.x,tree.z-eye.z)>REACH)continue
           const one=heavy.find(by=>along(tree,by)<by.half+1.5&&beside(tree,by))
-          if(one&&!tree.met&&(open>0||due<=0&&grove(tile).filter(other=>along(other,one)<ALONG&&beside(other,one)).length>=ROW)&&shed(clock,tree,one,wet,snow)&&open<=0){
+          const shaken=one&&!tree.met&&(open>0||due<=0&&grove(tile).filter(other=>along(other,one)<ALONG&&beside(other,one)).length>=ROW)&&shed(clock,tree,one,wet,snow)
+          // Snow lands without a sound.
+          if(shaken&&!snow&&heavy.some(by=>beside(tree,by)&&along(eye,by)<by.half&&Math.abs((eye.x-by.x)*by.tz-(eye.z-by.z)*by.tx)<by.wide))patter=Math.min(1,patter+PATTER*wet)
+          if(shaken&&open<=0){
             open=CURTAIN
             due=HUSH*(1+random()*.5)
           }
@@ -83,7 +89,9 @@ export function createBoughs(drop:Let,random:()=>number=Math.random){
         }
       }
     },
+    /** How hard drops fall on the roof of the car that the ears are in, from 0 to 1. */
+    get patter(){return patter},
     /** After a jump in time everything has its load again. */
-    clear(){groves=new WeakMap();open=0}
+    clear(){groves=new WeakMap();open=patter=0}
   }
 }

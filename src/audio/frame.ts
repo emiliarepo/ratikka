@@ -107,6 +107,8 @@ export interface SoundFrame {
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard drops from a tree fall on the roof of the car that the ears are in, next to steady rain, from 0 to 1. */
+  patter?:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
   wet?:number
   /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */

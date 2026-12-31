@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createBoughs} from '../web/life/answers/boughs.js'
+import {Engine} from '../web/audio/engine/engine.js'
+import {Packer} from '../web/audio/pack.js'
 import type {Passer} from '../web/render/stir/air.js'
 
 type Tiles=Parameters<ReturnType<typeof createBoughs>['update']>[4]
@@ -58,4 +60,36 @@ test('a ride of forty minutes below wet trees meets a curtain two or three times
 test('fresh snow falls in pieces with its powder, and what is dry, far or passed by a car lets nothing go',()=>{
   assert.deepEqual([...new Set(pass({wet:0,snow:1}).map(d=>d.kind))].sort(),['crust','flour'])
   for(const none of [{wet:.2},{bulk:.34},{speed:2},{far:14}])assert.equal(pass(none).length,0)
+})
+test('whoever rides in the tram hears the drops on its roof for a moment, and nobody else does',()=>{
+  const heard=(z:number,snow=0)=>{
+    let now=0,most=0,last=0
+    const boughs=createBoughs(()=>{},seeded()),tiles=trees(4)
+    for(let i=0;i<1600;i++)boughs.update(now+=.25,.25,eye,[],tiles,1,snow,0)
+    for(let i=0;i<12*30;i++){
+      const x=-40+11*i/30
+      boughs.update(now+=1/30,1/30,{x,z},[{x,z:0,tx:1,tz:0,half:14,wide:1.2,speed:11,bulk:1,nose:true,tail:true}],tiles,1,snow,0)
+      most=Math.max(most,last=boughs.patter)
+    }
+    return [most,last] as const
+  }
+  const [most,last]=heard(0)
+  assert.ok(most>.4&&last<.02,`${most} and ${last}`)
+  assert.equal(heard(5)[0],0)
+  assert.equal(heard(0,1)[0],0)
+})
+test('drops from a tree sound on the roof inside a tram, less than a downpour, and not outside',()=>{
+  const level=(view:'saloon'|'exterior',more:object)=>{
+    const engine=new Engine(48000,false),packer=new Packer(16)
+    let sum=0,steps=0
+    for(let b=0;b<750;b++){
+      if(b*128/48000>=steps/30)engine.take(packer.pack({dt:1/30,time:steps++/30,view,speed:0,placed:[],...more}))
+      engine.render()
+      if(b>375)for(const v of engine.left)sum+=v*v
+    }
+    return 10*Math.log10(sum/48000+1e-14)
+  }
+  const dry=level('saloon',{}),tree=level('saloon',{patter:.6}),rain=level('saloon',{weather:'rain',fall:1})
+  assert.ok(tree>dry+3&&tree<rain,`${dry} dry, ${tree} below the tree, ${rain} in the rain`)
+  assert.ok(Math.abs(level('exterior',{patter:.6})-level('exterior',{}))<.5)
 })
