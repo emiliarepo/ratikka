@@ -1,3 +1,4 @@
+import {hour} from '../hour.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,diffuseColor,dot,float,floor,fract,fwidth,length,max,min,mix,positionLocal,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
@@ -70,8 +71,8 @@ const terminal=seen(sum=>{
     const reflection=below(0,.08,abs(p.y.sub(9.78).sub(sin(uv.x.mul(1.6)).mul(.04)))),rail=below(.014,.035,abs(p.y.sub(9.24)))
     const treeline=smoothstep(.04,.11,p.y.sub(10.05).add(bay.mul(.19)).add(sin(uv.x.mul(2.7)).mul(.07)))
     const sky=mix(vec3(.022,.035,.045),vec3(.16,.27,.39),inner).mul(treeline.mul(.53).add(.47))
-    sum.assign(sum.mul(.39).add(sky.mul(bay.mul(.15).add(.54)).mul(one.sub(night.mul(.94)))))
-    sum.addAssign(hall.mul(one.sub(night)).mul(reflection.mul(.08).add(stripe.mul(.13)).add(rail.mul(.064))))
+    sum.assign(sum.mul(.39).add(sky.mul(bay.mul(.15).add(.54)).mul(one.sub(hour.mul(.94)))))
+    sum.addAssign(hall.mul(one.sub(hour)).mul(reflection.mul(.08).add(stripe.mul(.13)).add(rail.mul(.064))))
     // Hints of the departure boards, lamps and counters behind the doors.
     const board=step(.22,fract(a)).mul(step(10.27,p.y)).mul(step(p.y,10.71)).mul(below(4,6,abs(p.x.sub(40.4))))
     const typebar=step(.67,fract(p.y.mul(13))).mul(step(.38,fract(uv.x.mul(7))))

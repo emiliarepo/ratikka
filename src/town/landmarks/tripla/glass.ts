@@ -1,3 +1,4 @@
+import {hour} from '../hour.js'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,cos,dot,float,floor,fract,fwidth,length,materialEmissive,max,mix,mod,positionLocal,positionViewDirection,pow,property,sin,smoothstep,step,
   vec2,vec3} from 'three/tsl'
@@ -45,7 +46,7 @@ const pane=sheen((colour,u,sky)=>{
   colour.mulAssign(blind.mul(.2).add(.8))
   If(p.x.greaterThan(59.9).and(p.y.greaterThan(37)).and(p.z.lessThan(-40)),()=>{
     const cloud=smoothstep(.72,.86,sky).mul(.7).add(smoothstep(36,57,p.y).mul(.38)).add(.3)
-    colour.addAssign(vec3(.18,.22,.24).mul(cloud).mul(one.sub(dusk)))
+    colour.addAssign(vec3(.18,.22,.24).mul(cloud).mul(one.sub(hour)))
   })
   glow.assign(ink.mul(.025).add(vec3(1,.61,.32).mul(interior).mul(smoothstep(.14,.41,ink.r)).mul(blind.mul(.47).add(.53))).mul(dusk))
 })
@@ -58,7 +59,7 @@ export function light(materials: ReturnType<ReturnType<typeof atelier>['finish']
   if(!window || !fold || !lamp || !red || !stone)throw new TypeError('Incomplete Tripla lighting materials')
   dress(window,{colorNode:pane,emissiveNode:lit})
   dress(fold,{colorNode:folded,emissiveNode:lit})
-  for(const mat of [window,fold,stone])steady(mat,dusk)
+  for(const mat of [window,fold,stone])steady(mat,dusk,hour)
   return (state: number | {night?: number}=0)=>{
     const night=typeof state==='number'?state:state.night??0
     dusk.value=night
