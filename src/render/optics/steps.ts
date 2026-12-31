@@ -5,7 +5,7 @@ import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {besides,liesIn,look,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
+import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
@@ -27,7 +27,7 @@ type V4=Node<'vec4'>
 const ABOARD=2.4
 export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
-  distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
+  distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
   /** Is the air in the grid of mist.ts? */
@@ -476,11 +476,17 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
    * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
   const mirrors=(p:V3,n:V3,light:V3)=>min(.85,mirrored(n,p).mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
   // The ground knows the sun by a soft shadow. One sharp look here took too much sun from the middle of a fleck between leaves and none from its rim.
-  const soft=initialLevel.passes===3&&through?(q:V3,p:V3,n:V3)=>{
+  const soft=initialLevel.passes>=2&&through?(q:V3,p:V3,n:V3)=>{
     const pixels=vec2(maps.sunDepth.size(int(0) as unknown as Node) as unknown as V2).toVar(),flip=(at:V2)=>vec2(at.x,one.sub(at.y))
     const sun={pixels,way:sign(u.sunMetre.z),compare:(at:V2,depth:F)=>passes(maps.sun,vec3(flip(at),depth)),depth:(at:V2)=>pick(maps.sunDepth,flip(at),pixels).r}
+    const at=vec3(flip(q.xy),q.z).toVar(),lies=liesIn(u.sunClip as unknown as Node<'mat4'>,n)
+    // High draws the ground with five looks in a ring, which is wider the farther off the leaves hang (`shadows.ts`).
+    if(initialLevel.passes<3){
+      const close=sun.compare(at.xy,at.z.add(lies.deep.mul(sun.way).mul(5)))
+      return looksAround(sun,at,lies.slope.mul(vec2(1,-1)).toVar()).lit(vec2(u.sunRing).div(pixels).mul(mix(1.85,.78,close)).toVar(),0,5,5).div(5)
+    }
     const under=underPixel(p,n,dot(n,u.vertical),pixel.y.mul(frustum.y).mul(2)).toVar()
-    return softShade(sun,vec3(flip(q.xy),q.z).toVar(),liesIn(u.sunClip as unknown as Node<'mat4'>,n),under,u.sunClip.mul(vec4(under,0)).xy)
+    return softShade(sun,at,lies,under,u.sunClip.mul(vec4(under,0)).xy)
   }:undefined
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
