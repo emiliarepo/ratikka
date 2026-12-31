@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {aureole,brightOf,darkOf,metered,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
+import {aureole,brightOf,comfortable,darkOf,metered,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
 import {valueOf} from './tsl-value.mjs'
 
 const colour=(node:Parameters<typeof valueOf>[0])=>valueOf(node) as number[],near=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i]!)<1e-6)
@@ -49,3 +49,17 @@ test('stray light greys the black of a view into the sun and hardly that of a st
   const black=(all:number)=>valueOf(veiled(vec3(0,0,0),vec3(all,all,all)))[0]!
   assert.ok(black(3)>.03&&black(.25)<.004)
 }))
+
+test('a street that drowns is opened, a view that glares is closed, and what lies between stays',()=>{
+  const by=(mean:number,closed=0,pale=0)=>valueOf(comfortable(float(mean),float(closed),float(pale)))[0]!
+  // A narrow street in the rain, and a platform in the noon sun.
+  assert.ok(by(.045,1)>2&&by(.045,1)<=2.2,`${by(.045,1)}`)
+  assert.ok(by(.5)<.7&&by(.5)>=.65,`${by(.5)}`)
+  for(const mean of [.13,.2,.29])for(const closed of [0,1])assert.equal(by(mean,closed),1)
+  // The shaded side of a sunny street stays in the shade, and snow stays white.
+  assert.ok(by(.03)<=1.3+1e-6)
+  assert.equal(by(.4,1,1),1)
+  // No step on the way out of a dark street.
+  let last=by(.02,1)
+  for(let mean=.02;mean<.6;mean*=1.1){const now=by(mean,1);assert.ok(now<=last+1e-6&&last/now<1.09,`${mean}: ${last} to ${now}`);last=now}
+})
