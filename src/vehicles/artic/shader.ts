@@ -19,7 +19,7 @@ import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/s
 import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleaming,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
-import {beaded,carRain,onWall,streaked} from './weather.js'
+import {beaded,carRain,hanging,onWall,streaked} from './weather.js'
 import {PANEL,bentRay,deepened,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
@@ -521,6 +521,8 @@ const saloon=seen((sum,light)=>{
     If(length(positionView).lessThan(9),()=>{sum.assign(beaded(sum,sky,p,at,flat))})
     const run=rivulets(at,p.y,pixel)
     sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
+    // Where the roof ends over the windows of the X54, the X34 and the old tram. At night the drops hold the light of the street.
+    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(.5,.41,.28).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag))})
   })
 })
 
