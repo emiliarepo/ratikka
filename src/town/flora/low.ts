@@ -27,6 +27,8 @@ const FULL=6
 const SINGLE=[2.3,3.2] as const
 /** Metres along the side of the squares whose shoots turn into single leaves together. */
 const BLOCK=3
+/** Fewer shoots than this get no draw of their own. */
+const FEW=200
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
 // As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long. These are what real leaves throw back.
@@ -516,6 +518,20 @@ export function createLow(u:FloraUniforms){
         if(!block)blocks.set(key,block={x:(a+.5)*BLOCK,z:(b+.5)*BLOCK,layer,cut,rows:[],at:[0,0,0,0]})
         block.rows.push(j)
         ;[root[j*4],root[j*4+2],side?east:0,side?south:0].forEach((v,k)=>{if(block)block.at[k]+=v})
+      }
+      // A side with few shoots is drawn with the top of its square, as every block is a draw of its own.
+      for(const [key,block] of blocks){
+        const top=key.slice(0,key.lastIndexOf(',')+1)+'0'
+        if(key===top||block.rows.length>=FEW)continue
+        blocks.delete(key)
+        const into=blocks.get(top)
+        if(!into){
+          blocks.set(top,{...block,at:[block.at[0],block.at[1],0,0]})
+          continue
+        }
+        into.rows.push(...block.rows)
+        into.at[0]+=block.at[0]
+        into.at[1]+=block.at[1]
       }
       for(const {at,rows} of blocks.values())at.forEach((v,k)=>{at[k]=v/rows.length})
     }

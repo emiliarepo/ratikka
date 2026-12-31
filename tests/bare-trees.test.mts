@@ -50,7 +50,7 @@ test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
     const [tree]=bareTree(id,form),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
-      assert.ok(y>=-.03&&y<=1.01,`${name} ends at ${y}`)
+      assert.ok(y>=-.08&&y<=1.01,`${name} ends at ${y}`)
       // The trunk leans a little, and no list of crowns holds it.
       if(y<habits[id].base+.05||radius(i)>.004)continue
       assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)

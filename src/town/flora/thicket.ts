@@ -168,7 +168,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
             shoots.push([x-nx*into,y-ny*into,z-nz*into,nx/twice,ny/twice,nz/twice,(cut?Math.min(1,.68+open*.45)*(1-.5*hollow):open*(1-.72*hollow)),(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
             // A few shoots have grown out since the hedge was cut. A bush that nobody cuts has more of them, and they hang over.
             if(dead||ny/twice<.6||r()>(cut?.008:.028))continue
-            let a=(r()-.5)*(cut?.5:1.1),b=(r()-.5)*(cut?.5:1.1),px=x,py=y,pz=z
+            let a=(r()-.5)*(cut?.5:1.1),b=(r()-.5)*(cut?.5:1.1),px=x-nx*into,py=y-ny*into,pz=z-nz*into
             for(let piece=cut?1+Math.floor(r()*3):2+Math.floor(r()*3);piece>0;piece--){
               const l=Math.hypot(a,1,b),far=PIECE[kind]
               shoots.push([px,py,pz,a/l,1/l,b/l,1,kind*VARIANTS+(piece%2)+LONG])
