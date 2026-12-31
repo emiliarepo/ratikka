@@ -14,7 +14,8 @@ once and takes all pictures, level by level and place by place. A branch in conf
 origin/main (--before) if --onto has the commit already. "before": "main" asks for that one. These pictures are kept in
 .local/studio/before and never taken twice. A second browser films meanwhile.
 Results: .local/studio/out/TOPIC/COMMIT with sheet.jpg and result.json, as soon as a topic is complete. The list moves
-there too. `late` in result.json names what a picture still waited for after 300 and 1200 frames. A film with more than three flashes a second goes into a folder of its own and only to the lead.
+there too. `late` in result.json names what a picture still waited for after 300 and 1200 frames. A film with more than
+three flashes a second goes into a folder of its own and only to the lead.
 With --loop a new round starts as soon as there are lists. The browsers stay open between rounds.
 """
 from argparse import ArgumentParser
