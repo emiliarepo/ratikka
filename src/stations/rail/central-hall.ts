@@ -97,7 +97,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),wing=westWing(parent,lit,lamps),m=new StationBatch(),tables=new StationBatch(),slippery=new StationBatch(),wet=wetWays(),disposables:{dispose():void}[]=[]
   let job:Steps|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
-  let reflected:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
+  let reflected:Group['children']=[],dined:Group['children']=[],restaurants:Group|undefined,boards:Mesh|undefined
   /** What stops people in these halls now. */
   const standing=()=>boards?.visible?[m,tables,slippery]:[m,tables]
   disposables.push(pane)
@@ -141,7 +141,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     interface Hole {from:number;to:number;low:number;high:number|((x:number)=>number);lit?:Batch;colour?:Ink}
     /** A wall between two places with openings and windows in it. `x` runs from the first place to the second. */
-    function wall(u0:number,v0:number,u1:number,v1:number,low:number,high:number|((x:number)=>number),colour:Ink,holes:readonly Hole[]=[],step=Infinity){
+    function wall(u0:number,v0:number,u1:number,v1:number,low:number,high:number|((x:number)=>number),colour:Ink,holes:readonly Hole[]=[],step=Infinity,batch:Batch=m){
       const length=Math.hypot(u1-u0,v1-v0),p=(x:number,h:number)=>at(u0+(u1-u0)*x/length,v0+(v1-v0)*x/length,h)
       const top=(h:number|((x:number)=>number),x:number)=>typeof h==='number'?h:h(x)
       const edges=[...new Set([0,length,...holes.flatMap(h=>[h.from,h.to]),
@@ -150,7 +150,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         const a=edges[i-1],b=edges[i],mid=(a+b)/2
         if(b-a<1e-4)continue
         let la=low,lb=low
-        const strip=(ha:number,hb:number,into:Batch=m,ink:Ink=colour)=>{
+        const strip=(ha:number,hb:number,into:Batch=batch,ink:Ink=colour)=>{
           if(ha-la>.001||hb-lb>.001)into.quad(p(a,la),p(b,lb),p(b,hb),p(a,ha),ink)
           la=ha;lb=hb
         }
@@ -251,7 +251,10 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     for(const side of [-1,1]){
       const u=side<0?hall.u0:hall.u1,inner=(d:number)=>u-side*d,facing:Facing=side<0?'east':'west'
       const {at:way,arch:round,half:door}=dining,room=side<0?rooms.westDining.u1:rooms.eastDining.u0,crown=(x:number)=>F+2.7+4.4*Math.sqrt(Math.max(0,1-(x/round)**2))
-      for(const line of [u,room])wall(line,hall.v1,line,hall.v0,F,SPRING+.02,plaster,[{from:hall.v1-way-round,to:hall.v1-way+round,low:F,high:x=>crown(x-hall.v1+way)}],.5)
+      const from=side<0?hall.v0:hall.v1,to=side<0?hall.v1:hall.v0
+      wall(u,hall.v1,u,hall.v0,F,SPRING+.02,plaster,[{from:hall.v1-way-round,to:hall.v1-way+round,low:F,high:x=>crown(x-hall.v1+way)}],.5)
+      // The other side faces the restaurant, and has its paint and its light.
+      wall(room,from,room,to,F,SPRING+.02,side<0?0xcdc2a4:0xd2bf9c,[{from:Math.abs(from-way)-round,to:Math.abs(from-way)+round,low:F,high:x=>crown(x-Math.abs(from-way))}],.5,tables)
       for(const [a,b] of [[hall.v1,way+round],[way-round,hall.v0]]){
         box(inner(.04),(a+b)/2,F+.95,.08,a-b,1.9,tile)
         box(inner(.06),(a+b)/2,F+1.94,.13,a-b,.1,moulding)
@@ -671,7 +674,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     adverts.hang(root,show.material,'Asemahallin mainosnäytöt')
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
-    reflected=root.children.filter(child=>child!==pavement&&child!==trodden)
+    // A floor that shows the mirror must never be in it, or the card refuses the whole pass.
+    reflected=root.children.filter(child=>child!==pavement&&child!==trodden&&child!==restaurants)
+    dined=[...reflected,...restaurants?.children.filter(child=>child.name!=='Ravintoloiden lattia')??[]]
     lamps.push(...m.lamps)
     m.clear();m.glow.clear()
     root.updateMatrixWorld(true)
@@ -701,7 +706,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       const {u,v}=hallLocal(eye.x,eye.z)
       if(inWing(u,v))return sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)&&v> -163.3?wing.floor:null
       if(!ready||!root.visible)return null
-      return u<rooms.long.u1&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:floorHeight(u),objects:reflected}:null
+      return u<rooms.long.u1&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:floorHeight(u),objects:restaurants?.visible?dined:reflected}:null
     },
     contact(from:Point,x:number,z:number){
       const to=hallLocal(x,z)

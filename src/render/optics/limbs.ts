@@ -61,7 +61,7 @@ export function createLimbs(){
         const alpha=display.getClearAlpha()
         display.setClearAlpha(0)
         display.setRenderTarget(picture)
-        try{display.render(scene,camera)}
+        try{display.unhurried(()=>{display.render(scene,camera)})}
         finally{display.setClearAlpha(alpha)}
       }
       for(const {passed} of all)passed()

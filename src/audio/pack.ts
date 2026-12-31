@@ -149,6 +149,7 @@ export class Packer{
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
     packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)*(1-.55*deep)
     packet[W.leaves]=room.leaves
+    packet[W.dead]=Number(!!frame.dead)
     if(!inside){
       packet[W.roof]=unit(room.roof??0)
       packet[W.drum]=drums.indexOf(room.drum??'stone')

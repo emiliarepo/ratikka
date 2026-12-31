@@ -5,7 +5,7 @@ import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {eastTables,westTables,type Dining} from '../../town/landmarks/asema/dining-plan.js'
 import {hallFloor as F,rooms,type Area} from '../../town/landmarks/asema/hall-plan.js'
-import {polishedStone} from './hall-light.js'
+import {diningDaylight,polishedStone} from './hall-light.js'
 import {lakeland,lettering,painting} from './hall-art.js'
 import * as has from './hall-furniture.js'
 import {Printed,Skin,at,dice,fit,grain,lightUp,sheetOf,yard,type RoomLamp} from './hall-kit.js'
@@ -153,9 +153,9 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
     for(const [u,v,k] of [[a.u0+.8,-26.2,1],[a.u0+.75,-14.8,2],[a.u1-.6,-33.4,3]] as const)has.plant(fit(own,u,v,F),2.2+.1*k,480+k)
   }
   yield
-  const stone=grain('planks'),trowel=grain('plaster'),polish=initialLevel.stations==='high'
+  const stone=grain('planks'),trowel=grain('plaster'),polish=initialLevel.stations==='high',day=polish?diningDaylight:undefined
   yield* lightUp(floor,light,.16);yield* lightUp(walls,light,.2);yield* lightUp(own,light,.24,true)
-  const ground=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{light.directSpecular.addAssign(polishedStone(stone,F).mul(.55))}:undefined),plaster=roomLight(paint({map:trowel}),40,.6,3,.12),plain=roomLight(paint(),40,.6,3,.16)
+  const ground=roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{diningDaylight(light);light.directSpecular.addAssign(polishedStone(stone,F).mul(.4))}:undefined),plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day),plain=roomLight(paint(),40,.6,3,.16,day)
   const inks=[new MeshBasicMaterial({map:art.map}),new MeshBasicMaterial({map:names.map})]
   disposables.push(stone,trowel,ground,plaster,plain,...inks,art.map,names.map)
   floor.hang(root,ground,'Ravintoloiden lattia');walls.hang(root,plaster,'Ravintoloiden seinät')

@@ -38,4 +38,9 @@
 #bird.night p{--big:max(8.8vh,44px);position:absolute;margin:0;left:7vh;top:calc(15vh - .8*var(--big));white-space:pre;opacity:0;color:var(--ivory);font:var(--regular) calc(var(--big)*.44)/1 var(--title);text-shadow:0 0 calc(var(--big)*.22) var(--shade)}
 #bird.night b{font-size:var(--big);font-weight:var(--heavy);font-variant-numeric:tabular-nums}
 @media(orientation:portrait){#bird.night p{--big:14.5vw;left:50%;top:calc(13.5vh - .8*var(--big));translate:-50%}}
+#bird .ages{left:auto;right:var(--safe-r);bottom:var(--floor);transform:none;align-items:center;gap:var(--space-4);background:none;box-shadow:none}
+#bird .ages output{min-width:2.6em;text-align:right;font:var(--strong) var(--text-5)/1 var(--title);font-variant-numeric:tabular-nums;text-shadow:0 0 10px var(--shade)}
+#bird .ages input{width:min(38vw,420px);height:var(--tap);margin:0;opacity:0;accent-color:var(--amber);transition:opacity .8s}
+#bird.awake .ages input,#bird .ages input:focus-visible{opacity:1;transition-duration:.15s}
+@media(max-width:850px){#bird .ages{bottom:calc(var(--floor) + var(--tap) + var(--space-4))}}
 #bird.above p{position:absolute;left:0;top:0;margin:0;white-space:pre;font:var(--strong) var(--text-3)/1 var(--title);text-shadow:0 1px 3px var(--shade-deep),0 0 14px var(--shade-deep)}

@@ -332,6 +332,8 @@ export class Session{
   duty:DriverShift|null=null
   /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
   powerless=false
+  /** No tram has current. Trains have a wire of their own. */
+  dead=false
   /** Other traffic keeps the driven vehicle from going faster. */
   private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
@@ -774,6 +776,7 @@ export class Session{
   refresh(){
     this.beforeTraffic?.(this.clock)
     this.separation.stockFor=this.stockFor
+    this.separation.dead=this.dead
     const own=this.mode==='drive'?{uid:'own',key:this.key,s:this.train.s,speed:this.train.speed,run:this.train}:
       this.parked?{uid:'own',key:this.parked.key,s:this.parked.cab.s,run:this.parked.cab}:null
     const traffic=this.separation.at(this.clock,own,this.displaced,this.tramRoom())
@@ -1136,7 +1139,7 @@ export class Session{
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           const {key,signals}=this,before={key,s:this.train.s}
-          this.held=drive(this.train,step,this.powerless?{...input,power:0}:input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
+          this.held=drive(this.train,step,this.powerless||this.dead&&this.route.vehicle!=='sm5'?{...input,power:0}:input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
             (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))?'traffic':undefined
           // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
           const {s,speed,open,doors,direction}=this.train
