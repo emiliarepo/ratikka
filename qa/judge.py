@@ -119,8 +119,8 @@ def table(films, spots):
     return rows
 
 
-def read(folder, against=None):
-    for path in sorted(folder.glob('*.npz')):
+def read(folder, against=None, only='*'):
+    for path in sorted(folder.glob(only+'.npz')):
         name, films, spots = path.stem, dict(np.load(path)), SPOTS.get(path.stem, {})
         shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
         picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
@@ -155,7 +155,7 @@ def main():
     code, errors = script(), []
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
+        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), patience=480)
         page.evaluate(code)
         for name in args.names or VIEWS:
             films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)
@@ -163,7 +163,8 @@ def main():
             for one, label in zip(shown, ('live', 'traced')):
                 one.save(args.out/f'{name}-{label}.jpg', quality=92)
             print(name, json.dumps(told), flush=True)
-    read(args.out, args.against)
+            # What is done stays, should a later view fail.
+            read(args.out, args.against, name)
     assert not errors, errors[:5]
 
 
