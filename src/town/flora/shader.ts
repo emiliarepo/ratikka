@@ -93,8 +93,6 @@ const GLOW=vec3(1.2,1.12,.6)
 const THROUGH=vec3(1.85,1.65,.75)
 /** The square of the light of a lamp at which it still gets through half of the leaves on its way, some eight metres off. */
 const CLOSE=12
-/** The light inside a crown in autumn, after a few leaves. */
-const GOLD=vec3(.4,.17,.018)
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
@@ -135,12 +133,13 @@ export class LeafLight extends PhysicalLightingModel {
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
-    // Right by a street lamp a crown in autumn is lit through from leaf to leaf.
+    // Right by a street lamp the light goes on through the outer leaves of a crown in autumn.
     const glows=initialLevel.passes===3&&this.sun!==toLight&&!this.blade?.low?leaf.mul(shrub(cell).oneMinus()).mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
-    // That ends a few metres from the lamp, and a leaf that shows its dark side to the eye stays dark.
+    // That ends a few metres from the lamp and on the way through the crown, whose far side stays dark. Each leaf keeps its own yellow.
     if(glows){
       const strong=dot(colour,vec3(.2126,.7152,.0722)).toVar(),close=strong.mul(strong).div(strong.mul(strong).add(CLOSE)).toVar()
-      lit.assign(mix(lit,lit.mul(close.mul(5).add(.6)).add(close.mul(.12)),glows))
+      const crown=this.blade?.crown,way=crown?reaches(crown.from,crown.mean,toLight):facing.mul(.7).add(.3)
+      lit.assign(mix(lit,lit.mul(close.mul(1.7).add(.55)).add(close.mul(.04)).mul(way),glows))
     }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
@@ -150,7 +149,7 @@ export class LeafLight extends PhysicalLightingModel {
       lit.mulAssign(float(1).sub(shelter.mul(leaf).mul(low.mul(.41).add(.57))))
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
-    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(glows?mix(diffuseColor.rgb,mix(diffuseColor.rgb,GOLD,.6),glows):diffuseColor.rgb).div(Math.PI))
+    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
   override start(builder:NodeBuilder){
     super.start(builder)

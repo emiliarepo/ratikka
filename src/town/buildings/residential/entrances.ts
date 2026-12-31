@@ -1,5 +1,5 @@
 import type {paintedWalls} from '../index.js'
-import {gateways,type Mouth} from '../solid/gateways.js'
+import {gateways,type Gateway,type Mouth} from '../solid/gateways.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
 import {clearance,frame,LAMP,type Instance} from './place.js'
@@ -18,10 +18,10 @@ export const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
  * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
 export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:Tile,shops:boolean,solids:Instance[],stone:number,plates?:Plate[],fitter?:Fitter){
   const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind),age=fitter&&typeof b.kind==='string'?ageOf(b.kind,typeof b.year==='number'?b.year:null):undefined
-  for(const {ceiling,mouths,length} of gateways(b.tri,b.base)){
+  for(const {ceiling,mouths,lamps} of gateways(b.tri,b.base)){
     // One gate for each passage, at the end on the street.
     const score=mouths.map(front),best=Math.max(...score),street=best<2?-1:score.indexOf(best)
-    mouths.forEach((m,i)=>mouth(m,ceiling,i===street,i===0,mouths.length>1?length:6))
+    mouths.forEach((m,i)=>mouth(m,ceiling,i===street,i===0?lamps:[]))
   }
   if(shops)return
   const number=plates&&houseNumber(b.address)
@@ -82,7 +82,7 @@ export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:T
     return ids.every(id=>id===0)?3:ids.reduce((sum,id)=>sum+(STREET[id]??0),0)
   }
 
-  function mouth(m:Mouth,ceiling:number,gated:boolean,first:boolean,length:number){
+  function mouth(m:Mouth,ceiling:number,gated:boolean,lamps:Gateway['lamps']){
     const {dx,dz,width:w}=m,x=cx+m.x,z=cz+m.z,ground=outside(m).y,tall=ceiling-ground
     if(tall<1.9||tall>6)return
     const box=frame(solids,x,z,dx,dz),post=w>5?.3:.22,wall=(u:number)=>inside(b,x+dx*u+dz*.4,z+dz*u-dx*.4)&&!inside(b,x+dx*u-dz*.4,z+dz*u+dx*.4)
@@ -94,8 +94,8 @@ export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:T
     }
     const from=sides.includes(-1)?-post:0,to=sides.includes(1)?post:0
     box((from+to)/2,ceiling+.15,.04,w+to-from,.3,.12,stone)
-    // The shader lights the passage as if a lamp hung every 6 m, 3 m from the first end.
-    if(first)for(let s=3;s<Math.min(length,60);s+=6)box(0,ceiling-.05,-s,.34,.1,.34,LAMP)
+    // The shader of the walls has its light at the same places.
+    for(const [lx,lz] of lamps)frame(solids,cx+lx,cz+lz,dx,dz)(0,ceiling-.06,0,.3,.12,.3,LAMP)
     if(old)box(0,ceiling+.2,.07,.3,.48,.16,stone)
     if(!gated)return
     // Iron gates stand open against the side walls.

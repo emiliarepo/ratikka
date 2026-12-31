@@ -43,8 +43,11 @@ const ABOARD=2.4
 const WIDER=1.3,GLARE=.45
 /** The light of a wall at night when somebody is behind every window that has a lamp, and that of the stairs and halls, which burn until the morning. */
 const HOMES=.075,STAIRS=.012
-/** How far the eye opens at most, by day and in a dark street on Ultra. */
-const OPEN=1.25,DARK_STREET=1.8
+/** How far the eye opens at most in a street with lamps. */
+const OPEN=1.25
+/** In a street without lamps the eye of Ultra opens this many times further. It goes by the picture, in powers of two of its light: at the
+ * first number there is no lamp, and at the second a street is lit. The light of the grid does not tell the two apart, as both have the same sky. */
+const DARK_STREET=2,UNLIT=-7,LAMPLIT=-4.7
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -269,7 +272,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,initialLevel.passes===3?mix(OPEN,DARK_STREET,night):OPEN),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar()
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,OPEN),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
@@ -293,6 +296,15 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       }
       const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,1.1).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon)))
       wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
+    })
+    if(initialLevel.passes===3)If(night.greaterThan(0).and(sky.u.daylit.lessThanEqual(0)),()=>{
+      const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
+        const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
+        sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.0005,1)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
+      })
+      const seen=smoothstep(UNLIT,LAMPLIT,sum.x.div(max(sum.y,1))).oneMinus().mul(step(1,sum.y))
+      wanted.mulAssign(mix(1,DARK_STREET,seen.mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))

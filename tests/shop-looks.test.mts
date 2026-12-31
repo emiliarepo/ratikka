@@ -40,7 +40,7 @@ test('a street at nine, at eleven and at three has other windows lit',()=>{
 test('no name burns over a black window',()=>{
   for(const kind of [...kinds,'pub','fast_food','bicycle','pharmacy','bank'])for(let n=0;n<16;n++)for(let hour=0;hour<24;hour+=.25){
     const plan=planOf(kind,n)
-    assert.ok(!named(plan,hour)||glowAt(plan,hour)!=='dark',`${kind} ${n} at ${hour}`)
+    assert.ok(!named(plan,hour)||!['dark','lamp'].includes(glowAt(plan,hour)),`${kind} ${n} at ${hour}`)
   }
 })
 

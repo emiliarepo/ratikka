@@ -24,6 +24,10 @@ import type {PitchedRoof} from './solid/pitched.js'
 import {createFacade,FacadeMaterial} from './facade.js'
 import type {Sky,SkyUniforms} from '../../render/weather.js'
 import {window,type ShopLight} from '../../render/optics/lamps.js'
+import {WINDOW as FACES} from '../../render/gpu/lamplight.js'
+import {NIGHTLONG} from '../../render/shop-hours.js'
+import {initialLevel} from '../../render/levels.js'
+import {elevation} from '../ground/spatial.js'
 
 interface Building extends BuildingFinish,Finish {
   rings?:unknown
@@ -1085,8 +1089,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         // Preserve the signed narrow and fitted flags in the low two bits.
         dst.type[it+3]=(p.offset*4+sash)*(width/(p.spans||1)<2.06?-1:1)
       }else if(lane){
-        // Metres from the first end and below the ceiling, and how long the passage is.
-        dst.field[it]=lane.along(x,z);dst.field[it+1]=lane.ceiling-y;dst.field[it+2]=lane.length
+        // Metres from the first end and below the ceiling, how long the passage is, and metres from its middle.
+        dst.field[it]=lane.along(x,z);dst.field[it+1]=lane.ceiling-y;dst.field[it+2]=lane.length;dst.field[it+3]=lane.across(x,z)
       }else{
         dst.field[it]=(x*acrossX+z*acrossZ)*1.83
         dst.field[it+1]=plane?y-plane.bottom:0
@@ -1192,6 +1196,19 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
+/** The light of the lamps in a passage: on its own floor, and out of each end over the pavement, as far as the walls let it. The walls and
+ * the ceiling have it from their shader, on every level. */
+function passageLights(lanes:readonly Gateway[],cx:number,cz:number,h:Int16Array,out:ShopLight[]){
+  const ground=(x:number,z:number)=>elevation(h,clamp(x+96,0,192),clamp(z+96,0,192))
+  for(const {ceiling,mouths,lamps} of lanes){
+    for(const [x,z] of lamps)out.push([[cx+x,ceiling-.35,cz+z,5.5+Math.max(0,ceiling-ground(x,z)-4),80,1,.8,.52],NIGHTLONG])
+    for(const {x,z,dx,dz,width} of mouths){
+      const foot=ground(x-dz*.6,z+dx*.6),tall=(ceiling-foot)/2
+      if(tall<.9||tall>4)continue
+      out.push([[cx+x,foot+tall,cz+z,6,width*4,1,.8,.52,Math.atan2(-dz,dx)+FACES,[width/2,tall,1.8/width,1]],NIGHTLONG])
+    }
+  }
+}
 // A tile from the city has the ground that shops need. A test may bring only houses.
 const furnished=(tile:object):tile is Tile=>'ground' in tile&&'blocked' in tile&&'h' in tile
 
@@ -1218,6 +1235,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
       const home=city?.buildings.find(o=>o.id===b.id),shown=city&&home?shopsOf(fronts,city,home):undefined
       i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries,paint,shown)
       const known=recent.get(b)
+      if(known&&tile.h&&initialLevel.passes===3)passageLights(known.shape.lanes,tile.x+96,tile.z+96,tile.h,shops)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
       yield
     }
