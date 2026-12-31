@@ -325,8 +325,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** Between the heavy parts of the build, have Safari let go of what they left behind. It does so beside the next part, and
    * waiting for it would take a second each time. */
   let tidied=performance.now()
+  /** The streets of the chosen stop stand and nothing is left over from building them. */
+  let ready=false
+  let expectTiles=()=>{}
   const settleDown=async()=>{
     if(!idle)return
+    expectTiles()
     if(performance.now()-tidied>=TIDY){
       tidied=performance.now()
       void tidy()
@@ -605,6 +609,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
+  /** The place where the journey on the trip page would begin. */
+  const chosen=()=>{
+    const choice=idle&&begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
+    return route&&stop?{name:choice!.key+' '+choice!.index,pose:route.pose(stop.s)}:undefined
+  }
+  // Its tiles come while the rest is built, which takes longer.
+  let expected=''
+  expectTiles=()=>{
+    const place=chosen()
+    if(!place||place.name===expected)return
+    expected=place.name
+    city.expect(place.pose)
+  }
+  expectTiles()
   progress(.45)
   await nextPaint()
   await tidy()
@@ -1165,7 +1183,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
     // What loading left behind goes while the tiles come, and what the tiles left before the first frame.
-    if(limitedMemory)void collect()
+    if(limitedMemory&&!ready)void collect()
+    ready=false
     const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
     const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     // What a player would see change beside the track comes behind the cover, if it is quick.
@@ -1793,36 +1812,39 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */
-  async function waitThere(begins:()=>{key:string;index:number}|undefined){
+  async function waitThere(){
     let last=''
     while(idle){
-      const choice=begins(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index],name=choice?choice.key+' '+choice.index:last
-      if(!route||!stop||name===last){
+      const place=chosen()
+      if(!place||place.name===last){
         await new Promise(resolve=>setTimeout(resolve,400))
         continue
       }
-      last=name
-      const same=()=>{const now=begins();return !!idle&&now?.key===choice!.key&&now.index===choice!.index}
-      await city.approach(route.pose(stop.s),async()=>{await idle?.();return same()})
+      last=place.name
+      ready=false
+      const same=()=>chosen()?.name===last
+      await city.approach(place.pose,async()=>{await idle?.();return same()})
       if(!same()){
         last=''
         continue
       }
       story?.step('the first streets are ready')
-      // The streets of an earlier choice go now. A clean-up under way when a journey is pressed would hold it up for a second.
-      await settleDown()
+      // The streets of an earlier choice go now.
+      tidied=performance.now()
+      void tidy().then(()=>{ready=same()})
+      await idle?.()
     }
   }
   // All of this serves any journey, and so do the cars and the people. The rest depends on the one that is chosen.
   await settleDown()
   if(idle&&launch)await Promise.race([launch,prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error))])
   await settleDown()
-  if(idle&&launch&&begins)await Promise.race([launch,waitThere(begins)])
+  if(idle&&launch&&begins)await Promise.race([launch,waitThere()])
   if(launch)await launch
   resize()
   progress(.65)
   await nextPaint()
-  await tidy()
+  if(!ready)await tidy()
   if(launch){
     title()
     // A Metro departure lights its trains before the first shared street frame.
