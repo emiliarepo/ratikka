@@ -60,14 +60,6 @@ def compact(data):
     return json.dumps(data, ensure_ascii=False, separators=(',',':'), allow_nan=False).encode()
 
 
-def own_city(text):
-    """A city that a tool may change in place. A link would change the city of somebody else."""
-    path = Path(text)
-    if path.is_symlink():
-        raise ValueError
-    return path
-
-
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(path.suffix+'.tmp')
