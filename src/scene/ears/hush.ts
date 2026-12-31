@@ -58,7 +58,7 @@ export function humOf({plan,t}:HushMoment,eye:Spot){
   return left/sum
 }
 
-export interface Sign {what:'dog'|'alarm'|'door'|'talk';/** Seconds after it got dark here, and for how many it goes on. */at:number;long:number;/** Radians and metres to its place. */way:number;far:number}
+export interface Sign {what:'dog'|'alarm'|'door'|'talk';/** Seconds after this district fell still, and for how many it goes on. */at:number;long:number;/** Radians and metres to its place. */way:number;far:number}
 const FAR:Readonly<Record<Sign['what'],readonly [number,number]>>={dog:[90,210],alarm:[70,160],door:[14,38],talk:[13,30]},LONG:Readonly<Record<Sign['what'],number>>={dog:7,alarm:9.5,door:4.6,talk:9}
 /** Who is there once the city is still. At least two of them, one after the other, and another night they are others. */
 export function lifeOf(seed:number):Sign[]{
@@ -85,7 +85,7 @@ interface Lit {house?:{userData?:{shops?:Shops}}|null;props?:{userData?:{shops?:
 interface Hums extends Spot {id:number;type:'shop'|'stop'|'grille'}
 export interface Around {eye:Spot;dt:number;hour:number;/** Whether anything in the street can be heard one by one. */street:boolean;mains?:(x:number,z:number)=>number;hush?:HushMoment}
 
-/** The current of the city as one hears it: a hum that nobody notices, the blow with which a district loses it, who is there afterwards, and the relays with which it comes back. */
+/** The current of the city as one hears it: a hum that nobody notices, the heavy breakers far and near, who is there in the silence, and the relays. */
 export function createHushEars({put,spots,active,stops}:Sources){
   const near:Hums[]=[]
   let looked=Infinity,of:HushPlan|undefined,signs:readonly (Sign&{x:number;y:number;z:number})[]=[],here:District|undefined
