@@ -190,7 +190,9 @@ a tram section at both ends of each track segment, even across a search cell bou
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
-  is still winding round a terminal loop. A tram that a player drives may be faster.
+  is still winding round a terminal loop. Its braking room stays free. A tram that a player drives may be faster.
+- A driver who turns takes the bend slowly and then drives on at the speed of the street, so a long way out does not
+  count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
   priority at the junction, and so does everyone whose cars fill the way out. A driver who stays in front of the
   tram for others to cross further on may leave as soon as those will be off the tracks before the tram can come.

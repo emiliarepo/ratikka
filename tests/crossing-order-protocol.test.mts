@@ -963,6 +963,33 @@ test('a driver crosses ahead of a tram that its track keeps slow, but not of a f
   assert.ok(!cross(12,30),'a slow tram that is close comes first')
 })
 
+// The way out of a junction can cross another track far down the street. Only the bend is slow.
+test('a driver who turns into a long street does not count on the speed of the bend all the way',()=>{
+  const roads=[way([-900,0,0,0],3),way([0,0,0,900],3)]
+  const cross=(away:number)=>{
+    const flow=new Flow(build(roads,[-1000,-1000,1000,1000]),flat,undefined,0)
+    const track=(key:string,points:[number,number,number][])=>new Route(key,{length:800,first:0,last:800,points,speed:[50,50],stops:[]})
+    const near=track('1-0',[[-1.675,10,-400],[-1.675,10,88],[-60,10,160],[-60,10,400]]),far=track('2-0',[[-400,10,90],[400,10,90]])
+    const streets=new Streets(flow,{'1-0':near,'2-0':far}),pace=50/3.6
+    const tram={uid:'one',key:'2-0',s:400-away*pace,speed:pace,stock:'x54' as const}
+    const half=trainBody(far,tram.s,tram.stock).spec.lengths.reduce((sum,h)=>sum+h)/2
+    streets.advance(0,[tram],focus,at)
+    assert.ok(flow.accept(0,2,'car',870,0))
+    let left=Infinity
+    for(let i=1;i<=400;i++){
+      tram.s+=pace/10
+      streets.advance(.1,[tram],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      if(!car)break
+      if(car.z>8)left=Math.min(left,i/10)
+      if(Math.abs(car.z-90)<4)assert.ok(tram.s-half>404||tram.s+half<396,JSON.stringify({away,i}))
+    }
+    return left
+  }
+  for(const away of [26,30,34])assert.ok(cross(away)<10,'the tram is still '+away+' s away')
+  for(const away of [10,14,18])assert.ok(cross(away)>away,'a tram '+away+' s away comes first')
+})
+
 // The first driver in front of a tram holds it back while others cross further on. They used to
 // stay until the last of those was off the tracks, and somebody else had taken their turn by then.
 test('a driver in front of a tram leaves as soon as the tram can no longer reach those who cross ahead',()=>{

@@ -28,23 +28,23 @@ export function tramTracks(routes:Readonly<Record<string,Route>>):Track[]{
     return t
   })
 }
-/** The least seconds a scheduled tram needs between two places, by the speed signs and bends of its track. A late tram
- * keeps to them too. Drivers would otherwise wait a minute for one that winds round a terminal loop. */
+/** The least seconds until a scheduled tram has to brake for a place ahead, by the speed signs and bends of its track.
+ * A late tram keeps to them too. Drivers would otherwise wait a minute for one that winds round a terminal loop. */
 export function trackPace(route:Route){
-  const step=5,n=Math.ceil(route.length/step),time=new Float64Array(n+1),pose={} as ReturnType<Route['pose']>
+  const step=5,n=Math.ceil(route.length/step),time=new Float64Array(n+1),room=new Float64Array(n),pose={} as ReturnType<Route['pose']>
   for(let i=0;i<n;i++){
     let v=0
     for(const s of [i*step,Math.min(route.length,(i+1)*step)]){
       const {limit,curvature}=route.run(s,pose)
       v=Math.max(v,Math.min(limit/3.6,bend(route,s,curvature)))
     }
-    time[i+1]=time[i]+step/(1.1*v)
+    time[i+1]=time[i]+step/(1.1*v);room[i]=1+v*v/2
   }
   const at=(s:number)=>{
     const u=Math.max(0,Math.min(n,s/step)),i=Math.min(n-1,Math.floor(u))
     return time[i]+(u-i)*(time[i+1]-time[i])
   }
-  return (from:number,to:number)=>at(to)-at(from)
+  return (from:number,to:number)=>at(Math.max(from,to-room[Math.max(0,Math.min(n-1,Math.floor(to/step)))]))-at(from)
 }
 /** The ground that a car covers. A lorry with a trailer covers two boxes. */
 export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}):Box[]{

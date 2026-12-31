@@ -366,5 +366,21 @@
     "to": "0",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver crosses ahead of a tram that its track keeps slow, but not of a fast one"
+  },
+  {
+    "name": "a driver counts on the speed of the bend for the whole street behind it",
+    "file": "life/traffic/flow/index.js",
+    "from": "d <= slow || cruise <= top",
+    "to": "true",
+    "check": "tests/crossing-order-protocol.test.mjs",
+    "fails": "a driver who turns into a long street does not count on the speed of the bend all the way"
+  },
+  {
+    "name": "a car takes the braking room of a tram that its track keeps slow",
+    "file": "life/traffic/flow/streets.js",
+    "from": "room[i] = 1 + v * v / 2",
+    "to": "room[i] = 0",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a queue stays off an oncoming tram’s track until the whole vehicle can leave"
   }
 ]
