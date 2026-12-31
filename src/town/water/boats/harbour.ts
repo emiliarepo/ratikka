@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {boatAfloat,typical,type Day,type SeasonOfDay} from '../../../core/calendar.js'
+import {boatAfloat,typical,type Day} from '../../../core/calendar.js'
+import type {SeasonOfDay} from '../../../core/season.js'
 import type {Tile} from '../../ground/spatial.js'
 import {vessel} from './models.js'
 
