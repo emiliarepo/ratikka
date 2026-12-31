@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,Loop,abs,cos,dot,float,int,interleavedGradientNoise,ivec2,length,max,min,mix,renderGroup,screenCoordinate,select,sin,smoothstep,sqrt,step,uniformArray,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {WINDOW,type Lamplight} from '../gpu/lamplight.js'
+import {Lamplight,WINDOW,underLamps} from '../gpu/lamplight.js'
 import {colour,four,number} from '../gpu/nodes.js'
 import {Pass,lightMap,pick,pictureNode,place} from '../gpu/passes.js'
 import {lanternLight} from '../gpu/street-pool.js'
@@ -26,7 +26,7 @@ const LAMPS=8,REACH=60,LEAVES=.72
  * own head and the end of its arm hang above that. On the ground 8 m below a texel is 8 cm wide. */
 const TEXELS=1024,NEAR=1,FAR=45,WIDE=5
 /** Half the width of a lantern, in metres, which makes shadows soft, and the widest edge. */
-const HEAD=.2,SOFTEST=1.1
+const HEAD=.4,SOFTEST=1.8
 /** The post right below a lamp throws no shadow around its own foot. */
 const FOOT=[.992,.965] as const
 /** What moves throws its shadow as a box. Most boxes for one lamp, and how far from it they may stand. */
@@ -61,16 +61,18 @@ export function share<S extends Slot>(posts:readonly Post[],eye:{x:number;y:numb
   return given
 }
 
-/** How much of a lamp a box hides: `o` is the place and `to` the way to the lamp, both as the box sees them from its middle, and `r` half its size. The edge
- * is soft by the metres of the box that the light would pass through, and softer the further the box is from the place. */
+/** How much of a lamp a box hides: `o` is the place and `to` the way to the lamp, both as the box sees them from its middle, and `r` half its size. It goes by
+ * how deep the light would pass through the box at most, or how far beside it, against how wide the lantern looks there. So an edge is sharp at the foot
+ * of a thing and soft far behind it, and somebody thin and far away hides only a part of the lamp. */
 export function boxShade(o:V3,to:V3,r:V3){
   const turn=vec3(1).div(to.add(1e-5)),middle=o.mul(turn).negate(),deep=abs(turn).mul(r)
   const from=middle.sub(deep),until=middle.add(deep)
   const first=max(max(from.x,from.y),max(from.z,0)),last=min(min(until.x,until.y),min(until.z,1))
-  const edge=first.div(max(first.oneMinus(),.05)).mul(HEAD).add(.03).min(SOFTEST)
+  const at=first.add(last).mul(.5).clamp(0,1).toVar(),inside=r.sub(abs(o.add(to.mul(at))))
+  const near=min(first,last).clamp(0,1),edge=near.div(max(near.oneMinus(),.05)).mul(HEAD).add(.02).min(SOFTEST)
   // What stands in its own box is lit as before, or a coat and a door would flicker.
   const out=max(max(abs(o.x).sub(r.x),abs(o.y).sub(r.y)),abs(o.z).sub(r.z))
-  return smoothstep(0,edge.mul(1.6),last.sub(first).mul(length(to))).mul(smoothstep(.02,.12,out))
+  return smoothstep(edge.negate(),edge,min(inside.x,min(inside.y,inside.z))).mul(smoothstep(.02,.12,out))
 }
 
 /** By night posts, bare trees, parked cars, people and trams stand before the street lamps, and their long shadows turn as one walks by. The nearest lamps
@@ -141,18 +143,21 @@ export function createLampShade(display:Display,space:Space,sky:SkyUniforms,u:Op
       const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),lost=bright(hidden).toVar()
       If(lost.greaterThan(.0005),()=>{
         const all=bright(bounce.light(p,n,mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)))).toVar()
-        lamps.around(p,(at,light)=>{
+        lamps.around(p,(at,light,size)=>{
           const to=at.xyz.sub(p).toVar(),d=dot(to,to).toVar(),reach=at.w.floor().div(16),free=max(float(1).sub(d.div(reach.mul(reach))),0).toVar(),l=to.div(sqrt(max(d,.0001))).toVar()
           const sent=float(0).toVar()
-          If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,free,light.w))}).Else(()=>{
-            // Headlights, windows and small lamps, as roughly as the light around knows them.
-            const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
-            sent.assign(free.mul(free).mul(select(light.w.equal(0),1,smoothstep(.02,.9,ahead))).mul(4.1).div(d.add(select(pane,8,30))))
-          })
-          all.addAssign(bright(light.rgb).mul(sent).mul(max(0,dot(n,l))))
+          If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,free,light.w).mul(max(0,dot(n,l))))})
+            .ElseIf(light.w.greaterThan(WINDOW),()=>{sent.assign(Lamplight.fromPane(at,light.w.sub(4+WINDOW),size(),p,n))})
+            .Else(()=>{
+              // Headlights and small lamps, as roughly as the light around knows them.
+              const turn=light.w.sub(4),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
+              sent.assign(free.mul(free).mul(select(light.w.equal(0),1,smoothstep(.02,.9,ahead))).mul(4.1).div(d.add(30)).mul(max(0,dot(n,l))))
+            })
+          all.addAssign(bright(light.rgb).mul(sent))
         })
+        // Wet stone lives on what it mirrors, and a tram takes none of that away.
         // A lit window, a sign or a line of light in a puddle does not live on this lamp: it is brighter than anything the lamp could light.
-        const seen=bright(pick(picture,place,vec2(picture.size(int(0) as unknown as Node) as unknown as V2)).rgb),most=mix(.45,.9,sky.snow).div(Math.PI)
+        const seen=bright(pick(picture,place,vec2(picture.size(int(0) as unknown as Node) as unknown as V2)).rgb),most=mix(mix(.45,.08,underLamps.wet.mul(smoothstep(.7,.95,n.y))),.9,sky.snow).div(Math.PI)
         left.assign(float(1).sub(min(lost.div(max(all,lost)),lost.mul(most).div(max(seen,.0001))).mul(1-LEFT)))
       })
     })

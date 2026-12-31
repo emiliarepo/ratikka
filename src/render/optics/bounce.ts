@@ -116,8 +116,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
       })
     })
-    // A spot right by a lamp must not outshine the whole street.
-    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
+    // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
+    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(initialLevel.passes===3?.2:.5).add(1))
   }
   // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
   const {sunDir,sunside,horizon,raking,sunlight}=sky.u,air=createAir(sky.u,sky.u.grains.value)
@@ -149,6 +149,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
       const off=q.add(n.mul(.12)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
+      // Without the lamps on the wall across, the shadow of a tram was black.
+      If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
       const around=surroundings.at(q.add(n.mul(.6)),n)
       light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
       seen.assign(light.mul(albedo))
