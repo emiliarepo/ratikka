@@ -102,7 +102,10 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       const s=p.x.sub(bladeArm.x).div(bladeArm.w).toVar(),c=asin(clamp(s,-1,1)).div(bladeArm.z).toVar()
       out.z.assign(p.y.sub(bladeArm.y).sub(sqrt(max(0,one.sub(s.mul(s)))).mul(bladeArm.w)).add(.3))
       heap(abs(c).sub(1).mul(bladeArm.z).mul(bladeArm.w),.6)
-      If(abs(c).lessThanEqual(1).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.6)),()=>{turn.assign(acos(c))})
+      If(abs(c).lessThanEqual(1).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.6)),()=>{
+        turn.assign(acos(c))
+        span.assign(sin(bladeArm.z).mul(bladeArm.w))
+      })
     }).Else(()=>{
       const d=p.sub(bladeArm.xy).toVar(),reach=length(d).toVar()
       const c=blade.z.sub(atan(d.x.negate(),d.y)).div(bladeArm.z).toVar()
