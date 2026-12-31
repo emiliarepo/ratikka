@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -98,6 +98,17 @@ test('the crown of dark hair reflects less white light than blond hair',()=>{
   assert.ok(shade(.03)>shade(.12)&&shade(.12)>shade(.2))
   assert.equal(shade(.45),0)
   assert.equal(shade(.015,0),0)
+})
+
+test('sun from the side leaves the white of an eye in the shade of its lid',()=>{
+  const receive=(sun:number,height=1.6,wet=1)=>{
+    const roll=eyeRoll(float(wet),float(height))
+    return sun/valueOf(sunDivisor(float(0),float(.2),float(sun),true,undefined,roll))[0]
+  }
+  assert.equal(receive(.8),.8)
+  assert.equal(receive(4,.6),4) // A dog’s nose shares the wet material.
+  assert.equal(receive(4,1.6,0),4)
+  assert.ok(receive(2)>1&&receive(4)>receive(2)&&receive(4)<1.4)
 })
 
 test('blond strands stay distinct in direct sun and keep their colour in shade',()=>{
