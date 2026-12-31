@@ -1,6 +1,7 @@
 import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Mesh,Vector3,type Object3D} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {Fn,cameraPosition,dot,fwidth,normalize,normalWorld,positionWorld,vec4} from 'three/tsl'
+import {Fn,cameraPosition,dot,fwidth,mix,normalize,normalLocal,normalWorld,positionLocal,positionWorld,sin,smoothstep,varying,vec3,vec4} from 'three/tsl'
+import {blizzard} from '../render/blizzard.js'
 import {steady} from '../render/gpu/nodes.js'
 import {initialLevel} from '../render/levels.js'
 import {skyIn,tones} from '../render/rainlight/shaders.js'
@@ -128,14 +129,18 @@ export function blacken(parts:readonly Object3D[]){
     mesh.geometry.addEventListener('dispose',()=>{material.dispose()})
   })
 }
-/** Black steel and rubber. It has only the light of the street, and the sky along its edges. */
+/** Black steel and rubber. It has only the light of the street, and the sky along its edges. In a snowstorm slush freezes on in lumps, which make
+ * every bar thicker and white: black arms that cross before a white street would flash. */
 function rubber(){
   const material=steady(new MeshBasicNodeMaterial({transparent:true}))
+  const lumps=varying(sin(positionLocal.y.mul(41).add(positionLocal.x.mul(3))).mul(sin(positionLocal.y.mul(97).add(1.7))).mul(.5).add(.5)),caked=blizzard.hard.mul(smoothstep(.004,.05,blizzard.deep))
+  material.positionNode=positionLocal.add(normalLocal.mul(caked.mul(lumps.mul(.0055).add(.0025))))
   material.fragmentNode=Fn(()=>{
     const n=normalize(normalWorld).toVar(),view=normalize(cameraPosition.sub(positionWorld)).toVar(),face=dot(n,view).toVar()
     const edge=face.clamp(0,1).oneMinus().pow(4),up=n.y.max(0)
     // Four samples in a pixel leave steps where black crosses a lamp. A round edge turns away from the eye, and there it fades.
-    return vec4(skyIn.mul(up.mul(.02).add(.007)).add(tones.skyMid.mul(edge).mul(.06)),face.div(fwidth(face).mul(1.5).max(1e-4)).clamp(0,1))
+    const slush=skyIn.mul(vec3(.4,.405,.41)).mul(n.y.mul(.18).add(lumps.mul(.2)).add(.74))
+    return vec4(mix(skyIn.mul(up.mul(.02).add(.007)).add(tones.skyMid.mul(edge).mul(.06)),slush,caked.mul(lumps.mul(.25).add(.72))),face.div(fwidth(face).mul(1.5).max(1e-4)).clamp(0,1))
   })()
   return material
 }
