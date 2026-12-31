@@ -26,6 +26,7 @@ import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
+import {Manners} from './travel/manner.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
@@ -171,6 +172,8 @@ export class Player{
   private ratedAt=-Infinity
   private nextSeen=0
   // Phones slow down under load and heat, so only they trade detail for pace.
+  /** How trams are driven. It stays on this device. */
+  readonly manners=new Manners({read:()=>getItem('manners'),write:rides=>{putItem('manners',rides)}})
   private readonly steady=createSteady(steps=>this.stage.reduce(steps),line=>this.note(line,false),state=>putItem('steady',state))
   nextMap:number
   private nextSky=0
@@ -295,6 +298,8 @@ export class Player{
       if(node)node.hidden=true
       tell(line,4200)
     }
+    this.manners.onSigh=()=>{if(settings.captions)caption('Taas tuo.',3)}
+    this.manners.onBell=()=>stage.sound.bell()
     const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
     stage.game.onAside=maker=>{
       const line=aside.next(stage.game.elapsed)
@@ -1176,6 +1181,7 @@ export class Player{
           const mode=g.mode
           this.stage.frame(dt,input)
           if(mode!==g.mode)this.transition()
+          this.manners.update(dt,g)
           this.subway?.surface()
         }
         g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)

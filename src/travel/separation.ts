@@ -833,7 +833,7 @@ export class Separation{
         // recovery. Keep the closing cycle and never depart ahead of time.
         if(held&&next.doors===1&&e.doors<1&&next.stop<next.run.arrive.length-1){
           const i=next.stop,arrival=next.run.arrive[i]
-          const minimum=i===0?25:14
+          const minimum=next.run.stands?.[i]??(i===0?25:14)
           const spare=next.run.depart[i]-arrival-minimum
           const saved=Math.min(spare,time-next.offset-next.local)
           if(saved>0){

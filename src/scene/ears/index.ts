@@ -428,12 +428,14 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   /** Who has been beside whom, and since when. */
   const company=new Map<number,{from:number;last:number}>()
   /** A driver rings for whoever walks in the way. */
-  function warned(own:string|undefined){
+  function warned(own:string|undefined,game:Session){
+    const {rang}=game
+    game.rang=undefined
     for(const [uid,at] of rung)if(at<time-PATIENT)rung.delete(uid)
     for(const {uid,stock,route,s,speed,far} of cast){
       const at=rung.get(uid)
-      if(uid===own||far>BELLS||at===undefined&&Math.abs(speed)<2.5)continue
-      const rings=at===undefined&&(life.people??[]).some(({x,z,speed:walks,aboard})=>{
+      if(uid===own||far>BELLS||at===undefined&&Math.abs(speed)<2.5&&uid!==rang)continue
+      const rings=uid===rang||at===undefined&&(life.people??[]).some(({x,z,speed:walks,aboard})=>{
         if(aboard||walks<.3)return false
         const p=route.pose(s),along=(x-p.x)*p.tx+(z-p.z)*p.tz
         if(along<AHEAD[0]||along>AHEAD[1])return false
@@ -627,7 +629,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         crowds(dt)
         cases()
         if(!inside||doors>.3)nature(now)
-        if(!inside&&!initialLevel.compact&&!now.night)warned(game.walking?undefined:game.controlled??'own')
+        if(!inside&&!now.night&&(!initialLevel.compact||game.rang||rung.size))warned(game.walking?undefined:game.controlled??'own',game)
         if(!inside){
           takeOffs()
           crossings(now)
