@@ -1,0 +1,171 @@
+"""Judge the live light by real light: the same view twice, at the same exposure.
+
+    python3 qa/turn.py browser python3 qa/judge.py STAGE [street-noon ...] --out .local/judge/before
+    python3 qa/judge.py --read .local/judge/before [--against .local/judge/older]
+
+Each scene gives one sheet with six pictures. Above are the live picture, the traced one and how far the live one is off. Below is the
+light alone, as if everything were the same grey. Blue is too dark, red too bright, and white is right. The light alone still has
+the colour that walls and lawns give it. The table lists each spot: how many stops the live light is off, and how much too warm it is,
+as stops of red over blue. Places without paint, such as glass and the sky, are left out of the light alone.
+"""
+import argparse
+import base64
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from qa.immersion import SCENES, TAKE, fly, graphics_step, open_game  # noqa: E402
+
+VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
+    'kaivopuisto-overcast': fly([445, 1.7, 1728], [400, 4, 1800], 62, 15, 'overcast'),
+    'kannelmaki-lowsun': fly([-3330, 1.7, -7892], [-3400, 26, -7925], 62, 10, 'clear', 'autumn'),
+    'parked-car': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 11),
+    'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
+}
+# Fields of the picture, from its upper left corner: x, y, width and height as shares.
+SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {}
+LUM = np.array([.2126, .7152, .0722])
+# Less paint than this is glass, a hole or black rubber, and its light cannot be told from what it mirrors.
+PAINT = .02
+
+
+def script():
+    subprocess.run(['node', 'node_modules/typescript/bin/tsc', '-p', 'tsconfig.browser-tools.json'], cwd=ROOT, check=True)
+    return (ROOT/'.local/browser-tools/qa/page/judge.js').read_text().removeprefix('"use strict";\n').rstrip().removesuffix(';')
+
+
+def sheet(text):
+    data = np.frombuffer(base64.b64decode(text), np.float32)
+    return data.reshape(-1, 640, 4)
+
+
+def take(page, view, samples, seconds):
+    page.evaluate(TAKE, [view, 3, 60, 1.5])
+    live = page.evaluate('()=>judge.live()')
+    traced = page.evaluate('a=>judge.traced(...a)', [samples, seconds])
+    films = {name: sheet(traced[name]) for name in ('dull', 'shiny', 'paint', 'glow', 'faces')}
+    shown = [Image.open(io.BytesIO(base64.b64decode(one['shown']))).convert('RGB') for one in (live, traced)]
+    return films | {'live': sheet(live['light'])}, shown, {k: traced[k] for k in ('samples', 'triangles', 'seconds')}
+
+
+def lights(films):
+    """The whole picture and the light alone, live and traced, and where the latter counts."""
+    paint, metres = films['paint'][..., :3], films['paint'][..., 3]
+    own = films['shiny'][..., :3]+films['glow'][..., :3]
+    # What shines by itself or mirrors is no light on the paint, so it is taken off both.
+    base = np.maximum(paint, 1e-3)
+    whole = films['live'][..., :3], films['dull'][..., :3]+own
+    alone = np.maximum(whole[0]-own, 0)/base, films['dull'][..., :3]/base
+    return whole, alone, (paint@LUM > PAINT) & (metres > 0)
+
+
+def stops(live, traced):
+    return np.log2(np.maximum(live, 1e-4)/np.maximum(traced, 1e-4))
+
+
+def shade(off, counts=None):
+    """Blue where it is too dark, red where it is too bright, full at two stops."""
+    t = np.clip(off/2, -1, 1)[..., None]
+    out = np.where(t < 0, 1+t*np.array([.9, .6, .1]), 1-t*np.array([.1, .7, .9]))
+    if counts is not None:
+        out = np.where(counts[..., None], out, .35)
+    return Image.fromarray((out*255).astype(np.uint8))
+
+
+def grey(light, counts, exposure):
+    out = 1-np.exp(-np.where(counts[..., None], light, 0)*exposure)
+    return Image.fromarray((np.clip(out, 0, 1)**(1/2.2)*255).astype(np.uint8))
+
+
+def picture(films, shown, spots):
+    whole, alone, counts = lights(films)
+    high, wide = counts.shape
+    middle = np.median((alone[1]@LUM)[counts]) if counts.any() else 1
+    row = [*(one.resize((wide, high), Image.LANCZOS) for one in shown), shade(stops(*(one@LUM for one in whole))),
+           *(grey(one, counts, .7/max(middle, 1e-4)) for one in alone), shade(stops(*(one@LUM for one in alone)), counts)]
+    out = Image.new('RGB', (3*wide, 2*high))
+    for i, one in enumerate(row):
+        pen = ImageDraw.Draw(one)
+        for name, (x, y, w, h) in spots.items():
+            pen.rectangle([x*wide, y*high, (x+w)*wide, (y+h)*high], outline=(255, 220, 0) if i % 3 != 2 else (0, 0, 0))
+            if i % 3 == 2:
+                pen.text((x*wide, (y+h)*high+1), name, fill=(0, 0, 0))
+        out.paste(one, (i % 3*wide, i//3*high))
+    return out
+
+
+def table(films, spots):
+    _, alone, counts = lights(films)
+    high, wide = counts.shape
+    rows = {}
+    for name, (x, y, w, h) in ({'everything': (0, 0, 1, 1)} | spots).items():
+        cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
+        good = counts[cut]
+        if not good.any():
+            raise SystemExit(f'{name}: no paint there')
+        live, traced = (one[cut][good].mean(0) for one in alone)
+        off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
+        rows[name] = {'live': [round(float(v), 3) for v in live], 'traced': [round(float(v), 3) for v in traced], 'stops': round(off, 2), 'warm': round(warm, 2)}
+        if name == 'everything':
+            each = stops(alone[0]@LUM, alone[1]@LUM)[counts]
+            rows[name]['spread'] = round(float(np.sqrt((each**2).mean())), 2)
+    return rows
+
+
+def read(folder, against=None):
+    for path in sorted(folder.glob('*.npz')):
+        name, films, spots = path.stem, dict(np.load(path)), SPOTS.get(path.stem, {})
+        shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
+        picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
+        rows, older = table(films, spots), {}
+        if against and (against/path.name).exists():
+            older = table(dict(np.load(against/path.name)), spots)
+        (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))
+        print(f'\n{name}: {rows["everything"]["spread"]} stops off on the whole')
+        for spot, row in rows.items():
+            print(f'  {spot:28} {row["stops"]:+.2f} stops {row["warm"]:+.2f} warm', f'(was {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
+                  ' live', *row['live'], ' traced', *row['traced'])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('stage', type=Path, nargs='?')
+    parser.add_argument('names', nargs='*', help='Of '+', '.join(VIEWS))
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--out', type=Path, default=ROOT/'.local/judge')
+    parser.add_argument('--read', type=Path, help='Measure what an earlier run saved, without a browser')
+    parser.add_argument('--against', type=Path, help='An older run to print beside it')
+    parser.add_argument('--samples', type=int, default=96)
+    parser.add_argument('--seconds', type=float, default=60, help='The longest that one view may be traced')
+    parser.add_argument('--width', type=int, default=1280)
+    args = parser.parse_args()
+    if args.read:
+        return read(args.read, args.against)
+    if not args.stage:
+        parser.error('Name the stage, or --read a run')
+    from qa.browser import chromium
+    from qa.regional_selector import pinned_city
+    code, errors = script(), []
+    args.out.mkdir(parents=True, exist_ok=True)
+    with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
+        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
+        page.evaluate(code)
+        for name in args.names or VIEWS:
+            films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)
+            np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
+            for one, label in zip(shown, ('live', 'traced')):
+                one.save(args.out/f'{name}-{label}.jpg', quality=92)
+            print(name, json.dumps(told), flush=True)
+    read(args.out, args.against)
+    assert not errors, errors[:5]
+
+
+if __name__ == '__main__':
+    main()
