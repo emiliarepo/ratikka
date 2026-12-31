@@ -45,6 +45,8 @@ export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.3
   /** One where crowns are shaded inside, as on phones with sun shadows. */
   depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
+/** The painted grass times these is as light as a mown lawn. */
+const LAWN_FOOT=vec3(.37,.38,.35),LAWN_TIP=vec3(.16,.19,.10)
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
 
@@ -376,7 +378,11 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
         // A crown's outward normals turn that part away from the sky.
         const grass=cell.equal(5).or(cell.equal(6))
         facing.assign(select(grass,up().add(facing.mul(.23)),facing))
-        tint.mulAssign(select(grass,vec3(.5,.71,.85).mul(mix(1.82,.81,position.y)),vec3(1)))
+        const meadow=vec3(.5,.71,.85).mul(mix(1.82,.81,position.y))
+        // The painted blades are pale, most of all their tips. These two bring them to the colour of the lawn that they
+        // stand in, or a tuft is a bright blue-green patch on it. The curve of a phone was matched on its own.
+        const tuft=mix(LAWN_FOOT,LAWN_TIP,position.y)
+        tint.mulAssign(select(grass,initialLevel.compact?meadow:select(cell.equal(5),tuft,meadow),vec3(1)))
       }
     }
     if(street){
