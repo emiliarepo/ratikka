@@ -134,11 +134,12 @@ export const claim=(rings:Building['rings'],taken:Corners[]):Free=>room=>{
 
 function display(kind:string,i:number,seed:number){
   switch(kind){
+    case 'fast_food': case 'kiosk': return i%2?4:0
     case 'pub': return i%2?14:2
     case 'restaurant': case 'cafe': return (seed+i)%3
     case 'florist': return 3
     case 'music': return 9
-    case 'hairdresser': case 'pet_grooming': case 'beauty': return 10+i%2
+    case 'hairdresser': case 'pet_grooming': case 'beauty': case 'massage': return 10+i%2
     case 'optician': return 12
     case 'pharmacy': return 13
     case 'kitchen': case 'casino': return 15
@@ -146,7 +147,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free,blades:Point[]=[]){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -191,8 +192,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     panel(x,y,d,wide,wide/s.aspect,tint,s.uv,s.ink,plan)
   }
   /** What stands for a real front from afar: the bars, boards and paint of scripts/models/shops.py without their mouldings. */
-  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign,band:number){
-    const bars=coat.getHex(),foot=timber?.12:.255,sill=timber?.47:.3,half=timber?.096:.057,last=cuts.length-1
+  function plainFront({cuts,entry,coat,low}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign,band:number){
+    const bars=coat.getHex(),foot=timber?.12:low?.055:.255,sill=timber?.47:low?.1:.3,half=timber?.096:.057,last=cuts.length-1
     panel(x,y+(foot-.35)/2,.17,w,foot+.35,granite)
     for(const s of [-1,1])solid.quad(pt(x+s*w/2,y-.35,.08),pt(x+s*w/2,y-.35,.17),pt(x+s*w/2,y+foot,.17),pt(x+s*w/2,y+foot,.08),granite)
     for(let i=0;i<last;i++){
@@ -274,9 +275,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       solid.quad(pt(left,y+.29,.17),pt(right,y+.29,.17),pt(right,y+.33,.11),pt(left,y+.33,.11),plinthColor)
       for(const u of [left,right])solid.quad(pt(u,y-.32,.08),pt(u,y-.32,.17),pt(u,y+.29,.17),pt(u,y+.29,.08),stone)
     }else if(!real)panel(x,y+.005,.14,w,.65,plinthColor)
-    // The opening hours hang beside the door, or on it where a figure stands behind that place.
+    // The opening hours are on the glass of the door, or hang beside a door that nobody models.
     const edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge,hoursSpot=seed%2?cuts[hoursAt+1]-.26:cuts[hoursAt]+.26
-    const onDoor=real?.entry!==undefined&&real.figures.some(([middle,half])=>Math.abs(x+middle-hoursSpot)<half+.12)
+    const onDoor=real?.entry!==undefined
     for(let i=0;i<count;i++){
       const bay=cuts[i+1]-cuts[i],u=cuts[i]+bay/2
       const pane=display(goods,i,shop.store?seed+section:seed)
@@ -293,7 +294,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         // Notices hang inside the glass, where somebody at the door or passing by reads them.
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
           panel(at,y+h,.106,wide,tall*wide/w,0xffffff,uv,print,plan,{...noRoom,code:TAPED})
-        const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
+        const pick=(address*7+seed*13+i*29+section*17)%60,{posters,sale,cards,stickers,line}=atlas.notes,hours=atlas.notes.hours(kind),room=bay-.2
         const entrance=i===real?.entry
         // Paper never hides a figure, nor other paper. The painted figures of a simple shop have no known place.
         const taken:Taken[]=(real?.figures??[]).map(([middle,half])=>[x+middle,half])
@@ -304,7 +305,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
           taken.push([spot,note.w/2])
         }
         // Above the place of the handwritten note.
-        if(entrance&&onDoor)tape(u+(i?-.2:.2),1.76,hours)
+        if(entrance&&onDoor){
+          const side=i?-1:1
+          tape(u+side*.2,1.76,hours)
+          // The handle is at the right end of every door.
+          tape(u+bay/2-.24,1.17,stickers[0])
+          for(let k=0,n=1+pick%3;k<n;k++)tape(u-bay/2+.21+k%2*.11,1.19-Math.floor(k/2)*.11,stickers[1+(pick+k)%(stickers.length-1)])
+        }
         if(i===hoursAt&&!onDoor){
           tape(hoursSpot,1.62,hours)
           tape(hoursSpot,1.4,cards)
@@ -317,6 +324,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
             hang(at,1.35+pick%4*.08,first)
             if(room>1.5&&pick%3===0)hang(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
+        }
+        if(kind==='empty'){
+          // Brown paper and old newspapers behind the glass, put up in a hurry.
+          solid.with(real&&{place:real,back:.19+(i===real.entry?real.porch:0)})
+          for(let k=0,n=Math.max(1,Math.round(room/.62));k<n;k++){
+            const wide=room/n,sag=(address*3+k*7+i*5)%6*.022
+            panel(u-room/2+(k+.5)*wide,y+1.46-sag/2,.102+k%2*.003,wide+.03,2.2-sag,[0xb59f78,0xc4b08a,0xcfcabb,0xa9946f][(address+k+i)%4])
+          }
+          solid.with(real&&{place:real})
+          continue
         }
         if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)hang(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
@@ -413,6 +430,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
     if(beside!==undefined){
       const u=beside,h=y+3.03
+      blades.push(pt(u,h,1.2))
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,face)
@@ -521,14 +539,14 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[],blades:Point[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,face){
       const {page,...place}=labels.label(name,bg,face)
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free)
+    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free,blades)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -556,6 +574,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     group.add(...meshes)
     group.userData.shops=lights
+    group.userData.blades=blades
     if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
     group.userData.dispose=()=>{
       if(fitter)units?.drop('shops '+tile.key,fitter.units)

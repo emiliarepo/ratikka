@@ -36,10 +36,10 @@ INIT = """async level=>{
         ...quad([l,0,n],[l,0,f],[l,t,f],[l,t,n]),...quad([l,t,f],[r,t,f],[r,t,n],[l,t,n])]),
       rings:[[[[l/100+96,84],[r/100+96,84],[r/100+96,96],[l/100+96,96]]]],...more}
   }
-  const rows=[house('plaster',-7000,2400,19.5,{kind:'classic',year:1898,floors:5,seed:SEED0}),house('brick',-3500,2400,17,{kind:'campus',facade:'brick',year:1911,floors:4,seed:31}),
+  const rows=[house('plaster',-7000,2400,19.5,{kind:'classic',year:1898,floors:5,seed:SEED0}),house('brick',-3500,2400,17,{kind:'campus',facade:'brick',year:1911,floors:4,seed:BRICK0}),
     house('stone',0,2400,19,{kind:'jugend',year:1906,floors:5,seed:12}),house('slab',3500,2400,20.6,{kind:'apartment',facade:'concrete',year:1972,floors:7,seed:22}),
     house('metal',7000,2400,17,{kind:'office',facade:'sheet metal',year:1974,floors:5,seed:100})]
-  const tile={x:0,z:0,key:'0_0',factor:1,dim:194,ground:new Uint8Array(194**2).fill(1),h:new Int16Array(193**2),blocked:new Uint8Array(4657),buildings:rows}
+  const tile={x:0,z:0,key:'0_0',factor:1,dim:194,ground:new Uint8Array(194**2).fill(1),h:new Int16Array(193**2),blocked:new Uint8Array(4657),plants:[],props:[],lines:[],routes:[],buildings:rows}
   const houses=buildingKit({u}),units=modelled()?createUnits(u):undefined
   const add=o=>{if(o)scene.add(o);return o}
   const shell=add(houses.build(tile,new Set(),level>3))
@@ -53,12 +53,13 @@ INIT = """async level=>{
   rideNears()
   loadScans(display,()=>{},'full')
   const SKIES={low:[17.6,'clear','autumn'],high:[14,'clear','summer'],grey:[13,'overcast','autumn'],rain:[13,'rain','autumn'],wet:[13,'overcast','autumn',.6]}
-  const at={plaster:26,brick:61,stone:96,slab:131,metal:166},{scanned}=await import('/render/materials.js')
+  const at={plaster:26,brick:61,stone:96,slab:131,metal:166},{scanned,surfaceWater,lying}=await import('/render/materials.js')
   const frame=(xyz,aim,fov,name,time)=>{
     const [hour,weather,season,wet]=SKIES[name]
     eye.position.fromArray(xyz);eye.fov=fov;eye.updateProjectionMatrix();eye.lookAt(...aim);eye.updateMatrixWorld()
     const ctx={time,hour,season,weather,wind:.4,wet,night:0},ahead=eye.getWorldDirection(new T.Vector3)
     ctx.night=sky.update(ctx,eye,ahead)
+    surfaceWater.value=u.rain.value;lying.value=u.snow.value
     air.raining.value=weather==='rain'?1:0;air.rainClock.value=time
     for(const k of trims)k.update(ctx)
     units?.step(eye.position,{season})
@@ -96,6 +97,7 @@ def main():
     parser.add_argument('--size', type=int, nargs=2, default=(1280, 800))
     parser.add_argument('--level', type=int, default=5, help='Graphics step, counted from zero')
     parser.add_argument('--seed', type=int, default=7, help='Another plaster house')
+    parser.add_argument('--brick', type=int, default=31, help='Another brick house, 16 for a buff one')
     parser.add_argument('--film', type=float, nargs=2, metavar=('FROM', 'TO'), help='Walk along the first view: its pictures between these seconds')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -107,7 +109,7 @@ def main():
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         kit(page, url)
         try:
-            page.evaluate(INIT.replace('SEED0', str(args.seed)), args.level)
+            page.evaluate(INIT.replace('SEED0', str(args.seed)).replace('BRICK0', str(args.brick)), args.level)
             if args.film:
                 view, sky = args.views.split(',')[0], args.sky.split(',')[0]
                 page.evaluate('([v,s])=>wall.take(v,s)', [view, sky])

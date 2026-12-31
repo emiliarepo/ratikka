@@ -41,6 +41,8 @@ const tilt=property('vec3','woodTilt')
  * for itself, and without it one card shows all leaves of a shoot. */
 export class WoodMaterial extends SheenMaterial {
   readonly dry=true
+  /** The trunk is solid. */
+  readonly translucent=step(.5,varyingProperty('float','woodNeedle'))
   constructor(private readonly _u:FloraUniforms,close=false){
     super()
     // `lay` is, on wood, how far it looks up, the snow on it, where it is around the stem and along it. On a leaf it is the place on the leaf.

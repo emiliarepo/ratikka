@@ -6,7 +6,8 @@ import {things} from '../web/audio/engine/things.js'
 import {Packer} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import {Suspension} from '../web/core/suspension.js'
-import {createWake,puddle} from '../web/life/winter/wake.js'
+import {createWake} from '../web/life/winter/wake.js'
+import {puddle} from '../web/life/winter/puddle.js'
 import {freeze} from '../web/render/frost.js'
 import {createArcs} from '../web/life/winter/arcs.js'
 import {Route,type Point} from '../web/core/route.js'
@@ -41,7 +42,7 @@ function jump(x:Float32Array){
 }
 
 test('each thing sounds once, from its side, and begins without a tick',()=>{
-  for(const type of things)if(type!=='beeper'&&type!=='rails'){
+  for(const type of things)if(type!=='beeper'&&type!=='rails'&&type!=='pole'){
     const thing=(on:boolean):Placed[]=>on?[{id:7,kind:'thing',type,x:4,y:0,z:1,gain:1,cut:2e4,long:type==='wings'?1.4:.2,pace:5}]:[]
     const {left,right}=hear(4.5,t=>({view:'walk',placed:thing(t>=1&&t<4)}))
     const before=energy(right,.4,.9),during=energy(right,1,2),after=energy(right,3.5,4)

@@ -10,6 +10,8 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
 import {trodden} from '../../render/wear.js'
+import {slabsOf} from '../yards/approach.js'
+import {mown} from './mown.js'
 import {initialLevel} from '../../render/levels.js'
 
 // The grass of Ultra. A lawn in a suburb is no carpet: it is mown and grows again in clumps, sends up seed heads, stands long where
@@ -109,12 +111,13 @@ export function within(poly:readonly (readonly [number,number][])[],x:number,z:n
   return odd
 }
 
-const BALLAST=15
+const BALLAST=15,LAWN=.078
 /** From 0, a mown lawn, to 1, where nobody has mown since June: banks, the sides of a railway, rough ground and some verges. */
-export function wildness(tile:Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'>,id:number,x:number,z:number,rise:number){
+export function wildness(tile:Pick<Tile,'h'|'ground'|'dim'|'factor'|'x'|'z'>&{buildings?:unknown},id:number,x:number,z:number,rise:number){
   const steep=Math.max(0,Math.min(1,(rise-STEEP*.6)/(STEEP*.6)))
   if(steep===1)return 1
   for(const [a,b] of [[2.4,0],[-2.4,0],[0,2.4],[0,-2.4]])if(surfaceId(tile,x+a,z+b)===BALLAST)return 1
+  if(id<2&&mown(tile,x,z))return steep
   return Math.max(steep,id===1?Math.max(0,Math.min(1,(patch(x,z,.105)-.59)*6)):.8)
 }
 /** Metres that the ground rises to the metre. */
@@ -164,7 +167,8 @@ function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>numbe
   yield
   const post=(x:number,z:number,r:number)=>around(x-r-1,z-r-1,x+r+1,z+r+1,(u,v)=>Math.hypot(u-x,v-z)-r)
   for(const [x,,z,h,kind] of tile.plants)if(h>3&&kind!=='bush')post(x,z,.1+h*.02)
-  for(const [,x,,z] of tile.props)post(x,z,.08)
+  for(const [kind,x,,z,,size] of tile.props)post(x,z,kind==='trod'?size*.8:.08)
+  for(const [x,z,r] of slabsOf(tile))post(x,z,r*.9)
   return {edge,foot}
 }
 
@@ -255,7 +259,7 @@ export function* swardSteps(tile:Tile,i:number,k:number,{paved,gone}:Cover,near:
     // Some verges were mown last week and some a month ago. On a bank nobody mows.
     const wild=low?0:wildness(tile,id,px,pz,rise),clump=patch(px+31,pz-17,5.3)*.6+patch(px,pz,1.9)*.4
     const hedge=id!==3&&!low&&BESIDE.some(([a,b])=>surfaceId(tile,px+a,pz+b)===3),trim=low?0:Math.max(hedge?.75:0,1-wall/TRIM)
-    let sort=LEAF,tall=type[0]*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
+    let sort=LEAF,tall=(id===0&&mown(tile,px,pz)?LAWN:type[0])*(.8+.5*clump)*(1+2.2*wild*(.4+.8*clump))
     if(trim>lot*.8){sort=pick<.13?SEED:LONG;tall=.14+.26*pick+.1*trim+.12*wild}
     else if(!low&&share<=0&&id!==2&&lot<.03+.12*wild&&clump>.4){sort=SEED;tall=(.16+.16*pick)*(1+1.9*wild)}
     else if(!low&&share<=0&&clump>.7-.24*wild&&lot<.5+.3*wild){sort=LONG;tall=(.10+.10*pick)*(1+2*wild*(.3+clump))}

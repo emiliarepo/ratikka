@@ -1,4 +1,5 @@
 import {BLOCK,Band,Drift,Knocks,Low,Modes,Noise,db,ease,wave} from './dsp.js'
+import {makes,soles} from './shoes.js'
 
 /** What lies under a shoe. */
 export const floors=['stone','asphalt','grit','snow','grass','hall','wood'] as const
@@ -42,36 +43,68 @@ export class Steps{
     this.grains=new Float64Array(most*GRAIN)
   }
   reset(){this.n=0;this.scuffs.fill(0)}
-  /** One foot comes down. Heel first, then the ball of the foot, then it pushes off. */
-  land(floor:number,run:number,force=1,wet=0,cold=0){
-    const c=contacts[floors[floor]],{noise}=this,f=force*(1+.8*run)*noise.between(.8,1.15),roll=.105*(1-.65*run)*noise.between(.85,1.15)
+  /** One foot comes down. Heel first, then the ball of the foot, then it pushes off. `deep` is how deep a puddle it meets, from 0 to 1. */
+  land(floor:number,run:number,force=1,wet=0,cold=0,sole=0,deep=0){
+    const plain=contacts[floors[floor]],make=makes[soles[sole]??'leather'],{noise}=this
+    const c={...plain,heel:plain.heel*make.heel,knock:plain.knock*make.knock,ring:plain.ring*make.ring,sole:plain.sole*make.rub,grains:plain.grains*make.crush}
+    if(deep>.2)this.wade(deep,force)
+    const f=force*(1+.8*run)*noise.between(.8,1.15),roll=.105*(1-.65*run)*noise.between(.85,1.15)
     this.heel.set([[88+noise.next()*9,3,1],[166+noise.next()*18,3.4,.6]])
     // One shoe is more worn than the other, and nobody walks like a clock.
     const ring=c.ring*noise.between(.9,1.12)*(1+.07*(this.side=-this.side)),late=noise.share()*.022
     this.shoe.set([[ring,5,1],[ring*2.37,6,.8],[ring*.46,4,.5]])
     this.thuds.add(late,c.heel*f,.011)
     this.thuds.add(late+roll,.5*c.heel*f,.013)
-    this.knocks.add(late+.001,c.knock*f*noise.between(.6,1.1),.0011)
-    this.knocks.add(late+roll,.42*c.knock*f*noise.between(.4,1.3),.0014)
+    this.knocks.add(late+.001,c.knock*f*noise.between(.6,1.1),.0011*make.touch)
+    this.knocks.add(late+roll,.42*c.knock*f*noise.between(.4,1.3),.0014*make.touch)
     // On a wet floor the sole slaps the water and pulls some of it up again.
     this.scuff(late+roll,.075,c.sole*f*(1+.8*wet))
     // The slap is as low as a cupped hand. There the hiss of heavy rain leaves room, and a small speaker still plays it.
-    if(wet&&c.knock>.1){
+    if(wet&&plain.knock>.1){
       this.palm.to(noise.between(430,600),1.5)
-      this.slaps.add(late+roll+.004,wet*f*noise.between(.9,1.3),.0014)
+      // Stone that is only damp hardly slaps.
+      this.slaps.add(late+roll+.004,wet*wet*f*noise.between(.9,1.3),.0014)
+      this.peel(late+roll+.13*(1-.5*run),wet*f*make.rub)
     }
     this.scuff(roll+.17*(1-.6*run),.05,.35*c.sole*f*(1+wet))
-    const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet)),dry=c.grains>30?cold:0
+    const count=Math.round(c.grains*(1+.4*run)*noise.between(.8,1.2)*(1-.3*wet)),packs=plain.grains>30,dry=packs?cold:0
     if(dry>.02)this.creak(roll,f*dry)
     for(let i=0;i<count&&this.n<this.most;i++){
-      const o=this.n++*GRAIN,u=noise.share(),early=c.grains>30?u:u*u
+      const o=this.n++*GRAIN,u=noise.share(),early=packs?u:u*u
       const at=(i%3===0?roll:0)+early*c.spread
       this.grains[o]=-at*this.rate
       this.grains[o+1]=noise.between(...c.grain)/this.rate
-      this.grains[o+2]=(c.grains>30?2.6*(.25+.75*noise.share()):1.5*(.3+.7*noise.share()))*f*(1-u*.6)
-      this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,c.grains>30?.006:.0024)))
+      this.grains[o+2]=(packs?2.6*(.25+.75*noise.share()):1.5*(.3+.7*noise.share()))*f*(1-u*.6)
+      this.grains[o+3]=Math.exp(-1/(this.rate*noise.between(.0009,packs?.006:.0024)))
       this.grains[o+4]=0
       this.grains[o+5]=noise.share()
+    }
+  }
+  /** The water under a sole lets go of the stone in many small threads, from the heel to the toes. */
+  private peel(delay:number,force:number){
+    const {noise,grains,rate}=this
+    for(let i=0;i<9&&this.n<this.most;i++){
+      const o=this.n++*GRAIN,u=i/9
+      grains[o]=-(delay+.07*u*noise.between(.8,1.2))*rate
+      grains[o+1]=(2100+2300*u)*noise.between(.8,1.25)/rate
+      grains[o+2]=2.1*force*Math.sin(Math.PI*(u*.8+.15))*noise.between(.4,1)
+      grains[o+3]=Math.exp(-1/(rate*noise.between(.0012,.003)))
+      grains[o+4]=0
+      grains[o+5]=noise.share()
+    }
+  }
+  /** A shoe in a puddle: the water gives way at once and falls back in drops. */
+  private wade(deep:number,force:number){
+    const {noise,grains,rate}=this
+    this.scuff(.004,.09,3.2*deep*force)
+    for(let i=0,count=Math.round(16*deep*noise.between(.7,1.2));i<count&&this.n<this.most;i++){
+      const o=this.n++*GRAIN,u=noise.share()
+      grains[o]=-(.02+.24*u*u)*rate
+      grains[o+1]=noise.between(1100,4300)/rate
+      grains[o+2]=2.6*deep*force*noise.between(.25,1)*(1-.7*u)
+      grains[o+3]=Math.exp(-1/(rate*noise.between(.002,.007)))
+      grains[o+4]=0
+      grains[o+5]=noise.share()
     }
   }
   /** From about ten degrees of frost a shoe melts nothing any more. The crystals stick and slip on each other, at an even pace, once as the

@@ -57,7 +57,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   jugend:{wide:2,high:.42},classic:{wide:2,high:.5},'rock-0':stone,'rock-1':stone,'rock-2':stone,'slab-0':stone,'slab-1':stone,'slab-2':stone,course:{wide:2,high:.165},plinth:{wide:2,high:.055},
   pipe:{wide:1,high:3.1,edge:.5},
   'bay-timber':{...pane},'bay-metal':{...pane},'entry-timber':{...pane,wide:1.15,edge:.2},'entry-metal':{...pane,wide:1.15,edge:.2},lobby:{...pane,wide:1.15,edge:.1},porch:{...pane,wide:1.15,edge:.1},slim:{wide:2.4,high:.41},lintel:{wide:2.4,high:.62},sheet:{wide:2.4,high:.58,edge:.1},
-  grille:{...pane,edge:.1},'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
+  grille:{...pane,edge:.1},'bay-low':{...pane},'ground-boards':{...pane,edge:0},'ground-tiles':{...pane,edge:0},bistro:{wide:1.2,high:1.3,edge:0},ledge:{wide:1.2,high:1.2,edge:.09},'stage-timber':{...pane,edge:0},'stage-metal':{...pane,edge:0},'side-timber':{...pane,edge:0},'side-metal':{...pane,edge:0},fascia:{wide:2.4,high:.69},awning:{wide:2.4,high:.6,edge:.12},
   'room-boards':{...pane,edge:0},'room-tiles':{...pane,edge:0},station:{wide:.96,high:2.05},counter:{wide:1.26,high:1.34,edge:.1},case:{wide:1.24,high:1.27,edge:.05},setting:{wide:1.45,high:.95,edge:.4},
   stool:{wide:.4,high:.77,edge:.2},foldtable:{wide:1.2,high:.95,edge:.1},booktable:{wide:1.2,high:1,edge:.1},gondola:{wide:1.2,high:1.5,edge:.05},menu:{wide:1.2,high:2.42,edge:.06},picture:{wide:1.2,high:2.4,edge:.6},
   bench:{wide:1.2,high:1.19},tree:{wide:.7,high:1.7},cooler:{wide:1.2,high:2.2,edge:.09},'wall-rail':{wide:1.2,high:2,edge:.05},
@@ -306,6 +306,8 @@ export function createUnits(u:SkyUniforms){
     }
   }
   return {group,ready,eye,step,built,
+    /** All parts of the tiles around, also those too far off for a model. */
+    *all():Generator<Unit>{for(const units of tiles.values())yield* units},
     /** What burns in the shops at this hour. */
     hours,
     /** The parts of a tile, until `drop`. */

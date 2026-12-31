@@ -30,7 +30,7 @@ function leanOf(seed:number){
   return [Math.sin(a)*most,Math.cos(a)*most]
 }
 
-type Shoot=readonly [...Plant,east?:number,south?:number]
+export type Shoot=readonly [...Plant,east?:number,south?:number]
 
 // Keep the compiler's root and clearance. Only the anonymous undergrowth
 // on woodland and scrub can change habit. Planted beds keep their species.

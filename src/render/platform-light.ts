@@ -1,11 +1,16 @@
 import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,MeshPhongMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
-import {dress,painted} from './dress.js'
+import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,uniform,vec3,vec4} from 'three/tsl'
+import {dress,ink,painted} from './dress.js'
 import {ownTexture,ownTriple} from './gpu/nodes.js'
 import {lying,surfaceWater} from './materials.js'
 import {addLamplight,addStreaks} from './lamplight.js'
 import {roomLight} from './room-light.js'
+import {laidIn,paving,standingWater,wornPaint} from './gpu/paving.js'
+import {grain} from './gpu/grain.js'
+import {initialLevel} from './levels.js'
+import {rainFalls} from './optics/cover.js'
+import {SOAKS,deepened,rainedOn,streetWet} from './soak.js'
 import {paint} from './mesh.js'
 import type {Lamp} from './optics/lamps.js'
 import type {SkyUniforms} from './weather.js'
@@ -48,6 +53,10 @@ export function platformPaint(props:MeshLambertMaterialParameters={}){
   m.userData.platformLight=true
   return m
 }
+/** How wet rain has made a place on a platform. Below the canopy it stays dry. */
+const rainOn=(outside:Node<'float'>)=>()=>streetWet.mul(outside).mul(rainedOn(normalWorldGeometry.mul(faceDirection)))
+  .mul(rainFalls(positionWorld,grain(positionWorld.xz.mul(2.3)).sub(.5)))
+const wetted=(dry:Node<'vec3'>,wet:()=>Node<'float'>)=>Fn(()=>deepened(dry,wet().mul(SOAKS.concrete)))()
 interface Surface {field:ReturnType<typeof lampField>}
 const stand=new DataTexture()
 stand.minFilter=stand.magFilter=LinearFilter
@@ -92,8 +101,11 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
     if((m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial)&&m.userData.platformLight&&!('field' in m)){
       if(below&&!('roomTop' in m))roomLight(m,deck-STOREY/2,.45,1.2)
       const texel=materialColor as unknown as Node<'vec4'>
-      const pigment=m.vertexColors?painted:texel.rgb
-      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(pigment.mul(shade),texel.a):pigment.mul(shade),emissiveNode:glow})
+      const laid=laidIn(m.map),close=initialLevel.passes===3&&!m.alphaTest&&(laid||!m.map&&m.vertexColors),outside=smoothstep(-.8,0,p.y)
+      const tint=uniform(m.color) as unknown as Node<'vec3'>,wet=rainOn(outside)
+      const pigment=!close?m.vertexColors?painted:texel.rgb:laid&&m.map?paving(m.map,laid,m.vertexColors?tint.mul(ink):tint,wet):wornPaint(tint,wet)
+      const skin=initialLevel.compact||close?pigment:wetted(pigment,wet)
+      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(skin.mul(shade),texel.a):skin.mul(shade),emissiveNode:close?glow.add(standingWater()):glow})
     }
   })
   return ()=>field.map.dispose()

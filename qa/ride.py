@@ -62,6 +62,8 @@ RIDES = {
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
     'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front', frost=True),
     'walk-noon': walk([94, -210], [202, -315], 13),
+    # A minute after the rain, for what one hears between the cars.
+    'walk-dusk': walk([94, -210], [202, -315], 19.1, 'clear', 'autumn', 60, wet=.75),
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),

@@ -17,6 +17,7 @@ import {finite,record} from '../../core/rc.js'
 import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
 import {landing} from './landing.js'
+import type {TileReader} from '../../town/ground/files.js'
 import {outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
 import {isTrain,trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
@@ -52,7 +53,8 @@ export interface Form {
 interface Sky {season:Season;weather:Weather;live:boolean}
 export interface TripPages {
   readonly type:string
-  readonly stage:{game:Session;table:DutyTable;routes:Routes}
+  /** The city opens its tiles in workers. */
+  readonly stage:{game:Session;table:DutyTable;routes:Routes;city?:{reader:Pick<TileReader,'read'>}}
   readonly page:HTMLElement
   readonly nested:boolean
   readonly screen:HTMLElement
@@ -527,7 +529,8 @@ export class Trip{
     if(!spot.point)return
     let ground:Spot['ground']
     // Without city data the trip itself reports the problem.
-    try{ground=await landing({...spot.point},this.g,stop)}catch{return}
+    const reader=this.pages.stage.city?.reader
+    try{ground=await landing({...spot.point},this.g,stop,reader&&(key=>reader.read(key)))}catch{return}
     if(this.form.spot!==spot||this.pages.type!=='trip')return
     spot.ground=ground
     if(ground)return

@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,darkHair,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -66,6 +66,14 @@ test('ceiling strips light the cheek above the jaw while daytime fill stays even
   const jaw=receive(.74,-.55),cheek=receive(.74,0),brow=receive(.74,.55)
   assert.ok(jaw>.2&&jaw<cheek*.6&&cheek<1&&brow>1&&brow<1.4)
   assert.ok(receive(.45,-.55)>jaw&&receive(.45,.55)<brow)
+})
+
+test('the lower edge of a sole mirrors the floor it stands on and not the sky',()=>{
+  const sky=(contact:number,up:number)=>valueOf(aboveFloor(float(contact),float(up)))[0]
+  assert.equal(sky(1,-.8),0)
+  // The top of the shoe, a chin and a raised foot keep all of it.
+  for(const [contact,up] of [[1,.6],[0,-.8],[0,0],[0,1]])assert.equal(sky(contact,up),1)
+  assert.ok(sky(.5,-.8)>.4)
 })
 
 test('skin lighting leaves the reflections of eyes and clothing alone',()=>{

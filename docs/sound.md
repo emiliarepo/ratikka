@@ -45,7 +45,7 @@ We tried two ways and compared both with a slow, exact count of rays at 65 place
 
 The rays won. On a desktop computer all the ears together take 0.2 ms of a step in the middle, and the walls are gathered in slices of 0.3 ms.
 
-Rules place what the city has no data for: fans and rain pipes on walls, birds in trees, front doors, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
+Rules place what the city has no data for: fans on walls, birds in trees, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
 
 ### Trams
 
@@ -188,7 +188,7 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | A hand strap that swings far out | [straps.ts](../src/vehicles/straps.ts) | Saloon | 19 |
 | A bird that takes off | [the ears](../src/scene/ears/index.ts) | On foot | |
 | A crossing, slow on red and fast on green | the drawn lamp | On foot, within 17 m | |
-| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 13 m | |
+| A pram, a wheelchair or a pushed bicycle | the walker | On foot, within 25 m | |
 | The blade of a snow tractor | the vehicle | Everywhere | |
 | Leaves behind the wheels | [wake.ts](../src/life/winter/wake.ts) | Everywhere but under the own cab, which covers them | |
 | A suitcase, which clatters on setts | the passenger at the central station | On foot | |
@@ -196,6 +196,43 @@ What somebody sees happen, they hear: at that place, in the same step, and as st
 | The brake of a bicycle, more often in rain | the cyclist who slows down | On foot, within 26 m | |
 
 Wheels find some water all the time, so only the deepest part of a puddle is heard, and the same wheels not again for ten seconds. Count a new sound over a whole ride before it goes in.
+
+### Small voices of a street
+
+On foot everything within about 25 m has a small voice at its own place, and what is beyond joins a bed that is as busy as the street is. Nothing here is heard where it is not drawn, except birds in the trees and over the roofs.
+
+| Voice | Where it is made | Rule | In ten minutes of a wet evening |
+| --- | --- | --- | ---: |
+| Shoes | `Steps` in [people.ts](../src/audio/engine/people.ts), [shoes.ts](../src/audio/engine/shoes.ts) | The drawn shoes decide: leather, foam, a heel, a boot or a sandal. Each on the ground that it treads, in the puddle that it meets. The nearest six within 25 m | 4 at a time |
+| One pair in an empty street | `feet` in [the ears](../src/scene/ears/index.ts) | With two walkers or fewer, from 70 m | at night 1 at a time |
+| Tyres | [road.ts](../src/audio/engine/road.ts) | Fine drops hiss above 4 kHz on a wet road. A puddle flies up for as long as the wheels are in it. The nearest six cars | 1.4 at a time |
+| Bicycle | [road.ts](../src/audio/engine/road.ts) | Whoever rides pedals for 3 to 9 seconds and then rolls for 1 to 4, and the hub ticks | 1.4 at a time |
+| A door, and the room behind it for two seconds | [doors.ts](../src/audio/engine/doors.ts), [fixtures.ts](../src/scene/ears/fixtures.ts) | A real door of the map, open at this hour: stairs, a shop or a pub. The drawn doors stay shut, so it is one that nobody is looking at | 13 |
+| Rain pipe and drain | `Water` in [nature.ts](../src/audio/engine/nature.ts) | The drawn pipes within 16 m and the nearest drain of the map within 11 m. They pour in the rain, and drip while the street is wet | 20 |
+| Flag | `fly` in [things.ts](../src/audio/engine/things.ts) | Only one that is out, in the wind. The cloth beats, and its ring taps the pole | only on flag days |
+| Shop sign | `creak` in [things.ts](../src/audio/engine/things.ts) | One that hangs from an arm, when the wind is up, and not again for one to three minutes | 4 |
+| Birds | `singers` in [events.ts](../src/scene/ears/events.ts) | A blackbird before sunrise and at dusk in spring and summer, crows on the way to and from their sleeping trees in the dark half of the year, gulls over the roofs in the light one, sparrows and tits by day | none after dark |
+| The rest | [bed.ts](../src/audio/engine/bed.ts) | Counts who walks and drives within 70 and 190 m and has no voice of their own | |
+
+We tried another way on the same minute: a bed composed for the district and the hour, with solos that have nothing to do with what is seen. Your own shoes are left out here, and the cars are the same in all three.
+
+| 2 to 8 kHz, a wet evening street | Before | Composed bed with solos | Voices of what is seen |
+| --- | ---: | ---: | ---: |
+| Events in a minute that stand 6 dB out of their ground | 26 | 55 | 79 |
+| The same, 10 dB | 1 | 5 | 18 |
+| The loudest twentieth above the ground, in the quiet half of the minute | 5.5 dB | 5.8 dB | 7.5 dB |
+| Loudness of the minute | 63.9 dB(A) | 63.7 dB(A) | 63.7 dB(A) |
+
+With its bed 8 dB louder the composed one had only 6 events a minute, your own shoes included, for a bed that never ends fills the gaps in which one hears small things. The voices won.
+
+- A shoe is as loud on somebody else as on you. They were 8 dB apart, and then nobody else was there.
+- A car far down the street stays between the parked cars. It fills the street like one 6 m away (`ROADS` in [engine.ts](../src/audio/engine/engine.ts)), and a tram like one 14 m away.
+- A knock can be no higher than it is short. A heel touches the stone for half a millisecond, or it is as dull as a boot.
+- A drain stands 6 dB out of the rain around 250 Hz from 3 m, 4 dB from 6 m, and is gone at 10 m. Its place is the one in the map from which the street is drawn.
+- A siren comes some five times in an hour of the centre by day, less than a fifth of that among few houses, and a third of it at night.
+- Two who pass each other are no couple. They have to be side by side for 2.5 seconds before they talk.
+
+`node qa/street.mjs STAGE OUT` walks for a minute through the same street by day, in the evening, in rain and snow, at night and at dawn. It needs no browser. `--count` lists how often each voice begins in ten minutes. Run it for every new voice: what is rare must stay rare.
 
 ### Traffic, weather and people
 

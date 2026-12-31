@@ -124,3 +124,19 @@ test('waterline detail follows low natural land, respects paving and leaves a ba
   for(let i=0;i<p.count;i++)assert.ok(Math.abs(p.getX(i)-95)<6)
   for(const part of [a,b]){part.geometry.dispose();part.material.dispose()}
 })
+
+test('granite comes to light along a natural shore, and only there and on request',()=>{
+  // The sea lies east of x = 120, a promenade between x 60 and 70.
+  const land=tile(x=>x>=60&&x<70?ROAD:GRASS)
+  for(let z=0;z<193;z++)for(let x=0;x<193;x++)land.h[z*193+x]=x>=120?-160:Math.min(200,30*(120-x))
+  assert.equal(bedrock(land),null)
+  const rock=bedrock(land,true)
+  assert.ok(rock)
+  let bare=0
+  for(let z=4;z<189;z++){
+    if(weight(rock.map,118,z)>200)bare++
+    assert.equal(weight(rock.map,105,z),0,'the lawn behind the shore')
+  }
+  // Lawn and reeds reach the water in between.
+  assert.ok(bare>60&&bare<180,String(bare))
+})

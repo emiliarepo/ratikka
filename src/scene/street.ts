@@ -12,7 +12,6 @@ import {lampLit,streetLight} from '../render/lamplight.js'
 import {plainPiece} from '../render/packed.js'
 import {contactShade,glowHead,lampHead,painted} from '../render/dress.js'
 import {rimed} from '../render/rime.js'
-import {drainWater} from '../render/rain/drains.js'
 import type {Midnight} from '../core/midnight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -49,9 +48,11 @@ import {roads} from '../town/streets/roads/index.js'
 import {kerbstones} from '../town/streets/roads/stone.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
 import {WireRibbons} from '../town/track/wires/index.js'
+import {drawYards,seasonalYards} from '../town/yards/draw.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
+import {drainMouth} from '../town/ground/lie.js'
 import type {createTraffic,Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
 import {besideOf,createFade} from '../life/walkers/fade.js'
@@ -161,7 +162,36 @@ function cabinet(p:LinePose,m:Batch){
       for(let i=0;i<3;i++)m.axis(p,.196*side,.24+.034*i,.205*door,.01,.014,.254,0x555d56)
     }
     m.axis(p,.198*side,.92,.208,.012,.08,.113,0xe2c05b)
+    // Stickers, and what is left of older ones.
+    const n=Math.abs(Math.round(p.x*17+p.z*29+side*5))
+    for(let i=0;i<n%5;i++){
+      const y=.72+(n*7+i*31)%37*.011,z=-.34+(n*3+i*47)%67*.0102,w=.055+(n+i*13)%5*.012,h=.05+(n+i*7)%4*.017,tilt=((n+i*11)%9-4)*.02,out=.198*side+side*.003*(i+1)
+      m.quad(xyz(p,out,y-h,z-w+tilt),xyz(p,out,y-h,z+w+tilt),xyz(p,out,y+h,z+w-tilt),xyz(p,out,y+h,z-w-tilt),[0xd8d4c8,0x24282b,0xb8412f,0xd9b53a,0x3d6d86,0x6d9a5a,0xc9c4b6][(n+i*5)%7])
+    }
   }
+}
+
+/** A drain with its mouth in the kerbstone: water runs along the kerb and falls in there. Its iron lid lies on the pavement behind, closed, with
+ * a rim, rows of studs and two holes to lift it by. */
+function mouthed({x,z,wx,wz,off}:NonNullable<ReturnType<typeof drainMouth>>,m:Batch,tile:Tile){
+  const iron=0x4b4e4c,worn=0x5d605d,dark=0x0e1011,half=.27,lid=Math.max(off,.2+half*.8)
+  const at=(back:number,along:number,h:number):Vertex=>{
+    const u=x+wx*back-wz*along,v=z+wz*back+wx*along
+    return [u,localSurface(tile,u,v).y+h,v]
+  }
+  const strip=(back:number,along:number,b:number,a:number,h:number,color:number)=>
+    m.quad(at(back-b,along-a,h),at(back-b,along+a,h),at(back+b,along+a,h),at(back+b,along-a,h),color)
+  // The mouth in the front of the stone, below an iron lip.
+  strip(.028,0,.03,.25,.017,dark)
+  strip(.072,0,.014,.29,.02,worn)
+  for(const e of [-1,1])strip(.036,e*.27,.038,.02,.02,iron)
+  strip(lid,0,half,.3,.014,iron)
+  for(const e of [-1,1]){
+    strip(lid,e*.285,half,.012,.019,worn)
+    strip(lid+e*(half-.012),0,.012,.297,.019,worn)
+    strip(lid,e*.2,.022,.022,.021,dark)
+  }
+  for(let i=-2;i<=2;i++)for(let k=-3;k<=3;k++)if(i||Math.abs(k)!==3&&Math.abs(k)!==2)strip(lid+i*.09+(k%2?.02:-.02),k*.072,.018,.018,.018,worn)
 }
 
 /** Seat each edge on the pavement, including the slots on the high side of a cambered road. */
@@ -173,6 +203,11 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   const iron=0x4f524f,dark=0x282e2e
   const strip=(x:number,z:number,w:number,d:number,h:number,color:number)=>
     m.quad(at(x-w,z-d,h),at(x+w,z-d,h),at(x+w,z+d,h),at(x-w,z+d,h),color)
+  const mouth=gully&&!initialLevel.compact?drainMouth(tile,p.x,p.z):undefined
+  if(mouth){
+    mouthed(mouth,m,tile)
+    return
+  }
   if(gully){
     strip(0,0,.19,.34,.014,iron)
     for(let i=-4;i<=4;i++)strip(0,i*.063,.144,.017,.019,dark)
@@ -187,20 +222,6 @@ function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
   for(let i=-3;i<=3;i++){
     const length=Math.sqrt(.26**2-(i*.064)**2)
     for(const side of [-1,1])strip(i*.064,side*(length+.021)/2,.016,(length-.021)/2,.02,dark)
-  }
-}
-
-/** The water that a gully drinks: a sheet over the road around it, a few millimetres high. Its colour holds how far each corner lies from the
- * middle of the grate, aside and along the kerb. */
-function gulp(p:LinePose,m:Batch,tile:Tile){
-  const wide=.31,long=.375
-  for(let i=-2;i<2;i++)for(let k=-4;k<4;k++){
-    const first=m.p.length/3
-    for(const [x,z] of [[i,k],[i+1,k],[i+1,k+1],[i,k+1]] as const){
-      const [u,,v]=xyz(p,x*wide,0,z*long)
-      m.vertex([u,localSurface(tile,u,v).y+.026,v],{r:x*wide,g:z*long,b:0})
-    }
-    m.i.push(first,first+1,first+2,first,first+2,first+3)
   }
 }
 
@@ -262,7 +283,7 @@ export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,lev
 /** The same in steps. */
 export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stripe=markings??=roadPaint()
-  const props=new Batch(),lanterns=new Batch(),paint=new Batch(),water=new Batch()
+  const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
     if(!tile.streets&&!tile.barriers)return null
@@ -297,10 +318,10 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bin')bin(p,props)
       if(type==='cabinet')cabinet(p,props)
       if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
-      if(type==='gully'&&initialLevel.passes===3)gulp(p,water,tile)
       if(type==='bollard')bollard(p,props)
     }
   }
+  yield* drawYards(tile,level,props,paint,shade)
   for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
   for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
@@ -346,11 +367,12 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stones=initialLevel.passes===3?kerbstones(tile):undefined
   if(stones)root.add(stones)
   kaarlenkatu(tile,level,props)
+  if(!level&&!initialLevel.compact)seasonalYards(tile,root,pore)
   yield
   const fenced=yield* fenceSteps(tile,level,props)
   if(fenced)root.add(fenced)
   markSetts(paint,tile)
-  for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
+  for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps
     if(mesh)root.add(mesh.material===lamp?plainPiece(mesh):mesh)
