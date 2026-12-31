@@ -202,18 +202,46 @@ function platformFinish(){
   return platform
 }
 
+/** Metres of granite at either end of a platform. */
+const THRESHOLD=.21
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),coords:number[]=[],rim:number[]=[],brow:number[]=[],n=d.points.length-1,L=d.end-d.start,{compact}=initialLevel
   const {ramp,split,cuts,height}=platformProfile(d)
   for(let i=0;i<n;++i){
     const a=d.points[i],b=d.points[i+1],lo=i*L/n,hi=(i+1)*L/n
     // Split a slab at the ramp crest so interpolation cannot lower the sill.
+    if(!compact&&hi-lo>.4&&(i===0||i===n-1)){
+      const at=i===0?THRESHOLD:L-THRESHOLD,mid=pathPoint(a,b,(at-lo)/(hi-lo))
+      if(i===0){threshold(a,mid,lo,at);part(mid,b,at,hi,i)}
+      else{part(a,mid,lo,at,i);threshold(mid,b,at,hi)}
+    }else part(a,b,lo,hi,i)
+  }
+  function part(a:Sample,b:Sample,lo:number,hi:number,i:number){
     const knee=i<n/2?ramp:L-ramp
     if(split&&lo<knee&&knee<hi){
       const mid=pathPoint(a,b,(knee-lo)/(hi-lo))
       slab(a,mid,lo,knee,i)
       slab(mid,b,knee,hi,i)
     }else slab(a,b,lo,hi,i)
+  }
+  /** A course of granite across the platform closes its ramp towards the street, like the stone at the end of a real one. */
+  function threshold(a:Sample,b:Sample,lo:number,hi:number){
+    const at=(pt:Sample,s:number,r:number)=>offset(pt,(1.35+r)*d.side,height(s,1.35+r)),start=m.p.length/3,w=d.width
+    const corners:[Sample,number,number][]=[[a,lo,0],[a,lo,w],[b,hi,w],[b,hi,0]]
+    if(d.side<0)corners.reverse()
+    const [p,q,r,s]=corners.map(([pt,along,side])=>at(pt,along,side))
+    m.quad(p,q,r,s,0xcac8c2)
+    while(coords.length<start*2)coords.push(-.2,.3)
+    // Its joints run the other way: metres from the end lie across the stones, and metres across the platform along them.
+    for(const [,along,side] of corners)coords.push(Math.min(along,L-along)-6.6,side)
+    for(const [r,dy] of [[0,0],[w,0]]){
+      const from=m.p.length/3,left=r===0===d.side>0
+      const row:[Sample,number][]=left?[[a,lo],[b,hi]]:[[b,hi],[a,lo]],[[pa,sa],[pb,sb]]=row,h=height(sa,1.35+r)+dy,k=height(sb,1.35+r)+dy
+      const low=(pt:Sample,y:number)=>offset(pt,(1.35+r)*d.side,y)
+      m.quad(low(pa,h),low(pb,k),low(pb,-.22),low(pa,-.22),0xbcb7ae)
+      while(coords.length<from*2)coords.push(-.2,.3)
+      coords.push(h-7.5,sa,k-7.5,sb,-7.72,sb,-7.72,sa)
+    }
   }
   function slab(a:Sample,b:Sample,lo:number,hi:number,i:number){
     const p=(pt:Sample,r:number,dy:number)=>offset(pt,(1.35+r)*d.side,dy)

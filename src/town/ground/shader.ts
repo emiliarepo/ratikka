@@ -242,7 +242,7 @@ export function createGround(u:GroundUniforms){
     // Stones and surfaces meet along lines that were traced as the tile loaded.
     const lines=stones?linesOf(edges,int(dim.x)):undefined,cutLine=float(0).toVar(),beside={away:float(-1).toVar(),along:float(0).toVar(),way:vec2(1,0).toVar()},toKerb=vec2(0).toVar()
     if(lines&&kerb){
-      const creep=grown(p,1.3).mul(.06).add(grown(p,41).sub(.4).mul(.07)).max(0)
+      const creep=grown(p,1.3).mul(.03).add(grown(p,41).sub(.4).mul(.03)).max(0)
       const {joint,line}=settle(lines,groundUV.div(origin.z),{id,second,blend,turf,drainage,kerb},across,down,creep)
       cutLine.assign(joint)
       toKerb.assign(line.way)
@@ -1069,14 +1069,17 @@ export function createGround(u:GroundUniforms){
     If(turf.greaterThan(0).and(reach.lessThan(30)),()=>{
       const edge=turf.add(speck.sub(.5).mul(.15)).add(fines.r.sub(.5).mul(.12)).add(trod.mul(.3))
       const fringe=select(vergeGrass,smoothstep(.31,.45,edge),smoothstep(.47,.6,edge))
-        const soil=mix(vec3(.172,.143,.063),vec3(.045,.031,.02),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
       if(lines){
         // Bare earth where no blade stands, and a crumbling line of it everywhere else.
         const off=float(.5).sub(turf).div(origin.z).add(speck.sub(.5).mul(.05)).add(fines.r.sub(.5).mul(.06))
         const bare=smoothstep(-.03,.04,max(baldness(patchAt(p,BALD)),.035).sub(off)),earth=mix(vec3(.105,.078,.05),vec3(.215,.17,.118),fines.b.mul(.6).add(patina.mul(.4)))
         albedo.assign(mix(albedo,earth,bare.mul(.9).mul(one.sub(snow)).mul(one.sub(smoothstep(20,34,reach)))))
         soil.assign(bare.mul(one.sub(smoothstep(9,18,reach))))
-      }else albedo.assign(mix(albedo,soil.mul(fines.b.add(.49)),fringe.mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+      }else{
+        // The grass ends in straw and moss. A dark rim all round would look burnt.
+        const straw=mix(vec3(.172,.143,.063),vec3(.082,.078,.036),smoothstep(.4,.49,edge.sub(trod.mul(.3))))
+        albedo.assign(mix(albedo,straw.mul(fines.b.add(.49)),fringe.mul(.7).mul(one.sub(snow)).mul(one.sub(smoothstep(15,30,reach)))))
+      }
     })
     if(initialLevel.passes===3)If(snow.lessThan(.01).and(reach.lessThan(62)).and(rockLook.cover.lessThan(.5)),()=>{
       const slid=float(0).toVar(),ragged=grown(p,5).sub(.5).mul(.3).add(grown(p,29).sub(.5).mul(.3)).add(grown(p,120).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
