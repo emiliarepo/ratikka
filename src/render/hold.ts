@@ -18,16 +18,40 @@ function kind(list:T.BufferAttribute|T.InterleavedBuffer){
   return name
 }
 
-/** The same material needs another shader for another kind of shape. A shape that is
- * mirrored, that packs its numbers in another way or that can change its form, needs one of its own too. */
-export function shapeKey(o:Drawn){
-  const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
-  const formats=Object.entries(o.geometry.attributes).map(([name,a])=>{
-    const list=a instanceof T.InterleavedBufferAttribute?a.data:a
+/** What a shape was made of when its key was put together, and the keys for each way an object can use it. */
+interface Known{type:string;parts:(T.BufferAttribute|T.InterleavedBufferAttribute)[];lists:(T.BufferAttribute|T.InterleavedBuffer)[];morphs:number;text:string;morphed:string;keys:(string|undefined)[]}
+const shapes=new WeakMap<T.BufferGeometry,Known>()
+const listOf=(a:T.BufferAttribute|T.InterleavedBufferAttribute)=>a instanceof T.InterleavedBufferAttribute?a.data:a
+function same({type,parts,lists,morphs}:Known,o:Drawn){
+  const attributes:Record<string,T.BufferAttribute|T.InterleavedBufferAttribute>=o.geometry.attributes,morphAttributes:Readonly<Record<string,readonly unknown[]>>=o.geometry.morphAttributes
+  let n=0,targets=0
+  for(const name in attributes){
+    const a=attributes[name]
+    if(parts[n]!==a||lists[n]!==listOf(a))return false
+    n++
+  }
+  for(const name in morphAttributes)targets+=1+morphAttributes[name].length
+  return type===o.type&&n===parts.length&&targets===morphs
+}
+function describe(o:Drawn):Known{
+  const named=Object.entries(o.geometry.attributes),parts=named.map(([,a])=>a),targets=Object.entries(o.geometry.morphAttributes)
+  const formats=named.map(([name,a])=>{
+    const list=listOf(a)
     return [name,a.itemSize,a.normalized?1:0,kind(list),list instanceof T.BufferAttribute?0:list.stride].join(':')
   })
-  const morphs=Object.entries(o.geometry.morphAttributes).map(([name,targets])=>name+targets.length)
-  return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats,'morphs',...morphs].join()
+  return {type:o.type,parts,lists:parts.map(listOf),morphs:targets.reduce((sum,[,list])=>sum+1+list.length,0),
+    text:formats.join(),morphed:targets.map(([name,list])=>name+list.length).join(),keys:[]}
+}
+
+/** The same material needs another shader for another kind of shape. A shape that is
+ * mirrored, that packs its numbers in another way or that can change its form, needs one of its own too.
+ * Every shape in view is asked for in every walk through the scene, so the text is put together once and only checked afterwards. */
+export function shapeKey(o:Drawn){
+  const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0,mirrored=o instanceof T.Mesh&&o.matrixWorld.determinant()<0
+  let known=shapes.get(o.geometry)
+  if(!known||!same(known,o))shapes.set(o.geometry,known=describe(o))
+  const use=instanced+(o.receiveShadow?3:0)+(mirrored?6:0)
+  return known.keys[use]??=[o.type,instanced,o.receiveShadow,mirrored,known.text,'morphs',...known.morphed?[known.morphed]:[]].join()
 }
 
 const nodeIds=new WeakMap<object,number>()
