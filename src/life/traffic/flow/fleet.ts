@@ -8,6 +8,7 @@ import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
+import {turningWheels} from './turning.js'
 import {bodyOf,colourOf,SCULPTS,sculptOf,sizesOf,carLights,carWheels,coachGlass,coachwork,coachworks,driverPlace,separateDriver,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade} from '../../../render/dress.js'
@@ -206,7 +207,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
       reset(){count=0;for(const m of meshes)m.count=0},
       // Yaw, pitch and lean, written straight into the instance buffer.
       add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1,lean=0,offset?:T.Matrix4,lit?:readonly number[]){
-        const k=Math.floor(count++/places),mesh=meshes[k]??more()
+        const k=Math.floor(count++/places),mesh=meshes[k]??more(),own=mesh.count
         owners[k][mesh.count]=glide?.slot??-1
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch),a=Math.sin(lean),b=Math.cos(lean)
         m[o]=(c*b+s*p*a)*sx;m[o+1]=q*a*sx;m[o+2]=(c*p*a-s*b)*sx;m[o+3]=0
@@ -216,6 +217,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         if(offset)driver!.at.fromArray(m,o).multiply(offset).toArray(m,o)
         if(lit)mesh.geometry.attributes.lit.array.set(lit,mesh.count*4)
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
+        return {mesh,own}
       },
       flush(){
         for(let i=0;i<meshes.length;i++){
@@ -256,6 +258,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
     .map(([shape,build])=>[shape,crowd(build(),shape<CARS?carPane:shape===BUS?busPane:pane,'windows')]))
 
+  const turning=initialLevel.passes===3?turningWheels(group):undefined
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
   const gloom=contactShade(1.32)
@@ -370,14 +373,18 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     if(able([load.first]))load.add(a.x,y,a.z,a.yaw,tilt,1,1,ink,1,lean)
   }
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
-  function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number,own?:Crowd){
+  function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number,own?:Crowd,id=-1){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
     // A sculpted wheel already has the size of its car.
     const size=own?1:r/(steel?round.LORRY:round.VAN).r,rim=own??rims[+steel],first=axles[0]
     for(let i=0;i<axles.length;i++){
       const z=axles[i],along=p*r+q*z,turn=z===first?steer:0,by=at.y+q*r-p*z
-      rim.add(at.x-c*x+s*along,by,at.z+s*x+c*along,yaw+Math.PI+turn,metres/r-pitch,size,size,plain,size)
-      rim.add(at.x+c*x+s*along,by,at.z-s*x+c*along,yaw+turn,pitch-metres/r,size,size,plain,size)
+      const left=rim.add(at.x-c*x+s*along,by,at.z+s*x+c*along,yaw+Math.PI+turn,metres/r-pitch,size,size,plain,size)
+      const right=rim.add(at.x+c*x+s*along,by,at.z-s*x+c*along,yaw+turn,pitch-metres/r,size,size,plain,size)
+      if(turning&&id>=0){
+        turning.note(id*32+i*2,left.mesh,left.own)
+        turning.note(id*32+i*2+1,right.mesh,right.own)
+      }
     }
   }
   // By day only the line of daylight at the top of a headlamp is lit. The rest is glass with a bowl behind it.
@@ -418,7 +425,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     group,pools,
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
-    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;now=time;reach=within},
+    reset(time=0,within=CLOSE){for(let i=0;i<all.length;i++)all[i].reset();turning?.reset();answers.fill(-1);sculptAnswers.clear();pools.length=0;count=0;now=time;reach=within},
     add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const a=glide?.place('car',car)??car
       const type:Make=a.type==='van'||a.type==='lorry'||a.type==='artic'||a.type==='bus'?a.type:'car',h=seed(a.id+311),pitch=a.pitch??0
@@ -451,7 +458,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         if(roofSnow.value>.5&&(h>>>16)%LOADED===0)loaded(sculptOf(shape,h),a,y,tilt,lean)
       }else drawBody(shape,h,a,a.x,y,a.z,a.yaw,tilt,lean,!!close,level)
       if(close){
-        roll(best?stands[sculptOf(shape,h)]:axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel)
+        roll(best?stands[sculptOf(shape,h)]:axles[shape],a,a.yaw,pitch,close.metres,artic?0:close.steer,best?.wheel,a.id)
       }
       if(!level&&!(boxed&&close))shade(gloomy[shape],a,a.yaw,pitch,!!close)
       if(type==='bus'){
@@ -541,6 +548,6 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
     flush(){for(let i=0;i<all.length;i++)all[i].flush();near.finish()},
     /** The second half of a step, in the frame after an update. */
     step(){for(let i=0;i<all.length;i++)all[i].step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();busPane.dispose();carPane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
+    dispose(){turning?.dispose();for(const m of all)m.dispose();glow.dispose();pane.dispose();busPane.dispose();carPane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
   }
 }

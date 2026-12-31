@@ -54,6 +54,7 @@ export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}
 /** Every road user on every road, and how far they let the trams drive. */
 export class Streets {
   private readonly through=(id:number,rider?:number)=>this.flow.through(Math.floor(id/2),rider)
+  private readonly rider=(id:number)=>this.flow.cyclistAhead(Math.floor(id/2))
   readonly room:RoadRoom
   private users:User[]=[]
   readonly stopped:Box[]=[]
@@ -206,7 +207,7 @@ export class Streets {
       const around:Foreign[]=[]
       for(let i=0;i<nextUsers.length;i++){
         const {id,p,speed,turn}=nextUsers[i]
-        around.push({x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,id,speed,turn,through:this.through,waitingFor:checkRider?this.flow.riderAhead(Math.floor(id/2)):undefined})
+        around.push({x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,id,speed,turn,through:this.through,rider:this.rider,waitingFor:checkRider?this.flow.riderAhead(Math.floor(id/2)):undefined})
       }
       for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)
         around.push({x:rider.x,y:rider.y,z:rider.z,tx:rider.tx,tz:rider.tz,h:rider.h,w:rider.w,id:rider.id,speed:rider.speed,waitingFor:undefined})

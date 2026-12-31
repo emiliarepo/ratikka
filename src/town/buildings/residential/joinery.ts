@@ -11,6 +11,7 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
+import {behindGlass,mirroring,sheetOver} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
@@ -22,7 +23,7 @@ import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
 import {cleared} from '../../../render/winter-day.js'
 import {shopMirror} from '../shopfronts/pane.js'
-import {homeLight,homeRoom} from './rooms.js'
+import {homeLight,homeRoom,throughCloth} from './rooms.js'
 import {depthOf,diceOf,leafOf,postOf,sideLit} from './sashes.js'
 
 type F=Node<'float'>
@@ -229,7 +230,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       const off=abs(along.x.sub(fract(bay.y).sub(.5).mul(LONE))),wide=float(2.72).sub(along.y).mul(.24).add(.3),cone=exp(off.div(wide).pow2().negate())
       const single=step(1.5,row.w),trading=mix(row.x.mul(mix(1,select(flags.w.greaterThan(.2),step(off,.35),cone),single)),row.y,within)
       // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
-      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
+      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3).mul(u.night.mul(.45).add(.55))
       out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
       // The lamps themselves.
       If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(burns))})
@@ -242,7 +243,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       If(flags.x.greaterThan(.5).or(side.greaterThan(0)),()=>{
         const {dice,night,on}=tenant(),{colour,power}=homeLight(dice,office)
         // Cloth and leaves stand against the lamp of the room, so only a little of it comes through or round them.
-        out.assign(own.mul(colour).mul(power).mul(night).mul(on).mul(mix(side,.85,flags.x)))
+        out.assign(own.mul(colour).mul(power).mul(night).mul(on).mul(mix(side,throughCloth(ray.w,up.div(1.6),dice,u.t,office).mul(.85),flags.x)))
         If(flags.w.greaterThan(.5),()=>{out.assign(own.mul(night.mul(2.1).add(.12)).mul(mix(.25,1,on)))})
       })
     }
@@ -288,22 +289,26 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     }
     const over=at.mul(by).toVar(),steel=max(bars(over.x.add(over.y)),bars(over.x.sub(over.y))).mul(.94).toVar()
     // The street lies on it, by day the sky and by night its lamps.
-    return vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel)
+    return behindGlass(vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel),vec3(.2,.21,.22))
   }
   const second=varying(select(only('inner'),1,0)) as unknown as F
   const glass=()=>{
     // The leaves hang as the wall paints them.
     const {v}=across(),post=shop?float(0):postOf(age),leaf=leafOf({at:local.xy,half:grown.x,high:grown.y,post}),dice=diceOf(leaf.right,thrownFor()).toVar()
     const corner=leaf.at.toVar(),flat=vec2(dot(positionWorld.xz,vec2(n.z.negate(),n.x)),positionWorld.y)
-    const by=lean({at:corner,own:dice,old:shop?float(.12):select(post.greaterThan(0),.1,1),metres:flat}).toVar(),away=thrown(v,n,by).toVar()
+    const inner=shop?float(0):second,old=shop?float(.12):select(post.greaterThan(0),.1,1),by=lean({at:corner,own:dice,old,metres:flat}).toVar()
+    // The second sheet hangs in a frame of its own in an old window, and in a new one it is sealed to the first and bends the other way. So everything
+    // stands in the glass twice, a little apart.
+    if(!shop)by.assign(mix(by,lean({at:corner.negate(),own:dice.zxy,old,metres:flat.add(3.7)}),inner.mul(mix(.16,.45,old))))
+    const away=thrown(v,n,by).toVar()
     // Both sheets of glass together give back what `twoPanes` says.
-    const inner=shop?float(0):second,gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
+    const gloss=one.sub(twoPanes(facing(v,n)).oneMinus().sqrt()).toVar()
     // The same street as in the paint of the wall, or a window would change its colour where the two meet.
     const mirrored=throughGlass(shop?shopMirror(away,n,by.mul(1.3)):trueMirror(bool(true),positionWorld.add(n.mul(.2)),away,()=>houseView(positionWorld,away,skySeen(u,away),tones.sunDir))).toVar(),pixels=fwidth(flat)
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)
-    return vec4(mirrored.mul(gloss).add(film),max(gloss,dust))
+    return sheetOver(vec4(mirrored.mul(gloss).add(film).mul(mirroring),max(gloss,dust)),n)
   }
   pane.outputNode=Fn(()=>{
     if(!shop)return glass()

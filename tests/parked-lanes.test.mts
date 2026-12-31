@@ -48,6 +48,23 @@ test('a lone parked car on a wide road does not end up in a lane, and other road
   assert.deepEqual([...a.shift],[...b.shift])
 })
 
+test('a road ends at a fence, also where paving goes on behind it',()=>{
+  // Twelve metres are paved, with a fence four metres to the right of the line. It is much thinner than the steps of the survey.
+  const dim=194,ground=new Uint8Array(dim*dim).fill(10)
+  for(let z=97;z<109;z++)ground.fill(7,(z+1)*dim+1,(z+2)*dim-1)
+  const tile={x:0,z:0,i:0,k:0,factor:1,dim,ground}
+  const width=(enclosures?:unknown)=>{
+    const known=createSite({tiles:new Map([['0_0',{...tile,enclosures}]])} as unknown as Ground,{relief:()=>0})
+    const net=build([{p:[1,100,190,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,192,192])
+    const {shift,width,open}=course(net,0,{...known,platformEdge:undefined,deck:()=>undefined,surface:()=>({y:0,kind:'asphalt'})}),i=width.length>>1
+    assert.ok(open)
+    return [shift[i]-width[i]/2,shift[i]+width[i]/2].map(d=>100+d)
+  }
+  assert.ok(Math.max(...width())>107,'the whole of the paving without a fence')
+  const [from,to]=width([[4,120,0,[0,10400,19200,0]]])
+  assert.ok(from<98&&to>102.5&&to<=104,'as far as the fence: '+from+' to '+to)
+})
+
 type Prop=readonly [kind:string,x:number,y:number,z:number,yaw:number,scale:number,id:string,...unknown[]]
 interface Lot {kerbParking?:boolean;x:number;z:number;factor:number;dim:number;ground:Uint8Array;props:readonly Prop[]}
 
