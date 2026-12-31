@@ -8,7 +8,7 @@ import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
+import {clearAir,cloudsOver,createAir,rimmed,stormy,unlitAir} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
 import {laneAt,ruffled,stillAt} from './calm.js'
@@ -202,7 +202,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // the water scatters like the same path over a headland.
     const pathLength=d.mul(u.haze).toVar()
     const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea.mul(u.lofty.oneMinus()))
-    const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
+    const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon).mul(initialLevel.passes===3?unlitAir(u.night):1)
     col.assign(mix(col,rim,fog))
     if(stormy()){
       // The rain of a storm walks over the water like over the streets.

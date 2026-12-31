@@ -68,13 +68,13 @@ def test_fitted_tile_keeps_its_heights_and_uses_the_neighbouring_crossing(tmp_pa
         i=0, k=0, factor=1, hPlanes='fitted', ground=encode(ground), edges=encode(_runs(np.zeros((2, 194, 194), 'u1')))
     )
     # A registered road that has not been built leaves the grass alone.
-    assert verges.install(tmp_path, ['0_0', '1_0'], kept={(0, 0): fitted})['kerbs'] == 0
+    assert verges.install(tmp_path, ['0_0', '1_0'], dict(crossings=[]), kept={(0, 0): fitted})['kerbs'] == 0
     ground[:20, :] = ROAD
     fitted.update(
         ground=encode(ground),
         edges=encode(np.concatenate([np.full(194, 16, 'u1'), _runs(np.zeros((2, 194, 194), 'u1'))])),
     )
-    counts = verges.install(tmp_path, ['0_0', '1_0'], kept={(0, 0): fitted})
+    counts = verges.install(tmp_path, ['0_0', '1_0'], dict(crossings=[]), kept={(0, 0): fitted})
     assert counts['kerbs'] == 1 and fitted['hPlanes'] == 'fitted'
     (run,) = unpack(fitted['kerbRuns'])
     assert run[-1].tolist() == [18800, 2055, 1]
@@ -95,3 +95,36 @@ def test_cycle_lane_tip_that_rounds_to_a_line_is_not_a_road_boundary():
     tip = sh.Polygon([(5, 10), (6, 10), (6, 12), (5.001, 12), (5.001, 14), (5, 14)])
     layers['cycle'] = sh.STRtree([tip])
     assert survey(dict(i=0, k=0), layers, []) is None
+
+
+def test_a_street_on_a_bridge_leaves_the_way_underneath_alone():
+    from base64 import b64decode
+
+    from compiler.edges import _runs, encode
+    from compiler.layout import CYCLE, GRASS, ROAD
+    from compiler.verges import survey, upper
+
+    layers = {key: sh.STRtree([]) for key in ('walk', 'grass', 'drive')}
+    layers['road'] = sh.STRtree([sh.box(20, 10, 170, 20)])
+    layers['grass'] = sh.STRtree([sh.box(20, 20, 170, 26)])
+    layers['cycle'] = sh.STRtree([sh.box(20, 7, 170, 10)])
+    ground = np.full((194, 194), GRASS, 'u1')
+    ground[11:21, 21:171] = ROAD
+    ground[:, 81:111] = CYCLE
+
+    def run(paths):
+        cuts = np.full(np.count_nonzero(ground[:, :-1] != ground[:, 1:]) + np.count_nonzero(ground[:-1] != ground[1:]), 16, 'u1')
+        edges = encode(np.concatenate([cuts, _runs(np.zeros((2, 194, 194), 'u1'))]))
+        tile = dict(i=0, k=0, factor=1, ground=encode(ground), edges=edges)
+        assert survey(tile, layers, [], upper(paths))
+        painted = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(ground.shape)
+        lines = unpack(tile['kerbRuns']) + unpack(tile.get('cycleDashes', []))
+        return painted, [sh.LineString(line[:, :2] / 100) for line in lines]
+
+    under = sh.box(80, 0, 110, 40)
+    painted, lines = run(dict(crossings=[]))
+    assert not (painted[:, 81:111] == CYCLE).all() and any(line.intersects(under) for line in lines)
+    painted, lines = run(dict(crossings=[dict(outline=[[80, 0], [110, 0], [110, 40], [80, 40]])]))
+    assert (painted[:, 81:111] == CYCLE).all() and not any(line.intersects(under) for line in lines)
+    # The street keeps its kerbs on both sides of the bridge.
+    assert any(line.bounds[2] < 80 for line in lines) and any(line.bounds[0] > 110 for line in lines)

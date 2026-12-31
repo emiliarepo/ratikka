@@ -2,6 +2,7 @@ import * as T from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
 import {batch} from '../laiturikatos/frame.js'
 import {finite,list,record} from '../../../core/rc.js'
+import {onMains} from '../../../render/dress.js'
 
 /** The line, destination and Swedish destination for the sign of each track that trains use, and all their lines. */
 export type CentralTrains=ReadonlyMap<number,readonly [line:string,fi:string,sv:string]|null>&{readonly lines:ReadonlySet<string>}
@@ -146,7 +147,7 @@ export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:Centr
   const metal=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
   let shown:TrackSigns|undefined,text=''
   const map=paint(data,stock,trains,()=>shown)
-  const light=new T.MeshBasicMaterial({map,toneMapped:false})
+  const light=onMains(new T.MeshBasicMaterial({map,toneMapped:false}))
   const signs=batch(group,light)
   const {box}=metal
   function face(x:number,y:number,z:number,d:number,w:number,h:number,index:number,start=0,top=0,pw=392,ph=188,cross=false){

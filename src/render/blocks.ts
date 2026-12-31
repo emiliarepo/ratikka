@@ -51,8 +51,9 @@ export function blocksOf(tri:ArrayLike<number>,x0=0,z0=0){
       const pu=u0+(j+.5)*size-au,pw=w0+(k+.5)*size-aw
       if(apart(pu,pw,half,0,0,bu,bw,cu,cw)||apart(pu,pw,half,bu,bw,cu,cw,0,0)||apart(pu,pw,half,cu,cw,0,0,bu,bw))continue
       const n=k*nu+j
-      // A wall, or an edge on, goes through this cell.
-      if(steep[t]||!area){floor[n]=Infinity;continue}
+      // A wall, or an edge on, goes through this cell. One that starts at the foot of the house leaves nothing of it. That of a chimney or a
+      // dormer starts at the roof, and the house below it is as solid as ever.
+      if(steep[t]||!area){roof[n]=Math.min(roof[n],least);continue}
       const y=ay+gu*pu+gw*pw,slope=(Math.abs(gu)+Math.abs(gw))*half
       if(up)roof[n]=Math.min(roof[n],Math.max(least,y-slope))
       else{floored=true;floor[n]=Math.max(floor[n],Math.min(most,y+slope))}

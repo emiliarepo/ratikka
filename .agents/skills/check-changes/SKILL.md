@@ -59,6 +59,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Drops from a wire beside a street lamp flashed white over the whole picture, four times a second | Whatever flies through lamplight takes it through `glint` in `src/render/glint.ts`. `tests/glint.test.mts` finds each such effect and refuses one without that limit. Before a release, measure the flashes of a wet ride at night. |
+| What eased from its own last value in `ctx` stayed at nothing, as every frame has a new `ctx`, and the light of the street lay on the walls of Helsinki Central | `tests/central-hall.test.mts` refuses such a line in `stage.ts`. Keep the value in a variable of the stage. |
 | The basement under the courtyard at Kasarmikatu 13 blocked the path | `tests/test_kasarmikatu.py` checks walking room beside the east wing and keeps the wing solid. |
 | A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
 | A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |
@@ -440,3 +442,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The page was lost within seconds of an Ultra ride on a PC, as windows walked the triangles of the city inside the pass that draws it, and only Macs had been tried | `tests/mirrors-alone.test.mts` wants no such walk in glass, lacquer, paint or wet ground. A walk belongs in a pass of its own. Before a release, ride two minutes on Ultra on an NVIDIA card. |
 | A tool that adds to a finished city wrote through a link into the city of another worktree, and no page with it opened for 37 minutes | `own_city` in `compiler/own_city.py` takes no link, and `tests/test_short_paths.py` tries each such tool. Copy a city with `cp -cRL` before you change it. |
 | A tool shared by the site jobs began to need numpy, and the City checks stopped before their first step | `tests/test_short_paths.py` packs the site without extra packages |
+| A map with new fences went live while a skating rink, a light, a sketch and seven bike racks stood in them | `qa/scene_places.mjs` and `scripts/city_bikes.py` know fences and garden walls, `tests/test_city_bikes.py` tries one across a rack, and step 8 of the city-bake skill runs both on the final stage |

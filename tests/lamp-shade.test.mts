@@ -75,12 +75,16 @@ test('the windows of a tram light the road in its own shadow',()=>{
   const group=new Group(),road=(glass?:number)=>{
     const list:Lamp[]=[]
     saloonLight(list,{stock:'x54',halfWidth:1.22,sections:[{group,length:9}]},{doors:0,doorSide:1},1,[],glass)
-    return (x:number)=>list.reduce((sum,[u,y,w,reach,watt,,,,turn=0,pane])=>sum+watt*valueOf(Lamplight.fromPane(
-      vec4(u,y,w,Math.round((reach+pane![0])*16)),float(turn-WINDOW),vec4(pane![0],pane![1],pane![2],pane![3]),vec3(x,0,0),vec3(0,1,0)))[0],0)
+    return (x:number,z=0)=>list.reduce((sum,[u,y,w,reach,watt,,,,turn=0,pane])=>sum+watt*valueOf(Lamplight.fromPane(
+      vec4(u,y,w,Math.round((reach+pane![0])*16)),float(turn-WINDOW),vec4(pane![0],pane![1],pane![2],pane![3]),vec3(x,0,z),vec3(0,1,0)))[0],0)
   }
   const seen=road(FROM_STREET),aboard=road()
   // A lamp gives the road beside it about 4 of these units.
   for(const x of [1.8,2.5,3.5])assert.ok(seen(x)>.08&&seen(x)<1.6,`${seen(x)} at ${x} m, and ${aboard(x)} for a rider`)
   assert.ok(aboard(2.5)<seen(2.5)/2,'a rider at the window is not dazzled by the railing outside')
   assert.equal(seen(12),0)
+  // Its shadow often falls behind it, where the saloon shines out through the empty cab.
+  const behind=seen(0,4.5+2),ahead=seen(0,-4.5-2)
+  assert.ok(behind>.5&&behind<1.8,`${behind} two metres behind`)
+  assert.ok(ahead<behind/4,`${ahead} two metres before the dark cab of the driver`)
 })

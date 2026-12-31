@@ -22,7 +22,7 @@ const PARCEL=32
 /** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
 const EARLY=900,SOME=24
 /** Numbers in `Now`. */
-const NUMBERS=68
+const NUMBERS=72
 /** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. */
 const LIFT=.2
 /** Bytes of what the light meter reads. */
@@ -35,6 +35,8 @@ const BUFFER={MAP_READ:1,COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128},SHEET={CO
 
 interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTexture?:GPUTexture}}
 interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;people():Iterable<Body>;develop(picture:Texture):void;
+  /** The colours of the ground, for the shapes that have none. Four bytes for each square, and those of walls beside them. */
+  ground?():{paint:Uint8Array;across:number;step:number;x:number;z:number}|undefined;
   /** Draws with only what this eye sees. */
   seen(draw:()=>void):void}
 /** The parcels of the next `rows` rows from `row` on, in a picture so high. */
@@ -229,7 +231,16 @@ export class RealLight {
     const around=sky.around&&backend.get(sky.around).texture
     if(!around)throw Error('No sky to light the street')
     work.surfaces=device.createBindGroup({layout:work.trace.getBindGroupLayout(1),entries:[many(colour),many(shape),many(glow),backend.get(colour.depthTexture!).texture.createView(),around.createView(),work.sharp,
-      depth?backend.get(depth).texture.createView():none()].map((resource,binding)=>({binding,resource}))})
+      depth?backend.get(depth).texture.createView():none(),this.groundPicture()].map((resource,binding)=>({binding,resource}))})
+  }
+  /** Where the picture of the ground begins, metres along one of its squares, and 1 if there is one. */
+  private street=[0,0,1,0]
+  private groundPicture(){
+    const from=this.place.ground?.(),across=from?.across??1
+    if(from)this.street=[from.x,from.z,from.step,1]
+    const picture=this.keep(this.device.createTexture({label:'Real light, ground',size:[across*2,across],format:'rgba8unorm',usage:SHEET.TEXTURE_BINDING|SHEET.COPY_DST}))
+    if(from)this.device.queue.writeTexture({texture:picture},from.paint as Uint8Array<ArrayBuffer>,{bytesPerRow:across*8},[across*2,across])
+    return picture.createView()
   }
   private tell(row=0,rows=0){
     const {numbers:n,size,work}=this,{camera,sky,display}=this.place,{u,sun}=sky,lamps=display.lamps?.list,way=new Vector3().copy(sun.position).sub(sun.target.position).normalize()
@@ -240,6 +251,7 @@ export class RealLight {
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
     n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT],56)
+    n.set(this.street,68)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */

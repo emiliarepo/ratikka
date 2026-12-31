@@ -15,6 +15,7 @@ from .layout import ASPHALT_CYCLE, ASPHALT_WALK, CURB, CYCLE, GRASS, PAVE, ROAD
 from .streetlamps import read_tile
 
 REACH = 1.95  # Width of the strip that can be repainted on either side of the surveyed edge.
+ABUTMENT = 0.5  # The edge of a deck in the register and in the city differ by this much.
 SOURCE = CACHE / 'kerbside/verges.json'
 
 
@@ -73,7 +74,13 @@ def ribbons(source, road, gaps, box, paint=False):
     return records
 
 
-def survey(tile, layers, gates):
+def upper(paths):
+    """Where a deck carries the street. The register knows no levels, and the ground of the tile is the way underneath."""
+    outlines = [sh.Polygon(deck['outline']) for deck in paths['crossings'] if len(deck.get('outline') or ()) > 2]
+    return sh.STRtree(sh.make_valid(np.asarray(outlines, object)) if outlines else [])
+
+
+def survey(tile, layers, gates, decks=None):
     x, z = tile['i'] * T, tile['k'] * T
     box = sh.box(x, z, x + T, z + T)
     outer = box.buffer(4, join_style='mitre')
@@ -91,9 +98,11 @@ def survey(tile, layers, gates):
     if cars.is_empty or road.is_empty:
         return
     walk = layer('walk')
+    over = decks.geometries.take(decks.query(outer, predicate='intersects')) if decks is not None else []
+    over = sh.union_all(over).buffer(ABUTMENT) if len(over) else sh.Polygon()
     gaps = sh.union_all([layer('drive').buffer(0.35), *gates])
     abut = green.buffer(0.04).union(walk.buffer(0.04).intersection(bike.buffer(0.06)))
-    line = road.boundary.intersection(box.buffer(2.5)).intersection(abut).difference(gaps)
+    line = road.boundary.intersection(box.buffer(2.5)).intersection(abut).difference(gaps).difference(over)
     line = sh.union_all([l for l in sh.get_parts(line) if l.length >= 1.5])
     if line.is_empty:
         return
@@ -123,12 +132,13 @@ def survey(tile, layers, gates):
         .intersection(line.buffer(6))
         .intersection(box.buffer(2.5))
         .difference(gaps)
+        .difference(over)
     )
     dashes = ribbons(paintline, cars, gaps, box, True)
     tile.setdefault('kerbRuns', []).extend(runs)
     if dashes:
         tile['cycleDashes'] = dashes
-    patch = line.buffer(REACH, cap_style='flat')
+    patch = line.buffer(REACH, cap_style='flat').difference(over)
     # The raised stone already has its own mesh. A second narrow strip
     # in the material grid fans out into visible points at a diagonal.
     for geom in [patch, road, green, walk, bike]:
@@ -174,13 +184,13 @@ def survey(tile, layers, gates):
     return len(runs), len(dashes)
 
 
-def install(root, cells, source=SOURCE, *, kept=None):
+def install(root, cells, paths, source=SOURCE, *, kept=None):
     """Use a shared strip around crossings and parked cars on both sides of tile seams.
 
     During regional assembly repaint only the fitted tiles in memory. Their
     doors and heights stay in place, and the fresh neighbours supply openings.
     """
-    layers = load(source)
+    layers, decks = load(source), upper(paths)
     keys = set(cells)
 
     @lru_cache(maxsize=64)
@@ -206,7 +216,7 @@ def install(root, cells, source=SOURCE, *, kept=None):
         gaps = [
             g for a in range(i - 1, i + 2) for b in range(k - 1, k + 2) for g in openings(a, b) if g.intersects(area)
         ]
-        counts = survey(tile, layers, gaps)
+        counts = survey(tile, layers, gaps, decks)
         if counts:
             if kept is None:
                 pack(root / 'tiles' / f'{key}.rc', tile)

@@ -59,10 +59,11 @@ export function layFloor({geometry,material}:Mesh,tx:number,tz:number,size:numbe
   geometry.setAttribute('uv',new BufferAttribute(uv,2))
 }
 
-/** Concrete slabs of 30 by 30 cm on platforms without paving of their own, in line with the longest side. */
+/** Concrete slabs of 30 by 30 cm on platforms without paving of their own, in line with the longest side. Worn concrete gives back less than half of
+ * the light. Nearly white, a platform at noon was one glaring sheet. */
 export function plainFloor(floors:Batch,root:Group,islands:readonly {points:readonly Point[]}[]){
   if(!floors.i.length)return
-  const map=slabs('#bdb9b1',(i,j)=>240+(i*5+j*3)%7*2,false,16,true),mat=platformPaint({map}),laid=floors.add(root,mat,'Laiturilaatat')
+  const map=slabs('#8d8982',(i,j)=>172+(i*5+j*3)%7*4,false,16,true),mat=platformPaint({map}),laid=floors.add(root,mat,'Laiturilaatat')
   let along:readonly [number,number]=[1,0],longest=0
   for(const {points} of islands)for(let i=1;i<points.length;i++){
     const x=points[i][0]-points[i-1][0],z=points[i][2]-points[i-1][2],l=Math.hypot(x,z)

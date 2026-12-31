@@ -2,6 +2,7 @@ import {MeshBasicMaterial,type Object3D} from 'three'
 import {list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,rows,rim,vertex} from '../../bridges/raised/packed.js'
 import {Batch,lerp3,paint,type Point,type Vertex} from '../../../render/mesh.js'
+import {onMains} from '../../../render/dress.js'
 
 function below(p:Vertex,h:number):Point{
   return [p[0],p[1]-h,p[2]]
@@ -27,7 +28,7 @@ export const linedTunnels=(paths:unknown)=>crossingRows(paths).flatMap(row=>{
 // Luminaires use an unlit material. The baked gradient avoids adding a
 // per-pixel light to every scene material for each fixture in the bore.
 export function addPassageLights(root:Object3D,paths:unknown){
-  const shade=paint(),lamp=new MeshBasicMaterial({vertexColors:true})
+  const shade=paint(),lamp=onMains(new MeshBasicMaterial({vertexColors:true}))
   for(const row of crossingRows(paths)){
     const lining=liningOf(row)
     if(!lining)continue

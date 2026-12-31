@@ -2,6 +2,7 @@ import {Vector3,type PerspectiveCamera} from 'three'
 import {DEPTH,blizzard} from '../../render/blizzard.js'
 import type {Display} from '../../render/gpu/display.js'
 import {initialLevel} from '../../render/levels.js'
+import type {Cabin} from '../../render/optics/cinema.js'
 import type {Over} from '../../render/showers.js'
 import {createAir,stirs} from '../../render/stir/air.js'
 import {createSettled} from '../../render/stir/settled.js'
@@ -23,7 +24,7 @@ import type {Tile} from '../../town/ground/spatial.js'
 import {createPowder} from './powder.js'
 
 type Routes=Parameters<typeof passersOf>[0]&Parameters<typeof createFlock>[0]
-type Now=Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number}
+type Now=Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number;cabin?:Cabin|null}
 /** Ground in which rails lie without a groove. */
 const green=new Set(['meadow','garden','soil','ground','gravel','trees','shrub','ballast'])
 /** What a street answers when something heavy drives by. One list of all that passes feeds the wind, the ground and whatever comes loose. */
@@ -50,7 +51,7 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over,
       if(!whole){powder?.clear();crumbs?.clear();groove?.clear();return}
       powder?.update(clock,step,ctx.night,eye,passers,(x,z)=>floor(x,z).y,loose,dust)
       groove?.update(clock,step,ctx.night,eye,trams,winter?0:wet,rainfall(ctx),(x,z)=>!green.has(floor(x,z).kind))
-      crumbs?.update(clock,step,ctx.night,eye,shoes(),winter?.4+.6*fresh.value:0,winter?0:wet)
+      crumbs?.update(clock,step,ctx.night,eye,shoes(),winter?.4+.6*fresh.value:0,winter?0:wet,Array.from(trams,({train})=>train.sections.flatMap(({group})=>group??[])).flat(),ctx.cabin)
       if(street)boughs?.update(clock,step,eye,passers,street.tiles.values(),winter?0:wet,winter?Math.max(0,laden.value-SUNKEN)/(1-SUNKEN):0,winter?+(ctx.weather==='snow'):rainfall(ctx))
     },
     /** Drops from a tree on the roof above the ears, from 0 to 1. */

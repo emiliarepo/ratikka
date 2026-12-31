@@ -59,7 +59,7 @@ test('only the graphics table and controls ask for the device',()=>{
   for(const path of readdirSync('src',{recursive:true,encoding:'utf8'})){
     if(!path.endsWith('.ts'))continue
     if(!device.test(readFileSync('src/'+path,'utf8')))continue
-    if(!allowed.delete(path))unexpected.push(path)
+    if(!allowed.delete(path.replaceAll('\\','/')))unexpected.push(path)
   }
   assert.deepEqual(unexpected,[],'Use stage.level for graphics. Keep hardware limits in render/levels.ts.')
   assert.deepEqual([...allowed.keys()],[],'Remove unused device exceptions')

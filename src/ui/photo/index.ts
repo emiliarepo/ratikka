@@ -34,6 +34,10 @@ export interface Hours {
   readonly shown:Session
   /** Whether the eye is still inside the vehicle. */
   readonly aboard:boolean
+  /** The eye goes along in the vehicle of `shown`, as it would on the journey. */
+  readonly riding?:boolean
+  /** What stands in the street changes from one picture to the next, and so does its shade. */
+  readonly changing?:boolean
   /** Whether it is behind the glass, where the vehicle is drawn as for somebody who sits in it. */
   readonly inside?:boolean
   /** How much of the street is still heard, from 0 to 1. */

@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,MeshBasicMaterial} from 'three'
 import {Fn,abs,cameraPosition,dot,float,floor,fract,fwidth,max,min,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,vec2,vec4,vec3} from 'three/tsl'
-import {dress,ink,painted} from '../../../render/dress.js'
+import {dress,ink,onMains,painted} from '../../../render/dress.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {group,paint} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
@@ -53,7 +53,7 @@ export function createKamppi(quality=1,metroD=false){
   const b=new Site(quality>0),hands=narinkka(b,metroD)
   urho(b,metroD)
   const body=dress(paint(),{colorNode:masonry}),glass=glazing()
-  const light=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
+  const light=onMains(new MeshBasicMaterial({side:DoubleSide,vertexColors:true}))
   const shell=b.shell.add(root,body,'Kamppi · tiili ja teräs',true)
   const panes=b.glass.add(root,glass,'Kamppi · lasi')
   const signs=b.lights.add(root,light,'Kamppi · opasteet ja kello')

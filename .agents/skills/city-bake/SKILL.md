@@ -32,6 +32,9 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 7. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
 8. On the final stage, after ramps, walls and restorations, link its `city` directory as `web/city`. Run
    `sh qa/with_city.sh node --test tests/metro-branch-clearance.test.mjs tests/metro-west-clearance.test.mjs tests/metro-bore.test.mjs`.
+   Then run `node qa/scene_places.mjs web/city` and
+   `sh qa/with_city.sh node --test tests/encounters-city.test.mjs tests/kohtaukset-city.test.mjs tests/city-bikes.test.mjs tests/ring-ways.test.mjs tests/approaches.test.mjs`.
+   They find what the game itself puts into the city and the new map now stands in the way of. Move it in the same release.
    Confirm that no test skipped. The network sweep does not drive the M300 through the 28 tunnel mouths.
    If a later pass filled a cutting, run `scripts/patch_metro.py` into a fresh stage, check both branches again and compare the affected mouth in the client before pinning the new inventory.
 

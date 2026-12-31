@@ -12,6 +12,8 @@ import {blizzard,drivenColour,whiteout} from './blizzard.js'
 import {initialLevel} from './levels.js'
 import {moonFace} from './night/moon.js'
 import {createStars} from './night/stars.js'
+import {createMilky} from './night/milky.js'
+import {mains} from './mains.js'
 
 /** The pole of the sky over Helsinki, and the direction of the south at a right angle to it. */
 const POLE=vec3(0,.8675,-.4975),NOON=vec3(0,.4975,.8675)
@@ -66,7 +68,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
   const air=mix(tint,u.horizon,layer)
   const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
-  const colour=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun))
+  const glow=mix(air,u.sunside,pow(side,max(3,u.rim.y)).mul(sun)),colour=initialLevel.passes===3?glow.mul(unlitAir(u.night)):glow
   if(!stormy())return fog(colour,depth)
   const {amount,colour:rain}=rainVeil(u),driven=Fn(()=>{
     const share=float(0).toVar()
@@ -156,10 +158,14 @@ export function createAir(u:SkyUniforms,grains:Texture){
 
 /** The glow of a lit city low in a clear night sky. */
 const OVER_TOWN=[.013,.0095,.0075] as const
+/** What is left of the light of the air over a city without current, and how much more of the stars an eye sees by then. */
+const UNLIT=.13,OPENED=.9
+/** What is left of the light in the air at night when the lamps of the city below are out. It fades with the sky behind it, or far streets would shine before a black sky. */
+export const unlitAir=(night:Node<'float'>)=>mix(1,UNLIT,mains.gone.mul(smoothstep(.25,.94,night)))
 
 export function createDome(u:SkyUniforms,grains:Texture){
   const {noise,gradient,glow}=createAir(u,grains),flat=u.clouds.value?undefined:flatClouds(u,noise)
-  const stars=initialLevel.detail===2?createStars():undefined
+  const stars=initialLevel.detail===2?createStars():undefined,milky=initialLevel.passes===3&&stars?createMilky(grains):undefined
   const {amber,night,cloud,sunBright}=u
   const {sunlight,horizon,sunDir}=u
   const look=Fn(()=>{
@@ -173,6 +179,8 @@ export function createDome(u:SkyUniforms,grains:Texture){
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       // The lamps of the city light the air above it, so that every roof has an edge.
       if(initialLevel.passes===3)col.addAssign(vec3(...OVER_TOWN).mul(dark).mul(u.shutter).mul(h.mul(-3).exp()))
+      const unlit=milky?mains.gone.mul(dark).toVar():undefined
+      if(unlit)col.mulAssign(mix(1,UNLIT,unlit))
       // From above they come into view with their arcs.
       const turning=min(u.arcs.mul(40),1).toVar()
       if(stars){
@@ -186,10 +194,11 @@ export function createDome(u:SkyUniforms,grains:Texture){
         }).Else(()=>{
           // Low stars flicker in the air.
           const own=dot(floor(q.mul(120)),vec3(3.7,5.3,7.1))
-          light.assign(stars(q).mul(sin(u.t.mul(4.6).add(own)).mul(smoothstep(.1,.6,h).oneMinus()).mul(.25).add(1)))
+          light.assign(stars(q,undefined,unlit).mul(sin(u.t.mul(4.6).add(own)).mul(smoothstep(.1,.6,h).oneMinus()).mul(.25).add(1)))
         })
+        if(milky&&unlit)If(unlit.greaterThan(0).and(turning.equal(0)),()=>{light.mulAssign(unlit.mul(OPENED).add(1));light.addAssign(milky(q).mul(unlit.mul(unlit)))})
         // The light of the city drowns the faint ones low down.
-        const kept=smoothstep(.015,.4,h),drowned=kept.oneMinus().mul(.16)
+        const kept=unlit?mix(smoothstep(.015,.4,h),smoothstep(.0,.16,h),unlit):smoothstep(.015,.4,h),drowned=unlit?kept.oneMinus().mul(.16).mul(unlit.oneMinus()):kept.oneMinus().mul(.16)
         col.addAssign(max(light.sub(drowned),0).mul(dark).mul(u.shutter).mul(kept.mul(.85).add(.15)))
         const face=moonFace(d,u.moon,sunDir,POLE,u.moonlight.mul(.75).add(.25)).toVar(),shown=smoothstep(.02,-.1,sunDir.y).mul(smoothstep(-.015,.01,d.y)).toVar()
         // The dark part of it hides what lies behind.
@@ -226,6 +235,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
     if(flat)col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
+    if(milky)edge.mulAssign(unlitAir(night))
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
     if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{col.assign(mix(col,drivenColour(u.hazeTint),whiteout(d.mul(400).add(cameraPosition))))})
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)

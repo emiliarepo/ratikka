@@ -7,6 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import {Group,InstancedMesh} from 'three'
 import {cut,faults,fencesNear,near,openIndex,shows,spaces,unseen,view} from './scene_places.mjs'
 import {openCity,seeded} from './landings.mjs'
+import {LOOKS} from '../web/render/passing.js'
 import {Route} from '../web/core/route.js'
 import {contains,cellKey,type Platform} from '../web/town/ground/spatial.js'
 import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
@@ -348,6 +349,8 @@ function* bystanders(world:World,at:Point,open:ReadonlySet<number>){
     yield* queues(world,d,times(open).slice(0,1)).flat()
 }
 
+/** The wind that comes with a weather in the game, so that a scene which waits for a stormy day gets one. */
+const windOf=(weather:string)=>LOOKS[weather as keyof typeof LOOKS].wind
 export function judgeStaged(world:World):Verdict[]{
   const {ground,around,index,folder}=world,on:SetPieceSite[]=[],room=spaces()
   const hetki=createHetki({paths:{platforms:[]},routes:{},ground,visitSeed:7,pieces:on})
@@ -358,13 +361,13 @@ export function judgeStaged(world:World):Verdict[]{
     // From the side, so that nobody of the winter lights comes into it.
     const eye={x:site.x+3,y:site.y+1.6,z:site.z+3},open={season:new Set<string>(),weather:new Set<string>(),hour:new Set<number>()}
     const look=(season:string,weather:string,hour:number,time:number,people:readonly Point[]=[])=>{
-      hetki.update({time,hour,season,weather,wind:0,people},eye)
+      hetki.update({time,hour,season,weather,wind:windOf(weather),people},eye)
       const cast=hetki.cast.filter(p=>flat(p,site)<60)
       return {cast,all:drawn(hetki.group)+cast.length}
     }
     let shown:[string,string,number]|undefined
     for(const season of seasons)for(const weather of weathers)for(const hour of halfHours){
-      if(!isGateOpen(site.gate,{season,weather,hour,wind:0}))continue
+      if(!isGateOpen(site.gate,{season,weather,hour,wind:windOf(weather)}))continue
       if(!shown&&!look(season,weather,hour,1).all)continue
       shown??=[season,weather,hour]
       open.season.add(season);open.weather.add(weather);open.hour.add(hour)

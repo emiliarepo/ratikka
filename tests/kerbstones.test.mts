@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {besideBridges} from '../web/town/ground/edges/runs.js'
+import {trackFinder} from '../web/town/streets/signals/tracks.js'
 import {stoneShape} from '../web/town/streets/roads/stone.js'
 
 const N=194
@@ -42,4 +44,20 @@ test('a kerb in the middle of the paving is left out, for the street has one at 
 test('a tile without kerbs from the map has no stones',()=>{
   assert.equal(stoneShape(tile(undefined)),undefined)
   assert.equal(stoneShape(tile([[1,2]])),undefined)
+})
+
+test('kerbs and dashes of a street on a bridge stay off the road below, and go on at both ends',()=>{
+  const outline:[number,number][]=[[212,190],[216,190],[216,240],[212,240]]
+  const {decks}=trackFinder({},192,[],[],[{outline}])(192,192)
+  assert.deepEqual(decks,[outline])
+  assert.equal(trackFinder({},192,[],[],[{outline}])(384,192).decks,undefined)
+  // From 10 to 30 m in steps of 2 m. The bridge lies over 20 to 24 m.
+  const run=[1000,4000,11,...Array.from({length:10},()=>[200,0,0]).flat()],away=[1000,9000,11,2000,0,0]
+  const [west,east,other,...more]=besideBridges([run,away],192,192,decks??[]) as number[][]
+  assert.deepEqual(more,[])
+  assert.deepEqual([west.slice(0,3),west.length/3],[[1000,4000,11],5])
+  assert.deepEqual([east.slice(0,3),east.length/3],[[2400,4000,11],4])
+  assert.deepEqual(other,away)
+  // A stone that lies under the bridge as a whole goes.
+  assert.deepEqual(besideBridges([[2100,4000,11,100,0,0]],192,192,decks??[]),[])
 })

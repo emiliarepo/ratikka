@@ -12,6 +12,7 @@ import {createSetPieces,landKinds,setPieceSites,type SetPieceSite} from '../web/
 import {audience,luxSites,regionalLights} from '../web/life/encounters/lux.js'
 import {watchers} from '../web/life/encounters/winter.js'
 import {readBarriers} from '../web/town/streets/roads/record.js'
+import {PORTAL,readEnclosures} from '../web/town/streets/fences/record.js'
 import {batches} from '../web/life/people/kit.js'
 import {pedestrianIndex} from '../web/life/walkers/index.js'
 
@@ -35,6 +36,8 @@ const letters=[...landKinds,'water']
 /** Everything with a standing audience. A walker looks on from behind it, or a window from close by. */
 export const shows=[...luxSites,...regionalLights,...watchers]
 const EYES=1.6,BEHIND=7
+/** A weather in which a scene plays. An umbrella needs rain. */
+export const weatherFor=({weather,dry}:SetPieceSite['gate'])=>weather?.[0]??(dry===false?'rain':'clear')
 
 export function spaces(){
   const group=new Group(),pool=batches(group),m=new Matrix4(),box=new Box3(),v=new Vector3()
@@ -49,7 +52,7 @@ export function spaces(){
       room[0]=Math.min(room[0],u-r);room[1]=Math.max(room[1],u+r)
       room[2]=Math.min(room[2],w-r);room[3]=Math.max(room[3],w+r)
     }
-    const at={hour:((gate.fromHour??11)+1)%24,season:gate.seasons?.[0]??'summer',weather:gate.weather?.[0]??'clear',wind:1}
+    const at={hour:((gate.fromHour??11)+1)%24,season:gate.seasons?.[0]??'summer',weather:weatherFor(gate),wind:1}
     const ground={surface:(x:number,z:number)=>({x,y:site.y,z,kind:'pavement',blocked:false,tile:''})}
     for(let t=0;t<site.timeline.duration;t+=.25){
       pool.reset();cast.length=0
@@ -187,14 +190,17 @@ export function openIndex(folder:string){
   return index
 }
 
-/** The fences of the tiles around a place. */
+/** The guard rails, fences and garden walls of the tiles around a place. */
 export function fencesNear(folder:string,x:number,z:number):Fence[]{
   return [...new Set([-20,20].flatMap(i=>[-20,20].map(k=>cellKey(x+i,z+k))))].flatMap(key=>{
     const file=resolve(folder,'tiles',key+'.rc')
     if(!existsSync(file))return []
-    const tile=JSON.parse(gunzipSync(readFileSync(file)).toString()) as {i:number;k:number;barriers?:unknown}
-    return readBarriers(tile.barriers).flatMap(({points,height})=>points.slice(1).map(([u,v],n):Fence=>
-      [tile.i*SIZE+points[n][0],tile.k*SIZE+points[n][1],tile.i*SIZE+u,tile.k*SIZE+v,height]))
+    const tile=JSON.parse(gunzipSync(readFileSync(file)).toString()) as {i:number;k:number;barriers?:unknown;enclosures?:unknown},west=tile.i*SIZE,north=tile.k*SIZE
+    return [
+      ...readBarriers(tile.barriers).map(({points,height})=>({height,points:points.map(([u,v])=>[west+u,north+v])})),
+      // The first kind is drawn in the next tile, and a gate stands open.
+      ...readEnclosures({x:west,z:north,enclosures:tile.enclosures}).filter(({kind})=>kind&&kind!==PORTAL)
+    ].flatMap(({points,height})=>points.slice(1).map(([u,v],n):Fence=>[points[n][0],points[n][1],u,v,height]))
   })
 }
 

@@ -37,7 +37,7 @@ export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
 const groundMirror=groundMirrors(street.image),nearMirror=nearMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
-const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
+export const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
 /** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
 const tempered=(light:V3,share:F)=>light.div(max(light.r,max(light.g,light.b)).mul(share).div(.6).add(1))
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
@@ -135,6 +135,8 @@ export function steelReflection(ray:V3){
   return mix(sky,mirror,share)
 }
 
+/** What is left of the light of stone below a film by day. Close by, where the film shows only dark houses, asphalt with half of it was black. */
+const DAMP=.8
 /** What water does to the hue of the ground. It goes by the colour of the stone alone. When the lit colour was multiplied by itself, the colour of a
  * lamp and of the low sun was deepened with it, and setts glowed orange. */
 const deeper=()=>{const wet=deepened(diffuseColor.rgb,1).div(diffuseColor.rgb.max(.004)).toVar();return wet.div(luminance(wet).max(.01))}
@@ -367,6 +369,9 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // so there it never lies thick enough to be a mirror.
   const thick=dark.mul(smoothstep(.35,.75,facet.y)).toVar()
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(thick)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(thick)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
+  // Along the ground a slab is not one mirror: its film breaks over every grain, so by day it gives back half of a grey sky and not all of it. Wet
+  // paving under dark houses lay there as white as snow.
+  if(initialLevel.passes===3)stone.mulAssign(mix(1,mix(.84,.6,slab),smoothstep(.72,.96,edge).mul(night.oneMinus())))
   // So wet asphalt is nearly black from above. Along the ground the tops of its stones show the sky and the trees, each for itself.
   if(setts)If(rough.greaterThan(.01),()=>{
     // Each size of grain goes over into its own mean before a pixel is as wide, or the smaller copies of the noise lie on the road as pale patches.
@@ -392,7 +397,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // By night the mirror counts for more than water really gives back, so that lamps draw their lines. The stone below loses only the true share of its
   // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
   const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(DAMP,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))

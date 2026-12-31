@@ -20,14 +20,20 @@ type V3=Node<'vec3'>
 export type Use='driving'|'parked'|'part'
 
 const fading=(from:number,to:number,pixel:F)=>smoothstep(from,to,pixel).oneMinus()
+/** Many of these layers count nothing in dry weather or from a few metres away, and noise in space is dear. `make` is only worked out where `share` is above 0. */
+function where(share:F,make:()=>V3){
+  const out=vec3(0).toVar()
+  If(share.greaterThan(0),()=>{out.assign(make())})
+  return out
+}
 
+const chipped=(pixel:F)=>fading(.0008,.0028,pixel)
 /** Stones of the road take small bites out of the nose and the edge of the bonnet, and behind the wheels. Grey primer shows in them. */
 function chips(p:V3,front:F,pixel:F){
-  const close=fading(.0008,.0028,pixel)
   const nose=smoothstep(.55,.1,p.z.sub(front.sub(.85))).mul(smoothstep(.3,.55,p.y))
   const cells=p.mul(62).toVar(),cell=floor(cells).toVar(),luck=speckAt(cell).toVar(),other=speckAt(cell.zxy.add(7)).toVar()
   const away=length(fract(cells).sub(vec3(fract(luck.mul(31)),fract(luck.mul(57)),other).mul(.5).add(.25)))
-  return smoothstep(.06,.14,away.sub(fract(other.mul(19)).mul(.1))).oneMinus().mul(step(luck,nose.mul(.13))).mul(close)
+  return smoothstep(.06,.14,away.sub(fract(other.mul(19)).mul(.1))).oneMinus().mul(step(luck,nose.mul(.13))).mul(chipped(pixel))
 }
 
 /** White salt that dried as the spray ran down: over the sills as a crust, and up to half the door as a mist with clean streaks in it. */
@@ -86,7 +92,7 @@ function enamelled(use:Use){
   paint.colorNode=Fn(()=>{
     const p=spot.xyz.toVar(),{known,first,second,dirt,front,rear}=registered(marks),own=dirt.div(7).toVar(),bare=plate.oneMinus().toVar(),open=mix(finish.z,1,plate).toVar()
     const {flat,along}=onWall(way,p),c=coat.rgb.toVar(),outside=max(enamel,cloth.oneMinus().mul(bare)).mul(known).toVar()
-    c.assign(mix(c,vec3(.21,.2,.19),chips(p,front,pixel).mul(enamel).mul(known)))
+    If(chipped(pixel).mul(enamel).mul(known).greaterThan(0),()=>{c.assign(mix(c,vec3(.21,.2,.19),chips(p,front,pixel).mul(enamel).mul(known)))})
     // Flakes glitter one by one from close by.
     c.mulAssign(speckAt(floor(p.mul(900))).sub(.5).mul(.55).mul(flake).mul(fading(.0005,.0022,pixel)).add(1))
     const cloud=grain3(p.mul(3.4)).toVar(),dust=grime(p,spot.w,marks).mul(cloud.mul(.7).add(.62)).toVar()
@@ -101,14 +107,18 @@ function enamelled(use:Use){
     // Rain washes the panels, and what is left lies under the water.
     film.mulAssign(carRain.mul(enamel).mul(known).mul(-.65).add(1))
     c.assign(mix(c,roadFilm(),film.mul(.8)))
-    const white=salt(p,along,own,rear).mul(outside).mul(flat.mul(.75).add(.25)).toVar()
-    c.assign(mix(c,vec3(.43,.435,.44),white))
-    film.assign(max(film,white))
+    If(roofSnow.greaterThan(0),()=>{
+      const white=salt(p,along,own,rear).mul(outside).mul(flat.mul(.75).add(.25)).toVar()
+      c.assign(mix(c,vec3(.43,.435,.44),white))
+      film.assign(max(film,white))
+    })
     // Water darkens dust and lies on the paint as drops.
-    const run=runs(p,along,flat,pixel).mul(enamel).toVar()
-    c.assign(mix(c,beaded(c,tones.horizon.mul(.5),p,along,max(flat,smoothstep(.5,.9,spot.w))),enamel.mul(known)))
-    c.mulAssign(run.mul(-.3).add(1))
-    film.mulAssign(run.oneMinus())
+    If(carRain.greaterThan(0),()=>{
+      const run=runs(p,along,flat,pixel).mul(enamel).toVar()
+      c.assign(mix(c,beaded(c,tones.horizon.mul(.5),p,along,max(flat,smoothstep(.5,.9,spot.w))),enamel.mul(known)))
+      c.mulAssign(run.mul(-.3).add(1))
+      film.mulAssign(run.oneMinus())
+    })
     // The car itself keeps the sky from the road beside it, and what lies in a hollow sees little of anything.
     const low=smoothstep(.02,.5,p.y).mul(.26).add(smoothstep(.3,1.25,p.y).mul(.12)).add(.62)
     c.mulAssign(mix(float(1),mix(low,1,smoothstep(.45,.9,spot.w)),known).mul(mix(open.mul(open).mul(.8).add(.2),1,plate)))
@@ -128,7 +138,8 @@ function enamelled(use:Use){
   // Lacquer is never quite flat. Its mirror ripples like the skin of an orange, which only shows from beside the car.
   paint.normalNode=Fn(()=>{
     const p=spot.xyz,ripple=(s:number)=>vec3(grain3(p.mul(s)),grain3(p.mul(s).add(17.3)),grain3(p.mul(s).add(41.7))).sub(.5)
-    const bend=ripple(210).mul(.011).mul(fading(.0008,.003,pixel)).add(ripple(9).mul(.0025)).mul(enamel)
+    const near=fading(.0008,.003,pixel).mul(enamel).toVar()
+    const bend=where(near,()=>ripple(210).mul(.011).mul(near)).add(where(enamel,()=>ripple(9).mul(.0025).mul(enamel)))
     return normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(bend,0)).xyz)).mul(faceDirection)
   })()
   return steady(paint,roofSnow,carRain)
@@ -194,13 +205,15 @@ function glazed(parked:boolean){
     film.assign(dust.clamp(0,.8))
     const c=roadFilm().toVar()
     if(parked){
-      // Frost grows in ferns from the edges in, and a few have scraped a hole to look through.
-      const fern=grain(vec2(p.x.add(p.z).mul(38).add(p.y.mul(21)),p.y.mul(9))).mul(.5).add(grain3(p.mul(70)).mul(.5)).toVar()
-      // Not every car stood out all night. The glass of the others is dark, with a breath of frost.
-      const cold=smoothstep(.4,.6,fract(sin(marks.x.mul(12.9)).mul(43.7))).mul(.86).add(.14)
-      const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cold).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
-      c.assign(mix(c,vec3(.55,.6,.65),rime))
-      film.assign(max(film,rime))
+      If(roofSnow.greaterThan(0),()=>{
+        // Frost grows in ferns from the edges in, and a few have scraped a hole to look through.
+        const fern=grain(vec2(p.x.add(p.z).mul(38).add(p.y.mul(21)),p.y.mul(9))).mul(.5).add(grain3(p.mul(70)).mul(.5)).toVar()
+        // Not every car stood out all night. The glass of the others is dark, with a breath of frost.
+        const cold=smoothstep(.4,.6,fract(sin(marks.x.mul(12.9)).mul(43.7))).mul(.86).add(.14)
+        const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cold).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
+        c.assign(mix(c,vec3(.55,.6,.65),rime))
+        film.assign(max(film,rime))
+      })
     }
     // Drops on the pane bend the street behind them, dark above and light below.
     const cells=vec2(p.x.add(p.z),p.y).mul(74).toVar(),cell=floor(cells).toVar(),luck=speckAt(vec3(cell,9)).toVar(),inside=smoothstep(.42,.24,length(fract(cells).sub(.5))).mul(step(luck,.3))
@@ -240,12 +253,14 @@ export function snowCap(){
     return positionLocal.sub(vec3(0,less,0))
   })()
   snow.colorNode=Fn(()=>{
-    const p=spot.xyz,crumbs=grain3(p.mul(46)).mul(.6).add(grain3(p.mul(150)).mul(.4)),glint=step(.988,speckAt(floor(p.mul(420)))).mul(fading(.0008,.003,pixel))
-    return vec3(.79,.82,.86).mul(crumbs.sub(.5).mul(.14).mul(fading(.004,.02,pixel)).add(1)).mul(spot.w.mul(.4).add(.6)).add(glint.mul(.12))
+    const p=spot.xyz,near=fading(.004,.02,pixel).toVar(),glint=step(.988,speckAt(floor(p.mul(420)))).mul(fading(.0008,.003,pixel))
+    const crumbs=where(near,()=>vec3(grain3(p.mul(46)).mul(.6).add(grain3(p.mul(150)).mul(.4)).sub(.5).mul(.14).mul(near))).x
+    return vec3(.79,.82,.86).mul(crumbs.add(1)).mul(spot.w.mul(.4).add(.6)).add(glint.mul(.12))
   })()
   snow.normalNode=Fn(()=>{
     const p=spot.xyz,bump=(s:number)=>vec3(grain3(p.mul(s)),grain3(p.mul(s).add(17.3)),grain3(p.mul(s).add(41.7))).sub(.5)
-    return normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(bump(11).mul(.35).add(bump(58).mul(.4).mul(fading(.003,.014,pixel))),0)).xyz)).mul(faceDirection)
+    const near=fading(.003,.014,pixel).toVar(),fine=where(near,()=>bump(58).mul(.4).mul(near))
+    return normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(bump(11).mul(.35).add(fine),0)).xyz)).mul(faceDirection)
   })()
   snow.roughness=.92
   return blanket=steady(snow)

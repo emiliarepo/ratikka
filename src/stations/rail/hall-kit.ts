@@ -1,4 +1,4 @@
-import {BufferAttribute,Color,type Group,type Material,type Texture} from 'three'
+import {BufferAttribute,Color,Mesh,MeshBasicMaterial,type Group,type Material,type Texture} from 'three'
 import {hallLocal,hallWorld,type Area} from '../../town/landmarks/asema/hall-plan.js'
 import {Batch,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
@@ -83,6 +83,11 @@ export class Skin extends Printed {
   }
 }
 
+/** The rooms of shops hang in `root` from its child `first` on. By day the eye has closed for the street, and their lamps leave no white hole in the wall. */
+export function shopsByDay(root:Group,first:number){
+  const rooms=initialLevel.stations==='high'?root.children.slice(first).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&!o.material.transparent?[o.material]:[]):[]
+  return (night:number)=>{for(const {color} of rooms)color.setScalar(1-.38*(1-night))}
+}
 /** A lamp for `lightUp`: its place, its strength, and the room that it lights. */
 export interface RoomLamp {u:number;v:number;h:number;power:number;room:Area;ink?:readonly [number,number,number]}
 const WARM=[1,.9,.74] as const
@@ -241,7 +246,7 @@ export function grain(kind:'plaster'|'terrazzo'|'planks'):Texture{
     }else{
       // Soft clouds of an old coat of paint. Marks with corners looked like cloth on the wall.
       for(let i=0;i<70;i++){
-        const x=next()*512,y=next()*512,r=40+next()*110,ink=next()<.5?'120,106,84':'255,255,255',most=ink==='255,255,255'?.1:.05
+        const x=next()*512,y=next()*512,r=40+next()*110,ink=next()<.5?'120,106,84':'255,255,255',most=ink==='255,255,255'?.05:.025
         for(const a of [x-512,x,x+512])for(const b of [y-512,y,y+512]){
           if(a+r<0||a-r>512||b+r<0||b-r>512)continue
           const cloud=c.createRadialGradient(a,b,0,a,b,r)

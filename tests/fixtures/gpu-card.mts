@@ -58,11 +58,14 @@ class Encoder {
   setScissorRect(){}
   setStencilReference(){}
   setBlendConstant(){}
+  beginOcclusionQuery(){}
+  endOcclusionQuery(){}
   end(){}
   finish(){return this}
 }
 
 export function createCard(){
+  const answers=new WeakSet<Store>()
   const waiting:Bound[]=[],notes:string[]=[],pipelines:string[]=[]
   let sent=0,recordings=0,building:Promise<unknown>|undefined
   const seen=({resource:{buffer,picture}}:Entry)=>buffer?contents(buffer):picture?picture.kind+'×'+picture.writes+picture.hash:'sampler'
@@ -92,11 +95,11 @@ export function createCard(){
   }
   const device={features,limits,lost:new Promise(()=>{}),addEventListener(){},pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),destroy(){},
     createBuffer({size}:{size:number}){
-      const store={bytes:new Uint8Array(size),stamp:1,hash:'',hashed:0,size,getMappedRange:()=>store.bytes.buffer,unmap(){store.stamp++},
+      const store={bytes:new Uint8Array(size),stamp:1,hash:'',hashed:0,size,getMappedRange:()=>store.bytes.buffer,mapAsync:()=>Promise.resolve(),unmap(){store.stamp++},
         destroy(){Object.assign(store,{hash:GONE,hashed:store.stamp})}}
       return store
     },
-    createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:nothing,
+    createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:()=>({destroy(){}}),
     createBindGroup:({entries}:{entries:Entry[]})=>entries.map(({resource})=>({resource})),
     createShaderModule:({code}:{code:string})=>{
       const taken=[...code.matchAll(/@location\( \d+ \)(?: @interpolate\([^)]*\))? (\w+) :/g)].map(([,name])=>name).filter(name=>RESERVED.has(name))
@@ -115,7 +118,10 @@ export function createCard(){
       return new Encoder()
     },
     createCommandEncoder:()=>({beginRenderPass:()=>new Encoder(waiting),finish:nothing,
-      copyTextureToTexture(){},copyBufferToTexture(){},copyBufferToBuffer(){},copyTextureToBuffer(){}}),
+      copyTextureToTexture(){},copyBufferToTexture(){},copyTextureToBuffer(){},
+      // Everything that asks whether it is hidden is seen.
+      resolveQuerySet(_set:unknown,_first:number,_count:number,store:Store){answers.add(store);store.bytes.fill(1)},
+      copyBufferToBuffer(from:Store,_at:number,to:Store){if(answers.has(from))to.bytes.set(from.bytes)}}),
     queue:{submit,onSubmittedWorkDone:()=>Promise.resolve(),
       writeBuffer(store:Store,offset:number,data:ArrayBuffer|ArrayBufferView,from=0,size?:number){
         const step='BYTES_PER_ELEMENT' in data?Number(data.BYTES_PER_ELEMENT):1

@@ -8,6 +8,7 @@ import {addLamplight,addStreaks} from './lamplight.js'
 import {roomLight} from './room-light.js'
 import {laidIn,paving,standingWater,wornPaint} from './gpu/paving.js'
 import {initialLevel} from './levels.js'
+import {mainsAt} from './mains.js'
 import {rainFalls} from './optics/cover.js'
 import {SOAKS,deepened,rainedOn,streetWet} from './soak.js'
 import {paint} from './mesh.js'
@@ -70,7 +71,9 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
   const night=smoothstep(.02,.58,darkness)
   const p=positionWorld.sub(origin).mul(scale).toVar()
   const weights=max(vec4(1).sub(abs(vec4(p.y).sub(vec4(-2,-1,0,1)))),0).toVar()
-  const pool=dot(image.sample(p.xz),weights).toVar()
+  // The few lamps on batteries leave a tenth of the light.
+  const left=initialLevel.detail<2?float(1):mix(.1,1,mainsAt(positionWorld.xz))
+  const pool=dot(image.sample(p.xz),weights).mul(left).toVar()
   // Cool skylight between the warm pools, without recolouring the daytime slabs.
   const shade=mix(vec3(1),mix(vec3(.56,.64,.78),vec3(.95),pool),night)
   const glow=Fn(()=>{
@@ -82,7 +85,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
     // the eye reaches a canopy 4 m up. Break it at the darker joints.
     const ray=positionWorld.sub(cameraPosition).toVar(),rise=max(.4,ray.y.negate())
     const mirror=p.xz.add(ray.xz.mul(float(4).div(rise)).mul(scale.xz))
-    const bright=dot(image.sample(mirror),weights).toVar()
+    const bright=dot(image.sample(mirror),weights).mul(left).toVar()
     const gloss=smoothstep(.012,.13,diffuseColor.g).mul(smoothstep(.9,.99,level))
     const fade=smoothstep(0,.7,ray.y.negate()).mul(smoothstep(8,38,length(ray)).oneMinus())
     light.addAssign(bright.pow2().mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y))).mul(glossScale)).mul(lying.oneMinus()))
@@ -104,6 +107,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,dark
       const tint=uniform(m.color) as unknown as Node<'vec3'>,wet=rainOn(outside)
       const pigment=!close?m.vertexColors?painted:texel.rgb:laid&&m.map?paving(m.map,laid,m.vertexColors?tint.mul(ink):tint,wet):wornPaint(tint,wet)
       const skin=initialLevel.compact||close?pigment:wetted(pigment,wet)
+      m.userData.powered=true
       dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(skin.mul(shade),texel.a):skin.mul(shade),emissiveNode:close?glow.add(standingWater()):glow})
     }
   })

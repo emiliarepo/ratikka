@@ -9,6 +9,7 @@ import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import type {Season,SkyTime} from '../weather.js'
 import {spills} from '../shop-hours.js'
+import {LATEST} from '../mains.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
@@ -343,7 +344,9 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
     for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],plan] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*(ctx.mains?.(x,z)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
+      // The sign over the window has the same number, so both come back together.
+      const late=plan*.618%1*LATEST
+      if(far>0)visit(x,y,z,reach,watt*far*(ctx.mains?.(x,z,late)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
     }
   }
 }
@@ -390,8 +393,11 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   // A station deep underground has its own light.
   if((ctx.below??0)>.99)return
   if(nearServiceLights(city,eye)){
-    for(const lamp of city.eastTrack?.lamps??[])visit(...lamp)
-    for(const lamp of city.metrosilta?.lamps??[])visit(...lamp)
+    for(const lamps of [city.eastTrack?.lamps,city.metrosilta?.lamps])for(const [i,[x,y,z,reach,watt,...rest]] of (lamps??[]).entries()){
+      // Every fifth lamp of a station hangs on a battery.
+      const left=Math.max(ctx.mains?.(x,z)??1,i%5===2?.35:0)
+      if(left>0)visit(x,y,z,reach,watt*left,...rest)
+    }
   }
   if(glow<=.002)return
   // What moves comes first, as a square of the ground has room for only so many.

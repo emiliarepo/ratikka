@@ -6,6 +6,7 @@ import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
 import {number} from '../../../render/gpu/nodes.js'
 import {glazing,signage} from './glass.js'
+import {onMains} from '../../../render/dress.js'
 
 const iron=0x46525b, bronze=0x524847,metal=0xa7b0ae,dark=0x343e45,
  limestone=0xcfccbb,sill=0x758080,cedar=0xb08a65
@@ -22,7 +23,7 @@ export function* elielSteps(supports: readonly (readonly [x: number,z: number,ra
   group.rotation.y=.052
   const dusk=number()
   const enamel=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:7,specular:0x15181b})
-  const light=new T.MeshBasicMaterial({vertexColors:true})
+  const light=onMains(new T.MeshBasicMaterial({vertexColors:true}))
   const print=signage()
   const frame=batch(group,enamel),{box,quad}=frame,windows=batch(group,glazing(dusk)),
     lamps=batch(group,light),letters=batch(group,print)
