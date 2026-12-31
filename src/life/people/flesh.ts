@@ -49,9 +49,13 @@ export function skyPlane(skin:Node<'float'>,up:Node<'float'>,fill:Node<'float'>,
 
 // A passenger sees light from strips overhead and a weaker return
 // from the seats and floor. Leave the low daytime fill alone.
-export function ceilingLight(level:Node<'float'>,up:Node<'float'>){
-  const above=smoothstep(-.86,.94,up)
-  return mix(float(1),above.mul(1.08).add(.3),smoothstep(.2,.7,level))
+export function ceilingLight(level:Node<'float'>,up:Node<'float'>,skin:Node<'float'>,height:Node<'float'>){
+  const above=smoothstep(-.86,.94,up).toVar()
+  // The head and shoulders shade the hands from part of the strip.
+  // Use the rest pose so lifting a phone keeps the same light on the fingers.
+  const arms=skin.mul(smoothstep(1.26,1.4,height).oneMinus())
+  const shade=max(above.sub(.5),0).mul(.96).mul(arms)
+  return mix(float(1),above.mul(1.08).add(.3).sub(shade),smoothstep(.2,.7,level))
 }
 
 // Light passing through a cheek travels further in red than blue.
