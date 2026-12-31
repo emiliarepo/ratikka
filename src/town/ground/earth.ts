@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {abs,cos,dot,float,floor,fract,length,max,min,mix,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
-import {trodden} from './wear.js'
+import {trodden} from '../../render/wear.js'
 import {surfaceId,type Tile} from './spatial.js'
 
 // Bare earth on Ultra: where feet wore the grass away, where a bank slid, and along the edges of a lawn. Close by it is no colour but

@@ -1,6 +1,6 @@
-import {random} from '../../core/random.js'
-import {crushedPicture} from '../../render/crushed.js'
-import {initialLevel} from '../../render/levels.js'
+import {random} from '../core/random.js'
+import {crushedPicture} from './crushed.js'
+import {initialLevel} from './levels.js'
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,RepeatWrapping} from 'three'
 
 /** Texels along the picture, and the metres that it covers before it repeats. */

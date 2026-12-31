@@ -1,7 +1,7 @@
 import {complete,type Work} from '../../core/works.js'
 import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
-import {trodden} from '../ground/wear.js'
+import {trodden} from '../../render/wear.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,

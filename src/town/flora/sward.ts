@@ -5,7 +5,7 @@ import {blow,wind} from '../../render/wind.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
-import {trodden} from '../ground/wear.js'
+import {trodden} from '../../render/wear.js'
 
 // The grass of Ultra. A lawn in a suburb is no carpet: it is mown and grows again in clumps, sends up seed heads, stands long where
 // the mower cannot reach, and hangs over the edge of the path.

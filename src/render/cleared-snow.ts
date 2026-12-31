@@ -4,7 +4,7 @@ import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
 import {fresh,wintry} from './winter-day.js'
-import {wearTexture} from '../town/ground/wear.js'
+import {wearTexture} from './wear.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
