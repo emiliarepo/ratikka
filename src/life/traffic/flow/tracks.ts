@@ -62,6 +62,12 @@ export class Tracks {
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
     return false
   }
+  /** Whether a tram drives along most of a lane, on it or right beside it. */
+  beside(path:{x:ArrayLike<number>;z:ArrayLike<number>},first:number,count:number){
+    let near=0
+    for(let p=first;p<=first+count;p++)if(this.cells.row(bin(path.x[p],path.z[p]))>=0)near++
+    return near*2>count
+  }
   constructor(tracks:readonly Track[]){
     const cells=new Cells
     this.keys=tracks.map(t=>t.key)
