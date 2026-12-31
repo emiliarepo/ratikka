@@ -6,6 +6,8 @@ import {BoxGeometry,type Mesh} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 import {Daylight,exitOf,nothingSeen,seenOutside} from '../web/vehicles/desk/openings.js'
+import {LEFT} from '../web/vehicles/desk/console.js'
+import {legend} from '../web/vehicles/desk/legends.js'
 import {fragmentOf,handedOn,vertexOf} from './fixtures/shader-uniforms.mjs'
 
 const cab={rake:.32,bow:.18,width:1.06,foot:1.4,top:2.5,side:1.3,hood:[.5,1.57,.77] as const},GAP=.1,LOW=[-1.3,.3,-.1],[A,B,C]=[27,25,21]
@@ -74,6 +76,12 @@ test('the desk and the arms of Ultra hand on no more values than a card takes, a
     if(process.env.CAB_STEP==='0')assert.doesNotMatch(vertexOf(mesh)+fragmentOf(mesh),/texture_3d/)
   }
   if(process.env.CAB_STEP==='0')return
+  // The sheet before the hood lies on the desk, and the glass mirrors it where it lies.
+  const {position,uv}=cab.geometry.attributes,[left,low,right,high]=legend.sheet,own:number[]=[]
+  for(let i=0;i<position.count;i++)if(uv.getX(i)>=left&&uv.getX(i)<=right&&uv.getY(i)>=low&&uv.getY(i)<=high&&position.getZ(i)<.7)own.push(i)
+  const middle=own.find(i=>Math.hypot(position.getX(i)-LEFT.x,position.getZ(i)-LEFT.z)<.005)
+  assert.ok(middle!==undefined&&Math.abs(position.getY(middle)-LEFT.y-.005)<.003)
+  assert.ok(own.every(i=>Math.abs(position.getX(i)-LEFT.x)<.11&&Math.abs(position.getZ(i)-LEFT.z)<.11))
   assert.match(vertexOf(cab),/texture_3d/)
   // The step is known once for each run, so the phone gets one of its own.
   execFileSync(process.execPath,['--test-name-pattern','the desk and the arms',fileURLToPath(import.meta.url)],{env:{...process.env,CAB_STEP:'0',NODE_TEST_CONTEXT:undefined},stdio:'pipe'})
