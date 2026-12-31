@@ -113,10 +113,9 @@ def entry(kind, detail=2, wide=1.15, high=HIGH):
     # The closer over the door, and its arm.
     box(s, (-w + e + .08, top - .085, z), (-w + e + .33, top - .03, z + .045), METAL, .004)
     bar(s, [(-w + e + .3, top - .025, z + .03), (-w + e + .52, top + .015, z + .02)], .014, METAL)
-    # A letter box and a small plate with the opening hours.
+    # A letter box. The opening hours hang beside the door.
     if not metal:
         plate(s, -.14, .36, .14, .43, z + .001, BRASS, .006)
-    plate(s, -w + e + .14, 1.36, -w + e + .3, 1.58, GLASS + .012, WHITE, .001)
     return s
 
 
@@ -438,6 +437,9 @@ def pendant(detail=2):
     turned(s, [(.014, -.6), (.03, -.625), (.032, -.66), (.05, -.67), (.15, -.76), (.153, -.77), (.143, -.77), (.05, -.69)], (0, 0, MID), TEAL, n)
     turned(s, [(0, -.79), (.03, -.78), (.042, -.75), (.034, -.72), (.015, -.7)], (0, 0, MID), BULB, n)
     return s
+
+
+around = insides.around
 
 
 def shapes():

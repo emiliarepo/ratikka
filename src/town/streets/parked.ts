@@ -93,7 +93,7 @@ export function parkedCars(tile:Tile,shade?:Batch){
     }
     const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
     // The glass follows the same instances and the same distance cut as its body.
-    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),PLACES)
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(initialLevel.compact?.3:.1),PLACES)
     panes.name='parked windows'
     panes.instanceMatrix=round.instanceMatrix
     panes.boundingSphere=round.boundingSphere

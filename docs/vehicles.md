@@ -172,7 +172,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
 - No photograph from the seat of an M200 was found. Its desk is an estimate, and only the horseshoe of round buttons is taken over from earlier versions of the game.
-- The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
+- On High and Ultra the Valmet desk follows a photograph of 1983. Its lamps, its display, the larger dial and the five controls on the right belong to the game, its pale plates are dark so that shadows do not make them flash, and it keeps the lever where the real car has pedals. The wear, the radio and the loose things are invented. Other levels keep the older, freer desk.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
 - In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
 - The rotary knobs, the radio and the keys for the lights and the heating are decorative in every cab.
@@ -193,6 +193,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ### Valmet
 
 - [Kaupunkiliikenne, Kalusto, figures 1–2](https://kaupunkiliikenne.fi/kalusto/) gives the end elevation, length, overhangs, truck spacing, door pattern and window rhythm. [Suomen Raitiotieseura, HKL 71–112](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/nivelvaunut-matalalattiainen-71-112-8-aks/) gives fleet data, wheel sizes, floor heights and the insert seating breakdown. The photographs of 77, 109, 110 and the insert of 74 guided the asymmetric body, visor, roof equipment and green waist. Treat the drawings and photographs as rights reserved. [Kalle Id, Nr II interior](https://commons.wikimedia.org/wiki/File:Nr_II_interior.jpg) shows the modernised high-floor saloon and is offered under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). All are visual or factual references. No image, diagram, logo or downloaded texture is embedded in the model.
+- The desk follows the maker's own photograph for the manual, "Kuvia Valmetin raitiovaunusta ohjekirjaa varten", in the photo archive of the Vapriikki museum, found through [Finna](https://finna.fi/) and licensed CC BY 4.0. It was only looked at and is not part of the game.
 
 ### SpåraKOFF
 

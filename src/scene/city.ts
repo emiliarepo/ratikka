@@ -7,6 +7,7 @@ import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
 import type {EasternScene} from '../stations/metro/admission/scene.js'
+import {bareBeds} from '../stations/tunnel/alignment.js'
 import {createEastTracks} from '../stations/metro/east/tracks.js'
 import {platformOver} from '../stations/parts/platforms/paving.js'
 import type {createBranchLining} from '../stations/metro/east/branch-lining.js'
@@ -114,6 +115,8 @@ export interface CityParts {
   metro?:MetroData
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
+  /** The tracks beyond the trunk of the Metro. */
+  branches?:MetroData['directions']
   fit?:CityFit
   parts?:StationParts
   /** Builds what the stations add to the city. */
@@ -528,8 +531,9 @@ export class CityView {
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
-      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+    this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
+      (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
     this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
     if(this.beds)this.layers.terrain.add(this.beds.group)

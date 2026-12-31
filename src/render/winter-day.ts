@@ -62,7 +62,7 @@ export function createWinterDay(){
         return
       }
       const fall=sky.weather==='snow'?falling(sky):0
-      if(level===undefined||!(seconds>=0&&seconds<JUMP)){level=fall?.7*fall:0;above=fall}
+      if(level===undefined||!(seconds>=0&&seconds<JUMP)){level=fall;above=fall}
       else{
         level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
         above=MathUtils.clamp(above+(fall?seconds*fall/BURY:-seconds/SINK),0,1)
