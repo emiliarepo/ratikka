@@ -461,7 +461,9 @@ def station(fine=True):
 def counter(fine=True):
     """A till on a panelled counter of 1.2 m, with a card reader, a jar and leaflets."""
     s = Shape()
-    box(s, (-.6, 0, -.3), (.6, .96, .28), WOOD, .006, True)
+    # It stands on a dark foot that steps back, or it would seem to float over a pale floor.
+    cube(s, (-.57, 0, -.27), (.57, .08, .24), INK, False)
+    box(s, (-.6, .08, -.3), (.6, .96, .28), WOOD, .006, True)
     for x in (-.4, 0, .4):
         box(s, (x - .17, .14, .28), (x + .17, .84, .292), WOOD, .01)
     box(s, (-.63, .96, -.33), (.63, 1.0, .33), OAK, .008, True)
@@ -478,10 +480,11 @@ def counter(fine=True):
 def case(fine=True):
     """A counter with two lit boards of rolls and cakes behind its low front."""
     s, r, n = Shape(), dice(61), 9 if fine else 6
-    box(s, (-.6, 0, -.32), (.6, .5, .32), WOOD, .008, True)
+    cube(s, (-.57, 0, -.29), (.57, .07, .28), INK, False)
+    box(s, (-.6, .07, -.32), (.6, .5, .32), WOOD, .008, True)
     for k in range(12 if fine else 6):
         x = -.6 + 1.2 * (k + .5) / (12 if fine else 6)
-        cube(s, (x - .004, .06, .32), (x + .004, .46, .324), INK, False, False)
+        cube(s, (x - .004, .09, .32), (x + .004, .46, .324), INK, False, False)
     for x in (-.59, .59):
         for z in (-.3, .3):
             tube(s, [(x, .5, z), (x, 1.24, z)], .009, BRASS, 5, False)

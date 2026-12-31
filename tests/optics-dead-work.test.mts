@@ -174,7 +174,8 @@ test('the sun between leaves is one soft fleck for the ground and for the last p
       return (shaders[shaders.length-1].match(/textureSampleCompare\w*\(/g)??[]).length
     }finally{startGraphics(before)}
   }
-  assert.ok(compares(5)>=compares(4)+9,'on Ultra the last picture asks as the ground does')
+  const [balanced,high,ultra]=[3,4,5].map(compares)
+  assert.ok(high>=balanced+5&&ultra>high,`on High and Ultra the last picture asks as the ground does: ${balanced}, ${high}, ${ultra}`)
 })
 
 test('a cloud takes the warm light of the sun and leaves the blue of the sky',()=>{

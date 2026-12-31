@@ -15,6 +15,8 @@ type V2=Node<'vec2'>
 export type Winter=SkyUniforms&{grains:IUniform<Texture>}
 /** Where a bank ends on the side of the plough and behind it, in parts of its width. */
 export const FOOT=-1,BACK=1.9
+/** Added to the angle of a bank that no road throws grit at. Two turns change nothing else. */
+export const CLEAN=4*Math.PI
 // Snow that was pushed aside slumps on both sides, further behind than towards the blade.
 const FRONT=1.15,REAR=1.7
 const hump=(x:number)=>1-(1-Math.min(1,Math.max(0,x)))**2
@@ -56,7 +58,7 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
       const heap=mix(rounded(z.sub(FOOT).div(FRONT)).mul(rounded(float(BACK).sub(z).div(REAR))),min(z.sub(left).div(top-left),float(right).sub(z).div(right-top)).max(0).mul(peak),away).toVar()
       const p=vec4(crest.xyz.add(vec3(side.x,0,side.y).mul(z).mul(mix(form.z,form.w,t))),0).toVar()
       p.w.assign(mix(lumps(p.xz,LUMPS[0]).z,.6,away))
-      const lump=p.w.sub(mix(.5,.3,heap)).mul(.3).mul(min(1,crest.w.mul(5))).mul(one.sub(away))
+      const lump=p.w.sub(mix(.5,.3,heap)).mul(.22).mul(min(1,crest.w.mul(5))).mul(one.sub(away))
       p.y.addAssign(crest.w.add(cap).add(.12).mul(heap).sub(.12).sub(one.sub(heap).pow2().mul(.1)).add(lump))
       return p
     }
@@ -65,8 +67,8 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     normalLocal.assign(up.mul(sign(up.y)))
     at.assign(here.xyz)
     crown.assign(here.w)
-    // Grit is thrown at the foot, on the side of the road only.
-    rise.assign(here.y.sub(mix(from.y,to.y,along)).add(smoothstep(-.65,.35,across).mul(.3)))
+    // Grit is thrown at the foot, on the side of the road only. A bank on a lawn gets none.
+    rise.assign(here.y.sub(mix(from.y,to.y,along)).add(smoothstep(-.75,-.1,across).mul(.3)).add(select(form.x.greaterThan(CLEAN/2),.4,0)))
     return here.xyz
   })()
   const colorNode=Fn(()=>{
@@ -83,11 +85,12 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     // A white heap under a white sky shows its form only by its own shade: little light reaches the hollows, and one side faces the sun.
     const hollow=smoothstep(-.05,.42,crown.mul(.4).add(lump.z.mul(.35)).add(crumb.z.mul(.25)))
     shade.assign(hollow.mul(.42).add(.6).mul(facing.y.mul(.45).add(.6)).mul(dot(facing.xz,u.sunDir.xz).mul(u.night.oneMinus()).mul(.45).add(1)).mul(fine.y.mul(.1).add(.95)))
-    const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.75)
-    const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.6)
+    const low=one.sub(smoothstep(-.01,.1,rise.add(coarse.x.sub(.5).mul(.1)))).mul(.5)
+    const specks=smoothstep(.8,.9,coarse.y.mul(.75).add(old.mul(.25))).mul(one.sub(smoothstep(.05,.25,rise))).mul(.35)
     const dirt=max(low,specks).toVar()
     clean.assign(one.sub(dirt))
-    return mix(vec3(...SNOW),vec3(.2,.175,.15).mul(coarse.x.mul(.7).add(.62)),dirt)
+    // Snow that has lain for days is a little greyer than what covers the lawn.
+    return mix(vec3(...SNOW).mul(old.mul(.14).add(.84)),vec3(.25,.235,.215).mul(coarse.x.mul(.7).add(.62)),dirt)
   })()
   const material=new SheenMaterial(light=>{
     // As on the street beside it: the share of the sky, the lamps, and the shade of the form over both.

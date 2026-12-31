@@ -268,6 +268,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       solid.quad(pt(left,y+.29,.17),pt(right,y+.29,.17),pt(right,y+.33,.11),pt(left,y+.33,.11),plinthColor)
       for(const u of [left,right])solid.quad(pt(u,y-.32,.08),pt(u,y-.32,.17),pt(u,y+.29,.17),pt(u,y+.29,.08),stone)
     }else if(!real)panel(x,y+.005,.14,w,.65,plinthColor)
+    // The opening hours hang beside the door, or on it where a figure stands behind that place.
+    const edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge,hoursSpot=seed%2?cuts[hoursAt+1]-.26:cuts[hoursAt]+.26
+    const onDoor=real?.entry!==undefined&&real.figures.some(([middle,half])=>Math.abs(x+middle-hoursSpot)<half+.12)
     for(let i=0;i<count;i++){
       const bay=cuts[i+1]-cuts[i],u=cuts[i]+bay/2
       const pane=display(goods,i,shop.store?seed+section:seed)
@@ -285,21 +288,21 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
           panel(at,y+h,.106,wide,tall*wide/w,0xffffff,uv,print,shuts,{...noRoom,code:TAPED})
         const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
-        // The hours hang beside the door, and the door itself has room for one note.
-        const entrance=i===real?.entry,edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge
-        // Paper never hides a figure, nor other paper.
+        const entrance=i===real?.entry
+        // Paper never hides a figure, nor other paper. The painted figures of a simple shop have no known place.
         const taken:Taken[]=(real?.figures??[]).map(([middle,half])=>[x+middle,half])
         const hang=(at:number,h:number,note:Note)=>{
-          const spot=freeSpot(at,u-room/2,u+room/2,note.w/2,taken)
+          const spot=real?freeSpot(at,u-room/2,u+room/2,note.w/2,taken):at
           if(spot===undefined)return
           tape(spot,h,note)
           taken.push([spot,note.w/2])
         }
-        if(i===hoursAt){
-          const at=u+(seed%2?1:-1)*(room/2-.16)
-          tape(at,1.62,hours)
-          tape(at,1.4,cards)
-          taken.push([at,.12])
+        // Above the place of the handwritten note.
+        if(entrance&&onDoor)tape(u+(i?-.2:.2),1.76,hours)
+        if(i===hoursAt&&!onDoor){
+          tape(hoursSpot,1.62,hours)
+          tape(hoursSpot,1.4,cards)
+          taken.push([hoursSpot,.12])
         }
         if(room>.8&&pick%5<1&&!food&&!entrance){
           const side=pick%2?1:-1,at=u+side*(room/2-.3),first=posters[pick%posters.length]

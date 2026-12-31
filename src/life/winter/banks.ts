@@ -7,7 +7,7 @@ import {SNOW} from '../../render/materials.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
-import {crustMaterial,heaped as broken,type Winter} from './crust.js'
+import {CLEAN,crustMaterial,heaped as broken,type Winter} from './crust.js'
 import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
 import {cleared} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
@@ -23,9 +23,13 @@ export type Raised=(x:number,z:number,y:number)=>{y:number;id?:number|string;kin
 /** A door in a wall and the way out of it. People clear the snow before it. */
 export interface Doorway {x:number;z:number;nx:number;nz:number}
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
-export interface Heap {x:number;y:number;z:number;yaw:number;wide:number;high:number;next?:Heap}
+export interface Heap {x:number;y:number;z:number;yaw:number;wide:number;high:number;next?:Heap;
+  /** On a lawn, where no wheel throws grit. */
+  clean?:boolean}
 
 const CELL=24
+/** Over how many heaps a bank on High runs out. */
+const RUN=4
 /** The longest step along a ridge. */
 const STEP=2.7
 const road=new Set([7,22,25]),soft=new Set([0,1,2,3,14,15]),paved=new Set([6,10,11,12,19,23])
@@ -175,7 +179,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     for(const d of [3,5,7,9])for(const side of [-1,1])if([2.5,4.5].every(out=>road.has(id(x+u*out-v*d*side,z+v*out+u*d*side))))return 1-(d-3)/8
     return 0
   }
-  function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number},room=Infinity){
+  function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number},room=Infinity,clean=false){
     if(cleared&&street){
       if(entry(x,z,wide))return
       const load=dropped(x,z)
@@ -185,7 +189,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     const at=localSurface(tile,x,z)
     // Where a wall meets the street there is no ground to push the snow onto.
     if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
-    if(!at.blocked&&clear(x,z,wide,at.y)&&!covered(x,z,wide,at.y)&&!removed(x,at.y,z))laid.push({x,y:at.y,z,yaw,wide,high})
+    if(!at.blocked&&clear(x,z,wide,at.y)&&!covered(x,z,wide,at.y)&&!removed(x,at.y,z))laid.push({x,y:at.y,z,yaw,wide,high,clean})
   }
   for(let a=.5;a<SIZE;a++){yield;for(let b=.5;b<SIZE;b++){
     const x=tile.x+a,z=tile.z+b
@@ -223,7 +227,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
       if(x<tile.x||z<tile.z||x>=tile.x+SIZE||z>=tile.z+SIZE)continue
       const at=localSurface(tile,x,z)
       if(!soft.has(at.id)&&at.id!==20&&at.id!==9||Math.abs(at.y-r.y-r.dy*t/l)>.6)continue
-      add(x,z,Math.atan2(-r.dz*side,r.dx*side),.15+.22*drift(x*.09,z*.09)+.08*seed,wide)
+      add(x,z,Math.atan2(-r.dz*side,r.dx*side),.15+.22*drift(x*.09,z*.09)+.08*seed,wide,undefined,Infinity,soft.has(at.id))
     }
   }
   const decks=[...streetsOf(tile.streets).filter(({flags})=>flags&DECK).map(street=>({street,east:tile.x,south:tile.z})),...spans.map(street=>({street,east:0,south:0}))]
@@ -286,19 +290,34 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   }
   // The ridge follows its neighbours and runs out into the ground at its ends.
   const heaps:Heap[]=[],set=new Map<Heap,Heap>(),tall=stature()
+  const atEdge=(h:Heap)=>Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
+  /** From 0 at the end of a run to 1 a few heaps into it. */
+  function taper(h:Heap){
+    let least=RUN
+    for(const step of [(o:Heap)=>o.next,(o:Heap)=>behind.get(o)]){
+      let n=0,o:Heap|undefined=h
+      while(n<least&&(o=step(o)))n++
+      least=Math.min(least,n)
+    }
+    const t=least/RUN
+    return t*t*(3-2*t)
+  }
   function settle(h:Heap):Heap{
     const known=set.get(h)
     if(known)return known
     const a=behind.get(h)??h,b=h.next??h,dx=b.x-a.x,dz=b.z-a.z
     // The next tile carries on from its edge.
-    const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
+    const edge=atEdge(h)
     const end=!edge&&!(onward.get(h)?.length&&after.has(h))
     // The blade sheds a load every few metres. Sink the lightest
     // stretches into the ground, keeping the links across the gaps.
-    const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-least)/most))
+    // High draws them long and low, and lets them run out softly.
+    const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=long&&!edge?taper(h):1
+    const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*often+11,h.z*often-7)-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
       // The ledge of a cleared street runs on in one piece, now higher and now lower.
       {high:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.72+.6*load)*tall),wide:h.wide*(end?.74:.86+.22*load)}:
+      long?{y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.6+.5*load)*tall*thin,wide:h.wide*(end?.74:.74+(.18+.1*load)*thin)}:
       {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
     return out
@@ -478,7 +497,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
     for(const [n,[a,b]] of steps.entries()){
       from.set([a.x,a.y,a.z,a.high],n*4)
       to.set([b.x,b.y,b.z,b.high],n*4)
-      form.set([a.yaw,b.yaw,a.wide,b.wide],n*4)
+      form.set([a.yaw+(a.clean&&!initialLevel.compact&&!cleared?CLEAN:0),b.yaw,a.wide,b.wide],n*4)
     }
     profiles.set(bed.tile,{from,to,form})
     /** Some of the banks, drawn as they look from nearby or from afar. */
