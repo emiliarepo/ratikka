@@ -370,8 +370,8 @@
   {
     "name": "a driver counts on the speed of the bend for the whole street behind it",
     "file": "life/traffic/flow/index.js",
-    "from": "d <= slow || cruise <= top",
-    "to": "true",
+    "from": "drive(at, cruise,",
+    "to": "drive(at, Math.min(top, cruise),",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver who turns into a long street does not count on the speed of the bend all the way"
   },

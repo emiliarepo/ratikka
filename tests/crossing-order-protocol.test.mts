@@ -963,10 +963,11 @@ test('a driver crosses ahead of a tram that its track keeps slow, but not of a f
   assert.ok(!cross(12,30),'a slow tram that is close comes first')
 })
 
-// The way out of a junction can cross another track far down the street. Only the bend is slow.
+// The way out of a junction can cross another track far down the street. Only its bends are slow.
 test('a driver who turns into a long street does not count on the speed of the bend all the way',()=>{
-  const roads=[way([-900,0,0,0],3),way([0,0,0,900],3)]
-  const cross=(away:number)=>{
+  const start=way([-900,0,0,0],3),straight=[start,way([0,0,0,900],3)]
+  const winding=[start,way([0,0,0,96],3),way([0,96,900,96],3)]
+  const cross=(roads:typeof straight,away:number)=>{
     const flow=new Flow(build(roads,[-1000,-1000,1000,1000]),flat,undefined,0)
     const track=(key:string,points:[number,number,number][])=>new Route(key,{length:800,first:0,last:800,points,speed:[50,50],stops:[]})
     const near=track('1-0',[[-1.675,10,-400],[-1.675,10,88],[-60,10,160],[-60,10,400]]),far=track('2-0',[[-400,10,90],[400,10,90]])
@@ -986,8 +987,10 @@ test('a driver who turns into a long street does not count on the speed of the b
     }
     return left
   }
-  for(const away of [26,30,34])assert.ok(cross(away)<10,'the tram is still '+away+' s away')
-  for(const away of [10,14,18])assert.ok(cross(away)>away,'a tram '+away+' s away comes first')
+  for(const roads of [straight,winding]){
+    for(const away of [26,30,34])assert.ok(cross(roads,away)<10,'the tram is still '+away+' s away')
+    for(const away of [10,14,18])assert.ok(cross(roads,away)>away,'a tram '+away+' s away comes first')
+  }
 })
 
 // The first driver in front of a tram holds it back while others cross further on. They used to

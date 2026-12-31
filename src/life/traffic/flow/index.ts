@@ -59,6 +59,8 @@ const setback=.6      // distance from the junction to the stop line
 const walkingPace=2 // m/s
 const spare=standing+setback      // the driver leaves the standing gap before that line
 const wide=2.7        // two paths closer than this cannot be driven side by side
+/** Where the front of a car enters a bend and has its rear round it, and how fast it goes there. */
+interface Bend {from:number;to:number;top:number}
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
 export class Flow{
@@ -1031,18 +1033,37 @@ export class Flow{
     return true
   }
   // Seconds until a car has driven this far, at no more than this speed.
-  private takes(i:number,d:number,top:number,slow=Infinity,cruise=top){
+  // The seconds until a driver has gone so far. A bend holds them back from its start until their rear is round it,
+  // but not on the street before or after, which can be long.
+  private takes(i:number,d:number,cruise:number,bends:readonly Bend[]=[]){
     // When renewing a crossing, the rear can already be past the first rail.
     if(d<=0)return 0
-    const a=.8*this.cars.pull[i],start=Math.min(this.cars.v[i],top)
-    const time=(d:number,v:number,top:number)=>{
-      const run=(top*top-v*v)/2/a
-      return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
+    const gain=.8*this.cars.pull[i],brake=2
+    let x=0,v=Math.min(this.cars.v[i],cruise),time=0
+    // As fast as allowed over a stretch, and slow enough at its end.
+    const drive=(to:number,top:number,end=top)=>{
+      const length=to-x
+      if(length<=0)return
+      v=Math.min(v,top)
+      end=Math.min(top,Math.max(end,Math.sqrt(Math.max(0,v*v-2*brake*length))))
+      const peak=Math.min(top,Math.sqrt((2*gain*brake*length+brake*v*v+gain*end*end)/(gain+brake)))
+      const last=Math.min(peak,end),up=Math.max(0,peak*peak-v*v)/2/gain,down=(peak*peak-last*last)/2/brake
+      time+=Math.max(0,peak-v)/gain+(peak-last)/brake+Math.max(0,length-up-down)/peak
+      x=to;v=last
     }
-    if(d<=slow||cruise<=top)return time(d,start,Math.min(top,cruise))
-    // A bend holds a driver back only until the rear is round it. The street behind it can be long.
-    const bend=Math.max(0,slow)
-    return time(bend,start,top)+time(d-bend,Math.min(top,Math.sqrt(start*start+2*a*bend)),cruise)
+    for(const {from,to,top} of bends){
+      const at=Math.min(d,from)
+      drive(at,cruise,Math.sqrt(top*top+2*brake*Math.max(0,from-at)))
+      drive(Math.min(d,to),Math.min(top,cruise))
+    }
+    drive(d,cruise)
+    return time
+  }
+  private bendSpeed(turn:number){
+    const l=this.links
+    let top=7
+    for(let q=l.first[turn];q<=l.first[turn]+l.count[turn];q++)top=Math.min(top,Math.max(2,l.v[q]))
+    return top
   }
   private queueBehind(i:number,id:number){
     if(this.id[i]===id)return true
@@ -1092,8 +1113,8 @@ export class Flow{
     let arcs=had?.start===t?had.round:round
     const went=arcs
     const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
-    const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
-    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,top=7,slow=0,cruise=7,b=a      // where the shared stretch ends
+    const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[],bends:Bend[]=[]
+    let blockedLane=-1,begin=-at,end=-Infinity,along=-Infinity,cruise=7,b=a      // where the shared stretch ends
     // Whoever drives on the track already needs no more than the way to the next junction at once.
     const lane=t<0,mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
     // On the approach take the first crossing once, then only those so close
@@ -1170,9 +1191,9 @@ export class Flow{
         if(h>3)for(const zone of this.swings[u]){
           row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)
         }
-        for(let q=l.first[u];q<=l.first[u]+l.count[u];q++)top=Math.min(top,Math.max(2,l.v[q]))
+        bends.push({from:rest+begin,to:rest+begin+l.length[u]+2*h,top:this.bendSpeed(u)})
         begin+=l.length[u];b=this.goal[u]
-        slow=begin;cruise=Math.min(cruise,l.v[l.first[b]]*c.top[i])
+        cruise=Math.min(cruise,l.v[l.first[b]]*c.top[i])
         arcs=this.circle(b)?arcs+1:0
         pass(b,false)
       }
@@ -1243,7 +1264,7 @@ export class Flow{
     const free=({zone,hit,in:enter,out}:typeof all[number])=>{
       const until=covered.get(hit.key)
       if(until!==undefined&&hit.same&&enter<until+2.5){covered.set(hit.key,Math.max(until,out));return true}
-      const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top,rest+slow+2*h,cruise)+2*margin:this.takes(i,rest+out+2*h,top,rest+slow+2*h,cruise)+margin
+      const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,cruise,bends)+2*margin:this.takes(i,rest+out+2*h,cruise,bends)+margin
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
       // The tail of a bus may have swung across a merging track even
@@ -1301,16 +1322,15 @@ export class Flow{
   private ahead(j:number,plan:{zones:Set<number>;turns:readonly number[]}){
     const c=this.cars,l=this.links,trams=this.trams.map(t=>t.stop?{...t,stop:undefined}:t),half=c.half[j]
     if(c.v[j]<1)return false
-    let k=c.link[j],at=-c.s[j],top=7,slow=0,cruise=7
+    const bends:Bend[]=[]
+    let k=c.link[j],at=-c.s[j],cruise=7
     for(let n=0;n<8&&k>=0;n++){
       const turn=this.kind[k]===TURN
-      if(turn){
-        for(let q=l.first[k];q<=l.first[k]+l.count[k];q++)top=Math.min(top,Math.max(2,l.v[q]))
-        slow=at+l.length[k]
-      }else cruise=Math.min(cruise,l.v[l.first[k]]*c.top[j])
+      if(turn)bends.push({from:at-half,to:at+l.length[k]+half,top:this.bendSpeed(k)})
+      else cruise=Math.min(cruise,l.v[l.first[k]]*c.top[j])
       for(const z of this.under(j,k))if(plan.zones.has(z.id))for(const h of z.hits){
         const rear=at+h.out+half
-        if(rear>0&&!clears(h,trams,this.takes(j,rear,top,slow+half,cruise)+margin,z.along&&h.same))return false
+        if(rear>0&&!clears(h,trams,this.takes(j,rear,cruise,bends)+margin,z.along&&h.same))return false
       }
       at+=l.length[k]
       const from=k
