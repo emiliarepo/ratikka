@@ -151,6 +151,7 @@ export class Flow{
   // who has to stay in front of a tram until then, and where the tram behind the car itself has to wait.
   private plans=new Map<number,{start:number;zones:Set<number>;turns:number[];behind:Set<number>;holds:readonly [key:string,at:number][];round:number;firm:Set<number>}>()   // firm: the zones that are no longer asked about
   private swings:Zone[][]=[]         // the same for the ends of a long vehicle, which cut across a bend
+  private readonly next=new Map<number,number>()   // who waits in front of one tram only until another has driven past
   private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
   private pressed=new Set<number>()   // first at a junction with a tram close behind
   private heads=new Set<number>()   // first in a queue that a tram stands behind, wherever that is
@@ -792,23 +793,30 @@ export class Flow{
   private countMissing(){
     this.missing.clear()
     for(const {link,room,block} of this.mains){
-      let gap=room
-      for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])gap--
-      this.missing.set(block,(this.missing.get(block)??0)+gap)
+      this.missing.set(block,(this.missing.get(block)??0)+room-this.load(link))
     }
     // No more cars towards a queue that stands on the tracks, where a tram may come up behind it.
     for(let i=0;i<this.high;i++){
       const k=this.cars.link[i]
-      if(k>=0&&this.wait[i]>8&&this.shares(i))this.missing.set(this.block(k),-Infinity)
+      if(k>=0&&this.wait[i]>8&&(this.urgent(i)||this.shares(i)))this.missing.set(this.block(k),-Infinity)
     }
+  }
+  // A street with a queue is as full as it should get. Whoever waits in it counts twice.
+  private load(link:number){
+    let n=0
+    for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])n+=this.wait[i]>2?2:1
+    return n
+  }
+  // Whether a driver at a junction waits until this street is empty, as there is no place to stand on it.
+  private needsEmpty(link:number){
+    for(const w of this.wanted.values())if(this.asks(w)&&w.by.some(t=>t>=0&&(this.source[t]===link||this.goal[t]===link)))return true
+    return false
   }
   private refill(link:number,way:{rate:number;owed:number;room:number}){
     way.owed=Math.min(2,way.owed+way.rate*tick)
     if(way.owed<1||(this.now+link)%10||!this.site.hidden)return
     // A street that already holds what its count asks for has a queue, not a gap.
-    let there=0
-    for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])there++
-    if(there>=way.room)return
+    if(this.load(link)>=way.room||this.needsEmpty(link))return
     const l=this.links,at=l.first[link],lane=this.owner[link],e=lane>>3
     const s=Math.min(9,l.length[link]*.3),v=Math.min(this.net.speed[e]*.85,l.v[at])
     if(this.lacking(link)<1||!this.clear(link,s,v)||this.busyEntry(link)||!this.site.hidden(l.x[at],l.y[at],l.z[at],this.focus))return
@@ -1281,7 +1289,8 @@ export class Flow{
       }
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
-      if(!mine)end=Math.max(end,along)
+      // Whoever holds up a tram already may drive on along the tracks as far as the next junction.
+      if(!mine&&!this.heads.has(i))end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           // On the turn, the nearest driver ahead may already be on the
@@ -1369,7 +1378,12 @@ export class Flow{
       this.delays?.set(this.id[i],{why:'tram '+conflict.hit.key+' crossing at '+conflict.hit.from.toFixed(1)+' m'})
       const held=this.trams.find(t=>t.key===conflict.hit.key&&!t.speed&&t.queuedBehind!==undefined)?.queuedBehind
       this.refuse(i,held===undefined?-1:this.id.indexOf(held))
-      this.barred[i]=2;return false
+      this.barred[i]=2
+      // Whoever holds up a tram goes next once the one in their way has driven past. Otherwise others take every gap between two trams.
+      // A tram that stands could be waiting for those others, so they may go first then.
+      const near=this.trams.filter(q=>q.key===conflict.hit.key&&q.s-q.half<conflict.hit.to).reduce((a:TrackTram|undefined,q)=>!a||q.s>a.s?q:a,undefined)
+      if(near&&near.speed>1&&via<0&&t>=0&&this.urgent(i)){this.next.set(i,this.now);this.want(i,[t,...turns])}
+      return false
     }
     const zones=new Set([...row,...joins].map(r=>r.zone.id))
     if(t>=0)for(const id of zones)firm.add(id)
@@ -1510,8 +1524,13 @@ export class Flow{
   private want(i:number,turns:number[]){
     if(this.urgent(i)||this.wait[i]>(this.shares(i)?1:20)&&(this.now+7*this.id[i])%400<150)for(const t of turns)if(t>=0){
       const w=this.wanted.get(t)
-      if(!w||w.at<this.now-1||this.cars.link[w.i]<0||this.sooner(i,w.i))this.wanted.set(t,{i,at:this.now,by:turns})
+      if(!w||!this.asks(w)||this.sooner(i,w.i))this.wanted.set(t,{i,at:this.now,by:turns})
     }
+  }
+  // Somebody in front of a tram may need several short roads free at once. They are refused for one of them at a time,
+  // so the others must not fill up again meanwhile.
+  private asks({i,at}:{i:number;at:number}){
+    return this.cars.link[i]>=0&&(at>=this.now-1||at>=this.now-60&&this.urgent(i)&&this.cars.v[i]<.05)
   }
   private urgent(i:number){return this.pressed.has(i)||this.heads.has(i)}
   // Whoever has a tram close behind goes first, then whoever has waited longest.
@@ -1522,7 +1541,7 @@ export class Flow{
   // Nobody makes room for somebody who can only wait for a tram, or that tram could wait for them.
   private yields(i:number,t:number){
     if(!this.wanted.size)return false
-    const a=this.source[t],live=[...new Map([...this.wanted.values()].filter(w=>w.i!==i&&w.at>=this.now-1&&this.cars.link[w.i]>=0&&this.barred[w.i]!==2).map(w=>[w.i,w])).values()]
+    const a=this.source[t],live=[...new Map([...this.wanted.values()].filter(w=>w.i!==i&&this.asks(w)&&(this.barred[w.i]!==2||(this.next.get(w.i)??-Infinity)>=this.now-1)).map(w=>[w.i,w])).values()]
     // Whoever is in the way of one of them makes room, and waits only for those who come before that one.
     const first=live.filter(w=>w.by.some(q=>q>=0&&this.goal[q]===a)).reduce((best:number,w)=>best<0||this.sooner(w.i,best)?w.i:best,-1)
     return live.some(w=>w.i!==first&&!this.sooner(i,w.i)&&(first<0||!this.sooner(first,w.i))&&w.by.some(q=>q===t||this.clash[t].includes(q)))

@@ -93,6 +93,8 @@ device. Ship this client together with the city containing the access rules and 
   it from the player. None starts on a street that already holds its share, in a block of 250 m that
   does, or where the nine blocks around do together, since it would soon join their queues.
   Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
+  A car that waits counts twice, so a street with a queue gets fewer, and no car starts on a street that a driver at a
+  junction needs to be empty.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
   road. If it is too far away, they leave there, out of sight, instead of holding up everyone
   behind them.
@@ -204,12 +206,16 @@ a tram section at both ends of each track segment, even across a search cell bou
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
-  is still winding round a terminal loop. Its braking room stays free. A tram that a player drives may be faster.
+  is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that a player drives may be faster.
 - A driver takes only the bends slowly and the street between them at its own speed, so a long way out does not
   count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
   priority at the junction, and so does everyone whose cars fill the way out. A driver who stays in front of the
   tram for others to cross further on may leave as soon as those will be off the tracks before the tram can come.
+  - They may need several short roads free at once and are refused for one of them at a time. The others keep all of
+    them free for three seconds after each refusal.
+  - If another tram drives past in front of them, the others leave them the gap behind it.
+  - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
 and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers
