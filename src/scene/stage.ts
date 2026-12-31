@@ -852,7 +852,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
-  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add})
+  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add,tiles:city.ground.tiles})
   const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
@@ -1844,7 +1844,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
-      rave,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
+      rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
       lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined

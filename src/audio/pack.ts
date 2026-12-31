@@ -138,7 +138,7 @@ export class Packer{
     packet[W.inside]=inside
     packet[W.shell]=shell.gain
     packet[W.muffle]=shell.cut
-    packet[W.rain]=weather==='rain'?Math.max(.06,frame.fall??1):0
+    packet[W.rain]=Math.max(weather==='rain'?Math.max(.06,frame.fall??1):0,view==='cab'||view==='saloon'?frame.patter??0:0)
     packet[W.soak]=unit(frame.wet??(packet[W.rain]?1:0))
     // At night a tram that waits with its doors shut is a quiet place.
     packet[W.hush]=view==='cab'&&!speed&&!doors&&!packet[W.rain]&&!frame.rockets&&(hour<6||hour>=21.5)?1:0
