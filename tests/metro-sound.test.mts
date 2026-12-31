@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { createSoundscape } from '../web/audio/index.js';
 import { createMetroSound } from '../web/audio/metro/index.js';
 import { metroCues, type MetroSoundFrame } from '../web/audio/metro/cues.js';
+import { MetroTrack, type Line } from '../web/travel/metro/track.js';
 import { readMetro } from '../web/travel/metro/data.js';
 import { metroService, week } from '../web/travel/metro/service.js';
 import { geometry, geometryDir } from './fixtures/metro-geometry.mjs';
@@ -83,6 +84,7 @@ test('steps in a station sound with no train near, one side after the other', ()
 });
 
 const base: MetroSoundFrame = {
+  stock: 'M300',
   view: 'saloon',
   clock: 0,
   dt: 1 / 60,
@@ -177,4 +179,28 @@ test('a driver can hold the doors open beyond the scheduled departure', () => {
     assert.equal(cues.update({ ...frame, clock, doors: Math.min(1, clock / 1.35) })?.warn, false);
   }
   assert.ok(cues.update({ ...frame, clock: 20, doors: 0.98 })?.warn);
+});
+
+test('the track of the Metro has places that sound different, and the same ones on every ride', () => {
+  // Two stops in the rock, a narrow and a wide one, and then one in the open.
+  const line: Line = { id: 0, bore: [0, 3000], surface: [3000, 5000], stops: [
+    { station: 'narrow', code: '', stopId: '', side: 'left', s: 700 },
+    { station: 'wide', code: '', stopId: '', side: 'left', s: 1900 },
+    { station: 'open', code: '', stopId: '', side: 'left', s: 4000 }] };
+  const platform = (width: number): [number, number, number][] => [[0, 0, 0], [100, 0, 0], [100, 0, width], [0, 0, width]];
+  const stations = [{ id: 'narrow', platform: platform(10) }, { id: 'wide', platform: platform(34) }, { id: 'open', platform: platform(34) }];
+  const track = new MetroTrack(line, stations), again = new MetroTrack(line, stations);
+  assert.ok(track.room(1900).seconds > track.room(700).seconds + 1);
+  assert.ok(track.room(4000).seconds < track.room(700).seconds);
+  assert.equal(track.room(1900).walls, 0);
+  assert.equal(track.room(3500).walls, 0);
+  assert.ok(track.room(4000).hall < track.room(1900).hall);
+  const rough: number[] = [];
+  for (let s = 0; s < 5000; s += 20) {
+    assert.deepEqual(track.rail(s), again.rail(s));
+    rough.push(track.rail(s).rough);
+  }
+  // Real trains move by 2 to 4 dB while they simply drive on.
+  assert.ok(Math.max(...rough) - Math.min(...rough) > 5);
+  assert.ok(track.rail(1200, .004).rough > track.rail(1200).rough + 1);
 });
