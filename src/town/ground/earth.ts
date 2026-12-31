@@ -43,7 +43,7 @@ function prints({lot,footprint}:Soil,p:V2,way:readonly [x:number,z:number],pitch
   const v=fract(walk).sub(.5).mul(.68).add(own.x.sub(.5).mul(.09)).toVar(),u=side.sub(lane.add(.5).mul(pitch)).sub(foot.mul(v.mul(.1).add(.09))).add(own.y.sub(.5).mul(.06)).toVar()
   const sole=min(length(vec2(u,v.sub(.05).mul(.55))).sub(.047),min(length(vec2(u,v.add(.1).mul(.82))).sub(.036),length(vec2(u.sub(foot.mul(.008)),v.mul(.42))).sub(.027))).toVar()
   const soft=footprint.add(.005),cut=smoothstep(soft,soft.negate(),sole),ridge=sin(v.mul(420)).mul(.18).mul(one.sub(smoothstep(.002,.006,footprint)))
-  return smoothstep(.02,0,abs(sole.sub(.012))).mul(.4).sub(cut.mul(ridge.add(1))).mul(smoothstep(.35,.7,own.z))
+  return smoothstep(.02,0,abs(sole.sub(.012))).mul(.22).sub(cut.mul(ridge.add(1))).mul(smoothstep(.35,.7,own.z))
 }
 /** Bare earth close by: its colour and how its surface leans. */
 export function bareEarth(soil:Soil){
