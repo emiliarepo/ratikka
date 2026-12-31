@@ -14,7 +14,7 @@ const WIRES:Weave={along:.05,up:.2,fill:.1,across:.035},NET:Weave={along:.04,up:
 
 const black=0x24282a,granite=0x9a958c
 const boards=[0x7c3227,0xd9d5c8,0x8b7a64,0x85847c,0x573f30,0x967552],wires=[0x2b4133,0x2b4133,0x6f7779,0x33383a],bars=[0x33383a,0x6f7779,0x24282a]
-const plaster=[0xc9b893,0xd3cbb9,0xb9ab95,0xc7b7a3],stones=[0x8f8b84,0x9b9086,0x85868a],bricks=[0x8b4632,0x7d3f31,0x9a5a3e],concrete=[0xa5a39c]
+const plaster=[0xc9b893,0xd3cbb9,0xb9ab95,0xc7b7a3],stones=[0x8f8b84,0x9b9086,0x85868a],bricks=[0x75483a,0x6b4136,0x805847],concrete=[0xa5a39c]
 const pick=(colours:readonly number[],tone:number)=>colours[tone%colours.length]
 
 /** Places along a line with about `every` metres between them, with one at each corner. */
@@ -78,7 +78,7 @@ class Yard {
   }
 
   /** A wall of stone, brick or plaster. Its panels share their corners. */
-  masonry(line:readonly Spot[],high:number,half:number,style:number,ink:Ink,coping:Ink|undefined,over=.05){
+  masonry(line:readonly Spot[],high:number,half:number,style:number,ink:Ink,coping:Ink|undefined,over=.03){
     const p=line.flatMap((a,i):Spot[]=>{
       const b=line[i+1]
       if(!b)return [a]

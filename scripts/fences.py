@@ -60,6 +60,7 @@ STAIR = .3      # Beside a stair
 DOOR = 1.4      # In front of the door of a house
 GATE = 1.4
 SAME = 1.       # Two lines this close to each other are one fence
+NOISE, SHIELD = 1, 2.5  # A wall this close to a noise wall is the same wall, mapped once more
 RUN = 2.        # where they run together for so long
 HOUSE = .35     # A fence along a house wall this close is the wall
 PLACE = 3.      # A place made by hand has fences of its own
@@ -236,7 +237,8 @@ def look(job):
     bodies = [sh.make_valid(sh.Polygon(rings[0])) for name, rings, *_ in tile.get('walls', []) if name[0] != 'b' and len(rings[0]) > 2]
     made = [sh.LinearRing(rings[0]) for name, rings, *_ in tile.get('walls', []) if not re.match(r'b|rw|nw', name) and len(rings[0]) > 2]
     retaining = [(sh.LineString(np.reshape(row[1], (-1, 4))[:, :2]), len(row) > 2 and bool(row[2])) for row in tile.get('retaining', []) if len(row[1]) > 7]
-    guards = [sh.LineString(unpacked(row, i, k)) for row in tile.get('barriers', [])]
+    guards = [sh.LineString(unpacked(row, i, k)) for row in tile.get('barriers', []) if row[0] != NOISE]
+    noise = [sh.LineString(unpacked(row, i, k)) for row in tile.get('barriers', []) if row[0] == NOISE]
     guards += [sh.LineString([(row[2][0], row[2][2]), (row[3][0], row[3][2])]) for row in tile.get('quays', []) if row[4]]
     points, ways = own_points(tile, x0, z0)
     place = sh.MultiPoint(points).buffer(PLACE) if points else None
@@ -258,6 +260,7 @@ def look(job):
         same = [*guards, *made, *(g for g, railed in retaining if railed or masonry)]
         near = [q for q in houses.values() if q.dwithin(whole, HOUSE)]
         for why, shape in (('made by hand', place), ('drawn already', doubled(whole, [g for g in same if g.dwithin(whole, SAME)])),
+                           ('drawn already', doubled(whole, [g for g in noise if g.dwithin(whole, SHIELD)], SHIELD)),
                            ('house', sh.union_all([*near, doubled(whole, near, HOUSE, 1.5)]) if near else None)):
             if shape is not None and not shape.is_empty:
                 before, rest = rest.length, rest.difference(shape)

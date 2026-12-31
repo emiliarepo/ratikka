@@ -113,6 +113,6 @@ A tile gets `enclosures`, rows of kind, height in cm, tone and line in cm. The g
 
 - **Shape.** The tags `fence_type`, `wall`, `material` and `height` come first. Most fences have none. Then the setting decides: wire 3 m high along the rim of a pitch, wire 2 m high round works and railway land, posts with netting between them before an old school or museum, an iron railing on a stone foot before other houses of up to 1932, rails by fields, pales by small houses, and wire elsewhere. A wall is stone by small houses, churches and fields, concrete round works and plaster elsewhere.
 - **Openings.** A fence opens where a mapped way, a gate, a door, a way of the people in the game or a dead end leads through it. When the fences and houses still close a yard of 12 m² or more, the step cuts one gate of 1.4 m into it, where a way or a door is nearest.
-- **Left out.** Ropes, chains, hedges, building sites, noise walls (drawn already), everything on another level or a bridge, and what would stand on a road, a cycle path, a track, a platform or a stair, in water, on a cliff, along a house wall, or beside a guard, a wall or a hand-made place that is drawn already.
+- **Left out.** Ropes, chains, hedges, building sites, noise walls (drawn already), everything on another level or a bridge, and what would stand on a road, a cycle path, a track, a platform or a stair, in water, on a cliff, along a house wall, or beside a guard, a noise wall, a retaining wall or a hand-made place that is drawn already.
 
 The step prints how many kilometres each rule left out.

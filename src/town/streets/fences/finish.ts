@@ -1,6 +1,6 @@
 import {DoubleSide,type Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,abs,attribute,cameraPosition,dFdx,dFdy,clamp,cross,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionWorld,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,attribute,cameraPosition,dFdx,dFdy,clamp,cross,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionWorld,smoothstep,sqrt,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {lampLit} from '../../../render/lamplight.js'
 import {ink} from '../../../render/dress.js'
@@ -13,33 +13,42 @@ const weave=attribute<'vec4'>('weave','vec4')
 /** How much of the room of a bar a point of the picture takes, from which on a veil draws them. */
 const FINE=.3
 
-/** The share of a point that the bars fill, however small they are. Bars seen at a slant hide more. */
+/** The share of a point that the bars fill, however small they are, its part in one bar, and how much of what is seen are the narrow sides of boards.
+ * A round bar looks as wide from everywhere, so seen at a slant it hides more. A board shows its side in the gap. */
 const cover=Fn(()=>{
-  const cells=weave.xy,point=fwidth(cells).max(1e-5).toVar(),wide=point.mul(1.3)
-  const face=normalize(cross(dFdx(positionWorld),dFdy(positionWorld))),slant=abs(dot(face,normalize(cameraPosition.sub(positionWorld)))).max(.12)
+  const cells=weave.xy,point=fwidth(cells).max(1e-5).toVar(),wide=point.mul(1.3).toVar()
+  const face=normalize(cross(dFdx(positionWorld),dFdy(positionWorld))),slant=abs(dot(face,normalize(cameraPosition.sub(positionWorld)))).max(.12).toVar()
   const share=(x:F,fill:F,w:F)=>{
     // Bars stand in the middle of their room.
     const filled=(at:F)=>floor(at).mul(fill).add(min(fract(at),fill)),from=x.add(fill.sub(1).mul(.5))
-    return filled(from.add(w.mul(.5))).sub(filled(from.sub(w.mul(.5)))).div(w)
+    return clamp(filled(from.add(w.mul(.5))).sub(filled(from.sub(w.mul(.5)))).div(w),0,1)
   }
-  const up=share(cells.x,clamp(weave.z.div(slant),0,1),wide.x),across=share(cells.y,weave.w,wide.y)
-  return vec2(clamp(up.oneMinus().mul(across.oneMinus()).oneMinus(),0,1),point.x)
+  const board=step(.5,weave.z).toVar(),side=sqrt(slant.mul(slant).oneMinus().max(0)).div(slant).mul(DEEP)
+  const front=share(cells.x,weave.z,wide.x).toVar(),up=share(cells.x,clamp(mix(weave.z.div(slant),weave.z.add(side),board),0,1),wide.x).toVar()
+  const across=share(cells.y,weave.w,wide.y)
+  return vec3(clamp(up.oneMinus().mul(across.oneMinus()).oneMinus(),0,1),point.x,clamp(up.sub(front),0,1).div(up.max(.01)).mul(board))
 })
+/** The thickness of a board, as a share of the room it has. */
+const DEEP=.16
+const wood=(edge:F)=>ink.mul(edge.mul(-.6).add(1)).mul(mix(float(1),speck(vec2(floor(weave.x),3)).mul(.24).add(.86),step(.5,weave.z)))
+// In the shade of a street the bars and wires are too thin for the map of the sun. Their posts and rails show there.
+const shades=step(.5,weave.z).mul(step(abs(fract(weave.x).sub(.5)),weave.z.mul(.5))).greaterThan(.5)
 
 const veil=()=>({side:DoubleSide,vertexColors:true,transparent:true,depthWrite:false,forceSinglePass:true,roughness:.7} as const)
 /** All of it as an even veil. Phones have nothing else. */
 export function veiled():Material{
   const seen=cover().toVar()
-  return Object.assign(lampLit(veil()),{colorNode:vec4(ink,seen.x),vertexColors:false})
+  return Object.assign(lampLit(veil()),{colorNode:vec4(wood(seen.z),seen.x),vertexColors:false})
 }
 /** On High and Ultra bars close by are cut out, with a depth and a shadow of their own, and `beyond` draws the others. */
 export function cut():Material{
   const seen=cover().toVar()
-  return Object.assign(lampLit({side:DoubleSide,vertexColors:true,alphaToCoverage:true,roughness:.7}),{colorNode:vec4(ink,seen.x.mul(step(seen.y,FINE))),vertexColors:false})
+  return Object.assign(lampLit({side:DoubleSide,vertexColors:true,alphaToCoverage:true,roughness:.7}),
+    {colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,FINE))),maskShadowNode:shades,vertexColors:false})
 }
 export function beyond():Material{
   const seen=cover().toVar()
-  return Object.assign(lampLit(veil()),{colorNode:vec4(ink,seen.x.mul(step(seen.y,FINE).oneMinus())),vertexColors:false})
+  return Object.assign(lampLit(veil()),{colorNode:vec4(wood(seen.z),seen.x.mul(step(seen.y,FINE).oneMinus())),vertexColors:false})
 }
 
 /** What a garden wall is made of, in the third number of `wall`. The others are metres along it and up from its foot. */
@@ -59,7 +68,7 @@ export function garden():Material{
     const wide=mix(float(.006),float(.014),stone),seam=one.sub(smoothstep(wide.mul(.4),wide.add(point.mul(.6)),joint)).mul(jointed.add(cast.mul(.7))).mul(near(.09))
     // Rain splashes earth against the foot and runs down from the coping.
     const foot=one.sub(smoothstep(.02,.34,p.y.add(stain.mul(.3)))).mul(one.sub(cap))
-    return ink.mul(tint.mul(mix(mix(float(0),float(.34),stone.add(cap.mul(.4))),float(.42),brick)).add(1).add(stain.mul(.24)).add(fine.mul(.2)))
+    return ink.mul(tint.mul(mix(mix(float(0),float(.46),stone.add(cap.mul(.4))),float(.42),brick)).add(1).add(stain.mul(.24)).add(fine.mul(.2)))
       .mul(mix(vec3(1),vec3(.62,.62,.6),foot)).mul(one.sub(seam.mul(mix(.42,-.15,brick))))
   })()
   return Object.assign(lampLit({roughness:.9}),{colorNode:initialLevel.compact?colour:rimed(colour,.8),vertexColors:false})
