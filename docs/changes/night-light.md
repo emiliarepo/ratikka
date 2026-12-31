@@ -1,0 +1,2 @@
+On Ultra a dark side street is no longer black at night: your eyes get used to it, and the city glows faintly above the roofs.
+Fewer homes are lit late in the evening, their light falls into the street, and lamps and televisions show through the curtains.

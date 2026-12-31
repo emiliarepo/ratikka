@@ -19,12 +19,20 @@ export function homeLight(own:V3,office:Node<'bool'>=bool(false)){
   const kind=select(office,DESK,select(own.z.greaterThan(.62),select(chance.lessThan(.38),TABLE,select(chance.lessThan(.62),CORNER,select(chance.lessThan(.88),KITCHEN,DESK))),
     select(chance.lessThan(.34),DARK,select(chance.lessThan(.48),HALL,select(chance.lessThan(.58),TELEVISION,select(chance.lessThan(.8),CORNER,TABLE)))))).toVar()
   const colour=pick(kind,vec3(1,.6,.29),vec3(1,.5,.2),vec3(1,.82,.6),vec3(.84,.92,1),vec3(.36,.57,1),vec3(1,.64,.35),vec3(1,.6,.3)).toVar()
-  return {kind,colour,power:from(kind,1.05,.8,1.1,.9,.42,.4,.012).mul(own.y.mul(.5).add(.75)).toVar()}
+  return {kind,colour,power:from(kind,1.05,.8,1.1,.9,.42,.4,.012).mul(own.y.mul(.8).add(.45)).toVar()}
 }
 /** A television changes its picture every second or so, and with it the light in the room. */
 const flicker=(time:F,own:F)=>{
   const t=time.mul(.9).add(own.mul(91)).toVar(),at=(n:F)=>speck(vec2(floor(n),own.mul(57)))
   return mix(at(t),at(t.add(1)),smoothstep(.8,1,fract(t))).mul(.75).add(.4)
+}
+
+/** How much of the lamp shows through drawn cloth at a place `x` from the middle, in half widths, and `y` above the sill, in heights: a soft pool
+ * before the lamp, so that no two curtains are alike. Behind some of them a television moves. */
+export function throughCloth(x:F,y:F,own:V3,time:F,office:Node<'bool'>){
+  const {kind}=homeLight(own,office),low=from(kind,.8,.42,.85,.6,.3,.5,.5)
+  const off=vec2(x.sub(own.x.sub(.5).mul(1.5)).mul(.6),y.sub(low)).toVar(),pool=dot(off,off).mul(9).add(1).reciprocal().mul(1.35).add(.24)
+  return select(office,1,pool.mul(select(kind.equal(TELEVISION),flicker(time,own.x),1))) as unknown as F
 }
 
 interface Look {

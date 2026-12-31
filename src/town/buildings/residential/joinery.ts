@@ -22,7 +22,7 @@ import {gathered,threads} from '../soot.js'
 import {onLedges} from '../../../render/cleared-snow.js'
 import {cleared} from '../../../render/winter-day.js'
 import {shopMirror} from '../shopfronts/pane.js'
-import {homeLight,homeRoom} from './rooms.js'
+import {homeLight,homeRoom,throughCloth} from './rooms.js'
 import {depthOf,diceOf,leafOf,postOf,sideLit} from './sashes.js'
 
 type F=Node<'float'>
@@ -242,7 +242,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       If(flags.x.greaterThan(.5).or(side.greaterThan(0)),()=>{
         const {dice,night,on}=tenant(),{colour,power}=homeLight(dice,office)
         // Cloth and leaves stand against the lamp of the room, so only a little of it comes through or round them.
-        out.assign(own.mul(colour).mul(power).mul(night).mul(on).mul(mix(side,.85,flags.x)))
+        out.assign(own.mul(colour).mul(power).mul(night).mul(on).mul(mix(side,throughCloth(ray.w,up.div(1.6),dice,u.t,office).mul(.85),flags.x)))
         If(flags.w.greaterThan(.5),()=>{out.assign(own.mul(night.mul(2.1).add(.12)).mul(mix(.25,1,on)))})
       })
     }

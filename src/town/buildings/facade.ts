@@ -22,7 +22,7 @@ import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,sk
 import {cornerCrack,lived,soiled} from './soot.js'
 import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
 import {BAND} from './residential/districts.js'
-import {homeLight,homeRoom} from './residential/rooms.js'
+import {homeLight,homeRoom,throughCloth} from './residential/rooms.js'
 import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 import {burning,occupied} from '../../render/lit-windows.js'
@@ -1220,7 +1220,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               })
               deepDay.mulAssign(roomShare(u))
               inside.assign(deepDay)
-              lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(1.37),drape))
+              lamps.assign(mix(lamps,cloth.mul(warmth).mul(lit).mul(throughCloth(frames.at.x.div(frames.half.max(.1)),frames.at.y.div(frames.high.max(.1)),vec3(tint,room,glassID),u.t,office)).mul(1.37),drape))
             })
             If((joined?entry.not().and(joined.not()):entry.not()).and(dist.lessThan(65)).and(inner.mul(pane).greaterThan(.01)),()=>{
               // The arch masks the room. Keep its blinds and shelves level.
