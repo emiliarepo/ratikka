@@ -93,7 +93,7 @@ export const families:Families={
   // Snow, leaves and drops that a passing vehicle stirs. They come with the traffic, so no player can miss them for want of a day or an hour, and nobody
   // stands anywhere. Birds between the rails come by day in every season. Each file is named, as whoever performs here one day, such as a reader on a
   // bench, has to be met.
-  answers:['src/life/answers/{index,crumbs,flock,groove,loose,passers,powder,rails,scraps}.ts'],
+  answers:['src/life/answers/{index,crumbs,flock,groove,loose,passers,powder,rails,rattle,scraps}.ts'],
   animals:['src/life/wildlife/'],
 }
 /** Everybody else in the street: they travel, walk and drive, or draw and light those who perform. */
