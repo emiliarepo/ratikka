@@ -29,7 +29,7 @@ export class Film {
     this.recorder.ondataavailable=({data})=>{if(data.size)this.parts.push(data)}
   }
   /** Take the picture that has just been drawn, with this much of the clock. */
-  take(clock?:Clock,share=0){
+  take(clock?:Pick<Clock,'paint'>,share=0){
     const {pen,recorder,picture:{width,height}}=this
     if(!pen||this.over)return
     pen.drawImage(this.from,0,0,width,height)

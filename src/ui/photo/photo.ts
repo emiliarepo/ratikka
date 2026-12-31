@@ -4,6 +4,7 @@ import {button,fields,icon,pressed,requireNode} from '../art.js'
 import {skyNames,tell} from '../title.js'
 import {clamp,clock,mod} from '../../core/route.js'
 import {initialLevel} from '../../render/levels.js'
+import {ages} from '../../town/years/cut.js'
 import {download,snapshot} from '../snapshot.js'
 import type {Session} from '../../travel/session.js'
 import type {Season,Weather} from '../../render/weather.js'
@@ -18,6 +19,8 @@ interface PhotoPlayer extends BirdPlayer {
   watchNight():void
   /** A year in 30 seconds beside the tracks nearby, where the graphics can show one. */
   watchYear():void
+  /** The city back to the land it stands on, and home again. From a seat in the tram if the camera has not left it. */
+  watchAges(aboard:boolean):void
 }
 const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 // Focal lengths of a full frame camera held level: its picture is 24 mm high.
@@ -40,6 +43,7 @@ const controls=(app:PhotoPlayer)=>{
       ${button('guide','Light and lens','sun')}
       ${button('night','A night in 15 seconds','clock')}
       ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
+      ${ages()?button('ages','Through the years','clock'):''}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>
@@ -56,6 +60,8 @@ export class Photo extends Bird{
   private readonly light:Sky
   private shots=0
   private busy=false
+  /** Where the camera stood when it left the seat in the tram. */
+  private readonly stepped?:readonly [number,number,number]
   private real=false
   private readonly listeners=new AbortController()
   constructor(private readonly player:PhotoPlayer){
@@ -77,6 +83,7 @@ export class Photo extends Bird{
       this.aim(this.home)
       this.yaw=this.heading
       this.pitch=this.tilt
+      this.stepped=[this.x,this.y,this.z]
     }
     this.node.classList.add('photo')
     const form=this.node.querySelector('form')
@@ -149,6 +156,7 @@ export class Photo extends Bird{
     if(a==='real')return this.follow()
     if(a==='night')return this.player.watchNight()
     if(a==='year')return this.player.watchYear()
+    if(a==='ages')return this.player.watchAges(!!this.stepped&&Math.hypot(this.x-this.stepped[0],this.y-this.stepped[1],this.z-this.stepped[2])<.5)
     return super.action(a)
   }
   override leave(action:string){

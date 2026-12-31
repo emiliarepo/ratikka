@@ -1,4 +1,5 @@
 import {initialLevel} from '../../render/levels.js'
+import {ages,fallen,site} from '../years/cut.js'
 import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {FIRST_LAMP,LAMP_EVERY,ONE_END} from './solid/gateways.js'
@@ -135,7 +136,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   // Each shop closes at its own time and leaves a dim light on.
   const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
 
-  const surface=positionLocal,field=varying(attribute<'vec4'>('fieldInfo','vec4'))
+  const surface=positionLocal,field=varying(ages()?attribute<'vec4'>('fieldInfo','vec4').sub(vec4(0,fallen,0,0)):attribute<'vec4'>('fieldInfo','vec4'))
   const house=varying(attribute<'vec4'>('houseInfo','vec4')).setInterpolation('flat','first')
   // The last part of a house holds the row of its first window and two flags.
   const offset=int(floor(abs(house.w).div(4))),flag=sign(house.w).mul(mod(abs(house.w),4))
@@ -1792,6 +1793,25 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     })
   }
 
+  /** Where a house ends while it is a building site: raw brick along the edge of the walls, and on top the rooms of the storey that comes next. */
+  function open(colour:V3){
+    const below=site.x.sub(surface.y).toVar(),p=surface.xz,aa=max(fwidth(p),vec2(.01)).toVar()
+    If(house.x.lessThan(0).and(below.lessThan(.08)),()=>{
+      const own=mod(house.y,251).toVar(),q=turn(p).add(own).div(vec2(4.4,5.6)).toVar(),cell=floor(q),f=abs(fract(q).sub(.5)),edge=vec2(.5).sub(f).mul(vec2(4.4,5.6)).toVar()
+      const wall=one.sub(smoothstep(.16,aa.x.add(.17),min(edge.x,edge.y))).toVar()
+      const boards=line(abs(fract(p.x.add(p.y).mul(2.6)).sub(.5)),.44,fwidth(p.x.add(p.y)).mul(2.6)).mul(.25).add(.75)
+      const room=mix(vec3(.16,.125,.09),vec3(.235,.20,.16),hash(cell.add(own))).mul(boards).mul(smoothstep(.1,1.5,min(edge.x,edge.y)).mul(.55).add(.45))
+      colour.assign(mix(room,vec3(.37,.21,.145),wall))
+      rough.assign(.95)
+      glow.assign(vec3(0))
+      relief.assign(vec2(0))
+    }).ElseIf(house.x.greaterThanEqual(0).and(below.lessThan(.5)),()=>{
+      const course=line(abs(fract(surface.y.mul(11)).sub(.5)),.40,fwidth(surface.y).mul(11)).mul(.3).add(.7),ragged=noise(vec2(p.x.add(p.y).mul(1.7),surface.y.mul(5))).mul(.35).add(.12)
+      const raw=one.sub(smoothstep(ragged,ragged.add(.05),below)).toVar()
+      colour.assign(mix(colour,vec3(.36,.185,.12).mul(course),raw))
+      glow.mulAssign(one.sub(raw))
+    })
+  }
   const paint=Fn(()=>{
     const colour=attribute<'vec3'>('color','vec3').toVar()
     glow.assign(vec3(0))
@@ -1820,6 +1840,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(burns)))
       })
     }).Else(()=>{roofs(colour)})
+    if(ages())If(site.y.greaterThan(.5),()=>{open(colour)})
     if(deep)If(blizzard.deep.greaterThan(0).and(house.x.greaterThanEqual(0)),()=>{
       const white=plastered(surface,normalWorldGeometry,glassShare).toVar()
       colour.assign(mix(colour,vec3(...SNOW).mul(.94),white))
@@ -1862,7 +1883,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
-    Object.assign(m,{receivedShadowNode:receive})
+    Object.assign(m,{receivedShadowNode:receive,ends:true})
     return skins?steady(m,scanEdition,agedEdition,skinEdition,m.shadowWeight):steady(m,scanEdition,agedEdition,m.shadowWeight)
   }
 }

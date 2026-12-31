@@ -1,7 +1,8 @@
 import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type Triangle} from './solid/openings.js'
 import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {shopsOf} from './shopfronts/model.js'
-import type {Tile} from '../ground/spatial.js'
+import {SIZE,type Tile} from '../ground/spatial.js'
+import {ages,plotNumber,slotOf} from '../years/cut.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
 import {coursed} from './residential/districts.js'
@@ -1241,14 +1242,19 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
-      field:new Float32Array(count*4),type:new Float32Array(count*4)}
+      field:new Float32Array(count*4),type:new Float32Array(count*4)},plot=ages()?new Float32Array(count):undefined
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
+    const numbers=new Map(all.map(b=>[b.id,tile.buildings.indexOf(b)]))
     const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[],entries:Entry[]=[],city=furnished(tile)?tile:undefined
     for(const {b,roof,plant,paint} of dressed){
       const home=city?.buildings.find(o=>o.id===b.id),shown=city&&home?shopsOf(fronts,city,home):undefined
+      const from=i
       i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries,paint,shown)
+      // The renderer's own height of a storey, as the pattern of the wall climbs by it.
+      const storey=recent.get(b)?.shape.storey??3,house=1+numbers.get(b.id)!
+      if(plot)for(let v=from;v<i;v++)plot[v]=plotNumber(house,Math.abs(dst.norm[v*3+1])>.6?0:dst.type[v*4]>=0?storey:1)
       const known=recent.get(b)
       if(known&&tile.h&&initialLevel.passes===3)passageLights(known.shape.lanes,tile.x+96,tile.z+96,tile.h,shops)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
@@ -1257,11 +1263,13 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
+    if(plot)g.setAttribute('plot',new T.BufferAttribute(plot.subarray(0,i),1))
     yield
     const map=openingMap(g,atlas)
     const surface=(deep?deepMaterial??=shader(true):material)(map)
     shareShaders(surface,plaster)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
+    if(plot)Object.assign(surface,{slot:slotOf(Math.round(tile.x/SIZE),Math.round(tile.z/SIZE))})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.
     mesh.renderOrder=-1

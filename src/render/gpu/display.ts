@@ -26,6 +26,7 @@ import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import './varyings.js'
 import './slender.js'
+import '../../town/years/cut.js'
 import {nearView} from './precise.js'
 import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 

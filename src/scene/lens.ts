@@ -542,7 +542,11 @@ export class Lens{
     if(this.bird||this.free||game.mode==='menu'||!(game.view==='walk'||game.standing||game.view==='saloon'||game.view==='cab'))
       this.passenger.clear()
     else if(inputs.turn)this.takeGaze(game)
-    if(this.bird)this.bird.update(this,dt,inputs,opts)
+    if(this.bird){
+      const {hours}=this.bird
+      if(hours?.riding)this.train(hours.shown,fleet,dt,opts)
+      this.bird.update(this,dt,inputs,opts)
+    }
     else if(this.free)this.inspect(dt,inputs)
     else if(this.operator?.place(this,dt)){}
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)

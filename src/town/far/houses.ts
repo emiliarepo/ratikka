@@ -6,6 +6,7 @@ import {burning} from '../../render/lit-windows.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {stillThere} from '../years/cut.js'
 
 type F=Node<'float'>
 /** Steps of the picture for the light of one lamp right below it. The root of it is stored, so that a dark street keeps its shades. */
@@ -52,6 +53,8 @@ export function readHouses(data:ArrayBuffer):HouseList {
   })}
 }
 
+/** Metres that a far house sinks into the ground while the years go back. */
+const sunk=(seed:Node<'float'>)=>stillThere(seed).oneMinus().mul(DEPTH)
 /** Walls by the kind of a house, for one without a colour of its own. */
 const PLASTER:Readonly<Record<string,readonly number[]>>={
   classic:[0xe2cf9f,0xd9b98a,0xcfc2a5,0xe6d9bb,0xc9a27c],jugend:[0xd8c39a,0xc2b393,0xb5a37f,0xdccfae,0xa8a08c],functional:[0xe3dccb,0xd9cda9,0xcfc7b4,0xe8dfc6],
@@ -62,6 +65,8 @@ const PLAIN=[0xd6c6b1,0xb6977a,0xe1d8ce,0xa8745f,0xcbac8f,0xd3c6b5,0xbfb8aa],ROO
 const OFFICES=['office','campus','civic','modern','station']
 /** Houses narrower than so many metres go first, once they shrink below a point of the picture or two. */
 const SIZES=[46,30,21,14,9,0]
+/** Deeper than the tallest house is high. */
+const DEPTH=160
 const linear=new T.Color()
 
 interface Part {walls:T.Mesh<T.InstancedBufferGeometry>;roofs:T.Mesh<T.BufferGeometry>;steps:{walls:number;corners:number}[];sphere:T.Sphere}
@@ -96,7 +101,7 @@ export class FarHouses {
     const run=ends.zw.sub(ends.xy),long=max(run.length(),.01),tall=own.y.sub(own.x),out=vec3(run.y.negate(),0,run.x).div(long)
     const m=new LitMaterial(),at=mix(ends.xy,ends.zw,positionGeometry.x)
     // A skirt goes into the ground, as the far ground is coarser than the real one.
-    m.positionNode=vec3(at.x,mix(own.x.sub(4),own.y,positionGeometry.y),at.y)
+    m.positionNode=vec3(at.x,mix(own.x.sub(4),own.y,positionGeometry.y).sub(sunk(paint.w)),at.y)
     m.normalNode=transformNormalToView(varying(out)).normalize()
     const bays=max(1,floor(long.div(3.3).add(.5))),levels=max(1,floor(tall.div(3.3)))
     const st=varying(vec2(positionGeometry.x.mul(bays),positionGeometry.y.mul(tall.add(4)).sub(4).div(tall).mul(levels)))
@@ -128,7 +133,8 @@ export class FarHouses {
     return m
   }
   private roofs(){
-    const {u}=this,m=new LitMaterial(),paint=attribute<'vec3'>('paint','vec3')
+    const {u}=this,m=new LitMaterial(),{xyz:paint,w:seed}=attribute<'vec4'>('paint','vec4')
+    m.positionNode=positionGeometry.sub(vec3(0,sunk(seed),0))
     m.normalNode=transformNormalToView(vec3(0,1,0))
     // Hatches, seams and tar give a flat roof some grain, until that is finer than a point of the picture.
     const grain=hash(floor(positionWorld.x.div(5)).add(floor(positionWorld.z.div(5)).mul(977)).add(4e5)),fine=smoothstep(6,1.5,max(fwidth(positionWorld.x),fwidth(positionWorld.z)))
@@ -163,7 +169,7 @@ export class FarHouses {
         own.set([low,high,h%509,blind],4*e)
         paint.set(bytes,4*e);paint[4*e+3]=seed
         roofAt.set([x,high,z],3*e)
-        roofPaint.set(tops,4*e)
+        roofPaint.set(tops,4*e);roofPaint[4*e+3]=seed
         contour.push(new T.Vector2(x,z))
         l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)
         box.expandByPoint(p.set(x,high,z))

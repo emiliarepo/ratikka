@@ -32,6 +32,8 @@ import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render
 import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,lampOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
 import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
+import {ages} from '../years/cut.js'
+import {agedGround} from '../years/ground.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import {storm} from '../../render/storm.js'
@@ -265,6 +267,7 @@ export function createGround(u:GroundUniforms){
         beside.way.assign(line.way)
       })
     }
+    if(ages())agedGround({id,second,blend,p,height:world.y,slope:length(normalLocal.xz).div(max(normalLocal.y,.2)),grown})
     // Under continuous snow, small earth beds take the surrounding
     // paving's snow cover. The trunk already casts a soft contact shadow.
     If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(32)),()=>{

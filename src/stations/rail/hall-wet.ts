@@ -17,19 +17,19 @@ function trodden(){
     c.clearRect(0,0,w,h)
     const blot=(x:number,y:number,r:number,most:number)=>{
       const g=c.createRadialGradient(x,y,0,x,y,r)
-      g.addColorStop(0,'rgba(44,38,32,'+most+')');g.addColorStop(.72,'rgba(48,42,36,'+most*.72+')');g.addColorStop(1,'rgba(52,46,40,0)')
+      g.addColorStop(0,'rgba(98,89,77,'+most+')');g.addColorStop(.72,'rgba(92,83,71,'+most*.72+')');g.addColorStop(1,'rgba(90,81,70,0)')
       c.fillStyle=g;c.beginPath();c.ellipse(x,y,r,r*between(.5,1),next()*3,0,7);c.fill()
     }
     for(let i=0;i<(initialLevel.compact?170:420);i++){
       // Most of it lies near the door, and the wet way spreads out as people part.
       const far=next()**1.9,half=w*(.24+.22*far)
-      blot(w/2+(next()+next()-1)*half,14+far*(h-60),between(8,46)*(1.15-far*.7),between(.08,.3)*(1-far*.72))
+      blot(w/2+(next()+next()-1)*half,14+far*(h-60),between(8,46)*(1.15-far*.7),between(.14,.46)*(1-far*.72))
     }
     for(let lane=0;lane<9;lane++){
       let x=w*(.3+.4*next()),y=20;const lean=between(-.16,.16),reach=h*between(.55,.97)
       for(let step=0;y<reach;step++){
         const side=step%2?1:-1,dry=1-y/reach
-        c.save();c.translate(x+side*11,y);c.rotate(-lean+side*.08);c.fillStyle='rgba(36,31,26,'+(.12+.5*dry)+')'
+        c.save();c.translate(x+side*11,y);c.rotate(-lean+side*.08);c.fillStyle='rgba(74,66,56,'+(.2+.55*dry)+')'
         c.beginPath();c.ellipse(0,9,6.4,12,0,0,7);c.fill();c.beginPath();c.ellipse(0,-10,5,6.5,0,0,7);c.fill()
         // The tread leaves stripes.
         c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.35)';for(let k=-1;k<4;k++)c.fillRect(-7,k*5,14,1.6)
@@ -61,7 +61,7 @@ export function wetWays(){
       if(!mesh)return
       const wet=Math.min(1,Math.max(surfaceWater.value,lying.value*.8)),{material}=mesh
       mesh.visible=wet>.03
-      if(!Array.isArray(material))material.opacity=wet*.9
+      if(!Array.isArray(material))material.opacity=wet
     }
   }
 }

@@ -123,6 +123,10 @@ It needs open sky, so Pause does not offer it in a tunnel, in a station below th
 
 Choose **A year in 30 seconds** in Photo mode on High or Ultra. You sit on the bench of a stop near you, the one with the most trees behind its rails, and a whole year goes by from midsummer to midsummer. **Save the film** keeps it as a video with its sound. Your journey waits meanwhile, and **Return to journey** brings you back to it.
 
+## Through the years
+
+Choose **Through the years** in Photo mode on High or Ultra. The houses around you go back one by one, each in the year it was built, until the tram runs through open country, and then the city goes up again. From a seat in the tram you ride along. If you have moved the camera, it stays there, or goes along with the tram from high up. Move the mouse to see the slider, and drag it to stop in any year. **Space** lets time run on. **Save the film** keeps it as a video. Your journey waits meanwhile.
+
 ## How the flying camera works
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
