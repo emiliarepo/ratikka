@@ -21,7 +21,8 @@ export const dials={speed:{u:-.075,v:.031,r:.062},current:{u:-.205,v:.04,r:.043}
 export const lamps=Array.from({length:6},(_,i)=>({u:-.205+i*.052,v:-.081})),lamp={w:.0455,h:.0285}
 export const display={u:.194,v:.048,w:.146,h:.0594}
 const KEY={w:.0215,h:.019,across:.0252,down:.0232}
-const IVORY=0x5a533a,WALL=0x5f665c,CRINKLE=0x171918,PAPER=0xa9a58f
+const IVORY=0x474029,WALL=0x5f665c,CRINKLE=0x171918,PAPER=0xa9a58f
+const RING=0x4c4c45
 const FILM={green:0x2f6a45,red:0x8a2a1e,amber:0xb06f1e,blue:0x35566f,dull:0x4c4f49}
 /** Two numbers from 0 to 1 that always belong to the same key. */
 const lot=(i:number)=>(Math.sin(i*127.1+311.7)*43758.5453%1+1)%1
@@ -72,7 +73,8 @@ function crank(kit:CabKit,turn:number){
 }
 /** A knob on a square plate of pale steel with a scale around it. */
 function plated(kit:CabKit,scale:Parameters<typeof scaleOf>[0],size=.054){
-  kit.use(0x54503d,ENAMEL,.1)
+  // Pale plates flash when the shadows of trees run over them, so these are dark with pale figures.
+  kit.use(0x2b2b25,GRAINED)
   kit.slab(size,size,.005,[[0,0,.4],[0,.0011],[.0004,.0015]])
   kit.print(0,0,size*.97,size*.97,.00165,scaleOf(scale))
 }
@@ -198,27 +200,27 @@ function rightBank(kit:CabKit){
   const press:Point=[0,-.0068*sin,-.0068*cos],axis:Point=[0,sin,cos],v=.036,at=[.342,.409,.478,.546,.609]
   const wide=(name:Name,colour:number)=>{
     kit.fit('button')
-    cap(kit,name,.0445,.0375,colour,.42)
+    cap(kit,name,.0445,.0375,colour,.7)
   }
   for(const i of [0,1])on(at[i],v,()=>{
     kit.use(SEAL,SMOOTH,.4)
     kit.slab(.052,.045,.0022,[[0,0,.4],[0,.0036],[.0006,.0044]])
   })
   const key=(i:number,draw:()=>void)=>kit.on(place(at[i],v,.004),-face.lean,()=>kit.on([0,0,0],0,draw))
-  kit.control('doors',{travel:press},()=>key(0,()=>wide('OVET',0x1f6339)))
-  kit.control('bell',{travel:press},()=>key(1,()=>wide('KELLO',0x86631a)))
+  kit.control('doors',{travel:press},()=>key(0,()=>wide('OVET',0x184f2d)))
+  kit.control('bell',{travel:press},()=>key(1,()=>wide('KELLO',0x6b4f14)))
   for(const [i,scale,name] of [[2,'ways','SUUNTA'],[3,'wipers','PYYHIN']] as const){
     on(at[i],v,()=>plated(kit,scale,.058))
     on(at[i],v+.043,()=>strip(kit,name))
   }
-  kit.control('reverse',{pivot:place(at[2],v),axis,swing:-1},()=>kit.on(place(at[2],v,.0016),-face.lean,()=>knob(kit,0,.0165)))
-  kit.control('wiper',{pivot:place(at[3],v),axis,swing:1},()=>kit.on(place(at[3],v,.0016),-face.lean,()=>knob(kit,0,.0165)))
+  kit.control('reverse',{pivot:place(at[2],v),axis,swing:-1},()=>kit.on(place(at[2],v,.0016),-face.lean,()=>knob(kit,0,.0165,RING)))
+  kit.control('wiper',{pivot:place(at[3],v),axis,swing:1},()=>kit.on(place(at[3],v,.0016),-face.lean,()=>knob(kit,0,.0165,RING)))
   on(at[4],v+.043,()=>strip(kit,'HÄTÄSEIS'))
   kit.control('emergency',{travel:[0,-.006*sin,-.006*cos]},()=>on(at[4],v,()=>mushroom(kit)))
   on(.402,-.054,()=>block(kit,[['OVIEN|VAPAUTUS','ULKOVALOT|POIS','OHJAUTOM.|POIS','TUULILASIN|HUUHTELU','TUULILASIN|PYYHKIJÄ'],['OVI 1.1','OVI 1.2','OVI 2','OVI 3','OVI 4']]))
   for(const [i,turn] of [-.6,1.2].entries())on(.505+i*.053,-.058,()=>{
     plated(kit,'steps',.047)
-    knob(kit,turn,.0125)
+    knob(kit,turn,.0125,RING)
   })
   on(.6135,-.046,()=>crank(kit,-2.4))
   on(.6135,-.09,()=>lock(kit))

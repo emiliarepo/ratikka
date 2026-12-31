@@ -265,12 +265,12 @@ export function legends(){
     }
     const around=(name:typeof scales[number],marks:readonly (readonly [text:string,turn:number])[])=>{
       const x=352+scales.indexOf(name)*64,y=PAGES+208
-      c.strokeStyle=dark
+      c.strokeStyle='#d8d4c0'
       c.lineWidth=1.6
       for(const [mark,turn] of marks){
         const s=Math.sin(turn),up=-Math.cos(turn)
         line(x+20*s,y+20*up,x+23*s,y+23*up)
-        text(mark,x+28*s,y+28*up+3.5,10,dark,'center')
+        text(mark,x+28*s,y+28*up+3.5,11,'#d8d4c0','center')
       }
     }
     around('steps',['1','2','3','4','5'].map((mark,i)=>[mark,-.6+i*.6] as const))
