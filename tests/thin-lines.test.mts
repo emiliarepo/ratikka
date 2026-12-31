@@ -10,6 +10,7 @@ const {Slim,THICK,slimBlock}=await import('../web/render/slim.js'),{HALF,leastOf
 const {Batch,linePose,paint}=await import('../web/render/mesh.js')
 const {vertexOf}=await import('./fixtures/shader-uniforms.mjs')
 const {shape}=await import('../web/life/people/kit.js')
+const {carMotion}=await import('../web/render/optics/velocity.js')
 
 const thinOf=(g:BufferGeometry)=>g.getAttribute('thin')
 const drawn=(draw:(b:InstanceType<typeof Batch>)=>void)=>{
@@ -88,4 +89,27 @@ test('the shader widens what is thin, alone or as instances, and leaves the rest
     assert.match(code,/cross/)
   }
   assert.doesNotMatch(vertexOf(new Mesh(new BoxGeometry(),new MeshLambertMaterial())),/cross/)
+})
+
+test('a cable that is a filtered line from afar gives up its tube there, and no other line does',()=>{
+  const slim=new Slim(),p=[0,.05,0,0,-.05,0,9,.05,0,9,-.05,0]
+  slim.note([...p,...p],0,4,[0,0,0],[9,0,0],true)
+  slim.note([...p,...p],4,8,[0,0,0],[9,0,0])
+  const corners=slim.corners(8)!
+  for(let i=0;i<8;i++)assert.equal(corners[i*8+3],i<4?-127:0)
+})
+
+test('the wheels of a bicycle roll: where they meet the road they rest, and the hub goes with the rider',()=>{
+  const motion=carMotion(),eye=new PerspectiveCamera(60,1.6,.1,100),rider={id:7,x:0,y:-1,z:-5,pose:'cycle'}
+  eye.updateMatrixWorld()
+  motion.update(eye,undefined,1/60,undefined,undefined,[{...rider}])
+  motion.update(eye,undefined,1/60,undefined,undefined,[{...rider,x:.08}])
+  assert.equal(motion.count.value,1)
+  const {x,w}=motion.rows[3]
+  assert.ok(Math.abs(x+.08)<1e-6)
+  // The angle takes the foot of a wheel as far forwards as the rider takes it back.
+  assert.ok(Math.abs(w*.344-.08)<1e-6)
+  motion.update(eye,undefined,1/60,undefined,undefined,[{...rider,id:8,pose:'walk'}])
+  motion.update(eye,undefined,1/60,undefined,undefined,[{...rider,id:8,x:.02,pose:'walk'}])
+  assert.equal(motion.rows[3].w,0)
 })

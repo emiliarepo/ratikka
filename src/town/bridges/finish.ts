@@ -78,13 +78,21 @@ function brokenLine(s:F,pixel:F){
 
 /** Eight upright bars in 1.04 m of railing, and how much of the railing they fill. */
 const BARS=8,FILLED=19/64
-/** The bars of a railing. Close by they are cut out of their picture. Where a bar and its gap come down to three points of the screen, the hard
- * cut would leave only dots, so on High and Ultra the bars fade into an even veil there that hides as much as they do. Never cover half a point
- * with a bar: the shade between things close to each other takes the bar and the deck behind it for a crack, and paints it black. */
+/** How much of the space between two bars a point of the picture takes, from which on a veil draws them. */
+const FINE=.2,cells=uv().x.mul(BARS),spread=()=>fwidth(cells).max(1e-5).toVar()
+/** The bars of a railing on High and Ultra. Close by they are cut out of their picture. Farther off a hard cut leaves dots that crawl, and a half
+ * covered point is taken for a crack by the shade between things close to each other, so there `veiled` draws them. */
 export function barred(material:MeshStandardMaterial,bars:Texture){
-  const seen=texture(bars,uv()),point=fwidth(uv().x.mul(BARS)).max(1e-5).toVar(),far=smoothstep(.24,.36,point).toVar()
+  const seen=texture(bars,uv()),point=spread()
   const cut=smoothstep(.32,seen.a.fwidth().max(1e-4).add(.32),seen.a)
-  return dress(material,{colorNode:vec4(painted.mul(mix(seen.rgb,vec3(.62),far)),mix(cut,FILLED,far))})
+  return dress(material,{colorNode:vec4(painted.mul(mix(seen.rgb,vec3(.62),smoothstep(FINE*.4,FINE,point))),cut.mul(step(point,FINE)))})
+}
+/** The same bars from there on, over what lies behind them. Each point shows the mean of the bars and gaps that it covers, so they fade evenly into
+ * a veil, and what is seen through them keeps its own depth and motion. */
+export function veiled(material:MeshStandardMaterial){
+  const point=spread(),wide=point.mul(1.4).toVar(),filled=(x:F)=>floor(x).mul(FILLED).add(min(fract(x),FILLED))
+  const share=filled(cells.add(wide.mul(.5))).sub(filled(cells.sub(wide.mul(.5)))).div(wide)
+  return dress(material,{colorNode:vec4(painted.mul(.62),share.mul(step(point,FINE).oneMinus()))})
 }
 
 /** Kinds of ground that wheels roll on, with the tags of raised/index.ts. */

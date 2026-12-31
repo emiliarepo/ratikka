@@ -282,6 +282,8 @@ export class WireRibbons extends Batch {
       from=to
     }
   }
+  /** A thick line, as wide as it is. A wire is drawn finer than its radius. */
+  cable(a:Point,b:Point,r:number,colour:number){this.wire(a,b,r/THICK,colour)}
   finish(name:string){
     const mesh=batchMesh(this,ribbon??=wireMaterial(),name)
     mesh?.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))

@@ -1,9 +1,9 @@
 import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
-import {barred,deckFinish,studyWeather,underDeck} from './finish.js'
+import {barred,deckFinish,veiled,studyWeather,underDeck} from './finish.js'
 import {dress,painted} from '../../render/dress.js'
-import {initialLevel} from '../../render/levels.js'
+import {holdsThin} from '../../render/slim.js'
 import {frosts,rimed} from '../../render/rime.js'
 import {Group,Mesh,MeshStandardMaterial,DoubleSide,Vector3,type Camera,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
@@ -46,7 +46,8 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   const materials={
     plain, fine:rail, stay:thin, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
-    fins:initialLevel.passes>=2&&!initialLevel.compact?barred(material({alphaToCoverage:true,roughness:.49}),texture('fins')):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
+    ...holdsThin()&&{veil:veiled(material({transparent:true,depthWrite:false,forceSinglePass:true,roughness:.49}))},
+    fins:holdsThin()?barred(material({alphaToCoverage:true,roughness:.49}),texture('fins')):material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower,
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),
@@ -64,16 +65,15 @@ export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUni
   }
   const fine=group.children.filter((o):o is Mesh=>o instanceof Mesh&&o.name.endsWith(' / fine')),eye=new Vector3()
   // The cables stay as long as the fine work around them, whose box reaches farther.
-  const stays=new Map(fine.map(mesh=>[mesh,group.getObjectByName(mesh.name.replace(/fine$/,'stay'))]))
+  const stays=new Map(fine.map(mesh=>[mesh,['stay','cables'].map(part=>group.getObjectByName(mesh.name.replace(/fine$/,part)))]))
   function update({time=0,night=0,weather:sky}:Lighting={},camera?:Camera){
     if(camera){
       eye.setFromMatrixPosition(camera.matrixWorld)
       const reach=FINE*camera.projectionMatrix.elements[5]/WIDE
       // A bridge stands where it was built.
       for(const mesh of fine){
-        const stay=stays.get(mesh)
         mesh.visible=mesh.geometry.boundingBox!.distanceToPoint(eye)<reach
-        if(stay)stay.visible=mesh.visible
+        for(const stay of stays.get(mesh)??[])if(stay)stay.visible=mesh.visible
       }
     }
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}

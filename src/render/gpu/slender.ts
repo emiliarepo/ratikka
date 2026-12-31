@@ -1,13 +1,15 @@
 import {Vector2,type BufferGeometry,type Camera,type InstancedMesh,type PerspectiveCamera} from 'three'
 import {NodeMaterial,type Node,type NodeBuilder} from 'three/webgpu'
 import {abs,attribute,cameraPosition,cross,dot,float,fract,length,max,min,mix,modelViewMatrix,modelWorldMatrixInverse,normalize,positionLocal,referenceAttribute,
-  renderGroup,select,smoothstep,uniform,vec3,vec4} from 'three/tsl'
+  renderGroup,select,smoothstep,step,uniform,vec3,vec4} from 'three/tsl'
 import {THICK} from '../slim.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** Half the least width, in points of the city as it is drawn, which on Ultra are larger than those of the screen. */
 export const HALF=.4
+/** Points from the middle of a line to its edge, below which a ribbon draws it, if it has one. */
+const RIBBON=1.2
 /** What stands alone gets wider by this much at most. */
 const MOST=2
 const size=new Vector2()
@@ -23,7 +25,7 @@ export function widened(at:V3,own:V3,way:V3,eye:V3,half:F,rank:F){
   const radius=length(own).toVar(),sight=cross(way,eye).toVar(),far=length(sight).toVar()
   // Seen from its end it has no width to hold.
   const across=sight.div(max(far,1e-5)).toVar(),e=dot(own,across).toVar(),share=radius.div(max(half,1e-6))
-  const there=select(rank.greaterThan(0),smoothstep(rank.mul(.8).sub(.01),rank.add(.01),share),1)
+  const there=select(rank.greaterThan(0),smoothstep(rank.mul(.8).sub(.01),rank.add(.01),share),select(rank.lessThan(0),step(RIBBON/HALF,share),1))
   const hold=select(rank.greaterThan(0),half,min(half,radius.mul(MOST)))
   const push=max(hold.sub(abs(e)),0).mul(smoothstep(.02,.1,far.div(max(length(eye),1e-5)))).mul(select(e.lessThan(0),-1,1))
   return at.add(mix(own.negate(),across.mul(push),there))

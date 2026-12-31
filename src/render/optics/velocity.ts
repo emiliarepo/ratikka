@@ -1,6 +1,6 @@
 import {Euler,Matrix3,Quaternion,Vector3,Vector4,type Object3D,type PerspectiveCamera} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,dot,int,renderGroup,uniformArray,vec3} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cos,dot,int,renderGroup,select,sin,uniformArray,vec3} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 
 type List={element(i:Node<'int'>):Node<'vec4'>}
@@ -50,6 +50,8 @@ const ROOF=3.9
 /** Metres above the ground where a body begins. A kerb or a platform reaches into the box of a tram or a person, but not of a car.
  * A bicycle stands on two thin tyres, and what is left out of them smears over the road. */
 const FLOOR=.16,TYRE=.07
+/** The wheels of a bicycle: metres from its middle back to the rear hub and ahead to the front one, the radius, and half of what the spokes are wide. */
+const HUBS=[.57,.54] as const,WHEEL=.344,SPOKES=.036
 export function carMotion(){
   const rows=Array.from({length:LIMIT*ROWS},()=>new Vector4())
   const boxes=uniformArray(rows,'vec4').setGroup(renderGroup) as unknown as List
@@ -66,7 +68,7 @@ export function carMotion(){
       -k*v-(o+1)*z<-radius*Math.hypot(k,o+1)||k*v+(o-1)*z<-radius*Math.hypot(k,o-1))
   }
   /** `delta` leads back to where the body was, and `before` is how it was turned there. */
-  function box(camera:PerspectiveCamera,position:Vector3,quaternion:Quaternion,before:Quaternion,half:number,width:number,top:number,dt:number,floor=FLOOR,limit=LIMIT){
+  function box(camera:PerspectiveCamera,position:Vector3,quaternion:Quaternion,before:Quaternion,half:number,width:number,top:number,dt:number,floor=FLOOR,limit=LIMIT,wheels=false){
     if(dt<=0||delta.lengthSq()<1e-7||delta.lengthSq()>(60*dt)**2||count.value>=limit)return
     centre.copy(position).applyMatrix4(camera.matrixWorldInverse)
     // The eye may sit in the very nose of its own tram.
@@ -78,7 +80,7 @@ export function carMotion(){
     axis.set(1,0,0).applyQuaternion(quaternion).applyMatrix3(rotation)
     rows[i+2].set(axis.x,axis.y,axis.z,top)
     delta.applyMatrix3(rotation)
-    rows[i+3].set(delta.x,delta.y,delta.z,0)
+    rows[i+3].set(delta.x,delta.y,delta.z,wheels?Math.min(delta.length()/WHEEL,1):0)
     // A bend or the top of a hill turns the far end of a long body by several centimetres a picture.
     spin.copy(quaternion).invert().premultiply(before)
     axis.set(spin.x,spin.y,spin.z).multiplyScalar(spin.w<0?-2:2).applyMatrix3(rotation)
@@ -143,7 +145,7 @@ export function carMotion(){
       delta.subVectors(last,spot)
       // They go where they look, and arms and legs swing too fast for any table.
       turn.setFromEuler(angles.set(0,Math.atan2(delta.x,delta.z),0,'YXZ'))
-      if(a.pose==='cycle')box(camera,spot,turn,turn,...CYCLE,dt,TYRE)
+      if(a.pose==='cycle')box(camera,spot,turn,turn,...CYCLE,dt,TYRE,LIMIT,true)
       else box(camera,spot,turn,turn,...WALK,dt)
     }
   }
@@ -154,10 +156,19 @@ export function carMotion(){
     point.assign(p)
     Loop({start:int(0),end:int(count),type:'int'},({i}:{i:Node<'int'>})=>{
       const j=i.mul(ROWS),at=boxes.element(j),along=boxes.element(j.add(1)),side=boxes.element(j.add(2))
-      const q=p.sub(at.xyz).toVar(),y=dot(q,along.xyz.cross(side.xyz))
+      const q=p.sub(at.xyz).toVar(),y=dot(q,along.xyz.cross(side.xyz)).toVar()
       If(abs(dot(q,along.xyz)).lessThan(at.w).and(abs(dot(q,side.xyz)).lessThan(along.w))
         .and(y.greaterThan(boxes.element(j.add(4)).w)).and(y.lessThan(side.w)),()=>{
-        point.addAssign(boxes.element(j.add(3)).xyz.add(boxes.element(j.add(4)).xyz.cross(q)))
+        const go=boxes.element(j.add(3)).toVar()
+        point.addAssign(go.xyz.add(boxes.element(j.add(4)).xyz.cross(q)))
+        // A wheel rolls: its top runs twice as fast as the rider, and where it stands on the road it rests.
+        If(go.w.greaterThan(0).and(abs(dot(q,side.xyz)).lessThan(SPOKES)),()=>{
+          const s=dot(q,along.xyz).toVar(),back=s.sub(select(s.greaterThan(0),HUBS[0],-HUBS[1])).toVar(),up=y.sub(WHEEL).toVar()
+          If(back.mul(back).add(up.mul(up)).lessThan(WHEEL*WHEEL),()=>{
+            const c=cos(go.w).sub(1),n=sin(go.w)
+            point.addAssign(along.xyz.mul(back.mul(c).add(up.mul(n))).add(along.xyz.cross(side.xyz).mul(up.mul(c).sub(back.mul(n)))))
+          })
+        })
         Break()
       })
     })

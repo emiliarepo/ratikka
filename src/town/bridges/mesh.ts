@@ -1,5 +1,6 @@
 import type {Group,Material,ColorRepresentation} from 'three'
-import {Slim,slimmed} from '../../render/slim.js'
+import {Slim,holdsThin,slimmed} from '../../render/slim.js'
+import {WireRibbons} from '../track/wires/index.js'
 import type {Strip} from './profile.js'
 import type {Point} from '../../core/route.js'
 import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
@@ -104,7 +105,8 @@ const THIN=.25
 const between=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 const thin=(a:Point,b:Point,c:Point,d:Point)=>Math.min(Math.max(between(a,b),between(c,d)),Math.max(between(b,c),between(d,a)))<THIN
 
-export function batch(name:string,group:Group,materials:Record<Part,Material>) {
+export function batch(name:string,group:Group,materials:Record<Part,Material>&{veil?:Material}) {
+  const cables=holdsThin()?new WireRibbons():undefined
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
     if(key==='plain'&&thin(a,b,c,d))key='fine'
@@ -133,10 +135,10 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
     }
   }
   /** What `draw` draws runs from `a` to `b`. */
-  function along(a:Point,b:Point,draw:()=>void){
+  function along(a:Point,b:Point,draw:()=>void,given=false){
     const before=new Map([...parts].map(([key,{pos}])=>[key,pos.length/3]))
     draw()
-    for(const [key,{slim,pos}] of parts)slim.note(pos,before.get(key)??0,pos.length/3,a,b)
+    for(const [key,{slim,pos}] of parts)slim.note(pos,before.get(key)??0,pos.length/3,a,b,given)
   }
   function box(p:(x:number,y:number,z:number)=>Point,r:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,key?:Part){
     const ring=(v:number)=>[p(r-w/2,v,z-l/2),p(r+w/2,v,z-l/2),p(r+w/2,v,z+l/2),p(r-w/2,v,z+l/2)]
@@ -151,7 +153,10 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       const t=2*Math.PI*i/n
       return new Vector3(...p).addScaledVector(u,r*Math.sin(t)).addScaledVector(v,r*Math.cos(t)).toArray()
     })
-    along(a,b,()=>{loft(ring(a,r),ring(b,r2),color,key)})
+    // Seen from afar a cable is a filtered line, or the many beside the pylon would break into dashes.
+    const far=key==='stay'?cables:undefined
+    far?.cable(a,b,r,tint.set(color).getHex())
+    along(a,b,()=>{loft(ring(a,r),ring(b,r2),color,key)},!!far)
   }
   function finish(){
     for(const [key,{slim,pos,rgb,tex,lit}] of parts){
@@ -184,7 +189,14 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>) {
       mesh.name=name+' / '+key;mesh.receiveShadow=true
       mesh.castShadow=key==='hull'
       group.add(mesh)
+      if(key!=='fins'||!materials.veil)continue
+      const veil=new Mesh(g,materials.veil)
+      veil.intersectsFrustum=inView
+      veil.name=name+' / veil';veil.receiveShadow=true
+      group.add(veil)
     }
+    const lines=cables?.finish(name+' / cables')
+    if(lines)group.add(lines)
   }
   return {quad,loft,box,tube,along,finish}
 }

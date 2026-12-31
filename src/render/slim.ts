@@ -15,15 +15,15 @@ const GOLDEN=.6180339887
 
 export const holdsThin=()=>initialLevel.passes>=2&&!initialLevel.compact
 
-interface Member {from:number;to:number;radius:number;way:[number,number,number];middle:[number,number,number];reach:number;row:number}
+interface Member {from:number;to:number;radius:number;way:[number,number,number];middle:[number,number,number];reach:number;row:number;given:boolean}
 /** Collects the thin parts of one shape while it is built. */
 export class Slim {
   private members:Member[]=[]
   private offsets:number[]=[]
   private last=new Map<number,Member>()
   private rows:number[]=[]
-  /** The corners `from` to `to` of `p` lie around the line from `a` to `b`. */
-  note(p:ArrayLike<number>,from:number,to:number,a:Spot,b:Spot){
+  /** The corners `from` to `to` of `p` lie around the line from `a` to `b`. With `given` somebody else draws it where it is thin. */
+  note(p:ArrayLike<number>,from:number,to:number,a:Spot,b:Spot,given=false){
     if(!holdsThin()||to<=from)return
     const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],l=Math.hypot(x,y,z)
     if(!l)return
@@ -36,8 +36,8 @@ export class Slim {
       if(radius>THICK||radius*LONG>l)return
       offsets.push(...o)
     }
-    const member:Member={from,to,radius,way,middle:[a[0]+x/2,a[1]+y/2,a[2]+z/2],reach:l,row:-1},key=Math.round(radius*500),before=this.last.get(key)
-    if(before&&this.beside(before,member)){
+    const member:Member={from,to,radius,way,middle:[a[0]+x/2,a[1]+y/2,a[2]+z/2],reach:l,row:-1,given},key=Math.round(radius*500),before=this.last.get(key)
+    if(!given&&before&&this.beside(before,member)){
       if(before.row<0){before.row=this.rows.length;this.rows.push(1)}
       member.row=before.row
       this.rows[member.row]++
@@ -57,8 +57,8 @@ export class Slim {
     if(!this.members.length)return
     const out=new Int8Array(count*8),nth=this.rows.map(()=>0)
     let k=0
-    for(const {from,to,way,row} of this.members){
-      const many=row>=0&&this.rows[row]>=ROW,rank=many?.04+.96*((++nth[row]*GOLDEN)%1):0
+    for(const {from,to,way,row,given} of this.members){
+      const many=row>=0&&this.rows[row]>=ROW,rank=given?-1:many?.04+.96*((++nth[row]*GOLDEN)%1):0
       for(let i=from;i<to;i++){
         for(let j=0;j<3;j++){
           out[i*8+j]=Math.round(this.offsets[k++]/THICK*127)
