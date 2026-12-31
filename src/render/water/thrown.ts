@@ -89,7 +89,7 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     If(go.w.greaterThan(0),()=>{
       const p=own.xyz.add(go.xyz.mul(late)).toVar(),mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),n=float(instanceIndex)
       // Most drops are small, and the shutter draws each as a short streak.
-      const size=fract(sin(n.mul(78.233)).mul(9631.7)).pow(3).mul(.009).add(.0024).toVar(),streak=cameraViewMatrix.mul(vec4(go.xyz,0)).xy.mul(.007).toVar(),long=length(streak).toVar(),along=streak.div(max(long,1e-5)).toVar()
+      const size=fract(sin(n.mul(78.233)).mul(9631.7)).pow(3).mul(.0055).add(.0022).toVar(),streak=cameraViewMatrix.mul(vec4(go.xyz,0)).xy.mul(.007).toVar(),long=length(streak).toVar(),along=streak.div(max(long,1e-5)).toVar()
       const thick=max(size,mv.z.negate().mul(.0006)).toVar()
       ahead.assign(mv.z.negate())
       across.assign(positionGeometry.xy)
@@ -124,13 +124,14 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
   film.vertexNode=Fn(()=>{
     const c=positionGeometry.x,r=positionGeometry.y,back=beat.sub(r).add(ROWS*200).toVar(),k=int(instanceIndex).mul(ROWS).add(int(back.sub(floor(back.div(ROWS)).mul(ROWS)).add(.5))).toVar()
     const from=rims.element(k).toVar() as unknown as V4,go=flings.element(k).toVar() as unknown as V4,out=vec4(2,2,2,1).toVar()
-    const t=r.mul(BEAT).add(late).toVar(),p=from.xyz.add(vec3(go.x,0,go.z).mul(c.mul(.8).add(.2)).mul(t)).toVar(),y=go.y.mul(c.mul(c.mul(-.55).add(1.55))).mul(t).sub(t.mul(t).mul(4.905)).toVar()
+    const t=r.mul(BEAT).add(late).toVar(),p=from.xyz.add(vec3(go.x,0,go.z).mul(c.mul(-.32).add(1)).mul(t)).toVar(),y=go.y.mul(c.mul(.9).add(.1)).mul(t).sub(t.mul(t).mul(4.905)).toVar()
     p.y.addAssign(max(y,-.012))
     const mv=cameraViewMatrix.mul(vec4(p,1)).toVar()
     ahead.assign(mv.z.negate())
     world.assign(p)
     old.assign(t)
     reach.assign(vec2(c,back.mul(.09)))
+    // All of it leaves the tyre equally fast, flat at its foot and steep at its rim, so it stands beside the wheel like a curtain.
     // It is as thin as it has spread, and gone where it has come down.
     thin.assign(from.w.mul(exp(t.mul(-2.4))).mul(smoothstep(-.012,.02,y.add(c.mul(.004)))).mul(smoothstep(.5,1.5,ahead)))
     lit.assign(glow(p,normalize(p.sub(cameraPosition))))
@@ -140,13 +141,13 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
   film.fragmentNode=Fn(()=>{
     const at=(p:V2)=>grains.sample(p.div(256)).level(float(0)) as unknown as V4,sight=normalize(world.sub(cameraPosition)).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
     // It tears from its rim, in threads along its way that break up into drops.
-    const thread=at(vec2(reach.y.mul(34),reach.x.mul(5).sub(old.mul(9)))).toVar(),lump=at(vec2(reach.y.mul(11).add(7),reach.x.mul(9).sub(old.mul(14)))).toVar()
-    const torn=thread.x.mul(.55).add(lump.y.mul(.45)).toVar(),holds=smoothstep(old.mul(1.35).add(reach.x.mul(.3)).sub(.1),old.mul(1.35).add(reach.x.mul(.3)).add(.1),torn).toVar()
+    const thread=at(vec2(reach.y.mul(84),reach.x.mul(9).sub(old.mul(9)))).toVar(),lump=at(vec2(reach.y.mul(37).add(7),reach.x.mul(15).sub(old.mul(14)))).toVar()
+    const torn=thread.x.mul(.55).add(lump.y.mul(.45)).toVar(),holds=smoothstep(old.mul(1.7).add(reach.x.mul(.3)).sub(.1),old.mul(1.7).add(reach.x.mul(.3)).add(.1),torn).toVar()
     const cover=shown(thin.mul(holds)).toVar()
     cover.lessThan(.004).discard()
     const face=normalize(flat.mul(dot(flat,sight).sign().negate()).add(vec3(thread.y.sub(.5),lump.x.sub(.5),thread.z.sub(.5)).mul(1.1))).toVar(),edge=abs(dot(face,sight)).oneMinus().pow(5).mul(.9).add(.04).toVar()
     const through=behind(face.xy.mul(.018)).mul(.86),light=mix(through,glow(world,sight,face),edge.add(smoothstep(.45,.9,thread.w).mul(.4).add(.12)).min(1)).add(lit.mul(.16))
-    const seen=min(cover.mul(1.5),.92).toVar()
+    const seen=min(cover.mul(1.2),.78).toVar()
     return vec4(light.mul(seen),seen)
   })()
   const sheets=new Mesh(s,film)
