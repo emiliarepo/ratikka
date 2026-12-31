@@ -59,6 +59,10 @@ export function yearOn(day:number):Year{
     ground:through(GROUND,day),gone:through(GONE,day),snow:through(SNOW,day),banks:through(BANKS,day),fresh:through(FRESH,day),march:through(MARCH,day),ice:through(ICE,day)}
 }
 
+const BIRDS:Knots=[[0,.75],[40,.4],[78,0],[272,0],[312,.7],[338,1],[DAYS,.75]]
+/** How many birds sing on a day. */
+export const birdsOn=(day:number)=>through(BIRDS,day)
+
 /** The one of the four seasons for everything that knows only those. It changes where the change can hardly be seen. */
 export const seasonOn=(day:number):Season=>day<100?'summer':day<172?'autumn':day<290?'winter':day<340?'spring':'summer'
 const DEGREES:Knots=[[0,19],[60,18],[120,6],[150,2],[166,-3],[200,-7],[235,-6],[262,1],[300,6],[DAYS,19]]

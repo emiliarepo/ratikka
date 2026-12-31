@@ -489,7 +489,7 @@ export class Player{
     if(this.loading||this.metro||!stage.skyAbove())return
     try{
       const {YearFilm}=await part(import('./scene/year/index.js'))
-      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours&&!YearFilm.at(this,bird??undefined))tell('No trees beside the tracks here.')
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours&&!YearFilm.at(this,bird??undefined))tell('No stop near here.')
     }catch(error){
       console.warn('Time-lapse unavailable',error)
     }

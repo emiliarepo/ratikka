@@ -1,6 +1,8 @@
+import {unit} from '../../audio/voices.js'
 import {mix,mod,smooth} from '../../core/route.js'
 import {sunDay} from '../../render/helsinki.js'
-import {FILM,MIDSUMMER,dayAt,hoursAt,seasonOn,weatherAt,yearOn} from '../../render/year.js'
+import {createYearSound} from '../../audio/year.js'
+import {FILM,MIDSUMMER,birdsOn,dayAt,hoursAt,seasonOn,weatherAt,yearOn} from '../../render/year.js'
 import type {SkyTime} from '../../render/weather.js'
 import {species} from '../../town/flora/trees.js'
 import {evergreen} from '../../town/flora/habits.js'
@@ -12,7 +14,7 @@ import type {Stage} from '../stage.js'
 import {createIcicles} from './icicles.js'
 import {HIGH,choose,type Stand,type Tree} from './place.js'
 
-export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage}
+export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&{volume:number;effects?:number;muted:boolean}}
 /** Seconds in which the street is made ready behind the picture, at least, and in which the picture comes and goes. */
 const READY=1.6,FADE=.5
 /** So many times as fast as on the timetable the trams run. */
@@ -41,6 +43,7 @@ export class YearFilm extends Bird {
   private readonly start:number
   private readonly icicles:ReturnType<typeof createIcicles>
   private reel?:Film
+  private sound?:ReturnType<typeof createYearSound>
   private whole=false
   private over=0
   override hours:{shown:Session;aboard:boolean;street:number;exposed:number;drawn():void}
@@ -72,7 +75,9 @@ export class YearFilm extends Bird {
     ;[this.x,this.y,this.z]=[stand.x,stand.y,stand.z]
     const shown:Session=Object.create(game)
     this.hours={shown,aboard:false,street:.3,exposed:EXPOSED,drawn:()=>this.expose()}
-    if(films())this.reel=new Film(stage.display.domElement,['A year'],stage.level.compact?1280:1600)
+    void this.listen().then(sound=>{
+      if(films()&&stage.lens.bird===this&&this.t<0)this.reel=new Film(stage.display.domElement,['A year'],1920,sound)
+    })
   }
   override get sky(){return this.light}
   override look(){}
@@ -89,6 +94,7 @@ export class YearFilm extends Bird {
     this.t=this.t<0&&!this.whole?Math.min(-1e-6,this.t+dt):this.t+dt
     const t=Math.max(0,Math.min(FILM,this.t))
     this.lit(t)
+    this.hear(t)
     // The timetable runs on, so trams come, stand for a moment and go.
     shown.clock=this.start+t*RUSH
     shown.mode='walk'
@@ -99,6 +105,27 @@ export class YearFilm extends Bird {
     const shade=mix(this.t<0?0:smooth(this.t/FADE),0,smooth((this.t-FILM)/FADE))
     this.node.style.background=shade<1?`rgba(0,0,0,${(1-shade).toFixed(3)})`:''
     if(this.t>=FILM+FADE&&!this.over++)void this.leave('year')
+  }
+  private async listen(){
+    const {sound}=this.player.stage,{volume,muted}=this.player.settings
+    if(!volume||muted)return
+    await sound.resume()
+    const c=sound.context()
+    if(c?.state!=='running'||this.player.stage.lens.bird!==this)return
+    this.sound=createYearSound(c)
+    // The street of the journey is not heard, as it stands still.
+    this.hours.street=0
+    return this.sound.stream()
+  }
+  /** What there is to hear now. */
+  private hear(t:number){
+    const {settings,stage}=this.player,{x,z,yaw}=this.stand,{year,turning,hour}=this.light
+    this.sound?.frame({rain:turning?.weather==='rain'?turning.fall:0,snow:year?.snow??0,wind:turning?.wind??0,birds:birdsOn(year?.day??0)*(hour>4&&hour<22?1:.15),
+      volume:settings.muted?0:settings.volume*(settings.effects??1)*smooth(this.t/FADE+1)*(1-smooth((this.t-FILM)/FADE)),
+      trams:t>0?this.hours.shown.traffic.flatMap(({key,s,speed})=>{
+        const at=stage.routes[key].pose(s-14),dx=at.x-x,dz=at.z-z,d=Math.hypot(dx,dz)
+        return d<90?[{near:1/(1+(d/22)**2),fast:unit(speed/9),pan:(dx*Math.cos(yaw)+dz*Math.sin(yaw))/Math.max(8,d)*.8}]:[]
+      }):[]})
   }
   private expose(){
     const {stage}=this.player
@@ -119,6 +146,8 @@ export class YearFilm extends Bird {
     const {stage}=this.player
     stage.sky.u.cloudPhase.value=this.clouds
     this.icicles.dispose()
+    this.sound?.leave()
+    this.sound=undefined
     void this.reel?.end()
     if(this.before){
       document.removeEventListener('pointerdown',this.dismiss,true)
