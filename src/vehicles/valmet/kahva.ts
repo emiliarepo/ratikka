@@ -33,7 +33,7 @@ export function controller(cab:Cab, group:T.Object3D) {
     cab.wipe(state.wipers);
     return { reverse, locked, effort, wiping: state.wipers ?? needsWipers(state.weather) };
   }
-  return { parts:cab.parts, pick, update:(part:Part, level:number, value:number) => cab.touch(part, level, value), read };
+  return { seat:cab.seat, parts:cab.parts, pick, update:(part:Part, level:number, value:number) => cab.touch(part, level, value), read };
 }
 export function legends(c:CanvasRenderingContext2D, label:(name:string,x:number,y:number,px:number,color:string,max:number)=>void) {
   c.fillStyle = '#19241f';

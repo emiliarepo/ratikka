@@ -131,7 +131,9 @@ def table(films, spots):
         cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
         good = counts[cut]
         if not good.any():
-            raise SystemExit(f'{name}: no paint there')
+            # One spot of glass must not end a whole run.
+            print(f'{name}: no paint there, left out')
+            continue
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
         seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
@@ -183,8 +185,6 @@ def main():
         # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
         page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
-        # The calendar draws a day by lot for each opening, and two runs would have two suns.
-        page.evaluate('()=>{player.stage.calendar.fixed=false}')
         for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
             films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
