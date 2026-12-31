@@ -614,7 +614,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(surrounded)If(z.lessThan(space.outside),()=>{faces.assign(normalAt(p,lies))})
     c.assign((drawn?drawn.rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies,markAt(lies)))})
-    const under=float(0).toVar(),sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
+    const under=float(0).toVar(),sunny=float(0).toVar(),/** Neither a cloud nor a wall takes the sun from a hall below a roof. No map of the sun holds that roof. */outdoors=under.oneMinus(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
+    // A stop below a roof is in no map of the sun or the sky. Out in the open behind it the street has its light.
+    if(surrounded)If(film.greaterThan(0),()=>{under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))})
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
@@ -623,7 +625,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(initialLevel.compact?far:far.or(lifted).and(seated.not()),()=>{
       sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
       if(clouds)If(clouded,()=>{
-        const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
+        const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).mul(outdoors).toVar()
         if(initialLevel.passes>=2)If(hidden.greaterThan(0),()=>{
           const fill=mix(u.groundFill,u.skyFill,dot(flat(),u.fillEye).mul(.5).add(.5)).toVar()
           c.mulAssign(underCloud(hidden,sunny,fill,u.beam))
@@ -631,7 +633,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         else c.mulAssign(one.sub(hidden))
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
-      const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()
+      const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).mul(outdoors).toVar()
       // The maps of the street miss the shade of an arm or a chin. Whoever stands close has it from a finer one, and losing the
       // sun twice would take the light of the sky.
       if(initialLevel.deep)If(blocked.greaterThan(0),()=>{blocked.mulAssign(closeSun(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(flat(),0)).xyz))})
@@ -674,8 +676,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(ABOARD)),1,0)).toVar()
         // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
         const housed=seated.and(cinema.housed.greaterThan(.5))
-        // Nor does a stop below a roof, which no map of the sun or the sky holds. Out in the open behind it the street has its light.
-        under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))
+        // Nor does a stop below a roof, as `under` says.
         c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
         c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
         // The eye is open for lamps there, not for the shade of a street.
