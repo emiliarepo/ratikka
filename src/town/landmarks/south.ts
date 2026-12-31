@@ -22,6 +22,8 @@ import type {Ground} from '../ground/spatial.js'
 import type {StationParts} from './station-parts.js'
 import {createKallio,replacedIds as church} from './kallio/index.js'
 import {createTuomiokirkko,replacedIds as cathedral} from './tuomiokirkko/index.js'
+import * as churchAt from './kallio/ground.js'
+import * as cathedralAt from './tuomiokirkko/ground.js'
 import {anchor as aleksanteri,blocks as monumentBlocks,createAleksanteri} from './aleksanteri/index.js'
 import {createEira,blocks as hospitalBlocks,replacedIds as hospital} from './eira/index.js'
 import {createOlympia,replacedIds as terminal} from './olympia/index.js'
@@ -30,7 +32,7 @@ import {createStocka,replacedIds as departmentStore} from './stocka/index.js'
 import {createVanhaHalli,replacedIds as hall} from './vanhahalli/index.js'
 
 export const southIds=['b740067',...church,...cathedral,...hospital,...terminal,...departmentStore,...hall,...port,...parliament,...finlandia,...kamppi,...kiasma,'b793735','b739766','b875020','b746149','b741006','b739675','b740042','b739932']
-type Light={clock:number,night:number}
+type Light={clock:number,night:number,mains?:(x:number,z:number)=>number}
 type Position=Pick<Camera,'position'>
 type Building={group:Group,dispose():void}
 
@@ -67,7 +69,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
         root.add(model.group)
       }
       model.group.visible=true
-      update(model,ctx,camera)
+      update(model,ctx.mains?{...ctx,night:ctx.night*ctx.mains(x,z)}:ctx,camera)
       return fresh
     }
     return {draw,retire}
@@ -105,8 +107,8 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   ]
   return {
     update(ctx:Light,camera:Position,sealed=false){
-      cathedral.update(ctx.night)
-      church.update(ctx.night)
+      cathedral.update(ctx.night*(ctx.mains?.(cathedralAt.east,cathedralAt.south)??1))
+      church.update(ctx.night*(ctx.mains?.(churchAt.east,churchAt.south)??1))
       // One new landmark per underground update. Always retire distant ones.
       let allowBuild=true
       for(const entry of sites)if(entry.draw(ctx,camera,allowBuild)&&sealed)allowBuild=false

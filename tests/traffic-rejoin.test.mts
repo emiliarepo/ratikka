@@ -387,3 +387,25 @@ test('the first rider in a queue clears a planned turn but never a parked bonnet
     assert.equal(rider.speed<4,occupied||!waiting,JSON.stringify({distance,side,occupied,waiting,rider}))
   }
 })
+
+test('a cyclist does not ride into a turn towards a bus that stands on their way out of it',()=>{
+  const turn:XYZ[]=[[395.3,0,-1738.7],[397.6,0,-1742.1],[400.4,0,-1745.1],[404.3,0,-1748.7],[407.8,0,-1752.4],[410.1,0,-1756.6],[410.5,0,-1760.4]]
+  const sweep=turn.slice(1).map(([x,,z],i)=>{
+    const dx=x-turn[i][0],dz=z-turn[i][2],d=Math.hypot(dx,dz)
+    return {x:x-dx/2,y:0,z:z-dz/2,tx:dx/d,tz:dz/d,h:d/2,w:1.28}
+  })
+  const p:XYZ[]=[[450,0,-1755.4],[409.3,0,-1754.5],[405.9,0,-1753.7],[391.2,0,-1735.7],[370,0,-1708]]
+  const cycle:Edge[]=[{w:1,p,v:4,next:[[0,[p[4],[450,0,-1700],p[0]]]]}]
+  for(const waitingFor of [1,undefined]){
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},[{id:1,kind:'cycle',edge:0,s:1,speed:4}])
+    const focus={x:400,z:-1745}
+    for(let i=0;i<200;i++){
+      sim.around([{id:444,x:391.2,y:0,z:-1732,tx:.28,tz:-.96,h:6,w:1.28,speed:0,waitingFor,through:()=>sweep}])
+      sim.advance(.1,[],focus)
+    }
+    const [bike]=sim.inspect(focus,200)
+    assert.equal(bike.speed,0)
+    // The bus can only leave through the turn. A driver who waits for somebody else is not known that early.
+    assert.equal(sweep.some(b=>overlaps({...bike,y:0,h:1,w:.38},b,.2)),waitingFor===undefined,`${bike.x},${bike.z}`)
+  }
+})

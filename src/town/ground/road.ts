@@ -11,7 +11,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** The colour of cast iron, rusty in the hollows and rubbed bright by tyres. */
-const IRON=vec3(.074,.066,.058)
+const IRON=vec3(.047,.042,.037)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.58,.575,.545)
 const CONCRETE=vec3(.09,.0845,.0715),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
@@ -119,10 +119,10 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       strip.assign(max(strip,inside))
     }).ElseIf(kind.equal(PATCH),()=>{
       // A saw cuts straight, but year by year crumbs break from the edge.
-      const eaten=half.add(rough.sub(.5).mul(age.div(12).min(1).mul(.13).add(.03))).toVar(),lane=half.y.greaterThan(1.3)
+      const eaten=half.add(rough.sub(.5).mul(age.div(12).min(1).mul(.05).add(.02))).toVar(),lane=half.y.greaterThan(1.3)
       const inside=within(eaten,at,foot).mul(near).toVar(),own=value.div(128).toVar()
       // Bitumen closes the cut. Tyres pull it off, and in time it cracks and comes away in pieces. A lane that a machine laid has none.
-      const wide=mix(.014,.045,seed.mul(seed)),holds=age.mul(.022).min(.4).add(.16)
+      const wide=mix(.006,.017,seed.mul(seed)),holds=age.mul(.022).min(.3).add(.3)
       const seam=within(eaten.add(wide),at,foot).sub(within(eaten.sub(wide),at,foot)).mul(near).mul(smoothstep(holds,holds.add(.2),rough.add(seed.mul(.2)))).mul(select(lane,.12,1))
       // Its floor lies deeper or higher than the road, and the edge between them leans.
       const edge=eaten.sub(abs(at)),slope=vec2(smoothstep(.02,.16,edge.x),smoothstep(.02,.16,edge.y)).oneMinus().mul(at.sign()).mul(inside).mul(deep.mul(-8))
@@ -167,9 +167,9 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       const lid=kind.equal(LID),{plate,cast,disc,far}=ironwork(lid,half,at,foot,rough)
       plate.mulAssign(near)
       // Bitumen and wet dirt lie around the frame.
-      const ring=disc(.41,.1).mul(near).sub(plate).max(0)
-      tone.mulAssign(ring.mul(-.42).mul(rough.mul(.8).add(.6)).add(1))
-      tar.assign(max(mix(tar,0,plate),ring.mul(.4)))
+      const ring=disc(.33,.035).mul(near).sub(plate).max(0)
+      tone.mulAssign(ring.mul(-.3).mul(rough.mul(.8).add(.6)).add(1))
+      tar.assign(max(mix(tar,0,plate),ring.mul(.3)))
       metal.assign(mix(metal,cast,plate))
       iron.assign(max(iron,plate))
       // Water that runs below keeps three lids in four warm, some of them more.

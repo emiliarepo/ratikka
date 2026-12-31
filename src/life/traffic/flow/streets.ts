@@ -2,6 +2,7 @@ import {complete,type Work} from '../../../core/works.js'
 import type {Route} from '../../../core/route.js'
 import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
+import {bend} from '../../../travel/service.js'
 import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
 import {overlaps,createTrafficSteps,type createTraffic,type TrafficData,type Foreign} from '../index.js'
@@ -26,6 +27,24 @@ export function tramTracks(routes:Readonly<Record<string,Route>>):Track[]{
     }
     return t
   })
+}
+/** The least seconds until a scheduled tram has to brake for a place ahead, by the speed signs and bends of its track.
+ * A late tram keeps to them too. Drivers would otherwise wait a minute for one that winds round a terminal loop. */
+export function trackPace(route:Route){
+  const step=5,n=Math.ceil(route.length/step),time=new Float64Array(n+1),room=new Float64Array(n),pose={} as ReturnType<Route['pose']>
+  for(let i=0;i<n;i++){
+    let v=0
+    for(const s of [i*step,Math.min(route.length,(i+1)*step)]){
+      const {limit,curvature}=route.run(s,pose)
+      v=Math.max(v,Math.min(limit/3.6,bend(route,s,curvature)))
+    }
+    time[i+1]=time[i]+step/(1.1*v);room[i]=1+v*v/2
+  }
+  const at=(s:number)=>{
+    const u=Math.max(0,Math.min(n,s/step)),i=Math.min(n-1,Math.floor(u))
+    return time[i]+(u-i)*(time[i+1]-time[i])
+  }
+  return (from:number,to:number)=>at(Math.max(from,to-room[Math.max(0,Math.min(n-1,Math.floor(to/step)))]))-at(from)
 }
 /** The ground that a car covers. A lorry with a trailer covers two boxes. */
 export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}):Box[]{
@@ -97,6 +116,7 @@ export class Streets {
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
+  private readonly paces=new Map<string,ReturnType<typeof trackPace>>()
   private readonly poseScratch={} as ReturnType<Route['pose']>
   private readonly prevUsers=new Map<number,Box>()
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
@@ -120,6 +140,12 @@ export class Streets {
         const stop=t.stop??-1,current=stop>=0&&speed===0
         const index=current?stop:route.next(t.s),next=route.stops[index]
         const tram:TrackTram={key:t.key,s:t.s,speed,top:14,half:this.half(t),doors:!!t.doors}
+        // A player at the controls can drive faster than the signs say.
+        if(!t.own){
+          let pace=this.paces.get(t.key)
+          if(!pace)this.paces.set(t.key,pace=trackPace(route))
+          tram.pace=pace
+        }
         if(!t.own&&next&&(current||next.s>t.s+4)){
           tram.halt=current?t.s:next.s
           const depart=t.service?t.service.run.depart:!t.parked&&!t.run?.through&&!t.run?.layover&&t.offset!==undefined?t.run?.depart:undefined

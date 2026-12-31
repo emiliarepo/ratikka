@@ -110,7 +110,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const {stretch,open:spots,kind}=madeOf(),fitted=positionGeometry.add(vec3(stretch.mul(grow.xy),0))
   const middle=matrix.mul(vec4(0,grow.w.mul(.5),0,1)).xyz.sub(shop?normalize(matrix.mul(vec4(1,0,0,0)).xyz).mul(lane('bay').w).add(normalize(matrix.mul(vec4(0,0,1,0)).xyz).mul(lane('bay').z)):0)
   // What it stands for comes back by the same distance.
-  const share=given(length(camera.sub(middle)),lane('trim').a).mul(ready),shown=varying(share),maskNode=taken(shown)
+  const share=given(length(camera.sub(middle)),lane('trim').a).mul(ready)
   const place=(local:V3)=>select(share.greaterThan(0),matrix.mul(vec4(local,1)).xyz,middle)
 
   const table=uniformArray(materials.map(name=>new Vector4(...MADE[name]??MADE.white)),'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):V4}
@@ -126,7 +126,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   }
   // The pale stripes of an awning, where it has none.
   const plain=shop?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
-  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shop?mixed():row.rgb))))) as unknown as V3
+  // How much of it is there goes with its colour, as a shader may hand on no more than 16 values.
+  const both=varying(vec4(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shop?mixed():row.rgb)))),share)) as unknown as V4,own=both.rgb,shown=both.a,maskNode=taken(shown)
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
   const indoors=shop?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
     // Metres behind the glass. Of what turns its side to the street all of it counts as equally deep.

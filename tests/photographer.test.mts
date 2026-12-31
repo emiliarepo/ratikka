@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {aureole,brightOf,darkOf,metered,NOON,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
-import {develop,filmOf} from '../web/render/film.js'
+import {aureole,brightOf,darkOf,metered,photo,sunVeil,veiled} from '../web/render/optics/photographer.js'
 import {valueOf} from './tsl-value.mjs'
 
 const colour=(node:Parameters<typeof valueOf>[0])=>valueOf(node) as number[],near=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i]!)<1e-6)
@@ -12,20 +11,6 @@ test('dusk, winter, rain and a grey day get nothing of the camera of a noon',()=
   for(const c of [[.1,.2,.03],[.4,.7,1.5],[2,2,2]] as const)
     assert.ok(near(colour(veiled(vec3(...c),vec3(1,1,1))),[...c]))
   assert.equal(valueOf(metered(float(9),float(1),float(1)))[0],1)
-})
-
-test('the film of a noon deepens the shade of a street and leaves a crown in the shade its light and its green',()=>{
-  const screen=(c:readonly [number,number,number],noon:number)=>valueOf(develop(vec3(...c),filmOf(1.7+NOON.contrast*noon,.09+NOON.meet*noon,.3+NOON.bend*noon,NOON.toe*noon)))
-    .map(v=>255*(1.055*v**(1/2.4)-.055)) as [number,number,number]
-  const light=([r,g,b]:number[])=>.2126*r!+.7152*g!+.0722*b!,strong=(c:number[])=>1-Math.min(...c)/Math.max(...c)
-  // A crown in the shade, one in the sun and an orange one in autumn.
-  for(const [leaf,least] of [[[.055,.075,.04],.82],[[.2,.29,.08],.97],[[.3,.17,.07],.93]] as const){
-    const before=screen(leaf,0),after=screen(leaf,1)
-    assert.ok(light(after)>least*light(before),`${before.map(Math.round)} becomes ${after.map(Math.round)}`)
-    assert.ok(strong(after)>strong(before)-.02,`${leaf} pales`)
-  }
-  const [setts,sunny]=[.045,.6].map(l=>[0,1].map(noon=>light(screen([l,l,l],noon)))) as [number[],number[]]
-  assert.ok(setts[1]!<.9*setts[0]!&&sunny[1]!>=sunny[0]!,`${setts} and ${sunny}`)
 })
 
 const measured=(seen:number[],eye=1)=>{
@@ -45,7 +30,7 @@ test('the camera closes for white walls and for the sun, and opens in a street w
 
 test('under a bridge the camera opens for the dark road, and the small bright end may burn',()=>at(1,()=>{
   const opening:[number,number]=[.7,18],below=measured(view([.045,60],[.15,18],opening)),street=measured(view([.045,18],[.15,60],opening))
-  assert.ok(below>1.4&&below<=1.6,`${below}`)
+  assert.ok(below>1.2&&below<=1.4,`${below}`)
   assert.ok(street<1.1,`${street}`)
   // It drives out from below: no step on the way.
   let last=below

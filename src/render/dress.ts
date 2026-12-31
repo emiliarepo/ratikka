@@ -4,7 +4,7 @@ import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEm
 import {headGlare} from './gpu/lamplight.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
-import {mainsAt} from './storm.js'
+import {mainsAt} from './mains.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
 type Plain=MeshBasicMaterial|MeshLambertMaterial|MeshPhongMaterial|MeshStandardMaterial
@@ -42,7 +42,7 @@ export function contactShade(depth=1){
  * `glowHead` counts the glare in. */
 export function lampHead(emissive:number){
   const head=new MeshLambertMaterial({vertexColors:true,side:DoubleSide,emissive,emissiveIntensity:0})
-  if(!initialLevel.compact)dress(head,{emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare).mul(initialLevel.deep?mainsAt(positionWorld.xz):1)})
+  if(!initialLevel.compact)dress(head,{emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare).mul(mainsAt(positionWorld.xz))})
   return steady(head)
 }
 export const glowHead=(head:MeshLambertMaterial,light:number)=>{head.emissiveIntensity=initialLevel.compact?light*headGlare.value:light}

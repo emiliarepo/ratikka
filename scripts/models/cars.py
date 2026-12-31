@@ -241,8 +241,8 @@ class Car:
                 way, far = math.atan2(dx, dz), math.hypot(dx, dz)
                 wheel = near and any(s.arch-.45 < abs(z-axle) < s.arch+.17 for axle in s.axles)
                 if before[2] is not None:
-                    sum_ += abs(math.remainder(way-before[2], math.tau))/((.13 if self.van else .055) if near else .5)+far*((9 if self.van else 15) if wheel else 12 if near and not self.van and not s.axles[0] < z < s.axles[1] else 2.6)
-                if sum_ >= 1 and b-u > .04:
+                    sum_ += abs(math.remainder(way-before[2], math.tau))/((.13 if self.van else .055) if near else .5)+far*((9 if self.van else 30) if wheel else 12 if near and not self.van and not s.axles[0] < z < s.axles[1] else 2.6)
+                if sum_ >= 1 and b-u > .025:
                     out.append(u)
                     sum_ = 0
                 before = x, z, way
@@ -260,14 +260,14 @@ class Car:
         points = [a-.02, *across, b+.02]
         def heights(u):
             sharp, soft, rim = s.crease_v(u, 0), s.crease_v(u, 1), s.rim(u)
-            return [mix(s.clear, soft, .5), soft-.004, soft+.014, soft+.03, *(mix(soft, sharp, k) for k in ((.5,) if self.van else (.28, .5, .72))), sharp-.035, sharp-.004, sharp+.012, sharp+.028,
+            return [mix(s.clear, soft, .5), soft-.004, soft+.014, soft+.03, *(mix(soft, sharp, k) for k in ((.5,) if self.van else (.16, .33, .5, .67, .84))), sharp-.035, sharp-.004, sharp+.012, sharp+.028,
                     *(mix(sharp+.028, rim, k) for k in ((.5,) if self.van else (.33, .66))), *(rim+k for k in ((-.02, .06, .16, .28, .42, .56, .68) if tall else (0, .025, .055, .085, .12)))]
         lines = [[(u, v) for u, v in zip(points, row)] for row in zip(*(heights(u) for u in points))]
         if self.van:
             # The lip round a wheel is narrow, so it needs lines of its own.
             lips = .014, .03, .06
         else:
-            lips = .012, .023, .034, .06, .1, .15
+            lips = .012, .023, .034, .047, .06, .08, .1, .125, .15
         low = s.clear+.12
         lines += [self.arch(axle, s.low.u, low, gap) for axle in s.axles for gap in lips if a < s.low.u(axle)+s.arch and b > s.low.u(axle)-s.arch]
         return dict(bends=(across, []), drawn=[line for line in lines if any(min(vs)-.02 < v < max(vs)+.02 for _, v in line)])

@@ -1,5 +1,6 @@
 import {initialLevel} from '../../render/levels.js'
-import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutFresh,rutRows,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
+import {MARK_CELL,MARK_SIDE,rutCentre,rutDepth as DEPTH,rutFresh,rutSide as SIDE,rutSpan,ruts,traceRow} from '../../render/ruts.js'
+import {trampled} from '../../render/traces.js'
 import {cleared} from '../../render/winter-day.js'
 import {drift} from '../../core/random.js'
 import {list} from '../../core/rc.js'
@@ -15,7 +16,7 @@ import {packWays,trackWays} from './ways.js'
 import {SIZE,cellKey,offset,surfaceId,type Levels,type Platform,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
-const data=new Uint8Array(SIDE*rutRows*DEPTH)
+const data=new Uint8Array(SIDE*traceRow*DEPTH)
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
 function stamp(x:number,z:number,width:number,pressure:number,channel:0|1|2){
@@ -554,6 +555,8 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
   yield* joinStreets(roads)
   yield* draw(roads,winter,west,north,walks?.stops)
   if(winter&&walks)yield* approaches(tiles,walks,west,north)
+  // Where many single prints lie, they are a path.
+  if(winter)for(const {x,z,share} of trampled(west,north,rutSpan))stamp((x-west)*SCALE,(z-north)*SCALE,2.4,share,1)
   if(rails)yield* trackWear(winter,rails,x,z,tiles)
   if(winter)yield* trackWear(true,junctions,x,z,tiles)
   if(DEPTH>2)yield* shelters(Array.from(loaded.values(),({tile})=>tile).filter(tile=>tile!==undefined),tile=>streetsOf(tile.streets),walks?.stops??[],west,north,{

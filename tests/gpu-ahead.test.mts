@@ -4,7 +4,7 @@ import * as T from 'three'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 bePage()
-const {createDisplay}=await import('../web/render/gpu/display.js')
+const {createDisplay}=await import('../web/render/gpu/display.js'),{watchSea}=await import('../web/render/unseen-sea.js')
 
 test('a frame never finds the target of a shader that is being built ahead',async()=>{
   const card=createCard()
@@ -65,4 +65,19 @@ test('a street that is left while its order waits or is under way takes nothing 
   assert.equal(memory.geometries,3)
   leave(stays)
   assert.equal(memory.geometries,0)
+})
+
+test('a shader of the watched sea can be built before the first picture',async()=>{
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),scene=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.1,900)
+  const sea=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()),faults:unknown[]=[]
+  sea.position.z=-5
+  scene.add(sea)
+  display.setSize(320,180,false)
+  display.onError=fault=>{faults.push(fault)}
+  watchSea(sea,display,eye)
+  await display.ahead(scene,eye,[sea],null).ready
+  assert.deepEqual(faults,[])
+  display.dispose()
 })

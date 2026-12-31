@@ -64,7 +64,6 @@ export const stormShade=(p:V2)=>{
 }
 
 /** What is left of the current of the lamps at a place in the city. */
-export const mainsAt=(p:V2)=>smoothstep(.7,1,length(p.sub(storm.dip.xy)).div(storm.dip.z)).oneMinus().mul(storm.dip.w).oneMinus() as unknown as F
 
 /** The colour of the rain below the cloud: grey, and green where the light comes through all that water. */
 const rainColour=(u:SkyUniforms,up:F)=>mix(u.cloudShade.mul(.82),u.horizon.mul(smoothstep(.09,0,up).mul(storm.level.oneMinus().max(0)).mul(.9).add(.66)),smoothstep(.3,0,up)).mul(vec3(.76,.97,.92)).mul(storm.level) as unknown as V3

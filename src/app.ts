@@ -27,6 +27,7 @@ import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
 import {Manners} from './travel/manner.js'
+import {packTraces,traced,tracesRevision,unpackTraces} from './render/traces.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
@@ -298,6 +299,7 @@ export class Player{
       if(node)node.hidden=true
       tell(line,4200)
     }
+    if(traced)unpackTraces(getItem('traces'))
     this.manners.onSigh=()=>{if(settings.captions)caption('Taas tuo.',3)}
     this.manners.onBell=()=>stage.sound.bell()
     const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
@@ -534,6 +536,15 @@ export class Player{
   }
   /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
    * and then the inspectors stay. */
+  private traced={wait:0,revision:0}
+  /** The player's prints in the snow stay on this device, for the next ride. */
+  private keepTraces(dt:number){
+    const {traced}=this
+    if((traced.wait-=dt)>0||traced.revision===tracesRevision())return
+    traced.wait=20
+    traced.revision=tracesRevision()
+    putItem('traces',packTraces())
+  }
   calm(){
     this.journeys++
     this.tickets.reset()
@@ -1194,6 +1205,7 @@ export class Player{
           this.stage.frame(dt,input)
           if(mode!==g.mode)this.transition()
           this.manners.update(dt,g)
+          this.keepTraces(dt)
           this.subway?.surface()
         }
         g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)
