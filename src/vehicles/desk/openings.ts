@@ -29,7 +29,7 @@ export function exitOf({rake,bow,width,foot,top,side}:Opening,[x,y,z]:readonly n
 }
 
 /** Which of the small cubes of a cab hold something. */
-function solids(geometry:BufferGeometry){
+function* solids(geometry:BufferGeometry):Work<(x:number,y:number,z:number)=>boolean>{
   const size=POINTS.map(n=>Math.ceil(n*GAP/FINE)),[a,b,c]=size,full=new Uint8Array(a*b*c),{position}=geometry.attributes,index=geometry.index
   const cell=(x:number,y:number,z:number)=>{
     const i=Math.floor((x-LOW[0])/FINE),j=Math.floor((y-LOW[1])/FINE),k=Math.floor((z-LOW[2])/FINE)
@@ -37,6 +37,7 @@ function solids(geometry:BufferGeometry){
   }
   const count=index?.count??position.count,at=(n:number)=>{const i=index?index.getX(n):n;return [position.getX(i),position.getY(i),position.getZ(i)] as const}
   for(let n=0;n+2<count;n+=3){
+    if(n%1500===0)yield
     const p=at(n),q=at(n+1),r=at(n+2),long=Math.max(Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]),Math.hypot(r[0]-p[0],r[1]-p[1],r[2]-p[2]),Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2]))
     const steps=Math.max(1,Math.ceil(long/FINE*1.5))
     for(let i=0;i<=steps;i++)for(let j=0;j<=steps-i;j++){
@@ -51,14 +52,13 @@ function solids(geometry:BufferGeometry){
  * the cab, so that light comes in only where there is glass, and it is dark below the desk and behind the seat. In XYZ stands the sum of all ways to
  * the light, by which a face that looks along `n` gets their product with `n`, and in W the share of the whole sphere. */
 export function* seenOutside(geometry:BufferGeometry,opening:Opening):Work<Float32Array>{
-  const [a,b,c]=POINTS,out=new Float32Array(a*b*c*WAYS*4),solid=solids(geometry)
-  yield
+  const [a,b,c]=POINTS,out=new Float32Array(a*b*c*WAYS*4),solid=yield* solids(geometry)
   const rays=Array.from({length:RAYS},(_,i)=>{
     const h=(i+.5)/RAYS*2-1,r=Math.sqrt(1-h*h),turn=i*2.399963
     return [Math.cos(turn)*r,h,Math.sin(turn)*r] as const
   })
-  for(let k=0;k<c;k++){
-    for(let j=0;j<b;j++)for(let i=0;i<a;i++){
+  for(let k=0;k<c;k++)for(let j=0;j<b;j++){
+    for(let i=0;i<a;i++){
       const from=[LOW[0]+(i+.5)*GAP,LOW[1]+(j+.5)*GAP,LOW[2]+(k+.5)*GAP]
       for(const ray of rays){
         const exit=exitOf(opening,from,ray)
@@ -88,6 +88,37 @@ export const nothingSeen=grid(new Uint16Array(4),1,1,1)
 export function* openingsMap(geometry:BufferGeometry,opening:Opening):Work<Data3DTexture>{
   const seen=yield* seenOutside(geometry,opening)
   return grid(Uint16Array.from(seen,DataUtils.toHalfFloat),POINTS[0]*WAYS,POINTS[1],POINTS[2])
+}
+/** Milliseconds of a picture that this work may take, and seconds until its light is all there. */
+const SLICE=3,FADE=1
+/** What the windows of one cab let in. It takes half a second to work out, so that is done a little in each picture once somebody sits in the cab, and
+ * then the light fades in. Until then the cab has the light that all other steps have. */
+export class Daylight {
+  map=nothingSeen
+  /** How much of its light is there, from 0 to 1. */
+  readonly there={value:0}
+  private work?:Work<Data3DTexture>
+  private last=0
+  constructor(geometry:BufferGeometry,opening:Opening){this.work=openingsMap(geometry,opening)}
+  get done(){return this.there.value===1}
+  /** Called in each picture that is seen from the cab. */
+  bring(now:()=>number=()=>performance.now()){
+    if(this.done)return
+    const start=now()
+    // A picture that took long does not make the light jump.
+    if(!this.work)this.there.value=Math.min(1,this.there.value+Math.min(50,start-this.last)/1000/FADE)
+    this.last=start
+    while(this.work&&now()-start<SLICE){
+      const step=this.work.next()
+      if(!step.done)continue
+      this.map=step.value
+      this.work=undefined
+    }
+  }
+  dispose(){
+    this.work=undefined
+    if(this.map!==nothingSeen)this.map.dispose()
+  }
 }
 
 /** What `seenOutside` found at a place, for each of the ways. */

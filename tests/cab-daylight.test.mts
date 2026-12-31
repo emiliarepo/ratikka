@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {BoxGeometry,type Mesh} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
-import {exitOf,seenOutside} from '../web/vehicles/desk/openings.js'
+import {Daylight,exitOf,nothingSeen,seenOutside} from '../web/vehicles/desk/openings.js'
 import {fragmentOf,handedOn,vertexOf} from './fixtures/shader-uniforms.mjs'
 
 const cab={rake:.32,bow:.18,width:1.06,foot:1.4,top:2.5,side:1.3,hood:[.5,1.57,.77] as const},GAP=.1,LOW=[-1.3,.3,-.1],[A,B,C]=[27,25,21]
@@ -41,6 +41,25 @@ test('light keeps its direction: the left window lights from the left, and a pos
   assert.ok(left[0]<0&&right[0]>0&&Math.abs(left[0]+right[0])<.03)
   const shut=complete(seenOutside(slab(.04,1.6,2,-1.02,1.9,.9),cab)),[,,wall,free]=look(shut,0,1.7,1)
   assert.ok(wall[3]<.002&&Math.abs(free[3]-right[3])<.002)
+})
+
+test('the light of a cab comes in short steps, and then fades in over a second',()=>{
+  const light=new Daylight(slab(2.6,.06,.8,0,1.33,.55),cab)
+  let clock=0,pictures=0,before=0
+  // A clock that a look at it moves on by a millisecond allows few steps in each picture.
+  const now=()=>clock++
+  for(;light.map===nothingSeen;pictures++)light.bring(now)
+  assert.ok(pictures>50,`${pictures}`)
+  assert.equal(light.there.value,0,'no light before the map is whole')
+  for(pictures=0;!light.done;pictures++){
+    clock+=16
+    light.bring(now)
+    assert.ok(light.there.value-before<=.05)
+    before=light.there.value
+  }
+  assert.ok(pictures>50&&pictures<70,`${pictures}`)
+  clock+=5000
+  light.dispose()
 })
 
 test('the desk and the arms of Ultra hand on no more values than a card takes, and a phone knows nothing of the windows',async()=>{

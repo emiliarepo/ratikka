@@ -1,4 +1,4 @@
-import {Mesh,type BufferGeometry,type Data3DTexture} from 'three'
+import {Mesh,type BufferGeometry} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,reflect,select,sign,smoothstep,
   step,uv,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -9,9 +9,9 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
-import {CabMaterial,aged,beam,dayInside,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,waiting,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,aged,beam,dayInside,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,throughWindows,toLamp,toSun,waiting,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
-import {openingsMap} from './openings.js'
+import {Daylight} from './openings.js'
 import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
 import {skyIn,skyAt,streetSun,tones,windowSun} from '../../render/rainlight/shaders.js'
@@ -65,7 +65,7 @@ const highlight=(n:V3,view:V3,ray:V3,rough:F,flat:V3)=>{
 function surface(at:V3,facing:V3,limb=false){
   const fine=limb&&!initialLevel.compact,p=varying(at),normal=varying(facing),drawn=fine?varying(positionGeometry):p
   // The corners are close enough together for the soft light.
-  const soft=varying(Fn(()=>(initialLevel.deep?mix(daylight(at,facing),dayInside(at,facing),skyLight):daylight(at,facing)).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
+  const soft=varying(Fn(()=>(initialLevel.deep?mix(daylight(at,facing),dayInside(at,facing),throughWindows):daylight(at,facing)).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
   const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
   // A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
   // Its picture does not get used to the dark either, so at night the screens light the desk, its switches and the hands enough to tell them apart.
@@ -171,7 +171,7 @@ function surface(at:V3,facing:V3,limb=false){
     // By day the plastic mirrors what waits outside its windows, not a sky that a bridge or a house may hide.
     if(deep)If(isKind(GLASS).not(),()=>{
       const ahead=mix(waiting[1],waiting[0],smoothstep(-.12,.35,ray.y)),beside=ray.x.greaterThan(0).select(waiting[3],waiting[2])
-      beyond.assign(mix(beyond,mix(ahead,beside,smoothstep(.45,.8,abs(ray.x))),skyLight))
+      beyond.assign(mix(beyond,mix(ahead,beside,smoothstep(.45,.8,abs(ray.x))),throughWindows))
     })
     // At night the lit walls and the wet street outside still show in every edge.
     if(deep)beyond.addAssign(vec3(.3,.205,.11).mul(dusk).mul(smoothstep(-.5,.1,ray.y)).mul(smoothstep(.75,.2,ray.y)))
@@ -198,13 +198,14 @@ function surface(at:V3,facing:V3,limb=false){
 }
 const desk=surface(positionGeometry,attribute<'vec3'>('normal','vec3')),limbs=surface(carriedPlace,carriedFace,true)
 
-function assembleCab(geometry:BufferGeometry,kit:CabKit,opening:Opening,eye:Point,model?:ShellModel,outside?:Data3DTexture){
-  const lit=()=>Object.assign(new CabMaterial(opening),outside&&{outside}),material=lit()
+function assembleCab(geometry:BufferGeometry,kit:CabKit,opening:Opening,eye:Point,model?:ShellModel){
+  const daylight=initialLevel.deep?new Daylight(geometry,opening):undefined,changing=[streetSun.edition,shadeEdition,...daylight?[daylight.there]:[]]
+  const lit=()=>Object.assign(new CabMaterial(opening),daylight&&{daylight}),material=lit()
   material.colorNode=desk
   const {controls,fitted,resting,loosened,shifted}=kit
   const shell=model&&modelled()?{...model,split:()=>kit.split(geometry)}:undefined
-  return new Cab(geometry,steady(material,streetSun.edition,shadeEdition),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
-    const skin=lit(),arm=new Mesh(arms(),steady(skin,streetSun.edition,shadeEdition)),seen=initialLevel.compact?[]:[cabPane(opening,outside),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[],...initialLevel.deep&&model?[cabFrit(opening,model.glass)]:[]]
+  return new Cab(geometry,steady(material,...changing),{controls,fitted,resting,loosened,shifted,shell},eye,()=>{
+    const skin=lit(),arm=new Mesh(arms(),steady(skin,...changing)),seen=initialLevel.compact?[]:[cabPane(opening,daylight),new Steam(),...initialLevel.deep&&kit.panes.length?[screenFilm(opening,kit.panes)]:[],...initialLevel.deep&&model?[cabFrit(opening,model.glass)]:[]]
     skin.colorNode=limbs
     skin.positionNode=carriedPlace
     arm.name='Arms'
@@ -212,7 +213,7 @@ function assembleCab(geometry:BufferGeometry,kit:CabKit,opening:Opening,eye:Poin
     arm.frustumCulled=false
     material.addEventListener('dispose',()=>{
       skin.dispose()
-      outside?.dispose()
+      daylight?.dispose()
       for(const {geometry,material} of seen){
         geometry.dispose()
         material.dispose()
@@ -231,6 +232,5 @@ export function cabMesh(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,d
 export function* cabMeshSteps(kit:CabKit,opening:Opening,eye:Point=[opening.aside??0,driverSeat.y,driverSeat.z],model?:ShellModel):Work<Cab>{
   const geometry=yield* kit.building()
   yield
-  const outside=initialLevel.deep?yield* openingsMap(geometry,opening):undefined
-  return assembleCab(geometry,kit,opening,eye,model,outside)
+  return assembleCab(geometry,kit,opening,eye,model)
 }

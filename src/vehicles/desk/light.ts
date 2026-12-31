@@ -4,9 +4,9 @@ import {Fn,abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,mode
 import {initialLevel} from '../../render/levels.js'
 import {cabGlow,cabRed} from '../../render/gpu/lamplight.js'
 import {openSky} from '../../render/gpu/lit.js'
-import {ownTriple,triple} from '../../render/gpu/nodes.js'
+import {ownNumber,ownTriple,triple} from '../../render/gpu/nodes.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
-import {nothingSeen,reader} from './openings.js'
+import {nothingSeen,reader,type Daylight} from './openings.js'
 import {skyIn,wideEye,sunReaches,tones,windowSun} from '../../render/rainlight/shaders.js'
 
 export type F=Node<'float'>
@@ -36,8 +36,8 @@ export class CabMaterial extends MeshBasicNodeMaterial {
   readonly hood:Vector3
   readonly pivot:Vector3
   readonly sweep:Vector3
-  /** How much of the outside each place in the cab sees, from openings.ts. Only Ultra has it. */
-  outside=nothingSeen
+  /** What its windows let in, from openings.ts. Only Ultra has it. */
+  daylight?:Daylight
   constructor({rake,bow,width,foot,top,side,hood,aside=0,aged=false,blade}:Opening){
     super()
     this.pane=new Vector3(rake,bow,width)
@@ -115,8 +115,10 @@ export function daylight(from:V3,n:V3){
 }
 // The material of each cab brings its own grid.
 const outside=texture3D(nothingSeen)
-Object.assign(outside.onObjectUpdate(({material}:{material?:unknown})=>material instanceof CabMaterial?material.outside:nothingSeen),{mergeable:false})
+Object.assign(outside.onObjectUpdate(({material}:{material?:unknown})=>material instanceof CabMaterial?material.daylight?.map??nothingSeen:nothingSeen),{mergeable:false})
 const seenAt=reader(outside)
+/** How far the light through the windows takes the place of the plain one: by day, and once it is known. */
+export const throughWindows=skyLight.mul(ownNumber<CabMaterial>(m=>m.daylight?.there.value??0))
 /** Tinted glass that needs a wash. */
 const THROUGH=.72
 /** What the lining, the seat and the driver throw back of the light that has come in. */
