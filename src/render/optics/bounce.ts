@@ -468,7 +468,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  return {update,again,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()

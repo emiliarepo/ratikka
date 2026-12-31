@@ -7,7 +7,7 @@ type JudgeStage={
   frame(dt:number,input:object):void;realLight(on:boolean,failed:()=>void):Promise<void>;readonly halted?:{now?:JudgeTracer}
 }
 /** Numbers of one picture, row by row from the top, each the mean of its field. */
-type JudgeSheet={light:string;[name:string]:string}
+type JudgeSheet=Record<string,string>
 
 () => {
   const {stage}=(window as Window&typeof globalThis&{player:{stage:JudgeStage}}).player,{display}=stage,{device}=display.backend
@@ -39,14 +39,14 @@ type JudgeSheet={light:string;[name:string]:string}
     to.destroy()
     return out
   }
-  /** The one or two fields that a point lies in, along one side, and how much of a field it fills. */
+  /** The fields that a point lies in, along one side, and how much of each it fills. */
   const parts=(from:number,to:number)=>Array.from({length:from},(_,i)=>{
-    const by=to/from,start=i*by,first=Math.floor(start+1e-9),edge=Math.min(start+by,first+1)-start
-    return by-edge>1e-9&&first+1<to?[[first,edge],[first+1,by-edge]] as const:[[first,edge]] as const
+    const start=i*to/from,end=(i+1)*to/from,out:[field:number,share:number][]=[]
+    for(let field=Math.floor(start+1e-9);field<Math.min(to,end-1e-9);field++)out.push([field,Math.min(end,field+1)-Math.max(start,field)])
+    return out
   })
-  /** Adds the points of a picture `w` wide to the fields of a sheet. No picture may be smaller than the sheet. */
+  /** Adds the points of a picture `w` wide to the fields of a sheet. */
   function gather(sheet:Float32Array,w:number,h:number,high:number,at:(x:number,y:number,k:number)=>number){
-    if(w<wide||h<high)throw Error(`A picture of ${w} by ${h} is smaller than the sheet`)
     const across=parts(w,wide),down=parts(h,high)
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let k=0;k<4;k++){
       const value=at(x,y,k)
@@ -56,18 +56,25 @@ type JudgeSheet={light:string;[name:string]:string}
   /** The game's own light, over some pictures, each from slightly beside the last. */
   async function live(pictures=16){
     const shown=jpeg()
-    let sheet:Float32Array|undefined
+    const sheets=new Map<string,Float32Array>()
     for(let i=0;i<pictures;i++){
       stage.frame(1e-3,{})
-      const target=targets.get('Light on the city')
-      if(!target)throw Error('No light on the city')
-      const {width:w,height:h}=target,high=Math.round(wide*h/w),row=Math.ceil(w*8/256)*256
-      const data=new Float16Array(await fetched(row*h,(buffer,encoder)=>encoder.copyTextureToBuffer({texture:display.backend.get(target.texture).texture},{buffer,bytesPerRow:row},[w,h])))
-      sheet??=new Float32Array(wide*high*4)
-      gather(sheet,w,h,high,(x,y,k)=>data[y*row/2+x*4+k]/pictures)
+      // The finished light, the city as its materials drew it, and what the rays find beside that.
+      for(const [name,label] of [['live','Light on the city'],['city','City'],['found','Light found']] as const){
+        const target=targets.get(label)
+        if(!target){
+          if(name==='live')throw Error('No light on the city')
+          continue
+        }
+        const {width:w,height:h}=target,row=Math.ceil(w*8/256)*256
+        const data=new Float16Array(await fetched(row*h,(buffer,encoder)=>encoder.copyTextureToBuffer({texture:display.backend.get(target.texture).texture},{buffer,bytesPerRow:row},[w,h])))
+        const high=sheets.has('live')?sheets.get('live')!.length/4/wide:Math.round(wide*h/w),sheet=sheets.get(name)??new Float32Array(wide*high*4)
+        sheets.set(name,sheet)
+        gather(sheet,w,h,high,(x,y,k)=>data[y*row/2+x*4+k]/pictures)
+      }
       await pause()
     }
-    return {light:text(sheet!),shown}
+    return {...Object.fromEntries([...sheets].map(([name,sheet])=>[name,text(sheet)])),shown}
   }
   /** The same view in real light, opened as far as the game's. */
   async function traced(samples:number,seconds:number){
@@ -89,7 +96,7 @@ type JudgeSheet={light:string;[name:string]:string}
     if(now.samples<8)throw Error(`Real light has only ${now.samples} samples after ${seconds} s, and ${now.phase}`)
     if(!target||missing.length)throw Error(`Real light keeps nothing named ${target?missing.join():'surface 1'}. There are ${[...targets.keys()].join()}`)
     stage.frame(0,{})
-    const out:JudgeSheet&{shown?:string}={light:'',shown:jpeg()},{width:w,height:h}=target,high=Math.round(wide*h/w),{samples:n}=now
+    const out:JudgeSheet={shown:jpeg()},{width:w,height:h}=target,high=Math.round(wide*h/w),{samples:n}=now
     for(const [name,from] of buffers){
       const data=new Float32Array(await fetched(from.size,(to,encoder)=>encoder.copyBufferToBuffer(from,0,to,0,from.size))),sheet=new Float32Array(wide*high*4)
       gather(sheet,w,h,high,(x,y,k)=>data[(y*w+x)*4+k]/n)

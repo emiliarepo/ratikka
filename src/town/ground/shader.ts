@@ -1512,6 +1512,10 @@ export function createGround(u:GroundUniforms){
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     // A stone that is only damp has less of the street in it, but no sky in its place. Between dry and wet, slabs lay there as white as snow.
+    // The picture of the sky knows no houses. Where they stand in the way of what the ground mirrors, the grid of bounced light tells how much of
+    // the low sky is left. An upright side of it sees half of that and half of the ground. Without this all shade had a grey-violet film.
+    const seen=initialLevel.passes===3?lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate())).toVar():undefined
+    if(seen)light.indirectSpecular.mulAssign(mix(1,luminance(seen.rgb).mul(2).div(max(luminance(u.horizon),1e-4)).min(1),seen.w))
     if(!initialLevel.compact)light.indirectSpecular.mulAssign(water.mul(left()).mul(4).min(1).mul(select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)).oneMinus())
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
@@ -1519,7 +1523,11 @@ export function createGround(u:GroundUniforms){
     const low=u.horizon.mul(above.w).toVar(),known=float(0).toVar()
     // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it, the strip of sky
     // and for one half the stones before it.
-    if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
+    // Ultra knows it in dry weather too.
+    if(seen){
+      known.assign(seen.w)
+      low.assign(mix(low,seen.rgb.mul(.5),known))
+    }else if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
       const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
       known.assign(seen.w)
       low.assign(mix(low,seen.rgb.mul(.5),known))
