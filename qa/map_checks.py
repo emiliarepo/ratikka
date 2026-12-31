@@ -75,6 +75,7 @@ CHECKS = {
 FIRST = {
     'wall-feet': ('python', '-m', 'qa.wall_feet', '{new}', '{old}'),
     'tile-edges': ('python', 'qa/tile_edges.py', '{new}'),
+    'far-houses': ('python', '-m', 'qa.far_houses', '{new}'),
     'bridge-room': ('python', 'qa/bridge_room.py', '{new}', '{old}'),
     'walls-beside-tracks': ('python', 'qa/walls_beside_tracks.py', '{new}', '{old}'),
     'streets-on-rails': ('python', 'qa/streets_on_rails.py', '{new}', '{old}'),

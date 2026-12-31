@@ -12,6 +12,8 @@ export interface Bed {
   visit(from:number,to:number,meet:(knock:{s:number;bend:number})=>void):void
   /** How the rails sound there, in decibels against ordinary ones. */
   laid?(s:number):{rough:number;ground:number}
+  /** What wear and weather have left in them. */
+  wear?(s:number):{wavy:number;filled:number;keen:number}
 }
 
 /** Follows one vehicle, and says which axle meets which hard place in each step. Every bogie hits it in turn. */
