@@ -259,7 +259,8 @@ function wireMaterial(round=false){
   m.transparent=true
   m.forceSinglePass=true
   // The light pass has to know where a wire hangs, however little of the point it covers.
-  if(round){
+  // High finds the shade of a point by its depth, and a thin line across the sky breaks into dots there.
+  if(round||initialLevel.passes===2){
     m.depthWrite=false
     Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
   }else if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
