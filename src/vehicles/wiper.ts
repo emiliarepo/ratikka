@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Mesh,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Mesh,Vector3,type Object3D} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Fn,cameraPosition,dot,fwidth,normalize,normalWorld,positionWorld,vec4} from 'three/tsl'
 import {steady} from '../render/gpu/nodes.js'
@@ -115,6 +115,18 @@ function plain(){
   const material=steady(new MeshBasicNodeMaterial({side:DoubleSide}))
   material.fragmentNode=vec4(skyIn.mul(.02),1)
   return material
+}
+/** Gives the parts of a wiper that hang on arms of their own the look of the others. */
+export function blacken(parts:readonly Object3D[]){
+  const material=rubber()
+  for(const part of parts)part.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    const mesh:Mesh=o
+    mesh.material=material
+    mesh.renderOrder=0
+    // The car knows only the materials that all of it shares.
+    mesh.geometry.addEventListener('dispose',()=>{material.dispose()})
+  })
 }
 /** Black steel and rubber. It has only the light of the street, and the sky along its edges. */
 function rubber(){

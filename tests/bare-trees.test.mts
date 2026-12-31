@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,InstancedMesh} from 'three'
+import {Group,InstancedMesh,Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {RINGS} from '../web/town/flora/timber.js'
@@ -198,4 +198,39 @@ test('no flat picture stands around the trunk of a tree beside the eye, however 
       if(reach>=52)assert.ok(seen(reach-phase*12-16,phase)===0&&Math.abs(seen(reach-phase*12-8,phase)-.5)<1e-6)
     }
   }
+})
+
+test('a picture has only the trees that its camera sees, and panes have a light copy of them all',async()=>{
+  const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:36},(_,i)=>[30*Math.cos(i/18*Math.PI),0,30*Math.sin(i/18*Math.PI),14,'birch',i*7])
+  city.add(flora.makeTile(plants,0,true))
+  await flora.load('summer')
+  flora.eye(0,0,135)
+  const meshes=()=>(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible&&!m.castShadow),count=()=>meshes().reduce((sum,m)=>sum+m.count,0)
+  const camera=new PerspectiveCamera(50,1.6,.1,4000),at=new Matrix4(),place=new Vector3()
+  for(const turn of [0,1.3,3]){
+    camera.position.set(0,2,0)
+    camera.rotation.set(0,turn,0)
+    camera.updateMatrixWorld()
+    const seen=flora.seen(camera,()=>meshes().flatMap(m=>Array.from({length:m.count},(_,i)=>{
+      m.getMatrixAt(i,at)
+      return place.setFromMatrixPosition(at).applyMatrix4(camera.matrixWorldInverse).clone()
+    })))
+    assert.ok(seen.length>5&&seen.length<20,`${seen.length} of 36 trees`)
+    assert.ok(seen.every(({z})=>z<8),'none stands far behind the eye')
+    const wide=Math.tan(25*Math.PI/180)*1.6,ahead=plants.filter(([x,,z])=>{
+      const {x:a,z:b}=new Vector3(x,0,z).applyMatrix4(camera.matrixWorldInverse)
+      return b<0&&Math.abs(a)<-b*wide
+    })
+    for(const [x,,z] of ahead){
+      const own=new Vector3(x,0,z).applyMatrix4(camera.matrixWorldInverse)
+      assert.ok(seen.some(p=>Math.hypot(p.x-own.x,p.z-own.z)<.01),'every tree in the picture is drawn')
+    }
+    assert.equal(count(),36,'any other view has them all')
+  }
+  const panes=flora.glimpse!.children as InstancedMesh[],eye=new PerspectiveCamera()
+  assert.equal(panes.reduce((sum,m)=>sum+(m.visible?m.count:0),0),36)
+  assert.ok(panes.every(m=>!m.layers.test(eye.layers)&&!m.castShadow),'the picture itself leaves them out')
+  const size=(all:readonly InstancedMesh[])=>all.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count,0)
+  assert.ok(size(panes)<size(meshes())*.6)
+  flora.dispose()
 })

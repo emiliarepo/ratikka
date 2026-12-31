@@ -8,6 +8,7 @@ import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,
   select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import type {Dry} from '../../render/gpu/lamplight.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {blow,wind} from '../../render/wind.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
@@ -351,10 +352,11 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   const reach=number(0),pixel=number(.001),material=new LitMaterial((light:Light)=>{
     const {directDiffuse}=light
     if(!initialLevel.compact)skyOnGrass(light,float(1),shared)
-    // Thin leaves glow when the sun is behind them.
-    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
+    // Thin leaves glow when the sun is behind them. At night the lamps light them, and those stand elsewhere.
+    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).mul(shared.night.oneMinus()).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
   })
+  Object.assign(material,{dry:true} satisfies Dry)
   material.side=T.DoubleSide
   material.positionNode=rich?swardPosition(shared,p=>(texture(shared.grains.value,p.div(256)) as unknown as TextureNode).level(float(0)).x as unknown as F,pixel,reach):bladePosition(shared,pixel,reach)
   // Both faces of a leaf see the same light.

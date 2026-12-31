@@ -130,6 +130,8 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
     const wide=select(own.w.lessThan(1),.4,select(own.w.lessThan(2),.47,select(own.w.lessThan(3),.52,.3)))
+    // None hangs before the eye like a stone.
+    long.mulAssign(smoothstep(.6,1.7,length(p.sub(u.eye))))
     p.addAssign(along.mul(corner.x.sub(.45)).add(side.mul(corner.z.mul(wide))).add(top.mul(curl)).mul(long))
     facing.assign(cameraViewMatrix.mul(vec4(normalize(top.add(side.mul(corner.z.mul(form.y).mul(-.55)))),0)).xyz)
     return p
@@ -210,9 +212,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
       // On a lawn they lie on the tips of the grass.
-      const age=r()*(!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
+      const age=r()*(falls?.3:!home[2]&&stirred?.rails.at(home[0],home[1])?.4:1),lawn=deep&&lies.id<2,pile=home[2]?.022*r():lawn?.012+.045*r():(deep?.02:.008)*r()
       spot.setXYZW(i,home[0],lies.y+.012+pile,home[1],(r()+round)*Math.PI*2)
-      // Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
+      // One in the air has just left the tree. Those between the rails have just fallen, or the last tram would have taken them. Yellow when they fall, some still green, and brown after some days on the ground.
       tint.setRGB(...own).multiplyScalar(.75+.5*r())
       if(age>.25)tint.lerp(new T.Color(...(r()<.5?[.15,.068,.026] as const:[.085,.043,.022] as const)),Math.min(.94,(age-.25)*2.2))
       else if(age<.1)tint.lerp(new T.Color(.11,.13,.03),.7)

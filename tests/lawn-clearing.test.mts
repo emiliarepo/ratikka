@@ -26,7 +26,7 @@ function land(site:Site){
     return {x,z,y:(site.base+y)/100,tile:'t',kind:blocked?name.slice(1):name,blocked}
   }
   const tile={
-    plants:site.plants.map(([x,z,h],n):[number,number,number,number,string,number]=>[site.x+x/100,0,site.z+z/100,h/100,'birch',n]),
+    x:0,z:0,plants:site.plants.map(([x,z,h],n):[number,number,number,number,string,number]=>[site.x+x/100,0,site.z+z/100,h/100,'birch',n]),
     props:site.props.map(([x,z],n):[string,number,number,number,number,number,string]=>['bench',site.x+x/100,0,site.z+z/100,0,1,'p'+n])
   }
   const ways=site.ways.map(([a,b,c,d]):Way=>[site.x+a/100,site.z+b/100,site.x+c/100,site.z+d/100])
@@ -89,7 +89,7 @@ test('the search avoids each kind of obstacle and takes the nearest clear spot',
   assert.equal(settle(wall,[],0,0)?.x,-4)
   const way:Way=[-80,0,80,0],moved=settle(meadow(),[way],0,0)!
   assert.ok(!crosses(way,moved.x,moved.z)&&Math.hypot(moved.x,moved.z)<=9)
-  const tree=(height:number):Land=>({...meadow(),tiles:{get:key=>key==='0_0'?{plants:[[1,4,1,height,'birch',1]],props:[]}:undefined}})
+  const tree=(height:number):Land=>({...meadow(),tiles:{get:key=>key==='0_0'?{x:0,z:0,plants:[[1,4,1,height,'birch',1]],props:[]}:undefined}})
   assert.deepEqual(settle(tree(.6),[],0,0),{x:0,y:4,z:0},'grass may stay')
   const clear=settle(tree(9),[],0,0)!
   assert.ok(Math.abs(clear.x-1)>=plot.side+crown(9)||clear.z-1>=plot.back+crown(9)||1-clear.z>=plot.front+crown(9))
