@@ -50,6 +50,9 @@ export interface Placed {
   /** Sand that a tram blows on the rail, and wheels that slip, from 0 to 1. */
   sand?:number
   slip?:number
+  /** Decibels that a rail is rougher than others, and that the ground under it answers louder. */
+  rough?:number
+  ground?:number
 }
 /** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
 export interface Shot {
@@ -113,6 +116,8 @@ export interface SoundFrame {
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard drops from a tree fall on the roof of the car that the ears are in, next to steady rain, from 0 to 1. */
+  patter?:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
   wet?:number
   /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */

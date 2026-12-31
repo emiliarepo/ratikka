@@ -4,6 +4,9 @@ import {lookOf} from './body/look.js'
 import {buildFigure} from './body/figure.js'
 import {strike} from './body/pose.js'
 
+/** Looks across each point of the picture. An edge that fills half of a point is half there, or it would be a staircase. */
+const FINE=2,WIDE=CELL*FINE,TALL=ROW*FINE
+
 export function paintPassengers(pixels:Uint8Array){
   for(const [i,id] of [40,35,28,46,73,45,104,60].entries()){
     portrait(pixels,i,true,id)
@@ -25,30 +28,38 @@ function portrait(pixels:Uint8Array,column:number,sit:boolean,id:number){
       }
       return read(0)*(1-t)+read(1)*t
     }
-    return {u:CELL/2+PPM*axis(2),v:PPM*(axis(1)-BASE),depth:axis(0)}
+    return {u:FINE*(CELL/2+PPM*axis(2)),v:FINE*PPM*(axis(1)-BASE),depth:axis(0)}
   })
-  const depth=new Float32Array(CELL*ROW).fill(-Infinity)
+  const depth=new Float32Array(WIDE*TALL).fill(-Infinity),seen=new Uint8Array(WIDE*TALL*3)
   for(let k=0;k<index.length;k+=3){
     const a=points[index[k]],b=points[index[k+1]],c=points[index[k+2]]
     const x=b.u-a.u,y=b.v-a.v,w=c.u-a.u,h=c.v-a.v,area=x*h-y*w
     if(Math.abs(area)<.001)continue
-    const left=Math.max(1,Math.floor(Math.min(a.u,b.u,c.u))),right=Math.min(CELL-2,Math.ceil(Math.max(a.u,b.u,c.u)))
-    const low=Math.max(1,Math.floor(Math.min(a.v,b.v,c.v))),high=Math.min(ROW-2,Math.ceil(Math.max(a.v,b.v,c.v)))
-    const slope=PPM*((b.depth-a.depth)*w-(c.depth-a.depth)*x)/area
+    const left=Math.max(FINE,Math.floor(Math.min(a.u,b.u,c.u))),right=Math.min(WIDE-FINE-1,Math.ceil(Math.max(a.u,b.u,c.u)))
+    const low=Math.max(FINE,Math.floor(Math.min(a.v,b.v,c.v))),high=Math.min(TALL-FINE-1,Math.ceil(Math.max(a.v,b.v,c.v)))
+    const slope=FINE*PPM*((b.depth-a.depth)*w-(c.depth-a.depth)*x)/area
     const light=.76+.28*slope/Math.hypot(1,slope)
     for(let v=low;v<=high;v++)for(let u=left;u<=right;u++){
       const s=((u-a.u)*h-(v-a.v)*w)/area,t=((v-a.v)*x-(u-a.u)*y)/area
       if(s<0||t<0||s+t>1)continue
       const d=a.depth*(1-s-t)+b.depth*s+c.depth*t
-      if(d<depth[v*CELL+u])continue
-      depth[v*CELL+u]=d
-      const at=((v+(sit?0:ROW))*WIDTH+u+column*CELL)*4
+      const at=v*WIDE+u
+      if(d<depth[at])continue
+      depth[at]=d
       for(let j=0;j<3;j++){
         const channel=(p:number)=>color[index[k+p]*4+j]
         const value=channel(0)*(1-s-t)+channel(1)*s+channel(2)*t
-        pixels[at+j]=Math.min(255,light*value*value/255)
+        seen[at*3+j]=Math.min(255,light*value*value/255)
       }
-      pixels[at+3]=255
     }
   }
+  // Each look adds its share to the point that it lies in.
+  const sums=new Float32Array(CELL*ROW*4)
+  for(let v=0,at=0;v<TALL;v++)for(let u=0;u<WIDE;u++,at++){
+    if(depth[at]===-Infinity)continue
+    const to=(Math.floor(v/FINE)*CELL+Math.floor(u/FINE))*4
+    for(let j=0;j<3;j++)sums[to+j]+=seen[at*3+j]/FINE/FINE
+    sums[to+3]+=255/FINE/FINE
+  }
+  for(let v=0;v<ROW;v++)pixels.set(sums.subarray(v*CELL*4,(v+1)*CELL*4),((v+(sit?0:ROW))*WIDTH+column*CELL)*4)
 }

@@ -11,6 +11,19 @@ export interface Gateway {
   readonly along:(x:number,z:number)=>number
   /** Metres between the two ends. A passage with one end counts as very long. */
   readonly length:number
+  /** How far a point lies to the side of the middle of the passage. */
+  readonly across:(x:number,z:number)=>number
+  /** Where its lamps hang, in plan. */
+  readonly lamps:readonly (readonly [x:number,z:number])[]
+}
+/** A passage longer than this has only one end. Its lamp hangs `FIRST_LAMP` metres behind that. */
+export const ONE_END=90,FIRST_LAMP=3
+/** One lamp lights about this many metres of a passage. */
+export const LAMP_EVERY=8
+const lampsAlong=(length:number)=>{
+  if(length>ONE_END)return [FIRST_LAMP]
+  const count=Math.max(1,Math.round(length/LAMP_EVERY))
+  return Array.from({length:count},(_,i)=>length*(i+.5)/count)
 }
 
 type Solid=ArrayLike<number>
@@ -105,7 +118,8 @@ export function gateways(tri:Solid,base:number):Gateway[]{
     if(!mouths.length||lined<100)continue
     const [{x,z,dx,dz},end]=mouths,length=end?Math.hypot(end.x-x,end.z-z):99
     const u=end?(end.x-x)/length:dz,v=end?(end.z-z)/length:-dx
-    out.push({ceiling:y/100,mouths,length,along:(a,c)=>(a-x)*u+(c-z)*v})
+    out.push({ceiling:y/100,mouths,length,along:(a,c)=>(a-x)*u+(c-z)*v,across:(a,c)=>(c-z)*u-(a-x)*v,
+      lamps:lampsAlong(length).map(s=>[x+u*s,z+v*s] as const)})
   }
   return out
 }
