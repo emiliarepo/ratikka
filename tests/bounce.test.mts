@@ -132,7 +132,7 @@ test('a crown says that it is one, so that its card does not shade itself up to 
   assert.ok(!says(1)&&!says(THIN)&&!says(4.5),'a wall, a wire and a model that comes or goes')
 })
 
-test('the picture of a crown takes no shade from the cards beside it, so that no level line cuts it where the detailed map ends',()=>{
+test('the picture of a crown takes no shade from the cards beside it',()=>{
   const before=levels.indexOf(initialLevel),share=(mark:number,away:number)=>valueOf(pictured(float(mark),float(away)))[0]
   try{
     for(const level of [4,5]){
