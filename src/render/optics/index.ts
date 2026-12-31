@@ -45,11 +45,6 @@ const GREY_DAY=.4,SOFT=.2
 /** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey. Any wider, and the folds of the sky
  * run together. */
 const DRY=.92
-/** How far a clear day opens the shade. On open ground the sun gives as much more light than the sky as outside, but a camera also develops the shade of a
- * street brighter than its film alone would. `HIGH` is what a high sun takes from that. An eye that looks at sunlit setts at noon leaves the shaded side of the street
- * three to four stops darker, and pictures with twice the light in it looked flat. */
-const SHADE=2,HIGH=.8
-
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
   if(display.api==='WebGPU')return true
@@ -342,9 +337,6 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // Nor does the film, or a hall was brighter in the rain than in the sun.
       if(sky.u.film.value>0)u.exposure.value*=T.MathUtils.lerp(1,1/sky.u.film.value,hall)
       u.soft.value=1+SOFT*closed*(1-hall)
-      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
-      // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
-      u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
       metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
       // No map of the sun knows the walls inside a station. The windows of the street threw their patches on its plaster, and beams went through its roof.
