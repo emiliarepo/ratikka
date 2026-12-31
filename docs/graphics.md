@@ -356,9 +356,11 @@ The map knows houses, ground, trees and most streets, but not what stands in a y
 - Cars stand along one kerb of a quiet street that is 8 to 12 m wide, away from crossings. `Survey.kerb()` finds the place. Where the city has counted its bays or a district is described by hand, only the cars of the map stand. A parked car that a traffic lane touches disappears, as it does in the centre.
 - [`sizes.ts`](../src/town/yards/sizes.ts) holds the ground each thing needs. A new thing needs a line there, a shape in [`shapes.ts`](../src/town/yards/shapes.ts) and a rule in the plan. The test checks that the shape stays inside its place and stands on the ground.
 - Everything is drawn into the street furniture of its tile, without a draw call of its own. Only what one season has is a mesh of its own, hidden for the rest of the year.
-- A hedge is a narrow bed of shrubs that `thicket.ts` grows with the others.
+- A hedge is a narrow bed of shrubs that `thicket.ts` grows with the others. Far away, in winter and below Ultra [`hedges.ts`](../src/town/yards/hedges.ts) shows it with the pictures of ordinary shrubs.
+- Lawns within 15 m of a home are mown, but one garden in nine is left to grow. `mown()` in [`mown.ts`](../src/town/flora/mown.ts) decides.
+- Things keep a metre from the mapped fences of a tile, and no hedge or fence is made up within 3 m of one.
 - In a garden things stand along the edges and by the outbuildings, and the middle stays free. `rim()` gives the metres to the neighbours or to a way. Two neighbours share one hedge or fence, or have none.
-- Only the walls know where the doors are, so [`approach.ts`](../src/town/yards/approach.ts) works beside `entrances()`, for houses close by. A door on a lawn gets slabs to the nearest paving, and small houses get shrubs along walls without a door. In winter `shovelled()` lays low ridges of snow on both sides of the slabs.
+- Only the walls know where the doors are, so [`approach.ts`](../src/town/yards/approach.ts) works beside `entrances()`, for houses close by. A door on a lawn gets slabs to the nearest paving within 28 m, and small houses get shrubs along walls without a door. In winter `shovelled()` lays low ridges of snow on both sides of the slabs.
 - Nothing stands in a gateway or within five metres of one. `passages()` keeps them free, from the shape of the house.
 - Within 60 m of a tram line a phone keeps the large things in their plain shapes and every second car. `fewer()` drops the rest as the tile arrives.
 - On Ultra `driveMarks` in [`repairs.ts`](../src/town/ground/repairs.ts) patches drives and car parks along the walls of the nearest house.
