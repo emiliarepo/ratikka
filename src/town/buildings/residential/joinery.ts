@@ -13,7 +13,7 @@ import {initialLevel} from '../../../render/levels.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {SOAKS,deepened,rainedOn} from '../../../render/soak.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
-import {behindGlass,mirroring,sheetOver} from '../../../render/gpu/marks.js'
+import {behindGlass,mirroring,sheetOver,withPane} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
@@ -284,7 +284,8 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   })()
   room.emissiveNode=shining
 
-  solid.outputNode=room.outputNode=withSwap(shown)
+  solid.outputNode=withSwap(shown,withPane(flags.x.greaterThan(.5)))
+  room.outputNode=withSwap(shown,withPane(bool(true)))
 
   const pane=Object.assign(new MeshBasicNodeMaterial(),{maskNode})
   // A grille is there only while its shop is shut.

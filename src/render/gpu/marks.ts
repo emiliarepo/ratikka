@@ -45,6 +45,14 @@ export const swapping=(mark:F)=>mark.greaterThan(3)
 export const ROOMY=2.6
 export const roomy=(mark:F)=>mark.greaterThan(2.3).and(mark.lessThan(3))
 
+/** The mark of a window: the room behind it and the street in its glass. No mix of four samples of a wall, a drawn wall or a leaf with it is a wire or a room. */
+const PANED=1.58
+export const paned=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.66))
+/** Marks the points where `inside` holds as a window. A room paints its own light, and the glass before it mirrors a street in the sun. The light pass
+ * found neither in the dark of the house behind, and left a seventh of both. */
+export const withPane=(inside:Node<'bool'>,rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)).and(inside),PANED,rest.a)):rest
+
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
 export const standsForDrawing=<P extends Texture>(map:P)=>{standIns.add(map);return map}
