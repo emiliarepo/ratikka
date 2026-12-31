@@ -291,7 +291,7 @@ On High, the Metro platform projects the reflected eye ray onto the side of each
 
 ## Real light in Photo mode
 
-Photo mode has no button for this yet: one run in the city lost the graphics card. Add `button('real','Real light','lens')` in `src/ui/photo/photo.ts` and a change note once a run through several places has gone well.
+The button is there with WebGPU on High and Ultra, under the open sky and while nothing falls from it (`dry` in `src/ui/photo/photo.ts`). Rays do not meet drops or flakes, and the halls and tunnels of Central still come out too dark. Take a place off that list once its traced picture beats the game's.
 
 On High and Ultra, it follows the light of the place before the camera on the graphics card, ray by ray. The picture comes after about a second and clears up for as long as nobody touches anything. `Still` in `src/scene/still.ts` waits until nothing moves, holds the game, and lets go as soon as the eye, the lens, the hour, the season, the weather or the window changes. Everything on the card is given back then.
 
