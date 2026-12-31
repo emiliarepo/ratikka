@@ -102,7 +102,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     // A front is dark down to the ground, and grey rather than blue.
     const gust=gustAt(u,d).toVar()
     tint.assign(mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),gust.mul(.6)).mul(mix(1,open.mul(1.5).add(sunny).add(.08).min(1),gust)))
-    const near=exp(far.negate().div(mix(mix(26000,60000,u.lid),60000,gust))),shown=share.mul(smoothstep(.001,mix(.05,.006,gust),h)).toVar()
+    const thick=far.div(mix(mix(23000,60000,u.lid),60000,gust)).toVar(),near=exp(thick.mul(mix(thick.min(3).sqrt(),1,max(u.lid,gust))).negate()),shown=share.mul(smoothstep(.001,mix(.05,.006,gust),h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
     // The storm stands lower than all other clouds, or before them.
     const gale=u.storm.value
@@ -128,12 +128,14 @@ export function createAir(u:SkyUniforms,grains:Texture){
     if(aloft)If(aloft.on.greaterThan(0),()=>{seen.assign(seen.mul(aloft.behind(d)).add(aloft.at(d)))})
     return seen
   })
+  /** Clean air leaves a small fierce sun. Haze, mist and the veil of high cloud spread its light. */
+  const clean=stormy()?u.milk.mul(2.2).add(u.mist.mul(1.4)).min(1).oneMinus().mul(.94):float(0)
   const glow=Fn(([v]:[Node<'float'>])=>{
     const {amber,sunBright}=u
     const gold=mix(u.sunlight,vec3(1,.71,.33),amber)
-    return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
+    return gold.mul(sunBright).mul(amber.mul(.14).add(float(.07).mul(clean.mul(amber.oneMinus()).mul(.8).oneMinus())).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
-      .add(initialLevel.passes===3?aureole(u.wide,u.close,v):u.wide.mul(exp(v.mul(-3))).add(u.close.mul(exp(v.mul(-30)))))
+      .add(stormy()?aureole(u.wide,u.close,v,clean):u.wide.mul(exp(v.mul(-3))).add(u.close.mul(exp(v.mul(-30)))))
   })
   /** The share of the sun that reaches a wall or the ground. Where a last pass runs, it works that out for everything at once. */
   const cloudSun=(point:Node<'vec3'>)=>{
