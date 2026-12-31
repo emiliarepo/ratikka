@@ -28,6 +28,8 @@ type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown;props?:r
 const CARRIAGEWAY=7,PAVEMENT=23,SETTS=22
 /** The iron lid, and the gully with its frame, in metres from the middle. */
 const LID_REACH=.3,GULLY_REACH=.24
+/** Metres from the edge of the lanes within which the kerb of a street stands. */
+const BESIDE=4
 
 const hash=(x:number,z:number)=>{
   const h=Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663)
@@ -84,7 +86,7 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
     }
     // Years later one lane gets a new surface, and the other one does not.
     if(street.rank>0)for(let l=0;l<kerbs.length-1;l++)for(let s=a+30*rand()-15;s<b-8;){
-      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),left=joint(lines,l),right=joint(lines,l+1),age=laid*rand(),tone=worn(age)/worn(laid)*(rand()<.6?.86+.1*rand():1.08+.16*rand())
+      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),left=joint(lines,l),right=joint(lines,l+1),age=laid*(.2+.8*rand()),tone=Math.max(.7,worn(age)/worn(laid))*(rand()<.6?.9+.08*rand():1.05+.12*rand())
       if(rand()<.55&&right-left>2.2)[1,.6,.35].some(share=>lay(PATCH,from,length*share,(left+right)/2,right-left-.04,tone,age,-.003))
       s=from+length+8+44*rand()
     }
@@ -147,8 +149,11 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       if([0,.25,.5,.75,1].every(t=>asphalt(s+length*t,off(s+length*t),wide/2+.12,PAVEMENT)))dug(s,length,off(s+length/2),wide)
     }
     if(street.rank>1)for(const side of [-1,1])for(let s=a+4+26*rand();s<b-2;s+=34+24*rand()){
-      const p=street.at(s),off=side*((side<0?p.left:p.right)-GULLY_REACH-.12)
-      if([CARRIAGEWAY,SETTS].some(kind=>asphalt(s,off,GULLY_REACH+.04,kind)))lay(GULLY,s-GULLY_REACH,2*GULLY_REACH,off,2*GULLY_REACH,1)
+      const p=street.at(s),edge=(side<0?p.left:p.right)-GULLY_REACH-.12,kind=[CARRIAGEWAY,SETTS].find(kind=>asphalt(s,side*edge,GULLY_REACH+.04,kind))
+      if(kind===undefined)continue
+      // Water runs to the kerb, and the kerb may stand further out than the lanes reach.
+      const out=Array.from({length:BESIDE*10},(_,i)=>i/10).find(more=>!asphalt(s,side*(edge+more+.1),GULLY_REACH+.04,kind))??0
+      lay(GULLY,s-GULLY_REACH,2*GULLY_REACH,side*(edge+out),2*GULLY_REACH,1)
     }
   }
 }
@@ -281,7 +286,8 @@ export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:numbe
     }
     yield
   }
-  near.sort((a,b)=>a.kind-b.kind)
+  // Of two repairs in one place the younger one lies on top.
+  near.sort((a,b)=>a.kind-b.kind||(a.kind===PATCH?b.age-a.age:0))
   for(const mark of near){
     const {kind,x,z,tx,tz,long,wide,tone,seed,age,deep}=mark,cells=squares({...mark,long:long+HEM,wide:wide+HEM})
     // Half a mark would end in a line. So it lies there whole, or not at all.

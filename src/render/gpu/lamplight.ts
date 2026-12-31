@@ -409,7 +409,13 @@ export class Lamplight {
       .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
   }
   /** Look up the lamps that may reach a place in the world. */
-  around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light)=>use(place,light())))}
+  around(p:V3,use:(place:V4,light:V4,size:()=>V4)=>void){this.where(p,first=>this.each(first,MOST,(place,light,size)=>use(place,light(),size)))}
+  /** The light of a window on a place `p` that faces `n`, before its colour, as `shine` works it out but without what stands in it. */
+  static fromPane(place:V4,turn:F,size:V4,p:V3,n:V3):F{
+    const front=vec2(sin(turn),cos(turn)).toVar(),delta=turned(place.xyz.sub(p),front).toVar(),facing=turned(n,front).toVar(),parts=size.w.mod(16),way=lampWay(delta,size.y,behind(parts)).toVar()
+    const room=floor(place.w).div(16).sub(size.x),left=max(float(1).sub(gapTo(delta,size.x).div(room.mul(room))),0).toVar()
+    return select(delta.z.greaterThan(.04),seen(delta,facing,size.x,size.y).mul(FACE).add(thrown(delta,facing,way,size.x,size.y,parts)).mul(size.z).mul(left).mul(left),0)
+  }
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)

@@ -25,7 +25,7 @@ import type {Water} from './sea-lamps.js'
 import type {Post} from './lamp-shade.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'|'storm'>,Partial<Pick<SkyTime,'time'>> {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'|'storm'|'mains'>,Partial<Pick<SkyTime,'time'>> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
   night:number,hour:number,dynamicLamps?:readonly Lamp[],/** What shines without lighting the street, such as signals. Ice in the air mirrors it too. */glows?:readonly Lamp[],cabin?:{front:boolean}|null}
@@ -343,7 +343,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
     for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],plan] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*(ctx.storm?.mains(x,z)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
+      if(far>0)visit(x,y,z,reach,watt*far*(ctx.mains?.(x,z)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
     }
   }
 }
@@ -382,7 +382,7 @@ export function wayAt(city:Pick<LightCity,'places'|'poles'>,lamp:Lamp){
 /** Every lamp that is lit around the eye, with its power now. The lanterns of streets go to `street`, with the way of their street. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street?:(way:number,...lamp:Lamp)=>void){
   const post=(lamp:Lamp,x:number,z:number)=>{
-    const [,y,,range,watt,r,g,b]=lamp,reach=range*streetPool.reach,power=watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power
+    const [,y,,range,watt,r,g,b]=lamp,reach=range*streetPool.reach,power=watt*(ctx.mains?.(x,z)??1)*ctx.night*streetPool.power
     if(street)street(wayAt(city,lamp),x,y,z,reach,power,r,g,b)
     else visit(x,y,z,reach,power,r,g,b)
   }
@@ -396,9 +396,9 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(glow<=.002)return
   // What moves comes first, as a square of the ground has room for only so many.
   for(const lamp of ctx.dynamicLamps??[])visit(...lamp)
-  for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
+  for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power*(ctx.mains?.(x,z)??1),r,g,b)
   if(city.layers.landmarks.visible)for(const item of city.square)
-    if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
+    if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power*(ctx.mains?.(x,z)??1),r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
   for(const lamp of city.poles??[])if(Math.abs(eye.x-lamp[0])<REACH&&Math.abs(eye.z-lamp[2])<REACH)post(lamp,lamp[0],lamp[2])
   for(const row of city.active.values()){
