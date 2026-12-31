@@ -610,7 +610,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetHaze=mix(streetHaze,wet.city,washed)
       // The ground mist pass ends at 2.6 km. On a clear day leave
       // distance scattering to the continuous fog shared by all surfaces.
-      if(lighting?.post)u.air.value=mix(u.air.value*(1-(1-CRISP)*visibility),wet.street*(initialLevel.passes===3?1+.7*(1-u.falling.value)*(1-u.snow.value):1),washed)
+      if(lighting?.post)u.air.value=mix(u.air.value*(1-(1-CRISP)*visibility),wet.street*(initialLevel.passes===3?1+.3*(1-u.falling.value)*(1-u.snow.value):1),washed)
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom

@@ -75,7 +75,7 @@ export const GOLD:readonly Rgb[]=[[.55,.36,.035],[.53,.35,.045],[.5,.2,.03],[.3,
 export const LATE:Rgb=[.075,.105,.024]
 /** The leaves of a species in the light of June. They are darker and bluer than one thinks: beside a photograph of the avenue in Munkkiniemi the
  * greens of the painted sheet are neon. */
-const JUNE:Readonly<Record<string,string>>={birch:'4c6a3a',linden:'3d5e36',maple:'3a5a34',oak:'42592f',rowan:'46643e',willow:'5d7752',cherry:'3b5433'}
+const JUNE:Readonly<Record<string,string>>={birch:'55673a',linden:'455c34',maple:'43542a',oak:'45522f',rowan:'49604a',willow:'64755c',cherry:'46502f'}
 /** The colour that the leaves of a species have in the light, before the tint of the single tree. */
 export function leafColour(id:number,season:Season):Rgb {
   const kind=name(id),june=season==='summer'?JUNE[kind]:undefined
@@ -88,7 +88,7 @@ export function foliage(id:number,season:Season,seed:number):Rgb {
   if(season==='summer'){
     // Some are olive and some a blue green.
     const h=Math.imul(seed^0x51ed270b,2246822519)>>>0,v=(h>>>9&255)/255,light=.88+.24*(h>>>18&255)/255
-    return [r*light*(.82+.4*v),g*light*(.98+.05*v),b*light*(1.18-.38*v)]
+    return [r*light*(.88+.26*v),g*light*(.99+.03*v),b*light*(1.12-.26*v)]
   }
   const tint=seasonal(id,season,seed)
   // Some street trees blossom before they have leaves.

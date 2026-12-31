@@ -30,7 +30,7 @@ export interface Thicket {
 }
 
 /** A number from 0 to 1 that belongs to a place. */
-function lot(a:number,b:number,c=0){
+export function lot(a:number,b:number,c=0){
   let h=Math.imul(0x9e3779b9^a,2654435761)>>>0
   h^=h>>>15
   h=Math.imul(h^b,2654435761)>>>0
@@ -40,7 +40,7 @@ function lot(a:number,b:number,c=0){
 }
 const ease=(t:number)=>t*t*(3-2*t)
 /** The same, but it changes gently from one whole number to the next. */
-function vary(x:number,z:number,c:number){
+export function vary(x:number,z:number,c:number){
   const i=Math.floor(x),k=Math.floor(z),u=ease(x-i),v=ease(z-k)
   return (lot(i,k,c)*(1-u)+lot(i+1,k,c)*u)*(1-v)+(lot(i,k+1,c)*(1-u)+lot(i+1,k+1,c)*u)*v
 }

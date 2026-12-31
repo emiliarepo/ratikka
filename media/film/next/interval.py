@@ -187,7 +187,7 @@ def board():
         (8, 'Drive, ride, walk, cycle', [
             shot('cabtrain', 4, 'I-0', 11195, 30, 12.43222+2/3600, 62, view='cab', angle=[.04, .02], sky=FALL, warm=3),
             shot('seat', 4, '12-0', bridge, 14, 20.6, 62, view='saloon', seat=11, angle=[1.43, -.14], sky=sky('summer', 'clear', hour=[[0, 17.4]])),
-            shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13, 46, scene='person', tracksBehind=True, warm=.3, sky=SUN,
+            shot('walk', 4, '4-0', stop('4-0', 'Lasipalatsi', 44), 8, 13-3.7/3600, 46, scene='person', tracksBehind=True, warm=4, sky=SUN,
                  cam={'in': 'person', 'eye': [[0, -.85, -3.2, 1.26]], 'look': [[0, .15, 0, 1]]}),
             cycles.ride('cycle', 4, cycles.bridge),
         ]),

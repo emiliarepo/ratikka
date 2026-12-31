@@ -12,7 +12,7 @@ import {LAMP,LINING,STEEL,type Fit} from '../saloon/railroom.js'
 /* The saloon of the M300 on Ultra, as photographs show it: red shells that hang from the wall, two unbroken lines of light with a black slot beside them,
  * a dark lacquered ceiling that mirrors all of it, and steel poles that bend into the seats. */
 
-const red=0xcd3716,white=0xe3e1db,grey=0xb9b8b2,floor=0x5a5653
+const red=0xca1a12,white=0xe3e1db,grey=0xb9b8b2,floor=0x5a5653
 const sides=[-1,1]
 export const FLOOR=1.1
 /** The lamps from the middle of the car, and half as wide as they are. */

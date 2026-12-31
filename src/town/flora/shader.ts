@@ -4,7 +4,7 @@ import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,dif
   max,min,mix,mod,modelViewMatrix,normalGeometry,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sign,sin,smoothstep,step,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
-import {initialLevel} from '../../render/levels.js'
+import {bareReach,grows,initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -16,12 +16,9 @@ import {reaches} from './leaves.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** High and Ultra grow the bare trees of winter twig by twig. */
-export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
+export {bareReach,grows}
 /** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
 export const sparing=()=>initialLevel.deep?1:1.5
-/** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
-export const bareReach=()=>initialLevel.deep?68:52
 /** Metres from the eye over which grown shrubs go down and their pictures come up. */
 export const LOW_FADE=[32,43] as const
 /** How much of a grown tree the flat picture has replaced, `away` metres from the eye. Its leaves go one by one over the last 16 metres of its reach,
@@ -91,7 +88,7 @@ export interface Blade {
   weed?:boolean
 }
 /** The same for a leaf of a tree: it glows against the sun, but no more than real ones do. */
-const GLOW=vec3(1.15,1.4,.42)
+const GLOW=vec3(1.2,1.12,.6)
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
 /** The light inside a crown in autumn, after a few leaves. */
@@ -209,7 +206,7 @@ export class LeafLight extends PhysicalLightingModel {
       sky.mulAssign(mix(vec3(1),mix(vec3(1.5,1.55,1.6),vec3(2.8,2.6,2.8),evergreen),open.oneMinus().mul(max(evergreen.mul(u.broadleaf),leafy.mul(u.autumn.oneMinus())))))
     if(crown&&before&&this.blade){
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through, and further in there is hardly any.
-      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.16,.27,.18),vec3(1.1,1.17,1.06),seen.pow(1.15))
+      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
       sky.assign(mix(sky.mul(mix(.22,1,seen)),before.mul(fill).mul(inside).mul(autumn).mul(mix(1,1.25,u.sky?u.sky.traced:float(0))),this.blade.is))
     }
