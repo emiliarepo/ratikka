@@ -5,7 +5,7 @@ import {createFitter} from '../web/town/buildings/residential/units.js'
 import {HEAD,fitOut,freeSpot} from '../web/town/buildings/shopfronts/fitout.js'
 import {claim} from '../web/town/buildings/shopfronts/index.js'
 import {LIGHTS,buildsOf,looksOf} from '../web/town/buildings/shopfronts/looks.js'
-import {FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
+import {NIGHTLONG,FIRST,LONE,PLANS,createHours,firstGlow,glowAt,guarded,named,planOf,spills,trades} from '../web/render/shop-hours.js'
 import {TRADES} from '../web/town/buildings/shopfronts/room.js'
 import {SCRAWLS,scrawlOf} from '../web/town/buildings/shopfronts/atlas.js'
 import {canWrite} from '../web/town/streets/clutter/letters.js'
@@ -42,6 +42,11 @@ test('no name burns over a black window',()=>{
     const plan=planOf(kind,n)
     assert.ok(!named(plan,hour)||!['dark','lamp'].includes(glowAt(plan,hour)),`${kind} ${n} at ${hour}`)
   }
+})
+
+test('the lamps of a gateway burn all night',()=>{
+  for(let hour=0;hour<24;hour+=.25)assert.equal(spills(NIGHTLONG,hour),1,`at ${hour}`)
+  assert.equal(spills(NIGHTLONG,2),1)
 })
 
 test('each kind of shop keeps its own hours',()=>{

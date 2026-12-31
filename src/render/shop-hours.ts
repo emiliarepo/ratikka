@@ -73,8 +73,8 @@ export function planOf(kind:string,number:number,beside?:number){
 export const firstGlow=(plan:number)=>plans[plan-FIRST].night[0]
 /** Before noon the evening still counts on. */
 const late=(hour:number,opens:number)=>{const h=(hour%24+24)%24;return h<opens?h+24:h}
-/** The plan of a light that burns all night, as in the passage through a house. */
-export const NIGHTLONG=2
+/** The plan of a light that burns all night, as in the passage through a house: the share of the shops that is never all shut. */
+export const NIGHTLONG=1
 /** Whether somebody still sells there. */
 export function trades(plan:number,hour:number){
   if(plan<FIRST)return plan+.004>closedShops(hour)
