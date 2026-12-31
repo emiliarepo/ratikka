@@ -11,6 +11,7 @@ export const sizes={
   pot:[.31,.58],bike:[.92,.52],grit:[.53,.61],bin:[.29,.53],
   grate:[.51,.38],cover:[.32,.64],scuff:[.65,.91],joint:[1.5,1.28],
   cabinet:[.44,.38],cage:[.42,.7],sacks:[.52,.54],scooter:[.6,.5],fallen:[.6,1.24],
+  pole:[.05,.1],sledge:[.3,.24],
   notes:[.15,.3],gum:[.72,1.2],stain:[.6,.6],scraps:[.3,.46],
 } as const
 export type Piece=keyof typeof sizes
@@ -39,7 +40,7 @@ export function putOut({kind,shuts=.4}:Pick<Site,'kind'|'shuts'>,hour:number,rai
 /** Nobody walks into these. */
 export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
 /** How far a piece may stand off the line of the wall, in radians each way. */
-const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,sacks:.2,scooter:.3}
+const loose:Partial<Record<Piece,number>>={board:.2,flowers:.05,crate:.05,rail:.07,table:.16,pot:3,bike:.07,grit:.05,bin:.3,cage:.16,pole:.3,sledge:.12,sacks:.2,scooter:.3}
 const turned=(kind:Piece,seed:number)=>((seed%211)/105-1)*(loose[kind]??0)
 export function footprintOf({kind,x,y,z,tx,tz,turn=0}:Site,scale=1):Solid|undefined{
   if(flat.has(kind))return

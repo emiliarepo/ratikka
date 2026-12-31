@@ -53,7 +53,7 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
     out.push({kind,x,y,z,tx,tz,seed,rise:(b-a)/(2*w),fall:(e-c)/d})
   }
   /** `side` leads to where people walk past. The thing may use the ground beside `anchor`, which is there already. */
-  function put(kind:Piece,x:number,z:number,tx:number,tz:number,side:Spot,seed:number,anchor?:Disc){
+  function put(kind:Piece,x:number,z:number,tx:number,tz:number,side:Spot,seed:number,anchor?:Disc,home=false){
     const [w,d]=sizes[kind],y=localSurface(tile,x,z).y
     if(!clear(x,y,z)||crossings.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+w+.3))return false
     if(near.some(({origin:p,sign})=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<24+w&&
@@ -74,7 +74,7 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
     }))return false
     for(const {wall:[a,b,c,e],entries} of walks){
       const l=Math.hypot(c-a,e-b),ux=(c-a)/l,uz=(e-b)/l,on=(z-b)*ux-(x-a)*uz,u=(x-a)*ux+(z-b)*uz
-      if(on>0&&on<3.4&&entries.some(e=>Math.abs(e-u)<half+1.1))return false
+      if(!home&&on>0&&on<3.4&&entries.some(e=>Math.abs(e-u)<half+1.1))return false
     }
     // In front of things by a wall people walk, too.
     for(const s of [...walls,...out]){
@@ -150,6 +150,27 @@ export function* clutter(tile:Tile,walls:readonly Site[],stops:readonly Stop[],c
       const seed=hash(x+tx*e,z+tz*e),on=1.2+chance(seed,1)*1.1,u=e+chance(seed,2)*2-1
       const px=x+tx*u-tz*on,pz=z+tz*u+tx*on,turn=chance(seed,3)*Math.PI*2
       if(chance(seed,4)<.6)mark(chance(seed,5)<.75?'gum':'stain',px,pz,Math.cos(turn),Math.sin(turn),seed)
+    }
+  }
+  // What only the winter needs comes last, so that it moves nothing else. A stick at the edge shows the plough where the kerb is.
+  for(const p of anchors){
+    if(p.kind!=='light'&&p.kind!=='sign')continue
+    yield
+    const yaw=tile.props.find(q=>q[1]===p.x&&q[3]===p.z)?.[4]??0,c=Math.cos(yaw),s=Math.sin(yaw),seed=hash(p.x,p.z,5)
+    const road=kerb(tile,p.x,p.z,[{x:-s,z:c},{x:s,z:-c},{x:c,z:s},{x:-c,z:-s}])
+    if(!road||chance(seed,1)<.35)continue
+    for(const side of [-1,1]){
+      const along=side*(2.6+chance(seed,2+side)*1.6),x=p.x-road.v*along+road.u*(road.r-.3),z=p.z+road.u*along+road.v*(road.r-.3),y=localSurface(tile,p.x,p.z).y
+      if(passable(x,z,y)&&clear(x,y,z)&&!crossings.some(q=>Math.hypot(q.x-x,q.z-z)<q.r+.4)&&!standing.some(q=>Math.hypot(q.x-x,q.z-z)<q.r+.2)&&!near.some(({origin:q})=>Math.hypot(q.x-x,q.z-z)<26))
+        out.push({kind:'pole',x,y:localSurface(tile,x,z).y,z,tx:-road.v,tz:road.u,seed})
+    }
+  }
+  for(const {wall:[x,z,a,b],entries} of walks){
+    const l=Math.hypot(a-x,b-z),tx=(a-x)/l,tz=(b-z)/l
+    for(const e of entries){
+      const seed=hash(x+tx*e,z+tz*e,9)
+      if(chance(seed,1)>.16)continue
+      for(const u of [e+1.25,e-1.25])if(u>.4&&u<l-.4&&put('sledge',x+tx*u-tz*.36,z+tz*u+tx*.36,tx,tz,{x:-tz,z:tx},seed,undefined,true))break
     }
   }
   return out

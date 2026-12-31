@@ -1,3 +1,5 @@
+import {lightsUp,type Day} from '../../../core/calendar.js'
+import {ROLL,furled} from '../shopfronts/cloth.js'
 import {GREY,RED,SAWN} from '../../ground/stones.js'
 import {BufferAttribute,BufferGeometry,Color,Float32BufferAttribute,Group,InstancedBufferAttribute,InstancedMesh,Matrix4,PlaneGeometry,Int16BufferAttribute,Vector3,type InterleavedBufferAttribute,type Material} from 'three'
 import type {Node} from 'three/webgpu'
@@ -266,10 +268,12 @@ export function createUnits(u:SkyUniforms){
     if(thing<(office?3:6))put((thing<3?'plant-'+thing:'inside-lamp')+' 0',{...unit,reach:THINGS})
   }
 
+  let lit=true,rolls=false
   /** Choose the parts around the camera. Nothing happens while it stands still. `lacking` says that the last picture left out what waits for
    * its shader, and `unseen` that nobody sees the next. */
-  function step(at:Vector3,{lacking=false,unseen=false,season=when}:{lacking?:boolean;unseen?:boolean;season?:Season}={}){
-    if(season!==when){when=season;stale=true}
+  function step(at:Vector3,{lacking=false,unseen=false,season=when,day}:{lacking?:boolean;unseen?:boolean;season?:Season;day?:Day}={}){
+    const lights=!day||lightsUp(day),rolled=furled.value>.5
+    if(season!==when||lights!==lit||rolled!==rolls){when=season;lit=lights;rolls=rolled;stale=true}
     for(const family of FAMILIES)if(paints[family])ready[family].value=comesIn(ready[family].value,{tried:tried.has(family),lacking,unseen})
     if(!made.size||!stale&&last.distanceToSquared(at)<.25)return
     last.copy(at)
@@ -279,9 +283,9 @@ export function createUnits(u:SkyUniforms){
     for(const own of piles.values())own.count=0
     for(const units of tiles.values())for(const unit of units){
       const far=unit.middle.distanceTo(at),of=made.get(unit.part)
-      if(!of||far>=unit.reach||unit.season&&unit.season!==when||behind(unit,at))continue
+      if(!of||far>=unit.reach||unit.season&&unit.season!==when||!lit&&festive.has(unit.part)||behind(unit,at))continue
       const level=Math.min(of.levels-1,far<FINE?0:1)
-      put(`${unit.part} ${level}`,unit)
+      put(`${unit.part} ${level}`,rolls&&unit.part==='awning'?rolledUp(unit):unit)
       if(of.glass)put(`${unit.part}-glass ${level}`,unit)
       if(!unit.opening)continue
       const window=unit.part.startsWith('window')
@@ -315,6 +319,16 @@ export function createUnits(u:SkyUniforms){
       for(const {mesh} of piles.values()){mesh.geometry.dispose();mesh.dispose()}
       for(const paint of Object.values(paints))for(const material of Object.values(paint))material.dispose()
     }}
+}
+
+/** What hangs in a shop window from Advent until the day of Nuutti. */
+const festive:ReadonlySet<string>=new Set(['stars','arch'])
+const packs=new WeakMap<Unit,Unit>(),pressed=new Matrix4()
+/** An awning against its wall. The model has the wall at .27 and the top at 0. */
+function rolledUp(unit:Unit){
+  let own=packs.get(unit)
+  if(!own)packs.set(unit,own={...unit,matrix:unit.matrix.clone().multiply(pressed.makeScale(1,ROLL.high,ROLL.deep).setPosition(0,0,.27*(1-ROLL.deep)))})
+  return own
 }
 
 /** `made`: how far each point moves for a metre of growth, two numbers that `madeOf` takes apart. Bars, rails and mouldings move as a whole. */
