@@ -4,7 +4,7 @@ import {Fn,If,abs,clamp,dot,float,floor,int,ivec2,length,max,min,mix,select,smoo
 import {number,pair} from '../gpu/nodes.js'
 import {swapping} from '../gpu/marks.js'
 import {look,pick,pictureNode,place} from '../gpu/passes.js'
-import {onWiper,type CinemaUniforms} from './cinema.js'
+import {inOwnCar,onWiper,type CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 
 type F=Node<'float'>
@@ -136,9 +136,12 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
+      // The edge of a wiper or a pillar of the own cab stands still on the screen while the street runs behind it, and so does a tram that the
+      // eye follows. Its own past is right there. To pick between two pasts would throw away what has settled, and leave steps.
       const apart=m.w.greaterThan(m.z.mul(1.2)).toVar(),passing=float(0).toVar()
+      const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
+      apart.assign(apart.and(speed.greaterThan(.35)).and(inOwnCar(front,m.z,cinema).not()))
       If(apart,()=>{
-        const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
         passing.assign(smoothstep(.0005,.002,length(cinema.motion.before(front).sub(front)).div(m.z)))
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
