@@ -1,5 +1,5 @@
 import {Color,Frustum,Group,type BufferGeometry,InstancedMesh,Matrix4,type Camera,type InstancedBufferAttribute} from 'three'
-import {formOf as formed} from './nursery.js'
+import {MOST,formOf as formed} from './nursery.js'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
 import {foliage,type Rgb} from './seasons.js'
 import type {Year} from '../../render/year.js'
@@ -46,11 +46,11 @@ const inView=({x,y,z,tall,wide}:Grown)=>planes.planes.every(({normal:n,constant}
 const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
 
 /** Ultra grows several different trees of each kind. */
-const formOf=(id:number,seed:number)=>formed(id,seed,initialLevel.deep?4:1)
+const formOf=(id:number,seed:number)=>formed(id,seed,initialLevel.deep?MOST:1)
 /** The order in which they grow. Those that stand along the streets come first, and other trees of the same kinds last. */
 export const nursery=()=>{
-  const ids=Object.keys(habits).map(Number).sort((a,b)=>b-a),deep=initialLevel.deep?4:1
-  return [0,1,2,3].flatMap(form=>ids.filter(id=>form<formsOf(id,deep)).map(id=>[id,form] as const))
+  const ids=Object.keys(habits).map(Number).sort((a,b)=>b-a),deep=initialLevel.deep?MOST:1
+  return Array.from({length:MOST},(_,form)=>form).flatMap(form=>ids.filter(id=>form<formsOf(id,deep)).map(id=>[id,form] as const))
 }
 
 /** Trees around the eye, with all of their twigs and leaves nearby and fewer of them further away. */

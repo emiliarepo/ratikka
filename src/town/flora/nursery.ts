@@ -39,6 +39,9 @@ const coats:Readonly<Record<number,Needles|Leaves>>={
   13:{sort:1,size:.0044,area:.4,apart:.9,hang:.35,masses:lime},
   14:{sort:2,size:.0077,area:.244,apart:.9,hang:.3,masses:{size:.078,flat:.55,apart:2.53,hang:.35}},
   15:{sort:3,size:.0067,area:.35,apart:.9,hang:.15,masses:{size:.075,flat:.55,apart:1.2,hang:.3}}}
+/** On Ultra the limes and maples have more leaves, on more and smaller masses. So the sky shows in many small gaps, and each leaf is one of many. */
+const rich:Readonly<Record<number,{area:number;masses:Partial<Masses>}>>={
+  1:{area:.42,masses:{size:.052,apart:1.45}},13:{area:.6,masses:{size:.052,apart:1.45}},7:{area:.62,masses:{size:.058,apart:1.6}},14:{area:.6,masses:{size:.058,apart:1.6}}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
 const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
   ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
@@ -50,18 +53,25 @@ export const habits:Readonly<Record<number,Habit>>={
   11:{...linden,trunk:.014,twig:.00024,fork:[.3,4,38],boughs:9,spread:[74,46],gap:[.034,.022,.016]},
   12:street(birch,1),13:street({...linden,trunk:.0175,fork:[.29,4,25],boughs:12,spread:[70,40],arch:.3},1.3),14:street({...maple,gap:[.05,.036,.027],fork:[.36,5,34],spread:[66,44]},.75),15:street(oak,.75)
 }
+/** The most forms that a kind has. */
+export const MOST=5
 /** How many different trees there are of a kind. Those that are everywhere have the most, as each takes about fifteen megabytes. */
-export const formsOf=(id:number,many:number)=>Math.min(many,id===13?4:id===1||id===7||id===14?3:id===12||id<4?2:1)
+export const formsOf=(id:number,many:number)=>Math.min(many,id===1||id===7?5:id===13?4:id===14?3:id===12||id<4?2:1)
+/** From this form on, limes and maples are those of a street: as wide as any, but with their lowest boughs taken off over the road. */
+export const LIFTED=2
+const lifted=(id:number,form:number)=>(id===1||id===7)&&form>=LIFTED
 /** The form of one that was planted later than its neighbours. */
 export const YOUNG_ONE=1
 /** Which of them a tree is, by its species or the number of that, where there are `many` at most. */
-export const formOf=(id:number|string,seed:number,many=4)=>(Math.imul(seed^0x2545f491,2246822519)>>>16)%formsOf(typeof id==='string'?(species as readonly string[]).indexOf(id):id,many)
+export const formOf=(id:number|string,seed:number,many=MOST)=>(Math.imul(seed^0x2545f491,2246822519)>>>16)%formsOf(typeof id==='string'?(species as readonly string[]).indexOf(id):id,many)
 /** How the trees of a kind differ: a full one, a young one with steep boughs that was planted later, an old one that has lost much of one side, and one
  * that was lopped and has a flat top. `side` is what is left of the reach on the thin side, `top` where the crown ends, and `leaves` how many it has. */
-const LIVES=[{boughs:1,steep:1,side:.84,top:1,wide:1,leaves:1},{boughs:.8,steep:.74,side:.9,top:1,wide:.72,leaves:.72},{boughs:.84,steep:1.12,side:.42,top:.95,wide:1,leaves:.78},{boughs:1,steep:1.1,side:.72,top:.84,wide:1,leaves:.95}] as const
+const LIVES=[{boughs:1,steep:1,side:.84,top:1,wide:1,leaves:1},{boughs:.8,steep:.74,side:.9,top:1,wide:.86,leaves:.84},{boughs:.84,steep:1.12,side:.42,top:.95,wide:1,leaves:.78},{boughs:1,steep:1.1,side:.72,top:.84,wide:1,leaves:.95}] as const
+/** Those of a street, where nobody lets a tree lose one side. */
+const ROWS=[{boughs:1,steep:1.06,side:.86,top:1,wide:1,leaves:1},{boughs:.86,steep:1.16,side:.72,top:.95,wide:1,leaves:.9},{boughs:1.12,steep:.88,side:.8,top:1,wide:1,leaves:1}] as const
 /** The second pine is an old one that the wind has shaped, as a slender one would have hardly any needles. */
-const lifeOf=(id:number,form:number)=>LIVES[id===2&&form?2:form]
-const aged=(habit:Habit,{boughs,steep}:typeof LIVES[number]):Habit=>{
+const lifeOf=(id:number,form:number)=>lifted(id,form)?ROWS[form-LIFTED]:LIVES[id===2&&form?2:form]
+const aged=(habit:Habit,{boughs,steep}:{boughs:number;steep:number}):Habit=>{
   return {...habit,boughs:Math.round(habit.boughs*boughs),spread:[habit.spread[0]*steep,habit.spread[1]*steep],trunk:habit.trunk*(2-boughs)}
 }
 /** How the boughs of a kind share the room: how many carry leaves of their own, how far out and how wide and high each cloud of them is as shares of the
@@ -94,31 +104,39 @@ function parts(seed:number,base:number,limit:(y:number)=>number,{many,out,wide,h
     return Math.min(whole,most)
   }
 }
+/** What the saw leaves of a lime or maple along a street, as a share of its width: at -x, over the road, the boughs are gone up to where a lorry passes. Elsewhere only
+ * those that hang into the way of people are. A young one is lower and has a bare stem all around. */
+function sawn(y:number,towards:number,young:boolean){
+  const road=Math.max(0,Math.min(1,(-towards-.1)/.5)),from=young?.3+.05*road:.2+.14*road
+  return .06+.62*Math.max(0,Math.min(1,(y-from)/.12))**.7
+}
 /** How a tree grows, and how far it may reach at each height and to each side. */
-function plan(id:number,form:number){
-  const life=lifeOf(id,form),habit=aged(habits[id],life),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,{side,top,wide}=life,thin=seed*2.4
+function plan(id:number,form:number,deep:boolean){
+  const life=lifeOf(id,form),habit=aged(habits[id],life),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,{side,top,wide}=life,thin=seed*2.4,cut=lifted(id,form)||(id===1||id===7)&&form===YOUNG_ONE,share=shares[id===15?8:id]??BROAD
   const whole=(y:number)=>evergreen(id)?evergreenOutline(id===2,y)*(id===2?.98*Math.min(1,Math.max(0,(1-y)/.13))**.5:1):outline(width,base,Math.min(1,y))
-  const pruned=id>=12,part=evergreen(id)?whole:parts(seed,base,whole,shares[id===15?8:id]??BROAD)
+  const pruned=id>=12,part=evergreen(id)?whole:parts(seed,base,whole,deep&&id in rich?{...share,core:cut?.94:.86}:share)
   const reach:Reach=(y,x,z)=>{
     const lean=(x*Math.sin(thin)+z*Math.cos(thin))/(Math.hypot(x,z)||1),grown=part(y,x,z)*wide*(1-(1-side)*Math.max(0,lean)**.7)
     // Along a street the saw keeps the crown off the wall, at +x, and over the road, at -x, it takes the low boughs away for the lorries.
-    const towards=x/(Math.hypot(x,z)||1),own=!pruned?grown:Math.min(grown,towards>0?width*.31/Math.max(.01,towards):towards<-.35&&y<base+.16?width*(.05+.9*Math.max(0,y-base)):9)
+    const towards=x/(Math.hypot(x,z)||1),own=cut?Math.min(grown,sawn(y,towards,form===YOUNG_ONE)*width):!pruned?grown:Math.min(grown,towards>0?width*(deep?.38:.31)/Math.max(.01,towards):towards<-.35&&y<base+.16?width*(.05+.9*Math.max(0,y-base)):9)
     // The top of one that was lopped is broad.
     return own*(top<1?Math.min(1,Math.max(0,(top-y)/.08))**.5:1)
   }
   return {habit,reach,seed}
 }
+/** How far a tree may reach at a height and to one side. */
+export const reachOf=(id:number,form:number,deep=true)=>plan(id,form,deep).reach
 /** The wood of one tree of a kind. */
-export function growWood(id:number,form=0){
-  const {habit,reach,seed}=plan(id,form)
+export function growWood(id:number,form=0,deep=true){
+  const {habit,reach,seed}=plan(id,form,deep)
   return grow(habit,reach,seed)
 }
-const coatOf=(id:number,form:number)=>{
-  const coat=coats[id]
-  return 'area' in coat?{...coat,area:coat.area*lifeOf(id,form).leaves}:coat
+const coatOf=(id:number,form:number,deep:boolean)=>{
+  const coat=coats[id],more=deep?rich[id]:undefined
+  return 'area' in coat?{...coat,area:(more?.area??coat.area)*lifeOf(id,form).leaves,masses:{...coat.masses,...more?.masses}}:coat
 }
-/** One tree of a kind with its leaves or needles. The same numbers give the same tree. */
-export const growTree=(id:number,form=0):Timber=>timber(growWood(id,form),id+form*5,coatOf(id,form),plan(id,form).reach)
+/** One tree of a kind with its leaves or needles, `deep` as Ultra has it. The same numbers give the same tree. */
+export const growTree=(id:number,form=0,deep=true):Timber=>timber(growWood(id,form,deep),id+form*5,coatOf(id,form,deep),plan(id,form,deep).reach,deep)
 /** The picture of a tree for far away, as it looks in a season. */
 export const paintTree=(tree:Timber,id:number,season:Season):Portrait=>portrait(tree,id===2||id===3?evergreenWidth[id]:profiles[id].width,evergreen(id)?{full:()=>1,size:1,snow:season==='winter'}:
   {full:height=>fullness(season,height),size:FULL[season][1],snow:season==='winter'})

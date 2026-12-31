@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sign,sin,smoothstep,step,texture,varying,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenSize,screenUV,select,sign,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {glint} from '../glint.js'
@@ -202,7 +202,11 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
     // and had none above it, with a line straight across. `rise` is below zero for a ceiling.
     If(far.lessThan(REACH),()=>{
       const lies=over.normalAt(uv).toVar(),level=lies.dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).toVar(),rise=lies.dot(cameraViewMatrix.mul(vec4(view.div(far),0)).xyz).mul(sign(level)).negate().toVar()
-      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)),()=>{
+      // How high the eye is above what they burst on. At the height of the eye, as on a hedge or the top of a wall, they are only white points.
+      const above=smoothstep(.2,.55,rise.mul(far)).toVar()
+      // A leaf that happens to lie level is no ground: around it nothing else does.
+      const next=(x:number,y:number)=>over.normalAt(uv.add(vec2(x,y).div(screenSize))).dot(lies)
+      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)).and(above.greaterThan(0)).and(min(next(5,0),next(-5,0)).add(min(next(0,4),next(0,-4))).greaterThan(1.8)),()=>{
         const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),pixel=far.mul(.0011).toVar()
         // Before the feet each one can be told from the next, and as many as further off would be a pattern.
         const few=smoothstep(3,11,far).mul(.25).add(.2).toVar()
@@ -224,7 +228,7 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
           const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
           return mix(spot.mul(bright).mul(step(odd.z,pour.mul(few))),pour.mul(mean).div(rise.max(.02)),fine)
         }
-        share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
+        share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(above).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
         If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
       })
     })

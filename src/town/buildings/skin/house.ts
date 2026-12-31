@@ -45,7 +45,7 @@ export function frontsOf(tile:Tile,b:Building,fronts:unknown,around:readonly Bui
     if(tall<6)continue
     const openings:Hole[]=[],ledges:Ledge[]=[],pipes:Pipe[]=[],irons:{u:number;y:number}[]=[],bays:Bay[]=[]
     // As in the shader: the stone ends at the floor above the higher part of the street.
-    const crest=(Math.min(...ground)-base)/storey,coping=base+Math.max(1,Math.floor(crest+.64)+1)*storey
+    const crest=(Math.min(...ground)-base)/storey,coping=base+(row.find(w=>w.coping)?.coping??Math.max(1,Math.floor(crest+.64)+1))*storey
     for(const wall of row){
       const on=(v:number)=>along(wall.at(v,base+1))
       for(let i=0;i<wall.spans;i++)bays.push({left:on(wall.lo+i*wall.pitch),right:on(wall.lo+(i+1)*wall.pitch),stones:Math.max(2,Math.floor(wall.pitch/1.02+.5))})
