@@ -174,5 +174,13 @@
     "to": "false",
     "check": "tests/one-network.test.mjs",
     "fails": "drivers know how long a tram that is early for its next stop takes"
+  },
+  {
+    "name": "a cyclist who rides against the traffic does not pull the handlebar in",
+    "file": "life/traffic/index.js",
+    "from": "w: b.w - .1",
+    "to": "w: b.w",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist who rides against the traffic gets past a lorry that waits for them"
   }
 ]

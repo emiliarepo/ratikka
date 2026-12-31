@@ -41,7 +41,7 @@ from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
 from scripts import restore_ground, wire_anchors
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, fences, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, fences, ground_book, ground_planes, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -392,6 +392,9 @@ def last_steps(output, cells, doors, jobs=3):
     opened, halls, decks = metro_room.apply(output, cells, FROZEN)
     print(len(opened), 'tiles opened for the Metro, houses put above it:', *halls, 'and decks under its rails:', *decks, flush=True)
     ground_book.write(output, 'metro_room', TRACK)
+    # Before the ramps and walls, which are fitted to the ground.
+    print('Ground laid as planes: {} tiles, {} points'.format(*ground_planes.apply(output, cells, jobs, FROZEN, doors)), flush=True)
+    ground_book.write(output, 'ground_planes', SOIL)
     ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
     ground_book.write(output, 'ramp_ground', STREET)
     length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
@@ -487,7 +490,7 @@ def assemble(folders, live, output, doors, restore_from=None):
             tiles[key] = tile
     from compiler import verges
     if verges.SOURCE.is_file():
-        verges.install(city, cells, kept={key: tiles[key] for key in FROZEN})
+        verges.install(city, cells, paths, kept={key: tiles[key] for key in FROZEN})
     # A building stands in one tile only, and the kept tiles choose first.
     owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}
     kept = (kept | owned)-upright

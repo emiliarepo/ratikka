@@ -433,6 +433,7 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
   const at=varyingProperty('vec3','snowAt'),rise=varyingProperty('float','snowRise')
   // On phones the snow takes the light of the street lamps as the ground beside it does.
   const material=new LitMaterial(light=>addLamplight(light,at,vec3(0,1,0)))
+  Object.assign(material,{loose:heaped})
   material.side=heaped?T.FrontSide:T.DoubleSide
   material.positionNode=heaped?Fn(()=>{
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')

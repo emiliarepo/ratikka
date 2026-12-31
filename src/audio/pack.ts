@@ -1,6 +1,7 @@
 import {partAt} from './axles.js'
 import {calls,falls} from './engine/nature.js'
 import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,RATTLE,S,TRAM_BELL,VOICE,VOICE_AT,W,WALL,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {hums} from './engine/hum.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
@@ -10,9 +11,9 @@ import {leaky,machines} from './engine/tram.js'
 import type {Placed,Room,SoundFrame,TramVoice} from './frame.js'
 import {seeded,unit} from './voices.js'
 
-const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things,gutter:falls}
+const types:Partial<Record<Placed['kind'],readonly string[]>>={tram:machines,gong:machines,road:wheels,bird:calls,steps:floors,thing:things,gutter:falls,hum:hums}
 /** Loudness in dB at one metre, to choose whom the ears hear best. */
-const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:66,talk:64,bird:80,shore:64,vent:64,gutter:64,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66}
+const loudness:Record<Placed['kind'],number>={tram:94,road:84,steps:66,talk:64,bird:80,shore:64,vent:64,gutter:64,siren:108,church:119,door:78,horn:138,gong:101,dog:98,thing:70,crowd:66,hum:60}
 /** Small wheels that somebody pushes are far below a car. */
 const PUSHED=60
 const loudnessOf=({kind,type,speed=0}:Placed)=>kind==='thing'?strength[type as Thing]:type==='pram'||type==='chair'||type==='case'?PUSHED:
@@ -149,6 +150,9 @@ export class Packer{
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
     packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)*(1-.55*deep)
     packet[W.leaves]=room.leaves
+    packet[W.dead]=Number(!!frame.dead)
+    packet[W.still]=unit(frame.still??1)
+    packet[W.current]=unit(frame.current??0)
     if(!inside){
       packet[W.roof]=unit(room.roof??0)
       packet[W.drum]=drums.indexOf(room.drum??'stone')
@@ -223,7 +227,7 @@ export class Packer{
       packet[o+S.bend]=sound.bend??0
       packet[o+S.doors]=sound.doors??0
       packet[o+S.seed]=seed
-      packet[o+S.amount]=kind==='tram'?+!!sound.other:kind==='steps'?Math.max(0,soles.indexOf(sound.sole??'leather')):sound.amount??0
+      packet[o+S.amount]=kind==='tram'?+!!sound.other:kind==='steps'?Math.max(0,soles.indexOf(sound.sole??'leather')):sound.amount??(kind==='vent'?1:0)
       packet[o+S.setts]=sound.setts??0
       packet[o+S.sand]=unit(sound.sand??sound.deep??0)
       packet[o+S.slip]=unit(sound.slip??0)

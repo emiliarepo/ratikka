@@ -1,9 +1,10 @@
 import {Euler} from 'three'
 import {Bird,type BirdPlayer,type Sky} from './index.js'
-import {button,fields,icon,pressed,requireNode} from '../art.js'
+import {button,fields,icon,present,pressed,requireNode} from '../art.js'
 import {skyNames,tell} from '../title.js'
 import {clamp,clock,mod} from '../../core/route.js'
 import {initialLevel} from '../../render/levels.js'
+import {ages} from '../../render/standing.js'
 import {download,snapshot} from '../snapshot.js'
 import type {Session} from '../../travel/session.js'
 import type {Season,Weather} from '../../render/weather.js'
@@ -11,13 +12,16 @@ import type {Season,Weather} from '../../render/weather.js'
 interface PhotoPlayer extends BirdPlayer {
   game:BirdPlayer['game']&Pick<Session,'view'|'clock'|'walking'>
   settings:BirdPlayer['settings']&{season:Season;weather:Weather}
-  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void
+  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>&{night:number};frame(dt:number,input:object):void
     /** Follows the light of the street before the camera, until something moves. */
-    realLight(on:boolean,failed:()=>void):Promise<void>;readonly halted?:object}
+    realLight(on:boolean,failed:()=>void):Promise<void>;readonly halted?:object
+    skyAbove():boolean;amongLamps():boolean;readonly display:{readonly api:string}}
   /** A night in 15 seconds, from this camera and back to it. */
   watchNight():void
   /** A year in 30 seconds beside the tracks nearby, where the graphics can show one. */
   watchYear():void
+  /** The city back to the land it stands on, and home again. From a seat in the tram if the camera has not left it. */
+  watchAges(aboard:boolean):void
 }
 const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 // Focal lengths of a full frame camera held level: its picture is 24 mm high.
@@ -33,13 +37,20 @@ const remarks=['Kuva tallennettu. Lokki ei antanut lupaa. · Saved. The gull did
 const isWeather=(value:string):value is Weather=>Object.hasOwn(skyNames,value)
 const canShare=()=>!!navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})
 
+/** Rays need WebGPU. Falling snow, wet stone under lamps and a roof whose lamps nobody knows still look better as the game draws them, so there the button is gone. */
+const DUSK=.15
+const followed=({stage}:PhotoPlayer)=>initialLevel.passes>1&&!initialLevel.compact&&stage.display.api==='WebGPU'
+const dry=({stage}:PhotoPlayer)=>stage.amongLamps()||stage.skyAbove()&&stage.ctx.weather!=='snow'&&(stage.ctx.weather!=='rain'||stage.ctx.night<DUSK)
+
 const controls=(app:PhotoPlayer)=>{
   const {season}=app.settings,{weather}=app.stage.ctx,minutes=Math.round(mod(app.game.clock/60,1440))
   return `<nav aria-label="Photo mode">
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
+      ${followed(app)?button('real','Real light','rays'):''}
       ${button('night','A night in 15 seconds','clock')}
       ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
+      ${ages()?button('ages','Through the years','clock'):''}
       ${button('hud','Hide controls (H)','hide')}
       </nav>
       <aside><form>
@@ -56,7 +67,8 @@ export class Photo extends Bird{
   private readonly light:Sky
   private shots=0
   private busy=false
-  private real=false
+  /** Where the camera stood when it left the seat in the tram. */
+  private readonly stepped?:readonly [number,number,number]
   private readonly listeners=new AbortController()
   constructor(private readonly player:PhotoPlayer){
     // The first picture starts from the player's own view.
@@ -77,6 +89,7 @@ export class Photo extends Bird{
       this.aim(this.home)
       this.yaw=this.heading
       this.pitch=this.tilt
+      this.stepped=[this.x,this.y,this.z]
     }
     this.node.classList.add('photo')
     const form=this.node.querySelector('form')
@@ -113,12 +126,11 @@ export class Photo extends Bird{
     const mm=mmOf(this.zoom),slider=this.node.querySelector('[name=lens]')
     if(slider instanceof HTMLInputElement&&document.activeElement!==slider)slider.value=String(mm)
     this.show('lens',mm+' mm')
+    const node=this.node.querySelector('[data-do=real]')
+    if(!(node instanceof HTMLElement))return
     const on=!!this.player.stage.halted
-    if(on!==this.real){
-      this.real=on
-      const node=this.node.querySelector('[data-do=real]')
-      if(node instanceof HTMLElement)pressed(node,on)
-    }
+    pressed(node,on)
+    present(node,on||dry(this.player))
   }
   private follow(){
     const {stage}=this.player
@@ -149,6 +161,7 @@ export class Photo extends Bird{
     if(a==='real')return this.follow()
     if(a==='night')return this.player.watchNight()
     if(a==='year')return this.player.watchYear()
+    if(a==='ages')return this.player.watchAges(!!this.stepped&&Math.hypot(this.x-this.stepped[0],this.y-this.stepped[1],this.z-this.stepped[2])<.5)
     return super.action(a)
   }
   override leave(action:string){

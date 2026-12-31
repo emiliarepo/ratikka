@@ -1,5 +1,5 @@
 import type {Matrix4} from 'three'
-import {clamp,type Route} from '../../core/route.js'
+import {clamp,mix,type Route} from '../../core/route.js'
 import type {Session} from '../../travel/session.js'
 import type {CityView} from '../city.js'
 import type {Fleet} from '../fleet.js'
@@ -17,6 +17,7 @@ import {clearsSnow} from '../../life/winter/plough.js'
 import {puddle} from '../../life/winter/puddle.js'
 import {lookOf} from '../../life/people/body/look.js'
 import {createEvents} from './events.js'
+import {createHushEars,type HushMoment} from './hush.js'
 import {createDoors,type Fixture} from './fixtures.js'
 import {Happenings} from './happenings.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
@@ -61,6 +62,8 @@ export interface Hearing {
   season:string
   weather:string
   wind?:number
+  /** What is left of the current of the mains at a place. */
+  mains?:(x:number,z:number)=>number
   /** Rain that falls, from 0 to 1. */
   fall:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
@@ -77,6 +80,8 @@ export interface Hearing {
   night?:Pick<MidnightMoment,'plan'|'t'>
   /** Only while a thunderstorm is on: its plan, and seconds since it began. */
   thunder?:Pick<ThunderMoment,'plan'|'t'>
+  /** Only on one night in many. */
+  hush?:HushMoment
 }
 /** What was found out about one source, and when to look again. */
 interface Known {gain:number;cut:number;/** How much of that has got through by now, for a sound does not step out of a side street. */open:number;bright:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean;floor?:Floor;sole?:Sole
@@ -100,6 +105,8 @@ const CORNERS=140,TURNS=.35
 const OPENS=.22,WALLED=.3,FRONTS=6,RAYS=16
 /** Metres within which people who wait together are heard as many, how close they stand, and how many it takes. */
 const CROWD=30,CLOSE=5,MANY=4
+/** How much of the wind the ears forget when the city around them falls still, in a street and high over the roofs. */
+const WINDS=[.6,.9] as const
 const LOOK=.35,MOVED=2.5,AGAIN=.3
 /** Seconds after which a walker whose drawn feet do not move is one that nobody sees. What somebody pushes counts on from here. */
 const UNSEEN=1.2,PUSHED=3e8
@@ -195,6 +202,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   }
   const rush=createRush(city.ground.tiles,happenings.add,stands,city.layers?.bridges)
   const trams=createTrams(bed,put,(x,y,z)=>city.ground.surface(x,z,y).kind),events=createEvents(put,survey,createDoors(city.ground.tiles,fronts),happenings.add)
+  const current=createHushEars({put,spots:survey.spots,active:city.active,stops})
   let midnight:ReturnType<typeof createMidnightEars>|undefined,claps:ReturnType<typeof createThunderEars>|undefined
   const cars:Traffic[]=[],near:Walker[]=[],walkers:Walker[]=[],rest={walk:0,near:0,tyres:0}
   let hung:readonly Fixture[]=[],sought=-1,wetness=0
@@ -406,7 +414,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   }
   const waiting:Walker[]=[],crowd={x:Infinity,y:0,z:0,share:0,id:0}
   /** Crossings tick slowly while their lamp is red and fast while it is green, softer at night. */
-  function crossings({hour}:Hearing){
+  function crossings({hour,mains}:Hearing){
     let near=TICKS*TICKS,head:Spot|undefined,green=false,id=0
     for(const {walk,signals} of life.lights?.rows??[])for(const [i,at] of signals.walks.entries()){
       const d=(at.x-eye.x)**2+(at.z-eye.z)**2
@@ -416,7 +424,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       green=walk==='go'
       id=Math.abs(Math.round(at.x*7+at.z*7919))*2+i%2
     }
-    if(!head)return
+    if(!head||(mains?.(head.x,head.z)??1)<.5)return
     const sound=put('thing',id,head.x,head.y+1.1,head.z)
     sound.type='beeper'
     sound.pace=Number(green)
@@ -474,7 +482,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(inside&&!aboard)enclose(sound,own?FLOOR:shell)
     }
   }
-  function nature({season,watery,water,weather,fall,thunder,wind=0}:Hearing){
+  function nature({season,watery,water,weather,fall,thunder,mains,wind=0}:Hearing){
     // Before a thunderstorm no bird sings.
     if(thunder&&thunder.plan.hushed(thunder.t,eye.x,eye.z))animals.length=0
     else nearest(life.wildlife.visible,WILD,ANIMALS,animals)
@@ -497,8 +505,15 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     }
     let vents=0,pipes=0,poles=0,well:Fixture|undefined,near=DRAIN**2
     for(const {x,y,z,id,roll} of survey.spots)if(roll<.035&&vents<1){
+      const left=mains?.(x,z)??1
+      if(left>.5)dead.delete(id)
+      else if(!dead.has(id))dead.set(id,time)
+      // Its blades still turn for a moment.
+      if(time-(dead.get(id)??time)>4)continue
       vents++
-      put('vent',id,x,y+1.6,z,false).seed=id
+      const sound=put('vent',id,x,y+1.6,z,false)
+      sound.seed=id
+      sound.amount=left
     }
     // Water runs for as long as it rains, and drips from the roofs while the street is wet or the snow on them melts.
     const flow=weather==='rain'?.35+.65*fall:season==='winter'?0:.09*wetness
@@ -533,6 +548,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     }
   }
   const animals:Animals[number][]=[]
+  /** Fans without current, and since when. */
+  const dead=new Map<number,number>()
   /** Open doors let in more of what is on their side. `aside` points out of them. */
   function through(sound:Placed,open:number){
     const far=Math.hypot(sound.x,sound.z)+1,side=(sound.x*(aside.x*right.x+aside.z*right.z)+sound.z*(aside.x*ahead.x+aside.z*ahead.z))/far
@@ -543,7 +560,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
 
   return {
     /** Everything that there is to hear now. Only until the next call. */
-    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'|'rockets'|'rest'>{
+    listen(now:Hearing):Pick<SoundFrame,'placed'|'room'|'floor'|'wind'|'rockets'|'rest'|'still'|'current'>{
       const {game,camera:{matrixWorld:{elements:e}},dt,view,doors,below,hall,season,hour,weather,density,watery,work,train}=now
       Object.assign(eye,{x:e[12],y:e[13],z:e[14]})
       Object.assign(right,{x:e[0],y:e[1],z:e[2]})
@@ -660,6 +677,8 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       // It is heard under a roof as well.
       if(now.thunder&&!deep)rockets??=(claps??=createThunderEars(roofs)).listen({...now.thunder,eye,ahead,dt})
       else claps?.rest()
+      const {still,current:hums}=deep||hall?{still:1,current:0}:current.listen({eye,dt,hour,street:!inside||doors>.3,mains:now.mains,hush:now.hush})
+      rest.tyres*=still
       happenings.pass(dt)
       if(inside)for(const sound of placed)if(!sound.indoor){
         enclose(sound,shell)
@@ -667,7 +686,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       }
       happened(inside)
       // Houses all around take half of the wind.
-      return {rockets,placed,rest,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)}
+      return {rockets,placed,rest,still,current:hums,room:survey.room,floor,wind:(now.wind??0)*(1-.5*survey.closed)*mix(1,still,view==='exterior'&&eye.y>120?WINDS[1]:WINDS[0])}
     },
   }
   type Animals=Neighbours['wildlife']['visible']

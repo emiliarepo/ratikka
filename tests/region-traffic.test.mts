@@ -471,7 +471,7 @@ test('weekend demand rises later, peaks around midday and repeats weekly',()=>{
   assert.equal(at(0,8),at(7,8))
 })
 
-test('an estimated one-way street draws the same turns as one direction of its two-way twin',()=>{
+test('an estimated one-way street draws about the same turns as one direction of its two-way twin',()=>{
   function turns(oneway:boolean){
     const roads=[way([-900,0,0,0],4),way([0,0,0,900],4,{oneway,back:oneway?0:1}),way([0,0,0,-900],4)]
     const flow=new Flow(build(roads,[-900,-900,900,900]),flat,undefined,0),right:number[]=[]
@@ -488,7 +488,46 @@ test('an estimated one-way street draws the same turns as one direction of its t
   }
   const both=turns(false)
   assert.ok(both.length>0&&both.length<24)
-  assert.deepEqual(turns(true),both)
+  // The two-way twin also sends cars into the junction, so a few drivers may choose otherwise.
+  assert.ok(Math.abs(turns(true).length-both.length)<=4)
+})
+
+test('a street that turns off a busier one gets the cars its count asks for',()=>{
+  // A seventh of the traffic belongs on the small street, although nearly all drivers keep to the main road.
+  const flow=new Flow(build([way([-900,0,0,0],4,{daily:30000,oneway:true,back:0}),way([0,0,900,0],4,{daily:30000,oneway:true,back:0}),
+    way([0,0,0,900],4,{daily:5000,oneway:true,back:0})],[-900,-900,900,900]),flat,undefined,0)
+  flow.begin();flow.advance(at,0,0)
+  const exits:{f:number;weight:number}[]=flow['exits'](0,false),all=exits.reduce((a,x)=>a+x.weight,0)
+  assert.ok(Math.abs(exits.find(x=>flow.net.daily[x.f]===5000)!.weight/all-1/7)<.01)
+})
+
+test('more drivers turn into a main street that is short of cars, and fewer into one that has too many',()=>{
+  const flow=new Flow(build([way([-900,0,0,0],4),way([0,0,900,0],4),way([0,0,0,900],3)],[-900,-900,900,900]),flat,undefined,0)
+  flow.begin();flow.advance(at,0,0)
+  const into=(cars:number)=>{
+    flow['load']=(link:number)=>flow['owner'][link]>>3===2?cars:1
+    flow['countMissing']()
+    let n=0
+    for(let id=1;id<=600;id++)if(flow['choose'](0,id,0)>>3===2)n++
+    return n
+  }
+  const few=into(30),many=into(0)
+  assert.ok(many>few*1.4,`${many} and ${few}`)
+})
+
+test('a main street with short blocks starts with the cars its count asks for',()=>{
+  let room=0,cars=0
+  for(const daily of [9000,16000,24000]){
+    const roads:Way[]=[]
+    for(let x=-600;x<600;x+=60)roads.push(way([x,0,x+60,0],4,{daily}),way([x,0,x,600],1))
+    const flow=new Flow(build(roads,[-700,-700,700,700]),flat)
+    flow.begin();flow.advance(at,0,0)
+    for(const m of flow['mains']){
+      room+=m.room
+      for(let i=flow['tail'][m.link];i>=0;i=flow.cars.ahead[i])cars++
+    }
+  }
+  assert.ok(room>50&&cars>room*.67,`${cars} of ${room.toFixed(1)}`)
 })
 
 test('a long turn follows the dip in the street and stays above a lower road',()=>{

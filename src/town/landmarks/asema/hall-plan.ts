@@ -124,10 +124,10 @@ export const onStall=(u:number,v:number,edge=BODY)=>stalls.some(a=>inside(a,u,v,
 /** Whether a walking figure fits here: clear of walls, kiosks, the stairs and the fixed middle of the glass doors. */
 export const roomToWalk=(u:number,v:number)=>hallFloorAt(u,v)!==undefined&&!onStall(u,v)&&
   !(v<lobby.back+.2&&lobbies.some(at=>Math.abs(u-at)<1.38+BODY))
-/** Whether the roof keeps rain off this place. */
+/** Whether the roof keeps rain off this place. The thickness of a wall between two rooms counts, or the light would jump in every doorway. */
 export function sheltered(x:number,z:number,y:number){
   const {u,v}=hallLocal(x,z)
-  return y>1&&y<23&&(all.some(a=>inside(a,u,v))||lobbyAreas.some(a=>inside(a,u,v)))
+  return y>1&&y<23&&(all.some(a=>inside(a,u,v))||lobbyAreas.some(a=>inside(a,u,v))||gaps.some(g=>goes(g,u,v)))
 }
 /** Boxes that cover the halls up to a height, for the drops that must stay outside, and how the station lies in the city. */
 export const dryHalls={x:-200,z:-100,cos:c,sin:s,boxes:[{...rooms.entrance,top:22.6},

@@ -1,3 +1,4 @@
+import {standing} from '../../render/standing.js'
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder,type TextureNode} from 'three/webgpu'
 import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
@@ -219,9 +220,11 @@ export class LeafLight extends PhysicalLightingModel {
     }
     // The shade of a crown is light that has passed other leaves. It is green, and not the blue of the sky.
     const evergreen=step(2,cell).mul(step(cell,3)),leafy=step(cell,4).mul(u.broadleaf).mul(evergreen.oneMinus()).mul(wood.oneMinus())
+    // Under a closed sky the light comes from everywhere, and there is no bright side whose light a leaf could pass on.
+    const lid=u.sky&&initialLevel.passes===3?u.sky.lid:float(0)
     // Leaves of a bush pass on what they do not take, back and through, from one to the next. Photographs of hedges in shade are three times as bright as
     // one that only reflects the sky.
-    const through=(this.blade?.low?this.blade.weed?vec3(1.1,1.26,.88):vec3(1.65,1.95,1.05).mul(mix(2.1,1,smoothstep(0,.6,open))):vec3(1.2,1.26,.84)).toVar()
+    const through=(this.blade?.low?this.blade.weed?vec3(1.1,1.26,.88):mix(vec3(1.5,1.66,.88),vec3(1.02,1.06,.66),lid).mul(mix(mix(1.75,1.2,lid),1,smoothstep(0,.6,open))):vec3(1.2,1.26,.84)).toVar()
     if(this.fine)through.addAssign(vec3(1.4,1.2,.5).mul(saturate(dot(this.sun,positionViewDirection).negate()).pow2()).mul(smoothstep(.04,.2,spray)))
     if(this.blade?.bloom)through.assign(mix(through,vec3(1.15),bloom))
     sky.mulAssign(mix(vec3(1),through,leafy).mul(mix(vec3(1),needleShade(needled,open,u.depth),evergreen)))
@@ -255,6 +258,8 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
+  /** While years go by, it grows and is never cut. See render/standing.ts. */
+  readonly grows=true
   readonly dry=true
   readonly translucent=float(1) as Node<'float'>
   private _fine=false
@@ -326,7 +331,7 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   const cut=level?.2:.38,covered=property('float','floraCovered')
   const street=initialLevel.compact&&level===2&&!fade
   const place=Fn(()=>{
-    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const matrix=standing
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
     const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{blows,sway}=gale(u,origin,phase,tall,position.y)

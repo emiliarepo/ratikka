@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {onMains} from '../../../render/dress.js'
 
 // One local atlas for small type and the large, subdued film bonded to the
 // angled glass. Positive u is screen left when approaching from the tram.
@@ -48,7 +49,7 @@ export function signs(root:T.Group){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide})
+  const mat=onMains(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide}))
   mat.forceSinglePass=true
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3))

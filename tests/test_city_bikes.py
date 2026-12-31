@@ -53,3 +53,21 @@ def test_client_station_buildings_and_covered_walks_stay_clear(tmp_path):
         assert len(access.query(Point(x, z), predicate='intersects'))
     for x, z in [(1730.58, -1969.08), (1255.48, -15989.03), (8048.09, -5007.26)]:
         assert not len(access.query(Point(x, z), predicate='intersects'))
+
+
+def test_no_rack_stands_in_a_fence_or_on_grass(tmp_path):
+    from base64 import b64encode
+    import gzip
+    import json
+
+    (tmp_path/'tiles').mkdir()
+    # A gate stands open. The fence starts in the tile to the west of the second rack.
+    rows = [[11, 140, 0, [4000, 4000, 0, 3000]], [5, 110, 0, [19000, 9000, 200, 0]], [5, 110, 0, [9000, 1000, 0, 2000]]]
+    ground = np.full((194, 194), 6, 'u1')
+    ground[151:, :] = 1
+    paved = dict(factor=1, ground=b64encode(ground.tobytes()).decode())
+    (tmp_path/'tiles/0_0.rc').write_bytes(gzip.compress(json.dumps(paved | dict(enclosures=rows)).encode()))
+    (tmp_path/'tiles/1_0.rc').write_bytes(gzip.compress(json.dumps(paved).encode()))
+    racks = [dict(id=key, x=x, z=z, yaw=yaw, docks=8)
+             for key, x, z, yaw in [('gate', 40, 55, 0), ('seam', 193, 90, 0), ('across', 90, 20, 0), ('beside', 92, 20, np.pi/2), ('grass', 40, 149.5, 0)]]
+    assert [r['id'] for r in city_bikes.standing(tmp_path, racks)] == ['gate', 'beside']

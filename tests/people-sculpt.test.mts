@@ -292,6 +292,22 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('small curls turn back into the hair with fine outer edges',()=>{
+  const look=lookOf(251,'summer',{proportions:true})
+  look.bag='none'
+  const {vertices}=sculpt(model,look,false,false)!
+  const {position,grain,index}=sculpt(model,look)!
+  let edges=0
+  for(let i=0;i<index.length;i++){
+    const a=index[i],b=index[i%3===2?i-2:i+1]
+    if(a<vertices||b<vertices||grain[2*a+1]<.4)continue
+    const length=Math.hypot(...[0,1,2].map(k=>position[4*a+k]-position[4*b+k]))/UNIT/look.head
+    assert.ok(length<.021)
+    edges++
+  }
+  assert.ok(edges>200)
+})
+
 test('tied hair clears the neck and separates into fine ends below the tie',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['bun','ponytail','pigtails'] as const){
@@ -557,7 +573,7 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
       return (b[off+1]*1.483-b[off+2]*.036+b[off+3])/look.height
     }
     const drop=pivot(false)-pivot(true)
-    assert.ok(child?drop>.025&&drop<.04:Math.abs(drop)<.003)
+    assert.ok(child?drop>.025&&drop<.04:drop>.015&&drop<.021)
   }
 })
 
@@ -638,12 +654,46 @@ test('shoes rest on the floor, palms meet the thighs and fabric stops at the sea
   }
 })
 
+test('resting fingers touch the trouser legs without sinking into them',()=>{
+  const ray=new Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3()
+  for(const id of [108,111,1486,107,44755,67]){
+    const look=lookOf(id,'autumn',{proportions:true})
+    look.bag='none'
+    const body=sculpt(model,look,true)!
+    const b=new Float32Array(poseSize)
+    strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'sit',hands:{},windowSide:1},look,20,0,b,0,undefined,undefined,body.fit)
+    for(const side of [-1,1]){
+      const fingers:Vector3[]=[],leg=new Map<number,Vector3>()
+      for(let v=0;v<body.vertices;v++){
+        const bone=body.skin[v*4]
+        if(bone===limb(side,'fingers'))fingers.push(posedPoint(body,b,v))
+        if(bone===limb(side,'thigh')||bone===limb(side,'knee'))leg.set(v,posedPoint(body,b,v))
+      }
+      // Measure from above the thigh. Closest-point distance alone
+      // would pass even with the whole first joint below the cloth.
+      let gap=Infinity
+      for(let i=0;i<body.index.length;i+=3){
+        const a=leg.get(body.index[i]),b=leg.get(body.index[i+1]),c=leg.get(body.index[i+2])
+        if(!a||!b||!c)continue
+        for(const p of fingers){
+          ray.origin.set(p.x,1,p.z)
+          if(ray.intersectTriangle(a,b,c,false,hit))gap=Math.min(gap,p.y-hit.y)
+        }
+      }
+      assert.ok(gap>=-.005&&gap<=.01,`hand ${side} on rider ${id} clears the thigh by ${gap} m`)
+    }
+  }
+})
+
 test('the whites have shade near both corners and under the upper lid',()=>{
   for(const id of [693,1486,434,206]){
     const {color}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
     for(const side of [-1,1]){
       const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
       const light=(v:number)=>color[4*(root+v)+1]
+      // From the aisle only the crescent next to the iris is visible.
+      // Let that crescent carry light nearly as well as the centre.
+      for(const v of [18,26])assert.ok(light(v)>.96*light(22),`white at the side ${light(v)}, centre ${light(22)}`)
       assert.ok(light(22)>light(7)*1.3)
       assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
     }
@@ -730,6 +780,24 @@ test('the waistband stays inside the winter coat through a stride',()=>{
       // Allow one isolated 6 mm sample per view at a silhouette edge.
       assert.ok(holes<=8)
     }
+  }
+})
+
+test('seated jackets and coats cover the waistband at the sides and back',()=>{
+  for(const id of [12,113,44755])for(const driving of [true,false]){
+    const look=lookOf(id,'winter',{driving,proportions:true,tall:1})
+    look.top=driving?'jacket':'coat'
+    look.bottom='jeans'
+    const form=sculpt(model,look,true)!
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT
+      body[i]=Number(y>.59&&y<1.28)
+      under[i]=Number(form.color[i*4+3]===stuffs.denim&&y>.89)
+    }
+    const {through,holes}=faults({form,under,body},look,{id,pose:'sit',driving},0)
+    assert.equal(through,0,`exposed waistband on ${id} in a ${look.top}`)
+    assert.ok(holes<=8,`${holes} missing samples on ${id} in a ${look.top}`)
   }
 })
 
@@ -1242,9 +1310,9 @@ test('a slim and a broad adult keep a gentle slope at the neck and taper from th
       }
     }
     const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
-    // Keep the 3.15 shoulder line and a small rise above the armhole.
-    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
-    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    // The shoulder extends past the armhole and rises towards the neck.
+    assert.ok(width>.21&&width<.235&&high>.46&&high<.475)
+    assert.ok(throat>.049&&throat<.066&&base>throat+.009&&base<throat+.02)
     assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
   }
 })
@@ -1388,6 +1456,21 @@ test('the jaw, cheek and chin distinguish four outlines on the same adult',()=>{
   assert.ok(tapered.cheek-tapered.lower>long.cheek-long.lower+7)
 })
 
+test('a broad nose tip rolls into the wings on both sides of the bridge',()=>{
+  for(const id of [96,1486,251,108,184,43,308,37,113]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p}=sculpt(model,look)!
+    const depth=(x:number,y:number)=>-p[landmark(x,y)+2]/UNIT/look.head
+    const tip=depth(0,80)
+    for(const side of [-1,1]){
+      const rim=depth(7*side,80),wing=depth(14*side,76)
+      assert.ok(tip-rim<.0055&&tip>wing,`${id} tip and rim`)
+      assert.ok(wing>depth(7*side,76)+.003,`${id} nostril`)
+      assert.ok(tip-depth(3.5*side,95)<.009,`${id} bridge`)
+    }
+  }
+})
+
 test('in profile an older face has a heavier lid, lower cheek and lobe, longer nose and finer lips',()=>{
   const look=lookOf(170,'winter',{proportions:true})
   const {groups,ordinals}=model.get('head')!
@@ -1414,6 +1497,11 @@ test('the resting mouth follows the two bends of the upper lip without stretchin
   const {position:p}=sculpt(model,look)!
   const span=(p[landmark(24,47.5)]-p[landmark(-24,47.5)])/UNIT/look.head
   assert.ok(span>.05&&span<.058)
+  const crease=p[landmark(0,47)+2]
+  for(const height of [44,49]){
+    const relief=(crease-p[landmark(0,height)+2])/UNIT/look.head
+    assert.ok(relief>.002&&relief<.004)
+  }
   const middle=p[landmark(0,47.5)+1]
   for(const side of [-1,1]){
     const rise=(p[landmark(7*side,47.5)+1]-middle)/UNIT
@@ -1853,6 +1941,28 @@ test('season changes the clothes but keeps the close face, build and page',()=>{
   for(const item of ['cap','sunhat','tee','shorts','shirt','dress','midi','hoodie'])assert.ok(summer.has(item))
 })
 
+test('the nape has a shallow groove between the muscles and shade under the skull',()=>{
+  for(const id of [96,64798,184]){ // tee, shirt, jacket
+    const {position:p,color,skin}=sculpt(model,lookOf(id,'summer',{proportions:true}))!
+    const section:number[]=[],top:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.skin||skin[i]!==bones.neck&&skin[i+1]!==bones.neck)continue
+      const y=p[i+1]/UNIT
+      if(p[i+2]/UNIT<.012||p[i]<0||p[i]/UNIT>.036)continue
+      if(Math.abs(y-1.482)<.005)section.push(i)
+      if(y>1.5&&y<1.53)top.push(color[i+1])
+    }
+    const byWidth=section.sort((a,b)=>Math.abs(p[a])-Math.abs(p[b]))
+    const centre=byWidth[0],ridge=byWidth.at(-1)!
+    assert.ok(section.length>=2&&top.length>0,`nape on ${id}: ${section.length} and ${top.length}`)
+    // Measure the relief against a round neck of about 46 mm radius.
+    const depth=(i:number)=>Math.sqrt((.046*UNIT)**2-p[i]**2)
+    const round=depth(centre)-depth(ridge)
+    assert.ok(p[centre+2]-p[ridge+2]<round-.001*UNIT,`round nape on ${id}`)
+    assert.ok(color[centre+1]<color[ridge+1]&&Math.max(...top)<color[ridge+1])
+  }
+})
+
 test('the throat and the skin above a round collar face the sun together',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   const {color,normal,position}=sculpt(model,look)!
@@ -1865,6 +1975,26 @@ test('the throat and the skin above a round collar face the sun together',()=>{
   // Facing the same way at the chest and throat matters more than
   // painting the join dark. The previous flare changed the slope by .34.
   assert.ok(neck.length>=4&&Math.max(...neck)-Math.min(...neck)<.1*127)
+})
+
+test('the nape rises from the back of a T-shirt when the head settles and turns',()=>{
+  const pose=new Float32Array(poseSize)
+  for(const id of [96,1486,488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look)!,{position:p,color}=form
+    const nape:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]===stuffs.skin&&Math.abs(p[i])/UNIT<.003&&p[i+2]/UNIT>.035&&p[i+1]/UNIT>1.45)nape.push(i/4)
+    }
+    nape.sort((a,b)=>p[4*a+1]-p[4*b+1])
+    assert.ok(nape.length>=3)
+    for(const turn of [-.5,0,.5]){
+      const {torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[turn,0]},look,18.16,0,pose,0,undefined,undefined,form.fit)
+      const inverse=torso.clone().invert()
+      const [edge,low,high]=nape.slice(0,3).map(i=>posedPoint(form,pose,i).applyMatrix4(inverse).y)
+      assert.ok(edge<low&&low<high,`nape of ${id} folds into the collar at ${turn}`)
+    }
+  }
 })
 
 test('the base of the neck stays inside the collar when the head turns',()=>{

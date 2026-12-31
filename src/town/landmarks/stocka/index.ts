@@ -4,6 +4,7 @@ import {Batch,group,paint,xyz,type Point,type LinePose} from '../../../render/me
 import {Wall,site,stone,brick,shade,bronze,brass,clay,copper,ivory} from './site.js'
 import {arcade,entrance} from './shops.js'
 import {clock,sign} from './clock.js'
+import {onMains} from '../../../render/dress.js'
 
 export const replacedIds:string[]=['b739700']
 
@@ -165,7 +166,7 @@ export function createStocka(){
   }
   roof(walls)
   const time=clock(walls[2])
-  const surface=paint(),light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const surface=paint(),light=onMains(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
   const body=shell.add(root,surface,'Frosterus',true)
   if(body)packSurface(body.geometry)
   const windows=lit.add(root,light,'Näyteikkunat')

@@ -169,6 +169,12 @@ test('platformReflections updates clip, gloss, and resized reflection texture af
   assert.equal(display.recorder?.repeated,4,'camera move on platform stays bundled')
   assert.notDeepEqual(movedHigh,settledHigh,'clip and gloss renderGroup uniforms must update while bundled')
 
+  // Nothing has built the other shaders yet. A floor that shone below the loading cover used to turn matt here.
+  cam.position.set(24.5,2.6,28);cam.lookAt(20,1,0);cam.updateMatrixWorld()
+  card.take()
+  refl.update(display,2,()=>[actor])
+  assert.ok(card.take().length>0,'a floor that has shone once is drawn again without the cover')
+
   // Quality drop resizes target to 256x144 and rebinds.
   cam.position.set(26,1.7,28);cam.lookAt(20,1,0);cam.updateMatrixWorld()
   refl.update(display,1,()=>[actor],true)

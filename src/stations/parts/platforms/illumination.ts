@@ -1,5 +1,5 @@
 import {Color,type Vector3,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
-import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,dot,exp,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {complete} from '../../../core/works.js'
 import {dress,ink,painted} from '../../../render/dress.js'
@@ -178,6 +178,8 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
 }
 
 /** One moving crowd crosses many platforms. Bind the field of the visible room. */
+/** How far from the feet the shades of `platformPeople` reach, in metres. */
+export const SHADES=1.3
 export function platformPeople(){
   const blank=new DataTexture(new Uint8Array([128,128,128,0]),1,1)
   blank.minFilter=blank.magFilter=LinearFilter
@@ -204,7 +206,23 @@ export function platformPeople(){
     const over=ultra?vec3(1).add(vec3(1,.96,.88).mul(smoothstep(-.7,.9,n.y).mul(.75).add(.2)).mul(onSteps)):vec3(1)
     indirectDiffuse.mulAssign(mix(over,lit,near))
   }
-  return {light,update(rooms:readonly Object3D[],eye?:Vector3){
+  /** What keeps light from the floor `q` metres from the feet of somebody at `centre`: a small dark place under the shoes, and
+   * a faint shade away from each group of lamps. Between two rows of lamps they lie on both sides. */
+  const shades=(q:Node<'vec2'>,centre:Node<'vec3'>)=>{
+    const from=centre.sub(origin),s=vec2(dot(from.xz,axes.xy),dot(from.xz,axes.zw).add(.5))
+    const inside=abs(s.sub(.5)),here=smoothstep(2.1,3,abs(from.y)).oneMinus().mul(smoothstep(.48,.5,inside.x.max(inside.y)).oneMinus())
+    const sample=lamps.sample(s).toVar(),along=axes.xy.normalize(),across=axes.zw.normalize()
+    const away=along.mul(sample.g.sub(.502)).add(across.mul(sample.b.sub(.502))).mul(-4)
+    let open:Node<'float'>=exp(dot(q,q).mul(-34)).mul(.5).oneMinus()
+    for(const [a,b] of [[.45,.89],[-.62,.78],[.3,-.95],[-.5,-.87]]){
+      const way=along.mul(a).add(across.mul(b)),run=dot(q,way),beside=dot(q,vec2(way.y.negate(),way.x)),wide=run.max(0).mul(.2).add(.09)
+      const share=dot(way,away).mul(.5).add(.5).clamp(.12,1)
+      open=open.mul(exp(beside.mul(beside).div(wide.mul(wide)).negate()).mul(smoothstep(0,.28,run)).mul(run.div(SHADES).oneMinus().clamp(0,1).pow2())
+        .mul(share).mul(sample.r.mul(.5).add(.5)).mul(here).mul(.17).oneMinus())
+    }
+    return open.oneMinus()
+  }
+  return {light,shades,update(rooms:readonly Object3D[],eye?:Vector3){
     const near=ultra&&eye?flightNear(eye):undefined
     foot.value.y=-1000
     if(near){

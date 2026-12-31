@@ -1,3 +1,4 @@
+import {hour} from '../hour.js'
 import * as T from 'three'
 import {Fn,If,abs,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,
   vec2,vec3,vec4} from 'three/tsl'
@@ -72,6 +73,6 @@ const curtain=Fn(()=>{
   interior.mulAssign(frame.mul(.73).add(.27))
   const inside=vec3(.014,.041,.06).add(vec3(.96,.73,.45).mul(interior))
   const day=reflected.mul(.77).add(tint.mul(interior).mul(.68)),night=reflected.mul(.073).add(inside.mul(angle.mul(.86).add(.14)))
-  return mix(day,night,twilight).add(vec3(.92,.77,.56).mul(lamp).mul(twilight.add(.14)))
+  return mix(day,mix(reflected.mul(.073),night,twilight),hour).add(vec3(.92,.77,.56).mul(lamp).mul(twilight.mul(1.14).add(hour.oneMinus().mul(.14))))
 })()
 export const glazing=()=>({glass:steady(dress(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),{colorNode:curtain})),night:twilight})

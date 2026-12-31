@@ -2,6 +2,7 @@ import {Box3,Color,DoubleSide,DynamicDrawUsage,InstancedMesh,Matrix4,MeshBasicMa
 import {Batch,group,linePose,type Point} from '../../../render/mesh.js'
 import {frame,type Junatie} from '../junatie/surface.js'
 import {course,type Lane} from './course.js'
+import {onMains} from '../../../render/dress.js'
 
 const palette=[0xecebe6,0x405467,0x973528,0x29323a,0xacb0b4,0x1d5266,0x777677,0x344a6a,
   0xe7e2da,0xb49571,0xf6f5ef,0x242427,0x38504a,0xbfc6ce,0x8c1f24,0x62697c]
@@ -67,7 +68,7 @@ export function createItavayla(model:Junatie|undefined){
   box.expandByScalar(5)
   const bounds=box.getBoundingSphere(new Sphere())
   const enamel=new MeshPhongMaterial({vertexColors:true,side:DoubleSide,shininess:35})
-  const lights=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
+  const lights=onMains(new MeshBasicMaterial({vertexColors:true,side:DoubleSide}))
   const sets=[false,true].map(wagon=>vehicle(wagon).map((batch,i)=>{
     const mat=i===2?lights:enamel
     const mesh=new InstancedMesh(batch.mesh(mat,'car')!.geometry,mat,count)

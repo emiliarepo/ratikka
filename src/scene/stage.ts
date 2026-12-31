@@ -19,6 +19,7 @@ import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {mains} from '../render/mains.js'
 import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
+import {stationOnMains} from '../render/dress.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {fitKulosaariService} from '../stations/metro/kulosaari/native-a.js'
@@ -73,6 +74,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import {metresToRoom} from '../render/optics/rooms.js'
 import type {Still} from './still.js'
 import type {MovingCar} from '../render/optics/velocity.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
@@ -192,7 +194,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; inHall?:number; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
+  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; sheltered?:CinemaFrame['sheltered']; inHall?:number; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -574,6 +576,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     /** The car that the eye sits in. */
     carriage:undefined as CinemaFrame['carriage'],
     roofed:undefined as CinemaFrame['roofed'],
+    sheltered:undefined as CinemaFrame['sheltered'],
     inHall:0,
   }:undefined
   if(metroNetwork){
@@ -632,10 +635,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   /** The place where the journey on the trip page would begin. */
-  const chosen=()=>{
-    const choice=idle&&begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
+  const place=()=>{
+    const choice=begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
     return route&&stop?{name:choice!.key+' '+choice!.index,pose:route.pose(stop.s)}:undefined
   }
+  const chosen=()=>idle?place():undefined
   // Its tiles come while the rest is built, which takes longer.
   let expected=''
   expectTiles=()=>{
@@ -691,6 +695,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     // The others are built on the way there.
     builder.built.add(packStationLighting)
+  }
+  // Phones have no nights without current.
+  if(initialLevel.detail>1){
+    for(const root of [metroNetwork?.root,city.east?.group,...rooms,eastern?.scenery.group,...halls.map(h=>h.group),...components.map(d=>d.group),...westRooms.map(room=>room.group)])if(root)stationOnMains(root)
+    builder.built.add(stationOnMains)
   }
   const stationShapes=()=>[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
     ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])
@@ -791,23 +800,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]
   /** The first picture of the chosen journey, once it has been rehearsed. */
   let foreseen:{views:readonly View[];rest:readonly View[]}|undefined
-  if(limitedMemory&&idle&&launch&&begins&&post&&display.api==='WebGPU'){
+  /** The journey now builds what is left by itself, or there is none. */
+  let ownShaders=false
+  if(limitedMemory&&!cautious&&launch&&begins&&post&&display.api==='WebGPU'){
     fitCity()
     const eye=camera.clone(),{terrain,buildings}=city.layers
+    // The page with the choice is gone after Ride.
+    let earlier:Pose|undefined
     const look=()=>{
       if(foreseen){
         const {views,rest}=foreseen,[first]=views
         return first?[...firstOfViews([...views,{...first,drawn:standIns(first.drawn)}]),...level.shadows&&!shadows.dark?firstShadows([scene,...shadows.joined()],first.eye):[],...firstOfViews(rest)]:[]
       }
-      const pose=chosen()?.pose
+      const pose=place()?.pose??earlier
       if(!pose)return []
+      earlier=pose
       eye.position.set(pose.x-12*pose.tx,pose.y+4,pose.z-12*pose.tz)
       eye.lookAt(pose.x+20*pose.tx,pose.y+3,pose.z+20*pose.tz)
       display.adopt(eye)
       return firstGuess([sky.sky,sky.water,fleet.player.group],[terrain,buildings,track.railLayer],eye,optics.city)
     }
-    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !!idle},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
-      .then(built=>note(built+' shaders built in the planner'),error=>console.warn('No shaders were built in the planner',error))
+    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !ownShaders},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
+      .then(built=>note(built+' shaders built early'),error=>console.warn('No shaders were built early',error))
   }
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
@@ -979,6 +993,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
   let lastMirrorHour=NaN,mirrorSkipped=0,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
+  /** How far the eye is in a hall. `ctx` is a new one in every frame and remembers nothing. */
+  let hallward=0
   const settled=new T.Vector3(Infinity,0,0),windscreen=new T.Vector3()
   let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
@@ -1092,9 +1108,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // One shader built in a frame can stop the graphics process of a browser for a second. A ride comes past much that is
   // far away and seen for the first time, such as a landmark or roofs across the bay. On a computer that appears a moment
   // later. A gap in a tram, in the ground or in a station would be worse than a wait. From a tram or the street, the Metro
-  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too.
+  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too, as
+  // may what is `late`: the snow on the roof of one's own tram.
   if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):
-    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)
+    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)&&!o.userData.late
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const there=new T.Vector3()
@@ -1248,6 +1265,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
+    if(gameMode==='menu')ownShaders=true
     storyRoute=undefined
     stories.reset(()=>0)
     midnight.reset()
@@ -1306,6 +1324,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       await collect()
     }
     if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
+    ownShaders=true
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
@@ -1487,7 +1506,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(halted||!post||level.passes<2)return
     const [{RealLight},{Still}]=await Promise.all([import('../render/real/index.js'),import('./still.js')]),{bird}=lens
     if(halted||!bird&&!lens.free)return
-    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,
+    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,ground:optics.ground,
       seen:draw=>stationsNear(camera.position,()=>city.flora.seen(camera,draw))}),
       ()=>JSON.stringify([lens.bird===bird&&!bird?.hours,lens.bird?.sky,innerWidth,innerHeight,devicePixelRatio,level.passes]),error=>{
         console.warn('No light to follow',error)
@@ -1547,6 +1566,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           game.wetSetts=(ctx?.wet??0)>.16
         }
         // Whoever looks from above has no hands on the journey.
+        game.dead=hush.dead
         game.advance(dt,lens.bird?.journey??inputs)
         spent.trams=performance.now()-tAdv
         heavyAdvance=spent.trams>2.5
@@ -1598,7 +1618,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.ride={dt:step,bed}
     fleet.sprung=level.sprung
     fleet.player.springs.serve(game.train instanceof Cab&&!game.walking?game.train.coffee:undefined,!!game.train.flip)
-    if(!game.walking){const {car}=game;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
+    // The tram of a film goes on while the journey waits.
+    const own=lapse?.changing?lapse.shown:game
+    if(!game.walking){const {car}=own;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
     if(!portalGated)updatePortals()
@@ -1624,7 +1646,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
-    ctx.inHall=(ctx.inHall??0)+(Number(inHall)-(ctx.inHall??0))*(cut?1:1-Math.exp(-3*dt))
+    hallward+=(Number(inHall)-hallward)*(cut?1:1-Math.exp(-3*dt))
+    ctx.inHall=hallward
     if(below>.99)tunnelLamps(camera.position,forward,platform)
     const overhead=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     roof+=(overhead-roof)*(cut?1:1-Math.exp(-3*dt))
@@ -1634,7 +1657,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
     let pane:T.Vector3|undefined
     if(aboard&&game.view==='cab'){
-      const {tx,tz}=nearCar(game.route,game.car.s,camera.position),ahead=driverSeat.z*(game.train.direction===-1?-1:1)
+      const {tx,tz}=nearCar(own.route,own.car.s,camera.position),ahead=driverSeat.z*(game.train.direction===-1?-1:1)
       pane=windscreen.copy(camera.position).add({x:tx*ahead,y:0,z:tz*ahead})
     }
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset,onBoard?metroNetwork?.roof:0,pane),elapsed)
@@ -1665,7 +1688,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       ctx.cars=metroNetwork?.trains
       ctx.carriage=metroNetwork?.carriage
     }
-    if(passes===3)ctx.roofed=metroNetwork?.roofed
+    if(passes===3){
+      ctx.roofed=metroNetwork?.roofed
+      ctx.sheltered=metroNetwork?.sheltered
+    }
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
@@ -1708,7 +1734,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(started&&dt>0&&!menu)city.ride()
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
-    if(cut||city.recording)farSea.forget()
+    farSea.look(cut||!!city.recording)
     sky.rests.sea=farSea.hidden
     const mirror=share>0&&!farSea.hidden
     streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow',ctx.day)
@@ -1771,7 +1797,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!foreseeing){
       life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
       life.ownEyes=!lens.free&&!lens.bird&&!inMetro&&!menu
-      life.update(lapse?.exposed?lapse.shown:game,ctx,camera,forward,lens.gait)
+      life.update(lapse?.exposed||lapse?.changing?lapse.shown:game,ctx,camera,forward,lens.gait)
       if(traces&&!lapse&&!ctx.year){
         const afoot=!menu&&!covered&&game.walking&&game.mode==='walk'&&!game.bicycle
         traces.update({clock:game.clock,season:ctx.season,wet:wetness(ctx),fall:fallsNow(ctx),eye:camera.position,
@@ -1841,7 +1867,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const sunMove=lastShadowPos.distanceToSquared(sky.sun.position)
     const targetMove=lastShadowTarget.distanceToSquared(sky.sun.target.position)
     const shadowSamePos=sunMove<.0225&&targetMove<.0225
-    const shadowStatic=level.shadows&&!city.changingStreets&&game.paused&&!shadows.holes&&lastShadowPaused&&lastShadowChanged===city.changed&&
+    const shadowStatic=level.shadows&&!lapse?.changing&&!city.changingStreets&&game.paused&&!shadows.holes&&lastShadowPaused&&lastShadowChanged===city.changed&&
       sunMove<1e-4&&targetMove<1e-4
     // Buildings, trees and other still things are redrawn every few frames,
     // later during heavy traffic ticks and tile builds. Whatever moves is
@@ -1856,7 +1882,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sky.sun.shadow.intensity=shaded&&!dark&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
     // In a year of thirty seconds the sun crosses the sky within one, and shade that follows in steps would flash.
-    const sweeping=!!lapse?.exposed&&!shadowSamePos
+    const sweeping=!!lapse?.exposed&&!shadowSamePos||!!lapse?.changing
     const stillSkip=!shaded||shadowStatic||!sweeping&&(shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
       sunMove<shadowReach**2&&tick%shadowStride!==0)
     display.shadowMap.autoUpdate=shaded&&(!shadowStatic||shadows.starting)
@@ -1883,9 +1909,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:initialLevel.passes===3?300:64);i++){
         const v=fleet.visible[i]
-        if(v.dist>6400)continue
-        pushTramLamps(v.train,v.pos,beam,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
-        pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
+        // On High and Ultra the beam of a tram fades out with the metres, and does not come on at once.
+        const far=passes>1?beam*(1-T.MathUtils.smoothstep(Math.sqrt(v.dist),90,130)):v.dist>6400?0:beam
+        if(far<=0)continue
+        pushTramLamps(v.train,v.pos,far,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
+        if(v.dist<=6400)pushTramWindows(v.train,v.pos,v.entry,beam,lampmap)
       }
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)
@@ -1902,7 +1930,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tram=passes===3&&!inMetro?fleet.player:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
-      {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
+      {...nearCar(own.route,own.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
     shadows.people?.prepare(camera,shaded&&level.deep?sky.u.daylit.value:0)
     if(passes===3)shadows.cabin=ctx.cabin&&!ctx.cabin.outside?fleet.around(p):undefined
     // On a Metro ride the Metro knows whose cab it is.
@@ -1959,9 +1987,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       ...air&&{wind:T.MathUtils.lerp(ctx.wind??.4,.8,air)},
       view:walking?'walk' as const:above?.air!==undefined&&!above.aboard?'exterior' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:underTracks(p.x,p.z,p.y)?'passage':indoors,
-      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
+      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now,hush:hush.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
+      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,dead:hush.dead,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Set up the chosen journey as Ride would, and find out what its first picture shows. Ride sets it up again. */
@@ -2036,8 +2064,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
   return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
+    /** What belongs to houses and what stands in the streets, but in no layer of the city. */
+    homes:()=>[details.units?.group],kerbside:()=>[signals.group,life.lenses,marine.group,harbour?.group,yard.group,farTrains.group,...stationShapes()],
     /** Whether the eye is out of doors, with a way up. */
-    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),
+    /** Whether the eye is in a hall or a tunnel whose lamps are known, so that rays find its light. */
+    amongLamps:()=>metresToRoom(camera.position.toArray())===0,waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}

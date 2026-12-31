@@ -323,7 +323,7 @@ export function* valmetSteps({
   }
   update();
   const driver = spec.driver;
-  cabIn(a.group, { eye: driver, desk: 1.76, top: 2.8, crew: number });
+  cabIn(a.group, { eye: driver, desk: 1.76, top: 2.8, crew: number, controls: screen?.desk });
   const driverEye = {
     section: 0,
     position: new T.Vector3(driver.x, driver.y, driver.z),

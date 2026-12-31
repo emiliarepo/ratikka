@@ -1,7 +1,7 @@
 import {localSurface,surfaceId} from '../ground/spatial.js'
 import type {Plant,Shoot} from './index.js'
 import {species as kinds} from './crowns.js'
-import {YOUNG_ONE,formOf} from './nursery.js'
+import {LIFTED,YOUNG_ONE,formOf} from './nursery.js'
 import {sizeOf} from './seasons.js'
 import {lot} from './thicket.js'
 
@@ -13,10 +13,10 @@ const DRIVEN=new Set([7,23,24])
 /** How far from a trunk the road and the water still count, in metres, within how many of them a road is close enough for the saw, and in how many
  * directions it looks. */
 const ROAD=15,KERB=6.5,SHORE=9,WAYS=24
-/** The map only calls those pruned that stand at the tracks. These kinds are pruned along every road, but their crowns stay wider. */
-const PRUNED=new Set(['linden','maple','oak','birch']),WIDER=1.18
+/** The map only calls those pruned that stand at the tracks. These kinds are pruned along every road. They lose their lowest boughs there and stay as wide as they are. */
+const PRUNED=new Set(['linden','maple']),WIDTHS=[.96,.14] as const
 /** One of so many trees of a street was planted later than the others, and how high it is beside them. */
-const LATER=9,LOWER=.66
+const LATER=9,LOWER=.76
 /** Metres between two trees that somebody sees side by side. */
 const BESIDE=24
 const WAY=Array.from({length:WAYS},(_,i)=>[Math.cos(i*2*Math.PI/WAYS),Math.sin(i*2*Math.PI/WAYS)] as const)
@@ -39,7 +39,7 @@ export function stance(tile:Parameters<typeof localSurface>[0],tall:readonly Pla
     const [x,y,z,high,species,seed,id]=plant,needled=species==='pine'||species==='spruce'
     if(species==='bush')return plant
     const driven=(a:number,b:number)=>inside(a,b)&&DRIVEN.has(surfaceId(tile,a,b)),sawn=PRUNED.has(species)&&WAY.some(([a,b])=>[2.5,4.5,KERB].some(d=>driven(x+a*d,z+b*d)))
-    const kind=sawn?'street '+species:species,street=kind.startsWith('street ')
+    const kind=species,street=sawn||kind.startsWith('street ')
     const i=Math.round(x*10),k=Math.round(z*10)
     let own=seed,share=1
     if(!needled){
@@ -51,21 +51,22 @@ export function stance(tile:Parameters<typeof localSurface>[0],tall:readonly Pla
       const taken=beside.filter(form=>form!==YOUNG_ONE)
       for(let n=0;n<40;n++){
         const next=n?Math.imul(seed+n*7919,2654435761)>>>1:seed,form=formOf(kind,next)
-        if(later&&form!==YOUNG_ONE&&n<30||!later&&street&&form===YOUNG_ONE||!later&&taken.slice(0,n<20?2:1).includes(form))continue
+        if(later&&form!==YOUNG_ONE&&n<30||!later&&street&&form===YOUNG_ONE||sawn&&!later&&form<LIFTED||!later&&taken.slice(0,n<20?2:1).includes(form))continue
         own=next
         break
       }
       placed.push({x,z,kind,form:formOf(kind,own)})
     }
     const water=needled?undefined:towards(x,z,SHORE,(a,b)=>inside(a,b)&&localSurface(tile,a,b).y<.12)
-    const lean=water?.05+.09*lot(i,k,62):0
-    const road=street?towards(x,z,ROAD,driven):undefined
+    // Those of a row lean this way and that, most of them to the light over the road.
+    const road=street?towards(x,z,ROAD,driven):undefined,off=(lot(i,k,65)-.5)*2.6,to=water??(sawn&&road?[road[0]*Math.cos(off)-road[1]*Math.sin(off),road[1]*Math.cos(off)+road[0]*Math.sin(off)]:undefined)
+    const lean=water?.05+.09*lot(i,k,62):to?.008+.04*lot(i,k,62)**2:0
     if(!water&&!road&&!sawn&&own===seed)return plant
     // The map keeps the trains clear of the crown that this tree has by its own seed. The other form gets the same size, and gives up width for all of its lean.
     const number=(kinds as readonly string[]).indexOf(kind),[wide,tall]=sizeOf(number,high*share,seed),tallness=high*share*tall/sizeOf(number,high*share,own)[1]
-    const wider=wide/sizeOf(number,tallness,own)[0]*(sawn?WIDER:1)*(1-1.6*lean)/(1-1.6*Math.min(.1,lean))
+    const wider=wide/sizeOf(number,tallness,own)[0]*(sawn?WIDTHS[0]+WIDTHS[1]*lot(i,k,64):1)*(1-1.6*lean)/(1-1.6*Math.min(.1,lean))
     // The road is at -x of a pruned tree. No gardener saws along a ruler.
-    const turn=road?Math.atan2(road[1],-road[0])+(lot(i,k,63)-.5)*.7:undefined
-    return [x,y,z,tallness,kind,own,id,water?water[0]*lean:undefined,water?water[1]*lean:undefined,turn,wider]
+    const turn=road?Math.atan2(road[1],-road[0])+(lot(i,k,63)-.5)*.86:undefined
+    return [x,y,z,tallness,kind,own,id,to?to[0]*lean:undefined,to?to[1]*lean:undefined,turn,wider]
   })
 }

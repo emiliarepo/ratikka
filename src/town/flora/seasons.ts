@@ -75,8 +75,8 @@ const linear=(v:number)=>((v/255+.055)/1.055)**2.4
 /** What is still green inside a crown in autumn. */
 export const LATE:Rgb=[.075,.105,.024]
 /** The leaves of a species in the light of June. They are darker and bluer than one thinks: beside a photograph of the avenue in Munkkiniemi the
- * greens of the painted sheet are neon. */
-const JUNE:Readonly<Record<string,string>>={birch:'55673a',linden:'455c34',maple:'43542a',oak:'45522f',rowan:'4a5f3a',willow:'64755c',cherry:'46502f'}
+ * greens of the painted sheet are neon. A birch is a little paler than a lime tree. When it was half as bright again, far birches shone like lamps. */
+const JUNE:Readonly<Record<string,string>>={birch:'4a5833',linden:'455c34',maple:'43542a',oak:'45522f',rowan:'4a5f3a',willow:'64755c',cherry:'46502f'}
 /** The colour that the leaves of a species have in the light, before the tint of the single tree. */
 export function leafColour(id:number,season:Season):Rgb {
   const kind=name(id),june=season==='summer'?JUNE[kind]:undefined

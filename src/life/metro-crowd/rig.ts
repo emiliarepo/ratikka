@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { contactShade } from '../../render/dress.js';
+import { SHADES } from '../../stations/parts/platforms/illumination.js';
 import type { Point } from '../../stations/parts/platforms/frame.js';
 import { cleared } from '../people/clear.js';
 import type { Dress, StreetPerson } from '../people/index.js';
@@ -67,7 +68,9 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
   const patch = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   patch.setAttribute('color', new T.Float32BufferAttribute([0,0,.24, 1,0,.24, 0,1,.24, 1,1,.24], 3));
   const shade = new T.InstancedMesh(patch, contactShade(), count);
-  const meshes = [rounded, hard, shade];
+  // On Ultra the lamps of the hall decide which way the shades of a person lie, so this piece never turns.
+  const feet = bodies.shade && new T.InstancedMesh(new T.PlaneGeometry(2 * SHADES, 2 * SHADES).rotateX(-Math.PI / 2), bodies.shade, count);
+  const own = [rounded, hard, shade], meshes = feet ? [...own, feet] : own;
   group.add(...meshes);
   const bounds = new T.Sphere().setFromPoints([new T.Vector3(...start), new T.Vector3(...end)]);
   bounds.radius += 5;
@@ -140,7 +143,8 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     const guitar = act === 'guitar' && !guest,
       accordion = act === 'accordion' && !guest;
     stand(position, yaw, scale);
-    part(shade, 0, 0, 0.018, 0, 0.59, 1, 0.48);
+    if (feet) feet.setMatrixAt(feet.count++, matrix.makeTranslation(position[0], position[1] + 0.018, position[2]));
+    else part(shade, 0, 0, 0.018, 0, 0.59, 1, 0.48);
     const sway = action?.lean ?? 0;
     // `right` is the hand at positive x, which is the left hand of somebody who faces positive z.
     let left = action?.left, right = action?.right, reach = 1;
@@ -251,8 +255,9 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
       for (const mesh of meshes) {
         mesh.dispose();
         mesh.geometry.dispose();
-        mesh.material.dispose();
       }
+      // `bodies` owns the material below the feet.
+      for (const mesh of own) mesh.material.dispose();
     },
   };
 }

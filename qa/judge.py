@@ -5,8 +5,8 @@
 
 Each scene gives one sheet with six pictures. Above are the live picture, the traced one and how far the live one is off. Below is the
 light alone, as if everything were the same grey. Blue is too dark, red too bright, and white is right. The light alone still has
-the colour that walls and lawns give it. The table lists each spot: how many stops the live light is off, and how much too warm it is,
-as stops of red over blue. Places without paint, such as glass and the sky, are left out of the light alone.
+the colour that walls and lawns give it. The table lists each spot in stops: how far the picture is off with all it mirrors, how
+far the light alone is off, which on dark paint may be only a wrong mirror, and how much too warm it is, red over blue. Places without paint, such as glass and the sky, are left out of the light alone.
 """
 import argparse
 import base64
@@ -21,16 +21,39 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from qa.immersion import SCENES, TAKE, fly, graphics_step, open_game  # noqa: E402
+from qa.immersion import SCENES, STREET as STREET_VIEW, TAKE, fly, graphics_step, open_game  # noqa: E402
 
-VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
+# In shop-dusk a café lights the setts before it, and `across` measures that by the metres from its front.
+VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast', 'shop-dusk', 'street-rain-night', 'hero-still')} | {
+    'street-snowfall': fly(*STREET_VIEW, 15.5, 'snow', 'winter'),
     'kaivopuisto-overcast': fly([445, 1.7, 1728], [400, 4, 1800], 62, 15, 'overcast'),
     'kannelmaki-lowsun': fly([-3330, 1.7, -7892], [-3400, 26, -7925], 62, 10, 'clear', 'autumn'),
     'parked-car': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 11),
+    'parked-rain': fly([561, 1.7, -1968], [566, 21.9, -2050], 62, 13, 'rain', 'autumn'),
+    'helsinginkatu-rain': fly([700, 1.7, -1962], [790, 3, -1975], 62, 13, 'rain'),
+    'kannelmaki-rain': fly([-3330, 1.7, -7892], [-3400, 1.7, -7925], 62, 13, 'rain', 'autumn'),
     'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
 }
 # Fields of the picture, from its upper left corner: x, y, width and height as shares.
-SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {}
+STREET = {
+    'road in the shade': (.4, .85, .12, .1), 'the same further on': (.38, .6, .08, .04), 'road in the sun': (.05, .8, .12, .1), 'pavement in the shade': (.75, .75, .12, .06),
+    'pavement by the wall': (.72, .625, .06, .02), 'stone base': (.85, .5, .08, .08), 'yellow wall': (.8, .27, .15, .02), 'yellow wall, higher': (.68, .05, .05, .12),
+    'under the cornice': (.75, .315, .1, .015), 'front in the sun': (.05, .12, .03, .03)}
+SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
+    'street-noon': STREET, 'street-overcast': STREET,
+    'kaivopuisto-overcast': {'paving': (.35, .8, .2, .1), 'post': (.01, .4, .02, .2), 'gravel': (.1, .74, .1, .03), 'grass': (.85, .88, .1, .08)},
+    'kannelmaki-lowsun': {'road': (.3, .8, .15, .1), 'pavement by the wall': (.02, .535, .1, .012), 'wall in the shade': (.07, .35, .02, .03), 'wall in the sun': (.68, .2, .03, .1)},
+    'parked-car': {'road by the kerb': (.1, .8, .06, .08), 'road': (.45, .6, .1, .08), 'pavement in the sun': (.2, .6, .03, .03), 'below the car': (.92, .68, .05, .02),
+                   'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
+    'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
+}
+# Rooms of Helsinki Central, each by day and by night.
+HALLS = {
+    'west-hallway': ([-297.7, 5.9, -196.1], [-299.6, 5.4, -220]), 'great-hall': ([-247.7, 6.1, -131.6], [-249.1, 8.6, -101.4]),
+    'long-hall': ([-281.2, 6.1, -140.3], [-242.4, 7.6, -145.9]), 'restaurant': ([-264, 6.1, -127.7], [-280.8, 5.6, -113.8])}
+VIEWS |= {f'{name}-{when}': fly(eye, aim, 66, hour, 'clear', season) for name, (eye, aim) in HALLS.items() for when, hour, season in (('day', 13, 'summer'), ('night', 22, 'winter'))}
+ROOM = {'floor': (.4, .85, .2, .1), 'floor further on': (.45, .62, .1, .04), 'left wall': (.04, .3, .08, .12), 'right wall': (.88, .3, .08, .12), 'above': (.4, .04, .2, .06)}
+SPOTS |= {name: ROOM for name in VIEWS if name.rpartition('-')[0] in HALLS}
 LUM = np.array([.2126, .7152, .0722])
 # Less paint than this is glass, a hole or black rubber, and its light cannot be told from what it mirrors.
 PAINT = .02
@@ -46,13 +69,17 @@ def sheet(text):
     return data.reshape(-1, 640, 4)
 
 
-def take(page, view, samples, seconds):
+def take(page, name, samples, seconds):
+    view = VIEWS[name]
+    # The clouds go on while a page loads and while another view is traced. So each view has a time of its own for them. It must lie far ahead of the one
+    # before, or the clouds would not be drawn anew.
+    page.evaluate('at=>{const s=player.stage;s.days.fixed=s.photoDays.fixed=true;s.sky.u.cloudPhase.value=at}', 1e5*(1+list(VIEWS).index(name)))
     page.evaluate(TAKE, [view, 3, 60, 1.5])
     live = page.evaluate('()=>judge.live()')
     traced = page.evaluate('a=>judge.traced(...a)', [samples, seconds])
     films = {name: sheet(traced[name]) for name in ('dull', 'shiny', 'paint', 'glow', 'faces')}
     shown = [Image.open(io.BytesIO(base64.b64decode(one['shown']))).convert('RGB') for one in (live, traced)]
-    return films | {'live': sheet(live['light'])}, shown, {k: traced[k] for k in ('samples', 'triangles', 'seconds')}
+    return films | {name: sheet(live[name]) for name in ('live', 'city', 'found') if name in live}, shown, {k: traced[k] for k in ('samples', 'triangles', 'seconds')}
 
 
 def lights(films):
@@ -102,20 +129,51 @@ def picture(films, shown, spots):
 
 
 def table(films, spots):
-    _, alone, counts = lights(films)
+    whole, alone, counts = lights(films)
     high, wide = counts.shape
     rows = {}
     for name, (x, y, w, h) in ({'everything': (0, 0, 1, 1)} | spots).items():
         cut = np.s_[int(y*high):max(int(y*high)+1, round((y+h)*high)), int(x*wide):max(int(x*wide)+1, round((x+w)*wide))]
         good = counts[cut]
         if not good.any():
-            raise SystemExit(f'{name}: no paint there')
+            # One spot of glass must not end a whole run.
+            print(f'{name}: no paint there, left out')
+            continue
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
-        rows[name] = {'live': [round(float(v), 3) for v in live], 'traced': [round(float(v), 3) for v in traced], 'stops': round(off, 2), 'warm': round(warm, 2)}
+        seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
+        rows[name] = {'seen': round(float(stops(*seen)), 2), 'live': [round(float(v), 3) for v in live], 'traced': [round(float(v), 3) for v in traced], 'stops': round(off, 2), 'warm': round(warm, 2)}
         if name == 'everything':
             each = stops(alone[0]@LUM, alone[1]@LUM)[counts]
             rows[name]['spread'] = round(float(np.sqrt((each**2).mean())), 2)
+    return rows
+
+
+def across(films, fov=62, steps=(2, 3, 4, 6, 8, 10, 12)):
+    """The light on level ground by the metres from the front in the middle of the picture, live and traced. The camera looks level to the sides."""
+    whole, alone, counts = lights(films)
+    high, wide = counts.shape
+    tall = np.tan(np.radians(fov/2))
+    x, y = np.meshgrid(((np.arange(wide)+.5)/wide*2-1)*tall*wide/high, (1-(np.arange(high)+.5)/high*2)*tall)
+    ray = np.stack([x, y, -np.ones_like(x)], -1)
+    at = ray/np.linalg.norm(ray, axis=-1, keepdims=True)*films['paint'][..., 3:].astype(float)
+    normal, near = films['faces'][..., :3].astype(float), counts & (films['paint'][..., 3] < 25)
+    # The ground as a plane tells which way is up for the camera.
+    ground = near & (normal[..., 1] > .85)
+    up = np.linalg.svd(at[ground]-at[ground].mean(0), full_matrices=False)[2][2]
+    up *= np.sign(up[1])
+    middle = np.zeros_like(counts)
+    middle[int(high*.15):int(high*.5), int(wide*.35):int(wide*.65)] = True
+    front = at[near & middle & (np.abs(normal[..., 1]) < .15)]
+    flat = front-np.outer(front@up, up)
+    out = np.cross(up, np.linalg.svd(flat-np.median(flat, 0), full_matrices=False)[2][0])
+    out *= -np.sign(np.median(flat@out)) or 1
+    metres, rows = (at-np.median(flat, 0))@out, {}
+    side = np.abs(x/tall*high/wide) < .35
+    for step in steps:
+        cut = ground & side & (np.abs(metres-step) < .4)
+        if cut.sum() > 50:
+            rows[step] = [round(float((one[cut]@LUM).mean()), 4) for one in (*alone, *whole)]
     return rows
 
 
@@ -125,12 +183,15 @@ def read(folder, against=None, only='*'):
         shown = [Image.open(folder/f'{name}-{one}.jpg') for one in ('live', 'traced')]
         picture(films, shown, spots).save(folder/f'{name}-judge.jpg', quality=88)
         rows, older = table(films, spots), {}
+        if name == 'shop-dusk':
+            for far, (live, traced, seen, real) in across(films).items():
+                print(f'  {far:3} m from the front: light {live/traced:.2f} of the traced one, seen {seen/real:.2f}', live, traced)
         if against and (against/path.name).exists():
             older = table(dict(np.load(against/path.name)), spots)
         (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))
         print(f'\n{name}: {rows["everything"]["spread"]} stops off on the whole')
         for spot, row in rows.items():
-            print(f'  {spot:28} {row["stops"]:+.2f} stops {row["warm"]:+.2f} warm', f'(was {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
+            print(f'  {spot:28} {row["seen"]:+.2f} seen {row["stops"]:+.2f} light {row["warm"]:+.2f} warm', f'(was {older[spot]["seen"]:+.2f}, {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
                   ' live', *row['live'], ' traced', *row['traced'])
 
 
@@ -143,9 +204,11 @@ def main():
     parser.add_argument('--read', type=Path, help='Measure what an earlier run saved, without a browser')
     parser.add_argument('--against', type=Path, help='An older run to print beside it')
     parser.add_argument('--samples', type=int, default=96)
-    parser.add_argument('--seconds', type=float, default=60, help='The longest that one view may be traced')
+    parser.add_argument('--seconds', type=float, default=300, help='The longest that one view may be traced')
     parser.add_argument('--width', type=int, default=1280)
     args = parser.parse_args()
+    if unknown := set(args.names) - set(VIEWS):
+        parser.error('No such view: '+', '.join(sorted(unknown)))
     if args.read:
         return read(args.read, args.against)
     if not args.stage:
@@ -155,10 +218,11 @@ def main():
     code, errors = script(), []
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
+        # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
+        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
-        for name in args.names or VIEWS:
-            films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)
+        for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
+            films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
             for one, label in zip(shown, ('live', 'traced')):
                 one.save(args.out/f'{name}-{label}.jpg', quality=92)

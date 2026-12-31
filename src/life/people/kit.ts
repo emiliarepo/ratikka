@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import {diffuseColor,materialEmissive,positionGeometry,varying} from 'three/tsl'
+import {diffuseColor,output,materialEmissive,positionGeometry,varying} from 'three/tsl'
 import {cloth,contactShade,dress} from '../../render/dress.js'
 import {onPhone} from './aboard.js'
+import {markHere,roaming,unlessTraced} from '../../render/optics/rooms.js'
 import {holdsThin,Slim,slimmed} from '../../render/slim.js'
 import {initialLevel} from '../../render/levels.js'
 import {both,carGlass,carPaint} from '../../render/rainlight/lacquer.js'
@@ -176,11 +177,12 @@ export function glideInstances(mesh:THREE.InstancedMesh,owners:readonly number[]
 export function batches(group:THREE.Group,glide?:Glide,light:Shape|undefined=initialLevel.compact?onPhone:undefined,open=false) {
   const all:{reset():void;flush():void;step():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
   let shadows=true
+  const marked=initialLevel.passes===3?{outputNode:markHere(output,output.a)}:{}
   const materials={
     // Lamps around people light each colour as it is, like the seats and walls of a saloon.
     shade:contactShade(),
-    cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
-    paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{},open?both(light,carPaint):light),
+    cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,...marked,emissiveNode:unlessTraced<'vec3'>(materialEmissive).mul(diffuseColor.rgb)},roaming(light)),
+    paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{...marked},roaming(open?both(light,carPaint):light)),
     glass:dress(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,roughness:.16}),{},open?carGlass:undefined),
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }

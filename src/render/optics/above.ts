@@ -129,6 +129,8 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   }
   return {
     start,step,stop(){stage=-1},middle,colourAt,decks,
+    /** The colours of the ground and, `across` squares further on, of the walls, as square roots, from the corner at `x` and `z` on. */
+    ground:()=>({paint:sets[shown].paint,across:ACROSS,step:STEP,x:middle.value.x-HALF,z:middle.value.z-HALF}),
     /** Where the maps that are being drawn will lie. */
     next:()=>stage<0?undefined:next,
     /** The height of the roof, the ground or the sea at a place. */

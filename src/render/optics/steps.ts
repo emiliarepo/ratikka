@@ -4,16 +4,19 @@ import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {underLamps} from '../gpu/lamplight.js'
-import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
+import {leafy,paned,pictured,roomy,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
+import {PLAIN,roomShare} from './rooms.js'
 import {initialLevel} from '../levels.js'
+import {mains} from '../mains.js'
 import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
-import {rimmed} from '../sky.js'
+import {unlitAir} from '../sky.js'
+import {KNOWN,evenHaze,sunnyHaze} from './mist.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
@@ -27,8 +30,10 @@ type V4=Node<'vec4'>
 
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
+/** Light in the picture above which an eye sees all colours in a street without lamps. Middle grey is .18. */
+const STARLIT=.3
 export const opticsUniforms=()=>({
-  spill:number(),exposure:number(1),/** How many times more light from the sky and the walls around the eye finds on a clear day than there is. */lift:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
+  spill:number(),exposure:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),distantEnd:number(900),
@@ -256,10 +261,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // arrives here, and RGB is what the surfaces close by send back in place of the rest, as a share of the same light. Each
   // pixel looks along two lines in the picture and marks which of 32 parts of the half circle above it are taken, so a thin
   // pole takes little and nothing gets a halo. The trams and cars around count as boxes, seen or not.
-  const LINES=2,LOOKS=8,PARTS=32
+  const LINES=2,LOOKS=8,PARTS=32,ROOM=1.2
   const surround=(reach:number)=>Fn(()=>{
     const small=picture('small'),marks=picture('marks'),uv=kept(place).toVar(),z=rangeAt(uv).toVar(),out=vec4(0,0,0,1).toVar()
-    If(z.lessThanEqual(170).and(z.greaterThanEqual(.6)),()=>{
+    // Hands and the desk of a cab are nearer than that. In a hall one may lean against a wall.
+    If(z.lessThanEqual(170).and(z.greaterThanEqual(cells?select(roomShare.greaterThan(0),.2,.6):.6)),()=>{
       const p=ray(uv).mul(z).toVar(),n=normalAt(p,uv).toVar(),v=normalize(p.negate()).toVar()
       // While a model takes over from the paint of a wall, the points of both lie side by side at two depths, and each would be a pit to the other.
       const comes=(q:V2)=>swapping(pick(marks,q,space.size).a),own=comes(uv).toVar()
@@ -276,18 +282,23 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         }
         n.assign(normalize(cross(along(vec2(pixel.x,0)),along(vec2(0,pixel.y)))))
       })
-      const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(float(reach).div(metres),float(.36).div(pixel.y)).toVar()
+      // Between the walls of a room the few rays find next to nothing. There only what stands within reach of a hand makes shade.
+      const room=cinema.roofed.mul(one.sub(smoothstep(45,90,z))).toVar()
+      const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(mix(float(reach),ROOM,room).div(metres),float(.36).div(pixel.y)).toVar()
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
       const seed=fract(float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).add(u.turn)).toVar()
       const light=vec3(0).toVar(),open=float(0).toVar(),total=float(1e-4).toVar()
       const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
       const traced=vec4(0).toVar(),fine=float(1e9).toVar()
       // A crown far away is a card, which cuts through the rough shape that the rays know in level slabs. Only those had cells, and each was a bright band.
-      if(cells)If(cells.share.greaterThan(0).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
-        traced.assign(cells.at(at,up,far).mul(cells.share))
+      const housed=roomy(pick(marks,uv,space.size).a).toVar()
+      const part=cells?select(housed,roomShare,cells.share):float(0)
+      if(cells)If(part.greaterThan(0).and(room.lessThan(.99).or(housed)).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
+        traced.assign(cells.at(at,up,far,housed).mul(part))
         // The cells know all that is larger than they are.
         fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
       })
+      fine.assign(mix(min(fine,1e3),ROOM,select(housed,room.mul(smoothstep(0,.5,traced.w).oneMinus()),room)))
       // A tram or a house goes on behind the side that the picture shows. A twig does not.
       const thick=z.mul(.02).add(.55).toVar()
       Loop(LINES,({i})=>{
@@ -322,7 +333,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const fade=one.sub(smoothstep(100,170,z)).toVar()
       open.assign(mix(1,open.div(total),fade))
       light.mulAssign(fade.mul(Math.PI).div(total))
-      const close=open.toVar(),beside=float(1).toVar()
+      const close=open.toVar(),beside=float(1).toVar(),sent=light.toVar()
       // By day both count for more than the picture can measure. It misses what lies behind and beside, and the finest joints.
       const contrast=mix(1.9,1.2,night).toVar()
       open.assign(pow(open,contrast))
@@ -331,7 +342,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const fill=luminance(u.skyFill.add(u.groundFill)).mul(.5)
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
         // On a clear day the sky is all that lights the shade of a tram, and grass beside a train was nearly black.
-        beside.assign(bodies.open(p,n,sun,contrast.sub(sky.daylit.mul(.5))))
+        // Where light is traced nothing is missing that contrast could stand for.
+        beside.assign(bodies.open(p,n,sun,mix(contrast.sub(sky.daylit.mul(.5)),1,traced.w)))
         if(initialLevel.passes===3){
           // What water mirrors comes from what stands over there, and no car beside it hides that. Seen along the ground a wet street by night shows little else.
           const mirror=underLamps.wet.mul(smoothstep(.9,.98,dot(n,u.vertical))).mul(pow(one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)),3)).mul(.9).toVar()
@@ -346,16 +358,25 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         all.assign(max(all,vec3(luminance(all).mul(.35).add(.02))))
         light.assign(min(light.div(all),vec3(mix(2.2,1,night))))
         If(traced.w.greaterThan(0),()=>{
-          // Under a closed sky nothing but what stands in its way makes shade, and the dark of a doorway, of a cornice and below a car is all the
-          // weight that a grey street has. The film flattens it, so it counts for more here.
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
-          const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
+          // What takes light from a joint or a reveal sends some of its own there, or every wall with relief is too dark. The picture has that light, as bright
+          // as the grid makes it. Under a closed sky the picture's shade counts for half, which stands for the same.
+          const known=min(traced.rgb.div(traced.w).div(all),vec3(4)).toVar(),back=sent.div(all).mul(min(known,vec3(1))).mul(sky.lid.oneMinus())
+          light.assign(mix(light,min(known.mul(pow(close.max(.001),sky.lid.mul(-.5).add(1))).add(back),known.mul(beside)),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
-      out.assign(vec4(light,open))
+      // Lamps hang from the ceiling, so what stands on a floor keeps more from it than a beam from the ceiling. Pale walls send light into every
+      // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
+      const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
+      // Paint in a room whose light is traced was drawn as if it had PLAIN from everywhere. Where the cells know nothing yet, its lamps stand in.
+      if(cells)If(housed,()=>{
+        const known=traced.w.div(max(part,1e-3)).clamp(0,1).toVar(),lit=traced.rgb.div(max(traced.w,1e-3)).toVar()
+        If(known.lessThan(.98),()=>{lit.assign(mix(cells.guess(at,up),lit,known))})
+        out.assign(vec4(mix(vec3(mix(.5,1,close)),lit.div(PLAIN*Math.PI).mul(mix(1,close,.7)),roomShare),0))
+      })
     })
     return out
   })()
@@ -433,7 +454,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(12,155,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
-      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
+      const haze=sunnyHaze(sky,u.world.mul(vec4(v.div(reach),0)).xyz,forward).toVar()
+      // The grid of the air adds the sun of the first metres, where it gets in.
+      if(initialLevel.passes===3&&through)If(u.misty.greaterThan(0).and(u.scattering.greaterThan(0)),()=>{
+        const known=min(1,one.sub(exp(evenHaze(min(reach,KNOWN)).mul(sky.air).mul(layer).negate())).div(max(amount,1e-4)))
+        haze.assign(mix(haze,sky.airShade,known))
+      })
+      if(initialLevel.passes===3)haze.mulAssign(unlitAir(night))
       // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
       c.assign(mix(c,haze,clamp(amount.mul(shadow.mul(.22).mul(one.sub(night)).add(1)),0,.92)))
     })
@@ -607,17 +634,20 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const faces=vec3(0,0,1).toVar(),flat=()=>surrounded?faces:normalAt(p,lies)
     if(surrounded)If(z.lessThan(space.outside),()=>{faces.assign(normalAt(p,lies))})
     c.assign((drawn?drawn.rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies,markAt(lies)))})
-    const under=float(0).toVar(),sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
+    // No map of the sun, of the clouds or of the street knows the roof of a hall or of a stop. Out in the open behind it the street has its light.
+    const hall=one.sub(smoothstep(45,90,z)),under=(surrounded?cinema.roofed.mul(hall):float(0)).toVar(),covered=surrounded?cinema.sheltered.mul(hall).toVar():undefined,outside=(share:F)=>covered?share.mul(covered.oneMinus()):share
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{
+      const shade=farShade(p,z,lies,markAt(lies))
+      c.mulAssign(covered?mix(shade,1,covered):shade)
+    })
+    const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
-    // Only what the sun leaves out is lifted, so the whole street has to know where it shines.
-    const lifted=surrounded?u.lift.greaterThan(1.001).and(aboard.and(z.lessThan(ABOARD)).not()).and(z.lessThan(space.outside)):z.lessThan(0),deep=float(1).toVar()
-    If(initialLevel.compact?far:far.or(lifted).and(seated.not()),()=>{
+    If(initialLevel.compact?far:far.and(seated.not()),()=>{
       sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
       if(clouds)If(clouded,()=>{
-        const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
+        const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(outside(sunny)).toVar()
         if(initialLevel.passes>=2)If(hidden.greaterThan(0),()=>{
           const fill=mix(u.groundFill,u.skyFill,dot(flat(),u.fillEye).mul(.5).add(.5)).toVar()
           c.mulAssign(underCloud(hidden,sunny,fill,u.beam))
@@ -625,7 +655,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         else c.mulAssign(one.sub(hidden))
         sunny.assign(sunny.sub(hidden).div(max(one.sub(hidden),.05)))
       })
-      const blocked=min(.8,max(0,fx.z.negate())).mul(sunny).toVar()
+      const blocked=min(.8,max(0,fx.z.negate())).mul(outside(sunny)).toVar()
       // The maps of the street miss the shade of an arm or a chin. Whoever stands close has it from a finer one, and losing the
       // sun twice would take the light of the sky.
       if(initialLevel.deep)If(blocked.greaterThan(0),()=>{blocked.mulAssign(closeSun(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(flat(),0)).xyz))})
@@ -668,24 +698,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(ABOARD)),1,0)).toVar()
         // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
         const housed=seated.and(cinema.housed.greaterThan(.5))
-        // Nor does a stop below a roof, which no map of the sun or the sky holds. Out in the open behind it the street has its light.
-        under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))
         c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
+        // No sun reaches a room by that map, and a lamp or its glow on the ceiling is bright by itself.
+        const shining=smoothstep(.8,1.8,luminance(c).mul(u.exposure).mul(film))
+        const mark=markAt(lies).toVar(),lamplit=roomy(mark).toVar()
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed.or(paned(mark)),1,select(lamplit,0,mix(sunny,shining,under)))))
         // The eye is open for lamps there, not for the shade of a street.
         c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
-        // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
-        const found=luminance(near.rgb).add(near.a).toVar(),ceiling=float(0).toVar()
-        // That is a share of what the grid of bounced light finds. At a thin deck its points above and below run together, and it finds several times too
-        // much. The underside of a bridge over a sunlit road then counted as such a hollow and was nearly black. So count that surplus as light here.
-        if(around)If(lifted.and(found.lessThan(.55)),()=>{
-          const n=flat(),even=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
-          const all=around.light(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(n,0)).xyz,even)
-          found.mulAssign(max(1,luminance(all).div(max(luminance(even),.001))))
-          // A ceiling is no hollow either. Deep below a wide deck the step of `deep` drew the noise of the few rays as dark streaks.
-          ceiling.assign(smoothstep(.5,.9,dot(n,u.vertical).negate()))
-        })
-        deep.assign(max(smoothstep(.08,.55,found),ceiling))
       }
       else{
       // On a clear day the grid of bounced light has most of this already.
@@ -693,11 +712,6 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(min(mix(.72,.5,day),near.a.mul(mix(2.66,1.4,day))).mul(one.sub(max(direct,sunny)))))
       c.addAssign(near.rgb.mul(mix(2.25,.7,day)).mul(c).div(c.add(mix(.24,1,day))))
       }
-    })
-    if(surrounded)If(lifted.and(seated.not()),()=>{
-      // Lamps and what mirrors the bright sky are no shade.
-      const bright=luminance(c).div(.7).toVar()
-      c.mulAssign(u.lift.sub(1).mul(sunny.oneMinus()).mul(under.oneMinus()).mul(deep).div(bright.mul(bright).add(1)).add(1))
     })
     if(!surrounded)If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))
@@ -724,7 +738,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     }
-    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75).mul(one.sub(u.alike)))
+    // The eye opens less for the sky than for the street below it. A closed sky also shines in wet roofs and through the gaps of a crown, at the distance of the
+    // roof and of the leaves. There it was brighter than the sky itself, and roofs and trees turned white. So what is as bright as the sky is held like the sky.
+    const skyward=around?max(smoothstep(700,1500,z),smoothstep(.2,.6,luminance(c).div(max(luminance(sky.vault),1e-3))).mul(sky.lid)):smoothstep(700,1500,z)
+    const afar=mix(open,1,skyward.mul(one.sub(night)).mul(.75).mul(one.sub(u.alike))).toVar()
     if(part==='light'){
       if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
       // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.
@@ -752,6 +769,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(high.greaterThan(0),()=>{
       const vig=place.mul(2).sub(1)
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
+    })
+    // By starlight an eye sees hardly any colour, and what is left leans to blue. Lamps, and whatever they light, keep theirs.
+    if(initialLevel.detail===2)If(mains.eyes.greaterThan(0),()=>{
+      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.eyes).mul(.85)
+      c.assign(mix(c,vec3(.85,1,1.34).mul(l),blind))
     })
     const shown=vec3(0).toVar()
     If(film.greaterThan(0),()=>{

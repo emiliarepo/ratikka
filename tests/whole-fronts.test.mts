@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {paintedWalls} from '../web/town/buildings/index.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 
 type P=[x:number,y:number,z:number]
 const quad=(a:P,b:P,c:P,d:P)=>[...a,...b,...c,...a,...c,...d]
@@ -37,3 +38,29 @@ test('sills and frames lie on the bent part of a front too',()=>{
 })
 
 test('a front that turns at an upright edge keeps two rows',()=>assert.equal(house(0,40).length,2))
+
+test('the course above the street floor runs at one height along a bent front on a slope',t=>{
+  // Eight walls of 4 m on a gentle curve, and a street that climbs as much as asked over their 32 m.
+  const at=(i:number):P=>[-X+i*400,0,Z-(i-4)**2*8],front=Array.from({length:8},(_,i)=>{
+    const [a,,c]=at(i),[u,,v]=at(i+1)
+    return quad([a,0,c],[u,0,v],[u,TOP,v],[a,TOP,c])
+  }).flat()
+  const back=Z-128,tri=new Int16Array([...front,...quad([X,0,-Z],[-X,0,-Z],[-X,TOP,-Z],[X,TOP,-Z]),...quad([X,0,back],[X,0,-Z],[X,TOP,-Z],[X,TOP,back]),
+    ...quad([-X,0,-Z],[-X,0,back],[-X,TOP,back],[-X,TOP,-Z])])
+  const floors=(climb:number)=>{
+    const h=new Int16Array(193*193)
+    for(let i=0;i<h.length;i++)h[i]=Math.round(100*climb*Math.min(1,Math.max(0,(i%193-80)/32)))
+    const {walls}=paintedWalls({id:'bent',kind:'functional',seed:7,floors:5,year:1930,base:0,top:17,mesh:true,facade:null,tri},0,0,undefined,h)!
+    return walls.filter(w=>w.at((w.lo+w.hi)/2,8).z>4).map(w=>w.coping)
+  }
+  const before=levels.indexOf(initialLevel)
+  startGraphics(5)
+  t.after(()=>startGraphics(before))
+  for(const climb of [0,1,2,3]){
+    const front=floors(climb)
+    assert.ok(front.length>=8)
+    assert.equal(new Set(front).size,1,`${climb} m: ${front}`)
+  }
+  assert.equal(floors(0)[0],1)
+  assert.equal(floors(3)[0],2,'the windows of the shops at the upper end stay below it')
+})

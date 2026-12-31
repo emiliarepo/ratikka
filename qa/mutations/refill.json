@@ -30,5 +30,37 @@
     "to": "false",
     "check": "tests/one-network.test.mjs",
     "fails": "cars that wait count twice, and no car starts on a street that somebody needs to be empty"
+  },
+  {
+    "name": "drivers keep to the main road whatever the counts say",
+    "file": "life/traffic/flow/index.js",
+    "from": "x.weight *= want / sum",
+    "to": "x.weight *= 1",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "a street that turns off a busier one gets the cars its count asks for"
+  },
+  {
+    "name": "nobody heads for a main street that is short of cars",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.max(.3, Math.min(3, (room + .5) / (load + .5)))",
+    "to": "1",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "more drivers turn into a main street that is short of cars, and fewer into one that has too many"
+  },
+  {
+    "name": "short blocks start half empty",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.min(v / 14, rate * part * length / Math.max(end - 3, length * .3))",
+    "to": "rate * part",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "a main street with short blocks starts with the cars its count asks for"
+  },
+  {
+    "name": "all short blocks fill and empty together",
+    "file": "life/traffic/flow/index.js",
+    "from": "main ? unit(hash(lane, 0, 9)) : 0",
+    "to": "0",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "a main street with short blocks starts with the cars its count asks for"
   }
 ]

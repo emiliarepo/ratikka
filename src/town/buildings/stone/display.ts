@@ -5,6 +5,7 @@ import {Fn,abs,bool,cameraPosition,clamp,dot,float,fract,fwidth,instanceColor,le
 import {streetRoom} from '../shopfronts/room.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skyAt,tones} from '../../../render/rainlight/shaders.js'
+import {withPane} from '../../../render/gpu/marks.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {SHOP,facing,lampShare,lean,thrown,twoPanes} from '../glass.js'
@@ -45,6 +46,7 @@ export function displays(sky?:SkyUniforms){
     const inside=lit.mul(one.sub(gloss)),image=street.mul(gloss)
     return inside.add(image)
   })()
+  mat.outputNode=withPane(bool(true))
   function make(list:readonly DisplayCase[]){
     if(!list.length)return
     const m=new T.InstancedMesh(plane,mat,list.length)

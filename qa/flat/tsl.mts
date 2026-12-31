@@ -81,7 +81,7 @@ const compare=(sign:string)=>each((a,b)=>`${a}${sign}${b}`,'bool')
 
 const functions={
   add,sub,mul,div,mod:each((a,b)=>`${a}-${b}*Math.floor(${a}/${b})`),
-  abs:one('abs'),acos:one('acos'),asin:one('asin'),cos:one('cos'),sin:one('sin'),exp:one('exp'),exp2:each(x=>`2**${x}`),floor:one('floor'),sqrt:one('sqrt'),log2:one('log2'),sign:one('sign'),
+  abs:one('abs'),acos:one('acos'),asin:one('asin'),cos:one('cos'),atan:each((y,x)=>`Math.atan2(${y},${x??1})`),sin:one('sin'),exp:one('exp'),exp2:each(x=>`2**${x}`),floor:one('floor'),sqrt:one('sqrt'),log:one('log'),log2:one('log2'),tan:one('tan'),ceil:one('ceil'),round:one('round'),trunc:one('trunc'),sign:one('sign'),
   fract:each(x=>`${x}-Math.floor(${x})`),inverseSqrt:each(x=>`1/Math.sqrt(${x})`),negate:each(x=>`-${x}`),oneMinus:each(x=>`1-${x}`),pow2:each(x=>`${x}*${x}`),
   pow:each((a,b)=>`Math.pow(${a},${b})`),max:many('max'),min:many('min'),clamp,mix,step,smoothstep,dot,length,normalize,cross,select,luminance:(c:Arg)=>dot(c,vector('float',3)(.2126,.7152,.0722)),
   float:vector('float',1),int:vector('int',1),uint:vector('uint',1),vec2:vector('float',2),vec3:vector('float',3),vec4:vector('float',4),ivec2:vector('int',2),uvec3:vector('uint',3),

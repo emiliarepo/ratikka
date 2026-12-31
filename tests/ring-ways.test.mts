@@ -99,7 +99,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Tikkurila, hall to the lift of Dixi':[dixi,31.02,31.02,[-22,8.6],[-41.3,8.6],[-41.3,15.4]],
   'Tikkurila, track 1 to the lift of Dixi':[dixi,20.21,20.22,[-36.5,20.1],[-41.3,20.1],[-41.3,19.6]],
   'Tikkurila, buses in the north to the lift of Dixi':[dixi,19.8,20.22,[-41.3,27],[-41.3,19.6]],
-  'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
+  'Käpylä, south stair and bridge to the east':[kapyla,26.94,30.9,[-7.5,-122],[-6.2,-147.7],[18,-147.7],[20,-149.2],[22,-151],[29,-156]],
   'Malmi, hall and west stair':[malm,18.25,17.4,[1.9,58],[1.9,92.2],[-2.8,92.2],[-2.8,80.2],[-25,80.2],[-25,93],[-32.6,93],[-32.6,71],[-32.6,68]],
   'Malmi, hall and east stair':[malm,18.25,17.2,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[11.3,80.2],[11.3,101]],
   'Malmi, south stair and along the road to the east':[malm,18.46,25.76,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-83],[8,-86],[15,-93.5]],

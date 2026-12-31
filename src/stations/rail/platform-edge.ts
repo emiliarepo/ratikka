@@ -8,7 +8,7 @@ import type {StationBatch} from './station-batch.js'
 export type Side='north'|'south'|'both'
 type Bands=readonly (readonly [near:number,far:number,colour:number])[]
 /** From the edge inwards, in metres: white blocks, a dark band, the yellow line and the guide strip. */
-const bands:Bands=[[0,.8,0xdedad0],[.8,1.15,0x55575a],[1.15,1.27,0xe0ab38],[2.05,2.35,0x8d8f90]]
+const bands:Bands=[[0,.8,0xbcb8ad],[.8,1.15,0x55575a],[1.15,1.27,0xe0ab38],[2.05,2.35,0x8d8f90]]
 /** Above the paving, so that the bands do not flicker. */
 const LIFT=.012
 /** Longer pieces than this would sink into a crease of the paving. */

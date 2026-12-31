@@ -6,6 +6,7 @@ import type {Floor} from './engine/people.js'
 import type {Drum} from './engine/rain.js'
 import type {Wheels} from './engine/road.js'
 import type {Thing} from './engine/things.js'
+import type {hums} from './engine/hum.js'
 import type {Sole} from './engine/shoes.js'
 import type {Machine} from './engine/tram.js'
 
@@ -16,7 +17,7 @@ export interface Placed {
   /** The same for as long as it is the same thing. */
   id:number
   kind:Exclude<Kind,'none'>
-  type?:Machine|Wheels|Call|Floor|Thing|Fall
+  type?:Machine|Wheels|Call|Floor|Thing|Fall|typeof hums[number]
   x:number;y:number;z:number
   /** What a wall in between leaves of it, and from which pitch on it keeps the rest. */
   gain:number
@@ -126,6 +127,11 @@ export interface SoundFrame {
   /** The night of the rockets: how busy the whole city is, what is heard of it now, and the bearing of the ears. */
   rockets?:{busy:number;shots:readonly Shot[];yaw:number}
   floor?:Floor
+  /** The overhead wire has no current, so no fan and no compressor of a tram runs. */
+  dead?:boolean
+  /** What is left of the city beyond the street, and of the hum of its mains over the roofs, from 0 to 1. */
+  still?:number
+  current?:number
   /** How far deep new snow swallows the city, from 0 to 1. */
   deep?:number
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */

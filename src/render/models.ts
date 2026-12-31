@@ -112,9 +112,9 @@ const during=<T>(steps:()=>Steps<T>,first=false)=>first&&!riding?behindCover(ste
 })
 
 /** Make something out of a model, step by step in the frames of the ride. */
-export async function shaped<T>(steps:()=>Steps<T>):Promise<T>{
+export async function shaped<T>(steps:()=>Steps<T>,first=false):Promise<T>{
   coming++
-  try{return await during(steps)}finally{coming--}
+  try{return await during(steps,first)}finally{coming--}
 }
 
 /** Give the graphics card what it needs to draw this, between the frames of the ride. Until then it draws nothing of it.

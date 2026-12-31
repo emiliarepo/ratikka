@@ -3,6 +3,7 @@ import {NodeMaterial,type Node,type TextureNode} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,normalize,positionGeometry,screenUV,select,sin,smoothstep,sqrt,texture,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
+import {glint} from '../glint.js'
 import {pair} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import {particles} from '../particles.js'
@@ -67,8 +68,7 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(5)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
           // A cloud right before a lamp stays darker than paper. Many lie behind each other, and together they would be a white wall.
-          lit.mulAssign(2.2)
-          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(2.4).add(1)).mul(u.night))
+          light.addAssign(glint(lit.mul(2.2),.42).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })

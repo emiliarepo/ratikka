@@ -34,14 +34,14 @@ export function pieceOf(o:Object3D):Piece|undefined{
   return {at,index:index?.array.slice(),colour:color&&!(m instanceof MeshBasicMaterial)?rowsOf(color):undefined,first:start,end:Math.min(start+count,index?.count??position.count),both:m.side===DoubleSide,places,tints}
 }
 
-/** All solid meshes below `root`, ready to be sent. */
-export function piecesOf(root:Object3D){
+/** All solid meshes below `root`, ready to be sent, without what stands on its own in `apart`. */
+export function piecesOf(root:Object3D,apart?:ReadonlySet<Object3D>){
   const out:Piece[]=[]
   function visit(o:Object3D){
     if(!o.visible)return
     const piece=pieceOf(o)
     if(piece)out.push(piece)
-    for(const child of o.children)visit(child)
+    for(const child of o.children)if(!apart?.has(child))visit(child)
   }
   visit(root)
   return out

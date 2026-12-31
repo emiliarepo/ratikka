@@ -4,6 +4,7 @@ import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,d
 import type {Pose} from '../../core/route.js'
 import type {CarSpec} from '../../core/suspension.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
+import {glint} from '../../render/glint.js'
 import {particles} from '../../render/particles.js'
 import type {Over} from '../../render/showers.js'
 import {sunAt,shadeOf} from '../../render/sun-at.js'
@@ -106,7 +107,7 @@ export function createGroove({u}:Pick<Sky,'u'>,over:Over,routes:Readonly<Record<
             const onwards=smoothstep(.1,.98,dot(delta,sight).div(d.sqrt().max(.01))).mul(1.7).add(.3)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(6)).mul(onwards).mul(glow.w.greaterThan(0).select(.06,1)))
           })
-          lit.mulAssign(u.night.mul(3))
+          lit.assign(glint(lit.mul(3),.7).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })

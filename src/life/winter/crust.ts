@@ -104,5 +104,5 @@ export function crustMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     light.indirectDiffuse.mulAssign(shade)
     light.directDiffuse.mulAssign(shade)
   })
-  return steady(Object.assign(material,{roughness:.9,metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
+  return steady(Object.assign(material,{loose:true,roughness:.9,metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
 }

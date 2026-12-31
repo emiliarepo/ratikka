@@ -31,7 +31,7 @@ function written(mesh:Mesh,haze=false):Builder{
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>anything})}})
   try{
     const canvas={addEventListener(){},removeEventListener(){},style:{},width:8,height:8} as unknown as HTMLCanvasElement
-    const renderer=Object.assign(new WebGPURenderer({canvas}),{hasCompatibility:()=>true}),{backend,lighting}=renderer as unknown as Cardless
+    const renderer=Object.assign(new WebGPURenderer({canvas}),{hasCompatibility:()=>true,hasFeature:()=>false}),{backend,lighting}=renderer as unknown as Cardless
     backend.device={limits:{maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:134217728},features:new Set()}
     const builder=backend.createNodeBuilder(mesh,renderer)
     Object.assign(builder,{scene:new Scene(),camera:new PerspectiveCamera(),material,lightsNode:lighting.createNode([new DirectionalLight(),new HemisphereLight()]),
@@ -50,8 +50,11 @@ export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
 /** What a corner of a mesh runs. */
 export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
 
-/** The uniforms in the shader of a material. */
-export const uniformsOf=(material:Material):Node[]=>Object.values(written(boxOf(material)).uniforms).flat().map(uniform=>uniform.node)
+/** The uniforms in the shader of a material, or in its part for corners or for pixels alone. A card counts the pictures of each part by itself. */
+export function uniformsOf(material:Material,part?:'vertex'|'fragment',extra?:readonly string[]):Node[]{
+  const {uniforms}=written(boxOf(material,extra))
+  return (part?uniforms[part]:Object.values(uniforms).flat()).map(uniform=>uniform.node)
+}
 
 /** How many values the corners of a mesh hand on to its pixels, and with `haze` in that of the game. The side that a pixel sees takes the place of one. */
 export const handedOn=(mesh:Mesh,haze=false):number=>{

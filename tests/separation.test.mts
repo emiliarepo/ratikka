@@ -122,6 +122,42 @@ for(const hz of [15,60]){
   })
 }
 
+for(const hz of [15,60])test('trams roll out under a dead wire, hold their place and go on after it at '+hz+' Hz',()=>{
+  const table=fixture(),g=new Session(table.routes,table,ground)
+  g.start({mode:'ride',key,rideId:table.runs[key][0][0].uid,offset:0,time:100})
+  const trams=()=>g.traffic.filter(e=>e.key===key).sort((a,b)=>b.s-a.s)
+  let last=new Map<string,{s:number;speed:number}>()
+  const pass=(seconds:number)=>{
+    for(let i=0;i<seconds*hz;i++){
+      g.advance(1/hz)
+      const now=trams()
+      for(const [i,e] of now.entries()){
+        const was=last.get(e.uid)
+        if(was){
+          assert.ok(e.s>=was.s-1e-6&&e.s-was.s<=13/hz)
+          if(g.dead)assert.ok(e.speed<=was.speed+1e-6)
+        }
+        if(i)assert.ok(now[i-1].s-e.s>=spacing-1e-3)
+      }
+      last=new Map(now.map(e=>[e.uid,{s:e.s,speed:e.speed}]))
+    }
+  }
+  while(!(trams()[0]?.speed>8))pass(1)
+  const before=trams()[0]
+  g.dead=true
+  pass(1)
+  assert.ok(trams()[0].s>before.s+5)
+  pass(70)
+  const stands=trams().map(e=>e.s)
+  assert.ok(trams().every(e=>!e.speed))
+  assert.ok(stands[0]>before.s+20)
+  pass(10)
+  assert.deepEqual(trams().slice(-stands.length).map(e=>e.s),stands)
+  g.dead=false
+  pass(20)
+  assert.ok(trams().some((e,i)=>e.s>stands[i]+10))
+})
+
 const dir=new URL('../web/city/',import.meta.url)
 if(existsSync(new URL('paths.rc',dir))){
   const rc=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())

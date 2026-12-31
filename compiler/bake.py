@@ -457,7 +457,7 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False, checkpoints=
     if kerbside.SOURCE.is_file():
         passes['Parking'] = parking
         if verges.SOURCE.is_file():
-            passes['Verges'] = lambda: info('Surveyed kerbs', verges.install(OUT, meta['cells']))
+            passes['Verges'] = lambda: info('Surveyed kerbs', verges.install(OUT, meta['cells'], paths))
     restart.tiles(city, passes, meta, paths, crowns)
     size=city.land.heights.save(OUT,[tuple(map(int,c.split('_'))) for c in meta['cells']])
     info('Owners of the ground',round(size/1e6,1),'MB')

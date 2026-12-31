@@ -40,7 +40,7 @@ function plant(id:number,form:number,{position,normal,grain,shade,rings}:Timber)
   return made
 }
 /** A tree near, further, far, and as it throws its shadow. If no worker has grown it yet, that happens here and now. */
-export const bareTree=(id:number,form=0)=>grown.get(nameOf(id,form))??plant(id,form,growTree(id,form))
+export const bareTree=(id:number,form=0)=>grown.get(nameOf(id,form))??plant(id,form,growTree(id,form,initialLevel.deep))
 export const isGrown=(id:number,form=0)=>grown.has(nameOf(id,form))
 /** The numbers of a tree that stands already. */
 function timberOf(id:number,form:number):Timber|undefined{
@@ -56,7 +56,7 @@ type Tell=(id:number,form:number,picture:Portrait)=>void
 
 /** Grow trees beside the picture, in this order, and tell of each with the one for far away. Those that stand already only get that. */
 export function growAll(trees:readonly (readonly [id:number,form:number])[],season:Season,tell:Tell){
-  const left:Order[]=trees.map(([id,form])=>({id,form,season}))
+  const left:Order[]=trees.map(([id,form])=>({id,form,season,deep:initialLevel.deep}))
   let next=0
   const here=async(from:number)=>{
     if(!leafy){
@@ -65,7 +65,7 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],seas
       if(initialLevel.deep)hangSheets(drawShrubs(),shrubMaps())
     }
     for(const {id,form} of left.slice(from)){
-      const known=timberOf(id,form),tree=known??growTree(id,form)
+      const known=timberOf(id,form),tree=known??growTree(id,form,initialLevel.deep)
       if(!known)plant(id,form,tree)
       tell(id,form,paintTree(tree,id,season))
       await new Promise(done=>setTimeout(done))

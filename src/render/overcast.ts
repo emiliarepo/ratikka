@@ -51,7 +51,7 @@ export function closeSky(u:SkyUniforms,fill:Pick<HemisphereLight,'color'|'intens
   whiteSky(fill,u,vault).multiplyScalar(kept/Math.PI)
   const rise=u.rise.value=between(...RISE,u.snow.value)
   u.pale.value=PALE*(1-Math.max(heavy,u.deck.value))*smooth(height/.2)
-  for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.airTint,.15],[u.skyMid,.35],[u.skyTop,.9]] as const)
+  for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.airTint,.15],[u.airShade,.15],[u.skyMid,.35],[u.skyTop,.9]] as const)
     value.lerp(tint.copy(vault).multiplyScalar(1+(y-MIDDLE)*rise),lid)
   vault.multiplyScalar(lid)
 }
@@ -70,8 +70,19 @@ const wave=({thin}:Pick<SkyUniforms,'thin'>,far:V2)=>{
 }
 /** How many times as much light as the cloud above the eye the one `far` metres beside it lets through. The film opens with the one above the eye. */
 export const thinnerAt=(u:Pick<SkyUniforms,'thin'>,far:V2,metres:F)=>exp2(wave(u,far).sub(wave(u,vec2(0))).mul(exp(metres.div(-9000))).mul(u.thin.z))
+/** How far folds and thin places stand out in a closed sky: when it is dry, under rain and under snow. */
+const FOLDED=[1.15,1,.75] as const
 /** How the folds and thin places of a closed sky, `open` to the light from above by so much, change its light. */
-export const foldedAt=({folds}:Pick<SkyUniforms,'folds'>,open:F)=>open.sub(.5).mul(mix(.75,1,folds)).add(1)
+export const foldedAt=({deck,snow}:Pick<SkyUniforms,'deck'|'snow'>,open:F)=>{
+  const off=open.sub(.5).toVar()
+  // Thin places before the sun would be white, so they gain less than folds lose.
+  return off.min(0).add(off.max(0).mul(.55)).mul(mix(FOLDED[0],mix(FOLDED[1],FOLDED[2],snow),deck)).add(1)
+}
+/** The share of such a sky that a picture shows, at the edge and high up. A photograph of a grey day is taken for the sky as much as for the street: the
+ * lid is never paper white, and its middle hangs darker than the pale edge. The light in the street stays that of the whole sky. */
+const SHOWN=[.84,.6] as const
+export const shownAt=({pale,sunDir}:Pick<SkyUniforms,'pale'|'sunDir'>,d:V3)=>
+  mix(...SHOWN,d.y.smoothstep(.03,.85)).mul(pale.mul(.8).mul(exp(max(0,float(1).sub(dot(d,sunDir))).mul(-4))).oneMinus())
 /** How many times as much light as usual comes through the cloud above the eye, `passed` seconds into the clock of the clouds. That changes too slowly to
  * be seen, and not at all where hours pass in seconds. */
 export function passThin({thin}:Pick<SkyUniforms,'thin'>,{x,z}:{x:number;z:number},passed:number,seconds:number){

@@ -1,8 +1,9 @@
+import {hour} from '../hour.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import * as T from 'three'
 import {If,abs,atan,cameraPosition,clamp,cos,diffuseColor,dot,float,floor,fract,fwidth,max,min,mix,normalView,normalWorld,normalize,positionLocal,positionViewDirection,
   positionWorld,reflect,select,smoothstep,step,vec3} from 'three/tsl'
-import {dress} from '../../../render/dress.js'
+import {dress,onMains} from '../../../render/dress.js'
 import {seen} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {spend} from '../../../render/panels.js'
@@ -26,10 +27,10 @@ const shapes=(dusk:ReturnType<typeof number>)=>({
       const wave=cos(p.z.mul(1.47)).mul(.5).add(.5).toVar(),pool=wave.mul(wave).mul(.52).add(.48).toVar()
       const hall=p.z.greaterThan(-23).and(p.z.lessThan(35)).and(p.x.lessThan(19.55)).and(p.x.greaterThan(-23.6))
       const bounce=max(shop,lobby).mul(.2).add(inside.mul(pool.mul(.87).add(.67))).add(select(hall,smoothstep(3,10,p.y).mul(.22).add(.062),0))
-      sum.addAssign(diffuseColor.rgb.mul(vec3(1,.72,.42)).mul(bounce).mul(dusk.mul(.88).add(.32)))
+      sum.addAssign(diffuseColor.rgb.mul(vec3(1,.72,.42)).mul(bounce).mul(dusk.mul(1.2).add(hour.oneMinus().mul(.32))))
       sum.addAssign(vec3(.11,.062,.025).mul(inside).mul(pool))
     }).ElseIf(p.y.lessThan(18.4).and(p.z.lessThan(-4)).and(p.z.greaterThan(-23)).and(p.x.lessThan(20)),()=>{
-      sum.addAssign(diffuseColor.rgb.mul(vec3(.59,.61,.52)).mul(dusk.mul(.59).add(.22)))
+      sum.addAssign(diffuseColor.rgb.mul(vec3(.59,.61,.52)).mul(dusk.mul(.81).add(hour.oneMinus().mul(.22))))
     })
     // Fine sheet seams fade with distance.
     If(p.y.greaterThan(10.5).and(p.y.lessThan(25.1)).and(p.x.greaterThan(19)).and(p.x.lessThan(90)).and(p.z.lessThan(-23).or(p.z.greaterThan(35))),()=>{
@@ -43,7 +44,7 @@ const shapes=(dusk:ReturnType<typeof number>)=>({
     const roof=fract(floor(azimuth).mul(.73)).mul(.21).add(.05).toVar(),sky=smoothstep(roof.sub(.018),roof.add(.018),ray.y)
     const office=smoothstep(.15,.23,min(fract(azimuth.mul(8)),fract(ray.y.mul(21))))
     const mirror=mix(vec3(.016,.038,.047).add(vec3(.075,.085,.092).mul(office)),vec3(.34,.54,.67),sky)
-    sum.assign(sum.mul(.34).add(mirror.mul(one.sub(dusk.mul(.94)))))
+    sum.assign(sum.mul(.34).add(mirror.mul(one.sub(hour.mul(.94)))))
     diffuseColor.a.assign(clamp(diffuseColor.a.mul(.64).add(rim.mul(rim).mul(.39)),.08,.72))
   })
 })
@@ -53,7 +54,7 @@ const shapes=(dusk:ReturnType<typeof number>)=>({
 export function detailKit(group:T.Group,night:ReturnType<typeof number>){
   const matrix=new T.Matrix4(),tint=new T.Color()
   const {bounced,mirrored}=shapes(night),trim=new T.MeshStandardMaterial({roughness:.67})
-  const lit=new T.MeshBasicMaterial({toneMapped:false})
+  const lit=onMains(new T.MeshBasicMaterial({toneMapped:false}))
   const glass=new T.MeshPhongMaterial({transparent:true,opacity:.31,depthWrite:false,
     side:T.DoubleSide,specular:0x9ebdce,shininess:64})
   glass.forceSinglePass=true
@@ -218,7 +219,7 @@ function signMesh(boards:Board[]){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(idx);g.computeVertexNormals()
-  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map,toneMapped:false}))
+  const mesh=new T.Mesh(g,onMains(new T.MeshBasicMaterial({map,toneMapped:false})))
   mesh.name='Kalasatama – Fiskehamnen'
   return mesh
 }

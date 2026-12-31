@@ -30,6 +30,10 @@ export function packSurface(geometry:BufferGeometry,least=1024){
   const buffer=new InterleavedBuffer(values,8)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
   geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,4,true))
+  const {plot}=geometry.attributes
+  if(!plot)return
+  for(let i=0;i<plot.count;i++)values[i*8+3]=plot.getX(i)
+  geometry.setAttribute('plot',new InterleavedBufferAttribute(buffer,2,2,true))
 }
 
 /** Give what a phone draws of a building or a bridge the same few shaders, since each costs a first ride 0.2 s. Another

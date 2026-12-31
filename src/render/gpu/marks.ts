@@ -41,6 +41,17 @@ export function keepMarks(backend:Mixing){
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
 export const withSwap=(share:F,rest:Node<'vec4'>=output)=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(share.greaterThan(0)).and(share.lessThan(.999)),share.add(4),rest.a))
 export const swapping=(mark:F)=>mark.greaterThan(3)
+/** The mark of paint in a room whose light is traced. Signs have 2, so this is clear of them. */
+export const ROOMY=2.6
+export const roomy=(mark:F)=>mark.greaterThan(2.3).and(mark.lessThan(3))
+
+/** The mark of a window: the room behind it and the street in its glass. No mix of four samples of a wall, a drawn wall or a leaf with it is a wire or a room. */
+const PANED=1.58
+export const paned=(mark:F)=>mark.greaterThan(1.5).and(mark.lessThan(1.66))
+/** Marks the points where `inside` holds as a window. A room paints its own light, and the glass before it mirrors a street in the sun. The light pass
+ * found neither in the dark of the house behind, and left a seventh of both. */
+export const withPane=(inside:Node<'bool'>,rest:Node<'vec4'>=output):Node<'vec4'>=>
+  initialLevel.passes===3?vec4(rest.rgb,select(outputMode.lessThan(-.5).and(outputMode.greaterThan(-2.5)).and(inside),PANED,rest.a)):rest
 
 const standIns=new WeakSet<Texture>()
 /** This picture only stands in for one that the page draws. */
@@ -52,7 +63,7 @@ export const drawnKey=(material:object)=>initialLevel.passes===3&&Object.values(
 /** So far above 1 that the wires before such a surface have room for their marks, clear of an edge that holds three samples of it and one of a wall. */
 export const DRAWN=1.28
 /** Does a surface with a drawn picture stand here? Ultra builds such a place anew where the picture has just changed. */
-export const mayChange=(mark:F)=>mark.greaterThan(1.1).and(swapping(mark).not())
+export const mayChange=(mark:F)=>mark.greaterThan(1.1).and(mark.lessThan(2.3))
 /** The colour of a surface, with that mark if its shader has read a drawn picture. By now all of the shader is written but its last line. */
 class Marked extends Node<'vec4'> {
   constructor(readonly plain:Node<'vec4'>,readonly marked:Node<'vec4'>){super('vec4')}
@@ -114,7 +125,9 @@ const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnes
 const surfaces=()=>initialLevel.passes>=2
 type Finish=NodeMaterial&{emissiveNode?:Node|null;roughness?:number;shininess?:number;isMeshStandardNodeMaterial?:boolean;isMeshPhongNodeMaterial?:boolean;isMeshLambertNodeMaterial?:boolean;
   /** How much of a point is a leaf, and how much is clear glass. */
-  translucent?:Node<'float'>;glazed?:Node<'float'>;roughnessNode?:Node|null}
+  translucent?:Node<'float'>;glazed?:Node<'float'>;
+  /** How rough a polished floor is that draws its mirror by itself. */
+  polish?:Node<'float'>;roughnessNode?:Node|null}
 /** The shape is the first two parts of the way that a surface faces in the world. The third holds its roughness, METAL times seven steps of metal and LEAFY,
  * below zero where it faces down along Z. It is zero where nothing is known but the light, as for the sky. */
 function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
@@ -133,7 +146,7 @@ function surfaceOf(material:Finish,drawn:Node<'vec4'>,lit:Node<'vec4'>){
         return
       }
       const metal=material.isMeshStandardNodeMaterial?metalness:float(0)
-      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):float(1)
+      const rough=material.isMeshStandardNodeMaterial?roughness:material.isMeshPhongNodeMaterial?sqrt(float(2).div(shininess.add(2))):material.polish??float(1)
       const finish=(material.glazed?mix(rough,GLASS,step(.5,material.glazed)):rough).clamp(GLASS,1).add(metal.clamp(0,1).mul(7).round().mul(METAL)).add(material.translucent?material.translucent.round().mul(LEAFY):0)
       const shape=vec3(normalWorld.xy,finish.mul(mix(-1,1,step(0,normalWorld.z))))
       out.assign(vec4(select(outputMode.lessThan(-12.5),material.emissiveNode||'emissive' in material?emissive:vec3(0),select(outputMode.lessThan(-11.5),shape,diffuseColor.rgb)),alpha))
@@ -151,7 +164,7 @@ all.setupOutput=function(builder,colour){
 function marked(this:NodeMaterial,...[builder,colour]:Parameters<typeof setupOutput>):Node<'vec4'>{
   const lit=setupOutput.call(this,builder,colour) as Node<'vec4'>
   if(initialLevel.passes<3||this.fragmentNode||this.transparent||this.alphaTest>0||this.alphaToCoverage)return lit
-  return new Marked(lit,vec4(lit.rgb,select(outputMode.lessThan(-1.5),lit.a.mul(DRAWN),lit.a))) as unknown as Node<'vec4'>
+  return new Marked(lit,vec4(lit.rgb,select(outputMode.lessThan(-1.5).and(lit.a.lessThan(1.5)),lit.a.mul(DRAWN),lit.a))) as unknown as Node<'vec4'>
 }
 /** So much of the mark behind it does a wire leave. Most of what lies behind shows through a wire, but the depth is that of the wire. */
 export const THIN=.99

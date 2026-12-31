@@ -11,6 +11,7 @@ import {rimmed} from '../sky.js'
 import {deepened} from '../soak.js'
 import {storm} from '../storm.js'
 import {showing} from './around.js'
+import {POINTS,skyPoints} from './road-film.js'
 import {wavesAt} from '../water/seen.js'
 import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
@@ -37,7 +38,7 @@ export const street=probe(),pane=probe(),hall=probe()
 /** For the ground, which has no room for another picture. On Ultra `street` holds the sheet of all mirrors. */
 const groundMirror=groundMirrors(street.image),nearMirror=nearMirrors(street.image)
 /** The light over a place on the ground, as rough wet things show it. */
-const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
+export const groundStreak=(way:V3,tall:F)=>streakAt(street.image,positionWorld.add(vec3(0,.02,0)),way,tall)
 /** Light for a rough wet stone that gives back `share` of it. A lamp or a window stays below white on stone, so its colour shows up to its middle. */
 const tempered=(light:V3,share:F)=>light.div(max(light.r,max(light.g,light.b)).mul(share).div(.6).add(1))
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
@@ -116,6 +117,8 @@ export interface Wet {
   water?:Node<'vec4'>;foam?:F
   /** How much wheels have polished a carriageway here, and below zero where none drive. */
   worn?:F
+  /** How far the rain closes over the stones of asphalt, from `closedFilm`. */
+  closed?:F
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
@@ -135,6 +138,8 @@ export function steelReflection(ray:V3){
   return mix(sky,mirror,share)
 }
 
+/** What is left of the light of stone below a film by day. Close by, where the film shows only dark houses, asphalt with half of it was black. */
+const DAMP=.8
 /** What water does to the hue of the ground. It goes by the colour of the stone alone. When the lit colour was multiplied by itself, the colour of a
  * lamp and of the low sun was deepened with it, and setts glowed orange. */
 const deeper=()=>{const wet=deepened(diffuseColor.rgb,1).div(diffuseColor.rgb.max(.004)).toVar();return wet.div(luminance(wet).max(.01))}
@@ -319,7 +324,7 @@ const LAMPS=.9
 /** Wet paving where the true mirror shows. Water fills the grain of a stone, so only its round shape leans the light, and one soft line lies on
  * its top. What is smaller than a pixel makes that line longer. It never moves it, or the street would sparkle. Sharp mirrors are for puddles. */
 function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
-  const {p,metre,world,view,up,moisture,patina,recess,near,flood,lean,worn,setts,held=u.rain}=wetness,{night,falling,rain}=u,grains=texture(noise)
+  const {p,metre,world,view,up,moisture,patina,recess,near,flood,lean,worn,setts,closed=float(0),held=u.rain}=wetness,{night,falling,rain}=u,grains=texture(noise)
   const turned=lean?unevenness(lean).toVar():float(0)
   // A wet stone gives back the colours of windows, lit trams and the sky. While it pours, the water lies thicker than the grain of the stone,
   // on sawn slabs first and in heavy rain on the crowns of setts too. By day the sky would only make it pale.
@@ -331,6 +336,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const pool=(flood??smoothstep(0,storm.pour.mul(.3).add(tossed.mul(.08)).add(.04),standing(wetness,storm.pour.mul(.6)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
   // Asphalt is thousands of small stones, and its film lies between them. It never is a mirror of its own, as the top of a sett is.
   const rough=setts?setts.oneMinus().mul(slab.oneMinus()).toVar():float(0)
+  // By day the closed film of a wheel path shows a house as a long clear stripe, and the open stones beside it leave only a glow of it.
+  const day=rough.mul(night.oneMinus()).toVar(),points=float(0).toVar()
   const {toss,stream,known}=moving(u,grains,wetness,pool,film,footprint)
   // Where its waves are known, the mirror breaks on them and on nothing else.
   tossed.mulAssign(known.oneMinus())
@@ -347,7 +354,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(.035)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
+  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(mix(.035,mix(.05,.006,closed),night.oneMinus()))).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
   const close=vec4(0).toVar(),mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
@@ -367,12 +374,24 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // so there it never lies thick enough to be a mirror.
   const thick=dark.mul(smoothstep(.35,.75,facet.y)).toVar()
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(thick)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(thick)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
+  // Along the ground a slab is not one mirror: its film breaks over every grain, so by day it gives back half of a grey sky and not all of it. Wet
+  // paving under dark houses lay there as white as snow.
+  if(initialLevel.passes===3)stone.mulAssign(mix(1,mix(.84,.6,slab),smoothstep(.72,.96,edge).mul(night.oneMinus())))
   // So wet asphalt is nearly black from above. Along the ground the tops of its stones show the sky and the trees, each for itself.
   if(setts)If(rough.greaterThan(.01),()=>{
     // Each size of grain goes over into its own mean before a pixel is as wide, or the smaller copies of the noise lie on the road as pale patches.
-    const grit=(size:number,shift:number,channel:'r'|'g'|'b',from:number,to:number)=>mix((grains.sample(p.mul(size/256).add(shift)) as unknown as Node<'vec4'>)[channel],.5,smoothstep(from,to,footprint))
-    const tops=grit(230,0,'r',.0018,.0055).mul(.6).add(grit(97,.37,'g',.004,.011).mul(.4)),worn=grit(1.7,.61,'b',.2,.6).mul(.3).add(.85)
-    stone.assign(mix(stone,pow(edge,4.6).mul(.62).add(.012).mul(smoothstep(.3,.8,tops).mul(1.15).add(.25)).mul(worn).mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
+    const grain=(size:number)=>grains.sample(p.mul(size/256).add(size*.0137)) as unknown as Node<'vec4'>
+    const grit=(size:number,channel:'r'|'g'|'b',from:number,to:number)=>mix(grain(size)[channel],.5,smoothstep(from,to,footprint))
+    const tops=grit(230,'r',.0018,.0055).mul(.6).add(grit(97,'g',.004,.011).mul(.4)),worn=grit(1.7,'b',.2,.6).mul(.3).add(.85)
+    const broken=pow(edge,4.6).mul(.62).add(.012).mul(smoothstep(.3,.8,tops).mul(1.15).add(.25)).mul(worn).toVar()
+    // By day the stones that stand out each mirror a point of the sky. Between them the mirror is dull, and only a closed film gives back what plain water does.
+    If(day.greaterThan(.01),()=>{
+      const top=skyPoints(stones=>grain(stones).r,footprint).toVar()
+      points.assign(top.mul(closed.oneMinus()).mul(pool.oneMinus()).mul(film).mul(day))
+      const open=pow(edge,4.6).mul(.4).add(.008).mul(top.div(POINTS).min(4).mul(.5).add(.5)).mul(worn)
+      broken.assign(mix(broken,mix(open,pow(edge,5).mul(.72).add(.022),closed),night.oneMinus()))
+    })
+    stone.assign(mix(stone,broken.mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
   })
   // Looking down on a wet road at night one sees the road: chips stand out of the film, and between the smooth paths of the wheels it is broken.
   // Only along the ground does the water hide them.
@@ -392,7 +411,15 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // By night the mirror counts for more than water really gives back, so that lamps draw their lines. The stone below loses only the true share of its
   // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
   const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
-  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
+  const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(deeper()),film.mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(DAMP,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
+  // What falls on the road there, without its paint. Grey asphalt stays grey in the rain: only red and green paths grow deeper. The points of the sky are as
+  // bright as the light at that place, so there are none below a car.
+  if(setts)If(day.greaterThan(.01),()=>{
+    const paint=diffuseColor.rgb.max(.004).toVar(),light=dry.div(paint).toVar(),most=max(paint.r,max(paint.g,paint.b)),least=min(paint.r,min(paint.g,paint.b))
+    const plain=smoothstep(.3,.55,most.sub(least).div(most)).oneMinus().mul(day).mul(film)
+    wet.addAssign(light.mul(luminance(paint)).sub(rich).mul(plain).mul(DAMP).mul(one.sub(covered)))
+    wet.addAssign(light.mul(points).mul(edge.pow(3).mul(.12).add(.07)).mul(one.sub(covered)))
+  })
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))

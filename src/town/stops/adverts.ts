@@ -3,6 +3,7 @@ import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,type Group}
 import {hanging} from '../adverts/choice.js'
 import {cell,posterSheet} from '../adverts/sheet.js'
 import {shelterBack,shelterFront} from './footprint.js'
+import {onMains} from '../../render/dress.js'
 
 /** The lit case in the end wall of a shelter: its middle, measured in from the platform edge, and its width. A narrow end keeps its glass. */
 export function advertCase(width:number){
@@ -16,7 +17,7 @@ let shared:Board|undefined
 function board(){
   if(!shared){
     const names=hanging('0',Date.now()),sheet=posterSheet(names,initialLevel.compact?.5:.75)
-    const own:Board=shared={sheet,material:new MeshBasicMaterial({map:sheet.map,toneMapped:false,color:0xf2f2f2}),
+    const own:Board=shared={sheet,material:onMains(new MeshBasicMaterial({map:sheet.map,toneMapped:false,color:0xf2f2f2})),
       count:names.length,users:0,ready:false,waiting:new Set()}
     sheet.ready(()=>{
       own.ready=true

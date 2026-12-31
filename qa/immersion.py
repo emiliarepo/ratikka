@@ -137,6 +137,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
   // A day of qa/skies.json. Older builds have none.
   if(s.days)s.days.held=s.photoDays.held=v.air
+  // One day for each weather, and no shower that nobody asked for.
+  if(s.days)s.days.fixed=s.photoDays.fixed=true
+  if(s.passing)s.passing.chance=0
   s.resize()
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.
@@ -209,7 +212,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     for(let i=0;i<240&&(i<12||s.display.missed);i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
   }
   const gl=s.gl
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   const {x,y,z}=s.camera.position,r=s.display.info.render
   return {x,y,z,settled:waited<3000,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
@@ -261,7 +264,7 @@ MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
     }
     old.push(y)
   }
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  if(gl.getError()||s.city.failed.size)throw Error('Failed scene '+[...s.city.failed,...s.display.faults??[]].join(' ').slice(0,1500))
   return {shimmer:+(total/n).toFixed(3),jumps:+(100*worst/n).toFixed(3)}
 }"""
 DRIVES = [('12-0', 700, 'cab', 13, 'clear', 'summer'), ('12-1', 7000, 'cab', 13, 'clear', 'summer'),
@@ -328,6 +331,8 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
         # On a busy computer the graphics card can answer too late. The game then draws with WebGL 2, which looks different.
         if os.environ.get('FALLBACK') or page.evaluate("player.stage.display.api??'WebGPU'") == 'WebGPU':
             keep_step(page)
+            # Every ride draws a real day of its season, so two pictures of eleven in January had a red sun and a white one.
+            page.evaluate('()=>{const {calendar}=player.stage;if(calendar)calendar.fixed=false}')
             return page
         del errors[heard:]
     raise SystemExit('The game got no WebGPU twice and drew with WebGL 2, so no picture was taken. Run it again when the computer is less busy.')

@@ -15,6 +15,7 @@ import {anchor as kiasmaAnchor,createKiasma,replacedIds as kiasma} from './kiasm
 import {createKamppi,replacedIds as kamppi} from './kamppi/index.js'
 import {createFinlandia,replacedIds as finlandia} from './finlandia/index.js'
 import {createEduskunta,replacedIds as parliament} from './eduskunta/index.js'
+import {hour} from './hour.js'
 import {createLansi,blocks as portBlocks,replacedIds as port} from './lansi/index.js'
 import {Mesh,type Camera,type Group} from 'three'
 import {packPiece} from '../../render/packed.js'
@@ -107,6 +108,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
   ]
   return {
     update(ctx:Light,camera:Position,sealed=false){
+      hour.value=ctx.night
       cathedral.update(ctx.night*(ctx.mains?.(cathedralAt.east,cathedralAt.south)??1))
       church.update(ctx.night*(ctx.mains?.(churchAt.east,churchAt.south)??1))
       // One new landmark per underground update. Always retire distant ones.

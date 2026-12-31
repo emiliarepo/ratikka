@@ -8,6 +8,7 @@ import {Batch,finishEach,stationFrame,type Obstacle,type Point,type Station} fro
 import {batchArtwork,finishes,paint,signPanels,signs} from '../../parts/platforms/finishes.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {gleam} from '../../parts/platforms/gleam.js'
+import {initialLevel} from '../../../render/levels.js'
 import {graniteGleam} from './gleam.js'
 
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
@@ -104,7 +105,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   group.userData.stationId=station.id
   const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
   const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
-    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8],{tiles:[8,16],polish:1})
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8],{tiles:[8,16],polish:initialLevel.passes===3?.7:1})
   const sign=atlas.face
   const fixtures:Obstacle[]=[]
   function block(x:number,z:number,radius:number){
