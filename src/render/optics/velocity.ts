@@ -50,8 +50,9 @@ const ROOF=3.9
 /** Metres above the ground where a body begins. A kerb or a platform reaches into the box of a tram or a person, but not of a car.
  * A bicycle stands on two thin tyres, and what is left out of them smears over the road. */
 const FLOOR=.16,TYRE=.07
-/** The wheels of a bicycle: metres from its middle back to the rear hub and ahead to the front one, the radius, and half of what the spokes are wide. */
-const HUBS=[.57,.54] as const,WHEEL=.344,SPOKES=.036
+/** The wheels of a bicycle: metres from its middle back to the rear hub and ahead to the front one, the radius, how far the spokes reach, and half
+ * of what a wheel is wide. Lower than the pedals only the wheels and the feet belong to it, and beside them the road shows. */
+const HUBS=[.57,.54] as const,WHEEL=.344,RIM=.285,SPOKES=.036,PEDALS=.2,FEET=.32
 export function carMotion(){
   const rows=Array.from({length:LIMIT*ROWS},()=>new Vector4())
   const boxes=uniformArray(rows,'vec4').setGroup(renderGroup) as unknown as List
@@ -157,19 +158,20 @@ export function carMotion(){
     Loop({start:int(0),end:int(count),type:'int'},({i}:{i:Node<'int'>})=>{
       const j=i.mul(ROWS),at=boxes.element(j),along=boxes.element(j.add(1)),side=boxes.element(j.add(2))
       const q=p.sub(at.xyz).toVar(),y=dot(q,along.xyz.cross(side.xyz)).toVar()
-      If(abs(dot(q,along.xyz)).lessThan(at.w).and(abs(dot(q,side.xyz)).lessThan(along.w))
-        .and(y.greaterThan(boxes.element(j.add(4)).w)).and(y.lessThan(side.w)),()=>{
-        const go=boxes.element(j.add(3)).toVar()
-        point.addAssign(go.xyz.add(boxes.element(j.add(4)).xyz.cross(q)))
-        // A wheel rolls: its top runs twice as fast as the rider, and where it stands on the road it rests.
-        If(go.w.greaterThan(0).and(abs(dot(q,side.xyz)).lessThan(SPOKES)),()=>{
-          const s=dot(q,along.xyz).toVar(),back=s.sub(select(s.greaterThan(0),HUBS[0],-HUBS[1])).toVar(),up=y.sub(WHEEL).toVar()
-          If(back.mul(back).add(up.mul(up)).lessThan(WHEEL*WHEEL),()=>{
+      const s=dot(q,along.xyz).toVar(),out=abs(dot(q,side.xyz)).toVar()
+      If(abs(s).lessThan(at.w).and(out.lessThan(along.w)).and(y.lessThan(side.w)),()=>{
+        const go=boxes.element(j.add(3)).toVar(),last=boxes.element(j.add(4)).toVar(),cycles=go.w.greaterThan(0)
+        const back=s.sub(select(s.greaterThan(0),HUBS[0],-HUBS[1])).toVar(),up=y.sub(WHEEL).toVar(),far=back.mul(back).add(up.mul(up)).toVar()
+        const wheel=cycles.and(out.lessThan(SPOKES)).and(far.lessThan((WHEEL+.01)**2)).toVar(),road=cycles.and(y.lessThan(PEDALS)).and(abs(s).greaterThan(FEET))
+        If(wheel.or(y.greaterThan(last.w).and(road.not())),()=>{
+          point.addAssign(go.xyz.add(last.xyz.cross(q)))
+          // A rim looks the same however it is turned, and goes with the rider. The spokes roll: their tops run twice as fast, their feet rest.
+          If(wheel.and(far.lessThan(RIM**2)),()=>{
             const c=cos(go.w).sub(1),n=sin(go.w)
             point.addAssign(along.xyz.mul(back.mul(c).add(up.mul(n))).add(along.xyz.cross(side.xyz).mul(up.mul(c).sub(back.mul(n)))))
           })
+          Break()
         })
-        Break()
       })
     })
     return point

@@ -99,7 +99,7 @@ test('a cable that is a filtered line from afar gives up its tube there, and no 
   for(let i=0;i<8;i++)assert.equal(corners[i*8+3],i<4?-127:0)
 })
 
-test('the wheels of a bicycle roll: where they meet the road they rest, and the hub goes with the rider',()=>{
+test('the spokes of a bicycle roll as far as the rider goes, and nobody on foot has wheels',()=>{
   const motion=carMotion(),eye=new PerspectiveCamera(60,1.6,.1,100),rider={id:7,x:0,y:-1,z:-5,pose:'cycle'}
   eye.updateMatrixWorld()
   motion.update(eye,undefined,1/60,undefined,undefined,[{...rider}])
@@ -107,7 +107,6 @@ test('the wheels of a bicycle roll: where they meet the road they rest, and the 
   assert.equal(motion.count.value,1)
   const {x,w}=motion.rows[3]
   assert.ok(Math.abs(x+.08)<1e-6)
-  // The angle takes the foot of a wheel as far forwards as the rider takes it back.
   assert.ok(Math.abs(w*.344-.08)<1e-6)
   motion.update(eye,undefined,1/60,undefined,undefined,[{...rider,id:8,pose:'walk'}])
   motion.update(eye,undefined,1/60,undefined,undefined,[{...rider,id:8,x:.02,pose:'walk'}])
