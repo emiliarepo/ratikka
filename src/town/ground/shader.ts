@@ -24,7 +24,7 @@ import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
-import {BALD,CLIMB,LEVEL,SCAR,SHEER,TREAD,WALKS,baldness,patchAt,skyOnGrass,slidFromAt,turfTone,wayUpAt} from '../flora/sward.js'
+import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
 import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
@@ -866,7 +866,7 @@ export function createGround(u:GroundUniforms){
         const sward=turfTone(p,id,u.late,(p,pace)=>grown(p,pace)),fibre=fines.b.mul(.55).add(lawn.x.mul(.45))
         const thatch=mix(mix(vec3(.07,.054,.032),mix(vec3(.16,.15,.066),vec3(.235,.19,.108),u.late),fibre),vec3(.07,.09,.026).mul(fibre.add(.5)),smoothstep(.5,.68,grown(p,2.9)).mul(.7))
         const open=smoothstep(3,20,reach).oneMinus().mul(.5).add(.1).mul(one.sub(sward.lush.mul(.4)))
-        green.assign(mix(sward.tone.mul(light.mul(.6).add(.4)),thatch,open))
+        green.assign(mix(dryness(sward.tone,rise).mul(light.mul(.6).add(.4)),thatch,open))
       }
       const {tread,mark}=tyrePaths(p,across,down)
       const painted=select(id.equal(1).and(scanned.greaterThan(0)),1,0)
@@ -1097,13 +1097,12 @@ export function createGround(u:GroundUniforms){
       const slid=float(0).toVar(),ragged=grown(p,5).sub(.5).mul(.3).add(grown(p,29).sub(.5).mul(.3)).add(grown(p,120).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
       If(vergeGrass,()=>{
         soil.assign(max(soil,smoothstep(.3,.72,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
-        // A bank slides where it is steep, and people tread a way up. The blades leave the same places free.
+        // People tread a way up a bank. The blades leave the same place free, and grow into it from both sides.
         If(rise.greaterThan(CLIMB*.7),()=>{
-          slid.assign(smoothstep(-.03,.05,patchAt(p,SCAR).sub(slidFromAt(rise)).add(ragged.mul(.12))))
-          const path=smoothstep(TREAD*1.7,TREAD*.7,wayUpAt(p).add(ragged.mul(.22))).mul(smoothstep(CLIMB*.8,CLIMB*1.25,rise))
-          soil.assign(max(soil,max(slid,path)))
-          // The turf hangs over the upper edge of a scar and shades it.
-          albedo.mulAssign(smoothstep(0,.5,slid).mul(smoothstep(1,.5,slid)).mul(-.45).add(1))
+          const path=smoothstep(TREAD*2.1,TREAD*.3,wayUpAt(p,normalLocal.xz).add(ragged.mul(.5))).mul(smoothstep(CLIMB*.8,CLIMB*1.25,rise)).mul(one.sub(smoothstep(30,60,reach)))
+          // Feet lay roots and stones bare.
+          slid.assign(path.mul(.6))
+          soil.assign(max(soil,path.mul(.85)))
         })
       }).ElseIf(among(id,6,10,11,16,19,23,24).and(reach.lessThan(26)),()=>{
         // Shoes carry sand from a worn place onto the paving beside it. It lies thinly, and first in the joints.
