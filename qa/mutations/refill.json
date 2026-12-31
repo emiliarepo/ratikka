@@ -1,0 +1,34 @@
+[
+  {
+    "name": "cars that turn off are never replaced behind the houses",
+    "file": "life/traffic/flow/index.js",
+    "from": "way.owed < 1 || (this.now + link) % 10 || !this.site.hidden",
+    "to": "true",
+    "check": "tests/cars-in-view.test.mjs",
+    "fails": "a main street between small ones fills up from behind the houses"
+  },
+  {
+    "name": "a car starts where nothing hides it",
+    "file": "life/traffic/flow/index.js",
+    "from": "|| !this.site.hidden(l.x[at], l.y[at], l.z[at], this.focus))",
+    "to": ")",
+    "check": "tests/cars-in-view.test.mjs",
+    "fails": "a main street between small ones fills up from behind the houses"
+  },
+  {
+    "name": "cars that wait count once",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.wait[i] > 2 ? 2 : 1",
+    "to": "1",
+    "check": "tests/one-network.test.mjs",
+    "fails": "cars that wait count twice, and no car starts on a street that somebody needs to be empty"
+  },
+  {
+    "name": "cars start on a street that somebody needs to be empty",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.source[t] === link || this.goal[t] === link",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "cars that wait count twice, and no car starts on a street that somebody needs to be empty"
+  }
+]
