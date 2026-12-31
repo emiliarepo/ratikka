@@ -3,6 +3,7 @@ import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
 import {trodden} from '../../render/wear.js'
 import {slabsOf} from '../yards/approach.js'
+import {mown} from './mown.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
@@ -240,7 +241,7 @@ export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],wal
     if(!clear(px+.3,pz)||!clear(px-.3,pz)||!clear(px,pz+.3)||!clear(px,pz-.3))continue
     const at=localSurface(tile,px,pz)
     if(at.blocked||rockAt(tile,px,pz)>.35)continue
-    let tall=type[0],rail=false
+    let tall=at.id===0&&mown(tile,px,pz)?growth[1][0]:type[0],rail=false
     if(rails)for(const s of rails(px,pz)){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
       const along=((px-ax)*dx+(pz-az)*dz)/l2

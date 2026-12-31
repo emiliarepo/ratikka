@@ -5,7 +5,7 @@ import {SOFT} from './survey.js'
 import {FLAT} from './sizes.js'
 
 /** What a path from a door may lead to: anything hard that is no street. */
-const PAVED:ReadonlySet<number>=new Set([6,7,9,10,11,19,23,24]),HALF=.62,SLAB=.5,FAR=16
+const PAVED:ReadonlySet<number>=new Set([6,7,9,10,11,19,23,24]),HALF=.62,SLAB=.5,FAR=28
 const slabs=[0xa39f96,0x9a968d,0xaca89d,0x928f88]
 type Spot=readonly [x:number,z:number,r:number]
 export type Way=readonly [x:number,z:number,dx:number,dz:number,length:number]
@@ -60,7 +60,7 @@ export function approach(tile:Tile,solids:Instance[],x:number,z:number,nx:number
     for(const side of [-1,1]){
       const u=side*HALF/2,wide=HALF-.014,deep=SLAB-.014,X=x+dx*d+dz*u,Z=z+dz*d-dx*u,at=(a:number,b:number)=>localSurface(tile,X+dz*a+dx*b,Z-dx*a+dz*b).y
       // Each slab lies as the ground does, and a few millimetres higher or lower than the next.
-      const along=at(0,.25)-at(0,-.25),across=at(.3,0)-at(-.3,0),y=(at(0,.25)+at(0,-.25))/2-.02+((seed>>>(i*2+side+1)%13)&7)/1200
+      const along=at(0,.25)-at(0,-.25),across=at(.3,0)-at(-.3,0),y=(at(0,.25)+at(0,-.25))/2-.004+((seed>>>(i*2+side+1)%13)&7)/1200
       solids.push([new Matrix4().set(dz*wide,0,dx*deep,X,across/.6*wide,.09,along/.5*deep,y,-dx*wide,0,dz*deep,Z,0,0,0,1),slabs[(seed+i*3+side)&3]])
     }
     spots.push([x+dx*d,z+dz*d,HALF+.04])

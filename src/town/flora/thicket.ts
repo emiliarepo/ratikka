@@ -68,7 +68,7 @@ function gather(rows:number[][],r:()=>number):Shoots {
   return {n,root,way,sort}
 }
 
-export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>&{props?:Tile['props']}
+export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>&{props?:Tile['props'];buildings?:unknown}
 /** What grows low in one cell: hedges and shrubs on their beds, and weeds in lawns, along kerbs and at the foot of walls. Tracks come as in
  * `sowSteps`. `taken` says whether something lies over a place or the ground is gone there. */
 export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Thicket>{

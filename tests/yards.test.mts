@@ -8,6 +8,7 @@ import {Survey} from '../web/town/yards/survey.js'
 import {FLAT,fewer,isThing,sizes} from '../web/town/yards/sizes.js'
 import {drawThing,porch,washing} from '../web/town/yards/shapes.js'
 import {yards} from '../web/town/yards/plan.js'
+import {mown} from '../web/town/flora/mown.js'
 import {approach,wayFrom,waysOf} from '../web/town/yards/approach.js'
 import {shovelled} from '../web/life/winter/banks.js'
 import type {Instance} from '../web/town/buildings/residential/place.js'
@@ -124,4 +125,11 @@ test('a way from a door over a lawn leads to paving, and the snow beside it stay
   const turned=wayFrom(treed,12,50,1,0)
   assert.ok(turned&&Math.abs(turned[3])>.1)
   assert.equal(wayFrom(tile,30,50,1,0),undefined)
+})
+test('grass is mown round homes, but not round a workshop, nor far away, nor in one garden of nine',()=>{
+  const tile=(kind:string,seed:number)=>({ground:new Uint8Array(1),x:0,z:0,buildings:[{kind,seed,rings:[[[[90,90],[100,90],[100,100],[90,100]]]]}]})
+  const garden=tile('timber',1)
+  assert.ok(mown(garden,80,95)&&mown(garden,110,95))
+  assert.ok(!mown(garden,60,95)&&!mown(garden,-5,95))
+  assert.ok(!mown(tile('works',1),80,95)&&!mown(tile('timber',4),80,95))
 })

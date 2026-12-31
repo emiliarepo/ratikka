@@ -218,7 +218,9 @@ function woodpile(p:LinePose,m:Batch,r:Rand,level:number){
     }
     y+=h
   }
-  if(!level)for(let z=-l+.06;z<l-.03;z+=.1+.03*r())m.axis(p,(r()-.5)*.03,top(z)-.03,z,.37+.05*r(),.075,.085,pick(r,bark))
+  if(!level)for(let z=-l+.06;z<l-.03;z+=.09+.03*r())m.axis(p,(r()-.5)*.03,top(z)-.035,z,.35+.05*r(),.06,.07,shade(pick(r,[...bark,...wood]),.75+.25*r()))
+  // At the ends one sees the logs from the side.
+  if(!level)for(const z of [-l,l])for(let y=.13;y<top(z)-.04;y+=.075+.03*r())m.axis(p,(r()-.5)*.03,y,z,.34+.05*r(),.066,.05,shade(pick(r,[...bark,...wood]),.7+.25*r()))
   if(r()<.5){
     // A tarpaulin sags between the logs and hangs over the edges.
     const ink=pick(r,[0x3e5548,0x46566a,0x5a5f5c]),at=(x:number,z:number)=>xyz(p,x*.3,top(z)+.045-(Math.abs(x)>1?.2+.06*Math.sin(z*7+x):.02*Math.cos(z*9)),z)
