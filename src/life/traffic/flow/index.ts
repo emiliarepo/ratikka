@@ -1289,8 +1289,9 @@ export class Flow{
       }
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
-      // Whoever holds up a tram already may drive on along the tracks as far as the next junction.
-      if(!mine&&!this.heads.has(i))end=Math.max(end,along)
+      // Whoever holds up a tram already may drive on along the tracks as far as the next junction,
+      // if the roads beyond it are loaded.
+      if(!mine&&!(this.heads.has(i)&&this.turns[b].some(v=>!this.dead(this.owner[this.goal[v]]))))end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           // On the turn, the nearest driver ahead may already be on the
