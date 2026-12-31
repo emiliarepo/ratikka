@@ -19,6 +19,8 @@ import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
 import {glint,masonryLight} from '../facade.js'
+import {mains} from '../../../render/mains.js'
+import {byHand} from '../after-dark.js'
 import {daylightAt,BOUNCED,HOME,SHOP,SKYLIT,facing,grime,lampShare,lean,roomLamp,roomShare,throughGlass,thrown,twoPanes} from '../glass.js'
 import {evening,granite,plaster,type Grains} from '../masonry.js'
 import {gathered,threads} from '../soot.js'
@@ -274,6 +276,10 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     sunIn.assign(view.sunny.add(BOUNCED))
     const day=view.day.mul(roomShare(u)).toVar()
     shining.assign(day.mul(throughGlass(u.skyMid)).mul(SKYLIT).add(view.lamps.mul(night).mul(on)))
+    If(mains.on.greaterThan(0).and(office.not()),()=>{
+      const wide=size.div(vec2(grown.x.mul(2),grown.y))
+      shining.addAssign(byHand({at:at.xy,own:dice,up:burning(dice.z,one,u.awake.x),pixel:max(wide.x,wide.y),time:u.t,place:positionWorld.xz}))
+    })
     return day
   })()
   room.emissiveNode=shining

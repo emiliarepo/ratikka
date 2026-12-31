@@ -61,6 +61,8 @@ export interface Hearing {
   season:string
   weather:string
   wind?:number
+  /** What is left of the current of the mains at a place. */
+  mains?:(x:number,z:number)=>number
   /** Rain that falls, from 0 to 1. */
   fall:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
@@ -406,7 +408,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
   }
   const waiting:Walker[]=[],crowd={x:Infinity,y:0,z:0,share:0,id:0}
   /** Crossings tick slowly while their lamp is red and fast while it is green, softer at night. */
-  function crossings({hour}:Hearing){
+  function crossings({hour,mains}:Hearing){
     let near=TICKS*TICKS,head:Spot|undefined,green=false,id=0
     for(const {walk,signals} of life.lights?.rows??[])for(const [i,at] of signals.walks.entries()){
       const d=(at.x-eye.x)**2+(at.z-eye.z)**2
@@ -416,7 +418,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       green=walk==='go'
       id=Math.abs(Math.round(at.x*7+at.z*7919))*2+i%2
     }
-    if(!head)return
+    if(!head||(mains?.(head.x,head.z)??1)<.5)return
     const sound=put('thing',id,head.x,head.y+1.1,head.z)
     sound.type='beeper'
     sound.pace=Number(green)
@@ -474,7 +476,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(inside&&!aboard)enclose(sound,own?FLOOR:shell)
     }
   }
-  function nature({season,watery,water,weather,fall,thunder,wind=0}:Hearing){
+  function nature({season,watery,water,weather,fall,thunder,mains,wind=0}:Hearing){
     // Before a thunderstorm no bird sings.
     if(thunder&&thunder.plan.hushed(thunder.t,eye.x,eye.z))animals.length=0
     else nearest(life.wildlife.visible,WILD,ANIMALS,animals)
@@ -496,7 +498,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       hung=fixtures(eye)
     }
     let vents=0,pipes=0,poles=0,well:Fixture|undefined,near=DRAIN**2
-    for(const {x,y,z,id,roll} of survey.spots)if(roll<.035&&vents<1){
+    for(const {x,y,z,id,roll} of survey.spots)if(roll<.035&&vents<1&&(mains?.(x,z)??1)>.5){
       vents++
       put('vent',id,x,y+1.6,z,false).seed=id
     }

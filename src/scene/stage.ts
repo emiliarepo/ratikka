@@ -879,7 +879,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>lampsOf?.homes(x,z),street:(x:number,z:number,roll:number)=>lampsOf?.street(x,z,roll),height:(x:number,z:number)=>far.land.relief(x,z)}
   const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory),budgetOf(initialLevel).sea)
   let show:MidnightShow|undefined
-  const hush=createHush()
+  const hush=createHush(happenings.add)
   const thunder=createThunderstorm(scene,sky,initialLevel,{height:(x,z)=>city.ground.surface(x,z).y??far.land.relief(x,z)})
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
@@ -1092,9 +1092,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // One shader built in a frame can stop the graphics process of a browser for a second. A ride comes past much that is
   // far away and seen for the first time, such as a landmark or roofs across the bay. On a computer that appears a moment
   // later. A gap in a tram, in the ground or in a station would be worse than a wait. From a tram or the street, the Metro
-  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too.
+  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too, as
+  // may what is `late`: the snow on the roof of one's own tram.
   if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):
-    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)
+    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)&&!o.userData.late
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const there=new T.Vector3()
@@ -1547,6 +1548,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           game.wetSetts=(ctx?.wet??0)>.16
         }
         // Whoever looks from above has no hands on the journey.
+        game.dead=hush.dead
         game.advance(dt,lens.bird?.journey??inputs)
         spent.trams=performance.now()-tAdv
         heavyAdvance=spent.trams>2.5
@@ -1963,7 +1965,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:underTracks(p.x,p.z,p.y)?'passage':indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
+      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,dead:hush.dead,city:(dry?.2:T.MathUtils.lerp(trafficBed,.95,air))*(1-.65*(ctx.hush?.gone??0)),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Set up the chosen journey as Ride would, and find out what its first picture shows. Ride sets it up again. */

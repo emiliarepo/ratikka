@@ -146,10 +146,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     try{
       if(hangs){
         display.setRenderTarget(clouds)
-        display.render(over.veil,camera)
+        display.unhurried(()=>{display.render(over.veil,camera)})
       }
       display.setRenderTarget(drops)
-      display.render(over.scene,camera)
+      display.unhurried(()=>{display.render(over.scene,camera)})
     }
     finally{display.setClearColor(plain,alpha)}
   }
