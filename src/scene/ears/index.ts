@@ -23,7 +23,7 @@ import {Echoes} from './echoes.js'
 import {Outlines} from './outlines.js'
 import {createOverhead} from './overhead.js'
 import {bend,createRoofs,round,shade,Survey,type Spot} from './survey.js'
-import {awayFrom,createTrams,type Heard} from './trams.js'
+import {awayFrom,COMES,createTrams,type Heard} from './trams.js'
 
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
 export type Put=(kind:Placed['kind'],id:number,x:number,y:number,z:number,hidden?:boolean)=>Placed
@@ -521,7 +521,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         }
       }
       if(!deep||inside)for(const {entry,stock,train:body,dist} of fleet.visible)
-        if(dist<170**2&&entry.uid!==(game.walking?undefined:game.controlled??'own'))
+        if(dist<COMES**2&&entry.uid!==(game.walking?undefined:game.controlled??'own'))
           cast.push({uid:entry.uid,stock,wheels:body.springs.car.spec,route:body.route,s:entry.s,speed:entry.speed,doors:entry.doors,flip:entry.flip,far:Math.sqrt(dist)})
       cast.sort((a,b)=>a.far-b.far)
       trams(cast,view,dt,eye)

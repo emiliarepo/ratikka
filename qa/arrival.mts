@@ -14,7 +14,7 @@ import {wav} from './replay.mjs'
 const RATE=48000,HZ=30,BLOCK=128,SIZE=192,SECONDS=32
 /** When the tram rests, opens, begins to shut and leaves, in seconds, and how it drives. */
 const TIMES=[15.5,16.4,21,23] as const,DRIVE=[9,1.1,1] as const
-interface Scene {/** A bridge over the stop, which no stop of the city has: two walls and a deck of stone. */bridge?:boolean;/** When it rests, opens, shuts and leaves, and that somebody walks in its way then. */times?:readonly [number,number,number,number];/** Its speed, how hard it brakes and how hard it pulls. */drive?:readonly [number,number,number];seconds?:number;route:string;stop?:string;s?:number;aside?:number;season?:string;weather?:string;lying?:number;wet?:number;fall?:number;hour?:number;city?:number}
+interface Scene {/** A bridge over the stop, which no stop of the city has: two walls and a deck of stone. */bridge?:boolean;/** When it rests, opens, shuts and leaves, and that somebody walks in its way then. */times?:readonly [number,number,number,number];/** Its speed, how hard it brakes and how hard it pulls. */drive?:readonly [number,number,number];seconds?:number;route:string;stop?:string;s?:number;aside?:number;/** Metres that the ears stand behind the front of the stop. */back?:number;season?:string;weather?:string;lying?:number;wet?:number;fall?:number;hour?:number;city?:number}
 /** Places for the ears only. The game itself knows none of them. */
 export const scenes:Record<string,Scene>={
   narrow:{route:'3-1',stop:'Iso Roobertinkatu'},
@@ -24,7 +24,7 @@ export const scenes:Record<string,Scene>={
   snow:{route:'3-1',stop:'Iso Roobertinkatu',season:'winter',weather:'snow',lying:1,fall:.5},
   rain:{route:'3-1',stop:'Iso Roobertinkatu',season:'autumn',weather:'rain',wet:1,fall:.4,aside:2.9},
   // From far away to round the corner, in one piece.
-  whole:{route:'5-1',stop:'Aleksanterinkatu',times:[14,14.7,18,19.2],drive:[7,1.3,1.2],seconds:31},
+  whole:{route:'5-1',stop:'Aleksanterinkatu',back:20,times:[26,26.7,30,32.6],drive:[8,1.3,1.3],seconds:46},
 }
 
 export async function open(stage:string,web:string){
@@ -126,10 +126,10 @@ export function weighted(x:Float32Array){
 export const level=(x:ArrayLike<number>,a=0,b=x.length)=>{let sum=0;for(let i=Math.round(a);i<b;i++)sum+=x[i]**2;return 100+10*Math.log10(sum/Math.max(1,b-a)+1e-14)}
 
 /** The frames of an arrival: what the ears of the game find in each step. */
-export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5,fall=0,bridge,times=TIMES,drive=DRIVE}:Scene,hears:(sound:Placed)=>boolean=()=>true){
+export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5,fall=0,bridge,times=TIMES,drive=DRIVE,back=0}:Scene,hears:(sound:Placed)=>boolean=()=>true){
   const {createEars,Trackbed,carSpec,tiles,active,around,route:lineOf,surface}=world,route=lineOf(key),place=s??route.stops.find(({name})=>name===stop)?.s
   if(place===undefined)throw Error('No stop '+stop)
-  const side=route.stops.find(({name})=>name===stop)?.side??1,rest=place-12,here=route.pose(place-4,side*aside)
+  const side=route.stops.find(({name})=>name===stop)?.side??1,rest=place-12,here=route.pose(place-4-back,side*aside)
   around(here.x,here.z)
   const ground=surface(here.x,here.z).y||here.y,eye={x:here.x,y:ground+1.65,z:here.z},{tx,tz}=here
   const stations:Group[]=[]
@@ -160,7 +160,7 @@ export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',wea
     seen.dist=(p.x-eye.x)**2+(p.z-eye.z)**2
     // A car that comes when the tram has gone, somebody who walks by behind, and two who stand and talk.
     life.roadUsers=[move(21,place-235+8*t,-side*3.2,8,{kind:'car',type:'car'})]
-    life.people=[move(31,place-24+1.35*t,side*(aside+1.6),1.35,{pose:'walk'}),move(33,place+3,side*(aside+.8),0,{pose:'stand'}),move(35,place+3.9,side*(aside+.9),0,{pose:'stand'})]
+    life.people=[move(31,place-24+1.35*t,side*(aside+1.6),1.35,{pose:'walk'}),move(33,place-back+3,side*(aside+.8),0,{pose:'stand'}),move(35,place-back+3.9,side*(aside+.9),0,{pose:'stand'})]
     if(times!==TIMES){
       life.roadUsers=[]
       life.people.push({...move(41,place+20,side*(5-1.2*(t-times[3])),1.2,{pose:'walk'})})
@@ -217,6 +217,6 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
     const step=arrive(world,scenes[name],only?sound=>only.includes(sound.kind)||only.includes(sound.type??''):undefined),{out}=play(world,scenes[name].seconds??SECONDS,step)
     writeFileSync(`${to}/${name}.wav`,wav(out))
     const mono=Float32Array.from({length:out.length/2},(_,i)=>(out[2*i]+out[2*i+1])/2),a=weighted(mono),of=(from:number,until:number)=>level(a,from*RATE,until*RATE).toFixed(1)
-    console.log(name.padEnd(10),'far',of(1,4),'near',of(7,9),'draws in',of(11,14),'stands',of(18.5,20.5),'leaves',of(24,27),'gone',of(29,31.5),'peak',out.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2))
+    console.log(name.padEnd(10),'far',of(1,4),'near',of(7,9),'draws in',of(11,14),'stands',of(18.5,20.5),'leaves',of(24,27),'gone',of(29,Math.min(31.5,out.length/2/RATE)),'peak',out.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2))
   }
 }

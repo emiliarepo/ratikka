@@ -165,11 +165,11 @@ How far the events of a stop stand out of what goes on between them, in the octa
 
 In a cab in the rain the doors were 1 to 4 dB(A) above the rain before, and are 11 to 14 dB(A) now.
 
-- Doors and brakes have soft edges of 13 to 22 ms and ring on for a while, as heavy things do. Edges of a few milliseconds that are gone at once sound like a switch.
+- Doors and brakes have soft edges, and on the finished sound they take 190 to 530 ms to fall by 10 dB, as heavy things do. Edges of a few milliseconds that are gone at once sound like a switch.
 - Outside a tram at one speed drifts by about 7 dB, for no two stretches of rail carry alike (`STRETCH` and `UNEVEN` in [tram.ts](../src/audio/engine/tram.ts)). One that only gets louder sounds like a tape.
 - On a computer the lowest tones outside stand around the ears (`Ground` in [room.ts](../src/audio/engine/room.ts)). Both ears agree to 0 to .4 there and not to .6. One speaker loses nothing.
 - The echo counts for an ear and not for a point in the open, or it hides that a tram comes nearer. Rays from trams 3 to 80 m down seven streets fall no faster with distance than the rule of 14 m in [voice.ts](../src/audio/engine/voice.ts).
-- A tram that brakes early gets softer while it comes nearer. That is right, and no fault of the mix.
+- A tram begins at the level of the street's own bed 160 m away, and the last 40 m bring most of the rest: 47 to 71 dB(A) for one that rolls in at 8 m/s. Whoever stands where it stops hears less of that, for it brakes before it is there. The ears find a tram from 240 m, where it is still silent (`COMES` in [trams.ts](../src/scene/ears/trams.ts)).
 
 We found no published maximum for a tram of this kind at this speed and distance, so its level stands on the values below. For the ticks of a crossing, [guidance](https://www.access-board.gov/research/prow/common-problems-aps-installation/installation-issues/) asks for at most 5 dB above the street, heard from 2 to 4 m.
 

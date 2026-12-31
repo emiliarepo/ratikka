@@ -498,8 +498,8 @@ export class Tram{
       // Rubber meets rubber, and the lock falls in behind it.
       const shut=m.doors<=0
       for(const [delay,share] of [[0,1],[this.luck.between(.06,.11),.5]] as const){
-        this.gate({hz:118,end:70,level:db((shut?81:75)+(m.indoor?0:4.5))*share,seconds:1.3,delay,attack:.016})
-        this.gate({hz:520,end:300,q:.8,level:db((shut?77:71)+this.near())*share,seconds:.8,delay:delay+.004,attack:.014})
+        this.gate({hz:118,end:70,level:db((shut?81:75)+(m.indoor?0:4.5))*share,seconds:1.7,delay,attack:.016})
+        this.gate({hz:520,end:300,q:.8,level:db((shut?77:71)+this.near())*share,seconds:1.5,delay:delay+.004,attack:.014})
       }
       if(shut)this.gate({hz:1500,q:2,level:db(67+this.near()),seconds:.5,delay:.16,attack:.013})
       this.sliding=0
@@ -581,8 +581,8 @@ export class Tram{
     if(nature.chime==='bell'){
       if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])this.gate({hz,level:db(77+warns)*level,seconds:.9,delay,attack:.013})
     }else if(nature.chime==='soft'){
-      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+warns),seconds:1.4,delay,attack:.018})
-      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(75+warns),seconds:1,delay,attack:.016})
+      if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+warns),seconds:1.9,delay,attack:.018})
+      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(75+warns),seconds:1.4,delay,attack:.016})
       this.gate({hz:way>0?1480:2240,level:db(62+warns),seconds:.7,attack:.014,delay:way>0?.15:0})
     }
   }

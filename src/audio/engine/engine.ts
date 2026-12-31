@@ -33,7 +33,7 @@ const SHAKE=.45,SHAKEN=.3
 /** What goes on without a pause. Where it has to leave its place, it ends slowly, unless something short wants to be heard there now, and what takes a place comes in slowly too. */
 const LASTING:ReadonlySet<string>=new Set(['road','vent','gutter','shore','crowd']),LEAVES=.35,COMES=.45
 /** How far a loud place is turned down and a quiet one up, and in how many seconds. The night of the rockets needs an ear that is quicker. */
-const EAR={down:-.34,up:-.3,rise:1.6,fall:4},STREET={down:-.3,up:-.24,rise:2.2,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
+const EAR={down:-.34,up:-.3,rise:1.6,fall:4},STREET={down:-.24,up:-.14,rise:2.2,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
