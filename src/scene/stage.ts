@@ -1100,6 +1100,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
+    const say=note,marks=((window as unknown as {marks?:[number,string][]}).marks??=[])
+    note=t=>{marks.push([performance.now(),t]);if(!t.startsWith('m '))say(t)}
+    note('m prepare')
     hold.end()
     covered=busy=fleet.hurry=true
     // Make room for the next streets behind the loading cover.
@@ -1159,23 +1162,30 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     note('vehicles')
     if(gameMode!=='menu')game.start(options)
+    note('m started')
     if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
+    note('m warm')
     lastMirror=false
     await restShapes(rideShapes())
+    note('m rested')
     if(limitedMemory&&gameMode!=='menu'){
       await collect()
+      note('m tidy1')
       // The first frame makes snow, rails and people for the whole street, and leaves hundreds of megabytes behind. Take it in two.
       note('city')
       cityOnly=true
       try{frame(0,{})}finally{cityOnly=false}
+      note('m cityframe')
       // The distant houses would come in the first seconds of the ride, when a phone has the least room.
       for(const end=performance.now()+2500;city.horizon.waiting&&performance.now()<end;)city.horizon.pump(40,4)
+      note('m distant')
       await collect()
+      note('m tidy2')
     }
     if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
     note('shaders')
@@ -1191,9 +1201,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu'){
       // After a whole picture, finish the last nearby batch alongside the first shadows.
       if(limitedMemory){
+        note('m made')
         await display.drawn()
+        note('m drawn')
         await collect()
+        note('m tidy3')
         await hold.gather(AROUND,base,12000,'follow')
+        note('m followed')
       }
       hold.begin(limitedMemory?0:undefined)
       covered=false
