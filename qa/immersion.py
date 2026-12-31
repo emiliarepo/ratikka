@@ -163,6 +163,23 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
+  // `after` is the weather that follows, once what fell lies.
+  if(v.after){
+    for(let i=0;i<20;i++)s.frame(1,{})
+    a.settings.weather=v.after
+    for(let i=0;i<900&&(i<60||s.caps?.busy||s.display.missed);i++){
+      s.frame(1/30,{})
+      if(i%4===3)await new Promise(requestAnimationFrame)
+    }
+    if(v.speed)g.train.speed=v.speed
+  }
+  // `fall` lets a 'lump' or a 'veil' of snow come down so many metres ahead and so many above the eye, and waits so many seconds.
+  if(v.fall&&s.falls){
+    const [kind,ahead,up,wait]=v.fall,e=s.camera.matrixWorld.elements,l=Math.hypot(e[8],e[10]),f={x:-e[8]/l,z:-e[10]/l},{x,y,z}=s.camera.position,at={x:x+f.x*ahead,y:y+up,z:z+f.z*ahead}
+    if(kind==='lump')s.falls.lump(g.clock,at,s.city.ground.surface(at.x,at.z).y,{x:-f.z,z:f.x},1.6)
+    else s.falls.veil(g.clock,at,2,4,90)
+    for(let i=0;i<wait*60;i++)s.frame(1/60,{})
+  }
   const n=Math.round(seconds*hz)
   for(let i=1;i<=n;i++){
     if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz
