@@ -18,9 +18,11 @@ export const mains={
   on:number(),
   /** How far the glow of the city over the eye is gone, from 0 to 1. */
   gone:number(),
-  /** The lamps in the trams, which hang on their own wire. */
+  /** The lamps in the trams, which hang on their own wire. Ask `wired`. */
   wire:number(1),
 }
+/** Light from the lamps in a tram. Phones have no nights without current, and their shaders say nothing of it. */
+export const wired=<T extends 'float'|'vec3'>(light:Node<T>):Node<T>=>initialLevel.detail<2?light:(light as unknown as Node<'vec3'>).mul(mains.wire) as unknown as Node<T>
 const places=uniformArray(districts,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
 
 /** What is left of the current at a place in metres of the city, from 0 to 1. Whatever hangs on the mains asks this, and `ctx.mains`
