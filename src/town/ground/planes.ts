@@ -17,14 +17,15 @@ const PAVED=5,OPEN=8
 /** Metres that the ground may move, for the same two. */
 const PAVED_MOST=.4,OPEN_MOST=.8
 
-export interface Lot {x:number;z:number;factor:number;h:Int16Array;ground:Uint8Array;shift?:Shift;buildings:readonly Building[];steps?:unknown;retaining?:unknown}
+export interface Lot {x:number;z:number;factor:number;h:Int16Array;ground:Uint8Array;shift?:Shift;buildings:readonly Building[];steps?:unknown;retaining?:unknown;quays?:unknown}
 /** The heights before, and how far each point went from there, in centimetres. */
 export interface Laid {before:Int16Array;moved:Int16Array}
 
 /** Changes `h` in place. The ground stays where it is around each line of `moorings`, five numbers each, and along the tracks, four each.
  * It also stays at the edge of the tile, because the next tile cannot know what happens here. */
 export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),tracks:Float32Array=new Float32Array()):Laid|undefined{
-  const {h,ground,factor,shift}=tile,dim=SIZE*factor+2,size=N*N
+  const {h,ground,factor,shift}=tile,dim=SIZE*factor+2,size=N*N,before=h.slice(),filled=fillQuays(tile)
+  const done=()=>{const moved=new Int16Array(size);for(let p=0;p<size;p++)moved[p]=h[p]-before[p];return {before,moved}}
   // What a point is: 0 stays, 1 soft, 2 paving, 3 bare, 4 below a house, 5 rock.
   const kind=new Uint8Array(size)
   const at=(i:number,k:number)=>ground[(Math.floor(k*factor)+1)*dim+Math.floor(i*factor)+1]
@@ -39,8 +40,9 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
       else other++
     }
     // Close to the sea a few centimetres decide what is wet.
-    kind[k*N+i]=other||h[k*N+i]<60?0:rock>3?5:bare>7?3:laid?2:1
+    kind[k*N+i]=other||before[k*N+i]<60?0:rock>3?5:bare>7?3:laid?2:1
   }
+  if(!kind.some(v=>v===2||v===3)&&!tile.buildings.length)return filled?done():undefined
   const owner=new Int32Array(size).fill(-1)
   tile.buildings.forEach(({rings,base},house)=>{for(const poly of rings){
     const xs=poly[0].map(p=>p[0]-tile.x),zs=poly[0].map(p=>p[1]-tile.z)
@@ -65,7 +67,7 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
   const from=z.slice()
   for(let p=0;p<size;p++)if(work[p]&&Math.abs(z[p]-h[p]*.01)>.005)kind[p]=work[p]===5?0:work[p]
   for(let p=0;p<size;p++)if(kind[p]&&p%N>1&&p%N<N-2&&p>=2*N&&p<size-2*N)free.push(p)
-  if(!free.length)return
+  if(!free.length)return filled?done():undefined
   // A wall ends at the floor of its house, and nobody may look below it.
   const least=new Float64Array(size).fill(-1e3)
   for(let p=0;p<size;p++)if(owner[p]>=0)for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){
@@ -113,13 +115,41 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
       }
     }
   }
-  const moved=new Int16Array(size),before=h.slice()
   for(const p of free){
-    const to=Math.round(z[p]*100)
-    moved[p]=to-h[p]
-    h[p]=to
+    h[p]=Math.round(z[p]*100)
   }
-  return {before,moved}
+  return done()
+}
+/** Metres behind the edge of a quay where its stones begin to hide the ground, and as far as earth is filled in. Beyond that a pier stands
+ * in open water. */
+const STONES=.7,FILL=9
+/** The survey lets the ground drop to the seabed some metres before the wall of a quay. It is filled to the stones, so that nobody sees or
+ * steps into water there. */
+function fillQuays({x:left,z:top,h,ground,factor,quays}:Lot){
+  if(!list(quays))return false
+  const dim=SIZE*factor+2,was=h.slice()
+  let filled=false
+  for(const row of quays){
+    if(!list(row)||!numbers(row[2])||!numbers(row[3])||row[2].length<5||row[3].length<5)continue
+    const [ax,ay,az,nx,nz]=row[2],[bx,by,bz]=row[3],l=Math.hypot(bx-ax,bz-az),n=Math.hypot(nx,nz)||1,ux=(bx-ax)/l,uz=(bz-az)/l
+    if(!(l>.01))continue
+    const near=(x:number,z:number)=>{const i=Math.round(x-left),k=Math.round(z-top);return i<0||k<0||i>SIZE||k>SIZE?undefined:was[k*N+i]*.01}
+    for(let k=Math.max(1,Math.floor(Math.min(az,bz)-FILL-top));k<=Math.min(SIZE-1,Math.max(az,bz)+FILL-top);k++)for(let i=Math.max(1,Math.floor(Math.min(ax,bx)-FILL-left));i<=Math.min(SIZE-1,Math.max(ax,bx)+FILL-left);i++){
+      const u=i+left-ax,v=k+top-az,along=u*ux+v*uz,back=-(u*nx+v*nz)/n,p=k*N+i
+      if(along<-.6||along>l+.6||back<STONES||back>FILL||ground[(Math.floor(k*factor)+1)*dim+Math.floor(i*factor)+1]>=254)continue
+      const level=ay+(by-ay)*Math.max(0,Math.min(1,along/l))-.17
+      if(was[p]*.01>=level-.25)continue
+      for(let d=back+.5;d<=FILL;d+=.5){
+        const y=near(ax+ux*along-nx/n*d,az+uz*along-nz/n*d)
+        if(y===undefined)break
+        if(y<level-.25||y<.3)continue
+        const to=Math.round((level+(Math.min(y,level+.3)-level)*Math.max(0,back-1.6)/Math.max(.5,d-1.6))*100)
+        if(to>h[p]){h[p]=to;filled=true}
+        break
+      }
+    }
+  }
+  return filled
 }
 function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Float32Array,tracks:Float32Array){
   const hold=(ax:number,az:number,bx:number,bz:number,r:number)=>{

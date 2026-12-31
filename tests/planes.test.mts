@@ -61,3 +61,13 @@ test('nobody can look below a wall',()=>{
   layPlanes(tile)
   for(let x=79;x<112;x++)for(const z of [59,91])assert.ok(at(tile.h,x,z)>=Math.min(10,at(was,x,z))-.011)
 })
+
+test('the ground reaches the stones of a quay, and the sea in front of it stays deep',()=>{
+  // The mapped edge lies at z=100, and the survey drops to the seabed five metres before it.
+  const tile={...lot((_,z)=>z<95?1.5:-2,()=>LAWN),quays:[['q',0,[40,1.6,100,0,1,0],[80,1.6,100,0,1,40],null,[]]]}
+  assert.ok(layPlanes(tile))
+  for(const z of [95,97,99])assert.ok(at(tile.h,60,z)>1.3,String(at(tile.h,60,z)))
+  for(const z of [100,101,104])assert.equal(at(tile.h,60,z),-2)
+  // Beyond its end nothing is filled.
+  assert.equal(at(tile.h,90,97),-2)
+})

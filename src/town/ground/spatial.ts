@@ -247,7 +247,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k),edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version,flights=readFlights(tile.steps,h,i,k)
-  const laid=trams?.moorings&&layPlanes({x:i*SIZE,z:k*SIZE,factor,h,ground,shift,buildings,steps:tile.steps,retaining:tile.retaining},trams.moorings,trams.tracks)
+  const laid=trams?.moorings&&layPlanes({x:i*SIZE,z:k*SIZE,factor,h,ground,shift,buildings,steps:tile.steps,retaining:tile.retaining,quays:tile.quays},trams.moorings,trams.tracks)
   if(laid)standOn(laid,i,k,props,plants)
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights,
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
