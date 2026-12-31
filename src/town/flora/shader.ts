@@ -179,8 +179,7 @@ export class LeafLight extends PhysicalLightingModel {
     if(this.blade?.weed&&u.sky)sky.mulAssign(mix(vec3(1),vec3(.62,.78,.85),u.sky.traced))
     // Light bounced from the surrounding autumn leaves reaches the shaded
     // side of the crown as well. Keep the sky on bark and evergreen needles.
-    // A weed has none of them around it. With the glow of a crown it stood like a small flame at the foot of a wall in the shade.
-    const deciduous=this.blade?.weed?float(0):step(cell,1).mul(u.autumn).mul(wood.oneMinus())
+    const deciduous=step(cell,1).mul(u.autumn).mul(wood.oneMinus())
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     // Where the crown itself is traced, a leaf shows what falls on its back too. It lets through about as much as it throws back, and greener.
     if(u.sky&&initialLevel.passes===3&&!this.blade?.low)sky.mulAssign(mix(vec3(1),vec3(1.7,2.1,1.1),u.sky.traced.mul(shrub(cell).oneMinus()).mul(wood.oneMinus()).mul(max(step(2,cell).mul(step(cell,3)),u.broadleaf)).mul(step(2,cell).mul(step(cell,3)).mul(-.6).add(1))))
@@ -205,7 +204,9 @@ export class LeafLight extends PhysicalLightingModel {
       sky.mulAssign(mix(vec3(1),mix(vec3(1.5,1.55,1.6),vec3(2.8,2.6,2.8),evergreen),open.oneMinus().mul(max(evergreen.mul(u.broadleaf),leafy.mul(u.autumn.oneMinus())))))
     if(crown&&before&&this.blade){
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through, and further in there is hardly any.
-      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15))
+      const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15)).toVar()
+      // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
+      if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.62,.6,.36),vec3(1.88,1.74,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
       sky.assign(mix(sky.mul(mix(.22,1,seen)),before.mul(fill).mul(inside).mul(autumn).mul(mix(1,1.25,u.sky?u.sky.traced:float(0))),this.blade.is))
     }

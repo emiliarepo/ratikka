@@ -97,6 +97,15 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
         turn.assign(acos(clamp(asin(clamp(s,-1,1)).div(.76),-1,1)))
         span.assign(.66)
       })
+    }).ElseIf(blade.w.greaterThan(3.5),()=>{
+      // One upright blade of 60 cm on a parallel arm, held at its middle. X and Y are the pivot, Z the turn and W the length of the arm.
+      const s=p.x.sub(bladeArm.x).div(bladeArm.w).toVar(),c=asin(clamp(s,-1,1)).div(bladeArm.z).toVar()
+      out.z.assign(p.y.sub(bladeArm.y).sub(sqrt(max(0,one.sub(s.mul(s)))).mul(bladeArm.w)).add(.3))
+      heap(abs(c).sub(1).mul(bladeArm.z).mul(bladeArm.w),.6)
+      If(abs(c).lessThanEqual(1).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.6)),()=>{
+        turn.assign(acos(c))
+        span.assign(sin(bladeArm.z).mul(bladeArm.w))
+      })
     }).Else(()=>{
       const d=p.sub(bladeArm.xy).toVar(),reach=length(d).toVar()
       const c=blade.z.sub(atan(d.x.negate(),d.y)).div(bladeArm.z).toVar()
@@ -247,13 +256,13 @@ export const swing=(kind:number,now:number)=>{
 /** Where this place on a wiper was in the last picture, as seen from the eye now. The car stands still in this, and only the wiper has moved. */
 export const wiperBefore=(p:V3,{blade,pane,bladeArm,went,carLocal}:CinemaUniforms)=>{
   const q=carLocal.mul(vec4(p,1)).xyz.toVar(),back=vec3(0).toVar()
-  If(blade.w.greaterThan(2.5),()=>{
+  If(blade.w.greaterThan(2.5).and(blade.w.lessThan(3.5)),()=>{
     const d=q.xy.sub(bladeArm.xy).toVar(),c=cos(went.x),s=sin(went.x)
     back.assign(vec3(d.x.mul(c).sub(d.y.mul(s)).sub(d.x),d.x.mul(s).add(d.y.mul(c)).sub(d.y),0))
   }).Else(()=>{
-    const pair=blade.w.lessThan(1.5),side=select(pair,sign(q.x),1).toVar(),bulge=select(pair,.196,.156)
+    const pair=blade.w.lessThan(1.5),single=blade.w.lessThan(2.5),side=select(pair,sign(q.x),1).toVar(),bulge=select(pair,.196,select(single,.156,0))
     // The whole blade goes as far as the end of its arm, and the foot of the arm stays.
-    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02),1,clamp(q.y.sub(select(pair,HUB+.02,1.375)).mul(went.w),0,1)).toVar()
+    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02),1,clamp(q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).mul(went.w),0,1)).toVar()
     const x=went.x.mul(side).mul(share).toVar(),y=went.y.mul(share).toVar()
     back.assign(vec3(x,y,pane.y.mul(y).add(bulge.mul(x).mul(q.x.mul(2).add(x)))))
   })
@@ -467,7 +476,9 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       const angle=kind===3?blades.rotation.z:swing(kind,now),old=whose===blades?stood:angle,long=kind===2?.96:pairOfBlades().arm
       stood=angle
       whose=blades
-      if(kind===3)u.went.value.set(old-angle,0,0,0)
+      const upright:unknown=blades.userData.upright
+      if(typeof upright==='number')u.went.value.set(upright*(Math.sin(angle)-Math.sin(old)),upright*(Math.cos(old)-Math.cos(angle)),blades.position.x-upright*Math.sin(angle),1/(upright*Math.cos(angle)))
+      else if(kind===3)u.went.value.set(old-angle,0,0,0)
       else u.went.value.set(long*(Math.sin(old)-Math.sin(angle)),long*(Math.cos(old)-Math.cos(angle)),(kind===2?0:hubs())+long*Math.sin(angle),1/(long*Math.cos(angle)))
       wipes=since<sweep
       rounds.set(since<sweep?Math.min(gap,LONG):now+1,count%128)
@@ -486,6 +497,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     pane.set(arm.position.z-.02,valmet?-.075:0,0,0)
     bladeArm.set(arm.position.x,arm.position.y,valmet?.77:-1.07,valmet?1.064:.94)
     round(every,valmet?-.1:0,3)
+    const upright:unknown=arm.userData.upright
+    if(typeof upright!=='number')return
+    bladeArm.set(arm.position.x,arm.position.y,arm.userData.turn,upright)
+    blade.w=4
   }
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera,on:boolean,blur:boolean){
     u.aspect.value=camera.aspect

@@ -15,9 +15,10 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
-import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
+import {JOINT,crushed,sink,sweep,untouched,snowedIn} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
-import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
+import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
+import {settledAt} from '../../render/stir/settled.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {ironAmong,carriageway} from './road.js'
@@ -83,6 +84,8 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
 /** What a kerb leaves of the sun. The light of a lamp comes from elsewhere, so only the sun loses it. */
 export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 
+/** What cloud leaves of the colour of asphalt, setts and track beds. */
+const DULL=initialLevel.passes===3?1:.46
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -331,7 +334,7 @@ export function createGround(u:GroundUniforms){
     }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
-      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir})
+      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir,...initialLevel.passes===3?{dusted:settledAt(streetProbe.image,p)}:{}})
       // The film lifts whatever lies below a lamp, and dirty slush would come out white.
       if(initialLevel.passes===3)for(const tone of [swept.tone,swept.clean])tone.mulAssign(u.night.mul(swept.dirt).mul(-.34).add(1))
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
@@ -742,7 +745,9 @@ export function createGround(u:GroundUniforms){
         packed.assign(lain.packed)
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+      // Feet press the snow of a gravel path into a grey sheet. Bare gravel between white patches would look like a carpet.
+      const sheet=initialLevel.compact||cleared?cover:select(id.equal(9),cover.mul(.3).add(.8),cover)
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(sheet).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
     // A paved path can share a material cell with the bank between
     // tracks. Dress only the slopes next to ballast and the narrow
@@ -927,7 +932,8 @@ export function createGround(u:GroundUniforms){
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
     const uneven=initialLevel.passes===3&&cleared
-    If(u.snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
+    const verges=initialLevel.compact||cleared?120:100
+    If(u.snow.greaterThan(.5).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
       const heaped=(share:F)=>{
         const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).toVar()
         look.lean.assign(mix(look.lean,lean.mul(.5),close))
@@ -943,11 +949,13 @@ export function createGround(u:GroundUniforms){
       const h=f.mul(f).mul(float(3).sub(f.mul(2))).toVar(),corner=(x:number,y:number)=>bedAt(g5.add(ivec2(x,y)))
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
-        albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
+        albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,verges,reach)))))
         if(uneven)If(reach.lessThan(44),()=>{heaped(one)})
       }).ElseIf(among(id,13,16).not(),()=>{
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
-        const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
+        // Where people walk the snow of the verge ends in a torn rim. A road keeps its kerb.
+        const rim=initialLevel.compact||cleared?null:select(walked.greaterThan(.5).and(id.greaterThan(5.5)),1,0).toVar()
+        const spill=(rim?smoothstep(mix(.5,.16,rim),mix(1.02,.4,rim),bed.add(torn.mul(mix(.55,.95,rim)))).mul(mix(.85,.97,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
@@ -960,6 +968,8 @@ export function createGround(u:GroundUniforms){
             If(reach.lessThan(44),()=>{
               const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
               spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
+              // New snow lies on the pavement as well, so nothing white ends there.
+              spill.mulAssign(snowedIn.mul(.92).oneMinus())
             })
           }else spill.mulAssign(along(g5))
         })
@@ -1113,7 +1123,7 @@ export function createGround(u:GroundUniforms){
     if(initialLevel.passes===3)If(snow.lessThan(.01).and(reach.lessThan(62)).and(rockLook.cover.lessThan(.5)),()=>{
       const slid=float(0).toVar(),ragged=grown(p,5).sub(.5).mul(.3).add(grown(p,29).sub(.5).mul(.3)).add(grown(p,120).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
       If(vergeGrass,()=>{
-        soil.assign(max(soil,smoothstep(.3,.72,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
+        soil.assign(max(soil,smoothstep(.14,.6,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
         // People tread a way up a bank. The blades leave the same place free, and grow into it from both sides.
         If(rise.greaterThan(CLIMB*.7),()=>{
           const path=smoothstep(TREAD*2.1,TREAD*.3,wayUpAt(p,normalLocal.xz).add(ragged.mul(.5))).mul(smoothstep(CLIMB*.8,CLIMB*1.25,rise)).mul(one.sub(smoothstep(30,60,reach)))
@@ -1146,6 +1156,8 @@ export function createGround(u:GroundUniforms){
         // Only a puddle mirrors. Sand on the paving takes the film of water away.
         look.flood.assign(mix(look.flood,pool,soil))
         look.recess.mulAssign(one.sub(soil))
+        // Bare earth has no share in the light that blades catch from the sky. With it the last grass on a worn place stood out like camouflage.
+        look.grass.mulAssign(one.sub(smoothstep(0,.6,soil)))
         moisture.assign(select(vergeGrass,select(pool.greaterThan(0),.22,0),moisture))
         look.soaked.assign(select(vergeGrass,soaked({rain,snow},reach).mul(pool),look.soaked.mul(one.sub(soil))))
       })
@@ -1269,7 +1281,8 @@ export function createGround(u:GroundUniforms){
     })
     If(asphalt,()=>{
       const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
-      rough.assign(mix(rough,mix(.8,.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
+      // Wheels polish asphalt, and still it is matt until it is wet.
+      rough.assign(mix(rough,mix(.8,initialLevel.passes===3?.72:.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
     })
     if(road){
       rough.assign(mix(rough,mix(.7,.42,water),look.iron.mul(one.sub(look.flood))))
@@ -1292,9 +1305,10 @@ export function createGround(u:GroundUniforms){
     // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
     // then stays pale, or granite beside snow turns black.
     const shut=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)),contact=(initialLevel.passes===3?mix(shut,1,u.traced):shut).toVar()
-    // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
-    albedo.mulAssign(mix(1,select(among(id,...(way?[7,24,25]:[7,13,22,24,25])),.46,1),diffuse))
+    // A phone has pale asphalt, which cloud must not make as bright as the kerb. On High and Ultra the colours are measured, and cloud leaves them alone:
+    // with half of them, dry streets on a grey day were as dark as wet ones.
+    if(DULL<1)albedo.mulAssign(mix(1,select(among(id,...(way?[7,24,25]:[7,13,22,24,25])),DULL,1),diffuse))
     // The foot of a wall sees less sky, but no less sun.
     look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
@@ -1393,7 +1407,9 @@ export function createGround(u:GroundUniforms){
     // of the setts and the wheel-polished binder. Grit, joints and the
     // shoulder scatter it. Wet paving below has its own reflection.
     const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
-    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
+    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46)).toVar()
+    // Below a closed sky a polished track would be one long pale streak, as on a wet road.
+    if(initialLevel.passes===3)skin.mulAssign(u.lid.mul(one.sub(water)).mul(one.sub(lies)).mul(-.7).add(1))
     // At a shallow angle the wheel tracks catch a narrow patch of sky.
     // Snow between the wheels stays matt.
     const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))

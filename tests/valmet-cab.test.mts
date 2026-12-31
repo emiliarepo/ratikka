@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,Vector3} from 'three'
+import {Box3,Mesh,Vector3} from 'three'
 import {levels,startGraphics} from '../web/render/levels.js'
 
 const noop=()=>{},ink=new Map<string,unknown>()
@@ -24,7 +24,7 @@ function built(){
 
 test('the old desk has the switches of the real one and the controls of the player',()=>{
   const {car,cab,draws}=built(),{fitted,parts}=cab
-  for(const [what,count] of Object.entries({button:2,knob:4,paddle:4,dial:3,lamp:6,screen:1,'film key':30,toggle:2,lock:1,emergency:1,sheet:1,handset:1}))
+  for(const [what,count] of Object.entries({button:2,knob:4,paddle:4,dial:3,lamp:6,screen:1,'film key':30,toggle:2,lock:1,emergency:1,sheet:1,handset:1,radio:1,timetable:1}))
     assert.ok((fitted[what]??0)>=count,`${fitted[what]??0} of ${count} ${what}`)
   for(const action of ['bell','doors','emergency','lever','reverse','wiper'])assert.ok(parts.some(part=>part.action===action),action)
   // Their order from left to right is the one that hands know.
@@ -46,5 +46,21 @@ test('its instruments show the speed, the clock, the next stop and what the car 
   ink.clear()
   car.update({speed:3,doors:1,doorSide:1,direction:-1})
   assert.ok(!ink.has('km/h'))
+  car.dispose()
+})
+
+test('the blade of the wiper stays upright and on the glass',()=>{
+  const {car}=built(),arm=car.group.getObjectByName('Valmet wiper arm'),middles:number[]=[]
+  assert.ok(arm?.parent)
+  const [blade]=arm.parent.children.slice(arm.parent.children.indexOf(arm)-1),box=new Box3()
+  for(let i=0;i<=40;i++){
+    car.update({time:i/20,weather:'rain'})
+    car.group.updateMatrixWorld(true)
+    box.setFromObject(blade)
+    middles.push((box.min.x+box.max.x)/2)
+    assert.ok(box.max.x-box.min.x<.08&&Math.abs(box.max.y-box.min.y-.6)<.01,'upright')
+    assert.ok(box.min.x>-.756&&box.max.x<.756&&box.min.y>1.762&&box.max.y<2.798,`${box.min.toArray()} ${box.max.toArray()}`)
+  }
+  assert.ok(Math.max(...middles)-Math.min(...middles)>1.2)
   car.dispose()
 })
