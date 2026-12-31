@@ -1,9 +1,9 @@
 import {projection,type Projection} from './projection.js'
 import {initialLevel} from '../../../render/levels.js'
 import {storingPanels} from '../../../render/packed.js'
-import {panelSteps} from '../../../render/panels.js'
+import {normalSteps,panelSteps} from '../../../render/panels.js'
 import {complete,type Work} from '../../../core/works.js'
-import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,MeshLambertMaterial,DoubleSide,Group,type Texture} from 'three'
 
 
 export type Point=[number,number,number]
@@ -129,6 +129,16 @@ function recycle(buffers:typeof empty){
 export interface Paving {tiles:readonly [number,number];stagger?:boolean;polish:number}
 export const pavingOf=new WeakMap<Texture,Paving>()
 
+/** The most light a painted wall throws back. No real plaster is brighter, however white it looks. */
+const WHITEST=.75
+/** Takes linear colours down to that, each corner by itself and in its own hue. */
+function likePlaster(c:Float64Array){
+  for(let i=0;i<c.length;i+=3){
+    const share=WHITEST/(.2126*c[i]+.7152*c[i+1]+.0722*c[i+2])
+    if(share<1)for(let k=0;k<3;k++)c[i+k]*=share
+  }
+}
+
 export class Batch {
   private quads=0
   private buffers=empty
@@ -137,6 +147,14 @@ export class Batch {
     if(finish)pavingOf.set(map,finish)
     const batch=new Batch(world,map,undefined,projectUV)
     batch.polished=true
+    return batch
+  }
+  private street=false
+  /** The outside of a building, which the sun, the sky and the street lamps light. Every other batch carries the light of its room in its colours and
+   * looks the same day and night, so keep signs and lamps in one of those. */
+  static streetWall(world:Projection,map?:Texture,projectUV?:(p:Point)=>[number,number]){
+    const batch=new Batch(world,map,undefined,projectUV)
+    batch.street=initialLevel.passes>=2
     return batch
   }
   private uv:number[]=[]
@@ -193,11 +211,14 @@ export class Batch {
   }
   /** The same mesh, made in steps. */
   *finishing(group:Group,opacity=1):Work<()=>void>{
-    const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
-      transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
+    const {street}=this
+    const material=street?new MeshLambertMaterial({map:this.map??null,vertexColors:true,side:DoubleSide}):
+      new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
+        transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
     const count=this.quads
     const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
+    if(street&&!this.map)likePlaster(c)
     const i=count*4>65535?new Uint32Array(count*6):new Uint16Array(count*6)
     yield
     for(let j=0,n=0;j<i.length;j+=6,n+=4){
@@ -228,15 +249,16 @@ export class Batch {
     yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     yield
-    yield
+    if(street)yield* normalSteps(geometry)
     if(initialLevel.compact)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
     this.uv=[]
     this.quads=0
-    geometry.userData.stationPanels=true
+    geometry.userData.stationPanels=!street
     const mesh=new Mesh(geometry,material)
+    mesh.receiveShadow=street
     mesh.visible=count>0
     group.add(mesh)
     yield
