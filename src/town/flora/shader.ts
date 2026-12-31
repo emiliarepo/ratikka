@@ -38,6 +38,8 @@ export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.3
   reach:number(bareReach()),sparing:number(sparing()),
   /** 1 where the shrubs near the eye are grown leaf by leaf. */
   low:number(),
+  /** 1 while a whole year goes by. The trees keep the green of summer in their own colour then. */
+  passing:number(),
   /** Goes up with every other sheet of leaves. */
   sheet:number(),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
@@ -95,6 +97,8 @@ const GOLD=vec3(.4,.17,.018)
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
+  /** 1 on wood, whose shade is soft at its edge, and 0 on leaves. */
+  readonly bark=wood
   private sun:V3|undefined
   constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:Blade){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
@@ -122,6 +126,8 @@ export class LeafLight extends PhysicalLightingModel {
       const single=mix(glow.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
       const crowd=vec3(crown?float(.5):(this.blade.weed?saturate(dot(up(),toLight)):facing).mul(.36).add(.3)).add(glow.mul(through.mul(through).mul(.42)))
       lit.assign(mix(lit,mix(single,crowd,far).mul(crown?mix(1,reaches(crown.from,crown.mean,toLight),this.sun===toLight?crown.alone:.6):1),is))
+      // Snow on a spray hides the sun behind it.
+      if(crown)lit.mulAssign(needled.oneMinus().mul(is).mul(through).mul(.7).oneMinus())
       if(initialLevel.deep&&this.sun===toLight)lit.mulAssign(sunk)
       // Only the upper side is glossy.
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
@@ -217,6 +223,7 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
+  readonly dry=true
   private _fine=false
   constructor(public atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F,private readonly _projected:boolean){
     super()
@@ -346,6 +353,9 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
         const patch=sin(dot(origin.xz,vec2(.044,.075))).add(sin(dot(origin.xz,vec2(.13,-.04))))
         const group=mix(vec3(.72,.80,.76),vec3(1.16,1.07,.84),smoothstep(-1.3,1.3,patch))
         tint.mulAssign(mix(vec3(1),group,smoothstep(165,360,distance(origin.xz,cameraPosition.xz))))
+        // While a year goes by each of them turns yellow in its own week. The bare picture has no leaves to colour.
+        const week=fract(phase.mul(.73)).mul(.6)
+        tint.mulAssign(mix(vec3(1),vec3(3.2,1.45,.5),smoothstep(week,week.add(.4),u.autumn).mul(select(broad,1,0)).mul(step(.35,u.leaves)).mul(u.passing)))
       }
       // A tree's bearing depends on eye position only. Panning inside
       // the tram must not spin the crown or move its foot.
@@ -371,7 +381,10 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
         // A crown's outward normals turn that part away from the sky.
         const grass=cell.equal(5).or(cell.equal(6))
         facing.assign(select(grass,up().add(facing.mul(.23)),facing))
-        tint.mulAssign(select(grass,vec3(.5,.71,.85).mul(mix(1.82,.81,position.y)),vec3(1)))
+        // What brings the painted blades to the colour of the lawn that they stand in. With less red and more blue a tuft was a
+        // blue-green patch on it. The curve of a phone was matched on its own.
+        const meadow=initialLevel.compact?vec3(.5,.71,.85):mix(vec3(.725,.63,.5),vec3(.33,.43,.3),u.autumn)
+        tint.mulAssign(select(grass,meadow.mul(mix(1.82,.81,position.y)),vec3(1)))
       }
     }
     if(street){

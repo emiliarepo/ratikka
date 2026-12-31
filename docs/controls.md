@@ -110,6 +110,10 @@ Choose **A night in 15 seconds** in Pause or in Photo mode. Dusk falls, the came
 
 It needs open sky, so Pause does not offer it in a tunnel, in a station below the ground or in the Metro.
 
+## A year in 30 seconds
+
+Choose **A year in 30 seconds** in Photo mode on High or Ultra. You sit on the bench of a stop near you, the one with the most trees behind its rails, and a whole year goes by from midsummer to midsummer. **Save the film** keeps it as a video with its sound. Your journey waits meanwhile, and **Return to journey** brings you back to it.
+
 ## How the flying camera works
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.

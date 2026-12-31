@@ -41,17 +41,19 @@ function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:(
     model?.dispose()
     model=undefined
   }
+  /** Says whether all that belongs at this distance stands. */
   function select(distance:number,mode:'prepare'|'approach'|'underground'='prepare'){
     if(mobile&&distance>radius+SIZE)dispose()
-    if(model||distance>=radius+SIZE/4)return
-    if(mode==='prepare'||mode==='approach'&&distance<radius){get();return}
+    if(model||distance>=radius+SIZE/4)return true
+    if(mode==='prepare'||mode==='approach'&&distance<radius){get();return true}
     // At 8× the 48 m approach took 31 frames for roughly 125 ms of work.
     const end=performance.now()+4
     pending??=build()
     do{
       const step=pending.next()
-      if(step.done){model=step.value;pending=undefined;return}
+      if(step.done){model=step.value;pending=undefined;return true}
     }while(performance.now()<end)
+    return false
   }
   if(!mobile)get()
   return {get,select,dispose,get current(){return model}}
@@ -89,12 +91,11 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
     return distance
   }
   // A sealed tunnel cannot see the station, even inside its normal draw radius.
-  // Keep the facade builder moving between the less frequent street updates.
+  // Keep the facade builder moving between the less frequent street updates. Says whether it is done.
   function underground(p:Point){
-    const distance=Math.hypot(p.x+270,p.z+226)
-    facades.select(distance,'underground')
-    if(facades.current||distance>1250+SIZE)detail.select(distance,'underground')
+    const distance=Math.hypot(p.x+270,p.z+226),shell=facades.select(distance,'underground')
     group.visible=false
+    return (!facades.current&&distance<=1250+SIZE||detail.select(distance,'underground'))&&shell
   }
   function update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum){
     group.visible=prepare(p,true)<2260

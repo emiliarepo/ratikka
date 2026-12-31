@@ -2,6 +2,7 @@ import {gooseFamily} from './family.js'
 import {perches} from './roost.js'
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
 import {gathering, sampleTileHabitats, type Habitat} from './habitat.js'
+import type {Finished} from '../../core/works.js'
 import {trackIndex, type Line} from './tracks.js'
 import {isBird} from './models.js'
 import {settle, stepAnimal, type Animal, type WildlifeThreat} from './motion.js'
@@ -26,14 +27,20 @@ export interface WildlifeFrame {
 /** Seconds in which the birds of a street leave one after another, and after which one is out of sight. */
 const LEAVE = 5, AWAY = 11
 
-export function createWildlife(city: Ground, lines: readonly Line[]) {
+export type Wildlife = Finished<typeof wildlifeSteps>
+
+/** The animals of the city, in two steps. */
+export function* wildlifeSteps(city: Ground, lines: readonly Line[]) {
   const ground: Habitat & Pick<Ground, 'tiles'> = {
     surface: (x, z, y) => city.surface(x, z, y), tiles: city.tiles, meta: city.meta, tracks: trackIndex(lines),
   }
+  yield
   const family=gooseFamily(ground)
   const renderer = wildlifeRenderer()
   const visible: Animal[] = []
   const crossing: Animal[] = []
+  /** Birds that somebody else moves, such as those between the rails. */
+  const guests: {birds: readonly Animal[]} = {birds: []}
   let cache = new WeakMap<Tile, Animal[]>()
   let season = ''
   function update(frame: WildlifeFrame) {
@@ -91,11 +98,12 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
       }
     }
     if (visible.length > limit) visible.sort((a, b) => a.d2 - b.d2)
-    for (let i = 0; i < Math.min(limit-crossing.length-family.birds.length, visible.length); i++) renderer.draw(visible[i], light)
+    for (let i = 0; i < Math.min(limit-crossing.length-family.birds.length-guests.birds.length, visible.length); i++) renderer.draw(visible[i], light)
     for(const a of family.birds)renderer.draw(a,light)
     for(const a of crossing)renderer.draw(a,light)
+    for(const a of guests.birds)renderer.draw(a,light)
     if (roost) renderer.roost(roost,clock)
     renderer.flush()
   }
-  return {group: renderer.group, visible: visible as readonly Animal[], family, crossing, update, dispose: renderer.dispose}
+  return {group: renderer.group, visible: visible as readonly Animal[], family, crossing, guests, update, dispose: renderer.dispose}
 }

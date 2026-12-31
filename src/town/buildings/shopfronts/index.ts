@@ -39,6 +39,7 @@ const granite=0x9c9793,zinc=0x868a8d,linen=0xdad1c2
 
 /** Shop windows and signs, each with a sheet of drawings of its own. */
 class PrintMaterial extends LitMaterial {
+  readonly dry=true
   constructor(readonly sheet:T.Texture){super()}
 }
 // Its rows are found through the repeat of the sheet, which Three heeds only for a texture that is not told where to look.
@@ -474,7 +475,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   const place=flies()&&sky?rests.add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),flow.x,flow.y,out)):undefined
   // Beside models it takes the light as they do.
   const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
-    {side:T.DoubleSide,roughness:.55,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
+    {side:T.DoubleSide,roughness:.55,dry:true,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
     :dress(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),place?{positionNode:place}:{}))
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31

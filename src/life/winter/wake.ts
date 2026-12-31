@@ -8,7 +8,7 @@ import {particles} from '../../render/particles.js'
 import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
 import {among} from '../../render/gpu/nodes.js'
-import {cornerSun} from '../../render/sun-at.js'
+import {cornerSun,shadeOf} from '../../render/sun-at.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
 import {rainfall,wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
@@ -17,7 +17,7 @@ import {drift} from '../../core/random.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'>}
+interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'|'sunlight'|'sunBright'>}
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
 interface Cars {readonly sections:readonly {length:number;group?:T.Object3D}[]}
@@ -31,7 +31,7 @@ const REACH=75,CLOSE=38
 /** The same for clouds of spray, which hang over a whole street. */
 const AFAR=130
 /** Metres from the eye within which drops fall from the roof of a tram, and how many do from each metre of it in a second. */
-const DRIPS=11,FALLS=4
+const DRIPS=11,FALLS=7
 /** How deep a puddle is that splashes loudly enough to hear, and the seconds until the same wheels are heard again. */
 const DEEP=.9,AGAIN=10
 
@@ -69,7 +69,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
         If(kind.equal(2).or(drip),()=>{
           // A drop is a streak along its way.
           const way=cameraViewMatrix.mul(vec4(motion.x,motion.y.sub(age.mul(9.8)),motion.z,0)).xyz.mul(.014).toVar(),long=length(way.xy).toVar(),along=way.xy.div(max(long,.0001)).toVar()
-          const thick=max(size,view.z.mul(-.0011)).toVar()
+          const thick=max(size,view.z.mul(select(drip,-.0022,-.0011))).toVar()
           alpha.mulAssign(size.div(thick))
           slim.assign(thick.div(long.add(thick)))
           view.xy.addAssign(along.mul(corner.y).mul(long.add(thick)).add(vec2(along.y.negate(),along.x).mul(corner.x).mul(thick)))
@@ -102,7 +102,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
     return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y)
   }) as unknown as (p:Node<'vec2'>)=>F
   // In the shade there is only the light that the ground has there, and nothing of a warm horizon.
-  const air=mix(sky.u.shaded,mix(sky.u.skyMid,sky.u.horizon,.4),sunny) as unknown as V3
+  const air=mix(shadeOf(sky.u),mix(sky.u.skyMid,sky.u.horizon,.4),sunny) as unknown as V3
   material.fragmentNode=Fn(()=>{
     const out=vec4(0).toVar(),r=dot(at,at).toVar(),place=at.add(own.mul(37)).toVar(),texel=fwidth(at).toVar()
     If(kind.lessThan(1.5),()=>{
@@ -258,8 +258,8 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       const [wide,high]=eaves,from=Math.max(-length/2,seen.z-DRIPS),to=Math.min(length/2,seen.z+DRIPS),side=Math.sign(seen.x)
       if(to<=from||Math.abs(seen.x)<wide||Math.abs(seen.x)>DRIPS)continue
       for(let n=Math.floor((to-from)*FALLS*wet*dt+rand());n>0;n--){
-        drop.set(side*(wide+.012),high,from+(to-from)*rand()).applyMatrix4(group.matrixWorld)
-        const {x,y,z}=drop,ahead=drop.set(0,0,-speed).transformDirection(group.matrixWorld).multiplyScalar(Math.abs(speed)),size=.0022+.0018*rand()
+        drop.set(side*(wide+.02),high,from+(to-from)*rand()).applyMatrix4(group.matrixWorld)
+        const {x,y,z}=drop,ahead=drop.set(0,0,-speed).transformDirection(group.matrixWorld).multiplyScalar(Math.abs(speed)),size=.0045+.0035*rand()
         // The air holds it back on its way down.
         pool.add('drip',clock-dt*rand(),x,y,z,ahead.x*.8,0,ahead.z*.8,Math.sqrt(high/4.9),size,size,.85)
       }

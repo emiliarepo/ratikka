@@ -72,6 +72,23 @@ for(const api of ['IdleCallback','AnimationFrame'])test(`planner waits for quiet
   await frame(1)
   await first
   assert.equal(ready,1)
+  // Small steps go on without a pause, until enough of them have come together or somebody touches the screen.
+  now+=7
+  await idle()
+  assert.equal(frames.size,0,'no pause after so little work')
+  now+=1
+  const rested=idle().then(()=>ready++)
+  assert.equal(frames.size,1,'a pause after 8 ms')
+  await frame(0)
+  await rested
+  now+=1
+  page.dispatchEvent(new Event('keydown'))
+  const typed=idle().then(()=>ready++)
+  await frame(399)
+  assert.equal(ready,2,'a letter goes first')
+  await frame(1)
+  await typed
+  ready=1
   page.dispatchEvent(new globals.PointerEvent('pointerdown'))
   const next=idle().then(()=>ready++)
   await frame(600)

@@ -59,6 +59,31 @@ test('a lone sample in the edge of two pavings makes no tooth, and a bed in the 
   assert.ok(long.z.every(z=>Math.abs(z-60)<.35))
 })
 
+test('the sharp corner of a bed is painted on neither side as the other',()=>{
+  // Wedges of lawn and of flowers in slabs, and a lawn as narrow as a path.
+  for(const slope of [.3,.45,.7])for(const bed of [1,14]){
+    const {data}=linePicture(tile((x,z)=>x>60&&x<100&&Math.abs(z-60)<(100-x)*slope||x>120&&x<150&&Math.abs(z-60-(x-120)*slope)<1.2?bed:SLABS))
+    for(let i=1;i<data.length;i+=2)if(data[i])assert.notEqual(data[i]>>>20&63,data[i]>>>26&63)
+  }
+})
+
+test('a strip as narrow as a wall is not painted wide beyond its end',()=>{
+  const STONE=12,GRAVEL=9
+  for(const slope of [.15,.3,.45,.8]){
+    const middle=(x:number)=>61+(x-60)*slope,{data}=linePicture(tile((x,z)=>x>60&&x<80&&Math.abs(z-middle(x))<.5*Math.hypot(1,slope)?STONE:GRAVEL))
+    let seen=0
+    for(let v=100;v<160;v++)for(let u=100;u<180;u++){
+      const word=data[2*(v*LINE_SIDE+u)+1]
+      if(!word)continue
+      seen++
+      const x=(u-.5)/LINE_SCALE,z=(v-.5)/LINE_SCALE,named=(word&1023)>511?word>>>26&63:word>>>20&63
+      const on=Math.min(80,Math.max(60,60+((x-60)+(z-61)*slope)/(1+slope*slope)))
+      if(named===STONE+1)assert.ok(Math.hypot(x-on,z-middle(on))<.75,`${slope} ${x} ${z}`)
+    }
+    assert.ok(seen>100)
+  }
+})
+
 test('every texel beside a kerb knows its distance within 3 cm and the way to the pavement',()=>{
   const {data}=linePicture(tile(street))
   let seen=0

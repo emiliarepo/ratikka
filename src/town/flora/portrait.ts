@@ -22,6 +22,10 @@ export interface Portrait {
 export interface Dress {full:(height:number)=>number;size:number;snow:boolean}
 /** Radius in metres of wood that has its bark in full, for `body`. */
 export const THICK=.16
+/** The share of a level twig that is white: snow lies on its upper half, and wind has taken some of it. */
+const SNOWED=.5
+/** What the slope of its needles adds to the sky over a tuft, as a mean. */
+export const SNOWY=.25
 const TALL=15,FINER=2,W=ACROSS*FINER,H=HIGH*FINER
 
 /** `width` is that of the tree for its height. */
@@ -83,11 +87,12 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
         if(i<0)continue
         n++
         const a=shade[i*4],b=shade[i*4+2],leaf=code(i)>=LEAF.first,needle=!leaf&&Math.abs(around(i))>1.5,own=[a,shade[i*4+1],b,shade[i*4+3]].map(v=>v/63.5)
-        const radius=grain[i*4]/32767*GRAIN[0]*TALL,lies=!leaf&&!needle&&snow&&Math.abs(normal[i*4+1])/127<.75&&radius<.05&&(i*7919>>>3)%5<3
-        const white=needle&&snow&&normal[i*4+1]/127*.55+skyOf(own)>.8
+        const radius=grain[i*4]/32767*GRAIN[0]*TALL,slope=normal[i*4+1]/127
+        const lies=!snow||leaf||needle?0:Math.abs(around(i))>=.95?SNOWED*Math.min(1,1.6*(1-Math.abs(slope)/.9)):radius<.12?Math.min(1,Math.max(0,(slope-.36)/.2)):0
+        const white=needle&&snow?Math.min(1,Math.max(0,(SNOWY+skyOf(own)-.74)/.26)):0
         // Round wood has the way it faces in place of the way its light comes from.
         const [e,f,g]=!leaf&&!needle&&Math.abs(around(i))<.95?[normal[i*4]/127,normal[i*4+1]/127,normal[i*4+2]/127]:own
-        const all=[(e*c-g*s)/4+.5,f/4+.5,(e*s+g*c)/4+.5,depth[at]/width*.8+.5,own[3],leaf?toneOf(code(i)):needle?white?1:0:lies?1:radius/THICK,leaf||needle||lies?1:0]
+        const all=[(e*c-g*s)/4+.5,f/4+.5,(e*s+g*c)/4+.5,depth[at]/width*.8+.5,own[3],leaf?toneOf(code(i)):needle?white:radius/THICK,leaf||needle?1:lies]
         for(let m=0;m<7;m++)sums[m]+=Math.max(0,Math.min(1,all[m]))
       }
       const to=from+((HIGH-1-q)*ACROSS+p)*4

@@ -178,11 +178,17 @@ test('the sun between leaves is one soft fleck for the ground and for the last p
   assert.ok(high>=balanced+5&&ultra>high,`on High and Ultra the last picture asks as the ground does: ${balanced}, ${high}, ${ultra}`)
 })
 
-test('a cloud takes the warm light of the sun and leaves the blue of the sky',()=>{
+test('a cloud takes the warm light of the sun and leaves a paler blue than the sky has',()=>{
   const lum=([r,g,b]:number[])=>r*.2126+g*.7152+b*.0722,fill=[.8,1,1.4],beam=[3,2.6,1.9]
   const share=lum(beam)/(lum(beam)+lum(fill)),lit=fill.map((x,i)=>x+beam[i])
   const after=(hidden:number)=>valueOf(underCloud(float(hidden),float(share),vec3(...fill as [number,number,number]),vec3(...beam as [number,number,number]))).map((x,i)=>x*lit[i])
-  after(share).forEach((x,i)=>assert.ok(Math.abs(x-fill[i])<1e-6,'a thick cloud leaves the light of the sky'))
+  const blue=(c:number[])=>c[2]/c[0],previous=levels.indexOf(initialLevel),on=(level:number)=>{
+    startGraphics(level)
+    try{return after(share)}finally{startGraphics(previous)}
+  }
+  const high=on(4),thick=on(5)
+  assert.ok(Math.abs(lum(thick)-lum(fill))<1e-6,'a thick cloud leaves as much light as the sky gives')
+  assert.ok(blue(high)>1.1&&blue(high)<blue(thick)&&blue(thick)<blue(fill)-.1,`but whiter, and most on High: ${blue(high)}, ${blue(thick)}, ${blue(fill)}`)
   assert.ok(Math.abs(lum(after(share/2))-lum(lit)*(1-share/2))<1e-6,'a thin one takes as much light as before')
 })
 

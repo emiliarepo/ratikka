@@ -151,6 +151,8 @@ test('sunlight fades through the turn of a curved surface without lighting its b
   assert.ok(light(0)>0&&light(0)<.1)
   assert.ok(Math.abs((light(.01)-light(0))-(light(0)-light(-.01)))<.0002)
   for(const x of [-.3,0,.2])assert.ok(Math.abs(light(x,0)-Math.max(0,x))<1e-7)
+  // A trunk of 18 cm turns by .12 within the patch and is drawn without sun on its dark side. A cloud must find none there.
+  for(const x of [-.2,0,.2])assert.ok(Math.abs(valueOf(sunFacing(float(x),float(1),float(.12)))[0]-Math.max(0,x))<1e-7)
 })
 
 test('a wall mirrors as much sky at the side of the picture as in its middle',()=>{

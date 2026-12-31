@@ -4,7 +4,7 @@ import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
 import {DEEPEST} from './stir/settled.js'
-import {fresh,wintry} from './winter-day.js'
+import {fresh,lacking,thawed,wintry} from './winter-day.js'
 import {wearTexture} from './wear.js'
 
 type F=Node<'float'>
@@ -78,7 +78,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
     // Near the stone it loses its thickness slowly, so its rim is no line but a strip of slush in patches.
     const worked=old?plain.mul(min(abs(plain).div(.05),1).mul(.74).add(.26)):plain
     // New snow lies on all of it, and the first wheels and feet press it down.
-    return mix(worked,old?max(worked,0).mul(.6).add(.066).add(lumps.mul(.012)).sub(pressed(marks).mul(.045)):max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),over)
+    return mix(worked,old?max(worked,0).mul(.6).add(.066).add(lumps.mul(.012)).sub(pressed(marks).mul(.045)):max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),over).sub(lacking)
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
@@ -118,7 +118,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown, and the dirt sinks between the crumbs. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.95).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
-  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).toVar()
+  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
@@ -137,7 +137,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   if(old)tone.assign(soaked(clean,soak,high))
   // Nothing lies below a roof. The map marks one by wheels and feet at full pressure at once.
   const roofless=smoothstep(.985,.999,min(here.r,here.g)).mul(seen).oneMinus()
-  const far=mix(mix(.44,.7,bed),.34,pavement),share=mix(far,cover,seen).mul(roofless).toVar()
+  const far=mix(mix(.44,.7,bed),.34,pavement).mul(smoothstep(0,.16,lacking).oneMinus()),share=mix(far,cover,seen).mul(roofless).toVar()
   // Crushed stone against the ice: single grains close by, and further off only their colour.
   const grains=at(150,.73),laid=smoothstep(.3,.68,wide.a.mul(.6).add(wide.r.mul(.4))).mul(.7).add(.3)
   const single=(old?smoothstep(.75,.81,grains.r.add(laid.mul(.1)).sub(.05)).mul(.5):smoothstep(.69,.77,grains.r.add(laid.mul(.1)).sub(.05))).mul(smoothstep(.003,.011,pixel).oneMinus())
