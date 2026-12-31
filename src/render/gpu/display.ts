@@ -19,7 +19,7 @@ import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {outputMode} from './marks.js'
-import {editionOf} from './nodes.js'
+import {also,editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -633,7 +633,7 @@ export class Display extends WebGPURenderer {
         looked.add(monitor)
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
-      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)+(matEpoch.get(own)??0)
+      const need=needsRefresh.call(_nodes,drawn),now=also(also(edition??0,matEpoch.get(own)??0),this.epoch)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
