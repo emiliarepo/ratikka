@@ -710,7 +710,14 @@ export class Display extends WebGPURenderer {
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
-    _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    const send=paintOnlyFor(_textures.updateTexture.bind(_textures))
+    _textures.updateTexture=(map,...rest)=>{
+      const blank=_textures.has(map)&&!!_textures.get(map).isDefaultTexture,done=send(map,...rest)
+      // Until a picture has something to show, all that reads it is bound to a blank one. What stands still would keep that, as streets first drawn
+      // by day did with the lamps of the night.
+      if(blank&&!_textures.get(map).isDefaultTexture)this.rebind()
+      return done
+    }
     if(lowMemory&&!backend.gl)this.queue=new FrameQueue(()=>this.drawn())
     if(lowMemory&&!backend.gl)this.sending=new Sending(this as unknown as Books,()=>this.drawn(),()=>{this.progress++})
     if(!backend.gl)return
