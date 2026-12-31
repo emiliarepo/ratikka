@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {cameraPosition,dot,float,floor,max,mix,reflect,select,smoothstep,vec3} from 'three/tsl'
 import type {Pose} from '../../core/route.js'
 import type {Display} from '../gpu/display.js'
+import {glint} from '../glint.js'
 import {BODY,type RoadCar} from '../rain/cars.js'
 import {sheet as mirrors} from '../rainlight/around.js'
 import type {Over} from '../showers.js'
@@ -40,8 +41,7 @@ export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,st
       const onwards:F=face?max(dot(reflect(sight,face),way),0).pow(24).mul(9):smoothstep(-.2,.98,dot(way,sight)).pow(3).mul(2.4).add(.25)
       lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(5)).mul(onwards).mul(select(light.w.greaterThan(0),.06,1)))
     })
-    lit.mulAssign(2)
-    return out.add(lit.div(max(lit.x,max(lit.y,lit.z)).mul(1.1).add(1)).mul(u.night))
+    return out.add(glint(lit.mul(2),.9).mul(u.night))
   }
   const thrown=createThrown(display,field,u.grains.value,glow,over),pose={} as Pose,rolling:Wheel[]=[]
   over.scene.add(...thrown.meshes)
