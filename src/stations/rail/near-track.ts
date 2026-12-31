@@ -5,7 +5,7 @@ import {brokenStone,KINDS,turned,type Heap} from '../../render/broken-stone.js'
 import {granite} from '../../render/gpu/ballast.js'
 import {stonePicture,whenPoured} from '../../render/gpu/stone-picture.js'
 import {lampLit} from '../../render/lamplight.js'
-import {surfaceWater} from '../../render/materials.js'
+import {streetWet} from '../../render/soak.js'
 import {xyz,type LinePose} from '../../render/mesh.js'
 import {clipShape,fresh,HEAPED,levelled} from './bed.js'
 import {sleeperAt,type Track} from './turnouts.js'
@@ -46,9 +46,9 @@ function stonePaint(){
   const mat=lampLit({vertexColors:false}),own=varying(attribute<'vec4'>('stone','vec4')) as unknown as Node<'vec4'>
   // Between the stones hardly any sky gets in.
   const open=smoothstep(-.03,.022,positionWorld.y.sub(own.z)).mul(.72).add(.28)
-  mat.colorNode=granite(positionWorld.xz,own.x,own.y.mul(.5).add(.5).mul(open),own.w.max(0),own.w.negate().max(0))
+  mat.colorNode=granite(positionWorld.xz,own.x,own.y.mul(.5).add(.5).mul(open),{fresh:own.w.max(0),stop:own.w.negate().max(0),wet:streetWet})
   mat.normalNode=normalize(cross(dFdx(positionView),dFdy(positionView)))
-  mat.roughnessNode=surfaceWater.mul(-.5).add(.93)
+  mat.roughnessNode=streetWet.mul(-.5).add(.93)
   return mat
 }
 
@@ -64,7 +64,8 @@ export class NearTrack {
   private readonly held=new Vector3(Infinity,0,0)
   private last?:{x:number;z:number;time:number}
   private speed=0
-  constructor(root:Group){
+  /** `oil` tells how much of it drips at a place, as for the stones farther out. */
+  constructor(root:Group,private readonly oil:(x:number,z:number)=>number){
     this.stones=Array.from({length:KINDS},(_,kind)=>{
       const mesh=new InstancedMesh(stoneShape(kind),this.paint,MOST)
       mesh.name='Sepelikivet'
@@ -133,6 +134,8 @@ export class NearTrack {
     const beside=[...lengths].filter(({track,a})=>Math.abs(a.y-y)<6&&!levelled(track,a.x,a.z))
     for(const mesh of stones)mesh.position.set(at.x,0,at.z)
     const x0=Math.floor((at.x-REACH)/metres),x1=Math.floor((at.x+REACH)/metres),z0=Math.floor((at.z-REACH)/metres),z1=Math.floor((at.z+REACH)/metres)
+    // Trains stand on a whole stretch, so one answer will do for all stones.
+    const stained=this.oil(at.x,at.z)
     if(beside.length)for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)for(const [ox,oy,oz,size,ta,tb,tc,kind,tone,share] of laid){
       // One that shows only a corner is as good in the picture.
       if(share<.14||counts[kind]===MOST)continue
@@ -152,7 +155,7 @@ export class NearTrack {
         const t=turned(ta,tb,tc,size)
         m.set(t[0],t[1],t[2],dx,t[3],t[4],t[5],bed+oy-mean-(1-grown)*size*.8,t[6],t[7],t[8],dz,0,0,0,1)
         stones[kind].setMatrixAt(k,m)
-        own[kind].setXYZW(k,u,tone,bed,fresh(track,s+along))
+        own[kind].setXYZW(k,u,tone,bed,fresh(track,s+along)-stained)
         break
       }
     }

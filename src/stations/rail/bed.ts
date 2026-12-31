@@ -7,7 +7,7 @@ import {ink} from '../../render/dress.js'
 import {grain} from '../../render/gpu/grain.js'
 import {ballast,wheelDust} from '../../render/gpu/ballast.js'
 import {lampLit} from '../../render/lamplight.js'
-import {surfaceWater} from '../../render/materials.js'
+import {SOAKS,dulled,streetWet} from '../../render/soak.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
 import type {Track} from './turnouts.js'
 
@@ -43,10 +43,10 @@ export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:nu
 /** Broken granite, brown beside the rails, black with oil where trains stand and pale where it is new. */
 export function stoneBed(){
   const mat=lampLit({vertexColors:false}),lay=varying(attribute<'vec3'>('lay','vec3')),at=attribute<'vec2'>('uv','vec2')
-  const stones=ballast(positionWorld.xz,lay.x,lay.y,lay.z,at)
+  const stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet:streetWet},at)
   mat.colorNode=stones.colour
   mat.normalNode=stones.normal
-  mat.roughnessNode=mix(.94,.42,surfaceWater.mul(smoothstep(.25,.8,stones.height)))
+  mat.roughnessNode=mix(.94,.42,streetWet.mul(smoothstep(.25,.8,stones.height)))
   return mat
 }
 
@@ -113,8 +113,8 @@ export function sleeperPaint(){
   const dirt=mix(float(1),.52,smoothstep(.5,.85,spot.mul(.55).add(cloud.mul(.5))))
   // Its foot stands in dust.
   const low=smoothstep(-.02,.055,positionGeometry.y).mul(.45).add(.55)
-  mat.colorNode=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(surfaceWater.mul(-.42).add(1))
-  mat.roughnessNode=mix(.93,.4,surfaceWater.mul(cloud.mul(.5).add(.5)))
+  mat.colorNode=mix(vec3(1),vec3(.6,.43,.31),run.add(dust.mul(.25)).min(.85)).mul(dirt).mul(grit.mul(.3).add(.84)).mul(low).mul(dulled(streetWet.mul(SOAKS.concrete)))
+  mat.roughnessNode=mix(.93,.4,streetWet.mul(cloud.mul(.5).add(.5)))
   return mat
 }
 
@@ -154,9 +154,9 @@ const at=(p:LinePose,along:number):LinePose=>({...p,x:p.x+p.tx*along,z:p.z+p.tz*
 export function railPaint(){
   const mat=lampLit({vertexColors:false}),place=positionWorld.xz,bright=smoothstep(.28,.5,ink.g).toVar()
   const rust=grain(place.mul(37)).mul(.5).add(grain(place.mul(6)).mul(.5)).toVar()
-  mat.colorNode=ink.mul(mix(rust.mul(.75).add(.62),rust.mul(.14).add(.93),bright)).mul(mix(surfaceWater.mul(-.35).add(1),1,bright))
+  mat.colorNode=ink.mul(mix(rust.mul(.75).add(.62),rust.mul(.14).add(.93),bright)).mul(mix(dulled(streetWet.mul(SOAKS.wood)),1,bright))
   mat.metalnessNode=bright.mul(.72)
-  mat.roughnessNode=mix(mix(.93,.5,surfaceWater),.27,bright)
+  mat.roughnessNode=mix(mix(.93,.5,streetWet),.27,bright)
   return mat
 }
 

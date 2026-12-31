@@ -7,7 +7,7 @@ import {initialLevel} from '../levels.js'
 import {houseView} from './fronts.js'
 import {skyAt,tones} from './shaders.js'
 import {showing} from './around.js'
-import {glassMirror,paintMirror} from './trace.js'
+import {bodyMirror,glassMirror,paintMirror} from './trace.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -23,6 +23,8 @@ export function surroundings(ray:V3,soft:number,road:V3=plainRoad()){
   return mix(mix(road,walls,smoothstep(-.04-soft,-.04+soft,ray.y)),skyAt(tones,ray),smoothstep(-soft,soft,ray.y.sub(roofs)))
 }
 
+/** Metres that a coat spreads the street for each metre on the way. */
+const COAT=.006
 /** Metres from the eye within which polish shows the street itself: a likeness of it on High, and what truly stands there on Ultra. */
 const NEAR=32,TRUE=75
 const beyond=(metres:number)=>smoothstep(metres*.75,metres,distance(cameraPosition,positionWorld))
@@ -34,10 +36,13 @@ export function truly(ray:V3,plain:()=>V3,share:F,wide:F=float(0),paint?:Node<'b
   const image=vec3(0).toVar(),far=select(showing.greaterThan(0).and(share.greaterThan(.012)),beyond(TRUE),1).toVar()
   If(far.greaterThan(0),()=>{image.assign(plain())})
   If(far.lessThan(1),()=>{
-    const from=positionWorld.add(ray.mul(.06)).toVar(),seen=vec3(0).toVar(),pane=()=>{seen.assign(glassMirror(from,ray,wide))}
-    if(paint)If(paint,()=>{seen.assign(paintMirror(from,ray,wide))}).Else(pane)
-    else pane()
-    image.assign(mix(seen,image,far))
+    const from=positionWorld.add(ray.mul(.06)).toVar(),search=()=>{
+      const seen=vec3(0).toVar(),pane=()=>{seen.assign(glassMirror(from,ray,wide))}
+      if(paint)If(paint,()=>{seen.assign(paintMirror(from,ray,wide))}).Else(pane)
+      else pane()
+      return seen
+    }
+    image.assign(mix(bodyMirror(from,ray,paint?wide.add(select(paint,COAT,0)):wide,search),image,far))
   })
   return image
 }

@@ -5,9 +5,6 @@ import {rainClock,raining} from './air.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** A wet stone or coat of lime is darker, and its colour deeper. */
-export const darkened=(wall:V3,dark:F,most=.46)=>mix(wall,wall.mul(wall.mul(.55).add(1-most)).mul(1.08),dark)
-
 /** Rivers on the outside of a tram, by metres `along` its side and up it: how far a place lies aside of the middle of one, from -1 to 1, and how
  * much of the place it covers. `fine` is what a pixel spans. */
 export function rivulets(along:F,up:F,fine:F):Record<'lean'|'cover',F>{

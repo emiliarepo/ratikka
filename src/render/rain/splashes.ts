@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,cross,dFdx,dFdy,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cameraWorldMatrix,dot,exp,float,floor,fract,length,max,min,mix,mod,normalize,positionGeometry,screenUV,select,sin,smoothstep,step,texture,varying,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Lamplight} from '../gpu/lamplight.js'
 import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
@@ -193,9 +193,11 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
   Object.assign(material,{name:'Specks of rain',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:vec4(positionGeometry.xy,0,1)})
   material.fragmentNode=Fn(()=>{
-    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),p=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar(),across=dFdx(p).toVar(),along=dFdy(p).toVar(),n=cross(across,along).normalize().toVar()
+    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),p=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar()
     const view=p.sub(cameraPosition).toVar(),far=length(view).toVar(),share=float(0).toVar()
-    If(abs(n.y).greaterThan(.95).and(far.lessThan(REACH)).and(view.y.lessThan(-.2)),()=>{
+    // Ask the space for the normal. The change of `p` from point to point runs away from the eye where a roof ends before the street, and every
+    // edge of a car then counted as level ground and had a pale dotted line.
+    If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
       const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
       // Before the feet each one can be told from the next, and as many as further off would be a pattern.
       const few=smoothstep(3,11,far).mul(.3).add(.25).toVar()
@@ -219,7 +221,7 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
       }
       share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
       If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
-    })
+    })})
     share.lessThan(.003).discard()
     const v=share.mul(mix(.62,.16,night))
     return vec4(mix(u.skyMid,u.horizon,.3).mul(v),v.mul(.6))
