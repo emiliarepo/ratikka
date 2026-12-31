@@ -1898,9 +1898,10 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
-    // That driver cannot use the way ahead before the cyclist has gone, so only the vehicle itself counts.
+    // At the stop line that driver cannot use the way ahead before the cyclist has gone, so only the vehicle
+    // itself counts. Halfway through a turn the driver still needs the rest of it.
     const narrow=oncoming?tight(a.actor,b):b
-    if(narrow!==b&&!crossesBody(a.actor,narrow,0))continue
+    if(narrow!==b&&!b.turn&&!crossesBody(a.actor,narrow,0))continue
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
