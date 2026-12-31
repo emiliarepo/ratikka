@@ -271,11 +271,17 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const cut=level?.2:.38,covered=property('float','floraCovered')
   const street=initialLevel.compact&&level===2&&!fade
+  // Read once and handed over: another look at the matrix would be more than the sixteen inputs that a vertex may have.
+  const root=property('vec3','floraRoot'),size=property('vec2','floraSize'),slides=level===2&&fade!=='shrub'&&!!u.sky
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
     const phase=dot(origin.xz,vec2(.43,.29)).toVar()
     const tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),{blows,sway}=gale(u,origin,phase,tall,position.y)
+    if(slides){
+      root.assign(origin)
+      size.assign(vec2(length(matrix.mul(vec4(1,0,0,0)).xyz),tall))
+    }
     at.assign(uv())
     const packed=referenceAttribute('instanceColor','vec3') as unknown as V3
     const pair=!initialLevel.compact&&(fade==='in'||fade==='out')
@@ -591,11 +597,11 @@ export function floraMaterial(atlas:TextureNode,level:0|2,u:FloraUniforms,fade?:
   m.side=DoubleSide
   m.alphaTest=cut
   m.positionNode=place
-  if(level===2&&fade!=='shrub'&&u.sky){
+  if(slides&&u.sky){
     const {sunDir}=u.sky
     m.castShadowPositionNode=Fn(()=>{
-      const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,length3=(way:V3)=>length(matrix.mul(vec4(way,0)).xyz)
-      return casterBehind(place.toVar(),matrix.mul(vec4(0,0,0,1)).xyz,length3(vec3(1,0,0)),length3(vec3(0,1,0)),sunDir as unknown as V3)
+      const at=place.toVar()
+      return casterBehind(at,root,size.x,size.y,sunDir as unknown as V3)
     })()
   }
   // Both faces of a leaf take the same light.
