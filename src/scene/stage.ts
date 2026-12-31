@@ -824,7 +824,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const marine=createMarine(boats,sky.lift)
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
-  const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined,falls=cleared?createFalls({puffs:winter.puffs,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
+  const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined
   /** What stands or hangs along the street and has no mesh of its own. */
   function* loose(){
     yield* streetLife.snowy
@@ -833,6 +833,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add})
+  const falls=cleared&&answers?.powder?createFalls({puffs:winter.puffs,powder:answers.powder.veil,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
   const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)

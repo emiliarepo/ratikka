@@ -1,17 +1,19 @@
 import {BufferGeometry,Float32BufferAttribute} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,attribute,cameraViewMatrix,dot,float,floor,fract,instanceColor,mix,normalWorldGeometry,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,attribute,cameraViewMatrix,dot,float,floor,fract,instanceColor,mix,normalLocal,normalWorldGeometry,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
-import {fresh} from '../../render/winter-day.js'
+import {laidBy,fresh} from '../../render/winter-day.js'
 import {coachGlass,coachwork,type Coachwork} from './coachwork.js'
 
 /** Metres between two points of the blanket, how far its rounded rim reaches, how steep a panel may be before snow slides off it, and the
  * height below which there are only sills and bumpers. */
 const MESH=.075,RIM=.17,STEEP=.95,SILL=.55
+/** How far the snow leans outwards at the sides of a car. */
+const CROWN=.35
 
 /** The highest point of the body over each place of a grid, or -1 beside it. */
 function roofline(car:Coachwork,wide:number,long:number){
@@ -68,6 +70,9 @@ export function blanket(car:Coachwork){
   g.setIndex(index)
   g.setAttribute('position',new Float32BufferAttribute(place.map((v,n)=>n%3===1?v+.12*lie[(n-1)/3*2]:v),3))
   g.computeVertexNormals()
+  // It is a little higher along the middle. The wind also reads from this which side of the car a point is on.
+  const {normal}=g.attributes
+  for(let n=0;n<high.length;n++)normal.setXYZ(n,normal.getX(n)+CROWN*place[n*3]/car.w,normal.getY(n),normal.getZ(n)+CROWN*place[n*3+2]/car.l)
   g.setAttribute('position',new Float32BufferAttribute(place,3))
   g.setAttribute('lie',new Float32BufferAttribute(lie,2))
   return g
@@ -83,10 +88,12 @@ export function blanketSnow(){
     const stood=dice(1),depth=select(stood.lessThan(.2),0,stood.mul(.11).add(.03)).add(fresh.mul(.05))
     const rolls=((texture(grit) as TextureNode).sample(positionLocal.xz.mul(1.7/256)).level(float(0)) as unknown as Node<'vec4'>).x
     const scraped=lie.y.mul(select(dice(7).lessThan(.5),fresh.oneMinus(),0))
-    const over=lie.x.mul(depth).mul(rolls.mul(.5).add(.72)).mul(scraped.oneMinus()).toVar()
+    // Glass and rims that face the wind keep little, and behind the car it hangs over. The normal already stands as the car does.
+    const lee=dot(normalLocal.xz,laidBy).clamp(-.4,.4).toVar(),lip=lee.max(0).mul(2.4).toVar()
+    const over=lie.x.mul(depth).mul(select(lee.lessThan(0),lee.mul(1.9),lee.mul(1.1)).add(1)).mul(rolls.mul(.5).add(.72)).mul(scraped.oneMinus()).toVar()
     thick.assign(over)
     instanceColor.assign(vec3(1))
-    return positionLocal.add(vec3(0,over.sub(smoothstep(0,.02,over).oneMinus().mul(.03)),0))
+    return positionLocal.add(vec3(laidBy.x.mul(over).mul(lip),over.sub(smoothstep(0,.02,over).oneMinus().mul(.03)),laidBy.y.mul(over).mul(lip)))
   })()
   material.colorNode=Fn(()=>{
     const p=positionWorld.xz,coarse=read(p.mul(9/256)).toVar(),fine=read(p.mul(61/256)).toVar()
