@@ -750,3 +750,32 @@ test('a driving tram builds what shows of what the first picture left out, and t
   await drive(150,0)
   assert.deepEqual(names().sort(),['church','tower','yard'])
 })
+
+test('what another tram hides at the start is there before it leaves, and a standing tram looks again',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>(),looks:(boolean|undefined)[]=[]
+  const eyes={measure:(through?:boolean)=>{looks.push(through);return Promise.resolve(points)},dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const tram=s.mesh('tram'),signs=s.mesh('signs',new T.MeshLambertMaterial()),paving=s.mesh('paving',new T.MeshPhongMaterial())
+  const yards=Array.from({length:4},(_,i)=>s.mesh('yard '+i,Object.assign(new T.MeshStandardMaterial(),{customProgramCacheKey:()=>'yard '+i})))
+  hold.sift(new Map([tram,signs,paving,...yards].map(o=>[o,o===tram?9000:0])))
+  s.frame()
+  hold.begin(0)
+  points.set(tram,9000).set(signs,300).set(paving,3000)
+  for(const yard of yards)points.set(yard,0)
+  const names=()=>[...new Set(s.orders.map(order=>order.shapes[0].name))]
+  const stand=async(frames:number)=>{
+    for(let i=0;i<frames;i++){
+      for(const order of s.orders)order.done=true
+      s.frame()
+      await Promise.resolve();await Promise.resolve();await Promise.resolve()
+    }
+  }
+  await stand(20)
+  assert.deepEqual(looks,[true])
+  assert.deepEqual(names().slice(0,2),['paving','signs'],'at once, and not one in a second')
+  // A lorry drives off.
+  points.set(yards[3],5000)
+  await stand(125)
+  assert.equal(looks.length,2)
+  assert.ok(names().includes('yard 3'))
+})

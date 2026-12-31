@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {showing,type Fronts} from '../web/render/unseen.js'
+import {createEyes,showing,type Fronts} from '../web/render/unseen.js'
 
 const eye=new T.PerspectiveCamera(60,1,.1,1000)
 eye.updateMatrixWorld()
@@ -24,4 +24,20 @@ test('what the eye may sit in counts as seen, and what is behind it does not',()
   assert.equal(points(box(0,0,4),fronts(20)),Infinity)
   assert.equal(points(box(0,30),fronts(0)),0)
   assert.equal(points(box(200,-30),fronts(0)),0,'beside the picture')
+})
+
+test('a second look goes through a tram that hides the street for a moment, but not through a house',async()=>{
+  const scene=new T.Scene(),tram=new T.Mesh(new T.BoxGeometry(4,4,1),new T.MeshBasicMaterial()),house=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
+  tram.position.z=-5;house.position.z=-20
+  scene.add(tram,house);scene.updateMatrixWorld()
+  let drawn:T.Object3D[]=[]
+  const display={domElement:{width:100,height:100},getRenderTarget:()=>null,setRenderTarget(){},render(){},
+    withKeep(keep:(o:T.Object3D)=>boolean){drawn=[tram,house].filter(keep)},
+    readRenderTargetPixelsAsync:(_:T.RenderTarget,_x:number,_y:number,w:number,h:number)=>Promise.resolve(new Float32Array(w*h*2))}
+  const eyes=createEyes(display as unknown as Parameters<typeof createEyes>[0],scene,eye,()=>false,o=>o===tram)
+  await eyes.measure()
+  assert.deepEqual(drawn,[tram,house])
+  const points=await eyes.measure(true)
+  assert.deepEqual(drawn,[house])
+  assert.ok(points.get(tram)!>0,'the tram itself still counts')
 })

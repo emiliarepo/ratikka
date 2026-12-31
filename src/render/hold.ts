@@ -95,7 +95,7 @@ const SIGN=2**13
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;wall?(o:Drawn):boolean;eyes?:{measure():Promise<ReadonlyMap<T.Object3D,number>>;dispose():void};unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;wall?(o:Drawn):boolean;eyes?:{measure(through?:boolean):Promise<ReadonlyMap<T.Object3D,number>>;dispose():void};unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -151,13 +151,14 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     from.way.setFromMatrixColumn(view,2)
     still=true
   }
-  /** The player has turned round or gone on. Look again at what fills the picture, and build that first. */
+  /** The player has turned round or gone on, or something else has moved. Look again at what fills the picture, also behind
+   * a tram that hides it for a moment, and build that first. */
   function lookAgain(view:T.Camera,turned:boolean,time:number){
     if(measuring||!phone?.eyes||time-touch<CALM||!turned&&time-measured<SELDOM)return
     measuring=true
     measured=time
     const then=view.matrixWorld.clone()
-    void phone.eyes.measure().then(points=>{
+    void phone.eyes.measure(true).then(points=>{
       if(!opening)return
       noteShown(points,then)
       for(const item of queue){
@@ -334,7 +335,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     at.setFromMatrixPosition(view.matrixWorld)
     way.setFromMatrixColumn(view.matrixWorld,2)
     const turned=from.way.angleTo(way)>=TURN/3,stays=from.at.distanceTo(at)<STAYS&&!turned
-    if(opening&&!stays)lookAgain(view,turned,now())
+    if(opening)lookAgain(view,turned,now())
     return stays
   }
   /** All that the ride began without is there. */
