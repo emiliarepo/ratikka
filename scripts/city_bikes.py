@@ -237,16 +237,35 @@ def fit(city, x, z, capacity, previous, access=None, radius=25):
     return best[1], None
 
 
+def docks(rack):
+    """Both ends and the middle of each bike."""
+    c, s = np.cos(-rack['yaw']), np.sin(-rack['yaw'])
+    for i in range(rack['docks']):
+        along = (i-(rack['docks']-1)/2)*PITCH
+        for across in (0, -.89, .89):
+            yield rack['x']+along*c-across*s, rack['z']+along*s+across*c
+
+
+def ground_at(tiles, x, z):
+    i, k = int(x//SIZE), int(z//SIZE)
+    tile = tiles.get((i, k))
+    if tile is None:
+        return None
+    f = tile['factor']
+    ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape([SIZE*f+2]*2)
+    return int(ground[int((z-k*SIZE)*f)+1, int((x-i*SIZE)*f)+1])
+
+
 def standing(city, racks):
-    """The racks that no fence of this map runs through."""
+    """The racks that this map leaves on paving, with no fence through them."""
     kept = []
     for rack in racks:
         box = footprint(rack['x'], rack['z'], -rack['yaw'], rack['docks'])
         west, north, east, south = (int(v//SIZE) for v in box.buffer(1).bounds)
-        files = [(i, k, city/'tiles'/f'{i}_{k}.rc') for i in range(west, east+1) for k in range(north, south+1)]
-        lines = [line for i, k, file in files if file.exists()
-                 for line in fences(json.loads(gzip.decompress(file.read_bytes())), i, k)]
-        if not any(line.intersects(box) for line in lines):
+        files = {(i, k): city/'tiles'/f'{i}_{k}.rc' for i in range(west, east+1) for k in range(north, south+1)}
+        tiles = {key: json.loads(gzip.decompress(file.read_bytes())) for key, file in files.items() if file.exists()}
+        paved = all(ground_at(tiles, x, z) in PAVING for x, z in docks(rack))
+        if paved and not any(line.intersects(box) for key, tile in tiles.items() for line in fences(tile, *key)):
             kept.append(rack)
     return kept
 
@@ -255,7 +274,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sources', type=Path)
     parser.add_argument('city', type=Path)
-    parser.add_argument('--mend', action='store_true', help='move only the racks that a fence runs through')
+    parser.add_argument('--mend', action='store_true', help='move only the racks that a fence runs through or that lost their paving')
     args = parser.parse_args()
     origin = json.loads((args.city/'city.json').read_bytes())['origin']
     access = station_access(args.city)
