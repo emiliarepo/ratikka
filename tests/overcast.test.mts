@@ -5,8 +5,8 @@ import {float,vec2,vec3} from 'three/tsl'
 import type {Display} from '../web/render/gpu/display.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {shadeOf} from '../web/render/optics/bounce.js'
-import {SWING,passThin,thinnerAt,vaultAt} from '../web/render/overcast.js'
-import {LOOKS,turningSky,type Turning} from '../web/render/passing.js'
+import {SWING,foldedAt,passThin,shownAt,thinnerAt,vaultAt} from '../web/render/overcast.js'
+import {LOOKS,createPassing,turningSky,type Turning} from '../web/render/passing.js'
 import {createSky,skyUniforms,type SkyTime,type Weather} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -114,4 +114,20 @@ test('the eye for a street without lamps and the camera of a clear day never mea
     else between++
   }
   assert.ok(days&&nights&&between,'one has let go before the other begins')
+})
+
+test('a closed sky is never blank: no front stands under it, and folds stay within a stop of the lid',()=>{
+  const passing=createPassing(()=>0)
+  passing.step(1,{weather:'overcast',season:'autumn'})
+  for(let at=-1800;at<240;at+=60){passing.begin(at);assert.equal(passing.front,undefined,`a front in sight ${at} s before its shower`)}
+  passing.step(1,{weather:'clouds',season:'autumn'})
+  passing.begin(-600)
+  assert.ok(passing.front!>5000,'broken cloud still shows it')
+  const sky=skyOn(5)
+  for(const [season,weather] of [['autumn','overcast'],['autumn','rain'],['winter','snow']] as const){
+    // The darkest underside of a shred gets a twelfth of the light from above.
+    const u=sky.at({season,weather}),fold=(open:number)=>valueOf(foldedAt(u,float(open)))[0]!
+    assert.ok(Math.log2(fold(.5)/fold(.08))<1.05&&fold(1)<1.4,`${weather}: ${fold(.08)} to ${fold(1)}`)
+    assert.ok(valueOf(shownAt(float(0)))[0]!>valueOf(shownAt(float(1)))[0]!,'paler at the edge')
+  }
 })
