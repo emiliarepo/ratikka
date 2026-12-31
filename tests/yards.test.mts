@@ -7,7 +7,7 @@ import {gateways} from '../web/town/buildings/solid/gateways.js'
 import {Survey} from '../web/town/yards/survey.js'
 import {FLAT,fewer,isThing,sizes} from '../web/town/yards/sizes.js'
 import {drawThing,porch,washing} from '../web/town/yards/shapes.js'
-import {yards} from '../web/town/yards/plan.js'
+import {besideDrive,yards} from '../web/town/yards/plan.js'
 import {hedgerow} from '../web/town/yards/hedges.js'
 import {mown} from '../web/town/flora/mown.js'
 import {approach,wayFrom,waysOf} from '../web/town/yards/approach.js'
@@ -154,4 +154,16 @@ test('nothing is set down at a mapped fence, and every planted hedge has its pic
     hedges+=planted.length
   }
   assert.ok(gone&&hedges)
+})
+
+test('a pavement that continues beside the drive stays clear of the last parking bay',()=>{
+  const bay={x:0,z:0,tx:1,tz:0,long:2.4,wide:1.2}
+  for(const side of [-1,1]){
+    const paving=(x:number,z:number)=>z*side>1.5||x< -2?7:6
+    assert.ok(besideDrive(bay,paving))
+    assert.ok(!besideDrive(bay,(x,z)=>x>5?1:paving(x,z)))
+    assert.ok(!besideDrive({...bay,tx:0,tz:1},paving))
+  }
+  assert.ok(!besideDrive(bay,()=>6))
+  assert.ok(!besideDrive(bay,()=>7))
 })
