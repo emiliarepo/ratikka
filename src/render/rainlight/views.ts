@@ -19,7 +19,10 @@ const LEAST=.007
 export const STRIPS=4
 /** Above this many seconds from picture to picture only one strip is drawn, and otherwise two. */
 const SLOW=1/45
-interface View {axis:number;row:number;/** For its strips, from left to right. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number}
+interface View {axis:number;row:number;/** For its strips, from left to right. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number;/** How often its new picture had holes and the old one stayed. */late:number}
+
+/** As often a view keeps its old picture while the shaders of the new one are built. Something may never get one. */
+const PATIENCE=4
 
 /** On wet ground lies what is ahead, and its lamps move. So that view has its turn again after about 5 pictures instead of 20. */
 const AHEAD=6
@@ -41,7 +44,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   const keep=new Pass('Surroundings',vec4(pick(pictureNode(view.texture),place,side).rgb,nearness))
   // The first strips wait here for the last one. Only a whole view may replace the old one, as each has one place that it was seen from.
   const left=passPicture(),join=new Pass('Surroundings, first strips',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
-  let begun:View|undefined,strip=0
+  let begun:View|undefined,strip=0,holes=0
   const streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
@@ -54,7 +57,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       camera.setViewOffset(STRIPS,STRIPS,n,0,1,STRIPS)
       return camera
     })
-    return {axis,row,cameras,aim,age:0}
+    return {axis,row,cameras,aim,age:0,late:0}
   }))
 
   function close(){
@@ -71,17 +74,23 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   /** Draw the whole street anew in the next frame. */
   function again(){showing.value=0}
 
-  function draw(one:View){
+  /** `all` is for the first picture, when there is no old one. */
+  function draw(one:View,all:boolean){
     const {axis,row,cameras}=one,wide=HIGH/STRIPS
     if(begun!==one)strip=0
     const camera=cameras[strip],before=strip*wide
-    if(!strip)from.copy(here)
+    if(!strip){
+      from.copy(here)
+      holes=0
+    }
     camera.position.copy(from)
     camera.updateMatrixWorld()
     view.viewport.set(0,0,wide,HIGH)
     display.setRenderTarget(view)
     display.autoClear=true
+    const {missed}=display
     display.withLeast(LEAST,()=>display.render(scene,camera))
+    holes+=display.missed-missed
     display.autoClear=false
     metresOf(camera,metres.value)
     side.value.set(wide,HIGH)
@@ -92,13 +101,18 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       return
     }
     begun=undefined
+    one.age=0
+    if(holes>0&&!all&&one.late<PATIENCE){
+      one.late++
+      return
+    }
+    one.late=0
     sheet.viewport.set(axis*HIGH+before,row*HIGH,wide,HIGH)
     keep.draw(display,sheet)
     side.value.set(before,HIGH)
     sheet.viewport.set(axis*HIGH,row*HIGH,before,HIGH)
     join.draw(display,sheet)
     eyes[row*3+axis].value.copy(from)
-    one.age=0
   }
 
   // Lift the point when it rides inside a tram, so the roof does not hide the street.
@@ -137,9 +151,10 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     aroundEye.value.copy(here)
     const previous=display.getRenderTarget(),shadow=display.shadowMap
     const auto=shadow.autoUpdate,needs=shadow.needsUpdate,water=u.showMirror.value
-    const {autoClear}=display,visible=hide.map(o=>o.visible),matrices=scene.matrixWorldAutoUpdate
+    const {autoClear,patient}=display,visible=hide.map(o=>o.visible),matrices=scene.matrixWorldAutoUpdate
     try{
       shadow.autoUpdate=shadow.needsUpdate=false
+      display.patient='all'
       u.showMirror.value=0
       // Panes seen in a pane show plain sky.
       showing.value=street.live.value=0
@@ -147,14 +162,14 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       for(const o of hide)o.visible=false
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
-      if(all)for(const one of views)for(let n=0;n<STRIPS;n++)draw(one)
-      else for(let n=seconds>SLOW?1:2;n>0;n--)draw(best())
+      if(all)for(const one of views)for(let n=0;n<STRIPS;n++)draw(one,true)
+      else for(let n=seconds>SLOW?1:2;n>0;n--)draw(best(),false)
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
       // Wet stone and the lacquer of trams show lamps as lines, and lacquer does so in dry streets too.
       streaks.draw(display,seconds,all)
     }finally{
-      display.autoClear=autoClear
+      Object.assign(display,{autoClear,patient})
       hide.forEach((o,i)=>{o.visible=visible[i]})
       street.live.value=wet
       viewing.value=0

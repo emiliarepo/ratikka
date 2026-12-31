@@ -169,7 +169,7 @@ export function cloudTravel(previous:number,seconds:number,wind:number){
 }
 /** Still water in metres (N2000). */
 export const SEA=.2
-export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|'toneMapping'>>,Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|'toneMapping'|'patient'>>,Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
   shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 /** Everything about the sky that a shader may read. */
@@ -318,7 +318,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // and pier footings out of the planar reflection.
     tiltNear(mirrorCamera,mPlane.set(mUp,-.194).applyMatrix4(mirrorCamera.matrixWorldInverse))
     follow(clip,mirrorCamera)
-    const rt=renderer.getRenderTarget()
+    const rt=renderer.getRenderTarget(),{patient=false}=renderer
     const shadowUpdate=renderer.shadowMap.needsUpdate
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
@@ -328,8 +328,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(hide)for(const o of hide)o.visible=false
     try{
       renderer.setRenderTarget(mirror)
+      renderer.patient='all'
       renderer.render(scene,mirrorCamera)
     }finally{
+      renderer.patient=patient
       renderer.setRenderTarget(rt)
       water.visible=true
       if(hide&&hidden)hide.forEach((o,i)=>o.visible=hidden[i])
