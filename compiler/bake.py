@@ -327,12 +327,14 @@ def write_audit(meta, report, edits):
     return total
 
 
-def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
+def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False, checkpoints=None):
     if hsy_cache and Path(hsy_cache).resolve().is_relative_to(OUT.resolve()):
         raise ValueError('Keep the HSY cache outside the compiled city')
     from . import kerbside
     if kerbside.SOURCE.is_file():
         kerbside.utility_file(kerbside.SOURCE)
+    from .checkpoints import Checkpoints
+    restart = Checkpoints(checkpoints, OUT, limit, refresh_hsy)
     start=time.monotonic()
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
@@ -370,75 +372,93 @@ def build(limit=None, workers=3, hsy_cache=None, refresh_hsy=False):
     from .landcover import complete
     from .hsy_cache import FitCache
     cache = FitCache(hsy_cache, refresh_hsy) if hsy_cache else None
-    complete(city, workers, cache)
-    info('Land cover')
     from .path_gaps import complete as complete_paths
-    complete_paths(city,workers)
-    info('Path gaps')
-    if JOKERI:
-        from .outer_streets import enrich
-        enrich(city,workers=workers)
-        info('Outer streets')
     from .geo import Layer
     from .paving import bands
-    city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
-    city.counts.update(found)
-    info('Narrow paving',found)
-    spaces=Space(city,workers)
-    city.land.heights.close()
+
+    def pave():
+        city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
+        city.counts.update(found)
+        info('Narrow paving',found)
+
+    cover = {'Land cover': lambda: complete(city, workers, cache),
+             'Path gaps': lambda: complete_paths(city, workers)}
+    if JOKERI:
+        from .outer_streets import enrich
+        cover['Outer streets'] = lambda: enrich(city, workers=workers)
+    cover['Paving'] = pave
+    restart.cover(city, cover, info)
+    spaces = restart.space(city, lambda: Space(city, workers))
     for line in height_owners.report(city.land.heights.passes):
         info(line)
     info('Surfaces and exclusions',city.counts)
     info('Places where a street has no paving',city.land.heights.bare(spaces.ground,(GROUND,GRASS,WOOD,SHRUB,FLOWERS,SOIL)))
-    blocks=Buildings(city)
-    blocks.walls=building_walls(blocks,city)
-    from .facades import supplement
-    city.counts['retriangulatedWallFaces']=supplement(blocks.by_tile,blocks.skyline)
-    blocks.simplify_skyline()
-    kansi.index_walls(blocks.walls,city)
-    metrosilta.index_walls(blocks.walls,city)
-    if SOUTH:
-        vanhahalli.index_walls(blocks.walls,city.buildings,paths['vanhahalli'])
-    sompa.complete(city,blocks)
-    spaces.quays=make_quays(spaces)
+
+    def buildings():
+        blocks=Buildings(city)
+        blocks.walls=building_walls(blocks,city)
+        from .facades import supplement
+        city.counts['retriangulatedWallFaces']=supplement(blocks.by_tile,blocks.skyline)
+        blocks.simplify_skyline()
+        kansi.index_walls(blocks.walls,city)
+        metrosilta.index_walls(blocks.walls,city)
+        if SOUTH:
+            vanhahalli.index_walls(blocks.walls,city.buildings,paths['vanhahalli'])
+        sompa.complete(city,blocks)
+        spaces.quays=make_quays(spaces)
+        return blocks
+
+    blocks = restart.buildings(city, spaces, buildings)
     info('Quay cells',len(spaces.quays))
     info('Built form',city.counts['mesh'],city.counts['extrusion'])
     crowns={}
     meta=dict(version=VERSION,origin=ORIGIN.tolist(),bounds=[X0,Z0,X1,Z1],tileSize=T,
               crs='EPSG:3879',verticalDatum='N2000',sea=SEA_LEVEL,materials=MATERIALS,
               colors=PALETTE,service=service,cells=[],partial=bool(limit))
-    candidates=[(i,k,b,b.distance(city.mainline)) for i,k,b in cells()]
-    candidates.sort(key=lambda t:(t[3],abs(t[0])+abs(t[1])))
-    total=0
-    if limit:
-        candidates=[c for c in candidates if c[3]<=limit]
-    for entry,trees in pack_tiles(spaces,blocks,rails,candidates,workers):
-        crowns.update(trees)
-        if entry is None:
-            continue
-        meta['cells'].append(entry['key'])
-        total+=entry['bytes']
-        city.counts['plants']+=entry['plants']
-        if len(meta['cells'])%100==0:
-            info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
-    from .contact import Clearance, compile_contact
-    paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
-    if JOKERI and '-16_-29' in meta['cells']:
-        from .jokeri_station import fit_tile
-        fit_tile(paths,OUT/'tiles/-16_-29.rc')
-    fit_decks(city,paths,meta['cells'],OUT)
-    from . import streetlamps
-    if streetlamps.SOURCE.is_file():
+
+    def tiles():
+        candidates=[(i,k,b,b.distance(city.mainline)) for i,k,b in cells()]
+        candidates.sort(key=lambda t:(t[3],abs(t[0])+abs(t[1])))
+        total=0
+        if limit:
+            candidates=[c for c in candidates if c[3]<=limit]
+        for entry,trees in pack_tiles(spaces,blocks,rails,candidates,workers):
+            crowns.update(trees)
+            if entry is None:
+                continue
+            meta['cells'].append(entry['key'])
+            total+=entry['bytes']
+            city.counts['plants']+=entry['plants']
+            if len(meta['cells'])%100==0:
+                info(len(meta['cells']),'cells',round(total/1e6,2),'MB')
+
+    def decks():
+        from .contact import Clearance, compile_contact
+        paths['contact']=compile_contact(paths, Clearance(paths, meta['cells'], city.ways, city.streets))
+        if JOKERI and '-16_-29' in meta['cells']:
+            from .jokeri_station import fit_tile
+            fit_tile(paths,OUT/'tiles/-16_-29.rc')
+        fit_decks(city,paths,meta['cells'],OUT)
+
+    def lamps():
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
         city.counts['streetLamps']=lamps['placed']
         info('Street lamps',lamps)
-    if kerbside.SOURCE.is_file():
+
+    def parking():
         kerbs=kerbside.install(paths,meta['cells'],OUT,city.ways,city.nodes,workers=workers)
         city.counts['parked_car']+=kerbs.get('parked_car',0)-kerbs.get('guessed car replaced',0)
         info('Kerbs',kerbs)
-        from . import verges
+
+    from . import streetlamps, verges
+    passes = {'Tiles': tiles, 'Decks': decks}
+    if streetlamps.SOURCE.is_file():
+        passes['Street lamps'] = lamps
+    if kerbside.SOURCE.is_file():
+        passes['Parking'] = parking
         if verges.SOURCE.is_file():
-            info('Surveyed kerbs',verges.install(OUT,meta['cells']))
+            passes['Verges'] = lambda: info('Surveyed kerbs', verges.install(OUT, meta['cells']))
+    restart.tiles(city, passes, meta, paths, crowns)
     size=city.land.heights.save(OUT,[tuple(map(int,c.split('_'))) for c in meta['cells']])
     info('Owners of the ground',round(size/1e6,1),'MB')
     pack(OUT/'paths.rc',paths)
@@ -455,6 +475,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit',type=float,help='only include tiles within this distance of a running track')
     parser.add_argument('--workers',type=int,default=3,help='processes that share the loaded city. The result is the same')
+    parser.add_argument('--checkpoints', type=Path, help='save and resume raw stages in a trusted private directory')
     parser.add_argument('--hsy-cache', type=Path, help='reuse fitted HSY patches in this folder')
     parser.add_argument('--refresh-hsy', action='store_true', help='refit every HSY patch and refresh the cache')
     build(**vars(parser.parse_args()))

@@ -1,6 +1,6 @@
 import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
-import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,RATTLE,S,TRAM_BELL,VOICE,VOICE_AT,W,WALL,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
@@ -40,11 +40,15 @@ export function ownTram({stock='x54',view='cab',distance=0,speed=0,traction=0,br
 /** Over a frozen street the air is warmer the higher it is, which bends sound back down: what is far away is heard as if it were close. */
 const carried=({x,y,z}:Placed,cold:number)=>1+1.3*cold*unit((Math.hypot(x,y,z)-35)/220)
 
+/** Fresh snow swallows what passes over it, and the high notes first, so the city is near and dull. */
+const laid=({x,y,z}:Placed,snow:number)=>snow*unit(Math.hypot(x,y,z)/60)
 /** Half the size in metres of what is close to the ears. A car sounds from four wheels, so beside it nobody hears all of it from a hand's breadth away. */
 const sizeOf=({kind,type}:Placed)=>kind==='road'?type==='car'||type==='van'?1.9:type==='cycle'||type==='pram'||type==='chair'||type==='case'?.4:3:type==='beeper'?.9:0
 /** Beyond twice its size a sound is a point like any other. Closer than that the distance bends gently, and stops at its size. */
 const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return r<2*size?r/(size+r*r/(4*size)):1}
 
+/** Half the length in metres of a wall that nobody has measured. */
+const ENDLESS=1e3
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26
 /** Clicks of the lever from its middle to either end. */
@@ -156,6 +160,7 @@ export class Packer{
     packet[W.echo]=room.echo*(1-.45*snow)*(1-.6*deep)
     packet[W.dull]=room.dull*(1-.4*snow)*(1-.35*deep)
     packet[W.wide]=room.wide
+    packet[W.vault]=inside?0:unit(room.vault??0)
     const floor=snow>.4&&frame.floor!=='hall'?'snow':frame.floor??'stone'
     packet[W.floor]=floors.indexOf(floor)
     this.effort+=((walk&&!cycling?running:cycling?.pedalling?.25:0)-this.effort)*(1-Math.exp(-step/8))
@@ -170,7 +175,12 @@ export class Packer{
     if(walk&&footfall&&step&&!cycling)this.event(OWN_FOOT,footfall,packet[W.floor],running,1)
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
-    for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    for(let i=0;i<Math.min(room.walls.length/4,WALLS);i++){
+      const o=WALL_AT+i*WALL,{spans}=room
+      for(let k=0;k<4;k++)packet[o+k]=room.walls[i*4+k]
+      packet[o+4]=spans?.[i*2]??-ENDLESS
+      packet[o+5]=spans?.[i*2+1]??ENDLESS
+    }
     if(inside)this.beside(room.walls)
     const {rockets}=frame
     if(rockets&&!muted){
@@ -195,8 +205,9 @@ export class Packer{
       packet[o+S.part]=part
       packet[o+S.machine]=machine
       packet[o+S.x]=sound.x;packet[o+S.y]=sound.y;packet[o+S.z]=sound.z
-      packet[o+S.gain]=sound.gain*carried(sound,cold)*spread(sound)
-      packet[o+S.cut]=sound.cut
+      const lost=sound.indoor||inside?0:laid(sound,snow)
+      packet[o+S.gain]=sound.gain*carried(sound,cold)*spread(sound)*(1-.45*lost*(1-.8*cold))
+      packet[o+S.cut]=Math.min(sound.cut,lost?7000/(.35+2.2*lost):2e4)
       packet[o+S.indoor]=sound.indoor?1:0
       packet[o+S.speed]=sound.speed??sound.pace??0
       packet[o+S.power]=sound.power??sound.long??0
@@ -211,6 +222,7 @@ export class Packer{
       if(!step||muted)continue
       const {knocks}=sound
       if(knocks)for(let j=0;j<knocks.length;j+=2)this.event(IMPACT,machine,part,knocks[j],knocks[j+1])
+      if(sound.rattle)this.event(RATTLE,machine,sound.rattle)
       if(sound.foot!==undefined)this.event(FOOT,i,packet[o+S.type],sound.foot,.8+.4*this.random())
       if(sound.ring)this.event(BIKE_BELL,i,packet[o+S.type])
     }

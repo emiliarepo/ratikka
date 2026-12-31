@@ -12,7 +12,8 @@ import {NEEDLES,frosts} from '../../render/rime.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind} from '../../render/wind.js'
 import {grit} from '../../render/grit.js'
-import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
+import {bark,byKind,deepest,relieved} from './bark.js'
+import {leafMap,shootMap} from './leaf-maps.js'
 import {SNOWY} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP} from './seasons.js'
@@ -33,9 +34,11 @@ const relief=property('float','woodRelief')
 const soak=property('float','woodSoak')
 /** 1 on the veins of a leaf nearby. */
 const vein=property('float','woodVein')
+/** How a leaf on the card of a shoot leans, as the eye sees it. */
+const tilt=property('vec3','woodTilt')
 
-/** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` leaves have their
- * true outline, veins and teeth. */
+/** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` every leaf stands
+ * for itself, and without it one card shows all leaves of a shoot. */
 export class WoodMaterial extends SheenMaterial {
   readonly dry=true
   constructor(private readonly _u:FloraUniforms,close=false){
@@ -72,12 +75,12 @@ export class WoodMaterial extends SheenMaterial {
       }
 
       // Which leaf it is, and which corner of it.
-      const code=round(grain.w.div(GRAIN[3]).mul(32767)).sub(LEAF.first).max(0).toVar(),each=LEAF.along*LEAF.across
-      const tone=floor(code.div(each).add(.0001)).toVar(),rest=code.sub(tone.mul(each)).toVar(),row=floor(rest.div(LEAF.across).add(.0001)).toVar()
-      const along=row.div(LEAF.along-1).mul(LEAF.long).add(LEAF.from),across2=rest.sub(row.mul(LEAF.across)).div((LEAF.across-1)/2).sub(1)
+      const code=round(grain.w.div(GRAIN[3]).mul(32767)).sub(LEAF.first).max(0).toVar()
+      const which=floor(code.div(LEAF.corners).add(.0001)).toVar(),corner=code.sub(which.mul(LEAF.corners)).toVar(),along=step(2.5,corner),across2=corner.sub(along.mul(3)).sub(1)
+      const shape=floor(which.div(LEAF.tones).add(.0001)).toVar(),tone=which.sub(shape.mul(LEAF.tones)).toVar()
       const own2=fract(grain.y.mul(57.3)).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,mix(.16,1.1,smoothstep(0,.42,fract(phase.mul(3.17)))),u.autumn))
-      // Far leaves are larger and fewer, so that the crown stays as full.
-      const big=range.mul(SPREAD).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
+      // The shadow has larger leaves and fewer of them, and is as full.
+      const big=mix(range.mul(SPREAD),0,mix(step(-.5,own.z),1,glimpsed)).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
       // No light finds its way through many layers, but one layer of small leaves would let the boughs through. The shadow keeps its gaps.
       big.mulAssign(mix(smoothstep(18,45,away).mul(step(-.5,own.z)),1,glimpsed).mul(FAR_FULL-1).add(1))
       const c=matrix.mul(vec4(normalGeometry.mul(grain.x.mul(big).mul(stays).mul(u.leafSize).mul(leaf)),0)).xyz.toVar()
@@ -113,7 +116,7 @@ export class WoodMaterial extends SheenMaterial {
       const heap=cleared?min(.13,radius.mul(mix(.8,1.7,piled)).add(mix(.007,.019,piled))):min(.075,radius.mul(.8).add(.007))
       p.y.addAssign(above.mul(needles.add(leaf).oneMinus()).mul(load).mul(heap).mul(there))
       facing.assign(cameraViewMatrix.mul(vec4(n,0)).xyz)
-      lay.assign(mix(vec4(mix(n.y,way.y,needles),mix(load,grain.z,needles),grain.w,at),vec4(along,grain.z,across2,1),leaf))
+      lay.assign(mix(vec4(mix(n.y,way.y,needles),mix(load,grain.z,needles),grain.w,at),vec4(along,grain.z,across2,close?floor(shape.div(LEAF.shoots).add(.0001)):shape),leaf))
       needle.assign(needles.add(leaf.mul(2)))
       kind.assign(vec2(kept,light))
       body.assign(vec4(radius,height,place.y,n.z))
@@ -130,11 +133,9 @@ export class WoodMaterial extends SheenMaterial {
     this.colorNode=Fn(()=>{
       const leaf=step(1.5,needle),leafy=step(.5,needle).sub(leaf).toVar(),sky=lay.y,{x:radius,y:height,z:share,w:south}=body
       vein.assign(0)
-      if(close){
-        // Cut the leaf out of its box, and draw its veins where they are wider than a pixel.
-        leaf.greaterThan(.5).and(leafEdge(kind.x,lay.x,lay.z).lessThan(0)).discard()
-        vein.assign(leafVein(kind.x,lay.x,lay.z).mul(leaf).mul(blade.w.mul(3).oneMinus().max(0)))
-      }
+      tilt.assign(vec3(0))
+      // The place in the picture of the leaf or of the shoot.
+      const spot=vec2(lay.x,lay.z.mul(.5).add(.5)).toVar(),ddx=dFdx(spot).toVar(),ddy=dFdy(spot).toVar()
       wood.assign(step(needle,.5))
       spray.assign(mix(.02,.12,sky))
       const thick=smoothstep(.012,.04,radius).toVar()
@@ -149,9 +150,23 @@ export class WoodMaterial extends SheenMaterial {
       // Most of a crown is leaves, and they need nothing of what follows for the bark.
       If(leaf.greaterThan(.5),()=>{
         // The underside of a leaf is paler, greyer and matt. Veins are lighter than the green between them.
-        const own=blade.rgb.mul(kind.y),fresh=freshOf(u,own).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.2,1.26,1.3))
+        const drawn=(texture(close?leafMap:shootMap,spot).depth(floor(lay.w.add(.5)) as unknown as Node<'int'>).grad(ddx,ddy) as unknown as Node<'vec4'>).toVar()
+        drawn.w.lessThan(close?.5:.4).discard()
+        const own=blade.rgb.mul(kind.y).toVar()
+        if(close){
+          vein.assign(drawn.x.mul(blade.w.mul(2).oneMinus().max(0)))
+          own.mulAssign(drawn.y.mul(.14).add(.9))
+          own.assign(mix(own,vec3(.13,.13,.03),drawn.z.mul(.7)))
+          // The two halves of a blade fall from its middle vein like a low roof.
+          const wide=dFdx(positionView).mul(ddy.x).sub(dFdy(positionView).mul(ddx.x)).mul(sign(ddx.y.mul(ddy.x).sub(ddy.y.mul(ddx.x)))).toVar()
+          tilt.assign(wide.div(length(wide).max(1e-9)).mul(clamp(lay.z.mul(5),-1,1)).mul(.27))
+        }else{
+          own.mulAssign(leafTone(vec3(1),drawn.x,float(.5)).mul(drawn.y))
+          tilt.assign(cameraViewMatrix.mul(vec4(drawn.z.sub(.5).mul(2.2),0,drawn.x.sub(.5).mul(1.6),0)).xyz)
+        }
+        const fresh=freshOf(u,own).toVar(),under=mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))),.3).mul(vec3(1.2,1.26,1.3))
         fresh.assign(mix(mix(fresh,under,step(seen,0)),fresh,blade.w))
-        colour.assign(fresh.mul(vein.mul(.35).add(1)))
+        colour.assign(fresh.mul(vein.mul(.5).add(1)))
       }).Else(()=>{
         const skin=vec3(0).toVar(),stands=float(0).toVar(),rough=float(0).toVar()
         If(needle.lessThan(.5),()=>{
@@ -229,10 +244,10 @@ export class WoodMaterial extends SheenMaterial {
     this.roughnessNode=mix(soak.mul(-.34).add(.92),mix(.44,.9,max(step(seen,0),blade.w)),step(1.5,needle))
     this.outputNode=vec4(output.rgb,MARK)
     this.side=DoubleSide
-    steady(this)
+    steady(this,close?leafMap:shootMap)
   }
   override setupLightingModel(){
     const needle=varyingProperty('float','woodNeedle'),far=varyingProperty('vec4','woodBlade').w,seen=faceDirection as unknown as F,is=step(.5,needle),needles=is.sub(step(1.5,needle)),crown=varyingProperty('vec4','woodCrown')
-    return new LeafLight(this._u,mix(15,mix(1,2,needles),is),float(.7),true,false,{is,upper:normalFlat.mul(seen),seen,far:max(far,needles),vein,crown:{from:crown.xyz,mean:crown.w,alone:.5,needles}})
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),is),float(.7),true,false,{is,upper:normalize(normalFlat.mul(seen).add(tilt)),seen,far:max(far,needles),vein,crown:{from:crown.xyz,mean:crown.w,alone:.5,needles}})
   }
 }

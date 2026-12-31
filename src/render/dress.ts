@@ -38,9 +38,14 @@ export function contactShade(depth=1){
   return m
 }
 
-/** A plain material for the glowing head of a street lamp. */
-export const lampHead=(emissive:number)=>steady(dress(new MeshLambertMaterial({vertexColors:true,side:DoubleSide,emissive,emissiveIntensity:0}),
-  {emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare).mul(initialLevel.deep?mainsAt(positionWorld.xz):1)}))
+/** A plain material for the glowing head of a street lamp. A phone shares the shader of all plain paint, so there
+ * `glowHead` counts the glare in. */
+export function lampHead(emissive:number){
+  const head=new MeshLambertMaterial({vertexColors:true,side:DoubleSide,emissive,emissiveIntensity:0})
+  if(!initialLevel.compact)dress(head,{emissiveNode:(materialEmissive as unknown as Node<'vec3'>).mul(headGlare).mul(initialLevel.deep?mainsAt(positionWorld.xz):1)})
+  return steady(head)
+}
+export const glowHead=(head:MeshLambertMaterial,light:number)=>{head.emissiveIntensity=initialLevel.compact?light*headGlare.value:light}
 
 /** Give a plain material nodes of its own and a last word on its light. It stays the
  * object it was, so whoever holds it can set its glow or dress it again. Three

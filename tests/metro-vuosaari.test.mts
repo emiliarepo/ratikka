@@ -30,7 +30,8 @@ for(const coarse of [true,false])test(`either side of a Vuosaari sign paints onc
       assert.equal(words.length,0)
       for(const mesh of group.children.slice().reverse())upload(mesh)
       const {fi,sv}=layout.station
-      assert.ok(words.includes(fi+'  '+sv))
+      // Both names stand in the band along the walls.
+      for(const name of [fi,sv])assert.ok(words.includes(name))
       assert.ok(words.includes('↕  Hissi · Hiss'))
       assert.equal(words.length,new Set(words).size)
       const first=words.slice()

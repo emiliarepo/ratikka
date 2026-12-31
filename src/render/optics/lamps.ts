@@ -7,7 +7,8 @@ import {four,number,triple} from '../gpu/nodes.js'
 import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
-import {closedLight,closedShops,type Season,type SkyTime} from '../weather.js'
+import type {Season,SkyTime} from '../weather.js'
+import {spills} from '../shop-hours.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
@@ -61,8 +62,8 @@ export function window(x:number,y:number,z:number,tx:number,tz:number,wide:numbe
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
   return initialLevel.passes===3?[x,y,z,8,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
 }
-/** The window of a shop, and the share of shops that are shut when this one shuts. */
-export type ShopLight=readonly [lamp:Lamp,shuts:number]
+/** The window of a shop, and its plan in `shop-hours.ts`, or the share of shops that are shut when this one shuts. */
+export type ShopLight=readonly [lamp:Lamp,plan:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
@@ -338,11 +339,10 @@ export function nearServiceLights(city:LightCity,eye:T.Vector3){
 /** Shop windows follow the same closing hours as the glass in the facade. */
 export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...lamp:Lamp)=>void){
   if(!city.layers.buildings.visible||ctx.night<=.005||(ctx.below??0)>.99)return
-  const closed=closedShops(ctx.hour)
   for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
-    for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],shuts] of shops??[]){
+    for(const [[x,y,z,reach,watt,r,g,b,ahead,pane],plan] of shops??[]){
       const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
-      if(far>0)visit(x,y,z,reach,watt*far*(ctx.storm?.mains(x,z)??1)*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead,pane)
+      if(far>0)visit(x,y,z,reach,watt*far*(ctx.storm?.mains(x,z)??1)*ctx.night*spills(plan,ctx.hour),r,g,b,ahead,pane)
     }
   }
 }

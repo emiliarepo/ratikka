@@ -27,8 +27,16 @@ export function crushed(p:V2,across:V2,down:V2,pixel:F){
     const here=at(0,0).rg.toVar()
     return {high:here.r.sub(.36).mul(tall),open:here.g.sub(.5).mul(2),lean:vec2(here.r.sub(at(step,0).r),here.r.sub(at(0,step).r)).mul(tall).div(step)}
   }
-  const huge=layer(CLODS),large=layer(LUMPS),small=layer(CRUMBS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
-  return {high:huge.high.mul(far).add(large.high).add(small.high),open:huge.open.mul(far).add(large.open.mul(.7)).add(small.open.mul(.5)),lean:huge.lean.mul(far).add(large.lean).add(small.lean)}
+  const huge=layer(CLODS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
+  const high=huge.high.mul(far).toVar(),open=huge.open.mul(far).toVar(),lean=huge.lean.mul(far).toVar()
+  // Where a pixel is wider than a lump, only its mean is left, and three more looks at the picture would add nothing.
+  for(const [size,sky,wide] of [[LUMPS,.7,.09],[CRUMBS,.5,.025]] as const)If(pixel.lessThan(wide),()=>{
+    const own=layer(size),near=smoothstep(wide*.5,wide,pixel).oneMinus().toVar()
+    high.addAssign(own.high.mul(near))
+    open.addAssign(own.open.mul(near).mul(sky))
+    lean.addAssign(own.lean.mul(near))
+  })
+  return {high,open,lean}
 }
 export interface Swept {
   p:V2
@@ -100,11 +108,12 @@ export function clearedSnow({p,across,down,reach,pavement,own,rails,trodden,sun,
     high.addAssign(rise.mul(body).mul(smoothstep(.05,.005,high).mul(1.1).add(1)))
   })
   /** How white the powder on top makes a place. */
-  const powdered=float(0).toVar()
+  const powdered=float(0).toVar(),/** Where it covers the stone it hides what the street below is like, or the line between a pavement and the road shows through. */buried=float(0).toVar()
   if(dusted)If(dusted.greaterThan(.004),()=>{
     // It gathers in patches first, and wheels and many feet carry it off.
     const lies=dusted.mul(max(here.r,here.g.mul(.5)).mul(1.4).min(1).oneMinus()).toVar(),deep=lies.mul(DEEPEST).add(blot.r.sub(.72).mul(.03).add(lump.mul(.006)).mul(lies.mul(2.2).min(1).oneMinus())).toVar()
     powdered.assign(smoothstep(0,.006,deep))
+    buried.assign(smoothstep(.03,.15,lies))
     high.assign(max(high,deep).add(max(min(high,deep),0).mul(.6)))
     slope.mulAssign(powdered.mul(-.5).add(1))
   })
@@ -121,7 +130,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,rails,trodden,sun,
   const soft=pixel.mul(.1).add(old?.0025:.005),cover=smoothstep(soft.negate(),soft,high).toVar()
   // Wheels turn it brown, and the dirt sinks between the crumbs. Where nobody drives it is grey at worst, and what lies thick stays white on top.
   const used=mix(mix(old?smoothstep(.015,.15,here.r).mul(blot.g.mul(.5).add(.5)).mul(.95).add(.16):smoothstep(.01,.2,here.r).mul(.42).add(.6),smoothstep(.05,.5,here.r).mul(.5).add(.12),bed),smoothstep(.01,.24,here.g).mul(.55).add(.1),pavement)
-  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).toVar()
+  const dirt=clamp(used.sub(smoothstep(.02,.07,high).mul(.24)).add(wide.a.sub(.5).mul(.3)).sub(open.mul(.45)).add(thawed.mul(.38)),.04,1).mul((old?over.mul(.93):fresh.mul(.86)).oneMinus()).mul(powdered.mul(-.8).add(1)).mul(buried.mul(-.9).add(1)).toVar()
   const thin=smoothstep(0,.03,high).toVar(),fine=at(57,.41).toVar()
   const tone=mix(vec3(...SNOW).mul(lump.mul(.2).add(.96)),slush(lump.mul(.55),float(1)),dirt).mul(fine.g.sub(.5).mul(old?.1:.34).add(1)).mul(old?float(1):mix(.62,1,thin)).toVar(),soak=vec4(0).toVar()
   if(old){
@@ -147,6 +156,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,rails,trodden,sun,
     const thrown=smoothstep(.36,.6,wide.a.mul(.55).add(wide.g.mul(.2)).add(fine.r.mul(.25))).toVar()
     soak.assign(vec4(mix(vec3(.36,.345,.325),vec3(.19,.155,.12),thrown.mul(.85)).mul(fine.b.mul(.9).add(.55)),mix(.55,.85,thrown).mul(smoothstep(.36,.58,blot.r)).mul(smoothstep(.36,.6,wide.b.mul(.6).add(lump.mul(.5)).add(fine.a.mul(.4)))).mul(over.oneMinus())))
   }
+  if(dusted)tone.assign(mix(tone,vec3(...SNOW).mul(lump.mul(.2).add(.86)).mul(fine.g.sub(.5).mul(.1).add(1)),buried.mul(.9)))
   const clean=tone.toVar()
   if(old)tone.assign(soaked(clean,soak,high))
   // Nothing lies below a roof. The map marks one by wheels and feet at full pressure at once.

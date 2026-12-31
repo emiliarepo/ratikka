@@ -5,7 +5,7 @@ import { pixel } from '../saloon/wear.js';
 import { carRain, muddy, roofSnow } from '../cars/paintwork.js';
 import { blizzard } from '../../render/blizzard.js';
 import { rainClock } from '../../render/rain/air.js';
-import { axle } from './polish.js';
+import { apart, axle } from './polish.js';
 
 export { carRain, roofSnow };
 type F = Node<'float'>;
@@ -18,9 +18,12 @@ const film = () => mix(mix(vec3(0.088, 0.072, 0.056), vec3(0.185, 0.175, 0.16), 
  * As the height of the edge, how far below it the marks reach, and how dark they are. */
 const edges = [[2.905, 0.22, 0.4], [2.38, 0.16, 0.22], [1.143, 0.5, 0.46], [0.56, 0.3, 0.4]] as const;
 
+/** How far along the car a place is from where the wheels of the next bogie throw most, before and behind it. */
+const fromSpray = (p: V3) => abs(abs(abs(p.z.sub(axle)).sub(apart)).sub(1.35));
+
 /** Where the wheels throw what lies on the rails: up behind each of them, both ways, as the car runs both ways. */
 const thrown = (p: V3, clouds: F) => {
-  const far = abs(abs(p.z.sub(axle)).sub(1.35)).toVar();
+  const far = fromSpray(p).toVar();
   return smoothstep(0.1, 1.15, far.add(clouds.mul(0.35))).oneMinus().mul(smoothstep(0.25, 1.05, p.y.add(clouds.mul(0.5)).sub(0.2)).oneMinus());
 };
 
@@ -72,7 +75,7 @@ export function crusted(p: V3, along: F, flat: F, normal: V3) {
   const broad = grain(vec2(along.mul(1.9), 5.3)).toVar(), at = vec2(along.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(along.mul(0.6))).toVar();
   // The squares of the noise stand askew, bent and in two sizes, or its edges would look like large pixels.
   const lump = grain(at.add(grain(at.mul(31)).mul(0.03)).mul(24)).toVar(), fine = grain(at.add(grain(at.yx.mul(57)).mul(0.012)).mul(97)).mul(0.65).add(grain(vec2(along, p.y).mul(211)).mul(0.35)).toVar();
-  const ends = smoothstep(0.6, 0.85, abs(normal.z)).toVar(), near = smoothstep(0.1, 0.95, abs(abs(p.z.sub(axle)).sub(1.35))).oneMinus().mul(ends.oneMinus()).toVar();
+  const ends = smoothstep(0.6, 0.85, abs(normal.z)).toVar(), near = smoothstep(0.1, 0.95, fromSpray(p)).oneMinus().mul(ends.oneMinus()).toVar();
   // Its upper edge is torn, and loose clods stick to the paint above it.
   const top = broad.mul(0.12).add(near.mul(0.32)).add(lump.sub(0.5).mul(0.2)).add(fine.sub(0.5).mul(0.08)).add(0.17).toVar();
   const crust = smoothstep(0.04, -0.04, p.y.sub(top)).mul(smoothstep(0.2, 0.46, lump.add(near.mul(0.2)).add(ends.mul(0.4)).add(fine.mul(0.2))));
@@ -116,7 +119,7 @@ export function beaded(paint: V3, sky: V3, p: V3, along: F, flat: F) {
 }
 
 /** The row of drops that hang from the edge of a roof at the height `edge`. Each swells until it falls, and the wind of a ride shakes them off early. */
-export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F) {
+export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F, day: F) {
   const close = smoothstep(0.0036, 0.0085, pixel).oneMinus().mul(carRain).mul(flat).toVar();
   const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar(), third = fract(other.mul(41)).toVar();
   // Few are heavy. They stand in loose groups, as the edge is never quite level.
@@ -127,9 +130,9 @@ export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, r
   const at = from.div(vec2(size, size.mul(third.mul(0.5).add(1.05)))).toVar(), inside = smoothstep(0.65, 1.1, length(at)).oneMinus().mul(there).mul(close).toVar();
   // It is clear: the paint shows through, and the light of the sky, turned upside down, lies softly in its foot. The small bright point needs an eye close by.
   const foot = smoothstep(0, 1, at.y).mul(luck.mul(0.3).add(0.32)), glint = smoothstep(0.08, 0.26, length(at.sub(vec2(-0.3, -0.25)))).oneMinus().mul(smoothstep(0.0006, 0.0014, pixel).oneMinus());
-  // A sky of rain can be far brighter than white. A drop never is, or the row would be a string of white dots.
+  // A sky of rain can be far brighter than white. A drop never is, or the row would be a string of white dots. Before black glass at night it needs more.
   const light = sky.mul(foot.add(glint.mul(0.15))).toVar();
-  return mix(paint, paint.mul(0.8).add(light.div(max(light.x, max(light.y, light.z)).mul(7).add(1))), inside);
+  return mix(paint, paint.mul(0.8).add(light.div(max(light.x, max(light.y, light.z)).mul(day.mul(4.5).add(2.5)).add(1))), inside);
 }
 
 /** Whether a place is on a wall that water runs down, from 0 to 1, and how far along it is. */

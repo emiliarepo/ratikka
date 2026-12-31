@@ -79,8 +79,35 @@ function vaultHeight(x:number,z:number,inner:number,across=cut(x)){
 
 const clusters=[30.44,78.35,88.36].flatMap(x=>[-6.4,-3.16,0,3.16,6.4].map(z=>[x+.56*Math.sin(z+x),z]))
 
+/** Long dark crystals burst from the vault. Every face takes the light in its own way, and a few of them flash like mirrors. */
+function crystals(solid:Batch,x:number,h:number,z:number,phase:number){
+  const luck=(i:number)=>{const s=Math.sin(i*91.7+phase*13.3)*43758.5453;return s-Math.floor(s)}
+  const lamp=[.31,-.72,.62]
+  for(let i=0;i<46;i++){
+    const turn=i*2.39996+luck(i)*.5,tilt=.25+.95*Math.sqrt((i+.5)/46),out=Math.sin(tilt)
+    const d:Point=[Math.cos(turn)*out,-Math.cos(tilt),Math.sin(turn)*out]
+    const e:Point=[-Math.sin(turn),0,Math.cos(turn)],f:Point=[d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]]
+    const long=.8+luck(i+50)**1.5*1,thick=.06+luck(i+90)**2*.09,spin=luck(i+130)*6.28,cut=.12+luck(i+170)*.2
+    const at=(n:number,u:number,r:number):Point=>{
+      const q=spin+n*Math.PI*2/5,c=Math.cos(q)*r,s=Math.sin(q)*r*.75
+      return [x+d[0]*u+e[0]*c+f[0]*s,h+.08+d[1]*u+e[1]*c+f[1]*s,z+d[2]*u+e[2]*c+f[2]*s]
+    }
+    // The end is broken off at a slant.
+    const end=(n:number)=>long+cut*Math.cos(n*Math.PI*2/5)
+    const color=[0x3a3a3d,0x29292c,0x4b4a4c,0x6a6866,0x38383a][i%5]
+    for(let n=0;n<5;n++){
+      const q=spin+(n+.5)*Math.PI*2/5,c=Math.cos(q),s=Math.sin(q),normal=[0,1,2].map(k=>e[k]*c+f[k]*s)
+      const facing=normal[0]*lamp[0]+normal[1]*lamp[1]+normal[2]*lamp[2],glint=Math.max(0,facing)**5*7*luck(i*5+n),l=.75+1.5*Math.max(0,facing)+glint
+      solid.quad(at(n,0,thick*.8),at(n+1,0,thick*.8),at(n+1,end(n+1),thick),at(n,end(n),thick),color,[l*.3,l*.3,l,l*1.2])
+      const tip=1+3*luck(i+210)**3
+      solid.quad(at(n,end(n),thick),at(n+1,end(n+1),thick),at(0,long,0),at(0,long,0),0x5d5b5a,[tip,tip,tip,tip])
+    }
+  }
+}
+
 function roots({solid,high}:PlatformInterior,x:number,z:number,phase:number){
   const h=vaultHeight(x,z,coreHalf)
+  if(ultra)return crystals(solid,x,h,z,phase)
   const n=high?57:29
   for(let i=0;i<n;i++){
     const a=phase+i*2.4,tilt=.22+1.21*((i*17)%47)/46

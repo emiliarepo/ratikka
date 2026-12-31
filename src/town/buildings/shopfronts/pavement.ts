@@ -1,7 +1,7 @@
 import {list,numbers,record} from '../../../core/rc.js'
 import {localSurface,SIZE,type Tile} from '../../ground/spatial.js'
 import {occupied} from '../walls.js'
-import {closedShops} from '../../../render/weather.js'
+import {planOf,trades} from '../../../render/shop-hours.js'
 import {frontLights,shopDoor,shopsOf,type StreetRow} from './model.js'
 import type {Solid} from '../../ground/solids.js'
 
@@ -19,8 +19,8 @@ export type Piece=keyof typeof sizes
 export interface Site {kind:Piece;x:number;y:number;z:number;tx:number;tz:number;seed:number;turn?:number;rise?:number;fall?:number
   /** What the shop behind it sells. */
   shop?:string
-  /** The share of shops that are shut when this one shuts, as its window has it. */
-  shuts?:number}
+  /** The plan by which that shuts. */
+  plan?:number}
 export interface FrontWalk {wall:StreetRow['wall'];entries:number[]}
 /** The snow map needs the same door positions as the pavement furniture. */
 export const frontWalks=new WeakMap<Tile,FrontWalk[]>()
@@ -31,10 +31,11 @@ const street:Piece[]=['bike','grit','bin','cabinet','bike','scooter','cabinet']
 /** What a shop sells before its door. It takes that in when it rains, through the winter unless it is clothes on a dry day, and before it closes. */
 const goods:ReadonlySet<Piece>=new Set<Piece>(['rail','crate','flowers'])
 /** Whether a shop has this out at this hour. Everything else stands there day and night. */
-export function putOut({kind,shuts=.4}:Pick<Site,'kind'|'shuts'>,hour:number,rain:boolean,snowing:boolean,winter:boolean){
+const usual=planOf('clothes',0)
+export function putOut({kind,plan=usual}:Pick<Site,'kind'|'plan'>,hour:number,rain:boolean,snowing:boolean,winter:boolean){
   if(!goods.has(kind))return true
   if(rain||snowing||winter&&kind!=='rail'||hour<7.5||hour>21)return false
-  return Math.max(closedShops(hour-.4),closedShops(hour+.4))<shuts
+  return trades(plan,hour-.4)&&trades(plan,hour+.4)
 }
 /** Nobody walks into these. */
 export const flat:ReadonlySet<Piece>=new Set<Piece>(['grate','cover','scuff','joint','notes','gum','stain','scraps'])
@@ -109,7 +110,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
     }
     walks.push({wall,entries})
-    function place(kind:Piece,u:number,back:number,shop?:string,shuts?:number){
+    function place(kind:Piece,u:number,back:number,shop?:string,plan?:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
       if(u<w||u>len-w||X<tile.x+1.3||Z<tile.z+1.3||X>tile.x+SIZE-1.3||Z>tile.z+SIZE-1.3)return false
@@ -149,7 +150,7 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
         if(tile.walls?occupied(tile,px,pz):p.blocked)return false
       }
       const own=(seed+Math.round(u*23))>>>0
-      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop,shuts})
+      sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:own,turn:turned(kind,own),shop,plan})
       return true
     }
     for(const shop of shops){

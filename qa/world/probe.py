@@ -12,7 +12,7 @@ from .ways import T, joints, load, mouths, pieces
 
 HERE = Path(__file__).resolve().parent
 # Ends of a car park or a yard, not places where a street is closed.
-SOLID = {'wall': 'wall', 'railing': 'railing', 'quay railing': 'railing', 'road barrier': 'road barrier', 'house': 'house',
+SOLID = {'wall': 'wall', 'railing': 'railing', 'quay railing': 'railing', 'road barrier': 'road barrier', 'fence': 'fence', 'house': 'house',
          'step': 'step in the ground', 'water': 'water', 'outline': 'other outline', 'barrier': 'something the game draws',
          'platform fittings': 'platform fittings', 'side of a deck': 'side of a bridge'}
 SMALL = ('light', 'bin', 'seat', 'rack', 'parked_car', 'tree', 'station')
@@ -39,7 +39,7 @@ def walked(rows, below):
         if below.get(r['way']) == 'passage':
             kind = 'passage'
         yard = kind in ('service road', 'passage')
-        hard = why in ('wall', 'railing', 'quay railing', 'road barrier') or why == 'water' and size > .5 or why == 'step' and size > 1
+        hard = why in ('wall', 'railing', 'quay railing', 'road barrier', 'fence') or why == 'water' and size > .5 or why == 'step' and size > 1
         severity = 'minor' if yard and not hard else 'medium' if yard or not hard else 'severe'
         if why == 'step' and kind == 'steps' and size < 1:
             severity = 'minor'

@@ -18,7 +18,7 @@
   {
     "name": "a rider checks only the cycle path for a bend",
     "file": "life/traffic/index.js",
-    "from": "Math.abs(q.tx * b.tz - q.tz * b.tx) * b.h < b.w + p.w",
+    "from": "Math.abs(q.tx * b.tz - q.tz * b.tx) * b.h < b.w && !overlaps(q, body, 0)",
     "to": "true",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a straight cycle path can cross the nose of a turning oncoming car"
@@ -196,8 +196,8 @@
     "file": "life/traffic/index.js",
     "from": "const stop = across ? d - 2 * p.h - 1 : d;",
     "to": "const stop = d;",
-    "check": "tests/one-network.test.mjs",
-    "fails": "a cyclist stops short of an angled crossing"
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a rider brakes before the first crossing if the car cannot stop before the second"
   },
   {
     "name": "a rider crosses a moving car’s braking path",
