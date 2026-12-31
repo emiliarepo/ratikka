@@ -57,6 +57,10 @@ export interface Overlook {
   dim:number
   /** How far the stars draw arcs, as an angle. */
   arcs:number
+  /** How far the lit windows of the near houses are thinned out and toned down, as they would burn out to white squares in so wide a lens. */
+  calm?:number
+  /** How far a flying eye has left the street. It keeps one opening then, although the light around it is not gathered up there. */
+  lifted?:number
 }
 export interface SkyTime {
   time:number
@@ -221,6 +225,10 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** The ways to the places where right ascension is 0 and 6 hours on the equator of the sky, which turn with the stars, and how long the arcs of the
    * stars are, as an angle. They have none in the street. */
   aries:triple(1,0,0),quarter:triple(0,1,0),arcs:number(),
+  /** From high above land and sky have to meet, so the air closes even on a clear day: 0 in the street, 1 up there. */
+  lofty:number(),
+  /** How far the windows are those for a wide lens above the roofs, from 0 to 1. */
+  calm:number(),
   /** The same turn since midnight, for the plain stars of a phone. */
   heavens:number(),
   /** The way to the moon, and how much of its light reaches the street, from 0 to 1. */
@@ -715,6 +723,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.shutter.value=mix(1,over?.shutter??1,u.night.value)
     u.heavens.value=hour*Math.PI/12
     u.arcs.value=over?.arcs??0
+    u.calm.value=over?.calm??0
+    u.lofty.value=over?T.MathUtils.smoothstep(above,100,1000):0
     u.wind.value=wind
     // At night the moon takes the place of the sun.
     const d=initialLevel.detail===2&&u.sunDir.value.y<-.15&&u.moonlight.value?u.moon.value:u.sunDir.value

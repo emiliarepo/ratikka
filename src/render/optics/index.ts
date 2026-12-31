@@ -305,7 +305,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
-      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3)
+      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3,ctx.over?.lifted)
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined

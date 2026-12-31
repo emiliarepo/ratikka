@@ -25,7 +25,7 @@ See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](
 
 On a tram, press **C** to cycle views. Choose **1** for the driver, **2** for a window seat, **3** for the aisle, **4** to follow, **5** for trackside or **6** for the front window. Drag to look around. Scroll or pinch to zoom. Press **V** to reset the view.
 
-Press **H** to hide or restore instruments. Open the map with **M** or a click on the minimap to look around, change the trip or board another tram, or press **G** to explore in [Bird mode](#bird-mode) while the journey stays paused.
+Press **H** to hide or restore instruments. Open the map with **M** or a click on the minimap to look around, change the trip or board another tram, or press **G** to [rise above the city](#the-view-from-above) while the journey goes on.
 
 ### Walking and looking around
 
@@ -72,10 +72,19 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 | Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. B starts the return trip at the end of the line. Use the left stick in the aisle. |
 | Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
 | Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
+| View from above | Left stick moves and right stick turns. The light nearest the middle of the picture shows its line. A falls into it and Y returns. |
 | Bird mode | Left stick flies, RT climbs and LT descends. Hold the left stick button for fast movement. A toggles cruise, X toggles orbit, RB changes pace and Y returns. |
 | Photo mode | Flies like Bird mode. A saves a photo, X toggles orbit, RB changes pace, D-pad left hides controls and Y returns. |
 
 Settings → Controls includes a gamepad switch, independent look speed and vertical inversion, and an A/X swap during play. Menu bindings stay fixed. Use another input device to re-enable a disabled gamepad. Free text search still needs text input. A browser may require a trusted mouse, touch or keyboard gesture for audio or fullscreen.
+
+## The view from above
+
+Press **G** during a journey, or choose **Bird** in Pause. The camera leaves the seat and rises until all of Helsinki lies below. The journey goes on meanwhile, and a tram that you drive brakes and stops.
+
+Every light that moves is a tram, a train or a Metro train of the timetable. Point at one to see its line, its next stop and how late it is. Click, tap or press the door key to fall into a tram or a commuter train. **G** or **Esc** brings you back to your own seat, wherever it is by then. Drag to look around, use **W A S D** to move and the wheel to come closer. You cannot enter the Metro and long-distance trains from here yet.
+
+Phones, and cities without the list of houses (`houses.rc`), have Bird mode instead.
 
 ## Bird mode
 
