@@ -156,9 +156,11 @@ test('sunlight fades through the turn of a curved surface without lighting its b
 })
 
 test('a camera opens the wide shade below a railway further than that of a street',()=>{
-  const more=(known:number,lift=2)=>valueOf(deepShade(float(known),float(lift)))[0]
-  assert.ok(more(.1)>2.4&&more(.1)<2.6)
+  const more=(known:number,lift=2,flat=1)=>valueOf(deepShade(float(known),float(lift),float(flat)))[0]
+  assert.ok(more(.1)>1.9&&more(.1)<2.1)
   assert.ok(more(.25)<more(.1)&&more(.25)>1)
+  // The side of a tram mirrors the bright end of the bridge and turned pale.
+  assert.ok(more(.1,2,0)<1.35)
   // The shaded side of an ordinary street stays as it was, and so do night, snow and grey days, which lift nothing.
   for(const known of [.45,.7,1])assert.ok(Math.abs(more(known)-1)<1e-6)
   for(const known of [0,.2,1])assert.ok(Math.abs(more(known,1)-1)<1e-6)
