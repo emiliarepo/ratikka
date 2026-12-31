@@ -71,6 +71,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture(),lit=passPicture(),hanging=passPicture()
   lit.texture.name='Light on the city'
+  indirect.texture.name='Light found'
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Rain and snow, on their own at the size of the screen.
@@ -492,5 +493,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
+  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,/** The colours of the streets around the eye. */ground:()=>bounce?.ground(),casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }

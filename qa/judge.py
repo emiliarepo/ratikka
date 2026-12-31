@@ -30,7 +30,18 @@ VIEWS = {name: SCENES[name] for name in ('street-noon', 'street-overcast')} | {
     'doorway': fly([7689.127, 1.7, -6463.358], [7705.775, 27.775, -6465.515], 62, 13),
 }
 # Fields of the picture, from its upper left corner: x, y, width and height as shares.
-SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {}
+STREET = {
+    'road in the shade': (.4, .85, .12, .1), 'the same further on': (.38, .6, .08, .04), 'road in the sun': (.05, .8, .12, .1), 'pavement in the shade': (.75, .75, .12, .06),
+    'pavement by the wall': (.72, .625, .06, .02), 'stone base': (.85, .5, .08, .08), 'yellow wall': (.8, .27, .15, .02), 'yellow wall, higher': (.68, .05, .05, .12),
+    'under the cornice': (.75, .315, .1, .015), 'front in the sun': (.05, .12, .03, .03)}
+SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
+    'street-noon': STREET, 'street-overcast': STREET,
+    'kaivopuisto-overcast': {'paving': (.35, .8, .2, .1), 'post': (.01, .4, .02, .2), 'gravel': (.1, .74, .1, .03), 'grass': (.85, .88, .1, .08)},
+    'kannelmaki-lowsun': {'road': (.3, .8, .15, .1), 'pavement in the shade': (.05, .56, .08, .03), 'wall in the shade': (.07, .35, .02, .03), 'wall in the sun': (.68, .2, .03, .1)},
+    'parked-car': {'road by the kerb': (.1, .8, .06, .08), 'road': (.45, .6, .1, .08), 'pavement in the sun': (.2, .6, .03, .03), 'below the car': (.92, .68, .05, .02),
+                   'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
+    'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
+}
 LUM = np.array([.2126, .7152, .0722])
 # Less paint than this is glass, a hole or black rubber, and its light cannot be told from what it mirrors.
 PAINT = .02
@@ -52,7 +63,7 @@ def take(page, view, samples, seconds):
     traced = page.evaluate('a=>judge.traced(...a)', [samples, seconds])
     films = {name: sheet(traced[name]) for name in ('dull', 'shiny', 'paint', 'glow', 'faces')}
     shown = [Image.open(io.BytesIO(base64.b64decode(one['shown']))).convert('RGB') for one in (live, traced)]
-    return films | {'live': sheet(live['light'])}, shown, {k: traced[k] for k in ('samples', 'triangles', 'seconds')}
+    return films | {name: sheet(live[name]) for name in ('live', 'city', 'found') if name in live}, shown, {k: traced[k] for k in ('samples', 'triangles', 'seconds')}
 
 
 def lights(films):
