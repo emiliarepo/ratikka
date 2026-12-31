@@ -75,7 +75,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
           const floorAt=floors.element(i.toInt() as unknown as Node<'int'>),way=lengths.element(i.toInt() as unknown as Node<'int'>).toVar(),half=length(way.xz).reciprocal().toVar(),along=way.xz.mul(half)
           const s=own.x.mul(2).sub(1).mul(half.sub(.5)).toVar(),d=own.y.mul(2).sub(1).mul(way.w.mul(half)).toVar()
           // The edges of a roof are round.
-          p.assign(floorAt.xyz.add(vec3(along.x.mul(s).add(along.y.mul(d)),floorAt.w.add(way.y.mul(s).div(half)).sub(d.div(way.w.mul(half)).pow(6).mul(.16)),along.y.mul(s).sub(along.x.mul(d)))))
+          p.assign(floorAt.xyz.add(vec3(along.x.mul(s).add(along.y.mul(d)),floorAt.w.add(way.y.mul(s).div(half)).sub(d.div(way.w.mul(half)).pow2().pow3().mul(.16)),along.y.mul(s).sub(along.x.mul(d)))))
           most.assign(1)
         })
       }).ElseIf(kind.greaterThan(-.5),()=>{
@@ -83,7 +83,7 @@ export function createSplashes({u}:Pick<Sky,'u'>,over:Over,cover?:Cover,lamps?:L
         If(body.y.greaterThan(-900),()=>{
           const form=shapes.element(kind.toInt() as unknown as Node<'int'>).toVar(),way=ways.element(kind.toInt() as unknown as Node<'int'>).toVar(),s=own.x.mul(2).sub(1).toVar(),d=own.y.mul(2).sub(1).toVar()
           // The roof lies over the seats, with a bonnet before it and a boot behind it.
-          const roof=smoothstep(-.86,-.52,s).mul(smoothstep(.2,.62,s).oneMinus()),high=mix(form.w.add(select(s.lessThan(0),.12,0)),form.z,roof).sub(d.pow(6).mul(.12)).toVar()
+          const roof=smoothstep(-.86,-.52,s).mul(smoothstep(.2,.62,s).oneMinus()),high=mix(form.w.add(select(s.lessThan(0),.12,0)),form.z,roof).sub(d.pow2().pow3().mul(.12)).toVar()
           d.mulAssign(mix(1,.84,roof))
           p.assign(body.xyz.add(vec3(way.x.mul(s).mul(form.x).add(way.y.mul(d).mul(form.y)),high,way.y.mul(s).mul(form.x).sub(way.x.mul(d).mul(form.y)))))
           most.assign(body.w)

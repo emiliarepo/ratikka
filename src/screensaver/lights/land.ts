@@ -108,7 +108,7 @@ export function createLand(ways:CompactWays,[left,,right,bottom]:Bounds){
   const swell=mx_noise_float(positionWorld.xz.mul(vec2(.011,.023)).add(drift)).add(mx_noise_float(positionWorld.xz.mul(vec2(.047,.031)).sub(drift.mul(3))).mul(.5))
     .mul(float(1).sub(far.div(7000).clamp(0,1)))
   const mirror=skyAt(vec3(from.x,from.y.abs().add(swell.mul(.11)).max(.01),from.z))
-  const water=vec3(.0016,.0085,.0215).add(mirror.mul(pow(float(1).sub(from.y.abs()),4).mul(.55).add(.1)))
+  const water=vec3(.0016,.0085,.0215).add(mirror.mul(pow(float(1).sub(from.y.abs().min(1)),4).mul(.55).add(.1)))
   layer(flat([...nest(sea),...lakes],0),inAir(water as Node<'vec3'>),3)
   return {group,
     /** The sky and the plain have no end, wherever the eye goes. */
