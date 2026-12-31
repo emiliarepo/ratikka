@@ -226,7 +226,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     const mouth=bump(y,.048,.016)*ease((.044-a)/.017)
     const corner=ease(a/.025)
     const seam=y-.0475-.00024*corner
-    const width=ease((.028-(.0017+.00042*softFace)*grown-a)/.009)
+    const width=ease((.028-(.0004+.00025*softFace)*grown-a)/.009)
     const fullnessAtLip=lipHeight*(seam>0?face.upper:1)
     const lips=width*bump(seam,0,.0068*fullnessAtLip)
     let whiskers=0
@@ -289,7 +289,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
         // The middle of the upper lip sits between two shallow arcs.
         // Bend the loops together so the lower lip meets both of them.
         const bow=.00072*bump(a,.008,.0055)-.00028*bump(a,.016,.005)
-        x*=1+(lipWidth-1-(.05+.035*softFace)*grown)*mouth
+        x*=1+(lipWidth-1-(.013+.019*softFace)*grown)*mouth
         const part=.00067*face.parted*Math.tanh(seam/.0018)
         y+=mouth*((seam*(fullnessAtLip-1)+part+bow)*width+(.00125*child+(.00065+.00115*relaxed)*grown)*corner*ease((.036-a)/.012))
         z+=mouth*(.0006-.0018*(lipHeight-1)-.002*(lipWidth-1)*corner)*width
@@ -304,11 +304,14 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       y+=.0018*grown*bump(y,.004,.016)*bump(a,0,.026)
       z+=.0023*grown*bump(y,.016,.018)*bump(a,0,.022)
       if(z<-.037){
-        // A shallow groove turns around the cushion at the lip corner.
         z+=.0024*softFace*grown*bump(a,.022,.023)*bump(y,.13,.011)
-        z-=.0015*grown*width*(bump(seam,.004,.0033)+1.08*bump(seam,-.0039,.0034))
-        z+=.00067*width*bump(seam,0,.00115)+.0012*bump(a,.024,.004)*mouth
-        y+=.3*grown*(1-mature)*seam*bump(seam,0,.009)*width
+        // A pair of lobes above one fuller lower lip. Fill the crease
+        // between them and fade out towards the corners of the mouth.
+        const upperLip=bump(seam,.004,.0046)*(.82+.32*bump(a,.007,.005))
+        const lowerLip=bump(seam,-.0039,.0042)*(1.23-.43*corner)
+        z-=grown*width*(.0024*(upperLip+lowerLip)+.00085*bump(seam,0,.0021))
+        z+=.00032*bump(a,.025,.005)*mouth
+        y+=grown*(.45-.33*mature)*seam*bump(seam,0,.009)*width
         y-=.0006*(1-relaxed)*grown*mouth*corner
       }
     }

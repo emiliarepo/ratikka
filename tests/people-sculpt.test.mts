@@ -1497,6 +1497,11 @@ test('the resting mouth follows the two bends of the upper lip without stretchin
   const {position:p}=sculpt(model,look)!
   const span=(p[landmark(24,47.5)]-p[landmark(-24,47.5)])/UNIT/look.head
   assert.ok(span>.05&&span<.058)
+  const crease=p[landmark(0,47)+2]
+  for(const height of [44,49]){
+    const relief=(crease-p[landmark(0,height)+2])/UNIT/look.head
+    assert.ok(relief>.002&&relief<.004)
+  }
   const middle=p[landmark(0,47.5)+1]
   for(const side of [-1,1]){
     const rise=(p[landmark(7*side,47.5)+1]-middle)/UNIT

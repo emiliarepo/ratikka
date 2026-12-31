@@ -1,1 +1,1 @@
-On Ultra, passengers have rounder noses and more varied profiles.
+On Ultra, passengers have rounder noses, fuller lips, finer curls and broader shoulders.
