@@ -1,16 +1,17 @@
 import {DoubleSide} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
-  output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+  output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
-import {SUNKEN,cleared,laden} from '../../render/winter-day.js'
+import {SUNKEN,cleared,laden,laidBy} from '../../render/winter-day.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind} from '../../render/wind.js'
+import {grit} from '../../render/grit.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP} from './seasons.js'
@@ -181,6 +182,16 @@ export class WoodMaterial extends SheenMaterial {
       // Snow is blown against one side of the trunk, unevenly, and melts back from the bark elsewhere.
       const blown=smoothstep(.03,-.05,height.sub(south.negate().max(0).mul(.2)).add(rough.mul(.12)).add(sin(lay.z.mul(7).add(kind.y.mul(90))).mul(.08)).add(.06))
       colour.assign(mix(colour,vec3(.62,.67,.74),blown.mul(thick).mul(u.broadleaf.oneMinus())))
+      if(cleared){
+        // The storm pressed clumps of it into the bark of the side that it met, more of them low down. They fall off within hours.
+        const world=vec4(out,0).mul(cameraViewMatrix).xyz.toVar(),beside=vec2(world.x.mul(laidBy.y).sub(world.z.mul(laidBy.x)).mul(radius).add(kind.y.mul(61)),place.y).toVar()
+        const speck=(x:number,y:number)=>texture(grit,beside.mul(vec2(x,y)).div(256)) as unknown as Node<'vec4'>
+        const clump=speck(7,3.1).x.mul(.65).add(speck(27,17).y.mul(.35)),meets=dot(world.xz,laidBy).negate()
+        const stuck=smoothstep(0,.12,meets.mul(.75).add(clump.mul(1.8)).add(exp(height.mul(-.35)).mul(.35)).sub(rough.mul(.25)).add(piled.mul(.55)).sub(2.1)).mul(thick).mul(u.broadleaf.oneMinus()).toVar()
+        colour.assign(mix(colour,vec3(.78,.83,.9),stuck))
+        relief.addAssign(stuck.mul(.012))
+        sunk.assign(mix(sunk,1,stuck))
+      }
       // Blades of grass and fallen leaves lean against its foot.
       const tip=place.x.mul(46).toVar(),each=floor(tip),tuft=fract(sin(each.mul(12.99).add(kind.y.mul(78))).mul(43758.5)).toVar()
       const reach=fract(tip).sub(.5).abs().mul(2).oneMinus().mul(tuft.mul(.1).add(.035)).add(rough.mul(.012)).sub(.012)
