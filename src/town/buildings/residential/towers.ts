@@ -101,7 +101,7 @@ export function towersOf(b:Slab,painted:NonNullable<ReturnType<typeof paintedWal
 }
 
 const shaded=(c:T.Color,share:number)=>c.clone().multiplyScalar(share)
-const metal=new T.Color(0x8f9391),iron=new T.Color(0x4a4e50),soffit=new T.Color(0x67645e),joint=new T.Color(0x3b3a37),gravel=new T.Color(0x77736b)
+const metal=new T.Color(0x8f9391),iron=new T.Color(0x4a4e50),soffit=new T.Color(0x67645e),joint=new T.Color(0x3b3a37),gravel=new T.Color(0x77736b),plinth=new T.Color(0x716d65)
 
 /** The balcony towers of a slab house and the cladding of its stairs. The two tones are those of the house. */
 export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near:boolean,solids:Instance[],panes:Instance[],flats?:Balcony[],barriers?:Barrier[]){
@@ -120,9 +120,9 @@ export function balconyTowers(b:Slab,shell:unknown,tile:Tile,fronts:unknown,near
       // Nobody stoops below a first floor that hangs low.
       if(floors[0]-.2-t.ground<2.2)barriers?.push(plot(-w/2,w/2))
       else for(const s of [-1,1])if(s!==open)barriers?.push(plot(s*(w/2-thick/2)-thick/2,s*(w/2-thick/2)+thick/2))
-      // The walls stand on a darker base, and gravel lies between them where the ground is level.
-      for(const s of [-1,1])if(s!==open)box(s*(w/2-thick/2),(foot+t.ground+.16)/2,depth/2+.01,thick+.05,t.ground+.16-foot,depth+.08,joint)
-      if(near&&t.ground-foot<.5)box(0,t.ground-.05,depth/2,w-thick*2,.14,depth,gravel)
+      // The walls stand on a darker base, and gravel lies between them where the ground is level. A dark one looks like a gap below the wall.
+      for(const s of [-1,1])if(s!==open)box(s*(w/2-thick/2),(foot+t.ground+.16)/2,depth/2+.01,thick+.05,t.ground+.16-foot,depth+.08,plinth)
+      if(near&&t.ground-foot<.36)box(0,t.ground-.05,depth/2,w-thick*2,.14,depth,gravel)
     }
     const inner=w-thick*2,span=open?inner+thick:inner,centre=open?open*thick/2:0,seam=centre+side*(span/2-span*own.share)
     if(near){

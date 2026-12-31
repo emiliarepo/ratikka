@@ -18,7 +18,7 @@ export interface Mark {
   /** From 0 to 1, for what else differs from one to the next. */
   seed:number
 }
-type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown}
+type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown;buildings?:readonly {rings:readonly (readonly (readonly (readonly number[])[])[])[]}[]}
 /** Asphalt of a carriageway and of a pavement, and granite setts, by the numbers of the compiler. */
 const CARRIAGEWAY=7,PAVEMENT=23,SETTS=22
 /** The iron lid, and the gully with its frame, in metres from the middle. */
@@ -121,6 +121,38 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
     }
   }
 }
+/** Drives and car parks are mended piece by piece too, along the houses that they belong to. */
+function driveMarks(tile:Place,out:Mark[]){
+  const walls=(tile.buildings??[]).flatMap(({rings})=>{
+    let best=6,wall:readonly [x:number,z:number,tx:number,tz:number]|undefined
+    const ring=rings[0]?.[0]??[]
+    ring.forEach(([x=0,z=0],i)=>{
+      const [u=0,v=0]=ring[(i+1)%ring.length]??[],l=Math.hypot(u-x,v-z)
+      if(l>best){best=l;wall=[(x+u)/2,(z+v)/2,(u-x)/l,(v-z)/l]}
+    })
+    return wall?[wall]:[]
+  })
+  if(!walls.length)return
+  const lanes=streetsOf(tile.streets).filter(s=>s.rank>0).flatMap(s=>Array.from({length:Math.ceil(s.length/4)+1},(_,i)=>{
+    const p=s.at(Math.min(s.length,i*4))
+    return [tile.x+p.x,tile.z+p.z,Math.max(p.left,p.right)+3.5] as const
+  }))
+  for(let i=0;i<32;i++)for(let k=0;k<32;k++){
+    const rand=random(hash(tile.x+i*6,tile.z+k*6))
+    rand()
+    const x=tile.x+(i+rand())*6,z=tile.z+(k+rand())*6,pick=rand()
+    if(pick>.62||surfaceId(tile,x,z)!==CARRIAGEWAY)continue
+    let near=60,way:readonly number[]|undefined
+    for(const w of walls){const d=Math.hypot(w[0]-x,w[1]-z);if(d<near){near=d;way=w}}
+    if(!way||lanes.some(([u,v,wide])=>Math.hypot(u-x,v-z)<wide))continue
+    const [,,ax=1,az=0]=way,turned=rand()<.5,tx=turned?-az:ax,tz=turned?ax:az,kind=pick<.4?PATCH:pick<.53?SEAL:CRACK
+    const long=kind===PATCH?.6+1.9*rand()**2:1.2+2.4*rand(),wide=kind===PATCH?.35+.8*rand():.025+.03*rand()
+    // The whole of it lies in the asphalt.
+    if(![-1,0,1].every(a=>[-1,1].every(b=>surfaceId(tile,x+tx*(long+.3)*a-tz*(wide+.3)*b,z+tz*(long+.3)*a+tx*(wide+.3)*b)===CARRIAGEWAY)))continue
+    const age=rand()
+    out.push({kind,x,z,tx,tz,long,wide,tone:kind===PATCH?age<.4?.52+.14*rand():age<.8?.72+.14*rand():1.13+.13*rand():1,seed:rand()})
+  }
+}
 const known=new WeakMap<object,readonly Mark[]>()
 /** The marks of a tile, laid once. */
 export function repairs(tile:Place):readonly Mark[]{
@@ -129,6 +161,7 @@ export function repairs(tile:Place):readonly Mark[]{
   if(!marks){
     const out:Mark[]=[]
     for(const street of streetsOf(tile.streets))streetMarks(tile,street,out)
+    driveMarks(tile,out)
     known.set(key,marks=out)
   }
   return marks

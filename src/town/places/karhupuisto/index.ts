@@ -114,6 +114,8 @@ function tennis(m:Batch,p:LinePose,len:number,near:boolean){
 
 function build(tile:Tile,[kind,key,coords]:Row,near:boolean,base:Batch,plants:Batch){
   if(!near&&(kind==='edge'||kind==='grass'))return
+  // On Ultra the lawn grows blade by blade, and these tufts of four stiff leaves look like folded paper in it.
+  if(initialLevel.passes===3&&kind==='grass')return
   // The beds of the city grow these leaf by leaf.
   if(!initialLevel.compact&&(kind==='bloom'||kind==='shrub'))return
   const points=coords.map(([x,z]):Point=>[x,localSurface(tile,x,z).y,z])

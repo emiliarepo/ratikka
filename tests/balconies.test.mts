@@ -19,7 +19,7 @@ const tri=new Int16Array([
   ...quad([-X,TOP,Z],[X,TOP,Z],[X,TOP,-Z],[-X,TOP,-Z])])
 const house=(kind:string,extra:object={})=>({id:'balcony',kind,seed:7,floors:5,year:1935,base:0,top:17,mesh:true,facade:null,tri,
   rings:[[[[80,90],[112,90],[112,102],[80,102]]]],...extra})
-const tile=(height:number):Tile=>({x:0,z:0,key:'0_0',factor:1,dim:194,ground:new Uint8Array(194**2),h:new Int16Array(193**2).fill(height),
+const tile=(height:number):Tile=>({x:0,z:0,plants:[],props:[],key:'0_0',factor:1,dim:194,ground:new Uint8Array(194**2),h:new Int16Array(193**2).fill(height),
   blocked:new Uint8Array(4657),buildings:[]}) as unknown as Tile
 const doors=(b:ReturnType<typeof house>,height=0)=>paintedWalls(b,96,96,undefined,tile(height).h)!.walls.flatMap(w=>w.openings.filter(o=>o.balcony))
 const build=(b:ReturnType<typeof house>,height=0)=>{const out:Instance[]=[];hangingBalconies(b as never,b,tile(height),undefined,out);return out}

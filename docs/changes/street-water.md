@@ -1,0 +1,1 @@
+On Ultra, rain water on the street is real: it gathers along the kerbs and in the hollows, runs to the drains, and cars and trams push it aside and throw it up. When rain starts on a dry street, the first drops leave dark spots that spread and join, and the kerb is the first to run.

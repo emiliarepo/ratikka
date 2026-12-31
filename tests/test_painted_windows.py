@@ -32,7 +32,7 @@ def test_a_painted_window_has_the_measures_of_its_model(at, age):
 def test_a_simple_shop_front_has_the_measures_of_its_model():
     import shops
     front = (ROOT/'src/town/buildings/shopfronts/index.ts').read_text()
-    sill = re.search(r'sill=timber\?([.\d]+):([.\d]+)', front)
-    assert [float(v) for v in sill.groups()] == [shops.SILL['timber'], shops.SILL['metal']]
+    sill = re.search(r'sill=timber\?([.\d]+):low\?([.\d]+):([.\d]+)', front)
+    assert [float(v) for v in sill.groups()] == [shops.SILL['timber'], shops.LOW, shops.SILL['metal']]
     head = re.search(r'export const HEAD=([.\d]+)', (ROOT/'src/town/buildings/shopfronts/fitout.ts').read_text())
     assert float(head[1]) == shops.HIGH
