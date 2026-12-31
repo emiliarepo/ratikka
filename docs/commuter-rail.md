@@ -185,6 +185,24 @@ One plan, `hall-plan.ts`, holds every room, door, kiosk and screen. The drawing,
 | Estimated | Heights inside, widths of the kiosks, the size of the screens (9.9 by 2.38 m, the shape of the wide pictures) and the slopes at the two ends, which join the street levels of the city model. |
 | Invented | Names and goods of the shops. The restaurant and the ticket hall beside the entrance hall are lit but closed. The shopping passage ends round its first corner. |
 
+### Ways beneath the tracks
+
+`central-tunnel-plan.ts` holds both tunnels, their stairs, lifts and ramps. The drawing, the walkers, the light, the rain, the sea and `tests/central-tunnels.test.mts` read it. Heights are N2000. The yard frame has u to the east and v to the south.
+
+| | |
+| --- | --- |
+| Certain | The outlines, stairs and lifts of the station underpass (w16759161, open since 2000) and of Kaisantunneli (w753384651, open since 4 May 2024), and the way between them (w1148057152): OpenStreetMap of 31 December 2026. The [HSL map of 7 November 2026](ring-stations.md) shows the same two ways and the lifts. The underpass is 185 m long and 7 m wide. Kaisantunneli is 220 m long, 8 m wide and 3 m high. The east stair has 31 steps and the west stair 30. |
+| Which platforms | The stairs and lifts of the underpass reach tracks 5–6, 7–8 and 9–10. Finnish Wikipedia says all platforms. HSL's map and OpenStreetMap agree on three, and the game follows them. Kaisantunneli has no stair to a platform. |
+| From photographs | Underpass: beige glazed tiles of 20 cm, a dark foot, fine pale slats with three rows of round lights, small beige pavers, upright air slots, tube handrails, blue signs. Kaisantunneli: large pale stone panels, light along the tops of the walls, long lamps in three rows, a red-brown cycle lane with a broken line, a slot drain, a granite kerb, grey paving with a dark band. |
+| Estimated | The floor of both at +0.10: thirty risers of 13 cm below the platform at +4.10. The ceiling of the underpass at +2.70. The ceiling of Kaisantunneli at +3.02, under the track bed at +3.14. Heights of the walls beside the ramps. |
+| Moved | The stairs to the platforms keep clear of masts and edge markings. The west stair and the west lift stand a few metres from their real places, to clear the front of the building. |
+| Invented | Where the posters, bins, screens, clocks, cabinets and grilles hang. Wear: some joints are gone, a few tiles are whiter than the rest, and a dark line runs at the height of shoes. The coloured glass in the real underpass is a protected work and is left out. |
+| Left out | Service tunnels for deliveries. They are closed to the public. |
+
+The floors lie below the sea of the game, which runs on under the city, so `tunnelSea` cuts it. Lamps and sky are worked out for each corner when the station is built. A phone keeps that light in the colours of the corners. Other devices also show the lamps in tiles and wet floors.
+
+For the map, when the compiler is next changed: the height survey saw the west end while it was a building site. There it has a pit between u −166 and −148, v −246 and −231, where a paved square lies today. The client covers it. Kaisantunneli and its two ramps are missing in `compiler/tunnel_mouths.py`: the note there names `kaisa.py`, which is the ramp at Vuorikatu.
+
 ### Ilmala depot
 
 - [OSM way 25542109](https://www.openstreetmap.org/way/25542109) bounds the service roads and fences. Their centre lines follow the local Helsinki PBF and sample the packed one-metre terrain triangles. Rail crossings through walls cut 4.9 m wide bays centred on the supplied tracks. The renderer aims for 7 m above each rail, capped below the roof. Only halls with openings lose the original building collision. Solid wall segments do not acquire individual walking collisions.

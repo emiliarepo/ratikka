@@ -1,139 +1,142 @@
-import type {Cut} from './ground-cuts.js'
-import type {Group} from 'three'
-import {xyz,type Batch,type Ink} from '../../render/mesh.js'
-import {accessDeck,deckAt,type Walk} from './access.js'
-import {platformBoard} from './platform-boards.js'
+import {BufferAttribute,DataTexture,DoubleSide,MeshBasicMaterial,type Group,type Texture} from 'three'
+import {initialLevel} from '../../render/levels.js'
+import {platformPaint} from '../../render/platform-light.js'
+import {group} from '../../render/mesh.js'
+import type {SkyUniforms} from '../../render/weather.js'
+import {deckAt} from './access.js'
+import {paintings,tunnelPaint} from './central-tunnel-finish.js'
+import {tunnelFittings} from './central-tunnel-fittings.js'
+import {lampImage,lightAt,stairLight} from './central-tunnel-light.js'
+import {squareAt,tunnelRamps} from './central-tunnel-ramps.js'
+import {parkedBicycles} from './central-tunnel-garage.js'
+import {Faces,newShell,tunnelShell} from './central-tunnel-shell.js'
+import {DECK,EAST,FLOOR,WEST,flights,inCity,inYard,openingAt,shafts,tunnelFloor,underTracks,wells,wing,yardPose} from './central-tunnel-plan.js'
+import type {Cut,Work} from './ground-cuts.js'
+import {moving,type Walker} from './moving-stair.js'
+import {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
-import {glowing} from './station-batch.js'
 
-const c=Math.cos(.052),s=Math.sin(.052),floor=.37,top=4.1
-const yard={x:-200,y:0,z:-100,tx:-s,tz:-c}
-const point=(x:number,z:number,y=floor)=>xyz(yard,x,y,-z)
-const islands=[
-  {x:-31.1,stair:-31.1,z:-241.1,end:-261.9,tracks:'5–6',id:'w16960360'},
-  {x:-47.1,stair:-49.17,z:-237.7,end:-262.1,tracks:'7–8',id:'w16960321'},
-  {x:-62.9,stair:-65.18,z:-234.6,end:-253.3,tracks:'9–10',id:'w1176578922'}
-]
-const exits=[
-  {x:-3.4,z:-241.7,to:-11.6,id:'w470004897'},
-  {x:-101.8,z:-195.55,to:-90,id:'w1148057158'}
-]
-const cars=[...islands,{x:-95,z:-185,tracks:'Elielinaukio'}]
-const width=2.4,islandWidth=2
-export const centralWells=[
-  ...islands.map(({stair,z,end})=>({l:stair-islandWidth/2,r:stair+islandWidth/2,n:end,b:z-7.5})),
-  ...exits.map(({x,z,to})=>({l:Math.min(x,to),r:Math.max(x,to),n:z-width/2,b:z+width/2})),
-  ...cars.map(({x,z})=>({l:x-1,r:x+1,n:z-1.24,b:z+1.24}))
-]
+const c=Math.cos(.052),s=Math.sin(.052)
+/** The openings in the platforms, for the yard that draws them. */
+export const centralWells=wells
+export const centralOpening=openingAt
+export const centralBelow=underTracks
 
-export function centralOpening(u:number,v:number){
-  return centralWells.some(({l,r,n,b})=>u>=l&&u<=r&&v>=n&&v<=b)
+/** The mouths, and how far away somebody still looks into them. */
+const mouths=[[EAST,-252,75],[WEST,-252,75]] as const
+/** A phone keeps the light in the colours of the corners. Elsewhere the material reads it. */
+const STILL=.42
+/** The light on everything that stands in the tunnels, from the way each face looks. */
+function* lit(m:StationBatch):Work<Float32Array>{
+  const {p,c:ink}=m,given=new Float32Array(p.length/3*2)
+  for(let i=0;i<p.length;i+=12){
+    if(i%6000===0)yield
+    const a=[p[i+3]-p[i],p[i+4]-p[i+1],p[i+5]-p[i+2]],b=[p[i+6]-p[i],p[i+7]-p[i+1],p[i+8]-p[i+2]]
+    const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0],l=Math.hypot(x,y,z)||1
+    const nu=(x*c-z*s)/l,nv=(x*s+z*c)/l,nh=y/l
+    for(let k=0;k<4;k++){
+      const at=i+3*k,[u,v]=inYard(p[at],p[at+2]),h=p[at+1]
+      let light=lightAt(u,v,Math.min(h,2.7),nu,nv,nh)
+      if(h>FLOOR+.02&&wells.some(w=>w.flight&&u>w.l-.25&&u<w.r+.25&&v>w.n-.25&&v<w.b+.25)){
+        // The sky takes over from the lamps on the way up.
+        const open=stairLight(h,nh),up=Math.max(0,Math.min(1,(h-FLOOR)/1.2))
+        light=[light[0]*(1-up)+open[0]*up,light[1]*(1-up)+open[1]*up]
+      }
+      given.set(light,at/3*2)
+      if(initialLevel.compact)for(let j=0;j<3;j++)ink[at+j]*=light[0]+light[1]*STILL
+    }
+  }
+  return given
+}
+/** Dark towards the wall, and nothing at the other side. */
+function shadeMap(){
+  const n=32,pixels=new Uint8Array(n*4)
+  for(let i=0;i<n;i++)pixels[i*4+3]=255*(1-(i+.5)/n)**2.2
+  const map=new DataTexture(pixels,1,n)
+  map.needsUpdate=true
+  return map
 }
 
-export function centralPassage(root:Group,m:Batch){
-  const walks:Walk[]=[],lifts:StationLift[]=[]
-  const wall=0xc6c0b3,ink=0x284c62,steel=0x43525b
-  const box=(x:number,z:number,h:number,w:number,d:number,t:number,colour:Ink)=>
-    m.axis(yard,x,h,-z,w,t,d,colour)
-  for(const {x,z,tracks} of cars){
-    const [cx,,cz]=point(x,z)
-    lifts.push({center:[cx,cz],id:'Helsinki '+tracks,
-      levels:[top,floor],direction:[s,c],destinations:[tracks,'Laituritunneli']})
-  }
-  for(const {stair,z,end,id} of islands)
-    walks.push(accessDeck({id,points:[point(stair,z-7.5),point(stair,end,top)],width:islandWidth,steps:25,covered:false},m))
-  for(const {x,z,to,id} of exits)
-    walks.push(accessDeck({id,points:[point(to,z),point(x,z,top)],width,steps:25,covered:false},m))
-  for(const {l,r,b,n} of centralWells.slice(0,islands.length+exits.length)){
-    const horizontal=r-l>b-n
-    const back=horizontal?(l< -50?r:l):b
-    box(horizontal?back:(l+r)/2,horizontal?(n+b)/2:back,3.94,horizontal?.11:r-l,horizontal?b-n:.11,2.38,ink)
-    for(const side of [-1,1]){
-      const x=(l+r)/2+(horizontal?0:side*((r-l)/2+.05)),z=(n+b)/2+(horizontal?side*1.25:0)
-      box(x,z,2.1,horizontal?r-l:.1,horizontal?.1:b-n,4,wall)
-      box(x,z,4.59,horizontal?r-l:.12,horizontal?.12:b-n,.98,ink)
-      box(x,z,5.12,horizontal?r-l:.16,horizontal?.16:b-n,.08,steel)
-    }
-  }
-  // Passenger tunnel below tracks 4–11. The landings step south towards Eliel.
-  const rooms=[
-    [-23,-11.6,-244.8,-240.5],[-39,-23,-248.6,-242.34],
-    [-55,-39,-245.2,-238.94],[-71,-55,-242.1,-235.84],
-    [-90,-85,-199,-192],[-97,-90,-194,-186.24]
-  ]
-  function room(l:number,r:number,n:number,b:number){
-    const x=(l+r)/2,z=(n+b)/2
-    box(x,z,floor-.13,r-l,b-n,.26,0xa39e96)
-    box(x,z,2.86,r-l,b-n,.22,wall)
-    for(let i=l+1;i<r;i+=3)box(i,z,2.7,.16,b-n-.45,.08,glowing)
-  }
-  for(const [l,r,n,b] of rooms)room(l,r,n,b)
-  function panel(l:number,r:number,n:number,b:number){
-    box((l+r)/2,(b+n)/2,1.46,r-l,b-n,2.6,wall)
-    box((l+r)/2,(b+n)/2,1.57,r-l+.025,b-n+.025,.23,ink)
-  }
-  for(const [i,{x,stair,z,tracks}] of islands.entries()){
-    const [l,r,n,b]=rooms[i+1]
-    for(const side of [-1,1]){
-      const [a,d]=side<0?[l,stair-islandWidth/2]:[stair+islandWidth/2,r]
-      panel(a,d,n-.09,n)
-      if(side<0)panel(i===2?-67:l,x-1,b,b+.09)
-      else panel(x+1,r,b,b+.09)
-    }
-    platformBoard(root,m,yard,stair,2.34,-z+7,tracks,'Raiteet','Spår')
-    platformBoard(root,m,yard,stair,4.59,-z+7.61,'↓','Laituritunneli','Perrongtunnel')
-    platformBoard(root,m,yard,x,2.34,-z+1.6,tracks,'Hissi','Hiss')
-  }
-  for(let i=1;i<4;i++){
-    const [l,r,n,b]=rooms[i],previous=rooms[i-1]
-    panel(r,r+.1,n,previous[2])
-    panel(r-.1,r,previous[3],b)
-    if(i===3)panel(l-.1,l,n,b)
-  }
-  panel(-11.6,-11.5,-244.8,-242.9)
-  panel(-90.1,-90,-199,-196.75)
-  panel(-90.1,-90,-194.35,-194)
-  panel(-85,-84.9,-199,-192)
-  panel(-90,-85,-192,-191.9)
-  panel(-97,-90,-194.1,-194)
-  panel(-93.94,-90,-186.24,-186.14)
-  panel(-97,-96.06,-186.24,-186.14)
-  panel(-90,-89.5,-199.1,-199)
-  panel(-85.5,-85,-199.1,-199)
-  const north=-235.84,south=-199
-  const axis=(v:number)=>-69-18.5*(v-north)/(south-north)
-  for(const [h,colour] of [[floor,0xa39e96],[2.75,wall]]){
-    m.quad(point(-71,north,h),point(-67,north,h),point(-85.5,south,h),point(-89.5,south,h),colour)
-  }
-  for(const side of [-1,1]){
-    const a=point(-69+side*2,north,1.46),b=point(-87.5+side*2,south,1.46)
-    m.beam(a,b,.14,2.62,wall)
-    m.beam([a[0],1.6,a[2]],[b[0],1.6,b[2]],.18,.23,ink)
-    m.beam(point(-69+side*.96,north,2.7),point(-87.5+side*.96,south,2.7),.12,.06,glowing)
-  }
-  panel(-97.1,-97,-194,-186.24)
-  panel(-90,-89.9,-192,-186.24)
-  panel(-23,-11.6,-240.5,-240.4)
-  panel(-23,-11.6,-244.9,-244.8)
-  const east={...yard,tx:c,tz:-s}
-  for(const {to,z,x} of exits){
-    const [u,,v]=point(to+Math.sign(x-to)*.11,z)
-    platformBoard(root,m,{...east,x:u,z:v},0,4.59,0,'↓','Laituritunneli','Perrongtunnel')
-  }
-  for(const [x,z,title,sv] of [[-16,-242.6,'Kaisaniemi','Kajsaniemi'],[-88,-195.55,'Elielinaukio','Elielplatsen']] as const){
-    const [u,,v]=point(x,z)
-    platformBoard(root,m,{...east,x:u,z:v},0,2.34,0,'↑',title,sv)
-  }
+/** The public ways beneath the tracks: the station underpass, the tunnel for bicycles beside it, their stairs, lifts and ramps. */
+export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['night']){
+  const deep=group('Asematunnelit'),shell=newShell(),kit=new StationBatch(),made:{dispose():void}[]=[]
+  yield
+  root.add(deep)
+  deep.visible=false
+  yield* tunnelShell(shell)
+  const fittings=yield* tunnelFittings(shell,kit)
+  const out={lane:new Faces(),stone:new Faces()},open=yield* tunnelRamps(m,out)
+  const wing=beltOf(root)
+  const maps:Partial<Record<keyof typeof paintings,Texture>>={}
+  for(const kind of ['tiles','pavers','slats','stone','lane'] as const)made.push(maps[kind]=yield* paintings[kind]())
+  yield
+  const glints=initialLevel.compact?undefined:lampImage([c,s])
+  if(glints)made.push(glints.map)
+  yield
+  const triangles=[...Object.values(shell),out.lane,out.stone].reduce((n,f)=>n+f.triangles,kit.i.length/3)
+  shell.tiles.add(deep,tunnelPaint(maps.tiles??null,night,glints,1.15,1.2),'Alikulun kaakelit')
+  shell.pavers.add(deep,tunnelPaint(maps.pavers??null,night,glints,.3,2,true),'Alikulun lattia')
+  shell.slats.add(deep,tunnelPaint(maps.slats??null,night),'Tunneleiden katto')
+  yield
+  shell.stone.add(deep,tunnelPaint(maps.stone??null,night,glints,.22,2.4),'Kaisantunnelin seinät')
+  shell.lane.add(deep,tunnelPaint(maps.lane??null,night,glints,.25,2.2,true),'Kaisantunnelin lattia')
+  shell.plain.add(deep,tunnelPaint(null,undefined),'Tunneleiden valot')
+  const dust=shadeMap()
+  made.push(dust)
+  shell.shade.add(deep,new MeshBasicMaterial({map:dust,color:0,transparent:true,opacity:.42,depthWrite:false}),'Tunneleiden varjot')
+  const pane=new MeshBasicMaterial({color:0xb9c8cb,transparent:true,opacity:.09,depthWrite:false,side:DoubleSide})
+  shell.glass.add(deep,pane,'Pyörätallin lasit')
+  yield
+  const cycles=yield* parkedBicycles(fittings.parked,deep,night)
+  if(cycles)made.push(cycles)
+  yield
+  const given=yield* lit(kit),paint=tunnelPaint(null,night,glints,.35,1.5),mesh=yield* kit.adding(deep,paint,'Tunneleiden kalusteet')
+  made.push(paint)
+  if(mesh&&!initialLevel.compact)mesh.geometry.setAttribute('given',new BufferAttribute(given,2))
+  // Outside, the sun and the lamps of the street take over.
+  out.lane.add(root,platformPaint({map:maps.lane}),'Kaisantunnelin luiskat')
+  out.stone.add(root,platformPaint({map:maps.stone}),'Kaisantunnelin luiskien seinät')
+  made.push({dispose:fittings.boards.add(deep)})
+  yield
+  const lifts=shafts.map(({at:[u,v],tracks,name}):StationLift=>{
+    const [x,,z]=inCity(u,v,0)
+    return {center:[x,z],id:'Helsinki '+(tracks??name[0]),levels:[DECK,FLOOR],direction:[s,c],destinations:[tracks??name[0],'Asematunneli']}
+  })
   function surface(x:number,z:number,y:number){
-    if(x< -325||x> -200||z< -370||z> -270||!Number.isFinite(y))return null
-    const hit=deckAt(walks,x,z,y)
+    if(!Number.isFinite(y)||x< -400||x> -130||z< -390||z> -250)return null
+    const step=wing.surface(x,z,y)
+    if(step)return step
+    const hit=deckAt(fittings.walks,x,z,y)
     if(hit)return hit
-    if(Math.abs(y-floor)>.52)return null
-    const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
-    if(v>=north&&v<=south&&Math.abs(u-axis(v))<1.88||rooms.some(([l,r,n,b])=>u>=l&&u<=r&&v>=n&&v<=b))
-      return {x,z,y:floor,kind:'passage',id:'w16759161',blocked:false,object:yard}
-    return null
+    const [u,v]=inYard(x,z),here=tunnelFloor(u,v)
+    if(here&&Math.abs(y-here.y)<=.62)return {x,z,y:here.y,kind:'passage',id:here.room.id,blocked:false,object:yardPose}
+    const paved=squareAt(u,v)
+    return paved!==undefined&&Math.abs(y-paved)<=.62?{x,z,y:paved,kind:'passage',id:'square',blocked:false,object:yardPose}:null
   }
-  const cuts=centralWells.map(({l,r,n,b}):Cut=>({p:yard,s:[-b,-n],r:[l,r]}))
-  return {surface,cuts,lifts}
+  return {surface,lifts,solid:kit.solid,screens:fittings.screens,clocks:fittings.clocks,signs:fittings.boards.placed,triangles,
+    cuts:[...wells.map(({l,r,n,b}):Cut=>({p:yardPose,s:[-b,-n],r:[l,r]})),...open],
+    *hangPosters():Work<()=>void>{
+      const steps=fittings.papers.finishing(deep)
+      for(;;){
+        const step=steps.next()
+        if(step.done)return step.value
+        yield
+      }
+    },
+    /** From the street and the platforms only what can be seen through a mouth or down a stair is drawn. */
+    show({x,y=0,z}:{x:number,y?:number,z:number}){
+      const [u,v]=inYard(x,z)
+      deep.visible=underTracks(x,z,y)||mouths.some(([a,b,reach])=>Math.hypot(u-a,v-b)<reach)||
+        wells.some(w=>w.flight&&Math.hypot(Math.max(w.l-u,0,u-w.r),Math.max(w.n-v,0,v-w.b))<30)
+    },
+    advance(w:Walker,dt:number){wing.ride(w,dt)},
+    update(clock:number){wing.bank.update(clock)},
+    dispose(){wing.bank.dispose();for(const item of made)item.dispose()}}
 }
+/** The moving stair up into the west wing. */
+function beltOf(root:Group){
+  const flight=flights.find(f=>f.to==='hall')
+  if(!flight)throw Error('No way into the west wing')
+  return moving({id:flight.id,up:true},inCity(wing.belt,flight.foot[1],FLOOR),inCity(wing.belt,flight.head[1],DECK),root)
+}
+export type CentralPassage=ReturnType<typeof centralPassage> extends Generator<unknown,infer T>?T:never

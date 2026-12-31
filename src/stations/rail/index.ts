@@ -436,7 +436,8 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
   const {data}=site
   const mat=platformPaint(),root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
-  const central=data.central?centralPassage(root,station):null
+  const central=data.central?yield* centralPassage(root,station,sky?.u.night):null
+  if(central)drawn.push(central.solid)
   const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
   yield
   if(data.central)helsinki(root,station,data.central.routes)
@@ -604,10 +605,11 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,[...west.screens,...bole?.screens??[]],data.airport?.terminal?9:undefined):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,[...west.clocks,...central?.clocks??[]],station.names,[...west.screens,...bole?.screens??[],...central?.screens??[]],data.airport?.terminal?9:undefined):null
   const paper:MeshBasicMaterial[]=[]
   const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
   if(posters)root.add(posters)
+  const unhang=central&&(yield* central.hangPosters())
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
@@ -634,7 +636,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,passages:car.passages,
-    update:mouths?.update,updateHall:entrance?.update,polishedHall:entrance?.polishedHall??bole?.polishedHall,
+    update:mouths?.update,below:central?.show,updateHall:entrance?.update,polishedHall:entrance?.polishedHall??bole?.polishedHall,
     evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures,height=Infinity){
@@ -643,6 +645,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
       if(clock!==undefined)concourse?.update(distance<FURNITURE,clock,departures)
       if(posters)posters.visible=distance<FURNITURE
+      if(central&&clock!==undefined&&distance<FURNITURE)central.update(clock)
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
@@ -650,6 +653,8 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
     dispose(){
       root.removeFromParent()
       takeDown?.()
+      unhang?.()
+      central?.dispose()
       fittings?.dispose()
       entrance?.dispose()
       bole?.dispose()
@@ -678,7 +683,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
       const deck=surface(x,z,from[1])
       if(deck?.kind==='platform'&&!deck.blocked)return deck.y
     },
-    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);concourse?.advance(p,dt);bole?.ride(p,dt)},
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);concourse?.advance(p,dt);bole?.ride(p,dt);central?.advance(p,dt)},
     /** Somebody walks here, and automatic doors open for them. */
     approach:bole?.approach,
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
@@ -1153,6 +1158,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
         site.live.furniture(d,clock,departures,eye.y)
+        site.live.below?.(eye)
         site.live.updateHall?.(eye,clock,night,departures)
         if(site.live.root.visible)polishedHall??=site.live.polishedHall?.(eye)??null
       }

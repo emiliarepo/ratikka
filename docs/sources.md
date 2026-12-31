@@ -314,6 +314,14 @@ Photographs from [May 2022](https://commons.wikimedia.org/wiki/File:Central_stat
 The clock and the letters over the main doors follow photographs from [October 2024](https://commons.wikimedia.org/wiki/File:Entrance_to_Helsinki_Central_railway_station_in_October_2024.jpg) (CC BY-SA 4.0) and [December 2022](https://commons.wikimedia.org/wiki/File:Helsinki_Central_railway_station_main_entrance,_Finland,_2022_December.jpg) (CC BY 2.0).
 See [what is known and what is invented](commuter-rail.md#central-halls).
 
+### Ways beneath the tracks of Helsinki Central
+
+Looked at on 31 December 2026 for `src/stations/rail/central-tunnel-plan.ts`. No picture is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), read through Overpass at 12:42 UTC, gives the outlines, stairs, lifts and names.
+Finnish Wikipedia on the [station underpass](https://fi.wikipedia.org/wiki/P%C3%A4%C3%A4rautatieaseman_k%C3%A4velytunneli) and on [Kaisantunneli](https://fi.wikipedia.org/wiki/Kaisantunneli) (CC BY-SA 4.0) gives years, lengths, widths and heights.
+Photographs on Wikimedia Commons (CC BY 4.0 and CC BY-SA 4.0) gave the finishes: the [underpass](https://commons.wikimedia.org/wiki/File:Underpass_at_the_Central_Station_in_Helsinki,_Finland,_2021.jpg) on 4 September 2021, and [Kaisantunneli](https://commons.wikimedia.org/wiki/Category:Kaisantunneli) since 2024.
+See [what is certain, estimated and invented](commuter-rail.md#ways-beneath-the-tracks).
+
 ### Ring Rail station diagrams
 
 See the [dated HSL inventory and layout audit](ring-stations.md) for all

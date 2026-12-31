@@ -50,6 +50,7 @@ import {hangingLight} from '../town/streets/hanging-lamps.js'
 import {shine,swingingLamps} from './street.js'
 import {createSignals} from '../town/streets/signals/index.js'
 import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
+import {dryTunnels,tunnelSea,underTracks} from '../stations/rail/central-tunnel-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
 import {createMarine} from '../town/water/boats/index.js'
@@ -151,6 +152,9 @@ import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTraffic,decodeTrafficOffThread,roads} from './scene-data.js'
 
 setPassengerPainter(paintPassengers)
+
+/** Whether a roof of the central station or the ground under its tracks is overhead. */
+const roofed=({x,y,z}:{x:number,y:number,z:number})=>sheltered(x,z,y)||underTracks(x,z,y)
 
 export interface StageSettings {
   graphics:number
@@ -537,7 +541,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
-  const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
+  const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea),tunnelSea()]
   // The sea of a phone has no waves, so its openings are flat outlines. The few with a round side stay text.
   const area=[-1e5,-1e5,1e5,1e5] as const,holes=compact?await sliced(readHoles(seaCut.join(''),area),idle):undefined
   const sky=createSky(scene,display,holes?.rest??seaCut.join(''),holes?.solids)
@@ -753,7 +757,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
   const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
   // Phones keep the few drops of old.
-  const weatherFX=showers(scene,sky,display,optics.cover,compact,dryHalls,optics.over)
+  const weatherFX=showers(scene,sky,display,optics.cover,compact,{...dryHalls,boxes:[...dryHalls.boxes,...dryTunnels]},optics.over)
   const lamplight=compact?createLamplight(display,city,sky.u.haze):undefined
   if(lamplight)scene.add(lamplight.halos,lamplight.dots)
   if(optics.dots)scene.add(optics.dots)
@@ -1521,7 +1525,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     else if(onBoard==='sealed'||onBoard==='hidden'){below=1;rested=true}
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
-    const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
+    const near=roofed(camera.position)?1:metroEye&&metroNetwork?metroNetwork.platform:0
     const cut=settled.distanceTo(camera.position)>40
     platform+=(near-platform)*(cut?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
@@ -1839,7 +1843,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const rave=stage?{set:stage.set,distance:range,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
     // Indoors neither rain nor wind is heard, and little of the street.
-    const indoors=sheltered(p.x,p.z,p.y),dry=indoors||(ctx.below??0)>.5
+    const indoors=roofed(p),dry=indoors||(ctx.below??0)>.5
     const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0)),
       view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
@@ -1898,7 +1902,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
-    skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
