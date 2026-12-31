@@ -4,7 +4,8 @@ Runs after the tiles, tracks and overhead supports are final, so every wire is
 checked against the packed walls, trees and contact line. Poles join the props
 as ordinary lights. Lamps on span wires and wall brackets go in the tile's
 `lamps` rows: [id, mount, x, y, z, anchor...], with y at the top of the lantern.
-Main streets too wide for a wire get estimated lamps on tram masts and kerbs.
+Main streets too wide for a wire get estimated lamps on tram masts and kerbs,
+and a street with houses on one side only gets a row of poles.
 """
 import argparse
 from base64 import b64decode
@@ -33,10 +34,13 @@ STREETS = (*(k for k in ROAD_WIDTH if k not in ('service', 'motorway')), 'pedest
 ESTIMATE = 'estimated-hanging:'
 MAST = 'estimated-mast:'
 KERB = 'estimated-pole:'
+ROW = 'estimated-row:'
+PLACED = ('ylre:', KERB, ROW)   # Poles that this step puts there and takes away again.
 MAIN = ('primary', 'secondary', 'tertiary')
 ENCLOSED = 1/3        # Share of the horizon closed by buildings around a dense main street.
 AVENUE_LIT = 24.      # A lamp on either side of a main street serves this far along it.
 AVENUE_PITCH = 28.
+HOUSES = 24.          # A street belongs to houses this near to its middle.
 PARK_SIZE = .62       # A 5 m pole beside a path.
 KERB_SIZE = 1.15      # A 9 m pole, where an ordinary street has 8 m.
 MAST_RISE = 1.2       # Lantern above the tram mast, clear of its stay wires.
@@ -493,13 +497,12 @@ def merge(city, lights, register, nodes, walk, report):
     return poles, rows, replaced, lit
 
 
-def estimate(city, ways, streets, lit, report):
-    """Hang lamps along dark streets whose facades face each other closely on both sides."""
-    rows = []
+def named(ways, streets, kinds):
+    """The surveyed streets, and every street of these kinds from end to end with its ways."""
     # Squares and park paths keep only surveyed lamps.
     paved = Layer(f for f in streets if f.get('paatyyppi') in ('Ajorata', 'Kevyt liikenne') and
                   f.get('alatyyppi') not in ('Aukiot', 'Puistokäytävät', 'Polku'))
-    chosen = [f for f in ways if f.get('highway', '').removesuffix('_link') in STREETS and
+    chosen = [f for f in ways if f.get('highway', '').removesuffix('_link') in kinds and
               f.get('area') != 'yes' and f.get('indoor', 'no') == 'no' and f.get('covered', 'no') == 'no' and
               main_surface(f) and f.g.length > 10]
     # OSM splits a street at every crossing and lane change. Join it by name first.
@@ -509,6 +512,13 @@ def estimate(city, ways, streets, lit, report):
     lines = [(line, group) for group in streets.values()
              for line in parts(sh.line_merge(sh.MultiLineString([f.g for f in group])))]
     lines.sort(key=lambda r: (floor(r[0].centroid.x/T/4), floor(r[0].centroid.y/T), r[0].coords[0]))
+    return paved, lines
+
+
+def estimate(city, ways, streets, lit, report):
+    """Hang lamps along dark streets whose facades face each other closely on both sides."""
+    rows = []
+    paved, lines = named(ways, streets, STREETS)
     for line, group in lines:
         options = [facade_span(city, line, s, paved, lit) for s in np.arange(2.5, line.length, 5.)]
         for start, end in runs(options):
@@ -601,6 +611,40 @@ def parks(city, register, walk, lit, report):
     return poles
 
 
+def rows_of_poles(city, ways, streets, lit, report):
+    """Light dark side streets with tall houses on one side, as beside a park, from one row of poles at the kerb."""
+    poles = {}
+    paved, lines = named(ways, streets, [k for k in STREETS if k not in MAIN and k != 'pedestrian'])
+    for line, group in lines:
+        options = [half_open(city, line, s, paved, lit) for s in np.arange(2.5, line.length, 5.)]
+        for start, end in runs(options):
+            length = (end-start)*5
+            if length < 20:
+                continue
+            count = max(1, round(length/AVENUE_PITCH))
+            sides = []
+            for side in (1, -1):
+                spots = []
+                for n in range(count):
+                    middle = start+int((n+.5)*length/count/5)
+                    # A door, a crossing or a tree can rule out the middle of the pitch.
+                    for j in (middle, middle-1, middle+1, middle-2, middle+2):
+                        spot = city.kerb(options[j][0], options[j][1]*side) if start <= j < end else None
+                        if spot:
+                            spots.append((options[j][0], spot))
+                            break
+                sides.append(spots)
+            # A street has its lamps in one row. It is on the side with more room.
+            for p, spot in max(sides, key=len):
+                if lit.within(*spot[0], AVENUE_PITCH*.6):
+                    continue
+                owner = min(group, key=lambda f: (f.g.distance(sh.Point(p)), f.id))
+                poles[f'{ROW}{owner.id}:{round(owner.g.project(sh.Point(p)))}'] = spot
+                lit.add(*spot[0])
+                report['estimated row of poles'] += 1
+    return poles
+
+
 def runs(options):
     """Index ranges of consecutive usable stations."""
     usable = np.array([False, *(o is not None for o in options), False]).astype(int)
@@ -633,6 +677,21 @@ def facade_span(city, line, s, paved, lit):
     return (x, z), across
 
 
+def half_open(city, line, s, paved, lit):
+    """A dark place of a street with a wall at least nine metres high beside it, and the way across."""
+    a, p, b = points_at(line, [s-1, s, s+1])
+    if lit.within(*p, UNLIT) or not paved.touches(sh.Point(p), .5) or city.covered(p):
+        return None
+    key = floor(p[0]/T), floor(p[1]/T)
+    block = city.block(key)
+    if not block or block.at(*p)[0] < .35:
+        return None
+    d = (b-a)/max(np.linalg.norm(b-a), 1e-9)
+    across = np.array([-d[1], d[0]])
+    walls = section(city.around(key).shell(p, HOUSES), block.at(*p)[0]+HEIGHTS[0]+RISE+PARAPET)
+    return (p, across) if first_hits(p, np.array([across, -across]), walls)[0].min() <= HOUSES else None
+
+
 def pole_yaw(route, x, z):
     """Turn a pole's arm over the street, as place_furniture does."""
     s = route.g.project(sh.Point(x, z))
@@ -660,7 +719,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
               if x0 <= (int(key.split('_')[0])+.5)*T <= x1 and z0 <= (int(key.split('_')[1])+.5)*T <= z1]
     standing = [p for found in spread(lambda key: [p for p in read_tile(root, key)['props'] if p[0] == 'light'],
                                       inside, workers, chunk=16) for p in found]
-    lights = [p for p in standing if not p[6].startswith(('offroute-light:', 'ylre:', KERB))]
+    lights = [p for p in standing if not p[6].startswith(('offroute-light:', *PLACED))]
     # Lit masts and bridge lamps stay where the bridge compiler put them.
     lamps = [f for f in nodes.near(area) if f.get('highway') == 'street_lamp' and
              f.get('indoor', 'no') == 'no' and main_surface(f)]
@@ -678,6 +737,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
     masts, kerbs = avenues(city, ways, streets, lit, report)
     rows += masts
     poles.update(kerbs)
+    poles.update(rows_of_poles(city, ways, streets, lit, report))
     # Last, so that a lamp on a park path never stands in for a street lamp.
     paths_lit = parks(city, green, walk, lit, report)
     poles.update(paths_lit)
@@ -703,7 +763,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE, workers=1):
                 return True
             if p[6].startswith('offroute-light:'):
                 return not placed.within(p[1], p[3], 24)
-            return p[6] not in replaced and not p[6].startswith(('ylre:', KERB))
+            return p[6] not in replaced and not p[6].startswith(PLACED)
         kept = [p for p in tile['props'] if keep(p)]
         count['estimated pole replaced'] = sum(p[6].startswith('offroute-light:') for p in tile['props']) - \
             sum(p[6].startswith('offroute-light:') for p in kept)
