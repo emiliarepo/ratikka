@@ -1,6 +1,8 @@
 import {clamp,mix} from '../../core/route.js'
 import type {Roofs} from '../../render/behind.js'
 import type {Room} from '../../audio/index.js'
+import type {Echoes} from './echoes.js'
+import type {Outlines} from './outlines.js'
 import type {Tile} from '../../town/ground/spatial.js'
 
 const SIZE=192,CELL=4,ROW=48
@@ -62,11 +64,31 @@ export function bend(roofs:RoofMap,from:Spot,gaps:ArrayLike<number>,x:number,y:n
     }
   }
   if(!out.bent)return
-  const more=best-far
-  // The walls of the side street carry it along, so it falls more slowly than behind a lone screen.
-  out.gain=Math.max(out.gain,.62/(1+.3*more)**.6)
-  out.cut=Math.max(out.cut,5200/(1+.9*more)**.6)
+  const {gain,cut}=past(best-far)
+  out.gain=Math.max(out.gain,gain)
+  out.cut=Math.max(out.cut,cut)
 }
+
+/** The same by the true corners of the houses: `corners` are those that the ears see, as x and z. A sound that no single corner leads to is left as it was. */
+export function round(walls:Outlines,from:Spot,corners:readonly number[],x:number,y:number,z:number,out:Bend){
+  out.bent=false
+  if(walls.clear(from.x,from.y,from.z,x,y,z)){out.gain=1;out.cut=2e4;return true}
+  const far=Math.hypot(x-from.x,z-from.z)
+  let best=far+DETOUR
+  for(let i=0;i<corners.length;i+=2){
+    const cx=corners[i],cz=corners[i+1],first=Math.hypot(cx-from.x,cz-from.z),way=first+Math.hypot(x-cx,z-cz)
+    if(first<.5||way>=best||!walls.clear(cx,from.y,cz,x,y,z))continue
+    best=way
+    out.bent=true
+    out.wx=(cx-from.x)/first
+    out.wz=(cz-from.z)/first
+  }
+  if(!out.bent)return false
+  Object.assign(out,past(best-far))
+  return true
+}
+/** What is left of a sound that goes round a corner, by how much longer that way is. The walls of the side street carry it along, so it falls more slowly than behind a lone screen. */
+const past=(more:number)=>({gain:.62/(1+.3*more)**.6,cut:5200/(1+.9*more)**.6})
 
 /** What a roof leaves of a bang above the city. Sound bends over its edge, and the longer the way round is, the less comes of what is high. */
 export function overRoofs(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out:{gain:number;cut:number}){
@@ -83,10 +105,12 @@ export function overRoofs(roofs:RoofMap,from:Spot,x:number,y:number,z:number,out
 }
 
 export interface Spot {x:number;y:number;z:number}
-interface Wall extends Spot {gap:number;share:number}
+interface Wall extends Spot {gap:number;share:number;from?:number;until?:number}
 /** A thing that stands still in the city and is heard, like a fan in a wall. */
 export interface Still extends Spot {id:number;roll:number}
-const RAYS=24,STEP=3,FAR=75,WALLS=4,REACH=22
+const RAYS=24,STEP=3,FAR=75,WALLS=4,MOST=6,REACH=22
+/** Energy that the hall of the engine gives each ear of a clap of one. */
+const HALL=.25
 /** A number from 0 to 1 that belongs to a place. */
 export function roll(x:number,z:number,salt=0){
   let h=Math.imul(Math.round(x)*73856093^Math.round(z)*19349663^salt*83492791,0x9e3779b1)
@@ -96,7 +120,7 @@ export function roll(x:number,z:number,salt=0){
 
 /** Looks around from the ears, and finds how the walls there answer and what hangs on them. */
 export class Survey{
-  readonly room:Room&{walls:number[]}={tail:.4,echo:.02,dull:5200,wide:20,walls:new Array<number>(WALLS*4).fill(0),leaves:0}
+  readonly room:Room&{walls:number[];spans:number[]}={tail:.4,echo:.02,dull:5200,wide:20,walls:new Array<number>(MOST*4).fill(0),spans:new Array<number>(MOST*2).fill(0),leaves:0}
   /** Trees near the ears, and spots on the walls of houses. */
   readonly trees:Still[]=[]
   readonly spots:Still[]=[]
@@ -111,6 +135,7 @@ export class Survey{
   constructor(private readonly roofs:RoofMap){}
   /** `leafy` is how much of their leaves the trees have. */
   look(eye:Spot,tile:Tile|undefined,leafy:number){
+    this.exactly=false
     const {gaps,tops,room,roofs}=this,turn=2*Math.PI/RAYS
     let area=0,sides=0,open=0,high=0,hits=0
     for(let i=0;i<RAYS;i++){
@@ -138,6 +163,29 @@ export class Survey{
     this.green(eye,tile,leafy)
     this.hung(eye)
     room.dull=5400-2400*room.leaves
+    this.keep()
+  }
+  /** Whether the outlines have as many houses here as the squares. */
+  exactly=false
+  /** Puts what the true outlines say in place of what the squares of 4 m gave. Where the map has no outline of what stands there, as beside some landmarks, the squares stay. */
+  exact(echoes:Echoes){
+    const {walls,room}=this,{gaps,tops,fronts}=echoes,half=gaps.length/2
+    let met=0,pairs=0,often=0
+    for(const top of tops)if(top>0)met++
+    this.exactly=met/gaps.length>=.6*this.closed
+    if(!this.exactly)return
+    walls.length=0
+    for(const {x,z,gap,share,from,until} of fronts)walls.push({x,y:0,z,gap,share,from,until})
+    for(let i=0;i<half;i++)if(tops[i]&&tops[i+half]){pairs++;often+=1/(gaps[i]+gaps[i+half])}
+    if(pairs)room.wide=pairs/often
+    this.heard(echoes)
+  }
+  /** What the rays have found out since then. */
+  heard({known,late,tail}:Echoes){
+    if(!this.exactly||!known)return
+    const {room}=this
+    room.tail=Math.min(2.4,tail)
+    room.echo=Math.sqrt(late/(HALL*Math.min(1,.1+tail)))
     this.keep()
   }
   private keep(){const {tail,echo,dull,wide}=this.room;Object.assign(this.open,{tail,echo,dull,wide})}
@@ -211,14 +259,18 @@ export class Survey{
   }
   /** Where the walls are from ears at `x`, `z` that look ahead, since the last look around at `from`. */
   turn(from:Spot,eye:Spot,right:Spot,ahead:Spot){
-    const {room:{walls:out},walls}=this
-    for(let i=0;i<WALLS;i++){
+    const {room:{walls:out,spans},walls}=this
+    for(let i=0;i<MOST;i++){
       const w=walls[i],o=i*4
       if(i>=walls.length){out[o+3]=0;continue}
       out[o]=w.x*right.x+w.z*right.z
       out[o+1]=w.x*ahead.x+w.z*ahead.z
       out[o+2]=Math.max(.6,w.gap-(eye.x-from.x)*w.x-(eye.z-from.z)*w.z)
       out[o+3]=w.share
+      // Along the wall the ears have moved as well.
+      const along=(eye.x-from.x)*-w.z+(eye.z-from.z)*w.x
+      spans[i*2]=(w.from??-1e3)-along
+      spans[i*2+1]=(w.until??1e3)-along
     }
   }
 }

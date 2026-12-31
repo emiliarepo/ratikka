@@ -1,6 +1,8 @@
 import {BLOCK,Band,Low,ease} from './dsp.js'
-import {WALLS,WALL_AT} from './packet.js'
+import {WALL,WALLS,WALL_AT} from './packet.js'
 
+/** Metres in which an echo fades past the end of a wall. */
+const EDGE=3
 const SOUND=343,HEAD=.0875,JUMP=6
 /** One sound at a place. What it says now is heard once it has travelled here, which also bends the pitch of whatever passes. */
 export class Voice{
@@ -91,9 +93,11 @@ export class Voice{
     for(let i=0;i<BLOCK;i++)send[i]+=straight[i]*reach
     if(turned)this.turn(left,right,dt)
     for(let j=0;j<echoes;j++){
-      const o=WALL_AT+j*4,w=this.walls[j],nx=now[o],nz=now[o+1],gap=now[o+2]-(x*nx+z*nz)
+      const o=WALL_AT+j*WALL,w=this.walls[j],nx=now[o],nz=now[o+1],gap=now[o+2]-(x*nx+z*nz)
       const ix=x+2*gap*nx,iz=z+2*gap*nz,path=Math.sqrt(ix*ix+iz*iz+y*y),there=gap>0&&path<120
-      const goal=there?now[o+3]*open*this.gain*this.shown/Math.max(1.5,path):0
+      // It comes back from one place on the wall. Near the end of a front it fades, and where a side street opens there is none.
+      const foot=gap>0?(x*nz-z*nx)*now[o+2]/(now[o+2]+gap):0,whole=Math.min(1,Math.max(0,.5+(foot-now[o+4])/EDGE))*Math.min(1,Math.max(0,.5+(now[o+5]-foot)/EDGE))
+      const goal=there?now[o+3]*whole*open*this.gain*this.shown/Math.max(1.5,path):0
       const next=w.loud+(goal-w.loud)*ease(dt,.06)
       if(next<1e-6&&w.loud<1e-6){w.loud=0;w.lag=NaN;continue}
       const aim=Math.min(most,(there?path:0)/SOUND*rate)

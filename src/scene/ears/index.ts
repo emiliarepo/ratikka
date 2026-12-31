@@ -19,8 +19,10 @@ import {Happenings} from './happenings.js'
 import {createMidnightEars,type MidnightMoment} from './midnight.js'
 import {createThunderEars,type ThunderMoment} from './thunder.js'
 import {createRush,type Hull} from './rush.js'
+import {Echoes} from './echoes.js'
+import {Outlines} from './outlines.js'
 import {createOverhead} from './overhead.js'
-import {bend,createRoofs,shade,Survey,type Spot} from './survey.js'
+import {bend,createRoofs,round,shade,Survey,type Spot} from './survey.js'
 import {awayFrom,createTrams,type Heard} from './trams.js'
 
 /** Places something in the world. `hidden` says whether houses can stand in its way. */
@@ -70,7 +72,7 @@ export interface Hearing {
   thunder?:Pick<ThunderMoment,'plan'|'t'>
 }
 /** What was found out about one source, and when to look again. */
-interface Known {gain:number;cut:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean
+interface Known {gain:number;cut:number;/** How much of that has got through by now, for a sound does not step out of a side street. */open:number;bright:number;due:number;way:number;ring:number;paved:number;setts:number;feet?:number;still:number;stick?:boolean
   /** Whether it comes round a corner, the way to that one, and how far the ear has already turned there. */
   bent:boolean;wx:number;wz:number;ox:number;oz:number;turned:number
   /** Whether a cyclist is on the brake, and when it may squeal again. */
@@ -81,6 +83,8 @@ const calls:Partial<Record<string,Call>>={pigeon:'pigeon',seagull:'gull',duck:'d
 const ROAD=95,FEET=initialLevel.compact?13:18,TALK=17,WILD=55,CARS=9,PEOPLE=initialLevel.compact?4:6,ANIMALS=3
 /** Metres within which corners are looked for, and seconds in which a sound moves over to one. */
 const CORNERS=140,TURNS=.35
+/** Seconds in which a sound opens up as it comes round a corner, milliseconds of a step for the walls around the ears, and how many fronts answer. */
+const OPENS=.22,WALLED=.15,FRONTS=6
 /** Metres within which people who wait together are heard as many, how close they stand, and how many it takes. */
 const CROWD=30,CLOSE=5,MANY=4
 const LOOK=.35,MOVED=2.5,AGAIN=.3
@@ -119,11 +123,13 @@ const floorOf=(kind:string|undefined):Floor=>{
 export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},happenings=new Happenings(),stands=()=>[]}:Sources){
   const pool:Placed[]=[],placed:Placed[]=[],known=new Map<number,Known>()
   const roofs=createRoofs(city.active,key=>city.horizon?.skyline(key)),survey=new Survey(roofs),overhead=createOverhead({tiles:city.ground.tiles,stops,fronts,stations})
+  // A phone keeps to the squares of the renderer.
+  const outlines=initialLevel.compact?undefined:new Outlines(city.ground.tiles),echoes=outlines&&new Echoes(outlines)
   const eye={x:0,y:0,z:0},right={x:1,y:0,z:0},up={x:0,y:1,z:0},ahead={x:0,y:0,z:-1},from={x:Infinity,y:0,z:0}
-  let time=0,pace=0,covered=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
+  let time=0,pace=0,outside=false,covered=0,looked=-1,swept=0,floor:Floor='stone',shell=shellOf('walk',0)
   function remember(id:number){
     let row=known.get(id)
-    if(!row)known.set(id,row={gain:1,cut:2e4,due:-1,way:0,ring:0,paved:-1,setts:0,still:0,bent:false,wx:0,wz:0,ox:0,oz:0,turned:0,squeals:0})
+    if(!row)known.set(id,row={gain:1,cut:2e4,open:NaN,bright:2e4,due:-1,way:0,ring:0,paved:-1,setts:0,still:0,bent:false,wx:0,wz:0,ox:0,oz:0,turned:0,squeals:0})
     return row
   }
   const put:Put=(kind,id,x,y,z,hidden=true)=>{
@@ -140,12 +146,16 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       if(row.due<time){
         shade(roofs,eye,x,y,z,row)
         row.bent=false
-        if(row.gain<1&&flat<CORNERS&&!initialLevel.compact)bend(roofs,eye,survey.gaps,x,y,z,row)
+        const known=outside&&flat<CORNERS&&outlines?.ready&&echoes&&survey.exactly&&round(outlines,eye,echoes.corners,x,y,z,row)
+        if(!known&&row.gain<1&&flat<CORNERS&&!initialLevel.compact)bend(roofs,eye,survey.gaps,x,y,z,row)
         // Not all of them in the same step.
         row.due=time+AGAIN*(1+.5*(id%7)/7)
       }
-      sound.gain=row.gain
-      sound.cut=row.cut
+      const opens=Number.isNaN(row.open)?1:1-Math.exp(-pace/OPENS)
+      row.open=Number.isNaN(row.open)?row.gain:row.open+(row.gain-row.open)*opens
+      row.bright*=(row.cut/row.bright)**opens
+      sound.gain=row.open
+      sound.cut=row.bright
       const k=1-Math.exp(-pace/TURNS)
       row.turned+=(Number(row.bent)-row.turned)*k
       if(row.bent){
@@ -430,6 +440,9 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       roofs.renew()
       const leafy=season==='winter'?.12:season==='autumn'?.6:1,inside=view==='cab'||view==='saloon',deep=below>.5,moved=Math.hypot(eye.x-from.x,eye.y-from.y,eye.z-from.z)
       shell=shellOf(view,doors)
+      // In a car the walls beside the windows are what counts, and the squares are enough for them.
+      outside=!inside&&!deep&&!hall
+      if(outside)outlines?.gather(eye,WALLED)
       if(moved>12||time-looked>LOOK&&(moved>MOVED||time-looked>3)){
         looked=time
         Object.assign(from,eye)
@@ -437,7 +450,13 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         else survey.look(eye,city.ground.tiles.get(Math.floor(eye.x/192)+'_'+Math.floor(eye.z/192)),leafy)
         const at=game.walker??eye,{kind}=city.ground.surface(at.x,at.z,at.y)
         floor=hall||deep?'hall':floorOf(kind)
+        if(outside&&echoes&&outlines?.ready){
+          if(moved>12)echoes.known=false
+          echoes.look(eye,FRONTS)
+          survey.exact(echoes)
+        }
       }
+      if(outside&&echoes&&outlines?.ready&&echoes.trace(Math.max(floor==='grass'||floor==='grit'?.8:0,season==='winter'&&weather==='snow'?.9:0)))survey.heard(echoes)
       // A phone only looks up in the rain.
       const above=!inside&&(weather==='rain'||view==='walk'&&!initialLevel.compact)?overhead.over(eye,leafy):undefined
       covered+=(Number((inside?rush.covered:!!above&&above.share===1&&above.drum==='stone')&&!deep&&!hall)-covered)*(1-Math.exp(-dt/.25))

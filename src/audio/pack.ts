@@ -1,6 +1,6 @@
 import {partAt} from './axles.js'
 import {calls} from './engine/nature.js'
-import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALLS,WALL_AT,kinds} from './engine/packet.js'
+import {F,SHOT,SHOTS,SHOT_AT,fires,BIKE_BELL,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,PACKET,S,TRAM_BELL,VOICE,VOICE_AT,W,WALL,WALLS,WALL_AT,kinds} from './engine/packet.js'
 import {floors} from './engine/people.js'
 import {drums} from './engine/rain.js'
 import {wheels} from './engine/road.js'
@@ -45,6 +45,8 @@ const sizeOf=({kind,type}:Placed)=>kind==='road'?type==='car'||type==='van'?1.9:
 /** Beyond twice its size a sound is a point like any other. Closer than that the distance bends gently, and stops at its size. */
 const spread=(sound:Placed)=>{const size=sizeOf(sound),r=Math.max(.3,Math.hypot(sound.x,sound.y,sound.z));return r<2*size?r/(size+r*r/(4*size)):1}
 
+/** Half the length in metres of a wall that nobody has measured. */
+const ENDLESS=1e3
 /** Metres from a wall that is too far to throw the wheels back at a car. */
 const FREE=26
 /** Clicks of the lever from its middle to either end. */
@@ -170,7 +172,12 @@ export class Packer{
     if(walk&&footfall&&step&&!cycling)this.event(OWN_FOOT,footfall,packet[W.floor],running,1)
     if(cycling&&cycling.railHits>this.hits)this.event(OWN_FOOT,1,floors.indexOf('stone'),1,1.4)
     this.hits=cycling?.railHits??0
-    for(let i=0;i<Math.min(room.walls.length,WALLS*4);i++)packet[WALL_AT+i]=room.walls[i]
+    for(let i=0;i<Math.min(room.walls.length/4,WALLS);i++){
+      const o=WALL_AT+i*WALL,{spans}=room
+      for(let k=0;k<4;k++)packet[o+k]=room.walls[i*4+k]
+      packet[o+4]=spans?.[i*2]??-ENDLESS
+      packet[o+5]=spans?.[i*2+1]??ENDLESS
+    }
     if(inside)this.beside(room.walls)
     const {rockets}=frame
     if(rockets&&!muted){
