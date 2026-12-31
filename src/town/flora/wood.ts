@@ -75,7 +75,7 @@ export class WoodMaterial extends SheenMaterial {
       const there=smoothstep(grain.y.mul(.8).sub(.01),grain.y.add(.01),radius.div(least)).mul(still)
       // A needle ends in a point.
       // From afar it stands for those beside it, so that the cushions close as they do in the picture.
-      const full=max(radius,least.mul(flat)).mul(there).mul(step(2.5,grain.w).oneMinus()).mul(needles.mul(smoothstep(26,52,away)).mul(1.4).add(1)).toVar()
+      const full=max(radius,least.mul(flat)).mul(there).mul(step(2.5,grain.w).oneMinus()).mul(needles.mul(smoothstep(26,52,away)).mul(mix(2.1,3.6,step(6.5,kept))).add(1)).toVar()
       const toEye=normalize(cameraPosition.sub(p)),across=normalize(cross(way,toEye)).toVar()
       const edge=across.mul(side)
       p.addAssign(mix(way,edge,flat).mul(full))
