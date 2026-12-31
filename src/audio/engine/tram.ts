@@ -99,6 +99,10 @@ const RUNG=1.5
 const LEAK=8.4
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
+/** How much harder a crossing strikes in the car than a weld, beyond its bend. */
+const BLOW=4
+/** The pull of the motors comes up through the floor. */
+const PULL=1.6
 /** The same as heard in the street, where the thud of the axle is what carries. Even a good weld gives one there. */
 const OUTSIDE={clack:8,thud:1.9}
 /** Loudness in dB of what the wheels shake out of the ground at 40 km/h, and its pitches. One feels it more than one hears it. */
@@ -135,6 +139,7 @@ class Truck{
   private hollow=0
   /** How many dents it still is until the next one, and seconds since anything last moved the wheels. */
   private until=0
+  private hard=1
   private quiet=0
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
@@ -156,14 +161,19 @@ class Truck{
   }
   become(nature:Nature){
     this.modes.set(nature.rail)
+    // Rubber in the wheels of a new tram takes the edge off a crossing.
+    this.hard=Math.min(1.2,.1+.85*nature.rattle)
     this.flat=this.noise.chance(.06+.12*nature.rattle)?this.noise.between(.02,.06):0
   }
   /** An axle is thrown up by a gap in the rail, at so many m/s, and comes down again. */
   hit(force:number,delay:number,indoor=true,carries=1){
     const {knocks,noise}=this,f=Math.min(1.3,force*4.3),clack=carries*(indoor?CLACK:OUTSIDE.clack)
-    knocks.add(delay,3*f*(indoor?1:OUTSIDE.thud/(1+1.9*f)),indoor?.0068:.0068+.0024*Math.max(0,1-f))
-    knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
-    knocks.add(delay+.0007,1.5*f*noise.between(.6,1.3),.0006)
+    // Under a floor the rolling drowns whatever is not hard. A crossing is, and the body of the car answers it a little later and lower.
+    const blow=indoor?1+BLOW*this.hard*Math.min(f,.75):1
+    if(indoor)knocks.add(delay+.014,1.9*this.hard*Math.min(f,.75)*f*blow,.021)
+    knocks.add(delay,3*blow*f*(indoor?1:OUTSIDE.thud/(1+1.9*f)),indoor?.0068:.0068+.0024*Math.max(0,1-f))
+    knocks.add(delay+.0004,4.2*blow*f*noise.between(.8,1.2),indoor?.0019:.0011)
+    knocks.add(delay+.0007,1.5*blow*f*noise.between(.6,1.3),.0006)
     // Steel on steel: a crack that needs no mode to be heard, and that few joints have as hard as a crossing.
     this.cracks.add(delay+.0003,clack*f*noise.between(.7,1.3),.00016)
     this.cracks.add(delay+.0021,-.5*clack*f*noise.between(.5,1.2),.0003)
@@ -652,7 +662,7 @@ export class Tram{
       // It climbs a little as the car gathers speed. A pitch that stands still for seconds wears an ear out.
       const hz=pulses?pulses*turn:drive.free*(.8+.2*Math.min(1,turn/drive.until))*loose
       const sing=(hz:number)=>.35+1/(1+((hz-drive.body)/(drive.body*.28))**2)
-      const starts=1-ramp(v,4.5,8.5),loud=db(drive.level)*(m.far?1.2:1)*starts,a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
+      const starts=1-ramp(v,4.5,8.5),loud=db(drive.level)*(m.far?1.2:m.indoor?PULL:1)*starts,a=loud*sing(hz)*.6,b=loud*sing(2*hz)*.55,c=loud*sing(hz)*.35
       const slope=(now-was)/BLOCK,buzz=drive.buzz*loud*.5
       if(starts&&(now>.004||was>.004)){
         let e=was
