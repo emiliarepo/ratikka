@@ -97,7 +97,7 @@ const THROUGH=vec3(1.85,1.65,.75)
 const CLOSE=12
 /** What a leaf there gets from the lit leaves around it and through its own blade, whichever way it faces. The square of the way makes a loose birch
  * glow to its middle and a dense linden only at its edge. */
-const LAMPLIT=vec3(3.4,3,1.35)
+const LAMPLIT=vec3(4.6,4,1.8)
 
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {

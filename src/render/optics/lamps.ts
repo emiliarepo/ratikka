@@ -349,8 +349,8 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
 /** Lamps are lit before the last daylight is gone. On Ultra shops and trams burn in full by then. */
 export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
 /** How much of the pool of a street lamp shows on dry ground. When the sun has just set the sky still gives ten times the light of the lamp, so the lamp
- * shines and its pool only begins. Four degrees further down they are alike. Wet ground is dark, and shows the lines of the lamps from the start. */
-export const poolAt=(night:number,wet:number)=>initialLevel.passes===3?T.MathUtils.lerp(T.MathUtils.smoothstep(night,.3,.9),lit(night),wet):night
+ * shines and its pool only begins. Three degrees further down they are alike. Wet ground is dark, and shows the lines of the lamps from the start. */
+export const poolAt=(night:number,wet:number)=>initialLevel.passes===3?T.MathUtils.lerp(T.MathUtils.smoothstep(night,.3,1),lit(night),wet):night
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street=visit){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)

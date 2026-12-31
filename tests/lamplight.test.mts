@@ -343,7 +343,7 @@ test('at dusk the pool of a street lamp only begins, wet ground shows its line, 
     // The sun is 1.3 degrees down at .49 and 8 degrees at .98.
     assert.ok(poolAt(.49,0)>.1&&poolAt(.49,0)<.3)
     assert.equal(poolAt(.49,1),lit(.49))
-    assert.ok(poolAt(.98,0)===1&&poolAt(1,0)===1&&poolAt(0,0)===0)
+    assert.ok(poolAt(.98,0)>.99&&poolAt(1,0)===1&&poolAt(0,0)===0)
     for(let n=0;n<1;n+=.01)assert.ok(poolAt(n+.01,0)>=poolAt(n,0)&&poolAt(n+.01,0)-poolAt(n,0)<.04)
     startGraphics(levels.findIndex(({passes})=>passes!==3))
     assert.equal(poolAt(.49,0),.49)
