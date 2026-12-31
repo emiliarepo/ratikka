@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from shape import (AMBER, BOARDS, BRASS, BULB, CHALK, CREAM, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, POT, RED, ROSE, SKY, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, tube,
+from shape import (AMBER, BOARDS, BRASS, BULB, CHALK, CREAM, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, POT, RED, ROSE, SKY, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, solid, tube,
                    turned)
 
 WIDE, HIGH = 1.2, 2.72
@@ -39,7 +39,9 @@ def cube(s, low, high, kind, top=True, sides=True):
 
 def room(floor):
     """Floor, ceiling and three walls, in fields small enough for the light of the lamps."""
-    s, xs, zs = Shape(), np.linspace(-WIDE, WIDE, 9), np.linspace(0, -1, 9)
+    # Narrow fields along the walls hold the shade of what stands there.
+    s, edge = Shape(), WIDE - .12
+    xs, zs = sorted((*np.linspace(-WIDE, WIDE, 9), -edge, edge)), sorted((*np.linspace(0, -1, 9), -.94, -.81), reverse=True)
     ys = [0, .09, .5, 1, 1.4, 1.8, 2.1, 2.35, 2.55, HIGH]
     for a, b in zip(xs, xs[1:]):
         for c, d in zip(zs, zs[1:]):
@@ -53,6 +55,20 @@ def room(floor):
             s.face([(-WIDE, low, c), (-WIDE, low, d), (-WIDE, top, d), (-WIDE, top, c)], kind)
             s.face([(WIDE, low, d), (WIDE, low, c), (WIDE, top, c), (WIDE, top, d)], kind)
     return s
+
+
+def around(name):
+    """The room gets its shelves only in the game, so boards stand in for them here: a wall of them at the back, and low ones at the sides, where a
+    shop may have nothing but pictures. The room is drawn 1 m deep and becomes about three."""
+    if name not in ('room-boards', 'room-tiles'):
+        return []
+    s = Shape()
+    for y in (.2, .5, .85, 1.2, 1.55, 1.9):
+        box(s, (-WIDE + .02, y - .03, -.99), (WIDE - .02, y, -.88), WOOD)
+    for side in (-1, 1):
+        low, high = sorted((side * (WIDE - .01), side * (WIDE - .3)))
+        box(s, (low, .2, -.86), (high, .23, -.12), WOOD)
+    return solid(s, lambda kind: True)
 
 
 def shelf(levels, high=2.2, deep=.34, kind=WOOD, back=None, fine=True):
