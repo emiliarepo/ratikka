@@ -47,6 +47,22 @@ test('a passage, a gap between houses and the air over a slope stay open',()=>{
   assert.equal(gable(boxAt(24,8,-60)),true)
 })
 
+test('chimneys, fire walls and an upper floor that stands back leave the house below them solid, and a light well does not',()=>{
+  // What stands on a roof has no floor of its own.
+  const standing=(g:T.BufferGeometry)=>{const all=soup(g),low=Math.min(...all.filter((_,i)=>i%3===1));return all.filter((_,i)=>[1,4,7].some(k=>all[i-i%9+k]>low))}
+  const house=soup(block(40,20,12,0,10,-30)),roofs=[-15,-9,-3,3,9,15].flatMap(x=>[...standing(block(.6,1,12,x,20.5,-30)),...standing(block(1.4,3,1.4,x+2,21.5,-30))])
+  const hides=around(blocksOf([...house,...roofs]))
+  for(let x=-16;x<=16;x+=2)assert.equal(hides(boxAt(x,4,-60)),true,'behind '+x)
+  assert.equal(hides(boxAt(0,60,-60)),false,'over the roof')
+  assert.equal(around(blocksOf([...house,...roofs]),0,30)(boxAt(-22,15.2,-60,.5)),false,'behind a chimney, from above the roofs')
+  const back=around(blocksOf([...soup(block(40,10,12,0,5,-30)),...standing(block(30,10,6,0,15,-30))]))
+  assert.equal(back(boxAt(17,2,-60)),true,'behind the lower floors')
+  assert.equal(back(boxAt(35,24,-60)),false,'over the terrace')
+  // A well from the roof to the ground, whose walls face inwards.
+  const ring=[block(17,20,12,-11.5,10,-30),block(17,20,12,11.5,10,-30)].flatMap(b=>soup(b))
+  assert.equal(around(blocksOf(ring))(boxAt(0,2,-60)),false,'through the well')
+})
+
 test('nothing hidden can be reached by a free line of sight',()=>{
   let seed=7
   const random=()=>(seed=seed*16807%2147483647)/2147483647
