@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,RGFormat} from 'three'
+import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,RGFormat,type Vector3} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {burning} from '../../render/lit-windows.js'
@@ -7,14 +7,19 @@ import {LAND_ENDS} from '../../render/land.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
+import {farTown} from '../far/town.js'
+import type {HouseList} from '../far/houses.js'
 import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
-type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'>
+type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'|'skyMid'|'haze'>
+/** The last of the loaded houses stand among the first far ones, from so many metres before the end of their reach until so many behind it. */
+const BEFORE=75,BEHIND=90
 
 /** One grid beyond the individual ground patches. Snap it to the survey,
- * so the distant banks stay still as the eye moves. */
-export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>){
-  const step=land.step*4,half=84,n=half*2+1
+ * so the distant banks stay still as the eye moves. With `houses` the true
+ * city takes the place of invented blocks, and the ground goes on below it. */
+export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>,houses?:()=>Promise<HouseList>){
+  const step=land.step*4,half=houses&&land.regional?100:84,n=half*2+1
   // Sample the nearby islands every 32 metres, the middle distance
   // every 64 and the outer districts every 128.
   const at=(i:number)=>Math.sign(i)*step*(Math.abs(i)+Math.max(0,Math.abs(i)-48)+(land.regional?2*Math.max(0,Math.abs(i)-64):0))
@@ -112,8 +117,19 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
   group.add(...pieces)
   const blocks=districts(land,width,height,middle,radius,u)
   group.add(...blocks.pieces)
-  let seen=0
+  let seen=0,town:ReturnType<typeof farTown>|undefined
+  if(land.regional)houses?.().then(list=>{
+    town=farTown(list,land,u)
+    group.add(town.group)
+  }).catch((error:unknown)=>console.warn('The far city is missing',error))
   return {mesh:group,
+    /** Builds and thins out the far city for an eye. A point of the picture covers `pixel` metres at one metre. */
+    look(eye:Vector3,pixel:number,budget?:number){
+      if(!town)return
+      town.leave(middle.value.x,middle.value.y,radius.value-BEFORE,BEFORE+BEHIND)
+      town.update(eye,pixel,budget)
+      if(town.ready)blocks.clear()
+    },
     /** Call for each picture with the place of the eye, and the one that the city stands around if that is another. */
     follow(x:number,z:number,around={x,z}){
       middle.value.set(around.x,around.z)
@@ -151,7 +167,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
     const tree=block.w.lessThan(0)
     const nearTree=block.w.lessThan(-64)
-    const show=smoothstep(radius.sub(75),radius.add(90),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,LAND_ENDS[0]),select(nearTree,2040,LAND_ENDS[1]),d).oneMinus())
+    const show=smoothstep(radius.sub(BEFORE),radius.add(BEHIND),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,LAND_ENDS[0]),select(nearTree,2040,LAND_ENDS[1]),d).oneMinus())
     // The roof goes on above the front, from one to two.
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
     // Woods stand on every other square of 32 m, so their strips reach over the one between. Narrower ones left single trees on the islands.
@@ -193,8 +209,11 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     piece.name='Kaupunkikuva'
     return piece
   })
-  let a=Infinity,b=Infinity,last=-1,previous=0
-  return {pieces,update(x:number,z:number){
+  let a=Infinity,b=Infinity,last=-1,previous=0,invented=true
+  return {pieces,
+    /** The true houses are there. Keep the woods. */
+    clear(){if(invented){invented=false;const [x,z]=[a,b];a=Infinity;this.update(x,z)}},
+    update(x:number,z:number){
     if(Math.abs(x-a)<128&&Math.abs(z-b)<128&&last===land.arrivals&&previous===radius.value)return
     a=x;b=z;last=land.arrivals;previous=radius.value
     let n=0
@@ -213,7 +232,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
         if(data[k+1]>=8&&((r^c)&1))add(west+c*step,data[k]*.5-8,north+r*step,-data[k+1]-3)
         continue
       }
-      add(west+c*step,data[k]*.5-8,north+r*step,data[k+1]-128)
+      if(invented)add(west+c*step,data[k]*.5-8,north+r*step,data[k+1]-128)
     }
     const low=Math.max(0,radius.value-280)**2
     for(let r=Math.max(0,j*4-280);r<Math.min(land.rows,j*4+280);r+=2)for(let c=Math.max(0,i*4-280);c<Math.min(land.columns,i*4+280);c+=2){

@@ -335,6 +335,7 @@ Two faces in the same place fight for the same pixels, and which one wins change
 - Keep parts that move separately in separate batches.
 - Text needs mipmaps and anisotropy.
 - Distant models and survey shells of the same building must never draw together.
+- **The far city.** Beyond the loaded skyline, High and Ultra draw the houses of `houses.rc` (`town/far/town.ts`). Houses that stand out over a city of six floors are always up. The others go up only where the relief leaves them in view, so a street costs less than a shore. The ends of the loaded city and of the far one share one band of 165 m. Invented blocks stand in until the far city is up, or if the city has no such file. The camera ends at 8 km and the far city at 7.2 km.
 
 | Look for | Command |
 | --- | --- |

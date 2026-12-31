@@ -83,7 +83,7 @@ import {underRoof} from '../core/tunnel-sight.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
-type Horizon=Parameters<typeof makeHorizon>[0] & {land:Parameters<typeof terrainKit>[1]}
+type Horizon=Parameters<typeof makeHorizon>[0] & {land:Parameters<typeof terrainKit>[1];houses?:Parameters<typeof hills>[3]}
 type Meta=GroundMeta & Parameters<typeof terrainKit>[0] & {extras?:readonly string[]}
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
@@ -546,7 +546,7 @@ export class CityView {
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
-    this.hills=hills(horizon.land,weather.u,this.terrain)
+    this.hills=hills(horizon.land,weather.u,this.terrain,level.passes>=2?horizon.houses:undefined)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
@@ -1151,6 +1151,7 @@ export class CityView {
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.hills.follow(p.x,p.z,at)
+    if(!sealed)this.hills.look(p,2/((camera as T.PerspectiveCamera).projectionMatrix.elements[5]*innerHeight))
     this.skyline.update(ctx)
     if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)
