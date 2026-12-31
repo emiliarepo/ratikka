@@ -213,12 +213,12 @@ export function platformPeople(){
     const inside=abs(s.sub(.5)),here=smoothstep(2.1,3,abs(from.y)).oneMinus().mul(smoothstep(.48,.5,inside.x.max(inside.y)).oneMinus())
     const sample=lamps.sample(s).toVar(),along=axes.xy.normalize(),across=axes.zw.normalize()
     const away=along.mul(sample.g.sub(.502)).add(across.mul(sample.b.sub(.502))).mul(-4)
-    let open:Node<'float'>=exp(dot(q,q).mul(-26)).mul(.56).oneMinus()
+    let open:Node<'float'>=exp(dot(q,q).mul(-34)).mul(.5).oneMinus()
     for(const [a,b] of [[.45,.89],[-.62,.78],[.3,-.95],[-.5,-.87]]){
-      const way=along.mul(a).add(across.mul(b)),run=dot(q,way),beside=dot(q,vec2(way.y.negate(),way.x)),wide=run.max(0).mul(.16).add(.13)
+      const way=along.mul(a).add(across.mul(b)),run=dot(q,way),beside=dot(q,vec2(way.y.negate(),way.x)),wide=run.max(0).mul(.2).add(.09)
       const share=dot(way,away).mul(.5).add(.5).clamp(.12,1)
-      open=open.mul(exp(beside.mul(beside).div(wide.mul(wide)).negate()).mul(smoothstep(-.12,.12,run)).mul(run.div(SHADES).oneMinus().clamp(0,1).pow2())
-        .mul(share).mul(sample.r.mul(.5).add(.5)).mul(here).mul(.2).oneMinus())
+      open=open.mul(exp(beside.mul(beside).div(wide.mul(wide)).negate()).mul(smoothstep(0,.28,run)).mul(run.div(SHADES).oneMinus().clamp(0,1).pow2())
+        .mul(share).mul(sample.r.mul(.5).add(.5)).mul(here).mul(.17).oneMinus())
     }
     return open.oneMinus()
   }

@@ -441,7 +441,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
-    network.roofed=hall?0:Math.max(cover,roofOver(eye))
+    network.sheltered=hall?1:Math.max(cover,roofOver(eye))
+    network.roofed=hall?0:network.sheltered
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
@@ -599,7 +600,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
     exchange.update(clock,eye,near,settings.season)
     wheels.update(clock,eye,near,settings.season)
-    network.roofed=roofOver(eye)
+    network.sheltered=network.roofed=roofOver(eye)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
     // A film camera sees the same polished floors as somebody who walks there.
     floors?.update(stage.display,initialLevel.passes===3&&!aboard&&network.roofed?stage.level.detail:0,reflectedActors)

@@ -24,7 +24,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;sheltered?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean
   /** Seconds that lie on each other in this picture, and since the one before. The camera has to stand still. */
@@ -47,7 +47,7 @@ export const HUB=1.32
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
   // Blade: seconds into its round, seconds from side to side and back, middle angle, kind. Pane: foot, slope, half width, eye height.
-  blade:four(),pane:four(),/** How far the end of its arm has to go back to the last picture, the distance of the blade from the middle, and 1 over the height of the arm. For a blade that turns, only the angle. */went:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),/** 1 in a car that works out all of its own light. */housed:number(),/** How far a roof covers a stop of the Metro at the eye. Its lamps are in its paint. */roofed:number(),/** The same, but nothing deep down, where the eye is used to lamps. */shallow:number(),wetGlass:number(),seconds:number(),aspect:number(1),
+  blade:four(),pane:four(),/** How far the end of its arm has to go back to the last picture, the distance of the blade from the middle, and 1 over the height of the arm. For a blade that turns, only the angle. */went:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),/** 1 in a car that works out all of its own light. */housed:number(),/** How far a roof covers a stop of the Metro at the eye. Its lamps are in its paint. */roofed:number(),/** The same, but 1 in the halls at its stairs too, where the eye stays open for the street. */sheltered:number(),/** The same as `roofed`, but nothing deep down, where the eye is used to lamps. */shallow:number(),wetGlass:number(),seconds:number(),aspect:number(1),
   // Seconds from one round of the blade to the next, and how many there have been.
   rounds:pair(1),
   // How far water has run down the windscreen and the windows, in steps of a runner, and how fast the car goes.
@@ -560,6 +560,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     u.flaky.value=flaky
     u.housed.value=Number(!cab&&!!c)
     u.roofed.value=ctx.roofed??0
+    u.sheltered.value=ctx.sheltered??u.roofed.value
     u.shallow.value=u.roofed.value*(1-(ctx.below??0))
     carSide.set(0,0,0,99)
     blade.w=0

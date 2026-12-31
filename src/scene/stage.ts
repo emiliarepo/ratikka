@@ -173,7 +173,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
-  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
+  exposed?:CinemaFrame['exposed']; cars?:CinemaFrame['cars']; tram?:CinemaFrame['tram']; people?:CinemaFrame['people']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; glows?:readonly Lamp[]; cabin?:Cabin|null; roofed?:CinemaFrame['roofed']; sheltered?:CinemaFrame['sheltered']; carriage?:CinemaFrame['carriage']; tracking?:boolean; hours?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   /** Whether houses hide who stands here. */ covered?(x:number,y:number,z:number):boolean
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -555,6 +555,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     /** The car that the eye sits in. */
     carriage:undefined as CinemaFrame['carriage'],
     roofed:undefined as CinemaFrame['roofed'],
+    sheltered:undefined as CinemaFrame['sheltered'],
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -1566,7 +1567,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       ctx.cars=metroNetwork?.trains
       ctx.carriage=metroNetwork?.carriage
     }
-    if(passes===3)ctx.roofed=metroNetwork?.roofed
+    if(passes===3){
+      ctx.roofed=metroNetwork?.roofed
+      ctx.sheltered=metroNetwork?.sheltered
+    }
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.

@@ -94,7 +94,9 @@ export const mirrorGleam=(centre:number):Finish=>({place,eyeRay,map})=>{
     const row=mix(3,2,step(0,offset))
     let uvAt:Node<'vec2'>=vec2(screen.x.mul(.547),row.mul(160).add(screen.y.oneMinus().mul(158)).div(1536).oneMinus())
     uvAt=select(ray.x.lessThan(0),vec2(screen.x.oneMinus(),screen.y.oneMinus().mul(158).add(640).div(1536).oneMinus()),uvAt)
-    return texture(map,uvAt).bias(float(rippled?2.8:1.34)).rgb.mul(rippled?.95:1.35)
+    const sign=texture(map,uvAt).bias(float(rippled?2.8:1.34)).rgb.mul(rippled?.95:1.35),edge=min(screen,screen.oneMinus())
+    // A wave blurs the frame of the sign too. A sharp end looked torn.
+    return rippled?mix(tint,sign,smoothstep(0,.16,min(edge.x.mul(4),edge.y))):sign
   })
   const seam=min(t,t.oneMinus())
   const joint=min(seam.x,seam.y)
