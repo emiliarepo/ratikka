@@ -8,7 +8,7 @@ import type {Shape} from '../../../render/gpu/lit.js'
 import {tones} from '../../../render/rainlight/shaders.js'
 import {initialLevel} from '../../../render/levels.js'
 import {lampFace} from './gleam.js'
-import {gatherLight,ownLight,type Lit,type Opening} from './own-light.js'
+import {gatherLight,ownLight,sky,type Lit,type Opening} from './own-light.js'
 import {flightNear} from '../escalator/banks.js'
 import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
@@ -16,8 +16,8 @@ import type {stationFrame} from './frame.js'
 type Frame=Pick<ReturnType<typeof stationFrame>,'world'|'length'>
 type Room='diffuse'|'central'|'vault'|'island'|'covered'|'open'
 
-/** Ultra lights a hall from its own lamps and from the panes that let the day in. */
-export interface Own {half:number;openings?:readonly Opening[];sky?:Node<'float'>}
+/** Half the width of a platform, and the panes that let the day in. They stand `beyond` metres to one side, or on both. */
+export interface Own {half:number;openings?:readonly Opening[];beyond?:number}
 const width=512,depth=128,across=48
 type Field={map:DataTexture;origin:[number,number,number];axes:[number,number,number,number]}
 const fields=new WeakMap<Object3D,Field>()
@@ -38,7 +38,9 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
  * contact under seats, cabinets and bins. One texel covers about 30 cm. */
-export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture,own?:Own){
+export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture,own:Own={half:5}){
+  // Ultra lights a hall from its own lamps. Rautatientori and Tapiola have ceilings that shine as a whole.
+  const real=initialLevel.passes===3&&room!=='central'&&room!=='diffuse'
   const central=room==='central',western=room==='island',outside=room==='open'
   const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
   const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
@@ -67,7 +69,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       if(area<.0001)continue
       if(light){
         lights++
-        if(own)lamps.push({along:(l+r)/2*frame.length,height:h,across:((bottom+top)/2-.5)*across,long:w,wide:area/Math.max(.05,w)})
+        if(real)lamps.push({along:(l+r)/2*frame.length,height:h,across:((bottom+top)/2-.5)*across,long:w,wide:area/Math.max(.05,w)})
       }
       // Small pendant lamps have tighter beams than continuous fittings.
       const broad=outside||room==='covered'
@@ -108,7 +110,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
   const map=new DataTexture(pixels,width,depth)
   map.minFilter=map.magFilter=LinearFilter
   map.needsUpdate=true
-  const block=own&&initialLevel.passes===3?yield* gatherLight(lamps,frame.length,own.half,own.openings):undefined
+  const block=real&&lamps.length>7?yield* gatherLight(lamps,frame.length,own.half,own.openings):undefined
   fields.set(group,{map,origin:[x,y,z],axes})
   // Survey coordinates are local to the station mesh, including at Kalasatama.
   const offset=positionLocal.xz.sub(vec2(x,z))
@@ -129,12 +131,27 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       const power=sample.r.toVar()
       const ends=end.mul(.36).add(.64)
       const source=smoothstep(1.24,1.8,ink.g)
-      if(block&&own){
+      const acrossRoom=abs(place.y.sub(.5)).mul(across)
+      // Reflect the ceiling field at the height of the fittings. Near grazing
+      // angles a rough floor loses the image before it reaches the horizon.
+      const ray=positionWorld.sub(cameraPosition),rise=max(.5,ray.y.negate())
+      const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xz
+      const shift=vec2(dot(local,vec2(axes[0],axes[1])),dot(local,vec2(axes[2],axes[3])))
+      const projected=place.add(shift.mul(float(western?5.8:3.65).div(rise)))
+      const edge=projected.min(projected.oneMinus())
+      const valid=smoothstep(0,.04,edge.x.min(edge.y))
+      const mirrored=()=>vec3(.31,.28,.23).mul(sample.sample(projected).r.pow2().mul(valid).mul(smoothstep(.06,.46,base.g))
+        .mul(smoothstep(9,34,length(ray)).oneMinus()).mul(paving).mul(contact))
+      const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)
+      const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
+      if(block){
         const far=1/Math.hypot(ux-x,uz-z),across3=vec3(place.x.mul(frame.length),h,place.y.sub(.5).mul(across))
-        const lit=ownLight(block,across3,[(ux-x)*far,(uz-z)*far],own.sky,own.openings?.[0]?.across).toVar()
+        const lit=ownLight(block,across3,[(ux-x)*far,(uz-z)*far],sky,own.beyond).toVar()
         // The boxes are painted a little darker on their sides already.
         const raised=mix(float(1.5),float(1.38),paving)
-        return mix(base.mul(lit).mul(raised).mul(contact),lampFace(base.mul(1.45)),source)
+        const face=base.mul(lit).mul(raised).mul(contact),shown=room==='vault'?face:face.add(mirrored())
+        // Under a roof of glass the day comes from everywhere, and the lamps take over at dusk.
+        return mix(base,mix(shown,lampFace(base.mul(1.45)),source),outside?blend:float(1))
       }
       if(central||room==='vault'||room==='diffuse'){
         const inside=smoothstep(5,9,abs(h)).oneMinus()
@@ -143,7 +160,6 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
         const wash=central?contact:mix(float(1),beam.mul(ends).mul(contact),inside)
         return mix(base.mul(wash),lampFace(base.mul(1.45)),source)
       }
-      const acrossRoom=abs(place.y.sub(.5)).mul(across)
       const aisle=smoothstep(1.4,8,acrossRoom).oneMinus()
       const fill=western?.61:outside?.36:.42
       const bounce=aisle.mul(western?.06:.14).add(fill)
@@ -153,20 +169,7 @@ export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefi
       // The platform throws a little light back over the rails and lower wall.
       const rail=smoothstep(5,8,acrossRoom).mul(smoothstep(0,3.8,abs(h)).oneMinus())
       const lit=western?face:face.add(vec3(.026,.023,.02).mul(rail))
-      // Reflect the ceiling field at the height of the fittings. Near grazing
-      // angles a rough floor loses the image before it reaches the horizon.
-      const ray=positionWorld.sub(cameraPosition),rise=max(.5,ray.y.negate())
-      const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xz
-      const shift=vec2(dot(local,vec2(axes[0],axes[1])),dot(local,vec2(axes[2],axes[3])))
-      const projected=place.add(shift.mul(float(western?5.8:3.65).div(rise)))
-      const edge=projected.min(projected.oneMinus())
-      const valid=smoothstep(0,.04,edge.x.min(edge.y))
-      const sheen=sample.sample(projected).r.pow2().mul(valid).mul(smoothstep(.06,.46,base.g))
-        .mul(smoothstep(9,34,length(ray)).oneMinus()).mul(paving).mul(contact)
-      const reflection=vec3(.31,.28,.23).mul(sheen)
-      const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)
-      const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
-      return mix(base,mix(lit.add(reflection),lampFace(base.mul(1.65)),source),blend)
+      return mix(base,mix(lit.add(mirrored()),lampFace(base.mul(1.65)),source),blend)
     })()
     steady(dress(m,{colorNode:m.map?light:litFascia(light)}))
   }

@@ -4,18 +4,14 @@ import type {Node} from 'three/webgpu'
 import type {Work} from '../../../core/works.js'
 import {dress,ink} from '../../../render/dress.js'
 import {grain} from '../../../render/gpu/grain.js'
-import {tones,windowSun} from '../../../render/rainlight/shaders.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {column} from '../../parts/platforms/slabs.js'
-import type {Opening} from '../../parts/platforms/own-light.js'
+import {sky,type Opening} from '../../parts/platforms/own-light.js'
 import {tube} from './glass-roof.js'
 
 /* What lies beyond the tracks: the slanted coloured windows of Puotila and the rock of Rastila. */
 
 type V3=Node<'vec3'>
-// The sky behind the panes: hardly anything by night, and more in the sun.
-const day=smoothstep(-.1,.3,(tones.sunDir as unknown as V3).y)
-export const sky=day.mul(windowSun.mul(.5).add(.75)).add(.035)
 
 function dressed(batch:Batch,group:Group,colorNode:V3){
   if(batch.empty)return ()=>{}

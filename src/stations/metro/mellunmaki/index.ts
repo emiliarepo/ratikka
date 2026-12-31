@@ -14,6 +14,7 @@ import {branchClearance} from './clearance.js'
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {stationWalk} from './walk.js'
 import {mural} from './mural.js'
+import {sideWindows} from '../../parts/platforms/own-light.js'
 import {lampRow,named,sill,sillDepth,wallBay} from './terminus.js'
 import {layDust,layStains} from '../../parts/platforms/stains.js'
 import {hallStrip} from '../../parts/platforms/wayfinding.js'
@@ -392,7 +393,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   clean.push(yield* boards.finishing(group,world))
   if(ultra&&station.id===kontula)clean.push(yield* mural(group,world,length,half+3.68))
   clean.push(yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world))
-  const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered')
+  const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered',undefined,{half,openings:mylly||terminal?sideWindows(length,half+3.7,1,mylly?4:3.6):undefined})
   if(lamplight)clean.push(lamplight)
   let disposed=false
   return {update(clock:number){for(const car of cars)car.update(clock)},dispose(){

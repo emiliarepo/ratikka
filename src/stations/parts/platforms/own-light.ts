@@ -1,7 +1,8 @@
 import {ClampToEdgeWrapping,Data3DTexture,LinearFilter,RGBAFormat} from 'three'
-import {cameraPosition,cross,dFdx,dFdy,dot,float,length,modelWorldMatrixInverse,normalize,positionLocal,pow,sign,texture3D,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,cross,dFdx,dFdy,dot,float,length,modelWorldMatrixInverse,normalize,positionLocal,pow,sign,smoothstep,texture3D,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Work} from '../../../core/works.js'
+import {tones,windowSun} from '../../../render/rainlight/shaders.js'
 
 /* A hall lit by its own lamps and windows, and by what its floor throws back. Nothing shines evenly from everywhere, so the floor is brightest
  * below the lamps, a ceiling above them stays dark, and a tunnel mouth is black. The light is worked out once and kept in a coarse block of air. */
@@ -16,7 +17,20 @@ export interface Opening {along:number;height:number;across:number;area:number;c
 /** Metres across and up that the block of air covers, and where it starts below the floor. */
 const ACROSS=48,LOW=-1.7,TALL=8.4,NY=14,NZ=64
 /** How much of its light the floor gives back, and the bed of the track. */
-const STONE=.42,BALLAST=.1
+const STONE=.5,BALLAST=.12
+/** Light that has been thrown about more than once, as a share of the light on the floor. It comes from everywhere. */
+const ROUND=.17
+
+/** The sky behind the panes: hardly anything by night, and more in the sun. */
+export const sky=smoothstep(-.1,.3,(tones.sunDir as unknown as V3).y).mul(windowSun.mul(.5).add(.75)).add(.035)
+
+/** A row of clear windows along both sides of a hall. */
+export const sideWindows=(length:number,across:number,low:number,high:number)=>{
+  const list:Opening[]=[],n=Math.ceil(length/4)
+  for(let i=0;i<n;i++)for(const side of [-1,1])
+    list.push({along:(i+.5)*length/n,height:(low+high)/2,across:side*across,area:length/n*(high-low)*.45,color:[.8,.92,1]})
+  return list
+}
 
 export interface Block {map:Data3DTexture;day?:Data3DTexture;length:number}
 
@@ -72,8 +86,8 @@ export function* gatherLight(lamps:readonly Lit[],length:number,half:number,open
   const data=new Uint8Array(count*4)
   for(let n=0;n<count;n++){
     if(n%40000===39999)yield
-    // Light that has been thrown about more than once comes from everywhere, but there is little of it.
-    const s=sum[n]/bright+.09*rest,k=s*bright||1
+    // A surface takes a quarter of what passes it from all sides.
+    const s=sum[n]/bright+4*ROUND*rest,k=s*bright||1
     data[n*4]=255*Math.min(1,Math.sqrt(s/5))
     for(let c=0;c<3;c++)data[n*4+1+c]=128+127*Math.max(-1,Math.min(1,way[n*3+c]/k))
   }
@@ -103,7 +117,7 @@ export function* gatherLight(lamps:readonly Lit[],length:number,half:number,open
 }
 
 /** The light on a surface at `place`, which counts metres along the platform, over its floor and across it. `axis` is the direction of the
- * platform. `sky` is how bright the day is behind the panes, and `beyond` how far to the side they stand. */
+ * platform. `sky` is how bright the day is behind the panes, and `beyond` how far to the side they stand, or nothing if they stand on both. */
 export function ownLight(block:Block,place:V3,axis:readonly number[],sky?:F,beyond=0){
   const eye=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz.sub(positionLocal),raw=normalize(cross(dFdx(positionLocal),dFdy(positionLocal)))
   const face=raw.mul(sign(dot(raw,eye))),n=vec3(dot(face.xz,vec2(axis[0],axis[1])),face.y,dot(face.xz,vec2(-axis[1],axis[0]))).toVar()
@@ -115,5 +129,7 @@ export function ownLight(block:Block,place:V3,axis:readonly number[],sky?:F,beyo
   const light=vec3(1,.972,.925).mul(all.mul(.25).mul(flat.add(flat.oneMinus().mul(p.add(1)).mul(pow(q,p)))))
   if(!block.day||!sky)return light
   const seen=(texture3D(block.day,at,float(0)) as unknown as Node<'vec4'>).rgb,towards=normalize(vec3(0,float(2.8).sub(from.y),float(beyond).sub(from.z)))
-  return light.add(seen.mul(seen).mul(2).mul(dot(n,towards).mul(.8).add(.2).max(.04)).mul(sky))
+  // With windows on both sides a surface sees one row or the other.
+  const facing=beyond?dot(n,towards).mul(.8).add(.2).max(.04):n.y.mul(.2).add(.55)
+  return light.add(seen.mul(seen).mul(2).mul(facing).mul(sky))
 }

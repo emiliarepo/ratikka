@@ -11,7 +11,7 @@ import {initialLevel} from '../../../render/levels.js'
 import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
 import {letSunIn,rastilaRoof,roofBay,vuosaariRoof} from './glass-roof.js'
 import type {Opening} from '../../parts/platforms/own-light.js'
-import {colouredWindows,rockFace,sky} from './beside.js'
+import {colouredWindows,rockFace} from './beside.js'
 import type {Layout} from './layout.js'
 
 const ultra=initialLevel.passes===3
@@ -418,7 +418,7 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   if(ultra)free.push(yield* layPaving(group,world,[0,length],half,buried?pavings.puotila:terminal?pavings.vuosaari:pavings.rastila))
   free.push(yield* band.finishing(group,world),yield* solid.finishing(group),yield* glass.finishing(group,.29))
   const sunny=roof&&letSunIn(group,roof,world,open)
-  const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open',undefined,buried?{half:half(length/2),openings,sky}:undefined)
+  const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open',undefined,{half:half(length/2),openings,beyond:9.9})
   if(lamplight)free.push(lamplight)
   sunny?.()
   return {group,update(){for(const draw of cars)draw()},dispose(){
