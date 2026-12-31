@@ -28,6 +28,7 @@ import {createAloft} from './night/aloft.js'
 import {moonlight} from './night/moon.js'
 import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
 import type {StormNow} from '../core/storm.js'
+import {blizzard} from './blizzard.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
 import {mirroredSky,openSky,snowCaps,straight} from './gpu/lit.js'
@@ -90,6 +91,8 @@ export interface SkyTime {
   front?:number
   /** A thunderstorm, while there is one. */
   storm?:StormNow
+  /** How far the clouds of a snowstorm darken the day, from 0 to 1. */
+  gloom?:number
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
   /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
@@ -107,6 +110,8 @@ const pi=Math.PI
 const SIDES=.5
 /** The share of the dust near the ground that is left at a clear noon. Ultra keeps a quarter, so that the end of a street is a tenth paler, as in crisp Helsinki air. */
 const CRISP=initialLevel.passes===3?.23:.03
+/** What falling snow adds to the air on each metre on Ultra. It grows with the square of the way, so the next house is clear and the end of the street is lost. */
+const SNOWFALL=initialLevel.passes===3?.0022:0
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
@@ -363,7 +368,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,gloom:dark=0,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -384,7 +389,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     openSky.value=1-Math.max(below,roof,u.cover.value,u.decked.value*(1-SIDES))
     mirroredSky.value=Math.min(openSky.value,1-u.decked.value)
     u.adaptation.value=lighting?.adaptation??0
-    const gloom=storm?.gloom??0
+    const gloom=Math.max(storm?.gloom??0,dark)
     u.steam.value=storm?.steam??0
     all?.update()
     if(swells&&webGPU(renderer)&&water.visible&&!rests.sea)swells.update(renderer,u.t.value)
@@ -668,7 +673,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
-        fill.color.lerp(color(0xa9c4c4),.55*gloom)
+        fill.color.lerp(color(0xa9c4c4),.55*(storm?.gloom??0))
         sun.intensity*=1-.9*gloom
       }
       if(shone&&aloft){
@@ -720,7 +725,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     const above=Math.max(0,camera.position.y-35)
     snowCaps.value=u.snow.value*(over?.above??0)
     const sight=over?.sight??1
-    fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)/sight
+    // A snowstorm brings its own white air.
+    const snows=SNOWFALL*Math.max(0,u.deck.value-u.falling.value)*u.snow.value*(1-blizzard.hard.value)*(1-Math.max(below,roof))
+    fog.density=u.haze.value=(streetHaze+snows)*mix(110/(110+above),1,u.mist.value)/sight
     u.air.value=streetAir/sight
     u.shutter.value=mix(1,over?.shutter??1,u.night.value)
     u.heavens.value=hour*Math.PI/12

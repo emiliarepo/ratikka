@@ -6,6 +6,7 @@ import {steady} from '../../render/gpu/nodes.js'
 import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
+import {blizzard} from '../../render/blizzard.js'
 import {laidBy,fresh} from '../../render/winter-day.js'
 import {coachGlass,coachwork,type Coachwork} from './coachwork.js'
 
@@ -85,7 +86,7 @@ export function blanketSnow(){
   const material=new SheenMaterial(streetLight())
   material.positionNode=Fn(()=>{
     const code=floor(instanceColor.mul(.5)).toVar(),dice=(k:number)=>fract(dot(code,vec3(.6180339,.7548776,.5698402)).mul(k)),lie=attribute<'vec2'>('lie','vec2')
-    const stood=dice(1),depth=select(stood.lessThan(.2),0,stood.mul(.11).add(.03)).add(fresh.mul(.05))
+    const stood=dice(1),depth=select(stood.lessThan(.2),0,stood.mul(.11).add(.03)).add(fresh.mul(.05)).add(blizzard.deep.mul(.55))
     const rolls=((texture(grit) as TextureNode).sample(positionLocal.xz.mul(1.7/256)).level(float(0)) as unknown as Node<'vec4'>).x
     const scraped=lie.y.mul(select(dice(7).lessThan(.5),fresh.oneMinus(),0))
     // Glass and rims that face the wind keep little, and behind the car it hangs over. The normal already stands as the car does.
