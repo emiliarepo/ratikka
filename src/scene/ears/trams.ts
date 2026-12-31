@@ -43,10 +43,6 @@ const NEAR=32,MOST=3
 /** What holds the rails, in decibels of the wheels and of the ground: a lawn swallows them, stones and a slab throw them back. */
 const beds:Partial<Record<string,readonly [rough:number,ground:number]>>={meadow:[-3.5,-1.5],garden:[-3.5,-1.5],shrub:[-3,-1.5],ballast:[-1,-2.5],gravel:[-1,-2],
   setts:[2.5,1],roadsetts:[2.5,1],granite:[1.5,1.5],concrete:[1,2],'concrete roadway':[1,2]}
-/** Pavings that leave a groove beside the head of the rail, and how much a year puts into it: grit against the ice, its dust, and leaves. */
-const grooved=/^(?:setts|roadsetts|granite|asphalt|concrete|crossing)/,strewn:Partial<Record<string,number>>={winter:.8,spring:1,summer:.4,autumn:.9}
-/** How far bends wear short waves into a rail. */
-const waved=(curvature:number)=>.5*clamp((Math.abs(curvature)-.004)/.012,0,1)
 /** Metres until the ground is looked at again. */
 const STRETCH=7
 /** The number of the singing rails among the things. */
@@ -64,7 +60,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:n
   const machines=Array.from({length:MOST},()=>new Machine()),pose={} as Pose
   let runs=0
   /** The ground under the ears' own tram, asked again after a few metres. */
-  const floor={s:NaN,rough:0,ground:0,groove:false}
+  const floor={s:NaN,rough:0,ground:0}
   const rail={uid:'',s:0,seen:0,far:Infinity,x:Infinity,z:Infinity}
   /** The place on the way of this tram that is nearest to the ears. It stays where it is until they walk on. */
   function besides({uid,route,s}:Heard,eye:Spot){
@@ -94,7 +90,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:n
   }
   const route=(tram:Heard,s:number)=>tram.route.pose(s,0,pose)
   /** `list` has the nearest one first, or the one that the ears are in. */
-  return (list:readonly Heard[],view:SoundFrame['view'],dt:number,eye:Spot,season='summer')=>{
+  return (list:readonly Heard[],view:SoundFrame['view'],dt:number,eye:Spot)=>{
     const near=list.slice(0,MOST)
     if(view!=='cab'&&view!=='saloon')near.some(tram=>sings(tram,eye))
     for(const m of machines)m.used=near.some(({uid})=>uid===m.uid)
@@ -128,18 +124,12 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put,under:(x:n
         sound.doors=doors
         sound.setts=route.bridgeAt(s+facing*at)?1:0
         sound.knocks=part<3?knocks[part]:undefined
-        const wear=part<3&&(inside||!other)?bed?.(route.key).wear?.(s+facing*at):undefined
-        if(wear){
-          sound.wavy=clamp(wear.wavy+waved(p.curvature),0,1)
-          sound.keen=wear.keen
-          if(inside)sound.filled=floor.groove?wear.filled*(strewn[season]??0):0
-        }
         if(inside){
           if(part<3){
             const at=s+facing*partAt(stock,part),laid=bed?.(route.key).laid?.(at)
             if(!part&&!(Math.abs(at-floor.s)<STRETCH)){
-              const kind=under(p.x,p.y,p.z),[rough,ground]=beds[kind]??[0,0]
-              Object.assign(floor,{s:at,rough,ground,groove:grooved.test(kind)})
+              const [rough,ground]=beds[under(p.x,p.y,p.z)]??[0,0]
+              Object.assign(floor,{s:at,rough,ground})
             }
             sound.rough=(laid?.rough??0)+floor.rough
             sound.ground=(laid?.ground??0)+floor.ground+(sound.setts?3:0)

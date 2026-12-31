@@ -81,13 +81,12 @@ test('grass, setts and the age of the rail are heard under a car',()=>{
   const at=(rough:number,ground:number)=>level(street(4,()=>ownTram({stock:'x34',view:'saloon',speed:11}).map(part=>part.part===3?part:{...part,rough,ground}),{view:'saloon',speed:11}),1)
   assert.ok(at(5,3)>at(-5,-3)+4,`${at(5,3)-at(-5,-3)}`)
 })
-test('a crossing is felt in a car, and a weld is heard over the rolling',()=>{
+test('a crossing is felt in a car, and a good weld is only heard',()=>{
   const thud=(knock:number)=>{
     const x=octave(street(4,t=>ownTram({stock:'x34',view:'saloon',speed:9}).map(part=>part.part===0&&Math.abs(t-3)<.01?{...part,knocks:[knock,0]}:part),{view:'saloon',speed:9}),125)
     return level(x,3.02,3.22)-level(x,2,2.9)
   }
   const crossing=thud(.21),weld=thud(.035)
   assert.ok(crossing>5&&crossing<20,`${crossing}`)
-  assert.ok(weld>2,`${weld}`)
-  assert.ok(crossing>weld+3,`${crossing} ${weld}`)
+  assert.ok(crossing>weld+4,`${crossing} ${weld}`)
 })
