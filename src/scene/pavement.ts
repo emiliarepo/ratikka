@@ -56,7 +56,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
   /** What the shops have out just now. */
   const stands=new WeakMap<Site,boolean>()
   const displays=createDisplays(group,sky,()=>{pending=true})
-  return (camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow)=>{
+  const update=(camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
     if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&wet===(rain||snowing)&&winter===snow&&time===season)return
     // Somebody who has only just come here, or to another hour or season, finds everything in its place.
@@ -125,7 +125,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
         const inView=clip.intersectsSphere(bounds),wanted=putOut(site,hour,rain,snowing,snow)
         // Nobody sees a shop take its things in or put them out.
         if(jump||!inView||!stands.has(site))stands.set(site,wanted)
-        if(!stands.get(site))continue
+        if(!stands.get(site)){displays.gone(site);continue}
         const body=footprintOf(site,fade)
         if(body)bodies.push(body)
         if(!inView)continue
@@ -139,7 +139,7 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
           matrix.makeRotationY(-Math.atan2(tz,tx)-turn)
         }
         matrix.scale(scale.setScalar(grow)).setPosition(x,y,z)
-        if(displays.show(site,season,matrix,d))continue
+        if(displays.show(site,season,matrix,d,fade>size*.99))continue
         const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact,site.shop):undefined
         const own=grows??written,look=own?kind+own+compact:kind
         let mesh=batches.get(look)
@@ -170,4 +170,6 @@ export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniform
     if(market?.update(eye,clip,season,hour,rain,bodies,compact))pending=true
     solids?.furnish(bodies)
   }
+  /** What stands on the pavements and can carry snow. */
+  return Object.assign(update,{get snowy(){return displays.snowy}})
 }
