@@ -1,5 +1,7 @@
 import {slimBlock} from '../../../render/slim.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Vector3,type Material} from 'three'
+import {initialLevel} from '../../../render/levels.js'
+import {packCopies} from '../../../render/packed.js'
 
 type RimPoint=readonly [x:number, y:number, z:number, ...detail:number[]]
 type Rim=readonly RimPoint[]
@@ -72,6 +74,7 @@ export function railings(rims:readonly Rim[],mat:Material,way:string){
       place(color)
     }
   }
+  if(initialLevel.compact)packCopies(mesh)
   mesh.computeBoundingSphere()
   mesh.userData.dispose=()=>{mesh.dispose();mesh.geometry.dispose()}
   return mesh
