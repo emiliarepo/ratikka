@@ -5,10 +5,11 @@ import {finite,list,numbers,record} from '../../core/rc.js'
 import {burning} from '../../render/lit-windows.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
-import {LIT} from './ground.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
+/** Steps of the picture for the light of one lamp right below it. The root of it is stored, so that a dark street keeps its shades. */
+export const LIT=150
 /** The houses of one square, the largest first. Corners count from its north-west corner, in steps. */
 export interface HouseSquare {
   x:number;z:number;houses:number;corners:number
@@ -118,7 +119,7 @@ export class FarHouses {
     const glass=mix(float(.27),inside.x.mul(inside.y),fine).mul(glassy).toVar()
     // The lamps of the street light the lowest floors.
     const plaster=mix(varying(paint.rgb),vec3(.05,.066,.08),glass.mul(.66)).toVar(),foot=exp(max(varying(positionGeometry.y.mul(tall.add(4)).sub(4)),0).mul(-.17))
-    const pool=!this.light?float(0):(texture(this.light,positionWorld.xz.add(varying(out).xz.mul(5)).sub(this.corner).div(this.span)).level(float(0)) as unknown as Node<'vec4'>).a.mul(255/LIT).pow(2)
+    const pool=!this.light?float(0):(texture(this.light,positionWorld.xz.add(varying(out).xz.mul(5)).sub(this.corner).div(this.span)).level(float(0)) as unknown as Node<'vec4'>).a.mul(255/LIT).pow2()
     m.colorNode=plaster
     m.emissiveNode=shine.mul(glassy).mul(u.night).mul(u.shutter).mul(.75).add(u.skyMid.mul(glass).mul(.09)).add(vec3(1,.66,.32).mul(plaster.add(.03)).mul(pool.min(1.6)).mul(foot).mul(u.night).mul(u.shutter).mul(.3))
     this.fade(m)
