@@ -62,7 +62,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
   const {side,cell}=grids,wide=travelling(side,cell),count=side*side
   // Depth, metres a second across the east and the south side of a cell, and how much it foams.
   const state=[instancedArray(count,'vec4'),instancedArray(count,'vec4')],ground=instancedArray(count,'vec4'),fallen=instancedArray(count,'uint').toAtomic()
-  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number(),tick=number(BEAT)
+  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number(),tick=number(BEAT),film=number(HOLDS)
   const places=Array.from({length:WHEELS},()=>new Vector4()),shapes=Array.from({length:WHEELS},()=>new Vector4()),at=listed(places),form=listed(shapes),late=number()
   const look=(from:typeof state[number],c:V2)=>from.element(wide.index(c)) as unknown as V4
   const smooth=(from:typeof state[number],p:V2)=>{
@@ -146,7 +146,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       h.subAssign(deep.mul(lifted))
       // They press the film out of the grain too. As long as it rains, that closes again within seconds.
       h.subAssign(min(h,HOLDS).mul(lifted).mul(.8))
-      h.addAssign(max(float(HOLDS).sub(h),0).mul(b.y.oneMinus()).mul(rain.mul(6e4*BEAT).min(.05)))
+      h.addAssign(max(film.sub(h),0).mul(b.y.oneMinus()).mul(rain.mul(6e4*BEAT).min(.05)))
       // A drain takes it as fast as it comes. Grass drinks, and stone dries, the thinnest film last.
       h.mulAssign(exp(b.z.mul(-BEAT)))
       h.subAssign(max(b.y.mul(2e-3*BEAT),dries.mul(BEAT)).mul(smoothstep(HOLDS*.5,HOLDS*1.5,h).mul(.9).add(.1)))
@@ -250,10 +250,10 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
     /** Forget all water. The next step fills the hollows as the bed says. */
     forget(){fresh.value=1;wide.before.value.set(1e6,1e6);fine?.before.value.set(1e6,1e6);left=0;rough=LEVELS},
     /** Goes on by `seconds`. `then` gives what else runs after each step. Returns how many steps that were. */
-    update(seconds:number,eye:{x:number;z:number},front:{x:number;z:number},now:{rain:number;dries:number;drops:number},rolling:readonly Wheel[],then:readonly ComputeNode[]=[]){
+    update(seconds:number,eye:{x:number;z:number},front:{x:number;z:number},now:{rain:number;dries:number;drops:number;/** How much of the grain of the stone is full. */film?:number},rolling:readonly Wheel[],then:readonly ComputeNode[]=[]){
       left=Math.min(left+Math.max(0,seconds),(MOST+.999)*BEAT)
       const n=Math.floor(left/BEAT+1e-4)
-      rain.value=now.rain;dries.value=now.dries
+      rain.value=now.rain;dries.value=now.dries;film.value=HOLDS*(now.film??1)
       seat(rolling)
       wide.move(eye.x,eye.z)
       if(stale.value||!wide.before.value.equals(wide.corner.value))display.compute(lay)
@@ -261,6 +261,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       if(rough){
         for(const shape of shapes)shape.y=0
         tick.value=LONG
+        rain.value=dries.value=0
         for(let i=0;i<AT_ONCE;i++){
           display.compute(flow)
           display.compute(settle)

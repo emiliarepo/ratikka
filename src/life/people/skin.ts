@@ -12,7 +12,7 @@ import {itsWay,movesItself,strode,type Asking} from '../../render/optics/limbs.j
 import {speckle} from '../../render/optics/space.js'
 import {initialLevel,shadowGrain} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {ceilingLight,FleshLight,strands} from './flesh.js'
+import {ceilingLight,contact,FleshLight,strands} from './flesh.js'
 import {fine,kind,rest,surface} from './surface.js'
 import {shadeOf} from './body/shade.js'
 import {boneCount,streetBones,drape,portraitRoom,stuffs,UNIT,type Fit,type Form} from './body/clay.js'
@@ -65,7 +65,9 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     // On a phone thin hair is made of dots, like somebody who fades in.
     if(!detailed)for(const name of ['hair','curls'] as const)fade.mulAssign(gone.mul(step(stuff.sub(stuffs[name]).abs(),.5)).oneMinus())
     // A raised foot loses the shade at the sole as it leaves the ground. Paws are not dark like shoes.
-    shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,smoothstep(0,.14,posed.y)))
+    const lifted=smoothstep(0,.14,posed.y).toVar()
+    contact.assign(lifted.oneMinus())
+    shade.assign(mix(mix(.48,.8,step(stuffs.fur-.5,stuff)),1,lifted))
     if(detailed){
       // Two bones that point apart draw a point between them inwards.
       const along=(k:0|1)=>length(vec3(own[0][k].y,own[1][k].y,own[2][k].y))

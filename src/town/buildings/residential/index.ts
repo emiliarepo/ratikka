@@ -24,6 +24,7 @@ import {ordinary,paintedWalls,type Opening,type PaintedWall} from '../index.js'
 import {mastsOf,type Mast} from '../../streets/flags/places.js'
 import {streetRows} from '../shopfronts/model.js'
 import {initialLevel} from '../../../render/levels.js'
+import {SOAKS} from '../../../render/soak.js'
 import {createFitter,standing,unitsFor,type Unit,type createUnits} from './units.js'
 import {ageOf} from './sashes.js'
 import {yields} from './joinery.js'
@@ -184,7 +185,7 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean;readonly level?:{passes:number}}={},grains?:T.Texture,units?:ReturnType<typeof createUnits>){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const cast=grains&&carved(grains),still=<M extends T.Material>(m:M)=>grains?steady(m,grains):steady(m)
-  const flashing=flashingGeometry(),trim=still(Object.assign(sillMaterial(),cast))
+  const flashing=flashingGeometry(),trim=still(Object.assign(sillMaterial(),grains&&carved(grains,SOAKS.sheet)))
   // Models bring the casing of their window along.
   const surround=city.mobile||units?undefined:windowSurround(),night=number()
   /** The simple shapes on Ultra lie in the light of the evening like the parts that take over from them. */

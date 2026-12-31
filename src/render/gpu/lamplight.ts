@@ -63,6 +63,12 @@ export function lampPool(more:V3,grid:boolean){
   const shoulder=max(peak.sub(.18),0).mul(1.7)
   return more.div(shoulder.add(grid?peak.mul(.9).add(1):1))
 }
+/** What a surface gives back of the light of one lamp. A sodium lamp sends out hardly more than one yellow, and a red or a green thing can only give back
+ * more or less of that. Channel by channel, brown grass took the red out of it and glowed scarlet. The less blue a lamp has, the fewer colours it shows.
+ * The light as a whole stays what it was. */
+const FEW=[.45,.18] as const
+export const underLamp=(more:V3,light:V3)=>initialLevel.compact?more:
+  mix(more,light.mul(more.r.add(more.g).add(more.b)).div(max(light.r.add(light.g).add(light.b),.00001)),smoothstep(FEW[0],FEW[1],light.b.div(max(light.r,.00001))))
 /** Metres, squared, within which the light of a window on the ground hardly fades. */
 const NEARBY=8
 /** A window that does not tell its size. */
@@ -451,8 +457,9 @@ export class Lamplight {
                 // Light that comes in this low would make dry asphalt shine like a wet one.
                 gloss.assign(wall.div(max(given,.0001)))
               })
-              const oldShine=shine.toVar()
+              const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
               if(gloss)shine.assign(mix(oldShine,shine,gloss))
               // Dipped beams meet wet stone at grazing incidence. A point
               // source would leave an unbounded white patch on polished slabs.
@@ -509,7 +516,7 @@ export class Lamplight {
       },inside.not())
       const away=distance(p.xz,this.eye.xz).toVar()
       this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
-        const more=diffuseColor.rgb.mul(light).div(Math.PI).toVar()
+        const more=underLamp(diffuseColor.rgb.mul(light).div(Math.PI).toVar(),light).toVar()
         sum.addAssign(lampPool(more,true))
       })
     },'void' as never)()
