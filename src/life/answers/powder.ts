@@ -6,12 +6,14 @@ import type {Lamplight} from '../../render/gpu/lamplight.js'
 import type {Over} from '../../render/showers.js'
 import type {Passer} from '../../render/stir/air.js'
 import {cornerSun,shadeOf} from '../../render/sun-at.js'
+import {cleared} from '../../render/winter-day.js'
 import type {Sky} from '../../render/weather.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-/** Loose snow that rolls low out from under a vehicle, that which the wake lifts, and dust off a dry street in spring. */
-const kinds=['roll','drift','dust'] as const,COUNT=1800
+/** Loose snow that rolls low out from under a vehicle, that which the wake lifts, dust off a dry street in spring, and on Ultra what comes down
+ * from trees, roofs and wires. */
+const kinds=['roll','drift','dust','veil'] as const,COUNT=1800
 /** Metres between two clouds behind a tram, and metres from the eye within which any rise. */
 const APART=.17,REACH=95
 
@@ -43,12 +45,14 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         const way=cameraViewMatrix.mul(vec4(motion.x,0,motion.z,0)).xy.toVar(),flat=way.div(max(way.length(),.01)).toVar(),along=dot(off,flat).toVar()
         off.assign(select(shape.z.lessThan(.5),flat.mul(along.mul(1.7)).add(off.sub(flat.mul(along)).mul(.62)),off))
         mv.xy.addAssign(off)
-        high.assign(p.y.add(off.y).sub(born.y).add(.25))
+        // The street hides the lower half of what rises from it. A veil hangs free.
+        const free=cleared?shape.z.greaterThan(2.5):undefined,rises=p.y.add(off.y).sub(born.y).add(.25)
+        high.assign(free?select(free,1,rises):rises)
         thick.assign(shape.w.mul(smoothstep(0,.05,f)).mul(one.sub(f).pow(1.4)).mul(smoothstep(.5,2.6,ahead)).mul(smoothstep(130,55,ahead)))
-        const sight=normalize(p.sub(cameraPosition)).toVar(),dust=shape.z.greaterThan(1.5),sky=mix(u.skyMid,u.horizon,.5)
+        const sight=normalize(p.sub(cameraPosition)).toVar(),dust=cleared?shape.z.equal(2):shape.z.greaterThan(1.5),sky=mix(u.skyMid,u.horizon,.5)
         // Each grain is white and lets light through, so it shines before the sun and is never darker than the snow it came from.
         // In the shade it has the light of the snow there. The warm horizon does not reach it either.
-        light.assign(mix(shadeOf(u),sky.mul(1.12).add(u.sunlight.mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(5).mul(1.5).add(.42))),cornerSun(mv,born.y)))
+        light.assign(mix(shadeOf(u),sky.mul(1.12).add(u.sunlight.mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(5).mul(1.5).add(.42))),cornerSun(mv,free?select(free,born.y.sub(20),born.y):born.y)))
         light.assign(select(dust,light.mul(vec3(.56,.48,.38)),light))
         if(lamps)If(u.night.greaterThan(.02),()=>{
           const lit=vec3(0).toVar()
@@ -110,6 +114,8 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
       }
       pool.update(clock,night)
     },
+    /** Powder that comes down from above. */
+    veil(...puff:[clock:number,x:number,y:number,z:number,vx:number,vy:number,vz:number,life:number,from:number,to:number,alpha:number]){pool.add('veil',...puff)},
     clear(){pool.clear()},
     dispose(){pool.dispose()}
   }

@@ -48,6 +48,7 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over)
     },
     /** Once a picture, after the mirrors have been drawn. */
     settle(step:number,winter:boolean){settled?.update(display,step,winter)},
+    powder,
     clear(){powder?.clear();crumbs?.clear();groove?.clear();flock.clear();air.update(NaN,{x:0,z:0},[])},
     dispose(){air.dispose();powder?.dispose();crumbs?.dispose();groove?.dispose();settled?.dispose()}
   }
