@@ -249,7 +249,7 @@ function wireMaterial(round=false){
   const share=initialLevel.passes===3?ultraShare:1
   const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
   const white=frosts()?rime.mul(step(.0005,abs(abs(wire.w).sub(CONTACT)))).toVar():float(0)
-  const bare=abs(wire.w).mul(frosts()&&!round?white.mul(1.3).add(1).mul(THICK):THICK),radius=roll?bare.add(roll.mul(.5)):bare,width=max(radius.div(pixel),1)
+  const bare=abs(wire.w).mul(frosts()&&!round?white.mul(.15).add(1).mul(THICK):THICK),radius=roll?bare.add(roll.mul(.5)):bare,width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
