@@ -74,6 +74,10 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
+/** The deeper of two shades. One place has its light as a colour and another as how open it is to the sky, so only the whole of each can be
+ * compared. The least of every part by itself was black. */
+export const deeper=(a:Node<'vec4'>,b:Node<'vec4'>)=>vec4(min(a.rgb.add(a.a),b.rgb.add(b.a)),0)
+
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'|'farthest'>)=>pictureNode(maps[name])
@@ -597,7 +601,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
             behind.addAssign(look(indirect,q).mul(w))
             total.addAssign(w)
           }
-          near.assign(min(near,behind.div(total)))
+          near.assign(deeper(near,behind.div(total)))
         })
       }
       // The own car has light of its own, which knows its windows and its roof.
