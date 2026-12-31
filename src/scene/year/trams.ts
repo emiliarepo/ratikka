@@ -1,3 +1,5 @@
+import {mix,smooth} from '../../core/route.js'
+import {FILM} from '../../render/year.js'
 import type {TrafficEntry} from '../../travel/separation.js'
 
 /** Seconds of the film at which a tram stands at the stop: in the light night of June, and in the dark of December, when its windows light the street.
@@ -24,6 +26,15 @@ export function callsNear(table:Table,clock:number,here:(key:string,s:number)=>b
     calls.push({uid,from,to})
   }
   return calls
+}
+/** Seconds after a tram has left the stop at which its last car is out of sight, and in which its streaks go too. */
+const AWAY=1.5,GOES=.45
+/** Seconds of the film that lie on each other in one picture. Whatever stands still is sharp, and whatever passes is a streak. Just after a tram there are fewer, so
+ * that no light of it hangs over the next days, and at the end too, as the last picture is the first. */
+const EXPOSED=.9,BRIEF=.12
+export function exposedAt(calls:readonly Call[],second:number){
+  const short=(from:number,until:number)=>smooth((second-from)/.15)*(1-smooth((second-until)/.3))
+  return mix(EXPOSED,BRIEF,Math.max(smooth((second-FILM+.9)/.3),...calls.length?CALLS.map(at=>short(at+STANDS/2+AWAY,at+STANDS/2+AWAY+GOES)):[0]))
 }
 /** Which tram there is at a second of the film, and what its clock shows. While it stands the clock runs faster, as nobody can see that. */
 export function callAt(calls:readonly Call[],second:number){

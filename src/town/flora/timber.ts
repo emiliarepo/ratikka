@@ -83,8 +83,8 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   }
   for(const stem of stems){
     // A flat twig goes before the one that it grows from, or its end would hang in the air.
-    const {parent,node}=stem,held=parent&&parent.radii[node]<=FLAT?ranks.get(parent)??0:0
-    const {points,radii,order}=stem.order?bent(stem):rooted(stem),last=points.length-1,rank=Math.max(held,r())
+    const {parent,node,fold}=stem,held=parent&&parent.radii[node]<=FLAT?ranks.get(parent)??0:0
+    const {points,radii,order}=stem.order?stem:rooted(stem),last=points.length-1,rank=Math.max(held,r())
     ranks.set(stem,rank)
     const course=(i:number)=>axis.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize()
     let round=0,along=0
@@ -109,7 +109,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
         }
         if(i)for(const [ring,to] of index.entries()){
           // Every other corner and bend is enough far away.
-          const step=ring>1?2:1,back=ring>1&&order?i%2?i===round?1:0:2:1,now=count-sides-1,before=now-back*(sides+1)
+          const step=ring>1?2:1,skip=order&&ring?ring>1?2*fold:fold:1,back=i%skip?i===round?i%skip:0:skip,now=count-sides-1,before=now-back*(sides+1)
           if(!back)continue
           for(let k=0;k<sides;k+=step)quad(to,before+k,before+k+step,now+k,now+k+step)
         }
@@ -127,7 +127,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     const pieces=last-round
     for(const [ring,to] of (order>3&&!died.has(stem)?fine:index).entries()){
       if(radii[round]<rank*.8*least[ring])continue
-      const parts=ring?Math.max(1,Math.ceil(pieces/(ring===1?2:order>2?6:ring*2-1))):pieces
+      const parts=ring?Math.max(1,Math.ceil(pieces/fold/(ring===1?2:order>2?6:ring*2-1))):pieces
       for(let k=0;k<parts;k++){
         const a=first+2*Math.round(k*pieces/parts),b=first+2*Math.round((k+1)*pieces/parts)
         quad(to,a,b,a+1,b+1)
@@ -255,18 +255,6 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   }
 }
 
-/** A bough bends evenly from one point to the next instead of having a knee at each. The points that shoots grow from stay where they are. */
-function bent(stem:Stem):Stem{
-  const {points,radii,order}=stem
-  if(order>3||points.length<3)return stem
-  const all:Point[]=[],thick:number[]=[],last=points.length-1
-  for(let i=0;i<last;i++){
-    const a=points[i],b=points[i+1],before=points[Math.max(0,i-1)],after=points[Math.min(last,i+2)]
-    all.push(a,a.clone().add(b).multiplyScalar(.5625).addScaledVector(before,-.0625).addScaledVector(after,-.0625))
-    thick.push(radii[i],(radii[i]+radii[i+1])/2)
-  }
-  return {...stem,points:[...all,points[last]],radii:[...thick,radii[last]]}
-}
 /** More points at the foot of a trunk, where the roots spread, and one below the ground for a tree on a bank. */
 function rooted({points,radii,...stem}:Stem):Stem{
   const [a,b]=points,[p,q]=radii,at=[0,.08,.18,.34,.6]

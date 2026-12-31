@@ -84,6 +84,7 @@ const replacements=new Map<string,Proxy>([
   ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
 
 class SkylineMaterial extends LitMaterial {
+  readonly dry=true
   constructor(readonly openings:T.Texture,readonly paletted:boolean){super()}
 }
 

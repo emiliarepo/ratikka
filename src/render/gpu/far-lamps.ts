@@ -24,6 +24,8 @@ const HEIGHT=.525
 export const DEEP=[17,24] as const
 /** How far a lamp shines in the coarse map, in texels. */
 const SPREAD=2.6
+/** Steps in which the light of a lamp is worked out from below it to where it ends. */
+const STEPS=256
 
 type Span=(reach:number)=>number
 export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number,pane?:Pane]
@@ -41,6 +43,8 @@ export class LampMap {
   readonly picture:DataTexture
   private readonly node:TextureNode
   private readonly row:number
+  /** The light of a lamp of each reach, from below it outwards. */
+  private readonly falls=new Map<number,Float32Array>()
   readonly half:number
   /** `span` is how far the light of a lamp goes, for its reach. */
   constructor(private readonly texel:number,private readonly shape:Shape,private readonly span:Span=reach=>reach,upper?:LampMap){
@@ -65,13 +69,21 @@ export class LampMap {
     this.z=Math.round(z/this.texel)*this.texel
     this.sum.fill(0)
   }
+  private fall(reach:number){
+    let fall=this.falls.get(reach)
+    if(!fall){
+      const step=this.span(reach)/STEPS
+      this.falls.set(reach,fall=Float32Array.from({length:STEPS+2},(_,n)=>n<STEPS?Math.max(0,this.shape(reach*HEIGHT,n*step,reach)):0))
+    }
+    return fall
+  }
   /** `tint` is what the single lamps of this device multiply their colour by. */
   add([x,y,z,reach,watt,red,green,blue]:Street,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
     const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=this.span(reach)/texel
     const j0=Math.max(0,Math.ceil(v-wide)),j1=Math.min(ACROSS-1,Math.floor(v+wide))
     const i0=Math.max(0,Math.ceil(u-wide)),i1=Math.min(ACROSS-1,Math.floor(u+wide))
     if(j0>j1||i0>i1)return
-    const r=red*tint[0],g=green*tint[1],b=blue*tint[2],high=reach*HEIGHT,wide2=(wide+1e-6)*(wide+1e-6)
+    const r=red*tint[0],g=green*tint[1],b=blue*tint[2],fall=this.fall(reach),pace=STEPS/wide,wide2=(wide+1e-6)*(wide+1e-6)
     for(let j=j0;j<=j1;j++){
       const dj=j-v,dj2=dj*dj
       if(dj2>wide2)continue
@@ -79,7 +91,7 @@ export class LampMap {
       for(let i=i0;i<=i1;i++){
         const di=i-u
         if(di*di+dj2>wide2)continue
-        const light=watt*this.shape(high,Math.hypot(di,dj)*texel,reach)
+        const at=Math.min(STEPS,Math.sqrt(di*di+dj2)*pace),n=Math.floor(at),light=watt*(fall[n]+(fall[n+1]-fall[n])*(at-n))
         if(light<=0)continue
         const o=(row+i)*4,rl=r*light
         sum[o]+=rl;sum[o+1]+=g*light;sum[o+2]+=b*light;sum[o+3]+=rl*y
