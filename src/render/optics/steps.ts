@@ -363,8 +363,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         })
       }
       // Lamps hang from the ceiling, so what stands on a floor keeps more from it than a beam from the ceiling. Pale walls send light into every
-      // corner, and none is black.
-      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.1,1,pow(close,mix(1.5,3,smoothstep(.2,.9,dot(n,u.vertical)))))),room))
+      // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
+      const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
     })
     return out
   })()
