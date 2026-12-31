@@ -87,6 +87,9 @@ function stairs(flight:Flight,m:StationBatch):Walk{
     for(const h of [.92,.66])m.beam(xyz(p,inside,FLOOR+h,.15),xyz(p,inside,DECK+h,l-.2),.042,.042,worn)
   }
   if(own){
+    // The pan under the treads. The ground opens only over a floor that stays.
+    const pan=(t:number)=>xyz(p,foot[0]-wing.belt,FLOOR+escalatorHeight(t,l,DECK-FLOOR)-.5,t)
+    for(let i=0;i<8;i++)m.beam(pan(l*i/8),pan(l*(i+1)/8),BELT,.06,dark)
     // Steel closes the slots beside the moving stair, from the steps to the belt and from the belt to the wall.
     const height=(t:number)=>FLOOR+escalatorHeight(t,l,DECK-FLOOR)+.1,n=initialLevel.compact?8:20
     for(const [from,till] of [[wing.steps+wing.wide/2,wing.belt-BELT/2+.03],[wing.belt+BELT/2-.03,foot[0]+width/2]])
@@ -146,10 +149,10 @@ export function* tunnelFittings(shell:Shell,m:StationBatch):Work<{walks:Walk[],p
     m.axis(pose,0,LOW-size[1]/2-.03,.09,size[0]+.05,size[1]+.04,.07,ink)
     boards.put(pose,LOW-size[1]/2-.03,{arrow:'up',name,...tracks?{tracks}:{}},.128,size)
   }
-  for(const {at:[u,v],tracks,name} of shafts){
-    const pose=facing(u,v-1.24,0,-1)
-    m.axis(pose,0,LOW-.2,.02,1.98,.31,.07,ink)
-    boards.put(pose,LOW-.2,{arrow:'up',name,lift:true,...tracks?{tracks}:{}},.058,[1.92,.3])
+  for(const {at:[u,v],tracks,name,levels} of shafts){
+    const pose=facing(u,v-1.24,0,-1),h=levels?levels[1]+2.52:LOW-.2
+    m.axis(pose,0,h,.02,1.98,.31,.07,ink)
+    boards.put(pose,h,{arrow:'up',name,lift:true,...tracks?{tracks}:{}},.058,[1.92,.3])
   }
   for(const [[u,v],[du,dv],front,back] of hung){
     const pose=facing(u,v,du,dv),h=LOW-.27
