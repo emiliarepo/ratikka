@@ -1,6 +1,7 @@
 import {AnalyticLightNode,MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshPhysicalNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
 import {acos,clamp,diffuseColor,dot,float,length,max,mix,normalView,normalWorldGeometry,sin,smoothstep,vec3} from 'three/tsl'
 import {number as uniformNumber} from './nodes.js'
+import {initialLevel} from '../levels.js'
 
 /** The light that has reached a surface, split as Three splits it. Assign to the parts. */
 export type Light=Readonly<Record<'directDiffuse'|'directSpecular'|'indirectDiffuse'|'indirectSpecular',Node<'vec3'>>>
@@ -8,6 +9,10 @@ export type Shape=(light:Light)=>void
 /** Share of the open sky at the eye. All finishes use the same roof, platform and tunnel transition.
  * A room in a moving vehicle also has its own roof, even in a picture taken from the street. */
 export const openSky=uniformNumber(1)
+/** How much of the open sky paint, panes and wet ground mirror. Below a bridge that is nothing on Ultra, though half of the daylight
+ * still comes in from the sides, and `openSky` lights the rooms of a tram with that.
+ * Below Ultra the two are always equal, and one number more in every shader is not free on a phone. */
+export const mirroredSky=initialLevel.passes===3?uniformNumber(1):openSky
 /** What is left of the sun and moon that fall straight on a vehicle and everybody in it. In a tunnel they still shine on the street that
  * shows in its mouth, and no map of shadows holds the ground above. */
 export const straight=uniformNumber(1)

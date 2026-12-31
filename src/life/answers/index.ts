@@ -15,6 +15,8 @@ import {createCrumbs} from './crumbs.js'
 import {createFlock,type Floor} from './flock.js'
 import {createGroove,type Wheeled} from './groove.js'
 import {passersOf} from './passers.js'
+import {createRattles,type Rattle} from './rattle.js'
+import type {Site} from '../../town/buildings/shopfronts/pavement.js'
 import {createPowder} from './powder.js'
 
 type Routes=Parameters<typeof passersOf>[0]&Parameters<typeof createFlock>[0]
@@ -22,11 +24,11 @@ type Now=Pick<SkyTime,'weather'|'wet'|'season'|'turning'>&{night:number}
 /** Ground in which rails lie without a groove. */
 const green=new Set(['meadow','garden','soil','ground','gravel','trees','shrub','ballast'])
 /** What a street answers when something heavy drives by. One list of all that passes feeds the wind, the ground and whatever comes loose. */
-export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over){
+export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over,/** What stands on the pavements near the eye, and where its sounds go. */street?:{standing():Iterable<Site>;happen:Rattle}){
   if(!stirs()||display.api!=='WebGPU')return
   // Only Ultra draws that layer.
   const over=initialLevel.passes===3?layer:undefined
-  const air=createAir(display),passing=passersOf(routes),powder=over&&createPowder(sky,over,display.lamps),crumbs=over&&createCrumbs(sky,over),settled=over&&createSettled(),groove=over&&createGroove(sky,over,routes,display.lamps),flock=createFlock(routes),around=passersOf(routes,{reach:115,most:80,still:true}),ahead=new Vector3()
+  const air=createAir(display),passing=passersOf(routes),powder=over&&createPowder(sky,over,display.lamps),crumbs=over&&createCrumbs(sky,over),settled=over&&createSettled(),groove=over&&createGroove(sky,over,routes,display.lamps),flock=createFlock(routes),rattles=street&&createRattles(street.happen),around=passersOf(routes,{reach:115,most:80,still:true}),ahead=new Vector3()
   return {
     air,
     /** Birds between the rails, for whoever draws the animals. */
@@ -38,6 +40,7 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over)
       const loose=winter?(.62+.38*fresh.value)*(1-.45*wet):0,dust=ctx.season==='spring'&&wet<.03?1:0
       air.update(step,eye,passers,whole?loose:0)
       shakes(passers,eye)
+      if(street)rattles?.update(step,eye,passers,street.standing())
       // By day, and few in heavy rain or in the cold.
       camera.getWorldDirection(ahead)
       flock.update(step,eye,ahead,around(eye,cars,trams),floor,ctx.night>.4?0:(1-.85*rainfall(ctx))*(winter?.6:1))
@@ -48,7 +51,8 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over)
     },
     /** Once a picture, after the mirrors have been drawn. */
     settle(step:number,winter:boolean){settled?.update(display,step,winter)},
-    clear(){powder?.clear();crumbs?.clear();groove?.clear();flock.clear();air.update(NaN,{x:0,z:0},[])},
+    powder,
+    clear(){powder?.clear();crumbs?.clear();groove?.clear();flock.clear();rattles?.clear();air.update(NaN,{x:0,z:0},[])},
     dispose(){air.dispose();powder?.dispose();crumbs?.dispose();groove?.dispose();settled?.dispose()}
   }
 }

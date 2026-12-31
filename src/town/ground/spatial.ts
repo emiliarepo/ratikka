@@ -1,3 +1,4 @@
+import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
 import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
@@ -246,6 +247,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
     lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
+  hydrated.walls?.push(...fenceWalls(hydrated))
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
   const post=(kind:string,{x,y,z}:{x:number;y:number;z:number})=>{
     const id=kind+' '+x.toFixed(1)+' '+z.toFixed(1)

@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,clamp,dot,float,floor,fract,fwidth,length,materialEmissive,max,min,mix,positionLocal,pow,select,smoothstep,sqrt,step,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,clamp,dot,float,floor,fract,fwidth,length,materialEmissive,materialReference,max,min,mix,positionLocal,pow,select,smoothstep,sqrt,step,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import type {atelier} from './atelier.js'
@@ -57,12 +57,14 @@ const vault=Fn(()=>{
   const rake=abs(y.sub(12.31).sub(sqrt(max(0,one.sub(fromArch.div(6.7).pow2()))).mul(4.9)))
   return one.sub(hall.mul(one.sub(smoothstep(.17,.43,rake))).mul(step(-2,p.z)).mul(.6))
 })()
-const pane=painted.mul(mix(.67,1.22,smoothstep(.31,.77,fract(x.mul(.12).add(y.mul(.036)))))).mul(vault)
-  .mul(one.sub(one.sub(smoothstep(.067,.12,abs(fract(x.mul(.158)).sub(.71)))).mul(.25)))
+// The opal lamps have neither. They only share the shader, and a number of their own tells them apart.
+const opal=materialReference('opal','float') as unknown as F
+const pane=painted.mul(mix(mix(.67,1.22,smoothstep(.31,.77,fract(x.mul(.12).add(y.mul(.036))))).mul(vault)
+  .mul(one.sub(one.sub(smoothstep(.067,.12,abs(fract(x.mul(.158)).sub(.71)))).mul(.25))),1,opal))
 const room=Fn(()=>{
   const reveal=smoothstep(.04,.08,abs(fract(x.add(y.mul(.11)).mul(.162)).sub(.49))).mul(.64).add(.36)
   const lintel=one.sub(step(8.7,y).mul(one.sub(smoothstep(.04,.29,abs(y.sub(10.63))))).mul(.34))
-  return materialEmissive.mul(reveal.mul(vault).mul(lintel).mul(ink.g.mul(1.66).add(.24)))
+  return materialEmissive.mul(mix(reveal.mul(vault).mul(lintel).mul(ink.g.mul(1.66).add(.24)),1,opal))
 })()
 
 // All light is local to the model. Neither floodlights nor interior lights
@@ -72,8 +74,8 @@ export function lighting(materials: ReturnType<ReturnType<typeof atelier>['finis
   if(!stone || !warm || !dim || !cold || !opal)throw new TypeError('Incomplete station lighting materials')
   // The glow of a material follows the night too.
   dress(stone,{colorNode:block,emissiveNode:materialEmissive.add(flood)})
-  for(const mat of [warm,dim,cold])dress(mat,{colorNode:pane,emissiveNode:room})
-  for(const mat of [stone,warm,dim,cold])steady(mat,dusk)
+  for(const mat of [warm,dim,cold,opal])dress(Object.assign(mat,{opal:mat===opal?1:0}),{colorNode:pane,emissiveNode:room})
+  for(const mat of [stone,warm,dim,cold,opal])steady(mat,dusk)
   return (night: number)=>{
     dusk.value=night
     stone.emissive.setHex(0xffdbc3).multiplyScalar(.009+.003*night)

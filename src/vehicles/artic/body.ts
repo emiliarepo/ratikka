@@ -133,7 +133,7 @@ export function* bodySteps(
   equipment(out, a, h, low);
   const wheels = end ? [tip + frontBogie] : classic ? [-2.13, 2.13] : i === 2 ? [] : [0];
   // Dirt lies behind the wheels, and rain slants away from the way that the car goes.
-  Object.assign(root.userData, { heading: rear ? -1 : 1, ...wheels.length === 1 ? { axle: wheels[0] } : {} });
+  Object.assign(root.userData, { heading: rear ? -1 : 1, ...wheels.length ? { axle: wheels.length === 1 ? wheels[0] : 0, apart: wheels.length === 1 ? 0 : wheels[1] } : {} });
   for (const p of wheels) bogie(b, p, low);
   if (end && (!classic || !rear)) {
     b.box(dark, 0, 3.467, tip + 3.46, 1.045, 0.079, 1.229);

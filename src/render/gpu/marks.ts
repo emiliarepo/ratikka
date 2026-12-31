@@ -1,4 +1,4 @@
-import {CanvasTexture,type Texture} from 'three'
+import {CanvasTexture,NormalBlending,type Material,type Texture} from 'three'
 import {Node,NodeMaterial,type NodeBuilder} from 'three/webgpu'
 import {Fn,If,diffuseColor,emissive,float,metalness,mix,normalWorld,output,positionView,renderGroup,roughness,select,shininess,smoothstep,sqrt,step,uniform,vec3,vec4} from 'three/tsl'
 import {bareReach,grows,initialLevel} from '../levels.js'
@@ -12,6 +12,30 @@ export const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(
   if(typeof marks==='number')return -marks
   return target&&'isPostProcessingRenderTarget' in target?1:0
 })
+
+interface Into {context:{textures:Texture[]|null}}
+interface Blend {color:object;alpha:object}
+interface Mixing {
+  getRenderCacheKey(drawn:Into):string
+  createRenderPipeline(drawn:Into,links:Promise<unknown>[]|null):void
+  pipelineUtils:{_getBlending(look:Material):Blend}
+}
+/** What shows through a pane keeps its own mark. A pane that mixed its share of it in made a house wall look like wires, and the light pass then drew
+ * the wall in stripes along its windows. `drawn` may be a pane in a picture without marks too, so the two have a pipeline each. */
+export function keepMarks(backend:Mixing){
+  const {getRenderCacheKey,createRenderPipeline,pipelineUtils}=backend,{_getBlending}=pipelineUtils
+  const marked=({context}:Into)=>typeof context.textures?.[0]?.userData.marks==='number'
+  let into=false
+  backend.getRenderCacheKey=drawn=>getRenderCacheKey.call(backend,drawn)+(marked(drawn)?',marks':'')
+  backend.createRenderPipeline=(drawn,links)=>{
+    into=marked(drawn)
+    try{createRenderPipeline.call(backend,drawn,links)}finally{into=false}
+  }
+  pipelineUtils._getBlending=look=>{
+    const mix=_getBlending.call(pipelineUtils,look)
+    return into&&look.blending===NormalBlending?{...mix,alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}}:mix
+  }
+}
 
 /** The mark of a model that comes or goes point by point while its `share` lies between 0 and 1. The paint that stands for it has the other points, as
  * a fine mesh. Ultra evens the two out by this share. Three lets no mark below 0 through the steps in between. */
@@ -54,6 +78,9 @@ const sheet=(n:Node<'vec3'>)=>vec4(n.xy,positionView.length().add(SHEET).mul(mix
 /** A sheet of glass before a room, for its `outputNode`. Who asks for shapes gets the one of the glass, whole, and its light goes over what is behind. */
 export const sheetOver=(own:Node<'vec4'>,n:Node<'vec3'>)=>
   select(outputMode.lessThan(-11.5).and(outputMode.greaterThan(-12.5)),sheet(n),own) as unknown as Node<'vec4'>
+/** Something thin behind a sheet of glass, for its `outputNode`, already dimmed by its alpha. The glass keeps the shape, and this has the colour `paint`. */
+export const behindGlass=(own:Node<'vec4'>,paint:Node<'vec3'>)=>
+  select(outputMode.greaterThan(-10.5),own,select(outputMode.greaterThan(-11.5),vec4(paint.mul(own.a),own.a),select(outputMode.greaterThan(-12.5),vec4(0),vec4(0,0,0,own.a)))) as unknown as Node<'vec4'>
 /** Clear glass, as vehicles and shelters have it. */
 const clear=(m:Finish)=>m.transparent&&(m.isMeshStandardNodeMaterial?!m.roughnessNode&&(m.roughness??1)<=.2:!!m.isMeshPhongNodeMaterial&&(m.shininess??0)>1000)
 const surfaces=()=>initialLevel.passes>=2

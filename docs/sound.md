@@ -33,6 +33,18 @@ Every sound travels at the speed of sound, so it arrives late and its pitch fall
 
 [The survey](../src/scene/ears/survey.ts) sends 24 rays from the ears to the walls up to three times a second. The nearest walls that face the ears each send back one echo. The tail comes from the room that the rays found: its area and height, the sky and the open ends that swallow sound, and walls that return 94% of it. Sound goes to and fro only where walls face each other, so a single wall sends it back once and nothing rings after it. The time between the echoes grows with the way from wall to wall: in a street 14 m wide half of the answer comes within 0.1 s, on a square of 80 m it comes later, and a park hardly answers at all. Tunnels and halls have fixed values. When the walls move, [the hall](../src/audio/engine/room.ts) fades one of its eight lines after the other to its new length, because lines that slide would bend the pitch. In a car the street comes through the shell, 21 dB softer and dull above 640 Hz in the cab, until the doors open.
 
+On foot a computer hears the real houses instead. [Outlines](../src/scene/ears/outlines.ts) keeps every wall within 168 m as the map has it, to the centimetre, and [Echoes](../src/scene/ears/echoes.ts) looks along 96 directions for fronts, ends of fronts and corners. The six fronts that matter most send back one echo each, exactly after the way there and back, and none where a side street opens. Then 480 rays, 16 in a step, run between the houses until nothing is left of them. What comes back to the ears is the strength and the length of the tail. Stone returns 90%, a third of that in any direction. Under a bridge the rays meet the deck where it is drawn. A phone, and everybody in a car, keeps to the squares.
+
+We tried two ways and compared both with a slow, exact count of rays at 65 places all over the city. The other one measured the width, height and openness of a street and read the answer from a table of shapes.
+
+| Error, middle of the places and the worst tenth | Rays between houses | Shapes of streets | Squares of 4 m, as before |
+| --- | ---: | ---: | ---: |
+| Strength of the tail | 0.9 and 2.2 dB | 2.0 and 9.3 dB | 3.5 and 10.2 dB |
+| Length of the tail | 0.2 and 0.9 s | 0.2 and 0.9 s | 1.9 and 2.7 s |
+| Arrival of the two strongest echoes | 0.01 and 15 ms | 8.6 and 58 ms | 10 and 31 ms |
+
+The rays won. On a desktop computer all the ears together take 0.2 ms of a step in the middle, and the walls are gathered in slices of 0.3 ms.
+
 Rules place what the city has no data for: fans and rain pipes on walls, birds in trees, front doors, a van that idles, a siren some streets away and a church tower that strikes the hour from 7 to 22, one to a square of 850 m. There are no lists of places, and the times between them are never the same.
 
 ### Trams
@@ -104,10 +116,13 @@ Whoever stands on the platform with closed eyes knows what happens: the rails si
 
 | What one hears | Where it is made | Rule |
 | --- | --- | --- |
-| Rails that sing before a tram is there and after it has gone | `sings` in [trams.ts](../src/scene/ears/trams.ts), `Rails` in [things.ts](../src/audio/engine/things.ts) | On foot, within 15 m of the track. From 135 m, a third as loud every 40 m |
+| Rails that sing before a tram is there and after it has gone | `sings` in [trams.ts](../src/scene/ears/trams.ts), `Rails` in [things.ts](../src/audio/engine/things.ts) | On foot, within 15 m of the track. From 210 m, a third as loud every 49 m, so that far away they are only a hint |
 | The note of teeth and motors | [tram.ts](../src/audio/engine/tram.ts) | It falls and climbs with the speed and is louder beside the track than inside |
 | A brake that sings on the last metres | `Halt` in [tram.ts](../src/audio/engine/tram.ts) | Two stops of five in the dry and three of four in the wet. One bogie, at most 2.6 seconds, so a tram that creeps does not sing all the way |
 | The sigh of the springs | [tram.ts](../src/audio/engine/tram.ts) | A quarter of a second after it stands, if it has driven before. Soft inside |
+| Wheels that shake the ground | `RUMBLE` in [tram.ts](../src/audio/engine/tram.ts) | Only outside, at 41 and 63 Hz. One feels it more than one hears it, and it comes round a corner before the rest |
+| The brake that lets go before the tram leaves | [tram.ts](../src/audio/engine/tram.ts) | A short breath where the brakes run on air, and a clunk where they do not |
+| A bell for whoever walks in the way | `warned` in [the ears](../src/scene/ears/index.ts) | On a computer. 14 to 30 m ahead of the middle of a tram, two strokes, and not again for 45 seconds |
 | Warning, doors and rubber | `gate` in [tram.ts](../src/audio/engine/tram.ts) | Front, middle and end each from their own place, up to 90 ms apart. Inside from everywhere. Outside the warning has to stand out of the passing cars |
 | Steps on the floor of the car, and voices through open doors | `onStep` and `riders` in [the ears](../src/scene/ears/index.ts) | Hollow steps inside. Voices as many as the street has people |
 
@@ -120,6 +135,43 @@ Nothing is a point when it is close. `sizeOf` in [pack.ts](../src/audio/pack.ts)
 In a car the wheels, the fan and the voices behind come from around the ears (`Around` in [room.ts](../src/audio/engine/room.ts)), and each window faces its own side of the street. What the ears share stays the same, so nothing is lost on one speaker.
 
 `node qa/replay.mjs RIDE.heard.json.gz OUT.wav` makes the sound of a ride again without a browser, with `--without` and `--only` to find what clicks. `qa.ride --log` writes the file. [`tests/stop-sound.test.mts`](../tests/stop-sound.test.mts) holds the order of a stop.
+
+`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m.
+
+What is small must stay below what is large. The loudest eighth of a second at one metre, in dB(A):
+
+| Source | Before | Now |
+| --- | ---: | ---: |
+| Tram at 32 km/h | 91 | 95 |
+| Crossing on red and on green | 71 and 72 | 62 and 63 |
+| Step of somebody else on stone | 63 | 54 |
+| Stick | 76 | 67 |
+| Wings of a pigeon | 79 | 70 |
+| Brake of a bicycle | 85 | 76 |
+| Rails | 74 | 77 |
+| Front door | 73 | 70 |
+| Fan in a wall | 66 | 57 |
+| Car at 30 km/h, without change | 76 | 76 |
+| Talk, without change | 72 | 72 |
+
+How far the events of a stop stand out of what goes on between them, in the octave where they do so most:
+
+| Where | Sigh | Doors open | Doors shut | Bell | Leaves | From the quietest to the loudest twentieth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Narrow street | 24 dB | 22 dB | 20 dB | | 22 dB | 20 dB |
+| Square | 25 dB | 19 dB | 17 dB | | 22 dB | 20 dB |
+| Narrow street in the rain | 15 dB | 14 dB | 18 dB | | 15 dB | 15 dB |
+| Cab in the rain | | 19 dB | 25 dB | 20 dB | 12 dB | 9 dB |
+
+In a cab in the rain the doors were 1 to 4 dB(A) above the rain before, and are 11 to 14 dB(A) now.
+
+- Doors and brakes have soft edges, and on the finished sound they take 190 to 530 ms to fall by 10 dB, as heavy things do. Edges of a few milliseconds that are gone at once sound like a switch.
+- Outside a tram at one speed drifts by about 7 dB, for no two stretches of rail carry alike (`STRETCH` and `UNEVEN` in [tram.ts](../src/audio/engine/tram.ts)). One that only gets louder sounds like a tape.
+- On a computer the lowest tones outside stand around the ears (`Ground` in [room.ts](../src/audio/engine/room.ts)). Both ears agree to 0 to .4 there and not to .6. One speaker loses nothing.
+- The echo counts for an ear and not for a point in the open, or it hides that a tram comes nearer. Rays from trams 3 to 80 m down seven streets fall no faster with distance than the rule of 14 m in [voice.ts](../src/audio/engine/voice.ts).
+- A tram begins at the level of the street's own bed 160 m away, and the last 40 m bring most of the rest: 47 to 71 dB(A) for one that rolls in at 8 m/s. Whoever stands where it stops hears less of that, for it brakes before it is there. The ears find a tram from 240 m, where it is still silent (`COMES` in [trams.ts](../src/scene/ears/trams.ts)).
+
+We found no published maximum for a tram of this kind at this speed and distance, so its level stands on the values below. For the ticks of a crossing, [guidance](https://www.access-board.gov/research/prow/common-problems-aps-installation/installation-issues/) asks for at most 5 dB above the street, heard from 2 to 4 m.
 
 ### Seen and heard
 

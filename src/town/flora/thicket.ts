@@ -14,11 +14,13 @@ const SHRUB=3,KERB=12
 const SHOOTS=110
 /** Pavement, granite, setts, concrete and asphalt walks, by their numbers in a tile. */
 const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
-/** Metres between the middle of a track and the nearest shoot, and between it and a weed. */
-const TRACK=2.3,VERGE=1.7
+/** Metres between the middle of a track and the nearest shoot, between it and a weed, and between it and cow parsley, whose heads would brush the trams. */
+const TRACK=2.3,VERGE=1.7,TALL=3.3
 
 export const kinds=['hawthorn','currant','spiraea','cotoneaster','dogwood'] as const
 export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley'] as const
+/** Cow parsley is as tall as a child and leans in the wind. */
+const PARSLEY=herbs.indexOf('parsley')
 /** Where shoots stand and which way they look. `root` holds the place and the rank, from 0 for the last to go; `way` the
  * direction and how much sky there is; `sort` the kind, or the size of a weed. */
 export interface Shoots {n:number;root:Float32Array<ArrayBuffer>;way:Float32Array<ArrayBuffer>;sort:Float32Array<ArrayBuffer>}
@@ -155,7 +157,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
 
   const weeds=herbs.map(():number[][]=>[])
   const stand=(herb:number,x:number,z:number,size:number)=>weeds[herb].push([x,localSurface(tile,x,z).y,z,0,1,0,1,size])
-  const free=(x:number,z:number)=>inside(x,z)&&!track(x,z,VERGE)&&!taken(x,z)
+  const free=(x:number,z:number,herb=0)=>inside(x,z)&&!track(x,z,herb===PARSLEY?TALL:VERGE)&&!taken(x,z)
   for(let n=0;n<1500;n++){
     if(n%300===299)yield
     const x=x0+r()*CELL,z=z0+r()*CELL,pick=r(),size=r(),mapped=surfaceId(tile,x,z),rise=riseAt(tile,x,z),id=PAVED.has(mapped)&&rise>.5?0:mapped
@@ -163,7 +165,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
       if(rise<1.7&&pick>.3&&wildness(tile,id,x,z,rise)>.5){
         // The flowers of June in grass that nobody has mown. Cow parsley likes the foot of a bank and the shade of a hedge.
         const herb=pick<.55?vary(x/2.4,z/2.4,33)*.5+vary(x/13,z/13,34)*.5>.53?7:-1:pick<.68?vary(x/3.1,z/3.1,35)*.6+vary(x/19,z/19,36)*.4>.55?8:-1:pick<.8?vary(x/2.6,z/2.6,27)>.5?5:-1:pick<.86?6:-1
-        if(herb>=0&&free(x,z))stand(herb,x,z,.8+.6*size)
+        if(herb>=0&&free(x,z,herb))stand(herb,x,z,.8+.6*size)
         continue
       }
       // Every herb keeps company with its own kind: clover in mats, plantain where feet press the earth, buttercups in the moist

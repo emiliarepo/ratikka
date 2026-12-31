@@ -55,7 +55,7 @@ test('Sm5 preserves print sheet, geometry, door motion and stock lifetime', () =
       const position = train.group.children.slice(1).map(door => door.position.toArray());
       assert.deepEqual(position, [[-.109,0,-.681],[-.109,0,.681],[0,0,-0],[0,0,0]]);
       train.update({ side: 1, doors: .5 });
-      assert.deepEqual(train.group.children.slice(1).map(door => Math.sign(door.position.x)), [-0,-0,1,1]);
+      assert.deepEqual(train.group.children.slice(1).map(door => Math.sign(door.position.x)||0), [0,0,1,1]);
       const twin = createTrain({ detail });
       trains.push(twin);
       const twinShell=twin.group.children[0];
