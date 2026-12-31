@@ -31,7 +31,10 @@ export const metered=(fourth:F,dark:F,eye:F):F=>
 
 /** The bright air around the sun is as wide as haze makes it. A camera that measures for it holds a small sun with a short glow, and the sky is blue again a few
  * degrees beside it. `v` is one less the cosine from the sun. The whole glow burnt a fifth of the picture. */
-export const aureole=(wide:V3,close:V3,v:F):V3=>mix(wide.mul(exp(v.mul(-3))).add(close.mul(exp(v.mul(-30)))),wide.mul(.8).mul(exp(v.mul(-3))).add(close.mul(exp(v.mul(-60)).mul(.2).add(exp(v.mul(-420)).mul(.8)))),photo.mul(CAMERA))
+export const aureole=(wide:V3,close:V3,v:F,/** How clean the air is, where no camera measures. */clean:F=float(0)):V3=>{
+  const small=max(photo.mul(CAMERA),clean).toVar()
+  return mix(wide.mul(exp(v.mul(-3))).add(close.mul(exp(v.mul(-30)))),wide.mul(.8).mul(exp(v.mul(-3))).add(close.mul(exp(v.mul(-60)).mul(.2).add(exp(v.mul(-420)).mul(.8)))),small)
+}
 /** The veil that the sun lays over the lens at a distance `r`, in heights of the picture. */
 export const sunVeil=(r:F):F=>mix(exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012))),exp(r.mul(-4)).mul(.03).add(float(.0016).div(r.mul(r).add(.003))),photo.mul(CAMERA))
 

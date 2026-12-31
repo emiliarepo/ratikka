@@ -186,7 +186,7 @@ START = """async ([v,quality])=>{
   const input=t=>{
     if(v.night)return {}
     if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
-    const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
+    const train=g.train,stops=g.route.stops,speed=train.speed,grip={leaves:.65,snow:.8,first:.85,frost:.85}[train.rail(train.s)]??1
     const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
     if(speed<.02&&here>=0&&here!==served&&t>1){
       if(!train.open){train.toggleDoors();dwell=t+(v.dwell??9)}

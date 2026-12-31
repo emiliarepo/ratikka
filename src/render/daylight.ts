@@ -1,5 +1,7 @@
 import {initialLevel} from './levels.js'
 import {Color,MathUtils,type DirectionalLight,type HemisphereLight} from 'three'
+import type {DaySky} from './days.js'
+import type {Look} from './passing.js'
 import type {SkyUniforms} from './weather.js'
 
 /* The colours of the air and the balance of sun and shade by the height of the sun, for every hour, season and weather. Nothing else decides them. */
@@ -14,7 +16,8 @@ const NUMBERS=['band','reach','climb'] as const
 /** The tables below paint the first nine. Only a clear day has the light around the sun. */
 const PAINTED=9
 /** `town` is what the lamps of the city throw up at the clouds by night. */
-export type Air=Record<typeof COLOURS[number]|'town',Color>&Record<typeof NUMBERS[number],number>
+/** `milk` is a veil of high cloud away from the sun. */
+export type Air=Record<typeof COLOURS[number]|'town'|'milk',Color>&Record<typeof NUMBERS[number],number>
 type Row=readonly [degrees:number,...colours:number[]]
 const rows=(table:readonly Row[])=>table.map(([degrees,...rest])=>({degrees,
   colours:COLOURS.map((_,i)=>new Color(i<PAINTED?rest[i]:0)),numbers:rest.slice(PAINTED)}))
@@ -104,7 +107,7 @@ function blendBeam(out:Beam,to:Beam,share:number){
   return out
 }
 
-export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),wide:new Color(),close:new Color(),heap:new Color(),ice:new Color(),town:new Color(),band:0,reach:3,climb:5})
+export const blankAir=():Air=>({top:new Color(),mid:new Color(),away:new Color(),near:new Color(),belt:new Color(),cloudLight:new Color(),cloudShade:new Color(),wide:new Color(),close:new Color(),heap:new Color(),ice:new Color(),town:new Color(),milk:new Color(),band:0,reach:3,climb:5})
 function read(table:typeof CLEAR,degrees:number,out:Air){
   const i=MathUtils.clamp(table.findIndex(row=>row.degrees>degrees)<0?table.length-1:table.findIndex(row=>row.degrees>degrees),1,table.length-1)
   const a=table[i-1],b=table[i],t=MathUtils.clamp((degrees-a.degrees)/(b.degrees-a.degrees),0,1)
@@ -191,6 +194,30 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
   for(const low of [out.away,out.near,out.belt])low.lerp(TOWN,lamps)
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)
+  out.milk.copy(out.away).lerp(out.near,.25).lerp(out.cloudLight,.12)
+  return out
+}
+
+/** The numbers of a weather on one of its days: how blue the gaps are, and how far its cloud takes the sun away. `closed` is how far a shower hides the day. */
+export function dayLook<L extends Look>(look:L,day:DaySky,closed:number):L{
+  // Heaps alone leave most of the sun. As a sky opens beyond its own weather, this opens with it.
+  const share=1-closed,cover=(day.from>.7?day.from:.3+.45*day.heaps)*Math.min(1,look.cloud/day.from)
+  return {...look,open:look.open+(Math.max(look.open,day.open)*day.open-look.open)*share,cloud:look.cloud+(Math.min(look.cloud,cover)-look.cloud)*share}
+}
+/** The air of a day. Small clouds half way up see the sun as long as the ice does, and stale air is pale far up. */
+export function dayAir(out:Air,{rows,pale}:DaySky,share:number){
+  out.cloudLight.lerp(out.ice,rows*share)
+  out.heap.lerp(out.ice,.8*rows*share)
+  out.mid.lerp(tint.copy(out.away).lerp(out.mid,.35),.4*pale*share)
+}
+/** The sun behind a veil that is `milk` thick, with the sun at the height `y` of a unit vector: what it loses comes back from the whole sky, and white. */
+export function veilBeam(out:Beam,milk:number,y:number){
+  if(milk<=0)return out
+  const kept=Math.exp(-1.15*milk*milk/Math.max(y,.3)),lost=out.sunPower*(1-kept)
+  const {r,g,b}=out.sky,plain=.2126*r+.7152*g+.0722*b
+  out.sky.lerp(tint.setRGB(plain*1.02,plain,plain*.99),.75*milk)
+  out.sunPower*=kept
+  out.skyPower+=.42*lost*Math.max(y,.1)
   return out
 }
 

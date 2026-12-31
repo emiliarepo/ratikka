@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,listTexels,rutRows,rutSide} from '../web/render/ruts.js'
-import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SLAB,drips,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
+import {CRACK,GULLY,LID,OIL,PATCH,SEAL,SEAM,SLAB,drips,packMarks,repairs,slabs} from '../web/town/ground/repairs.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const DECK=32
@@ -110,4 +110,26 @@ test('concrete lies below the whole track, with a joint every 4.5 m',()=>{
     assert.ok(off<.05,`the track is ${off} m off the middle at ${s}`)
   }
   assert.equal([...slabs([piece(0),piece(.5,true),piece(1)])].length,2,'a bridge has its own bed')
+})
+
+test('a road has a history: what is younger is darker, and what was dug has settled',()=>{
+  const dug=kind(PATCH).filter(m=>m.wide<1.2),mean=(list:typeof dug,of:(m:typeof dug[number])=>number)=>list.reduce((sum,m)=>sum+of(m),0)/list.length
+  const fresh=dug.filter(m=>m.age<2),old=dug.filter(m=>m.age>10)
+  assert.ok(fresh.length>20&&old.length>20)
+  assert.ok(mean(fresh,m=>m.tone)<mean(old,m=>m.tone)-.15)
+  assert.ok(mean(old,m=>m.deep)>mean(fresh,m=>m.deep)+.003)
+  for(const m of marks)assert.ok(m.age>=0&&m.age<=32&&Math.abs(m.deep)<.02,`${m.age} years, ${m.deep} m`)
+})
+
+test('no joint or edge of a lane runs along the line in the middle of the road',()=>{
+  // The line of this street lies at 90 m.
+  assert.ok(kind(SEAM).length>60)
+  for(const m of kind(SEAM))assert.ok(Math.abs(m.x-90)>.1&&Math.abs(m.x-90)<.5,`${m.x}`)
+  for(const m of kind(PATCH).filter(m=>m.wide>1.5&&m.long>3.5))for(const side of [-1,1])assert.ok(Math.abs(m.x+side*m.wide-90)>.1)
+})
+
+test('a car that stands in its bay drips below its engine',()=>{
+  const cars=Array.from({length:40},(_,i)=>['parked_car',10+4*i,3.2,60,0,1,'bay:'+i]),oil=repairs({...tile(0,[]),props:cars} as unknown as Tile).filter(m=>m.kind===OIL)
+  assert.ok(oil.length>15&&oil.length<40)
+  assert.ok(oil.every(m=>Math.abs(m.z-60)<.01&&cars.some(([,x])=>Math.abs(Math.abs(m.x-Number(x))-1.35)<.01)))
 })

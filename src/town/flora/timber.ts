@@ -8,13 +8,19 @@ import {massesOf,onMass,shadeIn,skyOf,type Masses,type Reach} from './mass.js'
 const FLAT=.0011
 /** Half the width in pixels that a twig keeps at a distance in metres, and what that grows by in each metre. The fewer of them are drawn. */
 export const LINE=[.42,.0035] as const
-/** Metres from which each further copy of a tree serves, and the angle of a pixel that they are cut for. The last one
- * only throws shadows, and always looks as if it stood that far away. */
-export const RINGS=[0,14,30,55,56] as const
+/** Metres from which each further copy of a tree serves, and the angle of a pixel that they are cut for. The last two
+ * only throw shadows, the first of them those of trees nearby, and always look as if they stood that far away. */
+export const RINGS=[0,9,20,45,72,140] as const
+/** Which copies throw shadows, and the metres from the eye beyond which the lighter of them is enough. */
+export const CAST=4,CAST_FAR=5,CASTS=26
 export const PIXEL=.00062
+/** A tree lower than this many metres is as fine in the picture as a tall one further away. */
+export const SMALL=7.5
 /** Metres around the eye in which a dense wood spares nothing. */
 export const BESIDE=8
 const TALL=15
+/** The share of the sky without which a bough has no leaves. */
+const DARK=.25
 /** What one stands for in each part of `grain`, which is packed like the rest: 20 bytes for a point. */
 export const GRAIN=[.07,1,2,6] as const
 
@@ -44,6 +50,9 @@ export interface Needles {long:number;thick:number;apart:number;angle:number;you
 export interface Leaves {sort:number;size:number;area:number;apart:number;hang:number;masses:Masses}
 /** The copy that throws the shadow has leaves that are this much larger with each metre, and as many fewer. */
 export const SPREAD=.016
+/** Shoots in the picture are this much larger with each metre from the second copy on, and as many fewer. So no leaf is ever smaller than a pixel. */
+export const BROADEN=.025
+export const broad=(range:number)=>1+Math.max(0,range-RINGS[1])*BROADEN
 /** Far needles are drawn this much thicker with each metre, and fewer. */
 export const COARSE=.028
 
@@ -196,14 +205,17 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     const all:Place[]=[],box=leafBox(sort),fill=shareOf(sort)*(box.to-box.from)*box.half*2,own=(shoot:number)=>shootOf(sort,shoot).leaves.reduce((sum,{long})=>sum+long*long,0)*fill*size*size
     const each=Array.from({length:LEAF.shoots},(_,shoot)=>own(shoot)).reduce((a,b)=>a+b)/LEAF.shoots,length0=shootOf(sort,0).long*size
     // Most leaves lie on the masses, like tiles on a roof. Those along the twigs between them are few, so that each mass has shade below it.
-    const lumps=massesOf(stems,masses,reach,r),share=lumps.reduce((sum,m)=>sum+m.size**2,0)
+    const grew=massesOf(stems,masses,reach,r),share=grew.reduce((sum,m)=>sum+m.size**2,0)
+    // What stands in the shade of the others gets no leaves. There the boughs show, and the sky behind them.
+    const under=shadeIn(grew.flatMap(({at,size:wide,tufts})=>tufts.map(way=>({root:at.clone().addScaledVector(way,wide*.7),area:area*wide**2/share/tufts.length}))),masses.thick)
+    const lit=(p:Point)=>skyOf(under(p)),lumps=grew.filter(({at})=>lit(at)>DARK)
     const held=(p:Point)=>lumps.some(({at,size})=>Math.abs(p.y-at.y)<size*.8&&Math.hypot(p.x-at.x,p.z-at.z)<size)
     for(const {points,order} of stems){
       if(order<3)continue
       const last=points.length-1
       let length=0
       for(let i=1;i<=last;i++)length+=points[i].distanceTo(points[i-1])
-      if(r()>(held(points[last])?.8:.16))continue
+      if(r()>(held(points[last])?.8:.16)||lit(points[last])<DARK)continue
       const many=Math.max(1,Math.round((order===3?length*.45:length)/(apart*length0)))
       for(let k=0;k<many;k++){
         const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),root=points[at].clone().lerp(points[at+1],t*last-at),dir=new Point(),face=new Point()
@@ -273,8 +285,8 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       const shoot=place%LEAF.shoots,plan=shootOf(sort,shoot),sky=skyOf(light(root)),tone=r()
       across.crossVectors(face,dir).normalize()
       const card=corners([-1,0,1],open,root,dir,across,face,0,plan.long*long,plan.half*long,.16,.1,(u,v)=>leafCode(sort,shoot,tone,u,v),rank,sky)
-      for(const [ring,to] of index.entries())if(ring&&ring<RINGS.length-1){
-        // Nobody sees from 30 m that a card is bent.
+      for(const [ring,to] of index.entries())if(ring&&ring<CAST&&rank*.85<=1.1/broad(RINGS[ring])**2){
+        // Nobody sees from 20 m that a card is bent.
         if(ring>1)to.push(card,card+2,card+5,card,card+5,card+3)
         else to.push(card,card+1,card+4,card,card+4,card+3,card+1,card+2,card+5,card+1,card+5,card+4)
       }
@@ -288,7 +300,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
         const first=corners([-1,1],open,stand,tip,over,up,box.from*l*long,box.to*l*long,box.half*l*long,0,.12+nod*.45,(u,v)=>leafCode(sort,shoot,Math.min(.99,mine*.7+tone*.3),u,v),Math.min(1,Math.max(0,rank+(k-4)*.0035)),sky)
         index[0].push(first,first+1,first+3,first,first+3,first+2)
         // The sun finds more gaps than the eye.
-        if(.62/(1+SPREAD*RINGS[RINGS.length-1])**2>=rank*.85)index[RINGS.length-1].push(first,first+1,first+3)
+        for(const ring of [CAST,CAST_FAR] as const)if(.62/(1+SPREAD*RINGS[ring])**2>=rank*.85)index[ring].push(first,first+1,first+3)
       }
     }
   }

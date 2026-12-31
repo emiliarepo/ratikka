@@ -101,7 +101,7 @@ const LIGHTS:Knots=[[17.4,0],[18.4,.3],[18.9,.3],[19.6,0]]
 export function weatherAt(second:number):Pick<SkyTime,'weather'|'wet'|'spell'|'aloft'>&{turning:Turning}{
   const cloud=through(CLOUD,second),rain=through(RAIN,second),snow=through(SNOWFALL,second),fall=Math.max(rain,snow),shut=smooth((cloud-.4)/.52)
   const weather=rain>0?'rain':snow>0?'snow':shut>.5?'overcast':'clouds'
-  return {weather,wet:through(WET,second),spell:{depth:0,degrees:through(DEGREES,dayAt(second))},aloft:{year:USUAL,lights:through(LIGHTS,second),near:.25,silver:0,age:170+second*5,seed:4},
+  return {weather,wet:through(WET,second),spell:{depth:0,degrees:through(DEGREES,dayAt(second))},aloft:{year:USUAL,lights:through(LIGHTS,second),near:.25,fold:.8,rays:.4,crown:0,patches:0,silver:0,age:170+second*5,seed:4},
     turning:{weather,cloud,mist:.35*fall,fall,fair:1-shut,open:1-smooth((cloud-.2)/.7),wind:.34+.3*shut,air:.0003+.0004*fall}}
 }
 
