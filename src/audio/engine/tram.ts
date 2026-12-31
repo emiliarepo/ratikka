@@ -169,7 +169,7 @@ class Truck{
     // What stands and has rung out needs no work.
     this.quiet=v<.05&&!this.knocks.busy?this.quiet+dt:0
     if(this.quiet>RUNG)return
-    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2*10**((.9*rough+.6*ground)/20)
+    const goal=v<.05?0:db(81.5)*nature.roll*(v/11)**1.32*worn*(1-.25*m.snow)*2.2*10**((.7*rough+.45*ground)/20)
     const step=(goal-this.roll)/push.length
     let level=this.roll
     // An even rail takes the hiss from the wheels, and what lies under it takes the rumble.

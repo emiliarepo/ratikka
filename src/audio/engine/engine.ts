@@ -24,6 +24,8 @@ const PANE=2
 const ROLLS=1.4
 /** How much farther apart the two sides of the street are heard in a car, and how much the car itself surrounds the ears. */
 const ASIDE=.45,AROUND=.24,HUMS=.2
+/** A saloon is full of bass, which fills the scale long before the ear finds it loud. */
+const SALOON=.36
 /** How much of the noise of the own tram an ear leaves out while it listens for the sky. */
 const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
@@ -479,7 +481,8 @@ export class Engine{
     this.adapt+=(aim-this.adapt)*ease(dt,.6)
     const was=this.volume
     // Glass and steel keep the street out of the cab, and whoever drives leans in to hear the machine.
-    this.volume+=(goal*this.adapt*(1+.6*unit(this.w[W.inside]-1))-was)*ease(dt,goal>0?.03:.006)
+    const seat=this.w[W.inside]
+    this.volume+=(goal*this.adapt*(1+.6*unit(seat-1)-SALOON*Math.max(0,1-Math.abs(seat-1)))-was)*ease(dt,goal>0?.03:.006)
     if(goal<=0&&this.volume<1e-4)this.volume=0
     const step=(this.volume-was)/BLOCK
     let v=was
