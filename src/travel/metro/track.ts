@@ -1,7 +1,6 @@
 import {clamp} from '../../core/route.js'
 import {hash,heavy,Trackbed} from '../../core/trackbed.js'
-import type {MetroDirection} from './data.js'
-import type {Station} from '../../stations/parts/platforms/index.js'
+import type {MetroData,MetroDirection} from './data.js'
 
 /** The rails of one direction. The same welds rock the cars and knock below them. */
 export const metroBed=(direction:0|1)=>new Trackbed('metro '+direction,[],heavy)
@@ -39,7 +38,7 @@ export class MetroTrack{
   readonly bed:Trackbed
   private readonly seed:number
   private readonly halls:{s:number;seconds:number}[]
-  constructor(private readonly line:Line,stations:readonly Pick<Station,'id'|'platform'>[]){
+  constructor(private readonly line:Line,stations:readonly Pick<MetroData['stations'][number],'id'|'platform'>[]){
     this.bed=metroBed(line.id)
     this.seed=211+line.id
     this.halls=line.stops.map(({s,station})=>{
