@@ -1,6 +1,6 @@
 import {Vector3,type PerspectiveCamera} from 'three'
 import type {Node,TextureNode,VarNode} from 'three/webgpu'
-import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,exp,float,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
@@ -72,6 +72,35 @@ export function groundMirrors(map:TextureNode){
     return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
   }
 }
+/** Metres on the way to a thing after which wet stone shows a third as much of its shape, metres to the last place where one is looked for, and
+ * the steps there. */
+const CLEAR=7,NEXT=14,STEPS=10
+/** What stands close behind wet stone at `p`, as its mirror shows it along `r`, and in alpha how much of its shape is left. The grain of the stone spreads
+ * it more with each metre, so a car stands clear on its tyres and its roof dissolves. The views around the eye are some pictures old, and a car has
+ * driven on since. So this walks through the last picture alone. */
+export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+  const from=last.clip.mul(vec4(p,1)).toVar(),way=last.clip.mul(vec4(r,0)).toVar(),out=vec4(0).toVar(),before=float(0).toVar(),live=trusted(way.w).toVar()
+  /** How many metres behind what the eye sees the ray is there. */
+  const look=(t:F)=>{
+    const c=from.add(way.mul(t)).toVar(),uv=c.xy.div(max(c.w,.05)).mul(.5).add(.5).toVar(),seen=smooth(map,inSheet(uv)).a.max(1/SKY).toVar()
+    return {uv,seen,behind:c.w.sub(seen.reciprocal()).toVar()}
+  }
+  If(live.greaterThan(0),()=>{Loop(STEPS,({i}:{i:Node<'int'>})=>{
+    const part=float(i).add(1).div(STEPS).toVar(),t=part.mul(part).mul(.6).add(part.mul(.4)).mul(NEXT).toVar(),{behind}=look(t)
+    If(behind.greaterThan(.03).and(behind.lessThan(t.sub(before).add(1.2))),()=>{
+      const lo=before.toVar(),hi=t.toVar()
+      Loop(4,()=>{
+        const mid=lo.add(hi).mul(.5).toVar()
+        If(look(mid).behind.greaterThan(.03),()=>{hi.assign(mid)}).Else(()=>{lo.assign(mid)})
+      })
+      const {uv,seen,behind:off}=look(hi),edge=min(uv,uv.oneMinus()).toVar(),blur=log2(max(1,wide.mul(hi).mul(seen).div(last.texel)))
+      out.assign(vec4(smooth(map,inSheet(uv),blur).rgb,exp(hi.div(-CLEAR)).mul(live).mul(smoothstep(0,.05,min(edge.x,edge.y))).mul(smoothstep(.4,1,off).oneMinus()).mul(smoothstep(NEXT*.7,NEXT,hi).oneMinus())))
+      Break()
+    })
+    before.assign(t)
+  })})
+  return out
+})
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
 const glass=glassAround(around)

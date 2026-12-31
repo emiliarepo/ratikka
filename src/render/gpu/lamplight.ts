@@ -21,7 +21,12 @@ export const FULL=64
 /** Most lamps in one square, and in reach of the eye altogether. */
 const MOST=16,ALL=1000
 /** Four lamps to a point of the picture, as each number holds two of them. */
-const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=1023
+const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,NONE=1023
+/** Most lamps that wet ground shows in one direction. A crossing has fifteen behind each other. With room for eight the shine of the ninth ended in a straight
+ * line down the road, and each car that drove past took the place of another lamp for a moment. */
+const LINED=initialLevel.passes===3?16:8,FIRST=CELLS+LINED/PACK
+/** Share of the way to the first lamp without a place, from which the others fade. */
+const LEAVES=.75
 /** Row where the sizes of the windows start, after two numbers for each lamp. */
 const SIZES=FIRST+Math.ceil(ALL*2/WIDE),UPRIGHT=SIZES+Math.ceil(ALL/WIDE)
 /** Row of the trams and cars that stand before the lamps, two numbers for each, and how many there may be. */
@@ -177,8 +182,10 @@ export class Lamplight {
   private readonly minSlot=new Uint8Array(ACROSS*ACROSS)
   private readonly used=new Uint16Array(ACROSS*ACROSS)
   private usedCount=0
-  private readonly ways=new Uint16Array(WIDE*PACK)
-  private readonly gaps=new Float32Array(WIDE*PACK)
+  private readonly ways=new Uint16Array(WIDE*LINED)
+  private readonly gaps=new Float32Array(WIDE*LINED)
+  /** Metres to the nearest lamp in each direction that found no place. */
+  private readonly lost=new Float32Array(WIDE)
   private readonly eye=triple()
   private readonly node=texture(this.picture) as TextureNode
   private count=0
@@ -195,6 +202,7 @@ export class Lamplight {
     this.filled.fill(0)
     this.usedCount=0
     this.gaps.fill(Infinity)
+    this.lost.fill(Infinity)
     this.ways.fill(NONE)
     this.count=this.standing=0
   }
@@ -318,10 +326,11 @@ export class Lamplight {
       const dir=ahead>4?ahead-WINDOW:ahead
       if(!(dx*Math.sin(dir)+dz*Math.cos(dir)<=-.3*gap))return
     }
-    const {ways,gaps}=this,turn=Math.atan2(dx,dz),step=WIDE/TURN,k1=(turn+SPREAD)*step
+    const {ways,gaps,lost}=this,turn=Math.atan2(dx,dz),step=WIDE/TURN,k1=(turn+SPREAD)*step
     for(let k=Math.floor((turn-SPREAD)*step);k<=k1;k++){
-      const from=(k+WIDE)%WIDE*PACK
-      let i=PACK-1
+      const way=(k+WIDE)%WIDE,from=way*LINED
+      let i=LINED-1
+      lost[way]=Math.min(lost[way],Math.max(gap,gaps[from+i]))
       if(gaps[from+i]<=gap)continue
       for(;i>0&&gaps[from+i-1]>gap;i--){gaps[from+i]=gaps[from+i-1];ways[from+i]=ways[from+i-1]}
       gaps[from+i]=gap
@@ -344,10 +353,25 @@ export class Lamplight {
       for(;k+1<n;k+=2)data[out+(k>>1)]=cells[base+k]+1024*cells[base+k+1]
       if(k<n)data[out+(k>>1)]=cells[base+k]+1024*NONE
     }
+    if(initialLevel.passes===3)this.fade()
     const wBase=CELLS*WIDE*4
     for(let k=0;k<ways.length;k+=2)data[wBase+(k>>1)]=ways[k]+1024*ways[k+1]
     this.picture.needsUpdate=true
     return true
+  }
+
+  /** A lamp that is about to lose its place in some direction fades in all of them, so its line never ends at a cut. */
+  private fade(){
+    const {ways,gaps,lost,data}=this
+    for(let way=0;way<WIDE;way++){
+      const end=lost[way]
+      if(end===Infinity)continue
+      for(let k=way*LINED;k<(way+1)*LINED;k++){
+        if(gaps[k]<=end*LEAVES)continue
+        const o=(FIRST*WIDE+ways[k]*2)*4+3,reach=Math.floor(data[o])
+        data[o]=reach+Math.min(data[o]-reach,.9*Math.max(0,(end-gaps[k])/(end*(1-LEAVES))))
+      }
+    }
   }
 
   private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
@@ -491,7 +515,7 @@ export class Lamplight {
   /** The lamps that lie `ahead` of the eye. */
   private readonly ahead=(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>{
     const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
-    this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
+    this.each(way.mul(LINED/PACK).add(CELLS*WIDE).toVar(),LINED,(place,light)=>use(place,light()))
   }
   /** The lines of the lamps in wet ground by night, as a value that the light of the material asks for. Three leaves out of a shader what nobody has
    * read yet. As a sum on the side, read only later, this was an empty loop for a day, and no lamp drew a line. */
@@ -508,33 +532,46 @@ export class Lamplight {
       return sum
     })()
   }
-  /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between, and the metres to the first of
-   * them. A lamp at its nose shines before it. */
+  /** What stands before the lamps that lie ahead, seen from the road here: how steep the way to a lamp must be to pass over it, and the metres to it.
+   * The light of a lamp comes straight from it to the stone, so a car shades only the road close before it, however long its own mirror is. */
   private passes(){
-    const p=positionWorld,view=normalize3(p.sub(cameraPosition)).toVar(),free=float(1).toVar(),wall=float(1e4).toVar()
+    const p=positionWorld,flat=p.xz.sub(cameraPosition.xz).toVar(),view=flat.div(max(length(flat),.01)).toVar(),steep=float(0).toVar(),wall=float(1e4).toVar()
     Loop(BODIES,({i}:{i:Node<'int'>})=>{
       const at=this.at(i.mul(2).add(SOLID*WIDE)).toVar()
       If(at.w.lessThanEqual(0),()=>{Break()})
-      const body=this.at(i.mul(2).add(SOLID*WIDE+1)).toVar(),off=p.sub(at.xyz).toVar()
-      const own=(v:V3,y:F)=>vec3(v.x.mul(body.y).sub(v.z.mul(body.x)),y,v.x.mul(body.x).add(v.z.mul(body.y)))
-      const way=own(view,abs(view.y)).toVar(),turn=vec3(1).div(way.add(.00001)).toVar()
-      const middle=own(off,off.y).mul(turn).negate().toVar(),half=vec3(body.z,body.w,at.w).mul(abs(turn)).toVar(),first=middle.sub(half).toVar(),last=middle.add(half).toVar()
-      const enters=max(max(first.x,first.y),max(first.z,0)).toVar(),inside=min(last.x,min(last.y,last.z)).sub(enters).toVar()
-      free.mulAssign(smoothstep(.02,.4,inside).oneMinus())
-      If(inside.greaterThan(.02),()=>{wall.assign(min(wall,enters))})
+      const body=this.at(i.mul(2).add(SOLID*WIDE+1)).toVar(),off=p.xz.sub(at.xz).toVar()
+      const own=(v:Node<'vec2'>)=>vec2(v.x.mul(body.y).sub(v.y.mul(body.x)),v.x.mul(body.x).add(v.y.mul(body.y))),half=vec2(body.z,at.w).toVar()
+      const way=own(view).toVar(),across=vec2(way.y,way.x.negate()).toVar(),here=own(off).toVar(),reach=dot(abs(across),half).toVar(),aside=dot(here,across).toVar()
+      If(dot(here,way).lessThan(dot(abs(way),half)),()=>{
+        // Beside its outline a body shades a little too, as a slanting stone sees round the corner. So ask at the nearest place that lies before it.
+        const past=abs(aside).sub(reach).toVar(),on=here.add(across.mul(aside.clamp(reach.mul(-.95),reach.mul(.95)).sub(aside))).toVar()
+        const turn=vec2(1).div(way.add(.00001)).toVar(),middle=on.mul(turn).negate().toVar(),deep=half.mul(abs(turn)).toVar()
+        const from=max(max(middle.x.sub(deep.x),middle.y.sub(deep.y)),.25).toVar(),soft=from.mul(.12).add(.35).toVar()
+        const high=at.y.add(body.w).sub(p.y).mul(smoothstep(soft.negate(),soft.mul(1.5),past.negate())).div(from).toVar()
+        If(high.greaterThan(steep),()=>{steep.assign(high);wall.assign(from)})
+      })
     })
-    return vec2(free,wall).toVar()
+    // Where the water is smooth it shows the body itself, and fewer lamps on top.
+    const down=cameraPosition.y.sub(p.y).div(max(length(flat),.01)),shape=smoothstep(.75,1.25,down.div(steep.max(.001))).oneMinus().mul(exp(wall.div(-BODY))).mul(.7)
+    return vec3(steep,wall,shape.oneMinus()).toVar()
   }
 }
+/** From where to where the light of a lamp fades behind the roof of a car, as shares of the way over it. */
+const SOFT=[.55,1.35] as const
+/** Metres before a car after which its own mirror takes a third as much of the lamps. */
+const BODY=7
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
  * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. `metre` is the size of a pixel on the ground. Where the
  * ripples of the ground are known, `lean` says which way they tilt it and `turned` how unevenly inside a pixel, `most` keeps the streaks so faint that the ripples show in them, and `behind`
- * tells how much passes the vehicles in between and how far off the first of them is. */
-export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;turned:F;most:number;behind:Node<'vec2'>}):V3{
+ * tells how steep the way to a lamp must be to pass over the vehicles in between, how far off those are, and what their own mirror leaves of the light. */
+export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;turned:F;most:number;behind:V3}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
-  const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
+  // Along the axes of the map they had straight edges, and a street that runs that way shone in blocks. So they lie aslant, and small ripples bend their rims.
+  const fine=grain(p.xz.mul(vec2(3.1,2.7))).toVar()
+  const pools=calm?vec2(p.x.mul(.45).add(p.z.mul(.31)),p.z.mul(.45).sub(p.x.mul(.31))).add(vec2(grain(p.zx.mul(1.3)),fine).sub(.5).mul(1.3)):p.xz.mul(.55)
+  const patch=grain(pools).mul(.65).add(fine.mul(.35)).toVar()
   // Without true mirrors a line broke off at every smooth patch and left a dark hole there, so High has less of it.
   const rough=(calm?mix(.2,.085,smoothstep(.42,.66,patch)):mix(.2,.145,smoothstep(.34,.74,patch))).toVar(),square=(calm?rough.mul(rough).add(calm.turned.mul(2)):rough.mul(rough)).toVar()
   // The grain is as fine as gravel. Where a pixel holds several, each would take the light of one, and white specks would crawl over the street.
@@ -545,7 +582,7 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
     const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
     const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
     // Headlights are dipped, so little of them reaches the eye by way of the road.
-    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),calm?DIPPED:.07,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,calm.behind.x,smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),calm?DIPPED:.07,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
   })
   // Bright streaks keep their colour.
   const bright=sum.mul(flat).mul(grit).mul(calm?LINES:STREAK).toVar()
