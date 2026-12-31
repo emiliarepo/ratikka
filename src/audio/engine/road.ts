@@ -281,11 +281,14 @@ export class Blow{
     this.low=new Low(rate,500)
     this.drift=new Drift(noise,.23)
   }
-  /** A fan in a wall or on a roof. */
-  vent(seed:number){
-    const {out,rate,noise}=this,slow=this.drift.step(BLOCK/rate),blade=(92+seed%7*13)*(1+.002*slow)/rate,hum=100/rate
-    this.band.to(420+seed%5*95,.8)
-    const loud=db(66+seed%4*1.6)*(1+.1*slow)
+  private turns=-1
+  /** A fan in a wall or on a roof. It runs down when its current is gone. */
+  vent(seed:number,current=1){
+    const {out,rate,noise}=this,dt=BLOCK/rate
+    this.turns=this.turns<0?current:this.turns+(current-this.turns)*ease(dt,current>.5?.8:.5)
+    const slow=this.drift.step(dt),v=this.turns,blade=(92+seed%7*13)*(1+.002*slow)*(.2+.8*v)/rate,hum=100/rate
+    this.band.to((420+seed%5*95)*(.35+.65*v),.8)
+    const loud=db(66+seed%4*1.6)*(1+.1*slow)*v**1.5
     for(let i=0;i<BLOCK;i++){
       const p=this.blade+=blade,h=this.hum+=hum
       out[i]=loud*(1.5*this.band.run(noise.next())+1.1*this.low.run(noise.next())+.05*(1+.3*wave(p/5))*(wave(p)+.5*wave(2*p))+.02*wave(h))

@@ -221,7 +221,7 @@ test('no two sweeps of the wiper are alike',()=>{
     let sum=0
     for(let b=0;b<every;b++){
       left.fill(0)
-      weather.sheltered(left,right,{rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
+      weather.sheltered(left,right,{still:1,current:0,rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:2,shut:true,floor:'stone',roof:0,drum:0,tin:0,wiper:b/every,sweep:1})
       sum+=left.reduce((all,v)=>all+v*v,0)
     }
     return 10*Math.log10(sum)
@@ -329,7 +329,7 @@ test('in the heaviest rain most steps stand out where a small speaker plays them
   const n=14*375,every=206,band=(x:Float32Array)=>{const a=new Band(RATE,500,1.4);return x.map(v=>a.run(v))}
   const weather=new Weather(RATE,new Noise(5)),rain=new Float32Array(n*128)
   for(let b=0;b<n;b++){
-    weather.open({rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
+    weather.open({still:1,current:0,rain:1,wind:.3,snow:0,city:.4,leaves:.2,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1})
     rain.set(weather.left,b*128)
   }
   const walk=(wet:number)=>{

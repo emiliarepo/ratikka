@@ -4,6 +4,7 @@ import {BLOCK,Band,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
 import {Doorway} from './doors.js'
 import {Driver} from './driver.js'
 import {Flank} from './flank.js'
+import {Hum} from './hum.js'
 import {Midnight,SECTORS} from './midnight.js'
 import {Bird,Event,Water,falls} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
@@ -39,7 +40,7 @@ const LEAN=.5
 /** How much of a great shell comes through the wheels and the floor, and what it may reach there. */
 const SHAKE=.45,SHAKEN=.3
 /** What goes on without a pause. Where it has to leave its place, it ends slowly, unless something short wants to be heard there now, and what takes a place comes in slowly too. */
-const LASTING:ReadonlySet<string>=new Set(['road','vent','gutter','shore','crowd']),LEAVES=.35,COMES=.45
+const LASTING:ReadonlySet<string>=new Set(['road','vent','gutter','shore','crowd','hum']),LEAVES=.35,COMES=.45
 /** How far a loud place is turned down and a quiet one up, and in how many seconds. The night of the rockets needs an ear that is quicker. */
 const EAR={down:-.34,up:-.3,rise:1.6,fall:4},STREET={down:-.24,up:-.14,rise:2.2,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
 /** Bends whatever comes near full scale back below it. */
@@ -64,6 +65,7 @@ class Slot{
   private answer?:Answer
   private readonly thing:Things
   private crowd?:Crowd
+  private hum?:Hum
   readonly voice:Voice
   constructor(private readonly rate:number,private readonly noise:Noise,seconds:number){
     this.voice=new Voice(rate,seconds)
@@ -90,6 +92,7 @@ class Slot{
     else if(name==='horn'||name==='gong'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
     else if(name==='thing')this.thing.reset()
     else if(name==='crowd')(this.crowd??=new Crowd(this.rate,this.noise)).reset()
+    else if(name==='hum')(this.hum??=new Hum(this.rate,this.noise)).reset()
     this.fresh=true
   }
   private readonly silence=new Float32Array(BLOCK)
@@ -114,9 +117,10 @@ class Slot{
     if(name==='shore')return this.water.shore(w[W.wind])
     if(name==='gutter')return falls[get(S.type)]==='drain'?this.water.drain(get(S.amount),seed):this.water.pipe(get(S.amount),seed)
     if(name==='door')return this.door.render(get(S.amount))
-    if(name==='vent')return this.blow.vent(seed)
+    if(name==='vent')return this.blow.vent(seed,get(S.amount))
     if(name==='thing')return this.thing.render(get(S.type),get(S.power),get(S.speed))
     if(name==='crowd'&&this.crowd)return this.crowd.render(seed,get(S.amount))
+    if(name==='hum'&&this.hum)return this.hum.render(get(S.type),get(S.amount),seed)
     if(name==='siren')return this.event.siren(get(S.amount))
     if(name==='church')return this.event.church(get(S.amount),get(S.speed))
     const {answer}=this
@@ -180,7 +184,7 @@ export class Engine{
   private readonly openLeft=new Float32Array(BLOCK)
   private readonly openRight=new Float32Array(BLOCK)
   private readonly nowhere=new Float32Array(BLOCK)
-  private readonly air:Air={rain:0,wind:0,snow:0,city:0,leaves:0,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1}
+  private readonly air:Air={rain:0,wind:0,snow:0,city:0,still:1,current:0,leaves:0,speed:0,inside:0,shut:false,floor:'stone',roof:0,drum:0,tin:0,wiper:-1,sweep:1}
   private readonly ear:readonly [Low,Low]
   private volume=0
   private heard=1e-4
@@ -452,7 +456,7 @@ export class Engine{
   private beds(dt:number){
     const {w,air,weather,openLeft,openRight,left,right,hall,out,room,indoors,shell}=this,inside=unit(w[W.inside])
     air.rain=w[W.rain]<.01?0:w[W.rain]
-    air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.speed=w[W.speed]
+    air.wind=w[W.wind];air.snow=w[W.snow];air.city=w[W.city];air.leaves=w[W.leaves];air.still=w[W.still];air.current=this.now[W.current];air.speed=w[W.speed]
     air.inside=Math.round(w[W.inside])
     air.shut=inside>.98&&w[W.muffle]<900
     air.floor=floors[w[W.floor]]

@@ -7,6 +7,8 @@ export interface Air {
   rain:number;wind:number;snow:number
   /** How much of the city hums in the distance, and how many leaves there are to rustle. */
   city:number;leaves:number
+  /** How much of that is left when the city falls still, and of the hum of its mains. */
+  still:number;current:number
   speed:number
   /** Where the ears are: 0 outside, 1 in a saloon, 2 behind a windscreen. */
   inside:number
@@ -17,6 +19,8 @@ export interface Air {
   /** Seconds since the wiper left its rest, or less than none, and how many it needs out and back. */
   wiper:number;sweep:number
 }
+/** The hum of a whole city at the ears. It lies just under what else there is at night. */
+const OVERHEAD=db(41)
 /** One ear of the open air. The two never hear the same drop. */
 class Side{
   private readonly splash:Band
@@ -56,7 +60,7 @@ class Side{
     this.traffic=new Drift(noise,.17)
     this.drop=new Low(rate,2600)
   }
-  render(out:Float32Array,{wind,snow,city,leaves,shut,roof}:Air,rain:number){
+  render(out:Float32Array,{wind,snow,city,still,leaves,shut,roof}:Air,rain:number){
     const {noise,rate}=this,dt=BLOCK/rate
     // Gusts come and go. What whistles does so only when they are strong.
     const g=Math.max(0,.55+.38*this.slow.step(dt)+.24*this.blow.step(dt)+.09*this.flicker.step(dt)),blow=wind*g
@@ -64,7 +68,7 @@ class Side{
     this.gust.to(230+420*blow,.6)
     this.gap.to(400+470*blow,16)
     const low=db(82)*blow**1.6*2.4,mid=db(80)*blow**1.8*1.6,whistle=db(74)*Math.max(0,blow-.34)**2*9,rustle=db(76)*leaves*blow**1.4*1.7
-    const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*(1-.5*snow)*pass
+    const pass=.75+.25*this.traffic.step(dt),hum=db(68)*city*still*(1-.5*snow)*pass
     // Light rain has smaller drops and not fewer, for a few hard ones out of silence crackle.
     const chance=4200*Math.max(1,rain)/rate,small=Math.min(1,Math.sqrt(rain)),thick=db(57)*rain*(1-.4*roof),near=db(73)*Math.sqrt(rain)*(1-.72*roof),foliage=db(70.5)*leaves*rain
     for(let i=0;i<BLOCK;i++){
@@ -100,6 +104,9 @@ export class Weather{
   private readonly swell:readonly [Drift,Drift]
   private readonly beyond:Beyond
   private phase=0
+  private beat=0
+  private coils=0
+  private readonly beats:readonly Drift[]
   private rub=0
   private half=0
   private grip=1
@@ -128,6 +135,8 @@ export class Weather{
     this.awning=new Awning(rate,noise)
     this.drops=new Drops(rate,noise)
     this.beyond=new Beyond(rate)
+    const slow=new Noise(7333)
+    this.beats=[.13,.21,.17].map(hz=>new Drift(slow,hz))
     this.swell=[new Drift(noise,.17),new Drift(noise,.6)]
   }
   /** What everybody in the street hears. */
@@ -137,10 +146,27 @@ export class Weather{
     const rain=air.rain*10**(.21*slow.step(dt)+.15*fast.step(dt))
     sides[0].render(left,air,rain)
     sides[1].render(right,air,rain)
-    if(!air.shut)this.beyond.run(left,right,air.city*(1-.5*air.snow))
+    if(!air.shut){
+      this.beyond.run(left,right,air.city*(1-.5*air.snow),air.still)
+      this.mains(left,right,air.current)
+    }
     if(!rain||air.inside)return
     if(air.roof>.02)this.awning.run(left,right,air.drum,rain,air.roof)
     this.drops.run(left,right,air.floor,rain,air.roof,air.tin)
+  }
+  /** Thousands of coils and transformers behind the walls of a city, all in one beat. Nobody hears them before they stop. */
+  private mains(left:Float32Array,right:Float32Array,current:number){
+    const was=this.coils,dt=BLOCK/this.rate
+    if(current<=0&&was<1e-5){this.coils=0;return}
+    this.coils+=(current-was)*ease(dt,current<was?.006:.12)
+    const grow=(this.coils-was)/BLOCK,step=50/this.rate,[a,b,c]=this.beats.map(beat=>.75+.25*beat.step(dt))
+    let e=was
+    for(let i=0;i<BLOCK;i++){
+      const p=this.beat+=step,loud=OVERHEAD*(e+=grow),low=.5*wave(p)+a*wave(2*p)
+      left[i]+=loud*(low+b*.4*wave(4*p)+.22*wave(6*p+.1))
+      right[i]+=loud*(low+c*.4*wave(4*p+.2)+.22*wave(6*p))
+    }
+    this.beat%=1
   }
   /** Drops on the roof and the windscreen right above, the wipers, and the air that a fast car pushes away. */
   sheltered(left:Float32Array,right:Float32Array,{rain,speed,inside,wiper,sweep}:Air){
