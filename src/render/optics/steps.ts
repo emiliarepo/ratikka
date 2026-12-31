@@ -637,7 +637,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // The eye is open for lamps there, not for the shade of a street.
         c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
         // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
-        deep.assign(smoothstep(.08,.55,luminance(near.rgb).add(near.a)))
+        const found=luminance(near.rgb).add(near.a).toVar()
+        // That is a share of what the grid of bounced light finds. At a thin deck its points above and below run together, and it finds several times too
+        // much. The underside of a bridge over a sunlit road then counted as such a hollow and was nearly black. So count that surplus as light here.
+        if(around)If(lifted.and(found.lessThan(.55)),()=>{
+          const n=normalAt(p,lies).toVar(),even=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
+          const all=around.light(u.world.mul(vec4(p,1)).xyz,u.world.mul(vec4(n,0)).xyz,even)
+          found.mulAssign(max(1,luminance(all).div(max(luminance(even),.001))))
+        })
+        deep.assign(smoothstep(.08,.55,found))
       }
       else{
       // On a clear day the grid of bounced light has most of this already.
