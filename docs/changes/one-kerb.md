@@ -1,0 +1,1 @@
+On Ultra, the raised kerbs around parking bays and driveways are granite stones with joints, in one row with those beside them. In deep shade the front of a kerb is no longer nearly black. On all levels, no kerb stands alone in the middle of the paving.
