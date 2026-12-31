@@ -68,7 +68,7 @@ function kit(seed:number):Kit{
     }
   }}
 }
-const built:Record<Flower,()=>InstancedBufferGeometry>={
+export const built:Record<Flower,()=>InstancedBufferGeometry>={
   tagetes(){
     const {r,leaf,stalk,head,build}=kit(3)
     for(let i=0;i<16;i++){
@@ -85,9 +85,9 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
   },
   petunia(){
     const {r,leaf,stalk,head,build}=kit(7)
-    for(let i=0;i<16;i++){
-      const a=i*2.4,d=.12*Math.sqrt(i/16)
-      leaf([Math.cos(a)*d*.6,.02+.09*(1-i/16),Math.sin(a)*d*.6],a,.075,.02,.3+.4*r(),.2,deep(LEAF,.6+.5*(1-i/16)),2)
+    for(let i=0;i<22;i++){
+      const a=i*2.4,d=.13*Math.sqrt(i/22)
+      leaf([Math.cos(a)*d*.6,.02+.1*(1-i/22),Math.sin(a)*d*.6],a,.08,.022,.3+.4*r(),.2,deep(LEAF,.6+.5*(1-i/22)),2)
     }
     for(let i=0;i<8;i++){
       const a=i*2.4+1,d=.15*Math.sqrt((i+.3)/8),at:Point=[Math.cos(a)*d,.175-d*.5+.03*r(),Math.sin(a)*d]
@@ -104,10 +104,11 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
     }
     for(let i=0;i<5;i++){
       const a=i*2.4,d=i?.03+.05*r():0,h=.31+.13*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
-      stalk([x*.4,.03,z*.4],[x*1.2,h,z*1.2],.0026,bloom(.35))
+      stalk([x*.4,.03,z*.4],[x*1.06,h*.62,z*1.06],.0026,STEM)
+      stalk([x*1.04,h*.6,z*1.04],[x*1.2,h,z*1.2],.0034,bloom(.4))
       // Small lips in rounds up the spike, smaller towards its tip.
-      for(let j=0;j<12;j++){
-        const t=j/12,b=j*2.2+i,w=.013*(1.15-t),y=h-.13*(1-t),far=.017*(1.15-t)
+      for(let j=0;j<20;j++){
+        const t=j/20,b=j*2.2+i,w=.017*(1.2-t),y=h-.16*(1-t),far=.024*(1.15-t)
         const u=x*(1+.2*y/h),v=z*(1+.2*y/h)
         tri([u,y,v],[u+Math.cos(b-.5)*far,y+w*.4,v+Math.sin(b-.5)*far],[u+Math.cos(b+.5)*far,y+w*1.3,v+Math.sin(b+.5)*far],bloom(.7+.5*r()))
       }
@@ -147,9 +148,9 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
   },
   lobelia(){
     const {r,tri,leaf,build}=kit(29)
-    for(let i=0;i<16;i++)leaf([0,.01,0],i*2.4,.09+.04*r(),.0055,.35+.75*r(),.2,deep(LEAF,.6+.5*r()),2)
+    for(let i=0;i<26;i++)leaf([0,.01,0],i*2.4,.09+.05*r(),.008,.35+.75*r(),.2,deep(LEAF,.6+.5*r()),2)
     for(let i=0;i<34;i++){
-      const a=i*2.4,d=.125*Math.sqrt((i+.5)/34),x=Math.cos(a)*d,z=Math.sin(a)*d,y=.115-d*.45+.02*r(),w=.0095,b=r()*tau
+      const a=i*2.4,d=.125*Math.sqrt((i+.5)/34),x=Math.cos(a)*d,z=Math.sin(a)*d,y=.115-d*.45+.02*r(),w=.0135,b=r()*tau
       const at=(q:number,up:number):Point=>[x+Math.cos(b+q)*w,y+up,z+Math.sin(b+q)*w]
       tri(at(0,.003),at(2.1,.001),at(4.2,-.001),bloom(.75+.45*r()))
     }
@@ -165,7 +166,7 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
       const a=i*2.4+.7,d=.09+.13*r(),h=.55+.2*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
       stalk([0,0,0],[x,h-.1,z],.0015,[.2,.17,.08,0])
       // A tail of soft hairs that bows over.
-      for(let j=0;j<9;j++)leaf([x*(1+j*.045),h-.1+.013*j,z*(1+j*.045)],a+j*2.4,.032-.002*j,.0035,.9,.1,bloom(.75+.4*r()),1)
+      for(let j=0;j<14;j++)leaf([x*(1+j*.03),h-.1+.0085*j,z*(1+j*.03)],a+j*2.4,.036-.0014*j,.005,.95,.1,bloom(.75+.4*r()),1)
     }
     return build()
   },
@@ -176,8 +177,8 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
       for(let i=0;i<3;i++)leaf([x,0,z],i*2.1+n+r(),.2+.07*r(),.02,1.2-.2*i,.25,deep(GREY,.8+.3*r()),3)
       stalk([x,0,z],[x,h,z],.0034,FRESH)
       // Three petals close to a cup, and three stand around them.
-      head([x,h,z],3,.021,.058,1.6,bloom(.85),.08,n)
-      head([x,h,z],3,.027,.052,1.6,bloom(1),.08,n+Math.PI)
+      head([x,h,z],3,.021,.058,1.95,bloom(.85),.08,n)
+      head([x,h,z],3,.026,.053,1.95,bloom(1),.08,n+Math.PI)
     }
     return build()
   },
@@ -195,12 +196,12 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
   },
   heather(){
     const {r,leaf,stalk,build}=kit(43)
-    for(let i=0;i<26;i++){
-      const a=i*2.4,d=.11*Math.sqrt(i/26),h=.23-.5*d+.04*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
-      stalk([x*.4,0,z*.4],[x*1.25,h,z*1.25],.002,DARK)
-      for(let j=0;j<6;j++){
-        const t=.35+j*.13
-        leaf([x*(.4+.85*t),h*t,z*(.4+.85*t)],j*2.4+i,.017,.0045,.8,0,j<2?DARK:bloom(.6+.5*r()),1)
+    for(let i=0;i<20;i++){
+      const a=i*2.4,d=.11*Math.sqrt(i/20),h=.23-.5*d+.04*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
+      stalk([x*.4,0,z*.4],[x*1.25,h,z*1.25],.0013,DARK)
+      for(let j=0;j<10;j++){
+        const t=.25+j*.08
+        leaf([x*(.4+.85*t),h*t,z*(.4+.85*t)],j*2.4+i,.024,.0085,.8,0,j<3?DARK:bloom(.6+.5*r()),1)
       }
     }
     return build()
@@ -220,9 +221,10 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
     stalk(along(0),along(1),.004,[.08,.05,.03,0])
     for(let i=0;i<9;i++)for(const side of [-1,1]){
       const from=along(.1+i*.09),long=.2*(1-i*.08),turn=side*(.85+.1*r())
-      for(let j=0;j<4;j++){
-        const d=long*(j+.4)/4,x=from[0]+Math.cos(turn)*d,z=Math.sin(turn)*d
-        for(const lay of [-.75,.75])leaf([x,from[1]+.006*r(),z],turn+lay,.045,.0065,.12+.25*r(),.2,deep([.026,.048,.021,0],.75+.6*r()),1)
+      stalk(from,[from[0]+Math.cos(turn)*long,from[1],Math.sin(turn)*long],.0022,[.07,.045,.028,0])
+      for(let j=0;j<6;j++){
+        const d=long*(j+.4)/6,x=from[0]+Math.cos(turn)*d,z=Math.sin(turn)*d
+        for(const lay of [-.75,.75])leaf([x,from[1]+.006*r(),z],turn+lay,.052,.006,.12+.25*r(),.2,deep([.026,.048,.021,0],.75+.6*r()),1)
       }
     }
     return build()
@@ -230,9 +232,9 @@ const built:Record<Flower,()=>InstancedBufferGeometry>={
   bush(){
     const {r,leaf,stalk,head,build}=kit(59)
     for(let i=0;i<7;i++)stalk([0,0,0],[Math.cos(i*2.4)*.25,.4,Math.sin(i*2.4)*.25],.006,[.075,.05,.035,0])
-    for(let i=0;i<130;i++){
-      const up=1-(i+.5)/130,a=i*2.4,d=Math.sqrt(1-up*up),k=.82+.22*r()
-      leaf([Math.cos(a)*d*.38*k,.1+up*.52*k,Math.sin(a)*d*.38*k],a+r()-.5,.12+.03*r(),.03,.15+up*.8,.2,deep(i%4?DARK:LEAF,.6+.7*up),2)
+    for(let i=0;i<190;i++){
+      const up=1-(i+.5)/190,a=i*2.4,d=Math.sqrt(1-up*up),k=.7+.36*r()
+      leaf([Math.cos(a)*d*.38*k,.1+up*.52*k,Math.sin(a)*d*.38*k],a+r()-.5,.15+.04*r(),.042,.15+up*.8,.2,deep(i%4?DARK:LEAF,.6+.7*up),2)
     }
     for(let i=0;i<9;i++){
       const a=i*2.4+1,up=.3+.6*r(),d=Math.sqrt(1-up*up)
