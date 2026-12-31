@@ -1,7 +1,7 @@
 import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,type PerspectiveCamera,type RenderTarget,type Texture} from 'three'
 import {MeshBasicNodeMaterial,type Node,type TextureNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,cameraPosition,int,ivec2,log2,screenCoordinate,sqrt,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
-  step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,cameraPosition,int,ivec2,log2,screenCoordinate,sqrt,clamp,cos,dot,exp,exp2,float,floor,fract,hash,length,log,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
+  step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {flares,flaresOnWater} from './flares.js'
 import {ICE_COVER,MIRROR_REACH} from './land.js'
 import {initialLevel} from './levels.js'
@@ -11,6 +11,7 @@ import type {Keep} from './gpu/openings.js'
 import {clearAir,cloudsOver,createAir,moonPos,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
+import {laneAt,lull,ruffled} from './calm.js'
 import {rainVeil} from './storm.js'
 import {wakeAt} from './wakes.js'
 import {blow,wind as air} from './wind.js'
@@ -403,6 +404,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
+      // On a calm evening smooth lanes carry the clouds and the far shore, between darker ones that the last air ruffles.
+      const lane=laneAt(p).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
+      a.y.assign(ruffled(a.y,lane,.85).mul(mix(1,bare,lull)))
+      a.z.assign(ruffled(a.z,lane,.6).mul(mix(1,bare,lull)))
       const wake=wakeAt(p,pixel),stirred=wake.still
       a.yz.mulAssign(one.sub(stirred))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
@@ -426,8 +431,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const above=cloudsOver(u,ref,plain).toVar()
       // Close by the edge of a cloud would lie on the water like a map.
       If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
-      // Seen from above, water shows the depth and hardly a single cloud. A closed deck has no edges to show.
-      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))))
+      // How far ripples blur what the water mirrors. A smooth lane shows every cloud.
+      const ruffles=smoothstep(.035,.1,sigma).toVar()
+      // Seen from above, ruffled water shows the depth and hardly a single cloud. A closed deck has no edges to show.
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(ruffles).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -481,16 +488,26 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const col=mix(deep,sky,fresnel).toVar()
       // The path of the sun: every face that sends it here.
       const beam=max(u.open.sub(u.shaded),0).mul(Math.PI).div(max(sunDir.y,.06)).toVar()
-      // Far out it is made of single faces too. A sharper look at the ripples takes them out of the mean, so the path falls apart at its sides and near its end.
-      const crisp=((read(p,1,4) as unknown as {bias(n:F):Node<'vec4'>}).bias(float(-2)).xy.sub(middle.xy)).mul(a.y).mul(1.35).toVar(),facets=s.add(crisp).toVar()
-      const path=(to:Node<'vec3'>)=>{
-        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(facets).toVar(),wide=rough.mul(.5).add(.0006).toVar()
-        const share=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y)).mul(2*Math.PI)).div(half.y.pow(4))
-        return share.mul(pow(one.sub(clamp(dot(half,v),0,1)),5).mul(.98).add(.02)).div(max(c,.08).mul(4))
+      // It is made of single faces, which turn away again within a second. Each cell of water, about a point of the picture wide, holds one that leans by chance as
+      // the roughness says. Only towards the horizon there are so many to a point that they run together.
+      const merged=smoothstep(220,1500,d).mul(.97).add(.03).toVar(),scale=log2(max(pixel.mul(.6),.02)).toVar(),coarse=floor(scale).toVar()
+      const face=(level:F)=>{
+        const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
+        const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
+        return vec2(cos(round),sin(round)).mul(far).toVar()
       }
-      col.addAssign(beam.mul(path(sunDir).min(9).mul(.62)).mul(sunny).mul(free))
+      const faces=[face(coarse),face(coarse.add(1))] as const,between=fract(scale)
+      const path=(to:Node<'vec3'>)=>{
+        const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.mul(.6).add(.0004).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
+        const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
+        // A little of the light comes from ripples too small for any of them, as a veil.
+        const veil=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y)))
+        const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))
+        return share.mul(one.sub(clamp(dot(half,v),0,1)).pow(5).mul(.98).add(.02)).div(max(c,.08).mul(4))
+      }
+      col.addAssign(beam.mul(path(sunDir).min(30).mul(.62)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
-        col.addAssign(vec3(.64,.83,1).mul(path(moonPos).min(9)).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
+        col.addAssign(vec3(.64,.83,1).mul(path(moonPos).min(30)).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
       If(flares.live.greaterThan(0),()=>{
         col.addAssign((flaresOnWater as unknown as (at:Node<'vec3'>,eye:Node<'vec3'>,ripple:V2,away:F)=>Node<'vec3'>)(surface,v,s.negate(),d).mul(fresnel.mul(.8).add(.12)).mul(one.sub(freeze.mul(.5))))

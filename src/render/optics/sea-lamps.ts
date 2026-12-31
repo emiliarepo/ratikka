@@ -4,7 +4,9 @@ import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,e
 import {number} from '../gpu/nodes.js'
 import {grit} from '../grit.js'
 import type {SkyUniforms} from '../weather.js'
-import {UNSEEN,slopesAt,type Waves} from '../sea-waves.js'
+import {laneAt,ruffled} from '../calm.js'
+import {UNSEEN,breeze,slopesAt,type Waves} from '../sea-waves.js'
+import {blow,wind} from '../wind.js'
 import type {Lamp} from './lamps.js'
 import type {Space} from './space.js'
 
@@ -34,13 +36,16 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
   const night=number(),material=new NodeMaterial(),head=attribute<'vec4'>('lampHead','vec4')
   const way=head.xz.sub(cameraPosition.xz).toVar(),far=max(length(way),1).toVar(),ahead=way.div(far).toVar()
   const eye=cameraPosition.y.sub(level),lamp=head.y.sub(level),rough=u.wind.mul(.05).add(.034)
+  // How far the faces of real waves lean, as a root of a mean square.
+  const lean=sqrt(breeze(wind.strength as unknown as Node<'float'>).mul(.00256).add(.0015))
   // The nearest and the farthest water that a steep wave can light, by the slope that it needs.
-  const steep=rough.mul(4.6),from=eye.div(lamp.div(far).add(steep)).max(.6),to=far.sub(lamp.div(eye.div(far).add(steep)).max(.4))
+  const steep=swells?lean.mul(6.2):rough.mul(4.6),from=eye.div(lamp.div(far).add(steep)).max(.6),to=far.sub(lamp.div(eye.div(far).add(steep)).max(.4))
   const along=mix(from,to,positionGeometry.y).toVar()
   /** Half the width at which a wave still sends the light sideways, in metres, `d` metres from the eye. */
   const spread=(d:Node<'float'>)=>rough.mul(.7).mul(eye.add(lamp.mul(d).div(max(far.sub(d),1))))
   const pixel=float(1.3).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y))
-  const wide=max(spread(along).mul(3.2),pixel.mul(along).mul(3)).min(12).toVar()
+  // On real waves the light goes as far to the side as the height of the eye and of the lamp let it. So every lamp has a width of its own.
+  const wide=(swells?max(lean.mul(3.1).mul(eye.mul(max(far.sub(along),1)).add(lamp.mul(along))).div(far),pixel.mul(along).mul(3)).min(40):max(spread(along).mul(3.2),pixel.mul(along).mul(3)).min(12)).toVar()
   const shown=eye.greaterThan(.3).and(to.greaterThan(from)).select(1,0)
   // What hides a lamp from the eye mostly hides it from the water in front of the eye too: a house, a wood or the deck of its bridge.
   const lit=Fn(()=>{
@@ -56,25 +61,26 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
   })()
   const flat=cameraPosition.xz.add(ahead.mul(along)).add(vec2(ahead.y.negate(),ahead.x).mul(wide.mul(positionGeometry.x)))
   const clip=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(flat.x,level+CREST,flat.y,1)))
-  const vWay=varying(vec3(ahead,far)),vLamp=varying(vec2(lamp,head.w.mul(lit))),vEye=varying(eye),vFlat=varying(flat.sub(cameraPosition.xz)),vBase=varying(cameraPosition.xz)
+  const vWay=varying(vec3(ahead,far)),vLamp=varying(vec2(lamp,head.w.mul(lit))),vEye=varying(eye),vFlat=varying(flat.sub(cameraPosition.xz)),vBase=varying(cameraPosition.xz),vStrip=varying(positionGeometry.xy)
   const thick=far.mul(haze),clear=varying(exp(thick.mul(thick).negate()))
   material.vertexNode=vec4(clip.xyz,clip.w).mul(shown)
   material.fragmentNode=Fn(()=>{
     const d=vFlat.dot(vWay.xy).toVar(),left=max(vWay.z.sub(d),.5).toVar(),side=vFlat.dot(vec2(vWay.y.negate(),vWay.x)).toVar(),place=vFlat.add(vBase).toVar()
     if(swells){
       // Every face that sends the lamp to the eye, as with the path of the sun.
-      const [big,middle,small]=[0,1,2].map(i=>slopesAt(swells,place,i).toVar()) as unknown as [Node<'vec4'>,Node<'vec4'>,Node<'vec4'>]
-      const ripples=u.wind.mul(1.6).add(.1).min(1).toVar(),s=big.xy.add(middle.xy).add(small.xy.mul(ripples)).mul(.9).toVar()
-      const wide=max(big.zw.sub(big.xy.mul(big.xy)),0).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0)).add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(ripples)).add(.0011)
-        .add(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02)).toVar()
+      const look=(i:number)=>(slopesAt(swells,place,i) as unknown as {bias(n:Node<'float'>):Node<'vec4'>}).bias(float(-1.2)).toVar(),big=look(0),middle=look(1),small=look(2)
+      const lane=laneAt(place).toVar(),swell=ruffled(float(1),lane,.85).toVar(),ripples=ruffled(smoothstep(1.2,5.5,breeze(blow(place))).mul(.8).add(.12),lane,.6).toVar()
+      const s=big.xy.add(middle.xy.mul(swell)).add(small.xy.mul(ripples)).toVar()
+      const wide=max(big.zw.sub(big.xy.mul(big.xy)),0).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(swell.mul(swell))).add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(ripples.mul(ripples))).add(.0006)
+        .add(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.2),.01)).toVar()
       const eyeward=normalize(vec3(vFlat.x.negate(),vEye,vFlat.y.negate())).toVar(),lampward=normalize(vec3(vWay.x.mul(vWay.z).sub(vFlat.x),vLamp.x,vWay.y.mul(vWay.z).sub(vFlat.y))).toVar()
       const half=eyeward.add(lampward).toVar(),off=half.xz.div(max(half.y,.01)).add(s).toVar(),fresnel=eyeward.dot(normalize(half)).clamp(0,1).oneMinus().pow(5).mul(.98).add(.02)
       const share=exp(off.mul(off).div(wide).mul(-.75).dot(vec2(1))).mul(float(.0035).div(sqrt(wide.x.mul(wide.y))).min(.8))
-      // The strip ends where this reaches zero.
-      const reach=max(rough.mul(.7).mul(vEye.add(vLamp.x.mul(d).div(left))),pixel.mul(d)),tilt=vLamp.x.div(left).sub(vEye.div(d)).mul(.5).div(rough),across=side.div(reach)
-      // The waves break its sides. Towards the eye it gets thin, and only the steepest faces still send a glint.
-      const frayed=across.add(s.dot(vec2(vWay.y.negate(),vWay.x)).mul(5)).div(exp(tilt.mul(tilt).mul(-.07)).max(.35)).toVar(),border=exp(frayed.mul(frayed).mul(.33).add(tilt.mul(tilt).mul(.13)).negate()).sub(.045).max(0)
-      const light=share.mul(fresnel.mul(1.6).add(.09)).mul(border).mul(vLamp.y)
+      // The waves alone say where a streak begins, how wide it gets and where it breaks up. The strip only has to be larger, and its rim must not show.
+      const border=smoothstep(.72,1,vStrip.x.abs()).oneMinus().mul(smoothstep(0,.06,vStrip.y)).mul(smoothstep(.94,1,vStrip.y).oneMinus())
+      // Water close to the lamp gets more of its light. The picture holds back what is brightest, so take the root.
+      const near=sqrt(float(3600).div(left.mul(left).add(vLamp.x.mul(vLamp.x)))).min(1.5)
+      const light=share.mul(fresnel.mul(1.6).add(.09)).mul(border).mul(near).mul(vLamp.y)
       return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(light.mul(night).mul(clear).mul(u.snow.oneMinus()).mul(2.1).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
     }
     // Long crests lie across the wind. Two trains that pass through each other make the water flicker in place.
