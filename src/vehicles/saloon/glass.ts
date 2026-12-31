@@ -3,6 +3,7 @@ import {Fn,If,abs,diffuseColor,float,floor,fract,fwidth,int,ivec2,max,min,mix,mo
 import type {Node} from 'three/webgpu'
 import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE} from './portraits.js'
 import {number,ownNumber,ownTriple} from '../../render/gpu/nodes.js'
+import {initialLevel} from '../../render/levels.js'
 import {skyIn} from '../../render/rainlight/shaders.js'
 import type {Weave} from './fabric.js'
 import {paneLight} from './wear.js'
@@ -76,7 +77,8 @@ const row=(d:V3,x:F,far:F,light:V3,who:'sitting'|'standing'|'empty'='sitting')=>
   const profile=atlas.sample(vec2(person.mul(CELL).add(u.clamp(.5,CELL-.5)).div(WIDTH),
     v.clamp(.5,ROW-.5).add(standing?ROW:0).div(HEIGHT))).toVar()
   // The colour in the picture counts only as far as the person fills the point. Close by, the outline is drawn sharper than its points are wide.
-  const skin=profile.rgb.div(max(profile.a,.004)),filled=profile.a.sub(.5).div(fwidth(place.z).mul(PPM).clamp(.3,1)).add(.5).clamp(0,1).toVar()
+  // A phone has no room for either in its shaders.
+  const {compact}=initialLevel,skin=compact?profile.rgb:profile.rgb.div(max(profile.a,.004)),filled=compact?profile.a:profile.a.sub(.5).div(fwidth(place.z).mul(PPM).clamp(.3,1)).add(.5).clamp(0,1).toVar()
   const valid=step(0,t).mul(step(t,far)).mul(step(1,plan))
   if(standing)return vec4(skin.mul(light),filled.mul(valid).mul(step(.5,saloonLoad)).mul(step(seed,saloonLoad.mul(.36).sub(.21))))
   // A rounded seat back, behind the shoulder and lower than the face.
@@ -85,6 +87,7 @@ const row=(d:V3,x:F,far:F,light:V3,who:'sitting'|'standing'|'empty'='sitting')=>
   const top=float(1).sub(smoothstep(float(1.15).sub(soft),soft.add(1.15),q.y.sub(floorY)))
   const ink=mix(vec3(.10,.12,.14),seatInk.mul(.65),smoothstep(.76,1.14,q.y.sub(floorY)))
   const rider=who==='empty'?float(0):filled.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
+  if(compact)return vec4(mix(ink,skin,rider).mul(light),max(back.mul(top),rider).mul(valid).mul(step(.5,slot)))
   // The seat shows only where it is. Mixed in at the whole edge of a rider, its red ran around every head.
   const seat=back.mul(top).mul(rider.oneMinus()).toVar(),whole=seat.add(rider).toVar()
   return vec4(mix(ink,skin,rider.div(max(whole,.001))).mul(light),whole.mul(valid).mul(step(.5,slot)))
