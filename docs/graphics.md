@@ -207,6 +207,8 @@ The sea uses the existing slope texture for wind waves and, on desktop, a second
 
 On High, the Metro platform projects the reflected eye ray onto the side of each nearby train. The two end car centres determine the side plane and the length. The window band is approximate. At Helsinki Central, the upper openings of the long hall feed both the sunlight on the floor and the reflected window image. The wayfinding signs keep their own unlit material.
 
+**In an old cab.** `src/vehicles/desk/behind.ts` works out what a driver sees in glass of whatever is behind: the saloon through the panes of the partition, with its row of lamps, its poles and seats and the street running past its windows, and in the mirror at the kerb the side of the tram. It follows one ray through simple shapes and needs no second picture of the city. The windscreen shows it at night (`worn` in `pane.ts`, for an `Opening` that is `aged`), dark where the driver sits before it, and `mirrors` shows it in curved glass at all hours. The blade of the Valmet stays upright on two arms. Its reach is in `ends.ts`, and `cinema.ts` and the pane read it from there, so the rain, the dirt and the blade agree.
+
 ## Trees
 
 Trees near the camera are full models and distant ones are a single picture that turns to the eye. On High and Ultra it is made from the grown tree and takes the light in the same way (see below). No crown fills its outline: `dents` in `nursery.ts` pulls it back here and there. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.

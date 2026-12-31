@@ -4,7 +4,10 @@ import {coffee,mug} from '../desk/cup.js'
 import {BLACK,METAL,SEAL,handset,knob,mushroom,runningSheet,screw,slip,toggle} from '../desk/fittings.js'
 import {label,legend,nameOf,scaleOf,type Name,type Word} from '../desk/legends.js'
 import {gooseneck,lock} from '../desk/switches.js'
+import {mirrors,type Looking} from '../desk/behind.js'
+import type {Opening} from '../desk/light.js'
 import {cabMesh} from '../desk/trim.js'
+import {REACH,TURN} from './ends.js'
 import {LINTEL,SILL,WIDTH,belongings,corner,front,heater,lever,lining,roofEdge,slope,table,tip} from './console.js'
 
 // The desk of a car from 1983, after the photograph that its maker took for the manual: one folded sheet of steel in black crinkle paint from
@@ -19,6 +22,8 @@ export const place=(u:number,v:number,up=0):Point=>[u,face.y+v*cos+up*sin,face.z
 export const dials={speed:{u:-.075,v:.031,r:.062},current:{u:-.205,v:.04,r:.043},battery:{u:.05,v:.04,r:.043}}
 /** The six lamps below the dials, and the display that was added later. */
 export const lamps=Array.from({length:6},(_,i)=>({u:-.205+i*.052,v:-.081})),lamp={w:.0455,h:.0285}
+/** The head of the radio on its arm over the left cabinet: the middle of its glass, and how that leans and turns. */
+export const radio={at:[-.815,1.8,.42] as Point,tilt:-.62,turn:.5,w:.1,h:.03}
 export const display={u:.194,v:.048,w:.146,h:.0594}
 const KEY={w:.0215,h:.019,across:.0252,down:.0232}
 const IVORY=0x474029,WALL=0x5f665c,CRINKLE=0x171918,PAPER=0xa9a58f
@@ -242,6 +247,28 @@ function leftCabinet(kit:CabKit){
     kit.on([.084,.012,.024],0,()=>kit.turned([[.0125,0,.5],[.0135,.003],[.0138,.03],[.0122,.0335],[.0003,.035]],20))
   })
   on(-.782,.535,()=>gloves(kit),1.3)
+  // The timetable, folded four times and never quite flat again.
+  on(-.722,.44,()=>{
+    kit.fit('timetable')
+    const [l,b,r,t]=legend.sheet
+    kit.use(PAPER,CLOTH)
+    for(const [k,turn] of [[0,-.05],[1,0]])kit.on([0,0,k*.0022],0,()=>kit.sheet(5,2,(i,j)=>[(i/4-.5)*.082,(j-.5)*.112,.0012+.0035*(i%2)+turn*j*.01,i%2?1:.86],false,(i,j)=>[l+(r-l)*i/4,b+(t-b)*j]))
+  },.22)
+  // The radio came later, on an arm of its own. Its display is drawn in `faces.ts`.
+  kit.use(BLACK,SMOOTH,.2)
+  on(-.86,.31,()=>kit.turned([[.026,0,.4],[.026,.004],[.011,.008],[.011,.03],[.0003,.031]],20))
+  kit.tube([[-.86,top+.02,.31],[-.862,top+.06,.312],[-.85,top+.085,.345],[-.828,top+.095,.395]],.0065,9)
+  kit.on(radio.at,radio.tilt,()=>{
+    kit.fit('radio')
+    kit.use(0x1c1f20,SMOOTH,.25)
+    kit.on([0,-.022,-.016],0,()=>kit.slab(.128,.1,.008,[[.004,-.012,.4],[0,-.006,.8],[0,.012],[.0014,.0155],[.005,.016]]))
+    for(let i=0;i<10;i++)kit.on([(i%5-2)*.0205,-.0325-Math.floor(i/5)*.0185,0],0,()=>{
+      kit.use(i===9?0x6b1f18:i===5?0x24563a:0x34383a,SMOOTH,.3)
+      kit.slab(.0165,.0125,.002,[[0,0,.4],[0,.0026],[.0007,.0034]])
+    })
+    kit.use(SEAL,RUBBER)
+    kit.tube([[-.05,-.066,-.018],[-.062,-.086,-.024],[-.05,-.1,-.05]],.0028,7)
+  },radio.turn)
 }
 /** Two work gloves of grey leather and cloth, thrown down one over the other. */
 function gloves(kit:CabKit){
@@ -304,6 +331,10 @@ function fareTable(kit:CabKit){
     kit.tube([[.05,0,-.028],[.062,0,-.0335]],t=>.0036-.003*t,8)
   })
 }
+/** The mirror over the windscreen, and the one outside at the kerb. */
+const INNER:Looking={at:[.45,2.655,.3],tilt:.32,turn:-.21,half:[.114,.0565],bulge:1.5},OUTER:Looking={at:[1.32,2.366,.42],tilt:.13,turn:-.53,half:[.079,.158],bulge:.9}
+/** A glass lies a little before the middle of its frame. */
+const before=({at:[x,y,z],...rest}:Looking,up:number):Looking=>({...rest,at:[x+up*Math.sin(rest.turn)*Math.cos(rest.tilt),y-up*Math.sin(rest.tilt),z+up*Math.cos(rest.turn)*Math.cos(rest.tilt)]})
 /** What hangs on the pillars and over the windscreen. */
 function around(kit:CabKit){
   // The loudspeaker box with the microphone, and the note below it with the number of the control room.
@@ -320,25 +351,22 @@ function around(kit:CabKit){
   // The radio on the other pillar, with its curled lead.
   kit.on([.79,2.0,.186],.07,()=>handset(kit,[.05,-.33,.03]),-.48)
   // The mirror in which the driver sees the front doors.
-  kit.on([.45,2.655,.3],.3,()=>{
+  kit.on(INNER.at,INNER.tilt,()=>{
     const n=28,round=(i:number,w:number,h:number)=>{
       const a=i*2*Math.PI/n,x=Math.cos(a),y=Math.sin(a)
       return [w*Math.sign(x)*Math.abs(x)**.6,h*Math.sign(y)*Math.abs(y)**.6] as const
     }
     kit.use(BLACK,SMOOTH,.2)
     kit.sheet(n,5,(i,j)=>[...round(i,[.09,.116,.121,.121,.115][j],[.035,.058,.063,.063,.057][j]),[-.02,-.012,-.004,.004,.005][j],[.4,.7,1,1,.8][j]],true)
-    // The saloon in it, row by row: the ceiling with its lamps, two rows of windows, and the dark seats and floor between them.
-    const rows=[[-.0578,.1],[-.056,.1],[-.052,.1],[-.045,.12],[-.03,.13],[-.0295,.1],[-.012,.16],[-.0115,.75],[.013,.95],[.0135,.2],[.024,.24],[.0245,.4],[.036,.45],[.045,.5],[.052,.5],[.056,.5],[.0578,.5]] as const
-    const across=[-1,-.93,-.925,-.7,-.695,-.655,-.65,-.36,-.355,-.32,-.315,-.16,-.155,.155,.16,.315,.32,.355,.36,.65,.655,.695,.7,.925,.93,1]
-    kit.use(0x7d868a,ENAMEL)
-    kit.sheet(across.length,rows.length,(i,j)=>{
-      const [y,shade]=rows[j],u=across[i],wide=.115*Math.max(.2,1-Math.abs(y/.058)**3.4)**.3,far=Math.abs(u)
-      const between=far<.158||Math.abs(far-.3375)<.02||Math.abs(far-.675)<.022,lamp=y>.03&&far<.158
-      return [u*wide,y,.0045+.009*(1-u*u*.6-(y/.057)**2*.4),lamp?.95:between&&shade>.6?.16:shade]
-    })
     kit.use(METAL,STEEL,.3)
     kit.tube([[0,.05,-.01],[0,.08,-.025],[0,.1,-.04]],.005,8)
-  },-.34)
+  },INNER.turn)
+  // The one outside hangs on the bar that `ends.ts` brings to it.
+  kit.on(OUTER.at,OUTER.tilt,()=>{
+    kit.use(BLACK,SMOOTH,.2)
+    kit.slab(.172,.33,.03,[[.03,-.055,.5],[.008,-.045,.8],[0,-.02],[0,.004],[.003,.007],[.009,.007]],true)
+    kit.sheet(2,2,(i,j)=>[(i-.5)*.15,(j-.5)*.3,-.004,.4])
+  },OUTER.turn)
   // A fan for the summer, clamped to the box of the destination sign.
   kit.on([-.79,2.62,.33],.2,()=>{
     kit.use(0x23282a,SMOOTH,.2)
@@ -394,8 +422,14 @@ export function realCab(){
   roofEdge(kit)
   around(kit)
   for(const side of [1,-1])lining(kit,side)
-  const cab=cabMesh(kit,{rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[(face.right-face.left)/2,1.852,.43],aged:true,
-    blade:{x:-.087,y:1.68,radius:0,from:.314,to:1.064,most:.85}},[0,2.16,1.256])
+  const opening:Opening={rake:.075,bow:0,width:.756,foot:SILL+.036,top:LINTEL-.036,side:SILL+.036,hood:[(face.right-face.left)/2,1.852,.43],aged:true,
+    // The blade of `ends.ts`: 60 cm upright, held in the middle by an arm of 78 cm.
+    blade:{x:-.087,y:1.68,radius:REACH,from:1.38,to:1.98,most:Math.sin(TURN)}},cab=cabMesh(kit,opening,[0,2.16,1.256]),glass=mirrors(opening,[before(INNER,.0046),before(OUTER,.0058)])
   cab.position.z=tip
+  cab.add(glass)
+  cab.material.addEventListener('dispose',()=>{
+    glass.geometry.dispose()
+    glass.material.dispose()
+  })
   return cab
 }
