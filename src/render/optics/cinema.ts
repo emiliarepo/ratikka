@@ -97,6 +97,15 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
         turn.assign(acos(clamp(asin(clamp(s,-1,1)).div(.76),-1,1)))
         span.assign(.66)
       })
+    }).ElseIf(blade.w.greaterThan(3.5),()=>{
+      // One upright blade of 60 cm on a parallel arm, held at its middle. X and Y are the pivot, Z the turn and W the length of the arm.
+      const s=p.x.sub(bladeArm.x).div(bladeArm.w).toVar(),c=asin(clamp(s,-1,1)).div(bladeArm.z).toVar()
+      out.z.assign(p.y.sub(bladeArm.y).sub(sqrt(max(0,one.sub(s.mul(s)))).mul(bladeArm.w)).add(.3))
+      heap(abs(c).sub(1).mul(bladeArm.z).mul(bladeArm.w),.6)
+      If(abs(c).lessThanEqual(1).and(out.z.greaterThanEqual(0)).and(out.z.lessThanEqual(.6)),()=>{
+        turn.assign(acos(c))
+        span.assign(sin(bladeArm.z).mul(bladeArm.w))
+      })
     }).Else(()=>{
       const d=p.sub(bladeArm.xy).toVar(),reach=length(d).toVar()
       const c=blade.z.sub(atan(d.x.negate(),d.y)).div(bladeArm.z).toVar()
@@ -459,6 +468,10 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     pane.set(arm.position.z-.02,valmet?-.075:0,0,0)
     bladeArm.set(arm.position.x,arm.position.y,valmet?.77:-1.07,valmet?1.064:.94)
     round(every,valmet?-.1:0,3)
+    const upright:unknown=arm.userData.upright
+    if(typeof upright!=='number')return
+    bladeArm.set(arm.position.x,arm.position.y,arm.userData.turn,upright)
+    blade.w=4
   }
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera,on:boolean,blur:boolean){
     u.aspect.value=camera.aspect
