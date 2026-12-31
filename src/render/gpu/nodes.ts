@@ -1,6 +1,6 @@
 import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,NodeBuilder,UniformNode} from 'three/webgpu'
-import {renderGroup,texture,uniform,varyingProperty} from 'three/tsl'
+import {dFdx,dFdy,dot,renderGroup,texture,uniform,varyingProperty} from 'three/tsl'
 
 // A uniform of the whole picture. It is an ordinary `{value}` for the code that
 // sets it, and a node for the shaders that read it. Three uploads the group once
@@ -86,4 +86,9 @@ export const steady=<M extends Material>(material:M,...changing:Watched[])=>{
 export function editionOf(material:Material,uploaded?:(map:Texture)=>number|undefined){
   // No eye sees less than a step of 1/255.
   return watched.get(material)?.reduce((sum,one)=>sum*1021+('value' in one?Math.round(one.value*255):uploaded?.(one)??one.version),0)
+}
+/** How far the ways that ground leans spread inside one pixel, as a variance. A highlight that is no wider than this turns into single white points. */
+export const unevenness=(lean:Node<'vec2'>):Node<'float'>=>{
+  const x=dFdx(lean),y=dFdy(lean)
+  return dot(x,x).add(dot(y,y)).mul(.25).min(.09)
 }

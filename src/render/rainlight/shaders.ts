@@ -4,7 +4,7 @@ import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode,VarNode} from 'three/webgpu'
 import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,luminance,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
-import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
+import {four,colour,matrix,number,triple,unevenness} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
@@ -310,6 +310,7 @@ const LAMPS=.9
  * its top. What is smaller than a pixel makes that line longer. It never moves it, or the street would sparkle. Sharp mirrors are for puddles. */
 function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const {p,metre,world,view,up,moisture,patina,recess,near,flood,lean,worn,setts,held=u.rain}=wetness,{night,falling,rain}=u,grains=texture(noise)
+  const turned=lean?unevenness(lean).toVar():float(0)
   // A wet stone gives back the colours of windows, lit trams and the sky. While it pours, the water lies thicker than the grain of the stone,
   // on sawn slabs first and in heavy rain on the crowns of setts too. By day the sky would only make it pale.
   const slab=smoothstep(.24,.27,moisture).oneMinus().toVar(),dark=night.mul(.7).add(.3).toVar()
@@ -332,7 +333,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt().mul(pool.mul(.4).oneMinus())))})
+  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
