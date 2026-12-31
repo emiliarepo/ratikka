@@ -12,9 +12,9 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 type I=Node<'int'>
 /** Drops in the air at once, and how many each wheel may throw in a step. */
-const DROPS=49152,EACH=36
+const DROPS=65536,EACH=36
 /** Steps that the sheet beside a wheel remembers, and points across it. */
-const ROWS=36,ACROSS=8
+const ROWS=54,ACROSS=8
 
 /** The light that water in the air shows at a place, seen along `sight`: what comes through it, and what a face that looks along `face` gives back. */
 export type Glow=(p:V3,sight:V3,face?:V3)=>V3
@@ -30,20 +30,20 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
   const before=(w:I)=>{
     const spot=at.element(w).toVar(),shape=form.element(w).toVar(),p=spot.xy.sub(spot.zw.mul(shape.y.mul(late))).toVar(),front=p.add(spot.zw.mul(.3)).toVar()
     const b=(field.ground.element(field.wide.index(floor(front.div(field.wide.cell)))) as unknown as V4).toVar(),deep=max(field.read(front).x.sub(HOLDS),0).toVar(),near=field.inside(p,1)
-    return {spot,shape,p,deep,y:b.x.sub(b.w).toVar(),speed:shape.y,hard:smoothstep(.0006,.0055,deep).mul(smoothstep(2,11,shape.y)).mul(step(.08,shape.x)).mul(near).toVar()}
+    return {spot,shape,p,deep,y:b.x.sub(b.w).toVar(),speed:shape.y,/** How far and high it goes: the deeper and faster, the more of the speed goes into the water. A slow wheel only pushes a wave. */power:smoothstep(.001,.024,deep).sqrt().mul(smoothstep(4,10,shape.y)).toVar(),hard:smoothstep(.0006,.0055,deep).mul(smoothstep(3,9,shape.y)).mul(step(.08,shape.x)).mul(near).toVar()}
   }
   const throwing=Fn(()=>{
     const own=place.element(instanceIndex).toVar() as unknown as V4,go=way.element(instanceIndex).toVar() as unknown as V4,n=float(instanceIndex).toVar()
     // The oldest ones make room for the new ones, wheel by wheel.
     const turn=n.sub(beat.mul(WHEELS*EACH)).toVar(),slot=turn.sub(floor(turn.div(DROPS)).mul(DROPS)).toVar()
     If(slot.lessThan(WHEELS*EACH-.5),()=>{
-      const w=int(floor(slot.div(EACH))).toVar(),{spot,shape,p,deep,y,speed,hard}=before(w),a=lot(n,1).toVar(),b=lot(n,2).toVar(),c=lot(n,3).toVar(),d=lot(n,4).toVar()
+      const w=int(floor(slot.div(EACH))).toVar(),{spot,shape,p,deep,y,speed,hard,power}=before(w),a=lot(n,1).toVar(),b=lot(n,2).toVar(),c=lot(n,3).toVar(),d=lot(n,4).toVar()
       go.w.assign(0)
       // On a street that is only wet a tyre flicks up a few fine drops.
       const film=smoothstep(3,14,speed).mul(field.inside(p,1)).mul(smoothstep(HOLDS*.4,HOLDS,field.read(p).x)).mul(.22)
       If(speed.greaterThan(.5).and(a.lessThan(max(hard,film))),()=>{
         const sheet=step(a,hard).toVar(),right=vec2(spot.w.negate(),spot.z),side=select(d.lessThan(.8),shape.z,shape.z.negate()).toVar()
-        const out=mix(d.sub(.5).mul(1.6),side.mul(mix(.14,.42,b)).mul(speed).mul(hard.mul(.5).add(.5)),sheet),up=mix(c.mul(1.5).add(.2),mix(.05,.24,c.mul(c)).mul(speed).mul(hard.mul(.6).add(.4)),sheet)
+        const out=mix(d.sub(.5).mul(1.6),side.mul(mix(.08,.27,b)).mul(speed).mul(power.mul(.6).add(.4)),sheet),up=mix(c.mul(1.5).add(.2),mix(.03,.4,c.mul(c)).mul(speed).mul(power.mul(.85).add(.15)),sheet)
         const flat=spot.zw.mul(speed.mul(mix(.12,.34,c))).add(right.mul(out)),start=p.add(spot.zw.mul(mix(-.25,.2,b))).add(right.mul(shape.x).mul(side)).sub(spot.zw.mul(speed.mul(BEAT).mul(a)))
         const litres=deep.mul(800*2).mul(shape.x).mul(speed).mul(BEAT/EACH)
         own.assign(vec4(start.x,y.add(.015),start.y,litres.mul(sheet)))
@@ -65,11 +65,11 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
   })().compute(DROPS)
   throwing.setName('Drops off the wheels')
   const lifting=Fn(()=>{
-    const w=int(instanceIndex).toVar(),{spot,shape,p,y,speed,hard}=before(w),n=float(instanceIndex),k=w.mul(ROWS).add(int(beat.sub(floor(beat.div(ROWS)).mul(ROWS)).add(.5))).toVar()
+    const w=int(instanceIndex).toVar(),{spot,shape,p,y,speed,hard,power}=before(w),n=float(instanceIndex),k=w.mul(ROWS).add(int(beat.sub(floor(beat.div(ROWS)).mul(ROWS)).add(.5))).toVar()
     const right=vec2(spot.w.negate(),spot.z),wild=lot(n,5).mul(.24).add(.88)
-    const out=right.mul(shape.z).mul(speed.mul(.36).mul(wild)).mul(hard.mul(.5).add(.5)).add(spot.zw.mul(speed.mul(.2))),from=p.add(right.mul(shape.x).mul(shape.z))
+    const out=right.mul(shape.z).mul(speed.mul(.24).mul(wild)).mul(power.mul(.5).add(.5)).add(spot.zw.mul(speed.mul(.2))),from=p.add(right.mul(shape.x).mul(shape.z))
     rim.element(k).assign(vec4(from.x,y.add(.01),from.y,select(speed.greaterThan(.5),hard,0)))
-    fling.element(k).assign(vec4(out.x,mix(.07,.2,hard).mul(speed).mul(wild),out.y,lot(n,6)))
+    fling.element(k).assign(vec4(out.x,mix(.05,.38,power).mul(speed).mul(wild),out.y,lot(n,6)))
   })().compute(WHEELS)
   lifting.setName('Sheets off the wheels')
 
@@ -146,9 +146,11 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     const cover=shown(thin.mul(holds)).toVar()
     cover.lessThan(.004).discard()
     const face=normalize(flat.mul(dot(flat,sight).sign().negate()).add(vec3(thread.y.sub(.5),lump.x.sub(.5),thread.z.sub(.5)).mul(1.1))).toVar(),edge=abs(dot(face,sight)).oneMinus().pow(5).mul(.9).add(.04).toVar()
-    const through=behind(face.xy.mul(.018)).mul(.86),light=mix(through,glow(world,sight,face),edge.add(smoothstep(.45,.9,thread.w).mul(.4).add(.12)).min(1)).add(lit.mul(.16))
-    const seen=min(cover.mul(1.2),.78).toVar()
-    return vec4(light.mul(seen),seen)
+    // Water in the air is clear. It bends what is behind it, and is bright only where it lies edge on, where it tears, and against a lamp.
+    const rim=holds.mul(holds.oneMinus()).mul(4).toVar(),gleam=glow(world,sight,face).mul(edge.mul(.7).add(rim.mul(.3)).add(smoothstep(.84,.97,thread.w).mul(.25))).add(lit.mul(rim.mul(.16).add(.02))).mul(cover.min(1)).toVar()
+    const body=min(cover.mul(1.6),1).toVar()
+    // Without a picture of what is behind it, it only darkens that a little.
+    return over?vec4(behind(face.xy.mul(.024)).mul(.9).mul(body).add(gleam),body):vec4(gleam,body.mul(.12))
   })()
   const sheets=new Mesh(s,film)
   for(const mesh of [beads,sheets]){mesh.name=(mesh.material as NodeMaterial).name;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.renderOrder=3}
