@@ -317,7 +317,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamp pass reads the car's frame.
       const continuous=cinema.update(ctx,camera,film,smear)
       rivers?.update(display,ctx.time,tier===3&&film&&ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?rainfall(ctx):0,glass.pace.value)
-      if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
+      if(tier===3)bodies.update(camera,ctx.cars,ctx.road,ctx.tram)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
