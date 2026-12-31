@@ -100,6 +100,7 @@ Check a change with `tests/springs.test.mts`.
 - [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.
 - [`enamel.ts`](../src/vehicles/cars/enamel.ts) paints them. Each point knows its material and how open it lies, so one lacquer serves all of a car. A new material needs a line in `sculpted.ts`.
 - All rows of points in a side run along its two creases. A row that crosses one shows as a dark smudge on a black car.
+- The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all eight.
 - Paint that looks up mirrors a clean sheet of sky and the sides a darker street. `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) does so wherever a shape knows how `open` it is. The dark road under every vehicle is in `optics/bodies.ts`.
 - Lamps shine in their own bowls up to 30 m. `lit` tells each car which. Beyond, the usual glare takes over.
 

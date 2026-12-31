@@ -241,11 +241,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
+  const {water,swells,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
   water.renderOrder=5000
+  if(swells)sky.material.addEventListener('dispose',swells.dispose)
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0,streetAir=0,exposure=1,film=0,wider=0
   const mirrorCamera=new T.PerspectiveCamera()
@@ -321,6 +322,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     const gloom=storm?.gloom??0
     u.steam.value=storm?.steam??0
     all?.update()
+    if(swells&&webGPU(renderer)&&water.visible)swells.update(renderer,u.t.value)
     const key=[Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
     if(last!==key){
       last=key
@@ -653,7 +655,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,swells,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
