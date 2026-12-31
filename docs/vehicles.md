@@ -76,7 +76,7 @@ A body leans up to 2° within the speed limits. The driver's head moves by one o
 
 `Aboard` in `src/core/balance.ts` moves the passengers and the hand straps with the floor they are on. People near each other move alike, but one gives way more than the next. The straps slant as one shape for each body. They cost a draw for each of the X54's three bodies with straps, and only for a player who is inside or close by.
 
-`src/vehicles/shiver.ts` gives play to what is held loosely in the player's own tram: the leaves of the doors with their rubber on Ultra, the arms of the wipers and the curtains of the pub tram. Mark a thing with `loosen(thing, kind)` and add `quiver(thing)` where the vehicle places it. The handles of the straps tremble at the same speed as the head. All of it stops with **Reduce camera motion**. While a door of an articulated tram trembles, its leaves are drawn apart from the body.
+`src/vehicles/shiver.ts` gives play to what is held loosely in the player's own vehicle: the leaves of the doors with their rubber in every tram and train, the arms of the wipers in the trams and the curtains of the pub tram. Mark a thing with `loosen(thing, kind)` and add `quiver(thing)` where the vehicle places it. The handles of the straps tremble at the same speed as the head. All of it stops with **Reduce camera motion**. While the shut doors of a new tram tremble, one more draw for each finish of a body has all of its leaves. A leaf that strikes its track is also the rattle that is heard: `Springs.rattled()` hands the blow to the ears, and the sound has no clock of its own. It sounds with reduced motion and on a phone as well.
 
 Check a change with `tests/springs.test.mts`.
 

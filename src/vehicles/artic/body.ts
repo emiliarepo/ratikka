@@ -7,7 +7,6 @@ import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layo
 import type { CarSection } from './index.js';
 import type { Livery, Palette } from './livery.js';
 import * as THREE from 'three';
-import { loosen } from '../shiver.js';
 import { batch, doorButton, gasket, threshold, type Batch } from './geometry.js';
 import { BEHIND, cab } from './cab.js';
 import { shell, type Shell } from './shell.js';
@@ -298,7 +297,6 @@ export function* bodySteps(
             tracks[key] = [own, face === g ? own : batch(face, finishes)];
             if (face !== g) street!.add(face);
             const side = rear ? -s : s;
-            if (initialLevel.deep) loosen(g, 'door');
             g.name = side === -1 ? 'left-leaf' : 'right-leaf';
             doors.push({ g, s, side, t, travel: w + 0.03, z: p, single: !!single });
           }

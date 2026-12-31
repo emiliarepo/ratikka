@@ -162,7 +162,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
     sound.x=dx*right.x+dy*right.y+dz*right.z
     sound.y=dx*up.x+dy*up.y+dz*up.z
     sound.z=dx*ahead.x+dy*ahead.y+dz*ahead.z
-    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.long=sound.pace=sound.sand=sound.slip=undefined
+    sound.type=sound.machine=sound.part=sound.speed=sound.power=sound.brake=sound.bend=sound.doors=sound.setts=sound.amount=sound.knocks=sound.foot=sound.long=sound.pace=sound.sand=sound.slip=sound.rattle=undefined
     sound.indoor=sound.other=sound.ring=false
     sound.seed=0
     return sound
@@ -459,7 +459,7 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
         const {car,controlled,route,stock}=game,t=game.train
         cast.push({uid:controlled??'own',stock,wheels:fleet.player.springs.car.spec,route,s:car.s,speed:car.speed,doors:t.doors,flip:car.flip,far:awayFrom(eye,view,route,car.s),
           traction:'traction' in t?t.traction:undefined,brake:'brake' in t?t.brake:undefined,
-          sand:'sand' in t&&t.sand>0&&Math.abs(car.speed)>.2?t.sand>SANDING-POURS?1:DRIPS:0,slip:'slip' in t?t.slip:0})
+          sand:'sand' in t&&t.sand>0&&Math.abs(car.speed)>.2?t.sand>SANDING-POURS?1:DRIPS:0,slip:'slip' in t?t.slip:0,rattle:inside&&dt>0?fleet.player.springs.rattled():0})
         if(inside){
           const {tx,tz}=route.pose(car.s),way=car.flip?-1:1
           rush.step(eye,tx*way,tz*way,hulls(controlled??'own'),dt)

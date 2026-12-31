@@ -122,6 +122,36 @@ test('the head moves the same at 15 and 60 pictures a second',()=>{
     for(const [i,a] of slow.entries())for(const k of ['nod','tip'] as const)assert.ok(Math.abs(a[k]-fast[i][k])<.08,`${k} at ${a.t}: ${a[k]} and ${fast[i][k]}`)
   }
 })
+test('a door is heard when it is seen to strike, on points and hardly on a good rail',()=>{
+  const body=new T.Group(),door=loosen(new T.Object3D,'door'),route=street('rattle'),path=pathOf(route),bed=new Trackbed('rattle',[{s:75,kind:'points'}])
+  body.add(door)
+  const springs=new Springs([{group:body,length:8.8}],x54)
+  const ride=(speed:number,still=false)=>{
+    const heard:number[]=[]
+    let far=0
+    springs.rest()
+    for(let i=0;i<60*70/speed;i++){
+      const s=50+i*speed/60
+      springs.ride(path,bed,{s,facing:1,speed,acceleration:0},1/60,still)
+      const hard=springs.rattled()
+      if(hard){
+        assert.ok(hard<=1&&(still||Math.abs(quiver(door))>.0005),`${quiver(door)}`)
+        heard.push(s)
+      }
+      assert.equal(springs.rattled(),0,'one blow is heard once')
+      far=Math.max(far,Math.abs(quiver(door)))
+    }
+    return {heard,far}
+  }
+  assert.equal(ride(9).heard.length,0,'nobody is inside')
+  springs.hang(false,true)
+  const {heard}=ride(9)
+  assert.ok(heard.length>0&&heard.length<4&&heard.every(s=>Math.abs(s-75)<14),heard.join())
+  assert.equal(ride(3).heard.length,0)
+  // Less motion for the eye is no less sound.
+  const calm=ride(9,true)
+  assert.ok(calm.heard.length>0&&calm.far===0)
+})
 test('doors, wipers and curtains tremble on the ride, each in its own way, and rest at a stop and for whoever wants no motion',()=>{
   const body=new T.Group(),things=(['door','door','wiper','curtain'] satisfies Kind[]).map(kind=>loosen(new T.Object3D,kind))
   body.add(...things)

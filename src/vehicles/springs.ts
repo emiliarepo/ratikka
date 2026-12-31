@@ -13,7 +13,6 @@ import {x34Spec} from './x34/spec.js'
 import {sparakoffSpec} from './sparakoff/spec.js'
 import {trainTypes} from './commuter/index.js'
 import {isTrain} from './train-type.js'
-import {initialLevel} from '../render/levels.js'
 import {x54Bogies} from './artic/body.js'
 import type {Stock} from './stock.js'
 import type {StockGeometry} from './metro-stock.js'
@@ -52,6 +51,9 @@ function displace({up,right,pitch,yaw,roll,hop,rock}:Offset){
   return shift.set(right,up+hop+PIVOT,0).sub(low.set(0,PIVOT,0).applyQuaternion(turn))
 }
 
+/** A blow of a door that is heard, and the seconds before the next one. */
+const HARD=.25,PAUSE=.35
+
 /** The bodies of one vehicle, moved on their springs after the track has placed them. */
 export class Springs{
   readonly car:Suspension
@@ -62,6 +64,8 @@ export class Springs{
   /** Doors, wipers and curtains, looked for once somebody sits inside. */
   private shivers?:readonly Shiver[]
   private inside=false
+  /** Seconds until the next rattle may be heard. */
+  private quiet=0
   private moved=false
   private coffee?:Coffee
   /** Whoever hears what swings and spills in here. */
@@ -90,7 +94,7 @@ export class Springs{
   }
   /** Show the hand straps to whoever can see them, and let doors, wipers and curtains tremble for whoever is `inside`. */
   hang(shown:boolean,inside=false){
-    if(inside!==this.inside&&!initialLevel.compact){
+    if(inside!==this.inside){
       this.inside=inside
       this.shivers??=Shiver.in(this.sections)
       for(const one of this.shivers)one.join(this.car,inside)
@@ -132,7 +136,9 @@ export class Springs{
   }
   /** The bodies have just been placed on the track. They stay there if they are `still`, and the wheels meet the same places. */
   ride(path:Path,bed:Trackbed,travel:Travel,dt:number,still=false){
+    for(const one of this.shivers??[])one.struck=0
     this.car.advance(path,bed,travel,dt)
+    this.quiet-=dt
     if(still)return this.calm()
     this.moved=true
     if(this.inside)for(const one of this.shivers??[])one.show()
@@ -151,9 +157,17 @@ export class Springs{
       if(lying?.visible)lying.roll()
     }
   }
+  /** How hard a door has struck its track in this picture, from 0 to 1. What the eye sees and the ear hears is one blow. */
+  rattled(){
+    if(!this.inside||this.quiet>0)return 0
+    const hard=Math.max(0,...(this.shivers??[]).map(one=>one.struck))
+    if(hard<HARD)return 0
+    this.quiet=PAUSE
+    return hard
+  }
   /** Nothing in here moves for somebody who asked for less motion. */
   private calm(){
-    if(this.inside)for(const one of this.shivers??[])one.calm()
+    if(this.inside)for(const one of this.shivers??[])one.hide()
     for(const hanging of this.straps)if(hanging?.visible)hanging.calm()
   }
   /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */

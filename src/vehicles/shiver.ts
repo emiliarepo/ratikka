@@ -1,4 +1,5 @@
-import type {Object3D} from 'three'
+import {Object3D} from 'three'
+import {initialLevel} from '../render/levels.js'
 import {clamp} from '../core/route.js'
 import type {Load,Suspension} from '../core/suspension.js'
 
@@ -49,8 +50,12 @@ export class Shiver implements Load{
     for(const [i,{group}] of sections.entries())group.traverse(o=>{
       if(typeof o.userData.play==='string')found.push(new Shiver(o,i,found.length))
     })
+    // A phone shows none of them, and hears a door all the same.
+    if(initialLevel.compact)return [new Shiver(loosen(new Object3D,'door'),0,0)]
     return found
   }
+  /** How hard it struck its stop in this step, from 0 to 1. */
+  struck=0
   join(car:Suspension,shown:boolean){
     if(shown===car.loads.has(this))return
     if(shown)car.loads.add(this)
@@ -59,15 +64,21 @@ export class Shiver implements Load{
       this.calm()
     }
   }
+  /** It moves on, and is heard, but nobody sees it. */
+  hide(){this.thing.userData.quiver=this.thing.userData.sway=0}
   calm(){
-    this.x=this.vx=this.z=this.vz=0
-    this.show()
+    this.x=this.vx=this.z=this.vz=this.struck=0
+    this.hide()
   }
   push(dt:number,forward:number,right:number,up:number,tilt:number){
     const {rate,play:{damping,aside,ahead,knock,most}}=this
     this.vx-=(aside*right+knock*(up+.5*tilt)+rate*(rate*this.x+2*damping*this.vx))*dt
     this.x+=this.vx*dt
-    if(Math.abs(this.x)>most){this.x=clamp(this.x,-most,most);this.vx*=BACK}
+    if(Math.abs(this.x)>most){
+      this.struck=Math.max(this.struck,Math.min(1,Math.abs(this.vx)/(rate*most)-1))
+      this.x=clamp(this.x,-most,most)
+      this.vx*=BACK
+    }
     if(!ahead)return
     this.vz-=(ahead*forward+rate*(rate*this.z+2*damping*this.vz))*dt
     this.z=clamp(this.z+this.vz*dt,-most,most)
