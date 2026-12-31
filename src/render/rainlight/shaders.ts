@@ -334,6 +334,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   way.y.assign(max(way.y,.012))
   If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
+  // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
+  const mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
   // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
@@ -343,6 +345,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const beat=u.t.mul(2.5),turn=floor(beat).toVar(),wave=mix(mix(at(turn),at(turn.add(1)),fract(beat)),.5,smoothstep(.15,.5,footprint)).toVar()
     const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
+    env.assign(mix(env,mirror,calm))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
   // so there it never lies thick enough to be a mirror.

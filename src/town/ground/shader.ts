@@ -707,10 +707,13 @@ export function createGround(u:GroundUniforms){
           const brim=smoothstep(-.16,.17,depth),puddle=initialLevel.compact?null:brim.toVar()
           // A few calm puddles: along the kerb, in ruts and in hollows. Stones stand out of them, and a joint alone is too narrow to mirror.
           if(puddle)If(showing.greaterThan(0),()=>{
-            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018)).add(storm.pour.mul(.6))
+            const low=max(gutter,drainage).mul(.2).add(mark.mul(close).mul(u.falling.mul(.05).add(road?.15:.08))).add(select(slab,.075,.045)).sub(seen.w.sub(.5).mul(select(sett,.12,.04))).sub(one.sub(look.held).mul(.4)).sub(one.sub(rain).mul(.15)).add(u.falling.mul(.018)).add(storm.pour.mul(.6)).toVar()
+            // Once the drops stop, the last water has run to the lowest places and stands there with a clear outline: at the kerb and where wheels have worn the road.
+            const calm=initialLevel.passes===3
+            if(calm)low.addAssign(one.sub(u.falling).mul(max(gutter,drainage).mul(.16).add(road?mark.mul(close).mul(.09):0)))
             // As it dries, its rim turns from a line into a damp border. Under a wall of water the pools run together.
             // Drops keep it moving, most where it is shallow, so in rain it has no line either.
-            puddle.assign(smoothstep(0,max(max(one.sub(rain),storm.pour).mul(.3),u.falling.mul(rain).mul(.12)).add(.05),standing({patina,scatter,speck},low)))
+            puddle.assign(smoothstep(0,max(max(one.sub(rain).mul(calm?.33:1),storm.pour).mul(.3),u.falling.mul(rain).mul(.12)).add(.05),standing({patina,scatter,speck},low)))
             // What runs off along a kerb is as deep as a finger is thick.
             puddle.mulAssign(length(look.run).mul(.65).oneMinus())
           })
