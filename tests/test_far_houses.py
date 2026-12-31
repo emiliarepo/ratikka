@@ -4,6 +4,8 @@ import gzip
 import json
 import struct
 
+import numpy as np
+
 from compiler import far_houses, far_view
 from tests.test_far_view import city
 
@@ -42,3 +44,22 @@ def test_file_and_city_agree(tmp_path, monkeypatch):
     assert json.loads(before[1])['extras'].count('houses.rc') == 1
     far_houses.main()
     assert before == [(tmp_path/'city'/n).read_bytes() for n in ('houses.rc', 'city.json')]
+
+
+def pyramid(wide, low, high):
+    a, tip = wide/2, [0, high, 0]
+    corners = [[-a, low, -a], [a, low, -a], [a, low, a], [-a, low, a]]
+    return [[corners[n], corners[(n+1) % 4], tip] for n in range(4)]
+
+
+def test_a_spire_stands_on_its_church():
+    nave = [[[-20, 12, -10], [20, 12, -10], [20, 12, 10]], [[-20, 12, -10], [20, 12, 10], [-20, 12, 10]]]
+    steps = far_houses.stacked(np.array(nave+pyramid(8, 12, 60), float), 0, 60)
+    assert 2 <= len(steps) <= far_houses.STEPS
+    assert steps[0][0] == 0 and abs(steps[0][1]-12) < 3 and steps[-1][1] == 60
+    # Each step stands on the one below and is smaller.
+    assert all(a[1] == b[0] for a, b in zip(steps, steps[1:]))
+    areas = [s[2].area for s in steps[1:]]
+    assert areas == sorted(areas, reverse=True) and areas[0] < 70
+    # A plain block stays one box.
+    assert far_houses.stacked(np.array(nave, float), 0, 12) == []
