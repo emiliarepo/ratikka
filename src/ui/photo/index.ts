@@ -36,6 +36,8 @@ export interface Hours {
   readonly aboard:boolean
   /** How much of the street is still heard, from 0 to 1. */
   readonly street:number
+  /** How far the ears are up in the wind, where the whole city is one hum, from 0 to 1. */
+  readonly air?:number
   /** The rockets of a midnight that goes by in seconds. */
   readonly rockets?:Lapse
   /** Seconds that lie on each other in one picture, for an eye that stands still, and those since the last one. The journey itself has none, as it waits. */

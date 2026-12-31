@@ -1,6 +1,7 @@
 """Film the view from above: out of the seat, up over the city, and down into another vehicle, in one move.
 
-python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills]
+python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills] [--sound]
+`--trailer` is the cut of 20 seconds: dusk after rain, with sound. The last drops are heard on the pane.
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -10,9 +11,10 @@ from pathlib import Path
 import subprocess
 
 from qa.immersion import open_game
+from qa.ride import HEAR
 from qa.regional_selector import ROOT, chromium, pinned_city
 
-START = """async ([key,at,hour,weather,season,level,rained])=>{
+START = """async ([key,at,hour,weather,season,level,rained,trailer])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:level,quality:2,ultra:level===5,season,weather:rained?'rain':weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:false,muted:true})
@@ -28,6 +30,20 @@ START = """async ([key,at,hour,weather,season,level,rained])=>{
   if(!s.lens.bird?.enter)throw Error('No view from above')
   const paper=document.createElement('canvas'),ink=paper.getContext('2d'),c=s.display.domElement
   paper.width=c.width;paper.height=c.height
+  // Every call to the soundscape is kept, and played again into a file afterwards.
+  const heard=window.heard=[],plain=(value,depth=0)=>{
+    if(value===null||typeof value!=='object')return typeof value==='function'?undefined:value
+    if(Array.isArray(value))return depth<4&&value.length<400?value.map(v=>plain(v,depth+1)):undefined
+    if(depth&&Object.getPrototypeOf(value)?.isObject3D||value.isObject3D||value.isTexture||depth>3)return
+    const out={}
+    for(const key in value)if(!/^(sky|car|cabin|road|cars|dynamicLamps)$/.test(key))out[key]=plain(value[key],depth+1)
+    return out
+  }
+  for(const name of ['update','bell','antic','crackle']){
+    if(!s.sound[name])continue
+    const call=s.sound[name].bind(s.sound)
+    s.sound[name]=(...args)=>{const kept=args.map(plain);if(name==='update'){kept[0].muted=false;const t=window.film?.t??0;if(trailer&&t<2.6)Object.assign(kept[0],{weather:'rain',fall:.6*(1-t/2.6)})};heard.push([window.film?.t??0,name,kept]);return call(...args)}
+  }
   window.film={paper,ink,t:0,done:0,took:[],since:0}
   return {line:g.route.line,at:g.train.s,vehicles:g.traffic.length,own:g.controlled,wet:+s.ctx.wet.toFixed(2),weather:s.ctx.weather,sun:+(Math.asin(s.sky.u.sunDir.value.y)*180/Math.PI).toFixed(1)}
 }"""
@@ -63,7 +79,7 @@ STEP = """async ([count,fps,stay,spot,after])=>{
     }
     out.push(paper.toDataURL('image/jpeg',.93).split(',')[1])
     const {x,y,z}=s.camera.position
-    log.push({t:+film.t.toFixed(2),phase:s.lens.bird?.phase??'seat',seen:+(s.lens.bird?.seen??0).toFixed(2),at:[x,y,z].map(Math.round),far:!!s.lens.bird?.far.ready,arrived:s.lens.bird?.arrived,label:label&&!label.hidden?label.textContent:'',calls:s.display.info.render.drawCalls,missed:s.display.missed,line:player.game.route.line,ms:Math.round(film.took.at(-1))})
+    log.push({t:+film.t.toFixed(2),phase:s.lens.bird?.phase??'seat',seen:+(s.lens.bird?.seen??0).toFixed(2),at:[x,y,z].map(Math.round),far:!!s.lens.bird?.far.ready,arrived:s.lens.bird?.arrived,waits:!!s.lens.bird?.rest?.wanted,label:label&&!label.hidden?label.textContent:'',calls:s.display.info.render.drawCalls,missed:s.display.missed,line:player.game.route.line,ms:Math.round(film.took.at(-1))})
     if(!s.lens.bird&&(film.done+=1/fps)>=after)return {out,log,over:true}
   }
   const fault=s.gl.getError()
@@ -88,8 +104,13 @@ def main():
     parser.add_argument('--most', type=float, default=45)
     parser.add_argument('--rained', action='store_true', help='It has just rained, so the streets are wet under that sky')
     parser.add_argument('--day', default='2026-10-02', help='The date on the calendar. Birds and passers-by then draw the same lots every time')
+    parser.add_argument('--sound', action='store_true', help='The film gets the sound of the game')
+    parser.add_argument('--trailer', action='store_true', help='20 seconds at dusk after rain, with sound')
     parser.add_argument('--stills', action='store_true')
     args = parser.parse_args()
+    if args.trailer:
+        args.rained = args.sound = True
+        args.sky, args.stay, args.after = '19.5,clear,autumn', 1.6, 1.2
     args.out.mkdir(parents=True, exist_ok=True)
     for old in args.out.glob('f-*.jpg'):
         old.unlink()
@@ -98,7 +119,7 @@ def main():
     errors, n, rows = [], 0, []
     with pinned_city(args.stage, args.web, trial=True) as url, chromium() as browser:
         page = open_game(browser, url, errors, args.width, level=args.level, height=round(args.width*9/16), day=args.day)
-        print(json.dumps(page.evaluate(START, [key, float(at), float(hour), weather, season, args.level, args.rained])), flush=True)
+        print(json.dumps(page.evaluate(START, [key, float(at), float(hour), weather, season, args.level, args.rained, args.trailer])), flush=True)
         try:
             while n < args.most*args.fps:
                 found = page.evaluate(STEP, [10, args.fps, args.stay, args.spot, args.after])
@@ -110,12 +131,15 @@ def main():
                 print(json.dumps(rows[-1]), flush=True)
                 if found['over']:
                     break
+            if args.sound and not args.stills:
+                heard = base64.b64decode(page.evaluate(HEAR, n/args.fps))
+                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', '-', str(args.out/'film.wav')], input=heard, check=True)
         finally:
             (args.out/'log.json').write_text(json.dumps(rows))
             for error in errors[:5]:
                 print(error[:1500], flush=True)
     if not args.stills:
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(args.fps), '-i', str(args.out/'f-%05d.jpg'), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(args.out/'film.mp4')], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(args.fps), '-i', str(args.out/'f-%05d.jpg'), *(['-i', str(args.out/'film.wav'), '-c:a', 'aac', '-b:a', '256k', '-shortest'] if args.sound else []), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(args.out/'film.mp4')], check=True)
     assert not errors
 
 

@@ -651,24 +651,30 @@ export class Session{
     }
     return cab
   }
+  /** What `follow` will sit down in. */
+  boards(entry:Pick<Ride,'key'|'run'>&{number?:number},unit=0):{stock:Stock;number:number}{
+    const route=this.routes[entry.key]
+    if(route.vehicle==='sm5'){
+      const stock=stockOf(route,entry)
+      return {stock,number:unitNumber(stock,numberFor(entry),clamp(unit,0,unitsOf(entry.run)-1))}
+    }
+    const stock=isTrain(this.stock)||entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)?'x54':this.stock
+    return {stock,number:stock==='sparakoff'?175:stock==='x54'&&!shortPlatforms(route.line)?numberFor(entry):this.number}
+  }
   follow(entry:Ride,view:JourneyView,unit=0){
     if(this.clock!==this.separation.time)this.separation=new Separation(this.table,this.clock)
     this.mode='ride'
     this.view=view
     this.key=entry.key
     this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run,arrived:entry.arrived}
+    Object.assign(this,this.boards(entry,unit))
     this.controlled=entry.uid
     this.displaced=null
     if(this.route.vehicle==='sm5'){
-      const type=stockOf(this.route,entry)
-      this.stock=type
       this.seat=clamp(this.seat,0,this.interior.seats.length-1)
       this.unit=clamp(unit,0,unitsOf(entry.run)-1)
-      this.number=unitNumber(type,numberFor(entry),this.unit)
-    }else if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
+    }
     this.assignment=undefined
-    if(this.stock==='x54'&&!shortPlatforms(this.route.line))this.number=numberFor(entry)
-    if(this.stock==='sparakoff')this.number=175
     this.seat=this.interior.freeSeat(this.number,this.seat)
     this.rider=this.interior.aisle(this.interior.seats[this.seat].z,entry.run.flip?Math.PI:0)
     this.train=this.sample()

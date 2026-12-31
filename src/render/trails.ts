@@ -18,8 +18,11 @@ const SALOONS=[[1,.52,.13],[.16,.95,.62],[.30,.24,.58],[1,.34,.06],[.03,.42,1]] 
 /** Which of them is the player's. */
 export const OWN=4
 
+/** Metres above the sea between which the glow of a hidden street begins to show over the roofs. */
+const OVER=[90,280] as const
+
 /** A strip of light along a road or a track, seen from afar. It is never thinner than a point of the picture, and pays for that with its strength. */
-function strips(count:number,u:Light,ends:readonly [number,number]=LAND_ENDS){
+function strips(count:number,u:Light,ends:readonly [number,number]=LAND_ENDS,over:readonly [number,number]=OVER){
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,1,-1,0,1,1,0,0,1,0],3))
   g.setIndex([0,1,2,0,2,3])
@@ -64,7 +67,7 @@ function strips(count:number,u:Light,ends:readonly [number,number]=LAND_ENDS){
       bright.value=more
       pixel.value=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,height)
       amount.value=strength
-      risen.value=T.MathUtils.smoothstep(camera.position.y,90,280)
+      risen.value=T.MathUtils.smoothstep(camera.position.y,...over)
       mesh.visible=strength>.001
       glow.visible=risen.value>0
     },
@@ -126,9 +129,9 @@ const DRAWN=130,FLASH=17
 /** Roads for `createRoadLight`: from where to where, metres from the start of the road at both ends, and the cars of a day. */
 export interface Lanes {count:number;from:Float32Array;to:Float32Array;flow:Float32Array}
 /** The cars on all roads as a stream of light. No car is known by itself, only how many pass and where to. */
-/** `ends` is where it fades out. */
-export function createRoadLight({count,from,to,flow}:Lanes,u:Light,ends?:readonly [number,number]){
-  const strip=strips(count,u,ends)
+/** `ends` is where it fades out, and `over` the heights between which the glow of hidden streets comes. */
+export function createRoadLight({count,from,to,flow}:Lanes,u:Light,ends?:readonly [number,number],over?:readonly [number,number]){
+  const strip=strips(count,u,ends,over)
   strip.g.setAttribute('begin',new T.InstancedBufferAttribute(from,4))
   strip.g.setAttribute('finish',new T.InstancedBufferAttribute(to,4))
   strip.g.setAttribute('flow',new T.InstancedBufferAttribute(flow,2))

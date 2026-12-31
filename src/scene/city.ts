@@ -643,11 +643,12 @@ export class CityView {
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   /** The place that stays in detail while the eye is far above, and how far the city stands around it. */
-  private heart?:Position&{readonly tiles:Level['tiles']}
+  private heart?:Position&{readonly tiles:Level['tiles'];readonly waits:boolean}
   private lod(){return this.recording??this.heart?.tiles??this.level.tiles}
   /** Shows the whole city around a place to an eye far above, or follows the eye again. */
-  overlook(at?:Position,towards:Position={x:0,z:0}){
-    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles)}
+  /** Nobody `waits` for ground that something else covers meanwhile. It is laid a little in every picture. */
+  overlook(at?:Position,towards:Position={x:0,z:0},waits=true){
+    this.heart=at&&{x:at.x,z:at.z,tiles:overlooked(this.level.tiles),waits}
     const {x,z}=at??this.origin
     this.select(x,z,towards.x,towards.z,1.5)
   }
@@ -715,7 +716,7 @@ export class CityView {
     // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
     // on the first open selection, even if the camera barely moved.
     if(!this.underCover)this.layHills()
-    this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
+    this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry===true&&this.heart&&!this.heart.waits?'ahead':hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
   }

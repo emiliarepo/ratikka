@@ -1237,6 +1237,19 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const blind=room.greaterThan(BLINDS).or(office).toVar(),white=select(blind,glassID.lessThan(.8),room.lessThan(.14))
               cloth.assign(mix(mix(dyeOf(glassID),vec3(.4,.41,.42),select(blind,1,0)),vec3(...CLOTHS[0]),select(white,1,0)))
             })
+            If(u.calm.greaterThan(0).and(shop.or(entry).not()),()=>{
+              // Blinds hang half down and lamps stand in a corner. Some floors are dark, and the stairs are one thin column.
+              const floors=hash(vec2(cell.y.mul(7).add(seed),173)).toVar(),stairs=office.not().and(field.w.greaterThan(4.5)).and(abs(cell.x.sub(floor(field.w.mul(.5)))).lessThan(.1)).toVar()
+              const part=select(stairs,.24,glassID.mul(37.7).fract().mul(.5).add(.36)).toVar(),off=select(stairs,0,room.sub(.5).mul(one.sub(part)).mul(1.7)),soft=dd.x.div(halfW).max(.02).toVar()
+              const slim=one.sub(smoothstep(part.sub(soft),part.add(soft),abs(across.div(halfW).sub(off)))).toVar()
+              // Beyond the size of a window only its mean light counts.
+              slim.assign(mix(slim,part,smoothstep(.35,1.1,soft)))
+              const up=select(stairs,1,step(select(office,.46,.17),floors)),cool=step(select(office,.62,.86),tint.mul(.6).add(floors.mul(.4)))
+              const bulb=select(stairs,vec3(1,.76,.44),mix(mix(vec3(1,.46,.16),vec3(1,.7,.38),room),vec3(.72,.86,1),cool))
+              warmth.assign(mix(warmth,bulb,u.calm.mul(.85)))
+              const own=select(stairs,lamplit.mul(.3),lit.mul(up).mul(glassID.mul(91.3).fract().mul(.5).add(.3)))
+              lit.assign(mix(lit,own.mul(slim),u.calm))
+            })
             // The room has a few hundredths of the light outside. What its own lamps add shows only as the street gets dark.
             const inside=vec3(.024,.022,.02).toVar(),lamps=warmth.mul(lit).toVar()
             if(rooms)If(shop.and(carved).and(roomFade.greaterThan(0)).and(entry.not()).and(fade.lessThan(1)),()=>{

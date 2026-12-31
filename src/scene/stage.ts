@@ -1827,7 +1827,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
   }
   function updateSound(step:number,street:boolean,stage?:typeof hetki.rave){
-    const p=camera.position,loud={dt:step,volume:settings.volume*(settings.effects??1)*(lens.bird?.hours?.street??1),muted:settings.muted}
+    const p=camera.position,above=lens.bird?.hours,air=above?.air??0,loud={dt:step,volume:settings.volume*(settings.effects??1)*(above?.street??1),muted:settings.muted}
     const {distance:shore,density,water}=sky.land.surroundings(p)
     const ease=1-Math.exp(-step/1.5)
     watery+=(.04+.79*smooth((150-shore)/125)-watery)*ease
@@ -1842,12 +1842,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
     // Indoors neither rain nor wind is heard, and little of the street.
     const indoors=sheltered(p.x,p.z,p.y),dry=indoors||(ctx.below??0)>.5
-    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0)),
-      view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
+    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0))*(1-air),
+      ...air&&{wind:T.MathUtils.lerp(ctx.wind??.4,.8,air)},
+      view:walking?'walk' as const:above?.air!==undefined&&!above.aboard?'exterior' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
+      lying:lying.value,cold:dry?0:rime.value,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */

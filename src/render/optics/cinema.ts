@@ -290,8 +290,11 @@ export const inOwnCar=(p:V3,away:F,{carSide,carUp,pane,blade}:CinemaUniforms)=>{
 }
 
 export function sidePane(p:V3,{carSide,carAhead,carUp,pane}:CinemaUniforms){
-  const across=dot(p,carSide.xyz).toVar(),t=pane.z.mul(sign(across)).sub(carSide.w).div(across).toVar()
-  return vec4(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),step(t,.985),sign(across).negate())
+  const across=dot(p,carSide.xyz).toVar(),away=abs(carSide.w).toVar(),out=away.greaterThan(pane.z).and(away.lessThan(50)).toVar()
+  // An eye that flies beside the car looks in through the near pane. Only what lies deeper than the wall is behind glass.
+  const near=sign(select(out,carSide.w,across)).toVar(),t=pane.z.mul(near).sub(carSide.w).div(across).toVar(),height=dot(p,carUp).add(pane.w)
+  const within=abs(across.add(carSide.w)).lessThan(pane.z.sub(.2)).and(height.greaterThan(.25)).and(height.lessThan(3.9))
+  return vec4(near.negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,carUp).mul(t).add(pane.w),select(out,select(within,float(1),float(0)),step(t,.985)),near.negate())
 }
 
 export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,eyeAt,pixel,outside}:Space,disc:Texture){

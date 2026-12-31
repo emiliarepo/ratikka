@@ -29,7 +29,7 @@ INIT = """async ()=>{
   startGraphics(5)
   const T=await import('three'),{createSky}=await import('/render/weather.js'),{installFilm}=await import('/render/film.js')
   const {FarHouses,readHouses}=await import('/town/far/houses.js'),{FarLand,farSight}=await import('/town/far/ground.js'),{GAPS,paintRegion}=await import('/scene/above/region.js')
-  const {readLight}=await import('/ui/map/light.js'),{createLampDots}=await import('/render/optics/lamp-dots.js'),{shoreLight}=await import('/town/far/shore.js')
+  const {readLight}=await import('/ui/map/light.js'),{createLampDots}=await import('/render/optics/lamp-dots.js'),{shoreLight}=await import('/town/far/shore.js'),{LowClouds}=await import('/scene/above/clouds.js')
   const open=async name=>new Response((await fetch('/city/'+name)).body.pipeThrough(new DecompressionStream('gzip')))
   const spent={},clock=(name,from)=>{spent[name]=Math.round(performance.now()-from)}
   let t=performance.now()
@@ -68,10 +68,11 @@ INIT = """async ()=>{
   scene.add(dots.mesh)
   const {data,width}=step.value.image,shore=shoreLight(all.map(([x,z])=>[x,z]),(x,z)=>data[4*(Math.floor((z-meta.bounds[1])/8)*width+Math.floor((x-meta.bounds[0])/8))]>128,u)
   scene.add(shore.mesh)
+  const clouds=new LowClouds({scene,sky},0,0)
   window.far={T,eye,display,scene,sky,houses,land,dots,spent,
     async take([from,aim,fov],[hour,weather,season]){
       eye.position.fromArray(from);eye.fov=fov;eye.updateProjectionMatrix();eye.lookAt(...aim);eye.updateMatrixWorld()
-      const ahead=eye.getWorldDirection(new T.Vector3),ctx={time:80,hour,season,weather,wind:.4,night:0,over:{x:aim[0],z:aim[2],sight:SIGHT||1,shutter:2.6,iris:.8,above:1,pools:1,dim:.8,arcs:0}}
+      const ahead=eye.getWorldDirection(new T.Vector3),ctx={time:80,hour,season,weather,wind:.4,night:0,over:{x:aim[0],z:aim[2],sight:SIGHT||1,shutter:2.6,iris:.8,above:1,pools:1,dim:.8,arcs:0,calm:0}}
       houses.look(eye.position,2*Math.tan(fov*Math.PI/360)/innerHeight)
       let shots=0
       for(;shots<40&&(shots<6||display.missed);shots++){
@@ -79,6 +80,7 @@ INIT = """async ()=>{
         if(!SIGHT)ctx.over.sight=farSight(u.haze.value*ctx.over.sight)
         u.awake.value.set(.95,.4)
         dots.night.value=ctx.night*.85
+        clouds.show(eye,1,.02)
         shore.pixel.value=2*Math.tan(fov*Math.PI/360)/innerHeight
         display.beginFrame();display.render(scene,eye)
         await new Promise(requestAnimationFrame)
