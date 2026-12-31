@@ -1446,8 +1446,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(passes===3&&inMetro){
       ctx.cars=metroNetwork?.trains
       ctx.carriage=metroNetwork?.carriage
-      ctx.roofed=metroNetwork?.roofed
     }
+    if(passes===3)ctx.roofed=metroNetwork?.roofed
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.

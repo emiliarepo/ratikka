@@ -1,5 +1,6 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
-import {Fn,abs,dot,float,fract,max,min,mix,positionLocal,smoothstep,vec2,vec3} from 'three/tsl'
+import {Fn,abs,dot,exp,float,fract,max,min,mix,positionLocal,smoothstep,vec2,vec3} from 'three/tsl'
+import type {Node} from 'three/webgpu'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {litFascia} from '../../parts/platforms/illumination.js'
@@ -7,11 +8,14 @@ import {carriageLight} from '../../parts/platforms/gleam.js'
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {paint} from '../../parts/platforms/finishes.js'
+import {glazed,rawConcrete,trodden} from '../../parts/platforms/surfaces.js'
+import {initialLevel} from '../../../render/levels.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {exitBanks,metroRed,stationName,platformStrip} from '../../parts/platforms/wayfinding.js'
 
-const white=0xffffff
+const white=0xffffff,ultra=initialLevel.passes===3
 type Paint=CanvasRenderingContext2D
+type F=Node<'float'>
 
 function glaze(c:Paint){
   c.fillStyle='#85796e'
@@ -99,7 +103,7 @@ export function finishes(room:PlatformInterior){
   function* finishing(){
     const dispose=yield* finishEach([tile,flute,signs,post,paving],room.group),papers=yield* ads.finishing(room.group)
     for(const mesh of room.group.children)if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
-      if(mesh.material.map===metal||mesh.material.map===ceramic)mesh.material.userData.lining=true
+      if(mesh.material.map===metal||mesh.material.map===ceramic)mesh.material.userData.lining=mesh.material.map===metal?'metal':'tile'
     }
     return ()=>{
       papers()
@@ -116,14 +120,19 @@ export function finishes(room:PlatformInterior){
 export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:PlatformInterior['maps']['stone']){
   const [x,y,z]=frame.world([0,0,0]),[u,,v]=frame.world([1,0,0]),[a,,b]=frame.world([0,0,1])
   const det=(u-x)*(b-z)-(v-z)*(a-x),pitch=frame.length/40
-  const light=(floor:boolean)=>Fn(()=>{
-    const offset=positionLocal.xz.sub(vec2(x,z))
-    const along=dot(offset,vec2(b-z,x-a)).div(det).toVar()
-    const across=abs(dot(offset,vec2(z-v,u-x)).div(det)).toVar()
-    const h=positionLocal.y.sub(y).toVar()
+  const strips=(along:F,across:F)=>{
     const dx=fract(along.div(pitch).add(.5)).sub(.5).mul(pitch)
     const inner=min(abs(across.sub(1.93)),abs(across.sub(6.07))).sub(1.04)
-    const dz=max(0,min(inner,abs(across.sub(10.94)).sub(1.67)))
+    return {dx,dz:max(0,min(inner,abs(across.sub(10.94)).sub(1.67)))}
+  }
+  const axis=[(u-x),(v-z)]
+  const light=(kind:'floor'|'tile'|'metal'|'rock'|'plain')=>Fn(()=>{
+    const floor=kind==='floor'
+    const offset=positionLocal.xz.sub(vec2(x,z))
+    const along=dot(offset,vec2(b-z,x-a)).div(det).toVar()
+    const beside=dot(offset,vec2(z-v,u-x)).div(det).toVar(),across=abs(beside).toVar()
+    const h=positionLocal.y.sub(y).toVar()
+    const {dx,dz}=strips(along,across)
     const rise=float(3.527).sub(h)
     const radius=rise.abs().mul(.36).add(.36)
     const distance=dx.pow2().add(dz.pow2())
@@ -134,8 +143,13 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const spill=vec3(1,.93,.8).mul(pool).mul(smoothstep(-.4,.4,rise).mul(1.4).add(.33))
     const edge=abs(across.sub(frame.half(0)-.063))
     const strip=vec3(.57,.65,.79).div(edge.pow2().add(h.sub(2.48).pow2().mul(.25)).add(.52))
-    const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09))
-    if(floor)return painted.mul(bounce).mul(.59).add(carriageLight())
+    const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09)).toVar()
+    if(floor)return (ultra?trodden(painted.mul(vec3(1.12,1.16,1.2)),8):painted).mul(bounce).mul(.59).add(carriageLight())
+    if(ultra&&kind==='rock')bounce.addAssign(vec3(.23,.21,.185).mul(smoothstep(3.3,4.4,h)))
+    const surface=!ultra||kind==='plain'?painted:kind==='rock'?rawConcrete():glazed(kind,vec2(along,beside),h,3.527,axis,(at,blur)=>{
+      const lamp=strips(at.x,abs(at.y)),far=lamp.dx.pow2().add(lamp.dz.pow2())
+      return exp(far.div(blur.mul(blur)).negate()).mul(float(.12).div(blur)).mul(2.2)
+    })
     const foot=smoothstep(.02,.85,h).mul(.62).add(.38)
     // The opposite track wall picks up the white advertising boxes. The
     // dark intervals between them reveal the curvature of the tunnel.
@@ -143,14 +157,15 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const panel=fract(along.div(18.6)).sub(.25).abs()
     const advert=smoothstep(.19,.32,panel).oneMinus().mul(smoothstep(-1.3,1.3,h)).mul(smoothstep(2.2,4.7,h).oneMinus())
     const returnGlow=vec3(.041,.045,.056).mul(advert.add(.24)).mul(acrossTrack)
-    const lit=painted.mul(bounce).mul(foot).add(returnGlow)
+    const lit=surface.mul(bounce).mul(foot).add(returnGlow)
     return mix(lit,painted.mul(3.2),smoothstep(1.5,1.9,ink.g))
   })()
-  const paving=light(true),shell=light(false),walls=litFascia(shell)
+  const paving=light('floor'),shell=light('plain'),walls=litFascia(shell)
+  const linings=ultra?{tile:light('tile'),metal:light('metal'),rock:light('rock')}:undefined
   for(const mesh of group.children){
     if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial))continue
     const m=mesh.material
     if(m.map&&!m.userData.platformFloor&&!m.userData.lining&&m.map!==stone)continue
-    steady(dress(m,{colorNode:m.userData.platformFloor?paving:m.map?shell:walls}))
+    steady(dress(m,{colorNode:m.userData.platformFloor?paving:m.map?linings?.[m.userData.lining as 'tile'|'metal'|undefined??'rock']??shell:walls}))
   }
 }

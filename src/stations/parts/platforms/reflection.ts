@@ -3,6 +3,7 @@ import {AmbientLight,Color,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane
   PerspectiveCamera,Quaternion,Scene,Vector3,RenderTarget,type Object3D,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,abs,cameraPosition,float,fract,fwidth,length,mix,uv,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
+import {initialLevel} from '../../../render/levels.js'
 import type {Display} from '../../../render/gpu/display.js'
 import {matrix,number,steady} from '../../../render/gpu/nodes.js'
 import {pictureNode} from '../../../render/gpu/passes.js'
@@ -45,13 +46,13 @@ function mirror(image:TextureNode){
     const off=gloss.lessThanEqual(0).or(positionWorld.y.sub(height).abs().greaterThan(.018))
     // Even a black ceiling is darker than lit stone. Leaving bare stone at
     // the joint would trace a white line across that dark reflection.
-    const grout=select(off,float(0),seams.mul(.62))
+    const grout=select(off,float(0),seams.mul(initialLevel.passes===3?.26:.62))
     return mix(base.mul(grout.oneMinus()),seen.mul(bright),select(off,float(0),strength))
   })() as Paint
   return {clip,gloss,height,polish}
 }
 
-export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>,halls:readonly StationHall[]=[]){
+export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>,halls:readonly (Pick<StationHall,'group'|'mirror'>&{/** Its group fills when the player comes near. */deferred?:boolean})[]=[]){
   const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const {clip,gloss,height,polish}=mirror(pictureNode(target.texture))
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
@@ -70,10 +71,10 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
     const [x,y,z]=centre
     return [{room,x,y,z,radius:length/2+half(0)+4,tiles:[8,8] as const,deferred:models.deferred.has(station.id)}]
   })
-  const concourses=halls.flatMap(({group,mirror})=>{
+  const concourses=halls.flatMap(({group,mirror,deferred=false})=>{
     if(!group||!mirror)return []
     const [x,y,z]=mirror.centre
-    return [{room:group,x,y,z,radius:mirror.radius,tiles:mirror.tiles,deferred:false}]
+    return [{room:group,x,y,z,radius:mirror.radius,tiles:mirror.tiles,deferred}]
   })
   const floors=[...platforms,...concourses].map(({room,x,y,z,radius,tiles,deferred})=>{
     const stone=new Set<Object3D>()
