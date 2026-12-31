@@ -59,6 +59,8 @@ The current of the motors is switched at a pitch that climbs a little and wavers
 
 Each stock has its own steps, gears, fans, chime and state of repair in [`natures`](../src/audio/engine/tram.ts). The pitches are our own choice, as no measured spectra of these vehicles were available.
 
+Inside a tram [the ears](../src/scene/ears/trams.ts) also say what holds the rails: a lawn and ballast swallow the wheels, setts and a slab throw them back, and `laid` in [the track bed](../src/core/trackbed.ts) gives the rails of each few streets an age. Older cars let in more hiss (`leaky`), and each body booms at a strength of its own (`bodies`).
+
 A car is so small that its echoes come back within 3 to 10 ms. If their lengths share a step, they agree on one pitch and the car sings it over everything. Ours once did at 1600 Hz. The lengths in [`cabin`](../src/audio/engine/room.ts) come from a search for the most even echo, and a test keeps any pitch of it within 8 dB of its neighbours.
 
 ### The city around the ears
@@ -255,6 +257,12 @@ The three [outdoor raves](events.md#pop-up-parks) rotate with the evening progra
 The hiss of water on hot stones, the gull, its beak on the glass and its gulp are tones and bands of noise in [`antics.ts`](../src/audio/antics.ts). They are our own work and nothing was recorded or sampled.
 
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.
+
+Each series of the Metro has [its own voice](../src/audio/metro/trains.ts): bass, body, wheels, rail and air as bands of noise, and the notes of its motors. [The track](../src/travel/metro/track.ts) says how it sounds at a place. Tunnel, bridge, curves, braking stretches and the width of a platform come from the map. The welds are the ones that rock the cars. How rough a stretch of rail is belongs to the place too, but is invented, for nobody has measured it. The noise is different on each side, so it stands around the ears. A knock is the rail first, then the carriage a little later and lower. A phone leaves out the lowest bass and the hum of the motors, the second side of the noise and the long echoes.
+
+In a car the rolling hides whatever is not hard. A crossing therefore strikes the floor several times harder than its bend says (`BLOW`), and the body answers 14 ms later and lower. In the 63 to 250 Hz range it stands about 5 dB out of the ride and a good weld 2. A tram that stands is 12 to 15 dB quieter than one at 40 km/h.
+
+What to measure a ride against: real trains move by 2 to 4 dB over 4-second averages while they drive on steadily, and trams by up to 7. Above 500 Hz the two sides agree by less than .4. Knocks and doors rise within 13 to 30 ms and take 150 to 550 ms to fall by 10 dB. In a tram 40 Hz lies about 10 to 19 dB below 125 Hz.
 
 Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/index.ts), with oscillators, seeded noise and two synthetic room responses. Nothing is recorded from a real train or station. Effects drop under speech, there is one call per leg and one door warning per dwell, and a driver who holds the doors open does not get the scheduled warning.
 
