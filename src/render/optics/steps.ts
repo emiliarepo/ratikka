@@ -580,7 +580,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
-        if(initialLevel.passes===3)If(hidden.greaterThan(0),()=>{
+        if(initialLevel.passes>=2)If(hidden.greaterThan(0),()=>{
           const fill=mix(u.groundFill,u.skyFill,dot(normalAt(p,lies),u.fillEye).mul(.5).add(.5)).toVar()
           c.mulAssign(underCloud(hidden,sunny,fill,u.beam))
         })
