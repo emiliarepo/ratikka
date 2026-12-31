@@ -45,6 +45,10 @@ import {atTapanila,tapanilaBands,tapanilaRoof} from './tapanila.js'
 import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
+import {materialColor,normalWorldGeometry} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {dress,painted} from '../../render/dress.js'
+import {SOAKS,deepened,dulled,rainedOn,streetWet} from '../../render/soak.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {advertCases,posterLight} from './advert-cases.js'
@@ -152,6 +156,13 @@ function pose(p:Point,a:Point,b:Point):LinePose{
   return {x:p[0],y:p[1],z:p[2],tx:(b[0]-a[0])/n,tz:(b[2]-a[2])/n}
 }
 
+/** Sleepers and gravel in the rain. */
+function inRain(m:MeshLambertMaterial,soaks:number){
+  if(initialLevel.compact)return m
+  const wet=streetWet.mul(rainedOn(normalWorldGeometry)).mul(soaks),bare=(materialColor as unknown as Node<'vec4'>).rgb
+  // Every sleeper has a colour of its own, which Three multiplies in later.
+  return dress(m,{colorNode:m.vertexColors?deepened(painted,wet):bare.mul(dulled(wet))})
+}
 // Local, repeatable granite chips. Mipmaps filter the grain along the track.
 function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
   const n=128,pixels=new Uint8Array(n*n*4)
@@ -896,13 +907,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
   const lit=new MeshBasicMaterial({vertexColors:true})
   let lamps:readonly Lamp[]=[]
-  const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
+  const mat=paint(),gravel=inRain(paint({map:aggregate()}),SOAKS.granite),fill=paint({map:aggregate(LinearFilter)})
   const decks=structures.map(batch=>plainPiece(batch.add(root,mat,'Sillat ja laiturit'))).filter(mesh=>mesh!==null)
   // People stand dry under rail bridges. Only Ultra knows how much light comes back from the street below, so only there do they cast a shadow.
   const covers=(deck:Mesh)=>{deck.userData.roof=true;deck.castShadow=initialLevel.passes===3}
   decks.forEach(covers)
   for(const batch of structures)batch.clear()
-  const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
+  const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=inRain(paint({vertexColors:false}),SOAKS.concrete)
   if(!stream)layFor(Infinity)
   if(!stream)for(const row of parts.values()){
     const {distant}=ballast(row,root,gravel,mat)

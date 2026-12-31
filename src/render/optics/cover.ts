@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {float,ivec2,select,step} from 'three/tsl'
+import {cameraPosition,float,ivec2,mix,select,smoothstep,step,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import {number,pair} from '../gpu/nodes.js'
@@ -10,6 +10,14 @@ import type {Casters} from './distance.js'
 const HALF=48,STEP=12,SIZE=384
 /** The map reaches this far above and below the eye. */
 const UP=90,DOWN=60
+
+let above:((p:Node<'vec3'>)=>Node<'float'>)|undefined
+/** 1 where rain falls and 0 below a roof, for a floor that stands partly under a canopy. The edge of the dry part is ragged by `ragged` metres. Call it
+ * inside `Fn`, for the map comes with the picture. Far from the eye there is no map, and there most of a platform lies in the open. */
+export const rainFalls=(p:Node<'vec3'>,ragged:Node<'float'>)=>{
+  const away=p.xz.sub(cameraPosition.xz).length()
+  return above?mix(above(p.add(vec3(ragged,.3,ragged))),1,smoothstep(HALF-STEP-10,HALF-STEP,away)):float(1)
+}
 
 /** What keeps rain and mist off around the eye: roofs, bridges, stop shelters and the `rooms` of stations from straight above, 25 cm to a texel.
  * Drawn in rain and snow, and near stations for the mist, whenever the eye has moved a few metres. */
@@ -57,6 +65,7 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
     return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)),high.sub(down.mul(UP+DOWN)),-9999) as unknown as Node<'float'>
   }
-  return {update,open,top,again(){ready.value=0},dispose(){map.dispose();depth.dispose()}}
+  above=open
+  return {update,open,top,again(){ready.value=0},dispose(){ready.value=0;if(above===open)above=undefined;map.dispose();depth.dispose()}}
 }
 export type Cover=ReturnType<typeof createCover>
