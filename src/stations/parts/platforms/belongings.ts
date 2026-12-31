@@ -32,6 +32,26 @@ export function post(batch:Batch,high:boolean,x:number,z:number,r:number,y:numbe
   }
 }
 
+/** A round steel bin on a foot, with a dark mouth. */
+export function bin(batch:Batch,x:number,z:number){
+  post(batch,true,x,z,.035,0,.4)
+  post(batch,true,x,z,.15,.38,.52,1.06)
+}
+
+/** The case of the map that `islandDirectory` puts on both sides of it. */
+export function mapCase(batch:Batch,x:number){
+  batch.box(x,0,0,.27,.1,1.06,0x525355)
+  batch.box(x,.1,0,.205,2.1,1.02,0x202327)
+  batch.box(x,2.2,0,.22,.025,1.04,0x898c8b)
+}
+
+/** An iron grating in the floor. */
+export function drain(batch:Batch,x:number,z:number){
+  const quad=(l:number,r:number,b:number,f:number,y:number,color:number)=>batch.quad([l,y,b],[l,y,f],[r,y,f],[r,y,b],color)
+  quad(x-.3,x+.3,z-.19,z+.19,.006,0x4c4d4e)
+  for(let k=0;k<11;k++)quad(x-.27+k*.05,x-.245+k*.05,z-.16,z+.16,.008,0x101112)
+}
+
 /** The wooden seats of Hakaniemi and Sörnäinen, five in a row, on steel feet. They stand back to back or along a wall:
  * `sides` says which ways they look, and (x,z) is behind their backs. */
 export function curvedSeats(batch:Batch,x:number,z:number,sides:readonly number[],high:boolean){

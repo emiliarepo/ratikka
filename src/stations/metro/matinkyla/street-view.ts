@@ -29,17 +29,17 @@ const frontage:readonly XZ[]=[
 
 /** Station fronts at Iso Omena and under the hotel. See docs/metro-stations-west.md. */
 export function createMatinkylaStreet(group:Group){
-  const art=new Batch(p=>p),glass=new Batch(p=>p),signs=concourseSigns(art,'Matinkylä','Mattby')
-  const front=(ring:readonly XZ[],i:number)=>streetFront(art,glass,ring[i],ring[i+1])
+  const art=new Batch(p=>p),walls=Batch.streetWall(p=>p),glass=new Batch(p=>p),signs=concourseSigns(art,'Matinkylä','Mattby')
+  const front=(ring:readonly XZ[],i:number)=>streetFront(art,walls,glass,ring[i],ring[i+1])
 
   /** Overlapping blades tilted out from the wall. */
   function blades(wall:Front,from:number,to:number,y:number,height:number){
     const rows=Math.round(height/.62),pitch=height/rows,step=height/rows*.86
     for(let i=0;i<rows;i++){
       const low=y+i*pitch,tint=louvre[i*5%louvre.length]
-      art.quad(wall.at(from,low,.42),wall.at(to,low,.42),wall.at(to,low+step,.24),wall.at(from,low+step,.24),
+      walls.quad(wall.at(from,low,.42),wall.at(to,low,.42),wall.at(to,low+step,.24),wall.at(from,low+step,.24),
         tint,[.72,.72,1.08,1.08])
-      art.quad(wall.at(from,low+step,.12),wall.at(to,low+step,.12),wall.at(to,low+pitch,.12),wall.at(from,low+pitch,.12),dark)
+      walls.quad(wall.at(from,low+step,.12),wall.at(to,low+step,.12),wall.at(to,low+pitch,.12),wall.at(from,low+pitch,.12),dark)
     }
     for(const end of [from,to])wall.slab(end-.06,end+.06,y,height,0,.45,0x6f7577)
   }
@@ -54,7 +54,7 @@ export function createMatinkylaStreet(group:Group){
   function canopy(wall:Front,from:number,to:number,y:number,reach:number,tint:number){
     wall.slab(from,to,y,.36,0,reach,tint)
     for(let d=.35;d<reach-.1;d+=.42)wall.slab(from+.1,to-.1,y-.05,.05,d,d+.2,dark)
-    wall.slab(from+.2,to-.2,y-.07,.04,reach-.16,reach-.08,soffit)
+    wall.slab(from+.2,to-.2,y-.07,.04,reach-.16,reach-.08,soffit,art)
   }
   /** M cube on its own mast, facing people who approach along the street. */
   function mast(wall:Front,along:number,y:number,out:number,letter:string){
@@ -119,11 +119,11 @@ export function createMatinkylaStreet(group:Group){
     for(let r=0;r<rows;r++)for(let b=0;b<bays;b++){
       const l=from+(to-from)*b/bays,e=from+(to-from)*(b+1)/bays,h=(top-y)/rows
       const out=.05+.025*((r*3+b*5)%4),low=y+r*h
-      art.quad(wall.at(l,low,out),wall.at(e,low,out),wall.at(e,low+h,out+.02),wall.at(l,low+h,out+.02),
+      walls.quad(wall.at(l,low,out),wall.at(e,low,out),wall.at(e,low+h,out+.02),wall.at(l,low+h,out+.02),
         slate[(r*7+b*11+(r>>2))%slate.length],[.78,.78,1.04,1.04])
-      art.quad(wall.at(l,low+h,out+.02),wall.at(e,low+h,out+.02),wall.at(e,low+h,.04),wall.at(l,low+h,.04),slate[0])
+      walls.quad(wall.at(l,low+h,out+.02),wall.at(e,low+h,out+.02),wall.at(e,low+h,.04),wall.at(l,low+h,.04),slate[0])
     }
-    for(const end of [from,to])art.quad(wall.at(end,y),wall.at(end,y,.14),wall.at(end,top,.14),wall.at(end,top),slate[3],[.7,.7,.8,.8])
+    for(const end of [from,to])walls.quad(wall.at(end,y),wall.at(end,y,.14),wall.at(end,top,.14),wall.at(end,top),slate[3],[.7,.7,.8,.8])
   }
   const roofline=13.36
   for(let i=0;i<frontage.length-1;i++){
@@ -149,7 +149,7 @@ export function createMatinkylaStreet(group:Group){
   // A: the path comes out below the Suomenlahdentie deck.
   const end=underpass.at(-1)!,back=underpass.at(-2)!
   const [ax,,az]=eastWorld([end.u+15,0,back.v+.35]),[bx,,bz]=eastWorld([end.u-15,0,back.v+.35])
-  const deck=streetFront(art,glass,[ax,az],[bx,bz]),gate=deck.length/2
+  const deck=streetFront(art,walls,glass,[ax,az],[bx,bz]),gate=deck.length/2
   const concrete=0xa9a69f,below=end.y-.4
   for(const [from,to] of [[0,gate-2.62],[gate+2.62,deck.length]])deck.slab(from,to,below,4.2,-.5,-.05,0x8f8c86)
   deck.slab(0,deck.length,end.y+3.35,2.35,-.6,.55,concrete)
@@ -159,13 +159,13 @@ export function createMatinkylaStreet(group:Group){
   for(const s of [gate-12,gate-7.6,gate-3.3,gate+3.3,gate+7.6,gate+12]){
     const [x,,z]=deck.at(s,0,.18)
     const rim=(n:number,h:number):Point=>[x+.36*Math.cos(n*Math.PI/8),h,z+.36*Math.sin(n*Math.PI/8)]
-    for(let n=0;n<16;n++)art.quad(rim(n,below),rim(n+1,below),rim(n+1,end.y+3.36),rim(n,end.y+3.36),0xbdbab2,
+    for(let n=0;n<16;n++)walls.quad(rim(n,below),rim(n+1,below),rim(n+1,end.y+3.36),rim(n,end.y+3.36),0xbdbab2,
       [.78+.16*Math.sin(n),.78+.16*Math.sin(n+1),1,1])
   }
   signs.face([deck.at(gate,0,.57)[0],deck.at(gate,0,.57)[2]],
     [deck.at(0,0)[0]-deck.at(0,0,1)[0],deck.at(0,0)[2]-deck.at(0,0,1)[2]],end.y+3.55,4.4,.55,{letter:'A',fascia:true})
   mast(deck,gate+3.3,end.y,2.4,'A')
 
-  const release=[art.finish(group),glass.finish(group,.4),signs.finish(group)]
+  const release=[art.finish(group),walls.finish(group),glass.finish(group,.4),signs.finish(group)]
   return ()=>{for(const free of release)free()}
 }

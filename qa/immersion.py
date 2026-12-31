@@ -152,6 +152,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
     const y=h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h
     s.lens.fly({x,y,z,pitch:Math.atan2(w-y,d),yaw:Math.atan2(x-u,z-t),fov:v.fov})
+    // Cars drive around the tram, which stands elsewhere. Without this every street far from it looks deserted.
+    g.advanceRoads?.(1/60,{x,y,z})
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed

@@ -7,7 +7,6 @@ import {lying,surfaceWater} from './materials.js'
 import {addLamplight,addStreaks} from './lamplight.js'
 import {roomLight} from './room-light.js'
 import {laidIn,paving,standingWater,wornPaint} from './gpu/paving.js'
-import {grain} from './gpu/grain.js'
 import {initialLevel} from './levels.js'
 import {rainFalls} from './optics/cover.js'
 import {SOAKS,deepened,rainedOn,streetWet} from './soak.js'
@@ -55,7 +54,7 @@ export function platformPaint(props:MeshLambertMaterialParameters={}){
 }
 /** How wet rain has made a place on a platform. Below the canopy it stays dry. */
 const rainOn=(outside:Node<'float'>)=>()=>streetWet.mul(outside).mul(rainedOn(normalWorldGeometry.mul(faceDirection)))
-  .mul(rainFalls(positionWorld,grain(positionWorld.xz.mul(2.3)).sub(.5)))
+  .mul(rainFalls(positionWorld))
 const wetted=(dry:Node<'vec3'>,wet:()=>Node<'float'>)=>Fn(()=>deepened(dry,wet().mul(SOAKS.concrete)))()
 interface Surface {field:ReturnType<typeof lampField>}
 const stand=new DataTexture()

@@ -17,9 +17,9 @@ import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {JOINT,crushed,sink,sweep,untouched,snowedIn} from '../../render/cleared-snow.js'
 import {cleared,thawed} from '../../render/winter-day.js'
-import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
+import {HOLLOW,earthPool,grainLight,mirrored,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
 import {HOLDS} from '../../render/water/field.js'
-import {begins,firstDrops,shines} from '../../render/water/onset.js'
+import {begins,damped,firstDrops,shines} from '../../render/water/onset.js'
 import {real as realWater,waterAt} from '../../render/water/seen.js'
 import {settledAt} from '../../render/stir/settled.js'
 import {showing} from '../../render/rainlight/around.js'
@@ -28,7 +28,7 @@ import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
-import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
+import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,lampOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
 import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
@@ -77,7 +77,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   /** The share of the sun that a kerb keeps off, and the share of its stone. */
   shaded:hold('groundShaded'),kerb:hold('groundKerb'),/** The share of its upright side. */front:hold('groundFront'),/** Whether the sun comes to the street there. */reached:hold('groundReached'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
-  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** The water that stands there: metres deep, how it leans, and how much of the place it has to say. */water:property('vec4','groundWater'),/** How it foams. */foam:hold('groundFoam'),/** How far the first rain has closed to a film that shines. */closes:hold('groundCloses'),
+  lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** The water that stands there: metres deep, how it leans, and how much of the place it has to say. */water:property('vec4','groundWater'),/** How it foams. */foam:hold('groundFoam'),/** How far the first rain has closed to a film that shines. */closes:hold('groundCloses'),/** What the first drops leave of the light of the stone. */damp:hold('groundDamp'),
   /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
   contact:hold('groundContact'),/** The share of grass. */grass:hold('groundGrass'),
@@ -308,7 +308,7 @@ export function createGround(u:GroundUniforms){
     })
     painter.resolve(id,second,blend)
     const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
-    if(initialLevel.passes===3){look.water.assign(vec4(0));look.foam.assign(0);look.closes.assign(mix(1,shines(rain),begins))}
+    if(initialLevel.passes===3){look.water.assign(vec4(0));look.foam.assign(0);look.closes.assign(mix(1,shines(rain),begins));look.damp.assign(1)}
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,initialLevel.deep?230:155,reach)))
@@ -707,14 +707,14 @@ export function createGround(u:GroundUniforms){
           }
           if(initialLevel.passes===3)If(begins.greaterThan(0),()=>{
             // The first drops leave dark spots. They join, and setts are dark before asphalt shines. Under a tree it all comes later.
-            const soak=rain.mul(select(sett,1.25,select(slab,1.1,.85))).mul(shade.clamp(0,.8).oneMinus()).toVar(),wide=max(length(across),length(down)).toVar()
+            const soak=rain.mul(select(sett,1.1,select(slab,1.05,.9))).mul(shade.clamp(0,.8).mul(smoothstep(.4,.95,rain).oneMinus()).oneMinus()).mul(max(gutter,drainage).mul(.2).add(1)).toVar(),wide=max(length(across),length(down)).toVar()
             const spotted=firstDrops(p,soak,wide,chance,grown(p,23).mul(.5).add(grown(p,53,.37).mul(.2)).add(speck.mul(.3)).sub(.5).mul(1.5).add(.5)).toVar()
-            look.closes.assign(mix(look.closes,mix(1,shines(soak.add(max(gutter,drainage).mul(.08))),begins),detail))
+            look.closes.assign(mix(look.closes,mix(1,shines(soak),begins),detail))
             look.dried.assign(mix(look.dried,0,begins.mul(detail)))
-            albedo.mulAssign(spotted.mul(look.closes.oneMinus()).mul(begins).mul(detail).mul(one.sub(snow)).mul(.45).oneMinus())
+            look.damp.assign(damped(spotted.mul(one.sub(snow)),look.closes,select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)))
           })
           // Until a place has dried it holds nearly all of its water, and is darker.
-          look.held.assign(mix(rain,max(rain,.9),detail))
+          look.held.assign(mix(rain,max(rain,.9),initialLevel.passes===3?max(detail,begins):detail))
           albedo.mulAssign(one.sub(smoothstep(0,.35,one.sub(rain)).mul(water).mul(one.sub(look.dried)).mul(one.sub(snow)).mul(detail).mul(initialLevel.passes===3?begins.oneMinus().mul(.5):.5)))
           const level=look.held.mul(.68).add(patina.sub(.5).mul(.42))
           const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
@@ -1100,7 +1100,7 @@ export function createGround(u:GroundUniforms){
     look.speck.assign(speck)
     look.scatter.assign(scatter)
     look.grain.assign(g)
-    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(soaked({rain,snow},reach)))))
+    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(initialLevel.compact?soaked({rain,snow},reach):mirrored(snow,reach)))))
     if(lines){
       const crystals=grains.sample(p.mul(340/256)).rgb.toVar(),clouds=grains.sample(p.mul(97/256)).rgb.toVar(),pixel=max(metre.x,metre.y).toVar()
       const kerb=kerbStones({lines,origin,p,height:world.y,across,down,dry:one.sub(snow.mul(100)),reach,sun:u.sunDir,night:u.night,speck,patina,crystals,clouds,chance})
@@ -1132,7 +1132,11 @@ export function createGround(u:GroundUniforms){
       look.soaked.mulAssign(upright.oneMinus())
       look.even.assign(mix(look.even,vec3(1),kerb.stone))
       look.shaded.assign(kerb.shade)
+      // Little rain meets the upright side.
+      if(initialLevel.passes===3)look.damp.assign(mix(look.damp,1,upright))
     }
+    // The drops fall on whatever lies on top: lids, kerbs and dirt.
+    if(initialLevel.passes===3)albedo.mulAssign(look.damp)
     if(swept)look.shaded.assign(max(look.shaded,swept.cast.mul(look.cover.oneMinus()).mul(u.snow)))
     albedo.mulAssign(one.sub(rain.mul(.28)))
     // Weathering crosses dozens of stones at once. The middle of a
@@ -1323,7 +1327,7 @@ export function createGround(u:GroundUniforms){
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
         const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow)).mul(left())
         const damp=max(look.flood,max(select(asphalt,0,puddle),wet.mul(.85))).toVar()
-        if(initialLevel.passes===3)damp.mulAssign(one.sub(soil))
+        if(initialLevel.passes===3)damp.mulAssign(one.sub(soil).mul(look.closes))
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))
       })
@@ -1335,10 +1339,11 @@ export function createGround(u:GroundUniforms){
       rough.assign(mix(rough,mix(.8,initialLevel.passes===3?.72:.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
     })
     if(road){
-      rough.assign(mix(rough,mix(.7,.42,water),look.iron.mul(one.sub(look.flood))))
-      spec.assign(mix(spec,mix(.35,.8,water),look.iron))
-      rough.assign(mix(rough,mix(.74,.3,water),look.kerb))
-      spec.assign(mix(spec,mix(.22,.7,water),look.kerb))
+      const film=initialLevel.passes===3?water.mul(look.closes):water
+      rough.assign(mix(rough,mix(.7,.42,film),look.iron.mul(one.sub(look.flood))))
+      spec.assign(mix(spec,mix(.35,.8,film),look.iron))
+      rough.assign(mix(rough,mix(.74,.3,film),look.kerb))
+      spec.assign(mix(spec,mix(.22,.7,film),look.kerb))
       look.binder.mulAssign(one.sub(look.kerb))
     }
     If(look.granite.greaterThan(0),()=>{
@@ -1385,6 +1390,7 @@ export function createGround(u:GroundUniforms){
     // In a photograph all stones in the shade are nearly one brown. Their own colours show in the sun.
     if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(mix(vec3(1),look.even,look.near.mul(.62).mul(one.sub(look.snow))))
     if(!initialLevel.compact)skyOnGrass(light,look.grass,{cloud:u.cloud,night:u.night,snow:look.snow})
+    if(initialLevel.deep)lampOnGrass(light,look.grass.mul(look.snow.oneMinus()),u.night)
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))
@@ -1467,6 +1473,8 @@ export function createGround(u:GroundUniforms){
     const broken=mix(.45,clamp(look.tone,.1,.9),look.granite)
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
+    // A stone that is only damp has less of the street in it, but no sky in its place. Between dry and wet, slabs lay there as white as snow.
+    if(!initialLevel.compact)light.indirectSpecular.mulAssign(water.mul(left()).mul(4).min(1).mul(select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)).oneMinus())
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
@@ -1505,7 +1513,8 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{water:look.water,foam:look.foam,worn:look.worn,setts:look.granite}:{}})
+      // The film makes a stone dark by itself, so the first drops must not do it twice.
+      const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood:look.flood,held:look.held,lean:look.lean,...initialLevel.passes===3?{water:look.water,foam:look.foam,worn:look.worn,setts:look.granite}:{}})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

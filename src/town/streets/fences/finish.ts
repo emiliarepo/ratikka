@@ -68,8 +68,10 @@ export function garden():Material{
     const wide=mix(float(.006),float(.014),stone),seam=one.sub(smoothstep(wide.mul(.4),wide.add(point.mul(.6)),joint)).mul(jointed.add(cast.mul(.7))).mul(near(.09))
     // Rain splashes earth against the foot and runs down from the coping.
     const foot=one.sub(smoothstep(.02,.34,p.y.add(stain.mul(.3)))).mul(one.sub(cap))
-    return ink.mul(tint.mul(mix(mix(float(0),float(.46),stone.add(cap.mul(.4))),float(.42),brick)).add(1).add(stain.mul(.24)).add(fine.mul(.2)))
-      .mul(mix(vec3(1),vec3(.62,.62,.6),foot)).mul(one.sub(seam.mul(mix(.42,-.15,brick))))
+    const face=ink.mul(tint.mul(mix(mix(float(0),float(.46),stone.add(cap.mul(.4))),float(.42),brick)).add(1).add(stain.mul(.24)).add(fine.mul(.2)))
+      .mul(mix(vec3(1),vec3(.62,.62,.6),foot)).mul(one.sub(seam.mul(brick.oneMinus()).mul(.42)))
+    // Mortar is lighter and greyer than the bricks.
+    return mix(face,vec3(.27,.255,.23),seam.mul(brick).mul(.7))
   })()
   return Object.assign(lampLit({roughness:.9}),{colorNode:initialLevel.compact?colour:rimed(colour,.8),vertexColors:false})
 }
