@@ -66,7 +66,7 @@ export const createPuffs=()=>particles('Hengitys ja hiekka',kinds,640,u=>{
     r.greaterThan(1).discard()
     const flies=(rest:()=>void)=>cleared?If(kind.greaterThan(6.5),()=>{
       const soft=one.sub(max(r,0)),white=vec3(...SNOW).mul(at.y.mul(.12).add(.94)).mul(mix(1,.3,u.night))
-      look.assign(vec4(white,alpha.mul(select(kind.greaterThan(7.5),1,soft.mul(soft)))))
+      look.assign(vec4(white,alpha.mul(select(kind.greaterThan(7.5),1,soft))))
     }).Else(rest):rest()
     flies(()=>{If(kind.greaterThan(5.5),()=>{
       const soft=one.sub(max(r,0))

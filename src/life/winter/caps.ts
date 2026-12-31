@@ -16,7 +16,7 @@ type F=Node<'float'>
  * decks of bridges have snow of their own. */
 const LEVEL=.62,NARROW=.012,BROAD=60
 /** The most snow on a wide top, in metres, how much of its width a narrow one can hold, and what stays even on an edge. */
-const DEEP=.1,HOLDS=.5,LEAST=.011
+const DEEP=.13,HOLDS=.8,LEAST=.016
 /** A top this wide keeps the snow off what stands so many metres below it. Metres of a cell in which that is looked up. */
 const ROOF=.8,BELOW=.45,CELL=.3
 /** Two points this near are one, in metres. */
@@ -32,7 +32,11 @@ export interface Capping {
   ground?:(x:number,y:number,z:number)=>number
   /** Metres. Shapes are measured from here. */
   origin?:Readonly<{x:number;y:number;z:number}>
+  /** The most snow that stays there, in metres. */
+  most?:number
 }
+/** Things that come and go without a mesh of their own. The same object stands for the same thing. */
+export interface Loose {x:number;z:number;most?:number;sources():readonly Source[]}
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3()
 const moves=(g:T.BufferGeometry)=>{
@@ -42,7 +46,7 @@ const moves=(g:T.BufferGeometry)=>{
 
 /** What a snowfall leaves on everything that looks up: each top gets a pillow with a round edge, as thick as its width can hold. `cap` carries which
  * way a point moves out, how much it rises, and how thick the snow is there. The shader makes it thinner as it ages. */
-export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0}}:Capping={}):Work<T.BufferGeometry|undefined>{
+export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0},most=DEEP}:Capping={}):Work<T.BufferGeometry|undefined>{
   const points:number[]=[],corners:number[]=[],names=new Map<string,number>(),root:number[]=[]
   const find=(i:number)=>{while(root[i]!==i)i=root[i]=root[root[i]];return i}
   const point=(p:T.Vector3)=>{
@@ -111,7 +115,7 @@ export function* capSteps(sources:readonly Source[],{ground,origin={x:0,y:0,z:0}
   const deep=new Float32Array(size),wide=new Float32Array(size),roofs=new Map<string,number>(),cell=(x:number,z:number)=>Math.floor(x/CELL)+','+Math.floor(z/CELL)
   for(let r=0;r<size;r++)if(area[r]&&around[r]){
     const w=wide[r]=2*area[r]/around[r]
-    if(w>NARROW&&area[r]<BROAD)deep[r]=Math.min(DEEP,LEAST+HOLDS*w)
+    if(w>NARROW&&area[r]<BROAD)deep[r]=Math.min(most,LEAST+HOLDS*w)
   }
   for(let k=0;k<corners.length;k+=3)if(wide[find(corners[k])]>ROOF){
     a.fromArray(points,corners[k]*3);b.fromArray(points,corners[k+1]*3);c.fromArray(points,corners[k+2]*3)
@@ -201,10 +205,10 @@ export function capSnow(rides=false){
     return vec3(...SNOW).mul(coarse.x.mul(.13).add(fine.x.mul(.09)).add(.88)).mul(mix(.86,1,smoothstep(0,.02,thick)))
   })()
   material.normalNode=Fn(()=>{
-    const p=positionWorld.xz.add(positionWorld.y.mul(.31)),bump=read(p.mul(9/256)).xy.sub(.5).mul(.24).add(read(p.mul(61/256)).xy.sub(.5).mul(.16))
+    const p=positionWorld.xz.add(positionWorld.y.mul(.31)),bump=read(p.mul(9/256)).xy.sub(.5).mul(.15).add(read(p.mul(61/256)).xy.sub(.5).mul(.07))
     return normalize(cameraViewMatrix.mul(vec4(normalize(normalWorldGeometry.add(vec3(bump.x,0,bump.y))),0)).xyz)
   })()
-  Object.assign(material,{name:rides?'Snow on a roof that rides':'Snow on ledges',roughness:.88,metalness:0})
+  Object.assign(material,{name:rides?'Snow on a roof that rides':'Snow on ledges',roughness:1,metalness:0})
   kept.set(rides,steady(material))
   return material
 }
@@ -233,10 +237,10 @@ function placesOf(mesh:T.Mesh):Source[]{
 
 /** Snow on all that stands along the streets, and on the roofs of the trams. `ground` finds the ground below a place. */
 export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:number}){
-  const group=new T.Group(),caps=new Map<T.Mesh,T.Mesh|null>(),roofs=new Map<T.Object3D,T.Mesh|null>(),sphere=new T.Sphere(),at=new T.Vector3()
+  const group=new T.Group(),caps=new Map<T.Mesh,T.Mesh|null>(),roofs=new Map<T.Object3D,T.Mesh|null>(),others=new Map<Loose,T.Mesh|null>(),sphere=new T.Sphere(),at=new T.Vector3()
   group.name='Lumi esineillä'
   let wait=0,making:Making|undefined
-  function drop(from:Map<T.Object3D,T.Mesh|null>,key:T.Object3D){
+  function drop<K>(from:Map<K,T.Mesh|null>,key:K){
     const mesh=from.get(key)
     mesh?.removeFromParent()
     mesh?.geometry.dispose()
@@ -254,9 +258,9 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
     mesh.receiveShadow=true
     return mesh
   }
-  function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>){
-    const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>()
-    let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined
+  function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){
+    const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>(),here=new Set<Loose>()
+    let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined,other:Loose|undefined
     const visit=(o:T.Object3D)=>{
       if(!o.visible)return
       if(o instanceof T.Mesh&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
@@ -272,10 +276,17 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
       if(far<NEAR*1.5)riding.add(group)
       if(far<NEAR&&far<best&&!roofs.has(group)){best=far;tram=group}
     }
+    for(const one of loose){
+      const far=Math.hypot(one.x-eye.x,one.z-eye.z)
+      if(far<NEAR*1.3)here.add(one)
+      if(far<NEAR&&far<best&&!others.has(one)){best=far;other=one}
+    }
+    for(const key of [...others.keys()])if(!here.has(key))drop(others,key)
     for(const key of [...caps.keys()])if(!seen.has(key))drop(caps,key)
     for(const key of [...roofs.keys()])if(!riding.has(key))drop(roofs,key)
     if(making)return
-    if(tram)begin(tram)
+    if(other)loosen(other)
+    else if(tram)begin(tram)
     else if(next)stand(next)
   }
   function stand(mesh:T.Mesh){
@@ -285,11 +296,22 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
     making={source:mesh,steps:capSteps(sources,{origin,ground:(x,y,z)=>ground(x,z,y).y}),done(g){
       const cap=lay(g,false,'snow on '+mesh.name)
       caps.set(mesh,cap)
-      if(!cap)return
-      cap.position.copy(origin)
-      cap.updateMatrix()
-      cap.matrixAutoUpdate=false
-      group.add(cap)
+      settle(cap,origin)
+    }}
+  }
+  function settle(cap:T.Mesh|null,origin:T.Vector3){
+    if(!cap)return
+    cap.position.copy(origin)
+    cap.updateMatrix()
+    cap.matrixAutoUpdate=false
+    group.add(cap)
+  }
+  function loosen(one:Loose){
+    const sources=one.sources(),e=sources[0]?.matrix.elements,origin=new T.Vector3(one.x,e?.[13]??0,one.z)
+    making={source:one,steps:capSteps(sources,{origin,most:one.most}),done(g){
+      const cap=lay(g,false,'snow on a thing')
+      others.set(one,cap)
+      settle(cap,origin)
     }}
   }
   function begin(section:T.Object3D){
@@ -309,18 +331,19 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
   }
   return {group,
     /** One picture. `on` in the winter. */
-    update(seconds:number,on:boolean,eye:T.Vector3,layers:readonly T.Object3D[],trams:()=>Iterable<Rider>){
+    update(seconds:number,on:boolean,eye:T.Vector3,layers:readonly T.Object3D[],trams:()=>Iterable<Rider>,loose:()=>Iterable<Loose>=()=>[]){
       group.visible=on
       if(!on){
         making=undefined
         for(const key of [...caps.keys()])drop(caps,key)
         for(const key of [...roofs.keys()])drop(roofs,key)
+        for(const key of [...others.keys()])drop(others,key)
         return
       }
       wait-=seconds
       if(wait<=0){
         wait=LOOK
-        look(eye,layers,trams())
+        look(eye,layers,trams(),loose())
       }
       const until=performance.now()+SPEND
       while(making&&performance.now()<until){
@@ -333,6 +356,6 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
       }
     },
     get busy(){return !!making},
-    dispose(){for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
+    dispose(){for(const key of [...others.keys()])drop(others,key);for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
   }
 }

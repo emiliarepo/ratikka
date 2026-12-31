@@ -57,6 +57,7 @@ import {createWinter} from '../life/winter/index.js'
 import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
 import {createCaps,shelteredBy} from '../life/winter/caps.js'
+import {awnings} from '../life/winter/awnings.js'
 import {createFalls} from '../life/winter/falls.js'
 import {createLitter} from '../life/winter/litter.js'
 import {createHetki} from '../life/encounters/index.js'
@@ -773,6 +774,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
   const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined,falls=cleared?createFalls({puffs:winter.puffs,eaves:city.eaves.group,fronts,ground:city.ground}):undefined
+  /** What stands or hangs along the street and has no mesh of its own. */
+  function* loose(){
+    yield* streetLife.snowy
+    for(const {tile} of city.active.values())yield* awnings(fronts,tile)
+  }
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky):undefined
@@ -1524,7 +1530,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(lapse?.shown??game,ctx.night,camera,level.detail,level.compact)
       winter.update(step,ctx,camera)
-      caps?.update(step,ctx.season==='winter',camera.position,[city.layers.objects,city.layers.bridges,track.wireLayer,track.stops],()=>[...fleet.visible.map(({train})=>train),...fleet.player.group.visible?[fleet.player]:[]])
+      caps?.update(step,ctx.season==='winter',camera.position,[city.layers.objects,city.layers.bridges,track.wireLayer,track.stops],()=>[...fleet.visible.map(({train})=>train),...fleet.player.group.visible?[fleet.player]:[]],loose)
       falls?.update(game.clock,step,camera.position,city.active.values(),runners())
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {laden,SUNKEN} from '../../render/winter-day.js'
 import {blowAt,wind} from '../../render/wind.js'
-import {awningOf,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
+import {awnings} from './awnings.js'
 import {shoeOf} from '../../vehicles/shoe.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {Puffs} from './puffs.js'
@@ -34,7 +34,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     const {x:east,y:south}=wind.way.value,hard=1+2.2*blowAt(x,z)
     for(let i=0;i<much;i++){
       const a=random()*Math.PI*2,r=Math.sqrt(random())*wide
-      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y-random()*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.3,1.1+random()*.9,.17+random()*.12)
+      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y-random()*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.18,.6+random()*.8,.34+random()*.22)
     }
   }
   /** A lump breaks into a few pieces as it falls, with powder behind it. */
@@ -43,12 +43,12 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     for(let i=0;i<16;i++){
       const along=(random()-.5)*wide,late=random()*.35
       puffs.add('lump',clock+late,x-away.z*along,y,z+away.x*along,away.x*(.3+random()*.5),0,away.z*(.3+random()*.5),life,.1+random()*.16,.08,1)
-      puffs.add('powder',clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.15,.7,.2)
+      puffs.add('powder',clock+late+life*random(),x-away.z*along,y-drop*random(),z+away.x*along,away.x*.4,-.7,away.z*.4,1.2+random(),.15,.7,.4)
     }
     // It bursts on the pavement.
     for(let i=0;i<14;i++){
       const a=random()*Math.PI*2
-      puffs.add('powder',clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.2,.9,.3)
+      puffs.add('powder',clock+life+random()*.3,x+(random()-.5)*wide,floor+.1,z+(random()-.5)*wide,Math.cos(a)*1.3,.5*random(),Math.sin(a)*1.3,.9+random()*.8,.2,.9,.5)
     }
   }
   function crown(eye:Spot,tiles:readonly Tile[]){
@@ -60,16 +60,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
   /** A place on the front bar of an awning in this street. */
   function cloth(eye:Spot,tile:Tile|undefined){
     let found:Edge|undefined,seen=0
-    for(const b of tile?.buildings??[]){
-      for(const {wall:[ax,az,bx,bz],shops} of shopsOf(fronts,tile!,b)){
-        if(!near(eye,(ax+bx)/2,(az+bz)/2,REACH*1.5))continue
-        const run=Math.hypot(bx-ax,bz-az),dx=(bx-ax)/run,dz=(bz-az)/run
-        for(const shop of shops)if(awningOf(shops,shop,true)){
-          const x=ax+dx*shop.x-dz*AWNING.out,z=az+dz*shop.x+dx*AWNING.out
-          if(near(eye,x,z)&&random()*++seen<1)found={x,y:shop.y+AWNING.high,z,away:{x:-dz,z:dx},wide:Math.min(shop.width*.7,1.8)}
-        }
-      }
-    }
+    if(tile)for(const {x,y,z,away,width} of awnings(fronts,tile))if(near(eye,x,z)&&random()*++seen<1)found={x,y,z,away,wide:Math.min(width*.7,1.8)}
     return found
   }
   /** A place on the snow that hangs over the edge of a roof. */
@@ -108,7 +99,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
         const floor=ground.surface(roof.x,roof.z)
         if(!floor.missing&&floor.y<roof.y)lump(clock,roof,floor.y,roof.away,roof.wide)
       }
-      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4,34)
+      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4,90)
     },
     veil,lump,
     /** For checks: the next fall comes now. */

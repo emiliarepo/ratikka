@@ -236,7 +236,7 @@ function wireMaterial(){
   const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
   // A roll of snow stands on every wire that no tram scrapes. It is higher than wide, so it grows upwards. Where a wire is steep it falls off.
   const bears=step(.0005,abs(abs(wire.w).sub(CONTACT))),flat=smoothstep(.45,.8,length(wire.xz).div(max(length(wire.xyz),.0001)))
-  const roll=cleared?laden.sub(.3).max(0).mul(.034).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
+  const roll=cleared?laden.sub(.3).max(0).mul(.012).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
   const hung=moving?positionGeometry.add(lift(positionGeometry)):positionGeometry,place=roll?hung.add(vec3(0,roll.mul(.5),0)).toVar():moving?hung.toVar():hung,sight=cameraPosition.sub(place)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
@@ -263,7 +263,7 @@ function wireMaterial(){
     if(roll){
       // The wire itself is the lowest part of what one sees.
       const up=varying(across.y.mul(sign(wire.w)).sign()),share=varying(roll.div(radius.mul(2)))
-      m.colorNode=mix(iced,vec3(...SNOW),smoothstep(-.25,.25,up.mul(.5).add(.5).sub(share.oneMinus())).mul(smoothstep(0,.25,share)))
+      m.colorNode=mix(iced,vec3(...SNOW),smoothstep(-.25,.25,up.mul(.5).add(.5).sub(share.oneMinus())).mul(smoothstep(0,.25,share)).mul(.75))
     }else m.colorNode=iced
   }
   const distance=abs(varying(sign(wire.w).mul(span)))

@@ -1,6 +1,7 @@
 import type {Batch,LinePose,Point} from '../../../render/mesh.js'
 import {xyz} from '../../../render/mesh.js'
 import {initialLevel} from '../../../render/levels.js'
+import {cleared} from '../../../render/winter-day.js'
 import type {Head,Sign,Signals} from './roadside.js'
 
 const zinc=0x8d9597,pale=0xb9bdb9,black=0x15191a,shade=0x262b2b,white=0xe9e8e2,blue=0x174f9c,red=0xb3241f,amber=0xe9b51d,back=0x858c8d
@@ -179,6 +180,8 @@ const shapes:Record<Sign['kind'],(face:Board,sides:number)=>void>={
 }
 const outline:Record<Sign['kind'],(sides:number)=>[number,number][]>={walk:()=>block(0,0,.6,.6),parking:()=>block(0,0,.6,.6),yield:()=>triangle(.52,false,.06),
   stop:()=>ring(.4,8,Math.PI/8),standing:sides=>ring(DISC,sides)}
+/** How deep the folded edge of a sign is, in metres. */
+const FOLD=.028
 /** The middle of the lowest sign on a post. */
 const SIGN=2.42
 export function drawSign(sign:Sign,m:Batch,level:number){
@@ -191,6 +194,14 @@ export function drawSign(sign:Sign,m:Batch,level:number){
     shapes[kind](front,sides)
     if(twice)shapes[kind](board({...p,tx:-p.tx,tz:-p.tz},m,h,.04,-sign.lean),sides)
     else front(outline[kind](sides),back,-1)
+    // The plate has a folded edge, on which snow can lie.
+    if(cleared&&level===0)for(const [s,z] of twice?[[1,.04],[-1,.04]]:[[1,.04]]){
+      const q=s>0?p:{...p,tx:-p.tx,tz:-p.tz},rim=outline[kind](sides)
+      rim.forEach(([u,v],i)=>{
+        const [a,b]=rim[(i+1)%rim.length],at=(x:number,y:number,out:number)=>xyz(q,(h+y)*sign.lean*s-x,h+y,out)
+        m.quad(at(u,v,z),at(u,v,z-FOLD),at(a,b,z-FOLD),at(a,b,z),back)
+      })
+    }
   }
   one(sign.kind,SIGN,both)
   if(sign.over)one(sign.over,3.28,false)
