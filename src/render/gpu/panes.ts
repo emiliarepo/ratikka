@@ -21,7 +21,7 @@ export const SHOP_REACH=26,LONG=12
 const PATCH=8
 /** How much of those patches a shop throws. Its lamps shine down on what it sells. With all of it the pavement at the glass was four times as bright as in light
  * that is followed ray by ray. */
-const THROWN=.3
+const THROWN=.08
 
 /** A way in the world as a window that faces `front` has it: along the glass, up and towards the glass. */
 export const turned=(v:V3,front:V2):V3=>vec3(dot(v.xz,vec2(front.y,front.x.negate())),v.y,dot(v.xz,front).negate())
