@@ -3,6 +3,7 @@ import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Group} from 'three'
 import {Batch,type Obstacle,type Station} from '../../parts/platforms/frame.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
+import {bandRed,metroRed} from '../../parts/platforms/symbols.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {drawApproach} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,gaps,guard,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
@@ -13,6 +14,11 @@ import {branchClearance} from './clearance.js'
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {stationWalk} from './walk.js'
 import {mural} from './mural.js'
+import {lampRow,sill,sillDepth,wallBay} from './terminus.js'
+import {layDust,layStains} from '../../parts/platforms/stains.js'
+import {hallStrip} from '../../parts/platforms/wayfinding.js'
+import {metalCeiling} from './kontula-ceiling.js'
+import {stoneBank} from './bank.js'
 import {initialLevel} from '../../../render/levels.js'
 import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
 
@@ -44,7 +50,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   const {world,length,half,banks,station}=plan
   const solid=new Batch(world),windows=new Batch(world),box=solid.box.bind(solid)
   const signs=signPanels<string>((c,text,h)=>{
-    c.fillStyle=text.startsWith('↑')?'#17232f':'#df381e'
+    c.fillStyle=text.startsWith('↑')?'#17232f':metroRed
     c.fillRect(0,0,1024,h)
     c.fillStyle='white'
     c.textAlign='center'
@@ -53,6 +59,9 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     c.fillText(text,512,h*.51,990)
   })
   const mylly=station.id===myllypuro,terminal=station.id===mellunmaki
+  const hung=ultra&&station.id===kontula,old=ultra&&terminal
+  // The signs of Mellunmäki hang over the platform in lit cases.
+  const boards=signPanels<string>((c,_,h)=>hallStrip(c,0,h,station.fi,station.sv))
   const tile=mylly?0xb7b8b2:terminal?0x9b7667:0xd9d4c9
   function slab(l:number,r:number,back:number,front:number,y:number,holes:Bank[],color:number){
     const cuts=holes.flatMap(b=>[
@@ -97,10 +106,11 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       const glazed=mylly||terminal&&side<0
       // The B hall floor crosses the platform walls below their usual top.
       const top=terminal&&upper.some(b=>x+w>b.l-.3&&x<b.r+.3)?upper[0].h-.24:4
+      if(old){wallBay(solid,windows,x,w,top,half+3.76,side);continue}
       if(glazed)windows.box(mid,-.9,z,w,Math.min(4.92,top+.9),.06,glass)
       else box(mid,-1,z,w,top+1,.12,terminal?ultra?0x503427:0x916a50:ultra?0x1b1e27:0x313336)
       box(x,-1,z,.1,top+1,.14,steel)
-      box(mid,roof-.29,side*(half+.3),w-.12,.06,.22,white)
+      if(!hung)box(mid,roof-.29,side*(half+.3),w-.12,.06,.22,white)
       if(!mylly&&!terminal){
         // The black lining faces the trains. Outside, the box is pale concrete.
         box(mid,-1.3,z+side*.13,w,5.95,.13,(x-start)%5<2.5?concrete.outer:concrete.outer-0x040404)
@@ -108,17 +118,26 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
         box(mid,-1.3,z+side*.21,w,.7,.03,concrete.base)
         box(mid,4.52,z+side*.21,w,.13,.03,0x6f777b)
       }
-      if(!ultra&&!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:red)
-      else if(!mylly&&!terminal){
-        solid.quad([x,2.36,z-side*.14],[x+w,2.36,z-side*.14],[x+w,2.76,z-side*.14],[x,2.76,z-side*.14],0xd42a2c,[1.2,1.2,1.2,1.2])
+      if(!ultra&&!mylly)box(mid,2.38,z-side*.1,w,.56,.11,terminal?0x69a6bf:bandRed,true)
+      else if(!mylly&&!terminal&&(x<0||x>=length)){
+        solid.quad([x,2.36,z-side*.14],[x+w,2.36,z-side*.14],[x+w,2.76,z-side*.14],[x,2.76,z-side*.14],bandRed)
         solid.quad([x,2,z-side*.14],[x+w,2,z-side*.14],[x+w,2.36,z-side*.14],[x,2.36,z-side*.14],0xdfe7ef,[1.2,1.2,1.2,1.2])
       }
       if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,ultra?0x3b251b:0x704734)
     }
-    for(let x=10;x<length-3;x+=24){
+    if(old){
+      lampRow(solid,length,side*(half+.05),roof-.62)
+      for(let x=14;x<length-6;x+=36)if(!banks.some(b=>x+2>Math.min(b.x,b.end,b.lift)-1&&x-2<Math.max(b.x,b.end,b.lift)+1)){
+        const z=side*1.75
+        box(x,2.42,z,3.5,.74,.1,0x15171a)
+        for(const u of [-1.4,-.5,.5,1.4])box(x+u,3.16,z,.03,roof-3.3,.03,0x15171a)
+        for(const s of [-1,1])boards.face([x-s*1.72,2.45,z+s*.054],[x+s*1.72,2.45,z+s*.054],.68,'')
+      }
+    }
+    for(let x=10;x<length-3&&!hung&&!old;x+=24){
       yield
       const v=side*(half+3.55)
-      signs.face([x+3*side,2.35,v],[x-3*side,2.35,v],.62,station.fi+'   '+station.sv)
+      signs.face([x+3*side,2.38,v],[x-3*side,2.38,v],.56,station.fi+'   '+station.sv)
       const destination=!terminal&&side>0?'Mellunmäki • Mellungsbacka':station.id===kontula?
         'Tapiola / Kivenlahti   ·   Itäkeskus':'Tapiola / Matinkylä   ·   Itäkeskus'
       signs.face([x+3*side,1.85,v],[x-3*side,1.85,v],.46,'↑  '+destination)
@@ -126,11 +145,16 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   }
   // A lined soffit runs over the island between the stairwells.
   const lined=gaps(.2,length-.2,upper.map(b=>[Math.min(b.x,b.end,b.lift-1.2)-.3,Math.max(b.x,b.end,b.lift+1.2)+.3]))
-  for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:-half-.15,front:half+.15},roof-.235,
+  if(hung){
+    const open=upper.flatMap(b=>[[Math.min(b.x,b.end)-.1,Math.max(b.x,b.end)+.1],[b.lift-1.1,b.lift+1.1]] as const)
+    const whole=gaps(0,length,open),beside=gaps(0,length,whole)
+    metalCeiling(solid,[...whole.map(([a,b])=>[a,b,true] as const),...beside.map(([a,b])=>[a,b,false] as const)],half,roof-.235,length,(a,b,h)=>signs.face(a,b,h,station.fi+'   '+station.sv))
+  }else for(const [a,b] of lined)if(b-a>4)hallCeiling(solid,{l:a,r:b,back:old?-half-3.7:-half-.15,front:old?half+3.7:half+.15},roof-.235,
     ultra?{color:mylly?0xb9b3a4:terminal?0x7b756d:0x85888b,joint:mylly?0x9c9585:terminal?0x6d6760:0x4c5053,pitch:mylly?1.6:2.2,lamp:'spot'}:
     {color:mylly?0xcdc8bb:terminal?0x9b958c:0xb4b7b7,joint:mylly?0xa8a294:terminal?0x7c766e:0x83888a,pitch:1.8,lamp:'spot'})
-  if(ultra&&terminal)for(const [a,b] of lined)for(let v=-half;v<half;v+=.24)
-    solid.quad([a,roof-.24,v],[b,roof-.24,v],[b,roof-.24,v+.05],[a,roof-.24,v+.05],0x4b4640)
+  if(ultra&&terminal)for(const [a,b] of lined)for(let v=-half-3.6;v<half+3.6;v+=.12)
+    solid.quad([a,roof-.24,v],[b,roof-.24,v],[b,roof-.24,v+.035],[a,roof-.24,v+.035],0x59534c)
+  if(mylly&&ultra)stoneBank(solid,start,finish,half+3.76,roof)
   if(mylly){
     for(const side of [-1,1]){
       const z=side*(half+1.9)
@@ -140,7 +164,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   }
   for(const x of columns){
     yield
-    box(x,roof-.45,0,.14,.23,half*2+7.5,steel)
+    if(!hung)box(x,roof-.45,0,.14,.23,half*2+7.5,old?0x8b867e:steel)
     if(x%12!==2)continue
     if(ultra){
       if(terminal)column(solid,x+1.12,0,.28,roof-.38,0xb5afa4,1.95)
@@ -349,6 +373,15 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       {l:b.lift-1.04,r:b.lift+1.04,back:-2.27,front:-.43}])
     clean.push(yield* layPaving(group,world,[0,length],()=>half,mylly?pavings.myllypuro:terminal?pavings.mellunmaki:pavings.kontula,.004,holes))
   }
+  if(old){
+    const rows=columns.filter(x=>x%12===2)
+    // A bench collects its marks on the side where people put their feet, and no two of them look alike.
+    const marks=rows.flatMap((x,i)=>[
+      {x:x-.35+(i%3-1)*.4,z:i%2?.62:-.7,long:1.9+i%4*.3,wide:.8},{x:x-.7+(i%2)*.8,z:i%2?-.55:.6,long:.9,wide:.6},{x:x+1.12,z:.05,long:1.1,wide:1}])
+    clean.push(yield* layStains(group,world,marks,.004))
+    clean.push(yield* layDust(group,world,[-1,1].map(s=>({from:0,to:length,front:s*(half+3.76-sillDepth/2),back:s*(half+3.72),y:sill}))))
+  }
+  clean.push(yield* boards.finishing(group,world))
   if(ultra&&station.id===kontula)clean.push(yield* mural(group,world,length,half+3.68))
   clean.push(yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world))
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,'covered')
