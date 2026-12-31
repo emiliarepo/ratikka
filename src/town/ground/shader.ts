@@ -1095,7 +1095,7 @@ export function createGround(u:GroundUniforms){
       const way=max(cut,smoothstep(.22,.6,tyrePaths(p,across,down).tread.add(speck.sub(.5).mul(.12)))).mul(smoothstep(26,40,reach).oneMinus()).toVar()
       If(way.greaterThan(.01),()=>{
         const dents=steps(vec2(.8,.6),.62,wide).add(steps(vec2(-.67,-.74),.71,wide)).add(steps(vec2(.28,-.96),.9,wide)).mul(smoothstep(.04,.13,wide).oneMinus())
-        albedo.mulAssign(mix(vec3(1),vec3(.69,.695,.71),way.mul(speck.mul(.3).add(.8)).min(1)))
+        albedo.mulAssign(mix(vec3(1),vec3(.86,.867,.88),way.mul(speck.mul(.3).add(.8)).min(1)))
         look.drift.mulAssign(dents.mul(.9).sub(.07).mul(way).add(1))
         look.lean.mulAssign(way.mul(-.5).add(1))
       })
