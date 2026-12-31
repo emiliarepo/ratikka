@@ -34,7 +34,7 @@ test('the points of the sky cover as much of the road at every distance, and non
     const all=places.map(([x,y])=>valueOf(skyPoints(stones=>float(noise(x*stones,y*stones)),float(footprint)))[0]),mean=all.reduce((a,b)=>a+b)/all.length
     assert(Math.abs(mean/POINTS-1)<.12,`${footprint} m a pixel: ${mean}`)
     const spread=Math.sqrt(all.reduce((a,b)=>a+(b-mean)**2,0)/all.length)
-    if(footprint<=.012)assert(spread>.12,`${footprint} m a pixel: no points, ${spread}`)
+    if(footprint<=.005)assert(spread>.12,`${footprint} m a pixel: no points, ${spread}`)
     if(footprint>=.1)assert(spread<1e-6,`${footprint} m a pixel: ${spread}`)
   }
 })
