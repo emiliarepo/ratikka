@@ -43,9 +43,18 @@ export function shivers(p:V2,t:F,pool:F,footprint:F,grain:(uv:V2)=>Node<'vec4'>)
   })
   return out
 }
+const force=({bulk,speed}:Passer)=>bulk*bulk*Math.min(1,speed/5)
+/** The same as `tremor`, for whoever asks outside a shader. */
+export function shakenAt({x,z}:{x:number;z:number},passers:Iterable<Passer>){
+  let all=0
+  for(const b of passers){
+    const dx=x-b.x,dz=z-b.z,along=Math.max(0,Math.abs(dx*b.tx+dz*b.tz)-b.half),side=Math.max(0,Math.abs(dx*b.tz-dz*b.tx)-1.2)
+    all=Math.max(all,force(b)*Math.exp(-Math.hypot(along*ALONG,side)/REACH))
+  }
+  return all
+}
 /** Once a picture: what shakes the ground around the eye. */
 export function shakes(passers:readonly Passer[],eye:{x:number;z:number}){
-  const force=({bulk,speed}:Passer)=>bulk*bulk*Math.min(1,speed/5)
   const reach=(b:Passer)=>Math.max(0,Math.hypot(b.x-eye.x,b.z-eye.z)-b.half)
   const near=passers.filter(b=>force(b)>.03&&reach(b)<60).sort((a,b)=>reach(a)-reach(b)-20*(force(a)-force(b)))
   shaken.value=near.length

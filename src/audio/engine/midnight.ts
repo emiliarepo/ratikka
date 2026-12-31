@@ -1,5 +1,5 @@
 import {BLOCK,Band,Drift,Low,Noise,db,ease,unit,wave} from './dsp.js'
-import {SHOT,SHOT_AT,F,WALLS,WALL_AT,W,fires} from './packet.js'
+import {SHOT,SHOT_AT,F,WALL,WALLS,WALL_AT,W,fires} from './packet.js'
 
 /** The bearings from which the sky is heard. Each lies between two of them. */
 export const SECTORS=6
@@ -374,10 +374,10 @@ export class Midnight{
       b.lag+=slide*BLOCK
     }
     for(let i=0;i<WALLS;i++){
-      const a=WALL_AT+i*4,share=now[a+3]
+      const a=WALL_AT+i*WALL,share=now[a+3]
       put(now[a+2]*1.7,.55*share,now[a],1)
       for(let j=0;j<i;j++){
-        const b=WALL_AT+j*4,both=share*now[b+3]
+        const b=WALL_AT+j*WALL,both=share*now[b+3]
         if(now[a]*now[b]+now[a+1]*now[b+1]>-.8||!both)continue
         const round=(now[a+2]+now[b+2])*1.7
         put(round,.56*both,now[a],2)

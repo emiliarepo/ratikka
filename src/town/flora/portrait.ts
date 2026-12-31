@@ -1,4 +1,4 @@
-import {GRAIN,LEAF,PIXEL,RINGS,SPREAD,toneOf,type Timber} from './timber.js'
+import {GRAIN,LEAF,toneOf,type Timber} from './timber.js'
 import {skyOf} from './mass.js'
 
 // The picture of a tree for far away, drawn from the same leaves and twigs, so without Three for the workers. It holds no colours but
@@ -30,7 +30,7 @@ const TALL=15,FINER=2,W=ACROSS*FINER,H=HIGH*FINER
 
 /** `width` is that of the tree for its height. */
 export function portrait({position,normal,grain,shade,rings}:Timber,width:number,{full,size,snow}:Dress):Portrait{
-  const {index,wood}=rings[1],big=1+SPREAD*RINGS[1],points=position.length/4,grow=big*FAR_FULL*size
+  const {index,wood}=rings[1],near=rings[0],points=position.length/4,grow=FAR_FULL*size
   const light=new Uint8Array(ACROSS*HIGH*4*SIDES),body=new Uint8Array(ACROSS*HIGH*4*SIDES)
   const depth=new Float32Array(W*H),seen=new Int32Array(W*H),place=new Float32Array(points*3),code=(i:number)=>grain[i*4+3],around=(i:number)=>code(i)/32767*GRAIN[3]
   const wide=W/(2*FRAME.side*width),tall=H/(FRAME.top-FRAME.foot),thin=.55
@@ -72,10 +72,16 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
         if(half>=thin*grain[a*4+1]/32767*.8)line(a,a,b,Math.max(thin,half))
       }
     }
-    for(let i=wood;i<index.length;i+=3){
+    // Every leaf is a kite between the corners of its box.
+    if(near.index.length>near.wood&&code(near.index[near.wood])>=LEAF.first)for(let i=near.wood;i<near.index.length;i+=6){
+      const a=near.index[i]
+      if(grain[a*4+1]/32767>full(position[a*4+1]/32767))continue
+      const on=(list:Float32Array,b:number,d:number,t=.5)=>list[b]*(1-t)+list[d]*t
+      for(const b of [a,a+1])fill(a,on(x,a,a+1),on(y,a,a+1),on(z,a,a+1),on(x,b,b+2,.45),on(y,b,b+2,.45),on(z,b,b+2,.45),on(x,a+2,a+3),on(y,a+2,a+3),on(z,a+2,a+3))
+    }
+    else for(let i=wood;i<index.length;i+=3){
       const a=index[i],rank=grain[a*4+1]/32767
-      if(code(a)>=LEAF.first){if(rank<=full(position[a*4+1]/32767)/(big*big))one(a,a,index[i+1],index[i+2])}
-      else if(rank<=.74)line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
+      if(rank<=.74)line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
     }
     // Four fine points make one. What is empty takes what is beside it, so that smaller copies stay as dark at their edge.
     const from=side*ACROSS*HIGH*4

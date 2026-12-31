@@ -3,6 +3,7 @@ import {Batch,stationFrame,type Point} from '../../parts/platforms/frame.js'
 import {hakaniemiNorthCrossHall as crossHall} from './north-fit.js'
 import {initialLevel,onScreen} from '../../../render/levels.js'
 import {paint} from '../../parts/platforms/finishes.js'
+import {curvedSeats,post as steelPost} from '../../parts/platforms/belongings.js'
 import {islandDirectory} from '../../parts/platforms/information.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 
@@ -45,48 +46,11 @@ function* terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior)
 
 function* furniture({solid,sign,block,boards,high}:PlatformInterior){
   const box=solid.box.bind(solid)
-  function post(x:number,z:number,r:number,y:number,h:number,taper=1){
-    const n=high?16:10
-    for(let i=0;i<n;i++){
-      const p=(j:number,w:number,t:number):Point=>[x+w*Math.cos(j*2*Math.PI/n),t,z+w*Math.sin(j*2*Math.PI/n)]
-      const glow=.31+1.23*Math.cos(3.43*i/n*Math.PI)**6
-      solid.quad(p(i,r,y),p(i+1,r,y),p(i+1,r*taper,y+h),p(i,r*taper,y+h),steel,[glow*.6,glow*.6,glow,glow])
-      if(r>.1)solid.quad(p(i,r*taper,y+h),p(i+1,r*taper,y+h),p(i+1,r*taper-.012,y+h-.014),p(i,r*taper-.012,y+h-.014),white)
-      solid.quad(p(i,r*taper,y+h-.014),p(i+1,r*taper,y+h-.014),p(i,0,y+h-.014),p(i,0,y+h-.014),ink)
-    }
-  }
+  const post=(...at:[x:number,z:number,r:number,y:number,h:number,taper?:number])=>steelPost(solid,high,...at)
   for(const x of seats){
     yield
     for(let i=-2;i<=2;i++)block(x+i*.55,0,.62)
-    for(const k of sides){
-      yield
-      box(x+k*1.1,.268,0,.068,.078,.81,steel)
-      for(const s of sides)post(x+k*1.1,s*.31,.039,0,.32)
-    }
-    for(const s of sides){
-      yield
-      box(x,.31,.36*s,2.71,.075,.09,0x67636a)
-      box(x,.34,.19*s,2.71,.065,.09,steel)
-      const curve=[[.62,.415],[.61,.444],[.557,.46],[.209,.409],[.165,.423],[.132,.47],[.065,.843],[.043,.862],[.012,.854]]
-      for(let j=-2;j<=2;j++){
-        const at=(u:number,d:number,h:number):Point=>[x+j*.55+u,h,s*d]
-        for(let i=1;i<curve.length;i++){
-          const [a,y]=curve[i-1],[b,h]=curve[i],r=.257
-          const glow=[.31,.86,1.53,1.05,.87,.96,1.16,1.46,.61]
-          solid.quad(at(-r,a,y),at(r,a,y),at(r,b,h),at(-r,b,h),0xbc874a,[glow[i-1],glow[i-1],glow[i],glow[i]])
-          for(const k of sides)solid.quad(at(k*r,a,y),at(k*r,b,h),at(k*r,b-.018,h-.021),at(k*r,a-.018,y-.021),0x7d512c)
-        }
-        for(const i of [3,6]){
-          const [a,y]=curve[i-1],[b,h]=curve[i]
-          const seam=(k:number,t:number)=>at(k*.256,a+(b-a)*t+(i===6?.004:0),y+(h-y)*t+.003)
-          for(const j of [1,2])solid.quad(seam(-1,j/3),seam(1,j/3),seam(1,j/3+.028),seam(-1,j/3+.028),0x513321)
-        }
-        for(const k of sides){
-          const u=k*.178
-          solid.quad(at(u,.174,.37),at(u,.106,.37),at(u,.023,.82),at(u,.046,.82),0x6a6867)
-        }
-      }
-    }
+    curvedSeats(solid,x,0,sides,high)
   }
   for(const x of panels){
     yield

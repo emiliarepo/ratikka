@@ -19,12 +19,14 @@ export interface Paving {
   /** How dark the joints are, how much the slabs differ, how coarse the stone is, and how dirty it has become. */
   joint:number;spread:number;speckle:number;dirt:number
   /** Polished floors show the rows of lamps, so many metres in from the edge and so many up. */
+  /** People walk along the edge, some two metres from it. The stone is cleaner there, and brighter below the lamps over the edge. */
+  walked?:boolean
   polish:number;lamps:readonly (readonly [inset:number,height:number])[]
 }
 
 /** Laid slabs, with joints, chips and the dirt of many feet. The rows of lamps lie in the floor as long lines, sharper towards the far end.
  * They are worked out from their height, so the room is not drawn again. */
-function laid({slab:[l,w,shift],joint,spread,speckle,dirt,polish,lamps}:Paving,origin:Point,axis:readonly number[],half:number){
+function laid({slab:[l,w,shift],joint,spread,speckle,dirt,walked,polish,lamps}:Paving,origin:Point,axis:readonly number[],half:number){
   return Fn(()=>{
     const p=turned(axis,positionLocal.sub(vec3(...origin))).toVar(),pixel=length(fwidth(p)).toVar()
     const row=floor(p.z.div(w)),at=vec2(p.x.div(l).add(row.mul(shift)),p.z.div(w)).toVar(),f=fract(at).toVar()
@@ -37,6 +39,13 @@ function laid({slab:[l,w,shift],joint,spread,speckle,dirt,polish,lamps}:Paving,o
       .add(grain(p.xz.mul(31)).sub(.5).mul(coarse).mul(speckle*1.6))
     const worn=grain(p.xz.mul(.6)).mul(.6).add(grain(p.xz.mul(3.1)).mul(.4)),stain=smoothstep(.62,.86,worn).mul(dirt*1.3).add(worn.mul(dirt))
     const base=ink.mul(own).mul(chips.add(1)).mul(seam.oneMinus()).mul(float(1+dirt*.45).sub(stain)).toVar()
+    if(walked){
+      const inset=float(half).sub(abs(p.z)).toVar(),path=exp(inset.sub(2.05).add(grain(vec2(p.x.mul(.13),p.z.mul(.2))).sub(.5)).div(.7).pow2().negate())
+      // Where nobody walks, the dirt of the winters has stayed: in the middle, and in the joints.
+      const left=grain(p.xz.mul(vec2(.9,1.3))).mul(.55).add(grain(p.xz.mul(4.7)).mul(.45))
+      base.mulAssign(path.oneMinus().mul(left).mul(-.42).add(1.09))
+      base.mulAssign(smoothstep(3.4,.5,inset).mul(.42).add(.8))
+    }
     if(!polish)return base
     const ray=normalize(turned(axis,fromEye())).toVar(),down=ray.y.abs().max(.02).toVar()
     const glancing=down.oneMinus().pow(5).mul(.9).add(.05)
@@ -98,7 +107,7 @@ export const pavings={
   vuosaari:{...grey,bands:[[0,0x55524e],[.55,0xbab7b0]],slab:[.3,.3,0],joint:.55,dirt:.2,spread:.1},
   myllypuro:{...grey,bands:[[0,0x9a9180],[1.22,0xd8d4c6],[1.27,0x81796d]],slab:[2.4,1.2,0],joint:.35,spread:.1,dirt:.26,speckle:.08},
   kontula:{...grey,bands:[[0,0xa8a49b],[1.32,0x4b4946],[1.38,0x8e8b85],[1.44,0x4b4946],[1.5,0x8e8b85],[1.56,0x4b4946],[1.62,0x87847e]],slab:[.5,.25,.5],joint:.24,speckle:.3},
-  mellunmaki:{...grey,bands:[[0,0x9c958a],[1.32,0xd3cbb0],[1.36,0x7c776f]],slab:[.6,.3,.5]},
+  mellunmaki:{...grey,bands:[[0,0x9c958a],[1.32,0xd3cbb0],[1.36,0x7c776f]],slab:[.6,.3,.5],walked:true},
 } satisfies Record<string,Paving>
 
 /** A bench of wooden slats on both sides of one back, on steel feet. */
