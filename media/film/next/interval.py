@@ -243,7 +243,7 @@ def board():
             shot('kerb', 2, '9-0', 5268, 10, 17.4, 50, sky=SUN, warm=4, hide=['people'],
                  cam=dict(**WORLD, eye=[[0, *rail('9-0', 5303.5, 5.2, 1.75)], [2, *rail('9-0', 5299.5, 5.2, 1.65)]], look=[[0, *rail('9-0', 5281, .6, 1.3)], [2, *rail('9-0', 5277, .4, 1.3)]])),
             shot('meeting', 2, 'I-0', stop('I-0', 'Käpylä', -20), 16, 11.2, 58, sky=CLOUDS, cam={'in': 'track', 'eye': [[0, 44, -3.6, 2.8], [2, 40, -3.4, 2.6]], 'look': [[0, 4, 0, 2.5], [2, 16, 0, 2.5]]}),
-            shot('sauna', 2, *IDLE, 21, 50, sky=sky('summer', 'clear', hour=[[0, 21.55]]), warm=8, cam=dict(**WORLD, eye=[[0, 1272.4, 1.9, -874.6], [2, 1274.6, 2, -877.6]], look=[[0, 1283.6, 2.6, -887.4]])),
+            shot('sauna', 2, *IDLE, 21, 50, story='sauna-raft', sky=sky('summer', 'clear', hour=[[0, 21.55]]), warm=8, cam=dict(**WORLD, eye=[[0, 1272.4, 1.9, -874.6], [2, 1274.6, 2, -877.6]], look=[[0, 1283.6, 2.6, -887.4]])),
             shot('koff', 2, '2-0', stop('2-0', 'Kauppatori', 60), 7, 20.3, 38, sky=sky('summer', 'clear', hour=[[0, 21.95]]), stock='sparakoff', cam=dict(eye=[[0, 17, -5.2, 1.3], [2, 8, -4.4, 1.7]], look=[[0, 1, 0, 1.9]])),
             shot('pub', 2, '2-0', stop('2-0', 'Senaatintori', 30), 7, 20.5, 62, sky=sky('summer', 'clear', hour=[[0, 22.4]]), stock='sparakoff', view='saloon', seat=6, angle=[.5, -.04], pan=[-.22, 0]),
             station('doors', 1, 'Kalasatama', [[0, 11.06, 3.7, 2.2], [1, 11.06, 3.5, 2.2]], [[0, 11.06, 0, 2.1]], 17, 56, meet=dict(direction=0, station='Kalasatama', lead=1.2, stock='M300')),
