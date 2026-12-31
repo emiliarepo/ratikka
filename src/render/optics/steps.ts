@@ -3,7 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
-import {swapping,thin} from '../gpu/marks.js'
+import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,look,passes,pick,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
@@ -415,12 +415,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
   // On Ultra the sea has real waves.
   const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(initialLevel.deep?.35:off)).toVar()
-  const farShade=Fn(([p,z,at]:[V3,F,V2])=>{
+  const farShade=Fn(([p,z,at,mark]:[V3,F,V2,F])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
-    const part=one.sub(smoothstep(0,select(sea,.13,.085),gap)).toVar()
+    // The picture of a crown far away has no shade of its own from the detailed map. It takes all from this one, or a level line would cut it.
+    const part=max(one.sub(smoothstep(0,select(sea,.13,.085),gap)),pictured(mark,z)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,at).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{
@@ -467,14 +468,22 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const mirrors=(p:V3,n:V3,light:V3)=>min(.85,mirrored(n,p).mul(luminance(u.skyFill)).mul(.24).div(max(luminance(light),1e-4)))
   /** The share of a surface's light that comes straight from the sun. Drifting cloud takes from this part alone, and what
    * stands close by hides the sky and takes from the rest alone. */
-  const sunShare=Fn(([p,z,at,light]:[V3,F,V2,V3])=>{
+  const sunShare=Fn(([p,z,at,light,mark]:[V3,F,V2,V3,F])=>{
     const {n,facing}=receiver(p,z,at),free=float(1).toVar(),sea=onSea(p,z,.25)
+    // A crown far away is a card that faces the eye, and in the map of the sun a card that faces the sun. They cross at the trunk, so half of the
+    // crown would lie in its own shade, up to an upright line. Ask for the place before the crown instead.
+    const before=select(leafy(mark),min(z.mul(.15),6),0).toVar(),stands=p.add(u.sunEye.mul(before)).toVar()
     If(facing.greaterThan(0),()=>{
-      const q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
+      const q=u.sunClip.mul(vec4(stands.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
       // Still water shades itself in the detailed map, so ask no map about water.
-      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).ElseIf(u.distant.greaterThan(0),()=>{
-        const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
-        If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
+      const card=pictured(mark,z).toVar()
+      If(sea,()=>{}).Else(()=>{
+        If(near.and(card.lessThan(1)),()=>{free.assign(passes(maps.sun,q))})
+        // Only houses and bridges are in the distant map. In the detailed one a crown far away would lie in the shade of the cards beside it.
+        If(near.not().or(card.greaterThan(0)).and(u.distant.greaterThan(0)),()=>{
+          const s=u.distantClip.mul(vec4(stands.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar(),far=select(inwards(s.xy).greaterThan(0),passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))),1)
+          free.assign(mix(free,far,select(near,card,1)))
+        })
       })
     })
     const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
@@ -540,15 +549,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
     c.assign((part==='light'?look(image,place).rgb:exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5)))).add(lampLight(uv)))
-    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies))})
-    const sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
+    If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(u.distantEnd)),()=>{c.mulAssign(farShade(p,z,lies,markAt(lies)))})
+    const under=float(0).toVar(),sunny=float(0).toVar(),clouded=clouds?clouds.shading.mul(sky.sunBright).greaterThan(.05).and(z.lessThan(space.outside)):z.lessThan(0)
     // The own saloon is in no map of the sun. Its materials know what comes in through the windows, but a driver sits in the light of the street.
     const height=dot(p,cinema.carUp).add(cinema.pane.w),seated=aboard.and(cinema.blade.w.lessThan(.5)).and(abs(dot(p,cinema.carSide.xyz).add(cinema.carSide.w)).lessThan(cinema.pane.z))
       .and(height.greaterThan(.25)).and(height.lessThan(3.9)),far=u.distant.greaterThan(0).and(z.lessThan(170)).or(clouded)
     // Only what the sun leaves out is lifted, so the whole street has to know where it shines.
     const lifted=surrounded?u.lift.greaterThan(1.001).and(aboard.and(z.lessThan(ABOARD)).not()).and(z.lessThan(space.outside)):z.lessThan(0),deep=float(1).toVar()
     If(initialLevel.compact?far:far.or(lifted).and(seated.not()),()=>{
-      sunny.assign(sunShare(p,z,lies,c))
+      sunny.assign(sunShare(p,z,lies,c,markAt(lies)))
       if(clouds)If(clouded,()=>{
         const hidden=clouds.through(u.world.mul(vec4(p,1)).xz).oneMinus().mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds.shading).mul(sunny).toVar()
         c.mulAssign(one.sub(hidden))
@@ -597,8 +606,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const own=select(seated,one.sub(smoothstep(4,14,z)),select(aboard.and(cinema.blade.w.greaterThanEqual(.5)).and(z.lessThan(ABOARD)),1,0)).toVar()
         // A room of the Metro needs none of this, and at the mouth of a tunnel what the street guesses for it would jump about on the seats.
         const housed=seated.and(cinema.housed.greaterThan(.5))
-        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own)).add(1))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,sunny)))
+        // Nor does a stop below a roof, which no map of the sun or the sky holds. Out in the open behind it the street has its light.
+        under.assign(cinema.roofed.mul(one.sub(smoothstep(45,90,z))))
+        c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,max(sunny,under))))
+        // The eye is open for lamps there, not for the shade of a street.
+        c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
         // The hollow under a car or behind a post gets less of the lift, or nothing would stand on the ground.
         deep.assign(smoothstep(.08,.55,luminance(near.rgb).add(near.a)))
       }
@@ -612,7 +625,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(surrounded)If(lifted.and(seated.not()),()=>{
       // Lamps and what mirrors the bright sky are no shade.
       const bright=luminance(c).div(.7).toVar()
-      c.mulAssign(u.lift.sub(1).mul(sunny.oneMinus()).mul(deep).div(bright.mul(bright).add(1)).add(1))
+      c.mulAssign(u.lift.sub(1).mul(sunny.oneMinus()).mul(under.oneMinus()).mul(deep).div(bright.mul(bright).add(1)).add(1))
     })
     if(!surrounded)If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))

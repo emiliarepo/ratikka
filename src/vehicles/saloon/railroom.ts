@@ -59,10 +59,12 @@ const passing=Fn(()=>{
   return vec3(1,.8,.52).mul(exp(from.mul(from).mul(-.075))).mul(smoothstep(-1.5,1.5,side.mul(p.x)).mul(.85).add(.15)).mul(openHere.oneMinus()).mul(1.15)
 })().toVar()
 const lampLight=(at:V3)=>vec3(lampInk).mul(mix(vec3(1),YELLOW,aged(at).mul(.62))).mul(shine.x).mul(mix(.8,1,dark))
+/** An eye in the room takes its white from the walls and not from the sunny street, so by day the sky in the windows counts for more and is cooler. */
+const OPEN_SKY=mix(vec3(1.4,1.55,1.85),vec3(1),dark)
 /** The light at a place on a face that looks along `n`. */
 const lightAt=(at:V3,n:V3)=>{
   const all=reaching(at,n).toVar()
-  return all.rgb.add(AMID_BY_DAY).mul(daytime.add(passing)).add(lampLight(at).mul(all.w.add(AMID)))
+  return all.rgb.add(AMID_BY_DAY).mul(daytime.mul(OPEN_SKY).add(passing)).add(lampLight(at).mul(all.w.add(AMID)))
 }
 /** What a ray meets in the room: the panes, the lamps, the walls, the seats as one bank with the doors left free, and the floor. */
 const met=(from:V3,towards:V3,rough:F|number)=>Fn(()=>{
