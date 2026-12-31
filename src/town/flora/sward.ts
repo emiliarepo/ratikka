@@ -330,11 +330,13 @@ export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pi
     // Lose the outer blades of a tuft first. A stalk close by needs its bend, and only its simple blades are drawn far away.
     const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)),spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
     const stalks=mix(1,select(strand.lessThan(SIMPLE-.5),smoothstep(8,11,away),step(.35,lot(5.3))),seed)
-    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))),snow)
+    // The snow lies higher than a mown lawn and its clumps. Only what grew tall stands out of it.
+    const winter=mix(1,seed.add(long.mul(step(.6,lot(8.7)))).mul(smoothstep(.22,.38,kind.x)),snow)
     const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).mul(stalks).mul(winter).toVar()
     const {tone,lush,patina}=turfTone(p,kind.y,late,grain)
-    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by lie the true ones of `litter.ts`.
-    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02).mul(smoothstep(8,16,away)),autumn)
+    // Leaves gather in drifts, most of them at edges, walls and trunks. In summer some of last year's are left there. Close by
+    // only the true ones of `litter.ts` lie, as these are bent blades and look like shards.
+    const drift=smoothstep(.36,.64,grain(p,.049).mul(.45).add(patina.mul(.55))),share=mix(kind.w.mul(.03).add(.004),drift.mul(.26).add(kind.w.mul(.4)).add(.02),autumn).mul(smoothstep(8,16,away))
     const fallen=step(one.sub(share),lot(29.3)).mul(leaf).mul(one.sub(snow)).toVar()
     const grown=mix(mix(lot(3.17).mul(.8).add(.42).mul(lush.mul(.75).add(.68)),lot(3.17).mul(.55).add(.55),long),lot(3.17).mul(.4).add(.7),seed)
     // The snow of a whole winter has pressed it flat.
