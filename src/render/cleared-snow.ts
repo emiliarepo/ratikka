@@ -26,8 +26,16 @@ export function crushed(p:V2,across:V2,down:V2,pixel:F){
     const here=at(0,0).rg.toVar()
     return {high:here.r.sub(.36).mul(tall),open:here.g.sub(.5).mul(2),lean:vec2(here.r.sub(at(step,0).r),here.r.sub(at(0,step).r)).mul(tall).div(step)}
   }
-  const huge=layer(CLODS),large=layer(LUMPS),small=layer(CRUMBS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
-  return {high:huge.high.mul(far).add(large.high).add(small.high),open:huge.open.mul(far).add(large.open.mul(.7)).add(small.open.mul(.5)),lean:huge.lean.mul(far).add(large.lean).add(small.lean)}
+  const huge=layer(CLODS),far=smoothstep(.002,.022,pixel).mul(.65).add(.35).toVar()
+  const high=huge.high.mul(far).toVar(),open=huge.open.mul(far).toVar(),lean=huge.lean.mul(far).toVar()
+  // Where a pixel is wider than a lump, only its mean is left, and three more looks at the picture would add nothing.
+  for(const [size,sky,wide] of [[LUMPS,.7,.09],[CRUMBS,.5,.025]] as const)If(pixel.lessThan(wide),()=>{
+    const own=layer(size),near=smoothstep(wide*.5,wide,pixel).oneMinus().toVar()
+    high.addAssign(own.high.mul(near))
+    open.addAssign(own.open.mul(near).mul(sky))
+    lean.addAssign(own.lean.mul(near))
+  })
+  return {high,open,lean}
 }
 export interface Swept {
   p:V2
