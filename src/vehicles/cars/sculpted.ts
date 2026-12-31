@@ -129,5 +129,28 @@ export function sculpted(shape:number):Sculpted|undefined{
   if(!made.has(shape))made.set(shape,sculpt(found,shape))
   return made.get(shape)
 }
+const loads=new Map<number,BufferGeometry|undefined>()
+/** The snow of a night on the roof alone. Its rim comes down to the paint where the rest of the blanket is gone. */
+export function roofLoad(shape:number){
+  if(loads.has(shape))return loads.get(shape)
+  const snow=sculpted(shape)?.snow
+  if(!snow)return
+  const p=snow.attributes.position.clone(),from=snow.index!,least=sizesOf(shape).roof-.1,kept:number[]=[],edges=new Map<string,number>()
+  for(let i=0;i<from.count;i+=3){
+    const three=[0,1,2].map(k=>from.getX(i+k))
+    if(three.some(v=>p.getY(v)<least))continue
+    kept.push(...three)
+    for(let k=0;k<3;k++){
+      const key=[three[k],three[(k+1)%3]].sort((a,b)=>a-b).join('_')
+      edges.set(key,(edges.get(key)??0)+1)
+    }
+  }
+  const rim=new Set([...edges].filter(([,n])=>n===1).flatMap(([key])=>key.split('_').map(Number)))
+  for(const v of rim)p.setY(v,p.getY(v)-.06)
+  const load=new BufferGeometry().setIndex(kept)
+  for(const [name,list] of Object.entries(snow.attributes))load.setAttribute(name,name==='position'?p:list)
+  loads.set(shape,load)
+  return load
+}
 /** Metres up to which a car has the finest of them, and how much longer it keeps it. */
 export const FINEST=15,LINGER=1.15
