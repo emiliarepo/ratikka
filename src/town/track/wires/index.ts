@@ -1,12 +1,12 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
-import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,float,length,max,mix,output,positionGeometry,positionViewDirection,screenSize,sign,sin,smoothstep,step,varying,vec3,vec4} from 'three/tsl'
+import {ConstantAlphaFactor,CustomBlending,DoubleSide,Float32BufferAttribute,MeshBasicMaterial,OneFactor,OneMinusSrcAlphaFactor,SrcAlphaFactor,ZeroFactor,type BufferGeometry,type Material,type Mesh} from 'three'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,dot,float,length,max,mix,normalize,output,positionGeometry,positionViewDirection,screenSize,sign,sin,smoothstep,step,varying,vec3,vec4} from 'three/tsl'
 import {rime} from '../../../render/frost.js'
 import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {cleared,laden} from '../../../render/winter-day.js'
 import {SNOW} from '../../../render/materials.js'
-import {LitMaterial} from '../../../render/gpu/lit.js'
+import {LitMaterial,RoundMaterial,type Light} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -232,11 +232,16 @@ const THICK=initialLevel.compact?1:.4
 const moving=initialLevel.detail===2,PIECE=initialLevel.deep?3:5
 /** The radius of the wire that carries the current. The shoes of the trams scrape it clean, so no frost stays on it. */
 const CONTACT=.016
-function wireMaterial(){
-  const m=new LitMaterial(),wire=attribute<'vec4'>('wire','vec4')
+/** So much of the light of the sky does a cable keep. The light pass takes the rest from all that has a depth, and a far cable has none. */
+const dimmed=({indirectDiffuse}:Light)=>{indirectDiffuse.mulAssign(.42)}
+/** `round` is for thick pale cables against the sky. Many of them lie behind each other, so they leave no depth and no mark, or the light
+ * pass would take the bundle for a wall in the shade. */
+function wireMaterial(round=false){
+  const wire=attribute<'vec4'>('wire','vec4')
+  const m=round?new RoundMaterial(normalize(varying(cameraViewMatrix.transformDirection(normalize(wire.xyz)))),dimmed):new LitMaterial()
   // A roll of snow stands on every wire that no tram scrapes. It is higher than wide, so it grows upwards. Where a wire is steep it falls off.
   const bears=step(.0005,abs(abs(wire.w).sub(CONTACT))),flat=smoothstep(.45,.8,length(wire.xz).div(max(length(wire.xyz),.0001)))
-  const roll=cleared?laden.sub(.3).max(0).mul(.034).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
+  const roll=cleared&&!round?laden.sub(.3).max(0).mul(.034).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
   const hung=moving?positionGeometry.add(lift(positionGeometry)):positionGeometry,place=roll?hung.add(vec3(0,roll.mul(.5),0)).toVar():moving?hung.toVar():hung,sight=cameraPosition.sub(place)
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
@@ -244,7 +249,7 @@ function wireMaterial(){
   const share=initialLevel.passes===3?ultraShare:1
   const pixel=max(.00001,depth.mul(2*share).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
   const white=frosts()?rime.mul(step(.0005,abs(abs(wire.w).sub(CONTACT)))).toVar():float(0)
-  const bare=abs(wire.w).mul(frosts()?white.mul(1.3).add(1).mul(THICK):THICK),radius=roll?bare.add(roll.mul(.5)):bare,width=max(radius.div(pixel),1)
+  const bare=abs(wire.w).mul(frosts()&&!round?white.mul(1.3).add(1).mul(THICK):THICK),radius=roll?bare.add(roll.mul(.5)):bare,width=max(radius.div(pixel),1)
   const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
@@ -254,9 +259,16 @@ function wireMaterial(){
   m.transparent=true
   m.forceSinglePass=true
   // The light pass has to know where a wire hangs, however little of the point it covers.
-  if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
+  if(round){
+    m.depthWrite=false
+    Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor})
+  }else if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
   m.positionNode=place.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
-  m.normalNode=positionViewDirection
+  if(round){
+    // What shows of a cable looks at the eye, but never along the cable.
+    const way=normalize(wire.xyz),seen=normalize(sight).toVar()
+    m.normalNode=normalize(varying(cameraViewMatrix.transformDirection(normalize(seen.sub(way.mul(dot(seen,way)))))))
+  }else m.normalNode=positionViewDirection
   if(frosts()){
     m.vertexColors=false
     const iced=mix(attribute<'vec3'>('color','vec3'),NEEDLES,varying(white))
@@ -276,7 +288,7 @@ function wireMaterial(){
   m.outputNode=vec4(output.rgb,coverage.mul(opacity))
   return m
 }
-let ribbon:LitMaterial|undefined
+let ribbon:LitMaterial|undefined,sleeve:LitMaterial|undefined
 
 export class WireRibbons extends Batch {
   private edges:number[]=[]
@@ -292,8 +304,14 @@ export class WireRibbons extends Batch {
       from=to
     }
   }
+  private round=false
+  /** A thick line, as wide as it is. A wire is drawn finer than its radius. */
+  cable(a:Point,b:Point,r:number,colour:number){
+    this.round=true
+    this.wire(a,b,r/THICK,colour)
+  }
   finish(name:string){
-    const mesh=batchMesh(this,ribbon??=wireMaterial(),name)
+    const mesh=batchMesh(this,this.round?sleeve??=wireMaterial(true):ribbon??=wireMaterial(),name)
     mesh?.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))
     return mesh
   }

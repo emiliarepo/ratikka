@@ -1,4 +1,4 @@
-import {Color,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
+import {Color,type Vector3,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
 import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {complete} from '../../../core/works.js'
@@ -7,6 +7,7 @@ import {four,number,steady,triple} from '../../../render/gpu/nodes.js'
 import type {Shape} from '../../../render/gpu/lit.js'
 import {tones} from '../../../render/rainlight/shaders.js'
 import {initialLevel} from '../../../render/levels.js'
+import {flightNear} from '../escalator/banks.js'
 import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
 
@@ -163,8 +164,8 @@ export function platformPeople(){
   blank.needsUpdate=true
   const lamps=texture(blank),origin=triple(0,-1000,0),axes=four(1,0,0,1)
   lamps.mergeable=false
-  // The lamps of a shaft hang close over the heads of those who stand on its steps.
-  const away=number(0),ultra=initialLevel.passes===3
+  // The lamps of a shaft hang close over the heads of those who stand on its steps, whoever looks at them.
+  const foot=triple(0,-1000,0),flight=four(1,0,1,0),wide=number(0),ultra=initialLevel.passes===3
   const light:Shape=({indirectDiffuse})=>{
     const p=positionWorld.sub(origin),s=vec2(dot(p.xz,axes.xy),dot(p.xz,axes.zw).add(.5))
     const sample=lamps.sample(s).toVar()
@@ -176,11 +177,21 @@ export function platformPeople(){
     const below=smoothstep(-.78,.14,n.y).mul(.56).add(.44)
     const feet=smoothstep(.04,.62,p.y).mul(.47).add(.53)
     const lit=mix(vec3(.72,.81,1),vec3(1.12,1.01,.84),sample.r).mul(sky).mul(below).mul(feet)
-    const over=ultra?vec3(1).add(vec3(1,.96,.88).mul(smoothstep(-.7,.9,n.y).mul(.75).add(.2)).mul(away)):vec3(1)
+    const from=positionWorld.sub(foot),along=dot(from.xz,flight.xy),beside=abs(dot(from.xz,vec2(flight.y.negate(),flight.x)))
+    const above=abs(from.y.sub(flight.w.mul(along.div(flight.z).clamp(0,1))))
+    const onSteps=smoothstep(-2.5,-.5,along).mul(smoothstep(.5,2.5,along.sub(flight.z)).oneMinus())
+      .mul(smoothstep(0,.6,beside.sub(wide)).oneMinus()).mul(smoothstep(2.6,3.4,above).oneMinus())
+    const over=ultra?vec3(1).add(vec3(1,.96,.88).mul(smoothstep(-.7,.9,n.y).mul(.75).add(.2)).mul(onSteps)):vec3(1)
     indirectDiffuse.mulAssign(mix(over,lit,near))
   }
-  return {light,update(rooms:readonly Object3D[],afoot=false){
-    away.value=0
+  return {light,update(rooms:readonly Object3D[],eye?:Vector3){
+    const near=ultra&&eye?flightNear(eye):undefined
+    foot.value.y=-1000
+    if(near){
+      foot.value.copy(near.foot)
+      flight.value.set(near.along.x,near.along.z,near.run,near.rise)
+      wide.value=near.half
+    }
     for(const room of rooms)if(room.visible){
       const field=fields.get(room)??(room.children.length&&fields.get(room.children[0]))
       if(field){
@@ -192,6 +203,5 @@ export function platformPeople(){
     }
     lamps.value=blank
     origin.value.y=-1000
-    away.value=Number(afoot)
   },dispose(){blank.dispose()}}
 }

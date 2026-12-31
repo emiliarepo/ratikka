@@ -189,7 +189,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     bounce?.again()
   }
   /** Some take several pictures. */
-  const whole=()=>!bounce?.waiting()
+  const whole=()=>!bounce?.waiting()&&!(tier===3&&cells?.gathering.waits)
   // The targets come back at the next use. Three keeps them until told otherwise.
   function release(){
     if(!tier)return

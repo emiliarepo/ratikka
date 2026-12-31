@@ -16,6 +16,8 @@ type Island='westbound'|'eastbound'
 export const itisYaw=28.5*Math.PI/180
 const u=Math.cos(itisYaw),v=-Math.sin(itisYaw)
 export const itisWorld=horizontalFrame(7300,-4488,u,v)
+/** Where the platforms mirror the hall. */
+export const itisMirror={centre:itisWorld([21,platformY,10]),radius:76,tiles:[8,8] as const}
 export function itisLocal([x,y,z]:Point):Point{
   const a=x-7300,b=z+4488
   return [a*u+b*v,y,-a*v+b*u]

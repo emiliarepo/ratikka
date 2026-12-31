@@ -1,8 +1,9 @@
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,diffuseColor,distance,dot,float,fract,length,luminance,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cos,diffuseColor,distance,dot,float,fract,length,luminance,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import type {Work} from '../../core/works.js'
 import {blow,wind} from '../../render/wind.js'
 import type {Light} from '../../render/gpu/lit.js'
+import {within as inside} from '../../render/gpu/nodes.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
@@ -308,7 +309,7 @@ export const drawn=(away:number)=>away<13?SIMPLE*9+FINE*15:away<26?27:9
 
 export interface Around {t:F;autumn:F;rain:F;snow:F;late:F}
 /** Written for each point of a blade and read for each pixel. */
-export const bladeColour=varyingProperty('vec3','bladeColour'),bladeTip=varyingProperty('float','bladeTip')
+export const bladeColour=inside('vec3','bladeColour'),bladeTip=inside('float','bladeTip')
 
 export function swardPosition({t,autumn,rain,snow,late}:Around,read:(p:V2)=>F,pixel:F,reach:F){
   const one=float(1),grain=(p:V2,pace=1)=>read(p.mul(pace))
