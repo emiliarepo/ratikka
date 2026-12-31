@@ -11,7 +11,7 @@ import {rimmed} from '../sky.js'
 import {deepened} from '../soak.js'
 import {storm} from '../storm.js'
 import {showing} from './around.js'
-import {POINTS,skyPoints} from './road-film.js'
+import {skyPoints} from './road-film.js'
 import {wavesAt} from '../water/seen.js'
 import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
@@ -386,9 +386,10 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const broken=pow(edge,4.6).mul(.62).add(.012).mul(smoothstep(.3,.8,tops).mul(1.15).add(.25)).mul(worn).toVar()
     // By day the stones that stand out each mirror a point of the sky. Between them the mirror is dull, and only a closed film gives back what plain water does.
     If(day.greaterThan(.01),()=>{
-      const top=skyPoints(stones=>grain(stones).r,footprint).toVar()
+      const flat=view.xz.div(length(view.xz).max(.01)).toVar(),long=length(metre).toVar(),top=float(1).toVar()
+      If(long.lessThan(.2),()=>{top.assign(skyPoints((stones,aside,on)=>(grains.sample(p.add(flat.mul(on)).mul(stones.div(256)).add(aside)).level(float(0)) as unknown as Node<'vec4'>).r,long.mul(view.y),long))})
       points.assign(top.mul(closed.oneMinus()).mul(pool.oneMinus()).mul(film).mul(day))
-      const open=pow(edge,4.6).mul(.4).add(.008).mul(top.div(POINTS).min(4).mul(.5).add(.5)).mul(worn)
+      const open=pow(edge,4.6).mul(.34).add(.008).mul(top.mul(.2).add(.8)).mul(worn)
       broken.assign(mix(broken,mix(open,pow(edge,5).mul(.72).add(.022),closed),night.oneMinus()))
     })
     stone.assign(mix(stone,broken.mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
@@ -417,8 +418,8 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   if(setts)If(day.greaterThan(.01),()=>{
     const paint=diffuseColor.rgb.max(.004).toVar(),light=dry.div(paint).toVar(),most=max(paint.r,max(paint.g,paint.b)),least=min(paint.r,min(paint.g,paint.b))
     const plain=smoothstep(.3,.55,most.sub(least).div(most)).oneMinus().mul(day).mul(film)
-    wet.addAssign(light.mul(luminance(paint)).sub(rich).mul(plain).mul(DAMP).mul(one.sub(covered)))
-    wet.addAssign(light.mul(points).mul(edge.pow(3).mul(.12).add(.07)).mul(one.sub(covered)))
+    wet.addAssign(light.mul(luminance(paint)).mul(mix(1.1,DAMP,closed)).sub(rich.mul(DAMP)).mul(plain).mul(one.sub(covered)))
+    wet.addAssign(light.mul(points).mul(.007).mul(one.sub(covered)))
   })
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
