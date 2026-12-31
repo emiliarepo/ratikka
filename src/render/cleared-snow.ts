@@ -11,6 +11,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 /** On Ultra old snow has a body: crushed lumps on top, a rim that thins out over a forearm, and stones that come through it one by one. */
 const old=initialLevel.passes===3
+/** New snow hides a street long before it lies at its full height. 1 where no stone shows. */
+export const snowedIn=smoothstep(0,.55,fresh)
 /** The picture of crushed snow lies three times, each time at its own angle: metres that it covers, metres from its lowest place to its highest,
  * and the angle. Its lumps are as large as a foot, which is what is left of it from ten metres on, then as a fist, and then they are crumbs. */
 const CLODS=[7.3,.062,.28,-.96] as const,LUMPS=[2.3,.034,.8,.6] as const,CRUMBS=[.61,.009,-.47,.883] as const
@@ -60,8 +62,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun}:Swept
   const seen=smoothstep(50,61,reach).oneMinus().mul(smoothstep(.3,.9,min(across.length(),down.length())).oneMinus()).toVar()
   const wide=at(.43,.13).toVar(),lump=clods(p,across,down).toVar(),blot=(old?at(.19,.57):wide).toVar(),here=marked(p).toVar()
   const loose=wide.r.sub(.5).mul(.05).add(wide.g.sub(.5).mul(.03)).toVar()
-  /** New snow hides a street long before it lies at its full height. */
-  const over=old?smoothstep(0,.55,fresh).toVar():fresh
+  const over=old?snowedIn.toVar():fresh
   /** Tyres cut lanes into it, and people walk in each other's steps, in a path half as wide as the pavement. */
   const pressed=(marks:Node<'vec4'>)=>{
     const stray=blot.r.sub(.5).mul(.2)
@@ -149,7 +150,7 @@ export const JOINT=.046
 /** Once the stones are known, the high ones come through first, and in the joints it stays longest and cleanest. `rise` is how far this place
  * stands above the middle of its stone, in metres, and `pixel` how wide a pixel is there. */
 export function sink({cover,high,known,tone,clean,soak,foot}:ReturnType<typeof untouched>,rise:F,pixel:F){
-  const soft=pixel.mul(.1).add(.003),depth=high.sub(old?rise.mul(smoothstep(0,.55,fresh).mul(-.85).add(1)):rise).toVar()
+  const soft=pixel.mul(.1).add(.003),depth=high.sub(old?rise.mul(snowedIn.mul(-.85).add(1)):rise).toVar()
   cover.assign(mix(cover,smoothstep(soft.negate(),soft,depth),known))
   tone.assign(mix(tone,soaked(clean,soak,depth),known))
   // The stone right beside it lies in its shade.

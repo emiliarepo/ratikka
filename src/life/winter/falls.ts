@@ -34,7 +34,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
     const {x:east,y:south}=wind.way.value,hard=1+2.2*blowAt(x,z)
     for(let i=0;i<much;i++){
       const a=random()*Math.PI*2,r=Math.sqrt(random())*wide
-      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y-random()*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.18,.6+random()*.8,.34+random()*.22)
+      puffs.add('powder',clock+random()*1.3,x+Math.cos(a)*r,y-random()*high,z+Math.sin(a)*r,east*hard+(random()-.5)*.5,-.55-random()*.5,south*hard+(random()-.5)*.5,2.6+random()*2,.5,1.4+random()*1.4,.2+random()*.14)
     }
   }
   /** A lump breaks into a few pieces as it falls, with powder behind it. */
@@ -99,7 +99,7 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
         const floor=ground.surface(roof.x,roof.z)
         if(!floor.missing&&floor.y<roof.y)lump(clock,roof,floor.y,roof.away,roof.wide)
       }
-      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4,90)
+      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4,150)
     },
     veil,lump,
     /** For checks: the next fall comes now. */
