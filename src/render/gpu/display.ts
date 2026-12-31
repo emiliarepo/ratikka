@@ -3,7 +3,7 @@ import {initialLevel,limitedMemory,ultraShare} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {capped} from './lit.js'
-import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {CanvasTexture,Color,CustomToneMapping,DepthTexture,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Sphere,Vector3,type ArrayCamera,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {CodeNode,MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -18,7 +18,7 @@ import {coalesceUniformUploads,keepNarrow,keepPacked,sendChangedLists,uploadChan
 import {sizeOf} from '../cold.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
-import {drawnKey,outputMode} from './marks.js'
+import {drawnKey,keepMarks,outputMode} from './marks.js'
 import {also,editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,dropQuestions,noticeDeath} from './device.js'
 import {ownRecords,type Keeping} from './own-records.js'
@@ -118,7 +118,7 @@ const shadowMasks=new WeakMap<Node,Node>()
 /** On Ultra the lens turns by less than a point from picture to picture. The margin below covers that. */
 const SHAKE=.004
 const M_POS=8,M_POS2=M_POS*M_POS,M_ROT=.06,COS_HALF_ROT=Math.cos(M_ROT/2)
-const camPos=new Vector3(),camScale=new Vector3(),camQuat=new Quaternion()
+const ball=new Sphere(),camPos=new Vector3(),camScale=new Vector3(),camQuat=new Quaternion()
 
 interface ViewCache {
   version:number
@@ -136,6 +136,8 @@ interface ViewCache {
 class FilteringPipeline extends StandardDrawingPipeline {
   keep:((object:Object3D)=>boolean)|null=null
   skipBranch:((object:Object3D)=>boolean)|null=null
+  /** Shapes whose radius is a smaller share of their distance than this are left out. */
+  least=0
   private readonly caches=new WeakMap<Camera,WeakMap<StaticLayer,ViewCache>>()
   private p0x=0;private p0y=0;private p0z=0;private p0d=0
   private p1x=0;private p1y=0;private p1z=0;private p1d=0
@@ -184,6 +186,10 @@ class FilteringPipeline extends StandardDrawingPipeline {
       &&this.p4x*x+this.p4y*y+this.p4z*z+this.p4d>=neg
       &&this.p5x*x+this.p5y*y+this.p5z*z+this.p5d>=neg
   }
+  private tiny(x:number,y:number,z:number,r:number){
+    const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz
+    return r*r<this.least*this.least*(dx*dx+dy*dy+dz*dz)
+  }
   private emit(entry:StaticEntry,camera:Camera,camMask:number,layerOrder:number,sortObjects:boolean,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4],keep:((object:Object3D)=>boolean)|null){
     const {object}=entry
     if(!object.visible||(object.layers.mask&camMask)===0)return
@@ -195,7 +201,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
     if(object.frustumCulled){
       if(entry.customIntersects){
         if(this.isCulled(object,camera))return
-      }else if(!this.inFrustum(entry.cx,entry.cy,entry.cz,entry.r))return
+      }else if(!this.inFrustum(entry.cx,entry.cy,entry.cz,entry.r)||this.least&&this.tiny(entry.cx,entry.cy,entry.cz,entry.r))return
     }
     const {geometry,material}=object
     const z=sortObjects?this.zm2*entry.zx+this.zm6*entry.zy+this.zm10*entry.zz+this.zm14:0
@@ -287,7 +293,11 @@ class FilteringPipeline extends StandardDrawingPipeline {
   }
   override isCulled(object:Object3D,camera:Camera){
     if(this.keep&&!this.keep(object))return true
-    return super.isCulled(object,camera)
+    if(super.isCulled(object,camera))return true
+    const {geometry,isInstancedMesh}=object as Object3D&{geometry?:BufferGeometry;isInstancedMesh?:boolean}
+    if(!this.least||!object.frustumCulled||isInstancedMesh||!geometry?.boundingSphere)return false
+    const {center,radius}=ball.copy(geometry.boundingSphere).applyMatrix4(object.matrixWorld)
+    return this.tiny(center.x,center.y,center.z,radius)
   }
 }
 
@@ -451,6 +461,13 @@ export class Display extends WebGPURenderer {
       this.culling.keep=previous
       this.culling.skipBranch=previousSkip
     }
+  }
+  /** Leave out shapes during `draw` whose radius is a smaller share of their distance than `least`. */
+  withLeast<T>(least:number,draw:()=>T){
+    const previous=this.culling.least
+    this.culling.least=least
+    try{return draw()}
+    finally{this.culling.least=previous}
   }
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
@@ -659,6 +676,7 @@ export class Display extends WebGPURenderer {
       return false
     }
     if(backend.gl)keepWhileLinking(backend)
+    else keepMarks(backend as unknown as Parameters<typeof keepMarks>[0])
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       const {object}=drawn as {pipeline:object}&Drawn

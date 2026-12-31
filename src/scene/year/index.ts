@@ -14,7 +14,7 @@ import type {Stage} from '../stage.js'
 import {createIcicles} from './icicles.js'
 import {keepClear} from '../../life/people/clear.js'
 import {HIGH,choose,type Stand,type Tree} from './place.js'
-import {callAt,callsNear,type Call} from './trams.js'
+import {callAt,callsNear,exposedAt,type Call} from './trams.js'
 
 export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage;settings:BirdPlayer['settings']&{volume:number;effects?:number;muted:boolean}}
 /** Seconds in which the street is made ready behind the picture, at least, and in which the picture comes and goes. */
@@ -25,8 +25,6 @@ const SETTLED=.5,BRIEF=.1
 const RUSH=5
 /** Metres around the seat in which nobody waits or walks, as whoever stood there would hide the year. */
 const CLEAR=7
-/** Seconds of the film that lie on each other in one picture. Whatever stands still is sharp, and whatever passes is a streak. */
-const EXPOSED=.9
 /** The sun stands at this share of the way from noon to its setting, every day, so that its shadows only sweep. */
 const LATE=.4
 const LATITUDE=60.17*Math.PI/180
@@ -83,7 +81,7 @@ export class YearFilm extends Bird {
     this.lit(0)
     ;[this.x,this.y,this.z]=[stand.x,stand.y,stand.z]
     const shown:Session=Object.create(game)
-    this.hours={shown,aboard:false,street:.3,exposed:{seconds:EXPOSED,step:0},drawn:()=>this.expose()}
+    this.hours={shown,aboard:false,street:.3,exposed:{seconds:BRIEF,step:0},drawn:()=>this.expose()}
     void this.listen().then(sound=>{
       if(films()&&stage.lens.bird===this&&this.t<0)this.reel=new Film(stage.display.domElement,['A year'],1920,sound)
     })
@@ -103,7 +101,7 @@ export class YearFilm extends Bird {
     this.t=this.t<0&&!this.whole?Math.min(-1e-6,this.t+dt):this.t+dt
     const t=Math.max(0,Math.min(FILM,this.t))
     this.hours.exposed.step=dt
-    this.hours.exposed.seconds=this.t<0?BRIEF:EXPOSED
+    this.hours.exposed.seconds=this.t<0?BRIEF:exposedAt(this.calls,t)
     this.lit(t)
     this.hear(t)
     shown.clock=this.start+t*RUSH

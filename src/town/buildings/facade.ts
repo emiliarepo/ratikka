@@ -66,6 +66,7 @@ export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
 }
 /** A tile of houses, with the table of the windows in its walls. */
 export class FacadeMaterial extends SheenMaterial {
+  readonly dry=true
   openings:Texture=blank
   readonly shadowWeight={value:1}
   constructor(shaded=false,shape=deepLamps){super(shaded?shape:lamps)}

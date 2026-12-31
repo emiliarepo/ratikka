@@ -5,6 +5,7 @@ import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import type {Dry} from '../../render/gpu/lamplight.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind,yields} from '../../render/wind.js'
@@ -217,6 +218,7 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
 }
 
 export class LowMaterial extends SheenMaterial {
+  readonly dry=true
   constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F
@@ -289,7 +291,7 @@ export function createLow(u:FloraUniforms){
   }
   const shoots=leaves(false),weeds=leaves(true)
 
-  const body=new SheenMaterial(),inner=varyingProperty('vec3','lowInner'),spot=varyingProperty('vec3','lowSpot')
+  const body=Object.assign(new SheenMaterial(),{dry:true} satisfies Dry),inner=varyingProperty('vec3','lowInner'),spot=varyingProperty('vec3','lowSpot')
   body.positionNode=Fn(()=>{
     const inside=attribute<'vec3'>('inside','vec3'),p=positionGeometry
     inner.assign(inside)
