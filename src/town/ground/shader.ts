@@ -1032,7 +1032,7 @@ export function createGround(u:GroundUniforms){
         albedo.assign(mix(albedo,flat,bare.mul(smoothstep(.2,.55,speck.mul(.4).add(patina.mul(.6))).mul(.4).add(.5))))
       }).ElseIf(paved,()=>{
         const edge=max(drainage,occlusion.mul(4)).max(high.select(one.sub(curb),0)).clamp(0,1)
-        const film=smoothstep(.3,.75,patina.mul(.45).add(speck.mul(.25)).add(scatter.mul(.2)).add(edge.mul(.5))).mul(.55).add(.25)
+        const film=smoothstep(.3,.75,patina.mul(.45).add(speck.mul(.25)).add(scatter.mul(.2)).add(edge.mul(.5))).mul(.45).add(edge.mul(.35)).add(.12).min(.92)
         const grains=smoothstep(.55,.8,fines.r.add(edge.mul(.12))).mul(smoothstep(.02,.07,footprint).oneMinus()).mul(.5)
         const sand=mix(vec3(.3,.28,.25),vec3(.42,.39,.34),fines.g).mul(moisture.mul(-.45).add(1))
         albedo.assign(mix(albedo,sand,max(film,grains).mul(bare)))

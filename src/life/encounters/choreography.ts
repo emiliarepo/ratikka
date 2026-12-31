@@ -1,3 +1,4 @@
+import type {Day} from '../../core/calendar.js'
 import {mod,smooth} from '../../core/route.js'
 
 export interface BeatSpec<Phase extends string=string> {
@@ -64,6 +65,8 @@ export interface SetPieceGate {
   readonly fromHour?:number
   readonly toHour?:number
   readonly minWind?:number
+  /** False for what only rain brings out. */
+  readonly dry?:boolean
 }
 
 export interface GateContext {
@@ -71,9 +74,12 @@ export interface GateContext {
   readonly season:string
   readonly weather?:string
   readonly wind?:number
+  readonly day?:Day
 }
 
 export function isGateOpen(gate:SetPieceGate,ctx:GateContext):boolean{
+  // No umbrella is up on a dry day, however hard it blows.
+  if(gate.dry===false&&ctx.weather!=='rain')return false
   if(gate.seasons&&!gate.seasons.includes(ctx.season))return false
   if(gate.fromHour!==undefined&&gate.toHour!==undefined){
     const h=mod(ctx.hour,24)

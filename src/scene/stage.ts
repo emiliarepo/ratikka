@@ -53,6 +53,7 @@ import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
 import {dryTunnels,tunnelSea,underTracks} from '../stations/rail/central-tunnel-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
+import {createHarbour} from '../town/water/boats/harbour.js'
 import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
@@ -145,6 +146,8 @@ import {createShow,type MidnightShow} from './midnight/show.js'
 import {createThunderstorm} from './storm/index.js'
 import type {Midnight} from '../core/midnight.js'
 import {Nights} from '../core/nights.js'
+import {Calendar,awningsOut,dayAfter} from '../core/calendar.js'
+import {furled} from '../town/buildings/shopfronts/cloth.js'
 import {createStreets,createStreetsSteps} from '../life/traffic/flow/streets.js'
 import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
@@ -850,6 +853,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(idle)await idle()
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats,sky.lift)
+  const harbour=initialLevel.compact?undefined:createHarbour({surface:(x,z,y)=>city.ground.surface(x,z,y),clear:(x,y,z)=>city.banks.clearOfTracks(x,y,z),ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)},
+    marine.sea,()=>[...city.active.values()].map(({tile})=>tile))
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
   const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined
@@ -870,20 +875,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The street and its walking routes can load after the first journey starts.
     ways:(x,z,reach)=>life.traffic&&life.walkers.ways(x,z,reach)})
   scene.add(marine.group)
+  if(harbour)scene.add(harbour.group)
   life.board=people=>fleet.board(people)
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh,arcs.mesh,wake.mesh)
   if(litter)life.group.add(litter.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,farTrains.group,life.group)
   const rideShapes=()=>[...still(),track.railLayer,track.wireLayer,track.stops,fleet.group,farTrains.group]
-  for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,signals.group])shadows.moving.add(root)
+  for(const root of [fleet.group,yard.group,farTrains.group,life.group,marine.group,...harbour?[harbour.group]:[],signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
   // in the 544x312 planar sea reflection; active near/mid trees remain reflected.
   const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
-    fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
+    fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,...harbour?[harbour.group]:[],
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
   // The street first comes into use on leaving a train underground. Send one
   // group at a time through the same shaders and target as the street view.
@@ -938,9 +944,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let below=0,platform=0,roof=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
-    return {time,contactHeight,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
+    return {time,contactHeight,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:dateOf(season),
       weather,turning,spell:spells.now(!!settings.live),wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic),covered:screen.covers}
+  }
+  /** The live clock knows the day. Any other ride draws one, and checks have the typical day of the season. */
+  const calendar=new Calendar()
+  if(new URLSearchParams(location.search).has('qa'))calendar.fixed=false
+  const dateOf=(season:SkyTime['season'])=>game.work?undefined:settings.live?new Date:calendar.date(season,game.clock)
+  /** What everything that stands outside for a part of the year asks. */
+  function dated(){
+    const rained=wetness(ctx)
+    ctx.day=ctx.year?dayAfter(ctx.year.day,rained):calendar.day({season:ctx.season,clock:game.clock,date:ctx.date,degrees:settings.live?ctx.spell?.degrees:undefined,rained})
+    furled.value=awningsOut(ctx.day,ctx.hour)?0:1
   }
   const spells=new Spells(),nights=new Nights(),damp=createWetness(),frosty=createWinterDay(),passing=createPassing(),menuSky=createPassing(),days=createDays(),photoDays=createDays()
   let openingAge=0
@@ -1176,6 +1192,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     happenings.clear()
     spells.reset()
     nights.reset()
+    calendar.reset()
     damp.reset()
     frosty.reset()
     passing.reset()
@@ -1290,6 +1307,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     happenings.clear()
     spells.reset()
     nights.reset()
+    calendar.reset()
     thunder.reset()
     flags?.reset()
     passing.reset()
@@ -1310,7 +1328,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // metro owns the clock and eye. Leave the suspended street trip alone.
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
     eastScenery?.updateTracks(eye.position)
-    const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,date:settings.live?new Date:undefined,
+    const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,date:dateOf(settings.season),
       contactHeight,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0,
       wet:damp.step(0,settings)}
     eye.getWorldDirection(forward)
@@ -1499,6 +1517,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
+    dated()
     const melted=frosty.step(elapsed,ctx)
     if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
     if(midnight.clear&&!menu)ctx.turning=clearSky(ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},midnight.clear)
@@ -1627,7 +1646,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
     const mirror=share>0
-    streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow')
+    streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow',ctx.day)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
@@ -1636,7 +1655,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const tileBuilt=city.busy
     part('what stands and moves')
     details.update(ctx)
-    details.units?.step(camera.position,{lacking,unseen:display.unseen,season:ctx.season})
+    details.units?.step(camera.position,{lacking,unseen:display.unseen,season:ctx.season,day:ctx.day})
     track.update(camera,ctx)
     if(started&&!tileBuilt)restMore(performance.now())
     const indoors=onTram&&!menu&&INSIDE.includes(game.view)
@@ -1706,6 +1725,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
+    harbour?.update({clock:ctx.clock??ctx.time,season:ctx.season,day:ctx.day,snow:ctx.season==='winter'},camera.position,city.changed)
     weatherFX(ctx,game,passes,camera,vehicles)
     rainlight.update(ctx,level.rainlight,heavyAdvance||tileBuilt,life.group.visible?life.life.pedestrians:undefined)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
@@ -1918,7 +1938,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,days,photoDays,
+    stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

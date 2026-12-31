@@ -23,6 +23,7 @@ import {MOON,UNSEEN,createClouds,type Clouds} from './clouds.js'
 import {daysAt,moonWay,overCity,turnOf} from '../core/heavens.js'
 import {USUAL,type Aloft} from '../core/nights.js'
 import {closing,type DaySky} from './days.js'
+import type {Day} from '../core/calendar.js'
 import {createAloft} from './night/aloft.js'
 import {moonlight} from './night/moon.js'
 import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
@@ -61,8 +62,10 @@ export interface SkyTime {
   time:number
   hour:number
   season:Season
-  /** Today, when the game follows the real season. */
+  /** Today, or the day that this ride has drawn. */
   date?:Date
+  /** What the calendar says of that day. */
+  day?:Day
   weather:Weather
   /** How wet the ground is, from 0 to 1. Left out, it is wet while it rains. */
   wet?:number
