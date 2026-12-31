@@ -181,14 +181,14 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       If(own.w.greaterThan(KNOWS).and(chance().greaterThan(.15)),()=>{light.assign(own.rgb)}).Else(()=>{
         const spread=chance().mul(6.2831853).toVar(),rise=chance().mul(2).sub(1).toVar(),flat=sqrt(rise.mul(rise).oneMinus().max(0))
         const way=normalize(n.mul(1.001).add(vec3(cos(spread).mul(flat),rise,sin(spread).mul(flat)))).toVar()
-        light.assign(min(bounce.arriving(q.add(n.mul(.03)).toVar(),way,chance(),rays,REACH,undefined,undefined,(there,m)=>{
+        light.assign(min(bounce.arriving(q.add(n.mul(.03)).toVar(),way,chance(),rays,REACH,undefined,undefined,{n,beside:(there,m)=>{
           const {at:cell}=unseen(there,m,chance),back=guessed(there,m).toVar()
           If(cell.greaterThanEqual(0),()=>{
             const lit=known.element(cell).toVar()
             If(lit.w.greaterThan(8),()=>{back.assign(lit.rgb)})
           })
           return back
-        }),vec3(16)))
+        }}),vec3(16)))
         If(at.greaterThanEqual(0),()=>{
           const o=at.mul(4).toVar()
           ;(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})
@@ -251,7 +251,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       const own=mixed(uint(at)).toVar(),count=select(rayed.lessThan(memory),rayed,mod(turn,2048).mul(5)).add(float(before)).toVar()
       const a=fract(count.mul(.7548777).add(unit(own))).mul(6.2831853).toVar(),h=fract(count.mul(.5698403).add(unit(mixed(own)))).toVar(),r=sqrt(h),side=normalize(cross(select(abs(n.y).lessThan(.9),vec3(0,1,0),vec3(1,0,0)),n)).toVar()
       const d=side.mul(cos(a).mul(r)).add(cross(n,side).mul(sin(a).mul(r))).add(n.mul(sqrt(h.oneMinus().max(0)))).normalize().toVar()
-      const room=rooms.of(p.add(n.mul(.1))).toVar(),from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance),{inside:room.greaterThanEqual(int(0)),light:select(room.greaterThanEqual(int(0)),rooms.mean(select(room.greaterThanEqual(int(0)),room,int(0)),bounce.dome(vec3(0,1,0))),vec3(0))},(q,n)=>outdoors(q,n,chance)).toVar()
+      const room=rooms.of(p.add(n.mul(.1))).toVar(),from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance),{inside:room.greaterThanEqual(int(0)),light:select(room.greaterThanEqual(int(0)),rooms.mean(select(room.greaterThanEqual(int(0)),room,int(0)),bounce.dome(vec3(0,1,0))),vec3(0))},{n,beside:(q,n)=>outdoors(q,n,chance)}).toVar()
       If(room.greaterThanEqual(int(0)),()=>{light.addAssign(lamplight(from,n,room,chance))})
       light.assign(min(light,vec3(16)))
       const put=(o:I,light:V3)=>{(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})}
