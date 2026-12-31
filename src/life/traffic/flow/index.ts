@@ -152,6 +152,7 @@ export class Flow{
   private swings:Zone[][]=[]         // the same for the ends of a long vehicle, which cut across a bend
   private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
   private pressed=new Set<number>()   // first at a junction with a tram close behind
+  private heads=new Set<number>()   // first in a queue that a tram stands behind, wherever that is
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
   private exitsNeeded=new Set<number>()  // roads just outside the loaded area that a driver waits for
   private edge=new Set<number>()   // drivers who wait there out of sight
@@ -1365,6 +1366,8 @@ export class Flow{
     const conflict=all.find(h=>!free(h))
     if(conflict){
       this.delays?.set(this.id[i],{why:'tram '+conflict.hit.key+' crossing at '+conflict.hit.from.toFixed(1)+' m'})
+      const held=this.trams.find(t=>t.key===conflict.hit.key&&!t.speed&&t.queuedBehind!==undefined)?.queuedBehind
+      this.refuse(i,held===undefined?-1:this.id.indexOf(held))
       this.barred[i]=2;return false
     }
     const zones=new Set([...row,...joins].map(r=>r.zone.id))
@@ -1449,13 +1452,17 @@ export class Flow{
   }
   // A tram behind somebody who waits at a junction cannot come before they have gone.
   private stops(){
-    this.pressed.clear()
+    this.pressed.clear();this.heads.clear()
     if(!this.trams.length)return
     // A tram can catch a car halfway through a turn, before it joins
     // the shared lane. Let that car request a gap on its way out too.
     for(const t of this.trams)if(!t.speed&&t.queuedBehind!==undefined){
-      const i=this.id.indexOf(t.queuedBehind)
-      if(i>=0&&this.kind[this.cars.link[i]]===TURN)this.pressed.add(i)
+      let i=this.id.indexOf(t.queuedBehind)
+      while(i>=0&&this.cars.ahead[i]>=0)i=this.cars.ahead[i]
+      // The first of them can also stand well before the junction, where tracks cross the lane in between.
+      if(i<0)continue
+      this.heads.add(i)
+      if(this.kind[this.cars.link[i]]===TURN)this.pressed.add(i)
     }
     const c=this.cars,l=this.links,at:[string,number,number][]=[]
     for(const [,k] of this.lanes){
@@ -1500,14 +1507,15 @@ export class Flow{
   // Whoever needs a long way free at once would never get it from a steady stream. After a while the others let them go,
   // for some seconds at a time, so that nobody waits for good for somebody who cannot go either.
   private want(i:number,turns:number[]){
-    if(this.pressed.has(i)||this.wait[i]>(this.shares(i)?1:20)&&(this.now+7*this.id[i])%400<150)for(const t of turns)if(t>=0){
+    if(this.urgent(i)||this.wait[i]>(this.shares(i)?1:20)&&(this.now+7*this.id[i])%400<150)for(const t of turns)if(t>=0){
       const w=this.wanted.get(t)
       if(!w||w.at<this.now-1||this.cars.link[w.i]<0||this.sooner(i,w.i))this.wanted.set(t,{i,at:this.now,by:turns})
     }
   }
+  private urgent(i:number){return this.pressed.has(i)||this.heads.has(i)}
   // Whoever has a tram close behind goes first, then whoever has waited longest.
   private sooner(i:number,j:number){
-    const a=this.pressed.has(i),b=this.pressed.has(j)
+    const a=this.urgent(i),b=this.urgent(j)
     return a===b?this.wait[i]>=this.wait[j]:a
   }
   // Nobody makes room for somebody who can only wait for a tram, or that tram could wait for them.
@@ -1583,7 +1591,7 @@ export class Flow{
     return false
   }
   // Whether a driver can only go once this other one has gone. The two can stand at different junctions,
-  // with whole queues between them. The last refusal counts for two seconds, as not every reason is checked each time.
+  // with whole queues or a stopped tram between them. The last refusal counts for two seconds, as not every reason is checked each time.
   private goesAfter(j:number,i:number){
     const c=this.cars
     for(let n=0;n<16&&j>=0&&c.link[j]>=0&&c.v[j]<.05;n++){
@@ -1654,7 +1662,7 @@ export class Flow{
     for(const u of clash){
       const a=this.source[u],j=this.head[a]
       if(j<0||this.barred[j]&&(this.goal[u]!==b||this.barred[j]>1)||this.goalOf(j)!==u)continue
-      if(this.pressed.has(i)&&!this.pressed.has(j))continue
+      if(this.urgent(i)&&!this.urgent(j))continue
       // The driver on the main road has already agreed to let this
       // queue drain. Its first car must be able to take that offer.
       if(c.v[j]<.05&&(this.wanted.get(t)?.at??-Infinity)>=this.now-1&&this.yields(j,u))continue

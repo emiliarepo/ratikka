@@ -130,6 +130,8 @@ device. Ship this client together with the city containing the access rules and 
   Nobody lets a driver go first who stands there for a cyclist, or who can only leave
   after them. That second driver can wait at another junction, behind whole queues, so
   the last refusal of each stopped driver is followed from one to the next.
+  The first driver of a queue that holds up a tram goes before others, also where the
+  lane crosses the tracks long before the junction.
 - A grant to enter a turn and a reservation for a later turn on the same crossing both
   give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
   cyclist check the driver on the approach, in the turn and still clearing the exit.
@@ -276,6 +278,7 @@ a queue lets the cyclist in front of it clear the crossing, even if the driver
 who needs that space has reserved a conflicting turn.
 A stopped tram also lets a cyclist pass if the queue in front of it waits for them, through any number of
 cyclists and drivers in between. The tram could not move before that cyclist does. Other cyclists still wait for the tram.
+The cyclist keeps that right for three seconds after the last driver stood still for them, since the queue creeps on as they make room.
 At angled crossings, cyclists leave room for an approaching driver to brake.
 If a driver stands there for a cyclist and blocks the cyclist's own way further on, the cyclist stops
 before the turn that the driver needs. Halfway through it neither of them could go on.

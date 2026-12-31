@@ -1930,12 +1930,15 @@ function yieldTo(a:Request,others:readonly Foreign[]){
 
 // A steady stream would keep a side road closed for good. After a while whoever can still
 // stop for a car that waits there lets it out, unless they are in its way already.
-function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
+function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[],cleared:Map<string,{id:number;ticks:number}>){
   // Whoever holds a stopped tram can be waiting for somebody else, through any number of cyclists and drivers.
   // The cyclist at the front of them all goes first, still clear of the tram itself. That tram cannot
   // move before they do, so it must not hold them back.
-  if(trams.some(t=>!t.speed&&timed(t)&&!t.doors))trams=trams.map(t=>{
-    if(t.speed||!timed(t)||t.doors)return t
+  if(cleared.size||trams.some(t=>!t.speed&&timed(t)&&!t.doors))trams=trams.map(t=>{
+    if(t.speed||!timed(t)||t.doors){
+      if(t.uid!==undefined)cleared.delete(t.uid)
+      return t
+    }
     const first=t.clearing===undefined?clearance.blocker(t,t.claim):actors.find(a=>a.id===t.clearing)
     let rider=first,cars=t.clearing!==undefined
     for(const seen=new Set<Actor>();rider&&!rider.speed&&!seen.has(rider);){
@@ -1950,7 +1953,15 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       }else if(next&&'id' in next&&next.kind==='cycle')rider=next
       else break
     }
-    return cars&&rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
+    // Whoever waits for a driver gains nothing from it. The drivers in between creep on as the cyclist makes room,
+    // and for a moment nobody seems to wait for them then. The cyclist keeps the way for three seconds after that.
+    let id=cars&&rider&&rider.outside===undefined?rider.id:t.clearing
+    if(t.uid!==undefined){
+      const last=cleared.get(t.uid)
+      if(id!==undefined)cleared.set(t.uid,{id,ticks:Math.round(3/step)})
+      else if(last&&last.ticks-->0)id=last.id
+    }
+    return id===undefined||id===t.clearing?t:{...t,clearing:id}
   })
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
@@ -2076,6 +2087,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
+  // The cyclist whom each stopped tram keeps the way free for, and for how many more steps.
+  const cleared=new Map<string,{id:number;ticks:number}>()
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -2295,7 +2308,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       active=nearby(actors,focus,trains,true)
       const close=active===actors||!focus?trains:trains.filter(t=>
         (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
-      tick(active,close,rail,clearance,work,others)
+      tick(active,close,rail,clearance,work,others,cleared)
       clearance.refresh(active)
       elapsed-=step
     }

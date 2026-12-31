@@ -102,5 +102,29 @@
     "to": "0",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a cyclist does not ride into a turn towards a bus that stands on their way out of it"
+  },
+  {
+    "name": "a cyclist loses the way in front of a tram as soon as the queue creeps",
+    "file": "life/traffic/index.js",
+    "from": "last && last.ticks-- > 0",
+    "to": "false",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
+  },
+  {
+    "name": "a tram behind a queue only counts close to the junction",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.heads.add(i);",
+    "to": "",
+    "check": "tests/one-network.test.mjs",
+    "fails": "the first driver of a queue in front of a tram gets to go first long before the junction"
+  },
+  {
+    "name": "a tram keeps the way free for a cyclist who waits for a driver",
+    "file": "life/traffic/index.js",
+    "from": "cars && rider && rider.outside === undefined",
+    "to": "cars && rider",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
   }
 ]
