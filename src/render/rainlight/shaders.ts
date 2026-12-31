@@ -14,7 +14,7 @@ import {showing} from './around.js'
 import {wavesAt} from '../water/seen.js'
 import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
-import {bodyMirror,glassMirror,groundMirrors,nearMirrors,paintMirror} from './trace.js'
+import {glassMirror,groundMirrors,nearMirrors,paintMirror} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -449,10 +449,7 @@ export function glazing(ray:V3,world:V3){
   }
   if(initialLevel.compact)return planar()
   const out=vec3(0).toVar()
-  If(showing.greaterThan(0),()=>{
-    const from=world.add(ray.mul(.06)).toVar()
-    out.assign(bodyMirror(from,ray,float(0),()=>glassMirror(from,ray)))
-  }).Else(()=>{out.assign(planar())})
+  If(showing.greaterThan(0),()=>{out.assign(glassMirror(world.add(ray.mul(.06)),ray))}).Else(()=>{out.assign(planar())})
   return out
 }
 
