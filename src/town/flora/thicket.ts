@@ -14,8 +14,8 @@ const SHRUB=3,KERB=12
 const SHOOTS=110
 /** Pavement, granite, setts, concrete and asphalt walks, by their numbers in a tile. */
 const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
-/** Metres between the middle of a track and the nearest shoot, and between it and a weed. */
-const TRACK=2.3,VERGE=1.7
+/** Metres between the middle of a track and the nearest shoot, between it and a weed, and between it and cow parsley, whose heads would brush the trams. */
+const TRACK=2.3,VERGE=1.7,TALL=3.3
 
 export const kinds=['hawthorn','currant','spiraea','cotoneaster','dogwood'] as const
 export const herbs=['dandelion','clover','plantain','tuft','clock','buttercup','yarrow','daisy','parsley'] as const
@@ -157,7 +157,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
 
   const weeds=herbs.map(():number[][]=>[])
   const stand=(herb:number,x:number,z:number,size:number)=>weeds[herb].push([x,localSurface(tile,x,z).y,z,0,1,0,1,size])
-  const free=(x:number,z:number,herb=0)=>inside(x,z)&&!track(x,z,herb===PARSLEY?TRACK:VERGE)&&!taken(x,z)
+  const free=(x:number,z:number,herb=0)=>inside(x,z)&&!track(x,z,herb===PARSLEY?TALL:VERGE)&&!taken(x,z)
   for(let n=0;n<1500;n++){
     if(n%300===299)yield
     const x=x0+r()*CELL,z=z0+r()*CELL,pick=r(),size=r(),mapped=surfaceId(tile,x,z),rise=riseAt(tile,x,z),id=PAVED.has(mapped)&&rise>.5?0:mapped

@@ -118,6 +118,6 @@ test('cow parsley keeps farther from a track than a low weed',()=>{
     })
   }
   assert.ok(tall>50,`${tall} plants`)
-  assert.ok(near.parsley>=2.3,`${near.parsley} m`)
+  assert.ok(near.parsley>=3.3,`${near.parsley} m`)
   assert.ok(near.daisy<2.3,`${near.daisy} m`)
 })

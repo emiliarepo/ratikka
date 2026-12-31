@@ -30,8 +30,8 @@ const SURVEY=2
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
-/** Metres above the sea that waves keep bare. */
-const SHORE=.1
+/** Metres above the sea that waves keep bare, and where nothing with a stalk grows. */
+const SHORE=.1,BANK=.4
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
 interface Patch {mesh:T.Mesh<T.InstancedBufferGeometry>;box:T.Box3;count:number}
@@ -409,7 +409,7 @@ export function createBlades(shared:Shared,routes:Lines,cut:Removed,walked:Walke
     if(low&&reach.value===REACH){
       const {paved,gone}=coverOf(tile,i,k,walked,removed(tile),taken),map=yield* tracks()
       // The hedges of a neighbour are asked for too, beyond what the notes of this cell hold.
-      cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz):false)
+      cell.low=yield* low.plant(tile,i,k,map(i,k),(px,pz)=>px>=x&&pz>=z&&px<x+CELL&&pz<z+CELL?gone(px,pz)||paved(px,pz)||localSurface(tile,px,pz).y<sea+BANK:false)
     }
     // Skip paved cells before placing anything.
     let green=false
