@@ -5,7 +5,7 @@ import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
-import {materialOpacity} from 'three/tsl'
+import {materialOpacity,max,smoothstep} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
@@ -74,7 +74,12 @@ import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
-const pore=lampLit(),contact=contactShade()
+/** What is quite black is a hole, and gives back no sky. */
+const pore=initialLevel.compact?lampLit():lampLit({},({directSpecular,indirectSpecular})=>{
+  const solid=smoothstep(0,.0008,max(painted.r,painted.g,painted.b))
+  directSpecular.mulAssign(solid)
+  indirectSpecular.mulAssign(solid)
+}),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
@@ -174,7 +179,7 @@ function cabinet(p:LinePose,m:Batch){
 /** A drain with its mouth in the kerbstone: water runs along the kerb and falls in there. Its iron lid lies on the pavement behind, closed, with
  * a rim, rows of studs and two holes to lift it by. */
 function mouthed({x,z,wx,wz,off}:NonNullable<ReturnType<typeof drainMouth>>,m:Batch,tile:Tile){
-  const iron=0x4b4e4c,worn=0x5d605d,dark=0x0e1011,half=.27,lid=Math.max(off,.2+half*.8)
+  const iron=0x313433,worn=0x3f4240,dark=0,half=.27,lid=Math.max(off,.2+half*.8)
   const at=(back:number,along:number,h:number):Vertex=>{
     const u=x+wx*back-wz*along,v=z+wz*back+wx*along
     return [u,localSurface(tile,u,v).y+h,v]

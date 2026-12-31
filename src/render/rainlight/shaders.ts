@@ -87,9 +87,12 @@ export function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F)
  * turned white where it could mirror nothing but their walls. A road seen that flat is a few rows of the picture, so it may go on to where the
  * haze has it. */
 const MIRRORS=(end:0|1)=>initialLevel.compact?[46,96][end]:[220,400][end]
+const within=(share:F,reach:F)=>share.mul(one.sub(smoothstep(MIRRORS(0),MIRRORS(1),reach))).mul(step(distance(street.viewer,cameraPosition),.01))
+/** 1 where wet paving has the street in it, however wet it is, and 0 where it can only guess or where snow lies. */
+export const mirrored=(snow:F,reach:F)=>within(one.sub(snow),reach)
 /** Share of a place that the live street reflection covers. */
 export const soaked=({rain,snow}:Record<'rain'|'snow',F>,reach:F)=>
-  smoothstep(0,.35,rain).mul(one.sub(snow)).mul(one.sub(smoothstep(MIRRORS(0),MIRRORS(1),reach))).mul(step(distance(street.viewer,cameraPosition),.01))
+  within(smoothstep(0,.35,rain).mul(one.sub(snow)),reach)
 
 /** What the wet film needs to know of the paving below. */
 export interface Wet {
