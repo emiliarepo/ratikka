@@ -3,7 +3,7 @@
 STILLS.py STAGE OUT WEB NAME...     within a browser turn, as the studio calls a script
 
 A shot of ten.py with `ride` is one of qa/ride.py, stopped at the second `take`. One with `view` goes through qa/immersion.py,
-and one with `shot` is a shot of the recorder in media/film/trailer, taken at the beat `take`.
+one with `film` is filmed whole with its sound, and one with `shot` is a shot of the recorder in media/film/trailer, taken at the beat `take`.
 """
 import base64
 from pathlib import Path
@@ -18,7 +18,7 @@ import ten  # noqa: E402
 import shoot  # noqa: E402
 from qa.immersion import TAKE, open_game  # noqa: E402
 from qa.regional_selector import chromium, pinned_city  # noqa: E402
-from qa.ride import START  # noqa: E402
+from qa.ride import START, film  # noqa: E402
 
 HZ = 30
 # A ride of qa/ride.py knows neither the type of the tram nor another seat.
@@ -38,6 +38,14 @@ def rides(stage, out, web, shots, began):
                     page, used = open_game(browser, url, errors, ten.WIDTH, level=5, height=ten.HEIGHT), 0
                 used += 1
                 errors.clear()
+                if shot.get('film'):
+                    # Of a ride's sound every page keeps one copy.
+                    page.close()
+                    page = open_game(browser, url, errors, 1280, level=5, height=720)
+                    film(page, out, shot['name'], shot['ride'], 5, HZ, True, errors, '12M')
+                    page.close()
+                    page = None
+                    continue
                 if 'ride' in shot:
                     page.evaluate(RIDE, [shot['ride'], 5])
                     last = round(shot['take']*HZ)

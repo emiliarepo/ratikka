@@ -127,7 +127,13 @@ PARTS = [
     still('9d-fire', 'Above the roofs', SCENES['roofs'], hour=SOON(24), season='winter', midnight=True),
     moment('9e-fire', 'The gold in the water', glide('12-1', 3300, 9, SOON(50), 'clear', 'winter', 16, [(0, (3420, 60, -12), (3600, 0, 24), 66), (16, (3420, 60, -12), (3600, 0, 24), 66)], midnight=True), 12.5),
 ]
-SHOTS = COUNT+PARTS
+# The gold from 56 s after midnight on, from three distances: which of them stays under the flash limit?
+FILMS = [dict(name=name, label=label, film=True, take=0, ride=ride) for name, label, ride in [
+    ('gold-near', 'Cab, end of the bridge towards the town', drive('12-1', 4000, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
+    ('gold-middle', 'Cab, middle of the bridge', drive('12-1', 3380, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
+    ('gold-far', 'Cab, before the bridge', drive('12-1', 2900, SOON(56), 'clear', 'winter', seconds=8, speed=9, midnight=True)),
+]]
+SHOTS = COUNT+PARTS+FILMS
 CITY = None
 
 
