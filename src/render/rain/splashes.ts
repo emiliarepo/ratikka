@@ -193,11 +193,11 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
   Object.assign(material,{name:'Specks of rain',transparent:true,depthTest:false,depthWrite:false,fog:false,lights:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexNode:vec4(positionGeometry.xy,0,1)})
   material.fragmentNode=Fn(()=>{
-    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),there=over.eyeAt(uv).toVar(),p=cameraWorldMatrix.mul(vec4(there,1)).xyz.toVar()
+    const uv=vec2(screenUV.x,screenUV.y.oneMinus()).toVar(),p=cameraWorldMatrix.mul(vec4(over.eyeAt(uv),1)).xyz.toVar()
     const view=p.sub(cameraPosition).toVar(),far=length(view).toVar(),share=float(0).toVar()
     // Ask the space for the normal. The change of `p` from point to point runs away from the eye where a roof ends before the street, and every
     // edge of a car then counted as level ground and had a pale dotted line.
-    If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(there,uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
+    If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
       const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
       // Before the feet each one can be told from the next, and as many as further off would be a pattern.
       const few=smoothstep(3,11,far).mul(.3).add(.25).toVar()

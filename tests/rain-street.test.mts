@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DataTexture,Scene,Vector3} from 'three'
-import {float,vec3} from 'three/tsl'
+import {float,vec2,vec3} from 'three/tsl'
 import {createWake} from '../web/life/winter/wake.js'
+import {middleOf,pointOf} from '../web/render/optics/space.js'
+import {valueOf} from './tsl-value.mjs'
 import {random} from '../web/core/random.js'
 import {createSpray} from '../web/render/rain/spray.js'
 import {skyUniforms} from '../web/render/weather.js'
@@ -32,4 +34,12 @@ test('only vehicles on a wet street drag spray, and one that stands has none',t=
   assert(damp.veil<town.veil*.35&&damp.longest<1.7,`after the rain a veil of ${damp.veil} still hangs for ${damp.longest} s`)
   assert.equal(hung(9,0).count,0)
   assert.equal(hung(0,1).count,0)
+})
+
+test('what lies over the finished picture asks three different metres which way the ground faces',()=>{
+  // The city is drawn at 1080 rows. With a step of one row of the screen, level ground had a dark line in every fourth row.
+  for(const screen of [1080,1440,1664,2160]){
+    const size=vec2(1920,1080),row=(k:number,by:number)=>Math.floor(valueOf(middleOf(vec2(.5,(k+.5)/screen),size).add(pointOf(size).mul(by)))[1]*1080)
+    for(let k=0;k<screen;k+=7)assert.deepEqual([-1,0,1].map(by=>row(k,by)),[-1,0,1].map(by=>Math.floor((k+.5)/screen*1080)+by),screen+' rows, row '+k)
+  }
 })
