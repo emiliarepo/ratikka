@@ -31,6 +31,15 @@ test('only the side of a low sun is warm',()=>{
   }
 })
 
+test('the clouds of a rainy night are deep blue, whether they hang thick or thin',()=>{
+  const {cloudShade:shade,town,mid}=at(-30,autumn,1)
+  for(const open of [0,.4,.8]){
+    const [r,g,b]=(['r','g','b'] as const).map(c=>shade[c]*(open*.8+.3)+town[c]*(1-open)) as [number,number,number]
+    assert.ok(b>1.8*r&&g>r,`${[r,g,b].map(n=>n.toFixed(3)).join()} through ${open} is mauve`)
+    assert.ok(b<mid.b*1.1,'they are no lamp over the street')
+  }
+})
+
 test('a white night stays light where an autumn evening with the same sun is dark',()=>{
   assert.ok(bright(at(-7,midsummer).top)>3*bright(at(-7).top))
   assert.deepEqual(at(12,midsummer),at(12))
