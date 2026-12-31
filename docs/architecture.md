@@ -40,7 +40,7 @@ There are two simulations. `travel/session.ts` runs trams and commuter trains, p
 
 | System | Tram and commuter train | Metro | Shared today | Differs for a real reason |
 | --- | --- | --- | --- | --- |
-| Driving input and interlock | `travel/drive.ts` `Cab` | `journey.ts` `manual` | `travel/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, with weather affecting adhesion. |
+| Driving input and interlock | `travel/drive.ts` `Cab` | `journey.ts` `manual` | `travel/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, and `travel/traction.ts` gives each of their bogies its own grip. `Cab.rail` tells what lies on the rail. |
 | Doors | `Cab.toggleDoors` | `doorCommand` | Commands and timing in `driver-controls.ts` | `doorTimes` of the saloon. Berth tolerance: 10 m against a platform-fitted limit. |
 | Boarding and alighting | `Session.board`, `alight`, `boardable` | `MetroJourney.board`, `alight`, `boarding` | `walkingThroughDoor` | Metro checks clear width at the platform edge. |
 | Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | One `createAisle` spec per train type, in `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/`, whose `createSaloon` builds on `createAisle` | Floor shape, seats, steps, door positions and door times. The Metro driver walks to the desk through a cab door. |

@@ -49,7 +49,7 @@ export function createRacks(group:Group,material:Material,ground:Ground){
   bike.receiveShadow=dock.receiveShadow=true
   group.add(bike,dock,shade)
   const matrix=new Matrix4(),rotation=new Matrix4()
-  return (eye:{x:number;z:number},reach:number,bodies:Solid[],compact:boolean)=>{
+  return (eye:{x:number;z:number},reach:number,bodies:Solid[],compact:boolean,out=true)=>{
     bike.count=dock.count=shade.count=0
     bike.castShadow=dock.castShadow=!compact
     for(const station of stations){
@@ -72,7 +72,8 @@ export function createRacks(group:Group,material:Material,ground:Ground){
         dock.setMatrixAt(dock.count++,matrix)
         matrix.makeScale(1.45,1,.6).premultiply(rotation).setPosition(u-.69*s,front+.025,v-.69*c)
         shade.setMatrixAt(shade.count++,matrix)
-        if(occupied(station,i)){
+        // In winter the bikes are in store and only the racks stand here.
+        if(out&&occupied(station,i)){
           bike.setMatrixAt(bike.count++,matrix.copy(rotation).setPosition(u,y,v))
           matrix.makeScale(1.1,1,2.52).premultiply(rotation).setPosition(u,y+.025,v)
           matrix.elements[9]=rise*2.52

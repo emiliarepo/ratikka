@@ -247,18 +247,19 @@ export class Survey{
     }
   }
   /** Below the ground or in a hall the walls are close on every side. */
-  enclose(kind:'tunnel'|'hall'){
-    const {room,walls}=this,tunnel=kind==='tunnel'
+  enclose(kind:'tunnel'|'hall'|'passage'){
+    const {room,walls}=this,tunnel=kind==='tunnel',tiled=kind==='passage'
     walls.length=0
     this.trees.length=this.spots.length=this.parked.length=0
     this.closed=1
-    room.tail=tunnel?2:1.9
-    room.echo=tunnel?.3:.2
-    room.dull=tunnel?2700:3600
-    room.wide=tunnel?5.2:18
+    room.tail=tunnel?2:tiled?1.2:1.9
+    room.echo=tunnel?.3:tiled?.32:.2
+    // Glazed tiles keep the high notes.
+    room.dull=tunnel?2700:tiled?4400:3600
+    room.wide=tunnel?5.2:tiled?7:18
     room.leaves=0
     this.keep()
-    for(const [x,z] of [[1,0],[-1,0]])walls.push({x,y:0,z,gap:tunnel?2.6:9,share:.85})
+    for(const [x,z] of [[1,0],[-1,0]])walls.push({x,y:0,z,gap:tunnel?2.6:tiled?3.5:9,share:.85})
   }
   /** Where the walls are from ears at `x`, `z` that look ahead, since the last look around at `from`. */
   turn(from:Spot,eye:Spot,right:Spot,ahead:Spot){

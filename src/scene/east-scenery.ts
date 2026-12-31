@@ -15,7 +15,7 @@ import {branchTracks} from '../stations/metro/vuosaari/scene.js'
 
 export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{surroundings?:Surroundings},
                               joined:MetroDirection[],base:MetroDirection[],defer=false,
-                              tracks:readonly MetroDirection[]=joined){
+                              tracks:readonly MetroDirection[]=joined,line=branch.stations){
   const group=new Group()
   const directions=joined.map(d=>{
     const count=base[d.id].corridorSections!.length
@@ -24,13 +24,13 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   const taken=trainSpace(tracks)
   const updateTracks=branchTracks(directions,group,name==='vuosaari',defer,taken)
   if(name==='mellunmaki'){
-    const stations=createMellunmakiStations(branch.stations,'15-0',directions,defer)
+    const stations=createMellunmakiStations(branch.stations,'15-0',directions,defer,line)
     group.add(createMellunmakiStructures(directions,taken).group)
     return {group,updateTracks,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
   }
   const {layouts,mapped,obstacles}=vuosaariWalks(branch.stations.slice(1))
   const rooms=layouts.map(layout=>{
-    const r=stationInterior(layout.world([layout.length/2,0,0]),defer,group=>room(layout,group))
+    const r=stationInterior(layout.world([layout.length/2,0,0]),defer,group=>room(layout,group,line))
     r.group.name=layout.station.fi
     return r
   })

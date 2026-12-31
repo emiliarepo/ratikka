@@ -37,6 +37,8 @@ export function exposed(deep:F){
   })().toVar()
   return {rain:both.x,snow:both.y}
 }
+/** How much dust of brakes and rails has stayed where no rain ever washes it off. */
+export const unwashed=(deep:F)=>smoothstep(0,9,deep)
 export const cornerDepth=()=>attribute<'float'>('deep','float') as unknown as F
 
 /** The depth of a sleeper in whole metres is added to its colour in steps of this. The copies of a mesh have no other room for it. */
