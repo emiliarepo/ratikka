@@ -269,8 +269,10 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
 // The lamp register marks path lights with a 5 m post (PARK_SIZE).
+/** The sodium lamp of a path. With the warm tint that all lamps get its green is half of the red, a dull yellow. With less of it grass and leaves glowed like embers. */
+const OLD=[1,.62,.24] as const
 const isClassic=(size:number)=>size===.62
-const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,53,...OLD]:
   [...xyz(p,1.035,7.89*size),15*size,123*size*size,...lampTint(p.x,p.z)]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
