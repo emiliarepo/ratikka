@@ -84,9 +84,9 @@ function* cast(out:Uint8Array):Work{
   yield* lumps(high,roll,16000,.8,2.4,.3)
   yield* lumps(holes,roll,1500,.9,2.3,-1)
   yield* lumps(holes,roll,110,2.2,6.5,-.9)
-  for(let i=0;i<high.length;i++)high[i]=Math.max(high[i],.3)+holes[i]+skin(i%SIDE,i/SIDE|0)*1.1
+  for(let i=0;i<high.length;i++)high[i]=Math.max(high[i],.3)+holes[i]+skin(i%SIDE,i/SIDE|0)*.5
   yield
-  packed(out,CAST,high,i=>(cement(i%SIDE,i/SIDE|0)-.5)*.3+Math.max(-.6,holes[i]*.32)+(roll()-.5)*.09,i=>Math.max(0,255+holes[i]*90),.8)
+  packed(out,CAST,high,i=>(cement(i%SIDE,i/SIDE|0)-.5)*.16+Math.max(-.6,holes[i]*.32)+(roll()-.5)*.09,i=>Math.max(0,255+holes[i]*90),.8)
 }
 /** The face of a brick: clay that a wire has cut, with drag marks along it, grit that burned out, and dark breath of the kiln. */
 function* clay(out:Uint8Array):Work{

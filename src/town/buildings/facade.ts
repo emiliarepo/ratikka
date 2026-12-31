@@ -360,7 +360,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           // Sawn slabs hang in front of the wall with open joints.
           const bond=ashlar(metres,vec2(1.2,.75),.004,metre),own=hash(bond.stone.add(seed)).toVar(),at=metres.add(own.mul(7)),stone=aged?graniteWall(grit,at,steps,pixel,float(.05)):granite(grit,at,pixel,float(.05))
           wear({paint:stone.paint.mul(own.mul(.12).add(.94)).mul(one.sub(bond.shade.mul(.7))),lean:stone.lean.add(own.sub(.5).mul(.02)).add(bond.lean.mul(.5)),rough:stone.rough},1)
-        }).ElseIf(homes.and(era.greaterThanEqual(2)),()=>{wear(aged?castWall(grit,hash,metres,steps,pixel,worn):concrete(grit,metres,pixel),1)}).Else(()=>{
+        }).ElseIf(homes.and(era.greaterThanEqual(2)),()=>{wear(aged?castWall(grit,hash,metres,steps,pixel,worn,select(prefab,1,0)):concrete(grit,metres,pixel),1)}).Else(()=>{
           if(aged){
             wear(plasterWall(grit,metres.add(seed),steps,pixel,worn),1)
             return

@@ -25,13 +25,14 @@ export function plasterWall(grains:Grains,p:V2,steps:Steps,pixel:F,worn:F):Face{
   return {paint:vec3(own.shade.mul(.85).add(b.w.mul(.03)).add(c.w.mul(.05)).add(1).mul(one.sub(crack.mul(.55)))),
     lean:own.lean.mul(.8).add(b.yz.mul(.03)).add(vec2(0,crack.mul(-.4))),rough:float(.88)}
 }
-/** Concrete of a slab. Where the steel lies too near the surface it rusts, breaks a piece off and leaves a brown run. */
-export function castWall(grains:Grains,hash:(p:V2)=>F,p:V2,steps:Steps,pixel:F,worn:F):Face{
+/** Concrete of a slab. Where the steel lies too near the surface it rusts, breaks a piece off and leaves a brown run.
+ * `washed` is 1 where the cement has been washed off the pebbles, as on most slabs of the suburbs. */
+export function castWall(grains:Grains,hash:(p:V2)=>F,p:V2,steps:Steps,pixel:F,worn:F,washed:F):Face{
   const size=vec2(1.7,1.3),cell=floor(p.div(size)).toVar(),lot=hash(cell.add(71)).toVar(),at=p.sub(cell.add(vec2(hash(cell.add(5)),hash(cell.add(19))).mul(.6).add(.2)).mul(size)).toVar()
   const bad=step(lot,worn.mul(worn).mul(.16)).toVar(),wide=pixel.add(.012),low=at.y.negate().toVar()
   const chip=smoothstep(.006,wide.add(.012),length(at.mul(vec2(.45,1)))).oneMinus().mul(bad),run=exp(abs(at.x).div(low.max(0).mul(.03).add(wide)).negate()).mul(exp(low.max(0).mul(-3.2))).mul(smoothstep(-.01,.02,low)).mul(bad)
-  const own=matterAt(CAST,p,steps),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5)
-  return {paint:vec3(own.shade.mul(.7).add(b.x.mul(.05)).add(1)).mul(mix(vec3(1),vec3(.74,.5,.33),run.mul(.8))).mul(mix(vec3(1),vec3(.42,.27,.19),chip)),lean:own.lean.add(b.zw.mul(.02)),rough:float(.84)}
+  const own=matterAt(CAST,p,steps),pebbles=matterAt(GRANITE,p.mul(.6),{x:steps.x.mul(.6),y:steps.y.mul(.6)}),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5)
+  return {paint:vec3(mix(own.shade.mul(.7),pebbles.shade.mul(.75),washed).add(b.x.mul(.05)).add(1)).mul(mix(vec3(1),vec3(.74,.5,.33),run.mul(.8))).mul(mix(vec3(1),vec3(.42,.27,.19),chip)),lean:mix(own.lean,pebbles.lean.mul(1.3),washed).add(b.zw.mul(.02)),rough:float(.84)}
 }
 /** Granite with its crystals. `dressed` is 1 for a face worked with a chisel and 0 for a sawn one, where the blade has left faint bows. */
 export function graniteWall(grains:Grains,p:V2,steps:Steps,pixel:F,dressed:F):Face{

@@ -40,8 +40,9 @@ export function lived({p,pixel,grains,worn,foot,head,n,rendered}:Place&{foot:F;h
   const slot=abs(fract(run).sub(.5).add(vec2(cut.y.sub(.5).mul(.6),0))).mul(vec2(6.3,5.1)).sub(vec2(cut.z.mul(.11).add(.07),cut.w.mul(1.2).add(1.1))).toVar(),narrow=max(slot.x,slot.y).add(ragged.mul(.5)).toVar(),dug=step(cut.x,.06).toVar()
   const first=inside(area).mul(is).toVar(),second=inside(narrow).mul(dug).toVar(),mended=max(first,second).mul(rendered).toVar()
   const shade=mix(mix(1,own.w.mul(.2).add(.88),first),cut.w.mul(.18).add(.89),second),edge=max(seam(area).mul(is),seam(narrow).mul(dug)).mul(rendered)
-  // An older coat shows where the paint has come off, most of all near the wet foot and below the gutter.
-  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.28)).add(weak),.77,softness(pixel,11)).mul(smoothstep(.55,.95,worn)).mul(.7).mul(mended.oneMinus()).mul(rendered).toVar()
+  // An older coat shows where water has lifted the paint: near the wet foot and below the gutter. In the middle of a wall such a patch has no cause, and from
+  // across the street it is a soft round spot.
+  const weak=exp(max(0,foot).mul(-.7)).mul(.13).add(exp(max(0,head).mul(-.8)).mul(.1)),bare=over(cloud.w.mul(.42).add(hand.z.mul(.3)).add(palm.z.mul(.28)).add(weak),.77,softness(pixel,11)).mul(smoothstep(.55,.95,worn)).mul(smoothstep(.02,.07,weak)).mul(.7).mul(mended.oneMinus()).mul(rendered).toVar()
   const soot=exp(max(0,foot).mul(-.24)).mul(cloud.z.mul(.55).add(.5)).toVar(),green=smoothstep(.1,.9,n.z.negate()).mul(max(one.sub(smoothstep(.1,.5,foot.add(hand.x.sub(.5).mul(.4)))),exp(max(0,head).mul(-4)))).mul(smoothstep(.35,.7,hand.w))
   return {
     paint:vec3(1).mul(mix(1,shade,mended)).mul(edge.mul(-.34).add(1)).mul(mix(vec3(1),vec3(.76,.71,.655),bare.mul(.85)))
