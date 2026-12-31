@@ -53,6 +53,10 @@ export interface Placed {
   /** Decibels that a rail is rougher than others, and that the ground under it answers louder. */
   rough?:number
   ground?:number
+  /** Short waves in the rail and a groove full of sand or leaves, from 0 to 1, and how readily a wheel sings there, 1 for an ordinary rail. */
+  wavy?:number
+  filled?:number
+  keen?:number
 }
 /** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
 export interface Shot {

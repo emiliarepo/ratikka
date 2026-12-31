@@ -244,6 +244,9 @@ export class Engine{
         motion.bridge[part]=now[o+S.setts]
         motion.rough[part]=now[o+S.rough]
         motion.ground[part]=now[o+S.ground]
+        motion.wavy[part]=now[o+S.wavy]
+        motion.filled[part]=now[o+S.filled]
+        motion.keen[part]=now[o+S.keen]
       }
     }
     for(let i=0;i<count;i++){
