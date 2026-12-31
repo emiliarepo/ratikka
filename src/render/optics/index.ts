@@ -18,6 +18,7 @@ import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createExposure} from './exposure.js'
+import {NOON,exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
@@ -264,7 +265,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.015*dry,full*(1-sky.u.night.value)))
+    const shot=photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry+NOON.contrast*shot,.27+.15*dull-.18*clear-.08*wet-.1*dry+NOON.meet*shot,.3*(clear+dry)+NOON.bend*shot,.015*dry+NOON.toe*shot,full*(1-sky.u.night.value)))
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
@@ -301,6 +303,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
+      metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
