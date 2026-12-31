@@ -4,7 +4,7 @@ import {BLOCK,Low,ease} from './dsp.js'
 const SOUND=343,SLIDE=.35
 /** How much of the wheels a wall throws back into a car, next to what the shell lets in of the street. The windows let in more of what comes from the side than the
  * steel around them does. */
-const PASS=5.5
+const PASS=3.4
 
 /** The own wheels, thrown back by a wall beside the car: a house rushes past, a gap between two of them opens, a tunnel roars. */
 export class Flank{
