@@ -130,10 +130,13 @@ SCENES = {
 }
 
 # Eye heights of fixed cameras are above the pavement when below two metres.
+# `stock` picks the tram on a line that several kinds serve, such as 'x34' on line 4.
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
+  // A day of qa/skies.json. Older builds have none.
+  if(s.days)s.days.held=s.photoDays.held=v.air
   s.resize()
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.
@@ -142,7 +145,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
-  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior',stock:v.stock})
+  // Metres to a front that comes in.
+  if(v.front&&s.days){s.passing.step(0,a.settings);s.passing.begin(190-v.front/13)}
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
@@ -152,16 +157,26 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
     const y=h<2?s.city.ground.surface(x,z,s.city.ground.height?.(x,z)??3).y+h:h
     s.lens.fly({x,y,z,pitch:Math.atan2(w-y,d),yaw:Math.atan2(x-u,z-t),fov:v.fov})
+    // Cars drive around the tram, which stands elsewhere. Without this every street far from it looks deserted.
+    g.advanceRoads?.(1/60,{x,y,z})
   }
   // A scripted ride moves the camera directly. Keep the instruments at the same speed.
   if(v.speed)g.train.speed=v.speed
   // Models arrive, streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
   // shadows over many pictures, if there is a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
   // What a phone holds back until its shader is there is not among the missed.
+  // The light in a cab is worked out once somebody sits there.
+  const dim=()=>{let some=false;if(v.view==='cab')s.scene.traverseVisible(o=>{const own=o.name==='Arms'&&o.material.daylight;some||=!!own&&!own.done});return some}
   let waited=0
-  for(;waited<3000&&(waited<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||s.city.hold.busy||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
+  for(;waited<3000&&(waited<70||dim()||s.city.changingStreets||s.life?.market?.busy||s.display.missed||s.city.hold.busy||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
+  }
+  // The skin of the nearest wall takes a processor most of a minute.
+  if(s.skins?.state==='working'){
+    for(let i=0;i<720&&s.skins.state==='working';i++)await new Promise(done=>setTimeout(done,250))
+    if(s.skins.state!=='here')throw Error('No skin')
+    for(let i=0;i<60;i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
   }
   // `after` is the weather that follows, once what fell lies.
   if(v.after){
@@ -288,7 +303,7 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None, hei
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
-    page.set_default_timeout(180000)
+    page.set_default_timeout(480000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     if day:

@@ -9,7 +9,9 @@ import {steady} from '../../../render/gpu/nodes.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
+import {initialLevel} from '../../../render/levels.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
+import {SOAKS,deepened,rainedOn} from '../../../render/soak.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
 import {behindGlass,mirroring,sheetOver} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
@@ -208,6 +210,10 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     out.mulAssign(cloud.z.sub(.5).mul(.12).add(1))
     // What looks up holds dust and soot.
     out.assign(mix(out,vec3(.15,.14,.125),smoothstep(.55,.95,n.y).mul(cloud.w.mul(.4)).mul(one.sub(inside))))
+    if(!initialLevel.compact){
+      const wet=u.rain.mul(one.sub(u.snow)).mul(rainedOn(n)).mul(one.sub(inside)).toVar(),drinks=select(finish.z.greaterThan(.5),SOAKS.granite,select(flags.y.greaterThan(.5),SOAKS.plaster,select(only('sheet'),SOAKS.sheet,SOAKS.enamel)))
+      out.assign(deepened(out,wet.mul(drinks)))
+    }
     if(cleared){
       const snow=onLedges(positionWorld,n.y).toVar(),lies=snow.a.mul(one.sub(inside)).toVar()
       out.assign(mix(out,snow.rgb,lies))

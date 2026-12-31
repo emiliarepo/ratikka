@@ -18,14 +18,14 @@ const CAMPAIGN=14*86400e3
 type Place=readonly [number,number,number]
 
 /** The posters of a station in this campaign. The next station starts where this one stops,
- * so no poster hangs everywhere. */
+ * so no poster hangs everywhere. A place without a number, such as a tunnel, takes its turn by the letters of its name. */
 export function hanging(station:string,now:number,all:readonly Poster[]=posters):Poster[]{
   const rand=random(Math.floor(now/CAMPAIGN)*7919+17),order=[...all]
   for(let i=order.length-1;i>0;i--){
     const j=Math.floor(rand()*(i+1))
     ;[order[i],order[j]]=[order[j],order[i]]
   }
-  const first=Number(station)*SHOWN
+  const first=(Number(station)||[...station].reduce((sum,letter)=>sum+letter.charCodeAt(0),0))*SHOWN
   return Array.from({length:Math.min(SHOWN,order.length-1)},(_,i)=>order[(first+i)%order.length])
 }
 

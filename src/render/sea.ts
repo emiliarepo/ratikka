@@ -11,7 +11,7 @@ import type {Keep} from './gpu/openings.js'
 import {clearAir,cloudsOver,createAir,rimmed,stormy} from './sky.js'
 import {SQUARES,UNSEEN,breeze,createWaves,type Waves} from './sea-waves.js'
 import {plates} from './pack.js'
-import {laneAt,lull,ruffled} from './calm.js'
+import {laneAt,ruffled,stillAt} from './calm.js'
 import {pelted,spattered} from './sea-rain.js'
 import {rainVeil} from './storm.js'
 import {wakeAt} from './wakes.js'
@@ -39,7 +39,9 @@ interface Around {
 
 // A half-metre lattice at the eye, doubling its pitch as the shorter
 // waves disappear. Outside the swell the sea can span long distances.
-function seaGrid(rings:readonly (readonly [count:number,pitch:number])[]=[[36,.5],[16,1],[12,2],[8,8],[6,64],[19,500]]){
+/** The last cells reach the horizon of somebody high above the roofs. */
+const AFAR=[6,6000] as const
+function seaGrid(rings:readonly (readonly [count:number,pitch:number])[]=[[36,.5],[16,1],[12,2],[8,8],[6,64],[19,500],AFAR]){
   const axis=[0]
   for(const [count,pitch] of rings){
     for(let i=0;i<count;i++)axis.push(axis[axis.length-1]+pitch)
@@ -199,7 +201,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Keep reflected islands attached to their banks. Clear air above
     // the water scatters like the same path over a headland.
     const pathLength=d.mul(u.haze).toVar()
-    const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea)
+    const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea.mul(u.lofty.oneMinus()))
     const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
     col.assign(mix(col,rim,fog))
     if(stormy()){
@@ -409,10 +411,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
-      // On a calm evening smooth lanes carry the clouds and the far shore, between darker ones that the last air ruffles.
-      const lane=laneAt(p).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
-      a.y.assign(ruffled(a.y,lane,.85).mul(mix(1,bare,lull)))
-      a.z.assign(ruffled(a.z,lane,.6).mul(mix(1,bare,lull)))
+      // On a calm evening, and in the lee of land in a light wind, smooth lanes carry the clouds and the far shore, between darker ones that the last air ruffles.
+      const calm=stillAt(shelter,breeze(strength)).toVar(),lane=laneAt(p,calm).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
+      a.y.assign(ruffled(a.y,lane,.85,calm).mul(mix(1,bare,calm)))
+      a.z.assign(ruffled(a.z,lane,.6,calm).mul(mix(1,bare,calm)))
       const wake=wakeAt(p,pixel),stirred=wake.still.mul(smoothstep(.22,.72,noise(p.mul(.13)).mul(.5).add(noise(p.mul(.47)).mul(.5)))).toVar()
       a.yz.mulAssign(one.sub(stirred))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar(),rain=pelted(p,pixel,d,air.way,noise as (p:V2)=>F)
@@ -420,7 +422,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
         .add(max(small.zw.sub(small.xy.mul(small.xy)),0).add(UNSEEN).mul(a.z.mul(a.z))).add(.00012).toVar()
       rough.addAssign(rain.rough.mul(bare))
       // Measured on real seas, the last air still leans the faces between the lanes this much. The spectrum has no such ripples in so light a wind.
-      rough.addAssign(lull.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
+      rough.addAssign(calm.sub(lane).max(0).mul(bare).mul(stirred.oneMinus()).mul(.006))
       // A face that turns within one point of the picture sends its light over a wider angle, or it sparkles.
       rough.addAssign(min(s.dFdx().pow2().add(s.dFdy().pow2()).mul(.3),.02))
       // The rings come after that. They are thin, and taken as roughness they would wipe out what the water mirrors.
@@ -594,7 +596,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   // through the eye loses enough depth precision to drown low skerries.
   if(open)material.positionNode=open.place
   else if(relief)material.positionNode=positionLocal.add(vec3(0,0,wavesAt.z))
-  const water=new Mesh(open?seaGrid([[48,.25],[32,.5],[24,1],[16,2],[12,4],[8,16],[6,128],[19,500]]):relief?seaGrid():new PlaneGeometry(20000,20000,56,56),material)
+  const water=new Mesh(open?seaGrid([[48,.25],[32,.5],[24,1],[16,2],[12,4],[8,16],[6,128],[19,500],AFAR]):relief?seaGrid():new PlaneGeometry(20000,20000,56,56),material)
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture,lit=renderer.shadowMap.enabled&&sun.shadow.intensity>0&&depth?.compareFunction!=null

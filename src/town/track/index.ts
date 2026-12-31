@@ -14,7 +14,7 @@ import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
 import {dress,glowHead,lampHead,painted} from '../../render/dress.js'
-import {clearedSnow,layCleared} from '../../render/cleared-snow.js'
+import {clearedSnow,layCleared,snowedIn} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {rimed} from '../../render/rime.js'
 import {lampLit} from '../../render/lamplight.js'
@@ -125,6 +125,8 @@ const drift=smoothstep(.17,.79,abs(walk).add(trampled.sub(.5).mul(.43))).mul(.58
 /** On Ultra the platform is swept and sanded. What the plough leaves lies behind the people who wait and in the corners, and none falls below
  * the roof. */
 const swept=property('float','platformSwept')
+/** Which way trodden snow leans there, and how open it is to the sky. */
+const trodden=property('vec2','platformTrodden'),hollows=property('float','platformHollows')
 const cover=mix(.22,drift.add(joint.mul(.17)).sub(border.mul(.17)),smoothstep(-.1,0,pitch))
 
 /** The street in the wet slabs. The front of the platform is wet too, but water runs off it. */
@@ -157,7 +159,11 @@ function aged(colour:Node<'vec3'>){
 }
 
 function platformFinish(){
-  const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:wetSlabs)
+  const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:cleared?light=>{
+    light.indirectDiffuse.mulAssign(hollows)
+    light.directDiffuse.mulAssign(hollows)
+    wetSlabs(light)
+  }:wetSlabs)
   // Beside worn granite, clean concrete looks like plaster. Its edge is the granite of the kerbs, SAWN in ground/stones.ts.
   const worn=initialLevel.passes===3?stone.mul(mix(vec3(.5,.465,.41),vec3(.235,.21,.205),kerb)):stone
   let concrete:Node<'vec3'>=worn
@@ -187,15 +193,21 @@ function platformFinish(){
     }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
-    platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(cleared?swept:lying.oneMinus())))
+    const stone=up.add(vec3(tilted,0).mul(.37).mul(cleared?swept:lying.oneMinus()))
+    platform.normalNode=normalize(cleared?stone.add(cameraViewMatrix.mul(vec4(trodden.x,0,trodden.y,0)).xyz):stone)
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.25).add(.34),film)
   }
   if(initialLevel.passes===3)concrete=aged(concrete)
   const finish=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   platform.colorNode=cleared?Fn(()=>{
-    const p=positionWorld.xz,out=concrete.toVar(),feet=mix(.55,.02,smoothstep(1.3,2.5,pitch.add(trampled.sub(.5).mul(.9))))
+    // Who waits stands along the front. The map knows the feet that come up from the street, so what they press runs on over the edge of the slab.
+    const p=positionWorld.xz,out=concrete.toVar(),feet=mix(.75,.02,smoothstep(1.3,2.5,pitch.add(trampled.sub(.5).mul(.9)))).max(rutAt(p).g)
     const found=clearedSnow({p,across:dFdx(p),down:dFdy(p),reach:length(cameraPosition.sub(positionWorld)),pavement:float(1),trodden:mix(.4,feet,smoothstep(-.1,0,pitch))})
-    const {bare}=layCleared(out,found,lying.mul(roofed.oneMinus()).mul(smoothstep(.6,.9,normalWorldGeometry.y)))
+    // A plough bares the edge. New snow hangs over it.
+    const up=smoothstep(mix(.6,.2,snowedIn),mix(.9,.6,snowedIn),normalWorldGeometry.y)
+    const {bare,slope,shade}=layCleared(out,found,lying.mul(roofed.oneMinus()).mul(up))
+    trodden.assign(slope)
+    hollows.assign(shade)
     swept.assign(bare)
     return out.mul(ribs.mul(strip).mul(bare).add(1))
   })():finish.mul(ribs.mul(strip).add(1))

@@ -58,7 +58,7 @@ function grid(n:number){
   return g
 }
 
-export function facets<M extends T.Material>(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,near:boolean,segments:number,material:M,sphere:T.Sphere|null){
+export function facets<M extends T.Material>(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders,backs}:Bedrock,near:boolean,segments:number,material:M,sphere:T.Sphere|null){
   const cells:[drop:number,p:number][]=[],{h}=tile
   if(near)for(let z=0;z<192;z++)for(let x=0;x<192;x++){
     const p=z*side+x
@@ -67,22 +67,28 @@ export function facets<M extends T.Material>(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{
     const drop=Math.max(a,b,c,d)-Math.min(a,b,c,d)
     if(drop>62&&Math.min(a,b,c,d)>10)cells.push([drop,p])
   }
-  if(cells.length>limit){cells.sort((a,b)=>b[0]-a[0]);cells.length=limit}
+  // The smooth backs of a shore need few corners. Their heights stand above the ground's own, which stays as it is below them.
+  if(backs)for(let z=0;z<192;z++)for(let x=0;x<192;x++){
+    const p=z*side+x
+    if([p,p+1,p+side,p+side+1].some(q=>backs[q]>Math.max(h[q],-10)))cells.push([0,p])
+  }
+  if(!backs&&cells.length>limit){cells.sort((a,b)=>b[0]-a[0]);cells.length=limit}
   const n=cells.length+boulders.length
   if(!n)return null
   const at=new Float32Array(2*n),heights=new Float32Array(4*n),east=new Float32Array(4*n),south=new Float32Array(4*n)
-  const slope=(p:number,step:number,first:boolean,last:boolean)=>{
+  const slope=(h:ArrayLike<number>,p:number,step:number,first:boolean,last:boolean)=>{
     const a=first?p:p-step,b=last?p:p+step
     return (h[b]-h[a])*.01/((b-a)/step)
   }
   cells.forEach(([,p],i)=>{
+    const of=backs??h
     const x=p%side,z=(p-x)/side
     at[2*i]=tile.x+x;at[2*i+1]=tile.z+z
     for(let j=0;j<4;j++){
       const u=x+(j&1),v=z+(j>>1),q=v*side+u
-      heights[4*i+j]=h[q]*.01
-      east[4*i+j]=slope(q,1,u===0,u===192)
-      south[4*i+j]=slope(q,side,v===0,v===192)
+      heights[4*i+j]=of[q]*.01
+      east[4*i+j]=slope(of,q,1,u===0,u===192)
+      south[4*i+j]=slope(of,q,side,v===0,v===192)
     }
   })
   boulders.forEach(([x,y,z,r,seed],j)=>{

@@ -2,6 +2,7 @@ import {audience,sculptures} from './lux.js'
 import {jouluikkuna} from '../../town/landmarks/stocka/index.js'
 import {site,Wall} from '../../town/landmarks/stocka/site.js'
 import {Batch} from '../../render/mesh.js'
+import {lightsUp,worksOfLight,type Day} from '../../core/calendar.js'
 import {transform,type Part} from '../people/kit.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import type {Anchor} from './figures.js'
@@ -123,10 +124,12 @@ export function winterLights(part:Part){
     for(let i=0;i<3;i++)box(snow,0,0,0,.014,.078,.008,0,0,i*Math.PI/3)
   },'lamp')
   const feather=part(216,({ball})=>ball(0xffffff,0,0,0,.5,.5,.5),'lamp')
-  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Pick<Ground,'surface'>,hour:number,t:number,watch:(a:Anchor)=>void)=>{
+  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Pick<Ground,'surface'>,hour:number,t:number,watch:(a:Anchor)=>void,day?:Day)=>{
+    // The tree and the window of the store go after Epiphany.
+    const festive=!day||lightsUp(day)
     const near=(x:number,z:number)=>Math.hypot(eye.x-x,eye.z-z)<96&&Math.abs(eye.y-center[1])<22
     let visible=false
-    if(Math.hypot(eye.x-island.x,eye.z-island.z)<175){
+    if(festive&&Math.hypot(eye.x-island.x,eye.z-island.z)<175){
       const hit=ground.surface(island.x,island.z)
       if(!hit.blocked&&Number.isFinite(hit.y)){
         tree??=christmasTree(part)
@@ -134,7 +137,7 @@ export function winterLights(part:Part){
         visible=true
       }
     }
-    if(near(center[0],center[2])){
+    if(festive&&near(center[0],center[2])){
       visible=true
       town(pane)
       car(pane,0xffffff,1.48*Math.sin(t*.62),-.96,0)
@@ -144,7 +147,7 @@ export function winterLights(part:Part){
       }
       audience(watchers[0],watchers[0].depth,ground,watch,.15*Math.sin(t*.62))
     }
-    if(hour>=8&&hour<16)return visible
+    if(hour>=8&&hour<16||day&&!worksOfLight(day))return visible
     if(lux(eye,ground,t,watch))visible=true
     if(near(-204,124))audience(watchers[1],watchers[1].depth,ground,watch,.18*Math.sin(t*.53))
     // Three schools of light fold and unfold around a travelling crest.

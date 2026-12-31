@@ -11,10 +11,10 @@ import {escalatorShaft} from './shaft.js'
 import {apronEnd,apronHeight,entrance,vestibule,back,banks,barriers,columns,columnV,floors,front,hall,middle,platform,readers,readerV,roof} from './plan.js'
 
 export function* kivenlahtiView(quality:'light'|'high',exterior?:Exterior){
-  const group=new Group(),solid=new Batch(p=>p),glass=new Batch(p=>p)
+  const group=new Group(),solid=new Batch(p=>p),walls=Batch.streetWall(p=>p),glass=new Batch(p=>p)
   const {stoneMap,ceilingMap,perforated,gravel}=kivenlahtiFinish(!!exterior)
-  const screens=new Batch(p=>p,perforated)
-  const ballast=new Batch(p=>p,gravel,undefined,([x,,z])=>[x/3,z/3])
+  const screens=Batch.streetWall(p=>p,perforated)
+  const ballast=Batch.streetWall(p=>p,gravel,([x,,z])=>[x/3,z/3])
   const tiles=new Batch(p=>p,stoneMap,undefined,([x,,z])=>[x/4,z/4])
   const ceiling=new Batch(p=>p,ceilingMap,undefined,([x,,z])=>[x/4,z/4])
   const boards=signPanels<'landing'|'lift'|'entry'|'exit'|'liftExit'|'street'|'platform'|'gallery'>((c,face,h)=>{
@@ -66,7 +66,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:Exterior){
         solid.box(a,y+3.2,b,w,roof-3.2,w,black)
       }else solid.box(a,y,b,w,roof,w,window?black:steel)
     })
-  yield* kivenlahtiFront({solid,glass,ceiling,screens,ballast},boards,exterior)
+  yield* kivenlahtiFront({solid,walls,glass,ceiling,screens,ballast},boards,exterior)
   // The guide branches toward the lift gallery before the reader line and runs on to the doors.
   const ribs=guideRibs([-.105,-.035,.035,.105],.032,0xe2c46a)
   const sill=(d:number,h=0):Point=>{const [u,v]=entrance(d);return [u,apronHeight(d)+h,v]}
@@ -136,7 +136,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:Exterior){
   }
   const stairs:{update(t:number):void;dispose():void}[]=[]
   for(const bank of banks)stairs.push(yield* escalatorShaft(group,bank,ceilingMap,quality))
-  const release=[yield* solid.finishing(group),yield* glass.finishing(group,.32),yield* boards.finishing(group),yield* tiles.finishing(group),yield* ceiling.finishing(group),yield* screens.finishing(group),yield* ballast.finishing(group),
+  const release=[yield* solid.finishing(group),yield* walls.finishing(group),yield* glass.finishing(group,.32),yield* boards.finishing(group),yield* tiles.finishing(group),yield* ceiling.finishing(group),yield* screens.finishing(group),yield* ballast.finishing(group),
     ()=>perforated?.dispose(),()=>gravel?.dispose(),
     ()=>stoneMap?.dispose(),()=>ceilingMap?.dispose()]
   return {group,update(seconds:number){for(const stair of stairs)stair.update(seconds)},

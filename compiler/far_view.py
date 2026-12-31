@@ -27,6 +27,7 @@ import struct
 import numpy as np
 
 from .geo import compact, pack, write
+from .own_city import own_city
 
 FILE = re.compile(r'(land|skyline)-(-?\d+)-(-?\d+)\.rc')
 TILE = 192
@@ -180,8 +181,8 @@ def squares(city):
     return sorted(path.name for path in city.iterdir() if FILE.fullmatch(path.name))
 
 
-def whole(city):
-    """The far view of a city as one dictionary with plain heights in centimetres, however it is stored."""
+def whole(city, houses=True):
+    """The far view of a city as one dictionary with plain heights in centimetres, however it is stored. Without `houses` it has the ground alone and takes seconds."""
     horizon, meta = unpack(city/'horizon.rc'), json.loads((city/'city.json').read_text())
     if horizon.get('version', 1) == 1:
         if 'planes' in horizon:
@@ -194,7 +195,7 @@ def whole(city):
     shape, size = (round((z1-z)/step)+1, round((x1-x)/step)+1), horizon['square']//step
     heights, ground, filled = np.zeros(shape, '<i2'), np.zeros(shape, 'uint8'), 0
     skyline, crowns = {}, {}
-    for name in squares(city):
+    for name in squares(city) if houses else [name for name in squares(city) if name.startswith('land')]:
         kind, i, k = FILE.fullmatch(name).groups()
         if kind == 'skyline':
             sky, trees = read_skyline(gzip.decompress((city/name).read_bytes()))
@@ -230,11 +231,15 @@ def save(city, horizon, files):
     if split:
         cut(city)
     record(city, files)
+    # The list of all houses is made from the squares, so it follows them.
+    if (city/'houses.rc').exists():
+        from . import far_houses
+        far_houses.save(city, files)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('city', type=Path)
+    parser.add_argument('city', type=own_city, help='A folder of its own, not a link')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     names, out, release = cut(args.city, args.out), args.out or args.city, args.city.parent/'release.json'

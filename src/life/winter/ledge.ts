@@ -1,13 +1,13 @@
-import {Discard,Fn,If,attribute,dFdx,dFdy,cameraPosition,cameraViewMatrix,cos,cross,dot,float,floor,fwidth,length,max,min,mix,normalLocal,normalWorldGeometry,normalize,positionGeometry,property,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,If,attribute,dFdx,dFdy,cameraPosition,cameraViewMatrix,cos,cross,dot,float,floor,fwidth,length,max,min,mix,normalLocal,normalWorldGeometry,normalize,positionGeometry,property,select,sign,sin,smoothstep,sqrt,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {streetFill} from '../../render/street-sky.js'
-import {crushed,lumps} from '../../render/cleared-snow.js'
+import {block,crushed} from '../../render/cleared-snow.js'
 import {snowFill} from '../../render/street-snow.js'
-import {fresh} from '../../render/winter-day.js'
+import {fresh,laden} from '../../render/winter-day.js'
 import type {Winter} from './crust.js'
 
 type F=Node<'float'>
@@ -26,15 +26,26 @@ export const ledge:readonly (readonly [number,number])[]=[-1.8,-1.66,-1.54,-1.42
 /** The same with fewer corners, for the middle distance. */
 export const simpler=ledge.filter((_,i)=>i%2===0||i===ledge.length-1)
 
+/** Parts of its width over which the blade's face climbs from the road, and over which the back runs out towards the houses. */
+const FACE=[-1.16,-.42] as const,BACK=[-.35,1.7] as const
+const ease=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+/** The height of a crest that a shovel cut off at its end. */
+export const CUT_OFF=-.001
+/** Parts of the way to the next heap within which such an end stands at its full height again. */
+const SHEER=.5
+/** How high the crest stands at `t` between two heaps. */
+export const crestAt=(from:number,to:number,t:number)=>from<0||to<0?Math.max(0,from,to)*Math.sqrt(Math.min(1,(from<0?t:1-t)/SHEER)):from+(to-from)*t
+/** A bank that has lain for days has sunk to this part of its height. */
+const SETTLED=.76
 /** Metres from the pavement up to the snow of a ledge that is `high` metres high, `z` parts of its width from its middle. */
-export const upon=(high:number,z:number)=>high*round(...CUT,z)*round(...TAIL,z)-STEP*(1-round(...CUT,z))*Math.min(1,high*8)
+export const upon=(high:number,z:number)=>high*(SETTLED+(1-SETTLED)*laden.value)*.95*ease(...FACE,z)*(1-ease(...BACK,z))-STEP*(1-ease(...FACE,z))*Math.min(1,high*8)
 
 /** The ledge of snow that ploughs leave along a kerb, on Ultra: one low, long bank that lies over the kerb, white on its back and brown at its
  * foot. Its mounds, shoe prints and the lumps that rolled off it come from the place alone. Between the distances of `reach` it settles into
  * the roof that is left of any bank. */
 export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:readonly (readonly [number,number])[]){
   const one=float(1),grains=texture(u.grains.value)
-  const at=varyingProperty('vec3','ledgeAt'),lie=varyingProperty('vec4','ledgeLie'),outward=varyingProperty('vec2','ledgeOutward'),facing=property('vec3','ledgeFacing'),shade=property('float','ledgeShade'),clean=property('float','ledgeClean')
+  const at=varyingProperty('vec3','ledgeAt'),lie=varyingProperty('vec4','ledgeLie'),outward=varyingProperty('vec2','ledgeOutward'),facing=property('vec3','ledgeFacing'),shade=property('float','ledgeShade'),clean=property('float','ledgeClean'),ice=property('float','ledgeIce')
   const read=(uv:V2)=>grains.sample(uv) as unknown as Node<'vec4'>,still=(uv:V2)=>grains.sample(uv).level(float(0)) as unknown as Node<'vec4'>
   const rise=([a,b]:readonly [number,number],z:F)=>{const t=one.sub(z.sub(a).div(b-a).clamp(0,1));return one.sub(t.mul(t))}
   /** Shoe prints, one or none to a square, each its own way round: 1 at the bottom. */
@@ -55,14 +66,21 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const away=smoothstep(reach.x,reach.y,length(mix(from,to,along).xz.sub(cameraPosition.xz))).toVar()
     // XYZ is the place and W how high the snow lies there over the ground.
     const spot=(t:F,z:F)=>{
-      const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),t),crest=mix(from,to,t).toVar(),wide=mix(form.z,form.w,t)
-      const cap=select(from.w.equal(0).or(to.w.equal(0)),from.w.add(to.w).mul(t).mul(one.sub(t)),0),high=crest.w.add(cap).toVar()
-      const place=crest.xz.add(side.mul(z).mul(wide)).toVar(),broad=still(place.div(256*1.1)).toVar(),mound=still(place.div(256*.34)).toVar()
-      const face=rise(CUT,z).toVar(),live=min(1,high.mul(8)).toVar(),drop=one.sub(smoothstep(KERB-.06,KERB+.03,z)).mul(STEP).toVar()
-      const body=face.mul(rise(TAIL,z)).mul(high).mul(broad.x.mul(.4).add(.8)).toVar()
+      const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),t).toVar(),crest=mix(from,to,t).toVar(),wide=mix(form.z,form.w,t)
+      const sheer=max(from.w,to.w).max(0).mul(sqrt(min(1,select(from.w.lessThan(0),t,one.sub(t)).max(0).div(SHEER))))
+      const high=select(min(from.w,to.w).lessThan(0),sheer,crest.w.max(0)).mul(laden.mul(1-SETTLED).add(SETTLED)).toVar()
+      const place=crest.xz.add(side.mul(z).mul(wide)).toVar(),wander=still(place.div(256*2.7)).toVar(),broad=still(place.div(256*.74)).toVar()
+      const bulk=min(1,high.mul(3.2)).toVar(),live=min(1,high.mul(8)).toVar(),drop=one.sub(smoothstep(KERB-.06,KERB+.03,z)).mul(STEP).toVar()
+      // Every load stands a little farther out or in, and behind it feet decide how far the snow reaches.
+      const set=z.add(wander.y.sub(.5).mul(.5).mul(bulk)).add(wander.x.sub(.5).mul(1.7).mul(z.clamp(0,1))).toVar()
+      const face=smoothstep(FACE[0],FACE[1],set).toVar(),load=high.mul(wander.z.mul(.95).add(broad.x.mul(.45)).add(.25)).toVar()
+      const body=face.mul(smoothstep(BACK[0],BACK[1],set).oneMinus()).mul(load).toVar()
       const roof=min(z.sub(left).div(top-left),float(right).sub(z).div(right-top)).max(0).mul(peak).mul(high)
+      // Blocks of all sizes stick in the face. Measured across the ground they would hang down it like cloth, so the way up counts too.
+      const up=place.add(side.mul(face.mul(load))).toVar(),large=block(up,11.5,.6,.8,1.5),small=block(up,4.6,-.8,.6,3)
+      const blocks=large.sub(.34).max(0).mul(.42).add(small.sub(.33).mul(.15)).mul(smoothstep(-.2,1.2,z).mul(-.7).add(1)).mul(bulk).mul(min(1,body.mul(9)))
       // It hides the kerb, so its face runs on down to the road.
-      const lies=body.add(mound.x.sub(.5).mul(.09).add(lumps(place).mul(smoothstep(-.4,1.2,z).mul(-1.1).add(1.9))).add(mound.y.sub(.5).mul(broad.z).mul(.05)).mul(min(1,body.mul(9)))).add(drop.sub(one.sub(face).mul(STEP)).mul(live)).add(fresh.mul(.03).mul(live))
+      const lies=body.add(blocks).add(drop.sub(one.sub(face).mul(STEP)).mul(live).mul(min(1,face.mul(3)))).add(fresh.mul(.03).mul(live))
       return vec4(place.x,crest.y.sub(drop).add(mix(lies.sub(.02),roof.sub(.05),away)),place.y,mix(lies.sub(.02),roof.sub(.05),away))
     }
     const here=spot(along,across).toVar(),up=normalize(cross(spot(along,across.add(.1)).sub(here).xyz,spot(along.add(.045),across).sub(here).xyz)).toVar()
@@ -105,9 +123,11 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     const layer=smoothstep(.4,.72,read(vec2(p.x.add(p.y).mul(1.7),lie.w.mul(19).add(old.z.mul(4)).add(broken.high.mul(34))).div(256)).x).mul(smoothstep(.42,.62,old.w.mul(.6).add(coarse.w.mul(.4)))).mul(face).toVar()
     shade.mulAssign(layer.mul(-.12).add(1))
     const dirt=max(max(front.mul(low.mul(.92).add(.08)),thin.mul(.55)),max(smoothstep(.4,.75,old.w).mul(.2).add(print.mul(.18)),grit.mul(.6))).add(streak.mul(.22)).add(layer.mul(.34)).sub(open.mul(.3)).clamp(0,1).mul(fresh.mul(.85).oneMinus()).toVar()
+    // Days of thaw and frost turn it to ice from the bottom.
+    ice.assign(smoothstep(.05,.24,lie.w.add(old.x.sub(.5).mul(.16)).add(broken.high.mul(1.5))).oneMinus().mul(smoothstep(-.2,.4,lie.y).mul(-.75).add(1)).mul(fresh.oneMinus()).mul(close))
     clean.assign(one.sub(dirt.mul(.8)))
     const lit=u.night.mul(dirt).mul(-.34).add(1)
-    return mix(vec3(...SNOW).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt).mul(lit)
+    return mix(mix(vec3(...SNOW),vec3(.43,.47,.5),ice.mul(.6)).mul(coarse.x.mul(.12).add(fine.x.mul(.1)).add(.88)),mix(vec3(.36,.32,.275),vec3(.13,.106,.084),front.mul(low)).mul(coarse.x.mul(.4).add(.8)),dirt).mul(lit)
   })()
   const material=new SheenMaterial(light=>{
     light.indirectDiffuse.mulAssign(streetFill(u,at))
@@ -116,5 +136,5 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     light.indirectDiffuse.mulAssign(shade)
     light.directDiffuse.mulAssign(shade)
   })
-  return steady(Object.assign(material,{roughness:.93,metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
+  return steady(Object.assign(material,{roughness:.93,roughnessNode:mix(.93,.38,ice.mul(clean)),metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
 }
