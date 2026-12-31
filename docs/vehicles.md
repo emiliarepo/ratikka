@@ -24,6 +24,7 @@ X54 runs on 4 and 5 only when the packed city says that both directions of the l
 Agents have taken these for faults more than once. Leave them alone. Before you call anything else on a vehicle a fault, find out in the code what draws it, and compare it with a photograph of the real one. When somebody tells you that a detail is right, add it here.
 
 - **Dots on the windows.** A curved line of 15 round stickers runs up each side of both ends of the long Artic, over panels and glass alike. From a seat you see some of them from behind, as a row of green ovals that floats on the pane (turquoise on line 15). They are the `dots` in [`livery.ts`](../src/vehicles/artic/livery.ts), paler towards the top, and no reflection, lamp or stray geometry.
+- **One wiper or two.** The short Artic has a single upright wiper in the middle, and the long Artic has two whose arms hold the blades in the middle. The single one leaves a patch of drops low in the middle, under its arc.
 - **Doors that do not face each other.** The two sides of the long Artic's middle body have their doors at different places.
 - **One pantograph down.** The long Artic has two, and only one touches the wire. The other lies folded.
 - **A side without doors.** The short Artic and the Valmet have doors on the right only, and one cab.
