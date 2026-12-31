@@ -589,7 +589,7 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    const find=trackFinder(paths.routes??{},SIZE,options.signals)
+    const find=trackFinder(paths.routes??{},SIZE,options.signals,this.rata?.platforms)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
     this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
