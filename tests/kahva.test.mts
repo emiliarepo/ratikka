@@ -12,7 +12,7 @@ const context = new Proxy(
       ink.set(text, Reflect.get(this,'fillStyle'));
     },
   },
-  { get: (obj:Record<PropertyKey,unknown>, key) => obj[key] ?? noop },
+  { get: (obj:Record<PropertyKey,unknown>, key) => obj[key] ?? (/Gradient$/.test(String(key)) ? () => ({ addColorStop: noop }) : noop) },
 );
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>context})},configurable:true});
 

@@ -154,8 +154,9 @@ def board():
     halls = [[u*c+v*n-200, y, v*c-u*n-100] for u, y, v in [(-47.8, 6.4, -51.5), (-47.5, 6.6, -40), (-47.5, 6.3, -32), (-47.5, 5.6, -25)]]
     hall = trip(halls, 8, [[0, 5], [2, 7], [8, 12]])
     # From the upper walk down into the Compass hall and on down the long escalators, about two metres over the floor.
+    # It slows down for the escalators: lit adverts that pass faster than three a second flash for people who are sensitive to that.
     compass = trip([[-280.5, -.3, -63.8], [-284.4, -2.1, -63.7], [-289, -2.3, -63.4], [-297, -2.3, -60.8], [-302, -2.1, -59.5], [-306, -2, -59.4],
-                    [-309, -3, -59.4], [-316.4, -7.1, -59], [-324.8, -11.6, -58.7], [-333.2, -15.8, -58.3], [-341, -19.7, -58]], 10, [[0, 7], [4, 9], [6, 16], [10, 22]])
+                    [-309, -3, -59.4], [-316.4, -7.1, -59]], 10, [[0, 4], [1, 4.4], [3.5, 5], [5.5, 4], [6.5, 2.8], [10, 2.8]])
     street = dict(key='9-0', s=stop('9-0', 'Kaarlenkatu', 40))
     lamps = [0, 0]
     for i in range(8):
@@ -234,7 +235,7 @@ def board():
             shot('advert', 4, *IDLE, 14, 46, sky=WET, warm=5, poster=dict(station='1000103', name='eikauppa', near=[-330, -20.4, -57.5]),
                  cam={'in': 'poster', 'eye': [[0, .8, 0, .16], [1, .86, 0, .16], [2.4, 3.9, -.9, .1], [4, 4.9, -1.5, .12]], 'look': [[0, 0, 0, .16], [1, 0, 0, .16], [2.4, 0, .25, .1], [4, 0, .4, .1]]}),
             kit.lux('orbit', 4, 372.34, 261.87, 1.85, -1.46),
-            platform('pasila', 4, 47336, 18, [[0, 8, 3.1, 2.7], [4, 29, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 95, 7, 3.2]], 19.4, sky=WET),
+            platform('pasila', 4, 47336, 18, [[0, 8, 3.1, 2.7], [4, 18, 3.1, 2.7]], [[0, 60, 6, 2.6], [4, 84, 7, 3.2]], 19.4, sky=WET),
         ]),
         (40, 'A year in one drive', [cab('spring', 0, SPRING, 10), cab('summer', 1, SUN, 10), cab('autumn', 2, WET, 10), cab('winter', 3, SNOW, 10)]),
         (42, 'Flat out', [
@@ -251,7 +252,7 @@ def board():
             shot('steps', 1, '2-0', stop('2-0', 'Senaatintori', -96), 9, 12.2, 62, sky=SUN, cam=dict(**WORLD, eye=[[0, 317, 11.4, 99.4], [1, 320, 11.4, 99.2]], look=[[0, 324, 14, -10]])),
             shot('late', 1, '4-0', stop('4-0', 'Lasipalatsi', 60), 13, 19.92, 66, view='cab', angle=[0, 0], sky=WET),
             # Its last two beats melt into the map.
-            shot('bridge', 14, '12-0', bridge, 14, 21.6, 56, tail=2*kit.BEAT, sky=sky('summer', 'clouds', hour=[[0, 21.95]], air=[[0, 1], [7, 1], [13, .2]], wind=.2), shade=dict(at=[*rail('12-0', bridge+90)], half=330), cam=dict(**WORLD, **up)),
+            shot('bridge', 14, '12-0', bridge, 14, 21.6, 56, tail=2*kit.BEAT, sky=sky('summer', 'clouds', hour=[[0, 21.95]], air=[[0, 1], [7, 1], [13, .2]], wind=.75), shade=dict(at=[*rail('12-0', bridge+90)], half=330), cam=dict(**WORLD, **up)),
         ]),
         (49.5, 'All of it', [
             # atlas.py follows the camera of the bridge for two beats and then goes its own way.
