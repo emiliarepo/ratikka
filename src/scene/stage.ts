@@ -94,6 +94,7 @@ import {createBehind} from '../render/behind.js'
 import {splitStoreys} from '../render/storeys.js'
 import {createHold} from '../render/hold.js'
 import {createEyes} from '../render/unseen.js'
+import {watchSea} from '../render/unseen-sea.js'
 import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
@@ -132,7 +133,7 @@ import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../s
 import {CityView,cityFoundations,type CityFit} from './city.js'
 import {Fleet,INSIDE,loadOperatorMark,loadValmet,type Ride} from './fleet.js'
 import {Lens} from './lens.js'
-import {posts,wires} from './clearance.js'
+import {glows,posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
 import {createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
@@ -743,6 +744,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
+  lens.clearance.shine([...glows(track.furniture),...track.poleLamps.map(([x,y,z])=>({x,y:y-.3,z,top:y+.3,r:.4}))])
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
   await settleDown()
@@ -906,6 +908,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     streetPass++
     drawSealed(outdoors().filter(o=>!group.includes(o)),render)
   }
+  const farSea=watchSea(sky.water,display,camera)
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
   const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
@@ -1500,7 +1503,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           game.snowy=ctx?.weather==='snow'||ctx?.season==='winter'
           game.wetSetts=(ctx?.wet??0)>.16
         }
-        game.advance(dt,inputs)
+        // Whoever looks from above has no hands on the journey.
+        game.advance(dt,lens.bird?.journey??inputs)
         spent.trams=performance.now()-tAdv
         heavyAdvance=spent.trams>2.5
       }
@@ -1527,6 +1531,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
     const lapse=lens.bird?.hours
     if(preview)Object.assign(ctx,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)},preview)
+    if(lens.bird?.overlook)ctx.over=lens.bird.overlook
     dated()
     const melted=frosty.step(elapsed,ctx)
     if(melted!==undefined)ctx.wet=Math.max(wetness(ctx),melted)
@@ -1657,7 +1662,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(started&&dt>0&&!menu)city.ride()
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
-    const mirror=share>0
+    if(cut||city.recording)farSea.forget()
+    sky.rests.sea=farSea.hidden
+    const mirror=share>0&&!farSea.hidden
     streetLife(camera,forward,ctx.season,ctx.hour,ctx.weather==='rain',ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird,ctx.weather==='snow',ctx.day)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1675,7 +1682,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // A train opens its own cabs, and the Metro does it for its own.
     if(!inMetro)enter(indoors&&fleet.player.livery!=='train'?fleet.player.group:null)
     fleet.player.springs.stir=indoors&&!lapse?happenings.add:undefined
-    fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
+    fleet.update(lapse?.shown??game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird&&!lapse?.inside?camera.position:undefined)
     // Behind the menu too the calendar decides, if the game follows the real clock.
     flags?.update(light&&settings.live?{...ctx,date:new Date}:ctx.year?{...ctx,date:undefined}:ctx,camera.position,forward,city.active.values())
     if(gives&&!covered){
@@ -1769,7 +1776,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         }
         try{sky.reflect(camera,strength,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
-    }else sky.reflect(camera,strength,false,mirrorHide)
+    }else sky.reflect(camera,mirror?strength:0,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -1878,7 +1885,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
   }
   function updateSound(step:number,street:boolean,stage?:typeof hetki.rave){
-    const p=camera.position,loud={dt:step,volume:settings.volume*(settings.effects??1)*(lens.bird?.hours?.street??1),muted:settings.muted}
+    const p=camera.position,above=lens.bird?.hours,air=above?.air??0,loud={dt:step,volume:settings.volume*(settings.effects??1)*(above?.street??1),muted:settings.muted}
     const {distance:shore,density,water}=sky.land.surroundings(p)
     const ease=1-Math.exp(-step/1.5)
     watery+=(.04+.79*smooth((150-shore)/125)-watery)*ease
@@ -1893,12 +1900,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       pan:((stage.x-p.x)*side[0]+(stage.z-p.z)*side[2])/Math.max(range,.1)}:undefined
     // Indoors neither rain nor wind is heard, and little of the street.
     const indoors=roofed(p),dry=indoors||(ctx.below??0)>.5
-    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0)),
-      view:walking?'walk' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
+    const place={...loud,...ctx,...dry&&{weather:'clouds' as const,wind:0},doors:t?.doors??0,fall:(ctx.turning?.fall??1)*(1+1.6*(ctx.storm?.pour??0))*(1-air),
+      ...air&&{wind:T.MathUtils.lerp(ctx.wind??.4,.8,air)},
+      view:walking?'walk' as const:above?.air!==undefined&&!above.aboard?'exterior' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:underTracks(p.x,p.z,p.y)?'passage':indoors,
       work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      lying:lying.value,cold:dry?0:rime.value,city:dry?.2:trafficBed,wiper:(sky.u.film.value>0?optics:glass).wiper})
+      lying:lying.value,cold:dry?0:rime.value,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Build the streets where the journey on the trip page would begin, and those of the next choice, until one is pressed. */
@@ -1949,7 +1957,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await loadScans(display,note,level.scans)
     if(level.scans!=='none'&&!scanned.value)throw Error('Missing street textures')
   }
-  return {get level(){return level},relief:(x:number,z:number)=>far.land.relief(x,z),
+  return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,flags,days,photoDays,
