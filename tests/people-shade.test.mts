@@ -5,7 +5,7 @@ import {lookOf} from '../web/life/people/body/look.js'
 import {float,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {develop} from '../web/render/film.js'
-import {aboveFloor,ceilingLight,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
+import {aboveFloor,ceilingLight,clothRoll,darkHair,eyeRoll,hairRoll,lampSpread,skinLight,skinRed,skinTint,skyFill,skyPlane,sunDivisor,warmShade} from '../web/life/people/flesh.js'
 import {complexion,ink,stuffs,UNIT,type Form} from '../web/life/people/body/clay.js'
 import {shadeOf} from '../web/life/people/body/shade.js'
 import {rooms} from '../web/life/people/skin.js'
@@ -98,6 +98,20 @@ test('the crown of dark hair reflects less white light than blond hair',()=>{
   assert.ok(shade(.03)>shade(.12)&&shade(.12)>shade(.2))
   assert.equal(shade(.45),0)
   assert.equal(shade(.015,0),0)
+})
+
+test('sunlit workwear keeps the folds, reflective stripe and yellow dye distinct',()=>{
+  const receive=(sun:number,dye:number,fold=1,worn=1)=>{
+    const roll=clothRoll(float(Math.sqrt(dye)),float(worn))
+    return sun*dye*fold/valueOf(sunDivisor(float(0),float(0),float(sun),true,undefined,roll))[0]
+  }
+  const yellow=ink(0xd9dc35)[1],stripe=ink(0xc9cfbc)[1]
+  assert.equal(receive(.6,yellow),.6*yellow)
+  assert.equal(receive(4,.07),4*.07)
+  assert.equal(receive(4,yellow,1,0),4*yellow)
+  assert.ok(receive(4,yellow)>receive(4,stripe))
+  assert.ok(receive(4,yellow)>receive(2,yellow)&&receive(4,yellow)<2*yellow)
+  assert.ok(Math.abs(receive(4,yellow,.7)/receive(4,yellow)-.7)<1e-6)
 })
 
 test('sun from the side leaves the white of an eye in the shade of its lid',()=>{
