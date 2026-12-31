@@ -66,14 +66,18 @@ export function bentRay({ normal, p, along, panel, run }: Coat) {
 /** The share of light that lacquer gives back: a twentieth straight on, and nearly all along the side. Water on it adds a little. */
 export const glossy = (facing: F) => pow(facing.oneMinus(), 3.4).mul(0.86).add(0.07).add(carRain.mul(0.022));
 
-/** The lamps in lacquer as long soft lines. The brushes of the washing hall turn on upright axles and scratch it along the car, and such
+/** The lamps in lacquer as long lines. The brushes of the washing hall turn on upright axles and scratch it along the car, and such
  * scratches spread light up and down. Low panels look down on the road. While that is wet it is a rough mirror too, and sends them the
- * lamps on the other side of it. `height` is that above the rails. */
-export function lines(ray: V3, height: F) {
+ * lamps on the other side of it. `height` is that above the rails. Water runs down the panel in upright threads,
+ * and each breaks the line a little to its side. `along` is the way along the panel. */
+export function lines(ray: V3, height: F, along: F) {
   const down = step(ray.y, 0).toVar(), there = positionWorld.add(ray.mul(height.max(0.05).div(ray.y.negate().max(0.03))).mul(down)).toVar();
   const way = normalize(vec3(ray.x, abs(ray.y).max(0.012), ray.z)).toVar();
-  return streakAt(around, there, way, mix(0.07, 0.3, down)).min(14).mul(mix(0.3, carRain.mul(0.42), down));
+  const torn = mix(1, smoothstep(0.25, 0.7, grain(vec2(along.mul(37), height.mul(1.3)))).mul(0.85).add(0.45), carRain);
+  return streakAt(around, there, way, mix(0.07, 0.2, down)).min(16).mul(mix(0.4, carRain.mul(0.8), down)).mul(torn);
 }
+/** What wet lacquer keeps of its own colour at night. The lamps stand above it, so the low panels get less and less of their light. */
+export const wetNight = (y: F, dark: F) => mix(1, smoothstep(0.25, 1.25, y).mul(0.34).add(0.42), dark.mul(carRain.mul(0.6).add(0.4)));
 
 /** The sun in the clear coat: a small bright core with a soft shine around it. `lit` is how much of the sun gets here. */
 export const sunIn = (ray: V3, lit: F) => {
