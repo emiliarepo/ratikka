@@ -4,6 +4,7 @@ import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,dot,float,length,min,mi
   normalWorldGeometry,normalize,positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {SNOW} from '../../render/materials.js'
+import {thawed} from '../../render/winter-day.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
@@ -454,9 +455,9 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
     const coarse=sample(spread.mul(2.3/256*8)).x.toVar(),fine=sample(spread.mul(19/256*4)).y
     const tone=vec3(...SNOW).mul(coarse.mul(.36).add(.75).add(fine.mul(.16))).toVar()
     if(!heaped)return tone
-    // The wheels throw grit and slush against the foot of a bank, and the plough turns some of it into the crest.
+    // The wheels throw grit and slush against the foot of a bank, and the plough turns some of it into the crest. In March the sand of the winter comes out all over.
     const spatter=coarse.mul(.22).add(fine.mul(.085)).sub(.153),old=sample(at.xz.mul(.37/256*8)).z.toVar()
-    const dirt=smoothstep(.06,.4,rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
+    const dirt=smoothstep(.06,thawed.mul(.6).add(.4),rise.add(spatter)).oneMinus().mul(.86).max(smoothstep(.56,.8,old.add(coarse.sub(.5).mul(.35))).mul(.42))
     return mix(tone,vec3(.215,.19,.162).mul(coarse.mul(.7).add(.62)),dirt)
   })()
   if(heaped)material.normalNode=Fn(()=>{

@@ -1,4 +1,4 @@
-import {Color,Group,InstancedMesh,Matrix4,Vector3,type Texture} from 'three'
+import {Color,Group,InstancedMesh,type Camera,Matrix4,Vector3,type Texture} from 'three'
 import {texture} from 'three/tsl'
 import {Batch,footprint} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
@@ -336,5 +336,5 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     timber?.dispose()
     close?.dispose()
   }
-  return {/** Whether all trees are ready for a year to go by. */get passes(){return !grove||grove.passes},makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,uniforms,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {/** Whether all trees are ready for a year to go by. */get passes(){return !grove||grove.passes},makeTile,feet,low,grove:grove?.group,/** The trees that panes and puddles show in their place. */glimpse:grove?.glimpse,/** Draws a picture with only those grown trees that its camera sees. */seen:<T>(camera:Camera,draw:()=>T)=>grove?grove.seen(camera,draw):draw(),update,load,ready,detail,dispose,uniforms,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

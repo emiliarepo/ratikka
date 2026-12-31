@@ -1,10 +1,10 @@
-import {Color,Group,type BufferGeometry,InstancedMesh,Matrix4,type InstancedBufferAttribute} from 'three'
+import {Color,Frustum,Group,type BufferGeometry,InstancedMesh,Matrix4,type Camera,type InstancedBufferAttribute} from 'three'
 import {bareTree,evergreen,formsOf,growAll,habits,kindOf} from './habits.js'
 import {foliage,type Rgb} from './seasons.js'
 import type {Year} from '../../render/year.js'
 import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
-import {SHADE} from '../../render/shadows.js'
+import {GLIMPSED,SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
 import {BESIDE,RINGS} from './timber.js'
 import type {WoodMaterial} from './wood.js'
@@ -15,11 +15,32 @@ export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
 export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
 /** The lightest copy of a tree throws the shadow of all of them. */
-const CAST=RINGS.length-1,STEP=3,WHITE=new Color(1,1,1),tint=new Color()
+const CAST=RINGS.length-1,STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
 const SHADOW:Rgb=[0,-1,0],packed=([r,g,b]:Rgb):[number,number]=>[Math.round(r*255)+Math.min(.99,b),g]
+
+/** Metres that wind, leaves and snow add to the outline of a tree. */
+const ROOM=1.5
+/** One tree in a copy: where it stands, how tall it is and how far its boughs reach. */
+interface Grown {stand:Stand;i:number;x:number;y:number;z:number;tall:number;wide:number}
+/** How far the boughs of a form reach to a side, before a tree gets its size. */
+const spans=new WeakMap<BufferGeometry,number>()
+function spanOf(shape:BufferGeometry){
+  let span=spans.get(shape)
+  if(span===undefined){
+    const {position}=shape.attributes
+    span=0
+    for(let i=0;i<position.count;i++)span=Math.max(span,position.getX(i)**2+position.getZ(i)**2)
+    spans.set(shape,span=Math.sqrt(span))
+  }
+  return span
+}
+const planes=new Frustum(),both=new Matrix4()
+/** Whether any of a tree can be in the picture. An upright column stands for it. */
+const inView=({x,y,z,tall,wide}:Grown)=>planes.planes.every(({normal:n,constant})=>
+  n.x*x+n.y*y+n.z*z+constant+(n.y>0?n.y*(tall+ROOM):-n.y*ROOM)+Math.hypot(n.x,n.z)*(wide+ROOM)>=0)
 
 /** How light a tree is, in the part of its kind behind the point. */
 const lightOf=(seed:number)=>.43+(Math.imul(seed,2654435761)>>>24)/255*.14
@@ -38,7 +59,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   const {reach,sparing:spare}=u,places=new Map(nursery().map(([id,form],i)=>[id+':'+form,i])),album=createAlbum(places.size),sheet=easel()
   const pictures=[new PortraitMaterial(u,album,false),new PortraitMaterial(u,album,true)] as const,rows=new Set<Row>(),painted=new Set<string>()
   let worn:Season|undefined
-  const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
+  const group=new Group(),glimpse=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   const grown=new Set<string>()
   let year:Year|undefined,tinted=NaN
@@ -48,13 +69,16 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   let owed:InstancedMesh[]=[]
   let season:Season='summer',stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
   group.name='Grown trees'
+  glimpse.name='Grown trees in panes'
+  /** The trees of each copy, those in the picture first. */
+  const within=new Map<InstancedMesh,{key:string;all:Grown[]}>()
   /** What a tree shows in this season. Leaves hide the last twigs in summer. */
   function dress({geometry}:InstancedMesh,id:number){geometry.setDrawRange(...range(id,geometry))}
   function range(id:number,{userData,index}:BufferGeometry):[start:number,count:number]{
     const {twigs,wood}=userData as {twigs:number;wood:number},start=season==='summer'&&!year&&!evergreen(id)?twigs:0
     return [start,((year?!year.leaves:season==='winter')&&!evergreen(id)?wood:index?.count??0)-start]
   }
-  group.matrixAutoUpdate=false
+  group.matrixAutoUpdate=glimpse.matrixAutoUpdate=false
   const triangles=(id:number,ring:number)=>range(id,bareTree(id)[ring])[1]/3
   /** Room for `count` trees of one form in a ring. */
   function room(id:number,form:number,ring:number,count:number){
@@ -62,8 +86,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     if(old&&old.instanceMatrix.count>=count)return old
     let size=8
     while(size<count)size*=2
-    if(old){group.remove(old);old.dispose()}
-    const mesh=new InstancedMesh(bareTree(id,form)[ring],ring?material:close,size)
+    if(old){old.removeFromParent();within.delete(old);old.dispose()}
+    const mesh=new InstancedMesh(bareTree(id,form)[ring===GLIMPSE?CAST-1:ring],ring?material:close,size)
     mesh.setColorAt(0,WHITE)
     // It goes with the eye, and the eye is always among the trees that it holds.
     mesh.frustumCulled=false
@@ -72,10 +96,11 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       mesh.castShadow=true
       mesh.layers.set(SHADE)
     }
+    if(ring===GLIMPSE)mesh.layers.set(GLIMPSED)
     mesh.matrixAutoUpdate=false
     drawn.set(key,mesh)
     dress(mesh,id)
-    group.add(mesh)
+    ;(ring===GLIMPSE?glimpse:group).add(mesh)
     return mesh
   }
   /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
@@ -128,7 +153,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     for(const [stand,i,d] of near){
       if(d>reach.value+STEP)continue
       const own=formOf(stand.id,stand.seeds[i]),form=grown.has(stand.id+':'+own)?own:0
-      for(const ring of [copy(d,built),CAST]){
+      for(const ring of initialLevel.deep?[copy(d,built),CAST,GLIMPSE]:[copy(d,built),CAST]){
         const key=stand.id+':'+form+':'+ring,list=found.get(key)
         if(list)list.push([stand,i])
         else found.set(key,[[stand,i]])
@@ -145,22 +170,46 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       const next=id+':'+form+':1'
       found.set(next,[...found.get(next)??[],...list])
     }
-    for(const [key,mesh] of drawn)if(!found.has(key)){mesh.count=0;mesh.visible=false}
+    for(const [key,mesh] of drawn)if(!found.has(key)){mesh.count=0;mesh.visible=false;within.delete(mesh)}
     for(const [key,list] of found){
-      const [id,form,ring]=key.split(':').map(Number),mesh=room(id,form,ring,list.length),tints=mesh.instanceColor as InstancedBufferAttribute
-      for(const [n,[stand,i]] of list.entries()){
-        mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
-        tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),...packed(ring===CAST?SHADOW:colour(id,stand.seeds[i])))
-      }
-      mesh.count=list.length
+      const [id,form,ring]=key.split(':').map(Number),mesh=room(id,form,ring,list.length),span=ring<CAST?spanOf(mesh.geometry):0
+      const all=list.map(([stand,i]):Grown=>{
+        const {array:a}=stand.mesh.instanceMatrix,k=i*16
+        return {stand,i,x:a[k+12],y:a[k+13],z:a[k+14],tall:Math.hypot(a[k+4],a[k+5],a[k+6]),wide:Math.hypot(a[k],a[k+1],a[k+2])*span}
+      })
+      place(mesh,key,all)
+      mesh.count=all.length
       mesh.visible=!owed.includes(mesh)
-      mesh.instanceMatrix.needsUpdate=tints.needsUpdate=true
+      if(ring<CAST)within.set(mesh,{key,all})
     }
+  }
+  function place(mesh:InstancedMesh,key:string,all:readonly Grown[]){
+    const [id,,ring]=key.split(':').map(Number),tints=mesh.instanceColor as InstancedBufferAttribute
+    for(const [n,{stand,i}] of all.entries()){
+      const [red,green]=packed(ring===CAST?SHADOW:colour(id,stand.seeds[i]))
+      mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
+      tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),red,ring===GLIMPSE?-1-Math.max(green,1/255):green)
+    }
+    mesh.instanceMatrix.needsUpdate=tints.needsUpdate=true
+  }
+  /** Draw only the trees that `camera` sees. Any other view, such as the one on the water, has them all. */
+  function seen<T>(camera:Camera,draw:()=>T){
+    planes.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
+    for(const [mesh,row] of within){
+      const there=row.all.map(inView),count=there.reduce((n,yes)=>n+Number(yes),0)
+      if(there.indexOf(false)>=0&&there.lastIndexOf(true)>=count){
+        row.all=[...row.all.filter((_,n)=>there[n]),...row.all.filter((_,n)=>!there[n])]
+        place(mesh,row.key,row.all)
+      }
+      mesh.count=count
+    }
+    try{return draw()}
+    finally{for(const [mesh,{all}] of within)mesh.count=all.length}
   }
   function swap(){
     for(const {mesh,id} of stands)mesh.visible=!grown.has(id+':0')
     for(const [key,mesh] of drawn)dress(mesh,parseInt(key))
-    group.visible=grown.size>0
+    group.visible=glimpse.visible=grown.size>0
     stale=true
   }
   swap()
@@ -233,7 +282,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       })
     })
   }
-  return {group,follow,
+  return {group,glimpse,follow,seen,
     /** What the trees of a tile hang on while they are far away. With `trades` they go where the grown ones stand. */
     row(simple:InstancedMesh,ids:Uint8Array,seeds:Int32Array,trades:boolean){
       const mesh=new InstancedMesh(sheet,wearing(trades),ids.length),row={mesh,simple,ids,seeds,trades}
@@ -277,9 +326,11 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       if(turning)clothed()
       for(const mesh of drawn.values())mesh.dispose()
       drawn.clear()
+      within.clear()
       for(const picture of pictures)picture.dispose()
       sheet.dispose()
       album.dispose()
       group.clear()
+      glimpse.clear()
     }}
 }
