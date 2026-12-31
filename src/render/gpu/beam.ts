@@ -34,6 +34,11 @@ export const packed=(ahead:number,tip=0)=>(Math.floor((ahead+4)*STEPS)+.5+Math.m
 export const FILMED=[.6,.25] as const
 /** Wet stone and kerbs show the lamps of a car as lines already. This much of the glint of single grains is left beside them, or a kerb far ahead is a white bar. */
 export const GLINT=.1
+/** What a surface takes of the light of a car, by how squarely it faces the lamps. The road lies so flat in the beam that a kerb which faces it gets thirty times as much.
+ * A film has no room for both, and kerbs and the joints of walls turned white. */
+export const taken=(facing:F)=>float(1).div(facing.mul(2.5).add(1))
+/** The share of that light which something as white as snow scatters over its small slopes. Without that each was either lit or black, like torn paper. */
+export const scattered=(own:V3)=>smoothstep(.4,.65,min(own.x,min(own.y,own.z))).mul(.65)
 /** Whether a beam comes from the lamps of a car. */
 export const ofCar=(reach:F)=>initialLevel.passes>1?reach.greaterThan(DIPS-1).and(reach.lessThanEqual(FULL)):bool(false)
 /** How strong a beam is from its lamp towards a place, beside a lamp that shines all around. `l` is the way from the place to the lamp, `down` the metres from the

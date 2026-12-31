@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {float,vec3} from 'three/tsl'
-import {DIPS,beamOf,packed} from '../web/render/gpu/beam.js'
+import {DIPS,beamOf,packed,taken} from '../web/render/gpu/beam.js'
 import {POWER} from '../web/render/gpu/street-pool.js'
 import {createPairs} from '../web/life/traffic/flow/pairs.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
@@ -15,7 +15,7 @@ const HIGH=.62
 function light([x,y,z]:readonly [number,number,number],normal:readonly [number,number,number]=[0,1,0],tip=0,soft=false){
   const to=[-x,HIGH-y,-z],d=to.reduce((sum,v)=>sum+v*v,0),l=to.map(v=>v/Math.sqrt(d)) as [number,number,number]
   const left=Math.max(0,1-d/DIPS**2),facing=Math.max(0,l.reduce((sum,v,i)=>sum+v*normal[i],0))
-  return 100*left*left*valueOf(beamOf(vec3(...l),float(packed(0,tip)),float(DIPS),float(HIGH-y),soft))[0]*POWER/(d+8)*facing
+  return 120*left*left*valueOf(beamOf(vec3(...l),float(packed(0,tip)),float(DIPS),float(HIGH-y),soft))[0]*POWER/(d+8)*facing*valueOf(taken(float(facing)))[0]
 }
 
 test('a dipped beam is brightest 10 to 20 m ahead, already lies at five and ends near forty',()=>{
@@ -34,6 +34,11 @@ test('its upper edge keeps out of the eyes that come the other way and climbs at
   // Lit house fronts above the cars looked as if a street lamp stood there.
   for(const y of [1.5,3,6])assert.ok(light([-4,y,10],[0,0,-1])<.6,`${light([-4,y,10],[0,0,-1])} on a wall ${y} m up`)
   assert.ok(at(4,.8)<at(-4,.8)/5,'a person at the kerb is seen, a driver on the other side is not blinded')
+})
+
+test('a kerb that faces the car is brighter than the road before it, and does not burn out',()=>{
+  const share=light([0,.1,15],[0,0,-1])/light([0,0,15])
+  assert.ok(share>3&&share<12,`${share} times`)
 })
 
 test('the beam lies on the road of a hill too',()=>{

@@ -1,8 +1,8 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,fwidth,length,max,min,mix,mod,
-  metalness,normalView,normalWorld,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
-import {BEAM,BESIDE,FILMED,GLINT,beamOf,beamSide,ofCar,packed} from './beam.js'
+  metalness,normalView,normalWorld,normalWorldGeometry,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {BEAM,BESIDE,FILMED,GLINT,beamOf,beamSide,ofCar,packed,scattered,taken} from './beam.js'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -424,13 +424,15 @@ export class Lamplight {
           If(left.greaterThan(0),()=>{
             const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
             // A lamp behind a surface adds nothing to it, unless light passes through.
-            If(bool(seesThrough).or(dot(normalView,lightDirection).greaterThan(lightingModel?.lampEdge??0)),()=>{
+            const met=dot(normalView,lightDirection).toVar(),level=initialLevel.passes>1&&!seesThrough?dot(normalWorldGeometry,l).toVar():null,car=ofCar(reach)
+            // The small slopes of snow that lean away from a car are lit by those beside them.
+            If(bool(seesThrough).or(met.greaterThan(lightingModel?.lampEdge??0)).or(level?level.greaterThan(0).and(car):bool(false)),()=>{
               const light=read(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
               If(light.w.greaterThan(0),()=>{
                 const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(4+WINDOW),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
                 // A window lights the pavement more than the wall above.
                 const down=smoothstep(-.8,.1,l.y).mul(.9).add(.1)
-                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beamOf(l,light.w,reach,delta.y)))
+                shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),beamOf(l,light.w,reach,delta.y).mul(select(car,taken(max(met,0)),1))))
                 // Much of the light that grazes a wet street stays on the water and runs on.
                 if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(select(ofCar(reach),FILMED[1],FILMED[0])).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
@@ -447,6 +449,10 @@ export class Lamplight {
               })
               const oldShine=shine.toVar(),oldSum=initialLevel.compact?null:sum.toVar()
               lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+              if(oldSum&&level)If(car,()=>{
+                const whole=diffuseColor.rgb.mul(light.rgb).mul(left.mul(left).mul(beamOf(l,light.w,reach,delta.y)).mul(taken(max(level,0))).mul(max(level,0)).div(d.add(near)).mul(POWER/Math.PI))
+                sum.assign(oldSum.add(mix(sum.sub(oldSum),whole,scattered(diffuseColor.rgb))))
+              })
               if(oldSum)sum.assign(oldSum.add(underLamp(sum.sub(oldSum).toVar(),light.rgb)))
               if(gloss)shine.assign(mix(oldShine,shine,gloss))
               // Dipped beams meet wet stone at grazing incidence. A point

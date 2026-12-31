@@ -30,7 +30,7 @@ import {CLOSE,blinker,rolling,type Rolling} from './rolling.js'
 import type {Underfoot} from './underfoot.js'
 
 /** How strong both dipped lamps of a car are together on High and Ultra, and how many metres from the eye the last of their light lies. */
-const DIPPED=100,SEEN=130
+const DIPPED=120,SEEN=130
 // Windows of the light shapes look as the see-through ones do from far away, so that nobody sees one change into the other.
 const glass=0x5d717c
 function van(near:boolean){
@@ -518,7 +518,7 @@ export function createFleet(glide?:Glide,able:(parts:readonly T.Mesh[])=>boolean
         const seen=T.MathUtils.smoothstep((eye.x-a.x)*s0+(eye.z-a.z)*c0,-rear,rear)
         if(seen>0&&power>0){
           const rx=a.x+s0*rear,ry=a.y+red-rise*rear,rz=a.z+c0*rear
-          const rr=4+2*stop,rp=power*seen*(.26+.94*stop)
+          const rr=4+2*stop,rp=power*seen*((pairs?.5:.26)+(pairs?.7:.94)*stop)
           pools.push([rx-c0*tail,ry,rz+s0*tail,rr,rp,1,.039,.012])
           pools.push([rx+c0*tail,ry,rz-s0*tail,rr,rp,1,.039,.012])
         }
