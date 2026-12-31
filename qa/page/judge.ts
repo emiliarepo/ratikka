@@ -14,7 +14,8 @@ type JudgeSheet={light:string;[name:string]:string}
   const COPY=4,READ=9,wide=640,pause=()=>new Promise(requestAnimationFrame)
   const targets=new Map<string,JudgeTarget>(),buffers=new Map<string,GPUBuffer>(),set=display.setRenderTarget,make=device.createBuffer
   display.setRenderTarget=function(target,...more){
-    if(target?.texture.name)targets.set(target.texture.name,target)
+    // The map of a shadow has only depth.
+    if(target?.texture?.name)targets.set(target.texture.name,target)
     return set.call(this,target,...more)
   }
   device.createBuffer=function(what){
@@ -38,11 +39,18 @@ type JudgeSheet={light:string;[name:string]:string}
     to.destroy()
     return out
   }
-  /** Adds the points of a picture `w` wide to the fields of a sheet. */
+  /** The one or two fields that a point lies in, along one side, and how much of a field it fills. */
+  const parts=(from:number,to:number)=>Array.from({length:from},(_,i)=>{
+    const by=to/from,start=i*by,first=Math.floor(start+1e-9),edge=Math.min(start+by,first+1)-start
+    return by-edge>1e-9&&first+1<to?[[first,edge],[first+1,by-edge]] as const:[[first,edge]] as const
+  })
+  /** Adds the points of a picture `w` wide to the fields of a sheet. No picture may be smaller than the sheet. */
   function gather(sheet:Float32Array,w:number,h:number,high:number,at:(x:number,y:number,k:number)=>number){
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const field=4*(Math.floor(y*high/h)*wide+Math.floor(x*wide/w)),share=wide*high/(w*h)
-      for(let k=0;k<4;k++)sheet[field+k]+=at(x,y,k)*share
+    if(w<wide||h<high)throw Error(`A picture of ${w} by ${h} is smaller than the sheet`)
+    const across=parts(w,wide),down=parts(h,high)
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let k=0;k<4;k++){
+      const value=at(x,y,k)
+      for(const [row,tall] of down[y])for(const [column,broad] of across[x])sheet[4*(row*wide+column)+k]+=value*tall*broad
     }
   }
   /** The game's own light, over some pictures, each from slightly beside the last. */
@@ -74,8 +82,12 @@ type JudgeSheet={light:string;[name:string]:string}
       if(now&&now.samples>=samples)break
       if(now)now.known={triangles:now.known.triangles,get gain(){return 1},set gain(_:number){},get falls(){return 0},set falls(_:number){}}
     }
-    const target=targets.get('Real light')
-    if(failed||!now||now.samples<8||!target)throw Error('Real light did not come')
+    // Its finished picture is copied and never drawn into. What the eye meets is drawn at the same size.
+    const target=targets.get('Real light, surface 1'),missing=['dull','shiny','paint','glow','faces'].filter(name=>!buffers.has(name))
+    if(failed)throw Error('Real light gave up')
+    if(!now)throw Error(`Real light did not begin within ${seconds} s`)
+    if(now.samples<8)throw Error(`Real light has only ${now.samples} samples after ${seconds} s, and ${now.phase}`)
+    if(!target||missing.length)throw Error(`Real light keeps nothing named ${target?missing.join():'surface 1'}. There are ${[...targets.keys()].join()}`)
     stage.frame(0,{})
     const out:JudgeSheet&{shown?:string}={light:'',shown:jpeg()},{width:w,height:h}=target,high=Math.round(wide*h/w),{samples:n}=now
     for(const [name,from] of buffers){
