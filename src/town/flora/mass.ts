@@ -19,9 +19,9 @@ export interface Mass {at:Point;axis:Point;size:number;tufts:readonly Point[]}
 /** The masses sit at the ends of boughs and branches, the outermost first, and keep their distance. Each lies inside the reach of the crown. */
 export function massesOf(stems:readonly Stem[],{size,flat,apart}:Masses,reach:Reach,r:()=>number):Mass[]{
   const ends:{at:Point;out:number}[]=[]
-  for(const {points,order} of stems)if(order===1||order===2){
+  for(const {points,order,fold} of stems)if(order===1||order===2){
     const last=points.length-1
-    for(let i=Math.ceil(last*(order===1?.4:.5));i<=last;i++)ends.push({at:points[i],out:Math.hypot(points[i].x,points[i].z)*1.5+points[i].y*.5+r()*.12})
+    for(let i=Math.ceil(last/fold*(order===1?.4:.5))*fold;i<=last;i+=fold)ends.push({at:points[i],out:Math.hypot(points[i].x,points[i].z)*1.5+points[i].y*.5+r()*.12})
   }
   ends.sort((a,b)=>b.out-a.out)
   const all:Mass[]=[],gaps:Point[]=[]

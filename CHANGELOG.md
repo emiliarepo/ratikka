@@ -1,5 +1,16 @@
 # RATIKKA changelog
 
+## 3.16.0 · 2026-12-31
+
+- On a phone, rides start much sooner, about ten seconds on the first ride after an update. The ride no longer stops for a moment when a street nearby gets its details.
+- Streets are paved with red, grey and brown granite on Ultra, with straight kerbs all over the region. Tram rails are brown and worn, and wet streets draw long lines of light from every lamp.
+- Winter looks like winter: snow settles on every bough, sign and wire, traffic wears it into brown slush, and a tram pulls a cloud of loose snow behind it. Ice drifts in the bays.
+- Trees, lawns and hedges have real leaves and bark. October leaves whirl up behind trams, pigeons and gulls look for crumbs at the rails, and the sea has real waves on Ultra.
+- Shops have rooms, goods and handwritten signs on Ultra, the cars are cars of today, and Metro stations have the floors, walls and lamps of the real ones.
+- Now and then a summer thunderstorm comes over the city, northern lights hang over a clear winter night, and the houses put out the flag on flag days.
+- You hear a tram come: the rails sing, the brakes squeal at some stops, and the doors warn before they open. The street hums as real recordings of Helsinki do.
+- Choose A year in 30 seconds in Photo mode, on High or Ultra, to watch a stop from one midsummer to the next. The Valmet tram has the desk of the real one.
+
 ## 3.15.0 · 2026-12-30
 
 - Trees down the street on Ultra have broken outlines, gaps with sky, and light and dark leaves.
