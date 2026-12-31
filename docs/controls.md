@@ -82,7 +82,7 @@ Settings → Controls includes a gamepad switch, independent look speed and vert
 
 Press **G** during a journey, or choose **Bird** in Pause. The camera leaves the seat and rises until all of Helsinki lies below. The journey goes on meanwhile, and a tram that you drive brakes and stops.
 
-Every light that moves is a tram, a train or a Metro train of the timetable. Point at a tram or a commuter train to see its line, its next stop and how late it is. Click, tap or press the door key to fall into it. **G** or **Esc** brings you back to your own seat, wherever it is by then. Drag to look around, use **W A S D** to move and the wheel to come closer. You cannot enter the Metro and long-distance trains from here yet.
+Every light that moves is a tram, a train or a Metro train of the timetable. Point at one to see its line, its next stop and how late it is. Click, tap or press the door key to fall into a tram or a commuter train. **G** or **Esc** brings you back to your own seat, wherever it is by then. Drag to look around, use **W A S D** to move and the wheel to come closer. You cannot enter the Metro and long-distance trains from here yet.
 
 Phones, and cities without the list of houses (`houses.rc`), have Bird mode instead.
 

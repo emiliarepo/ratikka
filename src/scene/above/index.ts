@@ -27,6 +27,8 @@ const TOP=8.4,LOOSE=[1.1,3.2] as const,WAITS=3.3
 const FALL=5.4
 /** Seconds in which the houses of one place give way to those of another. */
 const TURN=.7
+/** How fast the eye drifts around the place below while it waits for the city, as an angle in a second. */
+const DRIFTS=.075
 /** Metres around a vehicle whose streets must stand before the eye goes down between them. */
 const NEAR=230
 /** From so high the lens is long, and looks down so far. */
@@ -71,6 +73,9 @@ export class Above extends Bird {
   private open=1
   private next?:{x:number;z:number}
   private arrived=true
+  /** How far the eye has gone around its vehicle, looking for it, while the streets were not ready. */
+  private search=0
+  private wait=0
   private stream=0
   private readonly size=new Vector2()
   private readonly gaze=new Vector3()
@@ -209,6 +214,10 @@ export class Above extends Bird {
       for(const k of ['x','y','z'] as const)drag[k]+=(live[k]-before[k])*held
       drag.turn+=wrap(live.yaw-before.yaw)*held
     }
+    // Nothing ever stands still: a wait is a slow look around.
+    if(this.seen>=WAITS&&!this.far.ready)this.wait+=(1-this.wait)*(1-Math.exp(-dt*2))
+    else this.wait*=Math.exp(-dt*2)
+    this.drag.turn+=DRIFTS*this.wait*dt
     if(this.seen>=TOP)this.phase='aloft'
   }
   private roam(dt:number,{forward=0,right=0,lift=0,turn=0,run}:Parameters<Bird['update']>[2]){
@@ -225,6 +234,8 @@ export class Above extends Bird {
     this.moveStreets(dt)
     const free=this.arrived?1:clamp((this.seen-WAITS)/1.7,.03,1)
     this.pace+=(free-this.pace)*(1-Math.exp(-dt*5))
+    this.wait+=((this.seen<WAITS+1.2?1-free:0)-this.wait)*(1-Math.exp(-dt*2))
+    this.search+=DRIFTS*this.wait*dt
     const left=this.seen/from.seen
     // It sets off gently and comes to rest in the seat.
     this.seen=Math.max(0,this.seen-dt*from.seen/FALL*this.pace*mix(.5,1.6,smooth(from.since/1.2)*Math.min(1,left*3.2+.12)))
@@ -255,7 +266,7 @@ export class Above extends Bird {
   /** Where the eye is and what it looks at. */
   private picture():View{
     const {seen,seat,phase,live,drag,aside}=this,v=this.along(seen),falls=phase==='fall'
-    const x=v.x-seat.x,z=v.z-seat.z,turn=falls?wrap(live.yaw-seat.yaw)*(1-smooth(seen/3)):drag.turn,c=Math.cos(turn),s=Math.sin(turn)
+    const x=v.x-seat.x,z=v.z-seat.z,turn=falls?wrap(live.yaw-seat.yaw)*(1-smooth(seen/3))+this.search*smooth((seen-.8)/2.2):drag.turn,c=Math.cos(turn),s=Math.sin(turn)
     if(falls){
       v.x=live.x+x*c-z*s
       v.y+=live.y-seat.y
@@ -316,7 +327,7 @@ export class Above extends Bird {
   }
   private pick(){
     const {aimed}=this
-    if(this.phase==='aloft'&&aimed)this.enter(aimed.entry)
+    if(this.phase==='aloft'&&aimed&&(aimed.entry||aimed.own))this.enter(aimed.entry)
   }
   /** Fall into this vehicle, or into the one that the player came from. */
   enter(entry?:SessionTraffic){
@@ -340,6 +351,7 @@ export class Above extends Bird {
     this.pace=.6
     // The streets are built where it will be, not where it is.
     const {route,train}=game,ahead=game.walking?undefined:route.pose(clamp(train.s+train.speed*FALL,0,route.length)),place=ahead??this.seat
+    this.search=this.wait=0
     this.arrived=Math.hypot(place.x-this.heart.x,place.z-this.heart.z)<60
     if(!this.arrived)this.next={x:place.x,z:place.z}
   }

@@ -1,6 +1,6 @@
 """Film the view from above: out of the seat, up over the city, and down into another vehicle, in one move.
 
-python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--stills]
+python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills]
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -12,15 +12,16 @@ import subprocess
 from qa.immersion import open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
-START = """async ([key,at,hour,weather,season,level])=>{
+START = """async ([key,at,hour,weather,season,level,rained])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{live:false,graphics:level,quality:2,ultra:level===5,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:false,muted:true})
+  Object.assign(a.settings,{live:false,graphics:level,quality:2,ultra:level===5,season,weather:rained?'rain':weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:false,muted:true})
   s.resize()
   const base=g.table.at(hour*3600).filter(t=>t.key===key).sort((p,q)=>Math.abs(p.s-at)-Math.abs(q.s-at))[0]
   if(!base)throw Error('Nothing runs on '+key)
   await s.prepare({mode:'ride',key,time:hour*3600,rideId:base.run.uid,offset:base.offset,view:'saloon',s:base.s})
   for(let i=0;i<400&&(i<70||s.display.missed||s.city.changingStreets);i++){s.frame(1/60,{});await new Promise(requestAnimationFrame)}
+  if(rained){a.settings.weather=weather;for(let i=0;i<40&&(i<20||s.display.missed);i++){s.frame(1/60,{});await new Promise(requestAnimationFrame)}}
   a.loading=false;a.playing=true;a.interrupted=true
   await a.action('bird')
   for(let i=0;i<100&&!s.lens.bird;i++)await new Promise(done=>setTimeout(done,50))
@@ -28,7 +29,7 @@ START = """async ([key,at,hour,weather,season,level])=>{
   const paper=document.createElement('canvas'),ink=paper.getContext('2d'),c=s.display.domElement
   paper.width=c.width;paper.height=c.height
   window.film={paper,ink,t:0,done:0,took:[],since:0}
-  return {line:g.route.line,at:g.train.s,vehicles:g.traffic.length,own:g.controlled}
+  return {line:g.route.line,at:g.train.s,vehicles:g.traffic.length,own:g.controlled,wet:+s.ctx.wet.toFixed(2),weather:s.ctx.weather,sun:+(Math.asin(s.sky.u.sunDir.value.y)*180/Math.PI).toFixed(1)}
 }"""
 # A few pictures at a time. The words are not in the canvas, so they are drawn onto the picture.
 STEP = """async ([count,fps,stay,spot,after])=>{
@@ -84,6 +85,8 @@ def main():
     parser.add_argument('--spot', type=float, nargs=2, default=(.55, .6), help='Where in the picture that light is')
     parser.add_argument('--after', type=float, default=3, help='Seconds in the new seat')
     parser.add_argument('--most', type=float, default=45)
+    parser.add_argument('--rained', action='store_true', help='It has just rained, so the streets are wet under that sky')
+    parser.add_argument('--day', default='2026-10-02', help='The date on the calendar. Birds and passers-by then draw the same lots every time')
     parser.add_argument('--stills', action='store_true')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -93,8 +96,8 @@ def main():
     key, at = args.ride.split(',')
     errors, n, rows = [], 0, []
     with pinned_city(args.stage, args.web, trial=True) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, level=args.level, height=round(args.width*9/16))
-        print(json.dumps(page.evaluate(START, [key, float(at), float(hour), weather, season, args.level])), flush=True)
+        page = open_game(browser, url, errors, args.width, level=args.level, height=round(args.width*9/16), day=args.day)
+        print(json.dumps(page.evaluate(START, [key, float(at), float(hour), weather, season, args.level, args.rained])), flush=True)
         try:
             while n < args.most*args.fps:
                 found = page.evaluate(STEP, [10, args.fps, args.stay, args.spot, args.after])

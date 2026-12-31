@@ -124,16 +124,16 @@ export class Lights {
     this.buffer.addUpdateRange(0,at*STRIDE)
     this.buffer.needsUpdate=true
   }
-  /** The vehicle that one can enter and that is drawn nearest to a point of the picture, from -1 to 1, within so many pixels. */
+  /** The vehicle that is drawn nearest to a point of the picture, and rather one that somebody can enter, from -1 to 1, within so many pixels. */
   at(eye:PerspectiveCamera,x:number,y:number,width:number,height:number,within:number):{vehicle:Vehicle;x:number;y:number}|undefined{
     this.matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     let best:{vehicle:Vehicle;x:number;y:number}|undefined,least=within
     for(const vehicle of this.vehicles){
-      if(!vehicle.entry&&!vehicle.own)continue
+      if(!vehicle.line)continue
       const p=this.place.set(vehicle.x,vehicle.y,vehicle.z)
       if(p.clone().applyMatrix4(eye.matrixWorldInverse).z>-1)continue
       p.applyMatrix4(this.matrix)
-      const far=Math.hypot((p.x-x)*width/2,(p.y-y)*height/2)
+      const far=Math.hypot((p.x-x)*width/2,(p.y-y)*height/2)+(vehicle.entry||vehicle.own?0:within/3)
       if(far<least){least=far;best={vehicle,x:(p.x+1)/2*width,y:(1-p.y)/2*height}}
     }
     return best
