@@ -102,3 +102,16 @@ test('without a lit picture the eye still finds a wall in the shade of a cloud d
   assert.equal(left(0),1)
   assert.ok(left(1)>.2&&left(1)<.35)
 })
+
+test('the eye for a street without lamps and the camera of a clear day never measure at the same time',()=>{
+  const sky=skyOn(5)
+  let days=0,nights=0,between=0
+  for(const season of ['spring','summer','autumn','winter'] as const)for(const weather of ['clear','overcast','rain','snow'] as const)for(let hour=0;hour<24;hour+=.05){
+    const {night,daylit}=sky.at({season,weather,hour})
+    assert.ok(!night.value||!daylit.value,`${season}, ${weather}, ${hour.toFixed(2)}: night ${night.value}, day ${daylit.value}`)
+    if(night.value)nights++
+    else if(daylit.value)days++
+    else between++
+  }
+  assert.ok(days&&nights&&between,'one has let go before the other begins')
+})
