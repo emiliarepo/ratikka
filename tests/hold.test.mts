@@ -757,6 +757,8 @@ test('what another tram hides at the start is there before it leaves, and a stan
   const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
   const tram=s.mesh('tram'),signs=s.mesh('signs',new T.MeshLambertMaterial()),paving=s.mesh('paving',new T.MeshPhongMaterial())
   const yards=Array.from({length:4},(_,i)=>s.mesh('yard '+i,Object.assign(new T.MeshStandardMaterial(),{customProgramCacheKey:()=>'yard '+i})))
+  for(const yard of yards)yard.position.z=-300
+  s.scene.updateMatrixWorld()
   hold.sift(new Map([tram,signs,paving,...yards].map(o=>[o,o===tram?9000:0])))
   s.frame()
   hold.begin(0)
@@ -778,4 +780,29 @@ test('what another tram hides at the start is there before it leaves, and a stan
   await stand(125)
   assert.equal(looks.length,2)
   assert.ok(names().includes('yard 3'))
+})
+
+test('at a stop, what is hidden close by is built before the tram sets off, and what is hidden far away takes its time',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>()
+  const eyes={measure:()=>Promise.resolve(points),dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const kind=(name:string)=>Object.assign(new T.MeshStandardMaterial(),{customProgramCacheKey:()=>name})
+  const street=s.mesh('street'),paint=kind('paint'),far=s.mesh('crossing far away',paint),beside=s.mesh('crossing beside the stop',paint),bench=s.mesh('bench',kind('bench'))
+  const halls=[1,2,3].map(i=>s.mesh('hall '+i,kind('hall '+i)))
+  for(const o of [far,...halls])o.position.z=-200
+  beside.position.z=bench.position.z=12
+  s.scene.updateMatrixWorld()
+  for(const o of [far,beside,bench,...halls])points.set(o,0)
+  points.set(street,9000)
+  hold.sift(points)
+  s.frame()
+  hold.begin(0)
+  const kinds=()=>new Set(s.orders.map(order=>((order.shapes[0] as T.Mesh).material as T.Material).customProgramCacheKey()))
+  for(let i=0;i<40;i++){
+    for(const order of s.orders)order.done=true
+    s.frame()
+    await Promise.resolve();await Promise.resolve();await Promise.resolve()
+  }
+  assert.ok(kinds().has('paint')&&kinds().has('bench'),[...kinds()].join())
+  assert.ok(kinds().size<=3)
 })
