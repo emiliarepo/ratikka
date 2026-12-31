@@ -9,7 +9,7 @@ import {ballast,wheelDust} from '../../render/gpu/ballast.js'
 import {lampLit} from '../../render/lamplight.js'
 import {SOAKS,dulled,streetWet} from '../../render/soak.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
-import {cornerDepth,exposed,SNOW,sleeperDepth,sleeperPlace,snowOnTrack} from './exposure.js'
+import {cornerDepth,exposed,SNOW,sleeperDepth,sleeperPlace,snowOnTrack,unwashed} from './exposure.js'
 import type {Track} from './turnouts.js'
 
 /** From the middle of a track outwards: metres, and how high the stones lie there on average, below the head of the rail.
@@ -17,6 +17,8 @@ import type {Track} from './turnouts.js'
 export const HEAPED:readonly (readonly [offset:number,height:number])[]=[[0,-.19],[1.2,-.187],[1.47,-.135],[1.76,-.15],[2.34,-.46]]
 /** Where tracks part, one's heap would lie on the rails of the other. */
 const LEVEL:typeof HEAPED=[[0,-.19],[1.2,-.19],[1.47,-.19],[1.86,-.19],[2.34,-.46]]
+/** In the yard of a big station the stones reach from one track to the next. Beyond the last track they slope down. */
+export const FILLED:typeof HEAPED=[[0,-.19],[1.9,-.19],[2.42,-.24],[2.9,-.46]]
 /** Metres from a set of points within which the bed is level. */
 const POINTS=45
 
@@ -31,9 +33,9 @@ export function fresh(track:Track,s:number){
 export const levelled=(track:Track,x:number,z:number)=>track.joints.some(({at})=>Math.hypot(at[0]-x,at[2]-z)<POINTS)
 
 /** The stones of one length of track. */
-export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:number,n:number,oil:(x:number,z:number)=>number){
-  const shape=levelled(track,(a.x+b.x)/2,(a.z+b.z)/2)?LEVEL:HEAPED,drop=-track.layer*.004
-  const from=[fresh(track,s),oil(a.x,a.z)],to=[fresh(track,s+n),oil(b.x,b.z)]
+export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:number,n:number,oil:(x:number,z:number)=>number,yard=false){
+  const shape=yard?FILLED:levelled(track,(a.x+b.x)/2,(a.z+b.z)/2)?LEVEL:HEAPED,drop=-track.layer*.004
+  const from=[yard?0:fresh(track,s),oil(a.x,a.z)],to=[yard?0:fresh(track,s+n),oil(b.x,b.z)]
   for(const side of [-1,1])for(let i=1;i<shape.length;i++){
     const [u,h]=shape[i-1],[v,g]=shape[i]
     m.stripe(a,b,side*u,side*v,h+drop,0xffffff,g+drop)
@@ -44,7 +46,7 @@ export function layStones(m:Batch,lay:Lay,a:LinePose,b:LinePose,track:Track,s:nu
 /** Broken granite, brown beside the rails, black with oil where trains stand and pale where it is new. */
 export function stoneBed(){
   const mat=lampLit({vertexColors:false}),lay=varying(attribute<'vec3'>('lay','vec3')),at=attribute<'vec2'>('uv','vec2')
-  const sky=exposed(cornerDepth()),wet=streetWet.mul(sky.rain),stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet},at)
+  const sky=exposed(cornerDepth()),wet=streetWet.mul(sky.rain),stones=ballast(positionWorld.xz,lay.x,{fresh:lay.y,stop:lay.z,wet,dust:unwashed(cornerDepth())},at)
   const snow=snowOnTrack(lay.x,sky.snow,smoothstep(.2,.75,stones.height)).toVar()
   mat.colorNode=mix(stones.colour,SNOW,snow)
   mat.normalNode=normalize(mix(stones.normal,normalView,snow.mul(.8)))
@@ -139,7 +141,7 @@ export function sleeperPaint(){
   const worn=rusted.mul(hole.mul(-.6).add(1)).mul(crack.mul(-.62).add(1))
   // Water sinks into the coarse places first.
   const soaked=wet.mul(smoothstep(0,.5,wet.add(lump.sub(.5).mul(.3)))).toVar()
-  const bare=worn.mul(AGED).mul(low).mul(dulled(soaked.mul(SOAKS.concrete)))
+  const bare=worn.mul(AGED).mul(mix(vec3(1),vec3(.66,.58,.5),unwashed(sleeperDepth()).mul(lump.mul(.5).add(.6)))).mul(low).mul(dulled(soaked.mul(SOAKS.concrete)))
   // Three multiplies the colour of the sleeper in later, and snow must not take it on.
   mat.colorNode=mix(bare,SNOW.div(instanceColor.max(.05)),snow)
   mat.roughnessNode=mix(.93,.42,soaked.mul(lump.mul(.5).add(.5)))

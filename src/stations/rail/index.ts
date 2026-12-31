@@ -53,10 +53,11 @@ import {advertCases,posterLight} from './advert-cases.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
-import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
+import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type MappedLine,type Track} from './turnouts.js'
 import {heavy,hash,Trackbed,type Knock} from '../../core/trackbed.js'
 import {layStones,PRINT,railMark,railPaint,sleeperPaint,sleeperShape,steelRail,stoneBed,stonePrint,weeds,type Lay,type RailMark} from './bed.js'
 import {NearTrack,type Length} from './near-track.js'
+import {atPlatform,belowGlass,withYard,yardOf,yardStones} from './central-yard.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from '../../render/room-light.js'
 import {furnish,openLamps} from './platform-fittings.js'
@@ -80,11 +81,11 @@ type Bore={points:Point[],width:number}
 type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],
   /** The map has opened the northern underpass of Tikkurila as far as Ratatie. */
   dixiWest?:boolean,airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
-type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
+type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,yard?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
 /** The points `from` to `to` of a track, each with the length that ends there. Lengths on the way are worked out when they are drawn. */
-type Run=Pick<Segment,'track'|'next'|'depot'|'electrified'>&{from:number,to:number}
+type Run=Pick<Segment,'track'|'next'|'depot'|'electrified'|'yard'>&{from:number,to:number}
 type Section={runs:Run[],joints:Joint[],portals:Portal[],marks:(RailMark&{pose:LinePose})[],lengths?:Length[],steel?:Mesh<BufferGeometry,Material>&{userData:{dispose:()=>void}}|null,
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
   bed?:Mesh<BufferGeometry,Material>&{userData:{dispose:()=>void}}|null,distant?:RailMesh|null,near?:RailMesh|null,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
@@ -159,16 +160,16 @@ function pose(p:Point,a:Point,b:Point):LinePose{
   return {x:p[0],y:p[1],z:p[2],tx:(b[0]-a[0])/n,tz:(b[2]-a[2])/n}
 }
 
-function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section):Work<void>{
+function* lay(track:Track,lines:readonly MappedLine[],section:(x:number,z:number)=>Section):Work<void>{
   const {p,s,source}=track
   let next=.31,run:Run|undefined
   for(let i=1;i<p.length;i++){
     const n=s[i]-s[i-1]
     if(n<.001)continue
     const [ax,,az]=p[i-1],[bx,,bz]=p[i]
-    const row=section((ax+bx)/2,(az+bz)/2),{depot,electrified}=lines[source[i-1]]
-    if(run&&row.runs.at(-1)===run&&run.depot===depot&&run.electrified===electrified)run.to=i
-    else row.runs.push(run={track,from:i,to:i,next,depot,electrified})
+    const row=section((ax+bx)/2,(az+bz)/2),{depot,electrified,yard}=lines[source[i-1]]
+    if(run&&row.runs.at(-1)===run&&run.depot===depot&&run.electrified===electrified&&run.yard===yard)run.to=i
+    else row.runs.push(run={track,from:i,to:i,next,depot,electrified,yard})
     row.x0=Math.min(row.x0,ax,bx)
     row.x1=Math.max(row.x1,ax,bx)
     row.z0=Math.min(row.z0,az,bz)
@@ -189,7 +190,7 @@ function deepDown(row:Section,sight:Pick<ReturnType<typeof tunnelSight>,'within'
 }
 /** Every length of track in a section. */
 function* segments({runs}:Section):Generator<Segment,void>{
-  for(const {track,from,to,depot,electrified,...run} of runs){
+  for(const {track,from,to,depot,electrified,yard,...run} of runs){
     const {p,s}=track
     const frame=(i:number):LinePose=>{
       const [tx,tz]=tangent(p,i),[x,y,z]=p[i]
@@ -199,7 +200,7 @@ function* segments({runs}:Section):Generator<Segment,void>{
     for(let i=from;i<=to;i++){
       const b=frame(i),n=s[i]-s[i-1]
       if(n>=.001){
-        yield {a,b,n,track,s:s[i-1],depot,next,electrified}
+        yield {a,b,n,track,s:s[i-1],depot,next,electrified,yard}
         next=sleeperAfter(next,n)
       }
       a=b
@@ -211,8 +212,8 @@ function* segments({runs}:Section):Generator<Segment,void>{
 // and close rails. The latter account for most of the yard's geometry.
 function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,oil:(x:number,z:number)=>number,depth:Depth){
   const base=new Batch(),far=new Batch(),places:Lay=[]
-  for(const {a,b,track,s,n} of segments(row)){
-    if(fine())layStones(base,places,a,b,track,s,n,oil)
+  for(const {a,b,track,s,n,yard} of segments(row)){
+    if(fine())layStones(base,places,a,b,track,s,n,oil,yard)
     else base.stripe(a,b,-1.86,1.86,-.2,0x918b82)
     for(const s of [-1,1]){
       if(!fine())base.stripe(a,b,s*1.86,s*2.28,-.2,0x7d776f,-.44)
@@ -237,7 +238,7 @@ function ballast(row:Section,root:Group,gravel:Material,mat:MeshLambertMaterial,
 
 function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BufferGeometry,tiePaint:Material,steel:Material|undefined,free:(x:number,z:number)=>boolean,depth:Depth):Work<void>{
   const detail=new Batch(),rails=steel?new Batch():detail,ties:Tie[]=[]
-  for(const {a,b,n,track,s:from,depot,next,electrified} of segments(row)){
+  for(const {a,b,n,track,s:from,depot,next,electrified,yard} of segments(row)){
     const joints=jointsAlong(track,from,n)
     for(const s of [-1,1]){
       const r=s*.762
@@ -252,7 +253,7 @@ function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:Bu
         detail.stripe(p,q,r-.038,r+.038,0,head)
       }
     }
-    if(steel&&!depot)weeds(detail,a,n,from,track,free)
+    if(steel&&!depot&&!yard)weeds(detail,a,n,from,track,free)
     for(let i=next;i<n;i+=.65){
       const u=i/n,row=tie(track,joints,from+i,{x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,
         tx:(b.x-a.x)/n,tz:(b.z-a.z)/n},depot)
@@ -791,10 +792,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     return row
   }
-  const {lines,portals:masts}=data,{routes}=paths
+  const {lines,portals:masts}=data,{routes}=paths,terminus=yardOf(paths),laid=terminus?withYard(lines,terminus):lines
   let plan:Pick<Plan,'shift'>|undefined
   function* layTracks():Work<void>{
-    const found=yield* turnoutPlan(lines,trainPaths(routes))
+    const found=yield* turnoutPlan(laid,trainPaths(routes))
     for(const track of found.tracks)yield* lay(track,found.lines,section)
     for(const joint of found.joints){
       nearest(joint.at[0],joint.at[2]).joints.push(joint)
@@ -831,7 +832,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     while(!plan&&performance.now()<end&&!laying.next().done);
     return !!plan
   }
-  const railNear=({x,z}:Eye)=>lines.some(line=>line.points.some(p=>Math.abs(p[0]-x)<SEEN&&Math.abs(p[2]-z)<SEEN))
+  const railNear=({x,z}:Eye)=>laid.some(line=>line.points.some(p=>Math.abs(p[0]-x)<SEEN&&Math.abs(p[2]-z)<SEEN))
   /** Have the tracks ready before a journey that begins beside them. The loading screen must be up. */
   async function prepareTracks(eye:Eye,rest:()=>Promise<unknown>){
     if(!plan&&railNear(eye))while(!layFor(8))await rest()
@@ -925,8 +926,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   decks.forEach(covers)
   for(const batch of structures)batch.clear()
   const tieShape=fine()?sleeperShape():new BoxGeometry(2.6,.14,.236),tiePaint=fine()?sleeperPaint():inRain(paint({vertexColors:false}),SOAKS.concrete)
-  const stands=platformsBeside(data.islands),depth=depthUnder(trainTunnels(paths))
-  const oil=(x:number,z:number)=>stands(x,z,3.4)?1:0,free=(x:number,z:number)=>!stands(x,z,1.1)
+  const stands=platformsBeside(data.islands)
+  const tunnels=depthUnder(trainTunnels(paths)),depth:Depth=terminus?p=>Math.max(tunnels(p),belowGlass(p.x,p.z)):tunnels
+  const oil=(x:number,z:number)=>stands(x,z,3.4)||terminus&&atPlatform(x,z)?1:0,free=(x:number,z:number)=>!stands(x,z,1.1)
+  const filling=terminus?yardStones(terminus,root,gravel,depth):null
   const nearTrack=fine()?new NearTrack(root,oil,depth):undefined
   if(!stream)layFor(Infinity)
   if(!stream)for(const row of parts.values()){
@@ -1218,7 +1221,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       if(section.mesh)section.mesh.visible=d<DRAWN&&(inside||!tubes.has(section))
     }
-    for(const mesh of decks){
+    for(const mesh of filling?[...decks,filling]:decks){
       const sphere=mesh.geometry.boundingSphere
       if(!sphere)continue
       const {center,radius}=sphere

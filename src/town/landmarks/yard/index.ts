@@ -70,9 +70,10 @@ function buffer(g: Batch,x: number,z: number){
   box(x,5.25,z+.05,.45,.1,.025,0xfff7df)
 }
 
-export function createYard(data:YardData,ring=false){return complete(yardSteps(data,ring))}
+export function createYard(data:YardData,ring=false,laid=false){return complete(yardSteps(data,ring,laid))}
 
-export function* yardSteps(data:YardData,ring=false){
+/** `laid` says that the railway draws the tracks here too, over the gravel that shows from far away. */
+export function* yardSteps(data:YardData,ring=false,laid=false){
   const group=new T.Group()
   group.name='Helsinki Central • Raiteet 1–19'
   group.position.set(-200,0,-100)
@@ -112,7 +113,7 @@ export function* yardSteps(data:YardData,ring=false){
     for(let i=1;i<tr.points.length;i++){
       const [x,a]=tr.points[i-1],[u,b]=tr.points[i]
       const line=(lo: number,hi: number,y: number,color: number,target=g)=>strip(target,a,b,x+lo,u+lo,x+hi,u+hi,y,color)
-      for(const d of [-.762,.762]){
+      if(!laid)for(const d of [-.762,.762]){
         line(d-.092,d+.092,footTop,steel)
         for(const [width,low,high] of [[.092,sleeperTop,footTop],[.028,footTop,headBase],[.038,headBase,headTop]]){
           for(const e of [d-width,d+width])
@@ -121,7 +122,7 @@ export function* yardSteps(data:YardData,ring=false){
         line(d-.038,d+.038,headTop,0xd1cdc4)
       }
       if(!tr.track)continue
-      for(;next<a-b;next+=.61)
+      if(!laid)for(;next<a-b;next+=.61)
         sleepers.push([x+(u-x)*next/(a-b),a-next,Math.atan2(x-u,a-b)])
       next-=a-b
       if(a<=tr.end)continue
