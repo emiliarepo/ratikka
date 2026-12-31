@@ -1,7 +1,7 @@
 import type {Node} from 'three/webgpu'
 import {Fn,exp,float,fract,max,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
-import {backFor,darkFor} from '../../render/mains.js'
+import {LATEST,backFor,darkFor} from '../../render/mains.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -26,8 +26,6 @@ export function byHand({at,own,up,pixel,time,place}:{at:V2;own:V3;up:F;pixel:F;t
   const flame=vec3(1,.47,.13).mul(breath).mul(round.mul(.10).add(spot.mul(1.6))).mul(candle)
   return flame.add(vec3(.72,.86,1).mul(round.mul(.05).add(spot.mul(1.1))).mul(phone)).mul(lights) as unknown as V3
 }
-/** Seconds until the last shop of a district has its light again. */
-export const LATEST=5
 /** How a shop comes back after its mains: at its own moment, and with a dip or two in the first second and a half, never more than two a second.
  * `seed` goes from 0 to 1 and `back` counts the seconds since the current returned. */
 export function stutter(seed:F,back:F):F{

@@ -85,8 +85,8 @@ export interface SkyTime {
   towards?:readonly [east:number,south:number]
   /** While the mains are off around the eye. */
   hush?:{/** How far the glow of the city is gone. */gone:number;/** How far the eye is used to the dark. */eyes:number}
-  /** What is left of the current of the mains at a place. */
-  mains?:(x:number,z:number)=>number
+  /** What is left of the current of the mains at a place. A lamp may come back some seconds `late`, but all go out at once. */
+  mains?:(x:number,z:number,late?:number)=>number
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
   /** What this night has above the clouds, and the year of its moon. */
