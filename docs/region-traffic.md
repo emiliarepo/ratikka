@@ -88,10 +88,10 @@ device. Ship this client together with the city containing the access rules and 
   does not cut off departures on unconnected roads. Unmeasured side streets near tram
   lines can start local trips beyond view even when all their approaches are loaded.
 - Cars that turn off a main street with trams are replaced there, not only at the rim. Each of
-  these streets keeps count of the cars that its daily count asks for and that did not drive in. Such
-  a car starts beyond the view, over 345 m away at High, and only behind a building that hides it from the player. None starts
-  on a street that already holds its share, in a block of 250 m that does, or where the nine
-  blocks around do together, since it would soon join their queues.
+  these streets keeps count of the cars that its daily count asks for and that did not drive in.
+  Such a car starts beyond the view, over 345 m away at High, and only behind a building that hides
+  it from the player. None starts on a street that already holds its share, in a block of 250 m that
+  does, or where the nine blocks around do together, since it would soon join their queues.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
   road. If it is too far away, they leave there, out of sight, instead of holding up everyone
   behind them.

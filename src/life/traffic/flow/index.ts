@@ -788,6 +788,11 @@ export class Flow{
       for(let i=this.tail[link];i>=0;i=this.cars.ahead[i])gap--
       this.missing.set(block,(this.missing.get(block)??0)+gap)
     }
+    // No more cars towards a queue that stands on the tracks, where a tram may come up behind it.
+    for(let i=0;i<this.high;i++){
+      const k=this.cars.link[i]
+      if(k>=0&&this.wait[i]>8&&this.shares(i))this.missing.set(this.block(k),-Infinity)
+    }
   }
   private refill(link:number,way:{rate:number;owed:number;room:number}){
     way.owed=Math.min(2,way.owed+way.rate*tick)
