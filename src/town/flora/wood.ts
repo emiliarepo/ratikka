@@ -15,7 +15,7 @@ import {BARE_TOP} from './seasons.js'
 import {freshOf,leafTone,seasonOf} from './leaves.js'
 import {FAR_FULL} from './portrait.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
-import {COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
+import {BESIDE,COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SPREAD} from './timber.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -42,7 +42,7 @@ export class WoodMaterial extends SheenMaterial {
       instanceColor.assign(vec3(1))
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w).toVar(),place=positionGeometry
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
-      const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(u.sparing),step(own.z,-.5).mul(RINGS[RINGS.length-1])).toVar()
+      const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(mix(1,u.sparing,initialLevel.deep?smoothstep(BESIDE/2,BESIDE,away):1)),step(own.z,-.5).mul(RINGS[RINGS.length-1])).toVar()
       // Leaves, twigs and last the trunk go one by one while the picture for far away comes in.
       const lot=select(grain.y.lessThanEqual(0),1,fract(grain.y.mul(91.7))).toVar(),trade=bareTrade(u,phase,away).toVar(),still=smoothstep(trade.mul(1.12).sub(.12),trade.mul(1.12),lot.add(.0001)).toVar()
 
