@@ -3,7 +3,7 @@ import {NodeMaterial,StorageInstancedBufferAttribute,type Node} from 'three/webg
 import {Fn,Loop,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,uniformArray,varyingProperty,vec2,vec3,vec4,renderGroup} from 'three/tsl'
 import {random} from '../../core/random.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
-import {sunAt} from '../../render/sun-at.js'
+import {sunAt,shadeOf} from '../../render/sun-at.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 import type {Display} from '../../render/gpu/display.js'
 import type {Over} from '../../render/showers.js'
@@ -182,7 +182,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       seen.lessThan(.02).discard()
       const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(day.sunDir,0)).xyz,beam=dot(n,sun)
       // A leaf in the air lets the sun through.
-      const light=mix(day.shaded,mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
+      const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6))).mul(1.5))
       return vec4(colour.mul(light).mul(1.25),seen)
     })()
     const mesh=new T.Mesh(g,material)
