@@ -92,6 +92,7 @@ device. Ship this client together with the city containing the access rules and 
   Such a car starts beyond the view, over 345 m away at High, and only behind a building that hides
   it from the player. None starts on a street that already holds its share, in a block of 250 m that
   does, or where the nine blocks around do together, since it would soon join their queues.
+  Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
 - A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
   road. If it is too far away, they leave there, out of sight, instead of holding up everyone
   behind them.
