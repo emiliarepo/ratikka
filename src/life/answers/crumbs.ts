@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,fract,length,max,mix,positionGeometry,select,sin,smoothstep,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {particles} from '../../render/particles.js'
 import type {Over} from '../../render/showers.js'
-import {sunAt} from '../../render/sun-at.js'
+import {sunAt,shadeOf} from '../../render/sun-at.js'
 import type {Sky} from '../../render/weather.js'
 
 /** What a wire lets go of when a wave runs through it: pieces of the crust of snow, the powder that comes off with them, and drops of rain. */
@@ -39,7 +39,7 @@ export function createCrumbs({u}:Pick<Sky,'u'>,over:Over){
       const r=length(at).toVar(),turn=at.x.mul(own.mul(5).add(2)).add(at.y.mul(4)).add(own.mul(40)),air=mix(u.skyMid,u.horizon,.45) as unknown as Node<'vec3'>
       const lump=smoothstep(.95,.7,r.add(sin(turn).mul(.16))),soft=max(0,one.sub(dot(at,at))).pow2()
       const shape=select(kind.equal(1),soft,lump),tone=select(kind.equal(2),1.05,at.y.mul(.16).add(1.05))
-      return vec4(mix(u.shaded.mul(tone),air.mul(tone).add(u.sunlight.mul(u.sunBright).mul(select(kind.equal(2),.1,.5))),sunny),alpha.mul(shape).mul(over.clear(ahead)))
+      return vec4(mix(shadeOf(u).mul(tone),air.mul(tone).add(u.sunlight.mul(u.sunBright).mul(select(kind.equal(2),.1,.5))),sunny),alpha.mul(shape).mul(over.clear(ahead)))
     })()
     return material
   })

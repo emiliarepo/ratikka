@@ -3,6 +3,7 @@ import {cameraWorldMatrix,int,max,min,mix,smoothstep,step,vec2,vec3,vec4} from '
 import {pick} from './gpu/passes.js'
 import {initialLevel} from './levels.js'
 import {streetSun,tones,windowSun} from './rainlight/shaders.js'
+import type {Sky} from './weather.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -26,3 +27,6 @@ export const cornerSun=(view:Node<'vec4'>,floor:F)=>{
   const p=cameraWorldMatrix.mul(vec4(view.xyz,1)).xyz
   return sunAt(vec3(p.x,max(p.y,floor.add(.12)),p.z))
 }
+/** The light in the shade of a street: the blue of the sky, and a little that the houses and the snow in the sun give back. With the sky alone, powder far down a
+ * street was as blue as a flame of gas. */
+export const shadeOf=(u:Pick<Sky['u'],'shaded'|'sunlight'|'sunBright'>)=>u.shaded.add(u.sunlight.mul(u.sunBright).mul(.07)) as unknown as V3

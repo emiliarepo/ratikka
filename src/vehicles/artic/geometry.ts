@@ -41,6 +41,14 @@ function rgb(hex: number) {
   return color;
 }
 
+/** Counts the points of a part that moves by itself from the middle of the body, `x`, `y` and `z` away, and leaves the part where it is. The paint takes
+ * the height over the street from them: slush and salt covered a wiper whose points were counted from its own middle. */
+export function fromBody(part: THREE.Object3D, x: number, y: number, z: number) {
+  for (const mesh of part.children) if (mesh instanceof THREE.Mesh) {
+    mesh.geometry.translate(x, y, z);
+    mesh.position.set(-x, -y, -z);
+  }
+}
 // Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
 export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
   const panels: number[] = [];

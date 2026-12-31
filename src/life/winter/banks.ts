@@ -314,11 +314,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     // stretches into the ground, keeping the links across the gaps.
     // High draws them long and low, and lets them run out softly.
     const long=!cleared&&!initialLevel.compact,often=long?.12:.39,thin=long&&!edge?taper(h):1
-    const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*often+11,h.z*often-7)-least)/most))
+    const [least,most]=cleared?[.02,.62]:[.21,.57],uneven=long?.35*drift(h.x*.55+3,h.z*.55+5)-.175:0,load=Math.min(1,Math.max(0,(drift(h.x*often+11,h.z*often-7)+uneven-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
       // The ledge of a cleared street runs on in one piece, now higher and now lower.
       {high:end?0:Math.min(TALLEST,h.wide*.9,h.high*(.72+.6*load)*tall),wide:h.wide*(end?.74:.86+.22*load)}:
-      long?{y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.6+.5*load)*tall*thin,wide:h.wide*(end?.74:.74+(.18+.1*load)*thin)}:
+      long?{y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.35+.85*load)*tall*thin,wide:h.wide*(end?.6:.6+(.12+.32*load)*thin)}:
       {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
     return out
