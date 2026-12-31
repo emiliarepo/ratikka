@@ -90,11 +90,11 @@ export function mushroom(kit:Kit){
   kit.use(0xa31410,SMOOTH,.55)
   kit.turned([[.0125,.0112,.3],[.0186,.0118,.4],[.0205,.0138],[.0212,.0172],[.0205,.021],[.0176,.0246],[.0126,.0268],[.0062,.0279],[.0003,.0282]],fine)
 }
-export function knob(kit:Kit,turn:number,r=.0145){
+export function knob(kit:Kit,turn:number,r=.0145,ring=PALE){
   kit.fit('knob')
   if(initialLevel.deep){
     // A bar to turn between two fingers, on a black disc in a pale ring. Ticks are printed around it.
-    kit.use(PALE,SMOOTH,.25)
+    kit.use(ring,SMOOTH,.25)
     kit.turned([[r+.0052,0,.35],[r+.0052,.0024,.85],[r+.0043,.0038],[r+.003,.0044],[r+.0004,.0045],[r-.0003,.004,.8],[r-.0005,.0018,.12]],40)
     kit.use(BLACK,SMOOTH,.4)
     kit.turned([[r-.0009,.0016,.2],[r-.0009,.0058,.8],[r-.0017,.0067],[.0003,.0069]],32)

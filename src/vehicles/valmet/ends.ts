@@ -4,6 +4,7 @@ import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
 import { batch, type Batch } from '../artic/geometry.js';
 import { Rounds } from '../../core/rounds.js';
+import { initialLevel } from '../../render/levels.js';
 
 export function end(b: Batch, front: boolean, low: boolean) {
   const t = front ? -1 : 1,
@@ -138,9 +139,20 @@ export function blade(group: T.Group, materials: Materials) {
   arm.position.set(-0.087, 1.68, -4.921);
   arm.rotation.order = 'XYZ';
   arm.rotation.x = 0.075;
-  b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
-  b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
-  b.rod(seal, [0, 0.314, 0.026], [0, 1.064, 0.026], 0.016);
+  if (initialLevel.detail === 2) {
+    // Two thin arms of flat steel, a clip that joins them, and a blade in its claws.
+    b.rod(seal, [0, 0, 0], [0, 0.72, 0.004], 0.0055);
+    b.rod(dark, [0.034, 0, 0], [0.03, 0.7, 0.004], 0.004);
+    b.rod(seal, [0, 0, -0.012], [0, 0, 0.014], 0.02, 'paint', 14);
+    b.box(seal, 0.015, 0.7, 0.008, 0.05, 0.03, 0.012);
+    b.box(seal, 0, 0.689, 0.021, 0.008, 0.75, 0.007);
+    b.box(dark, 0, 0.689, 0.013, 0.011, 0.36, 0.006);
+    for (const y of [0.42, 0.96]) b.box(dark, 0, y, 0.017, 0.013, 0.02, 0.012);
+  } else {
+    b.rod(seal, [0, 0, 0], [0, 0.768, 0], 0.017);
+    b.rod(dark, [0.032, 0, 0], [0.032, 0.658, 0], 0.009);
+    b.rod(seal, [0, 0.314, 0.026], [0, 1.064, 0.026], 0.016);
+  }
   b.finish();
   group.add(arm);
   arm.name = 'Valmet wiper arm';
