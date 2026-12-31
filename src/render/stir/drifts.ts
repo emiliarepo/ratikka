@@ -33,6 +33,8 @@ const SIDE=1024,CELL=.125,SPAN=SIDE*CELL
 const BEAT=1/8,MOST=4
 /** Metres that the eye moves before the map from above is drawn again, and how far that map looks up and down from the eye. */
 const STEP=10,UP=60,DOWN=60
+/** Pixels to a side of that map and its metres. It reaches past the field, or the rows that come in before it is drawn again would read its last pixel. */
+const SEEN=SIDE+256,WIDE=SEEN*CELL
 /** Bodies that press the snow at once. */
 const BODIES=16
 /** Metres from its middle to the wheels of a car and to the rails, half the width of a tyre and of a groove, and what stays below them. */
@@ -43,7 +45,7 @@ const BELLY=[.12,.17] as const
 const BLADE=1.35,LEFT=.018,RIDGE=.75,HIGHEST=.62
 
 export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'complete'>,u:SkyUniforms){
-  const tops=[lightMap(display),lightMap(display)],[floorMap,topMap]=tops,above=new T.OrthographicCamera(SPAN/2,-SPAN/2,SPAN/2,-SPAN/2,0,UP+DOWN)
+  const tops=[lightMap(display),lightMap(display)],[floorMap,topMap]=tops,above=new T.OrthographicCamera(WIDE/2,-WIDE/2,WIDE/2,-WIDE/2,0,UP+DOWN)
   // A map of depth holds the far sides of things. This one looks in a mirror, east to the left, which turns them round, so it holds their tops.
   above.up.set(0,0,-1)
   for(const {depthTexture:d} of tops){d.compareFunction=null;d.minFilter=d.magFilter=T.NearestFilter}
@@ -62,7 +64,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
 
   /** The height of a map from above at a place, and far below everything beside it. */
   const heightIn=(map:typeof floorMap)=>(p:V2)=>{
-    const q=p.sub(middle).mul(vec2(-1,1)).div(SPAN).add(.5).toVar(),d=(pictureNode(map.depthTexture).load(ivec2(q.mul(SIDE).clamp(0,SIDE-1))) as unknown as V4).r.toVar(),down=reversed?one.sub(d):d
+    const q=p.sub(middle).mul(vec2(-1,1)).div(WIDE).add(.5).toVar(),d=(pictureNode(map.depthTexture).load(ivec2(q.mul(SEEN).clamp(0,SEEN-1))) as unknown as V4).r.toVar(),down=reversed?one.sub(d):d
     return high.sub(down.mul(UP+DOWN))
   }
   const floorAt=heightIn(floorMap),topAt=heightIn(topMap)
@@ -71,8 +73,12 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     const cell=vec2(float(instanceIndex.mod(uint(SIDE))),float(instanceIndex.div(uint(SIDE)))).toVar()
     return corner.add(wrap(cell.sub(corner))).toVar()
   }
+  /** Whether the ring buffer held a cell when its corner was there: 1 or 0. Past its rim one reads the opposite side. */
+  const within=(cell:V2,start:Node<'vec2'>)=>{const c=cell.sub(start).toVar();return step(0,min(c.x,c.y)).mul(step(max(c.x,c.y),SIDE-.5))}
   const look=Fn(()=>{
-    const p=cellOf().add(.5).mul(CELL).toVar(),ground=floorAt(p).toVar(),top=topAt(p).toVar()
+    const cell=cellOf(),p=cell.add(.5).mul(CELL).toVar(),ground=floorAt(p).toVar(),top=topAt(p).toVar(),bottom=high.sub(UP+DOWN-1)
+    // One of the two maps can lack a street for a moment.
+    const unseen=min(ground,top).lessThan(bottom).toVar()
     // The parapet of a bridge belongs to the bridge, but the snow lies beside it. It is narrow: the ground is lower on both sides.
     const deck=ground.toVar()
     for(const wide of [.45,.95])for(const [x,y] of [[1,0],[0,1],[.7,.7],[.7,-.7]] as const){
@@ -115,7 +121,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     const banked=stands(p.add(blizzard.way.mul(1.35))).min(1).mul(swept.oneMinus())
     lee.assign(max(lee,banked.mul(.42)))
     // The wind keeps the rim of a platform or a wall thin, and right at its edge bare.
-    const lower=(x:number,y:number)=>step(.2,ground.sub(topAt(p.add(vec2(x,y)))))
+    const lower=(x:number,y:number)=>{const there=topAt(p.add(vec2(x,y))).toVar();return step(.2,ground.sub(there)).mul(step(bottom,there))}
     const ring=(r:number)=>[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,-.7],[.7,-.7],[-.7,.7]].map(([x,y])=>lower(x*r,y*r)).reduce((a,b)=>a.add(b)).toVar()
     const rim=[-1,0,1].flatMap(x=>[-1,0,1].filter(y=>x||y).map(y=>lower(x*CELL,y*CELL))).reduce((a,b)=>max(a,b)).toVar()
     swept.assign(max(swept,ring(.28).mul(.3)).min(1))
@@ -136,9 +142,12 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
         higher.assign(top)
       })
     })
-    textureStore(steps,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(share,higher,falls)).toStack()
-    const coarse=floor(ground.mul(4)).div(4).toVar(),open=select(own.greaterThan(.3),0,1)
-    textureStore(lie,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(lee,coarse,ground.sub(coarse),select(ground.lessThan(high.sub(UP+DOWN-1)),-2,select(rim.greaterThan(.5),-1.25,select(open.greaterThan(.5),swept,-1))))).toStack()
+    // What was known of a place stays while the map lacks it.
+    If(unseen.not().or(within(cell,before).mul(known).lessThan(.5)),()=>{
+      textureStore(steps,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(share,higher,falls)).toStack()
+      const coarse=floor(ground.mul(4)).div(4).toVar(),open=select(own.greaterThan(.3),0,1)
+      textureStore(lie,uvec2(instanceIndex.mod(uint(SIDE)),instanceIndex.div(uint(SIDE))),vec4(lee,coarse,ground.sub(coarse),select(unseen,-2,select(rim.greaterThan(.5),-1.25,select(open.greaterThan(.5),swept,-1))))).toStack()
+    })
   })().compute(SIDE*SIDE)
   look.setName('Lee of the street')
 
@@ -158,16 +167,17 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     return select(place.w.lessThan(-.5),0,most) as F
   }
   const move=Fn(()=>{
-    const cell=cellOf(),p=cell.add(.5).mul(CELL).toVar(),old=cell.sub(before).toVar(),kept=step(0,min(old.x,old.y)).mul(step(max(old.x,old.y),SIDE-.5)).mul(known).toVar()
+    const cell=cellOf(),p=cell.add(.5).mul(CELL).toVar(),kept=within(cell,before).mul(known).toVar()
     const place=loadAt(lie as unknown as GpuTexture,cell).toVar()
     // No drift has a crease along its back.
-    const beside=(x:number,y:number)=>loadAt(lie as unknown as GpuTexture,cell.add(vec2(x,y))).x
+    const own=place.x.toVar(),beside=(x:number,y:number)=>{const there=cell.add(vec2(x,y)).toVar();return select(within(there,corner).lessThan(.5),own,loadAt(lie as unknown as GpuTexture,there).x)}
     place.x.assign(place.x.mul(.2).add(beside(2,0).add(beside(-2,0)).add(beside(0,2)).add(beside(0,-2)).mul(.12)).add(beside(3,3).add(beside(-3,3)).add(beside(3,-3)).add(beside(-3,-3)).mul(.08)))
     const was=state.element(index(cell,from)).toVar(),deep=was.x.toVar(),pressed=was.y.toVar(),used=worn(p),goal=settled(p,place,blizzard.deep,used).toVar()
     const trodden=max(used.x.mul(.9),used.y.mul(.34)).toVar()
     // Streets arrive while one drives. Snow lies on them as if it had fallen all the time.
     If(kept.lessThan(.5).or(pressed.lessThan(0)),()=>{deep.assign(goal);pressed.assign(trodden)}).Else(()=>{
-      const next=(x:number,y:number)=>state.element(index(cell.add(vec2(x,y)),from)).x
+      // Nothing slides onto ground that has not come yet.
+      const next=(x:number,y:number)=>{const there=cell.add(vec2(x,y)).toVar();return select(within(there,before).lessThan(.5).or(loadAt(lie as unknown as GpuTexture,there).w.lessThan(-1.5)),deep,state.element(index(there,from)).x)}
       const [e,w,n,s]=[next(1,0),next(-1,0),next(0,1),next(0,-1)].map(v=>v.toVar()),mean=e.add(w).add(n).add(s).div(4).toVar()
       // It falls evenly, and the wind goes on until a place is as deep as its shelter lets it be. A track catches what drives along the ground.
       const missing=goal.sub(deep).toVar(),drives=blizzard.hard.mul(wind.strength).mul(haste).toVar()
@@ -205,7 +215,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
         })
       })
     })
-    state.element(index(cell,from.oneMinus())).assign(vec2(clamp(deep,0,1.4),select(place.w.lessThan(-1.5),-1,pressed)))
+    state.element(index(cell,from.oneMinus())).assign(vec2(clamp(deep,0,1.4),select(place.w.lessThan(-1.5).or(place.w.lessThan(-.5).and(deep.lessThan(.001))),-1,pressed)))
   })().compute(SIDE*SIDE)
   move.setName('Snow of the storm')
   const show=Fn(()=>{
@@ -370,7 +380,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
         const {ground,standing}=scenery()
         for(const [i,shapes] of [ground,[...ground,...standing]].entries()){
           display.adopt(above)
-          tops[i].setSize(SIDE,SIDE)
+          tops[i].setSize(SEEN,SEEN)
           casters.draw(tops[i],above,shapes,shapes)
         }
         // The first map can lack shapes whose shaders are still being built. What was counted without them counts for nothing.
