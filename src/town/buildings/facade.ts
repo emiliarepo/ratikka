@@ -21,6 +21,7 @@ import {GREY,RED,SAWN} from '../ground/stones.js'
 import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived,soiled} from './soot.js'
 import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
+import {BAND} from './residential/districts.js'
 import {homeLight,homeRoom} from './residential/rooms.js'
 import {BLINDS,clothOver,depthOf,diceOf,freeOf,leafOf,mouldingOf,nicheOver,postOf,sideLit,sillOf,woodOf} from './residential/sashes.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
@@ -246,7 +247,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
 
   const relief=property('vec2','wallRelief'),rough=property('float','wallRoughness')
   function walls(wall:V3){
-    const style=(aged?floor(house.x):house.x).toVar(),age=aged?floor(fract(house.x).mul(8)).toVar():float(0),belted=aged?fract(house.x.mul(8)).greaterThan(.25):bool(false),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
+    const style=(aged?floor(house.x):house.x).toVar(),age=aged?floor(fract(house.x).mul(8)).toVar():float(0),belted=aged?fract(house.x.mul(8)).greaterThan(.44):bool(false),banded=aged?fract(house.x.mul(16)).greaterThan(.375):bool(false),seed=mod(house.y,256).toVar(),grounded=mod(house.y,512).greaterThan(255.5).toVar()
     const joints=aged?jointing():undefined
     const known=held(mod(house.y,1024).greaterThan(255.5)),old=mod(house.y,2048).greaterThan(1023.5)
     const rectangular=mod(house.y,16384).greaterThan(8191.5)
@@ -712,16 +713,32 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       })
       // The slabs of a suburb: one to a bay and a storey, with a straight open joint around it, and no two of quite the same grey.
       if(aged)If(homes.and(brick.not()).and(era.greaterThanEqual(2)).and(nearby.greaterThan(0)),()=>{
-        const glazed=offset.greaterThan(0).and(field.w.greaterThanEqual(.91)),long=select(glazed,size.x,3.3).toVar(),tall=select(offset.greaterThan(0),size.y,2.9).toVar()
-        const at=vec2(select(glazed,uv.x.mul(size.x),fract(metres.x.div(3.3)).mul(3.3)),select(offset.greaterThan(0),y.mul(size.y),fract(metres.y.div(2.9)).mul(2.9))).toVar()
-        const near=vec2(select(at.x.greaterThan(long.mul(.5)),at.x.sub(long),at.x),select(at.y.greaterThan(tall.mul(.5)),at.y.sub(tall),at.y)).toVar()
-        const bed=groove(near.y,.014,.03,ray.y,metre.y),post=groove(near.x,.012,.03,ray.x,metre.x)
-        const own=hash(vec2(floor(select(glazed,wp.x,metres.x.div(3.3))),floor(select(offset.greaterThan(0),wp.y,metres.y.div(2.9)))).add(seed)).sub(.5).toVar()
-        const open=max(bed.open,post.open).toVar(),rain=exp(max(tall.sub(at.y),0).mul(-3.5)).mul(grit(metres.mul(vec2(5.3,.4))).x).mul(worn)
-        wall.mulAssign(own.mul(select(prefab,.13,.06)).add(1).mul(rain.mul(-.2).add(1).mul(nearby)).add(nearby.oneMinus()))
-        joints?.tint(mix(vec3(1),vec3(.26,.255,.25),open.mul(nearby)))
-        joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
-        joints?.tilt(vec2(post.lean,bed.lean).mul(.9).mul(nearby))
+        // A blind gable is clad in upright tiles, each fired a little differently.
+        const clad=bool(false).toVar()
+        If(offset.greaterThan(0).and(field.w.greaterThanEqual(.91)).and(wp.y.greaterThanEqual(0)).and(wp.y.lessThan(floorNo)),()=>{
+          const code=openingAt(table,offset.add(int(cell.x.clamp(0,field.w.sub(1))).mul(int(floorNo.add(.5)))).add(int(cell.y))).w
+          clad.assign(code.greaterThan(.002).and(code.lessThan(.006)))
+        })
+        If(clad,()=>{
+          const module=vec2(.3,.6),spot=metres.div(module).toVar(),at=fract(spot.add(.5)).sub(.5).mul(module).toVar()
+          const bed=groove(at.y,.005,.008,ray.y,metre.y),post=groove(at.x,.005,.008,ray.x,metre.x),open=max(bed.open,post.open).toVar()
+          const seen=one.sub(smoothstep(.1,.35,max(metre.x,metre.y))),own=hash(floor(spot.add(.5)).add(seed)).sub(.5).mul(.3).mul(seen)
+          wall.mulAssign(own.mul(nearby).add(1))
+          joints?.tint(mix(vec3(1),vec3(.55),open.mul(nearby)))
+          joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
+          joints?.tilt(vec2(post.lean,bed.lean).mul(.6).mul(nearby))
+        }).Else(()=>{
+          const glazed=offset.greaterThan(0).and(field.w.greaterThanEqual(.91)),long=select(glazed,size.x,3.3).toVar(),tall=select(offset.greaterThan(0),size.y,2.9).toVar()
+          const at=vec2(select(glazed,uv.x.mul(size.x),fract(metres.x.div(3.3)).mul(3.3)),select(offset.greaterThan(0),y.mul(size.y),fract(metres.y.div(2.9)).mul(2.9))).toVar()
+          const near=vec2(select(at.x.greaterThan(long.mul(.5)),at.x.sub(long),at.x),select(at.y.greaterThan(tall.mul(.5)),at.y.sub(tall),at.y)).toVar()
+          const bed=groove(near.y,.014,.03,ray.y,metre.y),post=groove(near.x,.012,.03,ray.x,metre.x)
+          const own=hash(vec2(floor(select(glazed,wp.x,metres.x.div(3.3))),floor(select(offset.greaterThan(0),wp.y,metres.y.div(2.9)))).add(seed)).sub(.5).toVar()
+          const open=max(bed.open,post.open).toVar(),rain=exp(max(tall.sub(at.y),0).mul(-3.5)).mul(grit(metres.mul(vec2(5.3,.4))).x).mul(worn)
+          wall.mulAssign(own.mul(select(prefab,.13,.06)).add(1).mul(rain.mul(-.2).add(1).mul(nearby)).add(nearby.oneMinus()))
+          joints?.tint(mix(vec3(1),vec3(.26,.255,.25),open.mul(nearby)))
+          joints?.shade(max(bed.dark,post.dark).mul(inSun).mul(nearby).mul(SHADED))
+          joints?.tilt(vec2(post.lean,bed.lean).mul(.9).mul(nearby))
+        })
       })
       // A ledge that stands out by `out` metres: its face, the dark line under it, and the shadow that it throws down the wall.
       const ledge=(down:F,tall:F,out:F,colour:V3,span:F,built=false)=>{
@@ -832,6 +849,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const top=headRoom.mul(size.y),extent=initialLevel.compact?one:one.sub(smoothstep(82,138,dist))
         ledge(top,float(.26),select(historic.or(civic),.46,.24),stucco,extent)
         If(historic.or(civic).or(funz),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.15),float(.19),stucco,extent)})
+      })
+      // The bands over the edges of the floors are thin models that cast no shadow into the map, where it would break into teeth. What comes off
+      // them runs down where two slabs meet and by the corners, from some of the joints more than from others.
+      if(aged)If(banded.and(nearby.greaterThan(0)),()=>{
+        const edge=ceil(wp.y.sub(float(BAND).div(size.y))).toVar(),joint=floor(wp.x.add(.5)).toVar()
+        If(edge.greaterThan(select(fract(house.x.mul(32)).greaterThan(.25),1.5,.5)).and(edge.lessThan(floorNo.sub(.5))),()=>{
+          const from=abs(wp.x.sub(joint)).mul(size.x),lot=hash(vec2(joint.add(seed),edge)),down=edge.sub(wp.y).mul(size.y).add(BAND).toVar(),above=drain.toVar()
+          ledge(down,float(BAND*2),float(.09),stucco,one,true)
+          gush.addAssign(one.sub(smoothstep(.04,.34,from)).mul(lot.mul(.9).add(.1)).mul(select(drain.lessThan(above),1,0)))
+        })
       })
       if(!rooms)If(works.or(office).and(streetView.greaterThan(0)),()=>{
         const top=headRoom.mul(size.y)

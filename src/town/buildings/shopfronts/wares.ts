@@ -78,7 +78,7 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial,
       }
       break
     case 'pot':plants(false).leaves(m);break
-    case 'board':boards(false).chalk(m);break
+    case 'board':boards(false).open(m);break
     case 'bike':
       // Each one gets its colour from the pool.
       bicycle(m,(x,y,d=0)=>[x,y,d],48,0xf4f4f0)
@@ -95,13 +95,6 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial,
       m.post([0,.84,0],.26,.085,iron)
       box(0,.69,.223,.296,.14,.035,iron)
       cap(.925,.26,iron)
-      break
-    case 'outlet':
-      m.beam([0,.18,-.116],[0,1.08,-.116],.113,.113,zinc)
-      m.beam([0,1.08,-.116],[0,1.25,-.53],.116,.116,zinc)
-      box(0,.81,-.116,.137,.052,.142,iron)
-      m.beam([0,.18,-.116],[0,.081,.14],.13,.13,zinc)
-      box(0,.09,.148,.107,.081,.021,iron)
       break
     case 'cover':{
       // A street access lid has a circular seating ring. The long slotted

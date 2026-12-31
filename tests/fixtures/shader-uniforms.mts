@@ -47,6 +47,9 @@ export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
 /** What a corner of a mesh runs. */
 export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
 
+/** What a corner of a mesh runs. */
+export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
+
 /** The uniforms in the shader of a material. */
 export const uniformsOf=(material:Material):Node[]=>Object.values(written(boxOf(material)).uniforms).flat().map(uniform=>uniform.node)
 

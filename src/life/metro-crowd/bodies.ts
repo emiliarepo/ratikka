@@ -24,8 +24,9 @@ export function metroPeople(stations?: readonly Object3D[]) {
       pool.reset();
       people.begin();
     },
-    finish() {
-      if (stations) field?.update(stations);
+    /** `afoot` when the eye walks and sits in no train. */
+    finish(afoot = false) {
+      if (stations) field?.update(stations, afoot);
       people.finish();
       pool.flush();
     },

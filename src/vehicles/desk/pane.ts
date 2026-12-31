@@ -7,7 +7,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
 import type {Nose} from './console.js'
-import {CabMaterial,aside,eye,hood,lamp,lampLight,pane,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,aged,aside,eye,hood,lamp,lampLight,pane,pastArm,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
 
 const one=float(1)
 const pivot=ownTriple<CabMaterial>(m=>m.pivot),sweep=ownTriple<CabMaterial>(m=>m.sweep)
@@ -80,8 +80,31 @@ function mirrored(view:V3):V3{
   return light
 }
 
+/** What an old windscreen shows besides: a film of dirt with a ridge where the blade turns back, and at night the lit saloon behind
+ * the driver, dark where the head is before it, and the sleeves and hands over the desk. */
+function worn(view:V3):V3{
+  const at=wiped(p.xy).toVar(),clean=smoothstep(-.004,.012,at.z).toVar(),light=vec3(0).toVar()
+  const dirt=grain(p.xy.mul(vec2(4.3,2.9))).mul(.55).add(grain(p.xy.mul(vec2(71,53))).mul(.45)).mul(mix(1,.12,clean)).toVar()
+  const runs=smoothstep(.6,.9,grain(vec2(p.x.mul(17),p.y.mul(.6)))).mul(clean.oneMinus()).mul(.5),ridge=exp(abs(at.z).mul(-210)).mul(grain(p.xy.mul(37))).mul(.8)
+  light.assign((skyIn as unknown as V3).mul(openSky).mul(dirt.add(runs).add(ridge)).mul(.05))
+  const night=skyLight.mul(openSky).oneMinus().toVar()
+  If(night.greaterThan(.02),()=>{
+    const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar()
+    const gives=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).mul(night).toVar()
+    const back=float(1.75).sub(p.z).div(ray.z.max(.05)).toVar(),wall=p.add(ray.mul(back)).toVar(),soft=(edge:F)=>smoothstep(-.012,.012,edge)
+    // Three panes over the partition, with its posts between them.
+    const glazing=soft(wall.y.sub(1.98)).mul(soft(float(2.9).sub(wall.y))).mul(soft(wall.x.add(1.02))).mul(soft(float(.56).sub(wall.x))).mul(soft(abs(wall.x.sub(.17)).sub(.02)))
+    const to=eye.sub(p).add(vec3(0,.02,.09)).toVar(),off=ray.mul(to.dot(ray).max(0)).sub(to).toVar()
+    const head=smoothstep(.8,1.05,length(off.div(vec3(.095,.13,.12)))).mul(smoothstep(.8,1.05,length(off.add(vec3(0,.36,0)).div(vec3(.25,.2,.2))))).toVar()
+    const lamps=smoothstep(.05,.02,abs(wall.y.sub(2.62).sub(wall.x.mul(.05)))).mul(.9).add(.25)
+    light.addAssign(vec3(1,.86,.62).mul(glazing).mul(lamps).mul(head).mul(gives).mul(.85))
+    light.addAssign(vec3(.5,.42,.36).mul(smoothstep(.062,.034,pastArm(p,ray))).mul(gives).mul(.4))
+  })
+  return light
+}
 const glass=Fn(()=>{
   const view=normalize(p.sub(eye)).toVar(),light=mirrored(view).toVar()
+  If(aged.greaterThan(.5),()=>{light.addAssign(worn(view))})
   // The sun by day, and the nearest street lamp by night.
   const day=step(.02,windowSun.mul(openSky)).toVar(),seen:F=against(mix(lamp,sun,day),view).toVar()
   If(seen.greaterThan(.0005),()=>{
