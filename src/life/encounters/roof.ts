@@ -1,5 +1,5 @@
 import {smooth} from '../../core/route.js'
-import {cellKey,SIZE,type Building} from '../../town/ground/spatial.js'
+import {cellKey,SIZE,type Tile} from '../../town/ground/spatial.js'
 import {frontsOf} from '../../town/buildings/shopfronts/model.js'
 import {transform,type Part} from '../people/kit.js'
 import {apart} from '../walkers/windows.js'
@@ -11,10 +11,10 @@ interface Eaves extends Spot {id:string;dx:number;dz:number;top:number}
 const paving=new Set(['pavement','asphalt pavement','setts','granite','gravel','concrete'])
 
 /** A flat roof over a broad pavement. Keep the walking line on the street side of the tape. */
-function ledge(buildings:Building[],fronts:unknown,ground:Land,ways:Ways):Eaves|undefined{
-  for(const b of buildings){
+function ledge(tile:Pick<Tile,'x'|'z'>&Partial<Pick<Tile,'buildings'>>,fronts:unknown,ground:Land,ways:Ways):Eaves|undefined{
+  for(const b of tile.buildings??[]){
     if(b.mesh!==false||typeof b.top!=='number'||typeof b.base!=='number'||b.top-b.base>18)continue
-    for(const {wall:[x,z,u,v],doors} of frontsOf(fronts,b)){
+    for(const {wall:[x,z,u,v],doors} of frontsOf(fronts,tile,b)){
       const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
       for(let t=6;t<=length-6;t+=4){
         if(doors.some(d=>Math.abs(d.x-t)<3.6))continue
@@ -58,7 +58,7 @@ export function roofSnow(part:Part,people:Company,ground:Land,ways:Ways,fronts:u
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const tile=ground.tiles.get(cellKey(eye.x+i*SIZE,eye.z+j*SIZE))
       if(!tile?.buildings)continue
-      if(!sites.has(tile)&&ways(eye.x,eye.z,1))sites.set(tile,ledge(tile.buildings,fronts,ground,ways)??null)
+      if(!sites.has(tile)&&ways(eye.x,eye.z,1))sites.set(tile,ledge(tile,fronts,ground,ways)??null)
       const p=sites.get(tile)
       if(!p||Math.hypot(p.x-eye.x,p.z-eye.z)>70||Math.abs(eye.y-p.y)>22)continue
       const {x,y,z,dx,dz,top}=p,yaw=Math.atan2(-dz,dx),base=transform(null,x,y,z,0,yaw)
