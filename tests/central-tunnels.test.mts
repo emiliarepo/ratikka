@@ -6,8 +6,10 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {centralPassage,centralBelow,centralOpening} from '../web/stations/rail/central-passage.js'
-import {BED,DECK,FLOOR,LOW,flights,inCity,inYard,ramps,rooms,shafts,tunnelFloor,tunnelSea,wallAway,wells,within,type Spot} from '../web/stations/rail/central-tunnel-plan.js'
-import {finish} from '../web/stations/rail/ground-cuts.js'
+import {BED,DECK,FLOOR,LOW,flights,inCity,inYard,rampSteps,ramps,rooms,shafts,tunnelFloor,tunnelSea,wallAway,wells,within,type Spot} from '../web/stations/rail/central-tunnel-plan.js'
+import {finish,fitCuts,levelFaces} from '../web/stations/rail/ground-cuts.js'
+import {stationLifts} from '../web/stations/rail/station-lifts.js'
+import {squareAt} from '../web/stations/rail/central-tunnel-ramps.js'
 import {centralHall} from '../web/stations/rail/central-hall.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {centralUnderpass} from '../web/life/passages/central-underpass.js'
@@ -190,10 +192,72 @@ test('people who pass through keep to the floors and stairs',()=>{
     }
   }
 })
+test('steps and a lift lead from the west ramp up to the square beside platform 19',()=>{
+  const {u,foot,head}=rampSteps,up=walk([[-165,-249],[u,foot-.4],[u,head+.6],[u,head+5]],ramps[1].floor(-165))
+  assert.ok(typeof up==='number'&&Math.abs(up-(squareAt(u,head+5)??0))<.01,'up: '+up)
+  const down=walk([[u,head+5],[u,head+.6],[u,foot-.4],[-165,-249]],squareAt(u,head+5)??0)
+  assert.ok(typeof down==='number'&&Math.abs(down-ramps[1].floor(-165))<.05,'down: '+down)
+  const {at:[a,b],levels}=shafts.find(s=>s.levels)!
+  assert.ok(Math.abs(tunnelFloor(a,b-1.65)!.y-levels![1])<.05)
+  assert.ok(Math.abs(squareAt(a,b+1.6)!-levels![0])<.05)
+  assert.equal(squareAt(a,b),undefined)
+})
+test('nothing solid, neither ground nor building nor lift, stands over a step or a tread',()=>{
+  const {root,cuts,lifts}=passage(),all=new Group(),hall=centralHall(all,new MeshBasicMaterial(),[],{})
+  try{
+    const [x,,z]=inCity(-92.7,-168,DECK)
+    hall.surface(x,z,DECK)
+    finish(stationLifts(all,lifts))
+    const flat={x:-384,z:-384,h:new Float32Array(193*193).fill(400)},faces=[finish(levelFaces(root,cuts)),finish(levelFaces(all,cuts))]
+    // The lamps, doors and leaves of the hall hang higher than people.
+    all.add(root,createAsema(true).group)
+    all.updateMatrixWorld(true)
+    const fit=finish(fitCuts(cuts,faces,flat)),cast=new Raycaster(),kept=new Map<Mesh,unknown>()
+    all.traverse(o=>{if(o instanceof Mesh){kept.set(o,o.material);o.material=new MeshBasicMaterial({side:DoubleSide})}})
+    for(const {id,foot:[u,v],head:[p,q],width} of flights){
+      const l=Math.hypot(p-u,q-v),du=(p-u)/l,dv=(q-v)/l
+      for(let t=.25;t<l;t+=.4)for(let r=-width/2+.3;r<=width/2-.29;r+=.35){
+        const [a,,b]=inCity(u+du*t-dv*r,v+dv*t+du*r,0),step=[...Array(45).keys()].map(k=>passage().surface(a,b,FLOOR+k*.1)).find(Boolean)
+        if(!step||step.blocked)continue
+        const here=id+' at '+inYard(a,b).map(n=>n.toFixed(2))+' '+step.y.toFixed(2)
+        assert.ok(fit.removed(a,b),'ground stands over '+here)
+        cast.set(new Vector3(a,step.y+.25,b),new Vector3(0,1,0))
+        cast.far=1.85
+        // Handrails run up beside the steps.
+        const hit=cast.intersectObject(all,true).find(h=>h.distance>1)
+        assert.ok(!hit,(hit?.object.name||hit?.object.parent?.name)+' hangs over '+here)
+      }
+    }
+    for(const [mesh,material] of kept)mesh.material=material as typeof mesh.material
+  }finally{hall.dispose()}
+})
+test('no foundation of the building and no back of a lift shows in the tunnels',()=>{
+  const lifts=new Group(),building=createAsema(true).group,cast=new Raycaster()
+  finish(stationLifts(lifts,passage().lifts))
+  const all=new Group().add(lifts,building)
+  all.updateMatrixWorld(true)
+  all.traverse(o=>{if(o instanceof Mesh)o.material=new MeshBasicMaterial({side:DoubleSide})})
+  for(const room of rooms)for(const [i,a] of room.outline.entries()){
+    if(a[2])continue
+    // Look along each wall, a hand's breadth in front of it.
+    const n=room.outline.length,b=room.outline[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),du=(b[0]-a[0])/l,dv=(b[1]-a[1])/l
+    // The frame of a lift door may stand out from its niche.
+    const start=room.outline[(i+n-1)%n][2]==='lift'?.3:.04,end=b[2]==='lift'?.3:.04
+    if(l<start+end+.1)continue
+    const side=within(room.outline,(a[0]+b[0])/2-dv*.03,(a[1]+b[1])/2+du*.03)?1:-1
+    for(const h of [.6,1.5,2.4]){
+      const from=new Vector3(...inCity(a[0]+du*start-dv*.03*side,a[1]+dv*start+du*.03*side,FLOOR+h)),to=new Vector3(...inCity(b[0]-du*end-dv*.03*side,b[1]-dv*end+du*.03*side,FLOOR+h))
+      cast.set(from,to.clone().sub(from).normalize())
+      cast.far=from.distanceTo(to)
+      const hit=cast.intersectObject(all,true)[0]
+      assert.ok(!hit,(hit?.object.name||hit?.object.parent?.name)+' stands before the wall at '+a.slice(0,2))
+    }
+  }
+})
 test('the hallway of the west wing leads down into the underpass and back, and nothing stands in the way or hides it',()=>{
   const {surface,solid,outside,root}=passage(),building=new Group(),hall=centralHall(building,new MeshBasicMaterial(),[],{})
   try{
-    const way:Spot[]=[[-92.67,-140],[-92.67,-168],[-95.95,-168.6],[-95.95,-182.8],[-91.2,-184],[-91.2,-186.6],[-87.4,-196.5]]
+    const way:Spot[]=[[-92.67,-140],[-92.67,-168],[-95.95,-168.6],[-95.95,-182.5],[-91.2,-182.8],[-91.2,-186.6],[-87.4,-196.5]]
     const go=(path:readonly Spot[],from:number)=>{
       let y=from,[x,,z]=inCity(...path[0],0)
       const seen:[number,number,number][]=[[x,y,z]]

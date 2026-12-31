@@ -91,10 +91,18 @@ export const flights:readonly Flight[]=[
 export const wing={steps:-95.95,wide:2.4,belt:-93.86} as const
 /** Risers of thirteen centimetres. */
 export const RISERS=30
-export interface Shaft {at:Spot,tracks?:string,name:readonly [string,string]}
+/** The paving beside the west ramp. */
+const SQUARE=4.01
+/** Steps from the ramp to that paving (w1270004819): their middle, foot and head, and their width. */
+export const rampSteps={u:-164.8,foot:-245.05,head:-240.85,width:2} as const
+export interface Shaft {at:Spot,tracks?:string,name:readonly [string,string],
+  /** Its landings, where they are not the platform and the tunnel. */
+  levels?:readonly [top:number,bottom:number]}
 export const shafts:readonly Shaft[]=[
   {at:[-31.1,-241.1],tracks:'5–6',name:platforms},{at:[-47.1,-237.7],tracks:'7–8',name:platforms},
-  {at:[-62.9,-234.6],tracks:'9–10',name:platforms},{at:[-95,-185],name:['Elielinaukio','Elielplatsen']}
+  {at:[-62.9,-234.6],tracks:'9–10',name:platforms},{at:[-95,-185],name:['Elielinaukio','Elielplatsen']},
+  // Beside the west ramp, up to the square and the end of platform 19.
+  {at:[-150.25,-246.5],name:['Raide 19','Spår 19'],levels:[SQUARE,.76]}
 ]
 export interface Box {l:number,r:number,n:number,b:number}
 /** The openings in the platforms and the streets above. */
@@ -120,7 +128,7 @@ export const rooms:readonly Room[]=[
     [-32.1,-249,'stairs'],[-30.1,-249],[-23.2,-249.2],[-10.5,-249.5],[8.1,-249.2],[14,-249.8],[EAST,-249.88,'mouth']]},
   {id:'w16759161-west',finish:'tiles',floor:level,ceiling:low,outline:[
     BEND[1],[-66.5,-233.7],[-68,-231.7],[-70.6,-227.6],[-73.1,-222.5],[-87.8,-188.1],[-89.4,-184.3],[-89.4,-181.5],
-    [-92.9,-181.5,'stairs'],[-97.2,-181.5],[-97.2,-183.76],[-94,-183.76],[-94,-186.24,'lift'],[-96,-186.24],
+    [-92.9,-181.5,'stairs'],[-97.2,-181.5],[-97.2,-183.55],[-93.88,-183.55],[-93.88,-186.24,'lift'],[-96,-186.24],
     [-97.3,-186.24],[-97.3,-193.55],[-90,-193.55,'stairs'],[-90,-197.55],[-90,-201.5],[-88.4,-201.5],[-80.2,-219.7],[-76.1,-229.1],
     [-73.6,-232.9],[-72.2,-234.4,'way'],[-69.9,-237],[...BEND[0],'way']]},
   {id:'w1148057152',finish:'tiles',floor:level,ceiling:low,outline:[
@@ -136,7 +144,7 @@ export const ramps:readonly (Room&{coping:(u:number)=>number})[]=[
   {id:'kaisaniemi',finish:'stone',floor:kaisaFloor,ceiling:()=>99,coping:u=>along([[EAST,4.2],[20,3.8],[25,3.3],[28,3.1],[32,2.75],[37,2.5],[49,2.45]],u),
     outline:[[EAST,-257],[18.1,-257],[21.8,-257.4],[30.9,-255.6],[49,-254.2,'way'],[49,-243.7],[21.8,-243.4],[17.6,-244.9],[EAST,mouthSouth,'mouth']]},
   {id:'eliel',finish:'stone',floor:kaisaFloor,ceiling:()=>99,coping:u=>along([[-177,3.75],[-160,3.85],[WEST,4.2]],u),
-    outline:[[WEST,-248.3],[-152.7,-247.3],[-162.1,-245.3],[-177,-243.9,'way'],[-177,-252.8],[-164.6,-253.8],[-150.6,-256.2],[WEST,-256.8,'mouth']]}
+    outline:[[WEST,-248.3],[-149.19,-248.05],[-149.19,-247.74,'lift'],[-151.31,-247.74],[-152.7,-247.3],[-162.1,-245.3],[-163.8,-245.14,'stairs'],[-165.8,-244.95],[-177,-243.9,'way'],[-177,-252.8],[-164.6,-253.8],[-150.6,-256.2],[WEST,-256.8,'mouth']]}
 ]
 
 const beside=(u:number,v:number,[a,b]:Corner,[p,q]:Corner)=>{

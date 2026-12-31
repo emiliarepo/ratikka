@@ -105,7 +105,7 @@ export function wings(g: ReturnType<typeof atelier>){
     if(open.length){
       for(const z of [-.19,-.73])pierced(x-w/2,x+w/2,from,h,z,colour,open)
       for(const [a,half,,head] of open)reveal(a,half,head,-.19,-.73,colour)
-      pierced(x-w/2,x+w/2,1.13,base+.39,.063,plinth,open)
+      pierced(x-w/2,x+w/2,foundation,base+.39,.063,plinth,open)
     }else{
       block(x,w,from,h,-.19,-.73,colour)
       if(from<base)block(x,w,foundation,base+.39,.063,-.32,plinth)
@@ -329,7 +329,7 @@ export function wings(g: ReturnType<typeof atelier>){
     }else block(0,13.22,1.4,17.36,-.34,-16,0xe0bda0,true)
     for(const s of [-1,1]){
       wall(-96.9+s*6.66,-174.45,-s*PI/2)
-      hotel(0,15.62,4,17.33,3.52,0xe0bda0,false,1.19,open?northBays.map(v=>[-s*(v+174.45),1,3.6,6.95] as const):[])
+      hotel(0,15.62,4,17.33,3.52,0xe0bda0,false,open?3:1.19,open?northBays.map(v=>[-s*(v+174.45),1,3.6,6.95] as const):[],open?3:1.13)
     }
     wall(-96.9,-182.3,PI)
     open?hotel(0,13.22,4,17.35,3.37,0xe0bda0,false,3,[],3):hotel(0,13.22,4,17.35,3.37,0xe0bda0)
