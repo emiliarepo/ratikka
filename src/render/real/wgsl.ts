@@ -1,5 +1,6 @@
 /* The way of the light, in the words of the graphics card. A ray leaves from what the game itself has drawn, and goes on among the triangles
  * of the city, from wall to street to sky. */
+import {ACROSS,ALONG,LEVEL,NEAR,POWER,THROWN,TURNS,WIDEST} from '../gpu/street-pool.js'
 
 /** What all steps know. The numbers stand in this order in `Uniforms` of index.ts. */
 export const HEAD=`
@@ -93,6 +94,13 @@ fn dimmed(place:vec4f,light:vec4f,p:vec3f)->vec3f{
   let to=place.xyz-p;let d=dot(to,to);let reach=floor(place.w)/16.;let left=1.-d/(reach*reach);
   if(left<=0.){return vec3f(0);}
   let l=to/sqrt(max(d,1e-4));var shape=(smoothstep(-.2,.52,l.y)*.9+.1);var near=1.;var power=PLAIN;
+  if(light.w<0.){
+    // The lantern of a street, as in gpu/street-pool.ts.
+    let own=-light.w-1.;let turn=floor(own)*PI/${TURNS}.;let side=(l.x*sin(turn)+l.z*cos(turn))/sqrt(max(1.-l.y*l.y,1e-4));
+    let short=smoothstep(${ACROSS},l.y);let long=smoothstep(${ALONG},l.y)*(1.+${THROWN-1}*smoothstep(${WIDEST},l.y));
+    let fade=left*(2.-left);
+    return light.rgb*(mix(short,long,mix(.5,side*side,fract(own)/.9))*fade*fade*${POWER*LEVEL}/(d+${NEAR}));
+  }
   if(light.w>0.){
     let pane=light.w>8.;let turn=light.w-select(4.,12.,pane);let ahead=-(l.x*sin(turn)+l.z*cos(turn));
     if(pane){return vec3f(0);}
@@ -121,7 +129,7 @@ fn lampAt(p:vec3f,n:vec3f)->Lamp{
       if(dot(to,front)<-.02){
         at+=vec3f(front.z,0,-front.x)*pane.x*(u*2.-1.)+vec3f(0,pane.y*(v*2.-1.),0);
         let q=at-p;let d=max(dot(q,q),.02);
-        e=light.rgb*pane.z*max(-dot(q,front),0.)/sqrt(d)/d*pane.x*pane.y*4.*.2;size=.3;
+        e=light.rgb*pane.z*max(-dot(q,front),0.)/sqrt(d)/d*pane.x*pane.y*4.*.11;size=.3;
       }
     }else{e=dimmed(place,light,p);at+=(vec3f(u,v,fract(u*7.+v*5.))-.5)*.24;}
     let q=at-p;let far=length(q);let l=q/max(far,1e-3);
@@ -286,20 +294,23 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
   let lamp=lampAt(q,n);
   if(lamp.far>0.){
     let c=max(dot(n,lamp.way),0.);
-    if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){e+=lamp.light*c/PI;s+=lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0);}
+    if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){e+=lamp.light*c/PI;s+=held(lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0),12.);}
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
-  let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let share=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
-  if(chance()<share){
+  let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let part=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
+  // What is smooth shows every grain of its mirror, so there both rays go each time.
+  let glossy=rough<.3;let mirrors=chance()<part;let share=select(part,1.,glossy);let rest=select(1.-part,1.,glossy);
+  if(mirrors||glossy){
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
-      s+=held(follow(front,r,true),40.)*fresnel(f0,max(dot(v,face),0.))*g/share;
+      s+=held(follow(front,r,true),16.)*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
-  }else{
+  }
+  if(!mirrors||glossy){
     var side=n;
     if(leaf&&chance()<.4){side=-n;}
-    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/(1.-share);
+    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/rest;
   }
   // The air between lies over all of it.
   let air=exp(-far*far*now.haze.w*now.haze.w);glow[i]=vec4f(glow[i].rgb-min(own,vec3f(64))*(1.-air)+now.haze.rgb*(1.-air),glow[i].w);

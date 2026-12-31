@@ -30,7 +30,7 @@ const DRIVEN=.011
 const FOCUS=9,OPEN=.0035
 /** Metres across the smallest flake on Ultra and how many times as wide the largest is as a power of e, each in deep frost and near zero, and what the eye
  * adds to one right before it. */
-const FINE=[.0036,.0058],TEN=[1.6,2.45],NEARBY=.012
+const FINE=[.0049,.0058],TEN=[1.65,2.45],NEARBY=.012
 /** Seconds for which the shutter sees a flake on Ultra, which draws it into a short soft line. */
 const SOFT=.012
 /** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
@@ -48,6 +48,8 @@ export interface Over {scene:T.Scene;clear(ahead:Node<'float'>):Node<'float'>
   rest(ahead:Node<'float'>):Node<'float'>
   /** Where in front of the eye the thing lies that shows at a place of the picture, counted from the lower left corner, and what it looks like. */
   eyeAt(uv:Node<'vec2'>):Node<'vec3'>
+  /** The way that surface faces, seen from the eye. */
+  normalAt(uv:Node<'vec2'>):Node<'vec3'>
   picture(uv:Node<'vec2'>):Node<'vec3'>
   /** For soft clouds: drawn at half the size, under the drops of `scene`. */
   veil:T.Scene}

@@ -7,7 +7,6 @@ import type {Sky,SkyTime} from '../weather.js'
 import {rainfall,wetness} from '../wetness.js'
 import {raining,rainClock,soaking} from './air.js'
 import type {RoadCar} from './cars.js'
-import {drainWater} from './drains.js'
 import {createSplashes,type Holds} from './splashes.js'
 import {createSpray} from './spray.js'
 import {createWater,type Lines,type Railed} from '../water/index.js'
@@ -23,7 +22,7 @@ interface Street {
 /** Everything that water does in a wet street and that only Ultra draws: it hangs behind wheels, leaps from whatever is hard, runs along the kerbs and
  * falls into the drains. All of it asks `wetness` and `falling` how much there is. */
 export function createRain(display:Display,sky:Pick<Sky,'u'>,over:Over,lines:Lines,cover?:Cover,holds?:Holds){
-  const spray=createSpray(sky,over,display.lamps),splashes=createSplashes(sky,over,cover,display.lamps,holds),water=createWater(display,sky,over,lines),drains=drainWater()
+  const spray=createSpray(sky,over,display.lamps),splashes=createSplashes(sky,over,cover,display.lamps,holds),water=createWater(display,sky,over,lines)
   return {
     spray,
     update(ctx:Now,{eye,ahead,ground,cars,trams,rooms,whole,step}:Street){
@@ -31,7 +30,6 @@ export function createRain(display:Display,sky:Pick<Sky,'u'>,over:Over,lines:Lin
       raining.value=rain
       soaking.value=wet
       if(wet>0)rainClock.value=(rainClock.value+fresh)%600
-      drains.visible=wet>.35
       splashes.update(ctx.time,whole?rain:0,ctx.night,eye,ground,rooms,cars,ctx.cabin)
       water.update(fresh,whole?wet:0,rain,eye,ahead,cars,trams)
     },

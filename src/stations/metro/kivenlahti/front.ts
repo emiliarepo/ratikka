@@ -7,7 +7,7 @@ import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,ve
 export interface Exterior {outline:[number,number][];tip:[number,number]}
 
 /** The glazed doors and their vestibule. Outside also the paving, the roof and the tall screens. */
-export function* kivenlahtiFront({solid,glass,ceiling,screens,ballast}:Record<'solid'|'glass'|'ceiling'|'screens'|'ballast',Batch>,
+export function* kivenlahtiFront({solid,walls,glass,ceiling,screens,ballast}:Record<'solid'|'walls'|'glass'|'ceiling'|'screens'|'ballast',Batch>,
   boards:{face(a:Point,b:Point,h:number,plate:'entry'|'street'):void},exterior?:Exterior):Steps<void>{
   function door(d:number,l:number,h:number):Point{
     const [u,v]=entrance(d,l)
@@ -86,23 +86,23 @@ export function* kivenlahtiFront({solid,glass,ceiling,screens,ballast}:Record<'s
     for(const [i,j] of [[1,2],[2,3],[6,7],[7,0],[0,8],[8,1]]){
       const a=at(i,top),b=at(j,top),length=Math.hypot(b[0]-a[0],b[2]-a[2])
       const side=(p:Point,out:number,h:number):Point=>[p[0]-(b[2]-a[2])/length*out,p[1]+h,p[2]+(b[0]-a[0])/length*out]
-      for(const out of [-.17,.17])solid.quad(side(a,out,-.04),side(b,out,-.04),side(b,out,.3),side(a,out,.3),0xb9bab5,[.8,.8,1,1])
-      solid.quad(side(a,-.17,.3),side(b,-.17,.3),side(b,.17,.3),side(a,.17,.3),0xd4d5d0)
+      for(const out of [-.17,.17])walls.quad(side(a,out,-.04),side(b,out,-.04),side(b,out,.3),side(a,out,.3),0xb9bab5,[.8,.8,1,1])
+      walls.quad(side(a,-.17,.3),side(b,-.17,.3),side(b,.17,.3),side(a,.17,.3),0xd4d5d0)
     }
     ceiling.quad(at(0,hall+roof),at(1,hall+roof),at(8,hall+roof),at(8,hall+roof),white)
     for(const [i,j] of [[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,8],[8,1]]){
       const base=i===8||j===8?hall+roof:9.33
       const p=at(i,0),q=at(j,0),bays=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])/2.9))
       const wall=(k:number,y:number):Point=>[p[0]+(q[0]-p[0])*k/bays,y,p[2]+(q[2]-p[2])*k/bays]
-      for(let k=0;k<bays;k++)solid.quad(wall(k,base),wall(k+1,base),wall(k+1,top),wall(k,top),[0xcdcec9,0xd3d4cf,0xc8c9c4][k%3],[.72,.72,1,1])
+      for(let k=0;k<bays;k++)walls.quad(wall(k,base),wall(k+1,base),wall(k+1,top),wall(k,top),[0xcdcec9,0xd3d4cf,0xc8c9c4][k%3],[.72,.72,1,1])
     }
     for(const [i,l] of [[0,right],[1,left]]){
-      solid.quad(at(i,9.33),door(0,l,-1.01),door(0,l,roof),at(i,hall+roof),stone)
+      walls.quad(at(i,9.33),door(0,l,-1.01),door(0,l,roof),at(i,hall+roof),stone)
     }
     // ALA's long section sets the tall screened plant back from the low entrance.
     const screen=[2,3,4,5,6,7]
     for(const [a,b,c] of planTriangles(screen.map(i=>rim[i])))
-      solid.quad(at(screen[a],21.93),at(screen[b],21.93),at(screen[c],21.93),at(screen[c],21.93),steel)
+      walls.quad(at(screen[a],21.93),at(screen[b],21.93),at(screen[c],21.93),at(screen[c],21.93),steel)
     for(const [i,a] of screen.entries()){
       const b=screen[(i+1)%screen.length]
       const p=at(a,0),q=at(b,0),width=Math.hypot(q[0]-p[0],q[2]-p[2])/14.4

@@ -119,6 +119,7 @@ function readTiles(hydrateTile:typeof hydrate){
       const tile=hydrateTile(obj,true,trams,lines)
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
       if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
+      if(tile.bedrock?.backs)transfer.push(tile.bedrock.backs.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)
       if(tile.edges)transfer.push(tile.edges.buffer)
       if(tile.lines)transfer.push(tile.lines.buffer)

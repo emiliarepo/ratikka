@@ -1,5 +1,5 @@
 import {growTree,paintTree} from './nursery.js'
-import {drawSheets,type Sheets} from './foliage.js'
+import {drawSheets,drawShrubs,type Sheets} from './foliage.js'
 import type {Portrait} from './portrait.js'
 import type {Season} from './atlas.js'
 import type {Timber} from './timber.js'
@@ -8,12 +8,12 @@ import type {Timber} from './timber.js'
 export interface Order {id:number;form:number;season:Season;known?:Timber}
 /** A tree that is ready. */
 export interface Grown {id:number;form:number;tree?:Timber;picture:Portrait}
-/** The pictures of all leaves, for the order `'leaves'`. */
-export interface Leafy {sheets:Sheets}
-self.onmessage=({data:order}:MessageEvent<Order|'leaves'>)=>{
-  if(order==='leaves'){
-    const sheets=drawSheets()
-    self.postMessage({sheets} satisfies Leafy,{transfer:[sheets.leaves.buffer,sheets.shoots.buffer]})
+/** The pictures of the leaves of trees or of shrubs, for the orders with their names. */
+export interface Leafy {sheets:Sheets;of:'leaves'|'shrubs'}
+self.onmessage=({data:order}:MessageEvent<Order|Leafy['of']>)=>{
+  if(order==='leaves'||order==='shrubs'){
+    const sheets=order==='leaves'?drawSheets():drawShrubs()
+    self.postMessage({sheets,of:order} satisfies Leafy,{transfer:[sheets.leaves.buffer,sheets.shoots.buffer]})
     return
   }
   const {id,form,season,known}=order,tree=known??growTree(id,form),picture=paintTree(tree,id,season),given=[picture.light.buffer,picture.body.buffer]

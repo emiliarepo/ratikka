@@ -275,16 +275,21 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
   function look(eye:T.Vector3,layers:readonly T.Object3D[],trams:Iterable<Rider>,loose:Iterable<Loose>){
     const seen=new Set<T.Object3D>(),riding=new Set<T.Object3D>(),here=new Set<Loose>()
     let best=REACH,next:T.Mesh|undefined,tram:T.Object3D|undefined,other:Loose|undefined
-    const visit=(o:T.Object3D)=>{
-      if(!o.visible)return
-      if(o instanceof T.Mesh&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
-        const far=away(o,eye)
-        if(far<GONE)seen.add(o)
-        if(far<best&&!caps.has(o)){best=far;next=o}
+    const visit=(o:T.Object3D,shown:boolean)=>{
+      shown&&=o.visible
+      if(o instanceof T.Mesh){
+        // What is hidden for a while keeps its cap out of sight. Made anew it would come long after its thing.
+        const cap=caps.get(o)
+        if(cap)cap.visible=shown
+        if((shown||cap!==undefined)&&solid(o.material)&&(!(o instanceof T.InstancedMesh)||o.name.startsWith('railings'))){
+          const far=away(o,eye)
+          if(far<GONE)seen.add(o)
+          if(shown&&far<best&&cap===undefined){best=far;next=o}
+        }
       }
-      o.children.forEach(visit)
+      for(const child of o.children)visit(child,shown)
     }
-    layers.forEach(visit)
+    for(const layer of layers)visit(layer,true)
     for(const {sections} of trams)for(const {group} of sections){
       const far=group.getWorldPosition(at).distanceTo(eye)
       if(far<NEAR*1.5)riding.add(group)
@@ -369,7 +374,8 @@ export function createCaps(ground:(x:number,z:number,y:number)=>{readonly y:numb
         wait=0
       }
     },
-    get busy(){return !!making},
+    /** Until a look around finds nothing more without a cap. */
+    get busy(){return group.visible&&(!!making||wait<=0)},
     dispose(){for(const key of [...others.keys()])drop(others,key);for(const key of [...caps.keys()])drop(caps,key);for(const key of [...roofs.keys()])drop(roofs,key)},
   }
 }

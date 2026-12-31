@@ -12,8 +12,9 @@ const read=(values:Record<string,number|string>)=>{
 
 test('seasons follow the calendar in Helsinki, not in UTC',()=>{
   assert.equal(seasonNow(new Date('2026-12-22T12:00Z')),'winter')
-  assert.equal(seasonNow(new Date('2027-02-28T21:59Z')),'winter')
-  assert.equal(seasonNow(new Date('2027-02-28T22:01Z')),'spring')
+  // March is still winter there.
+  assert.equal(seasonNow(new Date('2027-03-31T20:59Z')),'winter')
+  assert.equal(seasonNow(new Date('2027-03-31T21:01Z')),'spring')
   assert.equal(seasonNow(new Date('2027-06-15T00:00Z')),'summer')
   assert.equal(seasonNow(new Date('2027-09-15T00:00Z')),'autumn')
 })

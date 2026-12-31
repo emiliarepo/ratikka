@@ -39,3 +39,16 @@ test('streets, small houses and pieces that reach another tile keep their ground
     assert.deepEqual(tile.ground,before)
   }
 })
+test('the ground at a train platform stays as the survey has it',()=>{
+  const places=[[6,70,74,70,30],[11,80,88,10,3],[11,110,88,10,3]] as const,tile=court(places)
+  tidyCourts(tile,i,k,Float32Array.of(i*192+75,k*192+89))
+  assert.equal(at(tile.ground,82,89),11)
+  assert.equal(at(tile.ground,112,89),6)
+})
+test('a paved way through soil that becomes gravel stays paved',()=>{
+  const tile=court([[15,70,74,60,20],[6,95,80,3,10],[11,110,80,3,10]])
+  tidyCourts(tile,i,k)
+  assert.equal(at(tile.ground,75,76),9)
+  assert.equal(at(tile.ground,96,85),6)
+  assert.equal(at(tile.ground,111,85),11)
+})

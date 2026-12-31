@@ -17,15 +17,16 @@ const eaves=5.7,base=-1.6
 /** Height and outward lean of the perforated screen at each corner of the roof. */
 const lip:readonly [height:number,out:number][]=[[8.1,2],[6.9,.7],[6.2,.15],[6.1,.1],[6.1,.1],[6.1,.1],[6.2,.1],[6.5,.2],[7,1]]
 
-export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
+export function kaitaaFacade(group:Group,lamps:Batch,glass:Batch){
+  const walls=Batch.streetWall(p=>p)
   const sides=outline.map(([x,z],i)=>{
     const [u,v]=outline[(i+1)%outline.length],length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
     const at=(s:number,h:number,out=.12):Point=>[x+dx*s+dz*out,hall+h,z+dz*s-dx*out]
     return {length,at,out:[dz,-dx] as Pair}
   })
-  function face(i:number,from:number,to:number,low:number,high:number,color:number,out=.12,shade=[.72,.72,1.06,1.06]){
+  function face(i:number,from:number,to:number,low:number,high:number,color:number,out=.12,shade=[.72,.72,1.06,1.06],on=walls){
     const {at}=sides[i]
-    solid.quad(at(from,low,out),at(to,low,out),at(to,high,out),at(from,high,out),color,shade)
+    on.quad(at(from,low,out),at(to,low,out),at(to,high,out),at(from,high,out),color,shade)
   }
   function cladding(i:number,from:number,to:number,low:number,high:number,tint:Material=()=>panel){
     const n=Math.max(1,Math.round((to-from)/1.2)),width=(to-from)/n
@@ -60,7 +61,7 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
   for(const i of [0,end])face(i,0,sides[i].length,base,-.02,dark,.05)
   // The sill covers the joint between the hall floor and the front.
   for(const [i,a,b] of [[0,0,.78],[0,6.1,19.4],[end,turn,sides[end].length]])face(i,a,b,-.02,.16,dark,.05)
-  for(const [x,z] of outline.slice(1))solid.box(x,hall+base,z,.3,eaves-base,.3,dark)
+  for(const [x,z] of outline.slice(1))walls.box(x,hall+base,z,.3,eaves-base,.3,dark)
 
   // The perforated screen leans out to a prow above the entrance corner.
   const tips=outline.map(([x,z],i):Point=>{
@@ -78,20 +79,20 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
       for(let k=0;k<rows;k++){
         // Seen from below, daylight shows through the punched slots in runs.
         const tone=(j+k)%2?.93:1.05
-        solid.quad(p(l,k/rows),p(r,k/rows),p(r,(k+1)/rows),p(l,(k+1)/rows),mesh,[.78*tone,.78*tone,tone,tone])
+        walls.quad(p(l,k/rows),p(r,k/rows),p(r,(k+1)/rows),p(l,(k+1)/rows),mesh,[.78*tone,.78*tone,tone,tone])
       }
-      if(j%3===0)solid.quad(p(l,0),p(l+.03,0),p(l+.03,1),p(l,1),dark)
+      if(j%3===0)walls.quad(p(l,0),p(l+.03,0),p(l+.03,1),p(l,1),dark)
     }
   }
   screen(0,0,27.5,eaves)
   screen(0,27.5,front,3.45)
   for(let i=1;i<sides.length;i++)screen(i,0,sides[i].length,eaves)
   // A warm lamp line runs under the prow on both glazed sides.
-  face(0,0,27.5,eaves-.02,eaves+.05,light,.22,[1,1,1,1])
-  face(end,turn,sides[end].length,eaves-.02,eaves+.05,light,.22,[1,1,1,1])
+  face(0,0,27.5,eaves-.02,eaves+.05,light,.22,[1,1,1,1],lamps)
+  face(end,turn,sides[end].length,eaves-.02,eaves+.05,light,.22,[1,1,1,1],lamps)
   for(const [a,b,c] of ShapeUtils.triangulateShape(tips.map(([x,,z])=>new Vector2(x,z)),[])){
     const p=(i:number):Point=>[tips[i][0],tips[i][1]-.12,tips[i][2]]
-    solid.quad(p(a),p(b),p(c),p(c),0x66696b)
+    walls.quad(p(a),p(b),p(c),p(c),0x66696b)
   }
 
   // Glass canopy on dark ribs, hung from the upper mullions.
@@ -99,7 +100,7 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
   // Continue over the full 27 m row of stands, ending 5 m before the corner.
   const depth=2.3,length=front-5,ribs=29
   glass.quad(long(.3,3.42,.1),long(length,3.42,.1),long(length,3.5,depth),long(.3,3.5,depth),0x7698ac)
-  const bar=(a:Point,b:Point,c:Point,d:Point)=>solid.quad(a,b,c,d,dark)
+  const bar=(a:Point,b:Point,c:Point,d:Point)=>walls.quad(a,b,c,d,dark)
   for(let i=0;i<=ribs;i++){
     const s=.3+(length-.3)*i/ribs
     for(const w of [-.03,.03])bar(long(s+w,3.24,.1),long(s+w,3.36,depth),long(s+w,3.5,depth),long(s+w,3.42,.1))
@@ -117,14 +118,15 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
   }
   const steel=0x6d6a66,reach=.31,jamb=halfWidth+.42
   for(const s of [-1,1]){
-    solid.quad(door(reach,s*halfWidth,-.1),door(reach,s*jamb,-.1),door(reach,s*jamb,3.2),door(reach,s*halfWidth,3.2),steel)
+    walls.quad(door(reach,s*halfWidth,-.1),door(reach,s*jamb,-.1),door(reach,s*jamb,3.2),door(reach,s*halfWidth,3.2),steel)
     for(const l of [halfWidth,jamb])
-      solid.quad(door(0,s*l,-.1),door(reach,s*l,-.1),door(reach,s*l,3.2),door(0,s*l,3.2),steel,[.6,.8,.9,.7])
+      walls.quad(door(0,s*l,-.1),door(reach,s*l,-.1),door(reach,s*l,3.2),door(0,s*l,3.2),steel,[.6,.8,.9,.7])
   }
-  solid.quad(door(reach,-halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,halfWidth,3.2),door(reach,-halfWidth,3.2),steel)
-  solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,-halfWidth,2.55),light)
-  solid.quad(door(0,-jamb,3.2),door(0,jamb,3.2),door(reach,jamb,3.2),door(reach,-jamb,3.2),steel)
-  return {sign:door,reach,release:metroPylon(group,solid,[44.2,hall-.2,-17.6])}
+  walls.quad(door(reach,-halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,halfWidth,3.2),door(reach,-halfWidth,3.2),steel)
+  lamps.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,-halfWidth,2.55),light)
+  walls.quad(door(0,-jamb,3.2),door(0,jamb,3.2),door(reach,jamb,3.2),door(reach,-jamb,3.2),steel)
+  const release=walls.finish(group),pylon=metroPylon(group,lamps,[44.2,hall-.2,-17.6])
+  return {sign:door,reach,release(){release();pylon()}}
 }
 
 // OSM centre lines, widths and capacities. The long shelter has one row,

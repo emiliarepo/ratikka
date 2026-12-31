@@ -17,7 +17,7 @@ import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
-import {natural,noisy,photo,veiled} from './photographer.js'
+import {noisy,photo,veiled} from './photographer.js'
 import {speckle,standsFor,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -761,7 +761,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     const shown=vec3(0).toVar()
     If(film.greaterThan(0),()=>{
-      if(part==='lens'&&around)If(photo.greaterThan(0),()=>{c.assign(natural(veiled(c,around.all).toVar()))})
+      if(part==='lens'&&around)If(photo.greaterThan(0),()=>{c.assign(veiled(c,around.all))})
       shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).mul(around?around.white:one).toVar()))
     }).Else(()=>{
       shown.assign(sharedCurve?develop(c.mul(u.exposure)):(neutralToneMapping as unknown as (c:V3,e:F)=>V3)(c,u.exposure))
