@@ -155,7 +155,7 @@ def main():
     code, errors = script(), []
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), patience=480)
+        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
         page.evaluate(code)
         for name in args.names or VIEWS:
             films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)

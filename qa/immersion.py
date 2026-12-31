@@ -297,13 +297,13 @@ def graphics_step(quality, phone=False):
 LOTS = """{let n=1;Math.random=()=>{n=n+0x6d2b79f5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}"""
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None, day=None, patience=180):
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None, height=None, day=None):
     """Open a page on graphics step `level`, counted from zero, or on the one that players start with. It stays on that step.
     With `day` the calendar stands still there, because posters and forgotten things change with the date."""
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=height or round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
-    page.set_default_timeout(patience*1000)
+    page.set_default_timeout(480000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     if day:
