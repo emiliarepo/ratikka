@@ -6,7 +6,7 @@ import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {GLIMPSED,SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
-import {BESIDE,RINGS} from './timber.js'
+import {BESIDE,CAST,CASTS,CAST_FAR,RINGS} from './timber.js'
 import type {WoodMaterial} from './wood.js'
 import {PortraitMaterial,createAlbum,easel} from './far.js'
 
@@ -14,8 +14,7 @@ import {PortraitMaterial,createAlbum,easel} from './far.js'
 export interface Stand {mesh:InstancedMesh;id:number;seeds:Int32Array}
 /** Trees of all kinds in a tile as pictures. `simple` stands in for `mesh` until the pictures are there. */
 export interface Row {mesh:InstancedMesh;simple:InstancedMesh;ids:Uint8Array;seeds:Int32Array;trades:boolean}
-/** The lightest copy of a tree throws the shadow of all of them. */
-const CAST=RINGS.length-1,STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
+const STEP=3,/** The copy that panes and puddles show: that of the farthest trees, of which every tree has one. */GLIMPSE=RINGS.length,WHITE=new Color(1,1,1),tint=new Color()
 /** The most that a dense wood spares, and how much that may change in one picture, so that nobody sees it. */
 const DENSE=4,EASE=.01
 /** Three shares of a colour in two numbers: red before the point and blue after it, and then green. */
@@ -94,7 +93,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     // It goes with the eye, and the eye is always among the trees that it holds.
     mesh.frustumCulled=false
     mesh.receiveShadow=true
-    if(ring===CAST){
+    if(ring===CAST||ring===CAST_FAR){
       mesh.castShadow=true
       mesh.layers.set(SHADE)
     }
@@ -107,6 +106,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   }
   /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
   const copy=(d:number,k:number)=>initialLevel.deep&&(d*k<RINGS[1]||d<BESIDE+STEP)?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
+  /** Which copy throws its shadow. The shader thins that of the far ones a step earlier, so that none is ever thinner than it should be. */
+  const caster=(d:number)=>d<CASTS+STEP+1?CAST:CAST_FAR
   /** Never so near that a flat picture stands among the trees beside the eye. */
   const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
   /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
@@ -114,7 +115,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     let k=sparing()
     for(;k<DENSE*sparing();k*=1.12){
       let sum=0
-      for(const [id,d] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k))+triangles(id,CAST)
+      for(const [id,d] of trees)if(d<endOf(k)+STEP)sum+=triangles(id,copy(d,k))+triangles(id,caster(d))
       if(sum<most())break
     }
     return k
@@ -155,7 +156,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     for(const [stand,i,d] of near){
       if(d>reach.value+STEP)continue
       const own=formOf(stand.id,stand.seeds[i]),form=grown.has(stand.id+':'+own)?own:0
-      for(const ring of initialLevel.deep?[copy(d,built),CAST,GLIMPSE]:[copy(d,built),CAST]){
+      for(const ring of initialLevel.deep?[copy(d,built),caster(d),GLIMPSE]:[copy(d,built),caster(d)]){
         const key=stand.id+':'+form+':'+ring,list=found.get(key)
         if(list)list.push([stand,i])
         else found.set(key,[[stand,i]])
@@ -188,7 +189,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   function place(mesh:InstancedMesh,key:string,all:readonly Grown[]){
     const [id,,ring]=key.split(':').map(Number),tints=mesh.instanceColor as InstancedBufferAttribute
     for(const [n,{stand,i}] of all.entries()){
-      const [red,green]=packed(ring===CAST?SHADOW:colour(id,stand.seeds[i]))
+      const [red,green]=packed(ring===CAST||ring===CAST_FAR?SHADOW:colour(id,stand.seeds[i]))
       mesh.setMatrixAt(n,matrix.fromArray(stand.mesh.instanceMatrix.array,i*16))
       tints.setXYZ(n,kindOf(id)+lightOf(stand.seeds[i]),red,ring===GLIMPSE?-1-Math.max(green,1/255):green)
     }
