@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'3.17.1',
+    date:'2026-12-31',
+    notes:[
+      'On Ultra, two short kerbs in the new map no longer keep the streets around them from loading.'
+    ]
+  },
+  {
     version:'3.17.0',
     date:'2026-12-31',
     notes:[
