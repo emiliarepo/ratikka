@@ -304,6 +304,8 @@ export const standing=({patina,scatter,speck}:Pick<Wet,'patina'|'scatter'|'speck
 /** Where rain stands on bare earth: above zero in a puddle. `patina` is noise at .293 texels to the metre, and `hollow` at `HOLLOW`. */
 export const HOLLOW=.9
 export const earthPool=(patina:F,hollow:F)=>patina.mul(.38).add(hollow.mul(.62)).sub(.6)
+/** How soon the light of a lamp in wet stone stops growing. With 2 a lamp was hardly brighter there than the wall beside it, and the road plain brown. */
+const LAMPS=.9
 /** Wet paving where the true mirror shows. Water fills the grain of a stone, so only its round shape leans the light, and one soft line lies on
  * its top. What is smaller than a pixel makes that line longer. It never moves it, or the street would sparkle. Sharp mirrors are for puddles. */
 function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
@@ -324,20 +326,22 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const joint=recess.mul(near).mul(one.sub(pool)).toVar()
   const level=reflect(view.negate(),normalize(up.add(vec3(toss.x,0,toss.y)))).toVar()
   level.y.assign(max(level.y,.012))
-  const tilt=(lean??vec2(0)).mul(away.mul(.9).oneMinus()).mul(mix(.65,.5,damp)).add(toss.mul(.6)),facet=normalize(up.add(vec3(tilt.x,0,tilt.y))).toVar(),way=reflect(view.negate(),facet).toVar()
+  // The water on a road is never quite flat, and by night the outline of a lit crown or a sign comes back soft and broken.
+  const sway=grains.sample(p.mul(8.7).div(256)).level(float(0)).xy.sub(.5).mul(underLamps.wet).mul(smoothstep(.04,.2,footprint).oneMinus()).mul(.06)
+  const tilt=(lean??vec2(0)).mul(away.mul(.9).oneMinus()).mul(mix(.65,.5,damp)).add(toss.mul(.6)).add(sway),facet=normalize(up.add(vec3(tilt.x,0,tilt.y))).toVar(),way=reflect(view.negate(),facet).toVar()
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
   If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
-  // A lamp or a lit window is many times as bright as white. It runs out long and softly, stays below white in the middle, and breaks up on the
+  // A lamp or a lit window is many times as bright as white. It runs out long and softly, is white only near its lamp, and breaks up on the
   // ripples as long as an arm that the rain keeps on the water, also where a wheel would have to be near to see smaller ones.
   If(underLamps.wet.greaterThan(.01),()=>{
     const bright=(light:V3)=>max(light.r,max(light.g,light.b))
     env.assign(env.mul(.79).add(groundStreak(normalize(way),float(.4)).mul(.3)))
     const at=(k:F)=>grains.sample(p.mul(2.3).add(k.mul(vec2(.37,.71))).div(256)).level(float(0)).r.mul(.55).add(grains.sample(p.mul(5.7).add(k.mul(vec2(.53,.19))).div(256)).level(float(0)).g.mul(.45))
     const beat=u.t.mul(2.5),turn=floor(beat).toVar(),wave=mix(mix(at(turn),at(turn.add(1)),fract(beat)),.5,smoothstep(.15,.5,footprint)).toVar()
-    const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(2).add(1)).add(min(peak,.25)).div(max(peak,.001))
+    const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
@@ -363,7 +367,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
-  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(mix(.6,.1,still)))
+  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(mix(.8,.1,still)))
   // Broken water is pale: the threads by the kerb, and the haze of all the splashes over a street seen along the ground.
   const pale=skyAt(tones,vec3(0,1,0)).mul(.32).add(env.mul(.25)).toVar()
   wet.assign(mix(wet,pale,stream.mul(.5)))

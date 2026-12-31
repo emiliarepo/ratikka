@@ -43,7 +43,7 @@ def bars(kind):
     m = bpy.data.meshes.new(kind)
     a, b, c = (1.5, .42, .5) if kind in ('metro', 'train') else (1.1, .36, .45)
     m.from_pydata([(p*a, q*b, r*c) for p in (-1, 1) for q in (-1, 1) for r in (0, 1)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3)])
-    m.materials.append(glow(kind+' car', tuple(.45+.55*v for v in COLOURS[kind]), 7))
+    m.materials.append(glow(kind+' car', tuple(.45+.55*v for v in COLOURS[kind]), 3))
     return m
 
 
@@ -71,7 +71,13 @@ for kind, points in lines:
             c.bevel_factor_end = marks[n]/marks[-1]
             c.keyframe_insert('bevel_factor_end', frame=at(late)+i*.01)
         # One vehicle for a stretch, and not two in one place where lines share a street.
-        for start in range(12, int(marks[-1])-58, 46):
+        starts = range(12, int(marks[-1])-58, 46)
+        if lit:
+            # The camera flies close along this line, where every one of them would flash past. One takes over from the tram on the bridge,
+            # which is then a little behind the camera.
+            tram = marks[min(range(len(half)), key=lambda n: hypot(half[n][0]-home[0], half[n][1]-home[1]))]-high*.16
+            starts = range(round(tram-12*LEAD*model.BEAT/60) % 138, int(marks[-1])-58, 138)
+        for start in starts:
             way = []
             for i in range(0, (LEAD+BEATS)*2+1):
                 s = start+6*i*model.BEAT/60

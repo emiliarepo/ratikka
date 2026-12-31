@@ -50,7 +50,8 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     /** From an open sauna door, off warm shoulders, or out of the flue of a stove. */
     steam(x:number,y:number,z:number,dx:number,dz:number,from:Steam){
       if(!rolling)return
-      if(from==='flue')for(let i=0;i<3;i++)puffs.add('steam',game.clock-.12-i/9,x,y,z,dx+.14*(i-1),3.1-.2*i,dz,3.1,.34,1.7,.5)
+      // The air stops a puff within a metre, so a column starts at several heights, each wider and thinner than the last.
+      if(from==='flue')for(let i=0;i<5;i++)puffs.add('steam',game.clock-.12-i*.07,x+dx*.42*i,y+.62*i,z+dz*.42*i,dx,1.75,dz,1.5,.2+.2*i,.62+.3*i,.46-.075*i)
       else if(from==='door')puffs.add('steam',game.clock-.12,x,y,z,dx,1.05,dz,2.05,.77,1.86,.57)
       else puffs.add('steam',game.clock-.12,x,y,z,dx,1.9,dz,1.65,.27,.92,.66)
     },

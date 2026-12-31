@@ -12,15 +12,16 @@ export const fascia={x:-.049,half:.295,y:1.733,z:.48,h:.198,lean:.36}
 /** The bank of keys to the right. */
 export const bank={x:.554,y:1.7,z:.352,lean:.78,w:.45,h:.19}
 const PAINT=0x5f665c,WRINKLE=0x1b1d1c
-const SILL=1.762,LINTEL=2.798,WIDTH=.795
-const front:Skin=(u,y,inward)=>[u,y,.069+.075*(y-1.72)+inward]
-const slope=Math.hypot(1.15-WIDTH,.68),across=(1.15-WIDTH)/slope,along=.68/slope
+export const SILL=1.762,LINTEL=2.798,WIDTH=.795
+export const front:Skin=(u,y,inward)=>[u,y,.069+.075*(y-1.72)+inward]
+export const slope=Math.hypot(1.15-WIDTH,.68)
+const across=(1.15-WIDTH)/slope,along=.68/slope
 const wall={paint:PAINT,sill:SILL,lintel:LINTEL}
 /** The right corner, from the front to the door. */
-const corner:Skin=(u,y,inward)=>[WIDTH+across*u-along*inward,y,.069+.075*(y-1.72)*(1-u/slope)+along*u+across*inward]
+export const corner:Skin=(u,y,inward)=>[WIDTH+across*u-along*inward,y,.069+.075*(y-1.72)*(1-u/slope)+along*u+across*inward]
 
 /** The narrow table along the windscreen, and the thick rubber edge that hands lean on. */
-function table(kit:CabKit){
+export function table(kit:CabKit){
   const rows=[[1.2,.655,.4],[1.592,.668,.7],[1.606,.676,1,.9],[1.622,.675,1,1],[1.632,.664,1,.9],[1.634,.64,1,.2],[1.638,.44,.8],[1.65,.2,.5],[1.72,.13,.35],[SILL-.02,.12,.4]] as const
   const half=[0,.3,.6,.76,.79,.86,.98,1.08],xs=[...half.slice(1).map(x=>-x).reverse(),...half]
   kit.use(WRINKLE,GRAINED)
@@ -45,7 +46,7 @@ function ledge(kit:CabKit){
   for(const [i,turn] of [-.7,.5].entries())on(.255+i*.055,.587,()=>knob(kit,turn,.018))
 }
 /** Below the edge of the table the heater blows on the knees, beside the loudspeaker of the radio. */
-function heater(kit:CabKit){
+export function heater(kit:CabKit){
   const on=(x:number,draw:()=>void)=>kit.on([x,1.5,.6654],.033,draw)
   on(-.08,()=>{
     kit.use(BLACK,ENAMEL)
@@ -57,7 +58,7 @@ function heater(kit:CabKit){
   on(.225,()=>speaker(kit,.12))
 }
 /** The wall below the corner window, from the table down to the floor. */
-function lining(kit:CabKit,side:number){
+export function lining(kit:CabKit,side:number){
   kit.use(PAINT,ENAMEL)
   const xs=side>0?[-.04,.2,.45,slope+.03]:[slope+.03,.45,.2,-.04]
   kit.sheet(xs.length,3,(i,j)=>{
@@ -106,7 +107,7 @@ function keys(kit:CabKit){
 }
 const LEVER:Point=[-.457,1.634,.62]
 /** A Bakelite grip across a steel stem, in the slot of its quadrant. */
-function lever(kit:CabKit){
+export function lever(kit:CabKit){
   const [x,y,z]=LEVER,n=22
   kit.on([x,y,z],-Math.PI/2,()=>{
     kit.use(METAL,STEEL,.8)
@@ -131,7 +132,7 @@ function lever(kit:CabKit){
   })
 }
 /** The seat, and a flask beside the boot. */
-function belongings(kit:CabKit){
+export function belongings(kit:CabKit){
   const FLOOR=.91
   kit.use(0x22303a,CLOTH)
   kit.on([0,1.33,1.27],-Math.PI/2,()=>kit.slab(.47,.46,.07,[[.03,-.07,.4],[0,-.045,.7],[0,.02],[.012,.05],[.045,.062]]))
@@ -144,6 +145,15 @@ function belongings(kit:CabKit){
     kit.use(METAL,STEEL,.5)
     kit.turned([[.046,.249],[.046,.262],[.042,.266],[.04,.33],[.037,.336],[.0004,.337]])
   })
+}
+/** The case of the destination sign, and before it a visor of dark board that hides the lip of the roof. */
+export function roofEdge(kit:CabKit){
+  kit.use(PAINT,ENAMEL)
+  kit.sheet(2,6,(i,j)=>[(i*2-1)*.85,[2.763,2.763,2.768,2.78,3,3.02][j],[.15,.315,.327,.332,.332,.2][j],[.3,.7,.8,.9,.9,.6][j]])
+  kit.use(BLACK,CLOTH)
+  kit.sheet(2,3,(i,j)=>[(i*2-1)*.74,[2.6,2.605,2.765][j],[.255,.25,.21][j],[.6,.9,1][j]])
+  kit.use(BLACK,SMOOTH)
+  kit.tube([[-.74,2.6,.255],[.74,2.6,.255]],.006,8)
 }
 export function valmetCab(){
   const kit=cabKit()
@@ -158,13 +168,7 @@ export function valmetCab(){
   belongings(kit)
   coffee(kit,mug,{at:[-.49,1.654,.225],turn:-.6},{at:[.04,1.6355,.587],slope:.02},.6)
   kit.on([.3,1.636,.68],-Math.PI/2,()=>kit.rest('desk',.1))
-  // The case of the destination sign, and before it a visor of dark board that hides the lip of the roof.
-  kit.use(PAINT,ENAMEL)
-  kit.sheet(2,6,(i,j)=>[(i*2-1)*.85,[2.763,2.763,2.768,2.78,3,3.02][j],[.15,.315,.327,.332,.332,.2][j],[.3,.7,.8,.9,.9,.6][j]])
-  kit.use(BLACK,CLOTH)
-  kit.sheet(2,3,(i,j)=>[(i*2-1)*.74,[2.6,2.605,2.765][j],[.255,.25,.21][j],[.6,.9,1][j]])
-  kit.use(BLACK,SMOOTH)
-  kit.tube([[-.74,2.6,.255],[.74,2.6,.255]],.006,8)
+  roofEdge(kit)
   for(const [x,y,r] of dials)kit.on(onBoard(x,y,.0015),-fascia.lean,()=>rim(kit,r*2*fascia.half/1024))
   // Each lamp has a black socket. Its cap carries a piece of the drawing.
   kit.use(SEAL,SMOOTH)
