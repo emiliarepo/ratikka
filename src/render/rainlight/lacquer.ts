@@ -58,10 +58,11 @@ function mirrored(ray:V3,share:F,soft:number,clear=1,paint?:Node<'bool'>){
   If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
   return truly(ray,()=>image,share,spread.mul(.5),paint)
 }
-/** Which way a surface faces in the world, and the way from the eye to it. */
-const seenAt=(normal:V3)=>{
+/** Which way a surface faces in the world, and the way from the eye to it. Where `round` paint turns away within one pixel, only a part of that
+ * pixel is seen along the surface. Taken for the whole, it would be a white point. */
+const seenAt=(normal:V3,round=false)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
-  const facing=clamp(dot(eye,face).negate(),0,1).toVar(),away=facing.oneMinus().toVar()
+  const turned=round?length(fwidth(face)).mul(.5).min(.6):0,facing=clamp(dot(eye,face).negate().max(turned),0,1).toVar(),away=facing.oneMinus().toVar()
   return {face,ray:reflect(eye,face).toVar(),facing,away,steep:away.mul(away).mul(away).mul(away).toVar()}
 }
 
@@ -81,7 +82,7 @@ const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
 export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Bare metal. */metal:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;wet:F;/** How much of the street a point sees, if the shape knows. */open?:F}
 /** Colour under a clear coat, with glass, lamps and people in the same mesh. */
 export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Finish)=>seen((sum,{indirectSpecular})=>{
-  const {face,ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane)),clean=film.oneMinus().toVar()
+  const {face,ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane),true),clean=film.oneMinus().toVar()
   // Water fills every scratch, and at night the street in the doors is far brighter than the paint.
   const wetNight=underLamps.wet.mul(wet).toVar()
   // Polish has one mirror. The blurred one of three would lie over it like a mist, and make tyres as pale as their rims.
