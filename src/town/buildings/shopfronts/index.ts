@@ -1,7 +1,7 @@
 import {mainsAt} from '../../../render/mains.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,float,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
+import {attribute,float,floor,fract,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
 import {withSwap} from '../../../render/gpu/marks.js'
@@ -26,7 +26,7 @@ import {masonryLight} from '../facade.js'
 import {evening} from '../masonry.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {dress} from '../../../render/dress.js'
-import {billow} from './cloth.js'
+import {ROLL,billow,furled} from './cloth.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -64,8 +64,11 @@ function batch(moving=false,cloth=false){
   /** What is drawn next comes and goes with the real front of a shop: it moves back by so many metres, or vanishes. */
   let own:{place:Place;back?:number}|undefined
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],plans:number[]=[],rooms:number[]=[],indices:number[]=[],color=new T.Color()
+  /** What is drawn next belongs to an awning. Tells how far a point of it moves when it is rolled up. */
+  let rolls:((p:Point)=>Point)|undefined
   function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],plan=1,room?:Room,low=firm,high=firm){
-    if(cloth)flows.push(...low,...low,...high,...high)
+    // Belly and hem share a number, and the rest is how far the point goes when the awning is rolled up.
+    if(cloth)for(const [p,[belly,hem]] of [[a,low],[b,low],[c,high],[d,high]] as const)flows.push(Math.floor(hem*255)+belly*.99,...(rolls?.(p)??[0,0,0]))
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
@@ -94,7 +97,7 @@ function batch(moving=false,cloth=false){
       g.setAttribute('slide',new T.Float32BufferAttribute(slides,3))
       g.setAttribute('stand',new T.Float32BufferAttribute(stands,4))
     }
-    if(cloth)g.setAttribute('cloth',new T.Float32BufferAttribute(flows,2))
+    if(cloth)g.setAttribute('cloth',new T.Float32BufferAttribute(flows,4))
     if(panes||names)g.setAttribute('plan',new T.Float32BufferAttribute(plans,1))
     if(panes){
       g.setAttribute('room',new T.Float32BufferAttribute(rooms,4))
@@ -108,7 +111,7 @@ function batch(moving=false,cloth=false){
     m.receiveShadow=true
     return m
   }
-  return {quad,mesh,with(next?:{place:Place;back?:number}){own=next}}
+  return {quad,mesh,with(next?:{place:Place;back?:number}){own=next;rolls=undefined},roll(next?:typeof rolls){rolls=next}}
 }
 
 type Corners=readonly (readonly [x:number,z:number])[]
@@ -135,11 +138,12 @@ export const claim=(rings:Building['rings'],taken:Corners[]):Free=>room=>{
 
 function display(kind:string,i:number,seed:number){
   switch(kind){
+    case 'fast_food': case 'kiosk': return i%2?4:0
     case 'pub': return i%2?14:2
     case 'restaurant': case 'cafe': return (seed+i)%3
     case 'florist': return 3
     case 'music': return 9
-    case 'hairdresser': case 'pet_grooming': case 'beauty': return 10+i%2
+    case 'hairdresser': case 'pet_grooming': case 'beauty': case 'massage': return 10+i%2
     case 'optician': return 12
     case 'pharmacy': return 13
     case 'kitchen': case 'casino': return 15
@@ -147,13 +151,18 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[],fitter?:Fitter,house?:{age:Age;seed:number},free?:Free,blades:Point[]=[]){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
   const plinthColor=districtProfile.palette.plinth
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
+  /** How the points of an awning move that rolls up to the height `top` on a wall. */
+  const rolling=(wall:number,top:number)=>([x,y,z]:Point):Point=>{
+    const back=((z-z0)*dx-(x-x0)*dz-wall)*(1-ROLL.deep)
+    return [dz*back,(top-y)*(1-ROLL.high),-dx*back]
+  }
   // Local +X reads left to right, +D points out into the street.
   function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid,plan?:number,room?:Room){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
@@ -192,8 +201,8 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     panel(x,y,d,wide,wide/s.aspect,tint,s.uv,s.ink,plan)
   }
   /** What stands for a real front from afar: the bars, boards and paint of scripts/models/shops.py without their mouldings. */
-  function plainFront({cuts,entry,coat}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign,band:number){
-    const bars=coat.getHex(),foot=timber?.12:.255,sill=timber?.47:.3,half=timber?.096:.057,last=cuts.length-1
+  function plainFront({cuts,entry,coat,low}:Cut,{x,y,width:w}:StreetRow['shops'][number],paint:number,timber:boolean,awning:Awning,sort:Sign,band:number){
+    const bars=coat.getHex(),foot=timber?.12:low?.055:.255,sill=timber?.47:low?.1:.3,half=timber?.096:.057,last=cuts.length-1
     panel(x,y+(foot-.35)/2,.17,w,foot+.35,granite)
     for(const s of [-1,1])solid.quad(pt(x+s*w/2,y-.35,.08),pt(x+s*w/2,y-.35,.17),pt(x+s*w/2,y+foot,.17),pt(x+s*w/2,y+foot,.08),granite)
     for(let i=0;i<last;i++){
@@ -221,6 +230,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     if(sort==='board')box(x,y+3.34,.335,w,.06,.335,zinc)
     if(!awning)return
     const [high,out]=[y+HEAD-.42,1+wall],stripes=awning===1?1:11
+    solid.roll(rolling(wall,y+HEAD))
     for(let j=0;j<stripes;j++){
       const a=x-w/2+j*w/stripes,b=a+w/stripes,cloth=j%2?linen:paint
       stripe(a,b,[out,high],[wall,y+HEAD],.19,cloth)
@@ -229,6 +239,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       const u=x+s*(w/2-.07)
       solid.quad(pt(u,high-.09,.2),pt(u,high-.06,.2),pt(u,high,out),pt(u,high-.03,out),iron)
     }
+    solid.roll()
   }
   // Let the sill follow the ground while the head of the glass stays level.
   const datum=row.shops[0]?.store?Math.max(...row.shops.map(s=>s.y)):0
@@ -275,9 +286,9 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       solid.quad(pt(left,y+.29,.17),pt(right,y+.29,.17),pt(right,y+.33,.11),pt(left,y+.33,.11),plinthColor)
       for(const u of [left,right])solid.quad(pt(u,y-.32,.08),pt(u,y-.32,.17),pt(u,y+.29,.17),pt(u,y+.29,.08),stone)
     }else if(!real)panel(x,y+.005,.14,w,.65,plinthColor)
-    // The opening hours hang beside the door, or on it where a figure stands behind that place.
+    // The opening hours are on the glass of the door, or hang beside a door that nobody models.
     const edge=seed%2?count-1:0,hoursAt=edge===real?.entry?edge+(seed%2?-1:1):edge,hoursSpot=seed%2?cuts[hoursAt+1]-.26:cuts[hoursAt]+.26
-    const onDoor=real?.entry!==undefined&&real.figures.some(([middle,half])=>Math.abs(x+middle-hoursSpot)<half+.12)
+    const onDoor=real?.entry!==undefined
     for(let i=0;i<count;i++){
       const bay=cuts[i+1]-cuts[i],u=cuts[i]+bay/2
       const pane=display(goods,i,shop.store?seed+section:seed)
@@ -294,7 +305,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
         // Notices hang inside the glass, where somebody at the door or passing by reads them.
         const tape=(at:number,h:number,{uv,w,h:tall}:Note,wide=w)=>
           panel(at,y+h,.106,wide,tall*wide/w,0xffffff,uv,print,plan,{...noRoom,code:TAPED})
-        const pick=(address*7+seed*13+i*29+section*17)%60,{posters,hours,sale,cards,line}=atlas.notes,room=bay-.2
+        const pick=(address*7+seed*13+i*29+section*17)%60,{posters,sale,cards,stickers,line}=atlas.notes,hours=atlas.notes.hours(kind),room=bay-.2
         const entrance=i===real?.entry
         // Paper never hides a figure, nor other paper. The painted figures of a simple shop have no known place.
         const taken:Taken[]=(real?.figures??[]).map(([middle,half])=>[x+middle,half])
@@ -305,7 +316,13 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
           taken.push([spot,note.w/2])
         }
         // Above the place of the handwritten note.
-        if(entrance&&onDoor)tape(u+(i?-.2:.2),1.76,hours)
+        if(entrance&&onDoor){
+          const side=i?-1:1
+          tape(u+side*.2,1.76,hours)
+          // The handle is at the right end of every door.
+          tape(u+bay/2-.24,1.17,stickers[0])
+          for(let k=0,n=1+pick%3;k<n;k++)tape(u-bay/2+.21+k%2*.11,1.19-Math.floor(k/2)*.11,stickers[1+(pick+k)%(stickers.length-1)])
+        }
         if(i===hoursAt&&!onDoor){
           tape(hoursSpot,1.62,hours)
           tape(hoursSpot,1.4,cards)
@@ -318,6 +335,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
             hang(at,1.35+pick%4*.08,first)
             if(room>1.5&&pick%3===0)hang(at-side*.47,1.35+pick%4*.08+pick%7*.006,posters[(pick+2)%posters.length])
           }
+        }
+        if(kind==='empty'){
+          // Brown paper and old newspapers behind the glass, put up in a hurry.
+          solid.with(real&&{place:real,back:.19+(i===real.entry?real.porch:0)})
+          for(let k=0,n=Math.max(1,Math.round(room/.62));k<n;k++){
+            const wide=room/n,sag=(address*3+k*7+i*5)%6*.022
+            panel(u-room/2+(k+.5)*wide,y+1.46-sag/2,.102+k%2*.003,wide+.03,2.2-sag,[0xb59f78,0xc4b08a,0xcfcabb,0xa9946f][(address+k+i)%4])
+          }
+          solid.with(real&&{place:real})
+          continue
         }
         if(goods==='clothes'&&pick%4===1&&room>1&&!entrance)hang(u,1.95,sale)
         if(i===Math.floor((count-1)/2)&&room>1&&address%3)tape(u,food?1.02:2.06,line(kind),Math.min(1.7,room-.12))
@@ -395,6 +422,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     text(sign,x,y+plate.at,sort==='stone'?.15:plate.out+.01,w-(sort==='stone'?.5:.28),tall,paint,face,sort==='stone'?build.ink:0xffffff)
     ink.with()
     if(near&&awning&&!real){
+      solid.roll(rolling(Math.max(.03,cloth),y+2.74))
       const stripes=awning===1?1:Math.round(w/.45)|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
@@ -414,6 +442,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       ![...row.shops,...row.doors].some(o=>o!==shop&&Math.abs(o.x-u)<('width' in o?o.width/2:1)+.1)):undefined
     if(beside!==undefined){
       const u=beside,h=y+3.03
+      blades.push(pt(u,h,1.2))
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,face)
@@ -472,8 +501,8 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   const atlas=makeAtlas()
   const shift=units&&shifting(units.ready.shops.min(units.ready.fronts),units.eye)
   // The bars of an awning stand, and its cloth moves.
-  const rests=shift?.place??positionGeometry,flow=attribute<'vec2'>('cloth','vec2'),out=normalGeometry
-  const place=flies()&&sky?rests.add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),flow.x,flow.y,out)):undefined
+  const rests=shift?.place??positionGeometry,flow=attribute<'vec4'>('cloth','vec4'),out=normalGeometry
+  const place=flies()&&sky?rests.add(flow.yzw.mul(furled)).add(billow(sky)(rests.xz,rests.x.mul(out.z).sub(rests.z.mul(out.x)),fract(flow.x),floor(flow.x).div(255),out).mul(furled.oneMinus())):undefined
   // Beside models it takes the light as they do.
   const solid=steady(shift&&sky?Object.assign(new SheenMaterial(light=>{masonryLight(light,sky,normalWorldGeometry);addLamplight(light,positionWorld,normalWorldGeometry)}),
     {side:T.DoubleSide,roughness:.55,dry:true,colorNode:attribute<'vec3'>('color','vec3').mul(evening(sky.night,float(1.5))),positionNode:place??shift.place,maskNode:shift.kept.or(shift.moves)})
@@ -522,14 +551,14 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[]
+    const fitter=units&&level===0?createFitter():undefined,a=batch(!!units,!!sky&&flies()),b=batch(!!units),lights:ShopLight[]=[],blades:Point[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,notes:atlas.notes,label(name,bg,face){
       const {page,...place}=labels.label(name,bg,face)
       const ink=pages[page]??=batch(!!units)
       return {...place,ink}
     }}
-    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free)
+    for(const {row,address,house,free} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights,fitter,house,free,blades)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -557,6 +586,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     })
     group.add(...meshes)
     group.userData.shops=lights
+    group.userData.blades=blades
     if(fitter?.units.length)units?.offer('shops '+tile.key,fitter.units)
     group.userData.dispose=()=>{
       if(fitter)units?.drop('shops '+tile.key,fitter.units)

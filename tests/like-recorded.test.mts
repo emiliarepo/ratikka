@@ -4,7 +4,7 @@ import {BLOCK,Band,Noise} from '../web/audio/engine/dsp.js'
 import {Engine} from '../web/audio/engine/engine.js'
 import {Beyond} from '../web/audio/engine/beyond.js'
 import {Tram,machines} from '../web/audio/engine/tram.js'
-import {Packer} from '../web/audio/pack.js'
+import {Packer,ownTram} from '../web/audio/pack.js'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 
 // What public recordings of trams and streets have in common, and what ours once lacked. docs/sound.md has the numbers.
@@ -65,4 +65,29 @@ test('a car that has to leave its place among the sounds fades, and does not bre
   const at=(a:number)=>level(x,a,a+.05)
   assert.ok(at(2.1)>at(1.9)-14,`${at(1.9)} ${at(2.1)}`)
   assert.ok(at(2.8)<at(1.9)-30,`${at(1.9)} ${at(2.8)}`)
+})
+test('in a car the lowest bass stays below the boom of the body, and an old one lets in the hiss of its rails',()=>{
+  const ride=(type:'x54'|'x34')=>{
+    const x=street(5,()=>ownTram({stock:type,view:'saloon',speed:12,traction:.2}),{view:'saloon',speed:12})
+    const at=(hz:number)=>level(octave(x,hz),1)
+    return {deep:at(125)-at(36),top:at(500)-at(5600)}
+  }
+  const fresh=ride('x54'),old=ride('x34')
+  // Recordings: 10 to 19 dB, and a top that is 6 dB closer in the older car.
+  assert.ok(fresh.deep>8&&old.deep>3,`${fresh.deep} ${old.deep}`)
+  assert.ok(old.top<fresh.top-4,`${old.top} ${fresh.top}`)
+})
+test('grass, setts and the age of the rail are heard under a car',()=>{
+  const at=(rough:number,ground:number)=>level(street(4,()=>ownTram({stock:'x34',view:'saloon',speed:11}).map(part=>part.part===3?part:{...part,rough,ground}),{view:'saloon',speed:11}),1)
+  assert.ok(at(5,3)>at(-5,-3)+4,`${at(5,3)-at(-5,-3)}`)
+})
+test('a crossing is felt in a car, and a weld is heard over the rolling',()=>{
+  const thud=(knock:number)=>{
+    const x=octave(street(4,t=>ownTram({stock:'x34',view:'saloon',speed:9}).map(part=>part.part===0&&Math.abs(t-3)<.01?{...part,knocks:[knock,0]}:part),{view:'saloon',speed:9}),125)
+    return level(x,3.02,3.22)-level(x,2,2.9)
+  }
+  const crossing=thud(.21),weld=thud(.035)
+  assert.ok(crossing>5&&crossing<20,`${crossing}`)
+  assert.ok(weld>2,`${weld}`)
+  assert.ok(crossing>weld+3,`${crossing} ${weld}`)
 })

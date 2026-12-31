@@ -8,7 +8,13 @@ export const partAt=(stock:TramVoice,part:number)=>[first[stock],0,-first[stock]
 /** Bogies in metres ahead of the middle, and half the distance between the wheelsets of each. */
 export interface Wheels {bogies:readonly number[];axle:number}
 /** The hard places in the rails of a route between two others. A wheel is thrown up by the bend there times its speed. */
-export interface Bed {visit(from:number,to:number,meet:(knock:{s:number;bend:number})=>void):void}
+export interface Bed {
+  visit(from:number,to:number,meet:(knock:{s:number;bend:number})=>void):void
+  /** How the rails sound there, in decibels against ordinary ones. */
+  laid?(s:number):{rough:number;ground:number}
+  /** What wear and weather have left in them. */
+  wear?(s:number):{wavy:number;filled:number;keen:number}
+}
 
 /** Follows one vehicle, and says which axle meets which hard place in each step. Every bogie hits it in turn. */
 export class Axles{

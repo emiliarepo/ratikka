@@ -46,7 +46,9 @@ export class Head{
     balance.body=body
     balance.along=-local.z
     balance.high=local.y
-    eye.position.add(local.set(balance.right,balance.lift,-balance.forward).applyQuaternion(frame.copy(group.quaternion)))
+    // The body of a train sways below the driver, who takes only most of it along.
+    const {aloof}=springs.car.spec,{up,right}=springs.car.bodies[body]
+    eye.position.add(local.set(balance.right-aloof*right,balance.lift-aloof*up,-balance.forward).applyQuaternion(frame.copy(group.quaternion)))
     // Small turns add up, so one axis can hold all of them.
     const leant=PASSED*pitch,tipped=PASSED*(roll+rock),own=level?0:1
     const back=1-Math.exp((this.time-balance.time)/LEVEL)

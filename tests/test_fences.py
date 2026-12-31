@@ -61,27 +61,27 @@ def reached(pieces, gates, spot):
 
 def test_a_closed_yard_gets_one_gate_towards_the_street():
     pieces, report = [(ring(0, 0), MESH)], Counter()
-    gates = yards(pieces, [], Around, report)
+    gates, _ = yards(pieces, [], Around, report)
     assert len(gates) == 1 and pieces[0][0].interpolate(gates[0][1]).y == 0
     assert reached(pieces, gates, (10, 10)) and not reached(pieces, [], (10, 10))
 
 
 def test_a_yard_behind_a_yard_opens_too():
     pieces = [(ring(0, 0), MESH), (sh.LineString([(0, 20), (0, 40), (20, 40), (20, 20)]), MESH)]
-    gates = yards(pieces, [], Around, Counter())
+    gates, _ = yards(pieces, [], Around, Counter())
     assert len(gates) == 2
     assert reached(pieces, gates, (10, 10)) and reached(pieces, gates, (10, 30))
 
 
 def test_an_open_yard_and_a_small_cage_stay_as_they_are():
-    assert not yards([(sh.LineString([(0, 0), (20, 0), (20, 20)]), MESH)], [], Around, Counter())
-    assert not yards([(ring(0, 0, 3), MESH)], [], Around, Counter())
+    assert not yards([(sh.LineString([(0, 0), (20, 0), (20, 20)]), MESH)], [], Around, Counter())[0]
+    assert not yards([(ring(0, 0, 3), MESH)], [], Around, Counter())[0]
 
 
 def test_a_yard_closed_by_a_house_and_a_fence_opens_in_the_fence():
     house = sh.box(0, 10, 20, 20)
     fence = sh.LineString([(0, 10), (0, 0), (20, 0), (20, 10)])
-    assert len(yards([(fence, WOOD)], [house], Around, Counter())) == 1
+    assert len(yards([(fence, WOOD)], [house], Around, Counter())[0]) == 1
 
 
 def test_the_gate_of_a_museum_gets_a_portal_and_a_wide_drive_does_not():
@@ -111,3 +111,40 @@ def test_the_kinds_are_those_of_the_game():
     kinds = {name: int(n) for name, n in re.findall(r'([A-Z]+)=(\d+)', source.split('export const masonry')[0])}
     assert kinds == {name.upper(): n for n, name in enumerate(fences.NAMES)}
     assert np.all([getattr(fences, name) == n for name, n in kinds.items()])
+
+
+def test_a_fence_that_shuts_a_yard_without_room_for_a_gate_goes():
+    # A yard between houses. The gap in the front row is too narrow for a gate.
+    houses = [sh.box(0, 0, 9, 3), sh.box(10.4, 0, 20, 3), sh.box(0, 3, 3, 20), sh.box(17, 3, 20, 20), sh.box(0, 17, 20, 20)]
+    gates, shut = yards([(sh.LineString([(9, 1.5), (10.4, 1.5)]), RENDER)], houses, Around, Counter())
+    assert not gates and shut == {0}
+
+
+def beside_a_road(line, ends=(True, True)):
+    """What goes of a fence where the carriageway starts at z = 0 and the pavement is three metres wide."""
+    p = np.array(line, float)
+    return fences.sticks_out(p, (p[:, 1] > 0) & (p[:, 1] < 3), np.abs(p[:, 1]), np.tile((0., -1.), (len(p), 1)), ends)
+
+
+def test_no_fence_ends_across_a_pavement():
+    z = np.arange(8, 0, -.5)
+    across = beside_a_road([(0, q) for q in z])
+    assert (across == (z < fences.KERB)).all()
+    # It goes on in another fence there, or runs along the street.
+    assert not beside_a_road([(0, q) for q in z], (True, False)).any()
+    assert not beside_a_road([(x, 1.) for x in range(8)]).any()
+
+
+def test_the_roads_of_the_cars():
+    # Rank, flags, lanes, speed and cars a day, then decimetres from point to point. The second one is a bridge.
+    roads = list(fences.driven_roads({'ways': [[1, 0, 1, 1, 30, 100, 100, 50, 200, 0], [1, 2, 1, 1, 30, 100, 0, 0, 200, 0]], 'access': [[1, 1, 1, 0, 30, 9, 0, 0, 0, -40]]}))
+    assert [list(q.coords) for q in roads] == [[(10, 5), (30, 5)], [(0, 0), (0, -4)]]
+
+
+def test_no_scraps_of_a_fence():
+    def line(x0, x1, z=0.):
+        return sh.LineString([(x0, z), (x1, z)])
+    whole = [line(0, 40), line(100, 103), line(200, 203), line(300, 303), line(303, 330)]
+    pieces = [line(0, 9), line(100, 103), line(200, 203), line(300, 303), line(303, 330)]
+    # Most of the first one is gone, the second stands alone, the third at a house and the fourth in a longer fence.
+    assert fences.left_over(pieces, [0, 1, 2, 3, 4], whole, [sh.box(203.3, -5, 210, 5)]) == {0, 1}

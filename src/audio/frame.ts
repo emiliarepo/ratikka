@@ -1,21 +1,22 @@
 import type {Bicycle} from '../core/cycling.js'
 import type {Rave} from '../life/encounters/popups.js'
-import type {Call} from './engine/nature.js'
+import type {Call,Fall} from './engine/nature.js'
 import type {Kind,fires} from './engine/packet.js'
 import type {Floor} from './engine/people.js'
 import type {Drum} from './engine/rain.js'
 import type {Wheels} from './engine/road.js'
 import type {Thing} from './engine/things.js'
+import type {Sole} from './engine/shoes.js'
 import type {Machine} from './engine/tram.js'
 
 export type TramVoice=Machine
-export type {Call,Drum,Floor,Wheels}
+export type {Call,Drum,Floor,Sole,Wheels}
 /** Something in the city that makes a sound, and where it is from the ears: metres to the right, up and ahead. */
 export interface Placed {
   /** The same for as long as it is the same thing. */
   id:number
   kind:Exclude<Kind,'none'>
-  type?:Machine|Wheels|Call|Floor|Thing
+  type?:Machine|Wheels|Call|Floor|Thing|Fall
   x:number;y:number;z:number
   /** What a wall in between leaves of it, and from which pitch on it keeps the rest. */
   gain:number
@@ -46,10 +47,23 @@ export interface Placed {
   rattle?:number
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
+  /** What that shoe has under it. */
+  sole?:Sole
+  /** How deep a puddle the shoe or the wheels are in, from 0 to 1. */
+  deep?:number
   ring?:boolean
-  /** Sand that a tram blows on the rail, and wheels that slip, from 0 to 1. */
+  /** Sand that a tram blows on the rail before this bogie, and how much its wheels slip, from 0 to 1. */
   sand?:number
   slip?:number
+  /** Speed of the wheels that the motors turn, in m/s, if they slip. */
+  spin?:number
+  /** Decibels that a rail is rougher than others, and that the ground under it answers louder. */
+  rough?:number
+  ground?:number
+  /** Short waves in the rail and a groove full of sand or leaves, from 0 to 1, and how readily a wheel sings there, 1 for an ordinary rail. */
+  wavy?:number
+  filled?:number
+  keen?:number
 }
 /** A rocket that is heard in this step: its burst, its rise or the thump of its tube, metres to the east, up and to the south of the ears. */
 export interface Shot {
@@ -107,12 +121,18 @@ export interface SoundFrame {
   /** Everything around the ears. Without it only the tram sounds, straight ahead. */
   placed?:readonly Placed[]
   room?:Room
+  /** What the street has beyond that: how many walk there, how much of one of them gets here, and what all the cars together leave at the ears. */
+  rest?:Readonly<{walk:number;near:number;tyres:number}>
   /** The night of the rockets: how busy the whole city is, what is heard of it now, and the bearing of the ears. */
   rockets?:{busy:number;shots:readonly Shot[];yaw:number}
   floor?:Floor
+  /** How far deep new snow swallows the city, from 0 to 1. */
+  deep?:number
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number
+  /** How hard drops from a tree fall on the roof of the car that the ears are in, next to steady rain, from 0 to 1. */
+  patter?:number
   /** How wet the street is, from 0 to 1. Without it, it is wet while it rains. */
   wet?:number
   /** How hard it freezes in still air, from 0 to 1. Snow squeaks then, and one hears far. */

@@ -1,23 +1,28 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
-import {clamp,screenUV,vec2,vec4} from 'three/tsl'
-import {localLights,type LightCity,type LightTime} from './lamps.js'
+import {Fn,abs,clamp,dot,fwidth,screenUV,step,vec2,vec3,vec4} from 'three/tsl'
+import {housed,localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame,type CinemaUniforms} from './cinema.js'
 import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
 import {createCells} from './cells.js'
+import {createLampShade} from './lamp-shade.js'
+import {createThrown,type Hung} from './thrown.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
+import {createLater} from './later.js'
+import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
+import {exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
+import {createWalk} from '../rainlight/walk.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
 import {createPanes} from '../rain/panes.js'
@@ -37,11 +42,13 @@ const GRADES=[
 /** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
  * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
 const GREY_DAY=.4,SOFT=.2
-/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
-const DRY=1.25
+/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey. Any wider, and the folds of the sky
+ * run together. */
+const DRY=.92
 /** How far a clear day opens the shade. On open ground the sun gives as much more light than the sky as outside, but a camera also develops the shade of a
- * street brighter than its film alone would. In photographs asphalt in the sun is three times as bright as beside it in the shade, and here it was six. */
-const SHADE=2
+ * street brighter than its film alone would. `HIGH` is what a high sun takes from that. An eye that looks at sunlit setts at noon leaves the shaded side of the street
+ * three to four stops darker, and pictures with twice the light in it looked flat. */
+const SHADE=2,HIGH=.8
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -54,7 +61,7 @@ function drawsLight(display:Display){
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
-  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** Called once the lamps around the eye are known. */lit?:()=>void}){
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** The windows of the houses around. */panes?:()=>Iterable<Hung>;/** Called once the lamps around the eye are known. */lit?:()=>void}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.marks=1
@@ -63,6 +70,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
   const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture(),lit=passPicture(),hanging=passPicture()
+  lit.texture.name='Light on the city'
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Rain and snow, on their own at the size of the screen.
@@ -75,7 +83,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass:CinemaUniforms={...cinemaUniforms(),rivers},u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer}):undefined
+  const limbs=initialLevel.passes===3&&display.api==='WebGPU'?createLimbs():undefined
+  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass,{depth:depthOf(hdr),metres,reversed:!!display.reversedDepthBuffer,movers:limbs}):undefined
   let exposure:ReturnType<typeof createExposure>|undefined
   const kept=history&&!initialLevel.compact?createLast(space,camera):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
@@ -92,15 +101,37 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)
+  // A display leans, so the points beside this one lie a little nearer or farther.
+  const around=(ahead:Node<'float'>,all:boolean)=>{
+    const give=fwidth(ahead).mul(3).add(.003).toVar(),found=[[0,0],[-1,0],[1,0],[0,-1],[0,1]].map(([x,y])=>{
+      const beyond=space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus()).add(vec2(x,y).div(space.size))).sub(ahead)
+      return step(give.negate(),all?abs(beyond).negate():beyond)
+    })
+    return all?found.reduce((a,b)=>a.mul(b)):found.reduce((a,b)=>a.add(b)).div(found.length)
+  }
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
+  const walk=cells?createWalk(display,scene):undefined
+  const thrown=cells&&roofs?.panes?createThrown(display,space,sky.u,u,glass,roofs.panes):undefined
+  const lampShade=cells&&bounce&&display.lamps?createLampShade(display,space,sky.u,u,glass,bounce,casters,display.lamps,pictureNode(hdr.texture),
+    ()=>city?[city.layers.objects,city.layers.trees]:[],housed(city)):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
     farthest:above?farthestOf(depthOf(hdr),metres,space.size):undefined,sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU',bodies,cells)
-  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
+  const over:Over|undefined=history&&!initialLevel.compact?{scene:new T.Scene(),clear,rest,eyeAt:space.eyeAt,normalAt:space.normalUnder,picture:uv=>look(space.image,uv).rgb,veil:new T.Scene()}:undefined,laying=over&&createLaying(clouds.texture,space.rangeAt)
   if(over&&laying)over.scene.add(laying.mesh)
+  // By day the eye opens for the cab, and the light pass knows by how much. Several places together even out its grain, which turns from picture to picture.
+  const gain=Fn(()=>{
+    const plain=pictureNode(hdr.texture),shone=pictureNode(lit.texture),sum=vec2(1e-4).toVar(),at=vec2(screenUV.x,screenUV.y.oneMinus()).toVar()
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      const q=at.add(vec2(x,y).mul(5).div(space.size)).toVar()
+      sum.addAssign(vec2(dot(pick(shone,q,space.size).rgb,vec3(1)),dot(pick(plain,q,space.size).rgb,vec3(1))))
+    }
+    return sum.x.div(sum.y).clamp(.3,3)
+  })()
+  const later=above&&over?createLater(over.scene,around,gain):undefined
   if(lights.dust)(above&&over?over.scene:scene).add(lights.dust)
   /** Draws them, if any fall. */
   function rain(){
@@ -158,6 +189,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
+    if(tier===3&&history)limbs?.resize(w,h)
+    else limbs?.dispose()
     if(tier===3&&over){
       drops.setSize(size.x,size.y)
       clouds.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
@@ -199,8 +232,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     glass.sunLens.value.z=0
     for(const target of targets)target.dispose()
     history?.release()
+    limbs?.dispose()
+    walk?.release()
     distance.release()
     lights.release()
+    lampShade?.release()
   }
 
   // Use the same target as the next frame. A different format or sample
@@ -235,7 +271,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   }
 
   /** How far the eye is out of the saloon. It takes a moment to go through the door. */
-  let street=1,then=0
+  let street=1,then=0,clock=0
   function render(ctx:LightTime&CinemaFrame&{season?:Season},quality=2,smear=false){
     sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
@@ -250,19 +286,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
-    // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    // A dry grey day gets a softer one, for open asphalt, walls and lawns.
-    // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
     // The traced light takes a second to settle after a jump. What the eye makes of the light does not wait for it, or the shade would brighten before one's eyes.
-    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
+    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
-    const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
-    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
+    const closed=sky.clouds?street*lid.value:0,clear=known*daylit.value*noon.value
+    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.015*dry,full*(1-sky.u.night.value)))
+    photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
@@ -273,16 +305,25 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
-      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3)
+      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0,!!cells&&tier===3,ctx.over?.lifted)
       display.setRenderTarget(hdr)
       space.pixel.value.set(1/hdr.width,1/hdr.height)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0,rebuilt=tier===3?history:undefined
       rebuilt?.shake(camera,hdr.width,hdr.height)
+      if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
-      try{display.render(scene,camera)}
-      finally{
+      try{
+        if(rebuilt&&walk){
+          walk.draw(camera,hdr.width,hdr.height)
+          display.setRenderTarget(hdr)
+        }
+        display.render(scene,camera)
+        walk?.done()
+        if(rebuilt)limbs?.draw(display,scene,camera)
+      }finally{
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         rebuilt?.straight(camera)
+        if(rebuilt)later?.after()
       }
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
@@ -296,11 +337,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
-      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
+      u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
+      metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
-      u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
+      // No map of the sun knows the walls inside a station. The windows of the street threw their patches on its plaster, and beams went through its roof.
+      const hall=ctx.inHall??0
+      u.scattering.value=active?(1-hall)*fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
       u.sunRing.value=shadow.radius
       u.distant.value=active?reach:0
@@ -317,10 +361,13 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamp pass reads the car's frame.
       const continuous=cinema.update(ctx,camera,film,smear)
       rivers?.update(display,ctx.time,tier===3&&film&&ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?rainfall(ctx):0,glass.pace.value)
-      if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
+      if(tier===3)bodies.update(camera,ctx.cars,ctx.road,ctx.tram)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
+      thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5&&hall<.5)
+      lampShade?.update(camera.position,lights.posts,Math.min(1,Math.abs(ctx.time-clock)),ctx,tier===3&&film&&(ctx.below??0)<.5)
+      clock=ctx.time
       measure.draw(display,range)
       // Once in the first picture too, or its shader would be built in the middle of a ride, as the sun comes into view.
       if(glass.sunLens.value.z>0||!sunSeen){
@@ -364,6 +411,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         shade()
         first?.draw(display,lit)
         ;(icy??own.light).draw(display,lit)
+        thrown?.draw(lit)
+        lampShade?.draw(lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
@@ -397,20 +446,48 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
+  const shown=new Map<number,{highlight:Pass;finish:Pass}>()
+  /** Puts a lit picture that was made elsewhere through the lens and the film of the last one, with the metres in its fourth part. */
+  function develop(picture:T.Texture){
+    if(!tier)return
+    const film=sky.u.film.value>0,p=camera.projectionMatrix.elements,g=GRADES[tier-1],own=grade(tier)
+    let lens=shown.get(tier)
+    if(!lens)shown.set(tier,lens=own.light?own:{highlight:new Pass('Bright spots of a photograph',steps.extract(true)),finish:new Pass('Film of a photograph',steps.composite(g.smear,false,false,'lens'))})
+    space.image.value=picture
+    space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+    space.pixel.value.set(1/made.x,1/made.y)
+    u.over.value=0
+    try{
+      lens.highlight.draw(display,bright)
+      blur.wide.draw(display,wide)
+      blur.glow.draw(display,glow)
+      if(film){
+        blur.spread.draw(display,spread)
+        blur.halo.draw(display,halo)
+      }
+      lens.finish.finish(display)
+    }finally{display.setRenderTarget(null)}
+  }
+
   function dispose(){
+    for(const {highlight,finish} of shown.values()){highlight.dispose();finish.dispose()}
     lights.dispose()
     history?.dispose()
+    limbs?.dispose()
     exposure?.dispose()
     kept?.dispose()
+    walk?.dispose()
     distance.dispose()
     casters.dispose()
     mist?.dispose()
     bounce?.dispose()
     cells?.dispose()
+    thrown?.dispose()
+    lampShade?.dispose()
     cover?.dispose()
     const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,render,warmStreet,resize,again,whole,release,dispose}
+  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }

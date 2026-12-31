@@ -21,9 +21,9 @@ export function passersOf(routes:Readonly<Record<string,Line>>,{reach=REACH,most
       const far=Math.hypot(one.x-eye.x,one.z-eye.z)-one.half
       if((still||one.speed>1)&&far<reach&&Math.abs(y-eye.y)<LEVELS)all.push({...one,far})
     }
-    for(const {x,y,z,yaw,speed,type='car'} of cars){
+    for(const {x,y,z,yaw,speed,type='car',plough} of cars){
       const body=BODY[type]
-      if(body)add(y,{x,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),half:body[0],wide:body[1]+.15,speed,bulk:BULK[type]??.34,nose:true,tail:true})
+      if(body)add(y,{x,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),half:body[0],wide:body[1]+.15,speed,bulk:BULK[type]??.34,nose:true,tail:true,plough})
     }
     for(const {entry:{key,s,speed},train:{sections}} of trams){
       const route=routes[key]

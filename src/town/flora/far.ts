@@ -11,7 +11,7 @@ import {byKind} from './bark.js'
 import {BARK,NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {ACROSS,FRAME,HIGH,SIDES,THICK,type Portrait} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,turnOf,wood,type FloraUniforms} from './shader.js'
-import {freshOf,leafTone,seasonOf} from './leaves.js'
+import {boughOf,freshOf,keptOf,leafTone,seasonOf,sheerOf} from './leaves.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -63,6 +63,7 @@ export function easel(){
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
   readonly dry=true
+  readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
     const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
@@ -74,7 +75,7 @@ export class PortraitMaterial extends SheenMaterial {
       instanceColor.assign(vec3(1))
       const {sway}=gale(u,origin,phase,tall,p.y),eye=cameraPosition.xz.sub(origin.xz).toVar(),to=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
       // The picture from the nearest side, and the next one, which comes in while the eye goes round.
-      const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar()
+      const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).sub(matrix.mul(vec4(1,0,0,0)).w).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar()
       if(bared)naked.assign(step(u.leaves,fract(phase.mul(3.7)).mul(.5).add(.02)))
       way.assign(vec4(place.mul(SIDES).add(mod(first,SIDES)),place.mul(SIDES).add(mod(first.add(sign(off)).add(SIDES),SIDES)),off,smoothstep(.3,.7,off.abs())))
       kind.assign(vec3(floor(own.x).sub(place.mul(8)),fract(own.x).mul(2),tall))
@@ -116,7 +117,7 @@ export class PortraitMaterial extends SheenMaterial {
       const snow=mix(bare.mul(body.y).mul(green),body.z,bald).toVar(),sky=saturate(body.x.add(light.y.mul(.6))).toVar()
       needled.assign(snow.oneMinus())
       // Leaves in the colours of those nearby, with the same change from the outside of a crown to its inside in autumn.
-      const lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot),body.y,sky)
+      const bough=boughOf(right.mul(at.x.sub(.5).mul(wide)).add(vec3(0,tree.w,0)),tree.z).toVar(),lot=fract(body.y.mul(7.31).add(sky.mul(3.7))),leaves=leafTone(seasonOf(u,tint,kind.x,tree.z,sky,tree.w,lot,bough),body.y,sky)
       const needle=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x))
       const radius=body.y.mul(THICK),bark=byKind(BARK.map(([r,g,b],i)=>[r*(i?.105:.5),g*(i?.105:.5),b*(i?.105:.5)] as const),kind.x)
       // The upper half of a pine is orange, and the foot of a birch is black.
@@ -140,6 +141,8 @@ export class PortraitMaterial extends SheenMaterial {
       const own=trades?smoothstep(0,.7,shown):float(1),alpha=saturate(body.w.mul(1.12)).mul(own).toVar()
       // Its leaves go one after the other too, those at the end of the twigs first.
       if(bared)alpha.mulAssign(mix(1,smoothstep(lot.mul(.7),lot.mul(.7).add(.3),u.leaves),green.mul(needles.oneMinus()).mul(step(naked,.5))))
+      // Some trees are half bare, bough by bough, as they are nearby. The picture holds the leaves of a mean one.
+      if(!bared)alpha.mulAssign(mix(1,smoothstep(lot.mul(.8),lot.mul(.8).add(.25),keptOf(kind.x,tree.z,bough)),green.mul(needles.oneMinus()).mul(u.autumn)))
       covered.assign(alpha)
       return vec4(colour,alpha)
     })()
@@ -163,6 +166,6 @@ export class PortraitMaterial extends SheenMaterial {
   private readonly _green:F
   override setupLightingModel(){
     const kind=varyingProperty('vec3','farKind'),needles=step(5.5,kind.x)
-    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles}})
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),this._green),float(.7),false,false,{is:this._green,upper:normalize(this._from),seen:float(1),far:float(1),vein:float(0),crown:{from:this._from,mean:this._mean,alone:1,needles,sheer:sheerOf(kind.x)}})
   }
 }

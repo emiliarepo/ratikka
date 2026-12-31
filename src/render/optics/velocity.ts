@@ -1,11 +1,11 @@
 import {Euler,Matrix3,Quaternion,Vector3,Vector4,type Object3D,type PerspectiveCamera} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cos,dot,int,renderGroup,select,sin,uniformArray,vec3} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cos,dot,int,renderGroup,float,select,sin,step,uniformArray,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 
 type List={element(i:Node<'int'>):Node<'vec4'>}
 type Section={group:Object3D,length:number}
-export type MovingCar={train:{sections:readonly Section[],halfWidth:number},dist:number,entry:{uid:string}}
+export type MovingCar={train:{sections:readonly Section[],halfWidth:number;readonly stock?:string},dist:number,entry:{uid:string}}
 
 type Kind='car'|'van'|'lorry'|'artic'|'bus'
 /** Somebody on foot or on a bicycle. Riders move with their tram. */
@@ -39,6 +39,8 @@ const WALK:Size=[.45,.5,2.3],CYCLE:Size=[1,.45,2.1]
 // The own tram, one that passes it, the traffic around and the people close by. No extra colour attachment on
 // the city render, and no velocity pass over the buildings or the street.
 const LIMIT=32,ROWS=5
+/** Half the width of the narrowest vehicle with paint and glass, in metres. People and bicycles are narrower. */
+export const WIDE=.8
 /** Places in the table that traffic leaves to the people. */
 const KEPT=8
 /** Metres within which a person has a box. Farther off, a step moves them by a point or two of the picture. */
@@ -152,8 +154,9 @@ export function carMotion(){
   }
   // The current depth supplies the surface. Keep foreground posts and the
   // pavement out of the moving box, including when a tram climbs a hill.
-  const before=Fn(([p]:[Node<'vec3'>])=>{
-    const point=vec3(0).toVar()
+  /** Where the surface at `p` was in the last picture. W is 1 on what has paint and glass, and 0 on people, bicycles and all that stands. */
+  const passed=Fn(([p]:[Node<'vec3'>])=>{
+    const point=vec3(0).toVar(),shiny=float(0).toVar()
     point.assign(p)
     Loop({start:int(0),end:int(count),type:'int'},({i}:{i:Node<'int'>})=>{
       const j=i.mul(ROWS),at=boxes.element(j),along=boxes.element(j.add(1)),side=boxes.element(j.add(2))
@@ -165,6 +168,7 @@ export function carMotion(){
         const wheel=cycles.and(out.lessThan(SPOKES)).and(far.lessThan((WHEEL+.01)**2)).toVar(),road=cycles.and(y.lessThan(PEDALS)).and(abs(s).greaterThan(FEET))
         If(wheel.or(y.greaterThan(last.w).and(road.not())),()=>{
           point.addAssign(go.xyz.add(last.xyz.cross(q)))
+          shiny.assign(step(WIDE,along.w))
           // A rim looks the same however it is turned, and goes with the rider. The spokes roll: their tops run twice as fast, their feet rest.
           If(wheel.and(far.lessThan(RIM**2)),()=>{
             const c=cos(go.w).sub(1),n=sin(go.w)
@@ -174,7 +178,8 @@ export function carMotion(){
         })
       })
     })
-    return point
+    return vec4(point,shiny)
   })
-  return {update,before,count,rows}
+  const before=(p:Node<'vec3'>)=>passed(p).xyz
+  return {update,before,passed,count,rows}
 }

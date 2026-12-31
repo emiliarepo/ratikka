@@ -1,3 +1,4 @@
+import {list,numbers} from '../../../core/rc.js'
 import {BLOCKS,HOUSES,PRIOR_GRID} from './priors.js'
 import {wings,type Frame,type Outline} from '../solid/outline.js'
 import type {RoofShape} from '../solid/pitched.js'
@@ -96,10 +97,17 @@ const blockRoof:Readonly<Record<Period,readonly [share:number,slope:number]>>={
 
 const extruded:ReadonlySet<string>=new Set(['small','timber','apartment','modern','works','campus','office'])
 
-/** A block of flats of the sixties to the eighties, by its known year. */
-export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:number;top:number;floors?:unknown;landmark?:unknown;sompa?:unknown}){
+/** Many houses have no year on the map. Then it is that of the houses around. */
+function ofItsTime({rings,seed}:{rings?:unknown;seed?:unknown}){
+  const ring:unknown=list(rings)&&list(rings[0])?rings[0][0]:undefined,corner:unknown=list(ring)?ring[0]:undefined
+  if(!numbers(corner)||corner.length<2||typeof seed!=='number')return false
+  const {period}=localPrior(corner[0],corner[1],seed,true)
+  return period===3||period===4
+}
+/** A block of flats of the sixties to the eighties, by its known year or by that of its neighbours. */
+export function slabHouse(b:{kind?:unknown;year?:unknown;register?:unknown;base:number;top:number;floors?:unknown;landmark?:unknown;sompa?:unknown;seed?:unknown;rings?:unknown}){
   const year=typeof b.year==='number'&&b.year||(registerFacts(b.register)?b.register[0]:0)||0
-  return (b.kind==='apartment'||b.kind==='modern')&&year>=1960&&year<1990&&b.top-b.base>11&&!(typeof b.floors==='number'&&b.floors>0&&b.floors<4)&&!b.landmark&&!b.sompa
+  return (b.kind==='apartment'||b.kind==='modern')&&(year?year>=1960&&year<1990:ofItsTime(b))&&b.top-b.base>11&&!(typeof b.floors==='number'&&b.floors>0&&b.floors<4)&&!b.landmark&&!b.sompa
 }
 /** What the second tone of a slab house is made of: how its light divides over red, green and blue, how light it is beside the first tone,
  * and whether it is tile. In a photograph of Pasila sunlit brown tile gives back 1.6 to 2.1 times as much red as blue. The film of the

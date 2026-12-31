@@ -441,7 +441,8 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   sign.hanging([82.08,-236.8],unit(xy(universityB.toe),xy(universityB.stairFoot)),hall,2.82,['B','Vilhonkatu','Vilhelmsgatan','↑'],'platform',3.03)
   if(east)sign.hanging(xy(universityEast.beyond),normal(axis),hall,2.68,['E','Kaisaniemenkatu','Kajsaniemigatan','↑'],'platform',3.66)
   const corner=textured(768,768,cornerSurfaces)
-  vilhonkatuCorner(art,corner,high)
+  const plaster=Batch.streetWall(p=>p),stonework=Batch.streetWall(p=>p,corner.map)
+  vilhonkatuCorner(art,corner,plaster,stonework,high)
   const {lift,door,vuorikatu}=universityB
   for(const z of [-257.42,-260.44,-263.18]){
     art.box(69.367,6.608,z,.074,1.887,1.285,0x353434)
@@ -692,7 +693,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     lower.box(s,.006,w,.303,.003,.303,0x626264)
   lower.box(6.11,.008,.56,.293,.004,8.48,0x81776f)
 
-  release.push(corner.finish(group,.998),art.finish(group),head.finish(group),lower.finish(group))
+  release.push(corner.finish(group,.998),plaster.finish(group),stonework.finish(group),art.finish(group),head.finish(group),lower.finish(group))
   return {update,finish(){
     release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],redGranite),sign.finish(group),hsl.finish(group),complete(ads.finishing(group)),polish.finish(group),glass.finish(group),dial.finish(group,.998))
   },dispose(){release.forEach(f=>f())}}

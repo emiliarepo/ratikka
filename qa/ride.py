@@ -62,6 +62,8 @@ RIDES = {
     'chase-snow': drive('12-0', 120, 13, 'snow', 'winter', 'chase'),
     'front-frost': drive('12-0', 120, 17, 'clear', 'winter', 'front', frost=True),
     'walk-noon': walk([94, -210], [202, -315], 13),
+    # A minute after the rain, for what one hears between the cars.
+    'walk-dusk': walk([94, -210], [202, -315], 19.1, 'clear', 'autumn', 60, wet=.75),
     'walk-rain-night': walk([94, -210], [202, -315], 22.8, 'rain', 'autumn'),
     'walk-snow': walk([94, -210], [202, -315], 12.3, 'snow', 'winter'),
     'run-noon': walk([94, -210], [202, -315], 13, run=True),
@@ -98,6 +100,14 @@ RIDES = {
     'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=244, wet=.8),
     'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
     'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
+    # A snowstorm from its first flakes until the light opens. `blizzard` is its second at which the ride begins.
+    **{f'blizzard-cab-{at}': drive('12-0', 700, 14, 'overcast', 'winter', seconds=8, speed=8, blizzard=at) for at in (30, 110, 220, 340, 540)},
+    **{f'blizzard-walk-{at}': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=8, still=True, blizzard=at) for at in (30, 110, 220, 340, 540)},
+    # The whole storm in one shot without a cut: its snow gathers twelve times as fast, and all else keeps its pace.
+    'blizzard-long-walk': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=28, still=True, blizzard=18, hurry=12),
+    'blizzard-long-cab': drive('12-0', 420, 14, 'overcast', 'winter', seconds=28, speed=8, blizzard=18, hurry=12),
+    'blizzard-dusk': drive('12-0', 700, 15.7, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
+    'blizzard-night': drive('12-0', 700, 21, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
     # Northern lights and silver clouds. `aloft` is what stands above the clouds, and `age` the seconds for which it has.
     'lights-avenue': glide('4-0', 2597, 5, 22.5, 'clear', 'winter', 15, [
         (0, (2588, -6, 4.8), (2630, -3, 14), 62), (6, (2590, -6, 4.8), (2632, -3, 16), 62), (15, (2598, -6, 4.9), (2639, -4, 22), 66)],
@@ -120,6 +130,8 @@ START = """async ([v,quality])=>{
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
   // So does the quiet night.
   if(s.hush)s.hush.lots.fixed=v.hush??false
+  // A snowstorm too.
+  if(s.blizzard)Object.assign(s.blizzard.lots,{fixed:v.blizzard??false,hurry:v.hurry??1})
   // And the day on which the houses put out their flags.
   if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.
@@ -185,8 +197,8 @@ START = """async ([v,quality])=>{
   let served=-1,dwell=0
   const input=t=>{
     if(v.night)return {}
-    if(v.mode==='walk')return {forward:t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
-    const train=g.train,stops=g.route.stops,speed=train.speed,grip=train.sand>0?1:train.adhesion
+    if(v.mode==='walk')return {forward:!v.still&&t>.6&&t<v.seconds-1.2?1:0,run:!!v.run}
+    const train=g.train,stops=g.route.stops,speed=train.speed,grip={leaves:.65,snow:.8,first:.85,frost:.85}[train.rail(train.s)]??1
     const here=stops.findIndex(stop=>Math.abs(stop.s-train.s)<1.5)
     if(speed<.02&&here>=0&&here!==served&&t>1){
       if(!train.open){train.toggleDoors();dwell=t+(v.dwell??9)}

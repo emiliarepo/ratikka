@@ -41,9 +41,9 @@ export const daylightAt=(metres:F|number)=>{
 }
 
 /** A room gets its share of what falls on the front, and `SKYLIT` of the sky besides. Of the sun `BOUNCED` times as much, as it lights the walls from
- * the floor. Where it comes in through the window it lies on the wall itself (`homeRoom`). Far off nobody can tell the two apart, and `SUNLIT` is their
+ * the floor: two square metres of sun on boards leave a room at a hundredth of the street, and the pane then shows the house opposite. Where it comes in through the window it lies on the wall itself (`homeRoom`). Far off nobody can tell the two apart, and `SUNLIT` is their
  * mean. Under a cloud a room is darker than its wall. */
-export const SKYLIT=.35,BOUNCED=1.4,SUNLIT=2.4
+export const SKYLIT=.35,BOUNCED=.4,SUNLIT=.9
 /** A closed sky has no sun to send in, and most of its light falls from above and stays outside. */
 export const roomShare=({lid}:{readonly lid:F})=>mix(1,.35,lid)
 

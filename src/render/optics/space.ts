@@ -8,6 +8,10 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 
+/** The middle of the point that holds a place, in a picture of `size` points, and the way to the next one. A step as wide as a point of the finer
+ * finished picture can end where it began. There is no slope then, and wet ground had a dark line in every fourth row. */
+export const middleOf=(uv:V2,size:V2)=>floor(uv.mul(size)).add(.5).div(size),pointOf=(size:V2)=>vec2(1).div(size)
+
 /** Metres from the eye to every pixel, and the ray through each. Places count
  * from the lower left corner, 0 to 1. */
 export function createSpace(picture:Texture,ranges:Texture){
@@ -21,11 +25,14 @@ export function createSpace(picture:Texture,ranges:Texture){
     const a=eyeAt(uv.add(by)).sub(p).toVar(),b=p.sub(eyeAt(uv.sub(by))).toVar()
     return select(abs(a.z).lessThan(abs(b.z)),a,b)
   }
-  const normalAt=Fn(([p,uv]:[V3,V2])=>{
-    const n=cross(slope(p,uv,vec2(pixel.x,0)),slope(p,uv,vec2(0,pixel.y))).toVar()
+  const facing=(step:V2)=>Fn(([p,uv]:[V3,V2])=>{
+    const n=cross(slope(p,uv,vec2(step.x,0)),slope(p,uv,vec2(0,step.y))).toVar()
     return n.mul(inverseSqrt(max(dot(n,n),1e-18)))
   })
-  return {image,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt}
+  const normalAt=facing(pixel),fromFiner=facing(pointOf(size))
+  /** The same for whatever is drawn over the finished picture. That has more points than the metres have. */
+  const normalUnder=(uv:V2)=>{const at=middleOf(uv,size).toVar();return fromFiner(eyeAt(at),at)}
+  return {image,pixel,size,frustum,outside,ray,rangeAt,eyeAt,normalAt,normalUnder}
 }
 export type Space=ReturnType<typeof createSpace>
 

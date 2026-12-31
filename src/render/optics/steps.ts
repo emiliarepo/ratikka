@@ -17,6 +17,7 @@ import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
+import {noisy,photo,veiled} from './photographer.js'
 import {speckle,standsFor,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -71,11 +72,6 @@ export function sunFacing(cosine:F,close:F,bend:F=float(.36)){
  * along it. */
 export const mirrored=(n:V3,p:V3)=>one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)).pow(5).mul(.96).add(.04)
 
-/** How much further a camera develops shade as wide as a street, such as that below a railway, on a day that opens other shade by `lift`. `known` is
- * the share of the open sky's light that the rays find there. Below a deck of 30 m that is a tenth, and the film made it black. `flat` is 1 for
- * roads and ceilings and 0 for what stands upright: the paint of a tram and a car mirrors the bright end of the bridge, which is no shade. */
-export const deepShade=(known:F,lift:F,flat:F)=>smoothstep(.1,.45,known).oneMinus().mul(lift.sub(1)).mul(mix(.3,1,flat)).add(1)
-
 /** How white the shade of a cloud is, from 0 for the blue of the sky to 1 for grey. The cloud itself is bright and white and lights the street too.
  * The eye of Ultra takes the shade for white already, so it needs less. */
 const milky=()=>initialLevel.passes===3?.2:.5
@@ -96,7 +92,7 @@ const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
  * compared. The least of every part by itself was black. */
 export const deeper=(a:Node<'vec4'>,b:Node<'vec4'>)=>vec4(min(a.rgb.add(a.a),b.rgb.add(b.a)),0)
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;all:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'|'farthest'>)=>pictureNode(maps[name])
   const spill=picture('spill'),halo=createHalo(space,sky,u)
@@ -355,8 +351,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           // The boxes of cars and trams are exact and have it in full. Between blades of grass and leaves the picture sees hollows everywhere, and a lawn turned black.
           // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
           const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          const wide=deepShade(luminance(known).div(max(luminance(even),.001)),u.lift,smoothstep(.6,.9,abs(dot(n,u.vertical))))
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(wide).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
+          light.assign(mix(light,min(known.div(all),vec3(4)).mul(min(pow(close.max(.001),sky.lid.mul(-.5).add(1)),beside)).mul(pow(hidden,sky.lid.mul(.12))),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
@@ -759,10 +754,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
     })
     const shown=vec3(0).toVar()
-    If(film.greaterThan(0),()=>{shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).mul(around?around.white:one).toVar()))}).Else(()=>{
+    If(film.greaterThan(0),()=>{
+      if(part==='lens'&&around)If(photo.greaterThan(0),()=>{c.assign(veiled(c,around.all))})
+      shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).mul(around?around.white:one).toVar()))
+    }).Else(()=>{
       shown.assign(sharedCurve?develop(c.mul(u.exposure)):(neutralToneMapping as unknown as (c:V3,e:F)=>V3)(c,u.exposure))
     })
-    return vec4((sRGBTransferOETF as unknown as (c:V3)=>V3)(shown),1)
+    const paper=(sRGBTransferOETF as unknown as (c:V3)=>V3)(shown).toVar()
+    if(part==='lens')If(photo.greaterThan(0),()=>{paper.assign(noisy(paper,grains,u.turn))})
+    return vec4(paper,1)
   })()
   return {field,shrink,shrinkRange,gather,surround,settle,smooth,extract,blur,composite,visibility}
 }

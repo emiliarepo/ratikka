@@ -38,3 +38,4 @@
 #bird.night p{--big:max(8.8vh,44px);position:absolute;margin:0;left:7vh;top:calc(15vh - .8*var(--big));white-space:pre;opacity:0;color:var(--ivory);font:var(--regular) calc(var(--big)*.44)/1 var(--title);text-shadow:0 0 calc(var(--big)*.22) var(--shade)}
 #bird.night b{font-size:var(--big);font-weight:var(--heavy);font-variant-numeric:tabular-nums}
 @media(orientation:portrait){#bird.night p{--big:14.5vw;left:50%;top:calc(13.5vh - .8*var(--big));translate:-50%}}
+#bird.above p{position:absolute;left:0;top:0;margin:0;white-space:pre;font:var(--strong) var(--text-3)/1 var(--title);text-shadow:0 1px 3px var(--shade-deep),0 0 14px var(--shade-deep)}

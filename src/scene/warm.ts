@@ -40,6 +40,9 @@ export function light(display:Pick<Display,'holds'>,drawn:readonly Drawn[],certa
   return [...found.values()].sort((a,b)=>a.size-b.size).filter(({size})=>(room-=size)>=0)
 }
 
+/** What one eye would draw into its target. */
+export interface View {eye:Camera;target:RenderTarget|null;drawn:readonly Drawn[]}
+
 /** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
  * `again` has the reflections drawn anew, and `tidy` makes room before much arrives. `sift` tells what the picture needs. */
@@ -140,7 +143,32 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     for(const shape of found?.shapes??[])await sent(display.sendShape(shape))
     await display.drawn()
   }
-  return async function warm(frame:()=>void,note:(step:string)=>void=()=>{}){
+  /** What each eye of the first picture of a journey sees: first what the picture waits for, and then the `rest`. A whole frame
+   * runs for that, but nothing of the city is drawn or sent. */
+  function ahead(frame:()=>void){
+    return display.alone(async()=>{
+      const {render}=display,target=display.getRenderTarget(),views:View[]=[]
+      let keep:Promise<(o:Object3D)=>boolean>|undefined
+      again()
+      display.render=(root,eye)=>{
+        if(root===scene){
+          views.push({eye,target:display.getRenderTarget(),drawn:unsent(display,root,eye).drawn})
+          if(keep)return
+          display.render=render
+          try{keep=sift?.(eye)}finally{display.render=stand}
+        }else if(root.name!=='Rainlight')render.call(display,root,eye)
+      }
+      const stand=display.render
+      try{frame()}finally{
+        display.render=render
+        display.setRenderTarget(target)
+        again()
+      }
+      const needs=await keep
+      return {views:needs?views.map(view=>({...view,drawn:view.drawn.filter(needs)})):views,rest:needs?views.slice(0,1).map(view=>({...view,drawn:view.drawn.filter(o=>!needs(o))})):[]}
+    })
+  }
+  async function warm(frame:()=>void,note:(step:string)=>void=()=>{}){
     if(document.hidden)return
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
@@ -162,4 +190,5 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
       again()
     }
   }
+  return Object.assign(warm,{ahead})
 }
