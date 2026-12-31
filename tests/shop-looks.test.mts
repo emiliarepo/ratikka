@@ -62,6 +62,8 @@ test('two shops round a corner never take the same room, and none reaches out of
 
 test('every note on a door can be written by hand',()=>{
   for(const line of SCRAWLS.flat())assert.ok(canWrite(line),line)
+  // The number of an address takes 32 bits.
+  for(const n of [-1,-7,2**31-1,2**31+5,2**32-1,2**32+9])for(const bakes of [true,false])assert.ok(SCRAWLS[scrawlOf(bakes,n)],String(n))
   for(let i=0;i<40;i++)assert.ok(!SCRAWLS[scrawlOf(false,i)].join().includes('PULLAA'),'no buns at a florist')
 })
 
