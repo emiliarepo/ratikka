@@ -1,15 +1,13 @@
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cos,dot,float,floor,fract,ivec2,max,normalize,select,sin,smoothstep,uint,uvec4,vec2} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
-import {BELOW,LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
+import {BELOW,LEVEL,LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,NOTHING,RAISED,RUN} from './lines.js'
 import {verge} from './shader.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type Four=Node<'vec4'>
 
-/** How high a lowered stone stands, as a share of a full one. */
-const LOW=.18
 const CORNERS=[[0,0],[1,0],[0,1],[1,1]] as const
 const isRoad=(id:F)=>among(id,7,22,25)
 
@@ -52,11 +50,11 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
     If(known,()=>{
       for(const c of four){
         // The far side of an island has a line of its own. Both sides of a sharp corner count, or the stone would break off there.
-        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=brought(c).toVar(),kind=select(map,NOTHING,bits(c.v,20,2)).toVar()
+        const w=c.share.mul(select(c.v.notEqual(uint(0)).and(dot(c.way,lead).greaterThan(-.2)),1,0)).toVar(),map=brought(c).toVar(),what=bits(c.v,20,2).toVar(),between=bits(c.v,0,1).equal(1).toVar(),kind=select(map,NOTHING,select(between,RAISED,what)).toVar()
         sum.addAssign(w)
         away.addAssign(w.mul(c.away))
         way.addAssign(c.way.mul(w))
-        tall.addAssign(w.mul(select(map,bits(c.v,24,8).div(255),select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0)))))
+        tall.addAssign(w.mul(select(map,bits(c.v,24,8).div(255),select(between,what.add(1).mul((1-LOW)/5).add(LOW),select(kind.equal(RAISED),1,select(kind.equal(LOWERED),LOW,0))))))
         laid.addAssign(w.mul(select(kind.equal(NOTHING),0,1)))
         mapped.addAssign(w.mul(select(map,1,0)))
         level.addAssign(w.mul(select(kind.equal(LEVEL),1,0)))
@@ -93,12 +91,16 @@ export function linesOf(edges:TextureNode,side:Node<'int'>){
 }
 export type Lines=ReturnType<typeof linesOf>
 
-/** What the map of edges found at a place, put right by the traced lines. `creep` is how many metres grass reaches over its edge. */
-export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;drainage:F;kerb:F},across:V2,down:V2,creep:F){
+/** `turf` is .5 at the edge of a lawn and falls by this much in a metre, so that it knows the edge as far as bare earth reaches into the grass. */
+export const FRINGE=1.25
+/** What the map of edges found at a place, put right by the traced lines. `grid` is its texels to a metre, and `creep` is how many metres grass reaches over its edge. */
+export function settle(lines:Lines,at:V2,found:{id:F;second:F;blend:F;turf:F;drainage:F;kerb:F},grid:F,across:V2,down:V2,creep:F){
   const {id,second,blend,turf,drainage,kerb}=found,road=isRoad(id).toVar(),joint=float(0).toVar()
   const line=lines.kerbAt(at),seam=lines.seamAt(at)
   const edge=(away:F,way:V2)=>smoothstep(0,max(abs(dot(way,across)).add(abs(dot(way,down))),.0013),abs(away)).oneMinus().mul(.5)
-  const lawn=(away:F)=>select(verge(id,second),float(.5).sub(abs(away).mul(3)).max(0),0)
+  const lawn=(away:F)=>select(verge(id,second),float(.5).sub(abs(away).mul(FRINGE)).max(0),0)
+  // Without a line the way to the edge comes in squares of the map.
+  turf.assign(select(turf.greaterThan(0),float(.5).sub(float(.5).sub(turf).div(grid).mul(FRINGE)).max(0),0))
   const kerbed=line.laid.or(line.mapped).toVar()
   drainage.assign(select(kerbed,smoothstep(.04,.77,abs(line.away).div(.48).oneMinus()),0))
   kerb.assign(select(kerbed,line.away,1))

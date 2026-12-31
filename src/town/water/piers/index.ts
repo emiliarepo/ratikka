@@ -5,6 +5,9 @@ import {Fn,If,Loop,abs,attribute,diffuseColor,dot,exp,float,floor,fract,fwidth,l
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {dress,painted} from '../../../render/dress.js'
+import {seaworn} from '../../../render/waterline.js'
+import {initialLevel} from '../../../render/levels.js'
 import {Batch,group,paint,xyz,linePose,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {contains,cellKey} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
@@ -231,7 +234,7 @@ export function createPiers(data:unknown){
   const night=number()
   const lamps=decks.flatMap(d=>d.fixtures.filter(f=>f[0]==='lamp').map(([,x,z])=>new T.Vector2(x,z)))
   if(!lamps.length)lamps.push(new T.Vector2(-1e4,-1e4))
-  const mats={deck:timber(snow,night,lamps),frame:paint(),
+  const mats={deck:timber(snow,night,lamps),frame:initialLevel.deep?dress(paint(),{colorNode:seaworn(painted)}):paint(),
     glass:paint({transparent:true,opacity:.37,depthWrite:false}),
     light:paint({emissive:0xffc577,emissiveIntensity:0})}
   const sites=decks.map(d=>{

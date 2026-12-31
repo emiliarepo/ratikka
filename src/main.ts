@@ -1,6 +1,8 @@
 import './core/arrived.js'
-import {part,recovering} from './core/part.js'
-import {liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
+import {askAhead} from './core/ahead.js'
+import {part,recovering,restart} from './core/part.js'
+import {avoidsWebGPU,offersWebGPU} from './render/gpu/device.js'
+import {levels,limitGraphics,liveTitle,recommended,startGraphics,startingReduction,validLevel} from './render/levels.js'
 import {createTrace,describe} from './core/trace.js'
 import {opening} from './core/browser.js'
 import type {MetroStart} from './travel/metro/journey.js'
@@ -27,6 +29,7 @@ export interface BootShell {
   readonly light:ReturnType<typeof menuLight>
   readonly launch?:Promise<void>
   planning():boolean
+  /** The stop where the journey on the trip page would begin. */ begins():{key:string;index:number}|undefined
   readonly metroDeparture?:MetroStart&{shift?:boolean}
   departMetro(options:MetroStart&{shift?:boolean}):void
   readonly pending:string|undefined
@@ -83,6 +86,8 @@ function shouldBypass(){
   return false
 }
 
+/** How far loading has come when the page holds more than what it downloaded. */
+const BUILT=.26
 const journeyMode=(value:unknown)=>value==='ride'||value==='drive'||value==='walk'
 function mountShell():BootShell{
   let started=false,release:()=>void=()=>{}
@@ -90,6 +95,10 @@ function mountShell():BootShell{
   const begin=()=>{
     if(!launch||started)return
     started=true
+    askAhead()
+    // scripts/bundle.mjs lists what the game imports, which a browser otherwise learns file by file.
+    const scripts=document.getElementById('game-scripts')
+    if(scripts instanceof HTMLTemplateElement)document.head.append(scripts.content)
     void boot(shell)
   }
   const rawPrefs=getItem('preferences'),prefs=plain(rawPrefs)?rawPrefs:{}
@@ -127,6 +136,7 @@ function mountShell():BootShell{
   let pages:ReturnType<typeof earlyPages>|undefined,requested:Request|undefined
   let failed=false,graphicsChanged=false,unreadable=false
   const root=requireNode('menu')
+  let chosen:unknown
   let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
   let metroDeparture:BootShell['metroDeparture']
   const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
@@ -156,6 +166,8 @@ function mountShell():BootShell{
       }
       root.hidden=true
       trip.show('trip')
+      if(chosen)trip.trip.resume(chosen)
+      chosen=undefined
       return
     }
     if(!pages){
@@ -241,6 +253,7 @@ function mountShell():BootShell{
   const shell:BootShell={
     today,light,share:0,launch,
     planning:()=>root.hidden&&trip?.type==='trip',
+    begins:()=>trip?.type==='trip'?trip.trip.begins:undefined,
     get metroDeparture(){return metroDeparture},
     departMetro(options){
       if(!active||pending)return
@@ -318,9 +331,25 @@ function mountShell():BootShell{
       setTimeout(clearStill,1900)
     },
   }
+  // Half a city takes hundreds of megabytes, and a phone closes hidden pages that hold much. Start afresh with the same
+  // choice instead. A new page builds nothing before it is seen.
+  const dropped=()=>{
+    if(!launch||!active||pending||shell.share<BUILT)return
+    trace.step('hidden while planning, so the page starts again')
+    restart()
+  }
+  if(launch){
+    // A page that is on its way out is hidden as well, and must not turn round.
+    let away=false
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)setTimeout(()=>{if(!away)dropped()},0)})
+    window.addEventListener('pagehide',()=>{away=true})
+    window.addEventListener('pageshow',()=>{away=false})
+  }
   const savedChoice=recovering(()=>loading('A new version is arriving. One moment.',true,false),
-    ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip'}))
+    ()=>({pending,departure,metroDeparture,trip:requested==='trip'||trip?.type==='trip',
+      choice:trip?.trip.kept}))
   if(plain(savedChoice)){
+    chosen=savedChoice.choice
     const {pending,departure,metroDeparture,trip}=savedChoice
     if(pending==='depart'&&plain(departure)&&typeof departure.key==='string'&&journeyMode(departure.mode))
       shell.depart({...departure,key:departure.key,mode:departure.mode})
@@ -360,10 +389,16 @@ answerLongPress(document)
 // Many files of the game build something for the graphics step while they load, so choose it before the first of them comes.
 const preferred=getItem('preferences'),wish=plain(preferred)?preferred.graphics:undefined,step=validLevel(wish)?wish:recommended
 startGraphics(step-startingReduction(step))
-if(shouldBypass())void boot()
+// Only Ultra needs to know this early what the browser can do.
+const settled=levels[step].deep?(async()=>{
+  limitGraphics(!new URLSearchParams(location.search).has('webgl')&&!avoidsWebGPU()&&await offersWebGPU((navigator as {gpu?:GPU}).gpu,{powerPreference:'high-performance',featureLevel:'compatibility'}))
+  startGraphics(step)
+})():undefined
+if(shouldBypass())void Promise.resolve(settled).then(()=>boot())
 else{
   const shell=mountShell()
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+    await settled
     shell.preload()
     if(!shell.launch)void boot(shell)
   }))

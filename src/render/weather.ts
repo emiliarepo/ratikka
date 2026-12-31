@@ -1,4 +1,4 @@
-import {sunDay} from './helsinki.js'
+import {momentOf,sunDay} from './helsinki.js'
 import {streetImage,type streetSky} from './street-sky.js'
 import * as T from 'three'
 import {grit} from './grit.js'
@@ -10,14 +10,20 @@ import type {Hollow} from './gpu/cut-map.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
+import {dying} from './calm.js'
 import {falling,rainfall,wetness} from './wetness.js'
 import type {Squall} from './wind.js'
 import {awake,waking,wakes} from './lit-windows.js'
 import {iceIn,type Spell} from './frost.js'
 import {LOOKS,type Turning} from './passing.js'
+import {snowIn,type Year} from './year.js'
 import type {Lighting} from './lighting.js'
 import type {Node} from 'three/webgpu'
-import {createClouds,type Clouds} from './clouds.js'
+import {MOON,createClouds,type Clouds} from './clouds.js'
+import {daysAt,moonWay,overCity,turnOf} from '../core/heavens.js'
+import {USUAL,type Aloft} from '../core/nights.js'
+import {createAloft} from './night/aloft.js'
+import {moonlight} from './night/moon.js'
 import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.js'
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
@@ -25,6 +31,7 @@ import {skyLight} from './sky-light.js'
 import {openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
+import {packAt} from './pack.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
 import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
 
@@ -67,6 +74,8 @@ export interface SkyTime {
   towards?:readonly [east:number,south:number]
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
+  /** What this night has above the clouds, and the year of its moon. */
+  aloft?:Aloft
   /** A thunderstorm, while there is one. */
   storm?:StormNow
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
@@ -76,10 +85,14 @@ export interface SkyTime {
   /** Physical cover closes reflections before the eye adapts to a lit hall or a tunnel. */
   roof?:number
   over?:Overlook
+  /** The day of a film in which a whole year goes by. */
+  year?:Year
 }
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const pi=Math.PI
+/** The share of the dust near the ground that is left at a clear noon. Ultra keeps a quarter, so that the end of a street is a tenth paler, as in crisp Helsinki air. */
+const CRISP=initialLevel.passes===3?.23:.03
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
@@ -150,6 +163,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** Every cloud, and the shadow it throws. A level without a `sky` and WebGL have none. */
   clouds:{value:undefined as Clouds|undefined},
   /** The thunderstorm along a view, close by and from its small picture, where there are such clouds. */
+  /** Northern lights and silver clouds. */
+  aloft:{value:undefined as ReturnType<typeof createAloft>|undefined},
   storm:{value:undefined as {close:StormSky;kept:StormSky}|undefined},
   /** How far warm ground smokes. */
   steam:number(),
@@ -176,8 +191,13 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   thin:triple(0,0,SWING),
   /** How much mist lies low on the ground and the water. */
   banks:number(),
-  /** How far the sky has turned since midnight, and how long the arcs of the stars are, as angles. They stand still in the street. */
-  heavens:number(),arcs:number(),
+  /** The ways to the places where right ascension is 0 and 6 hours on the equator of the sky, which turn with the stars, and how long the arcs of the
+   * stars are, as an angle. They have none in the street. */
+  aries:triple(1,0,0),quarter:triple(0,1,0),arcs:number(),
+  /** The same turn since midnight, for the plain stars of a phone. */
+  heavens:number(),
+  /** The way to the moon, and how much of its light reaches the street, from 0 to 1. */
+  moon:triple(...MOON),moonlight:number(1),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
@@ -192,7 +212,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   unaided:number(),
   /** What the filter before a lens without an eye leaves of the upper sky. Divide by it for a sky seen in a mirror. */
   held:colour(),
-  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),/** How much of the sea in a sheltered bay carries drifting ice. */pack:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   /** The share of the lamps in homes and in offices that burn at this hour. */
@@ -232,8 +252,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   const clouds=u.clouds.value=webGPU(renderer)&&initialLevel.sky?createClouds(renderer,u,initialLevel.sky):undefined
   const towers=clouds&&webGPU(renderer)?createTowers():undefined,gale=clouds&&towers?createStormSky(u,clouds.shape,towers.look,initialLevel.deep?44:26):undefined,all=gale&&webGPU(renderer)?createStormMap(renderer,gale,towers):undefined
   if(gale&&all)u.storm.value={close:gale,kept:all.look}
+  const aloft=clouds&&webGPU(renderer)?u.aloft.value=createAloft(renderer):undefined
   const sky=createDome(u,u.grains.value)
   if(all)sky.material.addEventListener('dispose',()=>{all.dispose();towers?.dispose()})
+  if(aloft)sky.material.addEventListener('dispose',aloft.dispose)
   const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
   if(panorama){
     scene.environmentNode=panorama.environment
@@ -241,7 +263,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,swells,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,mirror,sun,renderer})
+  const {water,swells,lift,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask,hollows),coast:land.coast,protection:land.shelter,drift:land.drift,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -300,7 +322,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -315,7 +337,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     // A repeatable patch of the high cloud field for each calendar day.
-    u.cloudField.value=date?Math.floor(date.getTime()/864e5)%256:0
+    u.cloudField.value=date&&!year?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
@@ -323,7 +345,18 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.steam.value=storm?.steam??0
     all?.update()
     if(swells&&webGPU(renderer)&&water.visible)swells.update(renderer,u.t.value)
-    const key=[Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value].join(' ')
+    const lamp=sunPosition(hour,season,undefined,date)
+    if(initialLevel.detail===2){
+      const days=daysAt(momentOf(hour,season,date,tonight?.year??USUAL)),turn=turnOf(days)
+      u.aries.value.set(...overCity([1,0,0],turn))
+      u.quarter.value.set(...overCity([0,1,0],turn))
+      u.moon.value.set(...overCity(moonWay(days),turn))
+      u.moonlight.value=moonlight(u.moon.value,lamp)
+    }
+    // The first northern lights can be seen some forty minutes after sunset. They stand still for whoever is under the ground.
+    const seen=below<1?tonight:undefined,renewed=!!aloft?.update(seen,lamp,1-T.MathUtils.smoothstep(lamp.y,-.2,-.1),(turning??LOOKS[weather]).open),shone=Math.round((aloft?.glow.g??0)*60)/60
+    if(aloft?.glow.g)aloft.glow.multiplyScalar(shone/aloft.glow.g)
+    const key=[renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value,year?.day.toFixed(3)].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{mist}=look
@@ -331,7 +364,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const cloud=look.cloud*(1-.9*iceIn({hour,season,weather,turning,spell}))
       u.cloud.value=cloud
       u.mist.value=mist
-      u.snow.value=season==='winter'?1:0
+      const white=u.snow.value=snowIn({season,year})
+      u.pack.value=year?packAt(date,spell)*white:season==='winter'?packAt(date,spell):0
       u.closed.value=closedShops(hour)
       u.awake.value.set(...awake(hour))
       waking.value=wakes(hour)
@@ -353,7 +387,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
-      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       airAt(degrees,skyState,air)
@@ -380,7 +414,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // Kilometres of cloud leave a tenth of the day, and of that mostly what is blue and green.
       if(gloom)for(const part of [air.top,air.mid,air.away,air.near,air.cloudLight,air.cloudShade,air.belt])part.multiply(color(0xffffff).setRGB(1-.83*gloom,1-.785*gloom,1-.76*gloom))
       // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
-      const sunset=season==='summer'&&sunVec.x<0?
+      const sunset=season==='summer'&&!year&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=lighting?1-sunset:0
       u.bounced.value=lighting?.eye?smooth((h+.06)/.2):0
@@ -403,9 +437,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
       // Behind a closed cloud the moon throws no shadow.
-      sun.intensity=bright*mix(3.26,2.27,low)+moon*night*(1-grey)
+      sun.intensity=bright*mix(3.26,2.27,low)+moon*night*(1-grey)*(initialLevel.detail===2?smooth((h+.15)/.03)+u.moonlight.value*1.7*smooth((-.15-h)/.05):1)
       fill.color.setHex(0xd0e4ff).lerp(color(0xd6e0e9),grey).lerp(color(0xadbfdf),amber).lerp(color(0x779ada),night)
-      fill.groundColor.setHex(season==='winter'?0xd2d8e6:0xe9cfb8).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
+      fill.groundColor.setHex(0xe9cfb8).lerp(color(0xd2d8e6),white).lerp(color(0xb49883),amber).lerp(color(0x766584),night)
       // Diffuse, cool fill in open shade. Keep the warm sea at low sun angles.
       fill.intensity=mix(2.22+grey*.27,1.39+grey*.7,low)*(1-night)+.68*night
       const high=smooth((h-.215)/.27)
@@ -414,7 +448,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       u.high.value=lighting?.balanced?0:strength
       const daylight=look.fair*strength*smooth((h-.44)/.19)
       // Broad daylight only. Retain the low sun profile at either edge.
-      const broad=season==='winter'?0:look.open*strength*smooth((h-.34)/.22)
+      const broad=look.open*strength*smooth((h-.34)/.22)*(1-white)
       sun.shadow.bias=-.00022+.000085*broad
       // The shadow edge of a moving tram on its own walls jumps by whole texels
       // of the map. A coarse map hides that with a softer edge and a wider gap.
@@ -443,9 +477,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         u.sunlight.value.multiplyScalar(1+.35*clearDay*strength)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
         fill.color.lerp(light.sky,strength)
-        fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
+        fill.groundColor.lerp(light.ground.clone().lerp(color(0xc6d0e2).lerp(light.ground,night),white),strength)
         // Snow throws much of the light back into the shade.
-        fill.intensity=mix(fill.intensity,light.skyPower*(season==='winter'?1.25:1),strength)
+        fill.intensity=mix(fill.intensity,light.skyPower*(1+.25*white),strength)
         sun.shadow.radius+=.35*daylight+.27*grazing
 
         if(broad>0){
@@ -467,7 +501,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       }
       if(lighting?.post&&strength>0){
         // A closed sky by day is one of its own.
-        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value)*(clouds?1-lid:1):0
+        const squall=white*Math.min(.67,mist*day*u.deck.value)*(clouds?1-lid:1)
         streetDome(air,sun,fill,squall)
         u.skyTop.value.copy(air.top)
         u.skyMid.value.copy(air.mid)
@@ -529,7 +563,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       }
       // Keep gaps between pools of light. Snow gives more light back to
       // the sky, so keep its existing twilight and night fill.
-      if(season!=='winter')fill.intensity*=1-.32*night*strength
+      fill.intensity*=1-.32*night*strength*(1-white)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -539,7 +573,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // A low cloud ceiling is the light source. Keep a little warm
       // bounce underneath objects, with snow supplying its own fill.
       if(lid>0){
-        const shade=lid*(season==='winter'?.24:1)
+        const shade=lid*mix(1,.24,white)
         fill.groundColor.multiplyScalar(1-.51*shade)
         fill.intensity*=1-.09*shade
         if(clouds){
@@ -576,12 +610,21 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       streetHaze=mix(streetHaze,wet.city,washed)
       // The ground mist pass ends at 2.6 km. On a clear day leave
       // distance scattering to the continuous fog shared by all surfaces.
-      if(lighting?.post)u.air.value=mix(u.air.value*(1-.97*visibility),wet.street,washed)
+      if(lighting?.post)u.air.value=mix(u.air.value*(1-(1-CRISP)*visibility),wet.street*(initialLevel.passes===3?1+.3*(1-u.falling.value)*(1-u.snow.value):1),washed)
       streetAir=u.air.value
       if(gloom){
         fill.intensity*=1-.74*gloom
         fill.color.lerp(color(0xa9c4c4),.55*gloom)
         sun.intensity*=1-.9*gloom
+      }
+      if(shone&&aloft){
+        // Northern lights are a second sky. They stand in the north, and snow gives them back.
+        const more=aloft.glow,snowy=season==='winter'?1:.6
+        // The eye gets used to them, and the blue of the night beside them pales.
+        fill.color.multiply(color(0xffffff).setRGB(1-.3*shone,1-.1*shone,1-.85*shone))
+        fill.color.add(color(0xffffff).copy(more).multiplyScalar(1/Math.max(fill.intensity,.05)))
+        fill.groundColor.add(color(0xffffff).copy(more).multiplyScalar(.5*snowy/Math.max(fill.intensity,.05)))
+        fill.position.z-=.6*shone
       }
       const indoors=Math.max(below,platform*night)
       // An eye used to the lamps of a room does not close for the day outside. Dim what gets in of that instead.
@@ -629,14 +672,16 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.heavens.value=hour*Math.PI/12
     u.arcs.value=over?.arcs??0
     u.wind.value=wind
-    const d=u.sunDir.value
+    // At night the moon takes the place of the sun.
+    const d=initialLevel.detail===2&&u.sunDir.value.y<-.15&&u.moonlight.value?u.moon.value:u.sunDir.value
     const aim=sun.target.position
     aim.copy(camera.position).addScaledVector(forward,27)
     aim.y=clamp(camera.position.y-2,1.7,32)
     if(u.high.value>0){
       // Update the direction between whole-second palette samples.
-      sunPosition(hour,season,d,date)
+      sunPosition(hour,season,u.sunDir.value,date)
     }
+    dying(d.y,wind)
     if(renderer.shadowMap.enabled){
       // Match the orthographic light camera's lookAt basis. Quantising
       // world X/Z instead changes the depth-map sample phase while driving.
@@ -655,7 +700,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,clouds,water,swells,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,clouds,water,swells,lift,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

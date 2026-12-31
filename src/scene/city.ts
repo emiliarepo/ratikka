@@ -1,10 +1,13 @@
+import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
+import {fence} from '../town/buildings/walls.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
 import type {EasternScene} from '../stations/metro/admission/scene.js'
+import {bareBeds} from '../stations/tunnel/alignment.js'
 import {createEastTracks} from '../stations/metro/east/tracks.js'
 import {platformOver} from '../stations/parts/platforms/paving.js'
 import type {createBranchLining} from '../stations/metro/east/branch-lining.js'
@@ -64,9 +67,12 @@ import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
 import {createBlades} from '../town/flora/blades.js'
+import {BED,createBeds} from '../town/flora/beds.js'
+import {planted} from '../town/places/karhupuisto/index.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
+import {autumnIn,type Year} from '../render/year.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {StreetChanges,streetLights} from './street.js'
@@ -109,6 +115,8 @@ export interface CityParts {
   metro?:MetroData
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
+  /** The tracks beyond the trunk of the Metro. */
+  branches?:MetroData['directions']
   fit?:CityFit
   parts?:StationParts
   /** Builds what the stations add to the city. */
@@ -124,8 +132,8 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
-  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
+type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
+  year?:Year; walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
   tile:Tile
@@ -143,8 +151,7 @@ type Active={
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
 
-export function layer(scene:T.Object3D,name:string){
-  const g=new T.Group()
+export function layer(scene:T.Object3D,name:string,g=new T.Group()){
   g.name=name
   scene.add(g)
   return g
@@ -234,7 +241,7 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
 }
 
 type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'east'|'eastTrack'|'eastLining'|
-  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
+  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'|'metrosilta'|'junatie'|'pasila'|'redi'|'south'>&{expanded:boolean;landmarks:T.Group}
 
 /** Nothing consumes the city until the same builder has finished all its layers. */
 export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,trees,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
@@ -264,7 +271,38 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,tre
   const bridges=yield* bridgeSteps(paths.bridges,weather)
   const crossings=otherBridges(paths,weather,level.compact)
   const scenery=metro?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
-  return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
+  let metrosilta:Foundations['metrosilta'],junatie:Foundations['junatie']
+  if(paths.pasila){
+    const {root}=crossings,{snow}=weather.u
+    const added:[()=>void,number][]=[[()=>addVallila(root,paths,snow),1850],[()=>addPassageLights(root,paths),1200],[()=>addKanava(root,paths),1850],[()=>addKansi(root,paths),1850]]
+    for(const [add,range] of added){
+      yield
+      const start=root.children.length
+      add()
+      for(let i=start;i<root.children.length;i++)crossings.watch(root.children[i],range)
+    }
+    yield
+    metrosilta=createMetrosilta(root,paths.metrosilta,!!metro?.directions[0].surface,metro?.directions,parts)
+    yield
+    if(ground.junatie){
+      junatie=createJunatie(ground.junatie)
+      root.add(junatie.group)
+    }
+  }
+  const daylight=!!metro?.directions[0].surface,{detail,compact}=level
+  let pasila:Foundations['pasila'],redi:Foundations['redi']
+  if(paths.pasila){
+    yield
+    pasila=createPasilansilta(paths,weather,rata?.openPasila)??undefined
+    if(!pasila)throw Error('Missing compiled Pasila deck')
+    yield
+    redi=createRedi(daylight,parts,compact)
+  }
+  yield
+  const landmarks=new T.Group()
+  const south=createSouth(landmarks,ground,detail,compact,paths.vanhahalli,parts,weather.u.sunDir)
+  yield
+  return {metrosilta,junatie,pasila,redi,south,landmarks,paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
 }
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
@@ -280,6 +318,8 @@ export class CityView {
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
+  /** Flower beds, plant by plant. A phone keeps their pictures. */
+  beds:ReturnType<typeof createBeds>|undefined
   banks:ReturnType<typeof createBanks>
   eaves:ReturnType<typeof createRoofs>
   horizon:ReturnType<typeof makeHorizon>
@@ -362,7 +402,7 @@ export class CityView {
 
   constructor(options:CityParts,base:Foundations=complete(cityFoundations(options))){
     const {scene,blendStreets,meta,horizon,weather,level,metro,regional,fit={},parts=new Set(),screen}=options
-    if(blendStreets)this.streets=new StreetChanges(remove)
+    if(blendStreets)this.streets=new StreetChanges(remove,!level.compact)
     this.level=level
     const {detail:quality,compact:mobile}=level
     this.screen=screen
@@ -419,7 +459,7 @@ export class CityView {
     }else this.square=[createAteneum(),createTori()]
     this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
-    const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
+    const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key,key==='landmarks'?base.landmarks:undefined))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
     markNoShadowSubtree(terrain)
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
@@ -433,7 +473,7 @@ export class CityView {
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true
-    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts,weather.u.sunDir)
+    this.south=base.south
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,function*(){
         const model=yield* jokeriSteps(true,key)
@@ -476,12 +516,11 @@ export class CityView {
       }
       if(bridge)this.layers.bridges.add(bridge)
     }
-    if(paths.pasila){
-      this.pasila=createPasilansilta(paths,weather,this.rata?.openPasila)
-      if(!this.pasila)throw Error('Missing compiled Pasila deck')
-      this.ground.pasila=this.pasila
+    const {pasila,redi}=base
+    if(paths.pasila&&pasila&&redi){
+      this.pasila=this.ground.pasila=pasila
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight,parts,mobile)
+      this.redi=this.ground.redi=redi
       const rows=paths.pasila.rows,open=this.rata?.openPasila
       if(mobile){
         const site=this.localModel(-700,-3133,()=>triplaSteps(rows,'render',open))
@@ -493,20 +532,8 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
-      const watchAdded=(add:()=>void,range:number)=>{
-        const start=this.crossings.root.children.length
-        add()
-        for(let i=start;i<this.crossings.root.children.length;i++)this.crossings.watch(this.crossings.root.children[i],range)
-      }
-      watchAdded(()=>addVallila(this.crossings.root,paths,weather.u.snow),1850)
-      watchAdded(()=>addPassageLights(this.crossings.root,paths),1200)
-      watchAdded(()=>addKanava(this.crossings.root,paths),1850)
-      watchAdded(()=>addKansi(this.crossings.root,paths),1850)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts)
-      if(this.ground.junatie){
-        this.junatie=createJunatie(this.ground.junatie)
-        this.crossings.root.add(this.junatie.group)
-      }
+      this.metrosilta=base.metrosilta
+      this.junatie=base.junatie
       for(const child of this.crossings.root.children){
         if(child instanceof T.Mesh)freezeTree(child)
       }
@@ -521,9 +548,12 @@ export class CityView {
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.hills=hills(horizon.land,weather.u,this.terrain)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,
-      (x,z,y)=>metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+    this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
+      (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
     this.layers.terrain.add(this.blades.group)
+    this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
+    if(this.beds)this.layers.terrain.add(this.beds.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed,
       ({x,z})=>deckTops(this.ground.levels,x+SIZE/2,z+SIZE/2,SIZE/2).flatMap(({streets})=>streets),tile=>this.buildings.entrances.get(tile))
     this.eaves=createRoofs(this.terrain.shared)
@@ -807,6 +837,7 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    fence(tile,props?.userData.barriers,(i,k)=>this.ground.tiles.get(i+'_'+k))
     const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
@@ -867,6 +898,7 @@ export class CityView {
     let {plants}=tile
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
+    if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
@@ -968,6 +1000,24 @@ export class CityView {
       this.process(12,true)
       await pause()
     }
+  }
+  /** Build the tiles nearest to this place while a page covers the city, a few milliseconds at a time. `rest` waits between
+   * them and says whether to go on. The next place that is asked for takes over. */
+  async approach(p:Heading,rest:()=>Promise<boolean>){
+    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+    const {generation}=this,near=[...this.desired.values()].filter(r=>r.distance<255)
+    while(near.some(r=>!this.active.has(r.key)&&!this.failed.has(r.key))){
+      if(!await rest()||this.generation!==generation)return
+      this.process(8,true)
+      // The next one is still on its way here.
+      if(!this.job&&!this.busy)await pause(30)
+    }
+    const goes=async()=>await rest()&&this.generation===generation
+    while(await goes()&&!this.terminus.underground(p));
+    await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
+    if(!await goes())return
+    this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
+    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
@@ -1116,11 +1166,13 @@ export class CityView {
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
-    this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
-    this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
-    const snowy=ctx.season==='winter',simple=this.mobile
-    this.banks.update(camera.position,this.active,snowy,simple)
-    this.eaves.update(camera.position,this.active,snowy,simple)
+    this.terrain.shared.autumn.value=autumnIn(ctx)
+    this.terrain.shared.late.value=ctx.year||ctx.season==='summer'?drought(ctx.date):0
+    this.blades.update(camera,this.active,this.level.grassReach,ctx.year?'summer':ctx.season)
+    this.beds?.update(camera,this.active,ctx.season)
+    const snowy=!!ctx.year||ctx.season==='winter',simple=this.mobile
+    this.banks.update(camera.position,this.active,snowy,simple,undefined,ctx.year?.banks)
+    this.eaves.update(camera.position,this.active,snowy,simple,ctx.year?.snow)
     // Parked cars take their round bodies as one comes close.
     for(const {props,tile} of this.active.values()){
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))

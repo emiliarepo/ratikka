@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,OrthographicCamera,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
+import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {Idle,IdlePictures} from '../web/render/gpu/idle.js'
-import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {GONE,bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** A card, and a street that is drawn 60 times a second. */
 function setup(){
@@ -155,6 +156,55 @@ test('drawn canvas pictures leave the card after a rest and return cleanly when 
   assert.equal(display.recorder.repeated,6)
   for(let i=0;i<40;i++){display.beginFrame();display.render(scene,eye)}
   assert.equal(display.recorder.repeated,12)
+})
+
+test('trams go on with their own prints after these left the card, however often they were painted',async()=>{
+  bePage()
+  const {createDisplay}=await import('../web/render/gpu/display.js'),{blankDrawing,ownTexture,steady}=await import('../web/render/gpu/nodes.js')
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),pictures=display.idlePictures
+  assert.ok(pictures)
+  display.setSize(320,180,false)
+  const scene=new Scene(),eye=new PerspectiveCamera(55,16/9,.5,300)
+  eye.position.set(0,12,48);eye.lookAt(0,0,0)
+  // As on a tram, all share one shader, and the picture lies one step inside the material.
+  class Paint extends MeshBasicNodeMaterial{constructor(readonly coat:{atlas:CanvasTexture}){super()}}
+  const print=ownTexture<Paint>(blankDrawing(),m=>m.coat.atlas)
+  // Every new sign and next stop paints the prints again. The paint watches six things in all.
+  const atlases=Array.from({length:24},(_,i)=>{
+    const atlas=new CanvasTexture(Object.assign(document.createElement('canvas'),{width:64,height:32}))
+    for(let n=0;n<=i;n++)atlas.needsUpdate=true
+    const paint=new Paint({atlas}),mesh=new Mesh(new BoxGeometry(2,2,2),steady(paint,atlas,{value:1},{value:0},{value:.16},{value:3},blankDrawing()))
+    paint.colorNode=print
+    mesh.position.set(i%6*4-10,Math.floor(i/6)*3-4,6)
+    scene.add(mesh)
+    return atlas
+  })
+  const draw=()=>{
+    card.take()
+    display.beginFrame();display.render(scene,eye)
+    const notes=card.take()
+    assert.ok(notes.filter(note=>note.includes('/64/32/')).length>=atlases.length,'every tram is drawn with prints')
+    return notes.filter(note=>note.includes(GONE)).length
+  }
+  const there=()=>atlases.filter(atlas=>display.holds(atlas)).length
+  for(let i=0;i<5;i++)draw()
+  assert.equal(there(),atlases.length)
+  // A new trip lets go of all pictures.
+  pictures.release()
+  assert.equal(there(),0)
+  assert.deepEqual([draw(),draw()],[0,0],'after a new trip')
+  // So does a while without them, far away.
+  const away=new PerspectiveCamera()
+  away.position.x=400
+  away.updateMatrixWorld()
+  for(let i=1,now=performance.now();i<=400;i++){
+    pictures.drawn([],away)
+    pictures.step(now+i*100)
+  }
+  assert.equal(there(),0)
+  assert.deepEqual([draw(),draw()],[0,0],'after a while far away')
 })
 
 /** Pictures on a card, and an eye that looks at some of them for a while. */

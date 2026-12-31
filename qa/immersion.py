@@ -140,6 +140,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.midnight&&(s.midnight.lots.on=()=>!!v.midnight)
   s.flags&&(s.flags.lots.fixed=v.flags?new Date(v.flags):false)
   if(s.spells)s.spells.fixed=v.frost?1:0
+  if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.open){
@@ -161,6 +162,23 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   for(;waited<3000&&(waited<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||s.city.hold.busy||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
+  }
+  // `after` is the weather that follows, once what fell lies.
+  if(v.after){
+    for(let i=0;i<20;i++)s.frame(1,{})
+    a.settings.weather=v.after
+    for(let i=0;i<900&&(i<60||s.caps?.busy||s.display.missed);i++){
+      s.frame(1/30,{})
+      if(i%4===3)await new Promise(requestAnimationFrame)
+    }
+    if(v.speed)g.train.speed=v.speed
+  }
+  // `fall` lets a 'lump' or a 'veil' of snow come down so many metres ahead, above and to the right of the eye, and waits so many seconds.
+  if(v.fall&&s.falls){
+    const [kind,ahead,up,right,wait]=v.fall,e=s.camera.matrixWorld.elements,l=Math.hypot(e[8],e[10]),f={x:-e[8]/l,z:-e[10]/l},{x,y,z}=s.camera.position,at={x:x+f.x*ahead-f.z*right,y:y+up,z:z+f.z*ahead+f.x*right}
+    if(kind==='lump')s.falls.lump(g.clock,at,s.city.ground.surface(at.x,at.z).y,{x:-f.z,z:f.x},1.6)
+    else s.falls.veil(g.clock,at,2,4,150)
+    for(let i=0;i<wait*60;i++)s.frame(1/60,{})
   }
   const n=Math.round(seconds*hz)
   for(let i=1;i<=n;i++){

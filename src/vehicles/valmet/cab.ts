@@ -2,6 +2,9 @@ import { footwell, panels } from '../desk/footwell.js';
 import type { Materials } from './panels.js';
 import { controller, legends } from './kahva.js';
 import * as T from 'three';
+import { initialLevel } from '../../render/levels.js';
+import { realCab } from './bench.js';
+import { faces } from './faces.js';
 import { dark, seal, lining } from './panels.js';
 import { batch, type Batch } from '../artic/geometry.js';
 import { bank, dials, fascia, lamps, onBoard, tip, valmetCab } from './console.js';
@@ -14,6 +17,51 @@ type DisplayState = Omit<Parameters<Desk['read']>[0], 'doorSide'> & {
   nextStop?: string;
 };
 
+/** Pools of light on the metal below the dials. Only their strength changes. */
+function dialLight(group: T.Group, materials: Materials, x: number, pools: readonly (readonly [at: number, strength: number])[]) {
+  const spill = new T.PlaneGeometry(.62, .15, 16, 5).rotateX(-Math.PI / 2);
+  const position = spill.attributes.position, colours = [];
+  for (let i = 0; i < position.count; i++) {
+    const across = position.getX(i), depth = (position.getZ(i) + .075) / .15;
+    const glow = (at: number) => Math.exp(-(((across - at) / .1) ** 2 + depth ** 2 * 3)) * (1 - depth);
+    const intensity = pools.reduce((sum, [at, strength]) => sum + strength * glow(at), 0);
+    colours.push(.165 * intensity, .064 * intensity, .014 * intensity);
+  }
+  spill.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
+  materials.spill = new T.MeshBasicMaterial({ vertexColors: true, transparent: true,
+    blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const reflection = new T.Mesh(spill, materials.spill);
+  reflection.name = 'Valmet dial light';
+  reflection.position.set(x, 1.6405, tip + .588);
+  group.add(reflection);
+  return reflection;
+}
+
+/** The desk of High and Ultra, with instruments of its own. */
+function real(group: T.Group, materials: Materials): ReturnType<typeof cab> {
+  const shape = realCab();
+  group.add(shape);
+  const { material, draw } = faces(group);
+  materials.instruments = material;
+  const glow = dialLight(group, materials, 0, [[-.205, .6], [-.075, 1], [.05, .6]]);
+  const desk = controller(shape, group);
+  return {
+    desk,
+    draw(state) {
+      const { effort, reverse, locked, wiping } = desk.read(state);
+      const light = Math.round(32 * T.MathUtils.smoothstep(state.night ?? 0, 0, .48)) / 32;
+      glow.visible = light > 0;
+      glow.material.opacity = light;
+      draw({
+        effort, locked, wiping, reverse: !!reverse, open: state.doors > 0, emergency: !!state.emergency, automatic: state.wipers === undefined,
+        speed: Math.round(Math.abs(state.speed ?? 0) * 18) / 5, clock: Math.floor((state.clock ?? 0) / 60), stop: state.nextStop ?? 'HELSINKI',
+        light,
+      });
+      return wiping;
+    },
+  };
+}
+
 export function cab(b: Batch, group: T.Group, materials: Materials, number: number): {
   desk: Desk;
   draw(state: DisplayState): boolean;
@@ -25,24 +73,10 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   for (const x of [-1.047, 0.17, 0.578]) b.box(dark, x, 2.429, -3.253, 0.041, 1.019, 0.044);
   b.box(seal, -0.249, 2.951, -3.253, 1.686, 0.066, 0.073);
   b.surface(0);
+  if (initialLevel.detail === 2) return real(group, materials);
   const shape = valmetCab();
   group.add(shape);
-  // Two pools of light on the metal below the dials. Only their strength changes.
-  const spill = new T.PlaneGeometry(.62, .15, 16, 5).rotateX(-Math.PI / 2);
-  const position = spill.attributes.position, colours = [];
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), depth = (position.getZ(i) + .075) / .15;
-    const glow = (at: number) => Math.exp(-(((x - at) / .1) ** 2 + depth ** 2 * 3)) * (1 - depth);
-    const intensity = .78 * glow(-.213) + glow(-.039) + .42 * glow(.16);
-    colours.push(.165 * intensity, .064 * intensity, .014 * intensity);
-  }
-  spill.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
-  materials.spill = new T.MeshBasicMaterial({ vertexColors: true, transparent: true,
-    blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const reflection = new T.Mesh(spill, materials.spill);
-  reflection.name = 'Valmet dial light';
-  reflection.position.set(fascia.x, 1.6405, tip + .588);
-  group.add(reflection);
+  const reflection = dialLight(group, materials, fascia.x, [[-.213, .78], [-.039, 1], [.16, .42]]);
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 400;
