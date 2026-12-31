@@ -9,8 +9,8 @@ export type Reach=(y:number,x:number,z:number)=>number
 export interface Masses {
   /** Radius of one, how thick it is for that, and how far apart they are for their radius. */
   size:number;flat:number;apart:number
-  /** How many leaves they have together, and how far the rim of each hangs. */
-  leaves:number;hang:number
+  /** How far the rim of each hangs. */
+  hang:number
   /** How much of the light a leaf stops. Small leaves on thin twigs move and hang apart. */
   thick?:number
 }

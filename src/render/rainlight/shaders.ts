@@ -5,7 +5,7 @@ import type {Node,UniformNode,TextureNode,VarNode} from 'three/webgpu'
 import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,luminance,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple,unevenness} from '../gpu/nodes.js'
-import {openSky} from '../gpu/lit.js'
+import {mirroredSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {storm} from '../storm.js'
@@ -138,7 +138,7 @@ export function filmReflection(up:V3,still:F):{image:V3;share:F}{
   If(showing.greaterThan(0),()=>{
     If(still.greaterThan(.01),()=>{image.assign(groundMirror(positionWorld.add(vec3(0,.02,0)),ray,float(.006)).min(6))})
     If(still.lessThan(.99),()=>{image.assign(mix(tempered(groundStreak(ray,float(.42)).toVar(),share),image,still))})
-  }).Else(()=>{image.assign(seenIn(street,skyAt(tones,ray).mul(openSky),positionWorld.add(ray.mul(AWAY)),undefined,mix(3.4,.8,still)))})
+  }).Else(()=>{image.assign(seenIn(street,skyAt(tones,ray).mul(mirroredSky),positionWorld.add(ray.mul(AWAY)),undefined,mix(3.4,.8,still)))})
   return {image:image.mul(vec3(.87,.95,1)),share}
 }
 
@@ -231,7 +231,7 @@ function mirroredFilm(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,
   warp.y.addAssign(tile.sub(.5).mul(.021).mul(near))
   if(!initialLevel.compact)warp.addAssign(ripples(u,at,p,pool,footprint))
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const plain=()=>seenIn(street,skySeen(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
+  const plain=()=>seenIn(street,skySeen(u,ray).mul(mirroredSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   const sharp=plain(),env=initialLevel.compact?sharp:sharp.toVar()
   if(!initialLevel.compact){
     // Rough wet cobbles spread a window down the reflection. The wider
@@ -265,7 +265,7 @@ function mirroredFilm(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,
   const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
-  const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
+  const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const alignment=max(0,dot(ray,u.sunDir))
   const glint=smoothstep(.952,1,alignment).pow2().mul(.48).add(smoothstep(.997,1,alignment).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
@@ -382,7 +382,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // light. When it lost as much as the mirror gained, paving that mirrored only the dark sky was black right under its lamp, and a red path was gone.
   const covered=mix(min(shine,.94),min(shine,flat),underLamps.wet)
   const grey=underLamps.wet.mul(film),rich=mix(mix(dry,dry.mul(dry).div(luminance(dry).max(.004)),film.mul(.4).mul(grey.oneMinus())),vec3(luminance(dry)),grey.mul(.25)),wet=rich.mul(mix(.94,mix(.5,mix(.43,.75,underLamps.wet),night).sub(pour.mul(mix(.12,.05,underLamps.wet))).add(down.mul(.16)),film)).mul(one.sub(joint.mul(.35))).mul(one.sub(covered)).add(tempered(env,shine.mul(still.oneMinus())).mul(vec3(.95,.95,1)).mul(min(shine,.94))).toVar()
-  const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
+  const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(mirroredSky)
   const glint=smoothstep(.93,1,dot(way,u.sunDir)).pow2().mul(.4).add(smoothstep(.997,1,dot(level,u.sunDir)).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
   wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(mix(.8,.1,still)))

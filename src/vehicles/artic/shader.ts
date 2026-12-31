@@ -8,7 +8,7 @@ import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
 import {lacquerMirror} from '../../render/rainlight/trace.js'
-import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
+import {SheenMaterial,mirroredSky,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
 import {cabGlass,glazed} from '../saloon/cab-glass.js'
@@ -459,7 +459,7 @@ const saloon=seen((sum,light)=>{
     // Keep the grazing reflection, with a much fainter wash straight on.
     // On Ultra the clear coat shows what stands there, and not only a brighter tone.
     const along=one.sub(face),wash=pow(along,4).mul(.71).add(.048)
-    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(openSky),share=modelled()?plain.toVar():plain
+    const plain=(initialLevel.compact?wash:mix(wash,pow(along,3).mul(.8).add(.06),showing)).mul(coat).mul(mirroredSky),share=modelled()?plain.toVar():plain
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
@@ -473,8 +473,8 @@ const saloon=seen((sum,light)=>{
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    // A model brings its own shade, and the water of the wheels is in its dirt. The X34 and the old tram have none yet, so they turn darker towards the street.
-    const skirt=modelled()?mix(smoothstep(.1,.62,p.y).mul(.3).add(.7),smoothstep(.2,1,p.y).mul(.55).add(.45),max(valmet,calm)):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
+    // On Ultra the dirt of the wheels lies on the sides, so they need not turn as dark towards the street.
+    const skirt=modelled()?smoothstep(.1,.62,p.y).mul(.3).add(.7):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
     const spray=modelled()?float(0):one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
@@ -484,7 +484,7 @@ const saloon=seen((sum,light)=>{
       return
     }
     // Polish is on the coloured sheets and, from end to end between the windows, on black glass. The bellows have none.
-    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(openSky).toVar()
+    const band=seal.mul(step(1.05,p.y)).mul(step(1.1,abs(p.x))).mul(showing).mul(pow(one.sub(face),5).mul(.86).add(.06)).mul(mirroredSky).toVar()
     // Sprayed paint is never as flat as glass.
     const rough=()=>{
       const street=truly(ray,()=>image,max(share.mul(step(.9,coat)),band),step(band,.001).mul(.03),band.lessThan(.001)).toVar()
@@ -504,7 +504,7 @@ const saloon=seen((sum,light)=>{
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
-      const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(openSky).toVar()
+      const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(mirroredSky).toVar()
       const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
       street.addAssign(lines(ray,p.y,along).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
@@ -530,7 +530,7 @@ const saloon=seen((sum,light)=>{
     const run=rivulets(at,p.y,pixel)
     sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
     // Where the roof ends over the windows of the X54, the X34 and the old tram. At night the drops hold the light of the street.
-    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(.5,.41,.28).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag))})
+    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(1.7,1.4,.95).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag,daylight))})
   })
 })
 

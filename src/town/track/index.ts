@@ -13,7 +13,7 @@ import {kansiWires} from '../ground/decks/index.js'
 import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
-import {dress,lampHead,painted} from '../../render/dress.js'
+import {dress,glowHead,lampHead,painted} from '../../render/dress.js'
 import {clearedSnow,layCleared} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {rimed} from '../../render/rime.js'
@@ -568,7 +568,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       if(scenery.length)updateScenery(x,z)
       for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     }
-    routeLamps.emissiveIntensity=ctx.night*2.5
+    glowHead(routeLamps,ctx.night*2.5)
     // Load before signs enter view and keep a little margin on the way out.
     // The logical platform and timetable exist throughout the journey.
     for(const row of furniture){

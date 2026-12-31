@@ -550,7 +550,7 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
-        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low)
+        metro&&platformOver(metro.stations,x,z,y)||this.ground.surface(x,z,y),this.flora.low,meta.sea)
     this.layers.terrain.add(this.blades.group)
     this.beds=this.mobile?undefined:createBeds(this.flora.uniforms,this.terrain.removed,planted)
     if(this.beds)this.layers.terrain.add(this.beds.group)
@@ -632,6 +632,8 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
+  /** The planner covers the city and the tiles are for the stop it shows. */
+  private planned=false
   /** High and Ultra draw recessed walls and individual leaves on desktop. */
   private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
@@ -738,13 +740,13 @@ export class CityView {
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
     // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
-    const limit=(this.preparing?6:this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
+    const limit=(this.preparing||this.planned?6:this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
     while(this.pending.size-Math.min(left,4)<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
       // Loading may take most of a frame. Play leaves the frame to the city.
-      const task=this.fetchTile(key,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,()=>pause(this.preparing?0:16),()=>this.desired.has(key)).then(tile=>{
+      const task=this.fetchTile(key,()=>this.preparing?12:this.fast||this.planned?6:this.mobile?1.5:2,()=>pause(this.preparing||this.planned?0:16),()=>this.desired.has(key)).then(tile=>{
         if(tile&&this.desired.has(key))this.loaded.set(key,tile)
       }).catch(e=>{
         if(this.desired.has(key)){
@@ -1001,10 +1003,15 @@ export class CityView {
       await pause()
     }
   }
+  /** Fetch the tiles around a stop where a journey may begin. Nothing moves in the planner, so they come faster than on a ride. */
+  expect(p:Heading){
+    this.planned=true
+    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+  }
   /** Build the tiles nearest to this place while a page covers the city, a few milliseconds at a time. `rest` waits between
    * them and says whether to go on. The next place that is asked for takes over. */
   async approach(p:Heading,rest:()=>Promise<boolean>){
-    this.select(p.x,p.z,p.tx,p.tz,undefined,true)
+    this.expect(p)
     const {generation}=this,near=[...this.desired.values()].filter(r=>r.distance<255)
     while(near.some(r=>!this.active.has(r.key)&&!this.failed.has(r.key))){
       if(!await rest()||this.generation!==generation)return
@@ -1017,10 +1024,13 @@ export class CityView {
     await this.rata?.prepareTracks(p,async()=>{if(!await goes())await pause()})
     if(!await goes())return
     this.horizon.update(p.x,p.z,this.active,this.lod().coarse,this.mobile,8)
-    while(this.horizon.waiting&&await goes())this.horizon.pump(8,1)
+    // The files of the skyline come later, and until then nothing seems to wait.
+    await this.horizon.ready()
+    while(await goes()&&this.horizon.waiting)this.horizon.pump(8,1)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
+    this.planned=false
     this.preparing=true
     const deferHorizon=patience===0&&!all
     let generation=0
