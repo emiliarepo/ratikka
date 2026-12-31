@@ -416,6 +416,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
+    network.roofed=hall?0:cover
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
@@ -503,7 +504,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     displays.update(eye,j.clock,j.changes)
     const closest=[Infinity,Infinity]
     for(const train of platformTrains)train.front.value.copy(train.rear.value)
-    // By day the open sky does this. By night the lamps of the platform light the train beside it.
+    // By day the open sky does this. By night and below a roof the lamps of the platform light the train beside it.
+    const lamplit=initialLevel.passes===3?Math.max(stage.ctx.night,network.roofed??0):stage.ctx.night
     for(const {model,frame,direction,span} of cars.values()){
       if(span<closest[direction]){
         closest[direction]=span
@@ -513,7 +515,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
-      model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
+      model.stationLight(lamplit*clamp((130-gap)/70,0,1))
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
@@ -526,7 +528,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
-    people.finish()
+    people.finish(j.walking&&!aboard)
     approach.work()
   }
   function silence(){

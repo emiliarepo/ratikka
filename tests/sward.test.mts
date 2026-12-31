@@ -4,7 +4,7 @@ import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 import {createBlades} from '../web/town/flora/blades.js'
-import {CLIMB,LEAF,LONG,SCAR,SEED,TREAD,TUFTS,drawn,patch,slidFrom,swardSteps,tuftShape,wayUp} from '../web/town/flora/sward.js'
+import {CLIMB,LEAF,LONG,SEED,TREAD,TUFTS,drawn,swardSteps,tuftShape,wayUp} from '../web/town/flora/sward.js'
 import {holds} from '../web/town/ground/earth.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -53,13 +53,28 @@ test('a path that the map draws up a bank is grass, and a gentle one stays a pat
   assert.ok(bank.length>800&&bank.every(b=>b.id===0&&Math.abs(b.east-.75)<.02))
 })
 
-test('a steep bank is as thick with grass as a lawn, but for the scars of slides and the paths up it',()=>{
+test('a steep bank is as thick with grass as a lawn, but for a path up it',()=>{
   const side=(cm:number)=>grow(tile(()=>GRASS,(x,z)=>300+Math.max(0,Math.min(6,x-27))*cm)).filter(({x})=>x>28.5&&x<31.5)
-  const level=side(0),steep=side(190),of=({x,z}:{x:number;z:number})=>patch(x,z,SCAR)<slidFrom(1.9)-.1&&wayUp(x,z)>TREAD+.2
+  const level=side(0),steep=side(190),of=({x,z}:{x:number;z:number})=>wayUp(x,z,1.9,0)>TREAD*2.2
   const whole=steep.filter(of),same=level.filter(of)
   assert.ok(whole.length>1.5*same.length,`${whole.length} tufts, ${same.length} on the level`)
   assert.ok(mean(whole.map(b=>b.tall))>2*mean(same.map(b=>b.tall)))
-  assert.ok(1.9>CLIMB&&steep.every(({x,z})=>wayUp(x,z)>TREAD*.4))
+  assert.ok(1.9>CLIMB&&steep.every(({x,z})=>wayUp(x,z,1.9,0)>=TREAD*.3))
+})
+
+test('a long bank is closed grass, with a path up it only here and there',()=>{
+  // Stripes side by side on a bank looked like scratches on the picture.
+  for(const [east,south] of [[1,0],[0,1],[.7,.7]] as const)for(const from of [-4000,-500,300,2500]){
+    const paths:number[]=[]
+    let on=false
+    for(let s=0;s<1500;s+=.1){
+      const under=wayUp(from-south*s,from+east*s,east,south)<TREAD
+      if(under&&!on)paths.push(s)
+      on=under
+    }
+    const apart=paths.slice(1).map((s,i)=>s-paths[i])
+    assert.ok(paths.length<40&&apart.every(gap=>gap>12),`${paths.length} paths, ${Math.min(...apart).toFixed(1)} m apart`)
+  }
 })
 
 test('rain rings only on paving and in the puddles of trodden earth',()=>{

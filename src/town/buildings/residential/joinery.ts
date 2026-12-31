@@ -118,9 +118,11 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const code=lane('bay').x,bits=(from:number,count:number)=>mod(floor(code.div(from)),count),inRoom=shut?bits(32,2).greaterThan(.5):bool(false)
   const mixed=()=>{
     const hue=bits(128,4),rgb=row.rgb
-    return select(is(MIXED),select(hue.equal(1),rgb.bgr,select(hue.equal(2),mix(rgb.brg,rgb,.3),select(hue.equal(3),mix(vec3(dot(rgb,vec3(.3,.5,.2))),rgb,.45),rgb))),rgb)
+    return select(is(MIXED),select(hue.equal(1),mix(vec3(dot(rgb,vec3(.3,.4,.3))),rgb.bgr,.6),select(hue.equal(2),mix(vec3(dot(rgb,vec3(.4,.4,.2))),rgb.brg,.5),select(hue.equal(3),mix(vec3(dot(rgb,vec3(.3,.5,.2))),rgb,.45),rgb))),rgb)
   }
-  const own=varying(select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb)))) as unknown as V3
+  // The pale stripes of an awning, where it has none.
+  const plain=shut?only('linen').and(inRoom.not()).and(bits(128,2).greaterThan(.5)):bool(false)
+  const own=varying(select(plain,trim,select(is(COAT),select(only('putty'),coat.mul(.8).add(.02),coat),select(is(TRIM),trim,select(only('cloth'),coat,shut?mixed():row.rgb))))) as unknown as V3
   // In a shop all that lies behind the glass stands in the light of its lamps, which hang over it near the pane. They graze its sides.
   const indoors=shut?positionGeometry.z.lessThan(-.125).or(inRoom):is(INDOORS),under=vec2(positionGeometry.y.sub(2.7).mul(.55),positionGeometry.z.add(.32)),
     // Metres behind the glass. Of what turns its side to the street all of it counts as equally deep.
@@ -129,9 +131,9 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
   const hangs=float(2.45).sub(fitted.y).mul(.5),arcs=sin(fitted.x.add(lane('bay').w).mul(Math.PI*2/1.3)).mul(.13).mul(smoothstep(.9,2.2,fitted.y)).add(1)
   const pooled=max(0,normalGeometry.y).mul(.75).add(max(0,normalGeometry.y.negate()).mul(.12)).add(abs(normalGeometry.y).oneMinus().mul(.72).mul(arcs)).div(hangs.mul(hangs).mul(.45).add(1)).add(.14)
   // A shader may hand on no more than 16 values, so three of them share one.
-  const lit=varying(vec3(select(inRoom,pooled,max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.62).div(dot(under,under).mul(1.3).add(1))).add(.3)),behind,select(inRoom,1,0))) as unknown as V3,beam=lit.x
+  const lit=varying(vec3(select(inRoom,pooled,max(0,dot(normalGeometry,vec3(0,.76,.65))).mul(1.1).add(abs(normalGeometry.x).mul(.42).div(dot(under,under).mul(1.3).add(1))).add(.3)),behind,select(inRoom,1,0))) as unknown as V3,beam=lit.x
   const flags=varying(vec4(select(indoors,1,0),select(only('plaster'),1,0),select(is(COAT),1,0),select(only('glow'),1,select(only('bulb'),.4,0)))) as unknown as V4
-  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),shut?fitted.y:lane('bay').x.add(fitted.y))) as unknown as V4
+  const finish=varying(vec4(row.a,select(only('sheet'),.25,select(only('brass'),.9,select(only('iron'),.3,0))),select(only('granite'),1,0),shut?fitted.y.add(bits(128,2).mul(3)):lane('bay').x.add(fitted.y))) as unknown as V4
   const upon=varying(vec3(spots,lane('coat').a.add(fitted.y))) as unknown as V3,open=upon.xy,above=upon.z,n=normalWorldGeometry
 
   // The wall has no hole in the map of the shadows. So cloth asks for the sun outside, where its ray comes in, and whether that is in the opening.
@@ -205,23 +207,26 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       out.assign(mix(out,snow.rgb,lies))
       rough.assign(mix(rough,.9,lies))
     }
-    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(1.15),.3)):vec3(.16),inside))
+    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))):vec3(.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
-  solid.roughnessNode=rough
+  // Behind glass no sky lies on a floor.
+  solid.roughnessNode=shut?mix(rough,.95,flags.x):rough
   solid.metalnessNode=finish.y
   // The picture has a shade of its own for corners, so the baked one only helps where that ends.
-  solid.aoNode=mix(open.x.mul(.65).add(.35),open.x.mul(open.x),flags.x)
+  solid.aoNode=mix(open.x.mul(.65).add(.35),shut?mix(open.x.mul(open.x),open.x.mul(.6).add(.4),lit.z):open.x.mul(open.x),flags.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
     if(shut)If(flags.x.greaterThan(.5),()=>{
-      const seen=own.mul(beam).mul(open.x.mul(open.x)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
+      const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
       const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
       // After closing time only some of the lamps burn, in every shop others.
       const night=NIGHTS.slice(1).reduce<V2>((all,two,i)=>select(mod(floor(bay.x.div(8)),4).equal(i+1),vec2(...two),all),vec2(...NIGHTS[0])),trading=mix(1,mix(night.x,night.y,within),closed)
-      out.assign(seen.mul(seen.mul(2).add(mix(.25,.4,within))).mul(light).mul(trading).mul(lampShare(u,SHOP)))
+      // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
+      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
+      out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
       // The lamps themselves.
-      If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(lampShare(u,SHOP)))})
+      If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(burns))})
     })
     else{
       // The sides of the opening and its sill, which look at the glass.

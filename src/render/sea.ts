@@ -438,7 +438,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // How far ripples blur what the water mirrors. A smooth lane shows every cloud, but the few that stand overhead only faintly.
       const ruffles=smoothstep(.035,.1,sigma).toVar()
       // Seen from above, ruffled water shows the depth and hardly a single cloud. A closed deck has no edges to show.
-      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(max(ruffles,smoothstep(.3,.62,c).mul(.6))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(max(ruffles,smoothstep(.24,.5,c).mul(.85))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -479,7 +479,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const clouds=u.clouds.value,shade=shadeHere(),sunny=one.sub(shade).toVar()
       // The light in the water comes from a metre or two below, so a shadow has a soft edge there, which the waves bend.
       // Every point of the picture looks in other directions, or four looks would leave four steps.
-      const turned=fract(fract(dot(screenCoordinate.xy,vec2(.06711056,.00583715))).mul(52.982).add(u.t.mul(29.7))).toVar(),round=turned.mul(Math.PI/2),far=sqrt(fract(turned.mul(7.31))).mul(1.5).add(.2)
+      const turned=hash(uint(screenCoordinate.x).add(uint(screenCoordinate.y).mul(uint(4096))).add(uint(u.t.mul(60)).mod(uint(64)).mul(uint(16777259)))).toVar(),round=turned.mul(Math.PI/2),far=sqrt(fract(turned.mul(7.31))).mul(1.5).add(.2)
       const dim=shadeHere([0,1,2,3].map(i=>vec2(cos(round.add(i*Math.PI/2)),sin(round.add(i*Math.PI/2))).mul(far).add(s.mul(5)))),within=one.sub(dim).toVar()
       if(clouds)If(clouds.bare.greaterThan(0),()=>{const open=mix(1,clouds.through(surface.xz),clouds.bare).toVar();sunny.mulAssign(open);within.mulAssign(open)})
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
@@ -501,7 +501,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // It is made of single faces, which turn away again within a second. Each cell of water holds one that leans by chance as
       // the roughness says. Seen flat a cell is a short dash, so it has to be long enough to fill one point of the picture from top to bottom. Only towards the
       // horizon there are so many to a point that they run together.
-      const merged=smoothstep(9,70,cot).mul(.97).add(.03).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
+      // The light of a high sun comes from below the eye, where every wave is large enough to show its own.
+      const high=smoothstep(.12,.5,sunDir.y).toVar(),merged=max(smoothstep(9,70,cot).mul(.97).add(.03),high.mul(.6)).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
       const face=(level:F)=>{
         const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
         const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
@@ -512,11 +513,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
         const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.mul(.6).add(.0004).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
         const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
         // A little of the light comes from ripples too small for any of them, as a veil.
-        const veil=mix(.05,1,merged).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
+        const veil=mix(.05,1,max(merged,high)).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
         const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))
         return share.mul(one.sub(clamp(dot(half,v),0,1)).pow(5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(mix(12,30,merged)).mul(.62)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(mix(12,30,max(merged,high))).mul(.62)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(30)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
