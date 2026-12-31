@@ -3,7 +3,7 @@ import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu
 import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {heldBy} from './gpu/nodes.js'
-import {liesIn,looksAround,softShade,underPixel} from './gpu/passes.js'
+import {liesIn,looksAround,softShade,turnBlended,underPixel} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
@@ -277,7 +277,7 @@ class LayeredShadow extends ShadowNode {
         const share=float(1).toVar(),soft=()=>{
           const wide=float(2).div((cameraProjectionMatrix as unknown as {element(i:number):Node<'vec4'>}).element(1).y.mul(screenSize.y))
           const under=underPixel((shadowPositionWorld as Node<'vec3'>).sub(cameraPosition),normalWorldGeometry,normalWorldGeometry.y,wide).toVar()
-          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy))
+          share.assign(softShade(sun,at,lies,under,map.mul(vec4(under,0)).xy,turnBlended()))
         }
         // Nobody sees how soft a shadow is on a single leaf, and a crown has more of them behind each other than any other thing has sides.
         if(bark)If(bark.greaterThan(.5),soft).Else(()=>{

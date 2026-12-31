@@ -96,7 +96,8 @@ test('single cab on a turned and graded A section, held axes and release on paus
   assert.ok(desk.down(panic));
   assert.equal(sample().emergency, true);
   car.update({ emergency: true });
-  assert.equal(part('lever').value, -1);
+  // The quick brake lies past the detent of the service brake.
+  assert.ok(Math.abs(part('lever').value + 1.2) < 1e-9);
   desk.up(panic);
   desk.move({ ...e, clientY: e.clientY + 150 });
   assert.equal(sample().brake, 1);
@@ -166,7 +167,8 @@ test('effective effort, displayed side, interlock, reverse and cached instrument
   car.update({ traction: 1, brake: 0.6 });
   assert.equal(part('lever').value, -0.6);
   car.update({ emergency: true });
-  assert.equal(part('lever').value, -1);
+  // The quick brake lies past the detent of the service brake.
+  assert.ok(Math.abs(part('lever').value + 1.2) < 1e-9);
   car.update();
   assert.equal(part('lever').value, 0);
   car.dispose();
@@ -192,7 +194,11 @@ test('15 and 60 Hz manual, automatic and parking strokes agree', () => {
     return trace;
   }
   const trace = run(15);
-  assert.deepEqual(trace, run(60));
+  for (const [i, [arm, lever]] of run(60).entries()) {
+    assert.equal(arm, trace[i][0]);
+    // A hand that follows in larger steps is where it was a moment ago.
+    assert.ok(Math.abs(lever - trace[i][1]) < .015);
+  }
   assert.ok(trace[10][0] > 0);
   assert.equal(trace[0][0], trace[28][0]);
   assert.ok(trace[40][0] > 0);

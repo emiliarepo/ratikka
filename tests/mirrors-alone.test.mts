@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {MeshBasicNodeMaterial,MeshStandardNodeMaterial} from 'three/webgpu'
 import {Fn,float,positionWorld,vec3,vec4} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
 import {boxOf,fragmentOf} from './fixtures/shader-uniforms.mjs'
@@ -8,6 +8,7 @@ import {boxOf,fragmentOf} from './fixtures/shader-uniforms.mjs'
 startGraphics(5)
 await import('../web/render/rainlight/index.js')
 const [{glassMirror,groundMirrors,lacquerMirror,paintMirror},{around},{cityTree}]=await Promise.all([import('../web/render/rainlight/trace.js'),import('../web/render/rainlight/around.js'),import('../web/render/optics/rays.js')])
+const {mirrorsStreet}=await import('../web/render/gpu/marks.js')
 const away=vec3(0,.6,.8)
 const shaderOf=(image:()=>ReturnType<typeof glassMirror>)=>{
   const material=new MeshBasicNodeMaterial()
@@ -20,4 +21,19 @@ test('nothing that mirrors the street walks the triangles of the city while the 
   assert.match(shaderOf(()=>vec3(cityTree().strike(positionWorld,away,float(150),float(.5)).metres)),/var<storage/,'the test would not notice a walk')
   for(const [name,image] of Object.entries({glass:()=>glassMirror(positionWorld,away),lacquer:()=>lacquerMirror(positionWorld,away,float(.01)),paint:()=>paintMirror(positionWorld,away,float(.02)),
     ground:()=>groundMirrors(around)(positionWorld,away,float(.01))}))assert.doesNotMatch(shaderOf(image),/var<storage/,name)
+})
+
+test('the picture of rays tells which surfaces mirror the street, and a plain one is left out of it',()=>{
+  const pane=new MeshStandardNodeMaterial(),wall=new MeshStandardNodeMaterial({roughness:.9})
+  pane.emissiveNode=Fn(()=>glassMirror(positionWorld,away))()
+  assert.ok(!mirrorsStreet(pane),'nobody knows before the shader is written')
+  const [glass,plain]=[pane,wall].map(material=>fragmentOf(boxOf(material)))
+  assert.ok(mirrorsStreet(pane)&&mirrorsStreet([wall,pane])&&!mirrorsStreet(wall))
+  const twin=new MeshStandardNodeMaterial()
+  twin.emissiveNode=pane.emissiveNode
+  assert.ok(mirrorsStreet(twin),'Three writes the shader of two like materials only once')
+  assert.match(glass,/mirrorWay = vec3/)
+  assert.doesNotMatch(plain,/mirrorWay = vec3/)
+  // The ray is noted before the colour of the point is written.
+  assert.ok(glass.indexOf('mirrorWay = vec3')<glass.lastIndexOf('mirrorWay'))
 })

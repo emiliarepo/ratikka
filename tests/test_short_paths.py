@@ -1,10 +1,13 @@
 import gzip
 import hashlib
 import json
+from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
-from compiler import short_paths
+from compiler import far_view, short_paths
 from compiler.short_paths import make, restore, same, shorten
 
 TRACK = [[round(i*1.0003, 4), 2.5, -round(i/7+.001, 3)] for i in range(60)]
@@ -43,3 +46,21 @@ def test_a_changed_value_stops_the_step(monkeypatch):
     monkeypatch.setattr(short_paths, 'whole', lambda values: (0, [round(value) for value in values]))
     with pytest.raises(ValueError):
         make(gzip.compress(json.dumps(PATHS).encode()))
+
+
+@pytest.mark.parametrize('tool', [far_view, short_paths])
+def test_a_tool_never_writes_through_a_link_into_the_city_of_somebody_else(tool, tmp_path, monkeypatch, capsys):
+    (tmp_path/'theirs').mkdir()
+    (tmp_path/'city').symlink_to(tmp_path/'theirs')
+    monkeypatch.setattr('sys.argv', ['tool', str(tmp_path/'city')])
+    with pytest.raises(SystemExit):
+        tool.main()
+    assert 'invalid own_city value' in capsys.readouterr().err
+    assert not list((tmp_path/'theirs').iterdir())
+
+
+def test_the_site_is_packed_without_extra_packages():
+    # The jobs that fetch and pack a city run on plain Python.
+    code = "import sys; sys.modules.update(numpy=None, shapely=None); sys.path.insert(0, 'scripts'); import package_site"
+    result = subprocess.run([sys.executable, '-c', code], cwd=Path(__file__).parent.parent, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

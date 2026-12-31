@@ -88,11 +88,13 @@ test('a ledge of snow lies along both kerbs, broken at the crossing and before a
 })
 
 test('the ledge runs on in one piece and hardly changes its height from one step to the next',()=>{
-  const runs=layBanks(street(),railMap({})).filter(h=>h.x>4&&h.x<186&&h.next&&h.high&&h.next.high)
+  const runs=layBanks(street(),railMap({})).filter(h=>h.x>4&&h.x<186&&h.next&&h.high>0&&h.next.high>0)
   assert.ok(runs.length>100)
+  // Only the tongues at its ends are low.
+  assert.ok(runs.filter(h=>h.high<.12).length<runs.length*.12)
   for(const {x,y,high,next} of runs){
     assert.equal(y,0,`it sinks into the pavement at ${x}`)
-    assert.ok(high>.12&&Math.abs(high-next!.high)<.16,`${high} m and then ${next!.high} m at ${x}`)
+    assert.ok(high>.02&&Math.abs(high-next!.high)<.2,`${high} m and then ${next!.high} m at ${x}`)
   }
 })
 

@@ -1,14 +1,14 @@
 import {BLOCK,Band,Drift,Hits,Low,Noise,db,ease,wave} from './dsp.js'
 
 /** What happens once at a place that somebody can see, the beeper of a crossing, and rails that sing before a tram is there. */
-export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails','sign','bell','glass'] as const
+export const things=['splash','slush','arc','wings','keys','spill','strap','beeper','rush','stick','brake','leaves','rails','sign','bell','glass','pole','creak','ring','kneel'] as const
 export type Thing=typeof things[number]
 /** Loudness in dB at one metre of a strong one, to choose whom the ears hear best. */
-export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66,sign:70,bell:68,glass:68}
+export const strength:Record<Thing,number>={splash:86,slush:82,arc:88,wings:76,keys:62,spill:58,strap:58,beeper:62,rush:84,stick:58,brake:72,leaves:66,rails:66,sign:70,bell:68,glass:68,pole:58,creak:60,ring:84,kneel:84}
 /** The same as an amplitude. Short hits and narrow bands carry less than their number says, so each is set by how far it stands out of its street or cab. */
-export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:91,beeper:81,keys:82,spill:82,strap:99,rush:120,stick:93,brake:84,leaves:97,rails:84,sign:114,bell:94,glass:96}
+export const loudest:Record<Thing,number>={splash:98,slush:99,arc:112,wings:91,beeper:81,keys:82,spill:82,strap:99,rush:120,stick:93,brake:84,leaves:97,rails:84,sign:114,bell:94,glass:96,pole:96,creak:93,ring:90,kneel:94}
 /** Seconds until it is over. */
-export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity,sign:1.3,bell:1.5,glass:.9}
+export const lasts:Record<Thing,number>={splash:1.1,slush:.8,arc:.9,wings:2,keys:.45,spill:.7,strap:.4,beeper:Infinity,rush:3.2,stick:.3,brake:1.4,leaves:1.2,rails:Infinity,sign:1.3,bell:1.5,glass:.9,pole:Infinity,creak:1.7,ring:1.7,kneel:2.2}
 /** Seconds in which a place fades in. Something short waits for that, or its beginning is lost. */
 const LATE=.055
 /** Seconds from one tick of a crossing to the next while its lamp is red, and while it is green. */
@@ -51,14 +51,32 @@ export class Things{
   private readonly hits:Hits
   private begun=false
   private due=0
+  private gust=0
   private rails?:Rails
-  constructor(private readonly rate:number,private readonly noise:Noise){this.hits=new Hits(rate,noise,26)}
-  reset(){this.hits.clear();this.begun=false;this.due=0;this.rails?.reset()}
+  constructor(private readonly rate:number,private readonly noise:Noise){this.hits=new Hits(rate,noise,64)}
+  reset(){this.hits.clear();this.begun=false;this.due=0;this.gust=0;this.rails?.reset()}
+  /** A flag in the wind: the cloth beats, and its ring taps the pole, each gust in its own way. */
+  private fly(wind:number){
+    const {noise:n,hits}=this
+    if((this.due-=BLOCK/this.rate)>0)return
+    if(this.gust<=0){
+      // Between two gusts it hangs still.
+      this.gust=Math.round(n.between(2,5)+7*wind)
+      this.due=n.between(1.2,5.5)*(1.3-wind)
+      return
+    }
+    this.gust--
+    this.due=n.between(.13,.34)*(1.25-.5*wind)
+    const loud=db(loudest.pole)*(.35+.65*wind)
+    this.rush(n.between(380,620),.8*loud,.07,0,.8,300,.012)
+    if(n.chance(.55))for(const [ratio,share] of [[1,1],[2.74,.5],[5.1,.18]] as const)hits.add({hz:1240*ratio*n.between(.99,1.01),level:.35*share*loud*n.between(.5,1),seconds:.11/ratio**.4,delay:.01,attack:.002})
+  }
   /** `long` is how many seconds an arc burns or a bird flies, and `pace` how often its wings beat. The lamp of a crossing is `pace`: 1 for green. */
   render(type:number,long:number,pace:number){
     const {out,hits}=this,thing=things[type]
     out.fill(0)
     if(thing==='beeper')this.beep(pace)
+    else if(thing==='pole')this.fly(pace)
     else if(thing==='rails')(this.rails??=new Rails(this.rate,this.noise)).run(out,pace,db(loudest.rails))
     else if(!this.begun)this.start(thing,long,pace)
     this.begun=true
@@ -73,7 +91,7 @@ export class Things{
     this.hits.add({hz:green?1180:860,level:db(loudest.beeper),seconds:.045,attack:.007})
     this.hits.add({hz:green?2360:1720,level:db(loudest.beeper-9),seconds:.03,attack:.007})
   }
-  private start(thing:Exclude<Thing,'beeper'|'rails'>,long:number,pace:number){
+  private start(thing:Exclude<Thing,'beeper'|'rails'|'pole'>,long:number,pace:number){
     const {noise:n,hits}=this,f=n.between(.88,1.14),loud=db(loudest[thing])
     if(thing==='splash'){
       // A sheet of water leaves the wheel, and falls on the street in drops.
@@ -131,10 +149,27 @@ export class Things{
         hits.add({hz:n.between(1750,2050)*f,level:.36*force,seconds:.03,delay:at,attack:.0016})
         at+=n.between(.055,.085)
       }
+    }else if(thing==='creak'){
+      // An iron arm swings out and back. The hinge sticks and slips, so its note is rough and never stands still.
+      for(const [at,way] of [[LATE,1.12],[LATE+n.between(.7,.95),.88]] as const)for(let i=0;i<11;i++){
+        const u=i/10,hz=(560+190*Math.sin(Math.PI*u))*way*f*n.between(.97,1.03),force=loud*Math.sin(Math.PI*(u*.9+.05))*n.between(.6,1)
+        for(const [ratio,share] of [[1,.7],[2.03,.6],[3.1,.4]] as const)if(share>.5||i%2)hits.add({hz:hz*ratio,level:.4*share*force,seconds:.065,delay:at+u*.42*n.between(.97,1.03),attack:.006})
+      }
     }else if(thing==='bell'){
       // The striker only touches the cap.
       for(const [at,touch] of [[LATE,1],[LATE+n.between(.16,.3),.4]] as const)
         for(const [ratio,share,seconds] of [[1,.7,1],[1.006,.4,.9],[2.61,.3,.5],[4.4,.1,.2]] as const)hits.add({hz:2180*f*ratio,level:touch*share*loud,seconds,delay:at,attack:.002})
+    }else if(thing==='ring'){
+      // A thumb on the lever, once or twice.
+      const first=LATE+n.between(0,.1)
+      for(const at of n.chance(.5)?[first,first+.11]:[first,first+.11,first+.52,first+.63])
+        for(const [ratio,share,seconds] of [[1,1,.9],[1.006,.6,.8],[1.65,.5,.4],[2.6,.2,.2]] as const)hits.add({hz:2170*f*ratio,level:share*loud,seconds,delay:at,attack:.001})
+    }else if(thing==='kneel'){
+      // The bellows on the side of the kerb let their air go, and the doors follow.
+      this.rush(2500*f,loud,1.1,LATE,.5,1300,.05)
+      this.rush(620*f,.4*loud,.9,LATE+.03,.7,380,.08)
+      this.rush(3400*f,.6*loud,.3,LATE+1.25,.6,2400,.015)
+      hits.add({hz:128,end:84,level:.8*loud,seconds:.22,delay:LATE+1.55,attack:.008})
     }else if(thing==='glass'){
       for(let i=0,at=LATE;i<4;i++){
         const hz=n.between(2600,3900)*f,force=loud*n.between(.35,1)*(1-.15*i)

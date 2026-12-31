@@ -479,9 +479,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       // player jumped.
       leapt=display.casting||MIRRORS.has(view)?strayed(camera):cut
     }
-    if(own)display.patient=on&&after<=0&&(!!phone||!cut)
+    // Nobody waits for what only a mirror lacks. Its pass has shaders of its own, also for the ground, and building some of
+    // them within the picture stopped the game for seconds.
+    const asked=display.patient
+    if(own)display.patient=on&&after<=0&&(asked==='all'?asked:!!phone||!cut)
     try{render.call(display,root,view)}
-    finally{if(own)display.patient=false}
+    finally{if(own)display.patient=asked}
     if(!own||!on)return
     if(after>0)after--
     else step(view)
