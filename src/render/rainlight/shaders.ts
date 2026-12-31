@@ -358,9 +358,10 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(thick)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(thick)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
   // So wet asphalt is nearly black from above. Along the ground the tops of its stones show the sky and the trees, each for itself.
   if(setts)If(rough.greaterThan(.01),()=>{
-    const grit=(size:number,shift:number)=>grains.sample(p.mul(size/256).add(shift)) as unknown as Node<'vec4'>
-    const tops=smoothstep(.36,.74,grit(170,0).r.mul(.6).add(grit(71,.37).g.mul(.4))).toVar(),worn=grit(1.7,.61).b.mul(.4).add(.8)
-    stone.assign(mix(stone,pow(edge,4.6).mul(.62).add(.012).mul(mix(.62,tops.mul(1.5).add(.12),smoothstep(.004,.03,footprint).oneMinus())).mul(worn).mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
+    // Each size of grain goes over into its own mean before a pixel is as wide, or the smaller copies of the noise lie on the road as pale patches.
+    const grit=(size:number,shift:number,channel:'r'|'g'|'b',from:number,to:number)=>mix((grains.sample(p.mul(size/256).add(shift)) as unknown as Node<'vec4'>)[channel],.5,smoothstep(from,to,footprint))
+    const tops=grit(230,0,'r',.0018,.0055).mul(.6).add(grit(97,.37,'g',.004,.011).mul(.4)),worn=grit(1.7,.61,'b',.2,.6).mul(.3).add(.85)
+    stone.assign(mix(stone,pow(edge,4.6).mul(.62).add(.012).mul(smoothstep(.3,.8,tops).mul(1.15).add(.25)).mul(worn).mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
   })
   // Looking down on a wet road at night one sees the road: chips stand out of the film, and between the smooth paths of the wheels it is broken.
   // Only along the ground does the water hide them.

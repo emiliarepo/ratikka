@@ -22,6 +22,10 @@ const GRAVITY=9.81
 export const MOST=4,WHEELS=24
 /** Metres of water that the grain of the stone holds. It does not flow, it only dries. */
 export const HOLDS=.0004
+/** Share of its speed that slow water loses in a second. */
+const ROCKS=.6
+/** Steps in which new water finds its level before anybody sees it, how many of them to a picture, and seconds to each. */
+const LEVELS=128,AT_ONCE=16,LONG=.1
 /** Litres to a unit of what falls back. The graphics card can add up whole numbers only. */
 const FALLEN=1e6
 
@@ -58,7 +62,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
   const {side,cell}=grids,wide=travelling(side,cell),count=side*side
   // Depth, metres a second across the east and the south side of a cell, and how much it foams.
   const state=[instancedArray(count,'vec4'),instancedArray(count,'vec4')],ground=instancedArray(count,'vec4'),fallen=instancedArray(count,'uint').toAtomic()
-  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number()
+  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number(),tick=number(BEAT)
   const places=Array.from({length:WHEELS},()=>new Vector4()),shapes=Array.from({length:WHEELS},()=>new Vector4()),at=listed(places),form=listed(shapes),late=number()
   const look=(from:typeof state[number],c:V2)=>from.element(wide.index(c)) as unknown as V4
   const smooth=(from:typeof state[number],p:V2)=>{
@@ -93,11 +97,12 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
         const next=c.add(off).toVar(),other=look(from,next).toVar(),there=ground.element(wide.index(next)).x.toVar()
         // The flow of a place comes from upstream, so an eddy travels with the water.
         const face=p.add(off.mul(cell*.5)).toVar(),mine=n?own.z:own.y,cross=n?own.y.add(other.y).add(look(from,c.add(vec2(-1,0))).y).add(look(from,next.add(vec2(-1,0))).y).mul(.25):own.z.add(other.z).add(look(from,c.add(vec2(0,-1))).z).add(look(from,next.add(vec2(0,-1))).z).mul(.25)
-        const way=(n?vec2(cross,mine):vec2(mine,cross)).toVar(),back=smooth(from,face.sub(way.mul(BEAT)).sub(off.mul(cell*.5))),was=n?back.z:back.y
+        const way=(n?vec2(cross,mine):vec2(mine,cross)).toVar(),back=smooth(from,face.sub(way.mul(tick)).sub(off.mul(cell*.5))),was=n?back.z:back.y
         const drop=level.sub(other.x.add(there)).toVar(),deep=max(level,other.x.add(there)).sub(max(b.x,there)).toVar()
-        const v=was.add(drop.mul(GRAVITY*BEAT/cell)).toVar()
+        const v=was.add(drop.mul(tick).mul(GRAVITY/cell)).toVar()
         // The thinner the film, the more it sticks.
-        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).mul(BEAT)
+        // What only rocks to and fro comes to rest, or the outline of a puddle would creep for a minute.
+        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).add(exp(v.div(.12).pow2().negate()).mul(ROCKS)).mul(tick)
         const last=next.sub(wide.corner)
         out.push(select(deep.greaterThan(HOLDS).and(max(last.x,last.y).lessThan(side-.5)),v.div(drag.add(1)),0).toVar())
       }
@@ -113,7 +118,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
         })
       })
       // No side may take more than a fifth of a cell in a step. So no cell ever gives away more than it has.
-      push.assign(clamp(push,-cell*.2/BEAT,cell*.2/BEAT))
+      push.assign(clamp(push,float(-cell*.2).div(tick),float(cell*.2).div(tick)))
       to.element(i).assign(vec4(own.x,push,own.w))
     })().compute(count)
     node.setName('Flow of the water')
@@ -126,8 +131,8 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       const west=look(from,c.add(vec2(-1,0))).toVar(),north=look(from,c.add(vec2(0,-1))).toVar(),east=look(from,c.add(vec2(1,0))).x,south=look(from,c.add(vec2(0,1))).x
       const free=(h:F)=>max(h.sub(HOLDS*.5),0),carried=(v:F,here:F,next:F)=>select(v.greaterThan(0),free(here),free(next)).mul(v)
       const gives=carried(own.y,own.x,east).sub(carried(west.y,west.x,own.x)).add(carried(own.z,own.x,south)).sub(carried(north.z,north.x,own.x)).toVar()
-      const h=own.x.sub(gives.mul(BEAT/cell)).toVar(),back=float(atomicLoad(fallen.element(i))).div(FALLEN).toVar()
-      h.addAssign(back.add(rain.mul(b.y.oneMinus()).mul(BEAT)))
+      const h=own.x.sub(gives.mul(tick).div(cell)).toVar(),back=float(atomicLoad(fallen.element(i))).div(FALLEN).toVar()
+      h.addAssign(back.add(rain.mul(b.y.oneMinus()).mul(tick)))
       // Wheels lift what they do not shove. The drops carry it off, and bring it back where they come down.
       const lifted=float(0).toVar(),tossed=float(0).toVar()
       Loop(WHEELS,({i:w}:{i:I})=>{
@@ -216,7 +221,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       shapes[i].set(w.half,w.speed,w.out,0)
     }
   }
-  let left=0
+  let left=0,rough=0
   return {
     wide,fine,ground,water:now,fallen,rain,dries,at,form,late,beat,
     /** Depth, flow and foam at a place, between the cells. */
@@ -243,7 +248,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
     /** The ground has come to be another one. */
     relay(){stale.value=1},
     /** Forget all water. The next step fills the hollows as the bed says. */
-    forget(){fresh.value=1;wide.before.value.set(1e6,1e6);fine?.before.value.set(1e6,1e6);left=0},
+    forget(){fresh.value=1;wide.before.value.set(1e6,1e6);fine?.before.value.set(1e6,1e6);left=0;rough=LEVELS},
     /** Goes on by `seconds`. `then` gives what else runs after each step. Returns how many steps that were. */
     update(seconds:number,eye:{x:number;z:number},front:{x:number;z:number},now:{rain:number;dries:number;drops:number},rolling:readonly Wheel[],then:readonly ComputeNode[]=[]){
       left=Math.min(left+Math.max(0,seconds),(MOST+.999)*BEAT)
@@ -253,6 +258,19 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       wide.move(eye.x,eye.z)
       if(stale.value||!wide.before.value.equals(wide.corner.value))display.compute(lay)
       stale.value=fresh.value=0
+      if(rough){
+        for(const shape of shapes)shape.y=0
+        tick.value=LONG
+        for(let i=0;i<AT_ONCE;i++){
+          display.compute(flow)
+          display.compute(settle)
+          wide.before.value.copy(wide.corner.value)
+        }
+        tick.value=BEAT
+        rough-=AT_ONCE
+        left=0
+        return 0
+      }
       if(fine){fine.move(front.x,front.z);fine.drops.value=now.drops*(8*fine.cell)**2*BEAT}
       for(let i=0;i<n;i++){
         left-=BEAT
