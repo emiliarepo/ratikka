@@ -168,7 +168,8 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       walls.flat(a,top,over)
       for(const side of sides){
         if(skip.includes(side))continue
-        const x=line(a,side),from=start(a,side),long=side==='north'||side==='south',length=long?a.u1-a.u0:a.v1-a.v0,cut=holes(a,side,base),s=side==='north'||side==='west'?1:-1
+        // Two rooms that meet in one line have a wall each. They stand a hair apart, or their paint would flicker.
+        const s=side==='north'||side==='west'?1:-1,x=line(a,side)+s*.004,from=start(a,side),long=side==='north'||side==='south',length=long?a.u1-a.u0:a.v1-a.v0,cut=holes(a,side,base)
         const low=base-(level?0:.1)
         if(tiles===undefined)long?walls.wall(a.u0,x,a.u1,x,low,top,ink,cut):walls.wall(x,a.v0,x,a.v1,low,top,ink,cut)
         else{
@@ -190,7 +191,9 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     }
     /** The sides and the lintel of an opening, between the walls of the two rooms. */
     function lining(g:Gap,ink:number){
-      const edges=[...Object.values(wing),{u0:-103.6,u1:-82.25,v0:-51.6,v1:-38.2}].flatMap(a=>g.along==='v'?[a.v0,a.v1]:[a.u0,a.u1]).filter(x=>x>=g.from&&x<=g.to)
+      // Only the rooms that it joins. A room beside them that ends a little earlier would give it a lining in the plane of their walls.
+      const edges=[...Object.values(wing),{u0:-103.6,u1:-82.25,v0:-51.6,v1:-38.2}].filter(a=>g.along==='v'?g.at>a.u0&&g.at<a.u1:g.at>a.v0&&g.at<a.v1)
+        .flatMap(a=>g.along==='v'?[a.v0,a.v1]:[a.u0,a.u1]).filter(x=>x>=g.from&&x<=g.to)
       const a=Math.min(...edges),b=Math.max(...edges),half=g.leaves==='glass'?1.8:g.half,head=g.head??3
       const middle=(a+b)/2,h=g.along==='v'?floorHeight(g.at,middle):F
       if(b-a<.02)return {a,b,h,head}
