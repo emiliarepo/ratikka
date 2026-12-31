@@ -12,7 +12,7 @@ import {spills} from '../shop-hours.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {POSTS,ULTRA,softPool,streetPool} from '../gpu/street-pool.js'
+import {POSTS,ROW,ULTRA,softPool,streetOf,streetPool,wayOf} from '../gpu/street-pool.js'
 import {FULL,darkCar,overhead,passBy,headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {freeze,frost} from '../frost.js'
 import {grit} from '../grit.js'
@@ -22,6 +22,7 @@ import {createDust} from './dust.js'
 import {initialLevel} from '../levels.js'
 import type {Pane} from '../gpu/panes.js'
 import type {Water} from './sea-lamps.js'
+import type {Post} from './lamp-shade.js'
 import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'|'over'|'storm'>,Partial<Pick<SkyTime,'time'>> {
@@ -351,8 +352,40 @@ export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUt
 /** How much of the pool of a street lamp shows on dry ground. When the sun has just set the sky still gives ten times the light of the lamp, so the lamp
  * shines and its pool only begins. Three degrees further down they are alike. Wet ground is dark, and shows the lines of the lamps from the start. */
 export const poolAt=(night:number,wet:number)=>initialLevel.passes===3?T.MathUtils.lerp(T.MathUtils.smoothstep(night,.3,1),lit(night),wet):night
-/** Every lamp that is lit around the eye, with its power now. */
-export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street=visit){
+const TILE=192,known=new WeakMap<Lamp,number>(),onWires=new WeakMap<readonly Lamp[],Map<string,Lamp[]>>()
+/** The lamps on poles, by their tile. */
+function wired(poles:readonly Lamp[]){
+  let tiles=onWires.get(poles)
+  if(!tiles){
+    onWires.set(poles,tiles=new Map())
+    for(const lamp of poles){
+      const key=Math.floor(lamp[0]/TILE)+'_'+Math.floor(lamp[2]/TILE),row=tiles.get(key)
+      if(row)row.push(lamp)
+      else tiles.set(key,[lamp])
+    }
+  }
+  return tiles
+}
+/** Which way the street of a lamp runs, as `wayOf` keeps it. It goes by the list of the whole city, so it stays the same while tiles come and go. Until that is here no lamp knows its street. */
+export function wayAt(city:Pick<LightCity,'places'|'poles'>,lamp:Lamp){
+  let way=known.get(lamp)
+  if(way===undefined){
+    if(!city.places)return wayOf(0,0)
+    const [x,,z]=lamp,poles=city.poles&&wired(city.poles),around:Lamp[]=[]
+    for(let k=Math.floor((z-ROW)/TILE);k<=(z+ROW)/TILE;k++)for(let i=Math.floor((x-ROW)/TILE);i<=(x+ROW)/TILE;i++)
+      around.push(...city.places(i+'_'+k)??[],...poles?.get(i+'_'+k)??[])
+    const {turn,sure}=streetOf(x,z,around)
+    known.set(lamp,way=wayOf(turn,sure))
+  }
+  return way
+}
+/** Every lamp that is lit around the eye, with its power now. The lanterns of streets go to `street`, with the way of their street. */
+export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street?:(way:number,...lamp:Lamp)=>void){
+  const post=(lamp:Lamp,x:number,z:number)=>{
+    const [,y,,range,watt,r,g,b]=lamp,reach=range*streetPool.reach,power=watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power
+    if(street)street(wayAt(city,lamp),x,y,z,reach,power,r,g,b)
+    else visit(x,y,z,reach,power,r,g,b)
+  }
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
   // A station deep underground has its own light.
   if((ctx.below??0)>.99)return
@@ -367,28 +400,40 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
-  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+  for(const lamp of city.poles??[])if(Math.abs(eye.x-lamp[0])<REACH&&Math.abs(eye.z-lamp[2])<REACH)post(lamp,lamp[0],lamp[2])
   for(const row of city.active.values()){
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
     for(const lamp of lamps){
-      const [x,y,z,range,watt,r,g,b]=lamp,sways=swaying.get(lamp)
-      street(x+(sways?.x??0),y,z+(sways?.z??0),range*streetPool.reach,watt*(ctx.storm?.mains(x,z)??1)*ctx.night*streetPool.power,r,g,b)
+      const sways=swaying.get(lamp)
+      post(lamp,lamp[0]+(sways?.x??0),lamp[2]+(sways?.z??0))
     }
   }
 }
 
-/** How freely the eye sees a lamp past the houses, from 0 to 1. */
-export function sightline(city:LightCity|undefined){
+/** Finds the tile of a place. */
+function tilesOf(city:LightCity|undefined){
   let last:LightTile|undefined
-  function tileAt(x:number,z:number){
+  return (x:number,z:number)=>{
     const within=({tile}:LightTile)=>x>=tile.x&&z>=tile.z&&x<tile.x+192&&z<tile.z+192
     if(last&&within(last))return last
     const direct=city?.active.get(Math.floor(x/192)+'_'+Math.floor(z/192))
     if(direct&&within(direct))return last=direct
     for(const row of city?.active.values()??[])if(within(row))return last=row
   }
+}
+/** Whether a house stands so high over a place that a lamp there would hang in it, as far as the 4 m of the skyline tell. */
+export function housed(city:LightCity|undefined){
+  const tileAt=tilesOf(city)
+  return (x:number,y:number,z:number)=>{
+    const row=tileAt(x,z),roofs=row?.house?.userData.skyline
+    return !!roofs&&roofs[Math.floor((z-row.tile.z)/4)*48+Math.floor((x-row.tile.x)/4)]>y
+  }
+}
+/** How freely the eye sees a lamp past the houses, from 0 to 1. */
+export function sightline(city:LightCity|undefined){
+  const tileAt=tilesOf(city)
   return (eye:T.Vector3,x:number,y:number,z:number)=>{
     const far=Math.hypot(x-eye.x,z-eye.z),steps=Math.floor((far-3)/3)
     let hidden=0
@@ -473,9 +518,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       count++
     }
   }
+  /** The street lamps around the eye that may throw shadows. */
+  const near:Post[]=[]
   /** Hand the lamps to the materials, before the city is drawn. */
   function light(ctx:LightTime&CinemaFrame&{season?:Season}){
     const {lamps}=display
+    near.length=0
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
     lamps.wet.value=wetness(ctx)*(1-(ctx.below??0))
@@ -508,7 +556,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,base=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1),posts=base*sooner
     const ground=poolAt(ctx.night,ctx.season==='winter'?0:wetness(ctx)),pools=ctx.night>0?base*ground/ctx.night:base
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
-    const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
+    const ultra=initialLevel.passes===3,give=(way:number,...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
         if(cabin.front)overhead(camera.position,u,y,w,reach,watt,g<r*.5)
         else passBy(camera.position,u,y,w,watt)
@@ -516,12 +564,16 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004){
-        const soft=street&&ultra,[wide,power]=soft?softPool(reach,watt):[reach,watt]
-        lamps.add(u,y,w,wide,power*far*(street?pools:ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,soft)
+        const [wide,power]=way?softPool(reach,watt):[reach,watt]
+        if(way){
+          const all=power*far*pools
+          near.push([u,y,w,Math.round(wide*16)/16,r*all,g*all*WARM[1],b*all*WARM[2],way])
+        }
+        lamps.add(u,y,w,wide,power*far*(way?pools:ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,way)
       }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
-    eachLamp(city,ctx,camera.position,shared.high.value>0,give(false),give(true))
+    eachLamp(city,ctx,camera.position,shared.high.value>0,(...lamp)=>give(0,...lamp),ultra?give:undefined)
     eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead,pane)=>{
       lamps.add(u,y,w,reach,watt*1.65*sooner,r,g,b,mirrored(u,y,w,ahead),ahead,pane)
       mirror(u,y,w,watt,r,g,b)
@@ -611,5 +663,5 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     distant?.dispose()
     dust?.dispose()
   }
-  return {map,light,draw,dispose,release,dots:distant?.dots,dust:dust?.mesh}
+  return {map,posts:near,light,draw,dispose,release,dots:distant?.dots,dust:dust?.mesh}
 }
