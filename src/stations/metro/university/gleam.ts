@@ -1,5 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {Fn,abs,clamp,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionWorld,cameraPosition,pow,reflect,select,sign,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {initialLevel} from '../../../render/levels.js'
 import {type Finish,within} from '../../parts/platforms/gleam.js'
 import {painted} from '../../../render/dress.js'
 import {universityBank as plan} from './public-fit.js'
@@ -55,13 +56,19 @@ export const neonGlass:Finish=({place,eyeRay,plain})=>{
   return seen.add(vec3(.028,.031,.038).mul(farWall).mul(mullion.oneMinus()).add(vec3(.06).mul(rim)).add(vec3(.11).mul(strip)))
 }
 
+/** The ceiling round the escalators is thin polished metal, and no sheet of it lies flat. Every sign and lamp breaks up into waves there. */
+const waves=(p:Node<'vec2'>)=>vec2(
+  sin(p.x.mul(9.3).add(sin(p.y.mul(3.1)).mul(1.7))).mul(.09).add(sin(p.x.mul(23).add(p.y.mul(5))).mul(.05)),
+  sin(p.y.mul(17).add(sin(p.x.mul(4.7)).mul(1.4))).mul(.15).add(sin(p.y.mul(7.1).sub(p.x.mul(2.3))).mul(.08)))
+const rippled=initialLevel.passes===3
+
 /** The mirror ceiling over the island. It shows the floor, the escalators and the signs in ripples. */
 export const mirrorGleam=(centre:number):Finish=>({place,eyeRay,map})=>{
   const p=place.sub(vec2(0,centre))
   const t=fract(p.div(vec2(.89,.71)))
   const ripple=vec2(sin(p.x.mul(29).add(p.y.mul(2.5))),sin(p.y.mul(19).add(p.x.mul(4))))
   const bent=t.sub(.5).mul(.054).add(ripple.mul(.015)).add(sin(p.mul(6).add(p.yx.mul(3))).mul(.019))
-  const ray=eyeRay.xz.div(max(eyeRay.y,.02)).add(bent)
+  const ray=eyeRay.xz.div(max(eyeRay.y,.02)).add(rippled?bent.add(waves(p)):bent)
   const floorAt=p.add(ray.mul(3.55))
   const red=smoothstep((redFrom-.1),redFrom+.1,floorAt.x).oneMinus().mul(smoothstep(4.1,4.3,abs(floorAt.y)).oneMinus())
   let tint:Node<'vec3'>=mix(vec3(.64,.56,.45),vec3(.35,.113,.065),red)
@@ -87,13 +94,13 @@ export const mirrorGleam=(centre:number):Finish=>({place,eyeRay,map})=>{
     const row=mix(3,2,step(0,offset))
     let uvAt:Node<'vec2'>=vec2(screen.x.mul(.547),row.mul(160).add(screen.y.oneMinus().mul(158)).div(1536).oneMinus())
     uvAt=select(ray.x.lessThan(0),vec2(screen.x.oneMinus(),screen.y.oneMinus().mul(158).add(640).div(1536).oneMinus()),uvAt)
-    return texture(map,uvAt).bias(float(1.34)).rgb.mul(1.35)
+    return texture(map,uvAt).bias(float(rippled?2.8:1.34)).rgb.mul(rippled?.95:1.35)
   })
   const seam=min(t,t.oneMinus())
   const joint=min(seam.x,seam.y)
   const line=smoothstep(.001,fwidth(joint).add(.0035),joint).oneMinus()
   const brightness=sin(floor(p.x.div(.89)).mul(8.73).add(floor(p.y.div(.71)).mul(24.1))).mul(.095).add(.88)
-  return mix(vec3(.016).add(tint.mul(brightness)),vec3(.32,.29,.26),line.mul(.78))
+  return mix(vec3(.016).add(tint.mul(rippled?brightness.mul(.74):brightness)),vec3(.32,.29,.26),line.mul(.78))
 }
 
 /** Glass showcases across from the escalators. */
@@ -125,7 +132,7 @@ export const landingCeiling=(board:number):Finish=>({place,eyeRay,map})=>{
   const tile=fract(p.div(.72))
   const wave=vec2(sin(p.x.mul(21).add(p.y.mul(4))),cos(p.y.mul(22).sub(p.x.mul(4))))
   const bend=tile.sub(.5).mul(.092).add(wave.mul(.022)).add(vec2(sin(p.y.mul(6).add(p.x)),cos(p.x.mul(5).sub(p.y))).mul(.025))
-  const ray=eyeRay.xz.div(max(.06,eyeRay.y)).add(bend)
+  const ray=eyeRay.xz.div(max(.06,eyeRay.y)).add(rippled?bend.add(waves(p)):bend)
   const foot=p.add(ray.mul(3.55))
   let wall:Node<'float'>=mix(float(left),right,step(0,ray.y)).sub(p.y).div(ray.y.add(.00001))
   wall=within(p.x.add(wall.mul(ray.x)).greaterThan(plan.throat),wall,wall=>{
@@ -153,7 +160,7 @@ export const landingCeiling=(board:number):Finish=>({place,eyeRay,map})=>{
   })
   const ds=float(board).sub(p.x).div(ray.x.add(.00001))
   const uvAt=vec2(float(.44).sub(p.y).sub(ds.mul(ray.y)).div(7.84).add(.5),float(.8).sub(ds).div(.63))
-  tint=select(ds.greaterThan(0).and(ds.lessThan(wall)).and(min(uvAt.x,uvAt.y).greaterThan(0)).and(max(uvAt.x,uvAt.y).lessThan(1)),texture(map,uvAt).bias(float(1.2)).rgb.mul(1.35),tint)
+  tint=select(ds.greaterThan(0).and(ds.lessThan(wall)).and(min(uvAt.x,uvAt.y).greaterThan(0)).and(max(uvAt.x,uvAt.y).lessThan(1)),texture(map,uvAt).bias(float(rippled?2.8:1.2)).rgb.mul(rippled?.95:1.35),tint)
   const plate=abs(fract(p.x.mul(.91).add(p.y.mul(.41))).sub(.5))
   tint=tint.mul(plate.mul(.22).add(.82).add(wave.x.mul(.08)))
   const edge=min(tile,tile.oneMinus())

@@ -102,6 +102,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
       const detach=()=>{
         stone.clear()
         ready.delete(floor)
+        shown.delete(floor)
         if(last===floor)last=undefined
         if(job&&preparing===floor){works.cancel(job);job=undefined;preparing=undefined}
       }
@@ -116,8 +117,9 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   })
   const position=new Vector3(),rotation=new Quaternion()
   let last:typeof floors[number]|undefined,preparing:typeof last,age=0
-  // The room without its lights needs shaders of its own. Build them on the way there.
-  const ready=new Set<typeof floors[number]>()
+  // The room without its lights needs shaders of its own. Build them on the way there. A floor that has shone once keeps
+  // shining: one that a player saw below the loading cover used to turn matt again until the last of them was there.
+  const ready=new Set<typeof floors[number]>(),shown=new Set<typeof floors[number]>()
   let job:ReturnType<typeof works.add>|undefined
   function* build(display:Display,floor:typeof floors[number],actors:()=>Object3D[]):Steps{
     const shapes:Object3D[]=[]
@@ -133,12 +135,21 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   /** `now` when nobody sees this frame, or none came before it. */
   function update(display:Display,quality:number,actors:()=>Object3D[],now=false){
     const {x,y,z}=camera.position
-    if(quality>0&&!now&&!job){
-      const next=floors.find(f=>f.stone.size&&!ready.has(f)&&Math.abs(y-f.y)<20&&Math.hypot(x-f.x,z-f.z)<BEGIN)
-      if(next){preparing=next;job=works.add(()=>build(display,next,actors),works.secondsTo(BEGIN))}
+    const away=(f:typeof floors[number])=>Math.hypot(x-f.x,z-f.z)
+    const here=quality>0?floors.find(f=>f.stone.size&&f.room.visible&&y>f.y+.05&&y-f.y<6&&away(f)<f.radius):undefined
+    if(quality>0&&!now){
+      // The floor below the player comes before one further on, whichever was asked for first.
+      if(job&&here&&here!==preparing&&!ready.has(here)){works.cancel(job);job=undefined}
+      if(!job){
+        let next=here&&!ready.has(here)?here:undefined
+        if(!next)for(const f of floors)if(f.stone.size&&!ready.has(f)&&Math.abs(y-f.y)<20&&away(f)<BEGIN&&(!next||away(f)<away(next)))next=f
+        const wanted=next
+        if(wanted)job=works.add(()=>build(display,wanted,actors))
+        preparing=wanted
+      }
+      if(job&&preparing)job.left=works.secondsTo(away(preparing))
     }
-    const here=quality>0&&floors.find(f=>f.stone.size&&f.room.visible&&y>f.y+.05&&y-f.y<6&&Math.hypot(x-f.x,z-f.z)<f.radius)
-    if(!here||!now&&!ready.has(here)){last=undefined;gloss.value=0;return}
+    if(!here||!now&&!ready.has(here)&&!shown.has(here)){last=undefined;gloss.value=0;return}
     const high=quality>1
     gloss.value=1-Math.max(0,y-here.y-3)/3
     if(here===last&&++age<(high?3:5)&&position.distanceToSquared(camera.position)<.49&&Math.abs(rotation.dot(camera.quaternion))>.997)return
@@ -159,16 +170,21 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
       target.setSize(w,h)
       display.rebind()
     }
-    const shown=[...here.stone].filter(o=>o.visible)
-    for(const o of shown)o.visible=false
+    const stones=[...here.stone].filter(o=>o.visible)
+    for(const o of stones)o.visible=false
     pass.children=[ambient,here.room,...actors()]
     mirroring.value=1
+    // What still lacks a shader stays out of the picture for a moment. Only the loading cover hides a wait for it.
+    const {patient}=display
+    display.patient=shown.has(here)&&!ready.has(here)&&!works.settling
     try{
       drawReflection(display,pass,eye,target)
+      shown.add(here)
     }finally{
+      display.patient=patient
       mirroring.value=0
       pass.children=[ambient]
-      for(const o of shown)o.visible=true
+      for(const o of stones)o.visible=true
     }
   }
   return {update,dispose(){
