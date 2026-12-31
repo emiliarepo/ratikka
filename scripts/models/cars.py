@@ -197,7 +197,7 @@ class Car:
 
     def net(self, outline, rows, middle):
         """An even net for the nose and the tail, which bend both ways at once: without it a mirrored street breaks between two openings."""
-        if not self.level.near or self.van:
+        if not self.level.near:
             return dict(bends=self.bends(outline, rows))
         s = self.skin
         us, vs = [p[0] for p in outline], [p[1] for p in outline]
@@ -603,7 +603,8 @@ class Car:
         # Plates stand upright on the bumper and in the well of the lid.
         for y, end in ((s.clear+(.4 if self.van or self.clad else .275), -1), (self.number(), 1)):
             u = 0 if end < 0 else s.low.long
-            z = s.lower(u, y)[2]+end*.006-(0 if end < 0 or self.van else .02)
+            # It stands on whatever bulges most behind it.
+            z = min(s.lower(u, y+k)[2] for k in (-.065, 0, .065))-.006 if end < 0 else s.lower(u, y)[2]+.006 if self.van else max(s.lower(u, y+k)[2] for k in (-.065, 0, .065))-.008
             self.body.append(box((0, y, z), (.5, .13, .012), 'trim', .003 if near else 0))
             self.body.append(sheet([[(-end*-.234*k, y+j, z+end*.0075) for k in (-1, 1)] for j in (-.054, .054)], 'plate'))
 
@@ -644,7 +645,7 @@ class Car:
             strip = [(u(z, .06)-wide, .06), (u(z, .06)+wide, .06), (u(z, .93)+wide*.9, .935), (u(z, .93)-wide*.9, .935)]
             self.panel(s.upper, strip, 'gloss' if not self.old else 'paint', out=-.0035, bevel=0, bends=([], [.3, .6]))
         # Windscreen and rear window with their black edges.
-        for middle_u, half, low, high in ((0, ws, .02, 1.004), *(((top.long, top.long-rw, .06, 1.0),) if not self.van else ())):
+        for middle_u, half, low, high in ((0, ws, .02, 1.004), *(((top.long, top.long-rw, .06, 1.0 if self.style.get('spoiler') else .975),) if not self.van else ())):
             frame = [(middle_u-half+.002, low), (middle_u+half-.002, low), (middle_u+half-.002, high), (middle_u-half+.002, high)]
             window = [(middle_u+x, v) for x, v in rounded([(-half+.03, low+.05, .05), (half-.03, low+.05, .05), (half-.035, high-.05, .06), (-half+.035, high-.05, .06)], 5)]
             lines = ([middle_u+k for k in span(-half, half, .12 if near else .3)[1:-1]], [.25, .5, .75])
@@ -736,7 +737,7 @@ class Car:
             v = s.rim(at)-.035
             if near:
                 cup = rounded([(at-.08, v-.036, .028), (at+.06, v-.036, .028), (at+.06, v+.024, .028), (at-.08, v+.024, .028)], 3)
-                self.panel(s.lower, cup, 'void', out=.0008, bevel=0, depth=0)
+                self.panel(s.lower, cup, 'void', out=.002, bevel=0, depth=0, bends=(span(at-.08, at+.06, .035)[1:-1], span(v-.036, v+.024, .015)[1:-1]))
             if self.style['face'] == 'electric':
                 # The handles lie flush in the door.
                 continue
@@ -774,7 +775,7 @@ class Car:
                 rows.append([(cx+wide*k*math.copysign(abs(math.cos(a))**.6, math.cos(a)), mix(y0, y1, t), zc+lean*t-deep*k*math.copysign(abs(math.sin(a))**.7, math.sin(a))) for a in (2*math.pi*i/n for i in range(n))])
             self.body.append(sheet(rows, material, round_=True))
             self.body.append(sheet([[(px, y1, pz) for px, _, pz in rows[-1]], [(cx, y1+.004, zc+lean)]*n], material, round_=True))
-        benches = [seat]+([min(seat+.86, s.back-.12)] if s.back-seat > .5 and not self.van else [])
+        benches = [seat]+([min(seat+.86, s.back-(.12 if s.tail > s.l-.25 else .34))] if s.back-seat > .5 and not self.van else [])
         for row in benches:
             for side in (-1, 1):
                 cushion(side*x, row, s.clear+.35, low+high*.6, .235, .075, .1)

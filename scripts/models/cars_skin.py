@@ -142,7 +142,7 @@ class Skin:
         # The rear window stands within the shoulder of the tailgate.
         self.heel = min(self.tail+.07, self.l-style.get('hatch', .05)-(.07 if car.get('van') else .1))
         # The load room of a van has the outline of the sides below it, so that both are one wall.
-        self.top = Plan(self.w, self.foot-.1, self.l, 7, self.low.q, 0) if self.tall else Plan(self.w-.1, self.foot-.1, self.heel, 4.4, style.get('back_', 3.3))
+        self.top = Plan(self.w, self.foot-.1, self.l, 7, style.get('q', 5.2), 0) if self.tall else Plan(self.w-.1, self.foot-.1, self.heel, 4.4, style.get('back_', 3.3))
         self.arch = self.r+style.get('arch', .032)
 
     # The lower shape.
