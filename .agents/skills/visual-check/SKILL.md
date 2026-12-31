@@ -15,6 +15,8 @@ The tools need a stage folder that holds `city/` and `release.json`. Reuse an ex
 python3 scripts/fetch_city.py .local/stage/city && mv .local/stage/city/release.json .local/stage/
 ```
 
+On Windows, [set the computer up](../../../docs/rebuilding.md#pictures-on-windows) first.
+
 ## Take the pictures
 
 1. Build the version you started from in a second worktree and point `--web` at its `web/`. Build your own version here.
@@ -39,6 +41,8 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 Look for text too. Buttons carry short labels and live facts such as a distance. Do not add boxes that explain controls or messages about what the player can already see. Controls belong on the controls page.
 
 A camera inside a wall, a tree or the sea proves nothing. Move it and take both pictures again.
+
+The free camera (`lens.fly`) holds the game: cars and trams stand still in every film. For anything that moves, place the camera with `lens.operator`, or call `game.advance` yourself as `qa.ride` does for flights. Set `game.view='exterior'` when it stands outside, or the lamps leave out the track around it as if it were a cab.
 
 ## Report
 

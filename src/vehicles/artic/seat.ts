@@ -87,5 +87,5 @@ export function seat(b: Batch, color: number, side: number, [middle, half]: type
     [x - facing * u, 0.757 + thin + w * (1 - 0.16 * Math.max(0, (-0.1 - v) / 0.097) ** 2), z + facing * (v - 0.047)]);
   surface(4);
   for (const u of [-0.061, 0.061])
-    rod(0xb3c2ca, [x + u, 1.391, z + facing * 0.246], [x + u, headrest.stem, z + facing * 0.262], 0.011, 'paint', 5);
+    rod(0xb3c2ca, [x + u, 1.391, z + facing * 0.246], [x + u, headrest.stem, z + facing * 0.262], sharp ? 0.0085 : 0.011, 'paint', sharp ? 20 : 5);
 }

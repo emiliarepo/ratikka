@@ -241,7 +241,7 @@ export function createLand(level:number){
       const frozen=smoothstep(.31,.45,winterMap.sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r)
       return shore.mul(smoothstep(.15,.75,land).oneMinus()).mul(frozen.oneMinus())
     },
-    shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    shelter:(at:Node<'vec2'>=positionWorld.xz)=>winterMap.sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r,
     /** Whether the sea is open at a place: to 12 m where the city is loaded, and as the relief of the region has it farther out. */
     open(x:number,z:number){
       const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE),n=(k&SPAN-1)*SPAN+(i&SPAN-1),tile=slots[n]
@@ -262,8 +262,8 @@ export function createLand(level:number){
       const row=(k:number)=>data[k*width+a]*(1-u+a)+data[k*width+a+1]*(u-a)
       if(row(b)*(1-v+b)+row(b+1)*(v-b)>=255*(ICE_COVER+.06))return level
     },
-    coast(radius:number){
-      const uv=positionWorld.xz.div(CELL*WIDTH)
+    coast(radius:number,at:Node<'vec2'>=positionWorld.xz){
+      const uv=at.div(CELL*WIDTH)
       const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
       return known.select(area,vec4(0))
     },

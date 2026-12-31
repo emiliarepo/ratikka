@@ -1,5 +1,7 @@
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,max,min,mix,normalize,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import type {Lines} from './edges/laid.js'
+import {BELOW,MOST} from './edges/lines.js'
+import {If,abs,bool,cameraPosition,cos,dot,float,floor,fract,ivec2,length,max,min,mix,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {GREY,RED,SAWN} from './stones.js'
 
 type F=Node<'float'>
@@ -8,35 +10,18 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Metres that a pavement stands above the street, and that its stone is wide. */
-const HEIGHT=.11,STONE=.17
+export const HEIGHT=MOST,STONE=.145
 /** Metres to either side of a kerb within which the edge map knows how far it is. */
 const KNOWN=.48
-/** Metres of a stone, between two lines of the grid of the world. Along a slanting street it is longer. */
-const LENGTH=.94
 /** Metres from the eye at which a kerb is as thin as a pixel. */
 const FAR=160
-
-/** Metres from the kerb, less than zero on the street, and which way they grow. It ends at `KNOWN`. */
-function distanceTo(land:TextureNode,edges:TextureNode,uv:V2,factor:F){
-  const grid=uv.add(.5).toVar(),at=ivec2(floor(grid)).toVar(),f=fract(grid).toVar()
-  const four=(map:TextureNode,channel:'r'|'a')=>{
-    const one=(x:number,y:number)=>(map.load(at.add(ivec2(x,y))) as unknown as V4)[channel]
-    return vec4(one(0,0),one(1,0),one(1,1),one(0,1)).mul(255)
-  }
-  const ids=floor(four(land,'r').add(.5)).toVar(),is=(id:number)=>step(abs(ids.sub(id)),vec4(.5))
-  const side=vec4(1).sub(is(7).add(is(22)).add(is(25)).mul(2)),near=four(edges,'a').toVar()
-  const away=side.mul(vec4(1).sub(near.div(128))).mul(KNOWN).toVar()
-  const top=mix(away.x,away.y,f.x),bottom=mix(away.w,away.z,f.x)
-  return {away:mix(top,bottom,f.y).toVar(),near:max(max(near.x,near.y),max(near.z,near.w)).greaterThan(0),
-    grows:vec2(mix(away.y.sub(away.x),away.z.sub(away.w),f.y),bottom.sub(top)).mul(factor).toVar()}
-}
 
 export interface Kerb {
   /** Metres from the kerb, less than zero on the street. */
   away:F
   /** The share of the pixel that is stone, and the share that is the upright face of it. */
   stone:F;face:F
-  /** The share of the sun that the stone keeps from the street beside it. */
+  /** The share of the sun that the stone keeps from the street beside it. On its front, what `frontSun` leaves. */
   shade:F
   colour:V3
   /** Which way the face looks. */
@@ -48,6 +33,51 @@ export interface Kerb {
 export const graniteOf=(lot:F,tone:F,crystals:V3,clouds:V3)=>
   mix(vec3(...GREY),vec3(...RED),lot).mul(SAWN).mul(tone.mul(.34).add(.8)).mul(crystals.r.sub(.5).mul(.8).add(clouds.r.sub(.5).mul(.45)).add(1))
     .mul(smoothstep(.1,.26,crystals.g).mul(.55).add(.45)).mul(vec3(1).add(vec3(.14,0,-.08).mul(clouds.g.sub(.5))))
+/** A stone of a kerb. Nearly all are grey. One in twelve is the red granite of the coast, so that few stand side by side. */
+export const kerbGranite=(lot:F,tone:F,crystals:V3,clouds:V3)=>graniteOf(smoothstep(.91,.97,lot),tone,crystals,clouds)
+/** Street grime, as grey as the asphalt. */
+const GRIME=[.054,.051,.0475] as const
+/** What the street leaves on the upright side of a kerb: grey grime on its foot, up to 3 or 4 cm. `up` is metres above the street. All above is the granite of the top. */
+export const soiledFace=(granite:V3,up:F,speck:F,patina:F)=>
+  mix(granite.mul(.92),vec3(...GRIME),smoothstep(.012,.04,up.add(speck.sub(.5).mul(.02)).add(patina.sub(.5).mul(.014))).oneMinus().mul(.65))
+/** How far the light from around sees the upright side lean back, as what is added to a normal that points up: 25 degrees, and more at night, when the
+ * lamps stand behind it. */
+export const frontLean=(night:F)=>mix(2.14,1.2,night)
+/** What the front gets of the sun, as a share of what it would get if it leaned back like that. So the sun meets an upright stone, and one that
+ * looks away from it lies in the shade. `way` points to the pavement. */
+export function frontSun(way:V2,sun:V3,night:F){
+  const lean=frontLean(night),towards=dot(way,sun.xz).negate().max(0)
+  return towards.mul(length(vec2(1,lean))).div(sun.y.max(0).add(towards.mul(lean)).max(.05))
+}
+/** How bright the light from around is on the front, at least and at most, as a share of that on the top. A photograph has a darker front under every sky, but the grid
+ * of bounced light is too coarse for a side 12 cm high: beside a sunlit street it found more light there than on the top. */
+const DIMMEST=.6,BRIGHTEST=.72
+/** What a sunlit street throws back at the front, as a share of the sun on the top. */
+const BACK=.13
+/** The light from around on the front of a kerb: `own` as the grid has it for that side, `above` what comes to the top and how far that is known. It keeps the hue of
+ * the top, so that both are sides of one stone. In the shade of a clear day, where nearly all light is the blue of the sky, more of that comes in below, as on the
+ * asphalt. Where the sun has `reached` the street, that lights a front which looks away from the sun, or it is a navy stripe beside a bright top. `sun` is what the sun
+ * gives to level ground. */
+export function frontSky(own:V3,{albedo,above,sun,reached}:{albedo:V3;above:V4;sun:V3;reached:F}){
+  const bright=(c:V3)=>dot(c,vec3(.2126,.7152,.0722)),top=mix(own,albedo.mul(above.rgb),above.w),blue=smoothstep(1.2,1.38,above.b.div(above.r.max(1e-4))).mul(reached.oneMinus())
+  return top.mul(bright(own).div(bright(top).max(1e-5)).clamp(DIMMEST,BRIGHTEST)).mul(mix(vec3(1),vec3(1.31,1.47,1.62),blue)).add(albedo.mul(sun).mul(reached).mul(BACK))
+}
+/** One stone of a row, for the kerbs in the ground and those that the map brings as shapes. `along` is metres along the row, `behind` metres to the back of the stone and
+ * `up` metres above the street. `edge` is metres from the front edge, below zero on the upright side. `ahead` and `pixel` are how far the next pixel is along the row and across it. */
+export function stoneOf({along,row,chance,ahead,behind,pixel,end=float(1)}:{along:F;row:F;chance:(cell:V2)=>F;ahead:F;behind:F;pixel:F;/** Metres to the end of the row. */end?:F}){
+  // Stones are a metre long, give or take a hand.
+  const cut=(n:F)=>n.add(chance(vec2(n.mod(32),7)).sub(.5).mul(.26)),middle=floor(along.add(.5)).toVar(),there=cut(middle).toVar()
+  const own=select(along.lessThan(there),middle.sub(1),middle).toVar(),lot=chance(vec2(own.mod(32),row)).toVar(),gap=min(abs(along.sub(there)),end).toVar()
+  const seam=(d:F,wide:number,step:F)=>smoothstep(wide*.4,step.max(wide*.6).add(wide*.4),d).oneMinus().mul(float(wide).div(step.max(wide)))
+  /** Granite, each stone a little different, with a dark joint after it and sand between its back and the slabs. `face` is the share that is the upright side. */
+  const paint=({up,face,edge,speck,patina,crystals,clouds}:{up:F;face:F;edge:F;speck:F;patina:F;crystals:V3;clouds:V3})=>{
+    const joint=max(seam(gap,.007,ahead),seam(abs(behind),.009,pixel).mul(.8)),granite=kerbGranite(lot,lot.mul(7.3).fract(),crystals,clouds)
+    // Wheels and ploughs keep the edge itself pale, a finger wide and broken here and there.
+    const rubbed=smoothstep(-.005,.001,edge).mul(smoothstep(.008,.016,edge).oneMinus()).mul(smoothstep(.36,.52,speck.mul(.7).add(patina.mul(.3)))).mul(float(.014).div(pixel).min(1))
+    return mix(granite,soiledFace(granite,up,speck,patina),face).mul(rubbed.mul(.45).add(1)).mul(joint.mul(-.75).add(1))
+  }
+  return {lot,gap,paint}
+}
 /** Setts of a hand's width that lie flush in a strip too narrow to be raised, with sand between them. Their ends reach unevenly into the
  * asphalt. Gives the colour, how much of the place they cover and how the stone leans. */
 export function flushSetts({p,away,pixel,chance,crystals,clouds}:{p:V2;away:F;pixel:F;chance:(cell:V2)=>F;crystals:V3;clouds:V3}){
@@ -70,63 +100,65 @@ export function dividing(land:TextureNode,uv:V2,factor:F){
 }
 /** The stones between street and pavement, 11 cm high. The ground is flat there, and everybody walks on it as it is. So this asks where the line
  * from the eye would meet the top of the stone or its face, and paints that. Seen from the pavement a kerb shows only its top. */
-export function kerbStones({land,edges,uv,origin,p,height,across,down,dry,reach,sun,speck,patina,crystals,clouds,chance}:{land:TextureNode;edges:TextureNode;uv:V2;origin:V3;p:V2;height:F
-  across:V2;down:V2;dry:F;reach:F;sun:V3;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
+export function kerbStones({lines,origin,p,height,across,down,dry,reach,sun,night,speck,patina,crystals,clouds,chance}:{lines:Lines;origin:V3;p:V2;height:F
+  across:V2;down:V2;dry:F;reach:F;sun:V3;night:F;speck:F;patina:F;crystals:V3;clouds:V3;chance:(cell:V2)=>F}):Kerb{
   const away=float(-KNOWN).toVar(),stone=float(0).toVar(),face=float(0).toVar(),shade=float(0).toVar(),colour=vec3(0).toVar(),lean=vec2(0).toVar(),flush=float(0).toVar()
   // As far above the ground, the line from the eye is this much closer.
   const shift=p.sub(cameraPosition.xz).mul(HEIGHT).div(cameraPosition.y.sub(height).max(HEIGHT*3)).toVar()
-  const near=bool(false).toVar(),grows=vec2(0).toVar(),k0=float(-KNOWN).toVar(),k1=float(-KNOWN).toVar()
+  const near=bool(false).toVar(),way=vec2(1,0).toVar(),k0=float(-KNOWN).toVar(),k1=float(-KNOWN).toVar(),tall=float(0).toVar(),along=float(0).toVar(),level=bool(false).toVar(),mapped=bool(false).toVar()
   If(dry.greaterThan(0).and(reach.lessThan(FAR)),()=>{
-    const seen=(part:number)=>distanceTo(land,edges,uv.sub(shift.mul(origin.z).mul(part)).max(vec2(0)),origin.z)
-    const low=seen(0),high=seen(1)
-    near.assign(low.near.or(high.near))
-    grows.assign(select(low.near,low.grows,high.grows))
-    k0.assign(low.away)
-    k1.assign(high.away)
-    // Far off it is a long way from the one to the other, and the kerb may lie between them.
-    If(near.not().and(k0.mul(k1).lessThan(0)),()=>{
-      const middle=seen(.5)
-      near.assign(middle.near)
-      grows.assign(middle.grows)
+    // Far off it is a long way from the foot of that line to its top, and the kerb may lie between them.
+    for(const part of [0,1,.5])If(near.not(),()=>{
+      const from=shift.mul(part),seen=lines.kerbAt(p.sub(origin.xy).sub(from))
+      If(seen.laid,()=>{
+        near.assign(true)
+        way.assign(seen.way)
+        tall.assign(seen.tall)
+        level.assign(seen.level)
+        // It is one straight line from here on.
+        k0.assign(seen.away.add(dot(way,from)))
+        k1.assign(k0.sub(dot(way,shift).mul(tall)))
+        along.assign(seen.along.add(dot(vec2(way.y,way.x.negate()),from)))
+      })
+      if(!part)If(seen.mapped,()=>{
+        mapped.assign(true)
+        way.assign(seen.way)
+        k0.assign(seen.away)
+        tall.assign(seen.tall)
+      })
     })
     away.assign(k0)
   })
-  If(near,()=>{
-    const way=normalize(grows.add(vec2(1e-5,0))).toVar()
-    // Is there street again behind it, or to both sides?
-    const street=(ahead:number,aside:number)=>{
-      const at=p.add(way.mul(float(ahead).sub(away))).add(vec2(way.y.negate(),way.x).mul(aside)).sub(p).mul(origin.z).add(uv)
-      const id=floor((land.load(ivec2(floor(at.add(1).max(vec2(0))))) as unknown as V4).r.mul(255).add(.5))
-      return id.equal(7).or(id.equal(22)).or(id.equal(25))
-    }
-    flush.assign(select(street(.95,0).or(street(.45,.65).and(street(.45,-.65))),1,0))
-    // One coordinate of the world counts the stones, so that no small turn of the kerb moves them.
-    const along=select(abs(way.x).greaterThan(abs(way.y)),p.y,p.x).div(LENGTH).toVar(),own=floor(along).toVar(),lot=chance(vec2(own,floor(p.x.add(p.y).div(64)))).toVar()
-    const ahead=max(abs(select(abs(way.x).greaterThan(abs(way.y)),across.y,across.x)),abs(select(abs(way.x).greaterThan(abs(way.y)),down.y,down.x))).div(LENGTH).toVar()
-    const end=float(.5).sub(abs(fract(along).sub(.5))).toVar()
+  // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the lines reach, so it fades out before that.
+  const shadow=(tall:F,share:(d:F)=>F)=>share(away.add(dot(way,sun.xz).mul(HEIGHT).mul(tall).div(max(sun.y,.06)))).mul(share(away).oneMinus()).mul(smoothstep(-.88,-.6,away))
+  If(near.and(level),()=>{flush.assign(1)})
+  If(near.and(level.not()),()=>{
+    const ahead=abs(dot(vec2(way.y,way.x),vec2(across.x,across.y.negate()))).add(abs(dot(vec2(way.y,way.x),vec2(down.x,down.y.negate())))).toVar()
+    const pixel=max(abs(dot(way,across)).add(abs(dot(way,down))),.0015).toVar()
+    const {lot,gap,paint}=stoneOf({along,row:floor(p.x.add(p.y).div(256)),chance,ahead,behind:k1.sub(STONE),pixel})
     // No two stones were set in quite the same line, and ploughs break pieces off their edges and ends.
-    const chip=smoothstep(.64,.8,speck.add(smoothstep(.12,.01,end).mul(.2))).mul(.026)
-    const off=lot.sub(.5).mul(.016).sub(chip).toVar()
-    const pixel=max(abs(dot(way,across)).add(abs(dot(way,down))),.002).toVar(),share=(d:F)=>d.div(pixel).add(.5).clamp(0,1)
+    const chip=smoothstep(.68,.84,speck.add(smoothstep(.05,.005,gap).mul(.2))).mul(.011)
+    // It may stand out over the street, never back from it, or a line of pavement would show at its foot.
+    const off=lot.mul(.007).toVar()
+    const share=(d:F)=>d.div(pixel).add(.5).clamp(0,1)
     k0.addAssign(off)
-    k1.assign(min(k0,k1.add(off)))
+    k1.assign(min(k0,k1.add(off).sub(chip).add(lot.mul(5.1).fract().sub(.5).mul(.07).mul(k0.sub(k1)))))
     const top=share(k1).sub(share(k1.sub(STONE))).toVar()
     face.assign(share(k0).sub(share(k1)).max(0))
     stone.assign(top.add(face).min(1))
-    // Granite, each stone a little different, with a dark joint after it.
-    const joint=smoothstep(.006,.016,end).oneMinus().max(0).mul(smoothstep(.02,.12,ahead).oneMinus())
-    const granite=graniteOf(lot,lot.mul(7.3).fract(),crystals,clouds)
-    // Up the face: water and dirt splash on its foot, and tyres rub black on it.
-    const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),splash=smoothstep(.1,.75,up.add(speck.sub(.5).mul(.5))).oneMinus()
-    const rubbed=smoothstep(.5,.72,patina).mul(smoothstep(.3,.7,up)).mul(smoothstep(.35,.7,speck))
-    const wall=mix(granite.mul(.86),vec3(.085,.074,.062),splash.mul(.72).max(rubbed.mul(.62)))
-    colour.assign(mix(granite,wall,face.div(stone.max(.001))).mul(joint.mul(-.72).add(1)))
-    lean.assign(way.mul(-7))
-    // The sun has to come over the stone to reach the street beside it. A low one throws a longer shadow than the map knows the way to the
-    // kerb, so it fades out before that.
-    const reached=away.add(dot(way,sun.xz).mul(HEIGHT).div(max(sun.y,.06)))
-    shade.assign(share(reached).mul(share(away).oneMinus()).mul(smoothstep(-KNOWN,-.3,away)))
-    for(const part of [stone,face,shade])part.mulAssign(flush.oneMinus())
+    const up=k0.div(k0.sub(k1).max(.001)).clamp(0,1),front=face.div(stone.max(.001)).toVar()
+    colour.assign(paint({up:up.mul(tall).mul(HEIGHT),face:front,edge:k1,speck,patina,crystals,clouds}))
+    // The front edge is worn round, so it takes light from the sky and from the street.
+    const round=smoothstep(0,.014,k1).oneMinus().mul(smoothstep(0,.012,pixel).oneMinus().mul(.6).add(.4))
+    lean.assign(way.negate().mul(mix(round.mul(round).mul(1.3),frontLean(night),front)))
+    shade.assign(mix(shadow(tall,share),frontSun(way,sun,night).oneMinus(),face))
+  })
+  If(near.not().and(mapped),()=>{
+    // The stone is a shape of its own here. The street beside it has the same dirt and shade.
+    const pixel=max(abs(dot(way,across)).add(abs(dot(way,down))),.0015).toVar()
+    // As far as the street reaches below it, or a pale line shows between the stone and its shade.
+    away.assign(select(k0.lessThan(BELOW),k0.min(-.004),k0))
+    shade.assign(shadow(tall,d=>d.div(pixel).add(.5).clamp(0,1)))
   })
   return {away,stone,face,shade,colour,lean,flush}
 }

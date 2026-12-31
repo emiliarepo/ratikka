@@ -1,4 +1,5 @@
 import {GREY,SAWN} from '../../ground/stones.js'
+import {standing} from '../../ground/edges/runs.js'
 import {initialLevel} from '../../../render/levels.js'
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
@@ -6,7 +7,7 @@ import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,r
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
-type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown}
+type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown;cycleDashes?:unknown}
 type Sink=Pick<Batch,'quad'>
 const white=0xe2dfd1,kerb=0xb9b3a8,zinc=0x9aa3a6,post=0x737c80,panel=0x8a8f7f,frame=0x5f665f
 const paved=new Set([7,22,25])
@@ -259,24 +260,16 @@ const stones=[1,.94,1.08,.97].map(granite),edge=granite(1.14),back=granite(.75)
 // A run follows the pavement side of the bay. Each triple advances x, z and
 // the height above the local ground, all in centimetres.
 function surveyedKerbs(tile:RoadTile,solid:Sink){
-  if(!Array.isArray(tile.kerbRuns))return
-  for(const row of tile.kerbRuns){
-    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
-    const points:Vertex[]=[]
-    let x=0,z=0,h=0
-    for(let i=0;i<row.length;i+=3){
-      x+=row[i];z+=row[i+1];h+=row[i+2]
-      if(x<0||x>19200||z<0||z>19200||h<1||h>11)break
-      points.push([x*.01,h*.01,z*.01])
-    }
-    if(points.length*3!==row.length)continue
+  // On Ultra they are stones with joints. See stone.ts.
+  if(initialLevel.passes===3)return
+  for(const points of standing(tile)){
     let previous:Vertex[]|undefined
-    for(const [i,[u,height,v]] of points.entries()){
+    for(const [i,[u,v,height]] of points.entries()){
       const a=points[i-1]??points[i],b=points[i+1]??points[i]
-      const length=Math.hypot(b[0]-a[0],b[2]-a[2])
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(!length)break
       const at=(d:number,lift:number):Vertex=>{
-        const x=u+d*(a[2]-b[2])/length,z=v+d*(b[0]-a[0])/length
+        const x=u+d*(a[1]-b[1])/length,z=v+d*(b[0]-a[0])/length
         return [tile.x+x,ground(tile,x,z)+lift,tile.z+z]
       }
       const next=[at(-.02,-.02),at(0,height*.78),at(.024,height),at(.2,height),at(.23,-.02)]
@@ -290,8 +283,28 @@ function surveyedKerbs(tile:RoadTile,solid:Sink){
   }
 }
 
+// A painted dash is level with the cycle lane, even where it meets a raised kerb.
+function cycleDashes(tile:RoadTile,paint:Sink){
+  if(!Array.isArray(tile.cycleDashes))return
+  for(const row of tile.cycleDashes){
+    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isSafeInteger))continue
+    let x=row[0],z=row[1]
+    for(let i=3;i<row.length;i+=3){
+      const dx=row[i],dz=row[i+1],length=Math.hypot(dx,dz)
+      if(!length||Math.min(x,z,x+dx,z+dz)<0||Math.max(x,z,x+dx,z+dz)>19200)break
+      const at=(d:number):Vertex=>{
+        const u=x*.01-dz*d/length,v=z*.01+dx*d/length
+        return [tile.x+u,ground(tile,u,v)+.024,tile.z+v]
+      }
+      const a=at(-.05),b=at(.05)
+      x+=dx;z+=dz
+      paint.quad(a,b,at(.05),at(-.05),white)
+    }
+  }
+}
+
 export function roads(tile:RoadTile,level:number,paint:Sink,solid:Pick<Batch,'quad'|'beam'>){
-  if(level<2)surveyedKerbs(tile,solid)
+  if(level<2){surveyedKerbs(tile,solid);cycleDashes(tile,paint)}
   for(const street of readStreets(tile.streets)){
     paintStreet(tile,street,level,paint)
     if(level<2)castings(tile,street,paint)

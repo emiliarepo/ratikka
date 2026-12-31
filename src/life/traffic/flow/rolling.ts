@@ -5,6 +5,8 @@ interface Roll {
   time:number;yaw:number;speed:number;metres:number;steer:number;seen:number
   /** How far the body dips on its springs (nose up is positive) and leans (to the left is positive), and how fast that changes. */
   dive:number;lean:number;diving:number;leaning:number
+  /** It has the finest of its bodies. */
+  finest?:boolean
 }
 
 /** Metres up to which a vehicle has its round body. A large screen shows the change at 60 m, where a car is a hundred pixels wide. */

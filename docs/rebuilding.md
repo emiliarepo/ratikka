@@ -64,6 +64,33 @@ After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. Wit
 
 Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
 
+## Pictures on Windows
+
+The picture tools also run on Windows with a graphics card, without WSL and without administrator rights. You need Git, Node 20+, ffmpeg for films, and Python 3.11+ from the Microsoft Store, which brings the name `python3`. Use Git Bash from the repository root:
+
+```sh
+npm ci
+python3 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m playwright install chromium
+mkdir -p .venv/bin && cp .venv/Scripts/python.exe .venv/bin/
+python3 scripts/fetch_city.py .local/stage/city && mv .local/stage/city/release.json .local/stage/
+cmd //c 'mklink /J web\city .local\stage\city'
+python3 qa/turn.py heavy .venv/bin/python qa/browser.py
+```
+
+The copy into `.venv/bin` makes the commands of all guides work as written. The last line names the graphics card that WebGPU found. Expect the maker and family, such as `nvidia ampere`, and never `swiftshader`. Chromium keeps the card without a window.
+
+A worktree needs its own `npm ci`. Make junctions to the `.venv` and the city of the main checkout with `mklink /J`, and give the picture tools the full path of the shared `.local/stage`. Remove a junction with `rmdir`, never with a recursive delete, before you remove its worktree.
+
+- `qa/turn.py` lets three browsers run side by side. On an RTX 3060 with 12 GB, a Ryzen 5 5600X and 32 GB of memory, a job with two Ultra pictures took 59 s alone, 83 s with two at once, 113 s with three and 141 s with four (30 December 2026). Four left 2 GB of memory and filled the card.
+- Type checks took more memory than browsers: five at once held 12 GB (31 December 2026). With `--checkers 2` one build of the client needs 2.1 GB and 34 s of processor time instead of 2.9 GB and 42 s. The npm scripts take a `build` turn, two at a time. With under 3 GB free no third browser starts, and a build waits while three other jobs run. Inside another turn and on GitHub a build starts at once.
+- On Windows `chromium()` in `qa/browser.py` keeps compiled shaders between jobs, in `.local/browsers` of the main checkout. Chromium holds 6 MB of them and the game needs about 36 MB, so it gets room for 256 MB. Two Ultra pictures then took 150 and 118 s of processor time instead of 236 and 189, and 101 and 81 s on the clock instead of 106 and 87, beside other jobs (31 December 2026). The first page of a browser finds the shaders. A page that is open beside it does not, so close one before you open the next. Nothing else outlives a job. The switch `d3d_skip_shader_optimizations` made the same job slower, and Vulkan gives no adapter.
+- `qa.immersion` stops when the game got WebGL 2 twice instead of WebGPU, so such a picture is never taken for a real one.
+- Turns also set `PYTHONUTF8=1` and find the `sh` of Git. Set `PYTHONUTF8=1` yourself for a tool that you start without a turn.
+- To compare two computers by numbers, give `qa.immersion` and `qa.saloons` the same `--day`, `--width` and `--height`. Two runs on one computer still differ, because the game clock starts while the page loads. Measure that first. Rain and leaves differ most.
+- `qa/worktrees.py`, `qa/map_checks.py`, `qa/ci_city.py`, `qa/mutate_traffic.py`, `qa.world` and the tools that measure memory still need macOS or Linux.
+
 ## Bake a few tiles
 
 A full bake spends about an hour and a half before its first tile, mostly on shaping and painting the whole region. To try a compiler change on a few tiles, keep the sources in an indexed file and compile only the area:

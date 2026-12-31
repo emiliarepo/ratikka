@@ -16,6 +16,7 @@ import {createClouds} from '../web/render/clouds.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace,farthestOf} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -102,6 +103,23 @@ test('composite and extract branch around spill sampling, wet beads, and field b
   // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
   for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
   assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
+
+  // Whoever stands close has the shade of the finest map. The short look towards the sun takes only what that map has left, once and before
+  // anything is drawn darker.
+  const before=levels.indexOf(initialLevel)
+  const guarded=(step:number)=>{
+    startGraphics(step)
+    try{
+      const code=compile(new Pass('Light on step '+step,steps.composite(6,false,true,'light')))
+      const [,taken]=/(\w+) = \( min\( 0\.8, .*\) \* \w+ \);/.exec(code)??[]
+      assert.ok(taken,'the pass takes the sun in one place')
+      const from=code.indexOf(taken+' = ( min( 0.8,'),used=code.indexOf(`( 1.0 - ${taken} )`,from)
+      assert.ok(used>from)
+      return {asks:(code.slice(from,used).match(/textureSampleCompare/g)??[]).length,weighs:code.slice(from,used).includes(`${taken} = ( ${taken} * `)}
+    }finally{startGraphics(before)}
+  }
+  assert.deepEqual(guarded(5),{asks:9,weighs:true},'on Ultra it asks the map of close bodies')
+  assert.deepEqual(guarded(4),{asks:0,weighs:false},'High has no such map')
 
   const gathered=compile(new Pass('Bounce',steps.gather(34,9)))
   assert.equal((gathered.slice(gathered.indexOf('for (')).match(/textureLoad|textureSample/g)??[]).length,2,'each of the many taps reads the two small pictures once')
@@ -487,6 +505,66 @@ test('road motion tracks each passing body across changes of order and drops sta
     update(camera,[],1/hz,[{...car,x:10}])
     assert.equal(count.value,0)
   }
+})
+
+test('cars of the real traffic have a past, though their rows are filled again for each picture',async()=>{
+  const [{carMotion},{Flow},{build},{createFleet}]=await Promise.all([import('../web/render/optics/velocity.js'),
+    import('../web/life/traffic/flow/index.js'),import('../web/life/traffic/flow/net.js'),import('../web/life/traffic/flow/fleet.js')])
+  const road=(p:number[])=>({p,rank:4,speed:13,daily:9000,oneway:false,forward:1,back:1,bridge:false,ring:false})
+  const flow=new Flow(build([road([-1500,0,0,0,1500,0]),road([0,-1500,0,0,0,1500])],[-1500,-1500,1500,1500]),
+    {surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7})
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera(70,1.6,.1,2000),at=17.5*3600,fleet=createFleet()
+  camera.position.set(80,60,1)
+  camera.lookAt(80,0,0)
+  camera.updateMatrixWorld()
+  const was=new Map<number,number[]>()
+  let met=0
+  for(let i=0;i<1200;i++){
+    flow.advance(at+i/60,80,1)
+    const cars=flow.visible(at+i/60,80,1)
+    fleet.reset(at+i/60)
+    for(const a of cars)fleet.add(a,camera.position,0)
+    update(camera,[],i?1/60:0,cars)
+    const moves=cars.filter(a=>was.has(a.id)&&Math.abs(a.x-80)<35&&Math.abs(a.z)<20&&Math.hypot(a.x-was.get(a.id)![0],a.z-was.get(a.id)![1])>.01)
+    // Not one of them may be missing, and each goes back to where it was drawn.
+    assert.ok(count.value>=moves.length,`${count.value} of ${moves.length} in picture ${i}`)
+    for(const a of moves){
+      const [x,z]=was.get(a.id)!,step=Math.hypot(a.x-x,a.z-z)
+      assert.ok(Array.from({length:count.value},(_,n)=>Math.hypot(rows[n*5+3].x,rows[n*5+3].y,rows[n*5+3].z)).some(l=>Math.abs(l-step)<.02))
+    }
+    met+=moves.length
+    was.clear()
+    for(const a of cars)was.set(a.id,[a.x,a.z])
+  }
+  assert.ok(met>300,`${met}`)
+})
+
+test('mirrors, roofs, wheels and a bent tractor lie inside the box that moves them',async()=>{
+  const [{parts,PIN},{coachworks,coachwork},heavy,hitch]=await Promise.all([import('../web/render/optics/velocity.js'),
+    import('../web/vehicles/cars/coachwork.js'),import('../web/vehicles/cars/heavy.js'),import('../web/life/traffic/hitch.js')])
+  assert.equal(PIN,hitch.PIN)
+  const bodies=[...coachworks.map(s=>[coachwork(s,true),parts.car[0]] as const),[heavy.van(),parts.van[0]],[heavy.bus(),parts.bus[0]],
+    [heavy.lorry(),parts.lorry[0]],[heavy.trailer(),parts.artic[0]],[heavy.tractor(PIN),parts.artic[1]]] as const
+  for(const [shape,[half,width,top,ahead]] of bodies){
+    shape.computeBoundingBox()
+    const {min,max}=shape.boundingBox!
+    assert.ok(max.x<width&&-min.x<width&&max.y<top&&max.z<half-ahead&&-min.z<half+ahead,JSON.stringify([min,max,half,width,top,ahead]))
+  }
+})
+
+test('what lies beside the picture takes no place, and traffic leaves room for people',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count}=carMotion(),camera=new T.PerspectiveCamera(50,1.6,.1,1000)
+  const car=(id:number,x:number,z:number)=>({id,type:'car' as const,x,y:0,z,yaw:0,d:x*x+z*z})
+  const seen=(cars:ReturnType<typeof car>[],people:{id:number;x:number;y:number;z:number}[]=[])=>{
+    update(camera,[],1/60,cars,undefined,people)
+    update(camera,[],1/60,cars.map(a=>({...a,z:a.z-.1})),undefined,people.map(a=>({...a,x:a.x+.02})))
+    return count.value
+  }
+  assert.equal(seen([car(1,30,-10),car(2,0,10),car(3,0,-10)]),1)
+  // Its middle is outside, but not all of it.
+  assert.equal(seen([car(4,8.2,-10)]),1)
+  assert.equal(seen(Array.from({length:40},(_,i)=>car(10+i,0,-10-i)),[{id:1,x:0,y:0,z:-5}]),25)
 })
 
 test('whoever walks close by keeps their past, but not those far off, standing or on board',async()=>{

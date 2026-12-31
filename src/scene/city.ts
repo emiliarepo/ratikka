@@ -1,5 +1,5 @@
 import {updateParking} from '../town/ground/solids.js'
-import {overlooked,type Level} from '../render/levels.js'
+import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
@@ -12,7 +12,7 @@ import {eastShells,fitEastTile} from '../stations/metro/admission/masks.js'
 import {createMetrosilta} from '../town/bridges/metro/index.js'
 import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
-import {packSurface,shareVertices} from '../render/packed.js'
+import {packPiece,packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata,trainTunnels} from '../stations/rail/index.js'
@@ -197,7 +197,8 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
       model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
       for(const mesh of meshes){
         yield
-        packSurface(mesh.geometry)
+        if(initialLevel.compact)packPiece(mesh)
+        else packSurface(mesh.geometry)
       }
       ready=model
       job=undefined
@@ -351,7 +352,7 @@ export class CityView {
   private job?:{tile:Tile;level:Quality;row:Active|undefined;deep:boolean;steps:Work}
   /** Frames in a row that built nothing because they were busy. */
   private skipped=0
-  private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
+  private readonly unready=new Map<string,{parts:readonly T.Object3D[];trees:readonly T.Object3D[];laid:boolean;felled?:boolean}>()
   customTile:((tile:Tile,level:Quality)=>Work<T.Object3D|null>)|null
 
   private readonly screen?:CityParts['screen']
@@ -552,13 +553,13 @@ export class CityView {
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
         this.skyline.group,this.jokeri.group,this.aalto.group,this.neighbours.group,
         this.ring.group,this.halli.group,...this.square.map(s=>s.group)]){
-        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
+        group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packPiece(obj)})
       }
     }
     if(mobile)this.orderTrees(true)
     const find=trackFinder(paths.routes??{},SIZE,options.signals)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
-    this.reader=new TileReader(this.trams)
+    this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
     this.pending=new Map()
     this.loaded=new Map()
@@ -688,7 +689,7 @@ export class CityView {
   /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
   async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key))):this.reader.read(key))
+    const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
@@ -738,18 +739,26 @@ export class CityView {
     }
     return false
   }
-  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near. */
+  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near,
+   * and its trees as soon as the new ones can be drawn: a far tree stands around the trunk of the near one. */
   private settle(){
+    let changed=false
     for(const [key,wait] of this.unready){
       const row=this.active.get(key),ready=!this.hold||!row||this.hold.ready(wait.parts)
       if(row&&!wait.laid&&(ready||!this.far(row.tile))){
         this.terrain.mark(row.tile,true)
         wait.laid=true
       }
+      if(row&&!wait.felled&&(ready||this.hold?.ready(wait.trees))){
+        this.horizon.fell(key)
+        wait.felled=changed=true
+      }
       if(!ready)continue
       if(row)this.horizon.hide(key)
       this.unready.delete(key)
     }
+    // Nothing else may change for as long as the player stands here. While a journey is prepared, its end does this once for all tiles.
+    if(changed&&!this.preparing)this.horizon.flush(this.mobile)
   }
   /** Whether anything here is about to look different: streets that fade in, and models on their way. */
   get changingStreets(){return modelsComing()||(this.streets?.active??false)}
@@ -845,7 +854,7 @@ export class CityView {
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
-    if(!row)this.unready.set(tile.key,{parts,laid:false})
+    if(!row)this.unready.set(tile.key,{parts,trees:this.flora.grove?[...trees,this.flora.grove]:trees,laid:false})
     else this.hold?.ready(parts)
     this.settle()
     this.loaded.delete(tile.key)
@@ -1074,7 +1083,7 @@ export class CityView {
     this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
     for(const station of this.scenery)station.update?.(p,ctx.time)
-    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
+    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34),mesh=>this.hold?.able([mesh])??true)
     blowing(ctx.time??0,ctx.wind??.5,ctx.squall,ctx.towards)
     this.flora.update(ctx)
     this.bridges.update(ctx,camera)

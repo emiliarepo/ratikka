@@ -139,11 +139,12 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
       const again=fittings(place.add(view.mul(float(GAP).div(max(abs(view.x),.12)))),d,shown,blur)
       room.addAssign(again.xyz.mul(.42))
     }
-    const share=one.sub(abs(view.x)).pow(3).mul(.6).add(.15).mul(dark).toVar()
+    const share=mix(.15,.75,one.sub(abs(view.x).min(1)).pow(3)).mul(dark).toVar()
     glow.assign(mix(glow,room.mul(share),dark))
     hidden.assign(mix(hidden,share.mul(.75).add(.06),dark))
   })
-  const above=place.y.sub(sill).toVar()
+  // The low pane of a door has an edge of its own, or it would be white with mist all over.
+  const above=(ultra?place.y.sub(select(place.y.lessThan(sill.sub(.05)),sill.sub(.572),sill)):place.y.sub(sill)).toVar()
   If(mist.greaterThan(.01).and(above.lessThan(.5)),()=>{
     const reach=grain(vec2(place.z.mul(2.3),3.7)).mul(.2).add(grain(vec2(place.z.mul(9),place.y.mul(5))).mul(.09)).add(.07).mul(mist).toVar()
     const haze=one.sub(smoothstep(reach.mul(.25),reach.add(.03),above)).toVar()
@@ -180,7 +181,7 @@ export const windowFrom=({place,sight,sill,lintel,wall,dark:outside,clear,seats,
     const spread=ahead.pow(14).mul(.62).add(ahead.pow(4).mul(.17))
     glow.addAssign(vec3(1,.84,.6).mul(smear).mul(spread).mul(sun))
   })
-  if(frosts())If(rime.mul(one.sub(driving)).greaterThan(.01).and(above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
+  if(frosts())If(rime.mul(one.sub(driving)).greaterThan(.01).and(ultra?place.y.greaterThan(sill):above.greaterThan(0)).and(place.y.lessThan(lintel)),()=>{
     // It starts in the corners and along the frame. The heater below keeps the middle clear, and some panes have been cold for longer than others.
     const post=abs(fract(place.z.div(1.5)).sub(.5)).mul(1.5),pane=speck(vec2(floor(place.z.div(1.5).add(.5)),sign(place.x).mul(5).add(9))).toVar()
     const cold=exp(post.div(-.13)).add(exp(above.div(-.11)).mul(.95)).add(exp(lintel.sub(place.y).div(-.06)).mul(.6)).mul(pane.mul(.5).add(.6)).mul(rime).min(1.15).toVar()

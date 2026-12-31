@@ -1,14 +1,18 @@
 import type { Vector2Tuple, Vector3Tuple } from 'three';
 import type { Opening, Row } from '../saloon/layout.js';
 import type { Batch } from './geometry.js';
-import { map, notice, plain, button, zone } from './prints.js';
+import { map, notice, plain, button, zone, poster, give, camera } from './prints.js';
+import { follows } from '../saloon/daylit.js';
 
-const steel = 0xb3bbbf, pale = 0xc9cac5, black = 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
+const steel = 0xb3bbbf, pale = 0xc9cac5, black = follows() ? 0x2b2e31 : 0x0a0c0e, dark = 0x15181b, yellow = 0xf0aa14;
 const sides = [-1, 1];
+
+/** As many sides as a bar needs that somebody holds before their eyes. */
+export const round = (n: number) => follows() ? Math.max(n, 28) : n;
 
 /** A round bar along points of one cross-section of the car. Bends are shared, so the light runs around them. */
 export function tube({ grid }: Batch, z: number, line: readonly Vector2Tuple[], radius: number, colour = steel, closed = false) {
-  const n = 14, last = line.length - 1;
+  const n = round(14), last = line.length - 1;
   grid(colour, n, line.length + (closed ? 1 : 0), (i, k) => {
     const j = closed ? k % line.length : k,
       [ax, ay] = line[closed ? (j + last) % line.length : Math.max(0, j - 1)],
@@ -18,7 +22,7 @@ export function tube({ grid }: Batch, z: number, line: readonly Vector2Tuple[], 
   }, true);
 }
 /** Round off the corner `b` of a line. */
-export const bend = (a: Vector2Tuple, b: Vector2Tuple, c: Vector2Tuple, r: number, n = 8): Vector2Tuple[] => {
+export const bend = (a: Vector2Tuple, b: Vector2Tuple, c: Vector2Tuple, r: number, n = follows() ? 20 : 8): Vector2Tuple[] => {
   const to = ([x, y]: Vector2Tuple): Vector2Tuple => {
     const d = Math.hypot(x - b[0], y - b[1]);
     return [b[0] + ((x - b[0]) * r) / d, b[1] + ((y - b[1]) * r) / d];
@@ -30,18 +34,28 @@ export const bend = (a: Vector2Tuple, b: Vector2Tuple, c: Vector2Tuple, r: numbe
   });
 };
 
+/** Where a bar meets a wall: a collar, a round plate and three screws in it. `out` is the way into the room, across the car. */
+export function flange(b: Batch, [x, y, z]: Vector3Tuple, out: number, radius: number) {
+  b.surface(4);
+  b.rod(steel, [x, y, z], [x + out * 0.0045, y, z], radius, 'paint', 32);
+  b.rod(steel, [x + out * 0.0045, y, z], [x + out * 0.017, y, z], radius * 0.62, 'paint', 28);
+  for (let k = 0; k < 3; k++) {
+    const a = ((k + 0.25) * 2 * Math.PI) / 3, h = y + radius * 0.8 * Math.sin(a), l = z + radius * 0.8 * Math.cos(a);
+    b.rod(0x4b5154, [x + out * 0.0045, h, l], [x + out * 0.0056, h, l], radius * 0.13, 'paint', 10);
+  }
+}
 /** The hoop beside a door: how far its two legs are from the middle of the car, its ends, and the heights of the bars that hold it. */
-export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.02 } as const;
+export const HOOP = { inner: 0.62, outer: 0.9, foot: 0.41, top: 1.6, bars: [0.55, 0.96, 1.39], radius: 0.0172 } as const;
 export function hoop(b: Batch, s: number, z: number) {
   const { inner, outer, foot, top, bars, radius } = HOOP, r = (outer - inner) / 2, middle = (inner + outer) / 2;
   const line: Vector2Tuple[] = [];
   for (const [y, from] of [[top - r, 0], [foot + r, Math.PI]] as const)
-    for (let i = 0; i <= 12; i++) line.push([s * (middle + r * Math.cos(from + (i * Math.PI) / 12)), y + r * Math.sin(from + (i * Math.PI) / 12)]);
+    for (let i = 0; i <= 28; i++) line.push([s * (middle + r * Math.cos(from + (i * Math.PI) / 28)), y + r * Math.sin(from + (i * Math.PI) / 28)]);
   b.surface(4);
   tube(b, z, line, radius, steel, true);
   for (const y of bars) {
-    b.rod(steel, [s * outer, y, z], [s * 1.076, y, z], 0.013, 'paint', 14);
-    b.rod(steel, [s * 1.058, y, z], [s * 1.076, y, z], 0.028, 'paint', 16);
+    b.rod(steel, [s * outer, y, z], [s * 1.076, y, z], 0.0115, 'paint', 24);
+    flange(b, [s * 1.0745, y, z], -s, 0.026);
   }
 }
 
@@ -60,9 +74,9 @@ export function doorButtons(b: Batch, s: number, x: number, y: number, z: number
   }
 }
 /** Cut the corners of a line twice, for a bar that bends. */
-export function curved(line: readonly Vector3Tuple[]) {
+export function curved(line: readonly Vector3Tuple[], turns = follows() ? 4 : 2) {
   let own = [...line];
-  for (let turn = 0; turn < 2; turn++) own = own.flatMap((a, i) => {
+  for (let turn = 0; turn < turns; turn++) own = own.flatMap((a, i) => {
     const b = own[i + 1], at = (t: number): Vector3Tuple => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     return !b ? [a] : i ? [at(0.25), at(0.75)] : [a, at(0.75)];
   });
@@ -70,7 +84,8 @@ export function curved(line: readonly Vector3Tuple[]) {
 }
 
 /** A round bar along points anywhere in the car. */
-export function pipe({ grid }: Batch, line: readonly Vector3Tuple[], radius: number, colour = steel, n = 12) {
+export function pipe({ grid }: Batch, line: readonly Vector3Tuple[], radius: number, colour = steel, sidesOf = 12) {
+  const n = radius > 0.009 ? round(sidesOf) : sidesOf;
   const last = line.length - 1, minus = (a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const unit = (a: Vector3Tuple): Vector3Tuple => { const d = Math.hypot(...a) || 1; return [a[0] / d, a[1] / d, a[2] / d]; };
@@ -122,7 +137,7 @@ function plinth(b: Batch, s: number, from: number, to: number) {
   const centre: Vector2Tuple = [s * 0.7, (from + to) / 2], half = (to - from) / 2;
   const ring = (inset: number) => rounded(centre, [0.392 - inset, half - inset], 0.05);
   const [foot, low, high, rim] = [0.05, 0.024, 0, 0.012].map(ring);
-  b.grid(0x1f2224, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
+  b.grid(0x303336, foot.length, 2, (i, j) => [foot[i][0], j ? 0.5 : 0.375, foot[i][1]]);
   const rows = [[low, 0.488], [low, 0.5], [high, 0.77], [rim, 0.786], [rim, 0.79]] as const;
   b.grid(0xa6a8a5, low.length, rows.length + 1, (i, j) => {
     if (j === rows.length) return [centre[0], 0.79, centre[1]];
@@ -166,7 +181,10 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
       const at = (z + next[0]) / 2, foot: Vector2Tuple = [s * 0.5, 0.4], knee: Vector2Tuple = [s * 0.5, 2.12], top: Vector2Tuple = [s * 0.33, 2.688];
       surface(4);
       tube(b, at, [foot, ...bend(foot, knee, top, 0.16), top], 0.0175);
-      b.rod(steel, [s * 0.336, 2.662, at], [s * 0.336, 2.69, at], 0.036, 'paint', 20);
+      b.rod(steel, [s * 0.336, 2.68, at], [s * 0.336, 2.69, at], 0.036, 'paint', 32);
+      b.rod(steel, [s * 0.337, 2.655, at], [s * 0.336, 2.682, at], 0.0235, 'paint', 28);
+      b.rod(steel, [s * 0.5, 0.379, at], [s * 0.5, 0.388, at], 0.038, 'paint', 32);
+      b.rod(steel, [s * 0.5, 0.388, at], [s * 0.5, 0.42, at], 0.0235, 'paint', 28);
       surface(3);
       press(s * 0.5, 1.42, at, 1);
     }
@@ -186,6 +204,31 @@ export function fittings(b: Batch, start: number, stop: number, rows: Record<num
       b.grid(black, rim.length, 2, (i, j) => (j ? [s * 0.69, 0.379, middle] : [lip[i][0], 0.379, lip[i][1]]));
       surface(4);
       b.grid(steel, rim.length, 3, (i, j) => (j < 2 ? [rim[i][0], j ? 0.381 : 0.36, rim[i][1]] : [lip[i][0], 0.381, lip[i][1]]));
+    }
+  }
+}
+
+/** What is screwed and glued to the walls around a joint: a rubber edge, a lid with a grille over the heater, and prints in both languages. */
+export function notices(b: Batch, start: number, stop: number, end: boolean) {
+  for (const t of end ? [1] : sides) for (const s of sides) {
+    // The side of the wall that looks into this body.
+    const z = (t > 0 ? stop : start) - t * 0.0855, print = (region: typeof poster, x: number, y: number, wide: number, high: number) => {
+      const [u, v, U, V] = region, l = x + (t * wide) / 2, r = x - (t * wide) / 2, at = z - t * 0.0012;
+      b.strip(0xffffff, [[l, y - high / 2, at], [r, y - high / 2, at]], [[l, y + high / 2, at], [r, y + high / 2, at]], 'chart', [u, v, U, V]);
+    };
+    b.surface(3);
+    b.box(0x25292b, s * 0.8375, 1.42, z - t * 0.001, 0.009, 2.08, 0.008);
+    // A lid with a grille, a dark joint around it and a screw in each corner.
+    b.box(0x54595a, s * 0.962, 0.72, z - t * 0.0006, 0.2, 0.44, 0.0012);
+    b.surface(5);
+    b.box(pale, s * 0.962, 0.72, z - t * 0.002, 0.194, 0.434, 0.004);
+    b.surface(3);
+    for (let k = 0; k < 9; k++) b.box(0x1b1e20, s * 0.962, 0.585 + k * 0.0165, z - t * 0.0042, 0.142, 0.0065, 0.001);
+    for (const u of sides) for (const v of sides) b.rod(0x5a6062, [s * 0.962 + u * 0.083, 0.72 + v * 0.203, z - t * 0.003], [s * 0.962 + u * 0.083, 0.72 + v * 0.203, z - t * 0.0052], 0.0052, 'paint', 12);
+    if (s * t > 0) print(poster, s * 0.965, 1.73, 0.21, 0.309);
+    else {
+      print(give, s * 0.965, 1.62, 0.15, 0.15);
+      print(camera, s * 0.965, 1.83, 0.15, 0.11);
     }
   }
 }

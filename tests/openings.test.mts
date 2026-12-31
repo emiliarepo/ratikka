@@ -315,9 +315,12 @@ test('streamed and resident skyline meshes use the same measured openings as the
     const start=Math.floor((field.getZ(0)+65536*field.getW(0))/64)*4
     assert.deepEqual(Array.from(data.slice(start,start+near.cells(0).length)),near.cells(0))
     assert.equal(near.cells(0).at(-4),0)
-    for(let i=0;i<field.count;i++){
-      assert.ok(Math.abs(field.getX(i)/128-32-near.f.getX(i))<.004)
-      assert.ok(Math.abs(field.getY(i)/128-32-near.f.getY(i))<.004)
+    // Far houses share corners that are the same.
+    const corners=Array.from(mesh.geometry.index?.array??Array(field.count).keys())
+    assert.equal(corners.length,near.f.count)
+    for(const [i,k] of corners.entries()){
+      assert.ok(Math.abs(field.getX(k)/128-32-near.f.getX(i))<.004)
+      assert.ok(Math.abs(field.getY(k)/128-32-near.f.getY(i))<.004)
     }
     mesh.geometry.dispose()
   }
@@ -354,10 +357,11 @@ test('a fractional party-wall cut keeps the survey grid and hides only the cross
     const proxy=far.root.children[0]
     assert.ok(proxy instanceof Mesh)
     const {openingField:field}=proxy.geometry.attributes
-    assert.equal(field.count,position.count)
-    for(let i=0;i<position.count;i++){
-      assert.ok(Math.abs(field.getX(i)/128-32-f.getX(i))<.004)
-      assert.ok(Math.abs(field.getY(i)/128-32-f.getY(i))<.004)
+    const corners=Array.from(proxy.geometry.index?.array??Array(field.count).keys())
+    assert.equal(corners.length,position.count)
+    for(const [i,k] of corners.entries()){
+      assert.ok(Math.abs(field.getX(k)/128-32-f.getX(i))<.004)
+      assert.ok(Math.abs(field.getY(k)/128-32-f.getY(i))<.004)
     }
     const address=Math.floor((field.getZ(0)+65536*field.getW(0))/64)*4
     const data=openingData(proxy.geometry)

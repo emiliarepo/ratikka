@@ -5,7 +5,7 @@ import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {texture,vec3} from 'three/tsl'
 import {createFacade} from '../web/town/buildings/facade.js'
 import {joinery} from '../web/town/buildings/residential/joinery.js'
-import {createGround} from '../web/town/ground/shader.js'
+import {createGround,pastKerb} from '../web/town/ground/shader.js'
 import {flag,number} from '../web/render/gpu/nodes.js'
 import {createSky} from '../web/render/weather.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
@@ -55,8 +55,19 @@ test('a kerb keeps the sun off the street beside it, and never a lamp',()=>{
   try{
     const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)})
     const tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false) as unknown as MeshBasicNodeMaterial&{receivedShadowNode:(shadow:V3)=>V3}
-    assert.deepEqual(valueOf(tile.receivedShadowNode(vec3(1)),{groundShaded:.75}),[.25,.25,.25])
+    assert.deepEqual(valueOf(pastKerb(vec3(1)),{groundShaded:.75}),[.25,.25,.25])
+    assert.equal(typeof tile.receivedShadowNode,'function')
     assert.ok(!fragmentOf(boxOf(tile)).includes('groundShaded'),'nothing but the shadow of the sun reads it')
+  }finally{startGraphics(before)}
+})
+
+// For exp2(2) a graphics card gave a hair more than 4. A mark numbered above 255 was then read as another one, and lids were missing.
+test('the ground unpacks whole numbers without a power of two that only comes close',()=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(5)
+  try{
+    const ground=createGround({...u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}),tile=ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)
+    assert.doesNotMatch(fragmentOf(boxOf(tile)),/floor\([^\n]*exp2\(/)
   }finally{startGraphics(before)}
 })
 

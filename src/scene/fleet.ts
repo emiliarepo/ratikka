@@ -17,6 +17,7 @@ import {fleetFor} from '../vehicles/artic/livery.js'
 import {tramSteps} from '../vehicles/artic/index.js'
 import {loadOperatorMark} from '../vehicles/artic/finishes.js'
 import {createLife,type StreetPerson} from '../life/people/index.js'
+import {onPhone,seat} from '../life/people/aboard.js'
 import {bodySections,type DutyRun} from '../travel/duties.js'
 import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
@@ -238,10 +239,10 @@ export class Fleet{
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
-    this.carriages=createLife(undefined,light=>{
+    this.carriages=createLife(undefined,initialLevel.compact?onPhone:light=>{
       // On Ultra the sun itself falls on them, sharp to the edge of a seat, so less of it comes from everywhere.
       const sharp=initialLevel.passes===3,side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun).mul(sharp?.3:1)
-      light.directDiffuse.mulAssign(initialLevel.compact?.46:sunOnPeople)
+      light.directDiffuse.mulAssign(sunOnPeople)
       light.directDiffuse.mulAssign(straight)
       if(sharp)light.directDiffuse.mulAssign(cabinSun(positionWorld,normalWorldGeometry).mul(.85))
       // From the street at night the saloon is several times as bright as to a rider. Its lamps then light people from above, as they
@@ -250,11 +251,12 @@ export class Fleet{
       // The ceiling already lights the riders. Only the grazing reflection
       // along dark coats and hair comes from the walls of the saloon.
       if(sharp){
-        const edge=dot(normalView,positionViewDirection).abs().oneMinus().pow(3)
+        const edge=dot(normalView,positionViewDirection).abs().min(1).oneMinus().pow(3)
         light.directDiffuse.addAssign(LAMPS.mul(edge.mul(.03)).mul(this.within))
       }
       light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).mul(sharp?windowSun.mul(-.5).add(1):1).add(vec3(1.48,1.15,.73).mul(side)))
     })
+    if(initialLevel.compact)seat(this.carriages.group)
     // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)

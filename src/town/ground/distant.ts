@@ -57,6 +57,8 @@ type ModelScene={active:Active; zoo?:{group:{visible:boolean}}; piers?:unknown}
 interface Cell {
   key:string;i:number;k:number;macroKey:string;x:number;z:number
   enabled?:boolean;resident?:boolean
+  /** Its own trees stand already, so the far ones are gone although the houses may still wait. */
+  felled?:boolean
   items?:readonly SkylineEntry[]|SkylineCell;payload?:string|Int16Array
   building?:Mesh|null;crownList?:Crown[]|null
 }
@@ -358,7 +360,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         // Only a phone looks for what stands behind the houses.
         heights=lowSkyline(pos,g.attributes.normal.array,pos.length/3,row.x-SIZE/2,row.z-SIZE/2)
         yield
-        packSurface(g)
+        packSurface(g,0)
         yield
         indexPacked(g)
       }
@@ -392,6 +394,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     const m=macros.get(row.macroKey)
     if(m)m.dirty=true
   }
+  const wooded=(row:Cell)=>!!row.enabled&&!row.felled
   function crowns(row:Cell,payload:string|Int16Array){
     const a=typeof payload==='string'?bytes(payload,Int16Array):payload,p:Crown[]=[]
     for(let i=0;i<a.length;i+=5){
@@ -412,7 +415,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       }
       const combined:Crown[]=[]
       for(const cell of macro.cells){
-        if(!cell.enabled||!cell.crownList?.length)continue
+        if(!wooded(cell)||!cell.crownList?.length)continue
         for(let i=0;i<cell.crownList.length;i++)combined.push(cell.crownList[i])
       }
       if(!combined.length)continue
@@ -551,10 +554,11 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     row.resident=false
   }
   function show(row:Cell,enable:boolean){
-    const changed=row.enabled!==enable
+    const before=wooded(row)
     row.enabled=enable
+    if(enable)row.felled=false
     if(row.building)row.building.visible=enable
-    if(changed&&row.crownList)markMacro(row)
+    if(wooded(row)!==before&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
     /** How high the houses of a place stand that shows from afar, in 48 by 48 squares of 4 m. */
@@ -588,6 +592,14 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       clearTimeout(timer)
     },
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
+    /** The far trees of a place go before its far houses. `flush` takes them out of the picture. */
+    fell(key:string){
+      const row=byKey.get(key)
+      if(!row||row.felled)return
+      const before=wooded(row)
+      row.felled=true
+      if(before&&row.crownList)markMacro(row)
+    },
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
     /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
     get begun(){return job!==undefined||near&&pendingHorizon},
