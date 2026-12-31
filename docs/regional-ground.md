@@ -28,6 +28,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Low bridges | `over_tracks.py` | A street or path bridge gets 5 m of room above the tracks of running trains. The lift fades along the bridge, and a short bridge gets a ramp along its path. |
 | Guard rails of bridges | `scripts/bridge_rails.py` | A mapped guard rail within 3 m of a deck and along it belongs to the bridge. The railing the deck draws replaces it, or it stands on the deck. A noise wall within 0.6 m stands on the deck. What passes below stays on the ground. No rail stands within 1.6 m of the middle of a tram track, or 2.7 m at a stop. One that crosses a railway track on the ground, sidings too, belongs to a road above and stops 6 m before it. |
 | Ways through rails and noise walls | `scripts/bridge_rails.py` | A guard rail or noise wall on the ground opens where a mapped street, path or stair goes through it, with 0.6 m to spare on each side. At the mouth of a tunnel it opens only when the ground there is the floor of the tunnel. The rest of a noise wall stops people. A guard rail does not. |
+| Fences and garden walls | `scripts/fences.py` | Every mapped fence and wall of the region, by the rules [below](#fences-and-garden-walls). It moves no ground, so it runs on any finished stage. |
 | Motorway shoulders | `landcover.shoulders` | The rest of a mapped motorway or trunk road surface is asphalt. |
 | Paving | `Corridor.forecourts` | Unclassified ground within 12 m of a station door, and pockets under 600 m² shut in by streets and walls within 60 m, are paved. Mapped grass stays. |
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
@@ -99,3 +100,19 @@ the bridge. Raising the bank there can bury the lower path.
 - Too steep bridges keep their gap. Compare `road_decks.LEFT` after `road_decks.missing`.
 - Low walls around the sunken yard at Kontula still show as rock.
 - `building=roof` still bakes as a closed block.
+
+## Fences and garden walls
+
+`compiler/sources/osm/fences.py` reads the fences, walls, gates, entrances and the places around them from `osm/Helsinki.osm.pbf` into `osm/fences.jsonl` beside it, because `features.jsonl` has no `fence_type`, no `wall` and few gates. `scripts/fences.py` does that by itself when the file is missing. It is the last step of a stage, and it also runs alone:
+
+```sh
+.venv/bin/python scripts/fences.py STAGE 3_-11 2_-11   # or --all
+```
+
+A tile gets `enclosures`, rows of kind, height in cm, tone and line in cm. The game draws them (`src/town/streets/fences/`) and makes the collision from the same rows, so a fence that nobody sees cannot stop anybody. Rows of kind 0 are the first 0.6 m of a fence in the next tile. They only stop people. Old versions of the game do not know the field and leave the fences out.
+
+- **Shape.** The tags `fence_type`, `wall`, `material` and `height` come first. Most fences have none. Then the setting decides: wire 3 m high along the rim of a pitch, wire 2 m high round works and railway land, posts with netting between them before an old school or museum, an iron railing on a stone foot before other houses of up to 1932, rails by fields, pales by small houses, and wire elsewhere. A wall is stone by small houses, churches and fields, concrete round works and plaster elsewhere.
+- **Openings.** A fence opens where a mapped way, a gate, a door, a way of the people in the game or a dead end leads through it. When the fences and houses still close a yard of 12 m² or more, the step cuts one gate of 1.4 m into it, where a way or a door is nearest.
+- **Left out.** Ropes, chains, hedges, building sites, noise walls (drawn already), everything on another level or a bridge, and what would stand on a road, a cycle path, a track, a platform or a stair, in water, on a cliff, along a house wall, or beside a guard, a wall or a hand-made place that is drawn already.
+
+The step prints how many kilometres each rule left out.

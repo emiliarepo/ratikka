@@ -43,6 +43,7 @@ import {lampTint} from '../town/streets/lamp-colour.js'
 import {Lights,shown,type Tram as LitTram} from '../life/traffic/lights.js'
 import {drawSign,drawSignals} from '../town/streets/signals/posts.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
+import {fenceSteps} from '../town/streets/fences/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {kerbstones} from '../town/streets/roads/stone.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
@@ -345,6 +346,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   if(stones)root.add(stones)
   kaarlenkatu(tile,level,props)
   yield
+  const fenced=yield* fenceSteps(tile,level,props)
+  if(fenced)root.add(fenced)
   markSetts(paint,tile)
   for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
