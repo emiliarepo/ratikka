@@ -154,7 +154,8 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     const show=smoothstep(radius.sub(75),radius.add(90),length(middle.sub(block.xz))).mul(smoothstep(select(nearTree,1740,LAND_ENDS[0]),select(nearTree,2040,LAND_ENDS[1]),d).oneMinus())
     // The roof goes on above the front, from one to two.
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
-    size.assign(vec2(select(tree,seed.mul(11).add(20),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))
+    // Woods stand on every other square of 32 m, so their strips reach over the one between. Narrower ones left single trees on the islands.
+    size.assign(vec2(select(tree,select(nearTree,seed.mul(11).add(20),seed.mul(12).add(48)),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))
     const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show))
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
     // A house is as deep as it is wide, and always turns its front to the eye.
@@ -168,7 +169,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
   m.colorNode=Fn(()=>{
     const tree=local.w.lessThan(0),seed=local.z
     // Irregular groups of crowns, with a different height per stem.
-    const stem=local.x.mul(seed.mul(3).add(3.2)).add(seed.mul(17))
+    const stem=local.x.mul(size.x.mul(.13)).add(seed.mul(17))
     const random=fract(floor(stem).mul(.618).add(seed.mul(5.1)))
     const crown=abs(fract(stem).sub(.5)).mul(2)
     const edge=random.mul(.27).add(.73).sub(crown.mul(crown).mul(.31))
@@ -186,8 +187,8 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
   })()
   const paint=steady(m)
   const pieces=Array.from({length:WEDGES},(_,i)=>{
-    // A block is up to 31 m wide, and its roof as deep.
-    const piece=new Wedge(room(0),paint,i,24)
+    // A strip of wood is up to 60 m wide. A block is up to 31 m wide, and its roof as deep.
+    const piece=new Wedge(room(0),paint,i,32)
     piece.renderOrder=12
     piece.name='Kaupunkikuva'
     return piece
