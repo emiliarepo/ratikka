@@ -6,6 +6,8 @@ import {FarHouses,type HouseList,type HouseSquare} from './houses.js'
 
 /** The far city ends here, just before the end of the camera's sight at 8 km. */
 export const TOWN_ENDS=7200
+/** Its last houses come in over so many metres. */
+const THIN=900
 /** Houses this tall, or whose roofs lie this high above the sea, stand out over a city of six floors. */
 const TALL=27,HIGH=44
 /** Buildings from this height carry red lamps for aircraft. */
@@ -145,7 +147,7 @@ export function farTown(list:HouseList,land:Heights,u:Pick<SkyUniforms,'night'|'
       houses.look(eye.set(x,y,z),pixel)
     },
     /** The loaded city reaches `inner` metres from a place, and both share the next `soft`. */
-    leave(x:number,z:number,inner:number,soft:number){houses.leave(x,z,inner,soft)},
+    leave(x:number,z:number,inner:number,soft:number){houses.leave(x,z,inner,soft,TOWN_ENDS,THIN)},
     /** What is up now, for checks. */
     count(){return {houses:houses.count,pieces:pieces.filter(p=>p.up).length}},
   }

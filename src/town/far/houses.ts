@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,exp,float,floor,fract,fwidth,hash,max,mix,positionGeometry,positionWorld,smoothstep,step,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,exp,float,floor,fract,fwidth,hash,max,min,mix,positionGeometry,positionWorld,smoothstep,step,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {burning} from '../../render/lit-windows.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
@@ -70,6 +70,8 @@ export class FarHouses {
   private readonly middle=pair()
   private readonly inner=number(0)
   private readonly soft=number(1)
+  private readonly outer=number(1e6)
+  private readonly thin=number(1)
   private readonly parts=new Map<HouseSquare,Part>()
   private readonly wall:LitMaterial
   private readonly roof:LitMaterial
@@ -134,7 +136,7 @@ export class FarHouses {
   /** Leave out what the city around the eye has, with a grain that nobody sees as an edge. */
   private fade(m:LitMaterial){
     const away=positionWorld.xz.sub(this.middle).length() as unknown as F
-    m.maskNode=away.sub(this.inner).div(this.soft).greaterThan(hash(floor(positionWorld.x.mul(2)).add(floor(positionWorld.z.mul(2)).mul(613)).add(1e6))) as unknown as Node<'bool'>
+    m.maskNode=min(away.sub(this.inner).div(this.soft),this.outer.sub(away).div(this.thin)).greaterThan(hash(floor(positionWorld.x.mul(2)).add(floor(positionWorld.z.mul(2)).mul(613)).add(1e6))) as unknown as Node<'bool'>
   }
   add({kinds,inks,step:unit}:HouseList,s:HouseSquare){
     const ends=new Float32Array(4*s.corners),own=new Float32Array(4*s.corners),paint=new Uint8Array(4*s.corners)
@@ -203,8 +205,10 @@ export class FarHouses {
       walls.visible=roofs.visible=steps[i].walls>0
     }
   }
-  /** The city itself stands within `inner` metres of a place, and the last `soft` of them belong to both. */
-  leave(x:number,z:number,inner:number,soft=1){
+  /** The city itself stands within `inner` metres of a place, and the next `soft` of them belong to both. The last houses end at `outer`, and come in over the `thin` metres before it. */
+  leave(x:number,z:number,inner:number,soft=1,outer=1e6,thin=1){
+    this.outer.value=outer
+    this.thin.value=Math.max(1,thin)
     this.middle.value.set(x,z)
     this.inner.value=inner
     this.soft.value=Math.max(1,soft)
