@@ -840,17 +840,6 @@ export class Flow{
     }
     return Math.sqrt(best)
   }
-  /** The lanes around a place in straight pieces of some eight metres. */
-  *lanesAround(x:number,z:number,reach:number){
-    const l=this.links
-    for(const {links} of this.active.values())for(const k of links){
-      const from=l.first[k],to=from+l.count[k],step=Math.max(1,Math.round(8*l.count[k]/Math.max(1,l.length[k])))
-      for(let a=from;a<to;a+=step){
-        const b=Math.min(to,a+step),dx=l.x[b]-l.x[a],dz=l.z[b]-l.z[a],long=Math.hypot(dx,dz),mx=(l.x[a]+l.x[b])/2,mz=(l.z[a]+l.z[b])/2
-        if(long>.5&&Math.hypot(mx-x,mz-z)<reach)yield {x:mx,y:(l.y[a]+l.y[b])/2,z:mz,tx:dx/long,tz:dz/long,half:long/2+.15}
-      }
-    }
-  }
   private refresh(){complete(this.refreshing())}
   private* refreshing():Work{
     const {net,focus}=this,far=Math.max(this.reach.fast+260,this.reach.street+140),found=new Set<number>()

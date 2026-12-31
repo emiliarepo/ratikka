@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {StorageTexture,type Node,type Texture as GpuTexture} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,instanceIndex,instancedArray,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sign,smoothstep,step,texture,textureStore,uint,uvec2,
+import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,instanceIndex,instancedArray,int,ivec2,length,max,min,mix,normalize,positionGeometry,select,sign,sin,smoothstep,step,texture,textureStore,uint,uvec2,
   varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {DEPTH,blizzard} from '../blizzard.js'
 import {listed} from '../dry.js'
@@ -10,7 +10,7 @@ import {number,pair,steady} from '../gpu/nodes.js'
 import {lightMap,pictureNode} from '../gpu/passes.js'
 import {grit} from '../grit.js'
 import {addLamplight} from '../lamplight.js'
-import {SNOW} from '../materials.js'
+import {SNOW,rutAt} from '../materials.js'
 import type {Casters} from '../optics/distance.js'
 import {streetFill} from '../street-sky.js'
 import {snowFill} from '../street-snow.js'
@@ -71,7 +71,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
   const look=Fn(()=>{
     const p=cellOf().add(.5).mul(CELL).toVar(),ground=floorAt(p).toVar(),top=topAt(p).toVar(),own=top.sub(ground).toVar()
     // What is low and flat, such as a platform or a step, is ground to the snow.
-    If(own.greaterThan(.04).and(own.lessThan(.9)),()=>{
+    If(own.greaterThan(.04).and(own.lessThan(.45)),()=>{
       const even=(x:number,y:number)=>abs(topAt(p.add(vec2(x,y))).sub(top)),most=max(max(even(.4,0),even(-.4,0)),max(even(0,.4),even(0,-.4)))
       If(most.lessThan(.05),()=>{ground.assign(top);own.assign(0)})
     })
@@ -79,7 +79,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     const lee=float(0).toVar(),swept=float(0).toVar()
     /** Metres that something stands above the ground here. A single post keeps no wind off, so its sides count as well. */
     const stands=(q:V2)=>{
-      const rise=(o:number)=>{const r=topAt(q.add(aside.mul(o))).sub(ground);return select(r.greaterThan(.16),min(r,1.5),0)}
+      const rise=(o:number)=>{const r=topAt(q.add(aside.mul(o))).sub(ground);return select(r.greaterThan(.09),min(r,1.5),0)}
       return rise(-.22).add(rise(0)).add(rise(.22)).div(3).toVar()
     }
     const far=float(.2).toVar(),nearer=float(0).toVar(),best=float(0).toVar()
@@ -110,12 +110,17 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
 
   const loadAt=(map:GpuTexture,cell:V2)=>texture(map).load(ivec2(wrap(cell).add(.5))) as unknown as V4
   /** What lies there after hours of the same storm, for ground that comes into view. */
-  const settled=(p:V2,place:V4,deep:F)=>{
+  /** Where wheels and feet pass all day. Their wake keeps a street thinner than its edges, and no line of theirs is straight. */
+  const worn=(p:V2)=>{
+    const marks=rutAt(p.add(grain(p,1.3).xy.sub(.5).mul(.24))) as unknown as V4
+    return vec2(smoothstep(.1,.32,marks.r),smoothstep(.12,.5,marks.g)).toVar()
+  }
+  const settled=(p:V2,place:V4,deep:F,used:V2)=>{
     // It lies in long low drifts along the wind with steps across it, a few hands high between hollows that are nearly bare.
     const q=vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x))).toVar(),bend=grain(q,9.1).z.sub(.5).mul(2.2).toVar()
     const long=grain(vec2(q.x.mul(.3),q.y.add(bend)),4.7).x,steps=grain(vec2(q.x.add(bend),q.y.mul(.4)),2.1).y
     const uneven=smoothstep(.22,.8,long).mul(1.05).add(smoothstep(.3,.75,steps).mul(.42)).add(.3)
-    const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
+    const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).mul(used.x.mul(-.84).add(1)).mul(used.y.mul(-.42).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
     return select(place.w.lessThan(-.5),0,most) as F
   }
   const move=Fn(()=>{
@@ -124,9 +129,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     // No drift has a crease along its back.
     const beside=(x:number,y:number)=>loadAt(lie as unknown as GpuTexture,cell.add(vec2(x,y))).x
     place.x.assign(place.x.mul(.2).add(beside(2,0).add(beside(-2,0)).add(beside(0,2)).add(beside(0,-2)).mul(.12)).add(beside(3,3).add(beside(-3,3)).add(beside(3,-3)).add(beside(-3,-3)).mul(.08)))
-    const was=state.element(index(cell,from)).toVar(),deep=was.x.toVar(),pressed=was.y.toVar(),goal=settled(p,place,blizzard.deep).toVar()
+    const was=state.element(index(cell,from)).toVar(),deep=was.x.toVar(),pressed=was.y.toVar(),used=worn(p),goal=settled(p,place,blizzard.deep,used).toVar()
+    const trodden=max(used.x.mul(.9),used.y.mul(.34)).toVar()
     // Streets arrive while one drives. Snow lies on them as if it had fallen all the time.
-    If(kept.lessThan(.5).or(pressed.lessThan(0)),()=>{deep.assign(goal);pressed.assign(0)}).Else(()=>{
+    If(kept.lessThan(.5).or(pressed.lessThan(0)),()=>{deep.assign(goal);pressed.assign(trodden)}).Else(()=>{
       const next=(x:number,y:number)=>state.element(index(cell.add(vec2(x,y)),from)).x
       const [e,w,n,s]=[next(1,0),next(-1,0),next(0,1),next(0,-1)].map(v=>v.toVar()),mean=e.add(w).add(n).add(s).div(4).toVar()
       // It falls evenly, and the wind goes on until a place is as deep as its shelter lets it be. A track catches what drives along the ground.
@@ -138,6 +144,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
       const slide=(v:F)=>{const d=v.sub(deep).toVar();return sign(d).mul(max(abs(d).sub(mix(1.05,2.6,pressed).mul(CELL)),0))}
       deep.addAssign(slide(e).add(slide(w)).add(slide(n)).add(slide(s)).mul(.16))
       pressed.mulAssign(one.sub(min(adds.mul(26).add(drives.mul(.002)),.2)))
+      pressed.assign(max(pressed,trodden.mul(smoothstep(0,.05,blizzard.deep)).mul(.85)))
     })
     Loop(BODIES,({i}:{i:Node<'int'>})=>{
       If(float(i).lessThan(count),()=>{
@@ -218,7 +225,12 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     const hollow=smoothstep(.008,.13,max(by(.8).mul(.9),by(1.9).mul(.7))).toVar(),tip=shape.xy.length(),side=dot(shape.xy,blizzard.way).clamp(-.6,.6)
     const soft=tip.mul(tip).add(1).inverseSqrt().oneMinus().mul(1.7).add(side.mul(.16)).add(hollow.mul(.3)).clamp(-.1,.62).toVar()
     tone.mulAssign(mix(vec3(1),vec3(.4,.47,.58),soft))
-    return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.75)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk))
+    // Wheels mix the dirt of the road into it. Between them low snow snakes along with the gusts.
+    const brown=vec3(.33,.3,.275).mul(fine.mul(.5).add(broad.mul(.3)).add(.6)),off=p.sub(blizzard.gone.mul(1.15)),q=vec2(dot(off,blizzard.way).mul(.16),dot(off,vec2(blizzard.way.y.negate(),blizzard.way.x)).add(sin(dot(p,blizzard.way).mul(.9)).mul(.22)))
+    const snakes=smoothstep(.56,.8,grain(q,.62).x.mul(.6).add(grain(q,2.3).y.mul(.4))).mul(blizzard.hard).mul(blizzard.gust.mul(.5).add(.3)).toVar()
+    tone.assign(mix(tone,brown,smoothstep(.3,.95,here.y).mul(.78)))
+    tone.assign(mix(tone,vec3(...SNOW),snakes.mul(.75)))
+    return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.3)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk))
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})
 
@@ -265,7 +277,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
       const moved=Math.hypot(at_.x-middle.value.x,at_.z-middle.value.y)>STEP||Math.abs(at_.y+UP-high.value)>12
       corner.value.set(Math.floor(at_.x/CELL)-SIDE/2,Math.floor(at_.z/CELL)-SIDE/2)
       // Streets arrive bit by bit, and whoever parked has gone.
-      if(moved||leap||age>(drawn<4?.4:4)){
+      if(moved||leap||age>(drawn<4?.15:4)){
         age=0
         drawn++
         middle.value.set(Math.round(at_.x/CELL)*CELL,Math.round(at_.z/CELL)*CELL)

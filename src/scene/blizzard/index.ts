@@ -31,7 +31,7 @@ interface City {active:ReadonlyMap<string,Tile>;layers:{bridges:Object3D}}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the lot says. */away:boolean}
 
 /** A snowstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
-export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing,lanes=()=>[]}:{city:City;/** Pieces of the lanes on which cars drive around a place. */lanes?:(eye:Point,reach:number)=>Iterable<Point&{tx:number;tz:number;half:number}>;routes:Routes;casters:Pick<Casters,'draw'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
+export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing}:{city:City;routes:Routes;casters:Pick<Casters,'draw'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
   const lots=new BlizzardLots(),near=passersOf(routes,NEAR)
   let plan:BlizzardPlan|undefined,drifts:Drifts|undefined,t=NaN,ridden=0,chosen='',laid=0
   const trod={x:NaN,z:NaN},pose={} as Pose
@@ -49,12 +49,6 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
         laid.add(key)
         out.push({x,z,tx,tz,half:PIECE/2+.3,wide:1.2,speed:0,bulk:.97-.05*Math.random(),nose:false,tail:false})
       }
-    }
-    // Cars did as well, most of them a while ago.
-    for(const {x,y,z,tx,tz,half} of lanes(eye,TRACKS+PIECE)){
-      if(Math.abs(y-eye.y)>7||!all&&Math.max(Math.abs(x-trod.x),Math.abs(z-trod.z))<TRACKS-PIECE)continue
-      const aside=(Math.random()-.5)*.5
-      out.push({x:x-tz*aside,z:z+tx*aside,tx,tz,half,wide:.95,speed:0,bulk:.06+.2*Math.random(),nose:false,tail:false})
     }
     trod.x=eye.x;trod.z=eye.z
     drifts?.tread(out)

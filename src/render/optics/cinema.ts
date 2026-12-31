@@ -167,14 +167,15 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       const grid=p.mul(cells).toVar(),h=chance(grid.add(shift).add(vec2(23,41).mul(wipe.y))).toVar(),beat=seconds.mul(h.z.mul(.1).add(.09)).add(h.w).toVar()
       const age=mix(wipe.x.sub(h.w.mul(FILL)).div(h.z.mul(5).add(2.5)),fract(beat),wet).toVar(),place=fract(h.xy.add(floor(beat).mul(wet).mul(vec2(.618,.414))))
       const d=length(fract(grid).sub(place.mul(.56).add(.22))).add(frayed.mul(.16)),size=one.sub(age).max(0).sqrt().mul(h.y.mul(.1).add(.1)).mul(blizzard.hard.mul(.45).add(1)).mul(step(0,age)).toVar()
-      white.assign(max(white,smoothstep(size.add(texel.mul(cells)),size.mul(.45),d).mul(step(.001,size)).mul(step(h.x,flaky.mul(blizzard.hard.mul(.28).add(.7)))).mul(one.sub(age.mul(.55)))))
+      white.assign(max(white,smoothstep(size.add(texel.mul(cells)),size.mul(.45),d).mul(step(.001,size)).mul(step(h.x,flaky.mul(.7).mul(mix(1,mix(smoothstep(.2,2.2,wipe.x).mul(.42),1.3,wet),blizzard.on)))).mul(one.sub(age.mul(.55)))))
     }
     // The heap is a string of wet lumps with gaps between them.
     const lumps=grain(p.mul(.3)).y.toVar(),deep=grain(vec2(p.y.mul(.09),.61)).x.mul(.75).add(grain(vec2(p.y.mul(.31),.27)).x.mul(.55)).sub(.42).max(0).mul(.045).toVar()
     // A storm packs it up from the edge of the arc into every corner that no blade reaches.
     deep.addAssign(smoothstep(0,.12,blizzard.deep).mul(blizzard.on).mul(lumps.mul(.09).add(.03)))
     const heaped=smoothstep(-.004,.004,ridge.add(frayed.mul(.008))).mul(smoothstep(deep.add(.001),deep.mul(.4),ridge.add(lumps.sub(.5).mul(.02)).add(frayed.mul(.01))))
-    return max(white,heaped.mul(flaky).mul(lumps.mul(.4).add(.55)))
+    // What melts goes flat and clear. The packed rim is thick and nearly closed.
+    return max(white.mul(blizzard.on.mul(-.35).add(1)),heaped.mul(flaky).mul(mix(lumps.mul(.4).add(.55),lumps.mul(.12).add(.88),blizzard.on)))
   }
   /** Z is the cover of the drop or of its trail, and W is where it has swept the others up. */
   const runner=(p:V2,side:F,wipe:V3)=>{
@@ -247,7 +248,7 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       flake.assign(0)
       If(flaky.greaterThan(0),()=>{
         flake.assign(flakes(p,wipe,texel))
-        drop.z.mulAssign(flake.oneMinus().mul(blizzard.hard.mul(-.8).add(1)))
+        drop.z.mulAssign(flake.oneMinus().mul(blizzard.on.mul(-.94).add(1)))
       })
     }
     return vec4(drop,film)
@@ -318,7 +319,11 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     const body=c.mul(mix(.62,1.2,foot)).add(u.airTint.mul(foot.mul(foot)).mul(.42)).mul(mix(1,.38,rim)).add(lamps.mul(one.sub(rim.mul(.6))))
     const wet=mix(c,body,drop.z)
     // Snow on the glass is lit from behind: the street shimmers through.
-    return initialLevel.compact?wet:mix(wet,mix(vec3(dot(u.airTint,vec3(.21,.72,.07))),u.airTint,.35).mul(.8).add(c.mul(.24)).add(lamps.mul(.8)),flake)
+    if(initialLevel.compact)return wet
+    const white=mix(vec3(dot(u.airTint,vec3(.21,.72,.07))),u.airTint,.35).mul(.8).add(c.mul(.24)).add(lamps.mul(.8)).toVar()
+    // Before a bright street in the headlamps a flake is soft and pale, never a dark dot.
+    white.assign(mix(white,max(white,c.mul(.86).add(u.airTint.mul(.08))),blizzard.on))
+    return mix(wet,white,flake)
   }
 
   // Measure the visible share of the sun once, then blend it over the previous frame.
