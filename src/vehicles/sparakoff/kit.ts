@@ -6,10 +6,12 @@ import {
   Fn,
   If,
   abs,
+  attribute,
   cos,
   diffuseColor,
   float,
   frontFacing,
+  length,
   max,
   mix,
   materialEmissive,
@@ -30,6 +32,7 @@ import { windowFrom } from "../saloon/window.js";
 import { indoors, roofed, sunBeam } from "../saloon/sunlight.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
+  leather = 0x832535,
   wine = 0x8c1020,
   black = 0x1d1920,
   steel = 0x696970,
@@ -221,7 +224,9 @@ export function finishes(low: boolean) {
       one = float(1);
     metal.colorNode = vec3(brushing);
     const floor = smoothstep(0.001, 0.008, abs(p.y.sub(.872))).oneMinus();
-    const booths = smoothstep(1.19,1.32,p.y).mul(smoothstep(1.97,2.1,p.y).oneMinus());
+    // Only the benches are leather. The red body outside shares this material.
+    const hide = new T.Color(leather);
+    const booths = step(length(attribute<"vec3">("color", "vec3").sub(vec3(hide.r, hide.g, hide.b))), 0.03);
     paint.colorNode = vec3(mix(mix(1, buttoned(vec2(positionGeometry.x, positionGeometry.y.add(positionGeometry.z)), pixel), booths),tread,floor));
     const indoor = one
       .sub(smoothstep(1.02, 1.105, p.x))
