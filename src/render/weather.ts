@@ -10,6 +10,7 @@ import type {Hollow} from './gpu/cut-map.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
+import {dying} from './calm.js'
 import {falling,rainfall,wetness} from './wetness.js'
 import type {Squall} from './wind.js'
 import {awake,waking,wakes} from './lit-windows.js'
@@ -677,6 +678,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       // Update the direction between whole-second palette samples.
       sunPosition(hour,season,u.sunDir.value,date)
     }
+    dying(d.y,wind)
     if(renderer.shadowMap.enabled){
       // Match the orthographic light camera's lookAt basis. Quantising
       // world X/Z instead changes the depth-map sample phase while driving.

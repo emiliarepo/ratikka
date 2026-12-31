@@ -3,6 +3,7 @@ import {StorageArrayTexture,type Node} from 'three/webgpu'
 import {Fn,If,Loop,cos,exp,float,globalId,hash,instancedArray,int,localId,log,max,min,mix,pow,select,sin,smoothstep,sqrt,step,storageTexture,texture,uint,uvec2,vec2,vec4,workgroupArray,workgroupBarrier,workgroupId} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {number} from './gpu/nodes.js'
+import {lull} from './calm.js'
 import {wind} from './wind.js'
 
 type F=Node<'float'>
@@ -33,8 +34,8 @@ const LASTS=[3,1.6,.5] as const
 /** A crest of each square breaks where the water is squeezed together to less than this share of its room. By the spectrum about a hundredth
  * of the sea is white in a wind of 10 m/s, and a tenth in one of 15. */
 const BREAKS=[.785,.61,.52] as const
-/** Metres a second for a `strength` of the one wind of the city. */
-export const breeze=(strength:F)=>strength.mul(8.2).add(1).min(17) as unknown as F
+/** Metres a second over the sea for a `strength` of the one wind of the city. */
+export const breeze=(strength:F)=>strength.mul(8.2).add(1).min(17).mul(lull.mul(-.62).add(1)) as unknown as F
 
 const times=(a:V2,b:V2)=>vec2(a.x.mul(b.x).sub(a.y.mul(b.y)),a.x.mul(b.y).add(a.y.mul(b.x)))
 /** `a` turned by a quarter: i times a. */
