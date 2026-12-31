@@ -4,8 +4,11 @@ import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {drawApproach,drawCanopy} from '../../parts/access/approach.js'
 import {cladWall,floorJoints,hallCeiling,noticeCase,type Ceiling,type Cladding} from '../../parts/platforms/hall-finish.js'
+import {initialLevel} from '../../../render/levels.js'
+import {column,layPaving,pavings,slatBench} from '../../parts/platforms/slabs.js'
 import type {Layout} from './layout.js'
 
+const ultra=initialLevel.passes===3
 const steel=0x878e94,white=0xe7e6de,black=0x24282d,red=0xc62528
 // Hall finishes follow the 2022–2026 photographs listed in the station notes.
 interface Finish {floor:number;joint:number;fascia:number;wall:Cladding;ceiling:Ceiling}
@@ -56,25 +59,33 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     const a=span*j,b=a+span,x=(a+b)/2
     const left=half(a),right=half(b)
     box(x,-1.85,0,span,.24,20.3,0x443f3c)
-    for(const z of [-2,2])box(x,.015,z,.018+span,.008,.024,0x99978f)
-    for(let k=0;k<4;k++)box(a+k*span/4,.015,0,.022,.008,2*half(x)-1.5,0xaaa79e)
-    solid.quad([a,0,-left],[a,0,left],[b,0,right],[b,0,-right],j%2?0xd4cfc5:0xccc8c2)
+    if(!ultra){
+      for(const z of [-2,2])box(x,.015,z,.018+span,.008,.024,0x99978f)
+      for(let k=0;k<4;k++)box(a+k*span/4,.015,0,.022,.008,2*half(x)-1.5,0xaaa79e)
+      solid.quad([a,0,-left],[a,0,left],[b,0,right],[b,0,-right],j%2?0xd4cfc5:0xccc8c2)
+    }
     for(const side of [-1,1]){
       yield
       const z=side*half(x)
       box(x,-1,z-side*.08,span,1,.16,0x787777)
-      box(x,.008,z-side*.57,span,.012,.27,0xdac271)
-      box(x,.01,z-side*.19,span,.01,.35,white)
+      if(!ultra){
+        box(x,.008,z-side*.57,span,.012,.27,0xdac271)
+        box(x,.01,z-side*.19,span,.01,.35,white)
+      }
       box(x,3.98,z,span,.12,.38,0xfff9df)
       solid.quad([a,3.975,z-.17],[b,3.975,z-.17],[b,3.975,z+.17],[a,3.975,z+.17],0xfff9df,[2,2,2,2])
       box(x,4.11,z,span,.26,.56,frame)
       if(buried){
-        box(x,-1.65,side*10,span,6.25,.18,0x90959c)
+        box(x,-1.65,side*10,span,6.25,.18,ultra?0xb3aea3:0x90959c)
         if(side===1&&j>10&&j<24){
           const panes=[0xdfb12c,0x5ca2c8,0xc6524e,0x436480]
           for(let k=0;k<4;k++)box(a+(k+.5)*span/4,1.3,9.79,span/4-.06,1.45,.07,panes[(j+k)%4])
         }
-        box(x,1.2,side*9.88,span,1.65,.1,j%7===0?0x9fabc0:white)
+        if(ultra){
+          for(let k=0;k<3;k++)solid.quad([a+k*span/3+.02,.35,side*9.84],[a+(k+1)*span/3-.02,.35,side*9.84],[a+(k+1)*span/3-.02,1.95,side*9.84],[a+k*span/3+.02,1.95,side*9.84],white,[1.25,1.25,1.45,1.45])
+          solid.quad([a,1.98,side*9.82],[b,1.98,side*9.82],[b,2.12,side*9.82],[a,2.12,side*9.82],white,[1.5,1.5,1.5,1.5])
+          solid.quad([a,2.12,side*9.82],[b,2.12,side*9.82],[b,2.42,side*9.8],[a,2.42,side*9.8],red,[1.3,1.3,1.3,1.3])
+        }else box(x,1.2,side*9.88,span,1.65,.1,j%7===0?0x9fabc0:white)
       }else{
         box(x,-1.8,side*10,span,1.9,.26,0x707579)
         box(a,0,side*10,.19,5.6,.19,frame)
@@ -85,6 +96,10 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
         }
         glass.box(x,0,side*10,span,5.6,.06,0xadd7e2)
         box(x,2.4,side*9.91,span,.16,.08,red)
+      }
+      if(ultra){
+        box(x,-1.02,side*(half(x)+3.1),span,.09,.2,0xc4962a)
+        box(x,-1.3,side*(half(x)+3.14),.08,.3,.08,0x4a4c4e)
       }
       if(j%6===2)sign(station.fi+'  '+station.sv,[x,2.44,side*9.78],5.8,false,true)
     }
@@ -111,13 +126,25 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
     // covers the island and pale panels cover the tracks.
     const [l,r]=ends.map(e=>e.toe)
     box((l+r)/2,4.42,0,r-l,.28,20.2,0x393e43)
-    hallCeiling(solid,{l,r,back:-4.1,front:4.1},4.41,{...finish.ceiling,color:0x55585b})
+    hallCeiling(solid,{l,r,back:-4.1,front:4.1},4.41,ultra?{...finish.ceiling,color:0x35332f,joint:0x24221f,pitch:2}:{...finish.ceiling,color:0x55585b})
+    // The dark ceiling is an open grid of steel.
+    if(ultra){
+      for(let x=l;x<r;x+=.3)solid.quad([x,4.396,-4.1],[x+.05,4.396,-4.1],[x+.05,4.396,4.1],[x,4.396,4.1],0x5a5751)
+      for(let z=-4.1;z<4.1;z+=.3)solid.quad([l,4.394,z],[r,4.394,z],[r,4.394,z+.05],[l,4.394,z+.05],0x5a5751)
+    }
     for(const side of [-1,1])
       solid.quad([l,4.4,side*4.1],[r,4.4,side*4.1],[r,4.4,side*9.9],[l,4.4,side*9.9],0xbab7b0,[1,1,1,1])
   }
   for(const {x,seat} of furniture){
     yield
-    if(seat){
+    if(ultra){
+      if(seat)slatBench(solid,x)
+      else if(buried)column(solid,x,0,.3,4.42,0xbdb9b0,1.95)
+      else{
+        column(solid,x,0,.17,5.5,terminal?white:0x3d434b,terminal?.12:0)
+        if(terminal)column(solid,x,0,.176,1.72,0xa8432f,1.6)
+      }
+    }else if(seat){
       box(x,.43,0,2.5,.13,.8,0xab8764)
       for(const u of [-1,1])box(x+u,0,0,.11,.44,.68,steel)
     }else{
@@ -345,6 +372,7 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   }
   drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
   for(const c of approach.canopies)drawCanopy(solid,c)
+  if(ultra)free.push(yield* layPaving(group,world,[0,length],half,buried?pavings.puotila:terminal?pavings.vuosaari:pavings.rastila))
   free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
   const lamplight=yield* platformLightSteps(group,{world,length},undefined,buried?'covered':'open')
   if(lamplight)free.push(lamplight)

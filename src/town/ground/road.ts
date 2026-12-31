@@ -14,7 +14,7 @@ type V4=Node<'vec4'>
 const IRON=vec3(.074,.066,.058)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.58,.575,.545)
-const CONCRETE=vec3(.091,.083,.0565),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
+const CONCRETE=vec3(.09,.0845,.0715),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
 /** How much paler dust and years of sun make dry asphalt by day. It gives back a tenth of the light then, and half as much when wet or by lamplight. */
 const PALE=.6
 /** The slots of a grate end before its frame, in metres from the middle. */

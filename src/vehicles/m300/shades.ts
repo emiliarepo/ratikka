@@ -29,10 +29,20 @@ const fromOutside=dot(paneView,paneView).greaterThan(.001)
 const grazing=dot(normalView,positionViewDirection).abs().oneMinus()
 
 const stationLamps=ownNumber<Material>(m=>(m.userData.stationLamps as {value:number}|undefined)?.value??0)
+const stationRoof=ownNumber<Material>(m=>(m.userData.stationLamps as {roof:number}|undefined)?.roof??0)
 /** The least light that the lamps of a platform give the train beside it. Each train has its own share. */
 export const stationLit=tunnelled(light=>{
-  light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(normalWorld.y.mul(.14).add(.45))))
+  // The whole sky would turn the orange of a train beside a covered platform into pink.
+  if(initialLevel.passes===3)light.indirectDiffuse.assign(mix(light.indirectDiffuse,light.indirectDiffuse.min(diffuseColor.rgb.mul(normalWorld.y.mul(.16).add(.44))),stationRoof))
+  if(initialLevel.passes===3)light.indirectSpecular.mulAssign(stationRoof.mul(-.75).add(1))
+  light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(normalWorld.y.mul(.14).add(initialLevel.passes===3?.58:.45))))
 })
+
+/** Even the orange of a Metro train throws back only a part of the light. Pure orange would burn out to pink in the open air. */
+export const coat=(()=>{
+  const orange=smoothstep(.3,.6,ink.r.sub(ink.g))
+  return ink.mul(mix(vec3(1),vec3(.74,.55,.4),orange))
+})()
 
 /** Dark from outside and clear from the saloon. */
 export const paneColour=vec4(painted,select(fromOutside,grazing.mul(.28).add(.67).div(materialOpacity),float(1)))
