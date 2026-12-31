@@ -7,6 +7,7 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {rime} from '../../../render/frost.js'
 import {initialLevel} from '../../../render/levels.js'
 import {steeped,waterline} from '../../../render/waterline.js'
+import {plainPiece} from '../../../render/packed.js'
 import {Batch,group,paint,xyz,type Point,type LinePose,type Ink} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
@@ -243,7 +244,7 @@ export function createQuays(){
     const mesh=body.add(root,wall,'Waterfront masonry')
     if(!mesh)throw new Error('Missing waterfront masonry')
     mesh.geometry.setAttribute('quay',new T.Float32BufferAttribute(uv,3))
-    details.add(root,metal,'Quay fittings',level===0)
+    plainPiece(details.add(root,metal,'Quay fittings',level===0))
     return root
   }
   return {makeTile,update({season}:{season?:string}){snow.value=season==='winter'?1:0},

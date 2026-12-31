@@ -17,7 +17,7 @@ const CAR=.85
 const JOINT=1.2
 // Paths end at doors, so a house that starts this close to the end of one is where the path leads.
 const DOOR=2.6,SHORE=6
-const MOUTH=new Set(['wall','step','railing','quay railing','road barrier'])
+const MOUTH=new Set(['wall','step','railing','quay railing','road barrier','fence'])
 
 /** One stride of a person: the new place, or what is in the way. */
 export function stride(world:World,p:Point,x:number,z:number):Point|Stop{
@@ -34,7 +34,7 @@ export function stride(world:World,p:Point,x:number,z:number):Point|Stop{
   if(next.kind==='water')return {why:'water',size:Math.abs(rise),at}
   if(Math.abs(rise)>.41)return {why:'step',size:Math.abs(rise),at}
   const id=next.object?undefined:world.outline(x,z)
-  if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('b')?'house':'outline',id,size:1,at}
+  if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('fe')?'fence':id.startsWith('b')?'house':'outline',id,size:1,at}
   return {why:next.object?next.kind==='platform'?'platform fittings':'side of a deck':'barrier',id:'source' in next?String(next.source):undefined,size:1,at}
 }
 
@@ -47,7 +47,7 @@ function drive(world:World,p:Point,x:number,z:number):Point|Stop{
   const d=Math.hypot(x-p[0],z-p[2])||1,u=(x-p[0])/d,v=(z-p[2])/d
   for(const side of [-CAR,0,CAR]){
     const a=x-v*side,b=z+u*side,solid=!to.object&&ground.surface(a,b,to.y).blocked,id=solid?world.outline(a,b):undefined
-    if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('b')?'house':'outline',id,size:1,at}
+    if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('fe')?'fence':id.startsWith('b')?'house':'outline',id,size:1,at}
     const fence=world.fences(a,b)?.crossed([p[0]-v*side,p[1],p[2]+u*side],[a,to.y,b],.3,1.4)
     if(fence)return {why:fence.kind,id:fence.id,size:Math.max(...fence.high)-Math.max(...fence.low),at}
   }

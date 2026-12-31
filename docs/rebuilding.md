@@ -164,6 +164,14 @@ Fourteen tiles keep the ground and buildings of the published stage, because the
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 
+### Restart a raw bake
+
+Pass `--checkpoints .local/raw-steps` to `scripts/regional_bake.py` or `python -m compiler.bake` from the first run. Give each job its own private folder outside the source data and the city. Let the command create it. These files contain Python pickles. Only reuse files you created yourself. Allow space for the ground grids, geometry, one set of tiles and a temporary copy of the largest step.
+
+After an interruption use the same checkout, inputs, line profile, limit and checkpoint folder with a **fresh output**. For the regional script start at `--from bake`. The compiler rebuilds the initial terrain, service and routes, then prints the last saved step it can reuse. It saves land cover, path gaps, outer streets, narrow paving, relief and placements, buildings, tiles, deck joins, lamps, parking and verges. It writes the height record, horizon and final audit again. A step interrupted halfway starts again from the preceding complete result.
+
+Changes to the input files, compiler, client geometry, line profile or extent invalidate the saved work. A damaged file invalidates its step and those after it. Use `--refresh-hsy` with the HSY cache to force fresh fits and skip checkpoint reads. Keep the source files and compiler unchanged during the run. Checkpoints never go in the city pack.
+
 ### Reuse fitted land cover
 
 Pass `--hsy-cache .local/hsy-fits` to `scripts/regional_bake.py` or `python -m compiler.bake` to save fitted HSY patches outside the city. Use the same folder on the next bake. Both runs check the source files and rebuild the spatial indexes. A change to a patch, nearby cover, a building, a street or a slope can cause a whole group to be fitted again. A road crossing several tiles stays in one piece. The log gives the number of patches reused and the time spent reading and writing the cache.

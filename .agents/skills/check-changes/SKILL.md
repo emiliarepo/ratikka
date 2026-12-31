@@ -59,6 +59,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
+| A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |
 | A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
 | The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
 | A utility cover in the paving displaced a market or a scene | Use the same clearance test for placement and checks. `tests/halli.test.mts` keeps a cabinet and a raised cover out of the same spot. |
@@ -86,6 +88,14 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | An earlier crossing replaces the tram check but leaves its later turn granted | `tests/crossing-order-protocol.test.mts` delays a driver between two tram decisions, then checks the moving tram’s path and the other driver’s progress. |
 | Cars float over a dip in a long junction | `tests/region-traffic.test.mts` checks both the road through the dip and a lower street that the turn must stay above. |
 | A long vehicle asks for the lane it already occupies while a car waits to enter it | The roundabout in `tests/crossing-order-protocol.test.mts` checks 144 layouts and insertion orders. Two mutations forget the starting lane or the queue past the last short block. |
+| A turning car clips a waiting rider between samples, or a driver queues on the rails behind a cyclist | `tests/crossing-order-protocol.test.mts` checks the whole bend and crossing space on the same lane and after a turn, with a rider on the road and on a bridge. |
+| A driver stops across a rider’s second bend or holds the turn the rider needs to clear | `tests/crossing-order-protocol.test.mts` checks 160 bend approaches and follows a waiting rider through a second rider to the crossing driver |
+| A driver switches between two blocked turns | Put cyclists in two exits and leave a third clear. Check both orders, three speeds and three positions in `tests/crossing-order-protocol.test.mts` |
+| An unused exit stays reserved after a rider blocks it | In `tests/crossing-order-protocol.test.mts`, introduce the rider after the permit and check the old claim is gone at two rail positions and three speeds |
+| Three drivers and a rider each wait for the next | In `tests/crossing-order-protocol.test.mts`, use all six driver orders, three rider positions and one or two riders. The driver the queue needs can leave within 20 s |
+| A cyclist sees only the first turn of a driver's crossing | In `tests/crossing-order-protocol.test.mts`, vary the speed and length of a short block. The exit belongs to the same grant only when the rails require it |
+| A rider stops across the first bend for a driver blocking the second | The two crossings in `tests/crossing-order-protocol.test.mts` vary in 450 ways. Check contact and clearance with the current car position and with its braking distance |
+| A bicycle inches into the bonnet when its braking distance shrinks or a wait expires | `tests/traffic-rejoin.test.mts` holds the car for another 42 seconds and then lets it leave |
 | A driver looks only on the turn and queues on the rails behind a car already in the next lane | `tests/crossing-order-protocol.test.mts` checks both approaches with the exit occupied and clear |
 | A detour leaves the old exit reserved or a later permit takes it back | `tests/crossing-order-protocol.test.mts` changes the turn before and after the permit, then checks the target and each claim |
 | A missing entry script and a missing app import have different retry limits | `qa.missing_part` keeps each file unavailable through its last automatic retry, then checks manual recovery in Chromium and WebKit. |
@@ -169,6 +179,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Two drivers must agree who goes first even at different stop lines | `tests/crossing-order-protocol.test.mts` checks both orders and 144 pairs of gaps, including ties within a centimetre. |
 | A full exit cannot send a driver back into the queue that needs their lane | The same test follows both cars off the crossing in 384 starting positions and speeds plus 24 approaches with a tram. |
 | A follower reserves an ordinary turn after the leader loses the exit | `tests/crossing-order-protocol.test.mts` takes the exit away in 64 starts without rails. A follower still able to stop gives up the turn. |
+| A rider already in the lane waits for the car that needs the same space | `tests/crossing-order-protocol.test.mts` checks both clear in 180 starts, with neither a touch nor a shared stop of 20 s. |
 | A follower cannot keep the turn the driver ahead needs after losing an exit | `tests/crossing-order-protocol.test.mts` unloads the first driver's exit after both get permission and checks both cars clear the tracks. |
 | A stopped driver denied the exit cannot hold up its owner at the merge | `tests/crossing-order-protocol.test.mts` checks 1,440 starts near the ends of two or three lanes. Both cars must clear without touching or standing together for 20 s. |
 | A driver who reserved a crossing has the same priority at the merge | `tests/one-network.test.mts` checks that the two drivers clear without contact at 15 and 60 Hz. The evening 6-0 reaches the queue at clock 60823. |

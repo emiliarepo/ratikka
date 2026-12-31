@@ -84,8 +84,8 @@ export function* joinSteps(group:T.Object3D,grain=0):Work<Joined|undefined>{
     // The batch follows transforms, but copies vertex positions only once.
     const position=o.geometry.attributes.position
     if((position instanceof T.InterleavedBufferAttribute?position.data:position).usage!==T.StaticDrawUsage)return
-    // Its parts cast for it, and can move.
-    if(o.userData.joined)wholes.push(o)
+    // The parts cast for a joined shape and for doors that tremble, and can move.
+    if(o.userData.joined||o.userData.leaves)wholes.push(o)
     else parts.push(o)
   })
   if(parts.length<2)return
