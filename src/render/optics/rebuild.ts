@@ -135,8 +135,10 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     If(known,()=>{
       const old=before(from).toVar()
       // All around a wire has its motion. The window frame behind it has not, and got a notch.
-      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar()
+      const apart=m.w.greaterThan(m.z.mul(1.2)).toVar(),passing=float(0).toVar()
       If(apart,()=>{
+        const front=space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.z).toVar()
+        passing.assign(smoothstep(.0005,.002,length(cinema.motion.before(front).sub(front)).div(m.z)))
         const far=then(space.ray(place.sub(beside.mul(vec2(1,-1)).div(inner))).mul(m.w)),there=far.xy.div(max(far.w,.001)).mul(.5).add(.5).toVar()
         If(abs(abs(pick(past,there,screen).a).sub(m.w)).lessThan(m.w.mul(.03).add(.06)),()=>{
           const behind=before(there).toVar()
@@ -150,8 +152,9 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
       old.assign(clamp(mean.add(off.div(max(beyond,1))),lo,hi))
       // A still picture takes its time. In motion each look back costs sharpness, so there the new points count more.
       const fresh=max(weight,0).mul(share).mul(share).mul(clamp(speed.div(.4),0,1).mul(.2).add(.1)).add(clamp(speed.div(40),0,1).mul(.15)).add(clamp(beyond.sub(1).mul(.2),0,1).mul(.22)).toVar()
-      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture.
-      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7))})
+      // Who walks past uncovers a strip that is still taken for theirs. Neither past fits it, so take the new picture. At the edge of a
+      // pole or a house a new picture differs only because it looks a little to the side, and taking it would leave every edge in steps.
+      If(apart,()=>{fresh.addAssign(smoothstep(.35,.8,length(old.sub(now)).div(length(hi.sub(lo)).add(.02))).mul(.7).mul(passing))})
       now.assign(mix(old,now,clamp(fresh,.02,select(mesh,SWAP,1))))
     })
     return vec4(unpack(now),select(print,max(z,1.1),z.negate()))

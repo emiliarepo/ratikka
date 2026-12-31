@@ -1,3 +1,4 @@
+On Ultra, poles, roofs, cars and leaves have clean edges instead of saw teeth, and no longer flicker in a still picture.
 Seams and roof rails of parked cars no longer glitter with single white points.
 Lamps in wet setts and gravel draw calm lines without white specks.
 Clouds fray softly at their upper edges and no longer drop small crumbs.
