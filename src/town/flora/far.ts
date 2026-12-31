@@ -1,6 +1,6 @@
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,atan,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
@@ -92,7 +92,10 @@ export class PortraitMaterial extends SheenMaterial {
         return {light:vec3(b.x.mul(c).sub(b.z.mul(s)),b.y,b.x.mul(s).add(b.z.mul(c))),body:pictures(album.body,place,layer)}
       }
       const one=look(way.x,way.z.mul(step8)),light=vec3(one.light).toVar(),body=vec4(one.body).toVar()
-      const two=look(way.y,way.z.sub(sign(way.z)).mul(step8)),share=way.w
+      const two=look(way.y,way.z.sub(sign(way.z)).mul(step8))
+      // Tufts go over from one side to the other one by one, as a mean of both would be glass where only one has leaves. Tufts smaller than a point do mix.
+      const tuft=floor(at.mul(vec2(ACROSS/2,HIGH/2))),order=fract(sin(dot(tuft,vec2(12.9898,78.233))).mul(43758.5453)),soft=clamp(max(dx.length(),dy.length()).mul(HIGH/2),.08,1).toVar()
+      const share=smoothstep(order.sub(soft),order.add(soft),way.w.mul(soft.mul(2).add(1)).sub(soft)).toVar()
       light.assign(mix(light,two.light,share));body.assign(mix(body,two.body,share))
       const right=vec3(tree.y,0,tree.x.negate()),out=vec3(tree.x,0,tree.y)
       from.assign(cameraViewMatrix.mul(vec4(right.mul(light.x).add(vec3(0,light.y,0)).add(out.mul(light.z)),0)).xyz)
@@ -108,9 +111,10 @@ export class PortraitMaterial extends SheenMaterial {
       const needle=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x))
       const radius=body.y.mul(THICK),bark=byKind(BARK.map(([r,g,b],i)=>[r*(i?.105:.5),g*(i?.105:.5),b*(i?.105:.5)] as const),kind.x)
       // The upper half of a pine is orange, and the foot of a birch is black.
-      const skin=mix(bark.mul(mix(mix(.22,1,smoothstep(.6,4,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
+      const skin=mix(bark.mul(mix(mix(.09,1,smoothstep(1,4.5,tree.w.mul(kind.z))),1,step(.5,kind.x))),vec3(.34,.155,.066),step(5.5,kind.x).mul(step(kind.x,6.5)).mul(smoothstep(.3,.5,tree.w)))
       const barked=mix(smoothstep(WHITE_FROM,WHITE_TO,radius),smoothstep(.012,.04,radius),step(.5,kind.x))
-      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
+      // The crown shades its trunk.
+      const colour=mix(mix(byKind(TWIG,kind.x),skin,barked).mul(smoothstep(.1,.95,body.x).mul(.7).add(.3)),mix(bared?mix(freshOf(u,leaves),byKind(TWIG,kind.x),naked.greaterThan(.5).select(1,0)):freshOf(u,leaves),needle,needles),green).mul(kind.y).toVar()
       colour.assign(mix(colour,vec3(.72,.77,.84),snow))
       if(frosts())colour.assign(mix(colour,NEEDLES,rime.mul(bare).mul(.85)))
       // The leaves of the grown tree go one by one, and those of the picture come from its middle outwards.

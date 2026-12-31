@@ -408,7 +408,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const lane=laneAt(p).toVar(),bare=one.sub(max(freeze.mul(.96),pack.mul(.8)))
       a.y.assign(ruffled(a.y,lane,.85).mul(mix(1,bare,lull)))
       a.z.assign(ruffled(a.z,lane,.6).mul(mix(1,bare,lull)))
-      const wake=wakeAt(p,pixel),stirred=wake.still
+      const wake=wakeAt(p,pixel),stirred=wake.still.mul(smoothstep(.22,.72,noise(p.mul(.13)).mul(.5).add(noise(p.mul(.47)).mul(.5)))).toVar()
       a.yz.mulAssign(one.sub(stirred))
       const s=big.xy.mul(a.x).add(middle.xy.mul(a.y)).add(small.xy.mul(a.z)).add(wake.slope).toVar()
       const rough=max(big.zw.sub(big.xy.mul(big.xy)),0).mul(a.x.mul(a.x)).add(max(middle.zw.sub(middle.xy.mul(middle.xy)),0).mul(a.y.mul(a.y)))
@@ -431,10 +431,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const above=cloudsOver(u,ref,plain).toVar()
       // Close by the edge of a cloud would lie on the water like a map.
       If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
-      // How far ripples blur what the water mirrors. A smooth lane shows every cloud.
+      // How far ripples blur what the water mirrors. A smooth lane shows every cloud, but the few that stand overhead only faintly.
       const ruffles=smoothstep(.035,.1,sigma).toVar()
       // Seen from above, ruffled water shows the depth and hardly a single cloud. A closed deck has no edges to show.
-      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(ruffles).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(max(ruffles,smoothstep(.3,.62,c).mul(.6))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d).mul(ruffles)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -474,18 +474,19 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       })
       const clouds=u.clouds.value,shade=shadeHere(),sunny=one.sub(shade).toVar()
       // The light in the water comes from a metre or two below, so a shadow has a soft edge there, which the waves bend.
-      const dim=shadeHere([[-1.1,-.5],[.5,-1.1],[1.1,.5],[-.5,1.1]].map(([x,z])=>vec2(x,z).add(s.mul(5)))),within=one.sub(dim).toVar()
+      // Every point of the picture looks in other directions, or four looks would leave four steps.
+      const turned=fract(fract(dot(screenCoordinate.xy,vec2(.06711056,.00583715))).mul(52.982).add(u.t.mul(29.7))).toVar(),round=turned.mul(Math.PI/2),far=sqrt(fract(turned.mul(7.31))).mul(1.5).add(.2)
+      const dim=shadeHere([0,1,2,3].map(i=>vec2(cos(round.add(i*Math.PI/2)),sin(round.add(i*Math.PI/2))).mul(far).add(s.mul(5)))),within=one.sub(dim).toVar()
       if(clouds)If(clouds.bare.greaterThan(0),()=>{const open=mix(1,clouds.through(surface.xz),clouds.bare).toVar();sunny.mulAssign(open);within.mulAssign(open)})
       const light=mix(u.shaded,u.open,sunny).toVar(),up=clamp(vUp.div(.3),-1,1).toVar()
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
       const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar()
-      // In the evening the whole sky lights the water. Photographs of the bay from the air show a hundredth to a thirtieth of that sky in it,
-      // a little green, and all its blue is the mirror.
+      // On photographs of the bay from the air, evening water seen steeply is a hundredth to a thirtieth as bright as the sky, a little green and nearly black. This is far
+      // brighter and bluer by choice, about half of the drawn sky overhead: with less, the water below a sunlit bridge looks like a hole.
       const evening=smoothstep(-.12,-.02,sunDir.y).mul(smoothstep(.05,.4,sunDir.y).oneMinus()).toVar()
-      under.assign(mix(under,max(under,gradient(normalize(vec3(sunDir.x.negate(),1.2,sunDir.z.negate())))),evening))
-      const deep=mix(vec3(.0135,.031,.0415),vec3(.0165,.032,.0335),evening).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
+      const deep=mix(vec3(.0135,.031,.0415),vec3(.024,.058,.066),evening).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})
         wash.assign(smoothstep(.1,1,sin(metres.mul(3.4).add(u.t.mul(1.5)).add(rime.mul(4)).add(noise(uv.mul(.13)).mul(9)).add(up.mul(2)))).mul(smoothstep(.2,.62,amount)).mul(chips.mul(.5).add(.6)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
@@ -493,9 +494,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const col=mix(deep,sky,fresnel).toVar()
       // The path of the sun: every face that sends it here.
       const beam=max(u.open.sub(u.shaded),0).mul(Math.PI).div(max(sunDir.y,.06)).toVar()
-      // It is made of single faces, which turn away again within a second. Each cell of water, about a point of the picture wide, holds one that leans by chance as
-      // the roughness says. Only towards the horizon there are so many to a point that they run together.
-      const merged=smoothstep(220,1500,d).mul(.97).add(.03).toVar(),scale=log2(max(pixel.mul(.6),.02)).toVar(),coarse=floor(scale).toVar()
+      // It is made of single faces, which turn away again within a second. Each cell of water holds one that leans by chance as
+      // the roughness says. Seen flat a cell is a short dash, so it has to be long enough to fill one point of the picture from top to bottom. Only towards the
+      // horizon there are so many to a point that they run together.
+      const merged=smoothstep(9,70,cot).mul(.97).add(.03).toVar(),scale=log2(max(pixel.mul(cot.clamp(1,7)).mul(.7),.02)).toVar(),coarse=floor(scale).toVar()
       const face=(level:F)=>{
         const at=floor(p.div(exp2(level))).add(8192).mod(1024).toVar(),id=uint(at.x).add(uint(at.y).mul(uint(1024))).add(uint(level.add(16)).mul(uint(1048576))).mul(uint(3)).toVar()
         const round=hash(id).mul(2*Math.PI).add(u.t.mul(hash(id.add(uint(1))).mul(2.2).add(1))),far=sqrt(log(max(hash(id.add(uint(2))),1e-4)).mul(-2))
@@ -506,11 +508,11 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
         const half=normalize(v.add(to)).toVar(),off=vec2(half.x,half.z).div(max(half.y,.02)).add(s).toVar(),wide=rough.mul(.6).add(.0004).toVar(),narrow=wide.mul(merged).toVar(),reach=sqrt(wide.mul(merged.oneMinus())).toVar()
         const lit=(lean:V2)=>{const miss=off.add(lean.mul(reach)).toVar();return exp(miss.mul(miss).div(narrow).mul(-.5).dot(vec2(1)))}
         // A little of the light comes from ripples too small for any of them, as a veil.
-        const veil=exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y)))
+        const veil=mix(.05,1,merged).mul(exp(off.mul(off).div(wide).mul(-.5).dot(vec2(1))).div(sqrt(wide.x.mul(wide.y))))
         const share=mix(lit(faces[0]),lit(faces[1]),between).div(sqrt(narrow.x.mul(narrow.y))).mul(.9).add(veil.mul(.1)).div(2*Math.PI).div(half.y.pow(4))
         return share.mul(one.sub(clamp(dot(half,v),0,1)).pow(5).mul(.98).add(.02)).div(max(c,.08).mul(4))
       }
-      col.addAssign(beam.mul(path(sunDir).min(30).mul(.62)).mul(sunny).mul(free))
+      col.addAssign(beam.mul(path(sunDir).min(mix(12,30,merged)).mul(.62)).mul(sunny).mul(free))
       If(night.greaterThan(.25),()=>{
         col.addAssign(vec3(.64,.83,1).mul(path(u.moon).min(30)).mul(u.moonlight).mul(.055).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)).mul(free))
       })
@@ -520,7 +522,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // Foam is born where a crest breaks, stays in the water behind it and falls apart.
       const close=smoothstep(30,160,d).oneMinus(),lace=noise(uv.mul(3.1).add(s.mul(2))).mul(.6).add(noise(uv.mul(11)).mul(.4)).toVar()
       // Foam is a net with holes of all sizes, also where it is thick.
-      const net=noise(uv.mul(1.2).add(s)).mul(.3).add(lace.mul(.5)).add(noise(uv.mul(23)).mul(.2)).sub(.5).mul(1.9).add(.5).toVar()
+      const net=noise(uv.mul(1.2).add(s)).mul(.3).add(lace.mul(.5)).add(noise(uv.mul(23)).mul(.2)).sub(.5).mul(2.7).add(.54).toVar()
       const netted=(thick:F)=>smoothstep(net.sub(.06),net.add(.5),thick).mul(smoothstep(.04,.24,thick)) as F
       const born=foams.x.mul(a.x).add(foams.y.mul(a.y).mul(smoothstep(-.1,.5,up))).add(foams.z.mul(.35).mul(a.z)).clamp(0,1).toVar()
       // A gale combs old foam into long threads along the wind. From afar only their mean is left.

@@ -82,7 +82,7 @@ export function wakeAt(p:V2,pixel:F){
           }
           // Water that the hull and the screw have stirred lies flat and pale behind the boat, with foam in it that soon goes. More of it breaks off both bows.
           const astern=back.sub(size.mul(.9)).toVar(),half=beam.mul(.3).add(max(astern,0).pow(.6).mul(.16)).toVar()
-          const strip=smoothstep(half.mul(.35),half.mul(1.2),out).oneMinus().mul(smoothstep(-1,1,astern)).toVar()
+          const strip=smoothstep(half.mul(.15),half.mul(1.45),out).oneMinus().mul(smoothstep(-1,1,astern)).toVar()
           const curl=smoothstep(0,beam.mul(.17).add(.16),abs(out.sub(min(back.mul(.62),beam.mul(.5).add(back.mul(.13)))))).oneMinus().mul(exp(back.div(size).mul(-1.5))).mul(smoothstep(-.6,.6,back))
           const lively=smoothstep(1.2,4.5,speed)
           sum.w.assign(max(sum.w,max(strip.mul(exp(max(astern,0).div(speed.mul(4.5)).negate())).mul(.92),curl.mul(.9)).mul(mix(.55,1,lively))))

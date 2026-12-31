@@ -23,7 +23,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean
   /** Seconds that lie on each other in this picture, and since the one before. The camera has to stand still. */
@@ -40,7 +40,7 @@ export const hubs=()=>initialLevel.compact?.547:.457
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
   // Blade: seconds into its round, seconds from side to side and back, middle angle, kind. Pane: foot, slope, half width, eye height.
-  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),wetGlass:number(),seconds:number(),aspect:number(1),
+  blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),beside:number(),/** 1 in a car that works out all of its own light. */housed:number(),wetGlass:number(),seconds:number(),aspect:number(1),
   // Seconds from one round of the blade to the next, and how many there have been.
   rounds:pair(1),
   // How far water has run down the windscreen and the windows, in steps of a runner, and how fast the car goes.
@@ -376,7 +376,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
   const seat=new T.Vector2()
 
   /** Water runs down by its weight, and the air at speed holds it back, or drives it over the windscreen. */
-  function flow(c:Cabin,dt:number){
+  function flow(c:Pick<Cabin,'x'|'z'|'tx'|'tz'>,dt:number){
     const speed=Math.abs((c.x-seat.x)*c.tx+(c.z-seat.y)*c.tz)/dt
     seat.set(c.x,c.z)
     if(!(dt>0&&dt<.25&&speed<45)){u.pace.value=0;return}
@@ -461,8 +461,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.055))
     }else sunLens.set(0,0,0,1)
 
-    const c=ctx.cabin
-    const wet=on&&c&&!c.outside?rainfall(ctx)||(c.front?.45*falling(ctx):0):0
+    const cab=ctx.cabin,c=cab??ctx.carriage
+    const wet=on&&cab&&!cab.outside?rainfall(ctx)||(cab.front?.45*falling(ctx):0):0
     const flaky=wet&&ctx.weather==='snow'?falling(ctx):0
     // Another shower, another ride: the drops lie elsewhere.
     if(wet&&(!u.wetGlass.value||!flaky!==!u.flaky.value||!(dt>=0&&dt<5))){
@@ -471,6 +471,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }
     u.wetGlass.value=wet
     u.flaky.value=flaky
+    u.housed.value=Number(!cab&&!!c)
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
@@ -481,8 +482,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       carUp.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       cameraWorld.copy(camera.matrixWorld)
       flow(c,dt)
-      if(c.front)follow(c)
-      pane.z=c.wide?1.6:TRAM_SIDE
+      if(cab?.front)follow(cab)
+      pane.z=!cab||cab.wide?1.6:TRAM_SIDE
       pane.w=eye.y-c.y
     }
     return !cut

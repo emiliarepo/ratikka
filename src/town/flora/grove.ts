@@ -6,7 +6,7 @@ import type {Season} from './atlas.js'
 import {bareReach,sparing,type FloraUniforms} from './shader.js'
 import {SHADE} from '../../render/shadows.js'
 import {initialLevel} from '../../render/levels.js'
-import {RINGS} from './timber.js'
+import {BESIDE,RINGS} from './timber.js'
 import type {WoodMaterial} from './wood.js'
 import {PortraitMaterial,createAlbum,easel} from './far.js'
 
@@ -79,8 +79,8 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     group.add(mesh)
     return mesh
   }
-  /** Which copy a tree shows at a distance. */
-  const copy=(d:number,k:number)=>initialLevel.deep&&d*k<RINGS[1]?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
+  /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
+  const copy=(d:number,k:number)=>initialLevel.deep&&(d*k<RINGS[1]||d<BESIDE+STEP)?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
   /** Never so near that a flat picture stands among the trees beside the eye. */
   const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,end()*(sparing()/k)**.7)
   /** How much to spare so that these trees, by species and distance, do not have too many triangles. */

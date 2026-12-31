@@ -24,7 +24,7 @@ export const leafTone=(colour:V3,tone:F,sky:F)=>colour.mul(mix(vec3(.72,.82,.96)
 /** In the light a real leaf is a dull green with some of the sky in it. Autumn keeps its colours. */
 export function freshOf(u:FloraUniforms,own:V3){
   const plain=u.autumn.mul(-.8).add(1)
-  return mix(own,vec3(dot(own,vec3(.3,.59,.11))),plain.mul(.14)).mul(plain.mul(.2).add(1))
+  return mix(own,vec3(dot(own,vec3(.3,.59,.11))),plain.mul(.14)).mul(plain.mul(.42).add(1))
 }
 /** How much of the light from `way` gets to a place in a crown. `from` and `mean` are what `shadeIn` found there. */
 export const reaches=(from:V3,mean:F,way:V3)=>smoothstep(.12,.92,mean.add(dot(from,way)))

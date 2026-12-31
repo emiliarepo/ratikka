@@ -24,7 +24,7 @@ import {ironAmong,carriageway} from './road.js'
 import {layStones,slabFate,streetWay} from './stones.js'
 import {dividing,fallenLeaves,flushSetts,frontSky,graniteOf,gutterDirt,kerbStones} from './kerb.js'
 import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render/wear.js'
-import {BALD,CLIMB,LEVEL,SCAR,SHEER,TREAD,WALKS,baldness,patchAt,slidFromAt,turfTone,wayUpAt} from '../flora/sward.js'
+import {BALD,CLIMB,LEVEL,SCAR,SHEER,TREAD,WALKS,baldness,patchAt,skyOnGrass,slidFromAt,turfTone,wayUpAt} from '../flora/sward.js'
 import {bareEarth} from './earth.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
@@ -75,7 +75,7 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
   lean:property('vec2','groundLean'),/** What the light of the shade takes off the colour of a single stone. */even:property('vec3','groundEven'),/** Which way water runs off, and how much. */run:property('vec2','groundRun'),/** Metres along the kerb that way, and metres across it, to the left of the water. */course:property('vec2','groundCourse'),
   /** How much wheels have polished a carriageway, and below zero elsewhere. */worn:hold('groundWorn'),tar:hold('groundTar'),
   /** The share of the sky that what stands on the ground leaves to it. */
-  contact:hold('groundContact'),
+  contact:hold('groundContact'),/** The share of grass. */grass:hold('groundGrass'),
   /** On a cleared street: how much snow lies at this very place, and how wet it is beside it. */
   cover:hold('groundCover'),wetness:hold('groundWetness')}
 
@@ -284,6 +284,7 @@ export function createGround(u:GroundUniforms){
     look.front.assign(0)
     look.reached.assign(0)
     look.flood.assign(0)
+    look.grass.assign(0)
     look.dried.assign(0)
     look.held.assign(rain)
     moisture.assign(0)
@@ -829,6 +830,7 @@ export function createGround(u:GroundUniforms){
     // excludes bridge spans. Its green channel holds footprints in snow.
     const vergeGrass=id.lessThan(1.5).or(id.equal(3))
     const lawnReach=initialLevel.deep?62:28,trod=float(0).toVar()
+    look.grass.assign(select(id.lessThan(1.5),1,select(id.equal(3),.6,0)))
     If(vergeGrass.and(reach.lessThan(lawnReach)).and(snow.lessThan(.01)).and(initialLevel.compact?autumn.lessThan(1):true),()=>{
       const close=one.sub(smoothstep(16,lawnReach,reach)).toVar()
       // Warp each repeat over several metres. A half-size footprint
@@ -872,6 +874,7 @@ export function createGround(u:GroundUniforms){
       const bed=mix(soil,green,smoothstep(.35,.8,lush.add(speck.sub(.5).mul(.51))))
       const growth=select(id.equal(3),bed,summer).mul(mix(vec3(1),initialLevel.passes===3?vec3(1.2,.96,.76):vec3(1.06,.9,.86),autumn)).mul(initialLevel.passes===3?.8:1)
       albedo.assign(mix(albedo,growth,close.mul(select(id.equal(0),initialLevel.passes===3?.92:.61,.92))))
+      look.grass.mulAssign(one.sub(smoothstep(.46,.86,trod)))
     })
     // Alternating mower passes bend the turf towards and away from the light.
     // The coarse grain breaks up the swaths where the grass grows unevenly.
@@ -1301,6 +1304,7 @@ export function createGround(u:GroundUniforms){
     light.indirectDiffuse.mulAssign(above.xyz.mul(look.contact))
     // In a photograph all stones in the shade are nearly one brown. Their own colours show in the sun.
     if(initialLevel.passes===3)light.indirectDiffuse.mulAssign(mix(vec3(1),look.even,look.near.mul(.62).mul(one.sub(look.snow))))
+    if(!initialLevel.compact)skyOnGrass(light,look.grass,{cloud:u.cloud,night:u.night,snow:look.snow})
     const lit=mix(look.contact,1,max(u.clearDay,sunBright.mul(.6)))
     light.directDiffuse.mulAssign(lit)
     const {spec,moisture,patina,near,snow:lies}=look,guessed=one.sub(max(u.clearDay,u.bounced))

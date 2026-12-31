@@ -17,7 +17,7 @@ import {classicRows} from './geometry.js'
 const sides=[-1,1],FLOOR=1.1,WALL=1.468,GLASS=1.546
 export const fits:Record<ClassicStock,Fit>={
   M100:{seat:0xd23a12,wall:0xb4623a,ceiling:0x9c8171,lamp:0xf3f6fb,pitch:.73,power:1.5,lacquer:.5,gloss:1.15,groove:.024,aisle:.46,holes:1},
-  M200:{seat:0xcf3c14,wall:0xd6d1c5,ceiling:0xcac3b7,lamp:0xffeccb,pitch:1.46,power:1.55,lacquer:.3,gloss:.8,groove:0,aisle:.46,holes:1},
+  M200:{seat:0xcf3c14,wall:0xd6d1c5,ceiling:0xcac3b7,lamp:0xfff2de,pitch:1.46,power:1.55,lacquer:.3,gloss:.8,groove:0,aisle:.46,holes:1},
 }
 interface Kind {wall:number;frame:number;cove:number;floor:number;shell:number;lamp:readonly [number,number]}
 const kinds:Record<ClassicStock,Kind>={
