@@ -96,13 +96,15 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   for(const stem of stems){
     // A flat twig goes before the one that it grows from, or its end would hang in the air.
     const {parent,node,fold}=stem,held=parent&&parent.radii[node]<=FLAT?ranks.get(parent)??0:0
-    const {points,radii,order}=stem.order?stem:rooted(stem),last=points.length-1,rank=Math.max(held,r())
+    const {points,radii,order,more}=stem.order?collared(stem):{...rooted(stem),more:0},last=points.length-1,rank=Math.max(held,r())
     ranks.set(stem,rank)
     const course=(i:number)=>axis.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize()
     let round=0,along=0
     while(round<last&&radii[round]>FLAT)round++
     if(round){
-      const sides=order?radii[0]>.0035?8:6:20
+      const sides=order?radii[0]>.0035?8:6:TRUNK
+      // Metres of bark up to each corner. The foot of a trunk spreads, and its bark goes the longer way there.
+      const bark=new Float32Array(sides+1),before=new Float32Array(sides+1)
       course(0)
       right.set(0,1,0).addScaledVector(axis,-axis.y)
       if(right.lengthSq()<.02)right.set(0,0,1)
@@ -116,18 +118,45 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
           const a=k/sides*Math.PI*2
           n.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a))
           // Roots spread the foot of the trunk. A bough has a collar where it leaves the trunk.
-          const foot=order?1+.35*Math.exp(-along/.012):rootsAt(a,y,seed)
-          vertex(points[i],n,radii[i]*foot,0,along,(k/sides*2-1)*.9)
+          const foot=order?i?1+COLLAR*Math.exp(-Math.max(0,along-(parent?.radii[node]??0)*.8)/(radii[0]*1.2+.0006)):1.2:rootsAt(a,y,seed),wide=radii[i]*foot
+          if(i)bark[k]+=order?points[i].distanceTo(points[i-1]):Math.hypot(points[i].distanceTo(points[i-1]),wide-before[k])
+          before[k]=wide
+          vertex(points[i],n,wide,0,bark[k],(k/sides*2-1)*.9)
         }
         if(i)for(const [ring,to] of index.entries()){
           // Every other corner and bend is enough far away.
-          const step=ring>1?2:1,skip=order&&ring?ring>1?2*fold:fold:1,back=i%skip?i===round?i%skip:0:skip,now=count-sides-1,before=now-back*(sides+1)
+          const step=order?ring>1?2:1:ring>1?4:ring?2:1,skip=order&&ring?ring>1?2*fold:fold:1,own=i-more
+          // Only the nearest copy shows the collar. The others go from the root of the bough to its first bend.
+          if(ring&&more&&own<1)continue
+          const back=ring?own%skip?i===round?own%skip:0:skip:1
           if(!back)continue
+          const now=count-sides-1,before=now-(ring&&more&&own-back<1?i:back)*(sides+1)
           for(let k=0;k<sides;k+=step)quad(to,before+k,before+k+step,now+k,now+k+step)
         }
       }
     }
-    if(round===last)continue
+    if(round===last){
+      // A stem that is still thick where it ends, at a fork or where the saw took it, closes over like a healed cut. It was an open pipe.
+      course(last)
+      const sides=order?radii[0]>.0035?8:6:TRUNK,rim=count-sides-1,tip=new Point().copy(points[last]).addScaledVector(axis,radii[last]*.45)
+      right.addScaledVector(axis,-right.dot(axis)).normalize()
+      side.crossVectors(axis,right)
+      const mid=count
+      for(let k=0;k<=sides;k++){
+        const a=k/sides*Math.PI*2
+        n.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a))
+        vertex(points[last].clone().lerp(tip,.75),n,radii[last]*.72,0,along+radii[last]*.5,(k/sides*2-1)*.9)
+      }
+      const top=vertex(tip,axis,0,0,along+radii[last],0)
+      for(const [ring,to] of index.entries()){
+        const step=order?ring>1?2:1:ring>1?4:ring?2:1
+        for(let k=0;k<sides;k+=step){
+          quad(to,rim+k,rim+k+step,mid+k,mid+k+step)
+          to.push(mid+k,mid+k+step,top)
+        }
+      }
+      continue
+    }
     const first=count
     for(let i=round;i<=last;i++){
       if(i>round)along+=points[i].distanceTo(points[i-1])
@@ -306,13 +335,22 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   }
 }
 
-/** More points at the foot of a trunk, where the roots spread, and one below the ground for a tree on a bank. */
+/** Corners around a trunk nearby, and by how much a bough is thicker where it leaves its parent. */
+const TRUNK=32,COLLAR=.55
+/** Two more points where a thick bough comes out of its parent, for its collar. `more` says how many there are. */
+function collared(stem:Stem):Stem&{more:number}{
+  const {points,radii,parent,node,order}=stem,out=(parent?.radii[node]??0)*.85
+  if(!parent||order>2||radii[0]<.0028||points.length<2)return {...stem,more:0}
+  const [a,b]=points,long=a.distanceTo(b),at=[out/long,(out+radii[0]*1.3)/long].filter(t=>t>.02&&t<.95)
+  return {...stem,points:[a,...at.map(t=>a.clone().lerp(b,t)),...points.slice(1)],radii:[radii[0],...at.map(t=>radii[0]+(radii[1]-radii[0])*t),...radii.slice(1)],more:at.length}
+}
+/** More points at the foot of a trunk, where the roots spread, and one a metre below the ground, so that a tree on a bank does not end above it. */
 function rooted({points,radii,...stem}:Stem):Stem{
-  const [a,b]=points,[p,q]=radii,at=[0,.08,.18,.34,.6]
-  return {...stem,points:[a.clone().addScaledVector(b.clone().sub(a),-.35),...at.map(t=>a.clone().lerp(b,t)),...points.slice(1)],radii:[p,...at.map(t=>p+(q-p)*t),...radii.slice(1)]}
+  const [a,b]=points,[p,q]=radii,at=[-.06,.03,.09,.17,.28,.44,.68]
+  return {...stem,points:[a.clone().addScaledVector(b.clone().sub(a),-1.35),...at.map(t=>a.clone().lerp(b,t)),...points.slice(1)],radii:[p,...at.map(t=>p+(q-p)*t),...radii.slice(1)]}
 }
 /** How much thicker a trunk is on one side at a height: four to six roots run out of it, and further up it is not quite round. */
 function rootsAt(a:number,y:number,seed:number){
-  const h=Math.max(0,y),many=5+seed%3,root=(.5+.5*Math.cos(many*a+seed+1.3*Math.sin(a+seed)))**2*(.55+.45*Math.sin(a*2+seed*1.7))
-  return 1+.5*Math.exp(-h/.03)+1.05*root*Math.exp(-h/.018)+.05*Math.sin(2*a+y*19+seed)+.03*Math.sin(5*a+y*41)
+  const h=Math.max(-.004,y),many=5+seed%3,root=(.5+.5*Math.cos(many*a+seed+1.3*Math.sin(a+seed)))**2*(.55+.45*Math.sin(a*2+seed*1.7))
+  return 1+.4*Math.exp(-h/.028)+.5*root*Math.exp(-h/.02)+.05*Math.sin(2*a+y*19+seed)+.03*Math.sin(5*a+y*41)
 }
