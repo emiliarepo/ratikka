@@ -176,8 +176,10 @@ def main():
     extras(args.metro)
     # Everything above reads the far view as one file.
     python('-m', 'compiler.far_view', 'web/city')
+    python('-m', 'compiler.far_houses', 'web/city')
     python('-m', 'compiler.short_paths', 'web/city')
     python('-m', 'compiler.validate')
+    python('-m', 'qa.far_houses', 'web/city')
     python('scripts/receipt.py')
 
 

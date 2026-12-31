@@ -29,6 +29,9 @@ export const houses=texture(nothing.houses),
 houses.mergeable=plots.mergeable=false
 /** Whether time runs, the middle of the map of plots, and the year. */
 export const running=number(),middle=pair(),now=number(2026)
+/** How much of a far house stands, from 0 to 1, by a number of its own from 0 to 1. Nobody can tell such a house from another and no year is known here, so
+ * they go at an even pace. */
+export const stillThere=(seed:F):F=>ages()?select(running.lessThan(.5),1,smoothstep(0,12,now.sub(seed.mul(120).add(1862)))) as unknown as F:float(1)
 /** The slot of the tile that a wall belongs to, and what becomes of the thing: 0 goes with the house whose plot it stands on, below 0 it stays as everything does that nobody marked,
  * and above it is the year in which its kind came to the city. */
 const own=uniform(new Vector2(),'vec2').onObjectUpdate(({object},self)=>

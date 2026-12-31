@@ -1655,6 +1655,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const reflective=level.reflections
     // The street stays hidden while the station lighting settles, too.
     city.update(camera,forward,ctx,heavyAdvance,performance.now(),atStation?'warm':sealed)
+    // Time stands still in every picture until the first one is on the screen.
+    if(started&&dt>0&&!menu)city.ride()
     const share=(reflective||level.shore&&display.api==='WebGPU')&&city.cover(p)<2
       ?sky.land.mirror(camera,dt,cut||dt===0):0
     const mirror=share>0
