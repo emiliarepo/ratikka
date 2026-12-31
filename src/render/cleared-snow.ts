@@ -4,7 +4,7 @@ import {grit} from './grit.js'
 import {initialLevel} from './levels.js'
 import {SNOW,clods,rutAt,slush} from './materials.js'
 import {DEEPEST} from './stir/settled.js'
-import {fresh,wintry} from './winter-day.js'
+import {fresh,lacking,wintry} from './winter-day.js'
 import {wearTexture} from './wear.js'
 
 type F=Node<'float'>
@@ -78,7 +78,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
     // Near the stone it loses its thickness slowly, so its rim is no line but a strip of slush in patches.
     const worked=old?plain.mul(min(abs(plain).div(.05),1).mul(.74).add(.26)):plain
     // New snow lies on all of it, and the first wheels and feet press it down.
-    return mix(worked,old?max(worked,0).mul(.6).add(.066).add(lumps.mul(.012)).sub(pressed(marks).mul(.045)):max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),over)
+    return mix(worked,old?max(worked,0).mul(.6).add(.066).add(lumps.mul(.012)).sub(pressed(marks).mul(.045)):max(worked,0).mul(.7).add(.05).add(lumps.mul(.016)).sub(max(mark,tread.mul(pavement)).min(1).mul(.024)),over).sub(lacking)
   }
   const high=height(here,lump).toVar(),slope=vec2(0).toVar()
   If(reach.lessThan(44).and(seen.greaterThan(0)),()=>{
@@ -137,7 +137,7 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   if(old)tone.assign(soaked(clean,soak,high))
   // Nothing lies below a roof. The map marks one by wheels and feet at full pressure at once.
   const roofless=smoothstep(.985,.999,min(here.r,here.g)).mul(seen).oneMinus()
-  const far=mix(mix(.44,.7,bed),.34,pavement),share=mix(far,cover,seen).mul(roofless).toVar()
+  const far=mix(mix(.44,.7,bed),.34,pavement).mul(smoothstep(0,.16,lacking).oneMinus()),share=mix(far,cover,seen).mul(roofless).toVar()
   // Crushed stone against the ice: single grains close by, and further off only their colour.
   const grains=at(150,.73),laid=smoothstep(.3,.68,wide.a.mul(.6).add(wide.r.mul(.4))).mul(.7).add(.3)
   const single=(old?smoothstep(.75,.81,grains.r.add(laid.mul(.1)).sub(.05)).mul(.5):smoothstep(.69,.77,grains.r.add(laid.mul(.1)).sub(.05))).mul(smoothstep(.003,.011,pixel).oneMinus())

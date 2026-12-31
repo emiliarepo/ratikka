@@ -7,7 +7,7 @@ import {SNOW} from '../../render/materials.js'
 import {initialLevel} from '../../render/levels.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
-import {CLEAN,crustMaterial,heaped as broken,type Winter} from './crust.js'
+import {CLEAN,ROOT,SKIRT,crustMaterial,heaped as broken,type Winter} from './crust.js'
 import {KERB,ledge,ledgeMaterial,simpler,upon} from './ledge.js'
 import {cleared} from '../../render/winter-day.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
@@ -348,7 +348,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
   const bed=profiles.get(tile)
   if(!bed)return y
   let top=y
-  const {from,to,form}=bed,shape=contour()
+  const {from,to,form}=bed,shape=contour(),[root,skirt]=initialLevel.compact?[.12,.1]:[ROOT,SKIRT]
   for(let i=0;i<from.length;i+=4){
     const u=x-from[i],v=z-from[i+2]
     if(Math.abs(u)>5||Math.abs(v)>5||Math.abs(y-from[i+1])>1)continue
@@ -363,7 +363,7 @@ export function bankSurface(tile:object,x:number,y:number,z:number){
       const [left,low]=shape[n-1],h=low+(rise-low)*(across-left)/(right-left)
       const start=from[i+3],end=to[i+3]
       const crest=start*(1-t)+end*t+(!start||!end?(start+end)*t*(1-t):0)
-      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+.12)*h-.12-.1*(1-h)**2))
+      top=Math.max(top,from[i+1]*(1-t)+to[i+1]*t+(cleared?upon(crest,across)-.02:(crest+root)*h-root-skirt*(1-h)**2))
       break
     }
   }
@@ -560,8 +560,8 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
       return true
     },
     get heaps(){let n=0;for(const bed of beds.values())n+=bed.count;return n},
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now()){
-      group.visible=on
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now(),/** How high they stand while a year goes by. */share=1){
+      group.visible=on&&share>0
       if(plainly!==simple||!on){
         for(const [key,bed] of beds)drop(key,bed)
         plainly=simple
@@ -596,7 +596,7 @@ export function createBanks(shared:Winter,routes:Lines,raised?:Raised,removed?:R
           const away=distance(part,eye,SIZE/PARTS),form=whole.visible?-1:limits().filter(limit=>away>=limit).length
           part.forms.forEach((mesh,i)=>{mesh.visible=i===form})
         }
-        const y=-DEPTH*(1-bed.up)**2
+        const y=-DEPTH*(1-bed.up*share)**2
         bed.up=Math.min(1,bed.up+seconds/RISE)
         for(const mesh of drawn(bed))if(mesh.position.y!==y){
           mesh.position.y=y

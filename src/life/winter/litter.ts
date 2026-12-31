@@ -10,6 +10,7 @@ import type {Over} from '../../render/showers.js'
 import type {Air} from '../../render/stir/air.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Sky} from '../../render/weather.js'
+import type {Year} from '../../render/year.js'
 import {createLoose} from '../answers/loose.js'
 import type {Rails} from '../answers/rails.js'
 import {blow,wind} from '../../render/wind.js'
@@ -38,6 +39,17 @@ const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
 
 /** The share of the leaves that stays on a track beside a kerb or a verge. No tyre comes there, so they lie between the rails until a tram takes them along. */
 const RAILED=.6
+/** The share of a tree's leaves that the wind takes to the tracks beside it, and how many metres it takes them. Between the rails they are out of the wind and gather. */
+const DRAWN=.35,DRIFTS=9
+/** The middles of the square metres of track around a place, the nearest first. */
+export function tracksNear(x:number,z:number,railed:(x:number,z:number)=>boolean){
+  const all:(readonly [x:number,z:number,far:number])[]=[],x0=Math.floor(x)+.5,z0=Math.floor(z)+.5
+  for(let a=-DRIFTS;a<=DRIFTS;a++)for(let b=-DRIFTS;b<=DRIFTS;b++){
+    const px=x0+a,pz=z0+b,far=Math.hypot(px-x,pz-z)
+    if(far<DRIFTS&&railed(px,pz))all.push([px,pz,far])
+  }
+  return all.sort((a,b)=>a[2]-b[2])
+}
 
 /** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
  * wheel or a broom has taken it away. */
@@ -79,7 +91,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   for(const [name,row] of Object.entries(rows))g.setAttribute(name,row.setUsage(T.DynamicDrawUsage))
   g.instanceCount=count
   g.boundingSphere=new T.Sphere(new T.Vector3(),1e6)
-  const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const u={time:number(),eye:triple(),/** 1 while flying leaves are drawn apart. */apart:number(),/** The share of them that is down while a year goes by, how many of those are gone again, and whether one does. */down:number(1),under:number(),passing:number()},movers=Array.from({length:MOVERS},()=>new T.Vector4()),passing=uniformArray(movers,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const loose=stirred&&createLoose(stirred.display,stirred.air,rows.spot as StorageInstancedBufferAttribute,LIES,tiles),over=initialLevel.passes===3?stirred?.over:undefined
   const material=new SheenMaterial(),at=varyingProperty('vec2','litterAt'),dye=varyingProperty('vec4','litterDye'),facing=varyingProperty('vec3','litterNormal')
   const ahead=varyingProperty('float','litterAhead')
@@ -91,13 +103,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const long=form.x.mul(smoothstep(LAST,LAST-9,length(spot.xz.sub(u.eye.xz)).add(lot.mul(5)))).toVar()
     // One that comes down swings from side to side, takes some seconds and then lies for a while.
     const cycle=fract(u.time.div(lot.mul(17).add(21)).add(lot.mul(37))).toVar(),falls=step(.01,form.w).toVar(),down=min(cycle.div(.36),1).toVar(),up=down.oneMinus().mul(falls).toVar()
+    // While a year goes by each comes down once, on its own day, and after a while it is gone.
+    const due=fract(lot.mul(61.7)).mul(.93).toVar(),fell=u.down.sub(due).div(.07).clamp(0,1).toVar(),from=mix(form.w,lot.mul(4.5).add(3.5),u.passing).toVar()
+    up.assign(mix(up,fell.oneMinus(),u.passing))
     const swing=sin(u.time.mul(lot.mul(1.4).add(2.2)).add(lot.mul(80))).toVar(),blows=blow(spot.xz).toVar()
-    long.mulAssign(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls))
+    long.mulAssign(mix(mix(1,smoothstep(0,.02,cycle).mul(smoothstep(1,.93,cycle)),falls),step(.0001,fell).mul(smoothstep(due.mul(.8),due.mul(.8).add(.2),u.under).oneMinus()),u.passing))
     const speed=way?length(way.xyz).toVar():float(0),flies=smoothstep(...FLIES,speed).toVar()
     if(part==='lying')long.mulAssign(max(step(flies,.5),u.apart.oneMinus()))
     if(part==='flying')long.mulAssign(step(.5,flies))
-    const p=vec3(spot.x,spot.y.add(up.mul(form.w)),spot.z).toVar()
-    p.xz.subAssign(wind.way.mul(up.mul(form.w).mul(blows.mul(.35).add(.12))))
+    const p=vec3(spot.x,spot.y.add(up.mul(from)),spot.z).toVar()
+    p.xz.subAssign(wind.way.mul(up.mul(from).mul(blows.mul(.35).add(.12))))
     p.x.addAssign(swing.mul(.34).mul(min(1,up.mul(12))))
     // A gust skids it along the ground, and a tram throws it up from beside the rails.
     const hop=max(0,blows.sub(.62)).mul(max(0,sin(u.time.mul(3.1).add(lot.mul(50)).add(dot(spot.xz,vec2(.7,.4)))))).mul(step(.6,lot)).toVar(),stir=float(0).toVar(),aside=vec2(0).toVar()
@@ -110,7 +125,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const wild=sin(u.time.mul(lot.mul(5).add(5)).add(lot.mul(90))).toVar(),lifted=max(hop.mul(.13),stir.mul(wild.mul(.5).add(.55)).mul(lot.mul(.75).add(.12))).toVar()
     p.y.addAssign(lifted)
     p.xz.addAssign(aside.mul(.5).add(wind.way.mul(hop.mul(.5))))
-    const free=min(1,up.mul(9).add(lifted.mul(7)).add(flies)).toVar(),yaw=spot.w.add(free.mul(wild).mul(1.6)).add(up.mul(form.w).mul(1.9)).toVar(),tilt=form.z.add(free.mul(swing).mul(1.25)).add(flies.mul(lot.mul(9).add(u.time.mul(lot.mul(5).add(4))))).toVar()
+    const free=min(1,up.mul(9).add(lifted.mul(7)).add(flies)).toVar(),yaw=spot.w.add(free.mul(wild).mul(1.6)).add(up.mul(from).mul(1.9)).toVar(),tilt=form.z.add(free.mul(swing).mul(1.25)).add(flies.mul(lot.mul(9).add(u.time.mul(lot.mul(5).add(4))))).toVar()
     const c=cos(yaw),s=sin(yaw),along=vec3(c,0,s).toVar(),side=vec3(s.negate().mul(cos(tilt)),sin(tilt),c.mul(cos(tilt))).toVar(),top=cross(side,along).toVar()
     // Dry leaves curl up along both edges and at the tip.
     const curl=form.y.mul(corner.z.mul(corner.z).mul(.3).add(corner.x.max(0).mul(corner.x).mul(.22)))
@@ -132,7 +147,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   }
   material.colorNode=Fn(colours)()
   material.normalNode=normalize(facing).mul(faceDirection as unknown as F) as V3
-  material.roughnessNode=mix(.5,.3,sky.u.rain)
+  material.roughnessNode=mix(mix(.5,.3,sky.u.rain),.85,u.passing)
   material.side=T.DoubleSide
   steady(material)
   const mesh=new T.Mesh(g,material)
@@ -181,12 +196,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
+    const tracks=stirred?tracksNear(x,z,stirred.rails.at):[]
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
       let [px,pz]=at()
       // The wind sweeps them together, so that they lie on top of each other in one place and hardly at all in the next.
       if(deep&&!falls&&patch(px,pz,2.3)<.55)[px,pz]=at()
+      // Fewer reach the far track than the near one.
+      const track=!falls&&tracks.length&&r()<DRAWN?tracks[Math.floor(tracks.length*r()**1.4)]:undefined
+      if(track)[px,pz]=[track[0]+r()-.5,track[1]+r()-.5]
       const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,stirred?.rails.at)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
@@ -237,13 +256,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
   return {
     mesh,
     /** One tree sheds its leaves in a picture. After a jump all of them do. */
-    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false){
+    update(time:number,autumn:boolean,eye:T.Vector3,near:Iterable<Mover>,wet=0,/** Whether the picture is put together from earlier ones, as on Ultra. */whole=false,year?:Year){
       if(!autumn){
         if(mesh.visible)clear()
         mesh.visible=false
         if(high)high.visible=false
         return
       }
+      u.passing.value=year?1:0
+      u.down.value=year?.fallen??1
+      u.under.value=year?.gone??0
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
       if(!(jump<3)){stirred?.rails.look(eye);look(eye.x,eye.z)}
       else if(waiting.length+slots.size===0)lastX=Infinity

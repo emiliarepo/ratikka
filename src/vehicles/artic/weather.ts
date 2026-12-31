@@ -114,14 +114,16 @@ export function beaded(paint: V3, sky: V3, p: V3, along: F, flat: F) {
 /** The row of drops that hang from the edge of a roof at the height `edge`. Each swells until it falls, and the wind of a ride shakes them off early. */
 export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, ride: F) {
   const close = smoothstep(0.0036, 0.0085, pixel).oneMinus().mul(carRain).mul(flat).toVar();
-  const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar();
-  const ripe = fract(rainClock.mul(luck.mul(0.16).add(0.07)).add(other)).toVar(), size = ripe.sqrt().mul(0.0062).add(0.0022).mul(abs(ride).mul(-0.55).add(1)).toVar();
+  const cell = along.div(0.027).toVar(), column = floor(cell).toVar(), luck = speckAt(vec3(column, 3, 11)).toVar(), other = speckAt(vec3(column, 7, 5)).toVar(), third = fract(other.mul(41)).toVar();
+  // Few are heavy. They stand in loose groups, as the edge is never quite level.
+  const ripe = fract(rainClock.mul(luck.mul(0.16).add(0.07)).add(other)).toVar(), size = ripe.sqrt().mul(third.mul(third).mul(0.0042).add(0.0026)).add(0.0014).mul(abs(ride).mul(-0.55).add(1)).toVar();
+  const there = step(fract(luck.mul(53)), smoothstep(0.25, 0.7, grain(vec2(along.mul(4.7), 9.1))).mul(0.65).add(0.12));
   // It is round below and drawn out to the edge above.
-  const from = vec2(fract(cell).sub(0.5).sub(luck.sub(0.5).mul(0.5)).mul(0.027), edge.sub(p.y).sub(size.mul(0.5))).toVar();
-  const at = from.div(vec2(size, size.mul(1.35))).toVar(), inside = smoothstep(0.75, 1.05, length(at)).oneMinus().mul(step(other, 0.72)).mul(close).toVar();
-  // A drop turns the street upside down: the light of the sky lies in its foot, and its top is dark.
-  const foot = smoothstep(-0.1, 0.85, at.y), glint = smoothstep(0.1, 0.32, length(at.sub(vec2(-0.3, -0.25)))).oneMinus();
-  return mix(paint, paint.mul(0.5).add(sky.mul(foot.mul(1.1).add(glint.mul(1.6)))), inside);
+  const from = vec2(fract(cell).sub(0.5).sub(luck.sub(0.5).mul(0.6)).mul(0.027), edge.sub(p.y).sub(size.mul(0.45))).toVar();
+  const at = from.div(vec2(size, size.mul(third.mul(0.5).add(1.05)))).toVar(), inside = smoothstep(0.65, 1.1, length(at)).oneMinus().mul(there).mul(close).toVar();
+  // It is clear: the paint shows through, and the light of the sky, turned upside down, lies softly in its foot. The small bright point needs an eye close by.
+  const foot = smoothstep(0, 1, at.y).mul(luck.mul(0.3).add(0.32)), glint = smoothstep(0.08, 0.26, length(at.sub(vec2(-0.3, -0.25)))).oneMinus().mul(smoothstep(0.0009, 0.0022, pixel).oneMinus());
+  return mix(paint, paint.mul(0.8).add(sky.mul(foot.add(glint.mul(0.4)))), inside);
 }
 
 /** Whether a place is on a wall that water runs down, from 0 to 1, and how far along it is. */
