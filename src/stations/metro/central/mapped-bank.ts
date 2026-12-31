@@ -2,8 +2,10 @@ import {bandRed,bandWhite,metroRed,signPaper} from '../../parts/platforms/symbol
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {complete} from '../../../core/works.js'
-import {ClampToEdgeWrapping,Group,Plane,Vector3} from 'three'
-import {escalatorHeight,escalatorSpeed,createEscalator} from '../../parts/escalator/index.js'
+import {ClampToEdgeWrapping,Color,Group,Plane,Vector3} from 'three'
+import {escalatorHeight,escalatorSpeed,createEscalator,landing,mirrors,transition} from '../../parts/escalator/index.js'
+import {shaftMaterial,type Shaft} from '../../parts/escalator/shaft.js'
+import {SteelSheets} from '../../parts/escalator/steel.js'
 import {flightCuts} from '../../parts/escalator/passage-cut.js'
 import {kompassHeight,kompassMesh,kompassRoof,galleryEdge,retailEdge,retailLintel} from './kompass-atrium.js'
 import {shopRooms} from '../../parts/passage/shops.js'
@@ -405,6 +407,16 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
 /** The tunnel of the escalators is made of so many pieces, and every other one has a lit poster on both sides. */
 const PIECES=Math.ceil(centralBankRun/1.1)
 const lit=(i:number)=>i%2===1&&i>1&&i<PIECES-2
+const shafts=new Map<number,Shaft>()
+/** What the steel and the lacquer mirror: the walls with their posters and the two rows of lamps between the ribs. */
+const shaftOf=(clear:number)=>{
+  let shaft=shafts.get(clear)
+  if(!shaft){
+    const long=centralBankRun/PIECES*Math.hypot(1,rise/(centralBankRun-2*landing(centralBankRun)-transition(centralBankRun)))
+    shafts.set(clear,shaft={half:3.64,clear,out:.853,wide:.107,every:long,gap:.09,panel:long})
+  }
+  return shaft
+}
 /** The light of the posters on what lies beside them. */
 const posterGlow=(x:number,strength=.75,reach=.52)=>{
   const i=Math.floor(x*PIECES/centralBankRun)
@@ -412,7 +424,8 @@ const posterGlow=(x:number,strength=.75,reach=.52)=>{
 }
 
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
-  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal',glow:enclosed?posterGlow:undefined})
+  const through=openNorthBalcony&&!!streetSides?.has('A')&&streetSides.has('B')
+  const group=new Group(),bank=createEscalator({run:centralBankRun,rise,width,quality,lanes:4,skirt:'metal',glow:enclosed?posterGlow:undefined,shaft:enclosed?shaftOf(tunnelRoof(through)):undefined})
   group.name='Rautatientori · mapped main escalators'
   bank.group.position.set(...centralBankFoot)
   bank.group.rotation.y=Math.atan2(-tz,tx)
@@ -420,7 +433,6 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   // This number picks other posters than the halls at the two ends of the escalators.
   const geometry=new Batch(centralBankWorld),posters=adverts(centralBankWorld,'1000112')
   const end=centralBankRun
-  const through=openNorthBalcony&&!!streetSides?.has('A')&&streetSides.has('B')
   const access=through?createCompassLifts((s,d)=>centralBankWorld([end+s,rise,d])):undefined
   const openings=through?deepCars.map(({cx,cz})=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
     centralBankLocal([cx+.90*u,centralBankHead[1],cz+1.07*v]))):[]
@@ -451,7 +463,10 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   let disposeBanner:(()=>void)|undefined
   if(enclosed){
     const skin=0x5c514b,dark=0x302d31
-    const n=PIECES,clear=tunnelRoof(through)
+    const n=PIECES,clear=tunnelRoof(through),steepness=rise/(end-2*landing(end)-transition(end)),tilt=Math.hypot(1,steepness)
+    // Photographs show panels of a blue black lacquer and bare steel between the lanes.
+    const lacquer=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'wall')):undefined,decks=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'steel')):undefined
+    const navy=new Color(0x252a31)
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
@@ -470,7 +485,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         for(let c=1;c<cuts.length;c++)for(let j=0;j<3;j++){
           const [l,h]=[cuts[c-1],cuts[c]],[from,to]=[a+(b-a)*j/3,a+(b-a)*(j+1)/3]
           const at=(x:number,h:number)=>pane(x,escalatorHeight(x,end,rise),h,.012)
-          geometry.quad(at(from,l),at(to,l),at(to,h),at(from,h),0x352e33,[beside(from,l),beside(to,l),beside(to,h),beside(from,h)])
+          const light=[beside(from,l),beside(to,l),beside(to,h),beside(from,h)] as const
+          if(lacquer)lacquer.sheet([at(from,l),at(to,l),at(to,h),at(from,h)],from*tilt,to*tilt,l,h,light,navy)
+          else geometry.quad(at(from,l),at(to,l),at(to,h),at(from,h),0x352e33,[...light])
         }
         // Below the panels the wall takes what the posters throw down.
         for(let j=0;j<3;j++){
@@ -493,8 +510,9 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       }
       if(i>1&&i<n-2)for(const z of [-1.8,0,1.8]){
         const cap=(x:number,t:number):Point=>[x,escalatorHeight(x,end,rise)+.918,z+t]
-        geometry.quad(cap(a,-.117),cap(b,-.117),cap(b,.117),cap(a,.117),0x43383c,panel?[.71,1.81,1.89,.59]:[1.82,.81,.62,1.82])
-        if(panel){
+        if(decks)decks.sheet([cap(a,-.117),cap(b,-.117),cap(b,.117),cap(a,.117)],a*tilt,b*tilt,.918,.918,[.3,.3])
+        else geometry.quad(cap(a,-.117),cap(b,-.117),cap(b,.117),cap(a,.117),0x43383c,panel?[.71,1.81,1.89,.59]:[1.82,.81,.62,1.82])
+        if(panel&&!decks){
           const p=(j:number,t:number):Point=>{
             const q=j*Math.PI/6
             const [x,h,d]=cap((a+b)*.5+Math.cos(q)*t,Math.sin(q)*t)
@@ -519,7 +537,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.quad(p(a,u,.8),p(b,v,.8),p(b,v,.907),p(a,u,.907),0xfff3df)
       }
     }
-    const releaseGlass=lobby(geometry,group)
+    const releaseGlass=lobby(geometry,group),releaseLacquer=lacquer?.hang(bank.group),releaseDecks=decks?.hang(bank.group)
     for(const k of [-1,1]){
       geometry.box(centralBankBase/2,0,k*3.76,centralBankBase,4.19,.18,0x9a6b55)
       // Close the gap between the platform ceiling and the tunnel's roof.
@@ -533,7 +551,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     }
     geometry.box(centralBankBase,0,0,.18,4.21,7.52,skin)
     const releaseSigns=centralSigns(group,geometry,through)
-    disposeBanner=()=>{releaseGlass();releaseSigns?.()}
+    disposeBanner=()=>{releaseGlass();releaseLacquer?.();releaseDecks?.();releaseSigns?.()}
     const floor=rise,back=end+eastCompassStart,edge=13.2,roof=through?kompassHeight:4.8
     // Portal spans are in the main bank coordinate frame. They only cut
     // above the upper gallery floor; the lower hall retains its perimeter.

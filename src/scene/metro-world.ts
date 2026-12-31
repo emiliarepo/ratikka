@@ -526,7 +526,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
-    people.finish()
+    people.finish(j.walking&&!aboard)
     approach.work()
   }
   function silence(){
