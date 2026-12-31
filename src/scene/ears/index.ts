@@ -104,8 +104,8 @@ const POURS=2.4,DRIPS=.12
 const STRIDE=.72
 /** Half the length of a tram and of the width of its floor, in metres, how far its passengers are heard through open doors, and their number among the crowds. */
 const HALF=12,ON=1.3,THROUGH=30,ABOARD=7e7
-/** Metres within which the bell of a tram is looked for, how near to its middle somebody walks in its way, how far ahead, and seconds until it warns again and until the bell has rung out. */
-const BELLS=90,WAY=1.7,AHEAD=[14,30] as const,PATIENT=45,RINGS=3.2,GONG=7e7
+/** Metres within which the bell of a tram is looked for, how near to its middle somebody walks in its way, how far ahead, and seconds until it warns again and until the bell has rung out. A stroke needs a place among the sounds first, so none comes at once. */
+const BELLS=90,WAY=1.7,AHEAD=[14,30] as const,PATIENT=45,RINGS=3.8,GONG=7e7,STROKES=[.3,.72] as const
 /** Metres within which a crossing ticks, and a bird that takes off is heard. */
 const TICKS=17,WINGS=32
 /** How hard a bird beats its wings next to a pigeon, and how often in a second they are drawn to. */
@@ -378,9 +378,9 @@ export function createEars({city,fleet,life,stops,fronts,stations,bed,routes={},
       })
       if(rings)rung.set(uid,time)
       if(!rings&&(at===undefined||time-at>RINGS))continue
-      const {x,y,z,tx,tz}=route.pose(s),sound=put('gong',GONG+[...uid].reduce((h,c)=>(h*31+c.charCodeAt(0))%99991,7),x+tx*HALF,y+.6,z+tz*HALF)
+      const since=time-(rings?time:at!),{x,y,z,tx,tz}=route.pose(s),sound=put('gong',GONG+[...uid].reduce((h,c)=>(h*31+c.charCodeAt(0))%99991,7),x+tx*HALF,y+.6,z+tz*HALF)
       sound.type=stock
-      sound.ring=rings
+      sound.ring=STROKES.some(stroke=>since>=stroke&&since-pace<stroke)
     }
   }
   function takeOffs(){

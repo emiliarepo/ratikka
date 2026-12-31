@@ -110,7 +110,7 @@ test('a car opens up as it comes out of a side street, and never in a step',()=>
   assert.ok(last>.97,`${last}`)
   assert.ok(most<.08,`${most}`)
 })
-test('a tram rings once for whoever walks in its way, and not for one on the pavement',()=>{
+test('a tram rings twice, and once only, for whoever walks in its way, and not for one on the pavement',()=>{
   const rings=(aside:number,speed:number)=>{
     const {life,fleet,hear}=ears(street),entry={uid:'t',s:0,speed,doors:0,flip:false}
     const route={key:'1-0',length:400,pose:(s:number)=>({x:97,y:0,z:180-s,tx:0,tz:-1,curvature:0,yaw:0}),bridgeAt:()=>false}
@@ -120,9 +120,27 @@ test('a tram rings once for whoever walks in its way, and not for one on the pav
     for(let i=0;i<240;i++){entry.s=30+Math.min(20,i*speed/HZ);if(hear().placed!.some(({kind,ring})=>kind==='gong'&&ring))count++}
     return count
   }
-  assert.equal(rings(0,8),1)
+  assert.equal(rings(0,8),2)
   assert.equal(rings(3.5,8),0)
   assert.equal(rings(0,0),0)
+})
+test('the bell of another tram is heard over its wheels',()=>{
+  const engine=new Engine(RATE,false),packer=new Packer(16),{life,fleet,hear}=ears(street),entry={uid:'t',s:50,speed:4,doors:0,flip:false},n=Math.floor(4*RATE/BLOCK),x=new Float32Array(n*BLOCK),band=new Band(RATE,712,12)
+  const route={key:'1-0',length:400,pose:(s:number)=>({x:97,y:0,z:180-s,tx:0,tz:-1,curvature:0,yaw:0}),bridgeAt:()=>false}
+  fleet.visible=[{entry,stock:'x54',train:{route,springs:{car:{spec:{bogies:[12,0,-12],axle:.9}}},sections:[{length:27}]},dist:900}]
+  let steps=0
+  for(let b=0;b<n;b++){
+    for(;steps/HZ<=b*BLOCK/RATE;steps++){
+      const t=steps/HZ
+      entry.s=50+4*t
+      life.people=t>2?[{id:7,x:97,y:0,z:130-4*t-22,yaw:0,speed:1.2,pose:'walk'}]:[]
+      engine.take(packer.pack({view:'walk',dt:1/HZ,time:t,...hear()}))
+    }
+    engine.render()
+    x.set(engine.straight.reduce((sum,s)=>sum.map((v,i)=>v+s[i]),new Float32Array(BLOCK)),b*BLOCK)
+  }
+  const y=x.map(v=>band.run(v)),level=(a:number,b:number)=>10*Math.log10(y.subarray(a*RATE,b*RATE).reduce((sum,v)=>sum+v*v,0)/((b-a)*RATE)+1e-14)
+  assert.ok(level(2.5,3)>level(1,2)+10,`${level(2.5,3)} ${level(1,2)}`)
 })
 test('the doors are heard in a cab in the rain, and the bell above them',()=>{
   const engine=new Engine(RATE,false),packer=new Packer(16),n=Math.floor(12*RATE/BLOCK),x=new Float32Array(n*BLOCK),band=new Band(RATE,1120,4)
