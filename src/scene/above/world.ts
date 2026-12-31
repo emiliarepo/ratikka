@@ -1,6 +1,7 @@
 import {Group,type PerspectiveCamera} from 'three'
 import {readHouses,FarHouses} from '../../town/far/houses.js'
 import {FarLand,GAPS,paintRegion} from '../../town/far/ground.js'
+import {shoreLight} from '../../town/far/shore.js'
 import {inflate} from '../../town/ground/skyline-squares.js'
 import {readLight} from '../../ui/map/light.js'
 import {createLampDots} from '../../render/optics/lamp-dots.js'
@@ -20,7 +21,7 @@ export class FarCity {
   private houses?:FarHouses
   private land?:FarLand
   private dots?:ReturnType<typeof createLampDots>
-  private inner=0
+  private shore?:ReturnType<typeof shoreLight>
   /** All of it stands. */
   ready=false
   private over=false
@@ -39,13 +40,6 @@ export class FarCity {
       due=performance.now()+SLICE
     }
     const [bytes,light]=await Promise.all([far.stored(HOUSES).then(inflate),readLight(GAPS)])
-    const list=readHouses(new Uint8Array(bytes).slice().buffer),houses=this.houses=new FarHouses(u)
-    for(const square of list.squares){
-      houses.add(list,square)
-      await rest()
-      if(this.over)return
-    }
-    this.group.add(houses.group)
     const lamps:(readonly [x:number,z:number,power:number])[]=[],heads:Parameters<ReturnType<typeof createLampDots>['add']>[0][]=[]
     const [left,top,right,bottom]=meta.bounds,shine=places()
     if(shine)for(let i=Math.floor(left/TILE);i<right/TILE;i++){
@@ -62,6 +56,17 @@ export class FarCity {
     }
     const land=this.land=new FarLand(step.value,far.land,u)
     this.group.add(land.mesh)
+    const list=readHouses(new Uint8Array(bytes).slice().buffer),houses=this.houses=new FarHouses(u,land.map,meta.bounds)
+    for(const square of list.squares){
+      houses.add(list,square)
+      await rest()
+      if(this.over)return
+    }
+    this.group.add(houses.group)
+    const {data,width}=land.map.image as {data:Uint8Array;width:number},shore=this.shore=shoreLight(lamps.map(([x,z])=>[x,z] as const),(x,z)=>data[4*(Math.floor((z-top)/TEXEL)*width+Math.floor((x-left)/TEXEL))]>128,u)
+    this.group.add(shore.mesh)
+    await rest()
+    if(this.over)return
     const dots=this.dots=createLampDots(heads.length,u.haze)
     dots.begin()
     for(const head of heads)dots.add(head)
@@ -75,12 +80,12 @@ export class FarCity {
     const {houses,land,dots}=this
     this.group.visible=this.ready&&up>0
     if(!houses||!land||!dots||!this.group.visible)return
-    this.inner=reach
     houses.look(eye.position,2*Math.tan(eye.fov*Math.PI/360)/height)
-    houses.leave(middle.x,middle.z,Math.max(0,this.inner-SOFT),SOFT)
+    houses.leave(middle.x,middle.z,Math.max(0,reach-SOFT),SOFT)
     land.middle.value.set(middle.x,middle.z)
-    land.inner.value=Math.max(0,this.inner-SOFT)
-    dots.night.value=night*1.5*up
+    land.inner.value=Math.max(0,reach-SOFT)
+    dots.night.value=night*.85*up
+    if(this.shore){this.shore.pixel.value=2*Math.tan(eye.fov*Math.PI/360)/height;this.shore.time.value=performance.now()/1000}
   }
   dispose(){
     this.over=true
@@ -88,6 +93,7 @@ export class FarCity {
     this.houses?.dispose()
     this.land?.dispose()
     this.dots?.dispose()
+    this.shore?.dispose()
     this.ready=false
   }
 }

@@ -12,6 +12,7 @@ import type {Stage} from '../stage.js'
 import {lanes} from '../hours/roads.js'
 import {lightMap,compose,Way,type Frame,type View} from '../hours/way.js'
 import {around} from '../hours/window.js'
+import {farSight} from '../../town/far/ground.js'
 import {FarCity} from './world.js'
 import {Lights,type Vehicle} from './lights.js'
 
@@ -31,7 +32,7 @@ const NEAR=230
 /** From so high the lens is long, and looks down so far. */
 const frameOf=(aspect:number):Frame=>aspect<.9?{fov:60,pitch:-.44,aspect}:{fov:46,pitch:-.33,aspect}
 /** From high above one sees this many times as far, takes in so much more light of the lamps, and so much of the sun's. */
-const OVER={sight:4.5,shutter:2.6,iris:.8,dim:.8,ahead:900}
+const OVER={shutter:2.6,iris:.8,dim:.8,ahead:900}
 /** Pixels around a light that belong to it, for a mouse and for a finger. */
 const REACH=[36,52] as const
 /** No car drives by itself up there, only as a stream. */
@@ -272,7 +273,7 @@ export class Above extends Bird {
     const {stage,game}=this.player,{overlook:over}=this,{y:high}=stage.display.getDrawingBufferSize(this.size),ground=v.y-(stage.relief(v.x,v.z)??0),up=smooth((ground-25)/150),climbed=smooth(Math.log(Math.max(1,ground/60))/Math.log(HIGH/60)),night=stage.sky.u.night.value
     over.x=v.x+Math.sin(v.yaw)*OVER.ahead*up
     over.z=v.z-Math.cos(v.yaw)*OVER.ahead*up
-    over.sight=mix(1,OVER.sight,climbed)
+    over.sight=mix(1,farSight(stage.sky.u.haze.value*over.sight),climbed)
     over.shutter=mix(1,OVER.shutter,up)
     over.iris=mix(1,OVER.iris,up)
     over.dim=mix(1,OVER.dim,up*night)

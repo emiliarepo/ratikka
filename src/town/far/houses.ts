@@ -1,14 +1,14 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,exp2,float,floor,fract,fwidth,hash,log2,max,mix,positionGeometry,positionWorld,smoothstep,step,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,exp,float,floor,fract,fwidth,hash,max,mix,positionGeometry,positionWorld,smoothstep,step,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {burning} from '../../render/lit-windows.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
+import {LIT} from './ground.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
-type V3=Node<'vec3'>
 /** The houses of one square, the largest first. Corners count from its north-west corner, in steps. */
 export interface HouseSquare {
   x:number;z:number;houses:number;corners:number
@@ -55,6 +55,8 @@ const PLASTER:Readonly<Record<string,readonly number[]>>={
   brick:[0x9a5a44,0xa8674e,0x8c4f3d,0xb77c5e],timber:[0xd9c58c,0xb7bfa9,0xa9533c,0xe2ddcf,0xc9b27a],
 }
 const PLAIN=[0xd6c6b1,0xb6977a,0xe1d8ce,0xa8745f,0xcbac8f,0xd3c6b5,0xbfb8aa],ROOFS=[0x4d5052,0x5d5a56,0x3d4043,0x6b6a68,0x55443c]
+/** Where people work, and leave the light on. */
+const OFFICES=['office','campus','civic','modern','station']
 /** Houses narrower than so many metres go first, once they shrink below a point of the picture or two. */
 const SIZES=[46,30,21,14,9,0]
 const linear=new T.Color()
@@ -68,14 +70,19 @@ export class FarHouses {
   private readonly middle=pair()
   private readonly inner=number(0)
   private readonly soft=number(1)
-  private readonly parts:Part[]=[]
+  private readonly parts=new Map<HouseSquare,Part>()
   private readonly wall:LitMaterial
   private readonly roof:LitMaterial
   private readonly quad=new T.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3)
   private readonly corners=new T.BufferAttribute(new Uint16Array([0,2,1,0,3,2]),1)
   count=0
-  constructor(private readonly u:Pick<SkyUniforms,'night'|'snow'|'awake'|'shutter'|'skyMid'>){
-    this.wall=steady(this.walls())
+  private readonly corner:Node<'vec2'>
+  private readonly span:Node<'vec2'>
+  /** `light` is the picture of the ground within these bounds, whose alpha has the light of the lamps. Without it no lamp lights the walls. */
+  constructor(private readonly u:Pick<SkyUniforms,'night'|'snow'|'awake'|'shutter'|'skyMid'>,private readonly light?:T.Texture,[left,top,right,bottom]:readonly number[]=[0,0,1,1]){
+    this.corner=vec2(left,top)
+    this.span=vec2(right-left,bottom-top)
+    this.wall=steady(this.walls(),...light?[light]:[])
     this.roof=steady(this.roofs())
     this.group.name='Far houses'
   }
@@ -89,23 +96,29 @@ export class FarHouses {
     const bays=max(1,floor(long.div(3.3).add(.5))),levels=max(1,floor(tall.div(3.3)))
     const st=varying(vec2(positionGeometry.x.mul(bays),positionGeometry.y.mul(tall.add(4)).sub(4).div(tall).mul(levels)))
     const seed=varying(paint.w.mul(255).add(own.z)).setInterpolation('flat','first'),blind=varying(own.w).setInterpolation('flat','first')
-    const aa=max(fwidth(st),vec2(.001)).toVar(),glassy=blind.oneMinus().mul(step(0,st.y)).toVar()
-    // Windows smaller than a point of the picture would melt into brown or sparkle as the camera moves. Farther away one
-    // light stands for four, then for sixteen: fewer and brighter, so that a house gives as much light at every distance.
-    const level=max(0,log2(max(aa.x,aa.y).mul(2.6))).min(6).toVar(),whole=floor(level)
-    const lamps=(k:F)=>{
-      const size=exp2(k),cell=st.div(size),place=floor(cell),within=fract(cell)
-      const home=hash(place.x.add(place.y.mul(131)).add(seed.mul(77)).add(k.mul(4099)).add(9000)).toVar()
-      const lit=burning(home,u.night,u.awake.x.mul(.38))
-      const soft=aa.div(size).min(.5),pane=smoothstep(soft.mul(-.6),soft.mul(.6),vec2(.24,.29).sub(within.sub(vec2(.5,.54)).abs()))
-      const warm=mix(mix(vec3(1,.5,.2),vec3(1,.72,.42),fract(home.mul(513))),vec3(.62,.8,1),step(.94,fract(home.mul(331))))
-      return warm.mul(lit).mul(pane.x.mul(pane.y)).mul(fract(home.mul(77)).mul(.9).add(.45)) as unknown as V3
-    }
-    const shine=mix(lamps(whole),lamps(whole.add(1)),smoothstep(.4,1,level.fract())).toVar()
-    const fine=smoothstep(.9,.3,max(aa.x,aa.y)),inside=vec2(.24,.29).sub(fract(st).sub(vec2(.5,.54)).abs()).div(aa).add(.5).clamp(0,1)
+    const aa=max(fwidth(st),vec2(.001)).toVar(),glassy=blind.sub(1).abs().lessThan(.5).select(float(0),float(1)).mul(step(0,st.y)).toVar()
+    // Each house has its own evening: many are nearly dark, a few are bright. An office burns by whole floors and cool, homes one by one and warm.
+    const lot=hash(seed.mul(3.7).add(own.x.mul(5)).add(1e4)),lively=varying(mix(float(.16),float(1.7),lot.pow(2.2))).setInterpolation('flat','first')
+    const office=step(1.5,blind)
+    const place=floor(st),within=fract(st),home=hash(place.x.add(place.y.mul(131)).add(seed.mul(77)).add(9000)).toVar(),storey=hash(place.y.mul(17).add(seed.mul(31)).add(3e4))
+    const share=u.awake.x.mul(.38),lit=mix(burning(home,u.night,share.mul(lively)),burning(storey,u.night,share.mul(.75)),office)
+    const soft=aa.min(.5),pane=smoothstep(soft.mul(-.6),soft.mul(.6),mix(vec2(.24,.29),vec2(.46,.27),office).sub(within.sub(vec2(.5,.54)).abs()))
+    const warm=mix(mix(vec3(1,.5,.2),vec3(1,.72,.42),fract(home.mul(513))),vec3(.72,.86,1),office)
+    // The stairs of a block of flats are one thin line of light from the door to the roof.
+    const bay=varying(bays).setInterpolation('flat','first'),stairs=bay.greaterThan(4.5).and(place.x.sub(floor(bay.mul(.5))).abs().lessThan(.5)).select(float(1),float(0)).mul(office.oneMinus())
+    const flight=smoothstep(soft.x.mul(-.6),soft.x.mul(.6),float(.1).sub(within.x.sub(.5).abs())).mul(stairs).mul(u.night)
+    const detail=mix(warm.mul(lit).mul(pane.x.mul(pane.y)).mul(fract(home.mul(77)).mul(.9).add(.45)),vec3(1,.8,.5).mul(.5),flight)
+    // From high above a house is one brightness and one colour. Single windows would only glitter.
+    const tint=varying(mix(mix(vec3(1,.5,.2),vec3(1,.72,.42),lot),vec3(.72,.86,1),office)).setInterpolation('flat','first')
+    const mean=tint.mul(u.night).mul(share).mul(lively).mul(mix(float(.42),float(.36),office))
+    const fine=smoothstep(.75,.28,max(aa.x,aa.y)),shine=mix(mean,detail,fine).toVar()
+    const inside=vec2(.24,.29).sub(within.sub(vec2(.5,.54)).abs()).div(aa).add(.5).clamp(0,1)
     const glass=mix(float(.27),inside.x.mul(inside.y),fine).mul(glassy).toVar()
-    m.colorNode=mix(varying(paint.rgb),vec3(.05,.066,.08),glass.mul(.66))
-    m.emissiveNode=shine.mul(glassy).mul(u.night).mul(u.shutter).mul(.75).add(u.skyMid.mul(glass).mul(.09))
+    // The lamps of the street light the lowest floors.
+    const plaster=mix(varying(paint.rgb),vec3(.05,.066,.08),glass.mul(.66)).toVar(),foot=exp(max(varying(positionGeometry.y.mul(tall.add(4)).sub(4)),0).mul(-.17))
+    const pool=!this.light?float(0):(texture(this.light,positionWorld.xz.add(varying(out).xz.mul(5)).sub(this.corner).div(this.span)).level(float(0)) as unknown as Node<'vec4'>).a.mul(255/LIT).pow(2)
+    m.colorNode=plaster
+    m.emissiveNode=shine.mul(glassy).mul(u.night).mul(u.shutter).mul(.75).add(u.skyMid.mul(glass).mul(.09)).add(vec3(1,.66,.32).mul(plaster.add(.03)).mul(pool.min(1.6)).mul(foot).mul(u.night).mul(u.shutter).mul(.3))
     this.fade(m)
     return m
   }
@@ -135,8 +148,9 @@ export class FarHouses {
       const n=s.count[h],low=s.base[h]*unit,high=low+s.height[h]*unit,seed=s.seed[h],kind=kinds[s.kind[h]],first=e
       let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
       const wall=ink(s.wall[h],PLASTER[kind]??PLAIN,seed),bytes=[wall.r*255,wall.g*255,wall.b*255]
-      const roof=ink(s.roof[h],ROOFS,seed*7+3),tops=[roof.r*255,roof.g*255,roof.b*255]
-      const contour:T.Vector2[]=[],blind=high-low<4.5&&n>8||kind==='industrial'||kind==='works'?1:0
+      const roof=ink(s.roof[h],ROOFS,seed*7+3),tin=(roof.r+roof.g+roof.b)/3,tops=[roof.r,roof.g,roof.b].map(v=>255*.62*(roof.b>roof.r?tin:v))
+      // A roof that the survey calls blue or green is dark tin or old copper, and wet most of the year.
+      const contour:T.Vector2[]=[],blind=high-low<4.5&&n>8||kind==='garage'||kind==='works'?1:OFFICES.includes(kind)?2:0
       for(let k=0;k<n;k++,e++){
         const j=first+(k+1)%n,x=s.x+s.ring[2*e]*unit,z=s.z+s.ring[2*e+1]*unit
         ends.set([x,z,s.x+s.ring[2*j]*unit,s.z+s.ring[2*j+1]*unit],4*e)
@@ -167,12 +181,20 @@ export class FarHouses {
     const sphere=sides.boundingSphere=tops.boundingSphere=box.getBoundingSphere(new T.Sphere())
     const part={walls:new T.Mesh(sides,this.wall),roofs:new T.Mesh(tops,this.roof),steps,sphere}
     for(const mesh of [part.walls,part.roofs]){mesh.matrixAutoUpdate=false;this.group.add(mesh)}
-    this.parts.push(part)
+    this.parts.set(s,part)
     this.count+=s.houses
+  }
+  /** Let go of the houses of one square again. */
+  remove(square:HouseSquare){
+    const part=this.parts.get(square)
+    if(!part)return
+    for(const mesh of [part.walls,part.roofs]){this.group.remove(mesh);mesh.geometry.dispose()}
+    this.parts.delete(square)
+    this.count-=square.houses
   }
   /** Leave out what is too small to see from here. A point of the picture covers `pixel` metres at one metre. */
   look(eye:T.Vector3,pixel:number,fine=1){
-    for(const {walls,roofs,steps,sphere} of this.parts){
+    for(const {walls,roofs,steps,sphere} of this.parts.values()){
       const least=Math.max(0,eye.distanceTo(sphere.center)-sphere.radius)*pixel*1.6/fine
       let i=0
       while(i<SIZES.length-1&&SIZES[i]>least)i++
@@ -188,7 +210,7 @@ export class FarHouses {
     this.soft.value=Math.max(1,soft)
   }
   dispose(){
-    for(const {walls,roofs} of this.parts){walls.geometry.dispose();roofs.geometry.dispose()}
+    for(const square of [...this.parts.keys()])this.remove(square)
     this.wall.dispose()
     this.roof.dispose()
     this.group.clear()
