@@ -259,6 +259,31 @@ test('a cyclist crossing the track protects the same tram and releases it after 
   assert.ok(cycles.update({dt:0,focus})[0].z>10)
 })
 
+// A tram stops for a cyclist who cannot leave because of a car, whose driver waits for a cyclist further on.
+// That one used to wait for the tram, and all four stood there for good.
+test('a stopped tram lets a cyclist pass whom the queue in front of it waits for',()=>{
+  const route=line('1-0',[[-300,0],[300,0]],[0,600]),lane=(x:number,z:number,e:number)=>{
+    const p:Point[]=[[x,10,-100],[x,10,100]]
+    return {p,next:[[e,[p[1],[x+400,10,z],[x+400,10,-z],p[0]]]] as [number,Point[]][],v:4,w:1}
+  }
+  for(const queue of [1,2])for(const ahead of [5,8,12,20,28])for(const waits of [true,false]){
+    const x=-20,cycles=createTraffic({version:1,modes:{cycle:[lane(x,110,0),lane(x+ahead,120,1)]}},flat,{'1-0':route},[
+      ...Array.from({length:queue},(_,i)=>({kind:'cycle' as const,id:10+i,edge:0,s:99.5-3*i,speed:0})),{kind:'cycle',id:20,edge:1,s:85,speed:3}])
+    const tram={key:'1-0',uid:'a',s:300+x-18,speed:0,stock:'x54' as const},focus={x:0,z:0}
+    const at=(id:number)=>cycles.inspect(focus,200).find(a=>a.id===id)!
+    const car={x:x+.5,y:10,z:3.4,tx:1,tz:0,h:2.25,w:.9,id:14,speed:0,rider:()=>waits?20:undefined}
+    let passed=false
+    for(let i=0;i<400;i++){
+      cycles.around(passed?[]:[car])
+      cycles.room.claim(tram,1)
+      cycles.advance(.1,[tram],focus,3600*12)
+      passed||=at(20).z>3
+      if(i===120)assert.equal(passed,waits,'only the cyclist whom the driver waits for goes ahead of the tram')
+    }
+    if(waits)assert.ok(cycles.room(tram,1)>20,'the tram can go on')
+  }
+})
+
 test('a main road in the distance cannot hold a tram beyond the area where drivers see it',()=>{
   const main=road('Main','primary',CARS,[[-900,0],[900,0]])
   const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])

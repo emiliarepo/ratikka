@@ -6,6 +6,8 @@ export interface Site {
   roadDeck?(x:number,z:number):number|undefined // a road with its own surveyed deck
   deck(x:number,z:number,y:number):number|undefined
   relief(x:number,z:number):number|undefined
+  /** Whether a fence or a garden wall stands there. */
+  fenced?(x:number,z:number):boolean
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
   parked?(x:number,z:number):boolean            // a car in a marked bay stands here
   platformEdge?(x:number,z:number,nx:number,nz:number):number|undefined
@@ -60,6 +62,8 @@ function centre(net:Net,e:number,site:Site,{x,z,nx,nz,step}:Axis):Cross{
     for(const s of [-1,1]){
       let edge=from,gap=0
       for(let d=.5;d<17&&gap<1.5;d+=.5){
+        // Paving goes on behind a fence, but no road does.
+        if(site.fenced?.(x[i]+nx[i]*(from+s*d),z[i]+nz[i]*(from+s*d)))break
         if(road.has(at(from+s*d)??-1)){
           // The two missing samples are 0.5 and 1 m past the last road sample.
           if(!one&&gap>=1&&Math.abs(edge)>=usual/2&&separator(i,edge+s*.75,s)){

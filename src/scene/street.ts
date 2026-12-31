@@ -5,7 +5,7 @@ import type {Markets} from './market.js'
 import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
-import {materialOpacity} from 'three/tsl'
+import {materialOpacity,max,smoothstep} from 'three/tsl'
 import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
@@ -74,7 +74,12 @@ import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
-const pore=lampLit(),contact=contactShade()
+/** What is quite black is a hole, and gives back no sky. */
+const pore=initialLevel.compact?lampLit():lampLit({},({directSpecular,indirectSpecular})=>{
+  const solid=smoothstep(0,.0008,max(painted.r,painted.g,painted.b))
+  directSpecular.mulAssign(solid)
+  indirectSpecular.mulAssign(solid)
+}),contact=contactShade()
 if(!initialLevel.compact)Object.assign(pore,{colorNode:rimed(painted,.8),vertexColors:false})
 let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
@@ -174,7 +179,7 @@ function cabinet(p:LinePose,m:Batch){
 /** A drain with its mouth in the kerbstone: water runs along the kerb and falls in there. Its iron lid lies on the pavement behind, closed, with
  * a rim, rows of studs and two holes to lift it by. */
 function mouthed({x,z,wx,wz,off}:NonNullable<ReturnType<typeof drainMouth>>,m:Batch,tile:Tile){
-  const iron=0x4b4e4c,worn=0x5d605d,dark=0x0e1011,half=.27,lid=Math.max(off,.2+half*.8)
+  const iron=0x313433,worn=0x3f4240,dark=0,half=.27,lid=Math.max(off,.2+half*.8)
   const at=(back:number,along:number,h:number):Vertex=>{
     const u=x+wx*back-wz*along,v=z+wz*back+wx*along
     return [u,localSurface(tile,u,v).y+h,v]
@@ -269,8 +274,10 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
 // The lamp register marks path lights with a 5 m post (PARK_SIZE).
+/** The sodium lamp of a path. With the warm tint that all lamps get its green is half of the red, a dull yellow. With less of it grass and leaves glowed like embers. */
+const OLD=[1,.62,.24] as const
 const isClassic=(size:number)=>size===.62
-const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(size)?[p.x,p.y+5.04,p.z,9.7,53,...OLD]:
   [...xyz(p,1.035,7.89*size),15*size,123*size*size,...lampTint(p.x,p.z)]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */

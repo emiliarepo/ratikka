@@ -135,8 +135,29 @@ test('granite comes to light along a natural shore, and only there and on reques
   let bare=0
   for(let z=4;z<189;z++){
     if(weight(rock.map,118,z)>200)bare++
-    assert.equal(weight(rock.map,105,z),0,'the lawn behind the shore')
+    assert.equal(weight(rock.map,94,z),0,'the lawn behind the shore')
   }
   // Lawn and reeds reach the water in between.
   assert.ok(bare>60&&bare<180,String(bare))
+})
+
+test('long granite backs slope into the sea on a steep shore, not beside a quay and hardly on a flat one',()=>{
+  function shore(rise:number,quay=false){
+    const land=tile(()=>GRASS)
+    for(let z=0;z<193;z++)for(let x=0;x<193;x++)land.h[z*193+x]=x>=120?-160:Math.min(260,30+rise*(120-x))
+    const {h}=land,backs=bedrock({...land,...quay?{quays:[['q',1,[120,1.6,0,1,0,0],[120,1.6,192,1,0,192],0,[]]]}:{}},true)?.backs
+    let over=0,rim=0
+    if(backs)for(let p=0;p<h.length;p++)if(backs[p]>Math.max(h[p],20)){
+      over++
+      const x=p%193,z=(p-x)/193
+      if(!x||!z||x===192||z===192)rim++
+      assert.ok(x>85&&x<142&&backs[p]<460,`${x} ${z} ${backs[p]}`)
+    }
+    assert.equal(rim,0,'none is cut by the edge of the tile')
+    return over
+  }
+  const steep=shore(30)
+  assert.ok(steep>400,String(steep))
+  assert.ok(shore(2)<steep/2)
+  assert.equal(shore(30,true),0)
 })

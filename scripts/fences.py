@@ -22,7 +22,7 @@ import sys
 
 import numpy as np
 from rasterio.features import shapes
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import binary_dilation, distance_transform_edt, map_coordinates
 import shapely as sh
 from shapely.ops import substring
 
@@ -30,9 +30,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from compiler.geo import GEODATA, T, parts  # noqa: E402
-from compiler.layout import (ASPHALT_CYCLE, BALLAST, CAST_ROAD, CROSSING, CYCLE, ROAD, ROADSETTS, STOP, TRAM, WATER, metres)  # noqa: E402
+from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, BALLAST, CAST_ROAD, CROSSING, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STOP, TRAM, WATER, metres)
+from compiler.layout import STONE as STONE_GROUND  # noqa: E402
 from compiler.sources.osm import fences as source_fences  # noqa: E402
-from scripts.bridge_rails import TRAM as TRAM_ROOM, unpacked  # noqa: E402
+from scripts.bridge_rails import unpacked  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import heights  # noqa: E402
 from scripts.retaining_walls import Ways, packed, read  # noqa: E402
@@ -53,9 +54,17 @@ KNEE = .5
 NEVER = {'rope', 'chain', 'temporary', 'hedge', 'net', 'electric', 'handrail', 'guard', 'glass', 'plastic', 'silt', 'snow', 'jersey_barrier', 'noise_barrier', 'fabric', 'bollard', 'roof'}
 
 DRIVEN = [ASPHALT_CYCLE, BALLAST, CAST_ROAD, CROSSING, CYCLE, ROAD, ROADSETTS, STOP, TRAM, WATER]
+CARRIAGE = [ASPHALT_CYCLE, CAST_ROAD, CROSSING, CYCLE, ROAD, ROADSETTS, STOP, TRAM]
+WALKED = [ASPHALT_WALK, PAVE, SETT, STONE_GROUND]
 EDGE = .55      # A fence may stand on the rim of a road, so look this far to both sides
 TRACK = 2.3     # From the middle of a railway track
+TRAMS = 2.2     # and of a tram track, for all that a tram swings out in a bend
+ON_BRIDGE, IN_TUNNEL = 2, 8  # Flags of a road in traffic.rc
+CARS = 1.6      # and of a road that cars of the game drive
+WIDE = 2.6      # and at most from the middle of any mapped way
+UNKNOWN = 500.  # metres to the nearest mapped way, beyond which the map of ways has an end rather than a gap
 PLATFORM = .4
+DECK = 1.2      # Round a bridge, where people step off it
 STAIR = .3      # Beside a stair
 DOOR = 1.4      # In front of the door of a house
 GATE = 1.4
@@ -67,7 +76,11 @@ PLACE = 3.      # A place made by hand has fences of its own
 DEAD_END = 4.   # A way that ends this far before a fence leads to a gate in it
 WALKER = .9     # Half the opening for the people of the game
 STEEP, LEDGE = 1.2, 1.2  # Climb in a metre along a fence, and the step across it
+SAG, BAY = .2, 1.3  # A bay of a fence is straight, so the ground may not bend more under half of one
+KERB = 1.8      # The room for people between the end of a fence and a carriageway
 STUB = 1.2
+SCRAP, ALONE = 6., 3.5  # Less fence than this goes, if no other fence and no house stands so close to it
+MOSTLY = .3     # A fence goes too when less than this share of it is left
 STEP = .5
 BODY = .32      # As in src/town/buildings/walls.ts
 YARD = 12.      # Nobody needs a way into less, in square metres
@@ -152,8 +165,9 @@ class Open:
         trams = [sh.LineString([(p[0], p[2]) for p in r['points']]) for r in paths.get('routes', {}).values() if 'points' in r]
         # Long tracks in short pieces, so that a search finds few of them.
         self.railway = Finder([g for line in rails for g in cut(line)])
-        self.tracks = Finder([g.buffer(TRACK) for g in self.railway.shapes]+[g.buffer(TRAM_ROOM) for line in trams for g in cut(line)])
-        self.decks = Finder([sh.Polygon(d['outline']).buffer(.3) for d in paths['crossings'] if len(d.get('outline') or ()) > 2])
+        self.tracks = Finder([g.buffer(TRACK) for g in self.railway.shapes]+[g.buffer(TRAMS) for line in trams for g in cut(line)])
+        self.roads = Finder([g.buffer(CARS) for line in driven_roads(read(city/'traffic.rc')) for g in cut(line)])
+        self.decks = Finder([sh.Polygon(d['outline']).buffer(DECK) for d in paths['crossings'] if len(d.get('outline') or ()) > 2])
         self.stairs = Finder([self.ways.tree.geometries[n].buffer(self.ways.half[n]+STAIR, cap_style='flat') for n in np.flatnonzero(self.ways.stairs)])
         self.loops = Finder([sh.LineString([p[:2] for p in loop['points']]) for loop in read(city/'walkers.rc')['loops'] if len(loop['points']) > 1])
         self.ends = self.dead_ends()
@@ -186,14 +200,26 @@ class Open:
         """(reason, shape) of all that a fence must leave open."""
         p = sh.get_coordinates(line)
         wall = np.column_stack((p, np.zeros((len(p), 2))))
-        yield 'way', sh.union_all([*self.ways.through(wall), *self.ways.openings(wall), *self.ends.near(line, 0)])
+        beside = []
+        for n in self.ways.tree.query(line, predicate='dwithin', distance=WIDE):
+            room = min(WIDE, max(WALKER, self.ways.half[n]))
+            if (way := self.ways.tree.geometries[n]).dwithin(line, room):
+                beside.append(way.intersection(line.buffer(5)).buffer(room))
+        yield 'way', sh.union_all([*self.ways.through(wall), *self.ways.openings(wall), *self.ends.near(line, 0), *beside])
         walkers = [q.buffer(WALKER) for loop in self.loops.near(line, 0) for q in sh.get_parts(sh.centroid(sh.get_parts(loop.intersection(line))))]
         yield 'walkers', sh.union_all(walkers) if walkers else sh.Polygon()
-        for name, finder in (('gate', self.gates), ('door', self.doors), ('station', self.stations), ('platform', self.platforms), ('track', self.tracks),
+        for name, finder in (('gate', self.gates), ('door', self.doors), ('station', self.stations), ('platform', self.platforms), ('track', self.tracks), ('road', self.roads),
                              ('stair', self.stairs), ('bridge', self.decks)):
             found = finder.near(line, 0)
             if found:
                 yield name, sh.union_all(found)
+
+
+def driven_roads(traffic):
+    """The middle of every road on the ground that cars of the game drive. See packedWays in src/life/traffic/flow/map.ts."""
+    for _, flags, _, _, _, _, *steps in (*traffic['ways'], *traffic.get('access', ())):
+        if not flags & (ON_BRIDGE | IN_TUNNEL):
+            yield sh.LineString(np.cumsum(np.reshape(steps, (-1, 2)), axis=0)/10)
 
 
 def cut(line, length=60.):
@@ -224,6 +250,19 @@ def own_points(tile, x, z):
     return points, ways
 
 
+def sticks_out(p, walked, kerb, toward, ends):
+    """Where the end of a fence crosses the pavement to the carriageway. `ends` says which of its two ends stand free."""
+    way = np.gradient(p, axis=0)
+    way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
+    out = walked & (kerb < KERB) & (np.abs((toward*way).sum(1)) > .6)
+    runs = np.flatnonzero(np.diff(np.r_[False, out, False])).reshape(-1, 2)
+    for a, b in runs:
+        # A fence that turns at the pavement and goes on along it stays whole.
+        if not (a == 0 and ends[0] or b == len(p) and ends[1]):
+            out[a:b] = False
+    return out
+
+
 def look(job):
     """What the ground, the houses and the walls of one tile leave of the fences in it."""
     path, i, k, found = job
@@ -233,6 +272,7 @@ def look(job):
     f = tile['factor']
     ground = np.frombuffer(b64(tile['ground']), 'u1').reshape(T*f+2, T*f+2)
     h = heights(tile)/100
+    kerb, at = distance_transform_edt(~np.isin(ground, CARRIAGE), return_indices=True)
     houses = {name: sh.make_valid(sh.Polygon(rings[0])) for name, rings, *_ in tile.get('walls', []) if name[0] == 'b' and name != 'boulder'}
     bodies = [sh.make_valid(sh.Polygon(rings[0])) for name, rings, *_ in tile.get('walls', []) if name[0] != 'b' and len(rings[0]) > 2]
     made = [sh.LinearRing(rings[0]) for name, rings, *_ in tile.get('walls', []) if not re.match(r'b|rw|nw', name) and len(rings[0]) > 2]
@@ -243,15 +283,19 @@ def look(job):
     points, ways = own_points(tile, x0, z0)
     place = sh.MultiPoint(points).buffer(PLACE) if points else None
 
+    def cell(p):
+        q = np.clip(((p-(x0, z0))*f).astype(int), 0, T*f-1)+1
+        return q[:, 1], q[:, 0]
+
     def ident(p):
-        at = np.clip(((p-(x0, z0))*f).astype(int), 0, T*f-1)+1
-        return ground[at[:, 1], at[:, 0]]
+        return ground[cell(p)]
 
     def level(p):
         q = np.clip(p-(x0, z0), 0, T)
         return map_coordinates(h, q.T[::-1], order=1)
     out, gone, wet = [], Counter(), False
-    for n, name, masonry, points in found:
+    others = sh.STRtree([sh.LineString(points) for *_, points in found])
+    for n_own, (n, name, masonry, points) in enumerate(found):
         whole = sh.LineString(points)
         if name in ways:
             gone['made by hand'] += whole.length
@@ -273,14 +317,21 @@ def look(job):
             kinds = np.array([ident(q) for q in (p, p+side, p-side)])
             y, left, right = level(p), level(p+side), level(p-side)
             wet |= bool((kinds == WATER).any())
-            water = kinds[0] == WATER
+            water = binary_dilation(kinds[0] == WATER)
             driven = np.isin(kinds, DRIVEN).all(0) & ~water
             climb = np.abs(np.gradient(y, s)) > STEEP if len(s) > 1 else np.zeros(len(s), bool)
-            slope = (climb | (np.abs(left-right) > LEDGE)) & ~driven & ~water
+            bend = y-(np.interp(s-BAY, s, y)+np.interp(s+BAY, s, y))/2
+            slope = (climb | (np.abs(left-right) > LEDGE) | (np.abs(bend) > SAG) & (s > BAY) & (s < line.length-BAY)) & ~driven & ~water
+            c = cell(p)
+            toward = np.column_stack((at[1][c]-c[1], at[0][c]-c[0])).astype(float)
+            toward /= np.maximum(np.hypot(*toward.T), 1e-6)[:, None]
+            ends = [bool((np.abs(q-(x0, z0)) > .02).all() and (np.abs(q-(x0+T, z0+T)) > .02).all()) and
+                    not any(o != n_own for o in others.query(sh.Point(q), predicate='dwithin', distance=.3)) for q in (p[0], p[-1])]
+            across = sticks_out(p, np.isin(kinds[0], WALKED), kerb[c]/f, toward, ends) & ~driven & ~water
             step = line.length/(len(s)-1)
-            for why, mask in (('water', water), ('road or yard of asphalt', driven), ('slope', slope)):
+            for why, mask in (('water', water), ('road or yard of asphalt', driven), ('slope', slope), ('across a pavement', across & ~slope)):
                 gone[why] += float(mask.sum())*step
-            bad = water | driven | slope
+            bad = water | driven | slope | across
             for a, b in np.flatnonzero(np.diff(np.r_[False, ~bad, False])).reshape(-1, 2):
                 if b-a > 1:
                     out.append((n, np.round(sh.get_coordinates(substring(line, s[a], s[b-1])), 2)))
@@ -379,10 +430,10 @@ def yards(pieces, others, open_ways, report):
     """Openings into every yard that the fences would close. `pieces` are (line, kind), `others` what stands there anyway.
 
     The ground falls into parts, with the fences between them. The shortest set of new gates joins all parts to the
-    outside, each where a way or a door is nearest."""
+    outside, each where a way or a door is nearest. Returns the gates, and the pieces that shut a yard where no gate helps."""
     bodies = [solid(line, kind) for line, kind in pieces]+[g.buffer(BODY) for g in others]
     if not pieces:
-        return []
+        return [], set()
     tree, owner = sh.STRtree(bodies), list(range(len(bodies)))
 
     def root(n):
@@ -395,7 +446,7 @@ def yards(pieces, others, open_ways, report):
     groups = defaultdict(list)
     for n in range(len(bodies)):
         groups[root(n)].append(n)
-    gates = []
+    gates, shut = [], set()
     for members in groups.values():
         mine = [n for n in members if n < len(pieces)]
         if not mine:
@@ -444,9 +495,30 @@ def yards(pieces, others, open_ways, report):
             gates.append((n, s))
         for r in range(len(rooms)):
             if inside[r] >= YARD and part(r) != part(outside):
-                near = any(pieces[n][0].dwithin(rooms[r], BODY+.2) for n in mine)
-                report['closed by a fence and other things' if near else 'closed by houses'] += 1
-    return gates
+                near = {n for n in mine if pieces[n][0].dwithin(rooms[r], BODY+.2)}
+                shut |= near
+                report['yards cleared of a fence' if near else 'yards closed by houses'] += 1
+    return gates, shut
+
+
+def left_over(pieces, owners, whole, houses):
+    """The pieces that make no fence any more: a few metres on their own, and the rest of a fence that is mostly gone."""
+    group, tree = list(range(len(pieces))), sh.STRtree(pieces)
+
+    def root(n):
+        while group[n] != n:
+            group[n] = group[group[n]]
+            n = group[n]
+        return n
+    for a, b in zip(*tree.query(pieces, predicate='dwithin', distance=ALONE)):
+        group[root(a)] = root(b)
+    together, stands, left = Counter(), set(), Counter()
+    for n, g in enumerate(pieces):
+        together[root(n)] += g.length
+        left[owners[n]] += g.length
+    for n in tree.query(houses, predicate='dwithin', distance=.6)[1] if houses else ():
+        stands.add(root(n))
+    return {n for n in range(len(pieces)) if together[root(n)] < SCRAP and root(n) not in stands or left[owners[n]] < MOSTLY*whole[owners[n]].length}
 
 
 def encode(line, i, k):
@@ -502,6 +574,9 @@ def plan(stage, names, folder, jobs=2):
             report['out: '+why] += line.length
             continue
         fences.append((name, tags, line))
+    alone = sum(not len(openings.ways.tree.query(line, predicate='dwithin', distance=UNKNOWN)) for *_, line in fences)
+    if alone > 10+len(fences)/50:
+        raise SystemExit(f'{alone} of {len(fences)} fences have no mapped way near them. features.jsonl does not reach as far as fences.jsonl.')
     tree = sh.STRtree([line for *_, line in fences])
     jobs_of, gaps = defaultdict(list), {}
     for n, (name, tags, line) in enumerate(fences):
@@ -547,12 +622,15 @@ def plan(stage, names, folder, jobs=2):
             about.append((n, height, int(name[1:]) % 97))
         report[f'shape from {"tags" if known else "the setting"}'] += sum(g.length for g in merged)
     gates = defaultdict(list)
-    found = yards(pieces, [*houses.values(), *bodies], openings, report)
+    found, shut = yards(pieces, [*houses.values(), *bodies], openings, report)
     for n, s in found:
         gates[n].append(s)
     report['yards opened'] = len(found)
-    done, ends = [], defaultdict(list)
+    done, owners, ends = [], [], defaultdict(list)
     for m, ((line, kind), (n, height, tone)) in enumerate(zip(pieces, about)):
+        if m in shut:
+            report['out: shuts a yard'] += line.length
+            continue
         rest = line
         for s in gates[m]:
             rest = rest.difference(line.interpolate(s).buffer(GATE/2))
@@ -561,11 +639,19 @@ def plan(stage, names, folder, jobs=2):
                 report['out: stub'] += g.length
                 continue
             done.append((g, kind, height, tone))
+            owners.append(n)
             report['kind '+NAMES[kind]] += g.length
             report['drawn'] += g.length
             if kind == PANEL:
                 ends[n].append(g)
+    scraps = left_over([g for g, *_ in done], owners, [line for *_, line in fences], list(houses.values()))
+    for m in scraps:
+        report['out: scrap'] += done[m][0].length
+        report['drawn'] -= done[m][0].length
+        report['kind '+NAMES[done[m][1]]] -= done[m][0].length
+    done = [row for m, row in enumerate(done) if m not in scraps]
     for n, found in ends.items():
+        found = [g for g in found if any(g is row[0] for row in done)]
         done += [(g, PORTAL, HEIGHT[PORTAL], 0) for g in portals(fences[n][2], found)]
     result = rows_of(done)
     return {key: result.get(key, []) for key in names & cells}, report

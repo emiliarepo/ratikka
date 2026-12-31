@@ -25,7 +25,7 @@ function radishes(solid:Batch,l:number,r:number,y:number,top:number,z:number,sid
   }
 }
 
-/** Every fifteen metres or so a ribbed panel carries the name of the station, for those who look out of the train. */
+/** Every fifteen metres or so a ribbed panel carries the name of the station, below the upper edge of the train windows. */
 export const named=(x:number)=>[7,10].includes((Math.round(x/2.5)+36)%12)
 
 /** One bay of the wall from `x` on, `w` wide. */

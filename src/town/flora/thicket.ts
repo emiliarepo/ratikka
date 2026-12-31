@@ -14,7 +14,7 @@ const STEP=1/3,ACROSS=CELL/STEP
 const RIM=8,WIDE=ACROSS+1+2*RIM
 const SHRUB=3,KERB=12
 /** Shoots to a square metre of hedge, by kind: more of those with small leaves. */
-const SHOOTS=[190,190,230,250,130,130]
+const SHOOTS=[180,180,205,240,130,130]
 /** Pavement, granite, setts, concrete and asphalt walks, by their numbers in a tile. */
 const PAVED=new Set([6,10,11,19,23,24]),ROAD=new Set([7,22,25])
 /** Metres between the middle of a track and the nearest shoot, between it and a weed, and between it and cow parsley, whose heads would brush the trams. */
@@ -151,7 +151,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
           const v=(n:number,j:number)=>position[n*3+j],ux=v(d,0)-v(c,0),uy=v(d,1)-v(c,1),uz=v(d,2)-v(c,2),wx=v(e,0)-v(c,0),wy=v(e,1)-v(c,1),wz=v(e,2)-v(c,2)
           const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx,twice=Math.hypot(nx,ny,nz)
           if(!(parts[c*3]+parts[d*3]+parts[e*3]))continue
-          for(let left=twice*.5*SHOOTS[parts[c*3+2]]*(kept[c]?1.45:1);left>r();left--){
+          for(let left=twice*.5*SHOOTS[parts[c*3+2]]*(kept[c]?1.6:1);left>r();left--){
             let f=r(),g=r()
             if(f+g>1){f=1-f;g=1-g}
             const mix=(j:number)=>v(c,j)+(v(d,j)-v(c,j))*f+(v(e,j)-v(c,j))*g,open=parts[c*3+1]*(1-f-g)+parts[d*3+1]*f+parts[e*3+1]*g
@@ -160,7 +160,7 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
             // A hedge is bare at its foot, where it gets no light, and wood dies there and inside.
             if(low&&lot<.35)continue
             const x=mix(0),y=mix(1),z=mix(2),dead=r()<(low?.3:.035)
-            shoots.push([x,y,z,nx/twice,ny/twice,nz/twice,cut?Math.min(1,.35+open):open,(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
+            shoots.push([x,y,z,nx/twice,ny/twice,nz/twice,cut?Math.min(1,.6+open*.5):open,(dead?DEAD:kind*VARIANTS+(r()<.5?1:0))+(cut?KEPT:0)])
             // A few shoots have grown out since the hedge was cut. A bush that nobody cuts has more of them, and they hang over.
             if(dead||ny/twice<.6||r()>(cut?.008:.028))continue
             let a=(r()-.5)*(cut?.5:1.1),b=(r()-.5)*(cut?.5:1.1),px=x,py=y,pz=z

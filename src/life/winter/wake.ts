@@ -22,7 +22,7 @@ interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'|'sunlight'|'
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
 interface Cars {readonly sections:readonly {length:number;group?:T.Object3D}[]}
-interface Line {pose(s:number,lateral:number,out:Pose):Pose}
+export interface Line {pose(s:number,lateral:number,out:Pose):Pose}
 
 const kinds=['mist','powder','bead','lump','leaf','drip'] as const
 type Kind=typeof kinds[number]
@@ -137,16 +137,12 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
 }
 const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 
-/** Spray, slush, powder and leaves behind all vehicles near the eye. */
-export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){
-  const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
-  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
-  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
-  /** The vehicle, or half of a tram, that throws now. */
-  const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
-  const seen=new T.Vector3(),drop=new T.Vector3(),back=new T.Matrix4()
-  /** Leaves lie where a tree stands within some ten metres. */
-  function leafy(x:number,z:number){
+/** What the sand of a driven tram needs to know of it. */
+export interface Sander {s:number;speed:number;direction:number;wheels:{bogies:readonly {at:number;sand:number}[]}}
+/** Tells where leaves lie: a tree that sheds them stands within some ten metres. */
+export function createLeafy(tiles:ReadonlyMap<string,Tile>){
+  const groves=new WeakMap<Tile,Set<number>>()
+  return (x:number,z:number)=>{
     const tile=tiles.get(cellKey(x,z))
     if(!tile)return false
     let grove=groves.get(tile)
@@ -159,6 +155,16 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     }
     return grove.has(Math.floor(x/8)*65536+Math.floor(z/8))
   }
+}
+
+/** Spray, slush, powder and leaves behind all vehicles near the eye. */
+export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){
+  const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
+  const leafy=createLeafy(tiles),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
+  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
+  /** The vehicle, or half of a tram, that throws now. */
+  const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
+  const seen=new T.Vector3(),drop=new T.Vector3(),back=new T.Matrix4()
   /** Turn to a vehicle. Returns whether it is near enough and moves. */
   function turn(id:string|number,x:number,y:number,z:number,tx:number,tz:number,speed:number,half:number,wide:number,tram:boolean,tall=tram,last=true){
     w.dist=(x-eye.x)**2+(z-eye.z)**2
@@ -298,6 +304,15 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       }
       near.sort((a,b)=>a.dist-b.dist)
       pool.update(clock,ctx.night)
+    },
+    /** Sand that runs out of its pipes before the bogies that need it. Most of it stays on the rail, and the wheel blows a little dust off. */
+    pours(clock:number,step:number,route:Line,{s,speed,direction,wheels:{bogies}}:Sander){
+      if(!(step>0&&step<.5)||Math.abs(speed)<.3)return
+      for(const b of bogies)if(b.sand>0)for(const side of [-.5,.5])for(let n=Math.floor(16*step+rand());n>0;n--){
+        const {x,y,z,tx,tz}=route.pose(s+direction*(b.at+1.2-.5*rand()),0,pose),out=side*(.2+.9*rand()),along=speed*(.2+.2*rand())
+        if((x-eye.x)**2+(z-eye.z)**2<REACH**2)
+          pool.add('powder',clock+step*rand(),x-tz*side,y+.05+.08*rand(),z+tx*side,tx*along-tz*out,.1+.25*rand(),tz*along+tx*out,.5+.5*rand(),.06,.35+.3*rand(),.3)
+      }
     },
     clear(){pool.clear();splashed.clear();heard.clear();rustled.clear()},
     dispose(){pool.dispose()}

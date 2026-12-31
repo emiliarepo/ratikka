@@ -50,9 +50,19 @@ The time during which another vehicle or a crossing holds the player back is tak
 - Only linked berths, equal route keys and the sharing table imply common track. Parallel or nearby rails never do.
 - Late cars recover time from surplus dwell. A long delay moves into the next leg.
 - After a time jump the last three minutes of traffic are rebuilt. Older disruption is lost.
+- Late cars never shorten a stand that belongs to their driver (`run.stands`).
 - Departure boards still show nominal times, so a blocked tram can be later than its board.
 
 Passengers riding fast (8×) skip road detail far from the route. Trams always keep full track, stop and door logic.
+
+## How a tram is driven
+
+[`manner.ts`](../src/travel/manner.ts) notes how a tram is driven from stop to stop: the speed every half second, how long it stood, how late it left and where it rang. A run of the timetable can be given such a manner. The notes are a few kB, the last three rides are kept, and they never leave the device.
+
+- Only `arrive`, `depart` and the speeds on each leg (`run.driven`) change. `Separation`, the signals and the road reservations read the place and speed of that tram as they do for any other, and nothing in them knows about it.
+- It never leaves before its chart, never exceeds the limit of the track or a bend, and stands at least the usual 14 seconds. It repeats at most 90 seconds at a stop and 3 minutes of delay.
+- It is back on its chart when it leaves for its last leg. Layovers, shared terminals and its next trip therefore stay as they were. A leg that would not leave time for that is driven as usual.
+- The times change only while the tram and the stop where they begin are out of sight, and go back when the trip is over. A reload also puts them back.
 
 ## Accepting a line
 

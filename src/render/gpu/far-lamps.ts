@@ -129,7 +129,8 @@ export class FarLamps {
   readonly near:LampMap
   readonly wide:LampMap
   /** `wall` is how much of the light on the road beside it a wall gets, for how far pools have flowed together. */
-  constructor(shape:Shape,texel=4,span:Span=reach=>reach,private readonly stronger=STRONGER,private readonly wall:(lines:F)=>F|number=()=>.8){
+  constructor(shape:Shape,texel=4,span:Span=reach=>reach,private readonly stronger=STRONGER,private readonly wall:(lines:F)=>F|number=()=>.8,
+              /** From where to where the light on a wall fades upwards, in metres above the lamp. */private readonly rise:readonly [top:number,full:number]=[4.5,-2.5]){
     this.near=new LampMap(texel,shape,span)
     this.wide=new LampMap(16,broad(shape,span),reach=>Math.max(span(reach),16*SPREAD),this.near)
   }
@@ -148,7 +149,7 @@ export class FarLamps {
           pool.addAssign(this.wide.read(w,0).mul(inner.oneMinus()).mul(smoothstep(.98,.8,max(abs(w.x),abs(w.y)))))
         })
         // Roofs stay dark above the lamps, and walls a little higher.
-        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
+        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(...this.rise,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
         use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(this.wall(lines),1,flat)))
       })
     })
