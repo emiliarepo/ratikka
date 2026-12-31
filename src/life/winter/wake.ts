@@ -213,7 +213,7 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
           if(near&&rand()<.5)put('powder',when(),half+.1,side*(.3+rand()),.06,.8,side*(1.4+1.6*rand()),1+1.2*rand(),.5,.08,.35,.6*flood)
         }
         if(last)for(let n=times((tram?46:20)*flood*(own?.7:1));n>0;n--)
-          put('powder',when(),-half-1.5*rand(),wide*(rand()*2-1),.25+(tram?1.1:.5)*rand()*rand(),.5-.35*rand(),(rand()-.5)*1.1,.35+.7*rand(),tram?2.6+1.6*rand():1.2+.8*rand(),tram?.7:.35,(tram?2.4:1.3)+1.6*power,.3*flood)
+          put('powder',when(),-half-1.5*rand(),wide*(rand()*2-1),.25+(tram?1.9:.5)*rand()*rand(),.5-.35*rand(),(rand()-.5)*1.4,.35+(tram?1.5:.7)*rand(),tram?3+2*rand():1.2+.8*rand(),tram?.7:.35,(tram?2.8:1.3)+1.8*power,.34*flood)
       }
       if(tram)for(let n=times(34*power);n>0;n--){
         const side=either(),tail=rand()<.4

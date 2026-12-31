@@ -8,6 +8,7 @@ import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {laidBy,laden} from '../../render/winter-day.js'
+import {blizzard} from '../../render/blizzard.js'
 import {initialLevel} from '../../render/levels.js'
 import {settledOn} from '../../render/stir/settled.js'
 import type {Loose,Source} from '../../render/loose.js'
@@ -197,7 +198,7 @@ export function capSnow(rides=false){
     const wide=far(spot.mul(1.9/256)).toVar(),fine=far(spot.mul(11/256))
     const wave=wide.x.mul(.55).add(fine.y.mul(.25)).add(.62),stays=smoothstep(.08,.3,laden.add(wide.z.mul(.6)).sub(.38))
     const open:F=!rides&&shelter?shelter.open(place.add(vec3(0,.35,0))):float(1)
-    const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).toVar()
+    const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).mul(blizzard.deep.mul(3.4).add(1)).toVar()
     const blown=vec2(0).toVar()
     // Trams that go by lay their powder on benches and bins.
     if(!rides&&initialLevel.passes===3)full.addAssign(settledOn(place).mul(wide.x.mul(.5).add(.7)).mul(open).mul(.9))

@@ -1,6 +1,7 @@
 import type {Node} from 'three/webgpu'
-import {cameraPosition,dot,exp,length,min,sin,vec2,vec3} from 'three/tsl'
+import {cameraPosition,dot,exp,length,min,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {number,pair} from './gpu/nodes.js'
+import {grit} from './grit.js'
 import {wind} from './wind.js'
 
 type F=Node<'float'>
@@ -13,6 +14,8 @@ export const blizzard={
   on:number(),hard:number(),gust:number(),
   /** Metres of its snow on open, level ground. It stays for the rest of the ride. */
   deep:number(),
+  /** The way that it blew, one metre long. Drifts and white walls keep it when the wind turns later. */
+  way:pair(-.8,-.6),
   /** Metres that the driven snow has gone. */
   gone:pair(),
 }
@@ -50,4 +53,13 @@ export const drivenColour=(haze:V3)=>haze.mul(vec3(1.02,1,.945)) as unknown as V
 export function blow(seconds:number){
   const {x,y}=blizzard.gone.value,far=seconds>0&&seconds<.5?(6+9*wind.strength.value)*seconds:0
   blizzard.gone.value.set((x+wind.way.value.x*far)%FIELD,(y+wind.way.value.y*far)%FIELD)
+}
+
+/** The share of a wall that is white with snow which the storm has thrown at it. It holds on the side that faces the wind, in torn patches that follow
+ * the rough places of the wall, thickest at the foot and hardly on glass. */
+export function plastered(at:V3,out:V3,glass:F){
+  const along=at.x.mul(out.z).sub(at.z.mul(out.x)),read=(metres:number,lean:number)=>texture(grit).sample(vec2(along.add(at.y.mul(lean)),at.y).div(metres*256)) as unknown as Node<'vec4'>
+  const faces=smoothstep(.12,.85,dot(out.xz,blizzard.way).negate()).mul(smoothstep(.75,.3,out.y.abs())),rough=read(1.9,.35).x.mul(.42).add(read(.31,.2).y.mul(.36)).add(read(.045,0).z.mul(.22))
+  const holds=faces.mul(min(blizzard.deep.mul(1.35/DEPTH),1)).mul(glass.mul(-.75).add(1)).mul(.62)
+  return smoothstep(-.05,.07,holds.sub(rough)).mul(step(.001,holds)).mul(.92) as F
 }

@@ -9,8 +9,9 @@ import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4,ceil} from 'three/tsl'
+import {blizzard,plastered} from '../../render/blizzard.js'
 import {addLamplight} from '../../render/lamplight.js'
-import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,SNOW,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
@@ -1709,6 +1710,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night).mul(.95)))
       })
     }).Else(()=>{roofs(colour)})
+    if(deep)If(blizzard.deep.greaterThan(0).and(house.x.greaterThanEqual(0)),()=>{
+      const white=plastered(surface,normalWorldGeometry,glassShare).toVar()
+      colour.assign(mix(colour,vec3(...SNOW).mul(.94),white))
+      glow.mulAssign(white.oneMinus())
+      rough.assign(mix(rough,.93,white))
+      relief.mulAssign(white.mul(.7).oneMinus())
+    })
     return colour
   })()
   // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
