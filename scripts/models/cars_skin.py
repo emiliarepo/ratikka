@@ -191,16 +191,17 @@ class Skin:
         line, foot = self.creases(z)
         # Over the sharp line the side leans in. Under it lies a shallow plane that darkens, and the door runs flat to the soft line.
         lean = style.get('lean', .05)*(crease((k-line)/.26, style.get('soft', .02))+(k-line)/.26)/2
-        plane = style.get('groove', .02)*smooth((line-k)/.05)*smooth((k-line+.44)/.4)
-        plane += style.get('groove', .02)*.8*smooth((k-foot)/.06)*smooth((foot+.42-k)/.36)
+        groove = style.get('groove', .02 if self.tall else .011)
+        plane = groove*smooth((line-k)/.05)*smooth((k-line+.44)/.4)
+        plane += groove*.8*smooth((k-foot)/.06)*smooth((foot+.42-k)/.36)
         # Right over each line lies a narrow ledge that looks up, so that the sky draws both of them on any paint.
-        plane += style.get('ledge_', .013)*smooth((k-line)/.032)+style.get('sill', .011)*smooth((k-foot)/.034)
+        plane += style.get('ledge_', .013 if self.tall else .008)*smooth((k-line)/.032)+style.get('sill', .011 if self.tall else .007)*smooth((k-foot)/.034)
         # Nose and tail are smooth.
-        plane *= smooth((self.l-abs(z)-.12)/.4)
+        plane *= smooth((self.l-abs(z)-.12)/.4) if self.tall else smooth((self.l-abs(z)-.3)/.75)
         if self.tall:
             # The side of a van is one sheet: nearly flat, with a soft bow under its crease. Hollows would bend the street it shows.
             plane = style.get('bow', .012)*clamp((line-k)/line)**2
-        flare, wide = style.get('flare', .034), style.get('lip', .075)
+        flare, wide = style.get('flare', .034 if self.tall else .026), style.get('lip', .075 if self.tall else .11)
         out = 0
         for a, flare in zip(self.axles, (flare, flare+style.get('hips', 0))):
             d = math.hypot(z-a, y-self.r)
@@ -211,7 +212,7 @@ class Skin:
         for a in self.axles:
             d = math.hypot(z-a, y-self.r)-self.arch
             out += style.get('roll', .007)*(1-smooth((d-.012)/.022))
-        total = under+lean+plane+style.get('flare', .034)*.75+.007-out
+        total = under+lean+plane+style.get('flare', .026)*.75+.007-out
         return (total+math.sqrt(total*total+.00012))/2
 
     def end(self, y, top, rear):
