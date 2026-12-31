@@ -65,7 +65,7 @@ export const hazeTowards=(u:SkyUniforms)=>{
   if(!stormy())return fog(colour,depth)
   const {amount,colour:rain}=rainVeil(u),driven=Fn(()=>{
     const share=float(0).toVar()
-    If(blizzard.hard.greaterThan(0),()=>{share.assign(whiteout(positionWorld))})
+    if(!initialLevel.compact)If(blizzard.hard.greaterThan(0),()=>{share.assign(whiteout(positionWorld))})
     return share
   })().toVar(),both=max(depth.oneMinus().mul(amount.oneMinus()).oneMinus(),.0001).toVar(),all=both.oneMinus().mul(driven.oneMinus()).oneMinus()
   return fog(mix(mix(colour,rain,amount.div(both)),drivenColour(u.hazeTint),driven.div(all.max(.0001))),all)

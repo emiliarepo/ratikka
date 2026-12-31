@@ -81,7 +81,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
       if(chosen&&chosen!==own&&!live)lots.end()
       chosen=own
       const at=lots.at(ridden,{season:ctx.season,weather,live})
-      if(at===undefined||at>LENGTH){t=at??NaN;return rest()}
+      if(at===undefined||at>LENGTH){t=at??NaN;if(t>LENGTH)laid=1;return rest()}
       if(!plan||at<t-1)plan=new BlizzardPlan(lots.seed)
       t=at
       const closed=plan.closed(t),{way}=plan

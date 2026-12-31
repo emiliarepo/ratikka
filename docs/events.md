@@ -106,7 +106,7 @@ On one in 12 winter rides, and on one in four while it snows, a storm buries the
 
 [`plan.ts`](../src/scene/blizzard/plan.ts) is one storm in time: the sky closes, the snow falls, gusts come and go over seconds, it eases, and the light opens. It always blows in from the sea. [`index.ts`](../src/scene/blizzard/index.ts) hands it to the sky, the wind, the flakes and the depth of the snow, which shaders read from [`src/render/blizzard.ts`](../src/render/blizzard.ts). All of it is 0 on other days.
 
-The snow lies in two ways. On Ultra, [`drifts.ts`](../src/render/stir/drifts.ts) counts its depth within 60 m of the eye on the graphics card and lifts a surface as high: it gathers in the lee of cars, benches and walls, wheels cut tracks that fill in again, and a plough leaves a lane and a ridge. Farther away, and on High, the ordinary winter snow grows deeper by the same clock.
+The snow lies in two ways. On Ultra, [`drifts.ts`](../src/render/stir/drifts.ts) counts its depth within 60 m of the eye on the graphics card and lifts a surface as high: it gathers in the lee of cars, benches and walls, wheels cut tracks that fill in again, and a plough leaves a lane and a ridge. Farther away the ordinary winter snow grows deeper by the same clock. On the lower levels that snow fills the wheel tracks as an even sheet, and on phones only the sky, the flakes and the sounds are those of the storm.
 
 For checks, set `player.stage.blizzard.lots.fixed` to the second of the storm at which the ride should be, or to `false` for none, or film the rides named `blizzard-…` with `qa.ride`. `tests/blizzard.test.mts` holds the plan.
 
