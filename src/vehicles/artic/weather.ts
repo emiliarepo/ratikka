@@ -123,7 +123,7 @@ export function hanging(paint: V3, sky: V3, p: V3, along: F, edge: F, flat: F, r
   const at = from.div(vec2(size, size.mul(third.mul(0.5).add(1.05)))).toVar(), inside = smoothstep(0.65, 1.1, length(at)).oneMinus().mul(there).mul(close).toVar();
   // It is clear: the paint shows through, and the light of the sky, turned upside down, lies softly in its foot. The small bright point needs an eye close by.
   const foot = smoothstep(0, 1, at.y).mul(luck.mul(0.3).add(0.32)), glint = smoothstep(0.08, 0.26, length(at.sub(vec2(-0.3, -0.25)))).oneMinus().mul(smoothstep(0.0009, 0.0022, pixel).oneMinus());
-  return mix(paint, paint.mul(0.8).add(sky.mul(foot.add(glint.mul(0.4)))), inside);
+  return mix(paint, paint.mul(0.8).add(sky.mul(foot.add(glint.mul(0.15)).min(0.55))), inside);
 }
 
 /** Whether a place is on a wall that water runs down, from 0 to 1, and how far along it is. */
