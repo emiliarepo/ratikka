@@ -1,4 +1,5 @@
 import {SIZE,cellKey,type Ground} from '../../../town/ground/spatial.js'
+import {roof} from '../../../town/buildings/roofs.js'
 import {frame} from '../../../town/places/junatie/surface.js'
 import {fenceWalls} from '../../../town/streets/fences/record.js'
 import {occupied,type WallTile} from '../../../town/buildings/walls.js'
@@ -103,6 +104,12 @@ export function createSite(ground:Ground,far:Pick<Site,'relief'>):Site{
       let own=fences.get(tile)
       if(!own)fences.set(tile,own={walls:fenceWalls(tile)})
       return occupied(own,x,z)
+    },
+    // The camera can be some way above the street, so a low house or a wall hides nothing.
+    hidden(x,y,z,from){
+      const dx=from.x-x,dz=from.z-z,d=Math.hypot(dx,dz)
+      for(let s=12;s<d-12;s+=6)if(roof(ground.tiles,x+dx*s/d,z+dz*s/d)>y+5+14*s/d)return true
+      return false
     },
     relief:(x,z)=>far.relief(x,z),
     paving(x,z){

@@ -1,11 +1,10 @@
 import type {Object3D} from 'three'
-import {float,mix,positionWorld,smoothstep,vec3} from 'three/tsl'
 import {complete} from '../../../core/works.js'
 import {initialLevel} from '../../../render/levels.js'
 import {Batch,paint,type Vertex} from '../../../render/mesh.js'
-import {tones} from '../../../render/rainlight/shaders.js'
-import {SHOP,cityGlass,lampShare} from '../../buildings/glass.js'
+import {cityGlass} from '../../buildings/glass.js'
 import {pitches} from '../halli/market.js'
+import {hallBehind} from './inside.js'
 import {sheet} from './paint.js'
 
 export const pavilionId='b761168'
@@ -129,8 +128,7 @@ function cloth(panel: Panel){
   })
 }
 
-/** The lamps under the ceiling of the hall, through smoked glass. */
-const hallLight=()=>vec3(.93,.97,.88).mul(mix(.16,.5,smoothstep(3.4,7.4,positionWorld.y))).mul(lampShare({sunDir:tones.sunDir,cloud:float(0)},SHOP))
+const middle=[(corners[0][0]+corners[2][0])/2,(corners[0][1]+corners[2][1])/2] as const,side=[corners[1][0]-corners[2][0],corners[1][1]-corners[2][1]] as const,reach=Math.hypot(...side)
 
 export function addToriha(root: Object3D,market?: Object3D | null){
   return complete(torihaSteps(root,market))
@@ -143,7 +141,7 @@ export function* torihaSteps(root:Object3D,market?:Object3D|null){
   yield
   yield* b.adding(root,paint(),'Hakaniementori',true)
   glass.add(root,'Hakaniemi – Hagnäs C')
-  yield* panes.adding(root,cityGlass(paint(),initialLevel.compact?undefined:hallLight()),'Hakaniemen metron lasit',true)
+  yield* panes.adding(root,cityGlass(paint(),initialLevel.compact?undefined:hallBehind(middle,[side[0]/reach,side[1]/reach])),'Hakaniemen metron lasit',true)
   let slates: ReturnType<Layer['add']> | undefined
   if(market){
     const signs=atlas.layer()
