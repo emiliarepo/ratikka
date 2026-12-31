@@ -17,6 +17,7 @@ import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
+import {noisy,photo,veiled} from './photographer.js'
 import {speckle,standsFor,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -96,7 +97,7 @@ const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
  * compared. The least of every part by itself was black. */
 export const deeper=(a:Node<'vec4'>,b:Node<'vec4'>)=>vec4(min(a.rgb.add(a.a),b.rgb.add(b.a)),0)
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;white:V3;all:V3;light(p:V3,n:V3,even:V3):V3},clouds?:Clouds,sharedCurve=false,bodies?:Bodies,cells?:Cells){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'|'farthest'>)=>pictureNode(maps[name])
   const spill=picture('spill'),halo=createHalo(space,sky,u)
@@ -759,10 +760,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
     })
     const shown=vec3(0).toVar()
-    If(film.greaterThan(0),()=>{shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).mul(around?around.white:one).toVar()))}).Else(()=>{
+    If(film.greaterThan(0),()=>{
+      if(part==='lens'&&around)If(photo.greaterThan(0),()=>{c.assign(veiled(c,around.all))})
+      shown.assign(develop(c.mul(u.exposure).mul(film).mul(part==='lens'?open:afar).mul(around?around.white:one).toVar()))
+    }).Else(()=>{
       shown.assign(sharedCurve?develop(c.mul(u.exposure)):(neutralToneMapping as unknown as (c:V3,e:F)=>V3)(c,u.exposure))
     })
-    return vec4((sRGBTransferOETF as unknown as (c:V3)=>V3)(shown),1)
+    const paper=(sRGBTransferOETF as unknown as (c:V3)=>V3)(shown).toVar()
+    if(part==='lens')If(photo.greaterThan(0),()=>{paper.assign(noisy(paper,grains,u.turn))})
+    return vec4(paper,1)
   })()
   return {field,shrink,shrinkRange,gather,surround,settle,smooth,extract,blur,composite,visibility}
 }

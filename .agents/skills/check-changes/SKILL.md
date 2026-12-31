@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The basement under the courtyard at Kasarmikatu 13 blocked the path | `tests/test_kasarmikatu.py` checks walking room beside the east wing and keeps the wing solid. |
 | A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
 | A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |
 | A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
@@ -431,4 +432,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Two numbers lay over each other on a cab display while it changed. Ultra builds each picture from those before, and nothing had moved there | Every surface that shows a picture drawn by the page is marked by its shader, so a new display needs no line of its own. `tests/redrawn.test.mts` tries each kind of material. |
 | Black flecks lay along lamp posts and wires. The light pass took the least of colour and openness each by itself, and of two surfaces one had only the colour and the other only the openness | Compare shades with `deeper` in `steps.ts`, which takes the whole of each. `tests/deeper-shade.test.mts` holds it. |
 | House walls stood in stripes behind the windows of a tram by day. Each pane mixed its share into the mark of the wall, which then looked like a wire to the light pass | Glass leaves every mark alone: `keepMarks` in `src/render/gpu/marks.ts` sees to it for all panes. `tests/redrawn.test.mts` holds it. |
+| Pale dots lay along the edges of parked cars in the rain. What asks the depths for the slope of the ground from one point to the next gets a level one wherever a near thing ends | Ask `normalAt` of `Over`, which takes the nearer side. `tests/rain-indoors.test.mts` wants no slope between points in any drawing of rain on the ground. |
 | The edges of shadows swim in the suburbs, as the points of the sun map were counted from the middle of the city while the light turns | `tests/steady-sun-map.test.mts` follows a place 8 km out for ten seconds and wants the points to stay. |

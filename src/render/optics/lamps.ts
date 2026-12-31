@@ -346,8 +346,11 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
     }
   }
 }
-/** Lamps are lit before the last daylight is gone. On Ultra they burn in full by then, as street lamps, shops and trams do. */
+/** Lamps are lit before the last daylight is gone. On Ultra shops and trams burn in full by then. */
 export const lit=(night:number)=>initialLevel.passes===3?Math.max(night,T.MathUtils.smoothstep(night,.02,.5)):night
+/** How much of the pool of a street lamp shows on dry ground. When the sun has just set the sky still gives ten times the light of the lamp, so the lamp
+ * shines and its pool only begins. Three degrees further down they are alike. Wet ground is dark, and shows the lines of the lamps from the start. */
+export const poolAt=(night:number,wet:number)=>initialLevel.passes===3?T.MathUtils.lerp(T.MathUtils.smoothstep(night,.3,1),lit(night),wet):night
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void,street=visit){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
@@ -502,7 +505,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       if(icy)dust?.add(u-x,y-camera.position.y,w-z,watt,r,g,b)
     }
     // The light of a closed sky by day drowns them.
-    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,posts=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1)*sooner
+    const sooner=ctx.night>0?lit(ctx.night)/ctx.night:1,base=POSTS*(initialLevel.passes===3?ULTRA*(1-.6*shared.water!.u.lid.value):1),posts=base*sooner
+    const ground=poolAt(ctx.night,ctx.season==='winter'?0:wetness(ctx)),pools=ctx.night>0?base*ground/ctx.night:base
     const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     const ultra=initialLevel.passes===3,give=(street:boolean)=>(...[u,y,w,reach,watt,r,g,b,ahead,pane]:Lamp)=>{
       if(cabin&&ahead===undefined){
@@ -513,7 +517,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004){
         const soft=street&&ultra,[wide,power]=soft?softPool(reach,watt):[reach,watt]
-        lamps.add(u,y,w,wide,power*far*(ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,soft)
+        lamps.add(u,y,w,wide,power*far*(street?pools:ahead===undefined?posts:sooner),r,g,b,mirrored(u,y,w,ahead),ahead,pane,soft)
       }
       mirror(u,y,w,ahead===undefined?watt*far:watt,r,g*(ahead===undefined?WARM[1]:1),b*(ahead===undefined?WARM[2]:1))
     }
@@ -528,7 +532,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0,
-      {over:ctx.over,time:ctx.time})
+      {over:ctx.over,time:ctx.time,ground})
   }
   const dust=city&&display.lamps&&!initialLevel.compact&&initialLevel.detail===2?createDust(shared.over):undefined
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM,shared.water)
