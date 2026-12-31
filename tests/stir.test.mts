@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {Points} from '../web/core/survey.js'
 import {passersOf} from '../web/life/answers/passers.js'
+import {railsOf} from '../web/life/answers/rails.js'
+import {settle} from '../web/life/winter/litter.js'
 import type {Tram} from '../web/life/winter/wake.js'
 
 const straight={pose:(s:number,_lateral:number,out:object)=>Object.assign(out,{x:s,y:0,z:0,tx:1,tz:0,bearing:0})}
@@ -26,4 +29,25 @@ test('what stands, is far off or on another level stirs nothing',()=>{
 test('a car moves less air than a bus, and a bus less than a tram',()=>{
   const at={id:1,x:3,y:0,z:0,yaw:0,speed:9},bulk=(type:string)=>passing(eye,[{...at,type}] as unknown as Parameters<typeof passing>[1],[])[0].bulk
   assert.ok(bulk('car')<bulk('bus')&&bulk('bus')<passing(eye,[],[tram(5,11)])[0].bulk)
+})
+test('the rails around the eye are known to the metre, on its own level only',()=>{
+  const line=(y:number,z:number)=>({points:Points.of(Array.from({length:400},(_,i)=>[i-200,y,z]))}),rails=railsOf({street:line(0,0),tunnel:line(-20,30)})
+  rails.look(eye)
+  assert.ok(rails.at(10,1.2)&&rails.at(-40,-1.2))
+  assert.ok(!rails.at(10,3)&&!rails.at(10,30)&&!rails.at(150,0))
+  rails.look({...eye,x:150})
+  assert.ok(rails.at(150,0)&&!rails.at(-40,0))
+})
+test('leaves stay on a track beside a verge, but tyres take them from a street',()=>{
+  // Asphalt with a verge from z=54 on.
+  const dim=194,ground=Uint8Array.from({length:dim*dim},(_,i)=>Math.floor(i/dim)>54?1:7),tile={x:0,z:0,dim,factor:1,ground} as unknown as Parameters<typeof settle>[0]
+  const share=(z:number,railed:boolean)=>{
+    let kept=0,state=7
+    const r=()=>(state=state*16807%2147483647)/2147483647
+    for(let i=0;i<4000;i++){const at=settle(tile,50,z,r,()=>railed);if(at&&!at[2]&&at[1]===z)kept++}
+    return kept/4000
+  }
+  assert.ok(share(51,true)>.33&&share(51,false)<.1)
+  // In the middle of a wide street cars drive on the rails too.
+  assert.equal(share(20,true),share(20,false))
 })

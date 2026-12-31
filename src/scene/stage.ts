@@ -57,6 +57,7 @@ import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
 import {createLitter} from '../life/winter/litter.js'
 import {createAnswers} from '../life/answers/index.js'
+import {railsOf} from '../life/answers/rails.js'
 import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
@@ -768,7 +769,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
   const answers=createAnswers(display,routes,sky,optics.over)
-  const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,over:optics.over}):undefined
+  const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
   const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
   const whistle=()=>sound.antic('whistle')
   const hetki=createHetki({paths,routes,fronts,ground:city.ground,

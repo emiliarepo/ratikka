@@ -23,18 +23,21 @@ export function tremor(p:V2){
 /** How the surface of standing water leans while the ground shakes: fine waves that run away from the rails, and rings that open at random places. */
 export function shivers(p:V2,t:F,pool:F,footprint:F,grain:(uv:V2)=>Node<'vec4'>){
   const out=vec2(0).toVar()
-  If(shaken.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
-    const hard=tremor(p).mul(pool).mul(smoothstep(.02,.06,footprint).oneMinus()).toVar()
+  If(shaken.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.14)),()=>{
+    // Seen flat from afar only the long waves are left.
+    const hard=tremor(p).mul(pool).mul(smoothstep(.06,.14,footprint).oneMinus()).toVar(),close=smoothstep(.02,.06,footprint).oneMinus().toVar()
     If(hard.greaterThan(.012),()=>{
       const spot=spots[0],way=vec2(spot.w.negate(),spot.z),side=dot(p.sub(spot.xy),way).toVar(),bent=grain(p.mul(1.3)).xy.sub(.5).toVar()
       const from=way.mul(side.sign()),far=abs(side).add(bent.x.mul(.5)),run=dot(p,spot.zw).add(bent.y.mul(.6))
-      out.addAssign(from.mul(cos(far.mul(38).sub(t.mul(17)))).add(from.mul(cos(far.mul(67).sub(t.mul(29)).add(run.mul(5)))).mul(.6)).mul(.05))
+      out.addAssign(from.mul(cos(far.mul(38).sub(t.mul(17)))).add(from.mul(cos(far.mul(67).sub(t.mul(29)).add(run.mul(5)))).mul(.6)).mul(.065))
       out.addAssign(spot.zw.mul(cos(run.mul(44).add(bent.x.mul(9))).mul(sin(t.mul(19)))).mul(.03))
       for(const [scale,rate,shift] of [[1.9,1.15,3.3],[3.1,1.5,41.7]] as const){
         const q=p.mul(scale).add(shift).toVar(),cell=floor(q).toVar(),own=grain(cell.add(.5)).toVar(),clock=t.mul(rate).add(own.z.mul(7)).toVar(),turn=floor(clock),age=fract(clock).toVar()
         const pick=fract(own.xy.mul(3.7).add(turn.mul(vec2(.618,.414)))).mul(.4).add(.3),off=q.sub(cell).sub(pick).toVar(),d=length(off).toVar(),edge=d.sub(age.mul(.46)).toVar()
         out.addAssign(off.div(max(d,.02)).mul(sin(edge.mul(mix(52,34,age)))).mul(exp(edge.mul(edge).mul(-190))).mul(age.oneMinus()).mul(smoothstep(.5,.4,d)).mul(.24))
       }
+      out.mulAssign(close)
+      out.addAssign(from.mul(cos(far.mul(15).sub(t.mul(10)).add(bent.y.mul(3)))).add(spot.zw.mul(cos(run.mul(11).add(t.mul(8)).add(bent.x.mul(5))))).mul(.028))
       out.mulAssign(hard)
     })
   })

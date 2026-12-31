@@ -9,6 +9,7 @@ import type {Over} from '../../render/showers.js'
 import type {Air} from '../../render/stir/air.js'
 import type {Sky} from '../../render/weather.js'
 import {createLoose} from '../answers/loose.js'
+import type {Rails} from '../answers/rails.js'
 import {blow,wind} from '../../render/wind.js'
 import {leafEdge,leafVein} from '../../town/flora/bark.js'
 import {foliage,growth} from '../../town/flora/seasons.js'
@@ -32,15 +33,15 @@ const LIES=.016
 const SWEPT=new Set([7,8,13,20,22,24,25]),PATHS=new Set([6,9,10,11,16,18,19,23])
 const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
 
-/** Paved tram tracks. No tyre and hardly a broom comes there, so leaves lie between the rails until a tram takes them along. */
-const RAILS=7
+/** The share of the leaves that stays on a track beside a kerb or a verge. No tyre comes there, so they lie between the rails until a tram takes them along. */
+const RAILED=.34
 
 /** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
  * wheel or a broom has taken it away. */
-export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number,r:()=>number,/** The share of them that stays on a paved track. */railed=.07):readonly [x:number,z:number,drift:boolean]|undefined {
+export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number,r:()=>number,/** Whether a track lies there. */railed?:(x:number,z:number)=>boolean):readonly [x:number,z:number,drift:boolean]|undefined {
   const own=surfaceId(tile,x,z),swept=SWEPT.has(own)
   if(!swept&&!PATHS.has(own))return [x,z,false]
-  if(r()<(own===RAILS?railed:swept?.07:.3))return [x,z,false]
+  if(r()<(swept?.07:.3))return [x,z,false]
   // The nearest edge between what is swept and what is not.
   let best:readonly [x:number,z:number,far:number]|undefined
   for(const [u,v] of SIDES)for(let d=.33;d<5.5&&d<(best?.[2]??9);d+=.33){
@@ -50,6 +51,7 @@ export function settle(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,
     best=[x+u*off,z+v*off,d]
     break
   }
+  if(best&&railed?.(x,z)&&r()<RAILED)return [x,z,false]
   return best?[best[0],best[1],true]:r()<.25?[x,z,false]:undefined
 }
 
@@ -58,7 +60,7 @@ export interface Mover {x:number;z:number;speed:number;half:number}
 
 /** The leaves of autumn on the ground around the eye. They lie under the tree that they come from, in its colours, and along the kerbs. Now and
  * then one more comes down. What drives past lifts those beside it. With the `air` of the street they fly in it and stay where they come down. */
-export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{display:Display;air:Air;over?:Over}){
+export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{display:Display;air:Air;rails:Rails;over?:Over}){
   const count=TREES*EACH,g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-.11,0,-1,-.11,0,1,1.02,0,-1,1.02,0,1,-.11,0,0,1.02,0,0],3))
   g.setAttribute('normal',new T.Float32BufferAttribute(Array.from({length:18},(_,i)=>Number(i%3===1)),3))
@@ -178,7 +180,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=slot*EACH+n,falls=n<FALLING,a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62),px=x+Math.cos(a)*out,pz=z+Math.sin(a)*out
-      const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,loose?.34:undefined)
+      const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,stirred?.rails.at)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
       const age=r(),pile=home[2]?.022*r():.008*r()
@@ -235,7 +237,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
         return
       }
       const jump=Math.hypot(eye.x-lastX,eye.z-lastZ)
-      if(!(jump<3))look(eye.x,eye.z)
+      if(!(jump<3)){stirred?.rails.look(eye);look(eye.x,eye.z)}
       else if(waiting.length+slots.size===0)lastX=Infinity
       for(let left=jump<30?1:TREES;left>0&&waiting.length;left--){
         const one=waiting.pop(),slot=free.pop()
