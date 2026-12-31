@@ -95,9 +95,9 @@ function png(w:number,h:number,pixels:Uint8Array){
 const eye=new Vector3(0,3,0),ahead=new Vector3(0,0,-1),light={post:true,eye:true,cover:0,adaptation:0}
 for(const {name,time,air,look=200,seconds=4000} of jobs){
   const start=performance.now(),state:SkyTime={time:100,hour:13,season:'summer',weather:'clear',wind:.5,...time,...time.date&&{date:new Date(time.date)}}
-  if(air)state.day=skyOf(air,{height:sunPosition(state.hour,state.season,undefined,state.date).y,warm:WARM[state.season]},state.weather)
+  if(air)state.heaven=skyOf(air,{height:sunPosition(state.hour,state.season,undefined,state.date).y,warm:WARM[state.season]},state.weather)
   // Every ride has another part of all clouds overhead.
-  if(state.day)state.day.field=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,7)&255
+  if(state.heaven)state.heaven.field=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,7)&255
   sky.u.cloudPhase.value=u.cloudPhase.value=0
   sky.update(state,{position:eye},ahead,light,seconds)
   follow(sky.u)
@@ -123,5 +123,5 @@ for(const {name,time,air,look=200,seconds=4000} of jobs){
     else shot(i,(Math.sin(turn)+across*Math.cos(turn))/far,up/far,(-Math.cos(turn)+across*Math.sin(turn))/far)
   }
   writeFileSync(`${out}/${name}.png`,png(size,size+low,pixels))
-  console.log(name,Math.round(performance.now()-start),'ms, film',sky.u.film.value.toFixed(2),state.day?kindOf(state.day):'')
+  console.log(name,Math.round(performance.now()-start),'ms, film',sky.u.film.value.toFixed(2),state.heaven?kindOf(state.heaven):'')
 }

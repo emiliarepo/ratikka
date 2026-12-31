@@ -81,7 +81,7 @@ export interface SkyTime {
   /** What this night has above the clouds, and the year of its moon. */
   aloft?:Aloft
   /** What stands in the sky today. Left out, it is what the weather looks like by itself. */
-  day?:DaySky
+  heaven?:DaySky
   /** Metres to a front that comes in from the south-west. */
   front?:number
   /** A thunderstorm, while there is one. */
@@ -351,7 +351,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year,day:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep

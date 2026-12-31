@@ -1528,7 +1528,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.front=menu||game.work||preview?undefined:passing.front
     if(!menu&&!game.work){
       const date=ctx.date,height=sunPosition(ctx.hour,ctx.season,undefined,date).y,asked={season:ctx.season,hour:ctx.hour,height,date}
-      ctx.day=preview?photoDays.step(elapsed,{...asked,weather:ctx.weather}):days.step(elapsed,{...asked,weather:settings.weather,live:!!settings.live,turning})
+      ctx.heaven=preview?photoDays.step(elapsed,{...asked,weather:ctx.weather}):days.step(elapsed,{...asked,weather:settings.weather,live:!!settings.live,turning})
     }
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const portalGated=tramView||!!onBoard

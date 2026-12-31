@@ -97,13 +97,13 @@ function lit(time:Partial<SkyTime>){
 
 test('light falls as cloud covers the sun, and shadows lose their edge',()=>{
   const day=skyOf({pressure:1010,damp:[.3,.3,.9],wind:[4,9,20],front:-16},noon,'clouds')
-  let last=lit({day})
+  let last=lit({heaven:day})
   for(let veil=.05;veil<=1;veil+=.05){
-    const now=lit({day:{...day,veil}})
+    const now=lit({heaven:{...day,veil}})
     assert.ok(now.sun<last.sun&&now.fill>last.fill&&now.wide>last.wide,`at a veil of ${veil}`)
     last=now
   }
-  assert.ok(last.sun<.5*lit({day}).sun)
+  assert.ok(last.sun<.5*lit({heaven:day}).sun)
   const beam=()=>Object.assign(blankBeam(),{sun:new Color(1,1,1),sunPower:10,sky:new Color(.4,.6,1),skyPower:2}),plain=beam(),thick=veilBeam(beam(),1,.7)
   assert.ok(thick.sunPower*.7+thick.skyPower<plain.sunPower*.7+plain.skyPower,'a veil makes no light')
   assert.ok(thick.sky.r/thick.sky.b>plain.sky.r/plain.sky.b,'and what is left is whiter')
@@ -119,7 +119,7 @@ test('no light changes faster than a second or two, at 15 and at 60 steps a seco
       // Every second in full, and between them only a part of the ride, to keep this short.
       const turning=passing.step(1/hz,settings),hour=14+s/3600,day=days.step(1/hz,{...settings,hour,height:sunPosition(hour,'summer').y,turning})
       if(Math.floor(s*hz)%(hz===60?12:3))continue
-      const now=lit({hour,weather:turning?.weather??weather,turning,day,front:passing.front})
+      const now=lit({hour,weather:turning?.weather??weather,turning,heaven:day,front:passing.front})
       if(last)for(const part of ['sun','fill'] as const)assert.ok(Math.abs(now[part]-last[part])<.05*Math.max(last[part],1),`${part} from ${last[part]} to ${now[part]} at ${s} s`)
       last=now
     }
