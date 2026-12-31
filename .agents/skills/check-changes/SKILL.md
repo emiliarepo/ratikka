@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
 | A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |
 | A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
 | The tower at Espoonlahti lost two duplicate faces and entrance E closed | `tests/metro-espoonlahti-access.test.mts` adds a repeated triangle, moves one corner and removes the tower. Only the repeated face may leave E open. |
