@@ -38,6 +38,9 @@ const GRADES=[
 const GREY_DAY=.4,SOFT=.2
 /** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
 const DRY=1.25
+/** How far a clear day opens the shade. On open ground the sun gives as much more light than the sky as outside, but a camera also develops the shade of a
+ * street brighter than its film alone would. In photographs asphalt in the sun is three times as bright as beside it in the shade, and here it was six. */
+const SHADE=2
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -289,6 +292,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const ice=frost.value*sky.u.sunBright.value*fade
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
+      u.lift.value=1+(SHADE-1)*known*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
+      // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
+      u.exposure.value*=1-.08*(u.lift.value-1)
       u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
