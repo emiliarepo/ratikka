@@ -25,19 +25,21 @@ export function carSpec(lengths:readonly number[],bogies:readonly number[],rest:
     at-=length
     return {length,at:at+length/2}
   })
-  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,...rest}
+  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,tremble:.026,lumps:.85,...rest}
 }
 /** Trains lean less: the rails tilt in their bends, and air springs hold them and keep out the knocks. */
-const train={axle:1.25,lean:.016,felt:.36,hard:.26}
+const train={axle:1.25,lean:.016,felt:.36,hard:.26,tremble:.01,lumps:1.3}
+/** The new trams have rubber in their wheels and tremble less, and finer. */
+const smooth={tremble:.016,lumps:.6}
 function springsOf(stock:Stock,lengths:readonly number[]):CarSpec{
   if(isTrain(stock)){
     const {motor,trailing,shared}=trainTypes[stock].bogies,half=[...motor,...trailing]
     return carSpec(lengths,[...half,...shared,...half.map(at=>-at)],train)
   }
   if(stock==='valmet')return carSpec(lengths,valmetSpec.bogies)
-  if(stock==='x34')return carSpec(lengths,x34Spec.bogies)
+  if(stock==='x34')return carSpec(lengths,x34Spec.bogies,smooth)
   if(stock==='sparakoff')return carSpec(lengths,sparakoffSpec.bogies)
-  return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2})
+  return carSpec(lengths,x54Bogies(lengths),{axle:.87,weight:1.2,...smooth})
 }
 
 const turn=new Quaternion(),before=new Quaternion(),none=new Quaternion(),euler=new Euler(),shift=new Vector3(),low=new Vector3(),place=new Matrix4()

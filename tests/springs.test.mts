@@ -4,7 +4,7 @@ import * as T from 'three'
 import {Route,type Point} from '../web/core/route.js'
 import {Suspension,type Jolt} from '../web/core/suspension.js'
 import {parting,Trackbed} from '../web/core/trackbed.js'
-import {Balance,driver} from '../web/core/balance.js'
+import {Balance,driver,Neck} from '../web/core/balance.js'
 import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
 import {carSpec,pathOf,Springs} from '../web/vehicles/springs.js'
 import {strap,Straps} from '../web/vehicles/straps.js'
@@ -18,7 +18,7 @@ function street(key:string,turn:1|-1=1,radius=25){
   }
   return new Route(key,{length:400,first:0,last:400,points,speed:points.map(()=>14),stops:[{s:0,side:1},{s:400,side:1}]})
 }
-const x54=carSpec([8.8,5.15,6.1,5.15,8.8],[12.319,5.625,-5.625,-12.319],{axle:.87,weight:1.2})
+const x54=carSpec([8.8,5.15,6.1,5.15,8.8],[12.319,5.625,-5.625,-12.319],{axle:.87,weight:1.2,tremble:.016,lumps:.6})
 type Pilot=(t:number,cab:Cab)=>DriveInput
 const cruise=(speed:number):Pilot=>(_,cab)=>cab.speed<speed?{power:.6}:{}
 /** Drive as the game does: whole ticks, and one step of the springs for each picture. */
@@ -70,6 +70,53 @@ test('a stop that lets go early hardly rocks, and every car comes to rest where 
   }
   const hard=rebound(full),easy=rebound(soft)
   assert.ok(hard>.12&&easy<hard/4,`${hard} and ${easy}`)
+})
+/** Ride with a head on its neck, and see its nod and tip in degrees. */
+function ride(hz:number,seconds:number,pilot:Pilot,{from=60,speed=0,stock=x54,points=NaN}={}){
+  const route=street('neck'),cab=new Cab(route,from,{speed,holding:!speed}),clock=new FixedClock,car=new Suspension(stock),neck=new Neck(driver)
+  const bed=new Trackbed(route.key,points?[{s:points,kind:'points'}]:[]),path=pathOf(route),seen=[]
+  car.loads.add(neck)
+  neck.along=2
+  let t=0
+  for(let i=1;i<=seconds*hz;i++){
+    clock.add(1/hz,dt=>{t+=dt;cab.step(dt,pilot(t,cab))})
+    car.advance(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/hz)
+    seen.push({t:i/hz,s:cab.s,speed:cab.speed,nod:neck.nod*degrees,tip:neck.tip*degrees})
+  }
+  return seen
+}
+const old=carSpec([10.06,6.4,10.06],[9.8,3.2,-3.2,-9.8])
+/** What is left of a movement without its slow part, as a mean. */
+const fine=(values:readonly number[],hz=60)=>{
+  const w=hz/4,rest=values.slice(w,-w).map((x,i)=>x-values.slice(i,i+2*w+1).reduce((a,b)=>a+b)/(2*w+1))
+  return Math.sqrt(rest.reduce((sum,x)=>sum+x*x,0)/rest.length)
+}
+test('the head lags at a start, nods at the brake and sways back as the wheels stop, enough to be seen and no more',()=>{
+  const start=ride(60,3,cruise(9)),stop=ride(60,16,full,{speed:9}),stands=stop.findIndex(s=>!s.speed)
+  const back=Math.min(...start.map(s=>s.nod)),nod=Math.max(...stop.map(s=>s.nod))
+  assert.ok(back<-.3&&back>-1.2,`${back}`)
+  assert.ok(nod>.5&&nod<1.6,`${nod}`)
+  assert.ok(stands>0&&Math.min(...stop.slice(stands,stands+90).map(s=>s.nod))<-.1,'sways back')
+})
+test('the head trembles more with speed and in an old tram, knocks at points, and only breathes at a stop',()=>{
+  const tremble=(speed:number,stock=x54)=>fine(ride(60,8,(_,cab)=>cab.speed<speed?{power:.3}:{},{from:30,speed,stock}).map(s=>s.nod))
+  const slow=tremble(4),quick=tremble(11),rough=tremble(11,old)
+  assert.ok(quick>slow*1.5&&rough>quick*1.2,`${slow} ${quick} ${rough}`)
+  assert.ok(rough<.08,`${rough}`)
+  // Both wheelsets of the bogie under the seat throw it, one after the other.
+  const sharp=(points:number)=>{
+    const seen=ride(60,6,cruise(7),{from:60,speed:7,points}),near=seen.filter(s=>Math.abs(s.s+12.3-90)<4)
+    return Math.max(...near.map(s=>s.nod))-Math.min(...near.map(s=>s.nod))
+  }
+  assert.ok(sharp(90)>sharp(NaN)+.08,`${sharp(90)} ${sharp(NaN)}`)
+  const rest=ride(60,12,()=>({})).map(s=>s.nod)
+  assert.ok(most(rest)>.02&&most(rest)<.06&&fine(rest)<.002,`${most(rest)}`)
+})
+test('the head moves the same at 15 and 60 pictures a second',()=>{
+  for(const [seconds,pilot,start] of [[7,cruise(9),{}],[10,full,{speed:9}],[14,cruise(5),{from:120,speed:5}],[8,cruise(7),{speed:7,points:90}]] as const){
+    const slow=ride(15,seconds,pilot,start),fast=ride(60,seconds,pilot,start).filter((_,i)=>i%4===3)
+    for(const [i,a] of slow.entries())for(const k of ['nod','tip'] as const)assert.ok(Math.abs(a[k]-fast[i][k])<.08,`${k} at ${a.t}: ${a[k]} and ${fast[i][k]}`)
+  }
 })
 test('a place knocks one wheelset after the other, on every ride the same',()=>{
   const route=street('c'),bed=new Trackbed('c',[{s:100,kind:'points'}]),path=pathOf(route)

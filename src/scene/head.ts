@@ -1,5 +1,5 @@
 import {Quaternion,Vector3,type Camera,type Object3D} from 'three'
-import {Balance,type Posture} from '../core/balance.js'
+import {Neck,type Posture} from '../core/balance.js'
 import {angle,clamp} from '../core/route.js'
 import {Spring} from '../core/spring.js'
 import type {Suspension} from '../core/suspension.js'
@@ -7,18 +7,16 @@ import type {Springs} from '../vehicles/springs.js'
 
 /** Share of the lean and nod of the car that reaches the eyes. The neck and the eyes hold on to the world for the rest. */
 const PASSED=.3
-/** Radians that the head tips for each metre it is thrown. */
-const NOD=.24,TILT=.2
 /** Seconds that a driver looks ahead in a bend, how much of the turn the eyes take, and the most in radians. */
 const AHEAD=1.7,TAKE=.34,MOST=.085
 const local=new Vector3(),turn=new Quaternion(),frame=new Quaternion(),axis=new Vector3()
 
 /** The head of the player aboard a car on its springs. */
 export class Head{
-  private readonly balance:Balance
+  private readonly balance:Neck
   private car?:Suspension
   private readonly gaze=new Spring(3.2)
-  constructor(posture:Posture){this.balance=new Balance(posture)}
+  constructor(posture:Posture){this.balance=new Neck(posture)}
   /** Nobody is aboard. */
   leave(){
     this.car?.loads.delete(this.balance)
@@ -43,10 +41,10 @@ export class Head{
     balance.body=body
     balance.along=-local.z
     balance.high=local.y
-    eye.position.add(local.set(balance.right,balance.up,-balance.forward).applyQuaternion(frame.copy(group.quaternion)))
+    eye.position.add(local.set(balance.right,balance.lift,-balance.forward).applyQuaternion(frame.copy(group.quaternion)))
     // Small turns add up, so one axis can hold all of them.
     const passed=PASSED-(level?0:1)
-    axis.set(passed*pitch-NOD*balance.forward,(PASSED-1)*yaw,passed*(roll+rock)-TILT*balance.right)
+    axis.set(passed*pitch-balance.nod,(PASSED-1)*yaw,passed*(roll+rock)+balance.tip)
     const by=axis.length()
     if(by<1e-7)return
     turn.setFromAxisAngle(axis.divideScalar(by).applyQuaternion(frame),by)

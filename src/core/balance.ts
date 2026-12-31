@@ -43,6 +43,38 @@ export class Balance implements Load{
   }
 }
 
+/** Radians that the head bows and tips for each m/s² that the body gives way to. */
+const BOW=.017,TIP=.011
+/** How fast the head nods on its neck in rad/s and how soon it is calm, and the radians that it is thrown for each metre that the floor jumps. */
+const NECK=TAU*4.6,CALM=.34,THROWN=4,ROCKED=2.4
+/** Breaths in a second, and what each does to the eyes in metres and radians. */
+const BREATHS=.24,CHEST=.0016,CHIN=.0007
+
+/** The head of the player on its neck. The body carries it, a knock throws it for a moment, and it breathes. */
+export class Neck extends Balance{
+  private down=0;private left=0
+  private vDown=0;private vLeft=0
+  private time=0
+  /** Radians that the face is down, and that the head leans left. */
+  get nod(){return BOW*this.posture.fore**2*this.forward+this.down+CHIN*this.breath}
+  get tip(){return -TIP*this.posture.side**2*this.right+this.left}
+  get lift(){return this.up+CHEST*this.breath}
+  private get breath(){return Math.sin(TAU*BREATHS*this.time)}
+  override rest(){
+    super.rest()
+    this.down=this.left=this.vDown=this.vLeft=0
+  }
+  override push(dt:number,forward:number,right:number,up:number,tilt=0){
+    super.push(dt,forward,right,up)
+    this.time+=dt
+    // The chin drops as the floor comes up.
+    this.vDown+=(THROWN*up-NECK*(NECK*this.down+2*CALM*this.vDown))*dt
+    this.vLeft+=(ROCKED*tilt-NECK*(NECK*this.left+2*CALM*this.vLeft))*dt
+    this.down+=this.vDown*dt
+    this.left+=this.vLeft*dt
+  }
+}
+
 /** How somebody's upper body has gone, as they see it: bent forward in radians and moved to the right in metres. */
 export interface Sway {bow:number;lean:number}
 
