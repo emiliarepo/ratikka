@@ -13,7 +13,7 @@ import type {StationBatch} from './station-batch.js'
 
 /** Polished stone throws back the pale ceiling at a low angle. */
 export function polish<M extends MeshLambertMaterial>(material:M,strength=.6){
-  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().oneMinus()
+  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().min(1).oneMinus()
   return dress(material,{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(strength).add(.02)))})
 }
 /** Metres that one repeat of the stone chips covers. */

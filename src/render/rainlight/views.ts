@@ -131,7 +131,8 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       for(const one of drawn)draw(one)
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
-      if(wet)streaks.draw(display,seconds,all)
+      // Wet stone and the lacquer of trams show lamps as lines, and lacquer does so in dry streets too.
+      streaks.draw(display,seconds,all)
     }finally{
       display.autoClear=autoClear
       hide.forEach((o,i)=>{o.visible=visible[i]})

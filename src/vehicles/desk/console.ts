@@ -255,10 +255,10 @@ export function seat(kit:CabKit,floor:number){
   for(const turn of [0,Math.PI])kit.on([0,1.915,1.685],0,()=>kit.slab(.27,.17,.05,[[0,0],[.006,.02],[.028,.032]]),turn)
 }
 /** A wall of painted steel, by its colour and the heights of the window frames in it. */
-export interface Wall {paint:number;sill:number;lintel:number}
+export interface Wall {paint:number;sill:number;lintel:number;/** Narrow rubber with a filler strip in its groove, and paint that has worn off only along it. */narrow?:boolean}
 export type Skin=(u:number,y:number,inward:number)=>Point
 /** Painted steel around a window, with its rubber lip. `reach` is how far the panel goes beyond the pane, on every side. */
-export function surround(kit:CabKit,{paint,sill,lintel}:Wall,skin:Skin,from:number,to:number,[left,right,below,above]:readonly number[]){
+export function surround(kit:CabKit,{paint,sill,lintel,narrow}:Wall,skin:Skin,from:number,to:number,[left,right,below,above]:readonly number[]){
   const arc=6,n=arc*4,mid=(from+to)/2,w=(to-from)/2,h=(lintel-sill)/2-.036,y=(lintel+sill)/2
   const edge=(i:number,inset:number,inward:number,panel:number):Point=>{
     const q=Math.floor(i/arc)%4,a=(q+(i%arc)/(arc-1))*Math.PI/2,r=Math.max(.01,Math.min(.09,w*.5)-inset)
@@ -276,11 +276,12 @@ export function surround(kit:CabKit,{paint,sill,lintel}:Wall,skin:Skin,from:numb
   },true)
   kit.use(paint,ENAMEL)
   // Sleeves and gloves have rubbed the paint off along the rubber.
-  ring([[0,.05,1,.75,.12],[0,.052,.25,1,.06],[0,.052,.09,1,.3],[0,.046,.008,.8,.62]])
+  ring(narrow?[[0,.05,1,.75],[0,.052,.25,1],[0,.052,.09,1,.04],[0,.052,.03,1,.3],[0,.046,.008,.8,.5]]:[[0,.05,1,.75,.12],[0,.052,.25,1,.06],[0,.052,.09,1,.3],[0,.046,.008,.8,.62]])
   if(!initialLevel.compact)for(let q=0;q<4;q++){
     const i=q*arc+arc/2,at=edge(i,0,.052,.42)
     kit.on(at,0,()=>screw(kit),facing(at,edge(i,0,.06,.42)))
   }
   kit.use(SEAL,RUBBER)
-  ring([[-.012,.05,0,.6],[-.004,.058,0,1],[.012,.056,0,1],[.026,.034,0,.9],[.03,.006,0,.4]])
+  if(narrow)ring([[-.002,.05,0,.5],[.001,.0565,0,1],[.0095,.058,0,1],[.0105,.0555,0,.35],[.0135,.0555,0,.35],[.0145,.058,0,1],[.023,.0565,0,1],[.027,.05,0,.7],[.03,.006,0,.4]])
+  else ring([[-.012,.05,0,.6],[-.004,.058,0,1],[.012,.056,0,1],[.026,.034,0,.9],[.03,.006,0,.4]])
 }

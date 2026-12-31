@@ -43,7 +43,7 @@ def bars(kind):
     m = bpy.data.meshes.new(kind)
     a, b, c = (1.5, .42, .5) if kind in ('metro', 'train') else (1.1, .36, .45)
     m.from_pydata([(p*a, q*b, r*c) for p in (-1, 1) for q in (-1, 1) for r in (0, 1)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (1, 5, 7, 3)])
-    m.materials.append(glow(kind+' car', tuple(.45+.55*v for v in COLOURS[kind]), 7))
+    m.materials.append(glow(kind+' car', tuple(.45+.55*v for v in COLOURS[kind]), 3))
     return m
 
 

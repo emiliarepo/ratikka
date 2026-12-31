@@ -69,6 +69,8 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:Parameters<type
         if(!base)base=group('Ranta '+tile.key)
         base.add(detail)
         if(kit===quays)base.userData.quay=detail
+        // Balcony towers stand on the ground, so the walls of the tile take them in.
+        if(detail.userData.barriers)base.userData.barriers=detail.userData.barriers
         // The lamps look for the light of shop windows on the tile itself.
         if(detail.userData.shops)base.userData.shops=detail.userData.shops
         // The flags look for their poles there.

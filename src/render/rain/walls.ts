@@ -49,7 +49,7 @@ export function rivulets(along:F,up:F,fine:F):Record<'lean'|'cover',F>{
     // One slips down, waits, and slips on. What it leaves behind thins out above it.
     const clock=rainClock.mul(luck.add(.45)).toVar(),beat=up.add(clock.mul(pace)).add(sin(clock.mul(1.7).add(other.mul(6))).mul(pace*.4)).div(long).add(other.mul(7)).toVar(),turn=floor(beat).toVar(),since=beat.sub(turn).toVar()
     const here=step(speck(vec2(column.add(shift*31),turn)),raining.mul(.62).add(.05))
-    const off=fract(cell).sub(.5).sub(luck.sub(.5).mul(.42)).sub(sin(up.mul(19).add(luck.mul(40))).mul(.1)).sub(sin(up.mul(53).add(other.mul(30))).mul(.045)).mul(every).toVar()
+    const off=fract(cell).sub(.5).sub(luck.sub(.5).mul(.42)).sub(sin(up.mul(19).add(luck.mul(40))).mul(.045)).sub(sin(up.mul(53).add(other.mul(30))).mul(.018)).mul(every).toVar()
     const wide=other.mul(.0022).add(.0021).mul(mix(1.5,.75,smoothstep(0,.08,since))).toVar(),drawn=max(wide,fine).toVar()
     const line=smoothstep(drawn.mul(.35),drawn.mul(1.15),abs(off)).oneMinus().mul(wide.div(drawn)).mul(exp(since.mul(-2.6))).mul(smoothstep(0,.012,since)).mul(here).toVar()
     lean.assign(mix(lean,off.div(drawn),step(cover,line)))

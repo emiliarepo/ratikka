@@ -129,6 +129,7 @@ export class Knocks{
   private readonly q:Float64Array
   private n=0
   constructor(private readonly rate:number,private readonly most=24){this.q=new Float64Array(most*3)}
+  get busy(){return this.n>0}
   /** After `delay` seconds something pushes for `length` seconds. */
   add(delay:number,force:number,length:number){
     if(this.n>=this.most)return

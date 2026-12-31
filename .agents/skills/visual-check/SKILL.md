@@ -42,6 +42,8 @@ Look for text too. Buttons carry short labels and live facts such as a distance.
 
 A camera inside a wall, a tree or the sea proves nothing. Move it and take both pictures again.
 
+The free camera (`lens.fly`) holds the game: cars and trams stand still in every film. For anything that moves, place the camera with `lens.operator`, or call `game.advance` yourself as `qa.ride` does for flights. Set `game.view='exterior'` when it stands outside, or the lamps leave out the track around it as if it were a cab.
+
 ## Report
 
 Give the sheet's path, say what still looks wrong and add it to the issue you work on if you won't fix it now, and keep pictures out of Git. Draw calls vary between runs of the same build while tiles stream in, so do not use a single run as a cost. Do not time an ordinary visual change. [When to time](../../../docs/performance.md#when-to-time) names the exceptions, which get one round of `--against`.

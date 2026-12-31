@@ -1,4 +1,6 @@
+import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
+import {fence} from '../town/buildings/walls.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -124,7 +126,7 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
+type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
   walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
@@ -352,7 +354,7 @@ export class CityView {
   private job?:{tile:Tile;level:Quality;row:Active|undefined;deep:boolean;steps:Work}
   /** Frames in a row that built nothing because they were busy. */
   private skipped=0
-  private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
+  private readonly unready=new Map<string,{parts:readonly T.Object3D[];trees:readonly T.Object3D[];laid:boolean;felled?:boolean}>()
   customTile:((tile:Tile,level:Quality)=>Work<T.Object3D|null>)|null
 
   private readonly screen?:CityParts['screen']
@@ -739,18 +741,26 @@ export class CityView {
     }
     return false
   }
-  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near. */
+  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near,
+   * and its trees as soon as the new ones can be drawn: a far tree stands around the trunk of the near one. */
   private settle(){
+    let changed=false
     for(const [key,wait] of this.unready){
       const row=this.active.get(key),ready=!this.hold||!row||this.hold.ready(wait.parts)
       if(row&&!wait.laid&&(ready||!this.far(row.tile))){
         this.terrain.mark(row.tile,true)
         wait.laid=true
       }
+      if(row&&!wait.felled&&(ready||this.hold?.ready(wait.trees))){
+        this.horizon.fell(key)
+        wait.felled=changed=true
+      }
       if(!ready)continue
       if(row)this.horizon.hide(key)
       this.unready.delete(key)
     }
+    // Nothing else may change for as long as the player stands here. While a journey is prepared, its end does this once for all tiles.
+    if(changed&&!this.preparing)this.horizon.flush(this.mobile)
   }
   /** Whether anything here is about to look different: streets that fade in, and models on their way. */
   get changingStreets(){return modelsComing()||(this.streets?.active??false)}
@@ -799,6 +809,7 @@ export class CityView {
     yield
     const props=this.customTile?yield* this.customTile(tile,level):undefined
     if(props)made.push(props)
+    fence(tile,props?.userData.barriers)
     const ground=yield* this.terrain.shape(tile,level)
     yield
     // From here on everything happens in one picture.
@@ -846,7 +857,7 @@ export class CityView {
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
-    if(!row)this.unready.set(tile.key,{parts,laid:false})
+    if(!row)this.unready.set(tile.key,{parts,trees:this.flora.grove?[...trees,this.flora.grove]:trees,laid:false})
     else this.hold?.ready(parts)
     this.settle()
     this.loaded.delete(tile.key)
@@ -1075,7 +1086,7 @@ export class CityView {
     this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
     for(const station of this.scenery)station.update?.(p,ctx.time)
-    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
+    this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34),mesh=>this.hold?.able([mesh])??true)
     blowing(ctx.time??0,ctx.wind??.5,ctx.squall,ctx.towards)
     this.flora.update(ctx)
     this.bridges.update(ctx,camera)
@@ -1109,6 +1120,7 @@ export class CityView {
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
+    this.terrain.shared.late.value=ctx.season==='summer'?drought(ctx.date):0
     this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile
     this.banks.update(camera.position,this.active,snowy,simple)

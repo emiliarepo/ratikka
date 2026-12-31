@@ -33,7 +33,7 @@ export function createLampDots(most:number,haze:Node<'float'>,tint:readonly [r:n
     vertexNode:vec4(clip.xy.add(positionGeometry.xy.mul(half).mul(vec4(screenSize.y.div(screenSize.x),1,0,0).xy)),clip.zw),
     // A dot wider than the lamp is as much darker, but never too dark to see. Only a head at its true size
     // is a star on High. The mirror in water has fewer and larger pixels, so the same light is thinner there.
-    fragmentNode:vec4(ink.mul(night).mul(clear).mul(max(share.mul(share).mul(headGlare),screenSize.y.div(HIGH).min(1).pow(2).mul(far).mul(FAINT))),1)})
+    fragmentNode:vec4(ink.mul(night).mul(clear).mul(max(share.mul(share).mul(headGlare),screenSize.y.div(HIGH).min(1).pow2().mul(far).mul(FAINT))),1)})
   const mesh=new T.Mesh(g,material)
   mesh.name='Distant lamps'
   mesh.frustumCulled=false

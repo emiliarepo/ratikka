@@ -1,0 +1,133 @@
+import {BufferGeometry,Color,Float32BufferAttribute,Matrix4,Uint16BufferAttribute,Uint8BufferAttribute,Uint32BufferAttribute,Vector3} from 'three'
+import {model,modelled,type Model,type Shape} from '../../render/models.js'
+import {sizesOf,type Coachwork} from './coachwork.js'
+
+// The bodies that scripts/models/cars.py cuts out of smooth skins, made ready for `enamel` and `pane`. Only Ultra has them.
+
+/** What a point belongs to, for the paint. */
+export const KIND={plain:0,enamel:1,bowl:2,cloth:3,plate:4,headlamp:5,daylight:6,tail:7,amber:8,shirt:9,glass:10,cover:11,red:12,windscreen:13,rear:14,tyre:15} as const
+type Kind=typeof KIND[keyof typeof KIND]
+/** A colour, how rough it is, and whether it is metal. */
+const materials:Readonly<Record<string,readonly [ink:number,rough:number,metal:number,kind:Kind]>>={
+  paint:[0xffffff,.2,0,KIND.enamel],trim:[0x27292c,.68,0,KIND.plain],gloss:[0x08090b,.14,0,KIND.bowl],rubber:[0x141518,.86,0,KIND.plain],
+  chrome:[0xb4b9bc,.2,.9,KIND.plain],alloy:[0x8b9195,.36,.75,KIND.plain],rim:[0x3b3f43,.34,.6,KIND.plain],mirror:[0xc9cfd2,.12,.95,KIND.bowl],void:[0x050506,.95,0,KIND.cloth],
+  cloth:[0x17181b,.95,0,KIND.cloth],dash:[0x131417,.8,0,KIND.cloth],lens:[0xaeb9c2,.08,0,KIND.headlamp],drl:[0xdfe6ea,.3,0,KIND.daylight],
+  red:[0x4a070b,.2,0,KIND.bowl],glow:[0x8c1015,.25,0,KIND.tail],amber:[0xb35a10,.25,0,KIND.amber],plate:[0xd4d6d0,.5,0,KIND.plate],
+  disc:[0x77797a,.4,.8,KIND.plain],skin:[0x8f6a55,.8,0,KIND.cloth],shirt:[0xffffff,.95,0,KIND.shirt],taxi:[0xffbd30,.5,0,KIND.cloth],
+  card:[0x233a5c,.8,0,KIND.cloth],snow:[0xffffff,.9,0,KIND.plain],glass:[0x151a1c,.05,0,KIND.glass],clear:[0xe8eef0,.05,0,KIND.cover],'red-glass':[0x9c0c12,.05,0,KIND.red],
+}
+/** Half the width and the height of the lettered part of a number plate. */
+const PLATE=[.234,.054] as const
+
+interface Piece {shape:Shape;at?:Matrix4;wheel?:true}
+/** Corners round the finest wheel. Every second one carries a 1, and `enamel` cuts the blocks of the tread from that. */
+const ROUND=30
+/** One shape for the graphics card out of several. `ink` holds the colour and how open a point is, `finish` its kind, roughness, metal and wear. */
+function joined(pieces:readonly Piece[],names:readonly string[]){
+  const points=pieces.reduce((n,{shape})=>n+shape.open.length,0),corners=pieces.reduce((n,{shape})=>n+shape.index.length,0)
+  const place=new Float32Array(3*points),way=new Float32Array(3*points),ink=new Uint16Array(4*points),finish=new Uint8Array(4*points),index=new Uint32Array(corners)
+  const p=new Vector3(),n=new Vector3(),colour=new Color()
+  let from=0,corner=0
+  for(const {shape,at,wheel} of pieces){
+    const {position,normal,open,wear,material}=shape,kinds=[...names].map(name=>materials[name]??materials.trim)
+    let size=0
+    if(wheel)for(let i=0;i<open.length;i++)size=Math.max(size,position[3*i+1])
+    const inks=kinds.map(([hex])=>colour.set(hex).toArray().map(v=>Math.round(v*65535)))
+    // The number of a plate runs over its own height, whichever end of the car it is on.
+    const plates=[-1,1].map(end=>{
+      let low=Infinity
+      for(let i=0;i<open.length;i++)if(kinds[material[i]][3]===KIND.plate&&position[3*i+2]*end>0)low=Math.min(low,position[3*i+1])
+      return low
+    })
+    const panes=[KIND.windscreen,KIND.rear].map((_,k)=>{
+      let low=Infinity,rise=0,count=0
+      for(let i=0;i<open.length;i++)if(paneOf(kinds[material[i]][3],normal[3*i+2])===k){low=Math.min(low,position[3*i+1]);rise+=Math.abs(normal[3*i+2]);count++}
+      return {low,rise:count?rise/count:1}
+    })
+    for(let i=0;i<open.length;i++){
+      const o=from+i,[,rough,metal,kind]=kinds[material[i]]
+      p.fromArray(position,3*i);n.fromArray(normal,3*i)
+      let a=open[i]/255,b=wear[i]/255,own:Kind=kind
+      if(kind===KIND.plate){
+        const end=p.z<0?-1:1
+        a=(p.x*end/PLATE[0]+1)/2
+        b=(p.y-plates[end<0?0:1])/(2*PLATE[1])
+      }
+      if(wheel&&names[material[i]]==='rubber'){
+        own=KIND.tyre
+        b=Math.abs(Math.round(Math.atan2(p.y,p.z)/Math.PI/2*ROUND))%2
+      }
+      const pane=paneOf(kind,n.z)
+      if(pane>=0){
+        own=pane?KIND.rear:KIND.windscreen
+        // Metres up the pane, for the wiper.
+        b=(p.y-panes[pane].low)/panes[pane].rise/1.2
+      }
+      if(at){p.applyMatrix4(at);n.transformDirection(at)}
+      p.toArray(place,3*o);n.toArray(way,3*o)
+      ink.set([...(own===KIND.tyre?[Math.round(65535*Math.min(1,Math.max(0,(Math.hypot(position[3*i+1],position[3*i+2])/size-.7)/.3))),0,0]:inks[material[i]]),Math.round(Math.min(1,Math.max(0,a))*65535)],4*o)
+      finish.set([own,Math.round(rough*255),Math.round(metal*255),Math.round(Math.min(1,Math.max(0,b))*255)],4*o)
+    }
+    // In a mirror, a triangle turns the other way.
+    const turned=at&&at.determinant()<0?[0,2,1]:[0,1,2]
+    for(let i=0;i<shape.index.length;i++)index[corner+i]=from+shape.index[i-i%3+turned[i%3]]
+    from+=open.length;corner+=shape.index.length
+  }
+  return new BufferGeometry().setAttribute('position',new Float32BufferAttribute(place,3)).setAttribute('normal',new Float32BufferAttribute(way,3))
+    .setAttribute('ink',new Uint16BufferAttribute(ink,4,true)).setAttribute('finish',new Uint8BufferAttribute(finish,4,true)).setIndex(new Uint32BufferAttribute(index,1))
+}
+/** 0 for the windscreen, 1 for the rear window and -1 for all else. */
+const paneOf=(kind:Kind,z:number)=>kind!==KIND.glass?-1:z<-.4?0:z>.4?1:-1
+
+/** What is drawn of one body: close to the eye, and further along the street. */
+export interface Sculpted {
+  /** Somebody at the wheel. The nearest has no head, because a face of its own may take its place. */
+  driven:readonly BufferGeometry[];head:BufferGeometry;
+  /** Where that face goes, and half its height. */
+  face:{x:number;y:number;z:number;h:number};
+  glass:readonly BufferGeometry[];wheel:readonly BufferGeometry[]
+  /** Nobody inside, on wheels that never turn. */
+  parked:readonly BufferGeometry[];snow:BufferGeometry
+}
+
+/** The wheels where a body has them, with their outsides out. */
+function standing(shape:Shape,{axles,w,r}:Coachwork):Piece[]{
+  return axles.flatMap((z,k)=>[-1,1].map(side=>({shape,wheel:true,at:new Matrix4().makeRotationY(side<0?Math.PI:0)
+    .multiply(new Matrix4().makeRotationX(k*2.1+side*.8)).setPosition(side*(w-.012),r,z)})))
+}
+
+function sculpt({materials:names,parts}:Model,i:number):Sculpted|undefined{
+  const car=sizesOf(i),part=(name:string)=>parts.get(i+name)
+  const body=part(''),half=part('-half'),glass=part('-glass'),driver=part('-driver'),head=part('-head'),wheel=part('-wheel'),snow=part('-snow')
+  if(!body||!half||!glass||!driver||!head||!wheel||!snow)return undefined
+  const at=[0,1,2].map(k=>{
+    let low=Infinity,high=-Infinity
+    for(let j=k;j<head[0].position.length;j+=3){low=Math.min(low,head[0].position[j]);high=Math.max(high,head[0].position[j])}
+    return {middle:(low+high)/2,half:(high-low)/2}
+  })
+  const of=(...shapes:Shape[])=>joined(shapes.map(shape=>({shape})),names)
+  // Both sides of a car come from one.
+  const whole=(k:number):Piece[]=>[{shape:body[k]},{shape:half[k]},{shape:half[k],at:new Matrix4().makeScale(-1,1,1)}]
+  return {
+    driven:body.map((_,k)=>joined([...whole(k),{shape:driver[k]},...k?[{shape:head[k]}]:[]],names)),head:of(head[0]),face:{x:at[0].middle,y:at[1].middle-.005,z:at[2].middle-.017,h:at[1].half-.005},glass:glass.map(shape=>of(shape)),wheel:wheel.map(shape=>joined([{shape,wheel:true}],names)),
+    parked:body.map((_,k)=>joined([...whole(k),...standing(wheel[k],car)],names)),snow:of(snow[0]),
+  }
+}
+
+const made=new Map<number,Sculpted|undefined>()
+let found:Model|undefined,asked=false,settled=false
+/** The file is on its way, so whoever stands still should ask again. */
+export const sculptsComing=()=>asked&&!settled
+/** The body of a car, once the model is here. It is made when somebody first needs it, and shared by all streets. */
+export function sculpted(shape:number):Sculpted|undefined{
+  if(!modelled())return
+  if(!asked){
+    asked=true
+    void model('cars').then(m=>{found=m;settled=true})
+  }
+  if(!found)return
+  if(!made.has(shape))made.set(shape,sculpt(found,shape))
+  return made.get(shape)
+}
+/** Metres up to which a car has the finest of them, and how much longer it keeps it. */
+export const FINEST=15,LINGER=1.15

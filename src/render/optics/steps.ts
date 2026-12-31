@@ -319,8 +319,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         If(traced.w.greaterThan(0),()=>{
           // Under a closed sky nothing but what stands in its way makes shade, and the dark of a doorway, of a cornice and below a car is all the
           // weight that a grey street has. The film flattens it, so it counts for more here.
+          // A car hides the sky in the picture and again as a box. That is one shade, so the darker of the two counts.
           const known=traced.rgb.div(traced.w).toVar(),hidden=min(1,luminance(known).div(max(luminance(even),.001))).max(.02)
-          light.assign(mix(light,min(known.div(all),vec3(4)).mul(pow(close.mul(beside).max(.001),sky.lid.mul(.9).add(1))).mul(pow(hidden,sky.lid.mul(.35))),traced.w))
+          light.assign(mix(light,min(known.div(all),vec3(4)).mul(pow(min(close,beside).max(.001),sky.lid.mul(.9).add(1))).mul(pow(hidden,sky.lid.mul(.35))),traced.w))
           open.assign(mix(open,0,traced.w))
         })
       }
@@ -409,7 +410,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   // Share of the light left where a building outside the detailed sun map
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
-  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
+  // On Ultra the sea has real waves.
+  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(initialLevel.deep?.35:off)).toVar()
   const farShade=Fn(([p,z,at]:[V3,F,V2])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()

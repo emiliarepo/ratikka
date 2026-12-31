@@ -1,6 +1,8 @@
 import type { Season } from './atlas.js'
 import { species } from './trees.js'
 
+export {BARE_TOP,FULL,fullness} from './fullness.js'
+
 export type Rgb=readonly [r:number,g:number,b:number]
 
 // A pruned street tree has the leaves of its kind.
@@ -66,29 +68,29 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   return base
 }
 
-/** The share of its leaves that a grown tree has in a season, and how large they are. */
-export const FULL:Record<Season,readonly [share:number,size:number]>={spring:[.8,.72],summer:[1,1],autumn:[.62,1],winter:[0,1]}
 const linear=(v:number)=>((v/255+.055)/1.055)**2.4
-/** In autumn the top of a crown is bare first: how many times its share of leaves a tree still has low down and at the top, and between which heights. */
-export const BARE_TOP={low:1.35,high:.1,from:.4,to:.98} as const
-export function fullness(season:Season,height:number){
-  if(season!=='autumn')return FULL[season][0]
-  const {low,high,from,to}=BARE_TOP,t=Math.max(0,Math.min(1,(height-from)/(to-from)))
-  return FULL.autumn[0]*(low+(high-low)*t*t*(3-2*t))
-}
 /** What is still green inside a crown in autumn. */
 export const LATE:Rgb=[.075,.105,.024]
+/** The leaves of a species in the light of June. They are darker and bluer than one thinks: beside a photograph of the avenue in Munkkiniemi the
+ * greens of the painted sheet are neon. */
+const JUNE:Readonly<Record<string,string>>={birch:'4c6a3a',linden:'3d5e36',maple:'3a5a34',oak:'42592f',rowan:'46643e',willow:'5d7752',cherry:'3b5433'}
 /** The colour that the leaves of a species have in the light, before the tint of the single tree. */
 export function leafColour(id:number,season:Season):Rgb {
-  const base=parseInt(palettes[season][name(id)==='birch'||name(id)==='willow'?0:1],16)
+  const kind=name(id),june=season==='summer'?JUNE[kind]:undefined
+  const base=parseInt(june??palettes[season][kind==='birch'||kind==='willow'?0:1],16)
   return [linear(base>>16),linear(base>>8&255),linear(base&255)]
 }
 /** The colour of the leaves of one tree in the light. */
 export function foliage(id:number,season:Season,seed:number):Rgb {
+  const [r,g,b]=leafColour(id,season)
+  if(season==='summer'){
+    // Some are olive and some a blue green.
+    const h=Math.imul(seed^0x51ed270b,2246822519)>>>0,v=(h>>>9&255)/255,light=.88+.24*(h>>>18&255)/255
+    return [r*light*(.82+.4*v),g*light*(.98+.05*v),b*light*(1.18-.38*v)]
+  }
   const tint=seasonal(id,season,seed)
   // Some street trees blossom before they have leaves.
   if(season==='spring'&&tint[0]>1.5)return [.74,.52,.57]
-  const [r,g,b]=leafColour(id,season)
   return [Math.min(.95,r*tint[0]),Math.min(.95,g*tint[1]),Math.min(.95,b*tint[2])]
 }
 

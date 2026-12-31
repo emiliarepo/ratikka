@@ -98,6 +98,14 @@ RIDES = {
     'storm-wall': drive('4-1', 4500, 18.7, seconds=10, speed=7, storm=244, wet=.8),
     'storm-strike': drive('4-1', 4640, 18.7, view='exterior', seconds=10, speed=6, storm=265, wet=1),
     'storm-bow': drive('12-0', 3180, 18.7, seconds=10, speed=9, storm=405, wet=1),
+    # Northern lights and silver clouds. `aloft` is what stands above the clouds, and `age` the seconds for which it has.
+    'lights-avenue': glide('4-0', 2597, 5, 22.5, 'clear', 'winter', 15, [
+        (0, (2588, -6, 4.8), (2630, -3, 14), 62), (6, (2590, -6, 4.8), (2632, -3, 16), 62), (15, (2598, -6, 4.9), (2639, -4, 22), 66)],
+        frost=True, aloft={'lights': 1, 'age': 78}),
+    'lights-bridge': glide('12-0', 4130, 14, 22.5, 'clear', 'winter', 20, [
+        (0, (4150, 46, 9), (4170, 0, 14.5), 60), (10, (4250, 44, 8.5), (4270, 0, 14), 60), (20, (4350, 42, 8), (4372, 0, 14), 60)],
+        frost=True, aloft={'lights': 1, 'age': 150}),
+    'silver-avenue': drive('4-0', 3380, 1.2, 'clear', 'summer', 'cab', 10, speed=8, aloft={'silver': True}),
     'night-walk': walk([94, -210], [202, -315], 13, seconds=24, night=True),
 }
 
@@ -114,6 +122,8 @@ START = """async ([v,quality])=>{
   if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.
   if(v.wet!==undefined)s.damp.before=()=>v.wet
+  // And what the night has above the clouds.
+  if(s.nights)s.nights.fixed=v.aloft??{}
   // How cold this winter is. In a build that does not know it, every clear winter night is a deep frost.
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(v.mode==='walk'){

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOWERED,RAISED,linePicture,packLines,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {LINE_REACH,LINE_SCALE,LINE_SIDE,LOW,LOWERED,MAPPED,MOST,RAISED,linePicture,packLines,rowHeights,trace,withLines} from '../web/town/ground/edges/lines.js'
+import {cornered,kerbRuns} from '../web/town/ground/edges/runs.js'
 
 const ROAD=7,SLABS=6,ASPHALT=23,N=194
 /** A tile with one sample a metre, whose material follows from the place, with true crossings and distances beside a road. */
@@ -80,4 +81,107 @@ test('packed lines come back whole below the map of edges',()=>{
   const whole=withLines({data:new Uint8Array(N*N*4).fill(9),width:N},packed)
   assert.deepEqual(new Uint32Array(whole.data.buffer,N*N*4,picture.data.length),picture.data)
   assert.ok(whole.data.subarray(0,N*N*4).every(b=>b===9))
+})
+
+/** A straight street along x between z=60 and z=68. Its far side has the pavement at larger z. */
+const straight=(_:number,z:number)=>z>60&&z<68?ROAD:SLABS
+const far=({kerbs}:ReturnType<typeof trace>)=>kerbs.findIndex(({z})=>z[5]>66)
+
+test('a kerb that the map brings takes the place of the traced one, and the traced one goes on at its end',()=>{
+  // The map knows it 20 cm further out than its own steps of a metre do.
+  const found=trace({...tile(straight),kerbRuns:[[4000,6820,11,2000,0,0]]}),k=far(found),{x,z}=found.kerbs[k],kinds=found.kinds[k]
+  assert.ok(kinds.includes(MAPPED)&&kinds.includes(RAISED))
+  x.forEach((at,i)=>{
+    if(kinds[i]===MAPPED)assert.ok(at>=39.99&&at<=60.01&&Math.abs(z[i]-68.2)<1e-6)
+    else{
+      assert.ok(at<=40.01||at>=59.99,`own stone at ${at}`)
+      if(at>2&&at<190)assert.equal(kinds[i],RAISED)
+    }
+  })
+  for(const end of [40,60])assert.deepEqual([...new Set(kinds.filter((_,i)=>Math.abs(x[i]-end)<1e-6&&Math.abs(z[i]-68.2)<1e-6))].sort(),[RAISED,MAPPED],'both meet in one place')
+  const near=found.kinds.findIndex((_,i)=>i!==k)
+  assert.ok(!found.kinds[near].includes(MAPPED),'the other side of the street has no kerb from the map')
+})
+
+test('stones lie low between two kerbs that come down to a way in, and rise again behind a wide one',()=>{
+  const runs=(gap:number)=>[[4000,6800,11,900,0,0,100,0,-10],[5000+gap,6800,1,100,0,10,900,0,0]]
+  for(const [gap,middle] of [[500,LOWERED],[1500,RAISED]]){
+    const found=trace({...tile(straight),kerbRuns:runs(gap)}),k=far(found),at=(want:number)=>{
+      const {x}=found.kerbs[k]
+      return found.kinds[k][x.reduce((best,v,i)=>Math.abs(v-want)<Math.abs(x[best]-want)?i:best,0)]
+    }
+    assert.equal(at(50.7),LOWERED)
+    assert.equal(at(50+gap/200),middle)
+    assert.equal(at(50+gap/100-.7),LOWERED)
+    assert.equal(at(30),RAISED)
+  }
+})
+
+test('a kerb from the map with a fault in it is left out whole',()=>{
+  const good=[100,200,11,300,0,0]
+  assert.deepEqual(kerbRuns([good,[100,200,11],[100,200,11,300,0],[100,200,11,.5,0,0],[100,200,12,300,0,0],[100,200,11,-300,0,0],[100,200,11,0,0,0],'kerb',[100,200,11,'3',0,0]]),[[[1,2,.11],[4,2,.11]]])
+  assert.deepEqual(kerbRuns(undefined),[])
+})
+
+test('a kerb that ends below the next one stops at the front of its stone',()=>{
+  const runs=kerbRuns([[1000,1000,11,500,0,0],[1500,500,11,0,520,0]]),[,down]=runs.map(run=>cornered(run,runs,0))
+  assert.ok(Math.abs(down[1][1]-10)<1e-6)
+})
+
+test('the picture says where the map brings the stone, and which road lies before it',()=>{
+  const {data}=linePicture({...tile(straight),kerbRuns:[[4000,6800,11,2000,0,0]]}),word=(x:number,z:number)=>data[2*(Math.round(z*LINE_SCALE+.5)*LINE_SIDE+Math.round(x*LINE_SCALE+.5))]>>>20
+  assert.equal(word(50,68)>>2&3,0)
+  assert.equal(word(50,68)&3,1)
+  assert.equal(word(90,68)>>2&3,1)
+  assert.equal(word(90,68)&3,RAISED)
+})
+
+test('the picture knows how high a stone of the map is, down to the street at a way in',()=>{
+  const {data}=linePicture({...tile(straight),kerbRuns:[[4000,6800,11,1000,0,0,200,0,-10]]}),column=(x:number)=>Math.round(x*LINE_SCALE+.5)
+  const high=(x:number)=>(data[2*(Math.round(68*LINE_SCALE+.5)*LINE_SIDE+column(x))]>>>24)/255*MOST,middle=(column(51)-.5)/LINE_SCALE
+  assert.ok(Math.abs(high(45)-.11)<.001)
+  assert.ok(Math.abs(high(51)-.11+(middle-50)*.05)<.001)
+})
+
+/** A block of paving with its corner at 60, 60 and streets on two sides. */
+const block=(x:number,z:number)=>x>60&&z>60?SLABS:ROAD
+const beside=(x:number,z:number)=>Math.max(60-x,60-z)
+
+test('a sharp corner is one arc between two straight sides that do not swing out',()=>{
+  const {kerbs}=trace(tile(block)),{x,z}=kerbs.reduce((a,b)=>b.x.length>a.x.length?b:a)
+  let turned=0
+  for(let i=0;i<x.length;i++){
+    assert.ok(beside(x[i],z[i])<.04,`${x[i]}, ${z[i]} lies in the street`)
+    if(Math.max(x[i],z[i])>61&&Math.max(x[i],z[i])<189)assert.ok(Math.abs(beside(x[i],z[i]))<.04)
+    else if(Math.max(x[i],z[i])<60.55){
+      turned++
+      assert.ok(Math.abs(Math.hypot(x[i]-60.6,z[i]-60.6)-.6)<.05)
+    }
+  }
+  assert.ok(turned>5)
+})
+
+test('a kerb of the map that ends at a corner goes round it in the same arc and meets the painted one without a kink',()=>{
+  const found=trace({...tile(block),kerbRuns:[[6010,6000,1,90,0,10,1900,0,0]]}),runs=found.runs
+  assert.equal(runs.length,1)
+  const [tip]=runs[0]
+  assert.ok(Math.abs(tip[0]-60)<.04&&Math.abs(tip[1]-60.6)<.06&&Math.abs(tip[2]-LOW*MOST)<1e-6)
+  const k=found.kinds.findIndex(kinds=>kinds.includes(MAPPED)),{x,z}=found.kerbs[k]
+  for(let i=1;i<x.length-1;i++){
+    const a=[x[i]-x[i-1],z[i]-z[i-1]],b=[x[i+1]-x[i],z[i+1]-z[i]],m=Math.hypot(a[0],a[1])*Math.hypot(b[0],b[1])
+    if(Math.hypot(x[i]-60,z[i]-60)<4&&m>1e-4)assert.ok((a[0]*b[0]+a[1]*b[1])/m>.9,`a kink at ${x[i]}, ${z[i]}`)
+  }
+})
+
+test('a row climbs steadily and stays low between two low places that are close',()=>{
+  const z=new Float64Array(41),x=Float64Array.from(z,(_,i)=>i*.5),kinds=Uint8Array.from(x,s=>s<5?LOWERED:RAISED),high=rowHeights({x,z,closed:false},kinds)
+  for(let i=1;i<high.length;i++)assert.ok(high[i]-high[i-1]>=-1e-6&&high[i]-high[i-1]<.28)
+  assert.ok(Math.abs(high[0]-LOW)<1e-6&&high[20]===1)
+  const bars=(at:number)=>[at-1,59.5,at+1,59.5,at-1,60.5,at+1,60.5].map(n=>Math.round(n*100))
+  const kindsAt=(gap:number)=>{
+    const {kerbs,kinds}=trace({...tile(straight),crosswalks:{one:['a','b',false,[bars(80),bars(80+gap)]]}}),k=kerbs.findIndex(line=>line.z[5]<64)
+    return Array.from(kinds[k]).filter((_,i)=>Math.abs(kerbs[k].x[i]-80-gap/2)<.3)
+  }
+  assert.ok(kindsAt(6).every(kind=>kind===LOWERED))
+  assert.ok(kindsAt(16).every(kind=>kind===RAISED))
 })

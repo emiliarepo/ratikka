@@ -7,7 +7,7 @@ import {blankDrawing} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
-import {atlas,repaint,type Season} from './atlas.js'
+import {atlas,type Season} from './atlas.js'
 import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
@@ -101,7 +101,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
         const [x,y,z,h]=plant,r=Math.min(1.7,.45+h*.074)
         footprint(patches,matrix.makeTranslation(x,y,z),r,r,.21)
       }
-      const key=level?species.length:id
+      // Those that grow have pictures of their own, from every side.
+      const key=level?species.length+(grove&&blend!=='small'&&id in habits?1:0):id
       const bucket=buckets.get(key)
       if(bucket) bucket.push([plant,id])
       else buckets.set(key,[[plant,id]])
@@ -113,7 +114,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
       const sheet=level===2&&blend!=='small'
-      const mesh=new InstancedMesh(shapes[key],paired?card:blend==='small'?small:blend?(level===0?near:proxy):level?card:whole,count)
+      const mesh=new InstancedMesh(shapes[Math.min(key,species.length)],paired?card:blend==='small'?small:blend?(level===0?near:proxy):level?card:whole,count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count),bedded=low&&bed?new Uint8Array(count):undefined
       mesh.castShadow=sheet || level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0&&!paired
@@ -152,6 +153,11 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
       meshes.push([mesh,ids,seeds,bedded])
+      if(grove&&key>species.length){
+        const row=grove.row(mesh,ids,seeds,blend===true)
+        group.add(row.mesh)
+        felled.push(row.end)
+      }
       if(grove&&blend===true&&!level&&key in habits)felled.push(grove.plant({mesh,id:key,seeds}))
     }
     const recolour=()=>{
@@ -236,14 +242,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
     ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
-    if(grove)loading=grove.wear(next).then(portray)
-  }
-  /** Once the trees stand, the pictures for far away are made of them. */
-  let portrayed=packed!==undefined
-  function portray(){
-    if(portrayed)return
-    portrayed=true
-    return repaint(map)
+    if(grove)loading=grove.wear(next)
   }
   function wear(sheet:Texture){
     const old=map
@@ -257,7 +256,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
     if(!packed&&next!==season)turn(next)
-    else if(grove)loading=grove.wear(next).then(portray)
+    else if(grove)loading=grove.wear(next)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{
@@ -297,5 +296,5 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     timber?.dispose()
     close?.dispose()
   }
-  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

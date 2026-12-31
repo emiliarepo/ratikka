@@ -64,6 +64,11 @@ test('a deck has no repairs, and iron stays on asphalt',()=>{
   assert.ok(repairs(tile(0,[row()],13)).every(m=>m.kind<LID))
 })
 
+test('setts are laid again without a trace, but lids and gullies lie in them',()=>{
+  const iron=all.slice(0,20).flatMap(({i})=>repairs(tile(i,[row()],22))).filter(m=>[PATCH,LID,GULLY].includes(m.kind)&&m.long<.4)
+  assert.ok(iron.filter(m=>m.kind===LID).length>20&&iron.filter(m=>m.kind===GULLY).length>20)
+})
+
 test('the map holds every repair whole or not at all',()=>{
   const data=new Uint8Array(rutSide*rutRows*4),lists=rutSide*rutSide*4,rows=lists+listTexels*4,streets=[row(),...[-20,-10,10,20].map(d=>[5,0,2,1,50,0,[9000+d*100,500,400,400,0,18000,0,0]])]
   const crowded=tile(0,streets)
