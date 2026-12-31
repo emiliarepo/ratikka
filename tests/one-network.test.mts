@@ -1041,6 +1041,22 @@ test('an oncoming cyclist allows a car to pass before turning across its lane',(
   }
 })
 
+test('a cyclist who rides against the traffic gets past a lorry that waits for them',()=>{
+  const focus={x:0,z:0}
+  for(const [gap,waits,passes] of [[1.55,true,true],[1.55,false,false],[1.3,true,false]] as const){
+    const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p:[[40,10,0],[-60,10,0]],v:4,next:[[0,[[-60,10,0],[0,10,90],[40,10,0]]]]}]}},flat,{},
+      [{kind:'cycle',id:10,edge:0,s:10,speed:4}])
+    const lorry={x:0,y:10,z:gap,tx:1,tz:0,h:4.7,w:1.25,id:90,speed:0,rider:()=>waits?10:undefined}
+    let x=40
+    for(let i=1;i<=250;i++){
+      bikes.around([lorry])
+      bikes.advance(.1,[],focus,at+i/10)
+      x=Math.min(x,bikes.inspect(focus,200)[0]?.x??x)
+    }
+    assert.equal(x<-8,passes,`${gap} ${waits}: ${x}`)
+  }
+})
+
 const pair=(x:number)=>[{z:1.675,id:22,waitingFor:90},{z:8,id:90}].map(b=>({x,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,...b}))
 test('the queue in front of a tram leads to a cyclist through drivers who let others cross first',()=>{
   const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]

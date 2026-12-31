@@ -1872,6 +1872,11 @@ function canPassClose(a:Actor,b:Foreign){
   const p=a.p
   return !b.speed&&(b.waitingFor===a.id||p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35))
 }
+// A cycle path can run against the traffic along the edge of a lane. A lorry that stands there for a cyclist
+// is a hand's breadth too wide, and neither of them could ever go on. The cyclist pulls the handlebar in.
+function tight(a:Actor,b:Foreign):Foreign{
+  return a.kind==='cycle'&&!b.speed&&b.id!==undefined&&a.p.tx*b.tx+a.p.tz*b.tz<=-.7&&b.rider?.(b.id)!==undefined?{...b,w:b.w-.1}:b
+}
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p}=a.actor
   // At rest the braking path shrinks to three samples. Keep the extra
@@ -1893,6 +1898,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
+    let narrow:Foreign|undefined
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
@@ -1914,7 +1920,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       // Only treat the driver as parallel while the projected nose
       // stays within the car's own width.
       if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,body,0))continue
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,b.speed?body:narrow??=tight(a.actor,b),0))continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -2029,7 +2035,10 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       }
       for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b)){
         const margin=canPassClose(a,b)?.05:.15
-        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
+        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin)){
+          const body=tight(a,b)
+          if(body===b||overlaps(p,body,0))speed=0
+        }
       }
       for(const {test,train} of rails)if(test(p,.1)&&
         (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){

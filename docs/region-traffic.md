@@ -290,6 +290,8 @@ The cyclist keeps that right for three seconds after the last driver stood still
 At angled crossings, cyclists leave room for an approaching driver to brake.
 If a driver stands there for a cyclist and blocks the cyclist's own way further on, the cyclist stops
 before the turn that the driver needs. Halfway through it neither of them could go on.
+A cyclist riding against the traffic may pass a standing vehicle whose queue waits for a cyclist with 10 cm less room
+than usual. A lorry fills its lane so far that otherwise neither could go on.
 
 A stopped bicycle shortens the space beyond the tracks. Count everyone
 already granted entry before admitting one more car, including when
