@@ -59,7 +59,7 @@ const DRAWN:Readonly<Record<string,Drawn>>={
   stool:{wide:.4,high:.77,edge:.2},foldtable:{wide:1.2,high:.95,edge:.1},booktable:{wide:1.2,high:1,edge:.1},gondola:{wide:1.2,high:1.5,edge:.05},menu:{wide:1.2,high:2.42,edge:.06},picture:{wide:1.2,high:2.4,edge:.6},
   bench:{wide:1.2,high:1.19},tree:{wide:.7,high:1.7},cooler:{wide:1.2,high:2.2,edge:.09},'wall-rail':{wide:1.2,high:2,edge:.05},
   'shelf-books-0':shelf,'shelf-books-1':shelf,'shelf-food-0':{...shelf,high:2.15},'shelf-food-1':{...shelf,high:2.15},'shelf-jars':shelf,'shelf-bottles':shelf,'shelf-boxes':{...shelf,high:2.3},
-  'shelf-folded':{...shelf,high:2.1},'shelf-plants':{...shelf,high:1.9},'shelf-frames':shelf,
+  'shelf-shoes':{...shelf,high:2.15},'shelf-folded':{...shelf,high:2.1},'shelf-plants':{...shelf,high:1.9},'shelf-frames':shelf,
 }
 /** Within so many metres a part has all its profiles. */
 const FINE=11

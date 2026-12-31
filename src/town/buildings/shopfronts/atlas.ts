@@ -179,6 +179,8 @@ const POSTERS=[
 const LETTERING={cafe:'KAHVIA & PULLAA',restaurant:'LOUNAS 10.30–14',pub:'HANAT AUKI 15–',hairdresser:'HIUKSET · PARTA',florist:'KIMPUT · HAUDALLE · HÄIHIN',shop:'TERVETULOA'} as const
 /** What people write by hand and tape to the door, on a sheet of its own paper. */
 export const SCRAWLS=[['TULEN PIAN','T HELMI'],['OVI ON JÄYKKÄ','TYÖNNÄ!'],['KOIRAT','TERVETULLEITA'],['PULLAA','KLO 8 ALKAEN'],['SU OLEMME','MÖKILLÄ']] as const
+/** Which of them hangs here. Only who bakes has buns at eight. */
+export const scrawlOf=(bakes:boolean,number:number)=>bakes&&number%2?3:[0,1,2,4][(number>>1)%4]
 const PAPERS=['#f4f1e6','#f3df7d','#f2c9cf','#eef1f4','#d9e7cf'],PENS=['#1d2f6b','#23252a','#9c1f24','#1d2f6b','#23252a'],SCRAWL={w:120,h:150,at:384}
 const POSTER={w:150,h:212},LINE={w:480,h:46}
 function paintNotes(c:CanvasRenderingContext2D){

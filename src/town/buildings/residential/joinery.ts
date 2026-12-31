@@ -205,23 +205,26 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
       out.assign(mix(out,snow.rgb,lies))
       rough.assign(mix(rough,.9,lies))
     }
-    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(1.15),.3)):vec3(.16),inside))
+    return out.mul(mix(evening(u.night,above),shut?vec3(select(lit.z.greaterThan(.5),daylightAt(lit.y).mul(select(only('boards').or(only('tiles')).or(n.y.greaterThan(.9)),1.1,2.3)),select(n.y.greaterThan(.9),.16,.3))):vec3(.16),inside))
   })()
   solid.normalNode=normalize(cameraViewMatrix.mul(vec4(normalize(n.add(vec3(n.z.mul(bent.x),bent.y,n.x.mul(bent.x).negate()))),0)).xyz).mul(faceDirection)
-  solid.roughnessNode=rough
+  // Behind glass no sky lies on a floor.
+  solid.roughnessNode=shut?mix(rough,.95,flags.x):rough
   solid.metalnessNode=finish.y
   // The picture has a shade of its own for corners, so the baked one only helps where that ends.
-  solid.aoNode=mix(open.x.mul(.65).add(.35),open.x.mul(open.x),flags.x)
+  solid.aoNode=mix(open.x.mul(.65).add(.35),shut?mix(open.x.mul(open.x),open.x.mul(.6).add(.4),lit.z):open.x.mul(open.x),flags.x)
   solid.emissiveNode=Fn(()=>{
     const out=vec3(0).toVar()
     if(shut)If(flags.x.greaterThan(.5),()=>{
-      const seen=own.mul(beam).mul(open.x.mul(open.x)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
+      const seen=own.mul(beam).mul(mix(open.x.mul(open.x),open.x.mul(.65).add(.35),lit.z)).toVar(),closed=step(bay.y.add(.004),shut),within=mod(floor(bay.x.div(32)),2)
       const light=LIGHTS.slice(1).reduce<V3>((all,rgb,i)=>select(mod(bay.x,8).equal(i+1),vec3(...rgb),all),vec3(...LIGHTS[0])).toVar()
       // After closing time only some of the lamps burn, in every shop others.
       const night=NIGHTS.slice(1).reduce<V2>((all,two,i)=>select(mod(floor(bay.x.div(8)),4).equal(i+1),vec2(...two),all),vec2(...NIGHTS[0])),trading=mix(1,mix(night.x,night.y,within),closed)
-      out.assign(seen.mul(seen.mul(2).add(mix(.25,.4,within))).mul(light).mul(trading).mul(lampShare(u,SHOP)))
+      // White goods under a lamp keep their shape. Half the strength of the lamps still shows beside a street in the shade.
+      const thrownBack=seen.mul(seen.mul(2).add(mix(.25,.45,within))).toVar(),burns=lampShare(u,SHOP*3)
+      out.assign(thrownBack.div(thrownBack.mul(.55).add(1)).mul(light).mul(trading).mul(burns))
       // The lamps themselves.
-      If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(lampShare(u,SHOP)))})
+      If(flags.w.greaterThan(.2),()=>{out.assign(light.mul(1.9).mul(trading).mul(burns))})
     })
     else{
       // The sides of the opening and its sill, which look at the glass.

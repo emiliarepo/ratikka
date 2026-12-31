@@ -285,6 +285,21 @@ def shoe(s, centre, kind, fine=True):
     s.face(rings[-1], INK)
 
 
+def shoes(fine=True):
+    """A wall of shoes in pairs, with their boxes at the bottom."""
+    levels = (.62, .92, 1.22, 1.52, 1.82)
+    s, r = shelf(levels, deep=.36, high=2.15, fine=fine), dice(23)
+    for row, y in enumerate(levels):
+        for col in range(4):
+            kind, x = (OAK, INK, RED, CREAM, GOODS, POT, INK)[r.integers(7)], -.43 + col * .287
+            for k in (-.058, .058):
+                shoe(s, (x + k, y, .2), kind, fine)
+    for col in range(3):
+        for up in range(r.integers(3, 5)):
+            box(s, (-.56 + col * .375, .01 + up * .125, .03), (-.2 + col * .375, .13 + up * .125, .3), (LINEN, GOODS, CREAM, OAK)[(col + up) % 4], .003)
+    return s
+
+
 def bag(s, centre, kind):
     x, y, z = centre
     for side in (-1, 1):
@@ -327,6 +342,34 @@ def spectacles(s, x, y, z, kind, fine=True):
     tube(s, [(x - .01, y + .006, z), (x + .01, y + .006, z)], .003, kind, 3, False)
 
 
+def shoesteps(fine=True):
+    """Three steps for a shop window with pairs of shoes on them, each a little turned."""
+    s, r = Shape(), dice(25)
+    for row in range(3):
+        y, z = .1 + .16 * row, -.3 - .2 * row
+        box(s, (-.8, 0, z - .1), (.8, y, z + .1), OAK, .004)
+        for col in range(5):
+            one, kind, a = Shape(), (INK, OAK, RED, CREAM, TEAL, POT)[(row * 2 + col) % 6], .5 * (r.random() - .5)
+            for k in (-.055, .055):
+                shoe(one, (k, 0, .03 * (k > 0)), kind, fine)
+            c, q, x = math.cos(a), math.sin(a), -.64 + col * .32
+            s.join(one.map(lambda u, v, w: (x + (u * c + w * q) * .85, y + v, z + (w * c - u * q) * .85)))
+    return s
+
+
+def eyesteps(fine=True):
+    """Glasses on low stands at three heights, for the window of an optician."""
+    s, r = Shape(), dice(27)
+    for k in range(9):
+        x, z, h = -.72 + k * .18, -.34 - .17 * (k % 3), .16 + .13 * (k % 3)
+        box(s, (x - .055, 0, z - .055), (x + .055, h, z + .055), (CREAM, SKY, OAK)[k // 3], .003)
+        turned(s, [(.008, 0), (.008, .06), (.0, .06)], (x, h, z), BRASS, 6)
+        one = Shape()
+        spectacles(one, 0, 0, 0, (INK, POT, RED, TEAL, BRASS, INK)[r.integers(6)], fine)
+        s.join(one.map(lambda u, v, w: (x + u * 1.15, h + .062 + v * 1.15, z + .03 + w * 1.15)))
+    return s
+
+
 def frames(fine=True):
     """Glasses in rows on pale panels with a light behind each."""
     s, r = Shape(), dice(41)
@@ -367,7 +410,7 @@ def rail(fine=True):
     while x < .56:
         if r.random() < .4:
             kind = MANY[r.integers(len(MANY))]
-        thick = (.017 if fine else .034) + .012 * r.random()
+        thick = (.022 if fine else .034) + .012 * r.random()
         garment(s, x, .26, 1.63, .72 + .3 * r.random() if r.random() < .6 else .5, .2 + .03 * r.random(), thick, kind, r.random() - .5, 10 if fine else 6)
         if fine:
             tube(s, [(x, 1.635, .26), (x, 1.69, .26), (x, 1.715, .27)], .003, METAL, 3, False)
@@ -673,7 +716,7 @@ def shapes():
     for k in range(2):
         parts[f'shelf-books-{k}'] = (books(5 + k * 7), books(5 + k * 7, False))
         parts[f'shelf-food-{k}'] = (food(6 + k * 5), food(6 + k * 5, False))
-    for name, make in {'shelf-jars': jars, 'shelf-bottles': bottles, 'shelf-boxes': boxes, 'shelf-folded': folded, 'shelf-plants': plants, 'shelf-frames': frames,
+    for name, make in {'shelf-jars': jars, 'shelf-bottles': bottles, 'shelf-boxes': boxes, 'shelf-folded': folded, 'shelf-plants': plants, 'shelf-shoes': shoes, 'shoesteps': shoesteps, 'eyesteps': eyesteps, 'shelf-frames': frames,
                        'wall-rail': rail, 'station': station, 'counter': counter, 'case': case, 'cooler': cooler, 'gondola': gondola, 'setting': setting, 'stool': stool,
                        'foldtable': foldtable, 'booktable': booktable, 'bench': bench, 'tree': tree, 'globe': globe, 'cone': cone}.items():
         parts[name] = both(make)

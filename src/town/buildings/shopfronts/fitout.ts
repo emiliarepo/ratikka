@@ -13,8 +13,8 @@ export const REACH=42
 export const HEAD=2.72
 const DEEP=.95,GLASS=.095
 const wares:Readonly<Record<typeof TRADES[number],readonly string[]>>={
-  cafe:['table','cakes','table'],clothes:['bust','plinths','bust'],food:['bottles','cakes'],books:['books','plinths'],flowers:['flowers'],salon:['bottles','plinths'],
-  pub:['table','bottles'],pharmacy:['bottles'],glasses:['plinths','bottles'],
+  cafe:['table','cakes','table'],clothes:['bust','plinths','bust'],food:['bottles','cakes'],books:['books'],flowers:['flowers'],salon:['bottles','flowers'],
+  pub:['table'],pharmacy:['bottles'],glasses:['eyesteps'],
 }
 const cloths=[0x7d2f2a,0x2d4a63,0x3f5a41,0xc79a3c,0x3a3640,0xb8846a,0x6d2c48,0xcfc4ae].map(c=>new Color(c))
 const metals=[0x14181a,0x2b2119,0x1b2a27,0x3b3d3e].map(c=>new Color(c))
@@ -66,7 +66,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
     put('lobby',at,0,[door,HEAD],{deep,out})
   }
   put('fascia',0,HEAD,[width,BOARD-HEAD],{coat:canvas})
-  const floor=timber?.46:.29,own=wares[TRADES[trade]??'clothes']
+  const floor=timber?.46:.29,own=kind==='shoes'?['shoesteps']:wares[TRADES[trade]??'clothes']
   // Something for each metre and a half of the stage, and a lamp above it.
   const places=Math.max(1,Math.round(rest/1.75)),each=rest/places
   for(let i=0;i<places;i++){
@@ -86,7 +86,7 @@ export function fitOut({fit}:Fitter,{spot,width,count,trade,kind,seed,paint,timb
       // Its own axes along the wall and out of it, after the turn.
       const [c,s]=ways[way],[px,py,pz]=spot(u,up),ax=dx*c+dz*s,az=dz*c-dx*s,X=u*c+behind*s,Z=u*s-behind*c
       fit(part,[px+dz*behind,py,pz-dx*behind,ax,az],size,{...shop,...more,about:X,away:Z,wall:[-dz,dx],bay:[look.light+8*look.night+32+(way==='out'||way==='in'?0:64)+128*hue,shuts,0,0]})
-    },{trade,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
+    },{trade,kind,seed,chance,width,from:shopEnd,to,door:entry?.side??0})
   }
   return {middle:new Vector3(x,y+HEAD/2,z),reach:REACH,back:to?undefined:shopEnd+.08,coat,cuts,entry:door?left?0:n:undefined}
 }

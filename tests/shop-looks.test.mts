@@ -5,7 +5,7 @@ import {HEAD,fitOut} from '../web/town/buildings/shopfronts/fitout.js'
 import {claim} from '../web/town/buildings/shopfronts/index.js'
 import {LIGHTS,NIGHTS,looksOf} from '../web/town/buildings/shopfronts/looks.js'
 import {TRADES} from '../web/town/buildings/shopfronts/room.js'
-import {SCRAWLS} from '../web/town/buildings/shopfronts/atlas.js'
+import {SCRAWLS,scrawlOf} from '../web/town/buildings/shopfronts/atlas.js'
 import {canWrite} from '../web/town/streets/clutter/letters.js'
 
 const kinds=['cafe','clothes','florist','books','hairdresser','restaurant','optician','bakery','shoes','supermarket','shop']
@@ -42,6 +42,9 @@ test('what stands in a shop stays inside, between the stage and the back wall, a
       if(/^(gondola|setting|foldtable|booktable|counter|case|stool|tree)/.test(part))assert.ok(side*m[12]+half<width/2-.1||-m[14]>1.4,`${name}: ${part} blocks the door`)
     }
   }
+  const shoes=createFitter()
+  fitOut(shoes,{spot:(u,up=0)=>[u,up,0,1,0],width:8,count:3,trade:1,kind:'shoes',seed:2,paint:0,timber:false,awning:false,shuts:.5,look:{light:1,night:2},chance:.3,depth:()=>true})
+  assert.ok(shoes.units.some(u=>u.part==='shelf-shoes')&&!shoes.units.some(u=>u.part==='bust'),'a shoe shop sells shoes')
   assert.ok(new Set(taken).size>12,'the shops differ')
   assert.ok(HEAD>2.5)
 })
@@ -59,4 +62,5 @@ test('two shops round a corner never take the same room, and none reaches out of
 
 test('every note on a door can be written by hand',()=>{
   for(const line of SCRAWLS.flat())assert.ok(canWrite(line),line)
+  for(let i=0;i<40;i++)assert.ok(!SCRAWLS[scrawlOf(false,i)].join().includes('PULLAA'),'no buns at a florist')
 })

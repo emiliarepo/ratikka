@@ -10,7 +10,7 @@ import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.j
 import {tradeOf,TRADES} from './room.js'
 import {NEXT,TAPED,shopPane} from './pane.js'
 import {looksOf} from './looks.js'
-import {makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
+import {scrawlOf,makeAtlas,tileLabels,type AtlasUV,type Note} from './atlas.js'
 import {addressOf,awned,AWNING,displayPanels,eatery,frontLights,shopDoor,shopsOf,streetSign,styleOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
@@ -304,7 +304,7 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const door=near&&!shop.store?shopDoor(row,shop):undefined
     if(door&&(seed+section+address)%3){
       // Somebody wrote it by hand, so it hangs a little askew.
-      const {uv,w:wide,h:tall}=atlas.notes.scrawls[(address+section*2+seed)%atlas.notes.scrawls.length],u=door.x+door.side*.09,h=y+1.5,lean=(address%5-2)*.012
+      const {uv,w:wide,h:tall}=atlas.notes.scrawls[scrawlOf(food||kind==='bakery',address+section*2+seed)],u=door.x-door.side*.2,h=y+1.42,lean=(address%5-2)*.012
       print.with(real&&{place:real,back:.205})
       print.quad(pt(u-wide/2,h-tall/2-lean,.106),pt(u+wide/2,h-tall/2+lean,.106),pt(u+wide/2,h+tall/2+lean,.106),pt(u-wide/2,h+tall/2-lean,.106),0xffffff,uv,shuts,{...noRoom,code:TAPED})
     }
