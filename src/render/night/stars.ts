@@ -1,6 +1,6 @@
 import {DataTexture,FloatType,RGBAFormat} from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,dot,exp,floor,fract,max,mix,select,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {abs,dot,exp,floor,fract,max,mix,pow,select,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {starWay} from '../../core/heavens.js'
 import {STARS} from './list.js'
 
@@ -9,6 +9,8 @@ type V3=Node<'vec3'>;type F=Node<'float'>
 const CELLS=256
 /** The part of a cell beside its edge that stays empty, so that no star is cut. It moves a star by a sixth of a degree at the most. */
 const EDGE=.28
+/** A star as bright as this looks the same with and without the lamps of a city. */
+const EVEN=.45
 
 const sign=(v:number)=>v<0?-1:1
 function unfold([x,y,z]:readonly [number,number,number]){
@@ -43,14 +45,16 @@ function starMap(){
   map.needsUpdate=true
   return map
 }
-/** The light of the star in the direction `q` among the stars, `wide` radians across. */
+/** The light of the star in the direction `q` among the stars, `wide` radians across. `dark` is 1 for an eye in a night without any lamp: it sees the
+ * steps between the stars as they are, so that the bright ones stand out from thousands of faint ones. */
 export function createStars(){
   const map=starMap()
-  return (q:V3,wide=.00095)=>{
+  return (q:V3,wide=.00095,dark?:F)=>{
     const p=q.div(abs(q.x).add(abs(q.y)).add(abs(q.z))).toVar(),side=vec2(select(p.x.lessThan(0),-1,1),select(p.y.lessThan(0),-1,1))
     const uv=select(p.z.greaterThanEqual(0),p.xy,abs(p.yx).oneMinus().mul(side)).mul(.5).add(.5)
     const star=texture(map,floor(uv.mul(CELLS)).add(.5).div(CELLS)).level(0 as unknown as F).toVar(),light=floor(star.w).div(1000).toVar(),hue=fract(star.w)
-    const off=q.sub(star.xyz).toVar(),size=mix(wide,wide*1.9,smoothstep(.1,1.6,light)).toVar()
+    if(dark)light.assign(pow(light.div(EVEN),dark.mul(.4).add(1)).mul(EVEN))
+    const off=q.sub(star.xyz).toVar(),size=mix(wide,dark?dark.mul(.9).add(1.9).mul(wide):wide*1.9,smoothstep(.1,1.6,light)).toVar()
     const tint=mix(mix(vec3(.62,.79,1.2),vec3(1,.97,.9),smoothstep(0,.42,hue)),vec3(1.2,.72,.4),smoothstep(.42,1,hue))
     return tint.mul(light).mul(exp(dot(off,off).div(max(size.mul(size),1e-9)).negate())).mul(step(.0005,light))
   }

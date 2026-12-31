@@ -11,6 +11,7 @@ import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
 import {initialLevel} from '../levels.js'
+import {mains} from '../mains.js'
 import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
 import {rimmed} from '../sky.js'
@@ -27,6 +28,8 @@ type V4=Node<'vec4'>
 
 /** The desk of the driver, in metres from the eye. */
 const ABOARD=2.4
+/** Light in the picture above which an eye sees all colours in a street without lamps. Middle grey is .18. */
+const STARLIT=.3
 export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),soft:number(1),/** How far snow makes the ground as bright as the closed sky above it, so that the eye opens for both alike. */alike:number(),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),world:matrix(),/** How many texels of the map of the sun its soft edge is wide. */sunRing:number(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
@@ -744,6 +747,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(high.greaterThan(0),()=>{
       const vig=place.mul(2).sub(1)
       c.mulAssign(one.sub(dot(vig,vig).mul(.065)))
+    })
+    // By starlight an eye sees hardly any colour, and what is left leans to blue. Lamps, and whatever they light, keep theirs.
+    if(initialLevel.detail===2)If(mains.gone.greaterThan(0),()=>{
+      const l=luminance(c).toVar(),blind=smoothstep(.02,STARLIT,l.mul(u.exposure).mul(select(film.greaterThan(0),film,1)).mul(open)).oneMinus().mul(mains.gone).mul(.85)
+      c.assign(mix(c,vec3(.85,1,1.34).mul(l),blind))
     })
     const shown=vec3(0).toVar()
     If(film.greaterThan(0),()=>{

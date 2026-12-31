@@ -192,7 +192,7 @@ export function createDome(u:SkyUniforms,grains:Texture){
         }).Else(()=>{
           // Low stars flicker in the air.
           const own=dot(floor(q.mul(120)),vec3(3.7,5.3,7.1))
-          light.assign(stars(q).mul(sin(u.t.mul(4.6).add(own)).mul(smoothstep(.1,.6,h).oneMinus()).mul(.25).add(1)))
+          light.assign(stars(q,undefined,unlit).mul(sin(u.t.mul(4.6).add(own)).mul(smoothstep(.1,.6,h).oneMinus()).mul(.25).add(1)))
         })
         if(milky&&unlit)If(unlit.greaterThan(0).and(turning.equal(0)),()=>{light.mulAssign(unlit.mul(OPENED).add(1));light.addAssign(milky(q).mul(unlit.mul(unlit)))})
         // The light of the city drowns the faint ones low down.
