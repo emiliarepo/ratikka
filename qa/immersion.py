@@ -130,6 +130,7 @@ SCENES = {
 }
 
 # Eye heights of fixed cameras are above the pavement when below two metres.
+# `stock` picks the tram on a line that several kinds serve, such as 'x34' on line 4.
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
@@ -142,7 +143,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
-  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior',stock:v.stock})
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
