@@ -112,7 +112,7 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky){
     return vec4(colour.mul(sky.u.rain.mul(-.38).add(1)),1)
   })()
   material.normalNode=normalize(facing).mul(faceDirection as unknown as F) as V3
-  material.roughnessNode=mix(.5,.3,sky.u.rain)
+  material.roughnessNode=mix(mix(.5,.3,sky.u.rain),.85,u.passing)
   material.side=T.DoubleSide
   steady(material)
   const mesh=new T.Mesh(g,material)
