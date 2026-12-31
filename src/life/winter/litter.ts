@@ -195,9 +195,9 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
       const colour=colours().rgb.toVar(),seen=over.clear(ahead.sub(.03)).toVar()
       seen.lessThan(.02).discard()
       const n=normalize(facing).mul(faceDirection as unknown as F).toVar(),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,sun=cameraViewMatrix.mul(vec4(day.sunDir,0)).xyz,beam=dot(n,sun)
-      // A leaf in the air lets the sun through, and a petal is lit all through from any side.
-      const petal=step(PETAL-.5,kind).mul(step(kind,PETAL+.5))
-      const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6)).max(petal.mul(.45))).mul(1.5))
+      // A leaf in the air lets the sun through, and a petal or a page is lit all through from any side.
+      const pale=step(PETAL-.5,kind)
+      const light=mix(shadeOf(day),mix(day.horizon,day.skyMid,.5),sunny).mul(dot(n,up).mul(.35).add(1)).add(day.sunlight.mul(day.sunBright).mul(sunny).mul(max(beam,0).add(max(beam.negate(),0).mul(.6)).max(pale.mul(.45))).mul(1.5))
       // A pale petal or a page as bright as a dark leaf has to be would glow like a spark. It gets what it had on the ground.
       return vec4(colour.mul(light).mul(select(kind.lessThan(PETAL-.5),1.25,.7)),seen.mul(share))
     })()

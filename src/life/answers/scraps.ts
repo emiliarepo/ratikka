@@ -18,6 +18,6 @@ export function scrapsNear(x:number,z:number,reach:number){
   return all
 }
 /** What it is: its kind for the shader, its length in metres, and its colour. A slip from a till, a flyer, or a page of a newspaper. */
-export const PAPERS=[[7,.15,[.74,.73,.69]],[8,.21,[.7,.66,.56]],[9,.4,[.55,.53,.48]]] as const
+export const PAPERS=[[7,.15,[.74,.73,.69]],[8,.21,[.7,.66,.56]],[9,.4,[.64,.62,.56]]] as const
 /** Which of them one is. Most are slips, and a page of a newspaper is rare. */
 export const paperOf=(lot:number)=>PAPERS[lot<.5?0:lot<.88?1:2]
