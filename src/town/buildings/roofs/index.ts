@@ -3,6 +3,8 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
 import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {initialLevel} from '../../../render/levels.js'
+import {SOAKS,deepened,rainedOn,streetWet} from '../../../render/soak.js'
 import {finite} from '../../../core/rc.js'
 import {frame,type Instance} from '../residential/place.js'
 import {frosts} from '../../../render/rime.js'
@@ -45,7 +47,8 @@ function painted(snow:UniformNode<'float',number>){
     instanceColor.assign(vec3(1))
     return positionLocal
   })()
-  mat.colorNode=mix(tint,vec3(.744,.81,.865),smoothstep(.47,.78,normalGeometry.y).mul(snow).mul(.91))
+  const coat=initialLevel.compact?tint:deepened(tint,streetWet.mul(rainedOn(normalGeometry)).mul(SOAKS.sheet))
+  mat.colorNode=mix(coat,vec3(.744,.81,.865),smoothstep(.47,.78,normalGeometry.y).mul(snow).mul(.91))
   return steady(mat)
 }
 

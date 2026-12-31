@@ -289,17 +289,20 @@ fn held(c:vec3f,most:f32)->vec3f{return c*min(1.,most/max(lum(c),1e-4));}
     if(c>0.&&strike(q,lamp.way,lamp.far-.35,true).at<0){e+=lamp.light*c/PI;s+=lamp.light*sheen(n,v,lamp.way,clamp(alpha+lamp.size/lamp.far*.5,.002,1.),f0);}
   }
   // Then one ray for all that comes from around, either scattered or mirrored.
-  let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let share=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
-  if(chance()<share){
+  let f=fresnel(f0,dot(n,v));let shine=lum(f)*(1.-rough*.5);let part=clamp(shine/(shine+lum(base)+1e-4),.08,.92);
+  // What is smooth shows every grain of its mirror, so there both rays go each time.
+  let glossy=rough<.3;let mirrors=chance()<part;let share=select(part,1.,glossy);let rest=select(1.-part,1.,glossy);
+  if(mirrors||glossy){
     let m=sides(n);let face=m*facet(normalize(transpose(m)*v),alpha);let r=reflect(-v,face);let c=dot(n,r);
     if(c>0.){
       let a=alpha*alpha;let g=2.*c/(c+sqrt(a+(1.-a)*c*c));
       s+=held(follow(front,r,true),40.)*fresnel(f0,max(dot(v,face),0.))*g/share;
     }
-  }else{
+  }
+  if(!mirrors||glossy){
     var side=n;
     if(leaf&&chance()<.4){side=-n;}
-    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/(1.-share);
+    e+=held(follow(select(q,p-n*(.004+far*.0006),dot(side,n)<0.),around(side),false),24.)/rest;
   }
   // The air between lies over all of it.
   let air=exp(-far*far*now.haze.w*now.haze.w);glow[i]=vec4f(glow[i].rgb-min(own,vec3f(64))*(1.-air)+now.haze.rgb*(1.-air),glow[i].w);

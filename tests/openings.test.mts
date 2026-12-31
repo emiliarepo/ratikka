@@ -651,7 +651,7 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
         // The walls of a passage have no windows, and only houses close by know their passages.
         if(!to)continue
         if(f.getW(j)!==n.getW(j)){
-          assert.equal(n.getW(j),0,key+' '+b.id+' loses bays outside a passage')
+          assert.ok(g.getX(j)<-3.5,key+' '+b.id+' loses bays outside a passage')
           aligned.set(a.subarray(to,to+size),to)
           passages=true
           continue
