@@ -20,7 +20,7 @@ function cloud(x:number,y:number,wx:number,wy:number,seed:number){
   return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b
 }
 /** Paint a repeating picture, `wide` by `high` metres, from its lower left corner up. */
-function* picture(w:number,h:number,wide:number,high:number,paint:(x:number,y:number,out:[number,number,number])=>void):Work<DataTexture>{
+function* picture(w:number,h:number,wide:number,high:number,paint:(x:number,y:number,out:[number,number,number])=>void,clear?:(x:number,y:number)=>number):Work<DataTexture>{
   const small=initialLevel.compact?2:1
   w/=small;h/=small
   const pixels=new Uint8Array(w*h*4),out:[number,number,number]=[0,0,0]
@@ -30,7 +30,7 @@ function* picture(w:number,h:number,wide:number,high:number,paint:(x:number,y:nu
       paint((i+.5)/w*wide,(j+.5)/h*high,out)
       const at=4*(j*w+i)
       for(let k=0;k<3;k++)pixels[at+k]=Math.max(0,Math.min(255,out[k]))
-      pixels[at+3]=255
+      pixels[at+3]=clear?255*clear((i+.5)/w*wide,(j+.5)/h*high):255
     }
   }
   const map=new DataTexture(pixels,w,h)
@@ -46,6 +46,19 @@ function* picture(w:number,h:number,wide:number,high:number,paint:(x:number,y:nu
 const set=(out:[number,number,number],[r,g,b]:Tone,by=1)=>{out[0]=r*by;out[1]=g*by;out[2]=b*by}
 const step=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 
+/** Where wet shoes tread on `wide` by `high` metres of floor, from 0 to 1: patches, the prints of soles, and grit. */
+const treads=(wide:number,high:number)=>(x:number,y:number)=>{
+  let print=0
+  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+    const i=Math.floor(x/.4)+di,j=Math.floor(y/.4)+dj,n=Math.round(wide/.4),m=Math.round(high/.4),a=(i%n+n)%n,b=(j%m+m)%m
+    if(hash(a,b,81)<.35)continue
+    const du=x-(i+.2+.6*hash(a,b,82))*.4,dv=y-(j+.2+.6*hash(a,b,83))*.4,turn=(hash(a,b,84)-.5)*1.1+(hash(a,b,85)>.5?Math.PI:0)
+    const s=du*Math.cos(turn)+dv*Math.sin(turn),t=dv*Math.cos(turn)-du*Math.sin(turn),wide2=s>-.02?.046:.034
+    if(Math.abs(s)<.14&&Math.abs(t)<wide2&&!(s>-.055&&s<-.02)&&(s*62%1+1)%1>.3)print=Math.max(print,.55+.45*hash(a,b,86))
+  }
+  const patch=cloud(x*1.5,y*1.5,wide*1.5,high*1.5,87),fine=cloud(x*10,y*10,wide*10,high*10,88),grit=hash(Math.floor(x*200),Math.floor(y*200),89)>.985?.3:0
+  return Math.min(1,.1+.5*patch+.2*fine+.28*print+grit)
+}
 /** Metres for one repeat of each picture. */
 export const SIZES={tiles:[4,2.6],pavers:[4,4],slats:[4,4],stone:[9,3],lane:[8,12]} as const
 /** The glazed tiles of the year 2000: twenty centimetres, worn joints, and a few of a later, whiter batch. */
@@ -76,11 +89,10 @@ function tiles(){
       }
     }
     // The dark line that shoes and trolleys leave, and dust near the floor.
-    const scuff=Math.exp(-(((y-.47)/.085)**2))*step(.38,.8,cloud(x*2,y*6,8,16,41))
-    const drag=step(.8,.95,cloud(x*1.25,y*55,5,143,43))*step(1.05,.5,y)*(y>.4?1:.3)
-    const dirt=1-.3*scuff-.2*drag-.17*step(.5,0,y)-.06*step(1.5,.4,y)*cloud(x*1.5,y*2,6,6,47)
+    const row=Math.floor(y*125),streak=(x*.75+hash(row,1,41))%3,scuff=y>.41&&y<.62&&hash(row,2,43)>.62&&streak<.2+.5*hash(row,3,44)?step(.2,.55,cloud(x*30,y*20,120,52,45)):0
+    const dirt=1-.24*scuff-.1*step(.5,0,y)
     // Drips under the ceiling where water once came through.
-    const drip=step(.82,.93,cloud(x*2.5,.5,10,1,51))*step(.9,2.6,y)*.13
+    const drop=Math.floor(x/.25),run=Math.abs(x-(drop+.5+.3*Math.sin(y*3+drop))*.25),drip=hash(drop,4,51)>.8?step(.012,.003,run)*step(1.1+hash(drop,5,52),2.6,y)*.26:0
     const all=dirt*(1-drip)*(1-.1*step(2.42,2.6,y))
     out[0]*=all;out[1]*=all*(1-drip*.1);out[2]*=all*(1-drip*.35)
   })
@@ -95,7 +107,7 @@ function pavers(){
       const base:Tone=own>.93?[143,130,114]:own<.08?[172,160,143]:[159,147,130]
       set(out,base,.9+.13*hash(i,j,14)+.11*(grain-.5)-.12*step(.01,.0034,edge)+.1*(cloud(x*2,y*2,8,8,17)-.5))
     }
-    const stain=step(.66,.86,cloud(x*1.5,y*1.5,6,6,23))*.14
+    const stain=step(.66,.86,cloud(x*1.5,y*1.5,6,6,23))*.05
     for(let k=0;k<3;k++)out[k]*=1-stain
     // Chewing gum, pressed flat.
     const a=Math.floor(x/.5),b=Math.floor(y/.5)
@@ -103,7 +115,7 @@ function pavers(){
       const d=Math.hypot(x-(a+.1+.8*hash(a,b,62))*.5,y-(b+.1+.8*hash(a,b,63))*.5)
       if(d<.011+.008*hash(a,b,64)){const pale=hash(a,b,65)>.4;set(out,pale?[150,139,127]:[58,48,43])}
     }
-  })
+  },treads(...SIZES.pavers))
 }
 /** A white ceiling of narrow metal slats with dark gaps. They run along x. */
 function slats(){
@@ -155,7 +167,7 @@ function lane(){
       if(cobbles)set(out,edge<.006?[52,50,47]:[79,77,74],.82+.32*own+.14*(grain-.5)-.12*step(.018,.006,edge))
       else set(out,edge<.0035?[92,87,80]:[153,146,135],edge<.0035?.9:.93+.11*own+.09*(speck-.5)+.05*(cloud(x*1.5,y*1.5,12,18,6)-.5))
     }
-  })
+  },treads(...SIZES.lane))
 }
 export type Surface=keyof typeof SIZES
 export const paintings:Readonly<Record<Surface,()=>Work<DataTexture>>>={tiles,pavers,slats,stone,lane}
@@ -163,18 +175,23 @@ export const paintings:Readonly<Record<Surface,()=>Work<DataTexture>>>={tiles,pa
 /** Where the lamps hang, for their image in glazed and wet surfaces. */
 export interface Glints {map:Texture,area:Vector4,height:number,axis:readonly [number,number]}
 const day=vec3(.8,.92,1.08),dark=vec3(.045,.055,.085)
-/** What the lamps and the sky give each corner. A phone has both in the colour of the corners. */
-const given=attribute<'vec2'>('given','vec2')
+/** What the lamps and the sky give each corner, and how wet people make the floor there. A phone has both in the colour of the corners. */
+const given=attribute<'vec3'>('given','vec3')
 /** Light under the ground comes from the plan of the lamps and not from the sun above. `gloss` is how clearly the lamps show in it. */
 export function tunnelPaint(map:Texture|null,night:SkyUniforms['night']|undefined,glints?:Glints,gloss=0,flat=0,floor=false){
   const material=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,map})
   if(initialLevel.compact)return material
   const sky=night?mix(day,dark,smoothstep(.02,.58,night)):day
-  const light=vec3(1,.955,.87).mul(given.x).add(sky.mul(given.y))
+  const light=vec3(.985,1,.985).mul(given.x).add(sky.mul(given.y))
   let shine:Node<'vec3'>=vec3(0),body:Node<'vec3'>=map?painted:ink
   // Shoes and wheels carry rain and slush in from the mouths and the stairs.
-  const damp=floor?smoothstep(.05,.42,given.y).mul(surfaceWater.add(lying).clamp(0,1)).toVar():float(0)
-  if(floor)body=mix(body.mul(damp.mul(-.42).add(1)),vec3(.3,.27,.24),damp.mul(lying).mul(.3))
+  // The fourth channel of the picture says where they tread, and drops fall first.
+  const tread=floor&&map?texture(map).a:float(0),far=float(1).sub(given.z)
+  const damp=floor?smoothstep(far.sub(.16),far.add(.2),tread).mul(smoothstep(0,.12,given.z)).mul(surfaceWater.add(lying).clamp(0,1)).toVar():float(0)
+  if(floor){
+    const slush=smoothstep(far.add(.24),far.add(.42),tread).mul(lying.clamp(0,1)).toVar()
+    body=mix(body.mul(damp.mul(-.45).add(1)),vec3(.36,.335,.3),slush.mul(.72))
+  }
   if(glints&&gloss){
     const way=normalize(positionWorld.sub(cameraPosition)).toVar(),n=normalWorldGeometry.mul(faceDirection)
     const back=reflect(way,n).toVar(),rise=float(glints.height).sub(positionWorld.y).max(0).div(back.y.max(.03))
