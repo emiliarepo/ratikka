@@ -129,6 +129,8 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.9, a.length / 2), 2.6);
   const mesh = new T.Mesh(geo, lit ? materials.paint : materials.rubber);
   mesh.name = 'Bellows';
+  // With paint and no shadows, the paint of the whole tram would be built once more for the bellows alone.
+  mesh.receiveShadow = lit;
   a.group.add(mesh);
   const matrix = new T.Matrix4(),
     previous = new T.Matrix4(),

@@ -1,6 +1,7 @@
 export type Polygon = [number,number][][]
 /** A wall counts at every height, unless it has a foot: then it only stops people who walk near that height. */
-export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][]}
+export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][];/** What the trim of its own houses adds, which may reach over its edge. */trims?:readonly Trim[];/** All such walls in this tile. They also stop people on a deck beside the house. */fences?:WallTile}
+type Trim=readonly [id:string,poly:Polygon,foot:number]
 interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number; foot?:number}
 interface Bounds {left:number; right:number; top:number; bottom:number; poly:Polygon}
 interface Bucket {edges:Edge[]; polys:Bounds[]}
@@ -13,6 +14,28 @@ const margin=radius+maxStep+.001
 export const storey=2.5
 // Kept by list, because a tile gets a new one when a house gives way.
 const bins=new WeakMap<NonNullable<WallTile['walls']>,Map<number,Bucket>>()
+/** What the trim of a house adds to the walls of its tile. */
+const TRIM='trim '
+const SIZE=192
+type Placed=WallTile & {i:number;k:number}
+const touches=([,[ring]]:Trim,{i,k}:Placed)=>[i,k].every((n,axis)=>
+  ring.some(p=>p[axis]>n*SIZE-margin)&&ring.some(p=>p[axis]<(n+1)*SIZE+margin))
+/** Takes such walls into the tile, in place of those from the last time that it was made. A walker asks only the tile underfoot, so a wall
+ * goes to each loaded tile that it touches. */
+export function fence(tile:Placed,barriers:readonly Trim[]=[],loaded:(i:number,k:number)=>Placed|undefined=()=>undefined){
+  tile.trims=barriers
+  const at=(i:number,k:number)=>i===tile.i&&k===tile.k?tile:loaded(i,k)
+  const around=({i,k}:Placed)=>[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>at(i+a,k+b)??[]))
+  for(const t of around(tile)){
+    if(!t.walls)continue
+    const old=t.walls.filter(([id])=>id.startsWith(TRIM)),now=around(t).flatMap(o=>(o.trims??[]).filter(trim=>touches(trim,t)))
+    // A new list has to be sorted into bins again, so keep one that is still right.
+    if(old.length===now.length&&old.every(([,poly],n)=>poly===now[n][1]))continue
+    const walls=now.map(([id,poly,foot]):[string,Polygon,number]=>[TRIM+id,poly,foot])
+    t.fences=walls.length?{walls}:undefined
+    t.walls=[...t.walls.filter(([id])=>!id.startsWith(TRIM)),...walls]
+  }
+}
 const bin=(x:number)=>Math.floor(x/8)
 const key=(x:number,z:number)=>x+4096*z
 

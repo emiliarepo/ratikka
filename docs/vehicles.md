@@ -24,6 +24,7 @@ X54 runs on 4 and 5 only when the packed city says that both directions of the l
 Agents have taken these for faults more than once. Leave them alone. Before you call anything else on a vehicle a fault, find out in the code what draws it, and compare it with a photograph of the real one. When somebody tells you that a detail is right, add it here.
 
 - **Dots on the windows.** A curved line of 15 round stickers runs up each side of both ends of the long Artic, over panels and glass alike. From a seat you see some of them from behind, as a row of green ovals that floats on the pane (turquoise on line 15). They are the `dots` in [`livery.ts`](../src/vehicles/artic/livery.ts), paler towards the top, and no reflection, lamp or stray geometry.
+- **One wiper or two.** The short Artic has a single upright wiper in the middle, and the long Artic has two whose arms hold the blades in the middle. The single one leaves a patch of drops low in the middle, under its arc.
 - **Doors that do not face each other.** The two sides of the long Artic's middle body have their doors at different places.
 - **One pantograph down.** The long Artic has two, and only one touches the wire. The other lies folded.
 - **A side without doors.** The short Artic and the Valmet have doors on the right only, and one cab.
@@ -143,6 +144,8 @@ The wipers have a switch (Z) in every tram. They follow the weather until the pl
 Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. A passenger at a tram window sits 42 cm back from it when the next seat is free, so that the frame, the poles and the seats around are in the picture. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
 
 The side windows mirror the lit room without a second picture of it. `src/vehicles/saloon/window.ts` follows the mirrored line of sight to the lamps, rails, poles and seats, which each vehicle lists in metres as its `Fittings`. A mirror is as strong as the street behind it is dark, and it fades around the driver, who must see out. The same code adds mist above the lower edge and finger marks against the sun. When you move a lamp or a rail, change its number there too.
+
+On Ultra the Metro and the Sm5 have rooms of their own: `room.ts` in the folder of each builds one, `railparts.ts` in `src/vehicles/saloon` has the parts they share, and `railroom.ts` is the one material for all of it. Give each face a surface code from there, and list what throws shade as `solids`. `mouth.ts` knows where the train is in its tunnel, so daylight reaches the cars one after another.
 
 Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 

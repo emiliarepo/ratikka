@@ -15,6 +15,8 @@ from kit import box, copy, drape, lathe, mesh, move, plate, rounded, sheet, span
 import kit
 
 REACH = .45
+# The pressed panels. Their shade is smooth.
+SHEETS = 'paint',
 GREYS = {'paint': ((.16, .02, .025), .22), 'trim': (.03, .55), 'gloss': (.012, .1), 'rubber': (.02, .8), 'chrome': (.6, .15), 'alloy': (.45, .3), 'rim': (.05, .3), 'mirror': (.85, .08),
          'void': (.004, .9), 'cloth': (.05, .9), 'dash': (.03, .7), 'lens': (.7, .05), 'drl': (.9, .3), 'red-glass': ((.4, .006, .01), .06), 'red': ((.35, .01, .012), .12), 'glow': ((.7, .05, .03), .2),
          'amber': ((.8, .3, .03), .2), 'plate': (.75, .4), 'glass': (.02, .05), 'clear': (.3, .05), 'disc': (.3, .35), 'skin': ((.5, .32, .24), .6), 'shirt': ((.1, .15, .3), .8),

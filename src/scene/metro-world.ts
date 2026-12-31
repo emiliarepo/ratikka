@@ -1,4 +1,6 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
+import {initialLevel} from '../render/levels.js'
+import {mouth,ride,track} from '../vehicles/saloon/mouth.js'
 import type {Display} from '../render/gpu/display.js'
 import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
 import type {JourneyInput} from '../travel/session.js'
@@ -414,6 +416,19 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
+    network.roofed=hall?0:cover
+    if(own){
+      const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
+      track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
+      mouth.value.set(daylight,cover)
+      ride.value.set(at,pose.y,Number(view==='saloon'))
+      // The light of the street must know its walls, or the eye would find bits of the sky on the seats.
+      network.carriage=initialLevel.passes===3&&view==='saloon'?{...route.pose(along),along:along-at}:undefined
+    }else{
+      network.carriage=undefined
+      track.value.w=0
+      ride.value.z=0
+    }
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     shade=1-light
     // Only passengers see themselves in the windows.
@@ -489,7 +504,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     displays.update(eye,j.clock,j.changes)
     const closest=[Infinity,Infinity]
     for(const train of platformTrains)train.front.value.copy(train.rear.value)
-    // By day the open sky does this. By night the lamps of the platform light the train beside it.
+    // By day the open sky does this. By night and below a roof the lamps of the platform light the train beside it.
+    const lamplit=initialLevel.passes===3?Math.max(stage.ctx.night,network.roofed??0):stage.ctx.night
     for(const {model,frame,direction,span} of cars.values()){
       if(span<closest[direction]){
         closest[direction]=span
@@ -499,7 +515,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
-      model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
+      model.stationLight(lamplit*clamp((130-gap)/70,0,1))
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
@@ -512,7 +528,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
     passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
-    people.finish()
+    people.finish(j.walking&&!aboard)
     approach.work()
   }
   function silence(){
