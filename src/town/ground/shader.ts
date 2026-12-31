@@ -1117,7 +1117,7 @@ export function createGround(u:GroundUniforms){
     if(initialLevel.passes===3)If(snow.lessThan(.01).and(reach.lessThan(62)).and(rockLook.cover.lessThan(.5)),()=>{
       const slid=float(0).toVar(),ragged=grown(p,5).sub(.5).mul(.3).add(grown(p,29).sub(.5).mul(.3)).add(grown(p,120).sub(.5).mul(.5)).toVar(),pool=float(0).toVar()
       If(vergeGrass,()=>{
-        soil.assign(max(soil,smoothstep(.3,.72,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
+        soil.assign(max(soil,smoothstep(.14,.6,trod.add(ragged.mul(.8)).add(fines.b.sub(.5).mul(.35)))))
         // People tread a way up a bank. The blades leave the same place free, and grow into it from both sides.
         If(rise.greaterThan(CLIMB*.7),()=>{
           const path=smoothstep(TREAD*2.1,TREAD*.3,wayUpAt(p,normalLocal.xz).add(ragged.mul(.5))).mul(smoothstep(CLIMB*.8,CLIMB*1.25,rise)).mul(one.sub(smoothstep(30,60,reach)))
@@ -1150,6 +1150,8 @@ export function createGround(u:GroundUniforms){
         // Only a puddle mirrors. Sand on the paving takes the film of water away.
         look.flood.assign(mix(look.flood,pool,soil))
         look.recess.mulAssign(one.sub(soil))
+        // Bare earth has no share in the light that blades catch from the sky. With it the last grass on a worn place stood out like camouflage.
+        look.grass.mulAssign(one.sub(smoothstep(0,.6,soil)))
         moisture.assign(select(vergeGrass,select(pool.greaterThan(0),.22,0),moisture))
         look.soaked.assign(select(vergeGrass,soaked({rain,snow},reach).mul(pool),look.soaked.mul(one.sub(soil))))
       })
