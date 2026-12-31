@@ -128,7 +128,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
         If(sure.greaterThan(.5).and(far.greaterThan(.4)),()=>{
           // The sun is a disc, and an edge 20 m away as soft as one and a half texels.
           const at=texels(q).toVar(),middle=floor(at).toVar(),f=at.sub(middle).sub(.5).toVar(),seen=float(0).toVar()
-          const rows=[vec2(.5).sub(f).pow(2).mul(.5),vec2(.75).sub(f.mul(f)),vec2(.5).add(f).pow(2).mul(.5)].map(w=>w.toVar())
+          const rows=[vec2(.5).sub(f).pow2().mul(.5),vec2(.75).sub(f.mul(f)),vec2(.5).add(f).pow2().mul(.5)].map(w=>w.toVar())
           for(let y=0;y<3;y++)for(let x=0;x<3;x++)seen.addAssign(step(.001,load(middle.add(vec2(x-1,y-1)),float(i)).z).mul(rows[x].x).mul(rows[y].y))
           const to=normalize(way.d.add(way.a.mul(pane.x)).add(way.b.mul(pane.y))).toVar()
           const much=seen.mul(way.share).mul(max(0,dot(n,to))).div(max(abs(open),.35)).toVar()
