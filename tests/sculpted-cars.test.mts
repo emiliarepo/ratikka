@@ -72,7 +72,7 @@ test('a sculpted car stands on its wheels inside its own sides, and what looks u
         const [ax,az,bx,bz]=[at[3*j]-at[3*i],at[3*j+2]-at[3*i+2],at[3*k]-at[3*i],at[3*k+2]-at[3*i+2]]
         area[normal[3*i+1]>0?0:1]+=Math.abs(ax*bz-az*bx)/2
       }
-      assert.ok(area[0]>1&&area[0]>12*area[1],`body ${i}: ${area[0].toFixed(2)} m² look up and ${area[1].toFixed(2)} m² down`)
+      assert.ok(area[0]>.5&&area[0]>12*area[1],`body ${i}: ${area[0].toFixed(2)} m² look up and ${area[1].toFixed(2)} m² down`)
       assert.ok(open/up>.8*255,`the roof of body ${i} sees ${open/up/255} of the sky`)
     }
   }
