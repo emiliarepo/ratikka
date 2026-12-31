@@ -54,6 +54,7 @@ test('Hakaniemi preserves the market hall, square pavilion and scheduled stalls 
     ['Toritaulut',false,true,'MeshLambertMaterial',.21439999999999998,1],
     ['Hakaniementori',true,true,'MeshLambertMaterial',1,1],
     ['Hakaniemi – Hagnäs C',false,true,'MeshLambertMaterial',.21439999999999998,1],
+    ['Hakaniemen metron lasit',true,true,'MeshLambertMaterial',1,1],
   ])
   model.dispose()
 })
