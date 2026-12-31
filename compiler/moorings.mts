@@ -1,4 +1,4 @@
-import {finite,list,numbers,record} from '../../core/rc.js'
+import {finite,list,numbers,record} from '../web/core/rc.js'
 
 /** Lines in metres of the world, five numbers each: from x, z to x, z, and how far around it the ground stays as surveyed. */
 export type Moorings=Float32Array

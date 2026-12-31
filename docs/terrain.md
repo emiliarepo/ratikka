@@ -79,6 +79,14 @@ The figures give the percentage of unblocked square metres more than 10 / 20 / 4
 | Other asphalt | 9773 | 13.046 / 3.029 / 0.737 | 13.015 / 3.008 / 0.737 |
 | Yards and other paving | 119149 | 6.505 / 1.583 / 0.440 | 5.812 / 1.505 / 0.439 |
 
+### Ground laid as planes
+
+The survey has whole centimetres every metre. Under a low sun paving swells like cloth, heaps of old building sites lie where a house stands today, and a hill can bury the wall of a house. [`ground_planes.py`](../scripts/ground_planes.py) mends this in `stage_region.py`, before the ramps and retaining walls are fitted. [`planes.mts`](../compiler/planes.mts) looks for planes that meet in a few sharp creases. Paving moves by at most 40 cm and bare ground by 80 cm, apart from heaps, hills against a wall and the fill behind a quay. Roads, tracks, decks, platforms, stairs, station doors and the tiles that Metro rooms were fitted to stay.
+
+Each tile is solved with 24 m of its neighbours and writes into them, so paving lies on across an edge and both tiles hold the same heights there. The client did this at first, for each tile it opened. That took 0.17 to 0.21 s a tile and left waves along every edge, because it knows only one tile.
+
+Do not compare the ground with the `base` of a house to find buried walls. A large house on a hill has one base, at its lowest end, and its yards can lie ten metres higher. Compare the ground with the roof.
+
 ### Which pass wrote it
 
 [`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change.

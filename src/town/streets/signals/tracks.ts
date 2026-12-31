@@ -9,7 +9,7 @@ export const REAL=45
 
 /** What belongs to the trams in and round a tile: tracks as rows of x, z and the way that trams run there, and the
  * signals that they obey as rows of x and z. `platforms` has places along the edges of the train platforms there, as rows of x and z. */
-export interface TramWays {tracks:Float32Array;heads:Float32Array;platforms?:Float32Array;/** What the ground may not move away from. Without it the ground stays as surveyed. */moorings?:Float32Array}
+export interface TramWays {tracks:Float32Array;heads:Float32Array;platforms?:Float32Array}
 
 export function trackFinder(routes:Readonly<Record<string,Pick<RouteData,'length'|'points'>>>,size:number,
   signals:readonly {x:number;z:number}[]=[],platforms:readonly {points:readonly (readonly number[])[]}[]=[]){

@@ -1,10 +1,11 @@
-import {contains} from '../../core/triangles.js'
-import {list,numbers,record} from '../../core/rc.js'
-import type {Building,Shift} from './spatial.js'
+import {contains} from '../web/core/triangles.js'
+import {list,numbers,record} from '../web/core/rc.js'
+import type {Building} from '../web/town/ground/spatial.js'
 
 /** The ground between houses as a gardener or a paver leaves it: planes that meet in a crease. The survey has whole centimetres every metre and
  * swells between them like cloth. It also kept the heaps of sites where a house stands today. */
-const SIZE=192,N=SIZE+1
+/** A window is a tile and `MARGIN` metres of its neighbours, so that a slab lies on across the edge of a tile. */
+export const MARGIN=24,SIZE=192+2*MARGIN,N=SIZE+1,FINE=3,DIM=SIZE*FINE
 /** What people laid flat: paving, gravel, sand and asphalt away from the road. */
 const LAID:ReadonlySet<number>=new Set([5,6,9,10,11,19,23])
 /** Bare ground, where heaps lay. */
@@ -12,33 +13,33 @@ const BARE:ReadonlySet<number>=new Set([5,9,15])
 const ROCK=4
 /** What gives way beside them. */
 const SOFT:ReadonlySet<number>=new Set([0,1,2,3,14,15])
+const CLASS=Uint8Array.from({length:256},(_,id)=>BARE.has(id)?3:LAID.has(id)?2:SOFT.has(id)?1:id===ROCK?5:0)
 /** Metres of a wave that goes, for paving and for bare ground. */
 const PAVED=5,OPEN=8
 /** Metres that the ground may move, for the same two. */
 const PAVED_MOST=.4,OPEN_MOST=.8
 
-export interface Lot {x:number;z:number;factor:number;h:Int16Array;ground:Uint8Array;shift?:Shift;buildings:readonly Building[];steps?:unknown;retaining?:unknown;quays?:unknown}
+/** `h` has a height a metre in centimetres and `ground` three samples a metre, 255 where nothing may change. The ground stays around the
+ * points in `held`, which have a place of their own. */
+export interface Lot {x:number;z:number;h:Int16Array;ground:Uint8Array;held?:Iterable<number>;buildings:readonly Building[];steps?:unknown;retaining?:unknown;quays?:unknown}
 /** The heights before, and how far each point went from there, in centimetres. */
 export interface Laid {before:Int16Array;moved:Int16Array}
 
-/** Changes `h` in place. The ground stays where it is around each line of `moorings`, five numbers each, along the tracks, four each, and
- * at the edges of train platforms, two each.
- * It also stays at the edge of the tile, because the next tile cannot know what happens here. */
-export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),tracks:Float32Array=new Float32Array(),platforms:Float32Array=new Float32Array()):Laid|undefined{
-  const {h,ground,factor,shift}=tile,dim=SIZE*factor+2,size=N*N,before=h.slice(),filled=fillQuays(tile)
+/** Changes `h` in place. The ground stays where it is around each line of `moorings`, five numbers each, along the tracks, four each.
+ * It also stays at the rim of the window. */
+export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),tracks:Float32Array=new Float32Array()):Laid|undefined{
+  const {h,ground}=tile,size=N*N,before=h.slice(),filled=fillQuays(tile)
   const done=()=>{const moved=new Int16Array(size);for(let p=0;p<size;p++)moved[p]=h[p]-before[p];return {before,moved}}
   // What a point is: 0 stays, 1 soft, 2 paving, 3 bare, 4 below a house, 5 rock.
   const kind=new Uint8Array(size)
-  const at=(i:number,k:number)=>ground[(Math.floor(k*factor)+1)*dim+Math.floor(i*factor)+1]
   for(let k=1;k<N-1;k++)for(let i=1;i<N-1;i++){
-    let laid=0,bare=0,soft=0,rock=0,other=0
+    let laid=0,bare=0,rock=0,other=0
     for(const a of [-.7,-.2,.2,.7])for(const b of [-.7,-.2,.2,.7]){
-      const id=at(i+a,k+b)
-      if(BARE.has(id))bare++
-      else if(LAID.has(id))laid++
-      else if(SOFT.has(id))soft++
-      else if(id===ROCK)rock++
-      else other++
+      const c=CLASS[ground[Math.floor((k+b)*FINE)*DIM+Math.floor((i+a)*FINE)]]
+      if(c===3)bare++
+      else if(c===2)laid++
+      else if(c===5)rock++
+      else if(!c)other++
     }
     // Close to the sea a few centimetres decide what is wet.
     kind[k*N+i]=other||before[k*N+i]<60?0:rock>3?5:bare>7?3:laid?2:1
@@ -53,8 +54,8 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
         if(typeof base==='number')owner[k*N+i]=house
       }
   }})
-  for(const p of shift?.points.keys()??[])for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)kind[p+b*N+a]=0
-  moorAll(tile,kind,moorings,tracks,platforms)
+  for(const p of tile.held??[])for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const q=p+b*N+a;if(q>=0&&q<size)kind[q]=0}
+  moorAll(tile,kind,moorings,tracks)
   // Grass goes along only as far as the paving beside it moves.
   const work=kind.slice()
   for(let p=0;p<size;p++)if(work[p]===1){
@@ -126,9 +127,9 @@ export function layPlanes(tile:Lot,moorings:Float32Array=new Float32Array(),trac
 const STONES=.7,FILL=9
 /** The survey lets the ground drop to the seabed some metres before the wall of a quay. It is filled to the stones, so that nobody sees or
  * steps into water there. */
-function fillQuays({x:left,z:top,h,ground,factor,quays}:Lot){
+function fillQuays({x:left,z:top,h,ground,quays}:Lot){
   if(!list(quays))return false
-  const dim=SIZE*factor+2,was=h.slice()
+  const was=h.slice()
   let filled=false
   for(const row of quays){
     if(!list(row)||!numbers(row[2])||!numbers(row[3])||row[2].length<5||row[3].length<5)continue
@@ -137,7 +138,7 @@ function fillQuays({x:left,z:top,h,ground,factor,quays}:Lot){
     const near=(x:number,z:number)=>{const i=Math.round(x-left),k=Math.round(z-top);return i<0||k<0||i>SIZE||k>SIZE?undefined:was[k*N+i]*.01}
     for(let k=Math.max(1,Math.floor(Math.min(az,bz)-FILL-top));k<=Math.min(SIZE-1,Math.max(az,bz)+FILL-top);k++)for(let i=Math.max(1,Math.floor(Math.min(ax,bx)-FILL-left));i<=Math.min(SIZE-1,Math.max(ax,bx)+FILL-left);i++){
       const u=i+left-ax,v=k+top-az,along=u*ux+v*uz,back=-(u*nx+v*nz)/n,p=k*N+i
-      if(along<-.6||along>l+.6||back<STONES||back>FILL||ground[(Math.floor(k*factor)+1)*dim+Math.floor(i*factor)+1]>=254)continue
+      if(along<-.6||along>l+.6||back<STONES||back>FILL||ground[k*FINE*DIM+i*FINE]>=254)continue
       const level=ay+(by-ay)*Math.max(0,Math.min(1,along/l))-.17
       if(was[p]*.01>=level-.25)continue
       for(let d=back+.5;d<=FILL;d+=.5){
@@ -152,9 +153,7 @@ function fillQuays({x:left,z:top,h,ground,factor,quays}:Lot){
   }
   return filled
 }
-/** Metres around the edge of a train platform, as in `courts.ts`. */
-const PLATFORM=6
-function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Float32Array,tracks:Float32Array,platforms:Float32Array){
+function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Float32Array,tracks:Float32Array){
   const hold=(ax:number,az:number,bx:number,bz:number,r:number)=>{
     const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz||1
     for(let k=Math.max(0,Math.ceil(Math.min(az,bz)-r-top));k<=Math.min(SIZE,Math.max(az,bz)+r-top);k++)for(let i=Math.max(0,Math.ceil(Math.min(ax,bx)-r-left));i<=Math.min(SIZE,Math.max(ax,bx)+r-left);i++){
@@ -164,7 +163,6 @@ function moorAll({x:left,z:top,steps,retaining}:Lot,kind:Uint8Array,moorings:Flo
   }
   for(let i=0;i+4<moorings.length;i+=5)hold(moorings[i],moorings[i+1],moorings[i+2],moorings[i+3],moorings[i+4])
   for(let i=0;i+3<tracks.length;i+=4)hold(tracks[i],tracks[i+1],tracks[i]+tracks[i+2],tracks[i+1]+tracks[i+3],3.5)
-  for(let i=0;i+1<platforms.length;i+=2)hold(platforms[i],platforms[i+1],platforms[i],platforms[i+1],PLATFORM)
   if(list(steps))for(const row of steps)if(record(row)&&numbers(row.axis)&&row.axis.length>4)hold(row.axis[0],row.axis[1],row.axis[2],row.axis[3],row.axis[4]/2+2)
   // Each point of a retaining wall is x, z, foot and top.
   if(list(retaining))for(const row of retaining)if(list(row)&&numbers(row[1]))for(let i=0;i+7<row[1].length;i+=4)hold(row[1][i],row[1][i+1],row[1][i+4],row[1][i+5],2)
