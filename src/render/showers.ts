@@ -28,7 +28,7 @@ const DRIVEN=.011
 /** The eye looks at things this many metres off. A drop closer than that is out of focus, at the lens by so many metres on top of its own width. */
 const FOCUS=9,OPEN=.0035
 /** Metres across the smallest flake on Ultra, how many times as wide the largest is as a power of e, and what the eye adds to one right before it. */
-const FINE=.0036,TEN=2.3,NEARBY=.015
+const FINE=.005,TEN=2.3,NEARBY=.012
 /** Seconds for which the shutter sees a flake on Ultra, which draws it into a short soft line. */
 const SOFT=.012
 /** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
@@ -152,7 +152,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
         // It gives its white to all of the soft disc that the eye makes of it.
         const disc=haze.div(haze.add(flat)).toVar(),old=one.sub(smoothstep(1.6,7,range)).toVar()
         blurred.assign(mix(disc,old,blizzard.hard).mul(flakes))
-        alpha.mulAssign(mix(1,mix(one.sub(disc).pow(1.1),mix(1,.09,old),blizzard.hard),flakes))
+        alpha.mulAssign(mix(1,mix(one.sub(disc).pow(.8),mix(1,.09,old),blizzard.hard),flakes))
       }else{
         blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
         alpha.mulAssign(mix(1,phone?.16:blizzard.hard.mul(-.07).add(.16),blurred))
@@ -162,7 +162,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       if(lens&&gusts){
         // They lean with the wind, run faster than the drops in them, and leave the air between them nearly empty.
         const front=at.xz.sub(blown.mul(1.35)).add(breath.way.mul(at.y.mul(.5))).toVar(),thickly=gusts(front.div(17)).mul(.6).add(gusts(front.yx.div(6.1)).mul(.4))
-        alpha.mulAssign(mix(smoothstep(.3,.72,thickly).mul(1.75).add(.3),mix(smoothstep(.32,.68,thickly).mul(1.1).add(.4),1,blizzard.hard),flakes))
+        alpha.mulAssign(mix(smoothstep(.3,.72,thickly).mul(1.75).add(.3),mix(smoothstep(.32,.68,thickly).mul(1).add(.7),1,blizzard.hard),flakes))
       }else alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
       // In a storm every flake swings on a way of its own, and a gust turns whole flocks of them.
@@ -188,12 +188,12 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       const sized=flat&&haze?mix(flat.add(haze).mul(sin(tm.mul(seed.w.mul(5).add(2)).add(seed.w.mul(57))).mul(.2).mul(one.sub(blurred)).add(.9)),white,blizzard.hard):white
       const thick=mix(wash?drop:min(drop,range.mul(.0016)),sized,flakes).toVar(),grown=max(1,range.mul(mix(leans.mul(.0008).add(.00085),.0018,flakes)).div(thick)).toVar()
       if(wash)grown.assign(max(grown,mix(drop.add(wash).div(drop),1,flakes)))
-      alpha.divAssign(grown.pow(mix(lens?.7:.45,lens?mix(.75,.35,blizzard.hard):.35,flakes)))
+      alpha.divAssign(grown.pow(mix(lens?.7:.45,lens?mix(.45,.35,blizzard.hard):.35,flakes)))
       thick.mulAssign(grown)
       if(wash)blurred.assign(max(blurred,wash.div(wash.add(drop)).mul(flakes.oneMinus())))
       slim.assign(thick.div(long.add(thick)))
       // The further a flake runs while the eye looks, the less of its white lies on each spot.
-      if(lens)alpha.mulAssign(mix(1,mix(slim.pow(.7),slim.mul(.85).add(.15),blizzard.hard),flakes))
+      if(lens)alpha.mulAssign(mix(1,mix(slim.pow(.4),slim.mul(.85).add(.15),blizzard.hard),flakes))
       else if(!phone)alpha.mulAssign(mix(1,slim.mul(.85).add(.15),blizzard.hard.mul(flakes)))
       mv.xyz.addAssign(trail.mul(corner.y).add(along.mul(corner.y.sub(.5)).add(aside.mul(corner.x)).mul(thick)))
       // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
@@ -217,8 +217,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     // A falling drop trembles, which leaves its streak in beads.
     v.mulAssign(sin(across.y.div(slim.max(.004)).mul(.55)).mul(.22).mul(behind?blurred.oneMinus().mul(flakes.oneMinus()):flakes.oneMinus()).add(1))
     const soft=one.sub(exp(lit.mul(lampShare).mul(mix(lamp,1,flakes)).negate())).mul(most<1.6?mix(most,1.6,flakes):most),cover=v.mul(mix(mix(.34,.17,night),phone?1:.92,flakes)).toVar()
-    // A flake has the light of the whole sky and of the snow below, about half of what the sky itself has. So it is dark before the sky and pale before a wall.
-    const known=mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),tint=mix(air,behind&&sky?mix(mix(air,sky.u.vault,sky.u.lid).mul(.6),known,blizzard.hard):known,flakes).toVar()
+    // A flake has the light of the whole sky and of the snow below, about half of what the sky itself has. So it is dark before the sky and pale before a wall. After dark the snow and the lamps below are brighter than the sky.
+    const known=mix(vec3(.81,.88,.95),vec3(.21,.30,.42),night),tint=mix(air,behind&&sky?mix(mix(air,sky.u.vault,sky.u.lid).mul(mix(.5,1.5,night)),known,blizzard.hard):known,flakes).toVar()
     // As bright as the sky, it is lost before the sky and stands out before a dark wall.
     if(behind)cover.mulAssign(mix(smoothstep(-.1,.8,one.sub(behind.div(luminance(tint).max(.001)))).mul(1.3).add(.14),1,flakes))
     return vec4(tint.mul(cover).add(soft.mul(v).mul(mix(1.7,.9,flakes))),cover)
