@@ -75,7 +75,7 @@ Use this when you change light, weather, reflections, trees or materials, or whe
     | --- | --- |
     | `daylight.ts` | colours of sky, sun and shade by the height of the sun, and `film`, a factor for the exposure |
     | `weather.ts` | puts weather over them, and multiplies the exposure for dusk, night and rooms |
-    | `optics/index.ts` | opens for a closed sky (`GREY_DAY`, `DRY`) and closes for ice in the air and for lifted shade (`SHADE`) |
+    | `optics/index.ts` | opens for a closed sky (`GREY_DAY`, `DRY`) and closes for ice in the air |
     | `optics/bounce.ts` | the eye: how far it opens in this view, and its white |
     | `optics/photographer.ts` | the meter, stray light and noise of a clear noon |
     | `film.ts` | the curve, for all of them |
