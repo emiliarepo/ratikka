@@ -378,6 +378,7 @@ export class Above extends Bird {
     over.dim=mix(1,OVER.dim,up*night)
     over.above=up
     over.calm=up*night
+    over.lifted=up
     const reach=Math.min(stage.city.horizon.reach,1300)*smooth(this.open)
     this.far.slice=part(dt)
     this.far.show(this.eye,high,this.heart,reach,up,night)

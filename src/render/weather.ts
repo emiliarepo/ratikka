@@ -57,6 +57,8 @@ export interface Overlook {
   arcs:number
   /** How far the lit windows of the near houses are thinned out and toned down, as they would burn out to white squares in so wide a lens. */
   calm?:number
+  /** How far a flying eye has left the street. It keeps one opening then, although the light around it is not gathered up there. */
+  lifted?:number
 }
 export interface SkyTime {
   time:number

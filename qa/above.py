@@ -2,6 +2,7 @@
 
 python3 qa/turn.py browser PY -m qa.above STAGE --out DIR [--sky 19.5,rain,autumn] [--ride 12-0,700] [--fps 30] [--width 1280] [--rained] [--stills] [--sound]
 `--trailer` is the cut of 20 seconds: dusk after rain, with sound. The last drops are heard on the pane.
+A film whose mean light changes by more than a tenth from one picture to the next fails, and so does one that flashes.
 `--stills` keeps every tenth picture and makes no film. STAGE needs `houses.rc`, from compiler/far_houses.py.
 """
 import argparse
@@ -10,6 +11,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from qa.flashes import flashes, leaps, light
 from qa.immersion import open_game
 from qa.ride import HEAR
 from qa.regional_selector import ROOT, chromium, pinned_city
@@ -88,6 +90,14 @@ STEP = """async ([count,fps,stay,spot,after])=>{
 }"""
 
 
+def uneven(mean, rows):
+    """Where the picture gets a tenth brighter or darker at once on the way from seat to seat. `rows` has the phase of each picture."""
+    way = [i for i, row in enumerate(rows) if row['phase'] != 'seat']
+    # The first picture in the new seat still belongs to it.
+    first, last = way[0], min(way[-1]+1, len(mean)-1)
+    return [dict(picture=first+i, change=change, **{k: rows[first+i][k] for k in ('t', 'phase', 'ms')}) for i, change in leaps(mean[first:last+1])]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
@@ -141,6 +151,12 @@ def main():
     if not args.stills:
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(args.fps), '-i', str(args.out/'f-%05d.jpg'), *(['-i', str(args.out/'film.wav'), '-c:a', 'aac', '-b:a', '256k', '-shortest'] if args.sound else []), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', str(args.out/'film.mp4')], check=True)
     assert not errors
+    if not args.stills:
+        found = flashes(args.out/'film.mp4')
+        dark = uneven(light(args.out/'film.mp4')[1].mean((1, 2)), rows)
+        (args.out/'light.json').write_text(json.dumps(dict(found, leaps=dark)))
+        print(json.dumps(dict(found, leaps=dark)), flush=True)
+        assert not dark and not found['over'], 'The light of the film jumps'
 
 
 if __name__ == '__main__':
