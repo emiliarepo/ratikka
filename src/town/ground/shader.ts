@@ -1518,10 +1518,12 @@ export function createGround(u:GroundUniforms){
     // comes to this place, and so much of it is mirrored here.
     const comes=initialLevel.passes===3?lightFrom(world,vec3(0,1,0)).toVar():undefined
     const reaches=comes&&mix(1,luminance(comes.rgb).div(max(luminance(u.shaded),1e-4)).min(1),comes.w.mul(one.sub(u.night))).toVar()
-    const across=u.horizon.mul(reaches??1).toVar()
+    // One half of what a rough stone mirrors is the stones before it.
+    const across=u.horizon.mul(reaches??1).mul(.5).toVar()
     if(reaches){
       // Along the ground a stone mirrors what stands at the end of the street. Sunny walls send much light down here, but they are not as bright as
       // the edge of the sky, and far down a street in shade the road was pale. No lamp in that picture may outshine the sky.
+      // The stones before it are in the picture already. Halved once more, asphalt in shade lost its grey and was brown.
       If(showing.greaterThan(0).and(facing.greaterThan(.01)).and(u.night.lessThan(1)),()=>{
         const seen=groundStreak(vec3(view.x.negate(),max(abs(view.y),.012),view.z.negate()),float(.55)).toVar(),sky=max(luminance(u.horizon),1e-4)
         seen.mulAssign(sky.div(max(luminance(seen),1e-4)).min(1))
@@ -1536,11 +1538,10 @@ export function createGround(u:GroundUniforms){
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
     // higher up is so blue that it would paint the shade. Standing water in the slush keeps only the brightness.
     const low=u.horizon.mul(above.w).toVar(),known=float(0).toVar()
-    // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it, the strip of sky
-    // and for one half the stones before it.
+    // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it and the strip of sky.
     if(reaches){
       known.assign(1)
-      low.assign(across.mul(.5))
+      low.assign(across)
     }else if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
       const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
       known.assign(seen.w)
