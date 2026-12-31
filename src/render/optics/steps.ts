@@ -635,19 +635,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=lies.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
       // A twig before the sky finds none of these at its own depth. It stands in the open.
-      const near=vec4(0).toVar(),total=float(1e-4).toVar(),beside=float(0).toVar()
+      const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
       const from=surrounded?onPlane(p,normalAt(p,lies).toVar(),z):undefined
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
         const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),seen=kept(q).toVar(),range=rangeAt(seen).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
         const w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).div(dz.mul(dz).mul(4).add(1)).toVar()
         if(from)w.mulAssign(from(seen,range))
-        const found=look(indirect,q).toVar()
-        near.addAssign(found.mul(w))
+        near.addAssign(look(indirect,q).mul(w))
         total.addAssign(w)
-        if(surrounded)beside.addAssign(min(luminance(found.rgb).add(found.a),1).mul(.25))
       }
-      // Below a railway it hangs in the shade like the deck behind it. A wire was a white line there.
-      if(surrounded)near.a.addAssign(mix(1,beside,sky.decked).mul(1e-4))
       near.divAssign(total)
       // The edge of a dark car may share its pixel with snow in the shade below it, many times as bright. With the light on the car that snow
       // would stay as a white line, so such a pixel takes the shade of what lies behind if that is deeper.

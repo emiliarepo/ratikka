@@ -16,7 +16,7 @@ export interface Lighting {
   /** Without that eye: how much of the ground ahead lies in the sun, followed as slowly as an eye would. */
   sunlit?:number
   cover:number
-  /** How far a railway deck is what covers it. */
+  /** How far a railway deck hangs over the eye. It is no `cover`, for the daylight comes in from the sides. */
   decked?:number
   /** How far the eye is in a tunnel, from 0 to 1. Unlike `below` it leaves the street alone, which may still show in the mouth. */
   tunnel?:number
@@ -75,7 +75,7 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,
       last.copy(eye)
     }
     active=true
-    const tunnel=Math.max(metro,lined),roof=Math.max(deck,tunnel,rail)
+    const tunnel=Math.max(metro,lined),roof=Math.max(deck,tunnel)
     profile.balanced=level.lighting==='balanced'
     profile.post=supported&&level.passes>=2
     profile.eye=profile.post&&grid

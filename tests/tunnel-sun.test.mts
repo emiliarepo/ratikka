@@ -7,7 +7,7 @@ import {read,skip,TilesOnDemand} from './fixtures/baseline.mjs'
 import {valueOf} from './tsl-value.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {underRoof} from '../web/core/tunnel-sight.js'
-import {openSky,straight} from '../web/render/gpu/lit.js'
+import {mirroredSky,openSky,straight} from '../web/render/gpu/lit.js'
 import {initialLevel} from '../web/render/levels.js'
 import {underDecks} from '../web/core/decks.js'
 import {createLighting,roofAt} from '../web/render/lighting.js'
@@ -64,10 +64,10 @@ test('below a railway deck nothing mirrors the open sky, and the eye above it or
   const at=(x:number)=>{
     const light=createLighting(open,()=>initialLevel,true,true,undefined,undefined,decked)(new Vector3(x,4,0),0)
     sky.update({...noon,below:0},{position:new Vector3(x,4,0)},ahead,light)
-    return [openSky.value,sky.u.decked.value,straight.value]
+    return [mirroredSky.value,openSky.value,sky.u.decked.value,straight.value]
   }
-  assert.deepEqual([at(-4),at(20)],[[1,0,1],[0,1,1]],'the sun is left to the map of shadows')
-  assert.ok(at(.5)[1]>.1&&at(.5)[1]<.95)
+  assert.deepEqual([at(-4),at(20)],[[1,1,0,1],[0,1,1,1]],'the cab keeps its daylight')
+  assert.ok(at(.5)[2]>.1&&at(.5)[2]<.95)
   assert.equal(createLighting(open,()=>initialLevel,true)(eye,0)?.decked,undefined)
 })
 

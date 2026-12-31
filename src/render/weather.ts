@@ -28,7 +28,7 @@ import {createStormMap,createStormSky,createTowers,type StormSky} from './storm.
 import type {StormNow} from '../core/storm.js'
 import {initialLevel} from './levels.js'
 import {skyLight} from './sky-light.js'
-import {openSky,snowCaps,straight} from './gpu/lit.js'
+import {mirroredSky,openSky,snowCaps,straight} from './gpu/lit.js'
 import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {packAt} from './pack.js'
@@ -341,6 +341,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     u.cover.value=lighting?.cover??0
     u.decked.value=lighting?.decked??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
+    mirroredSky.value=Math.min(openSky.value,1-u.decked.value)
     u.adaptation.value=lighting?.adaptation??0
     const gloom=storm?.gloom??0
     u.steam.value=storm?.steam??0
