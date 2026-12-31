@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mainsAt} from '../mains.js'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,mix,min,normalize,positionGeometry,screenSize,smoothstep,sqrt,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
@@ -34,6 +35,7 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
   g.setAttribute('lampHead',at)
   g.instanceCount=0
   const night=number(),material=new NodeMaterial(),head=attribute<'vec4'>('lampHead','vec4')
+  const burns=varying(mainsAt(head.xz))
   const way=head.xz.sub(cameraPosition.xz).toVar(),far=max(length(way),1).toVar(),ahead=way.div(far).toVar()
   const eye=cameraPosition.y.sub(level),lamp=head.y.sub(level),rough=u.wind.mul(.05).add(.034)
   // How far the faces of real waves lean, as a root of a mean square.
@@ -81,7 +83,7 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
       // Water close to the lamp gets more of its light. The picture holds back what is brightest, so take the root.
       const near=sqrt(float(3600).div(left.mul(left).add(vLamp.x.mul(vLamp.x)))).min(1.5)
       const light=share.mul(fresnel.mul(1.6).add(.09)).mul(border).mul(near).mul(vLamp.y)
-      return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(light.mul(night).mul(clear).mul(u.snow.oneMinus()).mul(2.1).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
+      return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(light.mul(night).mul(burns).mul(clear).mul(u.snow.oneMinus()).mul(2.1).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
     }
     // Long crests lie across the wind. Two trains that pass through each other make the water flicker in place.
     const crest=(turn:readonly [number,number],size:readonly [number,number],pace:number)=>{
@@ -98,7 +100,7 @@ export function createSeaLamps(most:number,haze:Node<'float'>,{level,open,u,spac
     const glancing=vEye.div(d).min(1).oneMinus().pow(3).mul(.7).add(.12)
     // The strip ends where this reaches zero.
     const strength=exp(across.mul(across).add(tilt.mul(tilt)).mul(-.5)).sub(.07).max(0).mul(broken).mul(glancing).mul(half.div(drawn).min(1)).mul(vLamp.y).mul(two.b.mul(1.3).add(.35))
-    return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(strength.mul(night).mul(clear).mul(u.snow.oneMinus()).mul(1.25).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
+    return vec4(vec3(tint[0],.8*tint[1],.5*tint[2]).mul(strength.mul(night).mul(burns).mul(clear).mul(u.snow.oneMinus()).mul(1.25).div(vWay.z.mul(vWay.z).div(360_000).add(1))),1)
   })()
   Object.assign(material,{name:'Lamps on the sea',lights:false,fog:false,transparent:true,depthWrite:false,side:T.DoubleSide,
     // Where streaks cross, the brightest counts. Their sum would turn a row of lamps into one white sheet.

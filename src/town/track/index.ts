@@ -14,6 +14,7 @@ import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
 import {dress,glowHead,lampHead,painted} from '../../render/dress.js'
+import {traced,tracesAt} from '../../render/traces.js'
 import {clearedSnow,layCleared,snowedIn} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
 import {rimed} from '../../render/rime.js'
@@ -48,7 +49,7 @@ type Station={
 type TrackSection={route:Route; start:number; end:number; mid:Pose; breaks:number[]; mesh:TrackMesh|null; built:boolean}
 type Resident={mesh:TrackMesh; range:number}
 type Scenery={mid:XZ; range:number; build:(emit:Emit)=>void; items:Resident[]|null}
-type Frame={weather:string;season:string;night:number;clock?:number;time:number}
+type Frame={weather:string;season:string;night:number;clock?:number;time:number;mains?:(x:number,z:number)=>number}
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=lampHead(0xffe0b0)
@@ -158,6 +159,9 @@ function aged(colour:Node<'vec3'>){
   return mix(mix(trodden,strips,strip),stone,kerb)
 }
 
+/** How much darker a wet sole left the stone. On a wet one nobody sees it. */
+const soled=(wet:Node<'float'>)=>wet.mul(soaking.min(1).oneMinus()).mul(smoothstep(.6,.9,normalWorldGeometry.y)).mul(-.46).add(1)
+
 function platformFinish(){
   const platform=lampLit({vertexColors:false},initialLevel.compact?undefined:cleared?light=>{
     light.indirectDiffuse.mulAssign(hollows)
@@ -209,7 +213,10 @@ function platformFinish(){
     trodden.assign(slope)
     hollows.assign(shade)
     swept.assign(bare)
-    return out.mul(ribs.mul(strip).mul(bare).add(1))
+    return out.mul(ribs.mul(strip).mul(bare).add(1)).mul(soled(found.wet.mul(bare)))
+  })():traced?Fn(()=>{
+    const p=positionWorld.xz
+    return finish.mul(ribs.mul(strip).add(1)).mul(soled(tracesAt(p,dFdx(p),dFdy(p)).wet.mul(lying.mul(cover).oneMinus())))
   })():finish.mul(ribs.mul(strip).add(1))
   return platform
 }
@@ -595,14 +602,14 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       const fixture=ensureStop(row)
       fixture.group.visible=distance<195**2
       if(!fixture.group.visible)continue
-      const localTime=ctx.clock??ctx.time
-      if(row.lastTick===undefined||Math.abs(localTime-row.lastTick)>=1||Math.abs(ctx.night-(row.lastNight??-1))>.01){
+      const localTime=ctx.clock??ctx.time,power=ctx.mains?.(p.x,p.z)??1,night=ctx.night*power
+      if(row.lastTick===undefined||Math.abs(localTime-row.lastTick)>=1||Math.abs(night-(row.lastNight??-1))>.01){
         row.lastTick=localTime
-        row.lastNight=ctx.night
+        row.lastNight=night
         const departures=schedule.nextAt(d.code,localTime,3,d.track).map(r=>({
           line:r.line,destination:r.destination,destinationSV:routes[r.key].destinationSV,minutes:r.minutes
         }))
-        fixture.update({time:localTime,night:ctx.night,departures,clock:clock(localTime)})
+        fixture.update({time:localTime,night,power,departures,clock:clock(localTime)})
       }
     }
   }

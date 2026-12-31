@@ -1,3 +1,4 @@
+import {mainsAt} from '../../../render/mains.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {attribute,float,floor,fract,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
@@ -511,7 +512,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
   /** Whether a name goes out by the plan of its shop. */
   const switches=!initialLevel.compact,hours=units?.hours??createHours(),pane=shopPane(sheetColour,drawing.a,hours,sky,shift?.real)
   // One node for all sheets, or each tile gets a shader of its own.
-  const named=switches?inkGlow.mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
+  const named=switches?inkGlow.mul(mainsAt(positionWorld.xz)).mul(varying(mod(hours.at(attribute<'float'>('plan','float')).w,2))):inkGlow
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)

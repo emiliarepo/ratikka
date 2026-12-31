@@ -72,7 +72,7 @@ test('the desk and the arms of Ultra hand on no more values than a card takes, a
   for(const {group} of createTram().sections)group.traverse(o=>{if(o.name==='Cab interior')cabs.push(o as Mesh)})
   const [cab]=cabs,{close}=cab as unknown as {close():readonly Mesh[]}
   for(const mesh of [cab,...close.call(cab)]){
-    assert.ok(handedOn(mesh)<=16,`${mesh.name}: ${handedOn(mesh)}`)
+    assert.ok(handedOn(mesh,true)<=16,`${mesh.name}: ${handedOn(mesh,true)}`)
     if(process.env.CAB_STEP==='0')assert.doesNotMatch(vertexOf(mesh)+fragmentOf(mesh),/texture_3d/)
   }
   if(process.env.CAB_STEP==='0')return

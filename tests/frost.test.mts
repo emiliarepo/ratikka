@@ -7,7 +7,7 @@ import {Steps,floors} from '../web/audio/engine/people.js'
 import {Packer} from '../web/audio/pack.js'
 import {Trackbed} from '../web/core/trackbed.js'
 import {createArcs,type Runner} from '../web/life/winter/arcs.js'
-import {STEAMING,Spells,freeze,frost,iceIn,rime,rimeIn,steamIn,steaming,temperature} from '../web/render/frost.js'
+import {STEAMING,Spells,freeze,frost,iceIn,rime,rimeIn,steamIn,sticky,steaming,temperature} from '../web/render/frost.js'
 import {SIDE,grow} from '../web/vehicles/saloon/flowers.js'
 
 const winter={season:'winter',weather:'clear'} as const
@@ -177,4 +177,11 @@ test('Arcs never flash the street more than once in a second, however many trams
   assert.ok(found.length>20,String(found.length))
   // One is as much as an arc may add to what passes a window on a bridge anyway.
   for(const [k,n] of found.entries())assert.ok((found[k+1]??Infinity)-n>=60,`two flashes after ${n/60} s`)
+})
+
+test('Falling snow sticks together near zero and comes fine and dry in deep frost',()=>{
+  const at=(degrees:number)=>{freeze({season:'winter',weather:'snow',hour:12,spell:{depth:0,degrees}});return sticky.value}
+  assert.equal(at(1),1)
+  assert.equal(at(-12),0)
+  assert(at(-3)>at(-7))
 })
