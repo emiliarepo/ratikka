@@ -12,6 +12,7 @@ import {NEEDLES,frosts} from '../../render/rime.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
+import {SNOWY} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP} from './seasons.js'
 import {freshOf,leafTone,seasonOf} from './leaves.js'
@@ -187,7 +188,8 @@ export class WoodMaterial extends SheenMaterial {
       const grass=mix(vec3(.05,.085,.018),vec3(.1,.13,.035),tuft),litter=mix(vec3(.3,.17,.03),vec3(.13,.07,.028),tuft)
       colour.assign(mix(colour,mix(grass,litter,u.autumn.mul(step(.45,tuft))),smoothstep(-.004,.004,reach.sub(height)).mul(smoothstep(.05,.09,radius)).mul(u.broadleaf)))
       // Needles are dark inside the crown. Snow lies on those that see the sky.
-      const facesSky=lay.x.mul(.55).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
+      // Far needles are drawn wide, and a white one among dark ones would look like a petal. There the snow lies on whole tufts.
+      const facesSky=mix(lay.x.mul(.55),SNOWY,blade.w).add(sky),snow=smoothstep(.74,1,cleared?facesSky.add(piled.mul(.16)):facesSky).mul(u.broadleaf.oneMinus())
       const green=mix(vec3(...NEEDLE[2]),vec3(...NEEDLE[3]),step(6.5,kind.x)).mul(sky.mul(.25).add(.75)).mul(kind.y)
       needled.assign(mix(snow.oneMinus(),1,leaf))
       colour.assign(mix(colour,mix(green,vec3(.74,.8,.88),snow),leafy))

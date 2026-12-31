@@ -61,9 +61,11 @@ export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed
       points.push(p)
     }
     if(points.length<2)return
+    // A shoot that hangs turns the most.
+    const times=BENT[order]+(order===3&&rise<-1?1:0)
     let all=points
-    for(let i=0;i<BENT[order];i++)all=bent(all)
-    const made:Stem={points:all,radii:[],order,parent,node,fold:2**BENT[order]}
+    for(let i=0;i<times;i++)all=bent(all)
+    const made:Stem={points:all,radii:[],order,parent,node,fold:2**times}
     stems.push(made)
     return made
   }
