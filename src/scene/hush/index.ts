@@ -53,7 +53,7 @@ export function createHush(happen?:Happen){
       mains.gone.value=own.gone(now)
       mains.wire.value=BATTERY+(1-BATTERY)*own.live(now)
       ctx.hush={gone:mains.gone.value,eyes:own.eyes(now,eye.x,eye.z)}
-      ctx.mains=(x,z)=>own.mains(now,x,z)*(storm?.mains(x,z)??1)
+      ctx.mains=(x,z,late=0)=>Math.min(own.mains(now,x,z),late?own.mains(now-late,x,z):1)*(storm?.mains(x,z)??1)
     },
   }
 }

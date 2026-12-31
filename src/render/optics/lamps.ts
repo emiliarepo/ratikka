@@ -9,6 +9,7 @@ import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import type {Season,SkyTime} from '../weather.js'
 import {spills} from '../shop-hours.js'
+import {LATEST} from '../mains.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
@@ -350,8 +351,10 @@ function openShops(shops:readonly ShopLight[]|undefined,ctx:LightTime,eye:T.Vect
   if(shops)for(let i=0;i<shops.length;i++){
     const lamp=shops[i][0],x=lamp[0],z=lamp[2],dx=x-eye.x,dz=z-eye.z
     if(dx>95||dx< -95||dz>95||dz< -95)continue
-    const far=1-T.MathUtils.smoothstep(Math.hypot(dx,dz),60,95)
-    if(far>0)visit(x,lamp[1],z,lamp[3],lamp[4]*far*(ctx.mains?.(x,z)??1)*ctx.night*spills(shops[i][1],ctx.hour),lamp[5],lamp[6],lamp[7],lamp[8],lamp[9])
+    const far=1-T.MathUtils.smoothstep(Math.hypot(dx,dz),60,95),plan=shops[i][1]
+    // The sign over the window has the same number, so both come back together.
+    const late=plan*.618%1*LATEST
+    if(far>0)visit(x,lamp[1],z,lamp[3],lamp[4]*far*(ctx.mains?.(x,z,late)??1)*ctx.night*spills(plan,ctx.hour),lamp[5],lamp[6],lamp[7],lamp[8],lamp[9])
   }
 }
 /** Lamps are lit before the last daylight is gone. On Ultra shops and trams burn in full by then. */

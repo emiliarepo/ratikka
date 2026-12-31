@@ -93,7 +93,8 @@ NodeMaterial.prototype.setupPosition=function(this:NodeMaterial,builder:NodeBuil
   if(ends)site.assign(vec2(0))
   If(owned?running.greaterThan(0):running.greaterThan(0).and(own.y.greaterThanEqual(0)),()=>{
     const world=(modelWorldMatrix as unknown as Node<'mat4'>).mul(vec4(local,1)).xyz.toVar(),at=owned?plotOf():plotAt(world.xz),{slot,index}=at,down=float(0).toVar()
-    If(own.y.greaterThan(0),()=>{down.assign(smoothstep(own.y.sub(SPREAD),own.y,now).oneMinus().mul(DEEP))})
+    // A tall thing would still stand out of the ground when it has sunk, so it is gone after that.
+    If(own.y.greaterThan(0),()=>{const left=smoothstep(own.y.sub(SPREAD),own.y,now).toVar();down.assign(select(left.greaterThan(0),left.oneMinus().mul(DEEP),world.y.sub(GONE)))})
     // The eaves of a landmark reach over its plot, and from afar there is no plot at all. The numbers of the trees are no houses either.
     if(!owned)If(own.z.greaterThan(0).and(index.lessThan(.5).or(index.greaterThan(LAST+.5))),()=>{down.assign(smoothstep(own.z.sub(SPREAD),own.z,now).oneMinus().mul(TALL))})
     If(index.greaterThan(0),()=>{
