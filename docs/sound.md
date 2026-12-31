@@ -94,6 +94,8 @@ Rules that came out of it, kept by [a test](../tests/like-recorded.test.mts):
 - Whatever has gone on for long fades out over a third of a second when it loses its place among the sounds.
 - The ear gets used to a loud place in seconds and not at once, so a tram that passes may be louder than the street.
 
+Filters in the loops of [tram.ts](../src/audio/engine/tram.ts) and [voice.ts](../src/audio/engine/voice.ts) that run for every sample are written out. The JavaScript engine stops folding calls into a loop this large, which took a phone 8% more time.
+
 A seat still has too much between 500 Hz and 1 kHz, and a street still has less range than a recorded one. How long a street rings could not be compared, for no bang in the recordings stood far enough out of its street.
 
 ### A tram at a stop

@@ -49,7 +49,7 @@ export const natures={
   x54:artic,
   x34:{...artic,rail:street(1.07,1.3),roll:.92,squeal:[1420,2230,3150,4400],rattle:.8,mesh:71,growl:1.3,fan:[205,760,.9],pump:27,
     drive:{turn:4.2,free:1890,until:24,steps:[[45,38],[27,60],[15,95]],level:87,body:2300,buzz:0}},
-  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.6,fan:[236,900,1.25],air:true,pump:18.6,
+  valmet:{...artic,rail:street(.92,2.4),roll:1.25,squeal:[1080,1660,2510,3720],rattle:1.1,mesh:43,growl:1.15,fan:[236,900,1.25],air:true,pump:18.6,
     drive:{turn:9,free:302,until:400,steps:[],level:82,body:880,buzz:1},chime:'bell',notches:8},
   sparakoff:{...artic,rail:street(.84,3.2),roll:1.45,squeal:[960,1490,2260,3390],drive:undefined,rattle:1.6,mesh:24,growl:3.2,fan:[127,420,.8],air:true,pump:12.4,chime:'none',notches:14},
   sm2:{...train,notches:12,roll:1.5,mesh:36,growl:1.6,rattle:1,fan:[100,480,1.3],drive:{turn:9,free:100,until:400,steps:[],level:76,body:300,buzz:1}},
@@ -170,8 +170,11 @@ class Truck{
     this.steel.to(2100+130*v,.45)
     // A wheel rests on a centimetre of rail, so it feels no edge that is sharper.
     this.chip.to(500+110*v,.6)
+    // Written out, for this is the busiest loop there is and a call for each filter costs a phone a tenth of its time.
+    const {smooth,hum,worn:iron,edge,steel,chip}=this,ks=smooth.k,kh=hum.k,kw=iron.k,ke=edge.k
+    let ys=smooth.y,yh=hum.y,yw=iron.y,ye=edge.y
     for(let i=0;i<push.length;i++){
-      const w=noise.next(),x=this.smooth.run(w)
+      const w=noise.next(),x=ys+=ks*(w-ys)
       level+=step
       // Sand, chips and dents. Most are small. Few may stand out, or a tram that draws in crackles like a loose wire and its clicks are the loudest thing at the stop.
       let dent=0
@@ -179,9 +182,13 @@ class Truck{
         dent=noise.next()*Math.min(CRACK,3/(noise.share()+.03))
         this.until=-Math.log(noise.share()+1e-9)
       }
-      push[i]=level*(4*this.worn.run(x-this.hum.run(x))+7*this.chip.low(dent))
-      out[i]+=level*.42*this.edge.run(this.steel.run(w))
+      yh+=kh*(x-yh)
+      yw+=kw*(x-yh-yw)
+      ye+=ke*(steel.run(w)-ye)
+      push[i]=level*(4*yw+7*chip.low(dent))
+      out[i]+=level*.42*ye
     }
+    smooth.y=ys;hum.y=yh;iron.y=yw;edge.y=ye
     this.knock.fill(0)
     this.knocks.run(this.knock)
     for(let i=0;i<push.length;i++)push[i]+=this.knock[i]*db(86)

@@ -104,14 +104,16 @@ export class Voice{
       w.lag+=Math.max(-BLOCK*.06,Math.min(BLOCK*.06,step))
       w.pan+=((path?ix/path:0)-w.pan)*ease(dt,.08)
       const l=Math.sqrt(.5-.42*w.pan),r=Math.sqrt(.5+.42*w.pan),move=(w.lag-before)/BLOCK,grow=(next-w.loud)/BLOCK
-      const {low}=w
-      let e=w.loud
+      const {low}=w,kl=low.k
+      let e=w.loud,heard=low.y
       for(let i=0;i<BLOCK;i++){
         const p=at+i-before-move*(i+1),n=Math.floor(p),u=p-n
-        const s=low.run(line[n&mask]*(1-u)+line[n+1&mask]*u)*(e+=grow)
+        heard+=kl*(line[n&mask]*(1-u)+line[n+1&mask]*u-heard)
+        const s=heard*(e+=grow)
         echoLeft[i]+=s*l
         echoRight[i]+=s*r
       }
+      low.y=heard
       w.loud=next
     }
     this.at=this.at+BLOCK&mask
@@ -129,13 +131,18 @@ export class Voice{
     b.to(Math.max(1400,(16e3-10e3*this.back)*(1-.88*far)))
     const l=.72+.28*far,r=.72*(1-.62*far)
     const whole=Math.floor(late),u=late-whole
-    let n=this.hold
+    const ka=a.k,kb=b.k,much=1-u
+    let n=this.hold,ya=a.y,yb=b.y
     for(let i=0;i<BLOCK;i++,n=n+1&63){
       const s=straight[i]
       delayed[n]=s
-      near[i]+=l*a.run(s)
-      away[i]+=r*b.run(delayed[n-whole&63]*(1-u)+delayed[n-whole-1&63]*u)
+      ya+=ka*(s-ya)
+      yb+=kb*(delayed[n-whole&63]*much+delayed[n-whole-1&63]*u-yb)
+      near[i]+=l*ya
+      away[i]+=r*yb
     }
     this.hold=n
+    a.y=ya
+    b.y=yb
   }
 }

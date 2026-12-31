@@ -137,7 +137,7 @@ export class Weather{
     const rain=air.rain*10**(.21*slow.step(dt)+.15*fast.step(dt))
     sides[0].render(left,air,rain)
     sides[1].render(right,air,rain)
-    this.beyond.run(left,right,air.city*(1-.5*air.snow))
+    if(!air.shut)this.beyond.run(left,right,air.city*(1-.5*air.snow))
     if(!rain||air.inside)return
     if(air.roof>.02)this.awning.run(left,right,air.drum,rain,air.roof)
     this.drops.run(left,right,air.floor,rain,air.roof,air.tin)
