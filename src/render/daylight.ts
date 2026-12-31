@@ -137,8 +137,8 @@ const DAY_FILM=1
 const clearAir=blankAir(),clearBeam=blankBeam()
 /** How far the sun is up for the light of a clear day. Below, the painted tables hold. */
 export const risen=(degrees:number)=>MathUtils.smoothstep(degrees,7,18)
-/** How far the pale air of a clear sky lies low over the roofs, by the height of the sun. In photographs of Helsinki at noon, in January as in June, the
- * sky is deep blue from ten degrees up. The evening keeps its high glow. */
+/** How far the pale air of a clear sky lies low over the roofs, by the height of the sun. The scattering of a clear noon gives an edge
+ * 2.9 times as bright as the sky overhead, and photographs show it deep blue from some twenty degrees up. The evening keeps its high glow. */
 export const sheer=(degrees:number)=>MathUtils.smoothstep(degrees,4,9)
 /** Take the largest channel out of a light, as its power. */
 function power(c:Color){

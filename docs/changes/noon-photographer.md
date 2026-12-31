@@ -1,1 +1,1 @@
-On Ultra a sunny day now looks as a camera sees it: shade is deeper, white walls keep their detail and the sun is a small disc in a blue sky.
+On High and Ultra a sunny noon, a grey day and an evening are now one film: white walls keep their cream and their joints, and the sky is deep above and pale at the roofs. On Ultra the sun is a small disc.

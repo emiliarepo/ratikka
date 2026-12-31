@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {initialLevel,ultraShare} from '../levels.js'
-import {filmOf,loadFilm} from '../film.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Node} from 'three/webgpu'
@@ -20,7 +19,7 @@ import {createHistory} from './history.js'
 import {createLater} from './later.js'
 import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
-import {NOON,exposure as metered,photo} from './photographer.js'
+import {exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
@@ -277,20 +276,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
-    // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    // A dry grey day gets a softer one, for open asphalt, walls and lawns.
-    // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
     // The traced light takes a second to settle after a jump. What the eye makes of the light does not wait for it, or the shade would brighten before one's eyes.
-    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
+    const full=cells&&tier===3?1:0,known=full&&cells?cells.share.value:0,{daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
-    const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
-    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
+    const closed=sky.clouds?street*lid.value:0,clear=known*daylit.value*noon.value
+    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     sky.u.traced.value=known
-    const shot=photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry+NOON.contrast*shot,.27+.15*dull-.18*clear-.08*wet-.1*dry+NOON.meet*shot,.3*(clear+dry)+NOON.bend*shot,.015*dry+NOON.toe*shot,full*(1-sky.u.night.value)))
+    photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
