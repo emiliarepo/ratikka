@@ -1,4 +1,5 @@
 import type {Node} from 'three/webgpu'
+import {boxShade} from './box-shade.js'
 import {abs,atan,dot,float,fract,inverseSqrt,length,max,min,mix,select,smoothstep,vec2,vec3} from 'three/tsl'
 
 type F=Node<'float'>
@@ -9,9 +10,15 @@ type V3=Node<'vec3'>
 export type Upright=readonly [x:number,y:number,z:number,high:number,radius:number]
 /** Half the width and half the height of a bright window, how bright its face is for each watt of its lamp, into how many panes the posts
  * divide it, and what stands in its light. */
-export type Pane=readonly [wide:number,tall:number,face:number,parts:number,shades?:readonly Upright[]]
-/** The most things that one window throws shadows of. */
-export const SHADES=4
+export type Pane=readonly [wide:number,tall:number,face:number,parts:number,shades?:readonly Upright[],blocks?:readonly Block[]]
+/** A vehicle in the light: its middle and half its height, the way it points, and half its width and length. */
+export type Block=readonly [x:number,y:number,z:number,high:number,u:number,v:number,wide:number,long:number]
+/** The most things that one window throws shadows of, and the most vehicles. */
+export const SHADES=4,BLOCKS=3
+/** Metres that the light of a shop reaches, and from what reach on a window fades as a wide bright area does. */
+export const SHOP_REACH=26,LONG=12
+/** Metres within which the lamps behind the glass of a shop still draw patches. Further out only the glow of the whole window is left. */
+const PATCH=8
 
 /** A way in the world as a window that faces `front` has it: along the glass, up and towards the glass. */
 export const turned=(v:V3,front:V2):V3=>vec3(dot(v.xz,vec2(front.y,front.x.negate())),v.y,dot(v.xz,front).negate())
@@ -28,6 +35,12 @@ export function seen(delta:V3,normal:V3,wide:F,tall:F):F{
 export function away({x,y,z}:V3,wide:F){
   const past=max(abs(x).sub(wide),0)
   return y.mul(y).add(z.mul(z)).add(past.mul(past))
+}
+/** What is left at the end of the reach: of the light from the whole face of a window, and of the patches that its lamps throw. The face fades by its own size and distance already (`seen`).
+ * With one more fade over 8 m on top, the light of a shop ended at the kerb. The windows of a tram keep that, as there are many. `gap` is the square of the metres to it. */
+export function fades(gap:F,room:F):V2{
+  const part=gap.div(room.mul(room)).toVar(),short=max(part.oneMinus(),0).toVar(),long=max(part.mul(part).oneMinus(),0).toVar(),near=max(gap.div(PATCH*PATCH).oneMinus(),0).toVar()
+  return select(room.greaterThan(LONG),vec2(long.mul(long),near.mul(near)),vec2(short.mul(short)))
 }
 /** The lamps hang this far behind the glass, in metres. Along the car there are many, so a row of panes throws its patches almost straight ahead,
  * as one lamp `ROW` metres behind it would. Through a single opening they are seen at a slant too, so its patch widens as from a lamp `LONE` metres behind. */
@@ -61,4 +74,12 @@ export function left(way:V3,gap:V3,high:F,radius:F):F{
   const wide=smoothstep(soft.negate(),soft,radius.sub(aside)).mul(min(radius.div(soft),1))
   const above=smoothstep(soft.negate(),soft,gap.y.add(high).sub(way.y.mul(far).div(run)))
   return mix(1,0,wide.mul(above).mul(smoothstep(0,.12,far)))
+}
+/** How much of the light of a window a vehicle leaves over at a place. `to` is the way to the middle of the window and `along` the way along half of it, `off` the way
+ * from the middle of the vehicle, all in the world. Three points stand for the whole width. */
+export function past(off:V3,to:V3,along:V3,wide:F,high:F,own:Node<'vec4'>):F{
+  const seenBy=(v:V3)=>vec3(v.x.mul(own.y).sub(v.z.mul(own.x)),v.y,v.x.mul(own.x).add(v.z.mul(own.y))).toVar()
+  const place=seenBy(off),middle=seenBy(to),half=seenBy(along),size=vec3(own.z,high,own.w)
+  const one=(at:number)=>boxShade(place,middle.add(half.mul(at)),size,wide.div(3).add(.3),4)
+  return one(-.67).add(one(0)).add(one(.67)).div(3).oneMinus()
 }
