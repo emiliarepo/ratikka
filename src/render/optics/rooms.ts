@@ -1,6 +1,6 @@
 import type {Object3D,Vector3} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cross,diffuseColor,dot,float,instancedArray,int,length,max,mix,mod,positionWorld,select,sin,cos,sqrt,step,varying,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cameraPosition,cross,diffuseColor,dot,float,instancedArray,int,length,max,mix,mod,normalize,positionWorld,select,sin,cos,sqrt,step,varying,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 import {ROOMY,outputMode} from '../gpu/marks.js'
 import {tunnelledLike,type Shape} from '../gpu/lit.js'
@@ -17,7 +17,9 @@ export type Triple=readonly [number,number,number]
  * `ink` times as much light as the sky before it. */
 export interface RoomSource {at:Triple;ink:Triple;size?:number;a?:Triple;b?:Triple;sky?:boolean}
 /** A room that lamps light: its middle on the map, the way of its sides as cosine and sine, half its length along both, and the heights of floor and ceiling. */
-export interface LitRoom {x:number;z:number;cos:number;sin:number;u:number;v:number;low:number;high:number;sources:readonly RoomSource[]}
+export interface LitRoom {x:number;z:number;cos:number;sin:number;u:number;v:number;low:number;high:number;sources:readonly RoomSource[];
+  /** The share of the light that its walls give back, if that is not `KEEPS`. */
+  keeps?:number}
 /** Rooms, lamps for each of them, and rows of numbers for both. */
 export const ROOMS=48,MOST=64,ROOM=4,LAMP=4,ROWS=ROOMS*ROOM+ROOMS*MOST*LAMP
 /** Metres that a room reaches into its walls, metres between two rooms that open into each other, and metres to the last room that counts. */
@@ -25,7 +27,7 @@ const SKIN=.3,JOINT=.9,REACH=130
 /** Metres from which a room is seen from the street without its traced light. */
 const FADES=60
 /** The share of its light that a room keeps from one wall to the next, for a corner that nobody has looked at yet. */
-const KEEPS=.5
+const KEEPS=.6
 /** A lamp in the next room is mostly behind the wall. It is asked less often, and counts for more then. */
 export const NEXT=.25
 /** The share of its lamps that reaches a place in a room past all that stands and hangs there. */
@@ -102,7 +104,7 @@ export function roomRows(eye:{x:number;z:number},out=new Float32Array(ROWS*4)){
       if(s.sky)sky+=bright(s.ink)*sent
       else s.ink.forEach((c,k)=>{mean[k]+=c*sent})
     }
-    const back=KEEPS/(1-KEEPS)/wide
+    const keeps=room.keeps??KEEPS,back=keeps/(1-keeps)/wide
     out.set([room.x,room.z,room.cos,room.sin,room.u+SKIN,room.v+SKIN,room.low-SKIN,room.high+SKIN,row,lamps.length,0,0,...mean.map(c=>c*back),sky*back],i*ROOM*4)
     for(const {s,next} of lamps){
       out.set([...s.at,s.size??.12,...s.ink,(s.sky?2:s.a?1:0)+(next?4:0),...s.a??[0,0,0],0,...s.b??[0,0,0],0],row*4)
@@ -199,7 +201,7 @@ function plantRooms(){
     const far=metresToRoom([eye.x,eye.y,eye.z])
     return {near:Math.min(1,Math.max(0,(FADES-far)/20)),inside:Math.max(0,1-far/3)}
   }
-  return {of,lampOn,mean,guess,count,update,nearness,store}
+  return {of,rows,lampOn,mean,guess,count,update,nearness,store}
 }
 let shared:ReturnType<typeof plantRooms>|undefined
 /** Only Ultra asks for them. */
@@ -208,6 +210,45 @@ export type RoomLights=ReturnType<typeof roomLights>
 
 /** The colour of a surface with the mark of a lit room, where the light pass will ask for it. */
 export const withRoom=(rest:V4,inside:F=float(1))=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(outputMode.greaterThan(-2.5)).and(roomShare.greaterThan(0)).and(inside.greaterThan(.5)),ROOMY,rest.a))
+/** What polished stone sends back of light from straight ahead. */
+const STONE=.04
+/** How much of the light on the walls a floor shows past chairs, benches and people. */
+const WALLS=.7
+/** The lamps of the room on a polished floor, as soft streaks as wide as the stone is `rough`, and the pale walls behind them. The paint of the floor tells
+ * only what falls on it, so without them it was a third darker than it is. Nothing stands between here: that takes rays. */
+export const lampsOnFloor=(rough:F)=>Fn(()=>{
+  const out=vec3(0).toVar()
+  If(tracedRooms.greaterThan(0),()=>{
+    const {rows,of,mean}=roomLights(),p=positionWorld,room=of(p.add(vec3(0,.1,0))).toVar()
+    If(room.greaterThanEqual(int(0)),()=>{
+      const about=rows.element(room.mul(ROOM).add(2)).toVar(),v=normalize(cameraPosition.sub(p)).toVar(),nv=max(v.y,.02).toVar(),alpha=rough.mul(rough).toVar(),all=mean(room,vec3(0)).toVar(),glare=vec3(0).toVar()
+      Loop(MOST,({i}:{i:I})=>{
+        If(float(i).greaterThanEqual(about.y),()=>{Break()})
+        const row=int(about.x).add(i.mul(LAMP)).toVar(),place=rows.element(row).toVar(),ink=rows.element(row.add(1)).toVar(),kind=mod(ink.w,4).toVar(),q=place.xyz.sub(p).toVar()
+        // The sky in a window and the lamps next door are for the rays.
+        If(kind.lessThan(1.5).and(ink.w.lessThan(3.5)).and(q.y.greaterThan(0)),()=>{
+          const d=max(dot(q,q),.09).toVar(),far=sqrt(d).toVar(),l=q.div(far).toVar(),e=ink.rgb.div(d).toVar(),size=place.w.toVar()
+          If(kind.greaterThan(.5),()=>{
+            const front=cross(rows.element(row.add(2)).xyz,rows.element(row.add(3)).xyz).mul(4).toVar()
+            e.mulAssign(max(dot(front,l).negate(),0).div(Math.PI))
+            size.assign(sqrt(length(front).div(Math.PI)))
+          })
+          // A wide lamp is a wider streak and no brighter one.
+          const a=alpha.add(size.div(far).mul(.5)).clamp(.002,1).toVar(),a2=a.mul(a).toVar(),h=normalize(v.add(l)).toVar(),b=h.y.mul(h.y).mul(a2.sub(1)).add(1).toVar(),nl=l.y
+          const g=float(.5).div(nl.mul(sqrt(nv.mul(nv).mul(a2.oneMinus()).add(a2))).add(nv.mul(sqrt(nl.mul(nl).mul(a2.oneMinus()).add(a2)))).add(1e-5))
+          const f=max(dot(v,h),0).oneMinus().pow(5).mul(1-STONE).add(STONE)
+          glare.addAssign(e.mul(nl).mul(f.mul(g).mul(a2).div(b.mul(b).mul(Math.PI))))
+          all.addAssign(e.mul(nl).mul(REACHES))
+        })
+      })
+      // A rough mirror fades towards the horizon.
+      const walls=mean(room,vec3(0)).mul(WALLS/Math.PI).mul(nv.oneMinus().pow(5).mul(max(rough.oneMinus().sub(STONE),0)).add(STONE))
+      // The light pass multiplies all it finds here by the light on the floor.
+      out.assign(glare.min(8).add(walls).mul(tracedRooms).div(max(all,.02).div(PLAIN*Math.PI)))
+    })
+  })
+  return out
+})()
 /** What the threads of a black coat still send back of the light around them. */
 const SHEEN=.032
 let here:F|undefined

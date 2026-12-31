@@ -125,7 +125,7 @@ export const cityTree=()=>shared??=plantTree()
 export function createRays(city:CasterCity){
   const own=cityTree(),{tree,shapes,leaves,strike,shapeAt}=own,rows=tree.value,corners=shapes.value,rowsArray=rows.array as Float32Array,cornersArray=corners.array as Float32Array
   const room={shapes:createRoom(0,MOST),branches:createRoom(TOP,BRANCHES-TOP)}
-  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true},ball=new Sphere()
+  const kept=new Map<string,Kept>(),boxes=new WeakMap<object,{box:Box3;parts:number}>(),state={count:0,houses:0,/** Is something still missing close by? */bare:true,/** Do all lit rooms close by have their walls? */walled:false},ball=new Sphere()
   let worker:Worker|undefined,busy=0,tick=0,settled=false
   function write(to:typeof rows,array:Float32Array,at:number,count:number){
     to.addUpdateRange(at,count)
@@ -186,11 +186,13 @@ export function createRays(city:CasterCity){
   }
   /** Sends a part of what has arrived. */
   function send(eye:Vector3){
-    let left=PART,news=false
+    let left=PART,news=false,waits=false
     for(const k of kept.values()){
       const {grown}=k
       if(!grown||k.linked||left<=0)continue
       if(k.first<0){
+        // A hall is a third of all there is room for. While it waits, no small house may take the gaps that open for it.
+        if(waits)continue
         k.count=grown.count
         k.many=grown.rows.length/16
         const first=room.shapes.take(k.count),branch=first===undefined?undefined:room.branches.take(k.many)
@@ -199,6 +201,7 @@ export function createRays(city:CasterCity){
           // What is close counts more. The farthest of the others makes room, and comes back when the eye does.
           const away=k.box.distanceToPoint(eye),[name,last]=[...kept].filter(([,o])=>o.linked).reduce((a,b)=>b[1].box.distanceToPoint(eye)>a[1].box.distanceToPoint(eye)?b:a,['',k])
           if(last.box.distanceToPoint(eye)>away)news=drop(name,last)||news
+          waits=true
           continue
         }
         k.first=first
@@ -231,10 +234,13 @@ export function createRays(city:CasterCity){
       const box=boxOf(child),name=child.uuid
       wanted.push({name,from:child,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(child,litRoots())})})
     }
+    const halls:typeof wanted=[]
     for(const room of litRoots())if(room.visible&&room.parent){
-      const box=boxOf(room),name=room.uuid
-      wanted.push({name,from:room,box,far:box.isEmpty()?Infinity:box.distanceToPoint(eye),lump:()=>({name,pieces:piecesOf(room,litRoots())})})
+      const box=boxOf(room),name=room.uuid,far=box.isEmpty()?Infinity:box.distanceToPoint(eye)
+      // The room around the eye comes before the houses.
+      halls.push({name,from:room,box,far:far||-1,lump:()=>({name,pieces:piecesOf(room,litRoots())})})
     }
+    wanted.push(...halls)
     for(const [key,{tile}] of city.active)if(heights(tile)){
       const {x,z,h}=tile,box=new Box3(new Vector3(x,eye.y,z),new Vector3(x+192,eye.y,z+192)),name='ground '+key
       wanted.push({name,from:tile,box,far:box.distanceToPoint(eye),lump:()=>({name,ground:{x,z,h},crowns:crownsOf(tile)})})
@@ -258,7 +264,9 @@ export function createRays(city:CasterCity){
       worker.postMessage(work)
     }
     if(news)tie()
-    state.bare=wanted.some(({name,far})=>{const k=kept.get(name);return far<CLOSE&&!(k?.linked||k?.empty)})
+    const lacks=({name,far}:typeof wanted[number])=>{const k=kept.get(name);return far<CLOSE&&!(k?.linked||k?.empty)}
+    state.bare=wanted.some(lacks)
+    state.walled=!halls.some(lacks)
     settled=!missing.length&&!busy&&![...kept.values()].some(k=>k.grown&&!k.linked)
     return settled
   }

@@ -73,7 +73,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   const rays=createRays(city),keys=instancedArray(PLACES,'uint').toAtomic(),inbox=instancedArray(PLACES*4,'uint').toAtomic(),ages=instancedArray(PLACES,'float')
   const held=instancedArray(PLACES,'vec4')
   const names=storage(keys.value,'uint').toReadOnly(),known=storage(held.value,'vec4').toReadOnly()
-  const turn=number(),memory=number(MEMORY),share=number(),eye=triple()
+  const turn=number(),memory=number(MEMORY),share=number(),eye=triple(),walled=number()
   const metres=(level:F)=>mod(level,AIR).exp2().mul(SIZE),rooms=roomLights()
   /** The side of a small box that a surface lies on. */
   const faceOf=(n:V3)=>{
@@ -165,9 +165,14 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       at.assign(-1)
       const eye=space.ray(uv).mul(away).toVar()
       // The tram takes its own cells along, so they would never last.
-      If(away.greaterThan(BESIDE).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()),()=>{
+      const open=away.greaterThan(BESIDE).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()).toVar()
+      If(open,()=>{
         n.assign(u.world.mul(vec4(space.normalAt(eye,uv),0)).xyz.normalize())
         p.assign(u.world.mul(vec4(eye,1)).xyz)
+        // Until a hall has its walls on the card, rays would leave it for the noon outside, and its ceiling took the colour of the roofs above.
+        If(walled.lessThan(.5),()=>{open.assign(rooms.of(p.add(n.mul(.1))).lessThan(int(0)))})
+      })
+      If(open,()=>{
         const lod=max(0,log2(length(eye).div(NEAR))).toVar(),level=floor(lod).add(step(chance(),fract(lod))).toVar()
         const found=lookUp(ivec3(floor(p.div(metres(level)))),level,faceOf(n))
         at.assign(found.at)
@@ -197,8 +202,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       const own=mixed(uint(at)).toVar(),count=select(rayed.lessThan(memory),rayed,mod(turn,2048).mul(5)).add(float(before)).toVar()
       const a=fract(count.mul(.7548777).add(unit(own))).mul(6.2831853).toVar(),h=fract(count.mul(.5698403).add(unit(mixed(own)))).toVar(),r=sqrt(h),side=normalize(cross(select(abs(n.y).lessThan(.9),vec3(0,1,0),vec3(1,0,0)),n)).toVar()
       const d=side.mul(cos(a).mul(r)).add(cross(n,side).mul(sin(a).mul(r))).add(n.mul(sqrt(h.oneMinus().max(0)))).normalize().toVar()
-      const from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance)).toVar()
-      const room=rooms.of(p.add(n.mul(.1))).toVar()
+      const room=rooms.of(p.add(n.mul(.1))).toVar(),from=p.add(n.mul(away.mul(.0015).add(.012))).toVar(),light=bounce.arriving(from,d,chance(),rays,REACH,(q,n,light)=>indoors(q,n,light,chance),{inside:room.greaterThanEqual(int(0)),light:select(room.greaterThanEqual(int(0)),rooms.mean(select(room.greaterThanEqual(int(0)),room,int(0)),bounce.dome(vec3(0,1,0))),vec3(0))}).toVar()
       If(room.greaterThanEqual(int(0)),()=>{light.addAssign(lamplight(from,n,room,chance))})
       light.assign(min(light,vec3(16)))
       const put=(o:I,light:V3)=>{(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})}
@@ -337,6 +341,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     if(!by&&!housed||bounce.waiting())return
     rays.follow(place)
     eye.value.copy(place)
+    walled.value=rays.state.walled?1:0
     if(!rays.state.houses)return
     // Light from before a jump of the clock, or from a sky where a house belongs, must not linger.
     const {moved}=bounce
