@@ -152,5 +152,148 @@
     })()
   </script>
   <script type="module" src="../main.js"></script>
+  <script>
+    // Throwaway: rides line 12 once by itself and leaves. Never for main.
+    function watch(mark, news = 0) {
+    const at = window;
+    if (at.phoneCheck)
+        return;
+    const errors = [], gaps = [], waits = [], builds = [], held = [], keep = (...all) => {
+        if (errors.length < 50)
+            errors.push(all.map(one => one instanceof Error ? one.message : String(one)).join(' ').slice(0, 300));
+    };
+    at.phoneCheck = { mark, errors, gaps, waits, builds, held };
+    window.addEventListener('error', event => { if (event.message)
+        keep(event.message, event.filename.split('/').pop() + ':' + event.lineno); });
+    window.addEventListener('unhandledrejection', event => keep('unhandled', event.reason));
+    const say = console.error.bind(console);
+    console.error = (...all) => { keep(...all); say(...all); };
+    const card = globalThis.GPUDevice?.prototype;
+    if (card) {
+        // The length of the code tells which shader it is: a Mac makes the same ones.
+        const lengths = new WeakMap(), write = card.createShaderModule, order = card.createRenderPipelineAsync;
+        const more = `vec4<f32>( ${news}e-24 )`;
+        card.createShaderModule = function (of) {
+            const made = write.call(this, news ? { ...of, code: of.code.replace(/\n\treturn output;/, `\n\toutput.color = output.color + ${/struct OutputStruct \{[^}]*color\s*:\s*(vec[23]<f32>|f32)/.test(of.code) ? /struct OutputStruct \{[^}]*color\s*:\s*(vec[23]<f32>|f32)/.exec(of.code)[1] + `( ${news}e-24 )` : more};$&`)
+                    .replace(/\n\treturn varyings;/, `\n\tvaryings.builtinClipSpace = varyings.builtinClipSpace + ${more};$&`) } : of);
+            lengths.set(made, of.code.length);
+            return made;
+        };
+        card.createRenderPipelineAsync = function (of) {
+            const began = performance.now(), name = (of.label ?? '').replace('renderPipeline_', '') + ' ' + [of.vertex.module, ...of.fragment ? [of.fragment.module] : []].map(code => lengths.get(code)).join('+'), made = order.call(this, of), done = () => {
+                const took = Math.round(performance.now() - began);
+                if (took > 30 && builds.length < 2000)
+                    builds.push([Math.round(began), took, name]);
+            };
+            made.then(done, done);
+            return made;
+        };
+        const kinds = new Map(), hold = (thing, kind, bytes) => {
+            kinds.set(kind, (kinds.get(kind) ?? 0) + bytes);
+            const end = thing.destroy.bind(thing);
+            let gone = false;
+            thing.destroy = () => {
+                if (!gone)
+                    kinds.set(kind, (kinds.get(kind) ?? 0) - bytes);
+                gone = true;
+                end();
+            };
+        };
+        const picture = card.createTexture, block = card.createBuffer;
+        card.createTexture = function (of) {
+            const made = picture.call(this, of), { width, height, depthOrArrayLayers: deep, sampleCount: samples, mipLevelCount: levels, format, usage } = made;
+            // A phone gives no memory to what only lives while a picture is drawn. The flag is new.
+            const brief = (usage & 32) !== 0, [, block = 1] = /astc-(\d+)/.exec(format) ?? [];
+            const texel = /astc|bc|etc/.test(format) ? 16 / Number(block) ** 2 : /^r8/.test(format) ? 1 : /^rg8|^r16|depth16/.test(format) ? 2 : /rgba16|rg32|stencil8/.test(format) ? 8 : /rgba32/.test(format) ? 16 : 4;
+            const bytes = brief ? 0 : width * height * deep * samples * texel * (levels > 1 ? 4 / 3 : 1);
+            hold(made, (bytes > 2 ** 20 && samples * Number(usage & 16) ? `drawn ${width}×${height}×${deep}` : 'pictures') + (samples > 1 ? ' 4 samples' : '') + ' ' + format + (brief ? ' brief' : ''), bytes);
+            return made;
+        };
+        card.createBuffer = function (of) {
+            const made = block.call(this, of);
+            hold(made, 'numbers ' + (of.usage & 16 ? 'indices' : of.usage & 32 ? 'corners' : of.usage & 128 ? 'storage' : of.usage & 64 ? 'uniforms' : of.usage & 3 ? 'on their way' : 'other'), of.size);
+            return made;
+        };
+        setInterval(() => {
+            if (held.length >= 2000)
+                return;
+            const all = [...kinds].map(([name, bytes]) => [name, Math.round(bytes / 2 ** 20 * 10) / 10]).sort((a, b) => b[1] - a[1]);
+            held.push([Math.round(performance.now()), Math.round(all.reduce((sum, [, mb]) => sum + mb, 0)), all.filter(([, mb]) => mb >= .5).slice(0, 14)]);
+        }, 500);
+    }
+    let last = 0, work = 0;
+    // Time what the page does in each picture, too.
+    const ask = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = run => ask(now => {
+        const began = performance.now();
+        try {
+            run(now);
+        }
+        finally {
+            work += performance.now() - began;
+        }
+    });
+    const frame = (now) => {
+        if (last && gaps.length < 30000) {
+            gaps.push(Math.round((now - last) * 10) / 10);
+            if (now - last > 50 && waits.length < 2000)
+                waits.push([Math.round(last), Math.round(now - last), Math.round(work)]);
+        }
+        last = now;
+        work = 0;
+        ask(frame);
+    };
+    requestAnimationFrame(frame);
+    // Some phones cannot turn Auto-Lock off. Safari may refuse this until something has been pressed.
+    const awake = () => {
+        if (!document.hidden)
+            navigator.wakeLock?.request('screen').then(() => removeEventListener('click', awake, true), () => { });
+    };
+    addEventListener('click', awake, true);
+    document.addEventListener('visibilitychange', awake);
+    awake();
+}
+    function halfTurn() {
+    const at = document.getElementById('world'), began = performance.now(), far = Math.PI / 2.16 * Math.max(300, Math.min(innerWidth, innerHeight));
+    at.setPointerCapture = () => { };
+    const move = (type, x) => at.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: true, buttons: 1, clientX: x, clientY: 300, bubbles: true }));
+    move('pointerdown', 20);
+    const step = () => { const t = Math.min(1, (performance.now() - began) / 500); move('pointermove', 20 + far * t); if (t < 1) requestAnimationFrame(step); else move('pointerup', 20 + far); };
+    step();
+    window.TURNED = Math.round(began);
+}
+    (()=>{
+      const S=JSON.parse(localStorage.getItem('self')??'null');if(!S||S.done)return
+      const keep=()=>localStorage.setItem('self',JSON.stringify(S));S.opened??=0;S.opened++;keep()
+      watch('self',S.news)
+      const errors=[];addEventListener('error',e=>errors.push(String(e.message).slice(0,100)))
+      const see=s=>[...document.querySelectorAll(s)].find(x=>x.getClientRects().length),R={}
+      const mark=k=>{R[k]=Math.round(performance.now());S.at=k;keep()}
+      const leave=why=>{
+        clearInterval(t);const c=window.phoneCheck??{builds:[],waits:[]},p=R.picture??performance.now()
+        const sum=l=>l.length+' / '+(l.reduce((n,b)=>n+b[1],0)/1000).toFixed(1)+' s'
+        const steps=JSON.parse(localStorage['ratikka.v1.trace']??'{}').steps??[]
+        S.done=true;S.text=[why+' opened '+S.opened,'RIDE TO PICTURE '+((p-R.ride)/1000).toFixed(1)+' s   (pressed at '+(R.ride/1000).toFixed(1)+')',
+          'BUILDS before '+sum(c.builds.filter(b=>b[0]<p))+'  after '+sum(c.builds.filter(b=>b[0]>=p&&b[0]<p+40000)),
+          'PAUSES 25 s '+(l=>l.length+' / '+(l.reduce((n,w)=>n+w[1],0)/1000).toFixed(1)+' s: '+l.map(w=>((w[0]-p)/1000).toFixed(1)+':'+w[1]).join(' '))(c.waits.filter(w=>w[1]>100&&w[0]>=p&&w[0]<p+25000)),
+          'LATER '+(l=>l.length+' / '+(l.reduce((n,w)=>n+w[1],0)/1000).toFixed(1)+' s, longest '+Math.max(0,...l.map(w=>w[1])))(c.waits.filter(w=>w[1]>100&&w[0]>=p+25000)),
+          'STEPS '+steps.filter(x=>parseFloat(x)>=R.ride/1000-.3).filter(x=>/city tiles|vehicles|pictures$|room for|pictures sent|view . (start|done)|first picture|loading 9/.test(x)).map(x=>(parseFloat(x)-R.ride/1000).toFixed(1)+' '+x.replace(/^[\d.]+ /,'').slice(0,18)).join(', '),
+          'BUILT AFTER '+(c.builds.filter(b=>b[0]>=p&&b[0]<p+40000)).map(b=>((b[0]-p)/1000).toFixed(0)+':'+b[1]+' '+String(b[2]).slice(0,26)).join(', ').slice(0,1500),
+          'PLANNER '+(R.at??''),'ERRORS '+[...errors,...(c.errors??[])].slice(0,3).join(' | ')].join('\n');keep();location.href='../self.html'}
+      const t=setInterval(()=>{
+        const now=performance.now()
+        if(see('#problem'))return leave('PROBLEM '+(document.querySelector('#reason')?.textContent??''))
+        if(now>170000)return leave('TOO SLOW at '+S.at)
+        if(!R.trip){const x=see('#journeys [data-do="trip"]')??see('#menu [data-do="trip"]');if(x){mark('trip');x.click()}return}
+        if(!R.line){const x=see('#page .line-tile[data-line="12"]');if(x){mark('line');x.click()}return}
+        if(!R.ride){if(now-R.line<8000)return;const x=see('#page [data-do=launch][data-mode=ride]');if(x&&!x.disabled&&x.getAttribute('aria-disabled')!=='true'){R.at=(JSON.parse(localStorage['ratikka.v1.trace']??'{}').steps??[]).slice(-2).join(', ');mark('ride');x.click()}return}
+        const l=document.querySelector('#load')
+        if(!R.cover){if(l.getClientRects().length)mark('cover');else if(now-R.ride<15000)return}
+        if(!R.picture){if(l.hidden&&document.body.dataset.mode==='ride')mark('picture');return}
+        if(!S.still&&!R.turn&&now-R.picture>=2000){mark('turn');halfTurn()}
+        if(now-R.picture>=50000)leave('as planned')
+      },50)
+    })()
+  </script>
 </body>
 </html>
