@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from contextlib import contextmanager
 from hashlib import sha256
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -28,6 +29,8 @@ def admit(root, web, revision):
 @contextmanager
 def pinned_city(stage, web, small=None, trial=False):
     """`small` is a minimap.rc that the stage does not have yet. `trial` opens a stage that nobody has reviewed."""
+    if os.environ.get('RATIKKA_TURN') == 'quick':
+        raise SystemExit('The quick line is for pictures without a city. Take a browser turn.')
     stage, web = stage.resolve(), web.resolve()
     revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
     assert trial or reviewed(revision), 'Stage is not a reviewed release'
