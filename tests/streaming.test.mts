@@ -253,3 +253,21 @@ test('a late shader still gets the entire street transition',async()=>{
   changes.finish('quay')
   assert.equal(rich.material,paint)
 })
+
+test('a phone changes the form of a street at once, when it can be drawn, and in its own paint',async()=>{
+  const {StreetChanges}=await import('../web/scene/street.js')
+  const {Mesh,MeshBasicMaterial}=await import('three')
+  const gone:unknown[]=[],changes=new StreetChanges(group=>gone.push(group),false),paint=new MeshBasicMaterial()
+  const coarse=new Mesh(undefined,paint),rich=new Mesh(undefined,paint)
+  let ready=false
+  changes.replace('square',coarse,rich,true,()=>ready)
+  changes.update(performance.now()+1200)
+  assert.deepEqual([rich.visible,gone.length,changes.active],[false,0,true],'the old street stays until then')
+  ready=true
+  changes.update(performance.now()+1216)
+  assert.deepEqual([rich.visible,rich.material===paint,changes.active],[true,true,false])
+  assert.deepEqual(gone,[coarse])
+  changes.replace('square',rich,coarse,false,()=>true)
+  assert.deepEqual(gone,[coarse,rich])
+  assert.equal(changes.active,false)
+})

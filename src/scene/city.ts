@@ -368,7 +368,7 @@ export class CityView {
 
   constructor(options:CityParts,base:Foundations=complete(cityFoundations(options))){
     const {scene,blendStreets,meta,horizon,weather,level,metro,regional,fit={},parts=new Set(),screen}=options
-    if(blendStreets)this.streets=new StreetChanges(remove)
+    if(blendStreets)this.streets=new StreetChanges(remove,!level.compact)
     this.level=level
     const {detail:quality,compact:mobile}=level
     this.screen=screen
