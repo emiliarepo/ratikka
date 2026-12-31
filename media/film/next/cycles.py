@@ -70,7 +70,10 @@ START = """async shot=>{
    const {changeStock}=await import('/travel/city-bikes.js')
    while(offer.station.bikes<offer.station.docks)changeStock(offer.station,1,offer.near)
    g.hire.use(offer,p,g.elapsed)
- }else g.hire.bike=new Bicycle(bearing)
+ }else{
+   const {stations}=await import('/travel/city-bikes.js')
+   g.hire.reset({station:stations.find(t=>t.bikes).id,index:0,ride:new Bicycle(bearing).save()})
+ }
  g.bicycle.speed=shot.speed
  g.view=shot.camera?'follow':'walk'
  g.showAvatar=!!shot.camera
