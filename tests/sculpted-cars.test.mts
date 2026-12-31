@@ -4,6 +4,7 @@ import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {complete} from '../web/core/works.js'
 import {exhaustAll} from '../web/life/winter/exhaust.js'
+import {steaming} from '../web/render/frost.js'
 import type {Puffs} from '../web/life/winter/puffs.js'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {readModel,type Shape} from '../web/render/models.js'
@@ -124,16 +125,23 @@ test('only Ultra asks for the sculpted cars, and the electric one shares the siz
   for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
 })
 
-test('in frost a waiting car steams from its pipe now and then, and an electric one never does',()=>{
-  const before=levels.indexOf(initialLevel),puffs:number[]=[]
+test('below five degrees of frost some waiting cars steam from their pipes now and then, and an electric one never does',()=>{
+  const before=levels.indexOf(initialLevel),puffs:number[]=[],air=steaming.value
+  let steams=0,still=0
   startGraphics(5)
   const add:Puffs['add']=(...row)=>{puffs.push(row[4])}
-  for(let id=0;id<40;id++){
+  for(const cold of [0,.2])for(let id=0;id<40;id++){
     puffs.length=0
+    steaming.value=cold
     for(let i=0;i<100;i++)exhaustAll({add} as Puffs,[{id,type:'car',x:0,y:0,z:0,yaw:0,speed:0}],{x:5,z:0},100+i*.05,100+(i+1)*.05)
     const h=seed(id+311),shape=bodyOf(h>>>9)
-    if(sculptOf(shape,h)===7)assert.equal(puffs.length,0)
-    else assert.ok(puffs.length>=8&&puffs.length<=16&&puffs.every(z=>z>1.8),`${id}: ${puffs.length}`)
+    if(!cold||sculptOf(shape,h)===7)assert.equal(puffs.length,0)
+    else if(puffs.length){
+      steams++
+      assert.ok(puffs.length>=8&&puffs.length<=16&&puffs.every(z=>z>1.8),`${id}: ${puffs.length}`)
+    }else still++
   }
+  assert.ok(steams>8&&still>4,`${steams} steam and ${still} do not`)
+  steaming.value=air
   startGraphics(before)
 })

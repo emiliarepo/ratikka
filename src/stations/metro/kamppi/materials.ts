@@ -3,17 +3,22 @@ import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paintAhead} from '../../../render/drawn.js'
 import {batchArtwork,terrazzoPainter} from '../../parts/platforms/finishes.js'
+import {initialLevel} from '../../../render/levels.js'
+import {painted} from '../../../render/dress.js'
+import {trodden} from '../../parts/platforms/surfaces.js'
 import {gleam} from '../../parts/platforms/gleam.js'
 import {busGleam,eastGleam,islandGleam,terminalGleam,westGleam} from './gleam.js'
 
 type World=(p:Point)=>Point
 type Surface='bus'|'island'|'west'|'east'|'terminal'
 
+const ultra=initialLevel.passes===3
+
 export function polishedFloor(group:Group,world:World,surface:Surface,exit?:Texture){
   const floor=group.children.at(-1)
   if(!(floor instanceof Mesh&&floor.material instanceof MeshBasicMaterial&&floor.material.map))return
   const [x,,z]=world([0,0,0]),[u,,v]=world([1,0,0])
-  gleam(floor.material,[u-x,v-z],surface==='west'?westGleam(exit):{bus:busGleam,island:islandGleam,east:eastGleam,terminal:terminalGleam}[surface])
+  gleam(floor.material,[u-x,v-z],surface==='west'?westGleam(exit):{bus:busGleam,island:islandGleam,east:eastGleam,terminal:terminalGleam}[surface],ultra&&surface==='island'?trodden(painted,8,.1):painted)
 }
 
 let sharedShopImprint:{map:ReturnType<typeof batchArtwork>;refs:number}|undefined

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,fract,instanceColor,length,luminance,max,mix,normalGeometry,normalViewGeometry,normalize,
-  positionGeometry,positionLocal,property,sin,smoothstep,step,vec2,vec3,vec4,varyingProperty,fwidth} from 'three/tsl'
+import {Fn,If,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,fract,instanceColor,length,luminance,max,min,mix,normalGeometry,normalViewGeometry,normalize,
+  positionGeometry,positionLocal,property,select,sin,smoothstep,step,vec2,vec3,vec4,varyingProperty,fwidth} from 'three/tsl'
 import {GlossMaterial,SheenMaterial} from '../../render/gpu/lit.js'
 import {grain,grain3,speckAt} from '../../render/gpu/grain.js'
 import {steady,within} from '../../render/gpu/nodes.js'
@@ -9,7 +9,7 @@ import {streetLight} from '../../render/lamplight.js'
 import {bodyPaint,both,stainedGlass} from '../../render/rainlight/lacquer.js'
 import {tones} from '../../render/rainlight/shaders.js'
 import {beaded,onWall} from '../artic/weather.js'
-import {carRain,grime,roadFilm,roofSnow} from './paintwork.js'
+import {carRain,falling,grime,roadFilm,roofSnow,wiperClock} from './paintwork.js'
 import {plateInk,registered} from './plates.js'
 import {KIND} from './sculpted.js'
 
@@ -73,8 +73,8 @@ function enamelled(use:Use){
     way.assign(normalGeometry)
     marks.assign(code)
     if(use==='driving'){
-      // Headlamps, tail lamps, brakes, and the side that signals: -1 is left, 1 is right.
-      const lit=attribute<'vec4'>('lit','vec4'),side=step(.5,lit.w.mul(positionGeometry.x.sign()))
+      // Headlamps, tail lamps, brakes, and the side that signals: -1 is left, 1 is right, and between them its lamp glows or grows dark.
+      const lit=attribute<'vec4'>('lit','vec4'),side=max(0,lit.w.mul(positionGeometry.x.sign()))
       shine.assign(vec3(1,.94,.82).mul(is(KIND.headlamp)).mul(lit.x.mul(14))
         .add(vec3(.86,.93,1).mul(is(KIND.daylight)).mul(lit.x.mul(7).add(1.5)))
         .add(vec3(1,.05,.025).mul(is(KIND.tail)).mul(lit.y.mul(2.6).add(lit.z.mul(6))))
@@ -141,13 +141,24 @@ export function enamel(use:Use){
   return paint
 }
 
-/** The share of a windscreen that its wipers keep clean. `x` runs to the right of the car and `up` along the glass. */
-function wiped(x:F,up:F){
+/** How far the blades of a wiper turn, and which share of its time each of the two ways takes. */
+const SWEEP=1.93,WAY=.27
+/** The windscreen under its wipers. `x` runs to the right of the car and `up` along the glass, and `own` differs from car to car. Gives the share that they
+ * keep clean, how far a point lies from a blade that moves, in metres, and which share of the time has passed since it was wiped. */
+function wiped(x:F,up:F,own:F){
+  const beat=fract(wiperClock.div(own.mul(.8).add(1.15)).add(own.mul(17))).toVar()
+  const ease=(t:F)=>t.mul(t).mul(t.mul(-2).add(3)),at=ease(min(beat,beat.negate().add(2*WAY)).div(WAY).clamp(0,1)).mul(SWEEP).toVar()
   const sweep=(pivot:number)=>{
     const across=x.sub(pivot).toVar(),far=length(vec2(across,up.add(.03))).toVar(),turn=atan(up.add(.03),across).toVar()
-    return smoothstep(.1,.13,far).mul(smoothstep(.62,.595,far)).mul(smoothstep(1.98,1.93,turn))
+    const share=turn.div(SWEEP).clamp(0,1).mul(WAY),out=share,back=share.negate().add(2*WAY)
+    const since=select(beat.lessThan(out),beat.add(1).sub(back),select(beat.lessThan(back),beat.sub(out),beat.sub(back)))
+    return {clean:smoothstep(.1,.13,far).mul(smoothstep(.62,.595,far)).mul(smoothstep(SWEEP+.05,SWEEP,turn)).toVar(),
+      blade:select(far.greaterThan(.1).and(far.lessThan(.61)),abs(sin(turn.sub(at))).mul(far),1),since}
   }
-  return max(sweep(-.02),sweep(-.6))
+  const right=sweep(-.02),left=sweep(-.6),near=right.clean.greaterThan(left.clean)
+  return {clean:max(right.clean,left.clean).toVar(),since:select(near,right.since,left.since).toVar(),
+    // At rest they lie in their tray, where the body has them.
+    blade:select(beat.lessThan(2*WAY),min(right.blade,left.blade),1).toVar()}
 }
 
 /** The windows and the covers of the lamps. Nobody keeps the windows of a parked car clean, and in winter they are white with frost. */
@@ -175,7 +186,7 @@ function glazed(parked:boolean){
     const roofs=sin(p.x.mul(4.1).add(marks.x)).mul(.03).add(sin(p.x.mul(11.3).sub(marks.x)).mul(.014))
     sky.assign(smoothstep(.3,.4,spot.w.add(roofs)).mul(screen.add(kinds.y.mul(.6))))
     const cloud=grain3(p.mul(4.3)).mul(.6).add(grain3(p.mul(vec3(17,6,17))).mul(.4)).toVar()
-    const clean=screen.mul(wiped(p.x,spot.w)).toVar(),low=smoothstep(1.35,.75,p.y).toVar()
+    const luckOf=fract(sin(marks.x.mul(12.9).add(marks.y.mul(4.1))).mul(43.7)),wipers=wiped(p.x,spot.w,luckOf),clean=screen.mul(wipers.clean).toVar(),low=smoothstep(1.35,.75,p.y).toVar()
     const dust=cloud.mul(.2).add(low.mul(.16)).mul(own.mul(.7).add(.35)).mul(clean.mul(-.92).add(1)).toVar()
     // Salt and slush lie thicker, and rain washes most of it off.
     dust.mulAssign(roofSnow.mul(1.7).add(1))
@@ -185,20 +196,31 @@ function glazed(parked:boolean){
     if(parked){
       // Frost grows in ferns from the edges in, and a few have scraped a hole to look through.
       const fern=grain(vec2(p.x.add(p.z).mul(38).add(p.y.mul(21)),p.y.mul(9))).mul(.5).add(grain3(p.mul(70)).mul(.5)).toVar()
-      const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
+      // Not every car stood out all night. The glass of the others is dark, with a breath of frost.
+      const cold=smoothstep(.4,.6,fract(sin(marks.x.mul(12.9)).mul(43.7))).mul(.86).add(.14)
+      const rime=smoothstep(.22,.7,fern.add(cloud.mul(.4))).mul(.5).add(.42).mul(cold).mul(cover.add(red).oneMinus()).mul(roofSnow).toVar()
       c.assign(mix(c,vec3(.55,.6,.65),rime))
       film.assign(max(film,rime))
     }
     // Drops on the pane bend the street behind them, dark above and light below.
     const cells=vec2(p.x.add(p.z),p.y).mul(74).toVar(),cell=floor(cells).toVar(),luck=speckAt(vec3(cell,9)).toVar(),inside=smoothstep(.42,.24,length(fract(cells).sub(.5))).mul(step(luck,.3))
-      .mul(carRain).mul(clean.mul(-.75).add(1)).mul(fading(.001,.004,pixel)).toVar()
+      .mul(carRain).mul(clean.mul(parked?-.75:mix(-.75,wipers.since.mul(.8).sub(.97),falling)).add(1)).mul(fading(.001,.004,pixel)).toVar()
     c.assign(mix(c,tones.horizon.mul(smoothstep(.75,.2,fract(cells.y)).mul(.5).add(.08)),inside))
     film.assign(max(film,inside.mul(.42)))
     c.assign(mix(c,stain.rgb,red))
     film.assign(max(film,red.mul(.5)))
+    if(!parked){
+      // Snow sticks where it falls until a blade takes it along.
+      const flake=smoothstep(.5,.2,length(fract(cells.mul(.8)).sub(.5))).mul(step(speckAt(vec3(floor(cells.mul(.8)),4)),wipers.since.mul(.55))).mul(clean).mul(roofSnow).mul(falling).mul(fading(.001,.006,pixel)).toVar()
+      c.assign(mix(c,vec3(.62,.66,.7),flake))
+      film.assign(max(film,flake.mul(.6)))
+      const blade=smoothstep(pixel.mul(.5).add(.011),max(float(.011).sub(pixel.mul(.5)),0),wipers.blade).mul(screen).mul(falling).toVar()
+      c.assign(mix(c,vec3(.012),blade))
+      film.assign(max(film,blade.mul(.96)))
+    }
     return c
   })()
-  return steady(glass,roofSnow,carRain)
+  return steady(glass,roofSnow,carRain,falling)
 }
 let moving:GlossMaterial|undefined,still:GlossMaterial|undefined
 export const pane=(parked=false)=>parked?(still??=glazed(true)):(moving??=glazed(false))

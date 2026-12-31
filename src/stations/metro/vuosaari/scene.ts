@@ -1,4 +1,8 @@
-import {Group} from 'three'
+import {Group,Mesh,MeshBasicMaterial} from 'three'
+import {positionWorld} from 'three/tsl'
+import {dress,ink} from '../../../render/dress.js'
+import {initialLevel} from '../../../render/levels.js'
+import {ballast} from '../../../render/gpu/ballast.js'
 import {alignment} from '../../tunnel/alignment.js'
 import type {TrainSpace} from '../../tunnel/train-space.js'
 import type {MetroDirection} from '../../../travel/metro/data.js'
@@ -7,16 +11,29 @@ import {Batch} from '../../parts/platforms/frame.js'
 type TrackDirection=Pick<MetroDirection,'id'|'points'|'stops'|'corridorSections'>
 type Eye={x:number;z:number}
 
+const ultra=initialLevel.passes===3
+/** The shade of its corners tells how far the bed is from the middle of the track, in thirds of a metre. */
+const REACH=4
+function layStones(stones:Batch,group:Group){
+  if(stones.empty)return ()=>{}
+  const free=stones.finish(group),mesh=group.children.at(-1)
+  if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
+    const {colour,height}=ballast(positionWorld.xz,ink.r.mul(REACH))
+    dress(mesh.material,{colorNode:colour.mul(height.mul(.5).add(.75))})
+  }
+  return free
+}
+
 /** `taken` is where trains run. Neither walls nor track beds are built there. */
 export function branchTracks(directions:TrackDirection[],layer:Group,structures=true,stream=false,taken:TrainSpace=()=>false){
   const spans:{x:number;z:number;build:()=>()=>void;release?:()=>void}[]=[]
   for(const d of directions){
     const path=alignment({id:d.id,points:d.points,stops:[]},[])
-    const eager=stream?undefined:new Batch(path.world)
+    const eager=stream?undefined:new Batch(path.world),bed=stream?undefined:new Batch(path.world)
     for(const section of d.corridorSections??[]){
       const count=Math.ceil((section.toS-section.fromS)/3),step=(section.toS-section.fromS)/count
       // Keep sleeper and light spacing anchored to the original section.
-      const draw=(solid:Batch,first:number,end:number)=>{
+      const draw=(solid:Batch,stones:Batch,first:number,end:number)=>{
         const box=solid.box.bind(solid)
         if(structures&&section.kind==='bridge'){
           const span=section.toS-section.fromS
@@ -33,10 +50,17 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
           const s=section.fromS+(i+.5)*step
           const atStation=d.stops.some(t=>Math.abs(t.s-s)<(t.station==='1000117'?117:86))
           if(![-2,-1,0,1,2].some(r=>taken(path.world([s,-.24,r]))))
-            box(s,-.5,0,step,.26,section.kind==='covered'?4.7:4.2,0x574e49)
-          for(let j=-2;j<=2;j++)box(s+step*j/5,-.24,0,.2,.1,2.52,0x908781)
+            if(ultra)for(const side of [-1,1]){
+              const wide=structures&&atStation?3.45:section.kind==='covered'?2.35:2.1,a=s-step/2,b=s+step/2,shade=wide/REACH
+              stones.quad([a,-.19,0],[b,-.19,0],[b,-.19,side*wide],[a,-.19,side*wide],0xffffff,[0,0,shade,shade])
+              if(section.kind!=='covered')stones.quad([a,-.19,side*wide],[b,-.19,side*wide],[b,-.5,side*(wide+.35)],[a,-.5,side*(wide+.35)],0xffffff,[shade,shade,shade,shade])
+            }else box(s,-.5,0,step,.26,section.kind==='covered'?4.7:4.2,0x574e49)
+          for(let j=-2;j<=2;j++)box(s+step*j/5,-.24,0,.2,.1,2.52,ultra?0x5b534c:0x908781)
           for(const side of [-1,1]){
-            box(s,-.14,side*.762,step,.14,.085,0xc0bdbc)
+            if(ultra){
+              box(s,-.14,side*.762,step,.13,.07,0x5a4334)
+              box(s,-.01,side*.762,step,.01,.06,0xc0bdbc)
+            }else box(s,-.14,side*.762,step,.14,.085,0xc0bdbc)
             if(!structures)continue
             if(section.kind==='covered'&&!atStation){
               // Where two lines part or cross, a wall of one tunnel would stand in the way of the other.
@@ -59,14 +83,14 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
           if(structures&&section.kind==='covered'&&!atStation)box(s,4.96,0,step,.2,4.72,0x2d2b2e)
         }
       }
-      if(eager)draw(eager,0,count)
+      if(eager&&bed)draw(eager,bed,0,count)
       else for(let first=0;first<count;first+=96){
         const end=Math.min(first+96,count)
         const {x,z}=path.railPose(section.fromS+(first+end)*step/2)
         spans.push({x,z,build(){
-          const group=new Group(),solid=new Batch(path.world)
-          draw(solid,first,end)
-          const dispose=solid.finish(group)
+          const group=new Group(),solid=new Batch(path.world),stones=new Batch(path.world)
+          draw(solid,stones,first,end)
+          const free=[solid.finish(group),...ultra?[layStones(stones,group)]:[]],dispose=()=>{for(const f of free)f()}
           layer.add(group)
           group.updateMatrixWorld(true)
           return ()=>{group.removeFromParent();dispose()}
@@ -74,6 +98,7 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
       }
     }
     eager?.finish(layer)
+    if(ultra&&bed)layStones(bed,layer)
   }
   return (eye:Eye)=>{
     for(const span of spans){
