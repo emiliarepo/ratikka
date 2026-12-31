@@ -426,8 +426,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const above=cloudsOver(u,ref,plain).toVar()
       // Close by the edge of a cloud would lie on the water like a map.
       If(d.lessThan(70),()=>{above.assign(mix(above,cloudsOver(u,normalize(ref.add(vec3(ahead.x,1,ahead.y).mul(sigma.mul(1.7).add(.02)))),plain),.5))})
-      // Seen from above, water shows the depth and hardly a single cloud. A closed deck has no edges to show.
-      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))))
+      // Seen from above, water that moves shows the depth and hardly a single cloud. A closed deck has no edges to show.
+      above.assign(mix(vec4(plain,1),above,smoothstep(.12,.5,c).mul(smoothstep(.6,.9,cloud).oneMinus()).mul(smoothstep(1,4,breeze(strength))).mul(-.85).add(1).mul(mix(1,mix(.35,1,smoothstep(.6,.9,cloud)),smoothstep(120,900,d)))))
       const sky=above.rgb.add(glow(angle).mul(.22).mul(above.a)).toVar(),free=float(1).toVar(),gap=float(9).toVar()
       If(u.showMirror.greaterThan(0),()=>{
         const most=max(1.6,max(max(horizon.r,horizon.g),horizon.b).mul(1.3)),from=mirrorClip.mul(vec4(surface,1)).toVar()
@@ -473,7 +473,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
+      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(4.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})
         wash.assign(smoothstep(.1,1,sin(metres.mul(3.4).add(u.t.mul(1.5)).add(rime.mul(4)).add(noise(uv.mul(.13)).mul(9)).add(up.mul(2)))).mul(smoothstep(.2,.62,amount)).mul(chips.mul(.5).add(.6)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
