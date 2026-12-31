@@ -153,7 +153,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     const q=vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x))).toVar(),bend=grain(q,9.1).z.sub(.5).mul(2.2).toVar()
     const long=grain(vec2(q.x.mul(.3),q.y.add(bend)),4.7).x,steps=grain(vec2(q.x.add(bend),q.y.mul(.4)),2.1).y
     const uneven=smoothstep(.22,.8,long).mul(1.05).add(smoothstep(.3,.75,steps).mul(.42)).add(.3)
-    const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).mul(used.x.mul(-.84).add(1)).mul(used.y.mul(-.42).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
+    const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).mul(used.x.mul(-.62).add(1)).mul(used.y.mul(-.42).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
     return select(place.w.lessThan(-.5),0,most) as F
   }
   const move=Fn(()=>{
@@ -292,7 +292,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     If(edge.x.greaterThan(0),()=>{
       // As deep as what lies beside it, also at the foot of a fence.
       const beside=([[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]] as const).map(([x,y])=>loadAt(snow as unknown as GpuTexture,cell.add(vec2(x,y))).x).reduce<F>((a,b)=>max(a,b),float(0)).add(.004)
-      const over=here.add(edge.y).add(mix(-.05,max(full,min(beside,.3).mul(smoothstep(.55,.72,edge.x))),smoothstep(.22,.56,edge.x)))
+      const over=here.add(edge.y).add(mix(blizzard.deep.mul(-.55).sub(.04),max(full,min(beside,.3).mul(smoothstep(.55,.72,edge.x))),smoothstep(.22,.56,edge.x)))
       lies.assign(over)
     })
     place.assign(vec3(p.x,lies,p.y))

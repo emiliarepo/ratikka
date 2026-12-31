@@ -91,7 +91,9 @@ export function crusted(p: V3, along: F, flat: F, normal: V3) {
   const cover = max(max(max(crust, clods.mul(0.8)).mul(flat), max(splash, ledge)), beard).mul(roofSnow).clamp(0, 0.96);
   // Thrown slush is brown behind a wheel and grey elsewhere. On a ledge and before the nose the snow stays nearly white.
   const slush = mix(vec3(0.42, 0.415, 0.405), vec3(0.22, 0.195, 0.17), near.mul(0.6).add(broad.mul(0.3))).mul(lump.mul(0.35).add(fine.mul(0.25)).add(0.7));
-  return { cover, tone: mix(slush, vec3(0.86, 0.88, 0.91).mul(fine.mul(0.16).add(0.88)), max(ledge, ends.mul(0.8))) };
+  // What the nose has ploughed up is packed, grey in its hollows and dirty at the foot.
+  const packed = beard.mul(lump.mul(-0.2).add(broad.mul(-0.16)).add(smoothstep(1.1, 0.4, p.y).mul(0.12)).add(0.42)).oneMinus();
+  return { cover, tone: mix(slush, vec3(0.86, 0.88, 0.91).mul(fine.mul(0.16).add(0.88)), max(ledge, ends.mul(0.8))).mul(packed) };
 }
 
 /** Drops of rain on the lacquer. A drop is clear, so it shows the paint under it: a little darker at its top, lighter at its foot,
