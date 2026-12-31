@@ -193,7 +193,8 @@ function onShoulder(look:Look,p:XYZ):XYZ{
   const z=p[2]+back*(.016*out+.068*drape)-Math.max(0,p[2]+.159)*drape*(1-back)
   const radius=Math.hypot(x,z*1.38)
   const floor=1.463-.018*ease((radius-.08)/.015)-.81*Math.max(0,radius-.094)-.054*ease((radius-.146)/.091)
-  return [x,Math.max(p[1],floor),z]
+  const shoulder=look.age>=18?.015*ease((Math.abs(x)-.059)/.053):0
+  return [x,Math.max(p[1],floor+shoulder),z]
 }
 const looseSkin=(y:number):Skin=>[bones.head,bones.torso,ease((.046-y)/.101)]
 

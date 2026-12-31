@@ -557,7 +557,7 @@ test('the ear rim clears the cheek on both sides, and short hair meets a childâ€
       return (b[off+1]*1.483-b[off+2]*.036+b[off+3])/look.height
     }
     const drop=pivot(false)-pivot(true)
-    assert.ok(child?drop>.025&&drop<.04:Math.abs(drop)<.003)
+    assert.ok(child?drop>.025&&drop<.04:drop>.015&&drop<.021)
   }
 })
 
@@ -1294,9 +1294,9 @@ test('a slim and a broad adult keep a gentle slope at the neck and taper from th
       }
     }
     const [arm,bend,muscle,wrist]=sections.map(s=>s.back-s.front)
-    // Keep the 3.15 shoulder line and a small rise above the armhole.
-    assert.ok(width>.19&&width<.205&&high>.45&&high<.46)
-    assert.ok(throat>.043&&throat<.06&&base>throat+.002&&base<throat+.014)
+    // The shoulder extends past the armhole and rises towards the neck.
+    assert.ok(width>.21&&width<.235&&high>.46&&high<.475)
+    assert.ok(throat>.049&&throat<.066&&base>throat+.009&&base<throat+.02)
     assert.ok(wrist>.05&&bend>.065&&arm>bend+.014&&muscle>bend+.008&&muscle>wrist+.025)
   }
 })

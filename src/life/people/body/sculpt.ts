@@ -742,6 +742,8 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     if(y>1.19){
       // Shape both sides of the stitched seam together.
       const slope=ease((Math.abs(x)-.055)/.119)*ease((y-1.19)/.17)
+      x+=side*.016*grown*slope
+      y+=.019*grown*slope
       if(shell){
         // The shoulder rises over the joint before rounding into the sleeve.
         const cap=bump(Math.abs(x),jointAt+.016,.052)*ease((y-1.265)/.112)
@@ -1057,6 +1059,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       point[2]+=.022*chest
     }
     point[1]-=(lightClothes?.022:.006)*ease((y-.403)/.069)
+    point[1]+=.021*grown*ease((y-.33)/.103)*ease((Math.abs(point[0])-.051)/.105)
     if((look.bag==='backpack'||look.bag==='school')&&a>0&&Math.abs(y-.32)<.001)strap=[point[0],y,point[2]]
     return point
   },true))
