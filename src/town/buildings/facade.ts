@@ -123,6 +123,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   }
   const {noise,cloudSun}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
   const grit=(p:V2)=>seen.sample(p.div(256)) as unknown as V4
+  // Until the photographs are here a simple pattern stands for brick and boards. Aged walls read none, and would keep it.
+  const ready=aged?one:scanned
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   // Each shop closes at its own time and leaves a dim light on.
   const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
@@ -291,7 +293,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     wall.mulAssign(noise(surface.xz.mul(.19).add(surface.y.mul(.11))).mul(u.wallGrain.y).add(u.wallGrain.x))
     const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar(),metre=fwidth(metres).toVar()
     const footed=select(grounded,max(.05,soil.add(.16)),.168).toVar()
-    const masonry=scanned.greaterThan(0).and(house.z.greaterThanEqual(0)).and(brick.or(wood.or(newbuild).not())).toVar()
+    const masonry=ready.greaterThan(0).and(house.z.greaterThanEqual(0)).and(brick.or(wood.or(newbuild).not())).toVar()
     const dx=dFdx(metres).toVar(),dy=dFdy(metres).toVar(),steps={x:dx,y:dy}
     // A frontage ages as a whole. A fresh coat has a flatter value and
     // sheds rain. Older limewash bleaches high on the street and holds
@@ -615,7 +617,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const d=min(vec2(1).sub(f),f).toVar()
         const grout=mix(one.sub(smoothstep(.01,.079,min(d.x.mul(2.4),d.y))),.12,smoothstep(.003,.019,broad))
         wall.mulAssign(mix(1,hash(tile).mul(.37).add(.82).add(grout.mul(.33)),close.mul(one.sub(smoothstep(.005,.04,broad)))))
-      }).ElseIf(wood.and(scanned.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
+      }).ElseIf(wood.and(ready.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
         wall.mulAssign(one.sub(close.mul(.21).mul(line(abs(fract(wp.x.mul(12)).sub(.5)),.05,dd.x.mul(5)))))
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
         if(aged)If(brick.not().and(occupied.not()).and(nearby.greaterThan(0)).and(offset.greaterThan(0)),()=>{blocks(ground.and(historic.or(civic)),one)})
@@ -1574,8 +1576,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.6,1))})
         wall.assign(darkened(seen.wall,seen.dark))
         rough.subAssign(seen.dark.mul(.12).add(seen.film.mul(.42)))
+        // Hands, coats and bags have rubbed the granite smooth for a hundred years, from the knee to the shoulder.
+        const up=rise.mul(size.y),rubbed=max(base,step(wp.y,stoneTop)).mul(smoothstep(.35,.7,up)).mul(smoothstep(1.2,1.6,up).oneMinus()).mul(worn.mul(.5).add(.5)).toVar()
+        rough.subAssign(rubbed.mul(.2))
         // A grain that is full of water is smooth.
-        relief.mulAssign(seen.film.mul(-.6).add(1))
+        relief.mulAssign(max(seen.film.mul(.6),rubbed.mul(.45)).oneMinus())
       })
     })
     // A wall near the pavement sees little open sky. The side facing
@@ -1663,7 +1668,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const rim=max(lip.x,lip.y).mul(.22).mul(resolved)
     const stone=vec3(.31,.278,.244).mul(tone).mul(grain).mul(one.add(rim).sub(recess.mul(.94)))
     paint.assign(mix(stone.mul(one.sub(rain.mul(.32))),vec3(.74,.8,.86),snow.mul(.91)))
-    relief.assign(slope.mul(select(scanned.greaterThan(0),.84,0)).add(sign(face).mul(lip).mul(.6)).mul(resolved).mul(one.sub(snow)))
+    relief.assign(slope.mul(select(ready.greaterThan(0),.84,0)).add(sign(face).mul(lip).mul(.6)).mul(resolved).mul(one.sub(snow)))
     rough.assign(mix(.81,.39,rain).add(recess.mul(.14)))
   }
 
@@ -1695,7 +1700,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     paint.assign(mix(paint,paint.mul(vec3(.69,1.08,1.02)),patina))
     rough.assign(select(flat,.94,select(tile,.78,.49)).add(oxide.mul(.1)).sub(rain.mul(.19)))
     const own=vec2(along,run),steps={x:dFdx(own).toVar(),y:dFdy(own).toVar()},zinc=own.div(METRES[ZINC]),zx=dFdx(zinc).toVar(),zy=dFdy(zinc).toVar()
-    If(scanned.greaterThan(0).and(flat.or(tile).not()).and(fade.greaterThan(0)),()=>{
+    If(ready.greaterThan(0).and(flat.or(tile).not()).and(fade.greaterThan(0)),()=>{
       const tin=aged?matterAt(TIN,own,steps):undefined,sheet=tin?vec4(vec3(tin.shade.add(1).mul(MEAN)),tin.more.mul(.5)).toVar():scan(float(ZINC),zinc,zx,zy).toVar()
       const curl=(tin?.lean??scanSlope(float(ZINC),zinc,zx,zy)).mul(.56).mul(fade)
       const glint=one.add(tone.mul(.88)).add(lip.mul(.56)).sub(rib.mul(.45))

@@ -98,7 +98,7 @@ function* clay(out:Uint8Array):Work{
     high[i]=Math.max(high[i],.26)+pits[i]+fold(x,y)*.55+(drag[l%SIDE]*(1-line+l)+drag[(l+1)%SIDE]*(line-l))*.4
   }
   yield
-  packed(out,CLAY,high,i=>(fire(i%SIDE,i/SIDE|0)-.5)*.42+Math.max(-.5,pits[i]*.22)+(roll()-.5)*.1,i=>Math.max(0,255+pits[i]*70),.8)
+  packed(out,CLAY,high,i=>(fire(i%SIDE,i/SIDE|0)-.5)*.26+Math.max(-.5,pits[i]*.22)+(roll()-.5)*.1,i=>Math.max(0,255+pits[i]*70),.8)
 }
 /** Galvanized sheet: flat flowers of zinc as wide as a thumb, each of which mirrors a little differently, with scratches along the roll. */
 function* tin(out:Uint8Array):Work{
