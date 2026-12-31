@@ -5,8 +5,8 @@
 
 Each scene gives one sheet with six pictures. Above are the live picture, the traced one and how far the live one is off. Below is the
 light alone, as if everything were the same grey. Blue is too dark, red too bright, and white is right. The light alone still has
-the colour that walls and lawns give it. The table lists each spot: how many stops the live light is off, and how much too warm it is,
-as stops of red over blue. Places without paint, such as glass and the sky, are left out of the light alone.
+the colour that walls and lawns give it. The table lists each spot in stops: how far the picture is off with all it mirrors, how
+far the light alone is off, which on dark paint may be only a wrong mirror, and how much too warm it is, red over blue. Places without paint, such as glass and the sky, are left out of the light alone.
 """
 import argparse
 import base64
@@ -37,7 +37,7 @@ STREET = {
 SPOTS: dict[str, dict[str, tuple[float, float, float, float]]] = {
     'street-noon': STREET, 'street-overcast': STREET,
     'kaivopuisto-overcast': {'paving': (.35, .8, .2, .1), 'post': (.01, .4, .02, .2), 'gravel': (.1, .74, .1, .03), 'grass': (.85, .88, .1, .08)},
-    'kannelmaki-lowsun': {'road': (.3, .8, .15, .1), 'pavement in the shade': (.05, .56, .08, .03), 'wall in the shade': (.07, .35, .02, .03), 'wall in the sun': (.68, .2, .03, .1)},
+    'kannelmaki-lowsun': {'road': (.3, .8, .15, .1), 'pavement by the wall': (.02, .535, .1, .012), 'wall in the shade': (.07, .35, .02, .03), 'wall in the sun': (.68, .2, .03, .1)},
     'parked-car': {'road by the kerb': (.1, .8, .06, .08), 'road': (.45, .6, .1, .08), 'pavement in the sun': (.2, .6, .03, .03), 'below the car': (.92, .68, .05, .02),
                    'yellow wall': (.835, .2, .02, .1), 'in the arch': (.96, .38, .03, .05)},
     'doorway': {'paving in the sun': (.4, .78, .1, .1), 'grass': (.1, .62, .06, .05), 'ground in the shade': (.6, .9, .06, .05), 'pillar': (.925, .5, .015, .2)},
@@ -113,7 +113,7 @@ def picture(films, shown, spots):
 
 
 def table(films, spots):
-    _, alone, counts = lights(films)
+    whole, alone, counts = lights(films)
     high, wide = counts.shape
     rows = {}
     for name, (x, y, w, h) in ({'everything': (0, 0, 1, 1)} | spots).items():
@@ -123,7 +123,8 @@ def table(films, spots):
             raise SystemExit(f'{name}: no paint there')
         live, traced = (one[cut][good].mean(0) for one in alone)
         off, warm = float(stops(live@LUM, traced@LUM)), float(stops(live[0]/live[2], traced[0]/traced[2]))
-        rows[name] = {'live': [round(float(v), 3) for v in live], 'traced': [round(float(v), 3) for v in traced], 'stops': round(off, 2), 'warm': round(warm, 2)}
+        seen = [one[cut].reshape(-1, 3).mean(0)@LUM for one in whole]
+        rows[name] = {'seen': round(float(stops(*seen)), 2), 'live': [round(float(v), 3) for v in live], 'traced': [round(float(v), 3) for v in traced], 'stops': round(off, 2), 'warm': round(warm, 2)}
         if name == 'everything':
             each = stops(alone[0]@LUM, alone[1]@LUM)[counts]
             rows[name]['spread'] = round(float(np.sqrt((each**2).mean())), 2)
@@ -141,7 +142,7 @@ def read(folder, against=None, only='*'):
         (folder/f'{name}.json').write_text(json.dumps(rows, indent=1))
         print(f'\n{name}: {rows["everything"]["spread"]} stops off on the whole')
         for spot, row in rows.items():
-            print(f'  {spot:28} {row["stops"]:+.2f} stops {row["warm"]:+.2f} warm', f'(was {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
+            print(f'  {spot:28} {row["seen"]:+.2f} seen {row["stops"]:+.2f} light {row["warm"]:+.2f} warm', f'(was {older[spot]["seen"]:+.2f}, {older[spot]["stops"]:+.2f} and {older[spot]["warm"]:+.2f})' if spot in older else '',
                   ' live', *row['live'], ' traced', *row['traced'])
 
 
@@ -166,7 +167,8 @@ def main():
     code, errors = script(), []
     args.out.mkdir(parents=True, exist_ok=True)
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16))
+        # One day for all runs, or each has other clouds, and under cloud those are worth half a stop.
+        page = open_game(browser, url, errors, args.width, level=graphics_step(3), height=round(args.width*9/16), day='2026-06-21')
         page.evaluate(code)
         # The calendar draws a day by lot for each opening, and two runs would have two suns.
         page.evaluate('()=>{player.stage.calendar.fixed=false}')
