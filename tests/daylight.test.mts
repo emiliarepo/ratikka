@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DirectionalLight,HemisphereLight,type Color} from 'three'
-import {airAt,beamAt,blankAir,blankBeam,metered,streetDome,type Air} from '../web/render/daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,sheer,streetDome,type Air} from '../web/render/daylight.js'
 import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
@@ -21,6 +21,15 @@ test('the sky never jumps as the sun moves, under any cloud and on any date',()=
       last=next
     }
   }
+})
+
+test('at noon in January clouds are white and the pale air lies low, and a sunset keeps its glow',()=>{
+  const {heap}=at(8)
+  // Photographs of Helsinki in January have 203 214 220. The sun itself is still golden.
+  assert.ok(heap.b/heap.r>.6&&heap.r>=heap.b)
+  assert.ok(at(2).heap.b/at(2).heap.r<.35)
+  assert.equal(sheer(9),1)
+  assert.equal(sheer(2),0)
 })
 
 test('only the side of a low sun is warm',()=>{

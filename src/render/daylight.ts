@@ -26,7 +26,7 @@ const CLEAR=rows([
   [-5.5,0x0c2658,0x1d4884,0x365f96,0xd8927e,0x66709c,0x726f94,0x223460,0x545c86,0xc87c8c,.2,5,9],
   [-2,0x173c74,0x356699,0x6080ab,0xf6a67c,0xa08ca6,0xd08e80,0x434e78,0x94849a,0xff9e84,.35,4,7.5],
   [2,0x23466f,0x456990,0x8093ae,0xffb070,0xb8949f,0xffae76,0x505670,0xf2ac80,0xffc49a,.4,3.4,6.5],
-  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffc692,0x626b84,0xffc692,0xffdcb8,.25,3,5.5],
+  [8,0x28568b,0x5682ae,0x9fb2c7,0xffc98e,0xc9adb0,0xffe9cf,0x626b84,0xffe9cf,0xffeedd,.25,3,5.5],
 ])
 // Around midsummer the sun only dips below the edge and moves along it, so half of the sky stays lit and no eye gets used to the dark.
 const WHITE=rows([
@@ -135,6 +135,9 @@ const DAY_FILM=1
 const clearAir=blankAir(),clearBeam=blankBeam()
 /** How far the sun is up for the light of a clear day. Below, the painted tables hold. */
 export const risen=(degrees:number)=>MathUtils.smoothstep(degrees,7,18)
+/** How far the pale air of a clear sky lies low over the roofs, by the height of the sun. In photographs of Helsinki at noon, in January as in June, the
+ * sky is deep blue from ten degrees up. The evening keeps its high glow. */
+export const sheer=(degrees:number)=>MathUtils.smoothstep(degrees,4,9)
 /** Take the largest channel out of a light, as its power. */
 function power(c:Color){
   const most=Math.max(c.r,c.g,c.b)
