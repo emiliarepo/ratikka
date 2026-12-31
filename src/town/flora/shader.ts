@@ -1,4 +1,4 @@
-import {standing} from '../years/cut.js'
+import {standing} from '../../render/standing.js'
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder,type TextureNode} from 'three/webgpu'
 import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
@@ -256,7 +256,7 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
-  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  /** While years go by, it grows and is never cut. See render/standing.ts. */
   readonly grows=true
   readonly dry=true
   readonly translucent=float(1) as Node<'float'>

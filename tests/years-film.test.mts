@@ -20,7 +20,7 @@ class Canvas extends Page {}
 Object.assign(globalThis,{HTMLElement:Page,HTMLCanvasElement:Canvas,Element:Page,addEventListener:noop,
   document:{hidden:false,body:new Page(),createElement:()=>new Page(),getElementById:()=>new Canvas(),querySelector:()=>new Page(),addEventListener:noop,removeEventListener:noop}})
 const {AgesFilm}=await import('../web/scene/ages/index.js')
-const {now}=await import('../web/town/years/cut.js')
+const {now}=await import('../web/render/standing.js')
 const {FILM,FIRST,TODAY}=await import('../web/scene/ages/pace.js')
 
 /** A tram in a street of 1908 with a lamp, a tree and a house. */

@@ -6,7 +6,7 @@ import {burning} from '../../render/lit-windows.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {stillThere} from '../years/cut.js'
+import {stillThere} from '../../render/standing.js'
 
 type F=Node<'float'>
 /** Steps of the picture for the light of one lamp right below it. The root of it is stored, so that a dark street keeps its shades. */

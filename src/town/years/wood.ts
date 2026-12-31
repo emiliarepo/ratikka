@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import type {createFlora,Plant} from '../flora/index.js'
 import type {Tile} from '../ground/spatial.js'
-import {SIZE} from './cut.js'
+import {SIZE} from '../../render/standing.js'
 import {STREET,PLANTED,type Plots} from './plots.js'
 
 /** Metres between two trees of a close wood. */

@@ -2,7 +2,7 @@ import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type 
 import {shopsInFrontOf,BOARD,frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {shopsOf} from './shopfronts/model.js'
 import {SIZE,type Tile} from '../ground/spatial.js'
-import {ages,plotNumber,slotOf} from '../years/cut.js'
+import {ages,plotNumber,slotOf} from '../../render/standing.js'
 import {sashFlag} from './stone/survey.js'
 import {AGES,ageOf} from './residential/sashes.js'
 import {coursed} from './residential/districts.js'

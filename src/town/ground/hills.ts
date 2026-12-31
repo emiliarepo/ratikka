@@ -10,7 +10,7 @@ import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
 import {farTown} from '../far/town.js'
 import type {HouseList} from '../far/houses.js'
-import {stillThere} from '../years/cut.js'
+import {stillThere} from '../../render/standing.js'
 import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
 type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'|'skyMid'|'haze'>

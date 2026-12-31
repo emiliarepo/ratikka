@@ -32,7 +32,7 @@ import {LAWN_METRES,PATHS,RING,SIDES,WEAR_METRES,wearTexture} from '../../render
 import {BALD,CLIMB,LEVEL,SHEER,TREAD,WALKS,baldness,dryness,patchAt,skyOnGrass,lampOnGrass,turfTone,wayUpAt} from '../flora/sward.js'
 import {barkChips,bedAfar,compost,stoneDust} from './mulch.js'
 import {bareEarth} from './earth.js'
-import {ages} from '../years/cut.js'
+import {ages} from '../../render/standing.js'
 import {agedGround} from '../years/ground.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'

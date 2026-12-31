@@ -1,7 +1,7 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,RGFormat} from 'three'
 import {finite} from '../../core/rc.js'
 import type {Tile} from '../ground/spatial.js'
-import {GONE,SIDE,SIZE,TILES,houses,middle,nothing,now,plots,running,slotOf} from './cut.js'
+import {GONE,SIDE,SIZE,TILES,houses,middle,nothing,now,plots,running,slotOf} from '../../render/standing.js'
 import {yearOf,yearsFor,type Site} from './when.js'
 
 /** The most houses of one tile, and the numbers above them for trees in the open: those that grow where a street was, and those that somebody planted there. */

@@ -1,4 +1,4 @@
-import {standing} from '../years/cut.js'
+import {standing} from '../../render/standing.js'
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
@@ -63,7 +63,7 @@ export function easel(){
 /** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. While a year goes by the bare tree is
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
-  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  /** While years go by, it grows and is never cut. See render/standing.ts. */
   readonly grows=true
   readonly dry=true
   readonly translucent=float(1) as Node<'float'>

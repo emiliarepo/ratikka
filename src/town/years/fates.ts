@@ -1,5 +1,5 @@
 import type {Mesh,Object3D} from 'three'
-import {ages} from './cut.js'
+import {ages} from '../../render/standing.js'
 
 /** What stands in a street, and the year in which its kind came to be usual there. These years are a rule of the film and no survey: nobody has written down
  * when each lamp and sign was put up. The first match counts. */

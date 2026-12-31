@@ -193,7 +193,7 @@ const coachLight=Fn(()=>{
   const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
   // On Ultra the lamps shape the room at night: what looks up at them is bright, and what looks down or away lies in the shade.
   const night=modelled()?mix(1.09,LIT,daylight.oneMinus()).sub(daylight.mul(.87)):daylight.mul(-.87).add(1.09)
-  return vec3(.6,.79,1).mul(sky).add(WARM.mul(lampsAlong(p.z,mirror.strip.z)).mul(tube).mul(night))
+  return vec3(.6,.79,1).mul(sky).add(lampsAlong(WARM,p.z,mirror.strip.z).mul(tube).mul(night))
 })
 /** Where a point of a seat lies on its cover, in metres: across the seat and along the cloth. A face takes the cloth by the way it looks.
  * With one way for all, the grain of the others is drawn out into lines, as in wood. */
