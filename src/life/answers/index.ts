@@ -1,4 +1,5 @@
 import {Vector3,type PerspectiveCamera} from 'three'
+import {DEPTH,blizzard} from '../../render/blizzard.js'
 import type {Display} from '../../render/gpu/display.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Over} from '../../render/showers.js'
@@ -35,7 +36,7 @@ export function createAnswers(display:Display,routes:Routes,sky:Sky,layer?:Over)
     update(clock:number,step:number,ctx:Now,camera:PerspectiveCamera,cars:Iterable<StreetVehicle>,trams:Iterable<Tram&Wheeled>,floor:(x:number,z:number)=>Floor,/** Whether the graphics are at Ultra now. */whole:boolean){
       const eye=camera.position,passers=passing(eye,cars,trams),winter=ctx.season==='winter',wet=wetness(ctx)
       // Fresh snow is all powder. Days later some still lies between the rails and along the kerb.
-      const loose=winter?(.62+.38*fresh.value)*(1-.45*wet):0,dust=ctx.season==='spring'&&wet<.03?1:0
+      const loose=winter?(.62+.38*fresh.value)*(1-.45*wet)*(1+.6*blizzard.deep.value/DEPTH):0,dust=ctx.season==='spring'&&wet<.03?1:0
       air.update(step,eye,passers,whole?loose:0)
       shakes(passers,eye)
       // By day, and few in heavy rain or in the cold.

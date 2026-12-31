@@ -104,6 +104,8 @@ export interface SoundFrame {
   /** The night of the rockets: how busy the whole city is, what is heard of it now, and the bearing of the ears. */
   rockets?:{busy:number;shots:readonly Shot[];yaw:number}
   floor?:Floor
+  /** How far deep new snow swallows the city, from 0 to 1. */
+  deep?:number
   /** Snow on the ground, from 0 to 1, and how hard it rains or snows. */
   lying?:number
   fall?:number

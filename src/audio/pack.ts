@@ -139,9 +139,9 @@ export class Packer{
     // At night a tram that waits with its doors shut is a quiet place.
     packet[W.hush]=view==='cab'&&!speed&&!doors&&!packet[W.rain]&&!frame.rockets&&(hour<6||hour>=21.5)?1:0
     packet[W.wind]=unit(frame.wind??0)
-    const snow=packet[W.snow]=Math.max(frame.lying??0,weather==='snow'?.85:0)
+    const snow=packet[W.snow]=Math.max(frame.lying??0,weather==='snow'?.85:0),deep=unit(frame.deep??0)
     const day=.42+.58*Math.max(0,Math.sin((hour-5)/18*Math.PI))**.5
-    packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)
+    packet[W.city]=unit(frame.city??0)*(hour>5&&hour<23?day:.42)*(1-.55*deep)
     packet[W.leaves]=room.leaves
     if(!inside){
       packet[W.roof]=unit(room.roof??0)
@@ -153,8 +153,8 @@ export class Packer{
     packet[W.wiper]=wiper?.at??-1
     packet[W.sweep]=wiper?.sweep??1
     packet[W.tail]=room.tail
-    packet[W.echo]=room.echo*(1-.45*snow)
-    packet[W.dull]=room.dull*(1-.4*snow)
+    packet[W.echo]=room.echo*(1-.45*snow)*(1-.6*deep)
+    packet[W.dull]=room.dull*(1-.4*snow)*(1-.35*deep)
     packet[W.wide]=room.wide
     const floor=snow>.4&&frame.floor!=='hall'?'snow':frame.floor??'stone'
     packet[W.floor]=floors.indexOf(floor)

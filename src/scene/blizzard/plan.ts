@@ -5,7 +5,7 @@ import {random} from '../../core/random.js'
  * decides when anything of it happens. Seconds since it began. */
 
 /** The sky closes, the first flakes come and it snows its hardest, it eases until the last flakes fall, and the light opens up. */
-const CLOSES=[0,75],BEGINS=[25,120],EASES=[540,680],OPENS=[650,820]
+const CLOSES=[0,60],BEGINS=[20,80],EASES=[360,450],OPENS=[430,560]
 /** Seconds after which all of it is over but the snow. */
 export const LENGTH=OPENS[1]
 /** Seconds between the beginnings of two gusts, at least and at most, and seconds for which one blows. */
@@ -40,7 +40,7 @@ export class BlizzardPlan {
       const x=(t-at)/long
       if(x>0&&x<1)most=Math.max(most,hard*smooth(x/.4)*(1-smooth((x-.45)/.55)))
     }
-    return most
+    return most*this.closed(t)
   }
   /** Strength of the wind, where 1 is a fresh one. */
   wind(t:number){return .55+this.closed(t)*(.55+.75*this.gust(t))}

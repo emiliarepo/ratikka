@@ -77,7 +77,7 @@ export function createWinterDay(){
       if(storm){
         level=Math.max(level,Math.min(1,storm*3.5))
         above=Math.max(above,Math.min(1,storm*1.8))
-        laidBy.value.lerp(wind.way.value,Math.min(1,seconds>0?seconds*blizzard.hard.value/40:0)).normalize()
+        laidBy.value.lerp(wind.way.value,Math.min(1,seconds>0?seconds*blizzard.hard.value/30:0)).normalize()
       }
       fresh.value=level
       laden.value=SUNKEN+(1-SUNKEN)*above

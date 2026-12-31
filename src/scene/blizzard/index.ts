@@ -37,6 +37,8 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
     lots,
     /** The plan of the storm that is on, and seconds since it began. */
     get now(){return plan&&t<=LENGTH?{plan,t}:undefined},
+    /** How far its snow swallows the sounds of the city, from 0 to 1. */
+    get muffles(){return Math.min(1,laid*1.5)},
     reset(){
       lots.reset()
       plan=undefined
