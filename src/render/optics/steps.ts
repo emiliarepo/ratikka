@@ -738,7 +738,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     }
-    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75).mul(one.sub(u.alike)))
+    // The eye opens less for the sky than for the street below it. A closed sky also shines in wet roofs and through the gaps of a crown, at the distance of the
+    // roof and of the leaves. There it was brighter than the sky itself, and roofs and trees turned white. So what is as bright as the sky is held like the sky.
+    const skyward=around?max(smoothstep(700,1500,z),smoothstep(.4,.9,luminance(c).div(max(luminance(sky.vault),1e-3))).mul(sky.lid)):smoothstep(700,1500,z)
+    const afar=mix(open,1,skyward.mul(one.sub(night)).mul(.75).mul(one.sub(u.alike))).toVar()
     if(part==='light'){
       if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
       // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.

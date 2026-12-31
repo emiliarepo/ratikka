@@ -180,7 +180,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // Rain looks parallel from a place in the street, all leaned over to one side by the wind.
       If(leans.mul(flakes.oneMinus()).greaterThan(0),()=>{
         const breeze=length(wind).mul(light)
-        trail.x.addAssign(select(trail.x.lessThan(0),breeze.mul(-held),breeze.mul(held)).mul(leans).mul(.75))
+        trail.x.addAssign(select(trail.x.lessThan(0),breeze.negate(),breeze).mul(held).mul(leans).mul(.75))
         trail.z.mulAssign(mix(1,.1,leans))
       })
       const back=mv.xyz.div(range.negate()).toVar(),path=trail.sub(back.mul(dot(trail,back))).toVar()
