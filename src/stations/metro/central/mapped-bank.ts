@@ -406,9 +406,9 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
 const PIECES=Math.ceil(centralBankRun/1.1)
 const lit=(i:number)=>i%2===1&&i>1&&i<PIECES-2
 /** The light of the posters on what lies beside them. */
-const posterGlow=(x:number)=>{
+const posterGlow=(x:number,strength=.75,reach=.52)=>{
   const i=Math.floor(x*PIECES/centralBankRun)
-  return 1+.75*[i-1,i,i+1].reduce((sum,k)=>sum+(lit(k)?Math.exp(-(((x*PIECES/centralBankRun-k-.5)/.52)**2)):0),0)
+  return 1+strength*[i-1,i,i+1].reduce((sum,k)=>sum+(lit(k)?Math.exp(-(((x*PIECES/centralBankRun-k-.5)/reach)**2)):0),0)
 }
 
 export function createMappedCentralBank(quality:'light'|'high',enclosed=false,streetSides?:ReadonlySet<CompassSide>,openNorthBalcony=false,upperBacking=true){
@@ -462,14 +462,21 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         const strip=(lo:number,hi:number,inset:number,tone:number,l:number,t:number)=>{
           geometry.quad(pane(a,u,lo,inset),pane(b,v,lo,inset),pane(b,v,hi,inset),pane(a,u,hi,inset),tone,[l,l,t,t])
         }
-        strip(-.55,clear,0,skin,.8,1.7)
+        const foot=.59,knee=1.05
+        strip(foot,clear,0,skin,knee,1.7)
         // Under the lamps the wall is brightest at its top, and beside each poster it takes some of its light.
-        const cuts=[.59,.91,1.5,2.15,2.64,2.94],fall=(h:number)=>1.55+.75*((h-.59)/2.35)**2
-        const beside=(x:number,h:number)=>fall(h)+(posterGlow(x)-1)*1.6*Math.exp(-(((h-1.7)/.85)**2))
+        const cuts=[foot,.91,1.5,2.15,2.64,2.94],fall=(h:number)=>1.55+.75*((h-.59)/2.35)**2
+        const beside=(x:number,h:number)=>fall(h)+(posterGlow(x,5.5,.66)-1)*Math.exp(-(((h-1.14)/.8)**2))
         for(let c=1;c<cuts.length;c++)for(let j=0;j<3;j++){
           const [l,h]=[cuts[c-1],cuts[c]],[from,to]=[a+(b-a)*j/3,a+(b-a)*(j+1)/3]
           const at=(x:number,h:number)=>pane(x,escalatorHeight(x,end,rise),h,.012)
           geometry.quad(at(from,l),at(to,l),at(to,h),at(from,h),0x352e33,[beside(from,l),beside(to,l),beside(to,h),beside(from,h)])
+        }
+        // Below the panels the wall takes what the posters throw down.
+        for(let j=0;j<3;j++){
+          const [from,to]=[a+(b-a)*j/3,a+(b-a)*(j+1)/3],down=(x:number)=>knee*posterGlow(x,1.6,.66)
+          const at=(x:number,h:number)=>pane(x,escalatorHeight(x,end,rise),h,0)
+          geometry.quad(at(from,-.55),at(to,-.55),at(to,foot),at(from,foot),skin,[.8,.8,down(to),down(from)])
         }
         strip(.91,.934,.017,0xafa197,.45,1.37)
         strip(2.64,2.93,.017,0x564f4b,.37,1.23)
@@ -500,13 +507,13 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         }
       }
       // The ceiling shines beside its two rows of lamps and is darkest at the walls.
-      const across=[-3.65,-2.7,-1.8,-1.25,-.85,-.45,0,.45,.85,1.25,1.8,2.7,3.65]
-      const above=(d:number)=>1.15+2.1*Math.exp(-(((Math.abs(d)-.85)/.62)**2))
+      const across=[3.65,2.7,1.9,1.4,1.12,.97,.853,.73,.58,.3,0].flatMap((d,i,all)=>i<all.length-1?[-d,d]:[0]).sort((l,r)=>l-r)
+      const above=(d:number)=>1.35+2.4*Math.exp(-(((Math.abs(d)-.853)/.8)**2))+6*Math.exp(-Math.abs(Math.abs(d)-.853)/.2)
       for(let j=1;j<across.length;j++){
         const [l,r]=[across[j-1],across[j]]
         geometry.quad([a,u+clear,l],[b,v+clear,l],[b,v+clear,r],[a,u+clear,r],dark,[above(l),above(l),above(r),above(r)])
       }
-      geometry.box(a+.052,u+clear-.105,0,.074,.109,7.3,0x3b3c40)
+      geometry.box(a+.052,u+clear-.105,0,.074,.109,7.3,0x47464a)
       for(const k of [-1,1]){
         const p=(x:number,y:number,d:number):Point=>[x,y+clear-.106,k*d]
         geometry.quad(p(a,u,.8),p(b,v,.8),p(b,v,.907),p(a,u,.907),0xfff3df)

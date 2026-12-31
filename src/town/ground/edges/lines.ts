@@ -377,12 +377,19 @@ function withoutHumps({x,z}:Line,kinds:Uint8Array){
     i=end
   }
 }
-/** How high the stones of a row stand at each point, as a share of a full one. A row climbs steadily, and has no step where a kerb of the map goes on. */
+/** How high the stones of a row stand at each point, as a share of a full one. A row climbs steadily, and has no step where a kerb of the map goes on.
+ * Where no stone stands, nothing lifts the low ones beside it. */
 export function rowHeights({x,z}:Line,kinds:Uint8Array,highs?:Float32Array){
   const out=Float32Array.from(kinds,(kind,i)=>kind===LOWERED?LOW:kind===MAPPED&&highs?highs[i]/MOST:1),n=out.length
-  const step=(i:number)=>Math.hypot(x[i]-x[i-1],z[i]-z[i-1])*RISE
-  for(let i=1;i<n;i++)if(kinds[i]!==MAPPED)out[i]=kinds[i]===LOWERED?Math.max(out[i],out[i-1]-step(i)):Math.min(out[i],out[i-1]+step(i))
-  for(let i=n-2;i>=0;i--)if(kinds[i]!==MAPPED)out[i]=kinds[i]===LOWERED?Math.max(out[i],out[i+1]-step(i+1)):Math.min(out[i],out[i+1]+step(i+1))
+  for(const step of [1,-1])for(let i=step>0?1:n-2,lift=0;i>=0&&i<n;i+=step){
+    const from=i-step,rise=Math.hypot(x[i]-x[from],z[i]-z[from])*RISE
+    lift=(kinds[from]===MAPPED?out[from]:lift)-rise
+    if(kinds[i]===LOWERED)out[i]=Math.max(out[i],lift)
+    else{
+      if(kinds[i]!==RAISED)lift=0
+      if(kinds[i]!==MAPPED)out[i]=Math.min(out[i],out[from]+rise)
+    }
+  }
   return out
 }
 
@@ -486,7 +493,8 @@ export function linePicture(tile:LineTile){
     // Where the map brings the stone, the kind of road takes the place of what stands there, and its own place is empty.
     const kind=kinds[k][t<.5?i:i+1],high=highs[k]
     if(kind!==MAPPED||!high){
-      const tall=rows[k][i]+(rows[k][i+1]-rows[k][i])*t,step=kind===LOWERED||kind===RAISED?Math.round((tall-LOW)/(1-LOW)*5):0
+      const stone=(j:number)=>kinds[k][j]!==NOTHING&&kinds[k][j]!==LEVEL,row=rows[k]
+      const tall=stone(i)&&stone(i+1)?row[i]+(row[i+1]-row[i])*t:row[t<.5?i:i+1],step=kind===LOWERED||kind===RAISED?Math.round((tall-LOW)/(1-LOW)*5):0
       const stands=kind!==LOWERED&&kind!==RAISED?kind:step<=0?LOWERED:step>=5?RAISED:step-1|1<<12
       return stands|road<<2|(Math.floor(s/RUN*256)&255)<<4
     }

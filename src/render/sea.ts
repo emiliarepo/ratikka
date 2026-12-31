@@ -398,9 +398,13 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The squares repeat, and from a bridge one sees twenty of them in a row. Patches of a second sea, turned and longer, lie between them.
       const other=smoothstep(.36,.64,noise(p.mul(.0137).add(.37))).mul(smoothstep(35,120,d)).toVar(),same=sqrt(one.sub(other)).toVar(),apart=sqrt(other).toVar()
       for(const [i,w] of [[0,big],[1,middle]] as const){
-        const far=(read(turn(p,.921,.3896).mul(.773).add(19),i,i+3) as unknown as Node<'vec4'>).toVar()
+        const there=turn(p,.921,.3896).mul(.773).add(19),far=(read(there,i,i+3) as unknown as Node<'vec4'>).toVar(),foam=foams[i?'y':'x']
+        foam.assign(mix(foam,(read(there,i,i) as unknown as Node<'vec4'>).a,other))
         w.assign(vec4(w.xy.mul(same).add(turn(far.xy,.921,-.3896).mul(apart)),mix(w.zw,far.zw,other)))
       }
+      // Its foam goes with it. Which of the small crests break is up to the gusts, or their specks would stand in rows when seen from high above.
+      const gust=p.sub(air.way.mul(u.t.mul(2.2))).toVar(),struck=smoothstep(.4,.62,noise(gust.mul(.047).add(7)).mul(.6).add(noise(gust.mul(.111).add(31)).mul(.4))).mul(2)
+      foams.yz.mulAssign(mix(1,struck,smoothstep(40,140,d)))
       // Long slicks lie between the ripples of a light wind.
       const slick=smoothstep(.36,.6,noise(uv.mul(vec2(.031,.0085)).add(vec2(.002,-.01).mul(phase)))).mul(.62).add(.38)
       a.z.mulAssign(mix(slick,1,smoothstep(4,10,breeze(strength))))
