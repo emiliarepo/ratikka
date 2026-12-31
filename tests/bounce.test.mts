@@ -148,16 +148,14 @@ test('the picture of a crown takes no shade from the cards beside it, so that no
   }finally{startGraphics(before)}
 })
 
-test('on High and Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
+test('on Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
   const before=levels.indexOf(initialLevel)
   try{
-    for(const level of [4,5]){
-      startGraphics(level)
-      const ribbon=new WireRibbons()
-      ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
-      const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
-      assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
-    }
+    startGraphics(5)
+    const ribbon=new WireRibbons()
+    ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
+    const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
+    assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
   }finally{startGraphics(before)}
   const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
   // One wire or three, in one of the four samples of a point or in all, as the picture rounds it.

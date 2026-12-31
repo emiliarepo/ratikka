@@ -41,6 +41,8 @@ const LAG=.6,LOCK=.55
 const DAMPED=.5,HOP=3.1
 /** Traffic changes its speed ten times a second. The body feels it over so many seconds, however many pictures there are. */
 const FELT=.14,TICK=.1
+/** An engine alone slows a car by so much, in m/s². Whoever slows down harder has a foot on the brake. */
+const ENGINE=.8
 /** Seconds that a foot stays on the brake, and those in which the wire of a bulb begins to glow and grows cold. */
 const FOOT=.25,GLOW=.045
 const within=(x:number,most:number)=>Math.max(-most,Math.min(most,x))
@@ -101,8 +103,9 @@ export function rolling(under?:Underfoot){
         a.metres+=way
       }
       if(going)settle(a,car,base,kind,spin,dt)
-      if(car.braking)a.held=time+FOOT
-      const lit=going&&time<a.held||car.braking?1:0
+      const slows=car.braking||going&&speed>.3&&a.push<-ENGINE
+      if(slows)a.held=time+FOOT
+      const lit=slows||going&&time<a.held?1:0
       a.stop=bulb&&going?lit+(a.stop-lit)*Math.exp(-dt/GLOW):lit
       a.time=time;a.yaw=yaw;a.speed=speed;a.seen=round
       return a

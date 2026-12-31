@@ -254,6 +254,9 @@ test('a bulb glows and grows dark in a tenth of a second, a diode at once, and b
   assert.ok(Math.abs(at(.2,true)-at(.2+2/3,true))<1e-6)
   const stop=ride(60,3,t=>t<1?8:Math.max(0,8-4*(t-1)))
   assert.ok(stop.every(a=>a.stop>=0&&a.stop<=1))
+  // The lamps go by how hard a car slows down, and not by how fast it is.
+  const lit=(by:number)=>ride(60,4,t=>Math.max(0,8-by*Math.max(0,t-1))).filter(a=>a.t>1.5&&a.t<3).every(a=>a.stop>.9)
+  assert.deepEqual([lit(1.4),lit(.5),lit(0)],[true,false,false])
 })
 
 test('a car changes its body once on its way past, and not to and fro',()=>{
