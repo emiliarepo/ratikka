@@ -1,10 +1,12 @@
-import {MeshStandardNodeMaterial,type Node} from 'three/webgpu'
+import {MeshBasicNodeMaterial,MeshStandardNodeMaterial,type Node} from 'three/webgpu'
 import {skyLight} from '../web/render/sky-light.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {float,length,step,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,float,length,positionWorld,step,vec2,vec3,vec4} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {fragmentOf} from './fixtures/shader-uniforms.mjs'
+import type {Passer,RoadBody} from '../web/render/optics/velocity.js'
 import {Display} from '../web/render/gpu/display.js'
 import {LampLighting,Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,pair,triple} from '../web/render/gpu/nodes.js'
@@ -12,8 +14,9 @@ import {Surroundings} from '../web/render/gpu/surroundings.js'
 import {Pass,depthOf,lightMap,looksAround,passPicture,pictureNode,scenePicture} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
-import {along,over,road,roadLight,softPool,streetPool} from '../web/render/gpu/street-pool.js'
+import {LEVEL,NEAR,POWER,lantern,lanternLight,over,road,softPool,streetPool,streetOf,wayOf} from '../web/render/gpu/street-pool.js'
 import {createClouds} from '../web/render/clouds.js'
+import {createLampShade} from '../web/render/optics/lamp-shade.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace,farthestOf} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes,underCloud} from '../web/render/optics/steps.js'
@@ -372,33 +375,74 @@ test('sightline and localLights.light produce identical Lamplight data while ski
   ref.dispose()
 })
 
-test('on Ultra a row of street lamps lights the whole road, and none glares below',()=>{
-  // Posts of a side street of Helsinki, 8 m high. Everything is measured 4 m to the side of them.
-  const row=(light:(far:number)=>number,apart:number)=>Array.from({length:apart+1},(_,x)=>{
-    let sum=0
-    for(let n=-3;n<=4;n++)sum+=light(Math.hypot(x-n*apart,4))
-    return sum
-  })
-  const high=15*.525,short=over(2.8*1.52*2*streetPool.power,30,94/67.5)
-  const mean=(all:number[])=>all.reduce((a,b)=>a+b)/all.length
+test('on Ultra a street lamp throws wings along its street, and leaves the third floor and the middle between two posts dark',()=>{
+  // Posts of a side street of Helsinki, 8 m high. The road is measured 4 m to the side of them.
+  const high=15*.525,[reach,watt]=softPool(15*streetPool.reach,1),way=wayOf(0,1)
+  /** What a lamp at x 0, z 0 gives to a surface at a place, with its street along z. */
+  const at=([x,y,z]:number[],n:number[])=>{
+    const d=x*x+(high-y)**2+z*z,left=1-d/(reach*reach),l=[-x,high-y,-z].map(v=>v/Math.sqrt(d)),facing=l[0]*n[0]+l[1]*n[1]+l[2]*n[2]
+    return left<=0||facing<=0?0:watt*facing*valueOf(lanternLight(vec3(l[0],l[1],l[2]),float(d),float(left),float(way)))[0]
+  }
+  const row=(light:(z:number)=>number,apart:number)=>Array.from({length:apart+1},(_,z)=>[-3,-2,-1,0,1,2,3,4].reduce((sum,n)=>sum+light(z-n*apart),0))
+  const ground=[0,1,0],below=at([.01,0,0],ground)
   for(const apart of [25,31,35]){
-    const pools=row(far=>short(high,far,15*streetPool.reach),apart),even=row(far=>road(high,far,15),apart)
-    assert.ok(Math.min(...pools)<mean(pools)*.05,'a short pool ends long before the next one')
-    assert.ok(Math.min(...even)>mean(even)*.35,`${apart} m apart: ${Math.min(...even)/mean(even)} of the mean between two`)
-    assert.ok(Math.max(...even)>Math.min(...even)*1.5,`${apart} m apart: ${Math.max(...even)/Math.min(...even)} times as bright by a post, so that its pool still shows`)
-    assert.ok(Math.max(...even)<short(high,0,15*streetPool.reach),`${apart} m apart: ${Math.max(...even)/short(high,0,15*streetPool.reach)} of a short pool right below`)
+    const all=row(z=>at([4,0,z],ground),apart),least=Math.min(...all)/Math.max(...all)
+    assert.ok(least<.45&&least>.08,`${apart} m apart: ${least} of the light by a post is left between two`)
+    assert.ok(Math.max(...all)<=below*1.1,'and no place is brighter than right below')
+  }
+  assert.ok(at([0,0,20],ground)>2.2*at([20,0,0],ground),'the light lies along the street')
+  // A house front 6 m beside the lamp.
+  const wall=(y:number)=>at([6,y,0],[-1,0,0])
+  assert.ok(wall(2)>.3*below,'the wall beside a lamp is bright at the height of a door')
+  assert.ok(wall(6.5)<.15*wall(2),`${wall(6.5)/wall(2)} just below the lamp`)
+  for(const y of [8,10,14])assert.equal(wall(y),0,`no light goes up the wall to ${y} m`)
+  // The map of far streets has the same lamp, seen from no side in particular.
+  for(const far of [2,6,10,15]){
+    const d=high*high+far*far,up=high/Math.sqrt(d),left=1-d/(reach*reach),unsure=valueOf(lanternLight(vec3(Math.sqrt(1-up*up),up,0),float(d),float(left),float(wayOf(0,0))))[0]
+    assert.ok(Math.abs(unsure-lantern(up,.5)*LEVEL/(d+NEAR)*POWER*(1-(1-left)**2)**2)<1e-4)
+    const scale=softPool(15*streetPool.reach,streetPool.power*1.52*2)[1]
+    assert.ok(Math.abs(road(high,far,15)/(unsure*up*scale)-1)<1e-3,`the road ${far} m away`)
   }
   assert.equal(road(high,40,15),0)
-  // A small lamp on a wall stays a small lamp.
-  assert.ok(softPool(12*streetPool.reach,70)[1]<70*.5)
-  // The shader throws as much of it along the road as the map of far streets, and gives a wall no more than its short pool did.
-  const [reach]=softPool(15*streetPool.reach,1)
-  for(const far of [2,6,10,15,20,30]){
-    const d=high*high+far*far,up=high/Math.sqrt(d),left=1-d/(reach*reach),short=Math.max(0,1-d/(15*streetPool.reach+12)**2)
-    const at=(flat:number)=>valueOf(roadLight({up:float(up),left:float(left),d:float(d),reach:float(reach),flat:float(flat)}).all)[0]*left*left
-    assert.ok(Math.abs(at(1)-(1-(1-left)**2)**2*along(up))<1e-5,`the road ${far} m away`)
-    assert.ok(Math.abs(at(0)-1.4*short*short)<1e-5,`a wall ${far} m away`)
+  assert.ok(softPool(12*streetPool.reach,70)[1]<70*.5,'a small lamp stays a small lamp')
+})
+
+test('the shadows under the lamps fit into one shader and leave a street without lamps alone',async()=>{
+  const {display,shaders}=await makeDisplay(),raw=passPicture(),range=passPicture(),lit=passPicture()
+  for(const target of [raw,range,lit])target.setSize(320,180)
+  const drawn:number[]=[],eye=new T.Vector3(0,2,0),posts=Array.from({length:12},(_,k)=>[k*9-50,8,5,30,90,70,40,-1.5] as const)
+  const casters={changed:0,all:()=>[],complete:()=>true,due:()=>false,draw:(_map:unknown,{position}:T.Camera)=>{drawn.push(position.x)},dispose(){}}
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.end()
+  const shade=createLampShade(display,createSpace(raw.texture,range.texture),skyUniforms(),opticsUniforms(),cinemaUniforms(),{light:(_p,_n,even)=>even},casters,lamps,pictureNode(raw.texture),()=>[],x=>x===4)
+  const frame=(on=true)=>shade.update(eye,posts,.1,{people:[{id:1,x:1,y:0,z:2}],road:[{id:2,type:'car',x:5,y:0,z:0,yaw:1,d:5}]},on)
+  for(let i=0;i<12;i++)frame()
+  assert.equal(drawn.length,8,'each of the eight nearest is drawn once')
+  assert.ok(!drawn.includes(4),'and none that hangs inside a house')
+  assert.ok(shade.slots.some(slot=>slot.much.value===1&&slot.boxes.value===2),'the car and the person stand before it')
+  shaders.length=0
+  shade.draw(lit)
+  await new Promise(done=>setTimeout(done,50))
+  shade.draw(lit)
+  const code=shaders.find(text=>text.includes('texture_depth_2d'))
+  assert.ok(code,'the pass has a shader')
+  const pictures=code.match(/var\s+\w+\s*:\s*texture_\w+/g)!
+  assert.ok(pictures.length<=16,`${pictures.length} pictures, and a shader may have 16`)
+  frame(false)
+  assert.ok(shade.slots.every(slot=>slot.much.value===0))
+  shade.dispose()
+})
+
+test('a street lamp finds the way of its street by the lamps around it',()=>{
+  for(const angle of [0,.4,1.3,2.6]){
+    const u=Math.sin(angle),v=Math.cos(angle),row=[-60,-30,0,30,60].map(k=>[100+u*k,8,50+v*k] as const),{turn,sure}=streetOf(100,50,row)
+    assert.ok(Math.abs(Math.sin(turn-angle))<1e-6&&sure>.99,`${turn} for ${angle}`)
+    const own=-wayOf(turn,sure)-1
+    assert.ok(Math.abs(Math.sin(Math.floor(own)*Math.PI/64-angle))<.03&&own%1<.95,'and it fits into one number')
   }
+  assert.equal(streetOf(0,0,[[0,8,0]]).sure,0,'one alone has no street')
+  assert.ok(streetOf(0,0,[[30,8,0],[-30,8,0],[0,8,30],[0,8,-30]]).sure<.01,'nor has one on a square')
 })
 
 test('temporal edges read the last frame and discard it on reset or resize',async()=>{
@@ -572,6 +616,28 @@ test('road motion tracks each passing body across changes of order and drops sta
     update(camera,[],1/hz,[{...car,x:10}])
     assert.equal(count.value,0)
   }
+})
+
+test('the street in the coat of a vehicle has a past of its own, and people and bicycles have none',async()=>{
+  const {carMotion,WIDE}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows,passed}=carMotion(),camera=new T.PerspectiveCamera(),group=new T.Group()
+  const tram=[{train:{sections:[{group,length:8}],halfWidth:1.2},entry:{uid:'a'},dist:25}],place={y:0,z:-8,yaw:0,d:64}
+  const widths=(cars:typeof tram,users:RoadBody[],people:Passer[])=>{
+    const at=(x:number)=>{group.position.set(x,0,-8);return [users.map(a=>({...a,x})),people.map(a=>({...a,x}))] as const}
+    for(const [i,x] of [0,.1].entries()){const [u,p]=at(x);update(camera,cars,i/60,u,undefined,p)}
+    return Array.from({length:count.value},(_,i)=>rows[i*5+1].w)
+  }
+  const kinds=['car','van','bus','lorry','artic'] as const
+  const wide=[...widths(tram,[],[]),...kinds.flatMap(type=>widths([],[{...place,id:1,type,x:0}],[]))]
+  const slight=widths([],[],[{id:1,x:0,y:0,z:-8},{id:2,x:0,y:0,z:-8,pose:'cycle'}])
+  assert.equal(wide.length,7)
+  assert.equal(slight.length,2)
+  assert.ok(wide.every(w=>w>=WIDE),`${wide}`)
+  assert.ok(slight.every(w=>w<WIDE),`${slight}`)
+  // The shader tells them apart by the same width.
+  const material=new MeshBasicNodeMaterial()
+  material.outputNode=Fn(()=>vec4(passed(positionWorld).w))()
+  assert.match(fragmentOf(new T.Mesh(new T.BoxGeometry(),material)),new RegExp(`step\\( ${WIDE}`))
 })
 
 test('cars of the real traffic have a past, though their rows are filled again for each picture',async()=>{

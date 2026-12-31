@@ -9,8 +9,10 @@ import {drawLater} from '../../render/optics/later.js'
 import {ownTriple,steady} from '../../render/gpu/nodes.js'
 import {skyIn,streetSun,windowSun} from '../../render/rainlight/shaders.js'
 import {driverSeen,saloonSeen} from './behind.js'
-import type {Nose} from './console.js'
-import {CabMaterial,aged,aside,eye,hood,lamp,lampLight,pane,pastArm,place as p,skyLight,streetShade,sun,sunLight,type F,type Opening,type V3} from './light.js'
+import {LEFT,type Nose} from './console.js'
+import {touched} from './film.js'
+import type {Daylight} from './openings.js'
+import {CabMaterial,aged,aside,dayInside,eye,hood,lamp,lampLight,pane,paper,pastArm,rim,place as p,skyLight,streetShade,sun,sunLight,throughWindows,waiting,type F,type Opening,type V3} from './light.js'
 
 const one=float(1)
 const pivot=ownTriple<CabMaterial>(m=>m.pivot),sweep=ownTriple<CabMaterial>(m=>m.sweep)
@@ -45,10 +47,16 @@ function against(way:V3,view:V3){
     const at=wiped(p.xy).toVar(),t=pane.x.mul(eye.y.sub(.97)).sub(eye.z).div(min(way.z.sub(way.y.mul(pane.x)),-.05))
     const from=p.xy.sub(eye.add(way.mul(t)).xy).toVar(),far=length(from).toVar()
     const clean=smoothstep(-.004,.012,at.z)
-    const film=grain(p.xy.mul(vec2(2.3,1.7))).mul(.6).add(grain(p.xy.mul(vec2(31,3.1))).mul(.5)).mul(mix(1.5,.5,clean)).add(.1)
+    const film=grain(p.xy.mul(vec2(2.3,1.7))).mul(.6).add(grain(p.xy.mul(vec2(31,3.1))).mul(.5)).mul(mix(1.5,.5,clean)).add(.1).toVar()
     // Water ran down here once and left its salt.
     const runs=smoothstep(.62,.9,grain(vec2(p.x.mul(13),p.y.mul(.35)))).mul(clean.oneMinus()).mul(.9)
     const texel=fwidth(at.y).toVar(),fine=smoothstep(.0011,.004,texel).oneMinus()
+    // Fingers have pointed at things, and a sleeve has wiped the mist away. Only against the light does it show.
+    if(initialLevel.deep){
+      const reach=smoothstep(.62,.3,p.y.sub(rim.x)).mul(smoothstep(.3,.75,abs(p.x).div(pane.z))).toVar()
+      const sleeve=smoothstep(.5,.92,grain(vec2(length(p.xy.sub(vec2(.2,1.2))).mul(210),p.x.mul(5)))).mul(smoothstep(.45,.75,grain(p.xy.mul(3.7).add(4))))
+      film.addAssign(touched(p.xy.add(5)).mul(3.2).add(sleeve.mul(.8)).mul(reach).mul(frost.oneMinus()))
+    }
     const lines=pow(grain(vec2(at.y.mul(300),at.x.mul(.17))),5).mul(2.4).mul(fine).add(fine.oneMinus().mul(.18))
     const glint=pow(abs(dot(from.div(max(far,.001)),vec2(at.x.cos(),at.x.sin()))),90).mul(lines).mul(clean)
     const grains=smoothstep(.985,1,speck(p.xy.mul(700).floor())).mul(smoothstep(.0009,.0022,texel).oneMinus())
@@ -60,6 +68,8 @@ function against(way:V3,view:V3){
   return sum
 }
 
+/** Dust and old polish make the top of a desk paler than its plastic when the sky lies on it. */
+const DUSTY=2.2
 /** The top of the desk, mirrored in the foot of the windscreen, and the glow of the screens above it at night. */
 function mirrored(view:V3):V3{
   const n=normalize(vec3(pane.y.mul(p.x).mul(-2),pane.x.negate(),1)).toVar(),ray=reflect(view,n).toVar(),light=vec3(0).toVar()
@@ -73,12 +83,25 @@ function mirrored(view:V3):V3{
       const sky=(skyIn as unknown as V3).mul(.6).add(vec3(.3,.24,.17).mul(windowSun)).add(vec3(.2,.14,.08).mul(skyLight.oneMinus()))
       const direct=sun.y.max(0).mul(windowSun).toVar()
       If(direct.greaterThan(.01),()=>{direct.mulAssign(streetShade(at))})
-      light.addAssign(vec3(.05,.052,.055).mul(sky.add(sunLight().mul(direct).mul(.5)).add(lampLight().mul(lamp.y.max(0)).mul(.4))).mul(openSky).mul(on).mul(glass))
+      const {deep}=initialLevel,shade=deep?mix(sky,dayInside(at,vec3(0,1,0)).mul(DUSTY),throughWindows):sky
+      const ink=vec3(.05,.052,.055).toVar()
+      if(deep)If(paper.greaterThan(.5),()=>{
+        const off=vec2(x.sub(LEFT.x),at.z.sub(LEFT.z)).toVar(),c=Math.cos(LEFT.turn),s=Math.sin(LEFT.turn),u=off.x.mul(c).sub(off.y.mul(s)).toVar(),v=off.x.mul(s).add(off.y.mul(c)).toVar()
+        const sheet=smoothstep(.004,-.004,abs(u).sub(LEFT.half)).mul(smoothstep(.004,-.004,abs(v).sub(LEFT.long/2*Math.cos(LEFT.slope))))
+        // Its lines run together into bands of a paler and a darker grey.
+        ink.assign(mix(ink,vec3(.2,.195,.18).mul(smoothstep(.2,.7,grain(vec2(u.mul(9),v.mul(90)))).mul(.18).add(.82)),sheet))
+      })
+      light.addAssign(ink.mul(shade.add(sunLight().mul(direct).mul(.5)).add(lampLight().mul(lamp.y.max(0)).mul(.4))).mul(openSky).mul(on).mul(glass))
     })
     const up=hood.z.sub(p.z).div(ray.z),over=p.y.add(ray.y.mul(up)).sub(hood.y).toVar(),beside=abs(p.x.add(ray.x.mul(up)).sub(aside)).toVar()
     const each=abs(beside.sub(hood.x.mul(.69).mul(step(hood.x.mul(.34),beside))))
     const glow=smoothstep(0,.03,over).mul(exp(over.mul(-9))).mul(smoothstep(hood.x.mul(.36),hood.x.mul(.24),each))
     // The dials of an old desk look away from the glass and only light the driver.
+    // The sleeves and hands of the driver over the desk, where no hood hides them.
+    if(initialLevel.deep)If(throughWindows.greaterThan(.02),()=>{
+      const arm=smoothstep(.058,.036,pastArm(p,ray)).mul(max(smoothstep(-.01,.03,over),screens.oneMinus())).toVar()
+      If(arm.greaterThan(.01),()=>{light.addAssign(vec3(.2,.155,.13).mul(dayInside(vec3(p.x,1.5,.8),vec3(0,.8,-.6))).mul(arm).mul(glass).mul(throughWindows))})
+    })
     light.addAssign(vec3(.05,.066,.074).mul(glow).mul(glass).mul(mix(one,.25,skyLight)).mul(step(aged,.5)))
   })
   return light
@@ -107,6 +130,11 @@ function worn(view:V3):V3{
 }
 const glass=Fn(()=>{
   const view=normalize(p.sub(eye)).toVar(),light=mirrored(view).toVar()
+  // By day the light from the street lies in the dust on the glass, least of all where the wiper goes.
+  if(initialLevel.deep)If(throughWindows.greaterThan(.02),()=>{
+    const clean=smoothstep(-.004,.012,wiped(p.xy).z),dust=grain(p.xy.mul(vec2(2.3,1.7))).mul(.7).add(grain(p.xy.mul(vec2(19,27))).mul(.3))
+    light.addAssign(waiting[0].add(waiting[1]).mul(dust).mul(mix(.009,.0025,clean)).mul(throughWindows).mul(frost.mul(.8).oneMinus()))
+  })
   If(aged.greaterThan(.5),()=>{light.addAssign(worn(view))})
   // The sun by day, and the nearest street lamp by night.
   const day=step(.02,windowSun.mul(openSky)).toVar(),seen:F=against(mix(lamp,sun,day),view).toVar()
@@ -119,7 +147,7 @@ const glass=Fn(()=>{
 })
 
 /** The inner face of the windscreen. It adds its light to the street behind it and is only shown to an eye in the cab. */
-export function cabPane(opening:Opening){
+export function cabPane(opening:Opening,daylight?:Daylight){
   const {rake,bow,width,foot,top}=opening,n=10,geometry=new BufferGeometry(),corners:number[]=[],index:number[]=[]
   for(let i=0;i<=n;i++)for(const y of [foot,top]){
     const x=(i/n*2-1)*width
@@ -129,10 +157,10 @@ export function cabPane(opening:Opening){
   geometry.setAttribute('position',new Float32BufferAttribute(corners,3))
   geometry.setIndex(index)
   const shown=(light:V3)=>{
-    const material=new CabMaterial(opening)
+    const material=Object.assign(new CabMaterial(opening),daylight&&{daylight})
     material.colorNode=light
     return steady(Object.assign(material,{transparent:true,depthWrite:false,fog:false,toneMapped:false,blending:CustomBlending,blendEquation:AddEquation,
-      blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor}),streetSun.edition)
+      blendSrc:OneFactor,blendDst:OneFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor}),streetSun.edition,...daylight?[daylight.there]:[])
   }
   const mesh=new Mesh(geometry,shown(glass()))
   mesh.name='Cab pane'

@@ -1,3 +1,4 @@
+import {inItsWeek} from '../../core/calendar.js'
 import {transform,sides,V,type Part} from '../people/kit.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import type {Anchor} from './figures.js'
@@ -164,7 +165,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     name:'Harbour wind umbrella struggle',
     location:'Kauppatori',
     x:342,y:2.07,z:268,yaw:1.57,radius:96,voice:'harbour-umbrella',
-    gate:{weather:['rain'],minWind:.7,fromHour:6,toHour:23},
+    gate:{dry:false,minWind:.55,fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'stride',duration:3},
       {phase:'gust',duration:2.5},
@@ -723,7 +724,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   ):boolean{
     let anyVisible=false
     for(const site of pieces){
-      if(!isGateOpen(site.gate,ctx))continue
+      if(!isGateOpen(site.gate,ctx)||!inItsWeek(site.id,ctx.day))continue
       const dx=eye.x-site.x,dz=eye.z-site.z
       if(Math.abs(eye.y-site.y)>28||dx*dx+dz*dz>site.radius*site.radius)continue
 

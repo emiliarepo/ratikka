@@ -9,6 +9,7 @@ import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
 import {createBed,type Lying} from './bed.js'
 import {WHEELS,createField,type Wheel} from './field.js'
+import {createOnset} from './onset.js'
 import {CORNERS,REAL,stands,waving} from './seen.js'
 import {createSheet} from './sheet.js'
 import {createThrown,type Glow} from './thrown.js'
@@ -31,7 +32,7 @@ export interface Lines {readonly side:number;readonly step:number;readonly stree
 
 /** The water on the street around the eye, and all that acts on it. */
 export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,step,street,routes}:Lines){
-  const lamps=display.lamps,ground=createBed(u.grains.value,side,step),field=createField(display,ground.bed),sheet=createSheet(field)
+  const lamps=display.lamps,ground=createBed(u.grains.value,side,step),field=createField(display,ground.bed),sheet=createSheet(field,u.grains.value)
   /** The sky, and the lamps that shine through the drops. A lamp behind water makes all of it shine. */
   const glow:Glow=(p,sight,face)=>{
     const sky=mix(u.skyMid,u.horizon,face?smoothstep(0,.5,reflect(sight,face).y).oneMinus():.45) as unknown as Node<'vec3'>,out=vec3(sky).mul(.8).toVar(),lit=vec3(0).toVar()
@@ -43,7 +44,7 @@ export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,st
     lit.mulAssign(2)
     return out.add(lit.div(max(lit.x,max(lit.y,lit.z)).mul(1.1).add(1)).mul(u.night))
   }
-  const thrown=createThrown(display,field,u.grains.value,glow,over),pose={} as Pose,rolling:Wheel[]=[]
+  const thrown=createThrown(display,field,u.grains.value,glow,over),pose={} as Pose,rolling:Wheel[]=[],onset=createOnset()
   over.scene.add(...thrown.meshes)
   let live=false
   const roll=(eye:Vector3,cars:Iterable<RoadCar>,trams:Iterable<Railed>)=>{
@@ -76,6 +77,7 @@ export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,st
   return {
     /** Once a picture, after the mirrors have been drawn. `ahead` is where the eye looks. */
     update(seconds:number,wet:number,rain:number,eye:Vector3,ahead:{x:number;z:number},cars:Iterable<RoadCar>,trams:Iterable<Railed>){
+      onset.step(seconds,rain,wet)
       const wanted=wet>.03&&mirrors.width>1&&Math.abs(eye.y-(street.ground(eye.x,eye.z)??1e9))<14
       if(!wanted){
         if(live){thrown.clear();street.forget()}
@@ -89,12 +91,12 @@ export function createWater(display:Display,{u}:Pick<Sky,'u'>,over:Over,{side,st
       const far=Math.hypot(ahead.x,ahead.z)||1,reach=3.6+Math.max(0,eye.y-(street.ground(eye.x,eye.z)??eye.y)-1.7)*2.4
       waving.value.set(eye.x+ahead.x/far*reach,eye.z+ahead.z/far*reach)
       const wheels=roll(eye,cars,trams)
-      const steps=field.update(seconds,eye,{x:waving.value.x,z:waving.value.y},{rain:rain*RAIN,dries:rain>0?0:DRIES,drops:rain*DROPS},wheels,thrown.steps)
+      const steps=field.update(seconds,eye,{x:waving.value.x,z:waving.value.y},{rain:rain*RAIN*onset.runoff(wet),film:onset.film(wet),dries:rain>0?0:DRIES,drops:rain*DROPS},wheels,thrown.steps)
       thrown.update(steps,wheels.length>0)
       sheet.draw(display,mirrors,CORNERS)
     },
     /** The eye has gone to another place, or the weather has jumped. */
-    clear(){live=false;stands.value=0;thrown.clear()},
+    clear(){onset.clear();live=false;stands.value=0;thrown.clear()},
     dispose(){for(const mesh of thrown.meshes)mesh.removeFromParent();thrown.dispose();field.dispose();sheet.dispose();ground.dispose()}
   }
 }

@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions, passages]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms, departures, junctions, passages, tiles]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -337,6 +337,30 @@ jobs:
         run: |
           read -ra lines <<< "$LINES"
           node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  tiles:
+    name: Tiles ${{ matrix.part }}
+    needs: city
+    if: "inputs.suite == 'all' || inputs.suite == 'tiles'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          handed: ${{ needs.city.outputs.handed }}
+      - name: Read every tile as Ultra does
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          PART: ${{ matrix.part }}/6
+        run: node qa/read_tiles.mjs "$STAGE/city" --part "$PART"
 
   passages:
     name: Traffic counts ${{ matrix.site }}

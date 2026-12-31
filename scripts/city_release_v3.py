@@ -21,7 +21,7 @@ ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
-OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', short_paths.NAME}
+OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', 'houses.rc', short_paths.NAME}
 SQUARE = v2.re.compile(r'(map|land|skyline)--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
@@ -51,12 +51,13 @@ OPEN_BANKS = '99ebf5af5e54229c4dea7246d9babbfe913c17501ee77177ba2cbeffdf7db04d'
 OPEN_JUNCTIONS = 'd26b435347f473330814302ae0c31ca260e4cac8d019515f0109562de5f527cb'
 OPEN_PATHS = '8989dc353ae55e235a2b5cd121e049d09e97cb515620ee47dcc69192d1cce22b'
 OPEN_WALLS = '93488413f1f03896457379a8b90f6d9d9e726531766765154db974f6d93100b3'
-CANDIDATE = '2a6bfffed24944f1a0eef963f0f14bd2cf75eafde829decb1acfc60a0750c344'
+CLEAR_PATHS = '2a6bfffed24944f1a0eef963f0f14bd2cf75eafde829decb1acfc60a0750c344'
+CANDIDATE = '21f43c22f1f478227707cf1beffa46763a09c4cb02af7648c307b1b7e157f32f'
 
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, OPEN_WALLS, OPEN_PATHS, OPEN_JUNCTIONS, OPEN_BANKS, OPEN_STAIRS, FIRST_REGION, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO, REGIONAL_STREETS
+    return CANDIDATE, CLEAR_PATHS, OPEN_WALLS, OPEN_PATHS, OPEN_JUNCTIONS, OPEN_BANKS, OPEN_STAIRS, FIRST_REGION, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO, REGIONAL_STREETS
 
 
 def reviewed(revision):

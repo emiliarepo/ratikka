@@ -12,9 +12,9 @@ const seam=0x3b2e34,dark=0x201d1f,soffit=0x3f3130,vent=0xd9a326
 export const cheek:readonly (readonly [number,number])[]=[[0,3.4],[3.6,4.3],[3.6,5.4],[0,5.4]]
 export const portalDepth=3.6
 
-export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
-  const a=doors[0].at
-  const quad=(p:Point,q:Point,r:Point,s:Point,color:number)=>solid.quad(p,q,r,s,color)
+export function soukkaStreet(lamps:Batch,{doors,long,A,C}:SoukkaPlan){
+  const a=doors[0].at,walls=Batch.streetWall(p=>p)
+  const quad=(p:Point,q:Point,r:Point,s:Point,color:number)=>walls.quad(p,q,r,s,color)
   // Sheets about 1.45 m wide and 2.6 m high, as on the packed walls beside them.
   function sheets(p:(t:number,h:number)=>Point,length:number,low:number,high:number){
     const n=Math.max(1,Math.round(length/1.45))
@@ -47,7 +47,7 @@ export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
   for(const d of [1.2,2.6])for(const v of [-6,-4,-2,0,2]){
     const h=glassTop+(edge(v)-lip-glassTop)*d/portalDepth
     const [x,y,z]=a(d,v,h-.03)
-    solid.box(x,y,z,.12,.03,.12,0xfff1d4)
+    lamps.box(x,y,z,.12,.03,.12,0xfff1d4)
   }
   for(let i=0;i<3;i++){
     const [d,v]=cheek[i],[e,w]=cheek[i+1]
@@ -69,7 +69,7 @@ export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
     const rim=(i:number,y:number):Point=>[x+radius*Math.cos(i*2*Math.PI/n),y,z+radius*Math.sin(i*2*Math.PI/n)]
     for(let i=0;i<n;i++){
       const shade=.72+.28*Math.max(0,Math.sin(i*2*Math.PI/n+.6))
-      solid.quad(rim(i,low),rim(i+1,low),rim(i+1,high),rim(i,high),vent,[shade,shade,shade,shade])
+      walls.quad(rim(i,low),rim(i+1,low),rim(i+1,high),rim(i,high),vent,[shade,shade,shade,shade])
       quad(rim(i,high),rim(i+1,high),[x,high,z],[x,high,z],0xb98a22)
     }
   }
@@ -117,7 +117,7 @@ export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
   bar(v0,window.left,[-1.6,-1.6],[-.4,-.4],0x54483f)
   bar(window.left,v1,[-1.6,-1.6],[-.4,-.4],0x54483f)
   return {*finishing(group:Parameters<Batch['finish']>[0]){
-    const release=yield* lit.finishing(group)
-    return ()=>{release();glow?.dispose()}
+    const release=[yield* walls.finishing(group),yield* lit.finishing(group)]
+    return ()=>{for(const free of release)free();glow?.dispose()}
   }}
 }
