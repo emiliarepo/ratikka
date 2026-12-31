@@ -224,10 +224,16 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
       // What the small grain adds outside the body of a cloud has nothing to hang on. Left as dense as the rest it stood in the blue
       // as crumbs, so it grows thin and the edge frays.
       thin.assign(mix(1,smoothstep(-90,240,inside).pow2(),fine.mul(torn)))
-      const small=shape(p.sub(rise.mul(1.5)),500).g,tiny=shape(p.sub(rise.mul(2)),170).g
+      const drawn=rag.mul(fall.oneMinus()).toVar(),curls=(q:V3)=>vec2(shape(q.sub(rise.mul(1.5)),500).g,shape(q.sub(rise.mul(2)),170).g),curl=curls(p).toVar()
+      // Wind after a front draws the shreds out along its way. By a fixed measure, since a growing one would drag them over the sky.
+      If(drawn.greaterThan(.01),()=>{
+        const gust=dot(p.xz,vec2(...ALONG)).mul(.55).toVar()
+        curl.assign(mix(curl,curls(p.sub(vec3(gust.mul(ALONG[0]),0,gust.mul(ALONG[1])))),drawn))
+      })
+      const small=curl.x,tiny=curl.y
       // Lumps stand out on top. Below, the same grain hangs in shreds.
       const grain=small.sub(.42).mul(430).add(tiny.sub(.42).mul(110)).toVar()
-      inside.addAssign(mix(grain.negate(),grain,torn).mul(fine).mul(smoothstep(-140,0,inside)))
+      inside.addAssign(mix(grain.negate(),grain,torn).mul(fine).mul(drawn.mul(.7).add(1)).mul(smoothstep(-140,0,inside)))
     }
     // The rim is thin, so blue shows through it.
     const body=lift(inside.div(mix(130,300,rag))).toVar()
@@ -423,7 +429,7 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     spent.value=y<-.13?0:afterglow(y)
     const day=u.day.value,closed=day?closing(day.from,cloud):1
     fall.value=u.deck.value
-    rag.value=Math.max(fall.value,day?.62*day.torn*(1-closed):0)
+    rag.value=Math.max(fall.value,day?day.torn*(1-closed):0)
     tall.value=between(1,.6,fall.value)*(day?between(day.tall,1,closed):1)
     broad.value=day?between(day.wide,1,closed):1
     // Air that lets no heap grow wide has many small ones.

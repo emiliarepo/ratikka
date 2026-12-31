@@ -40,11 +40,13 @@ export function createCirrus(display:Display,size:number){
     const bend=grain(p,5,901).sub(.5).mul(14).toVar(),long=grain(p,26,611).pow2().mul(hooks.mul(.17).add(.068)).add(hooks.mul(.02).add(.004)).toVar(),sum=float(0).toVar(),all=float(0).toVar()
     Loop(TAPS,({i}:{i:Node<'int'>})=>{
       const back=float(i).add(.5).div(TAPS).toVar(),s=back.mul(long).toVar(),q=p.sub(way.mul(s)).sub(side.mul(s.mul(s).mul(bend))).toVar()
-      sum.addAssign(smoothstep(.48,.86,field(q,[[22,3001,.4],[58,3011,.28],[150,5003,.2],[330,5113,.12]])).mul(back.oneMinus()))
+      // Heads grow only inside a flock, but the threads that fall from them leave it. Cut off at its edge they stood as cotton.
+      const head=smoothstep(.48,.72,field(q,[[5,41,.56],[12,43,.31],[31,47,.13]]))
+      sum.addAssign(smoothstep(.48,.86,field(q,[[22,3001,.4],[58,3011,.28],[150,5003,.2],[330,5113,.12]])).mul(head).mul(back.oneMinus()))
       all.addAssign(back.oneMinus())
     })
     const body=field(p,[[5,41,.5],[12,43,.28],[31,47,.14],[90,49,.08]]).toVar()
-    const share=sum.div(all).mul(1.15).add(smoothstep(.51,.86,body).mul(hooks.mul(-.36).add(.444))).mul(smoothstep(.48,.74,body))
+    const share=sum.div(all).mul(1.15).add(smoothstep(.51,.86,body).mul(hooks.mul(-.4).add(.444)).mul(smoothstep(.48,.74,body)))
     return vec4(share.clamp(0,1),0,0,1)
   })())
   const seen=texture(map.texture)
