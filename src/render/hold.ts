@@ -73,8 +73,12 @@ const SOME=400,PLENTY=1e6
 /** Milliseconds after a touch in which an opening ride builds nothing new, as Safari shows no picture meanwhile. Somebody who
  * goes on turning would then see gaps for too long. */
 const CALM=500,PATIENT=1500
-/** Milliseconds between two shaders for what is hidden or far away, once the tram drives faster than this many metres a second. */
+/** Milliseconds between two shaders for what is far away, once the tram drives faster than this many metres a second. */
 const SELDOM=2000,DRIVES=1
+/** Milliseconds between two shaders for what is hidden or tiny, while the tram stands. None are built while it drives. */
+const IDLY=1000
+/** Metres around the eye within which what is hidden shows as soon as the tram sets off. */
+const AROUND=30
 /** Metres beyond which a driving tram's first picture may lack something for longer. Whether houses still hide it is not known. */
 const AFAR=80
 
@@ -93,7 +97,7 @@ const SIGN=2**13
  * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
  * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'casting'|'idlePictures'|'api'|'behind'|'sheets'|'sending'|'sendShape'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;wall?(o:Drawn):boolean;eyes?:{measure():Promise<ReadonlyMap<T.Object3D,number>>;dispose():void};unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;wall?(o:Drawn):boolean;eyes?:{measure(through?:boolean):Promise<ReadonlyMap<T.Object3D,number>>;dispose():void};unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   if(display.idle)display.idle.eye=camera
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -128,39 +132,42 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   let opening=false,touch=-Infinity,touching=-Infinity,built=-Infinity
   /** What the first picture of a ride does without. */
   const late=new Map<T.Material,Set<string>>()
-  /** How many points of the screen everything filled when it was last measured, and where the eye was. */
-  const shown=new Map<T.Material,Map<string,number>>(),from={at:new T.Vector3(),way:new T.Vector3()}
+  /** How many points of the screen everything filled when it was last measured, how far away the nearest piece was, and where
+   * the eye was. */
+  const shown=new Map<T.Material,Map<string,{points:number;near:number}>>(),from={at:new T.Vector3(),way:new T.Vector3()}
   let measuring=false,measured=-Infinity
   /** Does the eye still look the same way as then? */
   let still=false,sifted=false
-  const hidden=(material:T.Material,key:string)=>still&&!!late.get(material)?.has(key)&&shown.get(material)?.get(key)===0
-  const fills=({material,key}:Wanted)=>Math.min(PLENTY,shown.get(material)?.get(key)??0)
+  const hidden=(material:T.Material,key:string)=>still&&!!late.get(material)?.has(key)&&shown.get(material)?.get(key)?.points===0
+  const fills=({material,key}:Wanted)=>Math.min(PLENTY,shown.get(material)?.get(key)?.points??0)
   function noteShown(points:ReadonlyMap<T.Object3D,number>,view:T.Matrix4){
     shown.clear()
+    eye.setFromMatrixPosition(view)
     for(const [o,n] of points)if(drawable(o)){
-      const key=shapeKey(o)
+      const key=shapeKey(o),near=distance(o)
       for(const m of [o.material].flat()){
-        const keys=shown.get(m)??new Map<string,number>()
+        const keys=shown.get(m)??new Map<string,{points:number;near:number}>(),other=keys.get(key)
         // What may be anywhere is mostly a crowd or the traffic.
-        shown.set(m,keys.set(key,(keys.get(key)??0)+(n===Infinity?SOME:n)))
+        shown.set(m,keys.set(key,{points:(other?.points??0)+(n===Infinity?SOME:n),near:Math.min(near,other?.near??Infinity)}))
       }
     }
     from.at.setFromMatrixPosition(view)
     from.way.setFromMatrixColumn(view,2)
     still=true
   }
-  /** The player has turned round or gone on. Look again at what fills the picture, and build that first. */
+  /** The player has turned round or gone on, or something else has moved. Look again at what fills the picture, also behind
+   * a tram that hides it for a moment, and build that first. */
   function lookAgain(view:T.Camera,turned:boolean,time:number){
     if(measuring||!phone?.eyes||time-touch<CALM||!turned&&time-measured<SELDOM)return
     measuring=true
     measured=time
     const then=view.matrixWorld.clone()
-    void phone.eyes.measure().then(points=>{
+    void phone.eyes.measure(true).then(points=>{
       if(!opening)return
       noteShown(points,then)
       for(const item of queue){
-        const n=shown.get(item.material)?.get(item.key)
-        if(n!==undefined)item.seen=n>0
+        const found=shown.get(item.material)?.get(item.key)
+        if(found)Object.assign(item,{seen:found.points>0,near:found.near})
       }
     },()=>{}).finally(()=>{measuring=false})
   }
@@ -320,15 +327,19 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   /** Has this to wait, so that pictures come between the shaders that a ride began without? */
   function rests(item:Wanted){
     if(!opening||!item.spare||free(item))return false
-    const time=now()
-    return working.length>0||measuring||time-touch<CALM&&time-touching<PATIENT||(!item.seen||distance(item.o)>AFAR)&&(display.sending?.speed??0)>DRIVES&&time-built<SELDOM
+    const time=now(),drives=(display.sending?.speed??0)>DRIVES
+    if(working.length>0||measuring||time-touch<CALM&&time-touching<PATIENT)return true
+    // In a moving tram `seen` only means that it lies ahead, maybe behind houses. Its points are at most two seconds old. A ride
+    // may never pass what is hidden, and each shader is a pause. But the crossing beside the stop shows once the tram sets off.
+    if(!phone?.unit?.(item.o)&&fills(item)<SPECK&&item.near>AROUND&&!(drives&&soon(item)))return drives||time-built<IDLY
+    return drives&&(!item.seen||distance(item.o)>AFAR)&&time-built<SELDOM
   }
   function looksStill(view:T.Camera){
     if(!shown.size)return false
     at.setFromMatrixPosition(view.matrixWorld)
     way.setFromMatrixColumn(view.matrixWorld,2)
     const turned=from.way.angleTo(way)>=TURN/3,stays=from.at.distanceTo(at)<STAYS&&!turned
-    if(opening&&!stays)lookAgain(view,turned,now())
+    if(opening)lookAgain(view,turned,now())
     return stays
   }
   /** All that the ride began without is there. */

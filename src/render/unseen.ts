@@ -60,8 +60,9 @@ const boxes=(o:Mesh)=>{
 
 /** Measures how many points of a phone's screen each piece fills at most. Draws the scene once, in one shader. Leaves, glass and
  * copies are not drawn, so their boxes answer for them. What has no box may be anywhere, and what is `near` is all round the
- * eye, so both fill it all. The shapes should be on the graphics card already. */
-export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Object3D)=>boolean=()=>false){
+ * eye, so both fill it all. What `passes` can be looked `through`, because a tram that hides a street now drives on a moment
+ * later. The shapes should be on the graphics card already. */
+export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Object3D)=>boolean=()=>false,passes:(o:Object3D)=>boolean=()=>false){
   let paint:MeshBasicNodeMaterial|undefined
   const numbers=new Map<Object3D,number>()
   function material(){
@@ -73,7 +74,8 @@ export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Obj
     paint.colorNode=vec4(uniform(0,'float').onObjectUpdate(({object})=>numbers.get(object as Object3D)??0),positionView.z.negate(),0,1)
     return paint
   }
-  async function measure(){
+  async function measure(through=false){
+    const hides=(o:Object3D)=>solid(o)&&!(through&&passes(o))
     const {width:w,height:h}=display.domElement,target=new RenderTarget(WIDE,Math.round(WIDE*h/w),{type:FloatType,format:RGFormat,minFilter:NearestFilter,magFilter:NearestFilter,generateMipmaps:false})
     const found:Mesh[]=[],points=new Map<Object3D,number>(),was=display.getRenderTarget(),{overrideMaterial}=scene
     numbers.clear()
@@ -87,7 +89,7 @@ export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Obj
           found.push(o as Mesh)
           numbers.set(o,found.length)
         }
-        return solid(o)
+        return hides(o)
       },()=>{display.render(scene,camera)})
     }finally{
       scene.overrideMaterial=overrideMaterial
@@ -100,7 +102,7 @@ export function createEyes(display:Display,scene:Scene,camera:Camera,near:(o:Obj
       const fronts={data,width,height,row:data.length/height,step:2},view=new Matrix4(),one=new Matrix4(),own=new Float64Array(found.length+1)
       for(let y=0;y<height;y++)for(let x=0;x<width;x++)own[data[y*fronts.row+x*2]]++
       for(const [i,o] of found.entries()){
-        if(solid(o)){points.set(o,own[i+1]);continue}
+        if(hides(o)){points.set(o,own[i+1]);continue}
         const box=boxes(o)
         if(!box){points.set(o,Infinity);continue}
         view.multiplyMatrices(toView,o.matrixWorld)

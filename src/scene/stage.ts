@@ -1003,7 +1003,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.behind=behind(()=>display.domElement.height)
     display.aside=behind(()=>windowPane.target.height)
   }
-  const eyes=createEyes(display,scene,camera,o=>!!display.own?.(o))
+  const eyes=createEyes(display,scene,camera,o=>!!display.own?.(o),o=>within(o,fleet.group))
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
     // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
     (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{

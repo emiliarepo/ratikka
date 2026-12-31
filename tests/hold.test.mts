@@ -647,13 +647,13 @@ test('a ride begins without what is hidden or tiny, and gets it afterwards, one 
   assert.deepEqual(s.frame(),['street','twin'],'also before the ride')
   s.hold.begin(0)
   const came:string[]=[]
-  for(let i=0;i<30;i++){
+  for(let i=0;i<200;i++){
     s.frame()
     const open=s.orders.filter(order=>!order.done)
     assert.ok(open.length<=1&&open.every(order=>order.shapes.length===1),'one at a time')
     for(const order of open){came.push(order.shapes[0].name);order.done=true}
   }
-  assert.deepEqual(came.slice(0,3),['speck','train','station'],'first what shows, then the nearest')
+  assert.deepEqual([...new Set(came)].slice(0,3),['speck','train','station'],'first what shows, then the nearest')
   assert.deepEqual(s.frame().sort(),['speck','station','street','train','twin'])
 })
 
@@ -714,4 +714,95 @@ test('while a ride opens, nothing is built in the half second after a touch, but
   let pictures=0
   for(;!other.orders.length&&pictures<500;pictures++){other.hold.touched();other.frame()}
   assert.ok(pictures>80&&pictures<110,String(pictures))
+})
+
+test('a driving tram builds what shows of what the first picture left out, and the rest where it stops',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>(),sending={speed:9,bytes:()=>0,shape:()=>false,picture:()=>false,paint:()=>false,travelled(){}}
+  Object.assign(s.display,{sending})
+  const eyes={measure:()=>Promise.resolve(points),dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const street=s.mesh('street'),yard=s.mesh('yard',new T.MeshLambertMaterial()),church=s.mesh('church',new T.MeshPhongMaterial()),tower=s.mesh('tower',new T.MeshStandardMaterial())
+  for(const o of [yard,church,tower])o.position.z=-300
+  s.scene.updateMatrixWorld()
+  hold.sift(new Map([[street,9000],[yard,0],[church,0],[tower,0]]))
+  s.frame()
+  hold.begin(0)
+  points.set(street,9000).set(yard,0).set(church,0).set(tower,0)
+  // What was built unseen is ordered once more when it is drawn, and is there at once.
+  const names=()=>[...new Set(s.orders.map(order=>order.shapes[0].name))]
+  const drive=async(frames:number,speed:number)=>{
+    for(let i=0;i<frames;i++){
+      for(const order of s.orders)order.done=true
+      s.camera.position.z-=speed/60
+      s.camera.updateMatrixWorld()
+      s.frame()
+      await Promise.resolve();await Promise.resolve();await Promise.resolve()
+    }
+  }
+  await drive(400,9)
+  assert.deepEqual(names(),[],'all of it is still behind houses')
+  points.set(church,2500)
+  await drive(200,9)
+  assert.deepEqual(names(),['church'])
+  sending.speed=0
+  await drive(40,0)
+  assert.equal(names().length,2,'not one after another')
+  await drive(150,0)
+  assert.deepEqual(names().sort(),['church','tower','yard'])
+})
+
+test('what another tram hides at the start is there before it leaves, and a standing tram looks again',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>(),looks:(boolean|undefined)[]=[]
+  const eyes={measure:(through?:boolean)=>{looks.push(through);return Promise.resolve(points)},dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const tram=s.mesh('tram'),signs=s.mesh('signs',new T.MeshLambertMaterial()),paving=s.mesh('paving',new T.MeshPhongMaterial())
+  const yards=Array.from({length:4},(_,i)=>s.mesh('yard '+i,Object.assign(new T.MeshStandardMaterial(),{customProgramCacheKey:()=>'yard '+i})))
+  for(const yard of yards)yard.position.z=-300
+  s.scene.updateMatrixWorld()
+  hold.sift(new Map([tram,signs,paving,...yards].map(o=>[o,o===tram?9000:0])))
+  s.frame()
+  hold.begin(0)
+  points.set(tram,9000).set(signs,300).set(paving,3000)
+  for(const yard of yards)points.set(yard,0)
+  const names=()=>[...new Set(s.orders.map(order=>order.shapes[0].name))]
+  const stand=async(frames:number)=>{
+    for(let i=0;i<frames;i++){
+      for(const order of s.orders)order.done=true
+      s.frame()
+      await Promise.resolve();await Promise.resolve();await Promise.resolve()
+    }
+  }
+  await stand(20)
+  assert.deepEqual(looks,[true])
+  assert.deepEqual(names().slice(0,2),['paving','signs'],'at once, and not one in a second')
+  // A lorry drives off.
+  points.set(yards[3],5000)
+  await stand(125)
+  assert.equal(looks.length,2)
+  assert.ok(names().includes('yard 3'))
+})
+
+test('at a stop, what is hidden close by is built before the tram sets off, and what is hidden far away takes its time',async()=>{
+  const s=setup(),points=new Map<T.Object3D,number>()
+  const eyes={measure:()=>Promise.resolve(points),dispose(){}}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>false,s.now,{standIn:()=>undefined,eyes})
+  const kind=(name:string)=>Object.assign(new T.MeshStandardMaterial(),{customProgramCacheKey:()=>name})
+  const street=s.mesh('street'),paint=kind('paint'),far=s.mesh('crossing far away',paint),beside=s.mesh('crossing beside the stop',paint),bench=s.mesh('bench',kind('bench'))
+  const halls=[1,2,3].map(i=>s.mesh('hall '+i,kind('hall '+i)))
+  for(const o of [far,...halls])o.position.z=-200
+  beside.position.z=bench.position.z=12
+  s.scene.updateMatrixWorld()
+  for(const o of [far,beside,bench,...halls])points.set(o,0)
+  points.set(street,9000)
+  hold.sift(points)
+  s.frame()
+  hold.begin(0)
+  const kinds=()=>new Set(s.orders.map(order=>((order.shapes[0] as T.Mesh).material as T.Material).customProgramCacheKey()))
+  for(let i=0;i<40;i++){
+    for(const order of s.orders)order.done=true
+    s.frame()
+    await Promise.resolve();await Promise.resolve();await Promise.resolve()
+  }
+  assert.ok(kinds().has('paint')&&kinds().has('bench'),[...kinds()].join())
+  assert.ok(kinds().size<=3)
 })
