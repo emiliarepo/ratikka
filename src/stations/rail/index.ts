@@ -58,6 +58,7 @@ import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Points} from '../../core/survey.js'
+import {underDecks} from '../../core/decks.js'
 import {eyeAt,tunnelSight} from '../../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
@@ -1235,7 +1236,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function near(eye:{x:number;z:number},reach:number){
     return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
   }
-  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>Points.of(line.points)),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,decked:underDecks(data.spans),fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,finishSurvey,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){

@@ -9,6 +9,7 @@ import {routesFrom} from '../web/core/route.js'
 import {underRoof} from '../web/core/tunnel-sight.js'
 import {openSky,straight} from '../web/render/gpu/lit.js'
 import {initialLevel} from '../web/render/levels.js'
+import {underDecks} from '../web/core/decks.js'
 import {createLighting,roofAt} from '../web/render/lighting.js'
 import {createSky,type SkyRenderer,type SkyTime} from '../web/render/weather.js'
 import {trainTunnels} from '../web/stations/rail/index.js'
@@ -54,6 +55,20 @@ test('at the mouth of a tunnel the light changes softly, and after a cut the fir
   }
   assert.deepEqual([at(-4),at(4)],[[1,1],[0,0]])
   for(const value of [...at(.5),...at(-.5)])assert.ok(value>.1&&value<.9,String(value))
+})
+
+test('below a railway deck nothing mirrors the open sky, and the eye above it or beside it sees all of it',()=>{
+  // A deck of a metre that climbs from 9 m to 19 m.
+  const decked=underDecks([{points:[[0,9,-20],[100,19,-20],[100,19,20],[0,9,20]],thickness:1}])
+  assert.deepEqual([decked(2,4,0),decked(98,14,0),decked(-1,4,0),decked(2,4,21),decked(2,12,0),decked(98,21,0)],[1,1,0,0,0,0])
+  const at=(x:number)=>{
+    const light=createLighting(open,()=>initialLevel,true,true,undefined,undefined,decked)(new Vector3(x,4,0),0)
+    sky.update({...noon,below:0},{position:new Vector3(x,4,0)},ahead,light)
+    return [openSky.value,sky.u.decked.value,straight.value]
+  }
+  assert.deepEqual([at(-4),at(20)],[[1,0,1],[0,1,1]],'the sun is left to the map of shadows')
+  assert.ok(at(.5)[1]>.1&&at(.5)[1]<.95)
+  assert.equal(createLighting(open,()=>initialLevel,true)(eye,0)?.decked,undefined)
 })
 
 test('in the cab the light comes back from the windscreen to the driver, and leaves in the same order',()=>{

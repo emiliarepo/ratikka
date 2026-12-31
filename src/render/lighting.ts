@@ -16,6 +16,8 @@ export interface Lighting {
   /** Without that eye: how much of the ground ahead lies in the sun, followed as slowly as an eye would. */
   sunlit?:number
   cover:number
+  /** How far a railway deck is what covers it. */
+  decked?:number
   /** How far the eye is in a tunnel, from 0 to 1. Unlike `below` it leaves the street alone, which may still show in the mouth. */
   tunnel?:number
   adaptation:number
@@ -40,10 +42,11 @@ export function roofAt(ground:Roofs,x:number,y:number,z:number){
 // The eye adapts more slowly than the rain drops out. No pixel readback or
 // screen-average metering that would turn a sunlit exit into a white flash.
 export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,grid=supported,sunlit?:(eye:Vector3)=>number,
-                               /** Whether a place is in a tunnel that the map knows, however thin the ground on it is. */roofed?:(at:Pick<Vector3,'x'|'y'|'z'>)=>boolean){
+                               /** Whether a place is in a tunnel that the map knows, however thin the ground on it is. */roofed?:(at:Pick<Vector3,'x'|'y'|'z'>)=>boolean,
+                               /** Whether a railway deck hangs over a place, as 1 or 0. */decked?:(x:number,y:number,z:number)=>number){
   const last=new Vector3()
   const profile:Lighting&{tunnel:number}={post:false,cover:0,tunnel:0,adaptation:0}
-  let active=false,deck=0,lined=0
+  let active=false,deck=0,lined=0,rail=0
   /** The share of the places around the eye that lie under something, so that the light changes softly at its edge. What falls into a cab
    * comes in through the windscreen: it returns as soon as the `glass` is out from under a roof, and all of it once the driver is. */
   const share=({x,y,z}:Vector3,under:(x:number,y:number,z:number)=>number,glass?:Vector3)=>{
@@ -68,10 +71,11 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,
     if(cut||distance>.25**2){
       deck=share(eye,(x,y,z)=>roofAt(ground,x,y,z),glass)
       lined=roofed?share(eye,(x,y,z)=>Number(roofed({x,y,z})),glass):0
+      rail=decked?share(eye,decked,glass):0
       last.copy(eye)
     }
     active=true
-    const tunnel=Math.max(metro,lined),roof=Math.max(deck,tunnel)
+    const tunnel=Math.max(metro,lined),roof=Math.max(deck,tunnel,rail)
     profile.balanced=level.lighting==='balanced'
     profile.post=supported&&level.passes>=2
     profile.eye=profile.post&&grid
@@ -82,6 +86,7 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean,
     }
     const near=cut?1:1-Math.exp(-18*elapsed)
     profile.cover+=(roof-profile.cover)*near
+    if(decked)profile.decked=(profile.decked??0)+(rail-(profile.decked??0))*near
     profile.tunnel+=(tunnel-profile.tunnel)*near
     const delta=roof-profile.adaptation
     const rate=delta>0?1.6:3.8

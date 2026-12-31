@@ -220,7 +220,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   /** How much more light of lamps the picture gets than one of the street. */
   shutter:number(1),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),/** How far a railway deck hangs over the eye. */decked:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -339,6 +339,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // A repeatable patch of the high cloud field for each calendar day.
     u.cloudField.value=date&&!year?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
+    u.decked.value=lighting?.decked??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
     const gloom=storm?.gloom??0
