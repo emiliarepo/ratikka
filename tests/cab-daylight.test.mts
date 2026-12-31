@@ -1,8 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry} from 'three'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import {BoxGeometry,type Mesh} from 'three'
 import {complete} from '../web/core/works.js'
+import {startGraphics} from '../web/render/levels.js'
 import {exitOf,seenOutside} from '../web/vehicles/desk/openings.js'
+import {fragmentOf,handedOn,vertexOf} from './fixtures/shader-uniforms.mjs'
 
 const cab={rake:.32,bow:.18,width:1.06,foot:1.4,top:2.5,side:1.3,hood:[.5,1.57,.77] as const},GAP=.1,LOW=[-1.3,.3,-.1],[A,B,C]=[27,25,21]
 /** The four ways out at the point of the grid nearest to a place, each as the way to its light and its share of the sphere. */
@@ -37,4 +41,21 @@ test('light keeps its direction: the left window lights from the left, and a pos
   assert.ok(left[0]<0&&right[0]>0&&Math.abs(left[0]+right[0])<.03)
   const shut=complete(seenOutside(slab(.04,1.6,2,-1.02,1.9,.9),cab)),[,,wall,free]=look(shut,0,1.7,1)
   assert.ok(wall[3]<.002&&Math.abs(free[3]-right[3])<.002)
+})
+
+test('the desk and the arms of Ultra hand on no more values than a card takes, and a phone knows nothing of the windows',async()=>{
+  const noop=()=>{},brush:object=new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:1})},{get:(own,key)=>Reflect.get(own,key)??noop,set:()=>true})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>brush})}})
+  startGraphics(process.env.CAB_STEP==='0'?0:5)
+  const {createTram}=await import('../web/vehicles/artic/index.js'),cabs:Mesh[]=[]
+  for(const {group} of createTram().sections)group.traverse(o=>{if(o.name==='Cab interior')cabs.push(o as Mesh)})
+  const [cab]=cabs,{close}=cab as unknown as {close():readonly Mesh[]}
+  for(const mesh of [cab,...close.call(cab)]){
+    assert.ok(handedOn(mesh)<=16,`${mesh.name}: ${handedOn(mesh)}`)
+    if(process.env.CAB_STEP==='0')assert.doesNotMatch(vertexOf(mesh)+fragmentOf(mesh),/texture_3d/)
+  }
+  if(process.env.CAB_STEP==='0')return
+  assert.match(vertexOf(cab),/texture_3d/)
+  // The step is known once for each run, so the phone gets one of its own.
+  execFileSync(process.execPath,['--test-name-pattern','the desk and the arms',fileURLToPath(import.meta.url)],{env:{...process.env,CAB_STEP:'0',NODE_TEST_CONTEXT:undefined},stdio:'pipe'})
 })

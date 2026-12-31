@@ -75,14 +75,14 @@ export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
 /** Texels to a metre in a view, one metre away. */
 const FINE=HIGH/2/MARGIN
 /** How many texels of the views `wide` metres for each metre on the way from `p` to `q` cover there. */
-const spread=(q:V3,p:V3,wide:F)=>wide.mul(length(q.sub(p))).div(length(q.sub(aroundEye)).max(.3)).mul(FINE)
+export const spread=(q:V3,p:V3,wide:F)=>wide.mul(length(q.sub(p))).div(length(q.sub(aroundEye)).max(.3)).mul(FINE)
 /** The light at a place `q`, spread over so many texels. */
 const lightAt=(map:TextureNode,q:V3,texels:F)=>{
   const blur=log2(max(1,texels)).min(5).toVar()
   return smooth(map,viewOf(q,exp2(blur).mul(.5)).xy,blur).rgb
 }
 /** The same for glass close by, where a texel covers many pixels. Four looks blend sixteen texels along a curve, and slanted edges show no steps. */
-const curvedAt=(map:TextureNode,q:V3,texels:F):V3=>{
+export const curvedAt=(map:TextureNode,q:V3,texels:F):V3=>{
   const blur=log2(max(1,texels)).min(5).toVar(),size=exp2(blur).toVar(),at=viewOf(q,size.mul(1.5)).xy.div(size).sub(.5).toVar(),from=at.floor().toVar(),f=at.sub(from).toVar(),g=f.oneMinus().toVar()
   const first=g.mul(g).mul(g).div(6).toVar(),last=f.mul(f).mul(f).div(6).toVar(),second=f.mul(f).mul(f.sub(2)).mul(.5).add(2/3).toVar(),third=float(1).sub(first).sub(second).sub(last).toVar()
   const low=first.add(second).toVar(),high=third.add(last).toVar(),a=from.sub(.5).add(second.div(low)).toVar(),b=from.add(1.5).add(last.div(high)).toVar()
@@ -183,14 +183,22 @@ const besideGap=(map:TextureNode,q:V3,p:V3)=>{
 /** The street along `r` as a pane shows it, spread over `wide` metres for each metre on the way. Where the ray ends off the street, or by an
  * outline, nobody knows what the mirror sees, and it fades into the street to either side. Pixels that lie together share that doubt: when
  * each judged for itself, panes fell apart into dots. `close` is how much of what stands near before the pane is wanted. */
-export const glassAround=(map:TextureNode)=>{
+export const glassAround=(map:TextureNode,met?:(p:V3,r:V3,wide:F)=>Node<'vec4'>)=>{
   const looked=lookAround(map),past=pastAround(map),near=nearAround(map)
   return (p:V3,r:V3,close:F,wide:F=float(0)):V3=>{
-    const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
-    const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
-    const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p))).toVar()
-    const image=curvedAt(map,q,spread(q,p,wide).max(1.4)).toVar()
-    If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
+    const image=vec3(0).toVar(),search=()=>{
+      const found=looked(p,r).toVar(),q=p.add(r.mul(found.x)).toVar(),at=viewOf(q),own=smooth(map,at.xy).a.toVar(),about=smooth(map,at.xy,2).a
+      const outline=smoothstep(.03,.2,abs(about.sub(own)).div(min(about,own).max(1e-4)))
+      const doubt=shared(max(max(smoothstep(.004,.05,found.y),outline),besideGap(map,q,p))).toVar()
+      image.assign(curvedAt(map,q,spread(q,p,wide).max(1.4)))
+      If(doubt.greaterThan(0),()=>{image.assign(mix(image,past(p,r,wide),doubt))})
+    }
+    if(met){
+      const street=met(p,r,wide).toVar()
+      image.assign(street.rgb)
+      // Beyond the triangles there is the sky, or a house too far off to have any.
+      If(street.w.lessThan(.5),search)
+    }else search()
     const hit=vec2(0).toVar(),there=p.toVar()
     If(close.greaterThan(0),()=>{
       hit.assign(near(p,r))

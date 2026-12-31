@@ -1,4 +1,6 @@
 import {BufferGeometry,CanvasTexture,Euler,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,MathUtils,Matrix4,Mesh,MeshBasicMaterial,SRGBColorSpace,Vector3,type Group} from 'three'
+import {initialLevel} from '../../render/levels.js'
+import {displayLater} from '../../render/optics/later.js'
 import {dials,display,lamp,lamps,place,radio} from './bench.js'
 import {tip} from './console.js'
 
@@ -70,6 +72,7 @@ export function faces(group:Group){
   mesh.name='print'
   mesh.renderOrder=-2
   group.add(mesh)
+  if(initialLevel.passes===3)displayLater(mesh)
   const text=(on:CanvasRenderingContext2D,value:string,x:number,y:number,px:number,colour:string,align:CanvasTextAlign='center',most=1e3,face='Arial, sans-serif')=>{
     on.font=`bold ${px}px ${face}`
     on.fillStyle=colour

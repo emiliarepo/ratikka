@@ -4,6 +4,7 @@ import {Fn,If,Loop,abs,acos,clamp,cross,dot,float,int,max,min,mix,normalize,pow,
 import {BODIES as LIMIT,type Lamplight} from '../gpu/lamplight.js'
 import {number} from '../gpu/nodes.js'
 import {bounds,type MovingCar,type RoadBody} from './velocity.js'
+import {CAR,TALL,lookOf,noPassers,passer} from '../rainlight/passers.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -68,14 +69,14 @@ export function vehicleLight(hidden:F,returned:F,height:F){
 export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
   const rows=Array.from({length:LIMIT*3},()=>new Vector4()),count=number()
   const boxes=uniformArray(rows,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
-  const near:{far:number;at:Matrix4;w:number;l:number;low:number;top:number}[]=[]
+  const near:{far:number;at:Matrix4;w:number;l:number;low:number;top:number;look:number;own:number}[]=[]
   const spare:Matrix4[]=[],spot=new Vector3(),along=new Vector3(),side=new Vector3(),one=new Vector3(1,1,1)
   let used=0,parked:Parked[]=[],from:Vector3|undefined,changed=-1
   const matrix=()=>spare[used++]??(spare[used-1]=new Matrix4())
 
-  function add(eye:Vector3,at:Matrix4,w:number,l:number,top:number){
+  function add(eye:Vector3,at:Matrix4,w:number,l:number,top:number,look:number,own=0){
     const far=spot.setFromMatrixPosition(at).distanceTo(eye)-l
-    if(far<REACH)near.push({far,at,w,l,low:GAP,top})
+    if(far<REACH)near.push({far,at,w,l,low:GAP,top,look,own})
   }
   function gather(eye:Vector3){
     const now=city?.changed??0
@@ -88,20 +89,24 @@ export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
       for(const car of cars??[])if(spot.setFromMatrixPosition(car.at).distanceTo(eye)<REACH+10)parked.push(car)
     }
   }
-  function update(camera:PerspectiveCamera,cars:readonly MovingCar[]|undefined,road:readonly RoadBody[]|undefined){
+  function update(camera:PerspectiveCamera,cars:readonly MovingCar[]|undefined,road:readonly RoadBody[]|undefined,own?:MovingCar['train']){
     const eye=camera.position
     near.length=used=0
     gather(eye)
     for(const {train,dist} of cars??[])if(dist<(REACH+40)**2)for(const {group,length} of train.sections)
-      add(eye,matrix().compose(group.position,group.quaternion,one),train.halfWidth,length/2,3.3)
-    for(const {type,x,y,z,yaw,pitch} of road??[])if(type){
+      add(eye,matrix().compose(group.position,group.quaternion,one),train.halfWidth,length/2,3.3,lookOf(train.stock))
+    for(const {id,type,x,y,z,yaw,pitch} of road??[])if(type){
       const [l,w,top]=bounds[type],at=matrix().makeRotationY(yaw)
       if(pitch)at.multiply(matrix().makeRotationX(pitch))
-      add(eye,at.setPosition(x,y,z),w,l,type==='car'?top*CABIN:top)
+      add(eye,at.setPosition(x,y,z),w,l,type==='car'?top*CABIN:top,type==='car'?CAR:TALL,id)
     }
-    for(const {at,half:[w,l]} of parked)add(eye,at,w,l,1.32)
+    for(const {at,half:[w,l]} of parked)add(eye,at,w,l,1.32,CAR,Math.abs(at.elements[12]))
     near.sort((a,b)=>a.far-b.far)
     count.value=Math.min(near.length,LIMIT)
+    // Panes also show the tram around the eye, which lies in no picture of the street.
+    noPassers()
+    for(const {group,length} of own?.sections??[])passer(matrix().compose(group.position,group.quaternion,one),own!.halfWidth,length/2,GAP,3.3,lookOf(own!.stock))
+    for(const {at,w,l,low,top,look,own} of near)passer(at,w,l,low,top,look,own)
     for(let i=0;i<count.value;i++){
       const {at,w,l,low,top}=near[i],view=camera.matrixWorldInverse
       spot.set(0,(low+top)/2,0).applyMatrix4(at).applyMatrix4(view)

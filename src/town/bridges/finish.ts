@@ -1,7 +1,7 @@
 import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,type Material,type MeshLambertMaterial,type MeshStandardMaterial,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,normalize,positionLocal,pow,property,
-  select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+  normalWorldGeometry,select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
@@ -11,6 +11,7 @@ import {groundTint} from '../ground/colours.js'
 import {carriageway} from '../ground/road.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {initialLevel} from '../../render/levels.js'
+import {SOAKS,deepened,rainedOn} from '../../render/soak.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {streetFill} from '../../render/street-sky.js'
 import {grainLight,slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
@@ -230,6 +231,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
   albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
   albedo.mulAssign(one.sub(rain.mul(.18).mul(step(.01,moisture))))
+  if(!initialLevel.compact)albedo.assign(deepened(albedo,rain.mul(one.sub(snow)).mul(step(.01,moisture).oneMinus()).mul(rainedOn(normalWorldGeometry)).mul(SOAKS.concrete)))
   if(kind==='SECONDARY'){
     const span=max(fwidth(lane.xy),vec2(.001)).toVar()
     If(id.lessThan(0),()=>{

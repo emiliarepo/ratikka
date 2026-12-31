@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {BoxGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,Object3D,PerspectiveCamera,Vector3} from 'three'
+import {growLump} from '../web/render/optics/lumps.js'
+import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
+import {allAround,bodiesOf,joinTrees} from '../web/render/real/near.js'
+import {opened} from '../web/render/real/meter.js'
+import {Still} from '../web/scene/still.js'
+import type {RealLight} from '../web/render/real/index.js'
+
+const stone=new MeshLambertMaterial({color:0x998877})
+function town(){
+  const scene=new Group()
+  for(let i=0;i<30;i++){
+    const house=new Mesh(new BoxGeometry(12,20,12),stone)
+    house.position.set(i%6*30-75,10,Math.floor(i/6)*30-60)
+    scene.add(house)
+  }
+  const posts=new InstancedMesh(new BoxGeometry(.4,5,.4),stone,20)
+  for(let i=0;i<20;i++)posts.setMatrixAt(i,new Matrix4().makeTranslation(i*3-30,2.5,14))
+  scene.add(posts)
+  scene.updateMatrixWorld(true)
+  return scene
+}
+
+test('every triangle around the eye hangs in the joined tree once, inside its boxes',()=>{
+  const lumps=allAround(town(),[],new Vector3(0,2,0)),{rows,shapes,count}=joinTrees(lumps.map(l=>growLump(l))),seen=new Set<number>()
+  assert.equal(count,30*12+20*12)
+  const walk=(at:number,low:number[],high:number[])=>{
+    if(at<0){
+      const first=Math.floor(-at/NAMES),many=-at-first*NAMES
+      for(let i=first;i<first+many;i++){
+        assert.ok(!seen.has(i),'met twice')
+        seen.add(i)
+        for(let k=0;k<3;k++){
+          const p=shapes[i*SHAPE*4+k]
+          assert.ok(p>=low[k]-1e-3&&p<=high[k]+1e-3)
+        }
+      }
+      return
+    }
+    for(const side of [0,1]){
+      const o=at*BRANCH*4+side*8
+      // A tree of a single leaf has a second side that no ray can reach.
+      if(rows[o]>1e8)continue
+      walk(rows[at*BRANCH*4+3+side*4],[...rows.slice(o,o+3)],[...rows.slice(o+4,o+7)])
+    }
+  }
+  walk(0,[-1e9,-1e9,-1e9],[1e9,1e9,1e9])
+  assert.equal(seen.size,count)
+})
+
+test('the same shapes can be joined again, as the first light starts with some of them',()=>{
+  const grown=allAround(town(),[],new Vector3(0,2,0)).map(l=>growLump(l))
+  joinTrees(grown.slice(0,5))
+  const once=joinTrees(grown),again=joinTrees(grown)
+  assert.deepEqual(once.rows,again.rows)
+  assert.deepEqual(once.shapes,again.shapes)
+})
+
+test('what is far, small, hidden or bent by the card stays out, and the nearest comes first',()=>{
+  const scene=town(),count=()=>allAround(scene,[],new Vector3(0,2,0)).flatMap(l=>'pieces' in l?l.pieces:[]).length,before=count()
+  const add=(o:Object3D)=>{scene.add(o);scene.updateMatrixWorld(true);return count()-before}
+  const far=new Mesh(new BoxGeometry(20,20,20),stone);far.position.x=2000
+  const tiny=new Mesh(new BoxGeometry(.05,.05,.05),stone);tiny.position.x=100
+  const hidden=new Mesh(new BoxGeometry(9,9,9),stone);hidden.visible=false
+  const bent=new Mesh(new BoxGeometry(9,9,9),Object.assign(new MeshBasicMaterial(),{positionNode:{}}))
+  for(const o of [far,tiny,hidden,bent])assert.equal(add(o),0)
+  assert.equal(add(new Mesh(new BoxGeometry(9,9,9),stone)),1)
+  const eye=new Vector3(75,2,60),[first]=allAround(town(),[],eye)
+  assert.ok('pieces' in first)
+  assert.ok(Math.hypot(first.pieces[0].places[12]-eye.x,first.pieces[0].places[14]-eye.z)<30)
+})
+
+test('people nearby have a closed body that looks outwards, and those who sit or are far have none',()=>{
+  const eye=new Vector3(),one=bodiesOf([{x:4,y:3,z:2,yaw:1},{x:90,y:0,z:0,yaw:0},{x:1,y:0,z:1,yaw:0,pose:'sit'}],eye)!,{shapes,count,low,high}=growLump(one)
+  assert.ok(low[1]>=3&&high[1]<3+1.8&&low[0]>3.6&&high[0]<4.4)
+  const p=new Vector3(),u=new Vector3(),v=new Vector3()
+  let outwards=0
+  for(let i=0;i<count;i++){
+    p.fromArray(shapes,i*12);u.fromArray(shapes,i*12+4);v.fromArray(shapes,i*12+8)
+    const n=u.clone().cross(v),middle=p.clone().addScaledVector(u,1/3).addScaledVector(v,1/3).sub(new Vector3(4,p.y,2))
+    if(n.y>1e-6||n.dot(middle.setY(0))>0)outwards++
+  }
+  assert.ok(outwards>count*.8,`${outwards} of ${count}`)
+  assert.equal(bodiesOf([],eye),undefined)
+})
+
+test('an empty place has a tree that no ray can hit',()=>{
+  const {rows,count}=joinTrees([])
+  assert.equal(count,0)
+  assert.ok(rows[0]>1e8&&rows[8]>1e8)
+})
+
+test('light is followed once all is still, and let go when the eye or the sky moves',()=>{
+  const camera=new PerspectiveCamera(),light={frame:()=>true,dispose:()=>{gone++},start:()=>Promise.resolve()}
+  let gone=0,made=0,sky='noon'
+  const make=()=>new Still(camera,()=>{made++;return light as unknown as RealLight},()=>sky,()=>assert.fail())
+  const rest=(s:Still)=>{for(let i=0;i<9;i++)s.rest(false)}
+  const busy=make()
+  for(let i=0;i<9;i++)busy.rest(true)
+  assert.ok(!busy.on,'not while the street still fills')
+  for(let i=0;i<9;i++){camera.position.x+=.1;busy.rest(false)}
+  assert.ok(!busy.on,'not on the way')
+  for(const move of [()=>{camera.position.z+=.01},()=>{camera.rotateY(.01)},()=>{camera.fov+=1},()=>{sky+='!'}]){
+    const s=make()
+    rest(s)
+    assert.ok(s.on)
+    assert.equal(s.frame(),'drawn')
+    move()
+    assert.equal(s.frame(),'moved')
+    s.dispose()
+    assert.ok(!s.on)
+  }
+  assert.equal(made,4)
+  assert.equal(gone,4)
+})
+
+test('a camera opens for a dark street and closes for a bright one',()=>{
+  const place=(light:number)=>Float32Array.from({length:4096},(_,i)=>[light,1,.3,20][i%4]),sky=Float32Array.from({length:4096},(_,i)=>[9,0,0,-1][i%4])
+  assert.ok(opened(place(.02)).gain>opened(place(.2)).gain)
+  assert.ok(opened(place(.2)).gain>opened(place(2)).gain)
+  assert.ok(opened(place(.02)).gain*.02<opened(place(.2)).gain*.2,'a night stays darker')
+  assert.equal(opened(sky).gain,1)
+  assert.equal(opened(new Float32Array(0)).gain,1)
+})

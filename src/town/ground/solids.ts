@@ -1,5 +1,6 @@
 import {radius} from '../buildings/walls.js'
 import {SIZE} from './spatial.js'
+import {isThing,sizes} from '../yards/sizes.js'
 import {clamp,smooth} from '../../core/route.js'
 import type {Horizontal} from '../../core/stride.js'
 
@@ -67,6 +68,11 @@ function solids(tile:SolidTile){
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
+    else if(isThing(kind)&&kind!=='fence'&&kind!=='hedge'){
+      const [long,wide]=sizes[kind],r=Math.min(long,wide)
+      file(cells,{...line(x,y,z,yaw,long-r,r),...kind==='sandpit'&&{high:.3}})
+    }
+    else if(kind==='fence'||kind==='hedge')file(cells,line(x,y,z,yaw,sizes[kind][0],kind==='hedge'?.3:.05))
     else if(kind==='parked_car'&&!(typeof id==='string'&&tile.emptyBays?.has(id))){
       // Parked cars can turn and shift inside their surveyed bay.
       const car={x,y,z,tx:Math.cos(yaw),tz:Math.sin(yaw),h:2.43,w:.95}
