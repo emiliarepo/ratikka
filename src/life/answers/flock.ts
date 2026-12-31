@@ -15,6 +15,8 @@ const ROUND={pigeon:6.4,seagull:8.6},WAVE=.55
 const NOTICE=1.9,CALM=4.5
 /** Metres beside a vehicle in which a bird is in its way, and in which a shy one flees from a tram or a bus. About half of them are shy. */
 const HIT=1.3,SHY=3.6,BIG=.8,TIMID=.5
+/** Metres within which a bird keeps an eye on whoever chased it, and how fast it turns, in radians a second. */
+const WARY=16,TURN=2.4
 /** Seconds between two looks for a place. */
 const LOOK=.8
 const lot=(a:number,b=0)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)}
@@ -22,7 +24,7 @@ const soft=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u)}
 /** Paving between the rails, where crumbs lie open. Not grass or ballast. */
 const paving=new Map([...['asphalt','roadsetts','concrete roadway'].map(kind=>[kind,LOTS] as const),...['setts','granite','pavement','asphalt pavement','tracks','platform'].map(kind=>[kind,WALKS] as const)])
 
-interface Bird {animal:Animal;home:Place;/** Which way it turns, and how wide and high it goes. */side:number;wide:number;high:number;/** When it reacts, as a share of `WAVE`. */late:number;/** Seconds in the air, or below 0 on the ground. */up:number;/** Whether it also flees from what only passes beside it. */shy:boolean;/** Whether it has made up its mind to come down in this round. */lands:boolean}
+interface Bird {animal:Animal;home:Place;/** Which way it turns, and how wide and high it goes. */side:number;wide:number;high:number;/** When it reacts, as a share of `WAVE`. */late:number;/** Seconds in the air, or below 0 on the ground. */up:number;/** Whether it also flees from what only passes beside it. */shy:boolean;/** Whether it has made up its mind to come down in this round. */lands:boolean;/** Whether somebody on foot chased it. */wary:boolean}
 interface Site extends Place {tx:number;tz:number}
 
 /** Seconds until a vehicle is over a place, or infinity if it never will be. What stands there now is as good as due. */
@@ -86,7 +88,7 @@ export function createFlock(routes:Readonly<Record<string,{points:Points}>>){
       // They keep half a metre from each other, spread along the track.
       const along=(i-(count-1)/2)*(water?1.1:.62)+(lot(key,i)-.5)*.4,off=(lot(key,i+20)-.5)*1.5,px=x+tx*along-tz*off,pz=z+tz*along+tx*off
       const home={x:px,y:floor(px,pz).y,z:pz}
-      birds.push({home,side:lot(key,i+40)<.72?1:-1,wide:(water?6:4.2)+1.6*lot(key,i+60),high:(water?7.5:6)+2*lot(key,i+80),late:lot(key,i+100),up:-1,shy:lot(key,i+160)<TIMID,lands:false,
+      birds.push({home,side:lot(key,i+40)<.72?1:-1,wide:(water?6:4.2)+1.6*lot(key,i+60),high:(water?7.5:6)+2*lot(key,i+80),late:lot(key,i+100),up:-1,shy:lot(key,i+160)<TIMID,lands:false,wary:false,
         animal:inhabit({...home,species,yaw:lot(key,i+120)*6.28,scale:.94+.12*lot(key,i+140),seed:key+i*71,swimming:false})})
     }
     shown.push(...birds.map(b=>b.animal))
@@ -114,8 +116,16 @@ export function createFlock(routes:Readonly<Record<string,{points:Points}>>){
         if(b.up<0){
           a.phase+=step*.39
           // The wave runs through the flock. Whoever stands right before the wheels does not wait for it.
-          if(!close&&due>NOTICE+WAVE*(1-b.late)*.9)continue
+          if(!close&&due>NOTICE+WAVE*(1-b.late)*.9){
+            if(b.wary){
+              const watches=a.d2<WARY*WARY,way=Math.atan2(eye.x-a.x,eye.z-a.z)-a.yaw
+              a.state=watches?'alert':'idle'
+              if(watches)a.yaw+=Math.max(-TURN*step,Math.min(TURN*step,Math.atan2(Math.sin(way),Math.cos(way))))
+            }
+            continue
+          }
           b.up=0
+          b.wary||=close&&due>NOTICE+WAVE
           b.side=away(home,passers,site)||b.side
           b.lands=false
           a.state='fly'

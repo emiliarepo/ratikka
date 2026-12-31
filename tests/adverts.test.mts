@@ -23,6 +23,7 @@ test('a station keeps its posters for a campaign, and no poster hangs everywhere
   }
   assert.deepEqual(hanging('1000102',now),hanging('1000102',now+3600e3))
   assert.notDeepEqual(hanging('1000102',now),hanging('1000102',now+15*86400e3))
+  assert.ok(hanging('central-tunnel',now).every(Boolean),'a place without a number asks for pictures without a name')
 })
 
 test('a place in the light of lamps never gets a poster on white paper',()=>{

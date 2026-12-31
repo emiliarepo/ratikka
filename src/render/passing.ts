@@ -32,6 +32,8 @@ export const SHOWER=REST[1]
 export const TURN=300
 /** One in five trips, and later one in five hours of the same trip. */
 const CHANCE=.2,AGAIN=3600
+/** Metres a second at which a front comes in, and how long before its shower one sees it over the roofs. */
+const COMES=13,SIGHTED=1800
 /** Longer than this between two moments is a jump, not a wait. */
 const JUMP=600
 
@@ -82,7 +84,7 @@ export function createPassing(random:()=>number=Math.random){
   let last:Pick<SkyTime,'weather'|'season'>&{live:boolean}|undefined
   let shown:Turning|undefined,turn:{from:Turning;at:number}|undefined
   const roll=()=>{
-    at=random()<passing.chance?-(180+720*random()):-Infinity
+    at=random()<passing.chance?-(180+(SIGHTED-180)*random()):-Infinity
     next=AGAIN
   }
   const passing={
@@ -106,8 +108,10 @@ export function createPassing(random:()=>number=Math.random){
       if(next<=0&&!(at<SHOWER&&at>-Infinity))roll()
       return shown=passingSky(at,weather)
     },
+    /** Metres to the front that brings the shower. It is overhead when the first drops fall, and its cloud then covers the whole sky. */
+    get front(){return at>=-SIGHTED&&at<GATHER?COMES*(RAIN[0]-at):undefined},
     /** Another trip, another sky. */
-    reset(){last=turn=shown=undefined},
+    reset(){last=turn=shown=undefined;at=-Infinity},
     /** Starts the shower now, as at a given second of it, for pictures. */
     begin(seconds=0){at=seconds}
   }

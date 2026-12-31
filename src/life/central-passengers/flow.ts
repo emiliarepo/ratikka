@@ -3,7 +3,7 @@ import type {Position} from '../../vehicles/saloon/index.js'
 import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type Curve,type Entry,type Spot} from './paths.js'
 import {arrivals} from '../passages/arrivals.js'
 import {seed} from '../people/kit.js'
-import {floorHeight,hallFloor,lobby,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
+import {floorHeight,hallFloor,lobby,rooms,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
 import {stockOf,unitsOf,type Coupled} from '../../vehicles/commuter/coupling.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 
@@ -63,9 +63,12 @@ const random=(id:number)=>seed(id)/4294967296
 export const world=(u:number,v:number)=>({x:u*c+v*s-200,z:v*c-u*s-100})
 export const local=(x:number,z:number):Spot=>({u:(x+200)*c-(z+100)*s,v:(x+200)*s+(z+100)*c})
 
+/** Whether this place is under the roof of the halls or of the west wing, and not by the trains. */
+export const indoors=(u:number,v:number)=>v>lobby.front||u<rooms.travel.u1&&v>rooms.end.v0
+
 /** Whether a person can stand here, on a platform or in the halls. */
 export function clear(station:Station,u:number,v:number){
-  if(v>lobby.front)return roomToWalk(u,v)
+  if(indoors(u,v))return roomToWalk(u,v)
   const {x,z}=world(u,v)
   const q=station.surface(x,z)
   return q?.kind==='platform'&&!q.blocked&&!station.blocks?.(x,z)
@@ -371,9 +374,9 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
 const PLATFORM=4.1,DEPTH=3.9
 /** Height of the floor under a traveller, who may be on the stairs to the Metro. */
 export function under(u:number,v:number){
-  if(v<lobby.front)return PLATFORM
+  if(!indoors(u,v))return PLATFORM
   const down=(v-STAIRS.head)/(STAIRS.foot-STAIRS.head)
-  return down>0?hallFloor-DEPTH*Math.min(1,down):floorHeight(u)
+  return down>0?hallFloor-DEPTH*Math.min(1,down):floorHeight(u,v)
 }
 /** Where a traveller is now, in the world. */
 export function sample(p:Traveller):StreetPerson & {distance:number}{

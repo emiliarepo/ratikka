@@ -244,8 +244,8 @@ export class Engine{
         motion.brake=now[o+S.brake]
         motion.doors=now[o+S.doors]
         motion.wet=now[W.soak]
-        motion.sand=now[o+S.sand]
-        motion.slip=now[o+S.slip]
+        motion.spin=now[o+S.spin]
+        motion.sand=motion.slip=0
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
         motion.indoor=now[o+S.indoor]>0
@@ -257,6 +257,9 @@ export class Engine{
         motion.bridge[part]=now[o+S.setts]
         motion.rough[part]=now[o+S.rough]
         motion.ground[part]=now[o+S.ground]
+        const sand=motion.sands[part]=now[o+S.sand],slip=motion.slips[part]=now[o+S.slip]
+        motion.sand=Math.max(motion.sand,sand)
+        motion.slip=Math.max(motion.slip,slip)
       }
     }
     for(let i=0;i<count;i++){

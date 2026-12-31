@@ -1,5 +1,5 @@
 import {cabKit,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit} from '../desk/kit.js'
-import {LEAN,bench,driverSeat,flanks,header,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
+import {LEAN,bench,driverSeat,flanks,header,leftPaper,monitor,panel,pillars,seat,type Nose,type Panel} from '../desk/console.js'
 import {BLACK,GREY,MOULDED,PLATE,handset,ignition,key,knob,lever,mushroom,round,runningSheet,slip,small,sticker,tape,toggle} from '../desk/fittings.js'
 import {coat,extinguisher,lanyard} from '../desk/belongings.js'
 import {coffee,paperCup} from '../desk/cup.js'
@@ -179,5 +179,6 @@ export function articCab(nose:Nose,opening:Omit<Opening,'foot'|'top'|'side'|'hoo
     kit.block(.62,.076,.0016,.0005,.004)
     kit.on([-.06,0,.0016],0,()=>runningSheet(kit))
   })
-  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77]},undefined,{name:'desk-artic',parts:['desk',posts],glass:nose})
+  if(deep)leftPaper(kit)
+  return cabMesh(kit,{...opening,foot:nose.foot,top:nose.top,side:nose.side,hood:[desk.cheek,1.57,.77],paper:deep},undefined,{name:'desk-artic',parts:['desk',posts],glass:nose})
 }

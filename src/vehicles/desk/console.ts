@@ -3,6 +3,7 @@ import {CLOTH,ENAMEL,GLASS,GRAINED,LAMP,RUBBER,SMOOTH,type CabKit,type Point} fr
 import {BLACK,GREY,SEAL,bezel,screw} from './fittings.js'
 import {cord,hook} from './belongings.js'
 import type {Spot} from './cup.js'
+import {legend} from './legends.js'
 import {footwell} from './footwell.js'
 
 /** The inside of the front of a vehicle, in metres from its tip. */
@@ -71,6 +72,18 @@ export function bench(kit:CabKit,nose:Nose,screens:Panel,{desk,width,aside=0}:Fi
   /** The same place, for a cup to stand there. */
   const spot=(x:number,v:number):Spot=>({at:place(x,v),slope:Math.PI/2-LEAN,turn:-Math.sign(x)*Math.atan(SWEEP)})
   return {place,on,spot,cheek,aside,width}
+}
+/** A sheet of paper that somebody has left on the slope between the hood and the glass, on Ultra. Hardly any of it shows from the seat, but it lies pale
+ * in the foot of the windscreen by day. Half its width and its length, its place beside the middle of the desk, and its turn. */
+export const LEFT={half:.074,long:.2,x:.2,y:1.478,z:.58,turn:.14,slope:.522}
+export function leftPaper(kit:CabKit,aside=0){
+  const [left,bottom,right,top]=legend.sheet,{half,long,x,y,z,turn,slope}=LEFT,n=5,c=Math.cos(turn),s=Math.sin(turn)
+  kit.use(0xa9a69b,CLOTH)
+  // One corner has come up a little.
+  kit.on([aside+x,y,z],-Math.PI/2-slope,()=>kit.sheet(n,n,(i,j)=>{
+    const u=(i/(n-1)*2-1)*half,v=(j/(n-1)-.5)*long
+    return [u*c-v*s,u*s+v*c,.005+.012*(i*j/(n-1)**2)**3]
+  },false,(i,j)=>[left+(right-left)*i/(n-1),bottom+(top-bottom)*j/(n-1)]))
 }
 export type Bench=ReturnType<typeof bench>
 /** A cabinet beside the desk, from the edge of the desk to the wall, with a rubber mat on its top. */

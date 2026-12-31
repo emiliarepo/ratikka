@@ -1,9 +1,9 @@
 import * as T from 'three';
-import type { Cab, Part } from '../desk/parts.js';
+import { BEYOND, type Cab, type Part } from '../desk/parts.js';
 import type { Train } from '../../travel/session.js';
 import { needsWipers } from '../../core/rounds.js';
 
-type State = Partial<Train> & {weather?:string,wipers?:boolean,reverse?:boolean};
+type State = Partial<Train> & {time?:number,weather?:string,wipers?:boolean,reverse?:boolean};
 const keys = ['OVET', 'KELLO', 'SUUNTA', 'PYYHIN', 'HÄTÄ'];
 const unit = (value?:number) => typeof value==='number' && Number.isFinite(value) ? T.MathUtils.clamp(value,0,1) : 0;
 
@@ -27,7 +27,8 @@ export function controller(cab:Cab, group:T.Object3D) {
     const locked = !!state.open || (state.doors??0) > 0 || (state.interlock??0) > 0;
     const brake = state.emergency ? 1 : unit(state.brake);
     const effort = brake ? -brake : locked ? 0 : unit(state.traction);
-    cab.turn('lever', effort);
+    // Past the detent at the end of the brake lies the quick brake.
+    cab.reach(state.emergency ? -BEYOND : effort, state.time);
     cab.turn('reverse', reverse ? -0.58 : 0.58);
     cab.wipe(state.wipers);
     return { reverse, locked, effort, wiping: state.wipers ?? needsWipers(state.weather) };
