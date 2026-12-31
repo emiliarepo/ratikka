@@ -32,13 +32,16 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         const slowed=exp(age.mul(-1.15)).toVar(),p=born.xyz.add(motion.xyz.mul(one.sub(slowed)).div(1.15)).toVar(),lot=fract(born.w.mul(5.3).add(motion.x.mul(7.31)).add(motion.y.mul(31.7))).toVar()
         // Eddies as long as the tram is wide roll it over, slower and slower.
         const roll=age.mul(2.6).mul(slowed.mul(.6).add(.4)).add(lot.mul(6.28)).toVar(),wide=min(age,1.6).mul(.34).toVar()
-        p.addAssign(vec3(cos(roll),sin(roll).mul(.55).add(.3),sin(roll.mul(.8).add(1))).mul(wide))
+        const free=cleared?shape.z.greaterThan(2.5):undefined
+        // A veil only sinks.
+        p.addAssign(vec3(cos(roll),sin(roll).mul(.55).add(free?select(free,-.2,.3):.3),sin(roll.mul(.8).add(1))).mul(wide))
         p.y.subAssign(max(age.sub(1.1),0).pow2().mul(.05))
         const size=mix(shape.x,shape.y,sqrt(f)).toVar(),mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),turn=lot.mul(6.28).add(age.mul(lot.sub(.5)).mul(1.4)).toVar(),c=cos(turn),s=sin(turn)
         own.assign(lot)
         spent.assign(f)
         ahead.assign(mv.z.negate())
-        deep.assign(size.mul(.4))
+        // Thin branches stand in a veil. A hard cut at their depth would leave them black and jagged.
+        deep.assign(free?select(free,size.mul(.4).max(1.6),size.mul(.4)):size.mul(.4))
         at.assign(corner.xy.mul(2))
         const off=vec2(corner.x.mul(c).sub(corner.y.mul(s)),corner.x.mul(s).add(corner.y.mul(c))).mul(size).toVar()
         // What rolls out from below is drawn out along the way of the tram, and stays low.
@@ -46,7 +49,7 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         off.assign(select(shape.z.lessThan(.5),flat.mul(along.mul(1.7)).add(off.sub(flat.mul(along)).mul(.62)),off))
         mv.xy.addAssign(off)
         // The street hides the lower half of what rises from it. A veil hangs free.
-        const free=cleared?shape.z.greaterThan(2.5):undefined,rises=p.y.add(off.y).sub(born.y).add(.25)
+        const rises=p.y.add(off.y).sub(born.y).add(.25)
         high.assign(free?select(free,1,rises):rises)
         thick.assign(shape.w.mul(smoothstep(0,.05,f)).mul(one.sub(f).pow(1.4)).mul(smoothstep(.5,2.6,ahead)).mul(smoothstep(130,55,ahead)))
         const sight=normalize(p.sub(cameraPosition)).toVar(),dust=cleared?shape.z.equal(2):shape.z.greaterThan(1.5),sky=mix(u.skyMid,u.horizon,.5)

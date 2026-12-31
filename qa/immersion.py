@@ -182,8 +182,9 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(v.fall&&s.falls){
     const [kind,ahead,up,right,wait]=v.fall,e=s.camera.matrixWorld.elements,l=Math.hypot(e[8],e[10]),f={x:-e[8]/l,z:-e[10]/l},{x,y,z}=s.camera.position,at={x:x+f.x*ahead-f.z*right,y:y+up,z:z+f.z*ahead+f.x*right}
     if(kind==='lump')s.falls.lump(g.clock-wait,at,s.city.ground.surface(at.x,at.z).y,{x:-f.z,z:f.x},1.6)
-    else s.falls.veil(g.clock-wait,at,2,4,150)
-    for(let i=0;i<8;i++)s.frame(1e-3,{})
+    else s.falls.veil(g.clock-wait,at,2,4)
+    // What has not been in a picture before is left out until its shader is ready.
+    for(let i=0;i<240&&(i<12||s.display.missed);i++){s.frame(1e-3,{});await new Promise(requestAnimationFrame)}
   }
   const gl=s.gl
   if(gl.getError()||s.city.failed.size)throw Error('Failed scene')

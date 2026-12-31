@@ -34,12 +34,12 @@ export function createFalls({puffs,powder,eaves,fronts,ground}:Parts,random:()=>
   let due:number=PAUSE[0],shook=-Infinity
   const at=new T.Vector3()
   const near=(eye:Spot,x:number,z:number,most=REACH)=>(x-eye.x)**2+(z-eye.z)**2<most*most
-  /** Powder that the wind draws out of a crown. It hangs in the air for seconds. */
-  function veil(clock:number,{x,y,z}:Spot,wide:number,high:number,much:number){
+  /** Powder that the wind draws out of a crown. It hangs below the branches for seconds, thin enough to see the crown through it. */
+  function veil(clock:number,{x,y,z}:Spot,wide:number,high:number,much=70){
     const {x:east,y:south}=wind.way.value,hard=1+2.2*blowAt(x,z)
     for(let i=0;i<much;i++){
       const a=random()*Math.PI*2,r=Math.sqrt(random())*wide*1.5
-      powder(clock+random()*1.3,x+Math.cos(a)*r,y+(.3-1.3*random())*high,z+Math.sin(a)*r,(east*hard+(random()-.5)*.5)*1.6,-1-random(),(south*hard+(random()-.5)*.5)*1.6,2.6+random()*2,.7,2+random()*1.8,.08+random()*.12)
+      powder(clock+random()*1.3,x+Math.cos(a)*r,y-(.15+.75*random())*high,z+Math.sin(a)*r,(east*hard+(random()-.5)*.5)*1.6,-1.6-1.6*random(),(south*hard+(random()-.5)*.5)*1.6,2.2+random()*1.8,.4,1.2+random(),.05+random()*.07)
     }
   }
   /** A lump breaks into a few pieces as it falls, with powder behind it. */
@@ -104,7 +104,7 @@ export function createFalls({puffs,powder,eaves,fronts,ground}:Parts,random:()=>
         const floor=ground.surface(roof.x,roof.z)
         if(!floor.missing&&floor.y<roof.y)lump(clock,roof,floor.y,roof.away,roof.wide)
       }
-      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4,150)
+      else if(tree)veil(clock,{x:tree.x,y:tree.y+tree.tall*.85,z:tree.z},tree.tall*.2,tree.tall*.4)
     },
     veil,lump,
     /** For checks: the next fall comes now. */
