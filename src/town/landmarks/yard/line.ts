@@ -4,6 +4,7 @@ import {complete} from '../../../core/works.js'
 // contact wire hangs from the arch girders and the western undercroft.
 import * as T from 'three'
 import {lightPlatforms} from '../../../render/platform-light.js'
+import {plainPiece} from '../../../render/packed.js'
 import {number} from '../../../render/gpu/nodes.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import {batch,type Point3} from '../laiturikatos/frame.js'
@@ -92,7 +93,7 @@ export function* tractionSteps(group: T.Group,data: OverheadData){
     }
   }
   yield
-  const mesh=g.finish()
+  const mesh=plainPiece(g.finish())
   mesh.name='Ajojohdot ja portaalit'
   const heads=bulbs.finish(),darkness=number()
   // The rough outdoor slabs return a faint reflection of the mast heads.
