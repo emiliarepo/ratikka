@@ -242,7 +242,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(last.get(o)===material&&!away)return material
     const key=shapeKey(o)
     if(away||!known.get(material)?.has(key)){
-      if(late.get(material)?.has(key)||on&&after<=0&&!never(o)&&(mirrors&&!cut&&unpainted(material)||!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key))&&!unpainted(material)))){
+      if(late.get(material)?.has(key)||on&&after<=0&&!never(o)&&(mirrors&&!leapt&&unpainted(material)||!waits(o,cut||!away&&!phone&&shaders.has(shaderKey(material,key))&&!unpainted(material)))){
         want(o,material,key,!hidden(material,key))
         return standIn(o,material)
       }

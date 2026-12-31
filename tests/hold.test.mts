@@ -631,6 +631,9 @@ test('a computer paints a large picture ahead instead of within a reflection or 
     // Even what must not be missing beside the eye may be missing from a reflection.
     near=true
     s.mesh('floor',new T.MeshBasicMaterial({map:paint('floor')}))
+    // The mirror of the water was away for a while, and the player drove on meanwhile.
+    sea.position.x=500
+    sea.updateMatrixWorld()
     assert.deepEqual([s.frame(sea),painted.length],[['platform'],1],'one part a frame')
     near=false
     assert.deepEqual(s.frame(),['platform'],'a far view waits as well, though the shader is known')
