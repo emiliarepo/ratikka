@@ -494,10 +494,14 @@ function appendFigure(clay:Clay,look:Look,detail:Detail,omit:Omit,seated:boolean
             const r=width*(1-.07*bump(y,.519,.03)-.22*ease((y-.54)/.08))
             const t=Math.min(1,(h-.465)/.07)**.7
             const x=lerp(x0,r*side*(1+.058*back),t)
-            const z=lerp(z0,-r*front-.031,t)+.008*back*Math.max(0,-front)
+            const z=lerp(z0,-r*front-.031+.008*back*Math.max(0,-front),t)
             const p:XYZ=[x,TORSO+y,z-.004*tendon-.002*front+.004*pit]
             const tone=.87-.14*ease((y-.51)/.058)+.11*tendon-.36*pit
-            const v=neckVertex(clay,p,skin,tone,joint(y-.505,.045,bones.torso,bones.neck,bones.head))
+            // The higher back edge stays with the shirt. Blend towards
+            // the head by row so lowering the head cannot fold the first
+            // strip of skin down through the binding.
+            const at=lerp(y,h,ease(-front))
+            const v=neckVertex(clay,p,skin,tone,joint(at-.505,.045,bones.torso,bones.neck,bones.head))
             return clay.comb(v,[side,0,-front],ease((.54-y)/.026)*ease(front))
           })
           return cols.map((_,i)=>row[Math.floor(i/2)])

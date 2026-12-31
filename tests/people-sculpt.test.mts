@@ -1977,6 +1977,26 @@ test('the throat and the skin above a round collar face the sun together',()=>{
   assert.ok(neck.length>=4&&Math.max(...neck)-Math.min(...neck)<.1*127)
 })
 
+test('the nape rises from the back of a T-shirt when the head settles and turns',()=>{
+  const pose=new Float32Array(poseSize)
+  for(const id of [96,1486,488,434]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const form=sculpt(model,look)!,{position:p,color}=form
+    const nape:number[]=[]
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]===stuffs.skin&&Math.abs(p[i])/UNIT<.003&&p[i+2]/UNIT>.035&&p[i+1]/UNIT>1.45)nape.push(i/4)
+    }
+    nape.sort((a,b)=>p[4*a+1]-p[4*b+1])
+    assert.ok(nape.length>=3)
+    for(const turn of [-.5,0,.5]){
+      const {torso}=strike({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',look:[turn,0]},look,18.16,0,pose,0,undefined,undefined,form.fit)
+      const inverse=torso.clone().invert()
+      const [edge,low,high]=nape.slice(0,3).map(i=>posedPoint(form,pose,i).applyMatrix4(inverse).y)
+      assert.ok(edge<low&&low<high,`nape of ${id} folds into the collar at ${turn}`)
+    }
+  }
+})
+
 test('the base of the neck stays inside the collar when the head turns',()=>{
   for(const id of [38,108,4801]){
     const look=lookOf(id,'winter',{proportions:true})
