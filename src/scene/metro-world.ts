@@ -528,7 +528,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
-      model.stationLight(lamplit*clamp((130-gap)/70,0,1))
+      const beside=clamp((130-gap)/70,0,1)
+      model.stationLight(lamplit*beside,beside)
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []

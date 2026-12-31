@@ -4,7 +4,7 @@ import type {Node} from 'three/webgpu'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {litFascia} from '../../parts/platforms/illumination.js'
-import {carriageLight} from '../../parts/platforms/gleam.js'
+import {carriageLight,lampFace} from '../../parts/platforms/gleam.js'
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {paint} from '../../parts/platforms/finishes.js'
@@ -144,7 +144,7 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const edge=abs(across.sub(frame.half(0)-.063))
     const strip=vec3(.57,.65,.79).div(edge.pow2().add(h.sub(2.48).pow2().mul(.25)).add(.52))
     const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09)).toVar()
-    if(floor)return (ultra?trodden(painted.mul(vec3(1.12,1.16,1.2)),8):painted).mul(bounce).mul(.59).add(carriageLight())
+    if(floor)return (ultra?trodden(painted.mul(vec3(1.29,1.41,1.55)),8):painted).mul(bounce).mul(ultra?.72:.59).add(carriageLight())
     if(ultra&&kind==='rock')bounce.addAssign(vec3(.23,.21,.185).mul(smoothstep(3.3,4.4,h)))
     const surface=!ultra||kind==='plain'?painted:kind==='rock'?rawConcrete():glazed(kind,vec2(along,beside),h,3.527,axis,(at,blur)=>{
       const lamp=strips(at.x,abs(at.y)),far=lamp.dx.pow2().add(lamp.dz.pow2())
@@ -158,7 +158,7 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const advert=smoothstep(.19,.32,panel).oneMinus().mul(smoothstep(-1.3,1.3,h)).mul(smoothstep(2.2,4.7,h).oneMinus())
     const returnGlow=vec3(.041,.045,.056).mul(advert.add(.24)).mul(acrossTrack)
     const lit=surface.mul(bounce).mul(foot).add(returnGlow)
-    return mix(lit,painted.mul(3.2),smoothstep(1.5,1.9,ink.g))
+    return mix(lit,lampFace(painted.mul(3.2)),smoothstep(1.5,1.9,ink.g))
   })()
   const paving=light('floor'),shell=light('plain'),walls=litFascia(shell)
   const linings=ultra?{tile:light('tile'),metal:light('metal'),rock:light('rock')}:undefined
