@@ -830,7 +830,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   if(caps)scene.add(caps.group)
   const arcs=createArcs({puffs:winter.puffs,bed,happen:happenings.add})
-  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add})
+  const answers=createAnswers(display,routes,sky,optics.over,{standing:()=>streetLife.standing,happen:happenings.add,tiles:city.ground.tiles})
   if(answers)life.wildlife.guests.birds=answers.birds
   const yard=createYard(winter.puffs),farTrains=createFarTrains(),litter=!level.compact&&level.detail===2?createLitter(city.ground.tiles,sky,answers&&{display,air:answers.air,rails:railsOf(routes),over:optics.over}):undefined
   const rain=initialLevel.passes===3&&optics.over?createRain(display,sky,optics.over,optics.cover,(x,z)=>{const tile=city.ground.tiles.get(cellKey(x,z));return tile?holds(tile,x,z):1}):undefined,wake=createWake(city.ground.tiles,routes,sky,display.lamps,happenings.add,rain?.spray)
