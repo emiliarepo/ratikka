@@ -97,6 +97,15 @@ The client makes them all from the track lines in the city, in `src/stations/rai
 
 Railheads are fitted through terrain samples and interpolated under bridges and roofs. All railway heights are estimates.
 
+### Track and platforms from close by
+
+Ultra draws this, and the other levels keep plain shapes and one small picture of the stones.
+
+- **One heap of stones.** `src/render/broken-stone.ts` pours stones of 3 to 6 cm. The relief of the bed is a picture of that heap, and within 4.4 m of the eye `near-track.ts` puts the same stones in the same places as real shapes. Change the heap, never one of the two alone. Above 6 m/s the near stones are left out. The open Metro stretches read the same picture.
+- **What lies where.** `HEAPED` in `src/stations/rail/bed.ts` is the height of the bed across a track. It has to stay below the tops of the sleepers. Dust browns the stones beside the rails, and oil blackens them where trains stand at a platform. Welds and fishplates come from the trackbed that the wheels sound on, so a joint is seen where it is heard.
+- **Rain and snow.** `exposed` in `exposure.ts` says how much of them reaches a place. It reads the map of roofs that also keeps the platforms dry (`rainFalls`). That map holds no ground and ends 36 m from the eye, so tunnels come from `trainTunnels`: `underSky` marks each corner of the bed and rails, and `ROOFED` is added to the colour of a sleeper. Give new track the same marks, or it is wet in tunnels.
+- **Platforms.** `src/render/gpu/paving.ts` lays the slabs, puddles and winter grit, and `platform-edge.ts` the ribs of the guide strip.
+
 ## On phones
 
 On a phone that starts at Light quality, the Central platforms, wires and trains are built on approach. They are prepared 48 m before they appear and dropped 192 m after, so a small reversal does not rebuild them. The signs share one texture.
