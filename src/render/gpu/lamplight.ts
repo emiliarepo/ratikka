@@ -31,8 +31,10 @@ export const BODIES=24
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const STREAK=.36,OPEN=.8
+/** The same on Ultra, and how many times as strong a dipped beam is there as a lamp that shines all around. In photographs headlights draw the brightest lines of all. */
+const LINES=.9,DIPPED=5
 /** The brightest that a streak gets where the ground also mirrors the lamp itself. */
-const CALM=.16
+const CALM=.7
 /** Light that comes back brighter than this keeps its shape on the film: twice as much of it is then only a little brighter. */
 const BRIGHT=.3,PAPER=1.2
 /** How many times as strong a dipped beam is in its middle as a lamp that shines all around. */
@@ -409,7 +411,7 @@ export class Lamplight {
                 const off=aside.oneMinus().mul(2).toVar(),side=exp(off.div(-CORE)).mul(1-WIDE_LIGHT).add(float(WIDE_LIGHT).div(off.mul(off).mul(120).add(1))).mul(smoothstep(LAST,.93,aside))
                 shape.assign(select(pane,smoothstep(.02,.7,ahead).mul(down),side.mul(level).mul(BEAM)))
                 // Much of the light that grazes a wet street stays on the water and runs on.
-                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.8).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
+                if(initialLevel.passes===3)shape.mulAssign(select(pane,0,pow(float(1).sub(l.y.clamp(0,1)),4).mul(.6).mul(smoothstep(.8,.95,dot(normalView,up))).mul(smoothstep(0,.35,this.film))).oneMinus())
                 near.assign(select(pane,3.5,8))
               })
               const gloss=initialLevel.passes===3?float(1).toVar():null
@@ -493,13 +495,14 @@ export class Lamplight {
       if(initialLevel.passes<3)this.gleam.addAssign(streaksOn(positionWorld,flat,lamps))
       else{
         const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
-        this.gleam.addAssign(streaksOn(positionWorld,flat.mul(this.passes()),lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM}))
+        this.gleam.addAssign(streaksOn(positionWorld,flat,lamps,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))),most:CALM,behind:this.passes()}))
       }
     })
   }
-  /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between. */
+  /** How much light comes to the eye by way of still water here, past the trams and cars that stand in between, and the metres to the first of
+   * them. A lamp at its nose shines before it. */
   private passes(){
-    const p=positionWorld,view=normalize3(p.sub(cameraPosition)).toVar(),free=float(1).toVar()
+    const p=positionWorld,view=normalize3(p.sub(cameraPosition)).toVar(),free=float(1).toVar(),wall=float(1e4).toVar()
     Loop(BODIES,({i}:{i:Node<'int'>})=>{
       const at=this.at(i.mul(2).add(SOLID*WIDE)).toVar()
       If(at.w.lessThanEqual(0),()=>{Break()})
@@ -507,17 +510,19 @@ export class Lamplight {
       const own=(v:V3,y:F)=>vec3(v.x.mul(body.y).sub(v.z.mul(body.x)),y,v.x.mul(body.x).add(v.z.mul(body.y)))
       const way=own(view,abs(view.y)).toVar(),turn=vec3(1).div(way.add(.00001)).toVar()
       const middle=own(off,off.y).mul(turn).negate().toVar(),half=vec3(body.z,body.w,at.w).mul(abs(turn)).toVar(),first=middle.sub(half).toVar(),last=middle.add(half).toVar()
-      const inside=min(last.x,min(last.y,last.z)).sub(max(max(first.x,first.y),max(first.z,0)))
+      const enters=max(max(first.x,first.y),max(first.z,0)).toVar(),inside=min(last.x,min(last.y,last.z)).sub(enters).toVar()
       free.mulAssign(smoothstep(.02,.4,inside).oneMinus())
+      If(inside.greaterThan(.02),()=>{wall.assign(min(wall,enters))})
     })
-    return free
+    return vec2(free,wall).toVar()
   }
 }
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
  * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. Where the
- * ripples of the ground are known, `lean` says which way they tilt it, and `most` keeps the streaks so faint that the ripples show in them. */
-export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:number}):V3{
+ * ripples of the ground are known, `lean` says which way they tilt it, `most` keeps the streaks so faint that the ripples show in them, and `behind`
+ * tells how much passes the vehicles in between and how far off the first of them is. */
+export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void,calm?:{lean:Node<'vec2'>;most:number;behind:Node<'vec2'>}):V3{
   const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
   // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
   const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
@@ -529,10 +534,10 @@ export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,li
     const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
     const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
     // Headlights are dipped, so little of them reaches the eye by way of the road.
-    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),.07,1).mul(fract(place.w).div(.9))).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),calm?DIPPED:.07,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,calm.behind.x,smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
   })
   // Bright streaks keep their colour.
-  const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
+  const bright=sum.mul(flat).mul(grit).mul(calm?LINES:STREAK).toVar()
   return bright.div(max(bright.r,max(bright.g,bright.b)).mul(calm?1/calm.most:.7).add(1))
 }
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
