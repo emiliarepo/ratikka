@@ -59,7 +59,8 @@ def inside(order):
     for o in {o.name: o for levels in parts.values() for level in levels for o in level}.values():
         kit.finished(o)
     if not order['look']:
-        answer = kit.save(parts, Path(order['out']), script, around=getattr(model, 'around', None), reach=getattr(model, 'REACH', .5))
+        answer = kit.save(parts, Path(order['out']), script, around=getattr(model, 'around', None), reach=getattr(model, 'REACH', .5),
+                          beside=getattr(model, 'BESIDE', None))
     else:
         answer = []
         for view in order['views'] or model.LOOKS:
