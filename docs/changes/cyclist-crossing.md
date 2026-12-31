@@ -1,1 +1,1 @@
-Drivers leave room for cyclists around bends and wait off the tracks when a bicycle stops just beyond them.
+Trams no longer get stuck behind cyclists and drivers who wait for each other. Drivers leave room for bicycles to cross, and wait off the tracks when one stops just beyond them.
