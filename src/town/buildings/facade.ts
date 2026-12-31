@@ -1752,10 +1752,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   }
 
   /** How much of its light the palest roof of the city sends back. */
-  const PALEST=.42
+  const PALEST=.34
   function roofs(paint:V3){
     const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),fade=one.sub(smoothstep(75,255,length(eye))).toVar()
-    // Seen from an aeroplane sheet metal shines in the sun. That light is not its colour: weathered zinc and pale paint send back less than half.
+    // Seen from an aeroplane sheet metal shines in the sun. That light is not its colour: weathered zinc and pale paint send back about a third.
     if(!initialLevel.compact)paint.mulAssign(min(1,float(PALEST).div(max(luminance(paint),.01))))
     // The survey supplies pitch and colour but no material. Keep red
     // sloping roofs tiled, flat decks felted and casings folded metal.
@@ -1814,7 +1814,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const sky=initialLevel.compact?fresnel:mix(fresnel,wetSheen(facing,rough,reflect(v.negate(),n)),wet).toVar()
       // The sheet has the sky of `sky-light.ts` in it already. With this one too, a wet roof was whiter than the sky, like snow in October. Dry zinc keeps a
       // part of it, because metal mirrors more than the stone that the lamp model takes it for.
-      const own=initialLevel.compact?1:wet.oneMinus().mul(.5)
+      const own=initialLevel.compact?1:wet.oneMinus().mul(.25)
       glow.addAssign(sunlight.mul(spec.mul(.89)).add(mix(skyMid,skyTop,.35).mul(sky).mul(one.sub(night).mul(.49).add(.20)).mul(own)).mul(metal))
       // What the water mirrors never comes to the sheet below it. Added on top of a dry roof, it made a wet one the palest thing in the street.
       if(!initialLevel.compact)paint.mulAssign(one.sub(sky.mul(metal).mul(wet)))

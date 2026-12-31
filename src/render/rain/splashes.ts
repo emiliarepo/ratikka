@@ -204,9 +204,10 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
       const lies=over.normalAt(uv).toVar(),level=lies.dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).toVar(),rise=lies.dot(cameraViewMatrix.mul(vec4(view.div(far),0)).xyz).mul(sign(level)).negate().toVar()
       // How high the eye is above what they burst on. At the height of the eye, as on a hedge or the top of a wall, they are only white points.
       const above=smoothstep(.2,.55,rise.mul(far)).toVar()
-      // A leaf that happens to lie level is no ground: around it nothing else does.
+      // A leaf that happens to lie level is no ground: around it nothing else does. The road beside a car or a wall goes on to one side only. Asked on both, it kept
+      // a dark seam of steps five points wide around everything that stood on it.
       const next=(x:number,y:number)=>over.normalAt(uv.add(vec2(x,y).div(screenSize))).dot(lies)
-      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)).and(above.greaterThan(0)).and(min(next(5,0),next(-5,0)).add(min(next(0,4),next(0,-4))).greaterThan(1.8)),()=>{
+      If(level.abs().greaterThan(.95).and(rise.greaterThan(.004)).and(above.greaterThan(0)).and(max(next(5,0),next(-5,0)).add(max(next(0,4),next(0,-4))).greaterThan(1.8)),()=>{
         const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),pixel=far.mul(.0011).toVar()
         // Before the feet each one can be told from the next, and as many as further off would be a pattern.
         const few=smoothstep(3,11,far).mul(.25).add(.2).toVar()

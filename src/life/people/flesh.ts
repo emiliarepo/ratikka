@@ -1,5 +1,5 @@
 import {LightsNode,type Node,type NodeBuilder} from 'three/webgpu'
-import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalWorldGeometry,normalize,positionView,positionViewDirection,select,smoothstep,sqrt,varyingProperty,vec3} from 'three/tsl'
+import {cross,dFdx,dFdy,diffuseColor,dot,exp,float,max,mix,normalView,normalWorldGeometry,normalize,positionView,positionViewDirection,select,smoothstep,sqrt,step,varyingProperty,vec3} from 'three/tsl'
 import {personSun} from '../../render/people-sun.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
@@ -11,7 +11,7 @@ export const strands=varyingProperty('vec2','personStrands')
 /** How near the floor is, from 1 on it to 0 from the ankle up. */
 export const contact=varyingProperty('float','personFloor')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
-export interface Flesh {darkHair?:Node<'float'>;hairLight?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
+export interface Flesh {darkHair?:Node<'float'>;extraRoll?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
 type Direct=Parameters<ShapedSheen['direct']>[0]&{lightDirection:Node<'vec3'>;lightColor:Node<'vec3'>;reflectedLight:Record<'directDiffuse'|'directSpecular',Node<'vec3'>>}
 
@@ -77,6 +77,16 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
 // vertex colour, before the surface texture goes on.
 export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green).mul(hair).mul(.84)
 
+// Pale cloth and fluorescent yellow reach the shoulder of the film
+// before the folds show up. Roll off the sun on the dye, leaving
+// dark fabric alone. Use one factor for all three colour channels.
+export const clothRoll=(green:Node<'float'>,worn:Node<'float'>)=>max(green.mul(green).sub(.11),0).mul(worn).mul(.78)
+
+// The narrow lid shades the eye even when the sun clears the brow.
+// Only people have wet surfaces this high in the unscaled rest pose.
+// Leave the sky reflection and the pinprick of light on the iris.
+export const eyeRoll=(wet:Node<'float'>,height:Node<'float'>)=>wet.mul(step(1.3,height)).mul(.76)
+
 // The white reflection of the sky overwhelms dark strands on the crown.
 // Use the pigment before combing, so light and dark strands share a band.
 export const darkHair=(green:Node<'float'>,hair:Node<'float'>)=>hair.mul(smoothstep(.02,.24,green.mul(green)).oneMinus())
@@ -84,11 +94,11 @@ export const darkHair=(green:Node<'float'>,hair:Node<'float'>)=>hair.mul(smooths
 // Use the base pigment, before individual strands and wrinkles, so
 // that adjacent light and dark marks keep their contrast in sunlight.
 // Thin skin passes a little more of the sunlight through.
-export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean,warmth?:Node<'float'>,hairLight?:Node<'float'>){
+export function sunDivisor(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>,close:boolean,warmth?:Node<'float'>,extraRoll?:Node<'float'>){
   const roll=close?smoothstep(.35,.68,red).mul(.11).add(.42):float(.42)
   const strength=warmth?roll.mul(warmth.mul(-.53).add(1)):roll
   const over=max(green.sub(1),0)
-  return hairLight?skin.mul(strength).add(hairLight).mul(over).add(1):skin.mul(over).mul(strength).add(1)
+  return extraRoll?skin.mul(strength).add(extraRoll).mul(over).add(1):skin.mul(over).mul(strength).add(1)
 }
 
 /** A street lamp also lights the underside of a cheek through the
@@ -146,7 +156,7 @@ export class FleshLight extends ShapedSheen {
     const lamp=portrait&&input.lightNode instanceof LightsNode
     const incident=close&&!lamp?direct.mul(personSun(skin,direct.g)):direct
     const pigment=skinRed(this.of.complexion,diffuseColor.r,this.of.bare)
-    const lightColor=portrait&&!lamp?incident.div(sunDivisor(skin,pigment,direct.g,close,this.of.warmth,this.of.hairLight)).toVar():direct
+    const lightColor=portrait&&!lamp?incident.div(sunDivisor(skin,pigment,direct.g,close,this.of.warmth,this.of.extraRoll)).toVar():direct
     // In full sun keep the warmth of the sky bounce from doubling
     // the red tint of the transmitted light on medium and dark skin.
     if(close&&!lamp){

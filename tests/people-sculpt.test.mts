@@ -736,6 +736,24 @@ test('the waistband stays inside the winter coat through a stride',()=>{
   }
 })
 
+test('seated jackets and coats cover the waistband at the sides and back',()=>{
+  for(const id of [12,113,44755])for(const driving of [true,false]){
+    const look=lookOf(id,'winter',{driving,proportions:true,tall:1})
+    look.top=driving?'jacket':'coat'
+    look.bottom='jeans'
+    const form=sculpt(model,look,true)!
+    const under=new Uint8Array(form.vertices),body=new Uint8Array(form.vertices)
+    for(let i=0;i<under.length;i++){
+      const y=form.position[i*4+1]/UNIT
+      body[i]=Number(y>.59&&y<1.28)
+      under[i]=Number(form.color[i*4+3]===stuffs.denim&&y>.89)
+    }
+    const {through,holes}=faults({form,under,body},look,{id,pose:'sit',driving},0)
+    assert.equal(through,0,`exposed waistband on ${id} in a ${look.top}`)
+    assert.ok(holes<=8,`${holes} missing samples on ${id} in a ${look.top}`)
+  }
+})
+
 test('the jacket hides the fingers in the pocket and releases them for a hand pose',()=>{
   const id=184,look=lookOf(id,'winter',{proportions:true}),form=sculpt(model,look)
   assert.ok(form)
