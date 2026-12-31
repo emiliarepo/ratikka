@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CAMBER,LIE_SIDE,LIE_STEP,createLie,drainMouth,kerbOf} from '../web/town/ground/lie.js'
 import {linePicture,packLines} from '../web/town/ground/edges/lines.js'
-import {begins,createOnset,filled} from '../web/render/water/onset.js'
+import {dot,float,fract,sin,vec2} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {begins,createOnset,damped,filled,firstDrops,shines} from '../web/render/water/onset.js'
+import {valueOf} from './tsl-value.mjs'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 /** A tile with a road from north to south, 9 m wide around x = 96, between pavements with raised kerbs. The heights are whole centimetres on a slope. */
@@ -90,7 +93,8 @@ test('the first rain on a dry street fills it from nothing',()=>{
   assert.equal(filled.value,0)
   assert.ok(onset.film(.1)<.3)
   // The film is whole and the kerb runs before the hollows are full.
-  assert.ok(onset.runoff(.3)>2.5&&onset.film(.3)>.99)
+  assert.ok(onset.runoff(.33)<1.01,'the kerb runs only once all of the street is dark')
+  assert.ok(onset.runoff(.6)>2.5&&onset.film(.6)>.99)
   shower(onset,.1,1)
   for(let i=0;i<40;i++)onset.step(.1,1,1)
   assert.equal(begins.value,0)
@@ -118,4 +122,37 @@ test('rain that stops half way lets go of its spots slowly',()=>{
   onset.step(1,1,.01)
   assert.equal(begins.value,1)
   onset.clear()
+})
+
+const lot=(cell:Node<'vec2'>)=>fract(sin(dot(cell,vec2(127.1,311.7))).mul(43758.5453)),odd=(a:number,b:number)=>{const x=Math.sin(a*12.9+b*78.2)*43758.5;return x-Math.floor(x)}
+/** How dark some places are that take up `takes` as much rain as asphalt, after so many seconds of it. */
+const spots=(seconds:number,takes=1,places=120)=>Array.from({length:places},(_,i)=>valueOf(firstDrops(vec2(odd(i,1)*3,odd(i,2)*3),float(seconds/120*.9*takes),float(.0015),lot,float(.5+(odd(i,3)+odd(i,4)+odd(i,5)-1.5)*.35)))[0])
+const mean=(all:number[])=>all.reduce((a,b)=>a+b)/all.length
+// A film speeded up 28 times looked like a street that turned black within two seconds.
+test('the first drops can be counted, cover half of a street after a quarter of a minute and all of it before a minute is over',()=>{
+  assert.ok(mean(spots(4))<.05)
+  const half=mean(spots(15))
+  assert.ok(half>.3&&half<.65,`${half}`)
+  assert.ok(Math.min(...spots(20))<.05,'some of it is still dry')
+  assert.ok(Math.min(...spots(50))>.95)
+})
+// Slabs turned white between dry and wet: the film mirrored the pale sky while the stone below it was not dark yet.
+test('the stone gets dark before it mirrors, and is at no step of the way brighter than when it was dry',()=>{
+  const before=begins.value
+  begins.value=1
+  try{
+    for(const takes of [.6,1,1.25]){
+      const steps=Array.from({length:25},(_,i)=>({t:i*5,dark:spots(i*5,takes,40)}))
+      for(const film of [0,1]){let last=1;for(const {t,dark} of steps){
+        const closes=valueOf(shines(float(t/120*.9*takes)))[0],leaves=dark.map(v=>valueOf(damped(float(v),float(closes),float(film)))[0])
+        if(closes>.01)assert.ok(Math.min(...dark)>.95,`mirrors after ${t} s and is not dark`)
+        assert.ok(leaves.every(v=>v<=1))
+        // Seen from above a closed film leaves some half of the light, and adds a little sky.
+        const now=film?mean(leaves)*(1-closes)+.7*closes:mean(leaves)
+        assert.ok(now<=1)
+        if(film)assert.ok(mean(leaves)<=last+1e-6,`paler after ${t} s`)
+        last=mean(leaves)
+      }}
+    }
+  }finally{begins.value=before}
 })
