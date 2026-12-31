@@ -5,6 +5,7 @@ import {Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import type {Point} from '../web/render/mesh.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {centralHall} from '../web/stations/rail/central-hall.js'
+import {surfaceWater} from '../web/render/materials.js'
 import {SHAPE} from '../web/town/adverts/wide-show.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {doorBays,porch,railFrontage} from '../web/town/landmarks/asema/hall-frontage.js'
@@ -159,6 +160,18 @@ test('the mirror follows the level hall floor and never draws that floor into it
   assert.ok(Math.abs((hall.polishedHall(at(-99,-46))?.floor??0)-floorHeight(-99))<1e-6)
   hall.update(at(400,200),43200,0)
   assert.equal(hall.polishedHall(eye),null)
+}))
+
+test('boards that warn of a wet floor stand inside the doors only while it rains, and stop people then',()=>withHall((hall,root)=>{
+  const at=hallWorld(-101.5,-44.85),board=()=>hall.surface(at.x,at.z,floorHeight(-101.5))
+  try{
+    for(const [rain,stands] of [[0,false],[1,true],[0,false]] as const){
+      surfaceWater.value=rain
+      hall.update(at,43200,0)
+      assert.equal(root.getObjectByName('Märän lattian kyltit')?.visible,stands)
+      assert.equal(board()?.blocked,stands)
+    }
+  }finally{surfaceWater.value=0}
 }))
 
 test('the floor sees a smooth plaster vault up to its raised bands',()=>withHall((hall,root)=>{

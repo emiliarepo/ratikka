@@ -307,3 +307,34 @@ export function rack(f:Fit,inks:readonly number[],seed:number){
     }
   })
 }
+/** A case on wheels with its handle pulled out. */
+export function wheeledCase(f:Fit,x:number,z:number,ink:number,high=.62){
+  f.whole(()=>{
+    f.hard.box(x,.06,z,.42,high,.25,ink)
+    if(!initialLevel.compact)for(let k=-2;k<=2;k++)f.soft.box(x+k*.075,.1,z+.128,.02,high-.08,.012,ink)
+    f.soft.box(x,.06+high*.45,z,.428,.014,.258,iron);f.soft.box(x,.06+high,z,.14,.025,.03,iron)
+    for(const s of [-1,1]){f.soft.box(x+s*.17,0,z-.09,.035,.07,.06,iron);f.soft.box(x+s*.09,.06+high,z-.1,.014,.36,.014,steel)}
+    f.hard.box(x,.42+high,z-.1,.22,.03,.03,iron)
+  })
+}
+/** The machine that washes the floors, parked by a wall with its hose and its mop bucket. */
+export function floorWasher(f:Fit){
+  f.whole(()=>{
+    f.hard.box(0,.1,-.08,.6,.42,1.1,0x3b4043);f.hard.box(0,.52,-.12,.54,.38,.9,0x2f7f8c);f.hard.box(0,.9,-.3,.46,.08,.5,0x3b4043)
+    f.hard.post(0,.02,.42,.3,.14,iron,.27,round());f.soft.post(0,.16,.42,.24,.06,0xd8b23a,.2,round())
+    f.soft.box(0,.015,-.72,.82,.07,.09,iron)
+    for(const s of [-1,1]){f.soft.box(s*.27,0,-.4,.07,.24,.24,iron);f.soft.beam([s*.2,.92,-.5],[s*.2,1.08,-.76],.03,.03,iron)}
+    f.hard.beam([-.26,1.08,-.76],[.26,1.08,-.76],.04,.04,iron);f.soft.beam([.2,.86,-.55],[.2,.1,-.7],.05,.05,0x55595c)
+    f.soft.box(-.12,.98,-.42,.16,.02,.1,0xc2362c)
+  })
+  f.hard.post(.78,.02,-.2,.15,.3,0xd8b23a,.19,round());f.hard.beam([.78,.12,-.2],[.62,1.34,-.62],.028,.028,oak);f.soft.box(.78,.24,-.2,.2,.14,.2,0xb9b6ab)
+}
+/** A yellow board that folds out where a floor is wet: a triangle and a figure that has slipped. */
+export function wetFloor(f:Fit){
+  f.whole(()=>{for(const s of [-1,1]){
+    f.hard.beam([0,.01,s*.17],[0,.62,s*.02],.3,.02,0xe8c21f)
+    const p=(y:number)=>s*(.17-.15*(y-.01)/.61+.013)
+    f.soft.beam([-.09,.24,p(.24)],[0,.42,p(.42)],.018,.006,iron);f.soft.beam([.09,.24,p(.24)],[0,.42,p(.42)],.018,.006,iron)
+    f.soft.beam([-.09,.24,p(.24)],[.09,.24,p(.24)],.006,.018,iron);f.soft.beam([-.03,.27,p(.27)],[.02,.34,p(.34)],.022,.006,iron)
+  }})
+}
