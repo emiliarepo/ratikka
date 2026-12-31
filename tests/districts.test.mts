@@ -126,8 +126,8 @@ test('resolveFacadeSpec honours Helsinki Building Register facade materials (bri
 })
 
 // Every box of the trim batch with its centre, its half width along the wall and its height.
-function trimBoxes(buildings:unknown[],x=-576,z=-3072){
-  const kit=createResidential()
+function trimBoxes(buildings:unknown[],x=-576,z=-3072,fronts?:unknown){
+  const kit=createResidential(fronts)
   const tile={
     key:'test',x,z,i:0,k:0,factor:1,dim:194,version:1,
     h:new Int16Array(193*193),ground:new Uint8Array(194*194),blocked:new Uint8Array(Math.ceil(193*193/8)),
@@ -170,6 +170,28 @@ test('district trim never crosses a painted window or door',()=>{
     }
     assert.ok(checked>3,`${kind} keeps its trim`)
   }
+})
+
+test('no band of a wall runs across the window or the door of a shop',()=>{
+  const [x,z]=[-576,-3072],b={...boxBuilding(0,0,26,14,20,{kind:'office',year:1980,floors:5}),facade:'concrete'}
+  b.rings=[[[[x+96-13,z+96-7],[x+96+13,z+96-7],[x+96+13,z+96+7],[x+96-13,z+96+7]]]]
+  const painted=paintedWalls(b,x+96,z+96)!,wall=painted.walls.find(w=>w.hi-w.lo>25)!,a=wall.at(wall.lo,0),c=wall.at(wall.hi,0)
+  /** The bands on this wall at the first floor and at the second, with the shops standing `y` above the foot of the house. */
+  const bands=(y:number)=>{
+    const shop={y,width:7,kind:'cafe',name:'Kahvila'},fronts={[b.id]:[{wall:[a.x,a.z,c.x,c.z],shops:[{...shop,x:5,id:'n1'},{...shop,x:19,id:'n2'}],doors:[],street:null}]}
+    const on=trimBoxes([b],x,z,fronts).flatMap(({p,s,dx,dz})=>{
+      const u=(p.x-a.x)*wall.dx+(p.z-a.z)*wall.dz,out=-(p.x-a.x)*wall.dz+(p.z-a.z)*wall.dx
+      return dx*wall.dx+dz*wall.dz>.99&&Math.abs(out)<.3&&s.x>1.5&&s.y<.5?[{from:u-s.x/2,to:u+s.x/2,y:p.y}]:[]
+    })
+    return [1,2].map(j=>on.filter(o=>Math.abs(o.y-j*painted.storey)<.05))
+  }
+  const [level,above]=bands(.5)
+  assert.ok(level.length&&level.every(o=>[5,19].every(at=>o.to<=at-3.5+.01||o.from>=at+3.5-.01)),'on a nearly level street the shops cover the line between the floors')
+  assert.ok(above.some(o=>o.to-o.from>20))
+  // The street has climbed so far that the line would run across the glass.
+  const [low,next]=bands(painted.storey-2)
+  assert.deepEqual(low,[])
+  assert.ok(next.some(o=>o.to-o.from>20),'the floors above keep theirs')
 })
 
 test('a sloping foundation leaves the coping level and adds no windows or doors',()=>{

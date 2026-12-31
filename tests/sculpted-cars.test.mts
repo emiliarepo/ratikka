@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import test from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {complete} from '../web/core/works.js'
+import {exhaustAll} from '../web/life/winter/exhaust.js'
+import type {Puffs} from '../web/life/winter/puffs.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {readModel,type Shape} from '../web/render/models.js'
+import {bodyOf,coachworks,SCULPTS,sculptOf,shapeOf,sizesOf} from '../web/vehicles/cars/coachwork.js'
+import {seed} from '../web/life/people/kit.js'
+import {sculpted} from '../web/vehicles/cars/sculpted.js'
+
+const read=async()=>{
+  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
+  return complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+}
+const box=(p:Float32Array)=>[0,1,2].map(k=>{
+  let low=Infinity,high=-Infinity
+  for(let i=k;i<p.length;i+=3){low=Math.min(low,p[i]);high=Math.max(high,p[i])}
+  return [low,high] as const
+})
+
+test('a sculpted car fills the place that traffic and parking keep for it, and its lamps lie where they shine',async()=>{
+  const {materials,parts}=await read()
+  for(let i=0;i<=coachworks.length;i++){
+    const {l,w,roof,r,nose}=sizesOf(i)
+    for(const name of ['','-half','-glass','-driver','-head','-wheel','-snow'])assert.ok(parts.has(i+name),i+name)
+    for(const shape of [...parts.get(String(i))!,...parts.get(i+'-half')!]){
+      const [x,,z]=box(shape.position)
+      assert.ok(x[1]<w+.25&&-x[0]<w+.25&&z[1]<l+.08&&-z[0]<l+.03,`body ${i}: ${JSON.stringify([x,z])}`)
+      const lens=[...shape.material].flatMap((m,k)=>materials[m]==='lens'?[k]:[])
+      for(const k of lens)assert.ok(Math.abs(shape.position[3*k+1]-nose*.8)<.12&&shape.position[3*k+2]<-l+.42)
+    }
+    for(const shape of parts.get(i+'-half')!)assert.ok(shape.material.some(m=>materials[m]==='lens'))
+    const [,glass]=box(parts.get(i+'-glass')![0].position)
+    assert.ok(glass[1]<roof+.02)
+    const [,tyre]=box(parts.get(i+'-wheel')![0].position)
+    assert.ok(Math.abs(tyre[1]-r)<.002&&Math.abs(tyre[0]+r)<.002)
+  }
+})
+
+/** What the paint of a side shows at `z` along the car and `y` up: how far its normal leans up, and along the car. */
+function sideOf({position:p,normal:n,index,material}:Shape,paint:number){
+  const faces:{k:readonly number[];z:number[];y:number[];size:number}[]=[]
+  for(let t=0;t<index.length;t+=3){
+    const k=[index[t],index[t+1],index[t+2]]
+    if(material[k[0]]!==paint||k.some(i=>n[3*i]<.8))continue
+    const z=k.map(i=>p[3*i+2]),y=k.map(i=>p[3*i+1]),size=(z[1]-z[0])*(y[2]-y[0])-(z[2]-z[0])*(y[1]-y[0])
+    if(Math.abs(size)>1e-9)faces.push({k,z,y,size})
+  }
+  return (z0:number,y0:number)=>{
+    let out=-Infinity,lean:readonly [number,number]|undefined
+    for(const {k,z,y,size} of faces){
+      if(z0<Math.min(...z)||z0>Math.max(...z)||y0<Math.min(...y)||y0>Math.max(...y))continue
+      const b=((z0-z[0])*(y[2]-y[0])-(z[2]-z[0])*(y0-y[0]))/size,c=((z[1]-z[0])*(y0-y[0])-(z0-z[0])*(y[1]-y[0]))/size,share=[1-b-c,b,c]
+      if(Math.min(...share)<0)continue
+      const at=(list:Float32Array,axis:number)=>share.reduce((sum,q,i)=>sum+q*list[3*k[i]+axis],0),x=at(p,0)
+      if(x>out){out=x;lean=[at(n,1),at(n,2)]}
+    }
+    return lean
+  }
+}
+
+test('the side of every car is pressed sheet: along the doors its normal never sways, or it would mirror the street in waves',async()=>{
+  const {materials,parts}=await read(),paint=materials.indexOf('paint')
+  for(let i=0;i<SCULPTS;i++){
+    const {axles:[front,rear],r,belt,van}=sizesOf(i),side=sideOf(parts.get(i+'-half')![0],paint)
+    /** How far it turns to and fro between two heights beyond where it ends up. */
+    const sway=(from:number,to:number,a:number,b:number)=>{
+      const rows:number[][]=[[],[]]
+      for(let y=from;y<to;y+=.04)for(const axis of [0,1]){
+        const row:number[]=[]
+        for(let z=a;z<b;z+=.04){const lean=side(z,y);if(lean)row.push(lean[axis])}
+        assert.ok(row.length>15,`body ${i} has no side at ${y}`)
+        rows[axis].push(row.slice(1).reduce((sum,v,k)=>sum+Math.abs(v-row[k]),0)-Math.abs(row.at(-1)!-row[0]))
+      }
+      // A crease that climbs a little cuts one row on its way. A wave cuts them all.
+      return Math.max(...rows.map(list=>list.toSorted((p,q)=>q-p)[1]))
+    }
+    const doors=sway(.44,.68,front+r+.2,rear-r-.2)
+    assert.ok(doors<.04,`body ${i} sways by ${doors}`)
+    if(!van)continue
+    const wall=sway(1.12,1.75,belt-.6,rear+.45)
+    assert.ok(wall<.012,`the wall of the van sways by ${wall}`)
+    // From the crease to the roof it is nearly flat, and below the crease there is one soft bow without a hollow.
+    const up=(y:number)=>side(.4,y)![0]
+    for(let y=.92;y<1.74;y+=.04)assert.ok(Math.abs(up(y+.04)-up(y))<.012,`the wall turns at ${y}`)
+    for(let y=.42;y<.7;y+=.04)assert.ok(up(y+.04)>up(y)-.002&&up(y)<.02,`a hollow in the side of the van at ${y}`)
+  }
+})
+
+test('no single corner of a panel is darker than its neighbours, or it shows as a smudge with straight sides',async()=>{
+  const {materials,parts}=await read(),paint=materials.indexOf('paint')
+  for(let i=0;i<SCULPTS;i++)for(const name of [String(i),i+'-half'])for(const [level,{position:p,normal:n,open,material,index}] of parts.get(name)!.entries()){
+    const near=new Map<number,Set<number>>(),join=(a:number,b:number)=>{
+      // Only corners that look the same way lie on one smooth sheet.
+      if(n[3*a]*n[3*b]+n[3*a+1]*n[3*b+1]+n[3*a+2]*n[3*b+2]>.9)near.set(a,(near.get(a)??new Set()).add(b))
+    }
+    for(let t=0;t<index.length;t+=3)if(material[index[t]]===paint)for(let k=0;k<3;k++){
+      const a=index[t+k],b=index[t+(k+1)%3]
+      join(a,b);join(b,a)
+    }
+    for(const [a,list] of near){
+      if(list.size<3)continue
+      const mean=[...list].reduce((sum,b)=>sum+open[b],0)/list.size,at=[0,1,2].map(k=>p[3*a+k].toFixed(2)).join()
+      assert.ok(mean-open[a]<.08*255,`body ${name}, level ${level}: the corner at ${at} sees ${open[a]} of the sky and its neighbours ${mean.toFixed()}`)
+    }
+  }
+})
+
+test('only Ultra asks for the sculpted cars, and the electric one shares the sizes of the tall one',()=>{
+  const before=levels.indexOf(initialLevel)
+  startGraphics(4)
+  assert.equal(sculpted(0),undefined)
+  startGraphics(before)
+  assert.equal(shapeOf(7),1)
+  for(let i=0;i<SCULPTS;i++){
+    const {l,w,axles:[front,rear],r}=sizesOf(i),plain=coachworks[shapeOf(i)]
+    assert.deepEqual([l,w],[plain.l,plain.w])
+    assert.ok(-front+r<l-.3&&rear+r<l-.3)
+  }
+  assert.deepEqual(new Set(Array.from({length:128},(_,h)=>sculptOf(1,h))),new Set([1,7]))
+  for(const shape of [0,2,3,4,5,6])assert.equal(sculptOf(shape,64),shape)
+})
+
+test('in frost a waiting car steams from its pipe now and then, and an electric one never does',()=>{
+  const before=levels.indexOf(initialLevel),puffs:number[]=[]
+  startGraphics(5)
+  const add:Puffs['add']=(...row)=>{puffs.push(row[4])}
+  for(let id=0;id<40;id++){
+    puffs.length=0
+    for(let i=0;i<100;i++)exhaustAll({add} as Puffs,[{id,type:'car',x:0,y:0,z:0,yaw:0,speed:0}],{x:5,z:0},100+i*.05,100+(i+1)*.05)
+    const h=seed(id+311),shape=bodyOf(h>>>9)
+    if(sculptOf(shape,h)===7)assert.equal(puffs.length,0)
+    else assert.ok(puffs.length>=8&&puffs.length<=16&&puffs.every(z=>z>1.8),`${id}: ${puffs.length}`)
+  }
+  startGraphics(before)
+})

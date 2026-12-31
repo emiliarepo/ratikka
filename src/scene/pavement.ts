@@ -6,11 +6,13 @@ import {genericParts} from '../town/landmarks/replacements.js'
 import {paint} from '../render/mesh.js'
 import {contactShade} from '../render/dress.js'
 import {boardOf,boards,plantOf,plants} from '../town/streets/clutter/greens.js'
+import {createDisplays} from '../town/streets/displays.js'
 import {clutter} from '../town/streets/clutter/index.js'
-import {frontage,pavementSites,flat,footprintOf,sizes,type Piece,type Site,type Stop} from '../town/buildings/shopfronts/pavement.js'
+import {frontage,pavementSites,flat,footprintOf,putOut,sizes,type Piece,type Site,type Stop} from '../town/buildings/shopfronts/pavement.js'
 import {wares} from '../town/buildings/shopfronts/wares.js'
 import type {Solid,Solids} from '../town/ground/solids.js'
 import type {Tile} from '../town/ground/spatial.js'
+import type {SkyUniforms} from '../render/weather.js'
 import type {CityView} from './city.js'
 import type {Markets} from './market.js'
 
@@ -26,7 +28,7 @@ const plain=[0xffffff,0xe9e6df,0xd5d6d3] as const
 const looksOf=(kind:Piece)=>looks[kind==='fallen'?'scooter':kind]??plain
 
 /** One pool around the eye, shared by every tile and both sides of the street. */
-export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,market?:Markets){
+export function pavement(city:CityView,stops:readonly Stop[],sky:Pick<SkyUniforms,'t'>,solids?:Solids,market?:Markets){
   const group=new T.Group(),material=paint(),batches=new Map<string,ReturnType<typeof wares>>()
   const racks=createRacks(group,material,city.ground)
   const wear=paint({transparent:true,opacity:.18,depthWrite:false})
@@ -50,10 +52,17 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
   const jobs=new WeakMap<Tile,ReturnType<typeof things>>()
   const last=new T.Vector3(),clip=new T.Frustum(),bounds=new T.Sphere()
   let stock=-1,pending=false,field=0,driving=false,compact=city.mobile
-  let x=Infinity,z=Infinity,change=-1,winter=false,time='',quarter=-1
-  return (camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean)=>{
+  let x=Infinity,z=Infinity,change=-1,winter=false,time='',quarter=-1,wet=false,clock=NaN
+  /** What the shops have out just now. */
+  const stands=new WeakMap<Site,boolean>()
+  const displays=createDisplays(group,sky,()=>{pending=true})
+  return (camera:T.Camera,forward:T.Vector3,season:string,hour:number,rain:boolean,snow:boolean,cab:boolean,snowing=snow)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
-    if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow&&time===season)return
+    if(stock===inventoryRevision&&!pending&&quarter===Math.floor(hour*4)&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&wet===(rain||snowing)&&winter===snow&&time===season)return
+    // Somebody who has only just come here, or to another hour or season, finds everything in its place.
+    const jump=(eye.x-x)**2+(eye.z-z)**2>60**2||!(Math.abs(hour-clock)<.3)||time!==season
+    clock=hour
+    wet=rain||snowing
     stock=inventoryRevision
     quarter=Math.floor(hour*4)
     x=eye.x;z=eye.z;change=city.changed;winter=snow;time=season
@@ -94,6 +103,7 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
     visible.sort((a,b)=>distance(a)-distance(b))
     const rows=[visible.filter(s=>!flat.has(s.kind)),visible.filter(s=>flat.has(s.kind))]
     for(const mesh of batches.values())mesh.count=0
+    displays.begin()
     shade.count=0
     for(const [row,most] of [[rows[0],limit],[rows[1],marks]] as const){
       const far=row.length>most?Math.sqrt(distance(row[most])):reach
@@ -110,21 +120,15 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
         if(fade<.01)continue
         // Looking away must not remove a solid. Allow for the next metre
         // of travel and the turn between two updates of the instance buffers.
-        const body=footprintOf(site,fade)
-        if(body)bodies.push(body)
         bounds.center.set(x,y+.5,z)
         bounds.radius=3+d*.055
-        if(!clip.intersectsSphere(bounds))continue
-        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact):undefined
-        const own=grows??written,look=own?kind+own+compact:kind
-        let mesh=batches.get(look)
-        if(!mesh){
-          mesh=wares(kind,Math.max(pavementBudget.full.count,pavementBudget.full.marks),kind==='scuff'||kind==='joint'||kind==='stain'?wear:material,
-            grows?plants(compact)[grows]:written&&boards(compact)[written])
-          mesh.castShadow=!compact&&!flat.has(kind)
-          batches.set(look,mesh)
-          group.add(mesh)
-        }
+        const inView=clip.intersectsSphere(bounds),wanted=putOut(site,hour,rain,snowing,snow)
+        // Nobody sees a shop take its things in or put them out.
+        if(jump||!inView||!stands.has(site))stands.set(site,wanted)
+        if(!stands.get(site))continue
+        const body=footprintOf(site,fade)
+        if(body)bodies.push(body)
+        if(!inView)continue
         // A post keeps its width, so what is stuck on it does too.
         const grow=kind==='notes'?1:fade
         matrix.makeRotationY(-Math.atan2(tz,tx)-turn)
@@ -135,6 +139,17 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
           matrix.makeRotationY(-Math.atan2(tz,tx)-turn)
         }
         matrix.scale(scale.setScalar(grow)).setPosition(x,y,z)
+        if(displays.show(site,season,matrix,d))continue
+        const grows=kind==='pot'?plant(site):undefined,written=kind==='board'?boardOf(site.seed,season,compact,site.shop):undefined
+        const own=grows??written,look=own?kind+own+compact:kind
+        let mesh=batches.get(look)
+        if(!mesh){
+          mesh=wares(kind,Math.max(pavementBudget.full.count,pavementBudget.full.marks),kind==='scuff'||kind==='joint'||kind==='stain'?wear:material,
+            grows?plants(compact)[grows]:written&&boards(compact)[written])
+          mesh.castShadow=!compact&&!flat.has(kind)
+          batches.set(look,mesh)
+          group.add(mesh)
+        }
         // Lay a mark on the slope of the pavement.
         matrix.elements[1]=rise*grow
         matrix.elements[9]=fall*grow
@@ -150,6 +165,7 @@ export function pavement(city:CityView,stops:readonly Stop[],solids?:Solids,mark
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()
     }
+    displays.end()
     racks(eye,reach,bodies,compact)
     if(market?.update(eye,clip,season,hour,rain,bodies,compact))pending=true
     solids?.furnish(bodies)

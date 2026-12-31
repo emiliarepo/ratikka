@@ -53,7 +53,7 @@ const film=Fn(()=>{
   // The sun on the coat is a broad pale patch around the place where a mirror would show it.
   const view=normalize(eye.sub(p)).toVar(),spread=(ray:Node<'vec3'>)=>{
     const k=normalize(view.add(ray)).dot(n).max(0).toVar()
-    return float(.05).div(k.mul(k).mul(-.95).add(1).pow(2)).mul(.011)
+    return float(.05).div(k.mul(k).mul(-.95).add(1).pow2()).mul(.011)
   }
   const patch=sunLight().mul(direct).mul(spread(sun)).add(lampLight().mul(passed).mul(clear.y).mul(spread(lamp)))
   // An old desk has clear glass and not that coat, and its display must stay readable in the sun.

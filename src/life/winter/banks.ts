@@ -170,6 +170,11 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     }
     return load
   }
+  /** Where another street begins, the blade turns away and leaves the most: 1 right at the corner of `u`, `v`, the way out of the road. */
+  function corner(x:number,z:number,u:number,v:number){
+    for(const d of [3,5,7,9])for(const side of [-1,1])if([2.5,4.5].every(out=>road.has(id(x+u*out-v*d*side,z+v*out+u*d*side))))return 1-(d-3)/8
+    return 0
+  }
   function add(x:number,z:number,yaw:number,high:number,wide:number,street?:{x:number;z:number}){
     if(cleared&&street){
       if(entry(x,z,wide))return
@@ -200,7 +205,8 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     if(!kind&&amount<(cleared?.08:.42))continue
     // Ploughs have no room to push the snow away from a narrow pavement, so it stands there closer and steeper.
     const narrow=cleared&&!kind&&!paved.has(id(x+u*(d+2.7),z+v*(d+2.7)))
-    const high=cleared?(kind?.36+.3*amount+.12*seed:.26+.2*amount+.08*seed):kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
+    const heaped=cleared?1+.8*corner(x,z,u,v)*(.5+amount):1
+    const high=cleared?heaped*(kind?.36+.3*amount+.12*seed:.26+.2*amount+.08*seed):kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
     const wide=cleared?(kind?.66+.24*seed:(narrow?.4:.62)+.16*seed):kind?.5+.34*seed:.32+.16*seed,set=d+(cleared?-KERB*wide:kind?.5:.3)
     add(x+u*set,z+v*set,Math.atan2(u,v),high,wide,{x,z})
   }}
@@ -289,7 +295,7 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
     const [least,most]=cleared?[.02,.62]:[.21,.57],load=Math.min(1,Math.max(0,(drift(h.x*.39+11,h.z*.39-7)-least)/most))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,...cleared?
       // The ledge of a cleared street runs on in one piece, now higher and now lower.
-      {high:end?0:h.high*(.72+.6*load)*tall,wide:h.wide*(end?.74:.86+.22*load)}:
+      {high:end?0:Math.min(TALLEST,h.high*(.72+.6*load)*tall),wide:h.wide*(end?.74:.86+.22*load)}:
       {y:h.y-Math.max(0,.27-load)*tall,high:end?0:h.high*(.46+1.15*load)*tall,wide:h.wide*(end?.74:.72+.28*load)}}
     set.set(h,out)
     return out
@@ -303,6 +309,8 @@ export function* ploughTile(tile:Tile,rails:Rails,raised?:Raised,removed:ReturnT
   }
   return heaps
 }
+/** Metres. What is higher the city carts away. */
+const TALLEST=.8
 /** The banks of a tile, all at once. */
 export function layBanks(tile:Tile,rails:Rails,raised?:Raised,removed?:ReturnType<Removed>,spans?:readonly Street[],doors?:readonly Doorway[]){
   const work=ploughTile(tile,rails,raised,removed,spans,doors)

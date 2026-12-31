@@ -36,6 +36,8 @@ const GRADES=[
 /** How much further the film of Ultra opens below a closed sky, and the eye in the street below it once more. The sky is the brightest thing in the
  * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
 const GREY_DAY=.4,SOFT=.2
+/** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
+const DRY=1.25
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -86,7 +88,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lampSpace={...space,image:pictureNode(hdr.texture)}
   const rest=(ahead:Node<'float'>)=>space.rangeAt(vec2(screenUV.x,screenUV.y.oneMinus())).sub(ahead),clear=(ahead:Node<'float'>)=>clamp(rest(ahead).mul(4),0,1)
   const above=initialLevel.passes===3&&!!history
-  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space},car:glass,over:above?clear:undefined})
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
@@ -245,14 +247,16 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
     // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    // A grey day gets a slightly harder one, for dark doorways below white walls.
+    // A dry grey day gets a softer one with a foot: open asphalt and walls, and dark doorways and cars that stand on something black.
+    // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
     const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
     then=now
     noon.value=street*T.MathUtils.smoothstep(sunDir.value.y,.215,.485)
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
+    const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*known*closed,.27+.15*dull-.18*clear-.08*known*closed,.3*clear))
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.03*dry))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
@@ -283,7 +287,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.sunny.value=active&&sky.u.sunBright.value>.02?1:0
       // Snow and air full of ice are as bright as the sky, so an eye that looks towards the low sun closes further. Such air is dry and holds hardly any haze.
       const ice=frost.value*sky.u.sunBright.value*fade
-      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)
+      u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed)*(1+(DRY-1)*dry)
       u.soft.value=1+SOFT*closed
       u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0

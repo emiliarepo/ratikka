@@ -12,12 +12,17 @@ export class Road{
   private readonly tread:Band
   private readonly belly:Band
   private readonly spray:Band
+  /** Rubber is soft, so the road hums and does not hiss. */
+  private readonly rubber:Low
+  /** Most of what a tyre throws up is below 5 kHz. */
+  private readonly mist:Low
   private readonly cobbles:Modes
   private readonly pipe:Modes
   private readonly clatter:Band
   private readonly crunch:Band
   private readonly steel:Band
   private readonly flutter:Drift
+  private readonly stumble:Drift
   private readonly push=new Float32Array(BLOCK)
   private readonly hits:Hits
   private readonly drift:Drift
@@ -34,11 +39,14 @@ export class Road{
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.tread=new Band(rate,850,.75)
     this.belly=new Band(rate,130,.8)
-    this.spray=new Band(rate,3600,.45)
+    this.spray=new Band(rate,2700,.45)
+    this.mist=new Low(rate,3300)
+    this.rubber=new Low(rate,1500)
     this.clatter=new Band(rate,1900,.7)
     this.crunch=new Band(rate,620,.7)
     this.steel=new Band(rate,4700,.8)
     this.flutter=new Drift(noise,11)
+    this.stumble=new Drift(noise,19)
     this.cobbles=new Modes(rate,4)
     this.cobbles.set([[95,2,.1],[190,2,.24],[420,1.8,.7],[850,1.6,.85]])
     this.pipe=new Modes(rate,5)
@@ -94,7 +102,7 @@ export class Road{
       const x=noise.next()
       level+=step
       this.lug+=tone
-      out[i]+=level*(1.7*this.tread.run(x)*(1+.25*wave(this.lug))+.9*this.belly.run(noise.next())+(.1+wet)*this.spray.run(noise.next()))
+      out[i]+=level*(2*this.rubber.run(this.tread.run(x))*(1+.25*wave(this.lug))+.9*this.belly.run(noise.next())+(.1+1.3*wet)*this.mist.run(this.spray.run(noise.next())))
     }
     this.lug%=1
     this.winter(v,t,heavy)
@@ -130,7 +138,8 @@ export class Road{
     while(v*ratio>most*.86&&ratio>1.6)ratio*=.68
     const goal=Math.max(idle*(1+(t.seed%7-3)*.012),v*ratio*(1+.12*t.power))*(1+.05*slow)
     this.rev+=(goal-this.rev)*ease(dt,.18)
-    const firing=this.rev*(big?3:2)/rate,load=.4+.6*Math.max(t.power,ramp(this.rev,idle*1.1,most)*.6)
+    // No two strokes take the same time, or the engine would hum a chord.
+    const firing=this.rev*(big?3:2)*(1+.09*this.stumble.step(dt))/rate,load=.4+.6*Math.max(t.power,ramp(this.rev,idle*1.1,most)*.6)
     const knock=db(big?90:t.seed%10<8?76:82)*load*1.4
     push.fill(0)
     for(let i=0;i<BLOCK;i++){

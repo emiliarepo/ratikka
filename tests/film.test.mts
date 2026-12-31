@@ -24,6 +24,16 @@ test('signs keep their own colours through the film',()=>{
   }
 })
 
+test('the foot of the curve makes black of the last light, leaves middle grey alone and gives signs their colours back',()=>{
+  const footed=filmOf(1.65,.24,.3,.012),step=(x:number,film=clear)=>255*(1.055*valueOf(develop(vec3(x,x,x),film))[0]**(1/2.4)-.055)
+  assert.ok(step(.006,footed)<.6*step(.006),`${step(.006)} becomes ${step(.006,footed)}`)
+  assert.ok(Math.abs(step(.18,footed)-step(.18))<.5)
+  assert.ok(step(.05,footed)>.85*step(.05),'shade stays open')
+  let last=-99
+  for(let x=0;x<4;x=x*1.1+.002){const now=step(x,footed);assert.ok(now>=last);last=now}
+  for(const v of [.004,.02,.18,.5,.9])assert.ok(Math.abs(valueOf(develop(exposedBeforeFilm(vec3(v,v,v),footed),footed))[0]-v)<.01)
+})
+
 test('dark rail and paving remain distinct below middle grey',()=>{
   const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
   // Out of 255 steps on the screen.
