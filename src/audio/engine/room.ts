@@ -120,9 +120,9 @@ export class Around{
     }
   }
 }
-/** Out in the city, and inside a car. In a room this small each echo comes back within milliseconds. Lengths that share a
+/** Out in the city, once more in the city, and inside a car. Eight lines hold so few pitches that a long tail rings like a pipe, so a computer hears two halls at once. In a room this small each echo comes back within milliseconds. Lengths that share a
  * step agree on one pitch, and then the room sings it over everything, whatever the wheels do. */
-export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
+export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],beyond=[.0251,.0317,.0349,.0447,.0509,.0601,.0641,.0827],cabin=[.003131,.00402,.004114,.005417,.006226,.00788,.009176,.010016]
 
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{

@@ -3,6 +3,8 @@ import {WALL,WALLS,WALL_AT} from './packet.js'
 
 /** Metres in which an echo fades past the end of a wall. */
 const EDGE=3
+/** Metres to where an underpass begins to let a sound out. */
+const VAULT=9
 const SOUND=343,HEAD=.0875,JUMP=6
 /** One sound at a place. What it says now is heard once it has travelled here, which also bends the pitch of whatever passes. */
 export class Voice{
@@ -14,6 +16,8 @@ export class Voice{
   x=0;y=0;z=1
   gain=0
   cut=2e4
+  /** How much stone is overhead, from 0 to 1. What is beyond its ends hardly fills it. */
+  vault=0
   /** Seconds in which it ends when another needs its place. What has gone on for long must not break off. */
   ends=.03
   /** Seconds in which it comes in. */
@@ -89,7 +93,7 @@ export class Voice{
       straight[i]=air.low(h)*(was+rise*(i+1))
     }
     // The street answers with nearly the same strength to a sound that is near and one that is far.
-    const near=Math.max(.8,this.nearer),reach=open*near/(1+near/spread)
+    const near=Math.max(.8,this.nearer),reach=open*near/(1+near/spread+this.vault*(near/VAULT)**2)
     for(let i=0;i<BLOCK;i++)send[i]+=straight[i]*reach
     if(turned)this.turn(left,right,dt)
     for(let j=0;j<echoes;j++){

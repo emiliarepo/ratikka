@@ -32,9 +32,9 @@ class Machine{
   }
 }
 /** How far the rails carry a tram, in metres, how near to them one has to stand, and how far apart the places are at which they are looked for. */
-const CARRIES=135,BESIDE=15,APART=6
+const CARRIES=210,BESIDE=15,APART=6
 /** Metres of rail in which its singing falls to a third. */
-const FADES=40
+const FADES=49
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
 /** The number of the singing rails among the things. */

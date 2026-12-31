@@ -90,11 +90,19 @@ const CRACK=4
 const RUNG=1.5
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
+/** The same as heard in the street, where the thud of the axle is what carries. Even a good weld gives one there. */
+const OUTSIDE={clack:8,thud:1.9}
+/** Loudness in dB of what the wheels shake out of the ground at 40 km/h, and its pitches. One feels it more than one hears it. */
+const RUMBLE=116.5,GROUND=[41,63] as const
 
 /** The wheels of one or two bogies. */
 class Truck{
   private readonly modes:Modes
   private readonly deck:Modes
+  private readonly ground:readonly Band[]
+  /** A pass of two poles still lets some hiss through, so it goes first. */
+  private readonly soil:Low
+  private rumble=0
   private readonly push=new Float32Array(BLOCK)
   private readonly knock=new Float32Array(BLOCK)
   private readonly knocks:Knocks
@@ -119,6 +127,8 @@ class Truck{
   constructor(private readonly rate:number,private readonly noise:Noise){
     this.modes=new Modes(rate,12)
     this.deck=new Modes(rate,3)
+    this.soil=new Low(rate,70)
+    this.ground=GROUND.map(hz=>new Band(rate,hz,1.5))
     this.deck.set([[61,5,1],[97,6,1],[158,5,.8]])
     this.knocks=new Knocks(rate,24)
     this.cracks=new Knocks(rate,24)
@@ -137,14 +147,14 @@ class Truck{
     this.flat=this.noise.chance(.06+.12*nature.rattle)?this.noise.between(.02,.06):0
   }
   /** An axle is thrown up by a gap in the rail, at so many m/s, and comes down again. */
-  hit(force:number,delay:number){
-    const {knocks,noise}=this,f=Math.min(1.3,force*4.3)
-    knocks.add(delay,3*f,.0068)
+  hit(force:number,delay:number,indoor=true){
+    const {knocks,noise}=this,f=Math.min(1.3,force*4.3),clack=indoor?CLACK:OUTSIDE.clack
+    knocks.add(delay,3*f*(indoor?1:OUTSIDE.thud/(1+1.9*f)),indoor?.0068:.0068+.0024*Math.max(0,1-f))
     knocks.add(delay+.0004,4.2*f*noise.between(.8,1.2),.0011)
     knocks.add(delay+.0007,1.5*f*noise.between(.6,1.3),.0006)
     // Steel on steel: a crack that needs no mode to be heard, and that few joints have as hard as a crossing.
-    this.cracks.add(delay+.0003,CLACK*f*noise.between(.7,1.3),.00016)
-    this.cracks.add(delay+.0021,-.5*CLACK*f*noise.between(.5,1.2),.0003)
+    this.cracks.add(delay+.0003,clack*f*noise.between(.7,1.3),.00016)
+    this.cracks.add(delay+.0021,-.5*clack*f*noise.between(.5,1.2),.0003)
   }
   render(out:Float32Array,nature:Nature,m:Motion,bend:number,bridge:number){
     const {push,noise,rate}=this,v=Math.abs(m.speed),dt=BLOCK/rate
@@ -154,7 +164,7 @@ class Truck{
     const turned=this.turn+v*dt/1.86
     this.turn=turned%1
     // A wheel that once slid has a flat side.
-    if(turned>=1&&this.flat&&v>2.5)this.hit(this.flat*Math.min(1,v/8),0)
+    if(turned>=1&&this.flat&&v>2.5)this.hit(this.flat*Math.min(1,v/8),0,m.indoor)
     this.rough.rate=.3+v*.32
     this.patch.rate=v/26
     // One rail was ground last summer and the next one was not.
@@ -196,6 +206,14 @@ class Truck{
     this.knock.fill(0)
     this.cracks.run(this.knock)
     for(let i=0;i<push.length;i++)out[i]+=this.knock[i]*db(86)
+    // Outside, the ground hums under the wheels. A car has that from its own floor.
+    const low=m.indoor?0:db(RUMBLE)*(v/11)**1.1*worn*(1-.35*m.snow),deeper=(low-this.rumble)/push.length
+    if(low>1e-5||this.rumble>1e-5){
+      const [a,b]=this.ground
+      let e=this.rumble
+      for(let i=0;i<push.length;i++){const w=this.soil.run(noise.next());out[i]+=(e+=deeper)*(a.run(w)+b.run(w))}
+    }
+    this.rumble=low
     // A deck with nothing under it drones along.
     this.hollow+=(bridge-this.hollow)*ease(dt,.12)
     if(this.hollow>.01)this.deck.run(push,out,.6*this.hollow)
@@ -424,7 +442,7 @@ export class Tram{
   /** Another vehicle took over this place. */
   reset(){this.type=-1;this.doors=NaN;this.pouring=this.skids=this.torque=this.sliding=this.blow=this.rub=0;this.charge=.55+.45*this.noise.share();this.hits.clear();this.clicks.clear();this.halt.reset();for(const gate of this.gates)gate.clear()}
   impact(part:number,force:number,delay:number){
-    this.trucks[part]?.hit(force,delay)
+    this.trucks[part]?.hit(force,delay,this.motion.indoor)
     // Whatever is loose in the body answers.
     const loose=this.nature.rattle*Math.min(1.4,force*4.6)
     for(let i=0,at=delay+.012;i<4&&loose>.05;i++){
@@ -434,8 +452,8 @@ export class Tram{
   }
   bell(){
     const {hits,noise,motion:{type,indoor}}=this,old=type===machines.indexOf('sparakoff')
-    // It hangs outside, under the floor of the cab.
-    const loud=db((old?94:93)-(indoor?6:0))
+    // It hangs outside, under the floor of the cab, and has to be heard over a street.
+    const loud=db(indoor?old?88:87:old?100:99)
     hits.add({hz:2600,level:loud*.9,seconds:.05,q:.9,attack:.0008})
     for(const [hz,level,seconds] of old?[[538,1,2.6],[541.5,.55,2.2],[876,.62,1.7],[1415,.46,1.2],[2254,.27,.6],[3190,.12,.3]]:
       [[712,1,2.8],[715.4,.55,2.3],[1093,.65,1.9],[1851,.45,1.1],[2834,.24,.6],[4176,.14,.3]])
@@ -472,7 +490,7 @@ export class Tram{
       // Rubber meets rubber, and the lock falls in behind it.
       const shut=m.doors<=0
       for(const [delay,share] of [[0,1],[this.luck.between(.06,.11),.5]] as const){
-        this.gate({hz:118,end:70,level:db((shut?83:77)+.5*this.near())*share,seconds:.18,delay,attack:.008})
+        this.gate({hz:118,end:70,level:db((shut?83:77)+(m.indoor?0:4.5))*share,seconds:.18,delay,attack:.008})
         this.gate({hz:520,end:300,q:.8,level:db((shut?77:71)+this.near())*share,seconds:.09,delay:delay+.004,attack:.006})
       }
       if(shut)this.gate({hz:1500,q:2,level:db(67+this.near()),seconds:.05,delay:.16,attack:.003})
@@ -509,8 +527,11 @@ export class Tram{
         this.rolled=false
       }else{
         this.blow=nature.air?.7:.28
-        hits.add({hz:1240,q:2.5,level:db(71),seconds:.05,attack:.001})
-        hits.add({hz:142,end:98,level:db(75),seconds:.14,delay:.03})
+        // On the kerb that short breath, or the clunk of blocks that have none, says that it is about to leave.
+        const lets=m.indoor?0:10
+        if(nature.air&&!m.indoor)hits.add({hz:3300,end:2100,q:.6,level:db(93),seconds:.4,attack:.012})
+        hits.add({hz:1240,q:2.5,level:db(71+lets),seconds:.05,attack:.001})
+        hits.add({hz:142,end:98,level:db(75+.7*lets),seconds:.14,delay:.03})
       }
     }
     this.stopped=held?this.stopped+1:0
@@ -534,8 +555,8 @@ export class Tram{
     const strong=luck.between(.05,.3)*(.6+nature.rattle)
     for(let i=0,at=0,n=2+Math.floor(5*luck.share());i<n;i++)this.shake.add(at+=luck.between(.018,.06),strong*luck.between(.4,1)/(1+.4*i),luck.between(.00025,.0007))
   }
-  /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In dB. */
-  private near(){return this.motion.indoor?0:9}
+  /** Whoever stands on the platform is as close to the doors as the passengers, and hears them through no wall. In the car they have to be heard over rain on the roof. In dB. */
+  private near(){return this.motion.indoor?7:9}
   /** In the car a door sounds from everywhere. On the platform each one has its own place. */
   private gate(hit:Hit){
     const {gates,late,motion:{indoor,far}}=this
@@ -543,17 +564,17 @@ export class Tram{
     else for(const [part,gate] of gates.entries())if(!(far&&part===1))gate.add({...hit,level:hit.level*.8,delay:(hit.delay??0)+late[part]})
   }
   private swing(way:number){
-    const {nature,late,luck}=this,near=this.near(),warns=near*1.6
+    const {nature,late,luck}=this,near=this.near(),warns=this.motion.indoor?9:14.5
     for(let part=0;part<3;part++)late[part]=luck.between(0,.09)
     if(nature.air)this.gate({hz:3900,end:2600,q:.6,level:db(80+near),seconds:.42,attack:.012})
     // The lock lets go before the leaves move.
     for(const [hz,level] of [[1240,70],[2100,64]])this.gate({hz,end:hz*.7,level:db(level+near),seconds:.034,attack:.003})
-    this.gate({hz:210,end:150,level:db(74+near),seconds:.13,attack:.006})
+    this.gate({hz:210,end:150,level:db(74+(this.motion.indoor?0:near)),seconds:.13,attack:.006})
     if(nature.chime==='bell'){
       if(way<0)for(const delay of [0,.19,.38])for(const [hz,level] of [[842,1],[2290,.3]])this.gate({hz,level:db(77+warns)*level,seconds:.3,delay,attack:.002})
     }else if(nature.chime==='soft'){
       if(way>0)for(const [hz,delay] of [[740,0],[988,.15]])this.gate({hz,level:db(78+warns),seconds:.5,delay,attack:.012})
-      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(76+warns),seconds:.3,delay,attack:.008})
+      else for(const delay of [0,.23,.46])this.gate({hz:1120,level:db(80+warns),seconds:.3,delay,attack:.008})
       this.gate({hz:way>0?1480:2240,level:db(62+warns),seconds:.18,delay:way>0?.15:0})
     }
   }

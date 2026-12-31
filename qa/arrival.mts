@@ -6,6 +6,7 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
+import {BoxGeometry,Group,Mesh} from 'three'
 import type {Placed,SoundFrame} from '../web/audio/index.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 import {wav} from './replay.mjs'
@@ -13,15 +14,15 @@ import {wav} from './replay.mjs'
 const RATE=48000,HZ=30,BLOCK=128,SIZE=192,SECONDS=32
 /** When the tram rests, opens, begins to shut and leaves, in seconds, and how it drives. */
 const RESTS=15.5,OPENS=16.4,SHUTS=21,LEAVES=23,PACE=9,BRAKE=1.1,PULL=1
-interface Scene {route:string;stop?:string;s?:number;aside?:number;season?:string;weather?:string;lying?:number;wet?:number;hour?:number;city?:number}
+interface Scene {/** A bridge over the stop, which no stop of the city has: two walls and a deck of stone. */bridge?:boolean;route:string;stop?:string;s?:number;aside?:number;season?:string;weather?:string;lying?:number;wet?:number;fall?:number;hour?:number;city?:number}
 /** Places for the ears only. The game itself knows none of them. */
 export const scenes:Record<string,Scene>={
   narrow:{route:'3-1',stop:'Iso Roobertinkatu'},
   square:{route:'10-1',stop:'Kolmikulma'},
-  underpass:{route:'9-0',s:0},
+  underpass:{route:'2-1',stop:'Auroran sairaala',bridge:true},
   park:{route:'2-1',stop:'Auroran sairaala'},
-  snow:{route:'3-1',stop:'Iso Roobertinkatu',season:'winter',weather:'snow',lying:1},
-  rain:{route:'3-1',stop:'Iso Roobertinkatu',season:'autumn',weather:'rain',wet:1},
+  snow:{route:'3-1',stop:'Iso Roobertinkatu',season:'winter',weather:'snow',lying:1,fall:.5},
+  rain:{route:'3-1',stop:'Iso Roobertinkatu',season:'autumn',weather:'rain',wet:1,fall:.4,aside:2.9},
 }
 
 export async function open(stage:string,web:string){
@@ -121,19 +122,33 @@ export function weighted(x:Float32Array){
 export const level=(x:ArrayLike<number>,a=0,b=x.length)=>{let sum=0;for(let i=Math.round(a);i<b;i++)sum+=x[i]**2;return 100+10*Math.log10(sum/Math.max(1,b-a)+1e-14)}
 
 /** The frames of an arrival: what the ears of the game find in each step. */
-export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5}:Scene,hears:(sound:Placed)=>boolean=()=>true){
+export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',weather='clouds',lying=0,wet=0,hour=13,city=.5,fall=0,bridge}:Scene,hears:(sound:Placed)=>boolean=()=>true){
   const {createEars,Trackbed,carSpec,tiles,active,around,route:lineOf,surface}=world,route=lineOf(key),place=s??route.stops.find(({name})=>name===stop)?.s
   if(place===undefined)throw Error('No stop '+stop)
   const side=route.stops.find(({name})=>name===stop)?.side??1,rest=place-12,here=route.pose(place-4,side*aside)
   around(here.x,here.z)
   const ground=surface(here.x,here.z).y||here.y,eye={x:here.x,y:ground+1.65,z:here.z},{tx,tz}=here
+  const stations:Group[]=[]
+  // The scene before may have built one here.
+  for(const tile of tiles.values())tile.buildings=tile.buildings.filter(({id})=>!String(id).startsWith('wall '))
+  if(bridge){
+    const p=route.pose(place-4),yaw=Math.atan2(p.tx,p.tz),deck=new Mesh(new BoxGeometry(17,1.2,26)),group=new Group()
+    deck.position.set(p.x,p.y+5.2,p.z)
+    deck.rotation.y=yaw
+    deck.geometry.computeBoundingSphere()
+    group.add(deck)
+    group.updateMatrixWorld(true)
+    stations.push(group)
+    const at=(along:number,off:number)=>{const q=route.pose(place-4+along,off);return [q.x,q.z] as [number,number]},tile=tiles.get(Math.floor(p.x/SIZE)+'_'+Math.floor(p.z/SIZE))
+    for(const off of [-8.5,7.5])tile?.buildings.push({id:'wall '+off,base:p.y,top:p.y+5.8,rings:[[[at(-13,off),at(13,off),at(13,off+1),at(-13,off+1)]]],tri:new Int32Array(0)})
+  }
   // They look across the track.
   const ax=side>0?tz:-tz,az=side>0?-tx:tx,elements=[-az,0,ax,0,0,1,0,0,-ax,0,-az,0,eye.x,eye.y,eye.z,1]
   const spec=carSpec([8.2,11.2,8.2],[10.3,4.1,-4.1,-10.3],{axle:.87}),entry={uid:'t1',s:0,speed:0,doors:0,flip:false}
   const seen={entry,stock:'x54',train:{route,springs:{car:{spec}},sections:[{length:27}]},dist:0},life={roadUsers:[] as object[],people:[] as object[],wildlife:{visible:[] as object[]},
     lights:{rows:[{walk:'stop',signals:{walks:[spot(route.pose(place+7,side*3.4))]}}]}}
   function spot({x,y,z}:{x:number;y:number;z:number}){return {x,y,z}}
-  const bed=new Trackbed(key),ears=createEars({city:{active,horizon:null,ground:{tiles,surface}},fleet:{visible:[seen],player:null},life,stops:[],fronts:undefined,bed:()=>bed} as unknown as Parameters<typeof createEars>[0])
+  const bed=new Trackbed(key),ears=createEars({city:{active,horizon:null,ground:{tiles,surface}},fleet:{visible:[seen],player:null},life,stations:()=>stations,stops:[],fronts:undefined,bed:()=>bed} as unknown as Parameters<typeof createEars>[0])
   const move=(id:number,at:number,off:number,speed:number,more:object)=>{const p=route.pose(Math.max(1,Math.min(route.length-1,at)),off);return {id,x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-p.tx,-p.tz)+(speed<0?Math.PI:0),speed:Math.abs(speed),...more}}
   return (t:number):SoundFrame=>{
     const now=driven(t),p=route.pose(rest+now.s)
@@ -143,7 +158,7 @@ export function arrive(world:World,{route:key,stop,s,aside=4,season='summer',wea
     life.roadUsers=[move(21,place-235+8*t,-side*3.2,8,{kind:'car',type:'car'})]
     life.people=[move(31,place-24+1.35*t,side*(aside+1.6),1.35,{pose:'walk'}),move(33,place+3,side*(aside+.8),0,{pose:'stand'}),move(35,place+3.9,side*(aside+.9),0,{pose:'stand'})]
     life.wildlife.visible=[{species:'pigeon',seed:.31,...spot(route.pose(place+9,side*(aside+3)))}]
-    const place0={dt:1/HZ,view:'walk' as const,weather:weather as NonNullable<SoundFrame['weather']>,hour,season,fall:weather==='rain'?.8:0,wind:.12,doors:0}
+    const place0={dt:1/HZ,view:'walk' as const,weather:weather as NonNullable<SoundFrame['weather']>,hour,season,fall,wind:.12,doors:0}
     const heard=ears.listen({...place0,game:{walking:true,clock:hour*3600+t},camera:{matrixWorld:{elements}},density:city,watery:0,below:0,hall:false} as unknown as Parameters<typeof ears.listen>[0])
     return {...place0,...heard,placed:heard.placed?.filter(hears),time:t,lying,wet,city}
   }

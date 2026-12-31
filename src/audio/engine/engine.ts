@@ -7,7 +7,7 @@ import {Bird,Event,Water} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
-import {Around,Blur,Hall,Shell,cabin,street} from './room.js'
+import {Around,Blur,Hall,Shell,beyond,cabin,street} from './room.js'
 import {Things} from './things.js'
 import {Tram,machines} from './tram.js'
 import {Voice} from './voice.js'
@@ -31,7 +31,7 @@ const SHAKE=.45,SHAKEN=.3
 /** What goes on without a pause. Where it has to leave its place, it ends slowly, unless something short wants to be heard there now, and what takes a place comes in slowly too. */
 const LASTING:ReadonlySet<string>=new Set(['road','vent','gutter','shore','crowd']),LEAVES=.35,COMES=.45
 /** How far a loud place is turned down and a quiet one up, and in how many seconds. The night of the rockets needs an ear that is quicker. */
-const EAR={down:-.34,up:-.3,rise:1.6,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
+const EAR={down:-.34,up:-.3,rise:1.6,fall:4},STREET={down:-.3,up:-.24,rise:2.2,fall:4},ROCKETS={down:-.55,up:-.4,rise:.5,fall:2.2}
 /** Bends whatever comes near full scale back below it. */
 function soften(x:Float32Array){
   for(let i=0;i<x.length;i++){
@@ -94,7 +94,7 @@ class Slot{
       this.fresh=false
       return this.road.render()
     }
-    if(name==='steps')return this.steps.render(get(S.type),db(71))
+    if(name==='steps')return this.steps.render(get(S.type),db(62))
     if(name==='talk')return this.talk.render(seed,get(S.amount))
     if(name==='bird')return this.bird.render(get(S.type),get(S.amount))
     if(name==='shore')return this.water.shore(w[W.wind])
@@ -149,6 +149,7 @@ export class Engine{
   private readonly hits:Hits
   private readonly weather:Weather
   private readonly hall:Hall
+  private readonly second?:Hall
   private readonly room:Hall
   private readonly shell:Shell
   private readonly around:Around
@@ -187,6 +188,7 @@ export class Engine{
     this.flank=new Flank(rate)
     this.weather=new Weather(rate,new Noise(4177))
     this.hall=new Hall(rate,street,3)
+    if(!turned)this.second=new Hall(rate,beyond,3)
     this.room=new Hall(rate,cabin)
     this.room.to(.07,3200)
     this.shell=new Shell(rate)
@@ -308,6 +310,7 @@ export class Engine{
         sound=kinds[slot.kind]==='tram'?this.trams[now[o+S.machine]].parts[now[o+S.part]]:slot.render(now,o,w)
         voice.x=now[o+S.x];voice.y=now[o+S.y];voice.z=now[o+S.z]
         voice.gain=now[o+S.gain];voice.cut=now[o+S.cut]
+        voice.vault=now[o+S.indoor]>0?0:w[W.vault]
         voice.ends=.03
         voice.begins=LASTING.has(kinds[slot.kind])?COMES:.05
         slot.kept.set(now.subarray(o,o+VOICE))
@@ -429,7 +432,14 @@ export class Engine{
     for(let i=0;i<BLOCK;i++)out[i]+=this.asked[i]
     this.asked.fill(0)
     hall.run(out)
-    const echo=w[W.echo]
+    let echo=w[W.echo]
+    const {second}=this
+    if(second){
+      second.to(w[W.tail],w[W.dull],w[W.wide])
+      second.run(out)
+      echo*=Math.SQRT1_2
+      for(let i=0;i<BLOCK;i++){hall.left[i]+=second.left[i];hall.right[i]+=second.right[i]}
+    }
     for(let i=0;i<BLOCK;i++){
       const l=openLeft[i]+weather.left[i]+echo*hall.left[i],r=openRight[i]+weather.right[i]+echo*hall.right[i]
       // What comes from everywhere still reaches both ears in part.
@@ -470,7 +480,7 @@ export class Engine{
     if(!this.turned)for(const s of straight)for(let i=0;i<BLOCK;i+=4)placed+=s[i]*s[i]
     if(this.midnight)for(const s of this.sky)for(let i=0;i<BLOCK;i+=4)placed+=.25*s[i]*s[i]
     const level=sum/BLOCK+placed*4*TURN**2/BLOCK
-    const used=this.midnight?ROCKETS:EAR
+    const used=this.midnight?ROCKETS:this.w[W.inside]>.5?EAR:STREET
     this.heard+=(level-this.heard)*ease(dt,level>this.heard?used.rise:used.fall)
     const over=Math.sqrt(this.heard+1e-9)/.036,aim=Math.max(.3,Math.min(3,over**(over>1?used.down:used.up)))
     this.adapt+=(aim-this.adapt)*ease(dt,.6)

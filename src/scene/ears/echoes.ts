@@ -4,8 +4,8 @@ import type {Spot} from './survey.js'
 /** Directions in which the ears look for walls, and metres that they look. */
 export const AROUND=96
 const FAR=150
-/** Rays that leave the ears for one answer, how many of them in a step, and how often each is thrown back at most. */
-const RAYS=480,SLICE=16,BOUNCES=14
+/** Rays that leave the ears for one answer, how many of them in a step, and how often each is thrown back at most, by stone and by all there is. */
+const RAYS=480,SLICE=16,BOUNCES=14,HITS=36
 /** What a front with its windows returns of the energy, and how much of that goes anywhere and not as from a mirror. */
 const STONE=.9,ROUGH=.3
 /** Metres of way that one step of the decay covers, and how many steps. */
@@ -54,9 +54,7 @@ export class Echoes{
       if(far<FAR&&walls.clear(eye.x,eye.y,eye.z,cx,eye.y,cz))corners.push(cx,cz)
     }
     this.front(most)
-    if(this.known)return
-    this.sent=0
-    this.decay.fill(0)
+    if(!this.known)this.forget()
   }
   /** Houses in a row make one front. */
   private front(most:number){
@@ -86,44 +84,46 @@ export class Echoes{
     // A front keeps its place in the row while the head turns.
     fronts.sort((a,b)=>Math.atan2(a.x,a.z)-Math.atan2(b.x,b.z))
   }
-  /** Some more rays. `soft` is how much of the ground is grass or snow. */
-  trace(soft:number,rays=SLICE,all=RAYS){
+  /** Begins again, for the ears went under a roof or came out from under one. */
+  forget(){
+    this.known=false
+    this.sent=0
+    this.decay.fill(0)
+  }
+  /** Some more rays. `soft` is how much of the ground is grass or snow. `over` tells how high stone hangs above a place, and `ceiling` how high above the ears. */
+  trace(soft:number,rays=SLICE,all=RAYS,ceiling=Infinity,over?:(x:number,z:number)=>number){
     const {eye,walls,decay}=this,n=Math.min(rays,all-this.sent),floor=eye.y-1.65,ground=.94-.5*soft
     for(let r=0;r<n;r++){
       const k=this.sent++,az=2*Math.PI*((k*.6180339887+this.round*.137)%1),up=1-2*((k+.5)/all),flat=Math.sqrt(1-up*up)
-      let x=eye.x,z=eye.z,y=eye.y,ux=Math.sin(az),uz=-Math.cos(az),rise=up/Math.max(.02,flat),way=0,energy=1/all
-      for(let b=0;b<BOUNCES&&way<BINS*BIN&&energy>1e-4/all;b++){
-        // What goes down comes up from the ground again.
-        let foot=Infinity
-        if(rise<0){foot=(floor-y)/rise}
-        let d=walls.cast(x,z,ux,uz,Math.min(FAR,foot),y,rise),w=walls.wall
-        if(foot<=d&&foot<FAR){
-          energy*=ground
-          way+=foot*Math.hypot(1,rise)
-          x+=ux*foot;z+=uz*foot;y=floor;rise=-rise
-          const more=walls.cast(x,z,ux,uz,FAR,y,rise)
-          w=walls.wall
-          d=more
-        }
-        if(w<0)break
+      let x=eye.x,z=eye.z,y=eye.y,ux=Math.sin(az),uz=-Math.cos(az),rise=up/Math.max(.02,flat),way=0,energy=1/all,met=0
+      for(let b=0;b<HITS&&met<BOUNCES&&way<BINS*BIN&&energy>1e-4/all;b++){
+        // What goes down comes up from the ground again, and what goes up from the underside of a bridge.
+        const flatly=rise<0?(floor-y)/rise:rise>0?(ceiling-y)/rise:Infinity,d=walls.cast(x,z,ux,uz,Math.min(FAR,flatly),y,rise),w=walls.wall
+        const level=w<0&&flatly<FAR
+        if(level&&rise>0&&over!(x+ux*flatly,z+uz*flatly)===Infinity||!level&&w<0)break
         x+=ux*d;z+=uz*d;y+=rise*d
         way+=d*Math.hypot(1,rise)
-        let nx=walls.side(w,5),nz=walls.side(w,6)
-        if(nx*ux+nz*uz>0){nx=-nx;nz=-nz}
-        x+=nx*.03;z+=nz*.03
+        if(level&&rise<0){energy*=ground;y=floor;rise=-rise;continue}
+        const nx=level?0:(walls.side(w,5)*ux+walls.side(w,6)*uz>0?-1:1)*walls.side(w,5),nz=level?0:(walls.side(w,5)*ux+walls.side(w,6)*uz>0?-1:1)*walls.side(w,6),ny=level?-1:0
+        x+=nx*.03;z+=nz*.03;y+=ny*.03
         energy*=STONE
-        if(b){
-          const dx=eye.x-x,dy=eye.y-y,dz=eye.z-z,far=Math.sqrt(dx*dx+dy*dy+dz*dz),facing=(dx*nx+dz*nz)/far
+        // The first echo of each wall has a place of its own in the street. A ceiling has none, so it counts from the first.
+        if(met||level){
+          const dx=eye.x-x,dy=eye.y-y,dz=eye.z-z,far=Math.sqrt(dx*dx+dy*dy+dz*dz),facing=(dx*nx+dy*ny+dz*nz)/far
           if(facing>0&&walls.clear(x,y,z,eye.x,eye.y,eye.z)){
             const bin=Math.floor((way+far)/BIN)
             if(bin<BINS)decay[bin]+=4*energy*facing/Math.max(1,far*far)
           }
         }
-        if(this.random()<ROUGH){
-          // Anywhere, but rather straight out of the wall.
-          const s=Math.sqrt(this.random())*(this.random()<.5?-1:1),a=2*Math.PI*this.random(),c=Math.sqrt(1-s*s),side=s*Math.cos(a),high=s*Math.sin(a),long=Math.hypot(c,side)
-          ux=(nx*c-nz*side)/long;uz=(nz*c+nx*side)/long;rise=high/long
-        }else{const in2=2*(ux*nx+uz*nz);ux-=in2*nx;uz-=in2*nz}
+        met++
+        const strays=this.random()<ROUGH
+        if(strays){
+          // Anywhere, but rather straight out of the stone.
+          const s=Math.sqrt(this.random())*(this.random()<.5?-1:1),a=2*Math.PI*this.random(),c=Math.sqrt(1-s*s),side=s*Math.cos(a),high=s*Math.sin(a)
+          if(level){const long=Math.max(.02,Math.abs(s));ux=Math.cos(a);uz=Math.sin(a);rise=-c/long}
+          else{const long=Math.hypot(c,side);ux=(nx*c-nz*side)/long;uz=(nz*c+nx*side)/long;rise=high/long}
+        }else if(level)rise=-rise
+        else{const twice=2*(ux*nx+uz*nz);ux-=twice*nx;uz-=twice*nz}
       }
     }
     if(this.sent<all)return false
@@ -142,7 +142,7 @@ export class Echoes{
       if(down<-25)break
       if(down<-2){const t=(i+1)*BIN/343;n++;sx+=t;sy+=down;sxx+=t*t;sxy+=t*down}
     }
-    const slope=n>2?(n*sxy-sx*sy)/(n*sxx-sx*sx):-400,tail=Math.max(.1,Math.min(3,-60/slope)),k=this.known?.5:1
+    const slope=n>2?(n*sxy-sx*sy)/(n*sxx-sx*sx):-400,tail=Math.max(.1,Math.min(3,-60/slope)),k=this.known?.35:1
     this.late+=(sum-this.late)*k
     this.tail+=(tail-this.tail)*k
     this.known=true

@@ -189,12 +189,13 @@ export class Survey{
     this.keep()
   }
   private keep(){const {tail,echo,dull,wide}=this.room;Object.assign(this.open,{tail,echo,dull,wide})}
-  /** Under a bridge or in a gateway the stone overhead throws every step back at once. `share` is how much of it is there. */
-  cover(share:number){
+  /** Under a bridge or in a gateway the stone overhead throws every step back at once. `share` is how much of it is there, and `traced` whether the rays have met it, which then know better. */
+  cover(share:number,traced=false){
     const {room,open}=this
-    room.tail=mix(open.tail,Math.max(open.tail,1.15),share)
-    room.echo=mix(open.echo,Math.max(open.echo,.21),share)
-    room.dull=mix(open.dull,3900,share)
+    room.tail=traced?open.tail:mix(open.tail,Math.max(open.tail,1.7),share)
+    room.echo=traced?open.echo:mix(open.echo,Math.max(open.echo,.3),share)
+    room.vault=traced?share:0
+    room.dull=mix(open.dull,2900,share)
     room.wide=mix(open.wide,9,share)
   }
   /** A wall sends a sound back where it faces the ears, and there it is nearer than to both sides of that. */
