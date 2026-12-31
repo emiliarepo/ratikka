@@ -1627,6 +1627,22 @@ test('a beard thins to stubble and grows down from the moving jaw',()=>{
   assert.ok(stubble.tufts<90&&full.tufts<220)
 })
 
+test('short sides fade above the ear and stay close to the back of the head',()=>{
+  for(const id of [108,43,96,37]){
+    const look=lookOf(id,'summer',{proportions:true})
+    const {position:p,color,grain}=sculpt(model,look)!
+    let depth=0,fading=0
+    for(let i=0;i<p.length;i+=4){
+      if(color[i+3]!==stuffs.hair)continue
+      const y=(p[i+1]/UNIT-headPivot[1])/look.head,z=(p[i+2]/UNIT-headPivot[2])/look.head
+      if(y>.115&&y<.19)depth=Math.max(depth,z)
+      if(y>.115&&y<.155&&z>-.025&&grain[i/2+1]>.34)fading++
+    }
+    assert.ok(depth<.101&&depth>.094,`back of ${id} reaches ${depth}`)
+    assert.ok(fading>8,`only ${fading} fine roots on ${id}`)
+  }
+})
+
 test('a short cut tapers to the neck below the brow and stays full above it',()=>{
   for(const id of [476,821,170,184]){
     const look=lookOf(id,'summer',{proportions:true})

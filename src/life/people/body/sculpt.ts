@@ -297,6 +297,13 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     }
     if(group==='skin'&&grown){
       if(cropped||gathered)z=napeDepth(y,z,grown)
+      if(cropped&&look.hat==='none'&&y>.055&&z>-.043){
+        // The clipped sides share the taper of the skull. Leave room
+        // for the turn of the hair over the ear and into the nape.
+        const under=grown*ease((y-.055)/.037)*ease((.22-y)/.059)
+        x*=1-.063*under*ease((z+.043)/.035)
+        z-=.007*under*ease((z-.019)/.052)
+      }
       // Fill the corners of the chin, carry the mandible back towards the ear.
       const jaw=ease((.076-y)/.058),side=ease((a-.012)/.035),cheek=bump(y,.088,.029)
       x*=1+grown*(side*((.053-.078*softFace)*jaw+.012*cheek-.018*ease((y-.109)/.061))+.073*bump(y,.009,.014))
