@@ -39,6 +39,14 @@ export const GLINT=.1
 export const taken=(facing:F)=>float(1).div(facing.mul(2.5).add(1))
 /** The share of that light which something as white as snow scatters over its small slopes. Without that each was either lit or black, like torn paper. */
 export const scattered=(own:V3)=>smoothstep(.4,.65,min(own.x,min(own.y,own.z))).mul(.65)
+/** A bank that a plough threw up is loose all through, its dirt too: this much of the light is scattered there, whatever its colour. */
+export const LOOSE=.85
+/** How squarely the lumps of such a bank face a lamp, all together, where the bank as a whole faces it by `level`. A side that leans a little away still has lumps that look back. */
+const LEANS=.3
+export const lumps=(level:F)=>{
+  const over=max(level.add(LEANS),0)
+  return max(level,select(level.lessThan(LEANS),over.mul(over).div(LEANS*4),0))
+}
 /** Whether a beam comes from the lamps of a car. */
 export const ofCar=(reach:F)=>initialLevel.passes>1?reach.greaterThan(DIPS-1).and(reach.lessThanEqual(FULL)):bool(false)
 /** How strong a beam is from its lamp towards a place, beside a lamp that shines all around. `l` is the way from the place to the lamp, `down` the metres from the
