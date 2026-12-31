@@ -12,6 +12,7 @@ import {lampAir} from './lamplight.js'
 import type {Sky,SkyTime} from './weather.js'
 import {falling} from './wetness.js'
 import {behindAt,storm} from './storm.js'
+import {blizzard,curtain} from './blizzard.js'
 import {stormy} from './sky.js'
 import {blowAt,wind as breath} from './wind.js'
 import {wintry} from './winter-day.js'
@@ -22,6 +23,8 @@ const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
 const NEAR=30,WIDE=84
 /** Seconds for which the eye holds a drop, and a flake, and for which the shutter of a camera is open on Ultra. */
 const HELD=.028,FLAKE=.007,SHUTTER=1/60
+/** The same on top for the flakes of a snowstorm, which the eye sees as short dashes. */
+const DRIVEN=.011
 /** The eye looks at things this many metres off. A drop closer than that is out of focus, at the lens by so many metres on top of its own width. */
 const FOCUS=9,OPEN=.0035
 /** Metres behind the edge of a storm at which its first drops fall and its wall of water stands. */
@@ -138,6 +141,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // A flake right before the eye is out of focus: wide, soft and faint.
       blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
       alpha.mulAssign(mix(1,.16,blurred))
+      if(!phone)If(blizzard.hard.greaterThan(0),()=>{alpha.mulAssign(mix(1,curtain(at.xz).mul(1.5).add(.45),blizzard.hard))})
       // Sheets of rain drift down the street with the gusts.
       if(lens&&gusts){
         // They lean with the wind, run faster than the drops in them, and leave the air between them nearly empty.
@@ -145,7 +149,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
         alpha.mulAssign(mix(smoothstep(.3,.72,thickly).mul(1.75).add(.3),1,flakes))
       }else alpha.mulAssign(sin(at.x.sub(blown.x).mul(.13).add(at.y.mul(.05))).mul(sin(at.z.sub(blown.y).mul(.11).add(1.3))).mul(.5).mul(flakes.oneMinus()).add(1))
       // What the eye sees is the way of a drop past the camera while it looks: down with the wind, and towards a tram at speed.
-      const calm=drip.oneMinus(),trail=cameraViewMatrix.mul(vec4(vec3(wind.x.mul(light).mul(calm),fall.negate(),wind.y.mul(light).mul(calm)).sub(carry).mul(mix(held,FLAKE,flakes)),0)).xyz.negate().toVar()
+      const calm=drip.oneMinus(),trail=cameraViewMatrix.mul(vec4(vec3(wind.x.mul(light).mul(calm),fall.negate(),wind.y.mul(light).mul(calm)).sub(carry).mul(mix(held,phone?FLAKE:blizzard.hard.mul(DRIVEN).add(FLAKE),flakes)),0)).xyz.negate().toVar()
       // Rain looks parallel from a place in the street, all leaned over to one side by the wind.
       If(leans.mul(flakes.oneMinus()).greaterThan(0),()=>{
         const breeze=length(wind).mul(light)

@@ -35,13 +35,11 @@ const STEP=10,UP=60,DOWN=60
 /** Bodies that press the snow at once. */
 const BODIES=16
 /** Metres from its middle to the wheels of a car and to the rails, half the width of a tyre and of a groove, and what stays below them. */
-const TYRE=.76,RAIL=.5,TREAD=.15,GROOVE=.075,PRESSED=.03
+const TYRE=.76,RAIL=.5,TREAD=.15,GROOVE=.085,PRESSED=.03
 /** Metres of snow that a tram and a car leave standing between their wheels. */
 const BELLY=[.12,.17] as const
 /** Half the width of a plough's blade, how much snow it leaves, and the width and the most height of the ridge beside it. */
 const BLADE=1.35,LEFT=.018,RIDGE=.75,HIGHEST=.62
-
-export interface Body extends Passer {/** It has a blade. */plough?:boolean}
 
 export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyUniforms){
   const tops=[lightMap(display),lightMap(display)],[floorMap,topMap]=tops,above=new T.OrthographicCamera(SPAN/2,-SPAN/2,SPAN/2,-SPAN/2,0,UP+DOWN)
@@ -109,7 +107,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
       const missing=goal.sub(deep).toVar(),drives=blizzard.hard.mul(wind.strength).toVar()
       deep.addAssign(adds.mul(1.15).mul(step(0,place.w)))
       deep.addAssign(missing.mul(select(missing.greaterThan(0),.0016,.004)).mul(drives))
-      deep.addAssign(max(mean.sub(deep),0).mul(.011).mul(drives))
+      deep.addAssign(max(mean.sub(deep),0).mul(.0025).mul(drives))
       // What stands steeper than powder can slides down.
       const slide=(v:F)=>{const d=v.sub(deep).toVar();return sign(d).mul(max(abs(d).sub(mix(1.05,2.6,pressed).mul(CELL)),0))}
       deep.addAssign(slide(e).add(slide(w)).add(slide(n)).add(slide(s)).mul(.16))
@@ -129,7 +127,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
             const hump=smoothstep(0,.28,ridge).mul(smoothstep(1,.3,ridge)),lumps=grain(p,.55).x.mul(.8).add(.6)
             deep.assign(max(deep,min(HIGHEST,deep.add(taken).mul(.2).add(blizzard.deep.mul(1.7))).mul(hump).mul(lumps)))
           }).Else(()=>{
-            const wide=mix(TREAD,GROOVE,rail),wheel=smoothstep(wide.add(.06),wide,abs(out.sub(mix(TYRE,RAIL,rail)))).toVar(),stray=grain(p,1.7).x.sub(.5).mul(.05)
+            const wide=mix(TREAD,GROOVE,rail),wheel=smoothstep(wide.add(.07),wide,abs(out.sub(mix(TYRE,RAIL,rail)))).toVar(),stray=grain(p,1.7).x.sub(.5).mul(.05)
             deep.assign(mix(deep,min(deep,mix(PRESSED,.0,rail)),wheel))
             deep.assign(select(out.lessThan(shape.y.sub(.1)),min(deep,mix(BELLY[1],BELLY[0],rail).add(stray)),deep))
             pressed.assign(max(pressed,wheel.mul(.9)))
@@ -181,7 +179,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     // It ends in crumbs, and not in a line.
     Discard(here.x.lessThan(grain(p,.045).x.mul(.02).add(grain(p,.4).y.mul(.018)).add(.004)))
     const tone=vec3(...SNOW).mul(fine.mul(.05).add(broad.mul(.05)).add(.93)).toVar()
-    return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.75))
+    // Little of the sky reaches the bottom of a track, and what does is blue.
+    const by=(o:number)=>deepAt(p.add(vec2(o,0))).x.add(deepAt(p.sub(vec2(o,0))).x).add(deepAt(p.add(vec2(0,o))).x).add(deepAt(p.sub(vec2(0,o))).x).div(4).sub(here.x).max(0)
+    const sunk=smoothstep(.004,.085,max(by(.16),by(.34).mul(.8))).toVar()
+    return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.75)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk))
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})
 
@@ -213,7 +214,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     /** The depth of the snow at a place, and how far it is pressed, for other shaders. */
     deepAt,
     /** Once a picture, before the scene. `ground` and `standing` are what the map from above shows, asked for only when it is drawn. */
-    update(seconds:number,at_:{x:number;y:number;z:number},bodies:readonly Body[],scenery:()=>{ground:readonly T.Object3D[];standing:readonly T.Object3D[]}){
+    update(seconds:number,at_:{x:number;y:number;z:number},bodies:readonly Passer[],scenery:()=>{ground:readonly T.Object3D[];standing:readonly T.Object3D[]}){
       const on=blizzard.deep.value>.0005
       mesh.visible=on
       if(!on){known.value=0;last=0;return}
