@@ -13,12 +13,14 @@ import {cinemaUniforms,createCinema,type CinemaFrame,type CinemaUniforms} from '
 import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
 import {createCells} from './cells.js'
+import {createThrown,type Hung} from './thrown.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createHistory} from './history.js'
 import {createLater} from './later.js'
 import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
+import {NOON,exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
@@ -56,7 +58,7 @@ function drawsLight(display:Display){
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
 export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity&Street,
-  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** Called once the lamps around the eye are known. */lit?:()=>void}){
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[];/** The windows of the houses around. */panes?:()=>Iterable<Hung>;/** Called once the lamps around the eye are known. */lit?:()=>void}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   hdr.texture.userData.marks=1
@@ -106,6 +108,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
+  const thrown=cells&&roofs?.panes?createThrown(display,space,sky.u,u,glass,roofs.panes):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
@@ -259,7 +262,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   }
 
   /** How far the eye is out of the saloon. It takes a moment to go through the door. */
-  let street=1,then=0
+  let street=1,then=0,clock=0
   function render(ctx:LightTime&CinemaFrame&{season?:Season},quality=2,smear=false){
     sky.clouds?.update(camera.position,1-(ctx.below??0),supported&&quality>=1)
     if(!supported||quality<1||display.getRenderTarget()){
@@ -286,7 +289,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.015*dry,full*(1-sky.u.night.value)))
+    const shot=photo.value=clear*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value)
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry+NOON.contrast*shot,.27+.15*dull-.18*clear-.08*wet-.1*dry+NOON.meet*shot,.3*(clear+dry)+NOON.bend*shot,.015*dry+NOON.toe*shot,full*(1-sky.u.night.value)))
     if(!ctx.exposed)exposure?.release()
     try{
       kept?.check()
@@ -327,6 +331,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
+      metered.value=u.exposure.value*(sky.u.film.value||1)
       u.alike.value=closed*sky.u.snow.value
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value)*(1-.6*frost.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
@@ -345,10 +350,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamp pass reads the car's frame.
       const continuous=cinema.update(ctx,camera,film,smear)
       rivers?.update(display,ctx.time,tier===3&&film&&ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?rainfall(ctx):0,glass.pace.value)
-      if(tier===3)bodies.update(camera,ctx.cars,ctx.road)
+      if(tier===3)bodies.update(camera,ctx.cars,ctx.road,ctx.tram)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
+      thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5)
+      clock=ctx.time
       measure.draw(display,range)
       // Once in the first picture too, or its shader would be built in the middle of a ride, as the sun comes into view.
       if(glass.sunLens.value.z>0||!sunSeen){
@@ -392,6 +399,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         shade()
         first?.draw(display,lit)
         ;(icy??own.light).draw(display,lit)
+        thrown?.draw(lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
@@ -425,7 +433,31 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
+  const shown=new Map<number,{highlight:Pass;finish:Pass}>()
+  /** Puts a lit picture that was made elsewhere through the lens and the film of the last one, with the metres in its fourth part. */
+  function develop(picture:T.Texture){
+    if(!tier)return
+    const film=sky.u.film.value>0,p=camera.projectionMatrix.elements,g=GRADES[tier-1],own=grade(tier)
+    let lens=shown.get(tier)
+    if(!lens)shown.set(tier,lens=own.light?own:{highlight:new Pass('Bright spots of a photograph',steps.extract(true)),finish:new Pass('Film of a photograph',steps.composite(g.smear,false,false,'lens'))})
+    space.image.value=picture
+    space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+    space.pixel.value.set(1/made.x,1/made.y)
+    u.over.value=0
+    try{
+      lens.highlight.draw(display,bright)
+      blur.wide.draw(display,wide)
+      blur.glow.draw(display,glow)
+      if(film){
+        blur.spread.draw(display,spread)
+        blur.halo.draw(display,halo)
+      }
+      lens.finish.finish(display)
+    }finally{display.setRenderTarget(null)}
+  }
+
   function dispose(){
+    for(const {highlight,finish} of shown.values()){highlight.dispose();finish.dispose()}
     lights.dispose()
     history?.dispose()
     limbs?.dispose()
@@ -436,10 +468,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     mist?.dispose()
     bounce?.dispose()
     cells?.dispose()
+    thrown?.dispose()
     cover?.dispose()
     const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,render,warmStreet,resize,again,whole,release,dispose}
+  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }

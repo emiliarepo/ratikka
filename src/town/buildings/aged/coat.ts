@@ -44,17 +44,37 @@ export function graniteWall(grains:Grains,p:V2,steps:Steps,pixel:F,dressed:F):Fa
     lean:own.lean.mul(dressed.mul(.8).add(.35)).add(chisel.mul(vec2(.75,.6)).mul(dressed)).add(vec2(0,saw.mul(.03))),rough:mica.mul(-.2).add(dressed.mul(.3)).add(.5)}
 }
 
+/** What a whole front shows between a hand's width and four metres, at any distance: each lift of the scaffold was painted on another day, the sun
+ * bleaches some of it, dust lies under the cornice, and the surface has a slow wave. A few hundredths each. `much` is how lively the house is. */
+export function livelyPlaster(grains:Grains,hash:(p:V2)=>F,p:V2,{head,n,seed,pixel,much}:{head:F;n:V3;seed:F;pixel:F;much:F}){
+  const wide=grains(p.mul(.27).add(3)).sub(.5).toVar(),near=grains(turned(p).mul(.93).add(17)).sub(.5).toVar(),small=grains(p.mul(vec2(2.9,2.3)).add(41)).sub(.5).toVar(),dragged=grains(p.mul(vec2(1.9,.31)).add(23)).sub(.5)
+  // One lift is as high as a man reaches, and one day's work seven metres long. The edge is where two coats overlap.
+  const y=p.y.div(2.05).add(near.x.mul(.09)).add(small.y.mul(.03)).toVar(),row=floor(y).toVar(),x=p.x.div(7.3).add(hash(vec2(row,seed))).add(near.y.mul(.05)).toVar()
+  const day=hash(vec2(floor(x).add(row.mul(7)),seed.add(5))).sub(.5),lap=pixel.mul(.7).add(.03),seam=one.sub(smoothstep(0,lap,abs(fract(y).sub(.5)).sub(.5).negate().mul(2.05))).mul(float(.03).div(lap))
+  const tone=wide.x.mul(.2).add(near.z.mul(.18)).add(small.x.mul(.12)).add(dragged.x.mul(.13)).add(day.mul(.1)).sub(seam.mul(.03))
+  const sun=smoothstep(-.2,.9,n.z).mul(wide.y.add(.5)).mul(.07),dust=exp(head.max(0).mul(-.75)).mul(near.w.add(.8)).mul(.13)
+  return {paint:mix(vec3(1),vec3(1).add(tone.add(sun).sub(dust)).mul(vec3(1).add(vec3(.05,.004,-.07).mul(wide.z.add(small.z.mul(.6)).add(dust)))),much),lean:near.xy.mul(.032).add(small.zw.mul(.022)).mul(much)}
+}
+/** The same for brick: a load of the kiln is a band of some courses, and bricks from its hot and its cool side lie in clouds. */
+export function livelyBrick(grains:Grains,hash:(p:V2)=>F,p:V2,{seed,row,pixel,much}:{seed:F;row:F;pixel:F;much:F}){
+  const load=grains(p.mul(vec2(.11,1.15)).add(9)).sub(.5),wide=grains(p.mul(.37).add(31)).sub(.5).toVar(),near=grains(turned(p).mul(1.3).add(13)).sub(.5).toVar(),small=grains(p.mul(vec2(2.1,3.9)).add(27)).sub(.5)
+  const course=hash(vec2(row,seed)).sub(.5).mul(smoothstep(.03,.08,pixel).oneMinus())
+  const tone=load.x.mul(.17).add(wide.x.mul(.18)).add(near.x.mul(.17)).add(small.x.mul(.12)).add(course.mul(.06))
+  return mix(vec3(1),vec3(1).add(tone).mul(vec3(1).add(vec3(.07,0,-.08).mul(wide.y.add(near.y.mul(.7))))),much)
+}
+
 /** Bricks of 270 by 75 mm in joints of 12 mm. Each has its own fire, and here and there somebody has put in one from another kiln. */
-export function brickWall(hash:(p:V2)=>F,p:V2,steps:Steps,pixel:V2,worn:F,seed:F,ray:V2){
+export function brickWall(hash:(p:V2)=>F,p:V2,steps:Steps,pixel:V2,worn:F,seed:F,ray:V2,pale:F){
   const size=vec2(.282,.087),row=p.y.div(size.y).toVar(),at=vec2(p.x.div(size.x).add(fract(floor(row).mul(.5))),row).toVar(),off=fract(at.add(.5)).sub(.5).mul(size).toVar()
   const deep=float(worn.mul(.004).add(.003)),post=groove(off.x,.006,deep,ray.x,pixel.x),bed=groove(off.y,.006,deep,ray.y,pixel.y),joint=max(post.open,bed.open).toVar(),stone=floor(at).toVar()
   // Whole bricks fade into their mean before one is as small as two pixels.
-  const told=smoothstep(.018,.045,max(pixel.x.mul(.31),pixel.y)).oneMinus().toVar(),lot=hash(stone.add(seed)).toVar(),other=hash(stone.mul(3).add(seed).add(57)).toVar()
+  const told=smoothstep(.024,.06,max(pixel.x.mul(.31),pixel.y)).oneMinus().toVar(),lot=hash(stone.add(seed)).toVar(),other=hash(stone.mul(3).add(seed).add(57)).toVar()
   const face=matterAt(CLAY,p.add(vec2(lot.mul(3.7),other.mul(5.3))),steps),lime=matterAt(SAND,p.mul(1.3),{x:steps.x.mul(1.3),y:steps.y.mul(1.3)})
   const odd=step(.975,other).toVar(),burnt=step(.93,lot).mul(odd.oneMinus())
   const fired=vec3(lot.sub(.5).mul(.15).add(1)).add(vec3(.05,0,-.05).mul(other.sub(.5))).mul(mix(vec3(1),mix(vec3(.72,.7,.75),vec3(.47,.45,.5),step(.985,lot)),burnt)).mul(mix(vec3(1),vec3(1.12,1.18,1.22),odd))
   // Rain washes the lime out of the joints, so that they lie deeper and darker from year to year.
-  const mortar=vec3(.5,.475,.43).mul(lime.shade.mul(1.3).add(1)).mul(mix(1,.78,worn))
+  // Beside pale bricks it is the darker of the two, or their courses would be gone from across the street.
+  const mortar=mix(vec3(.5,.475,.43),vec3(.27,.25,.225),smoothstep(.22,.42,pale)).mul(lime.shade.mul(1.3).add(1)).mul(mix(1,.78,worn))
   return {paint:mix(vec3(1),fired,told).mul(face.shade.mul(.9).add(1)),lean:mix(face.lean.add(vec2(other.sub(.5),lot.sub(.5)).mul(.035).mul(told)),lime.lean.mul(.8),joint).add(vec2(post.lean,bed.lean).mul(.22)),
     rough:mix(float(.8),float(.93),joint),bed:joint,dark:max(post.dark,bed.dark),mortar}
 }
@@ -123,7 +143,8 @@ export function weatheredWall(wall:V3,{p,steps,pixel,grains,n,sun,worn,foot,down
       const joints=foot.div(3.1).toVar(),below=fract(joints).oneMinus().mul(3.1).toVar(),own=fract(lot.mul(13).add(floor(joints).mul(.37))).toVar()
       const run=stained(PIPE,pipe,below,steps,fract(own.mul(7))).toVar(),leaks=step(.66,own).mul(old).toVar(),shut=smoothstep(2.4,3.1,below).oneMinus()
       tint(vec3(.27,.26,.235),run.x.mul(leaks).mul(1.25).add(run.x.mul(old).mul(.12)).mul(shut))
-      tint(vec3(.55,.68,.36),run.w.mul(leaks).mul(1.5).mul(shut))
+      // Nothing grows on the side that the sun dries.
+      tint(vec3(.55,.68,.36),run.w.mul(leaks).mul(1.5).mul(shut).mul(smoothstep(-.35,.25,n.z).oneMinus()))
       tint(vec3(.7,.42,.24),run.x.mul(exp(below.mul(-2.4))).mul(old).mul(step(.45,own)).mul(1.3))
       path.assign(max(path,run.y.mul(shut).mul(leaks.min(.8).add(.12))))
     })

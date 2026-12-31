@@ -1,4 +1,7 @@
+import {tidyCourts} from './courts.js'
+import {fenceWalls} from '../streets/fences/record.js'
 import {pasilaDeck} from '../bridges/pasila/surface.js'
+import {yards} from '../yards/plan.js'
 import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {upright} from '../buildings/upright.js'
@@ -240,12 +243,13 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const packed=edges?bytes(edges):undefined,edgePixels=decodeEdges({factor,edges:packed,ground})
+  const packed=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k),edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
     lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,tracks:trams?.tracks,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
+  hydrated.walls?.push(...fenceWalls(hydrated))
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
   const post=(kind:string,{x,y,z}:{x:number;y:number;z:number})=>{
     const id=kind+' '+x.toFixed(1)+' '+z.toFixed(1)
@@ -255,6 +259,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   for(const s of beside.signs)post('sign',s)
   // The map has a few signals as bare points, without what they are for. The rule above places all of them.
   hydrated.props=[...props.filter(([kind])=>kind!=='signal'),...posts.values()]
+  hydrated.props.push(...yards(hydrated))
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated),roadside:beside})
 }
 

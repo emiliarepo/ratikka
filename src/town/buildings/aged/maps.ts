@@ -1,6 +1,6 @@
 import {DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {abs,clamp,float,smoothstep,texture,vec2,vec4} from 'three/tsl'
+import {abs,clamp,float,max,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import {number} from '../../../render/gpu/nodes.js'
 import {complete} from '../../../core/works.js'
 import {ACROSS,KINDS,SIDE,STEEP,grains} from './grains.js'
@@ -31,8 +31,9 @@ export function stained(kind:number,along:F,down:F,{x,y}:Steps,lot:F=float(0)):V
   const {along:wide,down:deep,lots}=SPANS[kind],scale=vec2(1/wide,-.5/deep),own=wide/lots
   // Keep half a hand's width away from the picture beside it, which would shine through from afar.
   const u=kind===SILL||kind===PIPE?lot.mul(lots).floor().min(lots-1).add(.5).div(lots).add(clamp(along,-own*.46,own*.46).div(wide)):along.div(wide).add(lot)
-  // Two pictures lie above each other and have nothing to do with each other.
-  const v=clamp(down.div(deep),3/HIGH,1-3/HIGH).add(kind%2).mul(.5)
+  // Two pictures lie above each other and have nothing to do with each other. A coarse pixel would read both at their seam, and draw a dash of algae
+  // out of the broken foot of a wall.
+  const rim=max(abs(x.y),abs(y.y)).div(deep).mul(1.5).add(3/HIGH).min(.45),v=clamp(down.div(deep),rim,rim.oneMinus()).add(kind%2).mul(.5)
   // What lies at the rim of a picture must not run on beside it.
   const ends=kind===SILL||kind===PIPE?smoothstep(own*.3,own*.44,abs(along)).oneMinus():float(1)
   return read(vec2(u,v),KINDS+(kind>>1),x.mul(scale),y.mul(scale)).mul(weathered).mul(ends)

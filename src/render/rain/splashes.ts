@@ -7,6 +7,7 @@ import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
+import {stands} from '../water/seen.js'
 import {HOLLOW,earthPool} from '../rainlight/shaders.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
@@ -198,6 +199,8 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
     // edge of a car then counted as level ground and had a pale dotted line.
     If(far.lessThan(REACH).and(view.y.lessThan(-.2)),()=>{If(over.normalAt(there,uv).dot(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz).abs().greaterThan(.95),()=>{
       const flat=length(view.xz).max(.1).toVar(),way=view.xz.div(flat).toVar(),rise=view.y.negate().div(far).toVar(),pixel=far.mul(.0011).toVar()
+      // Before the feet each one can be told from the next, and as many as further off would be a pattern.
+      const few=smoothstep(3,11,far).mul(.3).add(.25).toVar()
       // Each sheet of squares lies at an angle of its own and most squares stay empty, or the drops would stand in rows.
       const seen=(size:number,angle:number)=>{
         const c=Math.cos(angle),s=Math.sin(angle),turned=(v:Node<'vec2'>)=>vec2(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c))),q=turned(p.xz).toVar(),ahead=turned(way).toVar()
@@ -206,14 +209,15 @@ function createSpecks({u}:Pick<Sky,'u'>,over:Over,{tm,pour,night}:Record<'tm'|'p
         const off=q.sub(cell.add(lot.xy.mul(.7).add(.15)).mul(size)).toVar(),high=dot(off,ahead).mul(rise).toVar(),aside=off.x.mul(ahead.y).sub(off.y.mul(ahead.x)).toVar()
         // A thread no longer than a finger is wide, and what it throws to both sides. Most are faint, and a few catch the light.
         const least=odd.z.mul(.0022).add(.0016).toVar(),bright=odd.y.pow(3).mul(.85).add(.15)
+        // One that is a single point of the picture would be a hard white dot. It is spread over three, and as much fainter.
         const bead=(x:F|number,y:F|number,part:number)=>{
-          const own=least.mul(part),wide=max(own,pixel.mul(.75)).toVar()
-          return smoothstep(.3,1,length(vec2(aside.sub(x),high.sub(y).mul(.7))).div(wide)).oneMinus().mul(own.div(wide).pow(1.3))
+          const own=least.mul(part),wide=max(own,pixel.mul(1.7)).toVar()
+          return smoothstep(0,1,length(vec2(aside.sub(x),high.sub(y).mul(.7))).div(wide)).oneMinus().mul(own.div(wide).pow(1.3))
         }
         const spot=bead(0,.003,1.25).add(bead(odd.x.mul(.016).add(.004),odd.w.mul(.013),.7)).add(bead(odd.w.mul(-.015).sub(.003),odd.x.mul(.015),.6))
         // A square narrower than a few points of the picture has the mean of all its specks.
         const mean=1.6e-5/size**2,fine=smoothstep(.12,.4,pixel.div(rise.max(.02)).div(size))
-        return mix(spot.mul(bright).mul(step(odd.z,pour.mul(.55))),pour.mul(mean).div(rise.max(.02)),fine)
+        return mix(spot.mul(bright).mul(step(odd.z,pour.mul(few))),pour.mul(mean).div(rise.max(.02)),fine)
       }
       share.assign(seen(.083,.4).add(seen(.127,1.3)).add(seen(.061,2.3)).min(1).mul(smoothstep(REACH*.5,REACH,far).oneMinus()))
       If(share.greaterThan(.003),()=>{share.mulAssign(open(p.add(vec3(0,.25,0))))})
@@ -276,9 +280,9 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
       const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
       const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).toVar()
       if(holdsAt){
-        // Grass and sand drink the rain. Only the puddles in trodden earth have rings.
+        // Grass and sand drink the rain, and on paving the water itself has rings. These lie in the puddles of trodden earth.
         const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))
-        most.mulAssign(select(held.greaterThan(.75),1,select(held.greaterThan(.25),pool,0)))
+        most.mulAssign(select(held.greaterThan(.75),stands.oneMinus(),select(held.greaterThan(.25),pool,0)))
       }
       If(most.greaterThan(.01),()=>{
         most.mulAssign(open(p.add(vec3(0,.3,0))))

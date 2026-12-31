@@ -1,3 +1,4 @@
+import {mirroring} from '../gpu/marks.js'
 import {Break,Fn,If,Loop,abs,cameraPosition,dot,float,floor,fract,length,max,min,mix,select,sign,sin,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {initialLevel} from '../levels.js'
@@ -146,6 +147,6 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun,road,spread]:[V3,V3,V3,V3,V3
 const seenFrom=(vehicles:boolean)=>{
   const view=opposite(vehicles)
   /** `spread` is how much the ray turns from one pixel to the next, where a surface is bent. */
-  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)),spread:F=float(0))=>view(p,r,sky,sun,road,spread)
+  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)),spread:F=float(0))=>view(p,r,sky,sun,road,spread).mul(mirroring)
 }
 export const houseView=seenFrom(true),vehicleView=seenFrom(false)
