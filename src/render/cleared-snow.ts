@@ -62,8 +62,8 @@ export interface Swept {
 const soaking=(depth:F)=>smoothstep(.02,.001,depth)
 const soaked=(clean:V3,soak:Node<'vec4'>,depth:F)=>mix(clean,soak.rgb,soaking(depth).mul(soak.a))
 
-/** The same, but only what is as large as a foot, in metres, for the corners of a bank. */
-export const lumps=(p:V2)=>[CLODS,LUMPS].map(([metres,tall,c,s],i)=>texture(wearTexture()).sample(vec2(p.x.mul(c).sub(p.y.mul(s)),p.x.mul(s).add(p.y.mul(c))).div(metres)).level(float(2+i*1.5)).r.sub(.36).mul(tall)).reduce((a,b)=>a.add(b))
+/** One layer of the same lumps for the corners of a bank, from 0 to 1: metres that the picture covers, its angle and how soft it is. */
+export const block=(p:V2,metres:number,c:number,s:number,soft:number)=>texture(wearTexture()).sample(vec2(p.x.mul(c).sub(p.y.mul(s)),p.x.mul(s).add(p.y.mul(c))).div(metres)).level(float(soft)).r
 
 /** What is left of the snow on a cleared street, as a height over the stone: ploughs, wheels, feet and salt take it down to the stone where
  * they pass, and it stays in lumps where nobody goes. So it has a thickness and a ragged rim, and never lies as a film. The ground, the decks

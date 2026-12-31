@@ -8,6 +8,7 @@ import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showi
 import {above,indoors,sunbeam} from './met.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
+import {walked} from './walked.js'
 import {PLOT} from '../water/seen.js'
 import {createStreaks} from './streaks.js'
 import type {SkyUniforms} from '../weather.js'
@@ -62,7 +63,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     begun=undefined
     for(const target of [view,left,sheet])target.dispose()
     streaks.release()
-    showing.value=last.live.value=0
+    showing.value=last.live.value=walked.live.value=0
     around.value=nothing
     street.image.value=street.target.texture
     display.rebind()
@@ -117,7 +118,10 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       view.setSize(HIGH/STRIPS,HIGH)
       left.setSize(HIGH-HIGH/STRIPS,HIGH)
       // Beside the last picture lie the waves of the street.
-      sheet.setSize(WIDE,LAST+Math.max(h,PLOT))
+      walked.live.value=0
+      walked.row.value=LAST+Math.max(h,PLOT)
+      walked.size.value.set(w>>1,h>>1)
+      sheet.setSize(WIDE,walked.row.value+(h>>1))
       texel.value.set(1/sheet.width,1/sheet.height)
       display.initRenderTarget(sheet)
       around.value=street.image.value=sheet.texture

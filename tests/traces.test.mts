@@ -108,8 +108,8 @@ test('a car draws tracks where no lane is, and none where it stands',()=>{
     const speed=i<60?0:3
     if(i>60&&i<150)yaw+=.006
     x-=Math.sin(yaw)*speed/60;z-=Math.cos(yaw)*speed/60
-    traces.update({clock:i/60,season:'winter',wet:0,fall:0,eye,people:[],feet:()=>undefined,cars:[{id:3,x,y:0,z,yaw,speed,d:0}]})
+    traces.update({clock:i/60,season:'winter',wet:0,fall:0,eye,people:[],feet:()=>undefined,cars:[{id:3,x,y:0,z,yaw,speed}]})
     if(i<60)assert.equal(out.length,0)
   }
-  assert.ok(out.length>40&&out.every(t=>t.kind===TYRE&&!t.own))
+  assert.ok(out.length>20&&out.every(t=>t.kind===TYRE&&!t.own))
 })

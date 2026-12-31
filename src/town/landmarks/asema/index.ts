@@ -5,7 +5,8 @@ import {lighting} from './light.js'
 import {clocks} from './clock.js'
 import {portal} from './portal.js'
 import {hallBacking,railFrontage} from './hall-frontage.js'
-import {doors,lobbies,lobby,rooms} from './hall-plan.js'
+import {doors,hallShops,lobbies,lobby,rooms} from './hall-plan.js'
+import {wingTop} from './wing-plan.js'
 import {wings} from './wings.js'
 
 export const replacedIds=['b739621','b873275','b873276','b873277','b873278']
@@ -76,8 +77,15 @@ export function* asemaSteps(openPublicHall=false){
     // The solid wings end at the side walls of the entrance hall. Its own vault is the roof between them.
     const sides:[number,number]=[-12.20,11.42]
     const a=110.22/2
-    block((-a+sides[0])/2,sides[0]+a,1.35,15.59,-.78,-24.76,stone,true)
-    block((a+sides[1])/2,a-sides[1],1.35,15.59,-.78,-24.76,stone,true)
+    // Two restaurants lie in the wings, beside the entrance hall. Its side walls open to them.
+    for(const [l,r,{u0,u1}] of [[-a,sides[0],rooms.westDining],[sides[1],a,rooms.eastDining]] as const){
+      const x0=u0+47.5-.3,x1=u1+47.5+.3
+      block((l+r)/2,r-l,15.1,15.59,-.78,-24.76,stone,true)
+      if(x0-l>1.2)block((l+x0)/2,x0-l,1.35,15.1,-.78,-24.76,stone,true)
+      if(r-x1>1.2)block((r+x1)/2,r-x1,1.35,15.1,-.78,-24.76,stone,true)
+      block((x0+x1)/2,x1-x0,1.35,4.1,-.78,-24.76,stone,true)
+      for(const z of [-.78,-24.76])panel((x0+x1)/2,x1-x0,4.1,15.1,z,stone)
+    }
     // Under the floor it begins behind the stairs to the Metro.
     block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-3,-24.76,stone,true)
   }else block(0,110.22,1.35,15.59,-.78,-24.76,stone,true)
@@ -98,10 +106,10 @@ export function* asemaSteps(openPublicHall=false){
     portal(g,clock,false,leaves)
     pierced(-8.55,8.55,1.46,21.74,-2.62,stone,leaves)
     block(8.45,.2,1.46,21.74,-2.62,-25,stone,true)
-    // The shopping passage leaves through the north wall.
-    const {u0,u1}=rooms.passage,from=-106.53-u0,to=-106.53-u1
+    // The shopping hallway leaves through the north wall.
+    const {u0,u1}=rooms.post,from=-106.53-u0,to=-106.53-u1
     block(-8.45,.2,1.46,21.74,-2.62,from,stone,true)
-    block(-8.45,.2,7.2,21.74,from,to,stone,true)
+    block(-8.45,.2,wingTop.rooms,21.74,from,to,stone,true)
     block(-8.45,.2,1.46,21.74,to,-25,stone,true)
     block(0,17.1,18,21.74,-2.62,-25,stone,true)
   }else{
@@ -123,7 +131,8 @@ export function* asemaSteps(openPublicHall=false){
     block(41,17.91,1.41,15.02,-.08,-26.44,stone,true)
   }
   yield
-  platforms(openPublicHall?{arch,lobbies:lobbies.map(u=>[-47.5-u,lobby.half,4,7.6] as const),front:lobby.front}:undefined)
+  platforms(openPublicHall?{arch,lobbies:lobbies.map(u=>[-47.5-u,lobby.half,4,7.6] as const),
+    shops:hallShops.map(({u0,u1})=>[-47.5-(u0+u1)/2,(u1-u0)/2,4,7.3] as const),front:lobby.front}:undefined)
   yield
   west(openPublicHall)
   yield

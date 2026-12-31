@@ -11,7 +11,7 @@ import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike,type Air} from './body/pose.js'
 import {aids} from './aid.js'
 import {doorFloor,gaitOf,stepping} from './steps.js'
-import type {Gait} from '../../core/gait.js'
+import type {Gait,Shoe} from '../../core/gait.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles,riderGloves,riderJacket} from './bike.js'
 import {smallCrowd} from './budget.js'
@@ -439,7 +439,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     draw,finish,
     footfalls:(id:number)=>{const gait=bodies.get(id)?.gait;return gait&&Math.floor(2*gait.cycle)},
     /** Where both shoes of somebody are, who plants each step. */
-    feet:(id:number)=>bodies.get(id)?.gait.feet,
+    feet:(id:number):readonly [Shoe,Shoe]|undefined=>bodies.get(id)?.gait.feet,
     /** The second half of a step, in the frame after an update. */
     step(){
       if(!glide)return

@@ -26,7 +26,7 @@ const NEAR=30,ROAD=45
 /** The share of its water that a sole still has after each step. Some twenty steps, 15 metres, and it is dry. */
 const DRIES=.9
 /** From the ankle to the middle of the sole, and metres of a tyre track in one piece. */
-const MIDDLE=.045,PIECE=.5
+const MIDDLE=.045,PIECE=1
 /** Wheels that press harder than this, of 255, have worn a lane there already. */
 const LANE=46
 /** How wet a street is on which every sole gets wet, and on which only the puddles are left. */
@@ -82,7 +82,7 @@ export function createTraces(out:(trace:Trace)=>void=leave){
       if(far>PIECE*6)continue
       const way=Math.atan2(-dx,-dz),n=Math.ceil(far/PIECE-1e-6)
       // On a straight way the rear wheels roll in the tracks of the front ones.
-      if(i>1&&Math.abs(Math.sin(way-yaw))<.02)continue
+      if(i>1&&Math.abs(Math.sin(way-yaw))<.006)continue
       for(let k=0;k<n;k++){
         const px=was.x+dx*(k+.5)/n,pz=was.z+dz*(k+.5)/n,marks=pressedAt(px,pz)
         if(!marks||marks.wheels>LANE)continue

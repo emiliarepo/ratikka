@@ -1,7 +1,8 @@
 // Single prints of shoes and tyres around the eye. They lie below the map of wheels and feet, in the same
 // texture: a list for every square metre, which repeats every 64 m, as nobody sees a print from half that far.
 import type {Node} from 'three/webgpu'
-import {Break,If,Loop,abs,cameraPosition,cos,float,floor,int,ivec2,length,max,min,mix,select,sin,smoothstep,sqrt,vec2,vec3} from 'three/tsl'
+import {Break,If,Loop,abs,cameraPosition,cos,float,floor,int,ivec2,length,max,min,mix,select,sin,smoothstep,sqrt,texture,vec2,vec3} from 'three/tsl'
+import {grit} from './grit.js'
 import {number} from './gpu/nodes.js'
 import {sendRows} from './gpu/uploads.js'
 import {initialLevel} from './levels.js'
@@ -36,7 +37,7 @@ export const OWN=1200,OTHERS=2600
 /** Metres from the eye where they end, and metres above or below it that count as another street. */
 const EDGE=27,STOREY=9
 /** Metres from the middle of a print to the end of its rim. */
-const REACH={shoe:.21,tyre:.33}
+const REACH={shoe:.21,tyre:.56}
 const CELL=SLOTS*TEXELS*4,ROWS=SIDE*CELL/(rutSide*4)
 const on=number()
 
@@ -185,21 +186,24 @@ export function tracesAt(p:V2,across:V2,down:V2){
     const cell=floor(p).toVar(),home=cell.sub(floor(cell.div(SIDE)).mul(SIDE)),first=home.y.mul(SIDE).add(home.x).mul(SLOTS*TEXELS).toVar()
     // Three places at once, a little apart: the slope comes from them.
     const step=max(pixel.mul(.6),.005).toVar(),cuts=(vec3(0) as V3).toVar(),lips=(vec3(0) as V3).toVar(),fine=smoothstep(.0012,.0035,pixel).oneMinus().toVar()
+    // Snow breaks in crumbs, so no edge is a line and no rim goes all the way round.
+    const crumbs=(scale:number)=>texture(grit).sample(p.mul(scale/256)).level(float(0)) as unknown as V4,coarse=crumbs(13).toVar(),small=crumbs(61)
+    const torn=coarse.r.sub(.5).mul(.022).add(small.g.sub(.5).mul(.013)).toVar(),heaped=smoothstep(.3,.72,coarse.b.mul(.75).add(small.r.mul(.25))).toVar()
     Loop(SLOTS,({i}:{i:Node<'int'>})=>{
       const at=first.add(float(i).mul(TEXELS)).toVar(),a=load(at).toVar()
       If(a.w.lessThan(.5),()=>{Break()})
       const d=p.sub(cell.add(a.xy.div(127.5).sub(.5))).toVar()
-      If(length(d).lessThan(.4),()=>{
+      If(length(d).lessThan(.64),()=>{
         const b=load(at.add(1)).div(255).toVar(),turn=a.z.mul(Math.PI/128),c=cos(turn).toVar(),s=sin(turn).toVar(),tyre=a.w.greaterThan(2.5)
         const u=vec3(0,step.mul(c),step.mul(s).negate()).add(d.x.mul(c).sub(d.y.mul(s))).toVar(),v=vec3(0,step.mul(s).negate(),step.mul(c).negate()).sub(d.x.mul(s).add(d.y.mul(c))).toVar()
         const long=select(tyre,1,b.y.mul(2).max(.5)).toVar(),out=select(a.w.greaterThan(1.5),1,-1),U=u.div(long).sub(v.mul(out).mul(.07)).toVar(),V=v.div(long).toVar()
         const round=(x:V3,y:V3)=>sqrt(x.mul(x).add(y.mul(y)))
-        const sole=min(round(U.sub(out.mul(.008)),V.mul(.42)).sub(.029),min(round(U,V.sub(.05).mul(.55)).sub(.055),round(U,V.add(.1).mul(.82)).sub(.041))).mul(long)
-        const edge=(mix(sole,abs(u).sub(.095),select(tyre,1,0)) as unknown as V3).sub(b.w.mul(.02)).toVar(),ends=(select(tyre,smoothstep(.33,.25,abs(v)),vec3(1)) as unknown as V3).toVar()
+        const sole=min(round(U.sub(out.mul(.008)),V.mul(.42)).sub(.038),min(round(U,V.sub(.05).mul(.55)).sub(.055),round(U,V.add(.1).mul(.82)).sub(.041))).mul(long)
+        const edge=(mix(sole,abs(u).sub(.095),select(tyre,1,0)) as unknown as V3).sub(b.w.mul(.02)).add(torn.mul(b.x)).toVar(),ends=(select(tyre,smoothstep(.57,.5,abs(v)),vec3(1)) as unknown as V3).toVar()
         const soft=pixel.mul(.42).add(.004).add(b.w.mul(.012)).toVar(),shape=(smoothstep(soft,soft.negate(),edge) as unknown as V3).mul(ends).toVar()
         const ribs=sin(select(tyre,v.add(abs(u).mul(.7)).mul(170),v.mul(420)) as unknown as V3).mul(.13).mul(fine).mul(b.w.oneMinus()).add(.87)
         cuts.assign(max(cuts,shape.mul(ribs).mul(b.x)) as unknown as V3)
-        lips.assign(max(lips,(smoothstep(soft.add(.024),0,abs(edge.sub(.016))) as unknown as V3).mul(ends).mul(b.x)) as unknown as V3)
+        lips.assign(max(lips,(smoothstep(soft.add(.024),0,abs(edge.sub(.016))) as unknown as V3).mul(ends).mul(b.x).mul(heaped)) as unknown as V3)
         wet.assign(max(wet,shape.x.mul(b.z)))
       })
     })

@@ -65,7 +65,7 @@ const cloth=[0xb73427,0x195d75,0xcb721d,0x13796c,0x913d60,0x294a84]
 const linen=0xffeed1,oak=0xab6742
 
 /** What a tower has only in winter or in the dark: snow on parapets, glazing and roof, and here and there somebody's lamp or a string of bulbs. */
-function tended(box:ReturnType<typeof frame>,{floor,w,depth,rail,glazed,ceiling=2.6}:Balcony,{head,roof,wide}:NonNullable<Balcony['tower']>,seed:number,winter:boolean,dark:boolean){
+function tended(box:ReturnType<typeof frame>,{floor,w,depth,rail,glazed,ceiling=2.6}:Balcony,{head,roof,wide}:NonNullable<Balcony['tower']>,seed:number,winter:boolean,dark:boolean,festive:boolean){
   const front=depth-.02,lot=(seed>>>7)%100
   if(winter){
     // On glazing it holds only on the sill outside.
@@ -73,7 +73,7 @@ function tended(box:ReturnType<typeof frame>,{floor,w,depth,rail,glazed,ceiling=
     else box(0,floor+rail+.04,front,w-.04,.085,.13,0xe9eef4)
     if(roof!==undefined)box(0,roof+.05,depth/2+.02,wide,.1,depth+.08,0xe9eef4)
   }
-  const string=lot<(winter?18:5),lamp=dark&&lot>=80&&lot<91
+  const string=lot<(winter&&festive?18:5),lamp=dark&&lot>=80&&lot<91
   if(lamp||string&&dark){
     // The lamp lights the wall above the door and the slab, and the parapet hides the rest.
     box(0,floor+(head+ceiling)/2,.1,w*.8,ceiling-head-.04,.02,lining)
@@ -89,7 +89,8 @@ function tended(box:ReturnType<typeof frame>,{floor,w,depth,rail,glazed,ceiling=
   }
 }
 
-export function furnish(flats:readonly Balcony[],winter:boolean,dark=false){
+/** `festive` while strings of light are up. */
+export function furnish(flats:readonly Balcony[],winter:boolean,dark=false,festive=true){
   const batch:Instance[]=[]
   for(const {x,z,dx,dz,floor,w,depth,rail,glazed,ceiling,cloth:hung,tower,storey=Math.round(floor/3)} of flats){
     const box=frame(batch,x,z,dx,dz)
@@ -97,7 +98,7 @@ export function furnish(flats:readonly Balcony[],winter:boolean,dark=false){
     const seed=Math.imul(column^Math.imul(storey,0x45d9f3b),0x85ebca6b)>>>0
     const front=depth-.04,top=floor+rail,span=Math.min(2.6,w-.24)
     if(tower){
-      tended(box,{x,z,dx,dz,floor,w,depth,rail,glazed,ceiling},tower,seed,winter,dark)
+      tended(box,{x,z,dx,dz,floor,w,depth,rail,glazed,ceiling},tower,seed,winter,dark,festive)
       if(winter||!hung)continue
     }
     if(winter)box(0,top+.064,front+.037,w-.06,.106,.166,0xf5f9ff)
@@ -113,6 +114,7 @@ export function furnish(flats:readonly Balcony[],winter:boolean,dark=false){
         box(0,floor+ceiling-.012,depth*.5,w-.21,.035,depth-.14,lining)
         if(seed%3===0)continue
       }
+      if(!festive)continue
       // A slack string of amber bulbs, tucked behind the rail.
       for(const sign of [-1,1])box(sign*span*.25,top+.79,front-.19,span*.5,.025,.028,iron,sign*.36)
       for(let i=-2;i<=2;i++)box(i*span/5,top+.568+Math.abs(i)*.144,front-.19,.078,.092,.078,bulb)

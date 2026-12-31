@@ -90,6 +90,9 @@ export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
 }
 /** How far night has come, for what is painted by the light of the street. Ask while a shader is built. */
 export const nightLight=()=>daylight?.night
+/** The light of the sky at eye height as a share of what a clear noon has there, for glass that is painted and mirrors nothing. It stays 1 until the sun is low.
+ * Ask while a shader is built. */
+export const skyLeft=()=>daylight&&mix(daylight.horizon.div(vec3(.909,.995,.952)).min(1),vec3(1),smoothstep(.1,.35,daylight.sunDir.y))
 /** The way to the sun. */
 export const sunWay=()=>daylight?.sunDir
 /** What the sun gives to level ground in the open. */

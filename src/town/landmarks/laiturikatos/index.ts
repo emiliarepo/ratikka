@@ -5,10 +5,11 @@ import {dress} from '../../../render/dress.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import { batch, type Point3 } from './frame.js'
 import { glazing } from './glass.js'
+import { glassRoof } from './extent.js'
 
 const iron=0x345765, petrol=0x286073, zinc=0x97b1b8, silver=0xd4dedb
 const dark=0x223946, copper=0xbe9058, lead=0x516a78
-const south=-53.3, cross=-65, north=-218.3
+const south=-53.3, cross=-65, {north}=glassRoof
 const axes=[-79.6,-63.6,-47.6,-31.6,-15.6]
 const ends=[cross,-81,-97,-113,-129,-145,-161,-177,-193,-209,north]
 const sides=[-1,1]
@@ -140,7 +141,7 @@ export function* laiturikatosSteps() {
   for (const x of axes.slice(0,4)) yield* vault(x+8)
 
   // High transverse light over the departure concourse.
-  const west=-81.9, east=-13.3
+  const {west,east}=glassRoof
   for (let i=0;i<8;i++) {
     const z=south+(cross-south)*i/8, next=z+(cross-south)/8
     const h=(t: number)=>15.14+.145*(south-t)+.54*Math.sin(Math.PI*(t-south)/(cross-south))
@@ -177,7 +178,8 @@ export function* laiturikatosSteps() {
   (yield* primary.finishing()).castShadow=true
   yield* frame.finishing()
   yield* lights.finishing()
-  yield* glass.finishing()
+  // Glass casts no shadow, but it keeps the rain off.
+  ;(yield* glass.finishing()).userData.roof=true
   function update({night=0}: {night?: number}={}) {
     dusk.value=night
     opal.color.setRGB(1+night*1.5,.89+night,.68+night*.49)

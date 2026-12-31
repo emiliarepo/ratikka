@@ -4,10 +4,10 @@ export type Kind=typeof kinds[number]
 export const VOICES=16,WALLS=6
 const index=<K extends string>(names:readonly K[])=>Object.fromEntries(names.map((name,i)=>[name,i])) as Record<K,number>
 const world=['level','inside','shell','muffle','rain','wind','snow','city','leaves','speed','wiper','sweep','tail','echo','dull','wide','floor','effort','frost',
-  'pedalling','riding','setts','roof','drum','tin','rockets','yaw','cold','soak','near left','near right','gap left','gap right','hush','vault'] as const
+  'pedalling','riding','setts','roof','drum','tin','rockets','yaw','cold','soak','near left','near right','gap left','gap right','hush','vault','walk','near','tyres'] as const
 /** Where each number about the whole place stands. */
 export const W=index(world)
-const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoor','speed','power','brake','bend','doors','seed','amount','setts','sand','slip','rough','ground'] as const
+const voice=['id','kind','type','part','machine','x','y','z','gain','cut','indoor','speed','power','brake','bend','doors','seed','amount','setts','sand','slip','rough','ground','spin'] as const
 /** Where each number about one sound stands. */
 export const S=index(voice)
 /** A wall is the way to it as right and ahead, the metres to it, how much of it stands there, and from where to where it runs, in metres to the left of its foot. */

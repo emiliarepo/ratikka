@@ -12,7 +12,7 @@ interface Tile {
   house?:T.Object3D & {userData:{skyline?:Float32Array;walls?:Uint8Array}}|null
 }
 export interface CasterCity {
-  layers:{terrain?:T.Object3D,buildings?:T.Object3D,bridges?:T.Object3D,landmarks:{visible:boolean}|T.Object3D}
+  layers:{terrain?:T.Object3D,buildings?:T.Object3D,bridges?:T.Object3D,landmarks:{visible:boolean}|T.Object3D,trees?:T.Object3D}
   active:ReadonlyMap<string,Tile>
   /** Linear colours of what `ground` names. */
   palette:readonly (readonly number[])[]
@@ -43,7 +43,7 @@ export function createCasters(display:Display,city:CasterCity|undefined){
     },
     /** Draws `shapes`, without a wait for new shaders. `whole` is for rain: what is in it counts even if it casts no shadow,
      * and so does every mesh with `userData.roof`. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole?:readonly T.Object3D[]){
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera|T.PerspectiveCamera,shapes:readonly unknown[],whole?:readonly T.Object3D[]){
       if(!city)return
       const roots=shapes.filter(o=>o instanceof T.Object3D),within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
       // Railway stations hang below the bridges, and once is enough.

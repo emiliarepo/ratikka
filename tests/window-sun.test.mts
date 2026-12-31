@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,Vector3} from 'three'
-import {frontsInSun,type Hung} from '../web/render/optics/thrown.js'
+import {FloatType,Matrix4,RedFormat,Vector3} from 'three'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {Display} from '../web/render/gpu/display.js'
+import {passPicture} from '../web/render/gpu/passes.js'
+import {cinemaUniforms} from '../web/render/optics/cinema.js'
+import {createSpace} from '../web/render/optics/space.js'
+import {opticsUniforms} from '../web/render/optics/steps.js'
+import {planted} from '../web/render/rainlight/met.js'
+import {skyUniforms} from '../web/render/weather.js'
+import {HIGH,LOW,MELTS,createThrown,frontsInSun,lowness,softAfter,type Hung} from '../web/render/optics/thrown.js'
 import {CAR,PUB,TRAIN,TRAM,lookOf} from '../web/render/rainlight/passers.js'
 
 /** A window of `w` by `h` metres that looks along `angle`, counted from the way of z. */
@@ -31,4 +39,44 @@ test('doors, balconies and windows a long way off throw nothing',()=>{
 test('a pane tells a tram from a train, the pub and a car',()=>{
   assert.deepEqual([undefined,'x34','sparakoff','sm5'].map(lookOf),[TRAM,TRAM,PUB,TRAIN])
   assert.ok(![TRAM,PUB,TRAIN].includes(CAR))
+})
+
+test('the light of a pane is sharp by the wall, soft across the road and a cloud beyond it',()=>{
+  assert.ok(softAfter(5)<.12)
+  assert.ok(Math.abs(softAfter(15)-.5)<.1)
+  assert.ok(softAfter(30)>1.5)
+})
+
+test('by day hardly a pane keeps a patch of its own over the road, and in low sun some do',()=>{
+  const kept=(far:number,[from,to]:readonly [number,number])=>1-Math.min(1,Math.max(0,(far-from)/(to-from)))
+  const patches=({clear,from,to}:typeof HIGH,far:number)=>clear*kept(far,[from,to])+(1-clear)*kept(far,MELTS)
+  assert.equal(lowness(Math.sin(50*Math.PI/180)),0)
+  assert.equal(lowness(Math.sin(10*Math.PI/180)),1)
+  assert.ok(patches(HIGH,8)<.05,'too many patches at noon')
+  assert.ok(patches(LOW,20)>.2,'low sun has lost its show')
+})
+
+test('the light of the panes builds its shaders and is drawn on Ultra',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const display=new Display(card.canvas,await (await navigator.gpu.requestAdapter())?.requestDevice())
+  await display.init()
+  display.adjust(false)
+  const range=passPicture({type:FloatType,format:RedFormat}),target=passPicture(),sky=skyUniforms()
+  sky.sunDir.value.set(-.9,.3,.1).normalize()
+  sky.sunBright.value=1
+  planted.value=1
+  const thrown=createThrown(display,createSpace(target.texture,range.texture),sky,opticsUniforms(),cinemaUniforms(),()=>[hung(9,3,0,west),hung(9,6,4,west)])
+  try{
+    thrown.update(eye,1,true)
+    thrown.draw(target)
+    // Six rings around the two leaves of two windows.
+    assert.equal(thrown.count,24)
+    assert.deepEqual(display.faults,[])
+  }finally{
+    planted.value=0
+    thrown.dispose()
+    display.dispose()
+  }
 })

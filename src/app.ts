@@ -1308,6 +1308,7 @@ async function boot(shell?:BootShell){
   // Checks and their pictures choose every weather themselves.
   if(qa){
     stage.passing.chance=0
+    stage.days.fixed=stage.photoDays.fixed=true
     stage.spells.fixed=0
   }
   stage.damp.before=()=>settings.live?today.wet:0

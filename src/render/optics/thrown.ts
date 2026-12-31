@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Discard,Fn,If,abs,attribute,dot,exp,float,floor,ivec2,length,max,min,mix,normalize,positionGeometry,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,If,abs,attribute,cos,dot,exp,float,floor,fract,ivec2,length,log2,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {four,number,triple} from '../gpu/nodes.js'
 import {Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
@@ -29,12 +29,28 @@ const MOST=2000,RINGS=[1.9,1.65,1.4,1.2,1.08,1]
 const LIFTED=40
 /** Metres that the eye goes before the maps are drawn anew, and how far the sun turns. After `OLD` pictures they are too, as houses and their windows
  * also arrive while the game stands still. */
+/** The maps move in steps of so many texels, or their smaller copies would jump. */
+const STEP=16
+/** The most light that a place gets from all panes together, as a share of the sun. */
+const MOST_LIGHT=.35
 const MOVED=6,TURNED=.0015,OLD=60,JUMP=40,JUMPED=.1
 /** Fronts count as one as long as they look the same way within this cosine. */
 const ALIKE=Math.cos(4*Math.PI/180)
 
 /** What a front throws back of the sun that shines on it: four surfaces of glass. */
 const thrownShare=(facing:number)=>{const s=.043+.957*(1-facing)**5;return 4*s/(1+3*s)}
+/** Metres of soft edge that the light of a pane has after `far` metres. The sun is a disc of half a degree, and no glass is flat: dirt, waves and its
+ * two sheets spread the light more, the further it goes. */
+const DISC=.0093,LOOSE=.0018
+export const softAfter=(far:number)=>far*DISC+far*far*LOOSE
+/** Between so many metres the patch of a pane melts into the light of all panes of its front. */
+export const MELTS=[1.5,4] as const
+/** What a high sun and a low one make of a front. `clear` is the share of panes that are flat and clean and keep a patch for longer, until it is gone
+ * between `from` and `to` metres. `astray` is how many metres aside the panes throw for each metre on the way, and `clean` what dirt leaves. By day a
+ * road shows hardly any patch. The last low sun lights the house opposite with soft ones. */
+export const HIGH={clear:.03,from:6,to:20,astray:.08,clean:.75},LOW={clear:.3,from:14,to:45,astray:.06,clean:1}
+/** How low the sun is, from 0 to 1, by its height as a sine. */
+export const lowness=(up:number)=>1-T.MathUtils.smoothstep(up,.22,.47)
 /** A number from 0 to 1 out of three. */
 const dice=(a:number,b:number,c:number)=>{const s=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return s-Math.floor(s)}
 
@@ -55,7 +71,9 @@ export function frontsInSun(panes:Iterable<Hung>,eye:T.Vector3,sun:T.Vector3,rea
 
 /** Low sun meets the windows of a street, and they throw it back onto the shaded side and the paving, as patches in the shape of their panes. For
  * each way that fronts look, a map holds the panes in the sun as seen along the light they throw. A place looks the same way into that map: if a pane
- * hangs there and nothing stands between, it is lit. No two panes hang alike, so the patches lie scattered, and a swollen pane draws its light together. */
+ * hangs there and nothing stands between, it is lit. No two panes hang alike, so the patches lie scattered, and a swollen pane draws its light together.
+ * The light of a pane spreads on its way, and all of it stays the same. Close to the wall a pane has a patch, and some 15 m on those of a front melt into
+ * one faint cloud. That is the picture of the panes, blurred over as many metres as the way asks for. */
 export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,panes:()=>Iterable<Hung>){
   const map=passPicture({minFilter:T.NearestFilter,magFilter:T.NearestFilter}),ways=Array.from({length:WAYS},()=>({
     /** The way from a place to the pane that lights it, and two sides across it. */
@@ -69,7 +87,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
   geometry.setIndex(plane.getIndex())
   for(const [name,lane] of Object.entries(lanes))geometry.setAttribute(name,lane)
   geometry.instanceCount=0
-  const material=new NodeMaterial(),scene=new T.Scene(),camera=new T.OrthographicCamera(),sun=triple(0,1,0)
+  const material=new NodeMaterial(),scene=new T.Scene(),camera=new T.OrthographicCamera(),sun=triple(0,1,0),low=number(),by=(name:keyof typeof HIGH)=>mix(HIGH[name],LOW[name],low)
   {
     const hung=attribute<'vec4'>('hung','vec4'),looks=attribute<'vec4'>('looks','vec4'),bent=attribute<'vec4'>('bent','vec4')
     // `looks` holds the way of the front, half the height, and the number of the map, and `bent` how wide the ring is.
@@ -98,6 +116,20 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
     const inside=min(t.x,t.y).greaterThanEqual(0).and(max(t.x,t.y).lessThan(TEXELS))
     return select(inside,held.load(ivec2(t.clamp(0,TEXELS-1).add(vec2(way.mul(TEXELS),0)))) as unknown as V4,vec4(0))
   }
+  /** Two numbers of a pane, each from 0 to 1. No two are swollen alike. */
+  const own=(pane:V4,k:number)=>fract(pane.w.mul(9176.3).add(k*.37).mul(1.7).add(.5)) as unknown as F
+  // What each pane gives, by its dirt, and beside it the same times its depth. The smaller copies are the light of many panes together.
+  const soft=passPicture({generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),blend=new Pass('Panes blended',Fn(()=>{
+    const pane=held.load(ivec2(vec2(place.x,place.y.oneMinus()).mul(vec2(WAYS*TEXELS,TEXELS)))) as unknown as V4,there=step(.001,pane.z).mul(own(pane,0).mul(.7).add(.25))
+    return vec4(there,there.mul(pane.z.max(0)),0,1)
+  })()),blended=pictureNode(soft.texture)
+  soft.texture.name='Panes in the sun, blended'
+  /** The panes around `q`, spread over `wide` metres: what they give, and that times their depth. */
+  const spreadAt=(q:V2,wide:F,way:F)=>{
+    const size=max(wide.div(TEXEL*2),1).toVar(),level=min(log2(size),5).toVar(),at=texels(q).toVar(),by=size.min(32).mul(.5).toVar()
+    const look=(x:number,y:number)=>(blended.sample(at.add(vec2(x,y).mul(by)).clamp(by.mul(1.5),by.mul(-1.5).add(TEXELS)).add(vec2(way.mul(TEXELS),0)).div(vec2(WAYS*TEXELS,TEXELS))).level(level) as unknown as V4).xy
+    return look(-1,-1).add(look(1,-1)).add(look(-1,1)).add(look(1,1)).mul(.25)
+  }
   /** Counted from the middle of its map, in texels. The rows of a picture run down. */
   const texels=(q:V2)=>vec2(q.x,q.y.negate()).div(TEXEL).add(TEXELS/2)
   const light=Fn(()=>{
@@ -105,7 +137,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
     If(planted.greaterThan(.5).and(z.greaterThan(.6)).and(z.lessThan(HALF)).and(inOwnCar(eye,z,cinema).not()),()=>{
       const n=u.world.mul(vec4(space.normalAt(eye,place),0)).xyz.normalize().toVar(),p=u.world.mul(vec4(eye,1)).xyz.toVar(),best=vec4(0).toVar(),reach=float(0).toVar()
       for(const [i,way] of ways.entries())If(way.share.greaterThan(.001).and(dot(n,way.d).greaterThan(.02)),()=>{
-        const off=p.sub(way.origin).toVar(),flat=vec2(dot(off,way.a),dot(off,way.b)).toVar(),low=dot(off,way.d).toVar(),q=flat.toVar(),pane=vec4(0).toVar(),far=float(0).toVar(),sure=float(0).toVar(),open=float(1).toVar()
+        const off=p.sub(way.origin).toVar(),flat=vec2(dot(off,way.a),dot(off,way.b)).toVar(),deep=dot(off,way.d).toVar(),q=flat.toVar(),pane=vec4(0).toVar(),far=float(0).toVar(),sure=float(0).toVar(),open=float(1).toVar()
         // Where a pane hangs whose light lands here. Each look asks the pane it finds how far aside it throws, and solves where on that very pane the
         // light would come from. It counts once the next look finds the same pane there.
         const middleOf=(t:V2)=>vec2(t.x.add(.5).sub(TEXELS/2),t.y.add(.5).sub(TEXELS/2).negate()).mul(TEXEL),turned=(q:V2,m:V4)=>vec2(dot(m.xy,q),dot(m.zw,q)),last=vec2(0).toVar()
@@ -117,7 +149,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
           }
           pane.assign(found)
           last.assign(middle)
-          far.assign(abs(pane.z).sub(LIFTED).sub(low))
+          far.assign(abs(pane.z).sub(LIFTED).sub(deep))
           If(pane.z.notEqual(0).and(far.greaterThan(0)),()=>{
             const m=way.bends.mul(pane.w.mul(far)).toVar(),to=flat.add(pane.xy.mul(far)).sub(turned(middle,m)).toVar()
             const x=m.x.oneMinus(),y=m.w.oneMinus(),all=x.mul(y).sub(m.y.mul(m.z)).toVar()
@@ -125,18 +157,30 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
             q.assign(vec2(y.mul(to.x).add(m.y.mul(to.y)),x.mul(to.y).add(m.z.mul(to.x))).div(select(all.abs().lessThan(.08),.08,all)))
           })
         })
-        If(sure.greaterThan(.5).and(far.greaterThan(.4)),()=>{
-          // The sun is a disc, and an edge 20 m away as soft as one and a half texels.
-          const at=texels(q).toVar(),middle=floor(at).toVar(),f=at.sub(middle).sub(.5).toVar(),seen=float(0).toVar()
-          const rows=[vec2(.5).sub(f).pow2().mul(.5),vec2(.75).sub(f.mul(f)),vec2(.5).add(f).pow2().mul(.5)].map(w=>w.toVar())
-          for(let y=0;y<3;y++)for(let x=0;x<3;x++)seen.addAssign(step(.001,load(middle.add(vec2(x-1,y-1)),float(i)).z).mul(rows[x].x).mul(rows[y].y))
-          const to=normalize(way.d.add(way.a.mul(pane.x)).add(way.b.mul(pane.y))).toVar()
-          const much=seen.mul(way.share).mul(max(0,dot(n,to))).div(max(abs(open),.35)).toVar()
-          If(much.greaterThan(best.w),()=>{best.assign(vec4(to,much));reach.assign(far)})
+        // Far from the wall a place has light from many panes, and those stand about as far away as the panes around it on the map.
+        const about=spreadAt(flat,float(4),float(i)).toVar(),mean=about.y.div(about.x.max(1e-4)).sub(LIFTED).sub(deep).toVar(),much=float(0).toVar(),from=mean.toVar(),to=way.d.toVar()
+        const softly=(far:F)=>far.mul(DISC).add(far.mul(far).mul(LOOSE))
+        If(about.x.greaterThan(.001).and(mean.greaterThan(MELTS[0])),()=>{
+          much.assign(spreadAt(flat,softly(mean).add(mean.mul(by('astray'))),float(i)).x.mul(smoothstep(...MELTS,mean)))
         })
+        If(sure.greaterThan(.5).and(far.greaterThan(.4)),()=>{
+          const flatly=step(own(pane,1),by('clear')),patch=smoothstep(mix(MELTS[0],by('from'),flatly),mix(MELTS[1],by('to'),flatly),far).oneMinus().toVar()
+          If(patch.greaterThan(0),()=>{
+            // Glass that was drawn by hand has waves. Some metres on they gather its light in curls, and bend the edges of its patch.
+            const old=step(own(pane,2),.6).mul(flatly.oneMinus()).mul(min(far,10)).toVar(),turn=own(pane,3).mul(40).toVar()
+            const across=sin(q.y.mul(5.3).add(turn).add(cos(q.x.mul(3.7).add(turn)).mul(1.4))).toVar(),up=cos(q.x.mul(6.1).add(sin(q.y.mul(4.1).add(turn)).mul(1.7))).toVar()
+            const curls=across.add(up).mul(old).mul(.045).add(1).max(.3)
+            const seen=spreadAt(q.add(vec2(across,up).mul(old).mul(.008)),softly(far),float(i)).x
+            much.addAssign(seen.mul(curls).mul(patch).div(max(abs(open),.6)))
+            from.assign(mix(from,far,patch))
+            to.assign(normalize(way.d.add(way.a.mul(pane.x)).add(way.b.mul(pane.y))))
+          })
+        })
+        much.mulAssign(way.share.mul(by('clean')).mul(max(0,dot(n,to))))
+        If(much.greaterThan(best.w),()=>{best.assign(vec4(to,much.min(MOST_LIGHT)));reach.assign(from)})
       })
       If(best.w.greaterThan(.002),()=>{
-        If(cityTree().strike(p.add(n.mul(z.mul(.002).add(.06))),best.xyz,reach.sub(.5).max(.1),float(.5)).found.lessThan(0),()=>{
+        If(cityTree().strike(p.add(n.mul(z.mul(.002).add(.06))),best.xyz,reach.mul(.93).sub(.5).max(.1),float(.5)).found.lessThan(0),()=>{
           // The picture is there already, so this is how many times as much light the place gets with the patch on it.
           const even=mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5)),facing=max(0,dot(n,sun)).toVar()
           If(facing.greaterThan(.01),()=>{facing.mulAssign(sunReaches(p.add(n.mul(.1))))})
@@ -191,6 +235,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
         last.copy(eye)
         was.copy(sunDir.value)
         sun.value.copy(sunDir.value)
+        low.value=lowness(up)
         age=0
         count=0
         for(const way of ways){
@@ -209,8 +254,8 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
           d.value.set(sun.value.x-2*facing*front.x,sun.value.y,sun.value.z-2*facing*front.z).normalize()
           a.value.set(-d.value.z,0,d.value.x).normalize()
           b.value.crossVectors(a.value,d.value).normalize()
-          // The middle goes from texel to texel, or every edge would crawl.
-          const [x,y]=[a,b].map(axis=>Math.round(eye.dot(axis.value)/TEXEL)*TEXEL)
+          // The middle goes by whole steps, or every edge would crawl.
+          const [x,y]=[a,b].map(axis=>Math.round(eye.dot(axis.value)/(STEP*TEXEL))*STEP*TEXEL)
           origin.value.copy(a.value).multiplyScalar(x).addScaledVector(b.value,y).addScaledVector(d.value,Math.round(eye.dot(d.value)))
           const {x:nx,z:nz}=front,side=new T.Vector3(nz,0,-nx),up=new T.Vector3(0,1,0),n=new T.Vector3(nx,0,nz)
           // A point of the wall lies at `at` in the map. If the pane leans there by one more, its light goes to `goes`.
@@ -231,12 +276,14 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
         display.getClearColor(clear)
         display.setClearColor(0,0)
         map.setSize(WAYS*TEXELS,TEXELS)
+        soft.setSize(WAYS*TEXELS,TEXELS)
         // What waits for its shader is left out of a picture. An empty map would stay for as long as the eye stands still.
         const {missed}=display
         try{
           display.autoClear=true
           display.setRenderTarget(map)
           display.render(scene,camera)
+          blend.draw(display,soft)
           whole=display.missed===missed
         }finally{
           display.autoClear=autoClear
@@ -262,7 +309,7 @@ export function createThrown(display:Display,space:Space,sky:SkyUniforms,u:Optic
       }
       finally{display.autoClear=autoClear}
     },
-    dispose(){map.dispose();geometry.dispose();plane.dispose();material.dispose();pass.dispose()},
+    dispose(){map.dispose();soft.dispose();blend.dispose();geometry.dispose();plane.dispose();material.dispose();pass.dispose()},
     get count(){return count},
     ways,map}
 }

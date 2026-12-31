@@ -28,8 +28,13 @@ export interface Upkeep {
   joint:number
   /** Height of the long waves in the track, in metres. */
   wave:number
+  /** Metres to the side that long bends of the track wander, which only fast trains answer, and that points throw a bogie. */
+  drift:number
+  throws:number
+  /** How hard its points are against those of a street, where the grooves are deep and worn. */
+  frogs:number
 }
-export const street:Upkeep={weld:18,joint:9,wave:.0026},heavy:Upkeep={weld:25,joint:14,wave:.0016}
+export const street:Upkeep={weld:18,joint:9,wave:.0026,drift:0,throws:0,frogs:1},heavy:Upkeep={weld:25,joint:14,wave:.0016,drift:.0095,throws:.0015,frogs:.6}
 const bends:Record<Flaw,number>={weld:.0045,joint:.013,points:.026,crossing:.03}
 /** Track settles around its hard places. How deep and how far, in metres. */
 const dips:Record<Flaw,number>={weld:0,joint:.0015,points:.0045,crossing:.004},DIP=2.6
@@ -53,7 +58,7 @@ export class Trackbed {
   constructor(key:string,meetings:readonly Meeting[]=[],private readonly upkeep=street){
     this.seed=[...key].reduce((sum,c)=>Math.imul(sum,31)+c.charCodeAt(0)|0,7)
     this.hard=[...meetings].sort((a,b)=>a.s-b.s).filter(({s},i,all)=>!i||s-all[i-1].s>1.2)
-      .map(({s,kind},i)=>({s,kind,bend:bends[kind]*mix(.75,1.25,hash(this.seed^5,i)),rail:hash(this.seed^6,i)<.5?-1:1}))
+      .map(({s,kind},i)=>({s,kind,bend:bends[kind]*upkeep.frogs*mix(.75,1.25,hash(this.seed^5,i)),rail:hash(this.seed^6,i)<.5?-1:1}))
   }
   /** Every hard place that a wheel passes between two others, a smaller one first. */
   visit(from:number,to:number,meet:(knock:Knock)=>void){
@@ -88,14 +93,20 @@ export class Trackbed {
     return .7*waves(seed,s/long)+.5*waves(seed^1,s/long/.56)
   }
   shape(s:number,out:Unevenness){
-    const {seed,upkeep:{wave}}=this
+    const {seed,upkeep:{wave,drift,throws}}=this
     out.up=wave*(waves(seed^11,s/9)+.4*waves(seed^12,s/3.7))
     out.right=wave*.8*(waves(seed^13,s/11)+.3*waves(seed^14,s/4.3))
     out.tilt=wave*.75*(waves(seed^15,s/8)+.35*waves(seed^16,s/3.1))
+    if(drift){
+      const long=waves(seed^17,s/17)
+      out.right+=drift*long
+      out.tilt+=drift*.5*long
+    }
     for(let i=this.after(s-DIP);i<this.hard.length&&this.hard[i].s<s+DIP;i++){
       const {s:at,kind,rail}=this.hard[i],u=1-((s-at)/DIP)**2,deep=dips[kind]*u*u
       out.up-=deep
       out.tilt-=rail*deep*.7
+      if(throws&&(kind==='points'||kind==='crossing'))out.right+=rail*throws*u*u
     }
     return out
   }
