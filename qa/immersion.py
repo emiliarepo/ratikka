@@ -134,6 +134,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
   Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed},v.legacy)
+  // A day of qa/skies.json. Older builds have none.
+  if(s.days)s.days.held=s.photoDays.held=v.air
   s.resize()
   s.damp.before=()=>v.wet??0
   // The night of rockets comes by lot. Here it is always on or off.

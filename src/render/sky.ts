@@ -4,6 +4,7 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,sin,smoothstep,sqrt,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {flatClouds,flatShade} from './flat-clouds.js'
 import {foldedAt,thinnerAt,vaultAt} from './overcast.js'
+import {COMING} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
 import {rainVeil,storm} from './storm.js'
 import {aureole} from './optics/photographer.js'
@@ -79,7 +80,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
       const beside=max(0,float(1).sub(dot(d,u.sunDir))).toVar(),thread=wide?clouds.wisps(up,wide,2.6).mul(.9).add(.72):float(.95)
       const hides=float(1).sub(exp(u.milk.mul(thread).mul(-1.25).div(h.add(.32)))).mul(smoothstep(-.02,.05,h)).toVar()
       const shine=exp(beside.mul(-3)).mul(.6).add(exp(beside.mul(-34)).mul(1.5)).add(1)
-      out.assign(vec4(mix(out.rgb,u.milkLight.mul(shine).mul(u.milk.mul(-.3).add(.86)).mul(h.mul(-.25).add(1)),hides),hides.oneMinus()))
+      out.assign(vec4(mix(out.rgb,u.milkLight.mul(shine).mul(u.milk.mul(-.26).add(.72)).mul(h.mul(-.22).add(1)),hides),hides.oneMinus()))
     })
     if(wide){
       // Ice throws most of the light on, so it shines around the sun.
@@ -87,7 +88,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
       out.assign(vec4(mix(out.rgb,u.iceLight.mul(exp(beside.mul(-7)).mul(1.1).add(1)),ice),out.a.mul(ice.oneMinus())))
     }
     const {sunny,open,share}=clouds.look(up)
-    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=clouds.away(up).toVar()
+    const tint=u.cloudLight.mul(sunny).add(u.cloudShade.mul(open.mul(.8).add(.3))).add(u.townLight.mul(open.oneMinus())).toVar(),far=min(clouds.away(up),u.front.add(1800).div(max(dot(d.xz,COMING),.03))).toVar()
     If(u.lid.greaterThan(0),()=>{
       const closed=vaultAt(u,up,smoothstep(.3,.7,open).mul(2)).mul(thinnerAt(u,up.xz.mul(far),far)).mul(foldedAt(u,open))
       tint.assign(tint.mul(u.lid.oneMinus()).add(closed))

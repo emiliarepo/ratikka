@@ -200,8 +200,9 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
 
 /** The numbers of a weather on one of its days: how blue the gaps are, and how far its cloud takes the sun away. `closed` is how far a shower hides the day. */
 export function dayLook<L extends Look>(look:L,day:DaySky,closed:number):L{
-  const share=1-closed
-  return {...look,open:look.open+(Math.max(look.open,day.open)*day.open-look.open)*share,cloud:look.cloud+(Math.min(look.cloud,look.cloud>.7?1:.3+.45*day.heaps)-look.cloud)*share}
+  // Heaps alone leave most of the sun. As a sky opens beyond its own weather, this opens with it.
+  const share=1-closed,cover=(day.from>.7?day.from:.3+.45*day.heaps)*Math.min(1,look.cloud/day.from)
+  return {...look,open:look.open+(Math.max(look.open,day.open)*day.open-look.open)*share,cloud:look.cloud+(Math.min(look.cloud,cover)-look.cloud)*share}
 }
 /** The air of a day. Small clouds half way up see the sun as long as the ice does, and stale air is pale far up. */
 export function dayAir(out:Air,{rows,pale}:DaySky,share:number){

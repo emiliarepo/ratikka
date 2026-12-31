@@ -38,6 +38,8 @@ export interface DaySky {
   rolls:number
   /** Stale air: how far the pale edge of the sky reaches up. */
   pale:number
+  /** Which part of all clouds is overhead, from 0 to 255. */
+  field:number
 }
 /** The sun as the height of a unit vector to it, and how much warmer it makes the land than the sea is, from 0 to 1. */
 export interface Ground {height:number;warm:number}
@@ -55,14 +57,14 @@ export function skyOf(air:Air,{height,warm}:Ground,weather:Weather):DaySky{
   // Warm ground makes heaps from what is damp, and sinking air keeps them low or lets none grow.
   const grown=heat*ramp(low,.38,.72)*(1-.75*sinking)
   // The breeze from the sea holds the shore clear. In the evening the sea is the warmer one, and a bank stands far out.
-  const calm=1-ramp(breeze,4,7),evening=warm*(1-ramp(height,.12,.4))*calm*ramp(low,.5,.7),ashore=heat*calm>evening?ramp(heat*calm,.45,.65):-ramp(evening,.2,.45)
+  const calm=1-ramp(breeze,4,7),evening=warm*(1-ramp(height,.12,.4))*calm*ramp(low,.5,.7),ashore=heat*calm>evening?ramp(heat*calm,.45,.65):0-ramp(evening,.2,.45)
   const overcast=weather==='overcast'?1:0,veil=near*ramp(high,.4,.75)*(1-overcast),ice=ramp(high,.3,.75)*(1-.6*veil)*(1-overcast),rows=ramp(mid,.5,.82)*(1-.5*sinking)*(1-.7*veil)*(1-overcast)
   const heaps=clamp(Math.max(.72*grown,.7*torn,.75*Math.max(0,-ashore))*(1-.7*veil)*(1-overcast),0,.8)
   return {
     from:LOOKS[weather].cloud,open:(1-overcast)*(1-.75*veil)*(1-.35*ramp(heaps,.4,.7)),
-    heaps,wide:clamp(.42+.5*grown*(1-sinking)+.25*torn+.4*Math.max(0,-ashore),.35,1),tall:clamp(.45+.95*grown*(1-sinking)-.1*torn+.7*Math.max(0,-ashore),.4,1.3),base:mix(mix(1700,800,low),620,torn),torn,ashore,
+    heaps,wide:clamp(.42+.5*grown*(1-sinking)+.35*torn+.4*Math.max(0,-ashore),.35,1),tall:clamp(.45+.95*grown*(1-sinking)-.1*torn+.7*Math.max(0,-ashore),.4,1.3),base:mix(mix(1700,800,low),620,torn),torn,ashore,
     rows,veil,ice,hooks:ramp(jet,22,42),trails:ramp(high,.3,.5)*(1-.8*veil)*(1-overcast),
-    rolls:ramp(aloft-breeze,0,6)*mix(.45,1,ramp(breeze,2,7)),pale:sinking*(1-ramp(breeze,4,8))*(1-overcast),
+    rolls:ramp(aloft-breeze,0,6)*mix(.45,1,ramp(breeze,2,7)),pale:sinking*(1-ramp(breeze,4,8))*(1-overcast),field:0,
   }
 }
 
@@ -112,48 +114,44 @@ export const dice=(seed:number)=>()=>{
 }
 /** How fast the sky follows the sun and the front, as a share of the way in a second. */
 const PACE=1/240
-export interface Asked {season:Season;weather:Weather;/** The height of the sun. */height:number;live?:boolean;date?:Date;turning?:Turning}
+export interface Asked {season:Season;weather:Weather;/** The height of the sun. */height:number;hour:number;live?:boolean;date?:Date;turning?:Turning}
 /** The day of a trip. A real date has the same sky for everybody, and every other trip draws one. The air moves on with the clock, so a front that is a few
  * hours away comes nearer, and the heaps of the noon sink together in the evening. */
 export function createDays(random:()=>number=Math.random){
-  let air:Air|undefined,shown:DaySky|undefined,last='',rained=false
+  let air:Air|undefined,shown:DaySky|undefined,last:string|undefined,was=0,rained=false,field=0
   const days={
     /** Air that never changes, for pictures. */
     held:undefined as Air|undefined,
-    /** Nothing but what a weather looks like by itself, as in all pictures before there were days. */
-    plain:false,
-    step(seconds:number,{season,weather,height,live=false,date,turning}:Asked):DaySky|undefined{
-      if(days.plain||weather==='mist'||weather==='rain'||weather==='snow'){
-        // Whatever comes after rain comes behind a front.
-        rained=weather==='rain'||weather==='snow'
-        last=''
-        return shown=air=undefined
-      }
-      const ground={height,warm:WARM[season]},today=live&&date?Math.floor(date.getTime()/864e5):0,key=`${season} ${weather} ${live} ${today}`
-      if(days.held){
-        air=undefined
-        last=''
-        return shown=skyOf(days.held,ground,weather)
-      }
+    /** The same day for every trip with such a season and weather, for pictures. */
+    fixed:false,
+    step(seconds:number,{season,weather,height,hour,live=false,date,turning}:Asked):DaySky{
+      // Under rain, snow and mist lies a closed deck. What comes after rain comes behind a front.
+      const wet=weather==='rain'||weather==='snow',base=wet||weather==='mist'?'overcast':weather,ground={height,warm:WARM[season]}
+      const today=live&&date?Math.floor(date.getTime()/864e5):0,key=`${season} ${weather} ${live} ${today}`
+      const behind=(from:Air):Air=>({...from,front:1,wind:[Math.max(from.wind[0],10),Math.max(from.wind[1],14),from.wind[2]]})
       if(!air||key!==last){
-        air=airFor(today?dice(today*3+['clear','clouds','overcast'].indexOf(weather)):random,season,weather,ground)
-        if(rained)air={...air,front:1,wind:[Math.max(air.wind[0],9),air.wind[1],air.wind[2]]}
-        if(last&&!live)shown=undefined
+        const roll=today||days.fixed?dice(today*7+[...`${season} ${weather}`].reduce((sum,c)=>sum*31+c.charCodeAt(0)|0,0)):random
+        if(!air)field=today?today%256:Math.floor(roll()*256)
+        air=airFor(roll,season,base,ground)
+        if(rained&&!wet)air=behind(air)
+        // The real weather turns slowly. A choice of the player counts at once.
+        if(!live)shown=undefined
         last=key
-        rained=false
       }
-      // Behind the rain of a shower lies the air behind a front.
-      if(turning&&turning.fall>.5)air={...air,front:1,wind:[Math.max(air.wind[0],10),air.wind[1],air.wind[2]]}
-      else air={...air,front:air.front+(seconds>0?seconds:0)/3600}
-      const next=skyOf(air,ground,weather)
-      if(!shown||!(seconds>=0&&seconds<600))return shown=next
-      const share=1-Math.exp(-seconds*PACE),now={...next}
-      for(const part of PARTS)now[part]=mix(shown[part],next[part],share)
-      return shown=now
+      rained=wet
+      if(turning&&turning.fall>.5)air=behind(air)
+      else if(seconds>0)air={...air,front:air.front+seconds/3600}
+      const next={...skyOf(days.held??air,ground,base),field},passed=Math.max(seconds,Math.abs(hour-was)%24*3600)
+      was=hour
+      // Where hours pass in seconds, the sky keeps up with them.
+      if(!shown||days.held||!(passed>=0&&passed<1200))return shown=next
+      const share=1-Math.exp(-passed*PACE)
+      for(const part of PARTS)next[part]=mix(shown[part],next[part],share)
+      return shown=next
     },
     /** Another trip, another day. */
-    reset(){air=shown=undefined;last='';rained=false},
-    get air(){return air},
+    reset(){air=shown=last=undefined;rained=false},
+    get air(){return days.held??air},
   }
   return days
 }

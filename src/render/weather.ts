@@ -363,7 +363,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     // A repeatable patch of the high cloud field for each calendar day.
-    u.cloudField.value=date&&!year?Math.floor(date.getTime()/864e5)%256:0
+    u.cloudField.value=clouds&&today&&!year?today.field:date&&!year?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
     u.decked.value=lighting?.decked??0
     openSky.value=1-Math.max(below,roof,u.cover.value,u.decked.value*(1-SIDES))
