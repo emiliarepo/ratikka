@@ -12,7 +12,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 type I=Node<'int'>
 /** Drops in the air at once, and how many each wheel may throw in a step. */
-const DROPS=24576,EACH=20
+const DROPS=49152,EACH=36
 /** Steps that the sheet beside a wheel remembers, and points across it. */
 const ROWS=36,ACROSS=8
 
@@ -30,7 +30,7 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
   const before=(w:I)=>{
     const spot=at.element(w).toVar(),shape=form.element(w).toVar(),p=spot.xy.sub(spot.zw.mul(shape.y.mul(late))).toVar(),front=p.add(spot.zw.mul(.3)).toVar()
     const b=(field.ground.element(field.wide.index(floor(front.div(field.wide.cell)))) as unknown as V4).toVar(),deep=max(field.read(front).x.sub(HOLDS),0).toVar(),near=field.inside(p,1)
-    return {spot,shape,p,deep,y:b.x.sub(b.w).toVar(),speed:shape.y,hard:smoothstep(.0008,.008,deep).mul(smoothstep(2,11,shape.y)).mul(step(.08,shape.x)).mul(near).toVar()}
+    return {spot,shape,p,deep,y:b.x.sub(b.w).toVar(),speed:shape.y,hard:smoothstep(.0006,.0055,deep).mul(smoothstep(2,11,shape.y)).mul(step(.08,shape.x)).mul(near).toVar()}
   }
   const throwing=Fn(()=>{
     const own=place.element(instanceIndex).toVar() as unknown as V4,go=way.element(instanceIndex).toVar() as unknown as V4,n=float(instanceIndex).toVar()
@@ -89,12 +89,12 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     If(go.w.greaterThan(0),()=>{
       const p=own.xyz.add(go.xyz.mul(late)).toVar(),mv=cameraViewMatrix.mul(vec4(p,1)).toVar(),n=float(instanceIndex)
       // Most drops are small, and the shutter draws each as a short streak.
-      const size=fract(sin(n.mul(78.233)).mul(9631.7)).pow(3).mul(.0042).add(.0013).toVar(),streak=cameraViewMatrix.mul(vec4(go.xyz,0)).xy.mul(.007).toVar(),long=length(streak).toVar(),along=streak.div(max(long,1e-5)).toVar()
-      const thick=max(size,mv.z.negate().mul(.0007)).toVar()
+      const size=fract(sin(n.mul(78.233)).mul(9631.7)).pow(3).mul(.009).add(.0024).toVar(),streak=cameraViewMatrix.mul(vec4(go.xyz,0)).xy.mul(.007).toVar(),long=length(streak).toVar(),along=streak.div(max(long,1e-5)).toVar()
+      const thick=max(size,mv.z.negate().mul(.0006)).toVar()
       ahead.assign(mv.z.negate())
       across.assign(positionGeometry.xy)
       // What is thinner than a pixel is as much fainter.
-      solid.assign(size.div(thick).pow(1.5).mul(smoothstep(.25,1,ahead)))
+      solid.assign(size.div(thick).mul(smoothstep(.25,1,ahead)))
       slim.assign(thick.div(long.add(thick)))
       lit.assign(glow(p,normalize(p.sub(cameraPosition))))
       mv.xy.addAssign(along.mul(positionGeometry.y).mul(long.add(thick)).add(vec2(along.y.negate(),along.x).mul(positionGeometry.x).mul(thick)))
@@ -106,7 +106,7 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     const end=vec2(across.x,max(across.y.abs().sub(slim.oneMinus()),0).div(max(slim,.001))).toVar(),r=dot(end,end).toVar()
     r.greaterThan(1).discard()
     // A drop shows the street upside down: dark above, light below, and a point of the lamp.
-    const cover=shown(smoothstep(1,.35,r).mul(solid)).mul(.8).toVar(),body=mix(behind(vec2(across.x.mul(-.012),across.y.mul(-.02))).mul(.8),lit,smoothstep(.5,-.9,across.y).mul(.55).add(.15))
+    const cover=shown(smoothstep(1,.35,r).mul(solid)).mul(.8).toVar(),body=mix(behind(vec2(across.x.mul(-.012),across.y.mul(-.02))).mul(.8),lit,smoothstep(.6,-.8,across.y).mul(.6).add(.3))
     return vec4(body.mul(cover),cover)
   })()
   const beads=new Mesh(g,bead)
@@ -132,7 +132,7 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     old.assign(t)
     reach.assign(vec2(c,back.mul(.09)))
     // It is as thin as it has spread, and gone where it has come down.
-    thin.assign(from.w.mul(exp(t.mul(-4.2))).mul(smoothstep(-.012,.02,y.add(c.mul(.004)))).mul(smoothstep(.5,1.5,ahead)))
+    thin.assign(from.w.mul(exp(t.mul(-2.4))).mul(smoothstep(-.012,.02,y.add(c.mul(.004)))).mul(smoothstep(.5,1.5,ahead)))
     lit.assign(glow(p,normalize(p.sub(cameraPosition))))
     out.assign(cameraProjectionMatrix.mul(mv))
     return out
@@ -141,11 +141,11 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     const at=(p:V2)=>grains.sample(p.div(256)).level(float(0)) as unknown as V4,sight=normalize(world.sub(cameraPosition)).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
     // It tears from its rim, in threads along its way that break up into drops.
     const thread=at(vec2(reach.y.mul(34),reach.x.mul(5).sub(old.mul(9)))).toVar(),lump=at(vec2(reach.y.mul(11).add(7),reach.x.mul(9).sub(old.mul(14)))).toVar()
-    const torn=thread.x.mul(.55).add(lump.y.mul(.45)).toVar(),holds=smoothstep(old.mul(2.6).add(reach.x.mul(.34)).sub(.1),old.mul(2.6).add(reach.x.mul(.34)).add(.1),torn).toVar()
+    const torn=thread.x.mul(.55).add(lump.y.mul(.45)).toVar(),holds=smoothstep(old.mul(1.35).add(reach.x.mul(.3)).sub(.1),old.mul(1.35).add(reach.x.mul(.3)).add(.1),torn).toVar()
     const cover=shown(thin.mul(holds)).toVar()
     cover.lessThan(.004).discard()
     const face=normalize(flat.mul(dot(flat,sight).sign().negate()).add(vec3(thread.y.sub(.5),lump.x.sub(.5),thread.z.sub(.5)).mul(1.1))).toVar(),edge=abs(dot(face,sight)).oneMinus().pow(5).mul(.9).add(.04).toVar()
-    const through=behind(face.xy.mul(.018)).mul(.86),light=mix(through,glow(world,sight,face),edge.add(smoothstep(.62,.95,thread.w).mul(.28)).min(1)).add(lit.mul(.1))
+    const through=behind(face.xy.mul(.018)).mul(.86),light=mix(through,glow(world,sight,face),edge.add(smoothstep(.45,.9,thread.w).mul(.4).add(.12)).min(1)).add(lit.mul(.16))
     const seen=min(cover.mul(1.5),.92).toVar()
     return vec4(light.mul(seen),seen)
   })()
