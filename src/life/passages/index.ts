@@ -35,6 +35,8 @@ export interface Passage {
   open:(x:number,z:number)=>boolean
   /** People each second at the busiest hour. */
   rate:number
+  /** The most who walk here at once, where the passage is long. */
+  most?:number
 }
 export interface Moment {clock:number;hour:number;eye:{x:number;y:number;z:number};camera?:Camera;walker?:{x:number;y:number;z:number}|null;season?:string}
 
@@ -128,7 +130,7 @@ function crosses(a:Spot,b:Spot,ring:readonly Spot[]){
 }
 
 export function createPassage(passage:Passage,share=1){
-  const {nodes,centre,windows=[],indoors=[],blocks=[],posts=[],open}=passage,route=ways(passage),people:Person[]=[]
+  const {nodes,centre,windows=[],indoors=[],blocks=[],posts=[],open,most=MOST}=passage,route=ways(passage),people:Person[]=[]
   let above=false
   const ends=Object.entries(passage.ends)
   const staying:Bystander[]=windows.map(({at,yaw},i)=>{
@@ -234,7 +236,7 @@ export function createPassage(passage:Passage,share=1){
     else if(dt>0){
       const spot=walker&&Math.abs(walker.y-centre[1])<1.4?{u:walker.x,v:walker.z}:null
       for(const {id,at} of arrivals.take(centre,passage.reach)){
-        if(people.length>=MOST)continue
+        if(people.length>=most)continue
         const from=ends.map(([name])=>name).reduce((a,b)=>{
           const gap=(name:string)=>{const [x,,z]=nodes[name];return Math.hypot(x-at[0],z-at[2])}
           return gap(a)<gap(b)?a:b
@@ -249,7 +251,7 @@ export function createPassage(passage:Passage,share=1){
       }
       if((due+=passage.rate*level*dt)>=1){
         due=Math.min(1,due-1)
-        if(people.length<MOST){
+        if(people.length<most){
           const p=newcomer()
           if(p&&!hidden(place(p),now))people.pop()
         }

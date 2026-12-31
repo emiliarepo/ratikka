@@ -5,10 +5,10 @@ import {BELT} from './moving-stair.js'
 import {escalatorHeight} from '../parts/escalator/index.js'
 import {initialLevel} from '../../render/levels.js'
 import {Boards,type Sign} from './central-tunnel-signs.js'
-import {walls,type Corner,type Faces,type Shell,type Tint} from './central-tunnel-shell.js'
+import {type Corner,type Faces,type Shell,type Tint} from './central-tunnel-shell.js'
 import {bicycleGarage,type Parked} from './central-tunnel-garage.js'
 import {lamps} from './central-tunnel-light.js'
-import {BEND,DECK,EAST,FLOOR,LOW,RISERS,WEST,flights,inCity,rooms,shafts,wing,type Flight,type Room,type Spot} from './central-tunnel-plan.js'
+import {BEND,DECK,EAST,FLOOR,LOW,RISERS,WEST,flights,inCity,nearestWall,posters,rooms,shafts,walls,wing,type Flight,type Room,type Spot} from './central-tunnel-plan.js'
 import type {Clock} from './stair-vault.js'
 import type {StationBatch} from './station-batch.js'
 import type {Work} from './ground-cuts.js'
@@ -27,21 +27,15 @@ const roomOf=(id:string)=>{
 }
 /** The nearest wall to a place, as a pose that looks into the room. `free` is the wall left to both sides. */
 export function onWall(room:Room,u:number,v:number){
-  let best:{pose:LinePose,away:number,free:number,at:Spot}|undefined
-  for(const {a,length,du,dv,nu,nv,side} of walls(room)){
-    if(side)continue
-    const t=Math.max(0,Math.min(length,(u-a[0])*du+(v-a[1])*dv)),p=a[0]+du*t,q=a[1]+dv*t,away=Math.hypot(u-p,v-q)
-    if(!best||away<best.away)best={pose:facing(p,q,nu,nv),away,free:Math.min(t,length-t),at:[p,q]}
-  }
-  if(!best)throw Error('A tunnel without walls')
-  return best
+  const {at,nu,nv,free}=nearestWall(room,u,v)
+  return {pose:facing(...at,nu,nv),free,at}
 }
 
-const lampTint:Tint=[1,.95,.85],line:Tint=[1,.97,.9]
+const lampTint:Tint=[1,.98,.94],line:Tint=[1,.97,.9]
 /** Round lights in the slats of the older tunnel, long ones and a hidden line of light in the newer. */
 function* lighting(faces:Faces):Work<void>{
   const still=()=>[0,0] as const
-  for(const [i,{u,v,h,long}] of lamps.entries()){
+  for(const [i,{u,v,h,long,power,warm}] of lamps.entries()){
     if(i%30===0)yield
     if(long){
       const [du,dv,l,w]=long,at=(a:number,b:number):Corner=>[u+du*a*l/2-dv*b*w/2,v+dv*a*l/2+du*b*w/2,h-.012]
@@ -50,7 +44,8 @@ function* lighting(faces:Faces):Work<void>{
     }
     const ring=(r:number,y:number)=>Array.from({length:12},(_,k):Corner=>[u+r*Math.cos(k*Math.PI/6),v+r*Math.sin(k*Math.PI/6),y])
     faces.face(ring(.115,h-.006),[0,0,-1],still,[.5,.5,.48],[.9,0])
-    faces.face(ring(.082,h-.012),[0,0,-1],still,lampTint,[2.3,0])
+    // One lamp is out, and shows its grey glass.
+    faces.face(ring(.082,h-.012),[0,0,-1],still,power?lampTint:[.36,.36,.35],[power?2.3:.5,0,warm])
   }
   const room=rooms.find(r=>r.finish==='stone')
   if(room)for(const {a,b,nu,nv,side} of walls(room))if(!side||side==='window'){
@@ -81,10 +76,6 @@ function stairs(flight:Flight,m:StationBatch):Walk{
     m.solid.axis(p,r,DECK+.5,l/2,.05,.92,l,panel)
     m.solid.axis(p,r,DECK+1.02,l/2,.075,.05,l,worn)
     for(let i=0;i<=Math.round(l/1.5);i++)m.axis(p,r,DECK+.5,l*i/Math.round(l/1.5),.085,1,.05,dark)
-    // The handrail on the wall, with its ends turned down.
-    if(own)continue
-    const inside=e*(width/2-.075)
-    for(const h of [.92,.66])m.beam(xyz(p,inside,FLOOR+h,.15),xyz(p,inside,DECK+h,l-.2),.042,.042,worn)
   }
   if(own){
     // The pan under the treads. The ground opens only over a floor that stays.
@@ -134,6 +125,40 @@ const hung:readonly (readonly [Spot,Spot,Sign,Sign])[]=[
   [[-88.2,-197.8],[.4,-.92],up(hall),up(tracks,'5–10')],
   [[-83.6,-244.6],[.6,.8],up(cycle),{arrow:'up',name:tracks,tracks:'5–10'}]
 ]
+/** What gathers in a public way: a grate along one wall, a duct for cables, stickers and what is left of scribbles. */
+function* smallLife(shell:Shell,m:StationBatch):Work<void>{
+  for(const id of [e,w,join]){
+    const room=roomOf(id)
+    for(const {a,length,du,dv,nu,nv,side} of walls(room)){
+      if(side||length<1.8)continue
+      yield
+      // The floor falls to a channel under the walls. The slats of the ceiling make its bars.
+      const at=(t:number,o:number):Corner=>[a[0]+du*t+nu*o,a[1]+dv*t+nv*o,FLOOR+.006]
+      for(let t=0,n=Math.ceil(length);t<n;t++)
+        shell.slats.face([at(length*t/n,.1),at(length*(t+1)/n,.1),at(length*(t+1)/n,.22),at(length*t/n,.22)],[0,0,1],([u,v])=>[0,((u-a[0])*du+(v-a[1])*dv)/4*2],[.34,.35,.36])
+      // The duct runs along the southern walls only.
+      if(nv<0)continue
+      const up=(t:number,o:number,h:number)=>inCity(a[0]+du*t+nu*o,a[1]+dv*t+nv*o,LOW-h)
+      m.beam(up(0,.045,.06),up(length,.045,.06),.085,.055,0xc9c8c1)
+      for(let t=1.2;t<length;t+=2.4)m.beam(up(t,.045,.06),up(t+.05,.045,.06),.092,.062,0xaeada6)
+    }
+  }
+  if(initialLevel.compact)return
+  const stuck=[[e,-10.2,-249.4,1.52,0x2d6f8e],[e,-10.05,-249.4,1.41,0xd8b13a],[e,-28.4,-244.5,1.62,0xb5473a],[e,-41.4,-243.6,1.3,0xe6e3da],[w,-73.6,-223.4,1.55,0x3a3f45],
+    [w,-73.75,-223,1.47,0xc85a86],[w,-87,-203.2,1.66,0x5b8f4c],[w,-91,-181.5,1.35,0xe6e3da],[join,-83.2,-250.6,1.5,0x43536b],[join,-77,-242.4,1.58,0xd8b13a]] as const
+  for(const [i,[id,u,v,h,colour]] of stuck.entries()){
+    const {pose}=onWall(roomOf(id),u,v),size=.05+.018*(i%3)
+    m.axis(pose,0,FLOOR+h,.002,size*(i%2?1.5:1),size,.003,colour)
+    // Half of it has been torn away.
+    if(i%3===1)m.axis(pose,size*.4,FLOOR+h-size*.2,.0035,size*.5,size*.5,.002,0xd9d5ca)
+  }
+  // Somebody has scrubbed the walls. The strokes still show, a little paler than the glaze.
+  const strokes=[[0,0],[.12,.26],[.2,-.02],[.33,.22],[.38,.02],[.55,.2],[.62,.05],[.8,.16]] as const
+  for(const [id,u,v,h,size] of [[e,-34.8,-248.7,1.25,1],[w,-79.6,-205.8,1.35,.8],[join,-79.4,-240.4,1.2,1.1]] as const){
+    const {pose}=onWall(roomOf(id),u,v),on=([x,y]:readonly [number,number])=>xyz(pose,(x-.4)*size,FLOOR+h+y*size,.0015)
+    for(let k=1;k<strokes.length;k++)m.beam(on(strokes[k-1]),on(strokes[k]),.02,.002,0xb7b9b8)
+  }
+}
 export function* tunnelFittings(shell:Shell,m:StationBatch):Work<{walks:Walk[],parked:Parked,boards:Boards,screens:Clock[],clocks:Clock[],papers:ReturnType<typeof adverts>}>{
   const boards=new Boards(),screens:Clock[]=[],clocks:Clock[]=[],papers=adverts(p=>p,'central-tunnel'),walks:Walk[]=[]
   const box=(p:LinePose,r:number,h:number,out:number,wide:number,high:number,deep:number,colour:Ink)=>m.axis(p,r,FLOOR+h,out,wide,high,deep,colour)
@@ -173,8 +198,7 @@ export function* tunnelFittings(shell:Shell,m:StationBatch):Work<{walks:Walk[],p
   }
   yield
   // Lit cases with posters, let into frames on the straight walls.
-  for(const [id,u,v] of [[e,2,-245.2],[e,5.2,-245.2],[e,-3,-249.4],[e,-6.2,-249.4],[e,-19.4,-244.4],[e,-21.6,-244.4],[e,-26,-249.1],[e,-36.5,-248.5],[e,-52,-241],
-    [w,-75.6,-216.6],[w,-76.9,-213.6],[w,-79.2,-208.2],[w,-81.9,-216],[w,-83.2,-213.2],[w,-84.4,-210.4]] as const){
+  for(const [id,u,v] of posters){
     const {pose,free}=onWall(roomOf(id),u,v),wide=1.16,high=1.74
     if(free<.6)continue
     box(pose,0,1.42,.05,wide+.14,high+.14,.1,0xa9adad)
@@ -195,10 +219,10 @@ export function* tunnelFittings(shell:Shell,m:StationBatch):Work<{walks:Walk[],p
   for(const [id,u,v] of [[e,-14.6,-249.4],[e,-55.2,-240.3],[w,-81.6,-202.7]] as const){
     // A hose in a cabinet behind a red door, and an extinguisher sign above it.
     const {pose}=onWall(roomOf(id),u,v)
-    box(pose,0,1.12,.06,.72,.78,.12,0xa32a21)
-    box(pose,-.3,1.12,.124,.03,.16,.02,steel)
-    box(pose,0,1.85,.02,.24,.24,.02,0xb3291f)
-    box(pose,0,1.85,.031,.05,.13,.004,0xf2efe8)
+    box(pose,0,1.4,.06,.72,.78,.12,0xa32a21)
+    box(pose,-.3,1.4,.124,.03,.16,.02,steel)
+    box(pose,0,2.02,.02,.24,.24,.02,0xb3291f)
+    box(pose,0,2.02,.031,.05,.13,.004,0xf2efe8)
   }
   for(const [id,u,v] of [[e,8,-245.7],[e,5.6,-245.6],[e,-1,-249.2],[e,-8,-249.4],[e,-12.6,-249.4],[e,-29,-249.1],[e,-35,-248.7],[e,-57,-243.8],[w,-78.4,-223.9],[w,-81,-217.7],[w,-86.4,-206],[join,-86.2,-249.6]] as const){
     // Air comes out of upright slots between the tiles.
@@ -222,6 +246,7 @@ export function* tunnelFittings(shell:Shell,m:StationBatch):Work<{walks:Walk[],p
     m.axis(pose,0,top-.13,0,1.16,.21,.06,ink)
     for(const way of [1,-1])boards.put({...pose,tx:pose.tx*way,tz:pose.tz*way},top-.13,{arrow:'up',name:sign,exit:true},.034,[1.1,.172])
   }
+  yield* smallLife(shell,m)
   // The joint of the building at the bend, covered with a steel strip on the floor, on both walls and overhead.
   const [p,q]=BEND
   for(const h of [FLOOR+.004,LOW-.006])m.beam(inCity(...p,h),inCity(...q,h),.11,.012,steel)
