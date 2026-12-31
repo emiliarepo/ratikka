@@ -10,7 +10,7 @@ import {timber,type Leaves,type Needles,type Timber} from './timber.js'
 // What grows the trees, without Three and without the page, so that a worker can load it.
 const linden:Habit={trunk:.0135,twig:.00019,base:.17,boughs:30,spread:[66,20],gap:[.026,.017,.0125],share:[.44,.46,.5],angle:[44,42,44],bare:[.2,.14,.1],
   crook:[.15,.2,.22,.22],rise:[.5,.34,.2,.3],arch:.55,uneven:.4}
-const birch:Habit={trunk:.0098,twig:.00013,base:.14,boughs:28,spread:[52,24],gap:[.026,.0165,.0125],share:[.44,.62,.95],angle:[40,40,34],bare:[.22,.12,.08],
+const birch:Habit={trunk:.0098,twig:.00009,base:.14,boughs:28,spread:[52,24],gap:[.026,.0155,.0105],share:[.44,.62,.95],angle:[40,40,34],bare:[.22,.12,.08],
   crook:[.1,.15,.12,.08],rise:[.5,-.1,-1.6,-2.6]}
 const maple:Habit={trunk:.0155,twig:.00028,base:.17,fork:[.36,5,34],boughs:14,spread:[66,44],gap:[.05,.036,.027],share:[.42,.42,.46],angle:[42,42,44],bare:[.3,.18,.12],
   crook:[.1,.14,.17,.18],rise:[.75,.55,.5,.5],pairs:true}
@@ -46,7 +46,7 @@ const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trun
 export const habits:Readonly<Record<number,Habit>>={
   0:birch,1:linden,2:pine,3:spruce,7:maple,8:oak,
   9:{...linden,trunk:.0105,twig:.00022,boughs:26,spread:[50,22],gap:[.022,.015,.012]},
-  10:{...birch,trunk:.015,boughs:26,spread:[62,30],share:[.5,.8,1],rise:[.5,-.4,-2.4,-3]},
+  10:{...birch,trunk:.015,twig:.00011,gap:[.026,.0165,.0135],boughs:26,spread:[62,30],share:[.5,.8,1],rise:[.5,-.4,-2.4,-3]},
   11:{...linden,trunk:.014,twig:.00024,fork:[.3,4,38],boughs:9,spread:[74,46],gap:[.034,.022,.016]},
   12:street(birch,.8),13:street({...linden,fork:[.42,5,34],boughs:20,spread:[74,34]},1),14:street(maple,.75),15:street(oak,.75)
 }

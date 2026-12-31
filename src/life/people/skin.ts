@@ -4,6 +4,7 @@ import {Fn,attribute,diffuseColor,dot,float,floor,fract,int,ivec2,length,materia
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import {sendRows} from '../../render/gpu/uploads.js'
+import type {Dry} from '../../render/gpu/lamplight.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {portraitPage} from '../../render/people-sun.js'
 import {frustumOf} from '../../render/depth.js'
@@ -227,7 +228,7 @@ export class Skins {
   constructor(group:T.Group,light?:Shape){
     // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
     this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
-    this.material.name='People'
+    Object.assign(this.material,{name:'People',dry:true} satisfies {name:string}&Dry)
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses,(row,ball)=>this.ball(row,ball),(row,metres)=>{this.slack[row]=metres},display=>this.tell(display))
       page.mesh.castShadow=this.shadows
