@@ -54,7 +54,9 @@ export function createStreaks(sky:V3){
     // only so much light still shows when a stone spreads it over its own height many times.
     const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)))
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
-    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
+    const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),green=smoothstep(1.5,2.2,light.g.div(max(light.r,.01))).mul(smoothstep(.35,.6,light.g)).mul(underLamps.wet)
+    // The lens of a green signal is paler than a red one. By night nothing else is that green and that bright.
+    const signal=max(smoothstep(.75,.92,pure),green).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     // A plain wall is hundreds of times darker than a lamp, but the picture holds both at nearly the same value. On a wet night that covered the whole road
     // in the brown of the fronts. So what is below white goes down hard there, and what is white counts many times.
     const seenAs=luminance(light),wall=mix(1,max(smoothstep(.3,.8,seenAs).pow2().mul(1-WALL).add(WALL),signal),underLamps.wet),lamp=smoothstep(.7,1.1,seenAs).mul(underLamps.wet).mul(LAMP)

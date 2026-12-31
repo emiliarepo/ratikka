@@ -1,7 +1,7 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {IrradianceNode,Lighting,LightsNode,type LightingModel,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,bool,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,min,mix,mod,
-  metalness,normalView,normalWorld,positionWorld,pow,property,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+  metalness,normalView,normalWorld,positionWorld,pow,roughness,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE} from './far-lamps.js'
 import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
@@ -351,8 +351,6 @@ export class Lamplight {
   }
 
   private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
-  /** Mirrored lamps on wet ground. They lie on top of whatever the material makes of its light. */
-  readonly gleam=property('vec3','lampGleam')
   /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. The place of a lamp also says how far it
    * reaches, so ask for its light only where that arrives. */
   private each(from:Node<'int'>,most:number,use:(place:V4,light:()=>V4,size:()=>V4)=>void){
@@ -482,7 +480,6 @@ export class Lamplight {
         // Snow and white paint keep their shape right under a lamp.
         const more=sum.sub(before).toVar()
         sum.assign(before.add(lampPool(more,true)))
-        if(initialLevel.passes<3)this.streaks(dot(normalView,up))
       },inside.not())
       const away=distance(p.xz,this.eye.xz).toVar()
       this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
@@ -496,21 +493,16 @@ export class Lamplight {
     const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
     this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>use(place,light()))
   }
-  private onWet(level:F,wet:F,run:(flat:F)=>void){
-    const flat=smoothstep(.9,.985,level).mul(wet).toVar()
-    If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>run(flat))
-  }
-  private streaks(level:F){this.onWet(level,this.wet,flat=>{this.gleam.addAssign(streaksOn(positionWorld,flat,this.ahead))})}
-  /** The lines of the lamps in wet ground on Ultra, as a value that the light of the material asks for. Three leaves out of a shader what nobody has
-   * read yet, and the light of a material reads `gleam` only later. So for a day the loop over the lamps was empty, and no lamp drew a line. */
+  /** The lines of the lamps in wet ground by night, as a value that the light of the material asks for. Three leaves out of a shader what nobody has
+   * read yet. As a sum on the side, read only later, this was an empty loop for a day, and no lamp drew a line. */
   lines(){
     return Fn(()=>{
       const sum=vec3(0).toVar(),up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
-      If(this.lit.and(this.inside(positionWorld).not()),()=>{
-        this.onWet(dot(normalView,up),underLamps.wet,flat=>{
-          const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
-          sum.assign(streaksOn(positionWorld,flat,this.ahead,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))).mul(.35),most:CALM,behind:this.passes()}))
-        })
+      const flat=smoothstep(.9,.985,dot(normalView,up)).mul(underLamps.wet).toVar()
+      If(flat.greaterThan(.01).and(this.lit).and(distance(this.eye,cameraPosition).lessThan(.01)).and(this.inside(positionWorld).not()),()=>{
+        if(initialLevel.passes<3){sum.assign(streaksOn(positionWorld,flat,this.ahead));return}
+        const face=normalWorld,lean=face.xz.div(max(face.y,.3)).toVar(),long=length(lean).toVar()
+        sum.assign(streaksOn(positionWorld,flat,this.ahead,{lean:lean.mul(min(1,float(.3).div(max(long,.01)))).mul(.35),most:CALM,behind:this.passes()}))
       })
       return sum
     })()
@@ -574,8 +566,8 @@ class LampsNode extends LightsNode {
   }
   override setup(builder:NodeBuilder){
     const out=super.setup(builder) as Node<'vec3'>
-    if(!(builder.context as {lightingModel?:unknown}).lightingModel)return out
-    return out.add(initialLevel.passes===3?this.lamps.lines():this.lamps.gleam)
+    // Balanced does without.
+    return initialLevel.passes>1&&(builder.context as {lightingModel?:unknown}).lightingModel?out.add(this.lamps.lines()):out
   }
 }
 /** Three's lights and all the lamps. */
