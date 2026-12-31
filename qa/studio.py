@@ -4,6 +4,7 @@ Put a list into .local/studio/in/TOPIC.json beside the shared .git:
 {"topic", "branch", "commit", "by": "HH:MM", "thread": "who hears of the result", "look": "what to look for",
  "views": [{"name", "levels": [5], "width": 1600, "height": 1000, "png": false, "view": {...}}],
  "films": [{"name", "seconds", "level": 5, "width": 1280, "view": {...}}, {"name", "script": "FILE", "args": "STAGE OUT --web WEB"}]}
+"fresh": true beside "view" takes it first on a new page, where no other scene can have left anything behind.
 A `view` is what fly() and ride() in qa/immersion.py give. A `day` in it, or beside "views", sets the date.
 "pan": [6, 0.3] in a film turns the eye by 6 degrees and slides it by 30 cm. The view needs `eye` and `aim` then.
 A script is for what no view can say. It writes pictures or films into OUT and runs once for each build, whose name
@@ -150,7 +151,7 @@ def shots(jobs, after):
             end = 'png' if entry.get('png', job.get('png')) else 'jpg'
             view = dict(entry['view'], day=entry.get('day') or entry['view'].get('day') or job.get('day') or DAY)
             for level in entry.get('levels', [5]):
-                shot = dict(topic=job['topic'], name=f'{entry["name"]}-{level}', view=view, level=level, width=entry.get('width', job.get('width', WIDTH)), height=entry.get('height', job.get('height')), png=end == 'png')
+                shot = dict(topic=job['topic'], name=f'{entry["name"]}-{level}', view=view, level=level, width=entry.get('width', job.get('width', WIDTH)), height=entry.get('height', job.get('height')), png=end == 'png', fresh=bool(entry.get('fresh')))
                 old = SHOP / 'before' / before['tree'][:12] / f'{key(view, level, shot["width"], *filter(None, [shot["height"]]))}.{end}'
                 shot['before'] = str(old)
                 if not old.exists() and job.get('compare', True):
@@ -158,7 +159,7 @@ def shots(jobs, after):
                 out.append(dict(shot, build='after', web=after['web'], to=str(Path(job['out']) / f'{shot["name"]}-after.{end}')))
     # Streets are built for a place and leaves for a season, so what has them in common comes together.
     place = lambda v: [round(n / 400) for n in (v['eye'][0], v['eye'][2])] if v.get('eye') else [v.get('key', ''), round(v.get('at', 0) / 400)]
-    out.sort(key=lambda s: (s['level'], s['width'], s['build'] == 'after', s['web'], json.dumps([place(s['view']), s['view'].get('season'), s['view'].get('weather'), s['view'].get('hour')])))
+    out.sort(key=lambda s: (s['level'], s['width'], s['build'] == 'after', s['web'], not s['fresh'], json.dumps([place(s['view']), s['view'].get('season'), s['view'].get('weather'), s['view'].get('hour')])))
     # Two topics may ask for the same picture.
     return list({s['to']: s for s in out}.values())
 
@@ -218,11 +219,13 @@ def stills(browser, plan, log):
         to = Path(shot['to'])
         # Two topics may ask for the same picture under two names.
         same = key(shot['web'], shot['view'], shot['level'], shot['width'], shot.get('height'), to.suffix)
-        if same in taken and not fresh(to, plan):
+        if same in taken and not shot.get('fresh') and not fresh(to, plan):
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(taken[same], to)
         for attempt in range(0 if fresh(to, plan) else 2):
             try:
+                if shot.get('fresh'):
+                    page.close()
                 picture, good, _ = page.take(shot)
             except Exception as error:
                 log(dict(did='failed', topic=shot['topic'], name=shot['name'], build=shot['build'], why=str(error)[:400], errors=[e[:900] for e in page.errors[:4]]))
@@ -458,7 +461,7 @@ def round_(args, hands):
                 del film['folders']['before']
             for name, where in dict(before=old, after=new).items():
                 if name in film['folders'] and not (Path(film['folders'][name]) / 'flashes.json').exists():
-                    plan['films'].append(dict(film, view=view, topic=job['topic'], build=name, web=where['web'], level=film.get('level', 5), width=film.get('width', 1280), height=film.get('height'), to=film['folders'][name]))
+                    plan['films'].append(dict(film, view=view, topic=job['topic'], build=name, web=where['web'], level=film.get('level') or film.get('levels', [5])[0], width=film.get('width', 1280), height=film.get('height'), to=film['folders'][name]))
     # One browser films all of one build before it opens the other.
     plan['films'].sort(key=lambda f: (f['build'] == 'after', f['web'], f['level'], f['width']))
     (folder / 'plan.json').write_text(json.dumps(plan, indent=1), encoding='utf8')
