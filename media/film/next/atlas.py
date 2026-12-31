@@ -70,8 +70,9 @@ for kind, points in lines:
             late = max(late, float(reached[near-n if half[-1] == points[0] else near+n])+i*.002)
             c.bevel_factor_end = marks[n]/marks[-1]
             c.keyframe_insert('bevel_factor_end', frame=at(late)+i*.01)
-        # One vehicle for a stretch, and not two in one place where lines share a street.
-        for start in range(12, int(marks[-1])-58, 46):
+        # One vehicle for a stretch, and not two in one place where lines share a street. The camera flies close along the lit line, where
+        # more of them would flash past.
+        for start in range(12, int(marks[-1])-58, 115 if lit else 46):
             way = []
             for i in range(0, (LEAD+BEATS)*2+1):
                 s = start+6*i*model.BEAT/60
