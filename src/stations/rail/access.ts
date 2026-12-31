@@ -1,4 +1,5 @@
 import {finite,list,numbers,record} from '../../core/rc.js'
+import {subtractVolume,type Boundary} from '../parts/access/shell-opening.js'
 import type {Lift} from './lift.js'
 import {clamp} from '../../core/route.js'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
@@ -122,4 +123,32 @@ export function platformRoutes(m:StationBatch){
     else paths.push(deck)
   }
   return {paths,route}
+}
+
+/** Space for a walker and the rails of a flight through the end wall of a railway bridge.
+ * Follow the slope from either end. Allow one riser above the line between landings. */
+export function stairOpenings(paths:readonly Access[]){
+  return paths.filter(path=>path.steps>0).map(({points:[a,b],width,steps}):Boundary[]=>{
+    const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),tx=dx/len,tz=dz/len
+    const rise=b[1]-a[1],grade=rise/len,half=width/2+.1
+    const along=tx*a[0]+tz*a[2],across=tx*a[2]-tz*a[0],base=a[1]-grade*along
+    return [
+      {normal:[tx,0,tz],offset:along},{normal:[-tx,0,-tz],offset:-along-len},
+      {normal:[-tz,0,tx],offset:across-half},{normal:[tz,0,-tx],offset:-across-half},
+      {normal:[-tx*grade,1,-tz*grade],offset:base-.25},
+      {normal:[tx*grade,-1,tz*grade],offset:-base-2.4-Math.abs(rise)/steps}
+    ]
+  })
+}
+
+export function bridgeEnd(m:Batch,u:Point,v:Point,foot:number,openings:ReturnType<typeof stairOpenings>){
+  const wall:Point[]=[u,v,[v[0],foot,v[2]],[u[0],foot,u[2]]],stone=0x78766e
+  let pieces:ReturnType<typeof subtractVolume>=[wall]
+  for(const opening of openings)pieces=pieces.flatMap(piece=>subtractVolume(piece,opening))
+  for(const face of pieces){
+    if(face.length===4){m.quad(face[0],face[1],face[2],face[3],stone);continue}
+    const start=m.p.length/3
+    for(const point of face)m.vertex(point,stone)
+    for(let i=2;i<face.length;i++)m.i.push(start,start+i-1,start+i)
+  }
 }
