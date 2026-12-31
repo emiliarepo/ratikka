@@ -86,7 +86,7 @@ export interface Blade {
   weed?:boolean
 }
 /** The same for a leaf of a tree: it glows against the sun, but no more than real ones do. */
-const GLOW=vec3(1.15,1.4,.42)
+const GLOW=vec3(1.2,1.12,.6)
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
 /** The light inside a crown in autumn, after a few leaves. */
