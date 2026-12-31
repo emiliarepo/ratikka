@@ -52,17 +52,19 @@ export interface Leaves {sort:number;size:number;area:number;apart:number;hang:n
 export const SPREAD=.016
 /** Shoots in the picture are this much larger with each metre from the second copy on, and as many fewer. So no leaf is ever smaller than a pixel. */
 export const BROADEN=.025
-export const broad=(range:number)=>1+Math.max(0,range-RINGS[1])*BROADEN
+/** On Ultra they stay finer, or a crown across the street would be made of flakes as large as a head. */
+export const FINER=.011
+export const broad=(range:number,deep=false)=>1+Math.max(0,range-RINGS[1])*(deep?FINER:BROADEN)
 /** Far needles are drawn this much thicker with each metre, and fewer. */
 export const COARSE=.028
 
 /** A bare tree with all its twigs, and two copies for further away with less of them. They share their vertices.
  *
- * Every vertex is a point on the middle line of a stem. `normal` points out of round wood and along flat wood. `grain`
+ * Every vertex is a point on the middle line of a stem. On the trunk the fourth part of `position` is the share of the radius that it would have without its roots. `normal` points out of round wood and along flat wood. `grain`
  * holds the radius, the rank of the twig among those that thin out, how far it is from the root of its stem, and where
  * it lies around the stem: from -.9 to .9 on round wood, and -1 or 1 on the edges of flat wood. A needle has -2 and 2 at
  * its root and 3 at its tip, and says how much of the sky it sees instead of how far along it is. A leaf has its code from 4 on. `normal` points from its stalk to its corner, and the radius is how far that is. */
-export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,reach:Reach=()=>1):Timber{
+export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,reach:Reach=()=>1,deep=false):Timber{
   let position=new Int16Array(1<<18),grain=new Int16Array(1<<18),normal=new Int8Array(1<<18),count=0
   const index:number[][]=RINGS.map(()=>[]),fine:number[][]=RINGS.map(()=>[])
   const r=random(seed),axis=new Point(),right=new Point(),side=new Point(),n=new Point()
@@ -73,14 +75,14 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
   const least=RINGS.map(d=>d*PIXEL*(LINE[0]+LINE[1]*d)/TALL)
   const short=(v:number)=>Math.round(Math.max(-1,Math.min(1,v))*32767)
   const larger=<A extends Int8Array|Int16Array>(old:A,all:A)=>{all.set(old);return all}
-  const vertex=(p:Point,way:Point,radius:number,rank:number,along:number,around:number)=>{
+  const vertex=(p:Point,way:Point,radius:number,rank:number,along:number,around:number,plain=0)=>{
     const i=count*4
     if(i===grain.length){
       position=larger(position,new Int16Array(i*2))
       grain=larger(grain,new Int16Array(i*2))
       normal=larger(normal,new Int8Array(i*2))
     }
-    position[i]=short(p.x);position[i+1]=short(p.y);position[i+2]=short(p.z)
+    position[i]=short(p.x);position[i+1]=short(p.y);position[i+2]=short(p.z);position[i+3]=short(plain)
     normal[i]=Math.round(way.x*127);normal[i+1]=Math.round(way.y*127);normal[i+2]=Math.round(way.z*127)
     grain[i]=short(radius/GRAIN[0]);grain[i+1]=short(rank/GRAIN[1]);grain[i+2]=short(along/GRAIN[2]);grain[i+3]=short(around/GRAIN[3])
     return count++
@@ -121,7 +123,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
           const foot=order?i?1+COLLAR*Math.exp(-Math.max(0,along-(parent?.radii[node]??0)*.8)/(radii[0]*1.2+.0006)):1.2:rootsAt(a,y,seed),wide=radii[i]*foot
           if(i)bark[k]+=order?points[i].distanceTo(points[i-1]):Math.hypot(points[i].distanceTo(points[i-1]),wide-before[k])
           before[k]=wide
-          vertex(points[i],n,wide,0,bark[k],(k/sides*2-1)*.9)
+          vertex(points[i],n,wide,0,bark[k],(k/sides*2-1)*.9,order?0:1/foot)
         }
         if(i)for(const [ring,to] of index.entries()){
           // Every other corner and bend is enough far away.
@@ -314,7 +316,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       const shoot=place%LEAF.shoots,plan=shootOf(sort,shoot),sky=skyOf(light(root)),tone=r()
       across.crossVectors(face,dir).normalize()
       const card=corners([-1,0,1],open,root,dir,across,face,0,plan.long*long,plan.half*long,.16,.1,(u,v)=>leafCode(sort,shoot,tone,u,v),rank,sky)
-      for(const [ring,to] of index.entries())if(ring&&ring<CAST&&rank*.85<=1.1/broad(RINGS[ring])**2){
+      for(const [ring,to] of index.entries())if(ring&&ring<CAST&&rank*.85<=1.1/broad(RINGS[ring],deep)**2){
         // Nobody sees from 20 m that a card is bent.
         if(ring>1)to.push(card,card+2,card+5,card,card+5,card+3)
         else to.push(card,card+1,card+4,card,card+4,card+3,card+1,card+2,card+5,card+1,card+5,card+4)
