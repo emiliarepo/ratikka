@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {laden,SUNKEN} from '../../render/winter-day.js'
 import {blowAt,wind} from '../../render/wind.js'
-import {addressOf,awned,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
+import {awningOf,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
 import {shoeOf} from '../../vehicles/shoe.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {Puffs} from './puffs.js'
@@ -61,11 +61,10 @@ export function createFalls({puffs,eaves,fronts,ground}:Parts,random:()=>number=
   function cloth(eye:Spot,tile:Tile|undefined){
     let found:Edge|undefined,seen=0
     for(const b of tile?.buildings??[]){
-      const address=addressOf(b)
       for(const {wall:[ax,az,bx,bz],shops} of shopsOf(fronts,tile!,b)){
         if(!near(eye,(ax+bx)/2,(az+bz)/2,REACH*1.5))continue
         const run=Math.hypot(bx-ax,bz-az),dx=(bx-ax)/run,dz=(bz-az)/run
-        for(const shop of shops)if(awned(shop,address,true)){
+        for(const shop of shops)if(awningOf(shops,shop,true)){
           const x=ax+dx*shop.x-dz*AWNING.out,z=az+dz*shop.x+dx*AWNING.out
           if(near(eye,x,z)&&random()*++seen<1)found={x,y:shop.y+AWNING.high,z,away:{x:-dz,z:dx},wide:Math.min(shop.width*.7,1.8)}
         }
