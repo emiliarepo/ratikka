@@ -29,6 +29,11 @@ test('the mirror of the sea rests only after some pictures without any water, an
   assert.equal(watch.hidden,false)
   assert.equal(own,36)
 })
+test('while a shader is built ahead nobody asks whether the sea is hidden',()=>{
+  const sea=new Mesh(),eye=new PerspectiveCamera(),display={api:'WebGPU',preparing:true,isOccluded(){throw TypeError('no camera yet')}}
+  watchSea(sea,display,eye)
+  assert.doesNotThrow(()=>{(sea.onBeforeRender as unknown as (...all:unknown[])=>void)(null,null,eye)})
+})
 test('without WebGPU the sea is always taken for visible',()=>{
   const sea=new Mesh(),before=sea.onBeforeRender,watch=watchSea(sea,{api:'WebGL 2',isOccluded:()=>true},new PerspectiveCamera())
   assert.equal(sea.onBeforeRender,before)
