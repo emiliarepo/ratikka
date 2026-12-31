@@ -33,9 +33,10 @@ export function createBed(noise:Texture,side:number,step:number){
     const read=(node:(typeof nodes)[number])=>{const one=(x:number,y:number)=>node.load(ivec2(cell).add(ivec2(x,y))) as unknown as V4;return mix(mix(one(0,0),one(1,0),f.x),mix(one(0,1),one(1,1),f.x),f.y).toVar() as unknown as V4}
     return [read(nodes[0]),read(nodes[1])] as const
   }
-  /** How far a place lies below the even street, by the same noise that has the painted puddles. */
+  /** How far a place lies below the even street, by the same noise that has the painted puddles. Those have a fine grain too, as small as a cell of the water.
+   * In here it made pits of a single cell all over an even road, and each filled and shone as a pale star. */
   const hollow=(p:V2)=>{
-    const patina=grain(p,.293).toVar(),low=standing({patina,scatter:grain(p,.049),speck:grain(p,6.2)},.14).mul(EVEN).add(smoothstep(...SUNK,patina).mul(DIP))
+    const patina=grain(p,.293).toVar(),low=standing({patina,scatter:grain(p,.049),speck:float(.5)},.14).mul(EVEN).add(smoothstep(...SUNK,patina).mul(DIP))
     return low.add(rutAt(p).r.mul(RUT))
   }
   const bed:Bed={
