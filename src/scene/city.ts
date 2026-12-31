@@ -82,6 +82,8 @@ import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
 import {underRoof} from '../core/tunnel-sight.js'
+/** The number of mown grass on the ground of a tile. */
+const LAWN=1
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -913,7 +915,8 @@ export class CityView {
       if(feet)groups.push(feet)
     }
     if(level<2){
-      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).concat(hedgerow(tile))
+      // On Ultra a lawn grows blade by blade. The tufts of the map are four stiff leaves each and look like folded paper in it.
+      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).filter(([x,,z,,kind])=>!(this.level.passes===3&&kind==='grass'&&surfaceId(tile,x,z)===LAWN)).concat(hedgerow(tile))
       if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2

@@ -182,6 +182,14 @@ export const SCRAWLS=[['TULEN PIAN','T HELMI'],['OVI ON JÄYKKÄ','TYÖNNÄ!'],[
 /** Which of them hangs here. Only who bakes has buns at eight. */
 export const scrawlOf=(bakes:boolean,number:number)=>bakes&&number%2?3:[0,1,2,4][(number>>>1)%4]
 const PAPERS=['#f4f1e6','#f3df7d','#f2c9cf','#eef1f4','#d9e7cf'],PENS=['#1d2f6b','#23252a','#9c1f24','#1d2f6b','#23252a'],SCRAWL={w:120,h:150,at:384}
+/** When each kind of shop is open, as it stands on its door. */
+const OPEN={shop:['MA–PE  10–18','LA  10–15','SU  suljettu'],meal:['MA–TO  11–22','PE–LA  11–24','SU  12–21'],pub:['MA–TO  14–01','PE–LA  14–03','SU  15–24'],quick:['MA–TO  10.30–22','PE–LA  10.30–04','SU  12–22'],food:['MA–LA  7–22','SU  9–22','JUHLAT  10–18'],salon:['MA–PE  9–18','LA  SOPIMUS','SU  suljettu']} as const
+type Times=keyof typeof OPEN
+const TIMES:Readonly<Record<string,Times>>={restaurant:'meal',pub:'pub',bar:'pub',casino:'pub',fast_food:'quick',kiosk:'quick',convenience:'food',supermarket:'food',greengrocer:'food',hairdresser:'salon',beauty:'salon',massage:'salon',tattoo:'salon'}
+/** Small round stickers of a door. The first tells what to do with it. */
+const STICKERS=[['#b3231e','#fff6e8','VEDÄ',''],['#f2efe6','#1f3f5b','KORTTI','KÄY'],['#4f7a5c','#f4efe0','KOIRA','OK'],['#e0b03c','#33251c','HYMYÄ','TALLENNAMME'],['#1f3f5b','#f3e3c0','EI','MAINOKSIA']] as const
+/** The sheet is longer where doors are models. Phones never see these from so close by. */
+const HIGH=()=>initialLevel.compact?1056:1216
 const POSTER={w:150,h:212},LINE={w:480,h:46}
 function paintNotes(c:CanvasRenderingContext2D){
   const rect=(x:number,y:number,w:number,h:number,paint:string)=>{c.fillStyle=paint;c.fillRect(x,y,w,h)}
@@ -213,10 +221,30 @@ function paintNotes(c:CanvasRenderingContext2D){
     say(small,x+POSTER.w/2,195,13,ink,132)
   }
   // Opening hours, a sale and the row of cards beside a till.
-  rect(0,222,110,150,'#f2efe6')
-  say('AVOINNA',55,240,17,'#23282b',98)
-  for(const [i,row] of ['MA–PE  10–18','LA  10–15','SU  suljettu'].entries())say(row,55,274+i*24,14,'#23282b',98)
-  rect(14,352,82,3,'#23282b')
+  const times=(x:number,y:number,rows:readonly string[])=>{
+    rect(x,y,110,150,'#f2efe6')
+    say('AVOINNA',x+55,y+18,17,'#23282b',98)
+    for(const [i,row] of rows.entries())say(row,x+55,y+52+i*24,14,'#23282b',98)
+    rect(x+14,y+130,82,3,'#23282b')
+  }
+  times(0,222,OPEN.shop)
+  if(!initialLevel.compact){
+    for(const [i,rows] of Object.values(OPEN).slice(1).entries())times(i*118,540,rows)
+    for(const [i,[paper,ink,first,second]] of STICKERS.entries()){
+      const x=600+i*84+40,y=580
+      c.fillStyle=paper
+      c.beginPath()
+      c.arc(x,y,38,0,Math.PI*2)
+      c.fill()
+      c.lineWidth=2
+      c.strokeStyle=ink
+      c.beginPath()
+      c.arc(x,y,34,0,Math.PI*2)
+      c.stroke()
+      say(first,x,y-(second?8:0),second?16:21,ink,58)
+      if(second)say(second,x,y+10,13,ink,56)
+    }
+  }
   rect(120,222,170,150,'#b3231e')
   say('ALE',205,272,66,'#fff6e8',150)
   say('−30 %',205,334,40,'#fff6e8',150)
@@ -247,7 +275,7 @@ export interface Note {uv:AtlasUV;w:number;h:number}
 export function makeAtlas(){
   // The painted rooms only show far off, where a window is a few dozen pixels wide.
   const scale=initialLevel.compact?.5:1
-  const texture=sheet(1024*scale,1056*scale,c=>{
+  const texture=sheet(1024*scale,HIGH()*scale,c=>{
     c.scale(scale,scale)
     c.save()
     c.scale(.5,.5)
@@ -256,11 +284,14 @@ export function makeAtlas(){
     c.translate(0,520)
     paintNotes(c)
   })
-  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/1024,1-(y+h)/1056,(x+w)/1024,1-y/1056]
+  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/1024,1-(y+h)/HIGH(),(x+w)/1024,1-y/HIGH()]
   const panes=Array.from({length:16},(_,i)=>uv(i%4*256+3,Math.floor(i/4)*128+2,250,124))
   const note=(x:number,y:number,w:number,h:number,metres:number):Note=>({uv:uv(x+.5,y+520.5,w-1,h-1),w:metres,h:metres*h/w})
   const names=Object.keys(LETTERING)
-  const notes={posters:POSTERS.map((_,i)=>note(i*(POSTER.w+10),0,POSTER.w,POSTER.h,.42)),hours:note(0,222,110,150,.2),sale:note(120,222,170,150,.55),
+  const notes={posters:POSTERS.map((_,i)=>note(i*(POSTER.w+10),0,POSTER.w,POSTER.h,.42)),hours:(kind:string)=>{
+    const at=initialLevel.compact?0:Object.keys(OPEN).indexOf(TIMES[kind]??'shop')
+    return at?note((at-1)*118,540,110,150,.2):note(0,222,110,150,.2)
+  },stickers:STICKERS.map((_,i)=>note(602+i*84,542,76,76,.09)),sale:note(120,222,170,150,.55),
     cards:note(300,222,68,47,.15),scrawls:SCRAWLS.map((_,i)=>note(SCRAWL.at+i*(SCRAWL.w+8),222,SCRAWL.w,SCRAWL.h,.21)),line:(name:string)=>{
       const known=names.findIndex(n=>n===name),i=known<0?names.length-1:known
       return note(LINE.w*(i%2),372+Math.floor(i/2)*LINE.h,LINE.w,LINE.h,1.7)

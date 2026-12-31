@@ -7,6 +7,8 @@ import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
 
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
+/** How near the floor is, from 1 on it to 0 from the ankle up. */
+export const contact=varyingProperty('float','personFloor')
 /** The parts of a person that take light in their own way, from 0 to 1: skin, hair, and how light this strand is. */
 export interface Flesh {darkHair?:Node<'float'>;hairLight?:Node<'float'>;complexion?:Node<'float'>;bare?:Node<'float'>;warmth?:Node<'float'>;mouth?:Node<'float'>;skin:Node<'float'>;hair:Node<'float'>;strand:Node<'float'>}
 
@@ -91,6 +93,10 @@ export function lampSpread(facing:Node<'float'>){
   return smoothstep(-.6,.12,facing).sub(max(facing,0)).mul(.34)
 }
 
+/** The share of the sky that a surface mirrors when it faces the floor from close by. `contact` is 1 on the floor and 0 from the ankle up.
+ * Seen from above, the lower edge of a sole mirrors at its strongest, and it drew a pale line around every shoe. */
+export const aboveFloor=(contact:Node<'float'>,up:Node<'float'>)=>smoothstep(-.35,.25,up).oneMinus().mul(contact).oneMinus()
+
 /** Light goes a little way into skin and comes out red beside the edge of the shade, and through thin ears.
  * On hair it runs in a band across the strands. One look at each lamp does it all. */
 export class FleshLight extends ShapedSheen {
@@ -111,7 +117,7 @@ export class FleshLight extends ShapedSheen {
         light.indirectDiffuse.mulAssign(tint.mul(skyFill(of.skin,red,light.indirectDiffuse.g)))
       }
       light.indirectDiffuse.mulAssign(sky)
-      light.indirectSpecular.mulAssign(sheen)
+      light.indirectSpecular.mulAssign(sheen.mul(aboveFloor(contact,normalWorldGeometry.y)))
       light.directSpecular.mulAssign(sun)
       shape?.(light)
     }:shape)

@@ -287,20 +287,25 @@ test('cyclists take the last fork before a chain of streets leads onto rails',()
 })
 
 test('a returning cyclist leaves a moving driver braking room',()=>{
-  function join(x:number,z:number,speed:number,tx=1,tz=0){
+  function join(x:number,z:number,speed:number,tx=1,tz=0,turn=0,offset=0){
     const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4),lane(2,[[5000,10,6000],[56000,10,6000]],1,4)]
     const starts:RoadStart[]=[{id:1,kind:'cycle',edge:0,s:100,speed:3}]
     for(let i=0;i<319;i++)starts.push({id:i+2,kind:'cycle',edge:1,s:10+9*i,speed:0})
     const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},starts)
     const focus={x:0,z:330},visible=()=>sim.inspect({x:0,z:0},30).length
     sim.advance(0,[],{x:0,z:500})
-    sim.around([{id:444,x,y:10,z,tx,tz,h:2.25,w:.95,speed}])
+    sim.around([{id:444,x,y:10,z,tx,tz,h:2.25,w:.95,speed,turn,
+      through:()=>[{x:0,y:10,z:offset,tx:-1,tz:0,h:2.25,w:.95}]}])
     sim.advance(.1,[],focus)
     const first=visible()
     sim.around([])
     sim.advance(.1,[],focus)
     assert.equal(visible(),1,'the cyclist joins as soon as the car clears')
     return first
+  }
+  for(const speed of [0,3])for(const side of [-1,1]){
+    assert.equal(join(14,side*10,speed,-1,0,30),0,'an oncoming turn already occupies the return point')
+    assert.equal(join(14,side*10,speed,-1,0,30,side*3),1,'a separate path stays open')
   }
   assert.equal(join(9,5,3,0,-1),0,'the driver has started crossing the returning rider’s path')
   assert.equal(join(9,5,3,0,1),1,'the driver has already crossed')
@@ -329,16 +334,56 @@ test('a cyclist beside a stopped car can pass without cutting through its body',
 })
 
 test('a straight cycle path can cross the nose of a turning oncoming car',()=>{
-  const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
-  const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
-    [{id:1,kind:'cycle',edge:0,s:90,speed:4}])
-  const focus={x:0,z:0}
-  sim.advance(0,[],focus)
-  sim.around([{id:444,x:0,y:10,z:1,tx:-.8,tz:-.6,h:2.25,w:.95,speed:0}])
-  for(let i=0;i<50;i++)sim.advance(.1,[],focus)
-  const rider=sim.inspect(focus,40)[0]
-  assert.ok(rider.x< -3&&rider.speed===0,JSON.stringify(rider))
-  sim.around([])
-  for(let i=0;i<50;i++)sim.advance(.1,[],focus)
-  assert.ok(sim.inspect(focus,40)[0].x>0)
+  for(const tz of [-.6,-.5]){
+    const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:90,speed:4}])
+    const focus={x:0,z:0}
+    sim.advance(0,[],focus)
+    sim.around([{id:444,x:0,y:10,z:1,tx:-Math.sqrt(1-tz*tz),tz,h:2.25,w:.95,speed:0}])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    const rider=sim.inspect(focus,40)[0]
+    assert.ok(rider.x< -3&&rider.speed===0,JSON.stringify(rider))
+    // The driver is still there after twenty seconds. The bicycle must
+    // not inch towards the bonnet each time the wait counter resets.
+    for(let i=0;i<420;i++){
+      sim.advance(.1,[],focus)
+      assert.equal(sim.inspect(focus,40)[0].x,rider.x)
+    }
+    sim.around([])
+    for(let i=0;i<50;i++)sim.advance(.1,[],focus)
+    assert.ok(sim.inspect(focus,40)[0].x>0)
+  }
+})
+
+test('a rider brakes before the first crossing if the car cannot stop before the second',()=>{
+  const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)],focus={x:0,z:0}
+  for(const distance of [7,9])for(const gap of [6,7,8])for(const side of [-1,1])for(const speed of [0,4,8]){
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:100-distance,speed:4}])
+    sim.advance(0,[],focus)
+    // The car crosses at 12 m and turns back across the cycle path at 0 m.
+    // Only at 8 m/s does its braking distance reach the second crossing.
+    const car={id:444,x:12,y:10,z:-side*gap,tx:0,tz:side,h:2.25,w:.95,speed}
+    sim.around([{...car,through:()=>[car,{...car,x:0,z:0,tz:-side}]}])
+    sim.advance(.1,[],focus)
+    const [rider]=sim.inspect(focus,40)
+    assert.equal(rider.speed<4,speed===8)
+    assert.equal(rider.blockedBy,speed===8?car.id:undefined)
+  }
+})
+
+test('the first rider in a queue clears a planned turn but never a parked bonnet',()=>{
+  const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4)],focus={x:0,z:0}
+  for(const distance of [7,8,9])for(const side of [-1,1])for(const occupied of [false,true])for(const waiting of [false,true]){
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},
+      [{id:1,kind:'cycle',edge:0,s:100-distance,speed:4}])
+    sim.advance(0,[],focus)
+    const car={id:444,x:12,y:10,z:occupied?0:-side*7,tx:0,tz:side,h:2.25,w:.95,speed:0,turn:25}
+    sim.around([{...car,waitingFor:waiting?2:undefined,
+      through:(_,rider)=>rider===1?[]:[car,{...car,x:0,z:0,tz:-side}]}])
+    sim.advance(.1,[],focus)
+    const [rider]=sim.inspect(focus,40)
+    assert.equal(rider.speed<4,occupied||!waiting,JSON.stringify({distance,side,occupied,waiting,rider}))
+  }
 })

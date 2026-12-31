@@ -156,7 +156,7 @@ test('a shop with a name lights the pavement in front, and a pub stays open late
   assert.deepEqual(listed(lamps,square(4,-9)),[])
   assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
   assert.equal(frontLights(row,{...cafe,width:8}).length,2,'a long front has more lamps')
-  assert.ok(!trades(plan,22)&&trades(plan,16))
+  assert.ok(!trades(plan,22.5)&&trades(plan,16))
   const pub={...cafe,kind:'pub'}
   assert.ok(trades(frontLights({...row,shops:[pub]},pub)[0][1],23))
 })

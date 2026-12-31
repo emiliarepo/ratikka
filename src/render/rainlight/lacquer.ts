@@ -139,7 +139,8 @@ export const tintedGlass=(through:number,curved=false)=>seen((sum,{directSpecula
 export const stainedGlass=({through,film,sky}:{through:F;film:F;sky:F})=>seen((sum,{directDiffuse,indirectDiffuse,directSpecular})=>{
   const {ray,steep}=seenAt(normalView),clean=film.oneMinus().toVar(),share=max(steep.mul(.72).add(.055),sky.mul(.46)).mul(mirroredSky).mul(clean).toVar()
   const cover=share.oneMinus().mul(through).mul(clean).oneMinus().toVar()
-  const dull=directDiffuse.add(indirectDiffuse).mul(film).toVar()
+  // Dust on a pane catches the sun, but under a lamp the lit houses in it are far brighter.
+  const dull=directDiffuse.add(indirectDiffuse).mul(initialLevel.passes===3?film.mul(underLamps.snow.mul(-.8).add(1)):film).toVar()
   sum.assign(directSpecular.min(8).mul(clean).add(dull).add(mix(mirrored(ray,share,.06),mix(tones.skyMid,tones.horizon,.6),sky).mul(share)).div(cover))
   diffuseColor.a.assign(cover)
 })
