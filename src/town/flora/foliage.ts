@@ -38,6 +38,8 @@ interface Kind {
   leaflets?:number
   /** The bare stalk before the blade, how many leaves a shoot has, how far apart they are, and at which angle they stand off. */
   stalk:number;many:number;gap:number;angle:number;pairs?:boolean
+  /** Degrees by which leaves differ in how they stand off. A shoot of narrow leaves in good order looks like a fern. */
+  loose?:number
 }
 const KINDS:Readonly<Record<typeof ALL[number],Kind>>={
   birch:{edge:[[0,0],[.015,.13],[.08,.29],[.19,.385],[.31,.375],[.47,.28],[.66,.155],[.84,.055],[1,0]],teeth:9,deep:.034,twice:true,veins:6,slope:.95,stalk:.34,many:9,gap:.44,angle:52},
@@ -51,8 +53,8 @@ const KINDS:Readonly<Record<typeof ALL[number],Kind>>={
   alder:{edge:[[0,0],[.05,.13],[.2,.31],[.42,.43],[.62,.45],[.8,.37],[.92,.2],[.95,.07],[.925,0]],teeth:12,deep:.022,twice:true,veins:7,slope:.75,stalk:.25,many:7,gap:.44,angle:55},
   hawthorn:{sharp:true,edge:[[0,0],[.08,.04],[.17,.11],[.21,.25],[.28,.35],[.37,.38],[.41,.3],[.4,.19],[.49,.27],[.58,.35],[.67,.34],[.69,.25],[.67,.16],[.76,.2],[.84,.21],[.9,.16],[.96,.08],[1,0]],teeth:0,deep:0,veins:3,slope:.75,stalk:.3,many:11,gap:.34,angle:54},
   currant:{edge:[[.03,0],[-.03,.1],[0,.27],[.13,.42],[.32,.5],[.44,.46],[.47,.3],[.52,.23],[.64,.27],[.78,.23],[.91,.12],[1,0]],teeth:9,deep:.036,veins:0,slope:0,palm:[[1,0],[.42,.46]],stalk:.36,many:10,gap:.36,angle:58},
-  spiraea:{edge:[[0,0],[.08,.09],[.3,.19],[.58,.18],[.84,.08],[1,0]],teeth:8,deep:.026,veins:5,slope:1,stalk:.08,many:12,gap:.4,angle:44},
-  cotoneaster:{edge:[[0,0],[.05,.14],[.27,.29],[.55,.28],[.82,.14],[1,0]],teeth:0,deep:0,veins:4,slope:.8,stalk:.14,many:14,gap:.42,angle:56},
+  spiraea:{edge:[[0,0],[.08,.09],[.3,.19],[.58,.18],[.84,.08],[1,0]],teeth:8,deep:.026,veins:5,slope:1,stalk:.08,many:12,gap:.4,angle:46,loose:75},
+  cotoneaster:{edge:[[0,0],[.05,.14],[.27,.29],[.55,.28],[.82,.14],[1,0]],teeth:0,deep:0,veins:4,slope:.8,stalk:.14,many:14,gap:.42,angle:56,loose:50},
   dogwood:{edge:[[0,0],[.08,.18],[.32,.3],[.6,.25],[.83,.09],[1,0]],teeth:0,deep:0,veins:5,slope:1.35,stalk:.2,many:9,gap:.56,angle:56,pairs:true},
   lilac:{edge:[[.03,0],[-.05,.1],[-.05,.25],[.07,.37],[.25,.39],[.46,.31],[.7,.16],[.88,.055],[1,0]],teeth:0,deep:0,veins:5,slope:.95,stalk:.32,many:9,gap:.58,angle:54,pairs:true}
 }
@@ -170,13 +172,13 @@ const shoots=new Map<number,Shoot>()
 export function shootOf(sort:number,variant:number):Shoot{
   const key=sort*VARIANTS+variant,known=shoots.get(key)
   if(known)return known
-  const {many,gap,angle,pairs,stalk}=KINDS[ALL[sort]],r=random(key*131+17),box=leafBox(sort),leaves:Sprig[]=[],twig:Pair[]=[]
+  const {many,gap,angle,pairs,stalk,loose=26}=KINDS[ALL[sort]],r=random(key*131+17),box=leafBox(sort),leaves:Sprig[]=[],twig:Pair[]=[]
   const last=pairs?Math.ceil((many-1)/2):many-1,bend=(r()-.5)*.5
   const at=(k:number):Pair=>[.12+k*gap,bend*Math.sin(k/last*2.4)*gap+(pairs?0:(k%2?.04:-.04))]
   for(let k=0;k<=last;k++){
     twig.push(at(k))
     for(const hand of k===last?[0]:pairs?[-1,1]:[k%2?1:-1]){
-      const a=hand*(angle+(r()-.5)*26)*Math.PI/180*(1.12-.35*k/last)+(hand?0:(r()-.5)*.4),long=(.74+.34*r())*(k===last?.92:k?1:.8)
+      const a=hand*(angle+(r()-.5)*loose)*Math.PI/180*(1.12-.35*k/last)+(hand?0:(r()-.5)*.4),long=(.74+.34*r())*(k===last?.92:k?1:.8)
       // The stalk grows from the twig, and the blade follows it.
       leaves.push({x:at(k)[0]+Math.cos(a)*stalk*long,y:at(k)[1]+Math.sin(a)*stalk*long,a:a*(.82+.3*r()),long,tone:r(),roll:(r()+r()-1)*1.1,nod:r()*.8-.2})
     }

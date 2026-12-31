@@ -1,6 +1,7 @@
 import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
-import {Fn,If,abs,cos,dot,float,fract,int,interleavedGradientNoise,ivec2,length,max,min,mix,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
+import {Fn,If,abs,cos,dot,float,fract,frameId,int,interleavedGradientNoise,ivec2,length,max,min,mix,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
+import {outputMode} from './marks.js'
 import type {Display} from './display.js'
 
 type V2=Node<'vec2'>
@@ -48,8 +49,12 @@ export function underPixel(from:Node<'vec3'>,n:Node<'vec3'>,level:Node<'float'>,
   const far=length(from),along=from.sub(n.mul(dot(from,n))),high=abs(dot(from,n)).div(far).max(.02)
   return along.div(length(along).max(.001)).mul(min(far.mul(wide).div(high),REACH)).mul(smoothstep(.75,.95,level)).mul(.5)
 }
+const turnAt=(at:V2)=>(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(at).mul(Math.PI*2).toVar()
 /** The turn of the looks in this pixel. */
-const turnHere=()=>(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
+const turnHere=()=>turnAt(screenCoordinate.xy)
+/** The same, but another one in each picture that the history of Ultra blends with those before. With the same turn in every picture nothing blends, and
+ * half shade lies on a car as a woven pattern. Any other picture stands for itself, and there the pattern may not dance. */
+export const turnBlended=()=>turnAt(screenCoordinate.xy.add(select(outputMode.lessThan(-1.5),float(frameId.mod(64)).mul(5.588238),0)))
 /** Looks `from` to `to` out of `of` around a place, turned from pixel to pixel, each compared at the depth that the surface has there. */
 export function looksAround(sun:SunMap,at:Node<'vec3'>,slope:V2,strip?:V2,turn:Node<'float'>=turnHere()){
   const around=(i:number,n:number)=>{
@@ -73,10 +78,11 @@ export function looksAround(sun:SunMap,at:Node<'vec3'>,slope:V2,strip?:V2,turn:N
  * ends, so look what stands nearest to the sun: at the place itself and at four around it. They read the map that is compared
  * after, as a map of their own would take the last picture that some materials have room for. `under` is the piece from
  * `underPixel`, and `strip` the same in the map, counted from below. The materials and the last picture both ask here: when the last picture took
- * the sun by one sharp look, the sun between leaves got a dark middle and a bright rim under a cloud. */
-export function softShade(sun:SunMap,at:Node<'vec3'>,{metre,deep,slope}:ReturnType<typeof liesIn>,under:Node<'vec3'>,strip:V2){
+ * the sun by one sharp look, the sun between leaves got a dark middle and a bright rim under a cloud. `turn` is `turnBlended` in a material: the last
+ * picture comes after the history, so there it stays. */
+export function softShade(sun:SunMap,at:Node<'vec3'>,{metre,deep,slope}:ReturnType<typeof liesIn>,under:Node<'vec3'>,strip:V2,turn?:Node<'float'>){
   // The map is read from the top, and the slope counts from below. A wide edge shows that on every wall.
-  const down=vec2(1,-1),{around,lit}=looksAround(sun,at,slope.mul(down).toVar(),strip.mul(down).toVar()),way=float(sun.way as number)
+  const down=vec2(1,-1),{around,lit}=looksAround(sun,at,slope.mul(down).toVar(),strip.mul(down).toVar(),turn),way=float(sun.way as number)
   let nearest=sun.depth(at.xy).mul(way)
   for(let i=0;i<4;i++)nearest=max(nearest,sun.depth(at.xy.add(around(i,4).mul(metre).mul(WIDEST))).mul(way))
   const spread=nearest.sub(at.z.mul(way)).div(deep).clamp(0,WIDEST/DISC).mul(DISC).toVar()
