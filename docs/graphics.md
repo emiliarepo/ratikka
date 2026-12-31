@@ -20,6 +20,7 @@ Use this when you change light, weather, reflections, trees or materials, or whe
 | Trees, seasons and grass | `src/town/flora` |
 | What mirrors show on Ultra | `src/render/rainlight/views.ts`, `src/render/rainlight/met.ts` |
 | Sun that windows throw into the street | `src/render/optics/thrown.ts` |
+| Real light in Photo mode | `src/render/real`, `src/scene/still.ts` |
 | Shading of ordinary walls | `src/town/buildings/index.ts` |
 
 ## How the light works
@@ -238,6 +239,20 @@ The sea uses the existing slope texture for wind waves and, on desktop, a second
 On High, the Metro platform projects the reflected eye ray onto the side of each nearby train. The two end car centres determine the side plane and the length. The window band is approximate. At Helsinki Central, the upper openings of the long hall feed both the sunlight on the floor and the reflected window image. The wayfinding signs keep their own unlit material.
 
 **In an old cab.** `src/vehicles/desk/behind.ts` works out what a driver sees in glass of whatever is behind: the saloon through the panes of the partition, with its row of lamps, its poles and seats and the street running past its windows, and in the mirror at the kerb the side of the tram. It follows one ray through simple shapes and needs no second picture of the city. The windscreen shows it at night (`worn` in `pane.ts`, for an `Opening` that is `aged`), dark where the driver sits before it, and `mirrors` shows it in curved glass at all hours. The blade of the Valmet stays upright on two arms. Its reach is in `ends.ts`, and `cinema.ts` and the pane read it from there, so the rain, the dirt and the blade agree.
+
+## Real light in Photo mode
+
+On High and Ultra, a button in Photo mode follows the light of the place before the camera on the graphics card, ray by ray. The picture comes after about a second and clears up for as long as nobody touches anything. `Still` in `src/scene/still.ts` waits until nothing moves, holds the game, and lets go as soon as the eye, the lens, the hour, the season, the weather or the window changes. Everything on the card is given back then.
+
+- What the eye sees first is the game's own picture, drawn again every four samples through a lens moved by part of a pixel. Each of the four samples of a pixel is read alone, so edges, wires and lettering are smooth. Three pictures come out of one set of shaders (`surfaceOf` in `gpu/marks.ts`): the paint, the way a surface faces with its finish, and what it sends out by itself. `outputMode` picks one, so nothing has to be compiled when somebody presses the button.
+- A tracer that also finds the first hit among the triangles gave the same light at the same speed in a small scene. It has no textures, leaves or people, so it went.
+- All later rays go through the triangles of the city within 420 m (`near.ts`), in the format of `optics/tree.ts`. The workers sort the nearest shapes first. The first samples start with those, and again once all are there. Shapes that the card bends are not in it: a crown is a ball that lets part of the light through, and people have simple bodies.
+- A material says two more things there: `translucent` for leaves and `glazed` for the panes in a wall. A sheet of clear glass before a room, as in a tram, gives its own distance with its shape (`sheetOver`), so the mirror begins on the glass and the room stays behind it. A new material with a false mirror in its light has to leave it out with `mirroring`, or the picture has it twice.
+- Lamps come from the list of `Lamplight`, one for each ray. A lit window is a bright sheet. Scattered light asks it directly and mirrored rays meet it, never both.
+- `meter.ts` exposes like a camera, further by day than at night. The shade of a sunny street is 2.8 stops below the sun, as outside. `LIFT` brings it nearer, as a camera does when it develops, and changes only the light, so stones keep their contrast.
+- Metres in the fourth channel and `optics.develop` give the picture the same bloom and film as the game.
+
+`joinTrees` must not write into what the workers sent, as it runs twice. It did once, and the houses across the street were gone.
 
 ## Trees
 

@@ -402,7 +402,31 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
   }
 
+  const shown=new Map<number,{highlight:Pass;finish:Pass}>()
+  /** Puts a lit picture that was made elsewhere through the lens and the film of the last one, with the metres in its fourth part. */
+  function develop(picture:T.Texture){
+    if(!tier)return
+    const film=sky.u.film.value>0,p=camera.projectionMatrix.elements,g=GRADES[tier-1],own=grade(tier)
+    let lens=shown.get(tier)
+    if(!lens)shown.set(tier,lens=own.light?own:{highlight:new Pass('Bright spots of a photograph',steps.extract(true)),finish:new Pass('Film of a photograph',steps.composite(g.smear,false,false,'lens'))})
+    space.image.value=picture
+    space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
+    space.pixel.value.set(1/made.x,1/made.y)
+    u.over.value=0
+    try{
+      lens.highlight.draw(display,bright)
+      blur.wide.draw(display,wide)
+      blur.glow.draw(display,glow)
+      if(film){
+        blur.spread.draw(display,spread)
+        blur.halo.draw(display,halo)
+      }
+      lens.finish.finish(display)
+    }finally{display.setRenderTarget(null)}
+  }
+
   function dispose(){
+    for(const {highlight,finish} of shown.values()){highlight.dispose();finish.dispose()}
     lights.dispose()
     history?.dispose()
     exposure?.dispose()
@@ -418,5 +442,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,warmStreet,resize,again,whole,release,dispose}
+  return {supported,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }

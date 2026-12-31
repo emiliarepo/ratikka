@@ -11,6 +11,7 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
+import {behindGlass,mirroring,sheetOver} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {LONE,isOpen,type Hours} from '../../../render/shop-hours.js'
 import {LIGHTS} from '../shopfronts/looks.js'
@@ -288,7 +289,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     }
     const over=at.mul(by).toVar(),steel=max(bars(over.x.add(over.y)),bars(over.x.sub(over.y))).mul(.94).toVar()
     // The street lies on it, by day the sky and by night its lamps.
-    return vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel)
+    return behindGlass(vec4(vec3(.2,.21,.22).mul(throughGlass(u.skyMid)).add(vec3(.02,.016,.011).mul(u.night)).mul(steel),steel),vec3(.2,.21,.22))
   }
   const second=varying(select(only('inner'),1,0)) as unknown as F
   const glass=()=>{
@@ -307,7 +308,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)
-    return vec4(mirrored.mul(gloss).add(film),max(gloss,dust))
+    return sheetOver(vec4(mirrored.mul(gloss).add(film).mul(mirroring),max(gloss,dust)),n)
   }
   pane.outputNode=Fn(()=>{
     if(!shop)return glass()

@@ -174,6 +174,8 @@ export class Lamplight {
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(initialLevel.passes===3?SOLID+1:SIZES)*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
+  /** The list for who reads it without a shader of Three: the corner of the squares, and where the lamps and the sizes of the windows start. */
+  get list(){return {data:this.data,corner:this.corner.value,lamps:FIRST*WIDE,panes:SIZES*WIDE,lit:this.lit.value}}
   private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
   /** How bright each of them is at most in its square. */
   private readonly worth=new Float32Array(ACROSS*ACROSS*MOST)

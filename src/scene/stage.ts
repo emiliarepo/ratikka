@@ -68,6 +68,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import type {Still} from './still.js'
 import type {MovingCar} from '../render/optics/velocity.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
@@ -1387,9 +1388,38 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
   /** Stop a frame once the city is ready. */
   let cityOnly=false
+  /** The light of the street, followed on the card while everything stands still. */
+  let halted:Still|undefined
+  function letGo(){
+    halted?.dispose()
+    halted=undefined
+    display.kept?.again()
+  }
+  /** Turns it on or off. It ends by itself once the eye or the sky moves. */
+  async function realLight(on:boolean,failed:()=>void){
+    if(!on)return halted&&letGo()
+    if(halted||!post||level.passes<2)return
+    const [{RealLight},{Still}]=await Promise.all([import('../render/real/index.js'),import('./still.js')]),{bird}=lens
+    if(halted||!bird&&!lens.free)return
+    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,
+      seen:draw=>stationsNear(camera.position,()=>city.flora.seen(camera,draw))}),
+      ()=>JSON.stringify([lens.bird===bird&&!bird?.hours,lens.bird?.sky,innerWidth,innerHeight,devicePixelRatio,level.passes]),error=>{
+        console.warn('No light to follow',error)
+        letGo()
+        failed()
+      })
+  }
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
     if(settle.busy&&!inMetro)return
+    if(halted?.on){
+      if(lens.bird)lens.update(game,fleet,dt,settings,inputs,titleTime)
+      display.beginFrame()
+      const now=halted.frame()
+      // A photo taken before the first sample shows what the game draws.
+      if(now==='drawn'||now==='waits'&&dt)return
+      if(now==='moved')letGo()
+    }
     if(story&&told<5&&++told<5)story.step('picture '+told)
     if(adaptive){
       const ratio=cadence.sample(dt,false,game.rate<=1&&!city.busy)
@@ -1787,6 +1817,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(shaded&&!foreseeing)shadows.submitted()
     spent.picture=performance.now()-drawBegan
     tick++
+    halted?.rest(tileBuilt||city.busy)
     if(!menu&&(!lens.bird||lapse))updateSound(step,true,silent?undefined:hetki.rave)
     if(!menu&&game.walking&&farTrains.warns(game,game.walker)){
       sound.antic('warning')
@@ -1870,7 +1901,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     skyAbove:()=>city.cover(camera.position)<1&&!sheltered(camera.position.x,camera.position.z,camera.position.y),waitForScans,reduce,act,screen,shadows,winter,caps,falls,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     stories,scenes,hold,passing,damp,spells,nights,midnight,thunder,flags,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error

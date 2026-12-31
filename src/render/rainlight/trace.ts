@@ -4,6 +4,7 @@ import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,exp,float,log2,max,min,
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
+import {mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
 import {streetMet} from './met.js'
@@ -129,5 +130,6 @@ export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'ve
   if(initialLevel.compact)return plain().toVar()
   const image=vec3(0).toVar()
   If(showing.greaterThan(0).and(near),()=>{image.assign(glassMirror(p,r))}).Else(()=>{image.assign(plain())})
+  image.mulAssign(mirroring)
   return image
 }
