@@ -21,7 +21,7 @@ export const dials={speed:{u:-.075,v:.031,r:.062},current:{u:-.205,v:.04,r:.043}
 export const lamps=Array.from({length:6},(_,i)=>({u:-.205+i*.052,v:-.081})),lamp={w:.0455,h:.0285}
 export const display={u:.194,v:.048,w:.146,h:.0594}
 const KEY={w:.0215,h:.019,across:.0252,down:.0232}
-const IVORY=0x8d8874,WALL=0x5f665c,CRINKLE=0x171918,PAPER=0xa9a58f
+const IVORY=0x5a533a,WALL=0x5f665c,CRINKLE=0x171918,PAPER=0xa9a58f
 const FILM={green:0x2f6a45,red:0x8a2a1e,amber:0xb06f1e,blue:0x35566f,dull:0x4c4f49}
 /** Two numbers from 0 to 1 that always belong to the same key. */
 const lot=(i:number)=>(Math.sin(i*127.1+311.7)*43758.5453%1+1)%1
@@ -29,7 +29,7 @@ const lot=(i:number)=>(Math.sin(i*127.1+311.7)*43758.5453%1+1)%1
 type Key=Name|keyof typeof FILM|undefined
 let made=0
 /** The cap of a square key with its printed film below clear plastic. Forty years have yellowed each a little differently. */
-function cap(kit:CabKit,key:NonNullable<Key>,w=KEY.w,h=KEY.h,colour?:number,glow=.05){
+function cap(kit:CabKit,key:NonNullable<Key>,w=KEY.w,h=KEY.h,colour?:number,glow=.1){
   kit.fit('film key')
   const film=key in FILM?FILM[key as keyof typeof FILM]:undefined,old=lot(++made),ink=colour??film??IVORY
   const aged=film===undefined&&colour===undefined?(Math.round((ink>>16)*(1-old*.12))<<16)|(Math.round((ink>>8&255)*(1-old*.16))<<8)|Math.round((ink&255)*(1-old*.32)):ink
@@ -72,7 +72,7 @@ function crank(kit:CabKit,turn:number){
 }
 /** A knob on a square plate of pale steel with a scale around it. */
 function plated(kit:CabKit,scale:Parameters<typeof scaleOf>[0],size=.054){
-  kit.use(0x72736d,ENAMEL,.1)
+  kit.use(0x54503d,ENAMEL,.1)
   kit.slab(size,size,.005,[[0,0,.4],[0,.0011],[.0004,.0015]])
   kit.print(0,0,size*.97,size*.97,.00165,scaleOf(scale))
 }
@@ -103,7 +103,7 @@ function sheet(kit:CabKit){
   // The lip is a second sheet, folded back at its edge. Sleeves have worn the paint off the fold.
   cut([[on(high-.002,.0005),.3],[on(high-.0015,.024),.5]])
   kit.use(CRINKLE,ENAMEL)
-  cut([[on(high-.0015,.024),.5],[on(high-.001,.0265),.8,.2],[on(high+.0006,.0283),1,.42],[on(high+.0036,.0287),1,.42],[on(high+.0058,.0275),1,.22]])
+  cut([[on(high-.0015,.024),.5],[on(high-.001,.0265),.8,.1],[on(high+.0006,.0283),1,.2],[on(high+.0036,.0287),1,.2],[on(high+.0058,.0275),1,.1]])
   kit.use(CRINKLE,GRAINED)
   cut([[on(high+.0058,.0275),1,.3],[[1.852,.4],.9],[[1.815,.27],.75],[[1.752,.135],.5]])
   for(const s of [-1,1]){
@@ -114,6 +114,9 @@ function sheet(kit:CabKit){
       return [u,back?y:Math.min(y,1.6),z,.7]
     })
   }
+  // A strip of rubber closes the joint between the face and the table.
+  kit.use(0x040404,RUBBER)
+  cut([[[1.635,.5635],.2],[[1.6386,.5605],.5],[[1.6432,.5505],.6],[on(-.104,.0065),.6],[on(-.1015,.003),.5],[on(-.1015,-.0004),.3]])
   const bolt=(u:number,v:number)=>kit.on(place(u,v),-face.lean,()=>{
     kit.use(0x8d9190,STEEL,.3)
     kit.turned([[.0062,0,.35],[.0062,.0008]],18)
@@ -124,12 +127,12 @@ function sheet(kit:CabKit){
   // Rings, keys and tools have scratched the paint around what hands reach for most.
   kit.use(0x3d3f3b,SMOOTH)
   let n=0
-  for(const [u,v,wide,high,many] of [[.38,-.012,.07,.022,16],[.6,-.075,.035,.03,16],[-.42,-.02,.05,.07,18],[-.29,-.09,.05,.02,10],[.29,-.03,.02,.06,10],[.52,-.105,.09,.01,9],[-.07,-.112,.12,.006,8]] as const)
+  for(const [u,v,wide,high,many] of [[.38,-.012,.07,.022,16],[.6,-.075,.035,.03,16],[-.42,-.02,.05,.07,18],[-.29,-.09,.05,.02,10],[.29,-.03,.02,.06,10],[.52,-.09,.09,.008,9]] as const)
     for(let i=0;i<many;i++){
       const a=lot(++n+300)*2.4-.7,l=.004+.016*lot(n+700)**2,x=u+(lot(n+900)*2-1)*wide,y=v+(lot(n+1100)*2-1)*high,w=.00016+.0002*lot(n+1300)
       kit.on(place(x,y,.0002),-face.lean,()=>kit.sheet(2,2,(p,q)=>[(p-.5)*l*Math.cos(a)-(q-.5)*w*Math.sin(a),(p-.5)*l*Math.sin(a)+(q-.5)*w*Math.cos(a),0,.6+.4*lot(n)]))
     }
-  for(const [u,v] of [[-.634,.1],[-.634,-.108],[-.27,.103],[.298,.103],[.298,-.108],[.63,.103],[.63,-.108],[-.27,-.108]])bolt(u,v)
+  for(const [u,v] of [[-.634,.1],[-.634,-.09],[-.27,.103],[.298,.103],[.298,-.092],[.63,.103],[.584,-.094],[-.27,-.092]])bolt(u,v)
 }
 /** What stands on the left of the face, behind the lever. */
 function leftBank(kit:CabKit){
@@ -202,8 +205,8 @@ function rightBank(kit:CabKit){
     kit.slab(.052,.045,.0022,[[0,0,.4],[0,.0036],[.0006,.0044]])
   })
   const key=(i:number,draw:()=>void)=>kit.on(place(at[i],v,.004),-face.lean,()=>kit.on([0,0,0],0,draw))
-  kit.control('doors',{travel:press},()=>key(0,()=>wide('OVET',0x2c7f4a)))
-  kit.control('bell',{travel:press},()=>key(1,()=>wide('KELLO',0xab7f22)))
+  kit.control('doors',{travel:press},()=>key(0,()=>wide('OVET',0x1f6339)))
+  kit.control('bell',{travel:press},()=>key(1,()=>wide('KELLO',0x86631a)))
   for(const [i,scale,name] of [[2,'ways','SUUNTA'],[3,'wipers','PYYHIN']] as const){
     on(at[i],v,()=>plated(kit,scale,.058))
     on(at[i],v+.043,()=>strip(kit,name))
@@ -272,7 +275,7 @@ function fareTable(kit:CabKit){
     kit.use(BLACK,SMOOTH)
     kit.on([0,0,0],-Math.PI/2,()=>kit.turned([[.04,0,.4],[.04,.004],[.016,.008],[.016,.03]],22))
     // Its case slopes towards the driver, with keys and a small window at the front.
-    kit.use(0x565a58,SMOOTH,.1)
+    kit.use(0x3e413f,SMOOTH,.1)
     kit.on([0,.066,.004],-.75,()=>{
       kit.slab(.166,.096,.007,[[.004,-.044,.4],[0,-.03,.7],[0,-.002],[.0012,.0004],[.004,.001]])
       kit.use(BLACK,SMOOTH)
