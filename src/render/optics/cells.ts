@@ -54,8 +54,10 @@ const WHOLE=.98
 const FINE=1024
 /** Metres that a ray goes among the triangles. */
 const REACH=150
-/** How far, in metres, what the picture shows may stand from the triangles, on walls and on the ground. People, cars and posts are further off. */
-const WALL=.35,FLOOR=.7
+/** How far, in metres, what the picture shows may stand before the triangles, on walls and on the ground, and how far behind or below them. The ground
+ * of the rays is coarser than the pavement: beside a house it lay above it, and a strip without cells kept the warm light of the sunny street. People,
+ * cars and posts are further off. */
+const WALL=.3,FLOOR=.65,SUNK=.2,BELOW=.65
 
 /** What moves through a room has no triangles, and what lies behind the eye has no cells. Both have cells of their own with sides of `SIZE` times
  * 2^`COARSE`, under levels that no surface in sight has. */
@@ -229,7 +231,8 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         // Two cells can take the same place in one picture, and the last one keeps it. So no light goes in before the next picture.
         If(at.lessThan(0).and(found.free.greaterThanEqual(0)),()=>{
           // The triangles hold nothing that moves. On a person or a car the cells would stay behind and show as patches.
-          const lies=rays.strike(p.add(n.mul(.05)),n.negate(),mix(float(WALL),float(FLOOR),step(.7,n.y)),float(0)).found
+          const lying=step(.7,n.y).toVar(),out=mix(float(SUNK),float(BELOW),lying).toVar()
+          const lies=rays.strike(p.add(n.mul(out)),n.negate(),out.add(mix(float(WALL),float(FLOOR),lying)),float(0)).found
           If(lies.greaterThanEqual(0),()=>{
             take(found.free,found.name)
           }).ElseIf(rooms.of(p).greaterThanEqual(int(0)),()=>{
