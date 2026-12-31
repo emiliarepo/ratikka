@@ -1376,7 +1376,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(halted||!post||level.passes<2)return
     const [{RealLight},{Still}]=await Promise.all([import('../render/real/index.js'),import('./still.js')]),{bird}=lens
     if(halted||!bird&&!lens.free)return
-    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),develop:optics.develop,
+    halted=new Still(camera,()=>new RealLight({display,scene,camera,sky,tiles:()=>city.ground.tiles.values(),people:()=>life.group.visible?life.people:[],develop:optics.develop,
       seen:draw=>stationsNear(camera.position,()=>city.flora.seen(camera,draw))}),
       ()=>JSON.stringify([lens.bird===bird&&!bird?.hours,lens.bird?.sky,innerWidth,innerHeight,devicePixelRatio,level.passes]),error=>{
         console.warn('No light to follow',error)

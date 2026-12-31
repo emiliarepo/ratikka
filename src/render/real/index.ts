@@ -6,7 +6,7 @@ import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
 import type {Sky} from '../weather.js'
-import {joinTrees,lumpsAround} from './near.js'
+import {bodiesOf,joinTrees,lumpsAround,type Body} from './near.js'
 import {opened} from './meter.js'
 import {SETTLE,TRACE} from './wgsl.js'
 
@@ -17,8 +17,12 @@ export const ENOUGH=768
 const BOUNCES=5
 /** Milliseconds of work for the card between two frames, and workers that sort the shapes. */
 const BUSY=40,HANDS=3
+/** Milliseconds after which the first light may start with the shapes that are there, and how many it needs at least. */
+const EARLY=900,SOME=24
 /** Numbers in `Now`. */
 const NUMBERS=68
+/** How far the shade is lifted: 0 leaves it as dark as it is, and at 1 there would be none. */
+const LIFT=.2
 /** Bytes of what the light meter reads. */
 const METER=32*32*16
 /** Rounds in which grain is evened out, each twice as wide as the one before. */
@@ -28,7 +32,7 @@ const ROUNDS=5
 const BUFFER={MAP_READ:1,COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128},SHEET={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16}
 
 interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTexture?:GPUTexture}}
-interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Tile>;develop(picture:Texture):void;
+interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Tile>;people():Iterable<Body>;develop(picture:Texture):void;
   /** Draws with only what this eye sees. */
   seen(draw:()=>void):void}
 type Step='begin'|'even'|'finish'|'meter'
@@ -41,7 +45,7 @@ export class RealLight {
   /** How many samples each point has. */
   samples=0
   /** What was gathered, for checks. */
-  known={triangles:0,lumps:0,ready:0,gain:1}
+  known={triangles:0,lumps:0,ready:0,gain:1,falls:0}
   /** What the light meter last read, four numbers for each point. */
   read=new Float32Array(0)
   private readonly device:GPUDevice
@@ -55,7 +59,7 @@ export class RealLight {
   private rows=64
   private pending=0
   private fresh=false
-  private work?:{points:GPUBuffer;told:GPUBuffer;now:GPUBuffer;trace:GPUComputePipeline;settle:Record<Step,GPUComputePipeline>;own:GPUBindGroup;surfaces?:GPUBindGroup;rounds:{begin:GPUBindGroup;even:GPUBindGroup[];finish:GPUBindGroup;meter:GPUBindGroup};out:GPUTexture;shown:RenderTarget;sharp:GPUSampler}
+  private work?:{points:GPUBuffer;told:GPUBuffer;now:GPUBuffer;trace:GPUComputePipeline;settle:Record<Step,GPUComputePipeline>;buffers:GPUBuffer[];own?:GPUBindGroup;surfaces?:GPUBindGroup;rounds:{begin:GPUBindGroup;even:GPUBindGroup[];finish:GPUBindGroup;meter:GPUBindGroup};out:GPUTexture;shown:RenderTarget;sharp:GPUSampler}
   private surfaces:RenderTarget[]=[]
 
   constructor(private readonly place:Place){this.device=this.backend.device}
@@ -73,28 +77,40 @@ export class RealLight {
     this.phase='gathers'
     const began=performance.now(),{display,scene,camera,tiles}=this.place,gone=()=>this.phase==='gone'
     const pause=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    const lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
+    const bodies=bodiesOf(this.place.people(),camera.position),lumps=await sliced(lumpsAround(scene,tiles(),camera.position.clone()),pause,12)
+    if(bodies)lumps.unshift(bodies)
     if(gone())return
-    const [grown,trace,settle]=await Promise.all([this.grow(lumps),this.pipeline(TRACE,['main']),this.pipeline(SETTLE,['begin','even','finish','meter'])])
+    let near:readonly Grown[]|undefined
+    const whole=this.grow(lumps,began+EARLY,some=>{near=some}),[trace,settle]=await Promise.all([this.pipeline(TRACE,['main']),this.pipeline(SETTLE,['begin','even','finish','meter'])])
     if(gone())return
-    const tree=joinTrees(grown)
-    this.known={triangles:tree.count,lumps:tree.lumps,ready:performance.now()-began,gain:1}
+    const all=await Promise.race([whole,(async()=>{while(!near&&!gone())await pause()})()])
+    if(gone())return
+    const tree=joinTrees(all??near!)
+    this.known={triangles:tree.count,lumps:tree.lumps,ready:performance.now()-began,gain:1,falls:0}
     display.getDrawingBufferSize(this.size)
     const by=Math.min(1,Math.sqrt(POINTS/(this.size.x*this.size.y)))
     this.size.multiplyScalar(by).round()
-    this.build(tree,trace.main,settle)
+    this.build(trace.main,settle)
+    this.plant(tree)
     this.phase='traces'
+    if(all)return
+    const rest=await whole
+    if(gone())return
+    const full=joinTrees(rest)
+    Object.assign(this.known,{triangles:full.count,lumps:full.lumps})
+    this.plant(full)
   }
   private async pipeline<K extends string>(code:string,names:readonly K[]){
     const module=this.device.createShaderModule({code,label:'Real light'})
     const made=await Promise.all(names.map(async name=>[name,await this.device.createComputePipelineAsync({label:'Real light, '+name,layout:'auto',compute:{module,entryPoint:name}})] as const))
     return Object.fromEntries(made) as Record<K,GPUComputePipeline>
   }
-  private grow(lumps:readonly Lump[]):Promise<Grown[]>{
-    const out=new Map<string,Grown>(),order=lumps.map(({name})=>name)
-    let next=0,done=0
+  /** Sorts all shapes, the nearest first. What is there at the time `by` goes to `early`, if that is not all. */
+  private grow(lumps:readonly Lump[],by:number,early:(some:readonly Grown[])=>void):Promise<Grown[]>{
+    const out=new Map<string,Grown>(),order=lumps.map(({name})=>name),sorted=()=>order.flatMap(name=>out.get(name)??[])
+    let next=0,done=0,told=false
     return new Promise((resolve,reject)=>{
-      const finish=()=>{for(const w of this.workers.splice(0))w.terminate();resolve(order.flatMap(name=>out.get(name)??[]))}
+      const finish=()=>{for(const w of this.workers.splice(0))w.terminate();resolve(sorted())}
       if(!lumps.length)return finish()
       for(let i=0;i<Math.min(HANDS,lumps.length);i++){
         const own=new Worker(new URL('../optics/shapes-worker.js',import.meta.url),{type:'module',name:'RC real light'})
@@ -103,7 +119,13 @@ export class RealLight {
         own.onmessage=({data}:MessageEvent<Grown>)=>{
           out.set(data.name,data)
           if(++done===lumps.length)finish()
-          else give()
+          else{
+            give()
+            if(!told&&performance.now()>by&&done>=Math.min(SOME,lumps.length)){
+              told=true
+              early(sorted())
+            }
+          }
         }
         own.onerror=event=>{event.preventDefault();reject(Error('No worker for the light'))}
         give()
@@ -111,12 +133,29 @@ export class RealLight {
     })
   }
 
-  private build(tree:ReturnType<typeof joinTrees>,trace:GPUComputePipeline,settle:Record<Step,GPUComputePipeline>){
+  private ground:GPUBuffer[]=[]
+  /** Puts the shapes of the city in place, and begins again with them. The last picture stays until the new one is as good. */
+  private plant({rows,shapes}:ReturnType<typeof joinTrees>){
+    const {work,device}=this
+    if(!work)return
+    for(const old of this.ground){
+      this.held.splice(this.held.indexOf(old),1)
+      old.destroy()
+    }
+    this.ground=[this.store(rows.byteLength,'Real light, branches',rows),this.store(shapes.byteLength,'Real light, shapes',shapes)]
+    const [now,...others]=work.buffers
+    work.own=device.createBindGroup({layout:work.trace.getBindGroupLayout(0),entries:[now,...this.ground,...others].map((buffer,binding)=>({binding,resource:{buffer}}))})
+    this.better=this.fresh?Math.min(8,this.samples):0
+    this.samples=this.row=0
+  }
+  /** Samples that a new picture needs before it takes the place of the last one. */
+  private better=0
+
+  private build(trace:GPUComputePipeline,settle:Record<Step,GPUComputePipeline>){
     const {device,size:{x:w,y:h}}=this,{display}=this.place,points=w*h
     const now=this.keep(device.createBuffer({label:'Real light, now',size:NUMBERS*4,usage:BUFFER.UNIFORM|BUFFER.COPY_DST}))
     const lamps=display.lamps?.list,films=['dull','shiny','paint','glow','faces'].map(name=>this.store(points*16,'Real light, '+name))
-    const buffers=[now,this.store(tree.rows.byteLength,'Real light, branches',tree.rows),this.store(tree.shapes.byteLength,'Real light, shapes',tree.shapes),this.store(lamps?.data.byteLength??16,'Real light, lamps',lamps?.data),...films]
-    const group=(pipeline:GPUComputePipeline,n:number,list:readonly GPUBindingResource[],from=0)=>device.createBindGroup({layout:pipeline.getBindGroupLayout(n),entries:list.map((resource,i)=>({binding:from+i,resource}))})
+    const buffers=[now,this.store(lamps?.data.byteLength??16,'Real light, lamps',lamps?.data),...films]
     const sheet=(label:string,more=0)=>this.keep(device.createTexture({label,size:[w,h],format:'rgba16float',usage:SHEET.TEXTURE_BINDING|SHEET.STORAGE_BINDING|more}))
     const [a,b]=[0,1].map(i=>({light:sheet('Real light, even '+i,SHEET.COPY_SRC),shine:sheet('Real light, sheen '+i)}))
     const steps=Array.from({length:ROUNDS},(_,i)=>{
@@ -127,7 +166,7 @@ export class RealLight {
     const all=films.map(buffer=>({buffer}))
     // A layout has only what its step reads, so each step gets its own part of the list.
     const read=(name:Step,list:readonly number[])=>device.createBindGroup({layout:settle[name].getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:now}},...list.map(i=>({binding:i+1,resource:all[i]}))]})
-    this.reads={begin:read('begin',[0,1,2,3]),even:read('even',[2,4]),finish:read('finish',[2,3]),meter:read('meter',[0,2])}
+    this.reads={begin:read('begin',[0,1,2,3]),even:read('even',[2,4]),finish:read('finish',[2,3]),meter:read('meter',[0,1,2,3])}
     const views=(name:Step,from:typeof a|undefined,to:typeof a,step?:GPUBuffer)=>device.createBindGroup({layout:settle[name].getBindGroupLayout(1),entries:[
       ...from?[{binding:0,resource:from.light.createView()},{binding:1,resource:from.shine.createView()}]:[],{binding:2,resource:to.light.createView()},
       ...name==='finish'?[]:[{binding:3,resource:to.shine.createView()}],...step?[{binding:4,resource:{buffer:step}}]:[]]})
@@ -137,7 +176,7 @@ export class RealLight {
     shown.texture.name='Real light'
     this.targets.push(shown)
     display.initRenderTarget(shown)
-    this.work={now,trace,settle,own:group(trace,0,buffers.map(buffer=>({buffer}))),points:readings,told,rounds:{begin:views('begin',undefined,a),even,finish:views('finish',last,out),meter:device.createBindGroup({layout:settle.meter.getBindGroupLayout(1),entries:[{binding:0,resource:out.light.createView()},{binding:5,resource:{buffer:readings}}]})},out:out.light,shown,
+    this.work={now,trace,settle,buffers,points:readings,told,rounds:{begin:views('begin',undefined,a),even,finish:views('finish',last,out),meter:device.createBindGroup({layout:settle.meter.getBindGroupLayout(1),entries:[{binding:0,resource:out.light.createView()},{binding:5,resource:{buffer:readings}}]})},out:out.light,shown,
       sharp:device.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'repeat'})}
     this.surfaces=[COLOUR,SHAPE,GLOW].map(surface=>{
       const target=scenePicture(w,h,{storeMultisampledColorBuffer:true,resolveColorBuffer:false,minFilter:NearestFilter,magFilter:NearestFilter,depthTexture:new DepthTexture(w,h,display.reversedDepthBuffer?FloatType:undefined)})
@@ -194,7 +233,7 @@ export class RealLight {
     n.set([size.x,size.y,this.row,this.rows,this.samples,this.samples%4,BOUNCES,lamps?.lit?1:0,lamps?.corner.x??0,lamps?.corner.y??0,lamps?.lamps??0,lamps?.panes??0],28)
     n.set(sun.shadow.matrix.elements,40)
     const {r,g,b}=u.hazeTint.value
-    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain],56)
+    n.set([r,g,b,u.haze.value,u.snow.value,u.rain.value,Math.max(1,this.samples),display.reversedDepthBuffer?1:0,this.known.gain,this.known.falls,LIFT],56)
     if(work)this.device.queue.writeBuffer(work.now,0,n)
   }
   /** One frame: some rows of the next sample, and the picture as it is now. Tells whether there was one. */
@@ -206,7 +245,7 @@ export class RealLight {
       this.tell()
       const encoder=device.createCommandEncoder({label:'Real light'}),pass=encoder.beginComputePass()
       pass.setPipeline(work.trace)
-      pass.setBindGroup(0,work.own)
+      pass.setBindGroup(0,work.own!)
       pass.setBindGroup(1,work.surfaces!)
       pass.dispatchWorkgroups(Math.ceil(this.size.x/8),Math.ceil(this.rows/8))
       pass.end()
@@ -231,7 +270,8 @@ export class RealLight {
   /** Evens out the grain and lays the haze over the picture. */
   private even(){
     const {work,device,size,samples}=this
-    if(!work)return
+    if(!work||samples<this.better)return
+    this.better=0
     this.tell()
     const encoder=device.createCommandEncoder({label:'Real light, evened out'}),pass=encoder.beginComputePass(),x=Math.ceil(size.x/8),y=Math.ceil(size.y/8)
     const step=(name:Step,views:GPUBindGroup)=>{
@@ -267,7 +307,7 @@ export class RealLight {
       await work.told.mapAsync(1)
       this.read=new Float32Array(work.told.getMappedRange().slice(0))
       work.told.unmap()
-      this.known.gain=opened(this.read)
+      Object.assign(this.known,opened(this.read))
     }catch(error){
       // Whoever leaves while it reads takes the buffer away.
       if(this.work)throw error

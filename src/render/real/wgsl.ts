@@ -14,7 +14,7 @@ struct Now {
   shade:mat4x4f,     // from the world to the map of the sun
   haze:vec4f,        // colour of the haze, w: how thick it is
   snow:f32, rain:f32, count:f32, reversed:f32,
-  gain:vec4f,        // x: how much a camera would open here
+  gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -364,12 +364,15 @@ fn spread(map:texture_2d<f32>,p:vec2i)->f32{
   if(any(vec2f(id.xy)>=now.size)){return;}
   let p=vec2i(id.xy);let i=index(p);let n=now.count;let far=select(paint[i].w/n,6e4,paint[i].w<=0.);
   let c=textureLoad(lightIn,p,0).rgb*paint[i].rgb/n+textureLoad(shineIn,p,0).rgb+glow[i].rgb/n;
-  textureStore(lightOut,p,vec4f(min(c*now.gain.x,vec3f(6e4)),min(far,6e4)));
+  // A camera develops the shade of a sunny street lighter than it is. Only the light is evened, so walls and stones keep their contrast.
+  let falls=lum(textureLoad(lightIn,p,0).rgb);let lift=select(1.,pow(clamp(falls/now.gain.y,.05,20.),-now.gain.z),paint[i].w>0.&&now.gain.y>0.);
+  textureStore(lightOut,p,vec4f(min(c*lift*now.gain.x,vec3f(6e4)),min(far,6e4)));
 }
 /** What a light meter reads at points spread over the picture: its light, the light that falls there, the colour of the paint and the metres. */
 @group(1) @binding(5) var<storage,read_write> points:array<vec4f>;
 @compute @workgroup_size(8,8) fn meter(@builtin(global_invocation_id) id:vec3u){
   let p=vec2i((vec2f(id.xy)+.5)/32.*now.size);let i=index(p);let n=now.count;let seen=textureLoad(lightIn,p,0);
-  points[id.y*32u+id.x]=vec4f(lum(seen.rgb)/now.gain.x,lum(dull[i].rgb/max(paint[i].rgb,vec3f(1e-3*n))),lum(paint[i].rgb)/n,select(-1.,seen.w,paint[i].w>0.));
+  let falls=lum(dull[i].rgb/max(paint[i].rgb,vec3f(1e-3*n)));
+  points[id.y*32u+id.x]=vec4f((lum(dull[i].rgb)+lum(shiny[i].rgb)+lum(glow[i].rgb))/n,falls,lum(paint[i].rgb)/n,select(-1.,seen.w,paint[i].w>0.));
 }
 `
