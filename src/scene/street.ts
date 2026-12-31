@@ -25,7 +25,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -34,7 +34,7 @@ import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Ver
 import type {Hold} from '../render/hold.js'
 import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {createSwinging,type Hung} from '../town/streets/swing.js'
-import {carRain,roofSnow} from '../vehicles/cars/paintwork.js'
+import {carRain,muddy,roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {lampTint} from '../town/streets/lamp-colour.js'
@@ -635,6 +635,8 @@ export class Neighbours{
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
     roofSnow.value=ctx.season==='winter'?1:0
+    // It builds up from September, and is worst in November.
+    muddy.value=ctx.season==='autumn'?T.MathUtils.clamp(((ctx.date?.getMonth()??10)-7)/3,0,1):0
     carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
