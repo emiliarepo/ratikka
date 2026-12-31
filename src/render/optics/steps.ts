@@ -60,10 +60,11 @@ export function sunSlope(a:V3,b:V3,reach:F){
 }
 
 /** Average the positive part of the cosine over the small range of
- * directions on a curved patch. Outside it the usual cosine is exact. */
-export function sunFacing(cosine:F,close:F){
+ * directions on a curved patch. Outside it the usual cosine is exact. A cheek turns by `bend`, about .4, within the patch. A trunk
+ * hardly turns, and its dark side is drawn without any sun: a cloud that took some from there left a blue stripe. */
+export function sunFacing(cosine:F,close:F,bend:F=float(.36)){
   const edge=max(0,float(.36).sub(abs(cosine)))
-  return max(0,cosine).add(edge.mul(edge).mul(close).div(4*.36))
+  return max(0,cosine).add(edge.mul(edge).mul(close).mul(smoothstep(.15,.36,bend)).div(4*.36))
 }
 
 /** The share of the light that a rough surface mirrors, for its normal and the way from the eye to it: the more, the flatter one looks
@@ -477,14 +478,18 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const span=clamp(round(float(.021).div(metres)),1,40).toVar()
     const close=smoothstep(.003,.009,metres).oneMinus().toVar()
     const reach=max(.000001,span.mul(metres).mul(2.6).mul(close)).toVar()
+    const bend=float(0).toVar()
     const slope=(step:V2)=>{
       const offset=step.mul(span)
       const a=eyeAt(at.add(offset)).sub(p).toVar(),b=p.sub(eyeAt(at.sub(offset))).toVar()
+      // At a silhouette the two sides belong to different things.
+      const whole=one.sub(smoothstep(reach,reach.mul(2),abs(abs(a.z).sub(abs(b.z)))))
+      bend.assign(max(bend,length(normalize(a).sub(normalize(b))).mul(whole)))
       return sunSlope(a,b,reach)
     }
     const normal=cross(slope(vec2(pixel.x,0)),slope(vec2(0,pixel.y))).toVar()
     const n=normal.mul(inverseSqrt(max(dot(normal,normal),1e-18))).toVar()
-    return {n,facing:sunFacing(dot(n,u.sunEye).toVar(),close).toVar()}
+    return {n,facing:sunFacing(dot(n,u.sunEye).toVar(),close,bend).toVar()}
   }
   /** The share of `light` that a rough surface mirrors from the sky. A road seen along its length sends back as much sky as sun,
    * and no cloud before the sun takes that away. Without it a road under a cloud was darker than the shade of a tree on it. */
