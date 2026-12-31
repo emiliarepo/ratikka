@@ -194,11 +194,21 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     tone.mulAssign(one.sub(cut.mul(.23).mul(near).mul(one.sub(smoothstep(0,.42,edge.y))).mul(step(.35,stone.w))))
     const mossy=smoothstep(.59,.70,broad.r.mul(.34).add(mid.r.mul(.22)).add(fine.b.mul(.30)).add(one.sub(weight).mul(.62)).add(n.y.mul(.13))
       .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10)).add(initialLevel.passes===3?n.z.negate().mul(.17).add(seam.mul(.09)).add(.035):0)).toVar()
+    // Salt and ice keep the moss off a shore. Waves run up it higher than up a wall, and it is pale above their line. The ground's own
+    // painter adds the weed at its foot.
+    const wet=float(0).toVar()
+    if(initialLevel.passes===3)If(p.y.lessThan(3),()=>{
+      const high=p.y.add(mid.r.sub(.5).mul(.5)).add(broad.g.sub(.5).mul(.6)).toVar()
+      mossy.mulAssign(smoothstep(1.3,2.7,high))
+      wet.assign(smoothstep(.7,1.15,high).oneMinus())
+      tone.mulAssign(smoothstep(1.05,1.4,high).mul(smoothstep(1.9,2.9,high).oneMinus()).mul(.16).add(1))
+      tone.mulAssign(mix(1,.58,wet))
+    })
     tone.assign(mix(tone,mix(vec3(.105,.125,.032),vec3(.17,.17,.055),mid.g).mul(fine.r.mul(.8).add(.62)),mossy.mul(.92)))
     height.addAssign(mossy.mul(.03).mul(fine.r))
     const leant=normalize(n.add(back(tilt).mul(one.sub(mossy)).mul(one.sub(step(.5,loose).mul(.5))))).toVar()
     normal.assign(bump(leant,height,mix(.35,1,near)))
-    return {tone,rough:mix(.62,.95,mossy).toVar()}
+    return {tone,rough:mix(mix(.62,.95,mossy),.24,wet).toVar()}
   }
   // Turf hangs on a bank until it is too steep to root, then earth shows.
   function bankAt(turf:V3,near:F){
