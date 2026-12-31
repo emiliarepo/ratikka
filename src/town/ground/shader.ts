@@ -384,8 +384,8 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(m.sub(.5).mul(.16).add(turf.sub(.5).mul(.28)).mul(near).add(1))
       }).Else(()=>{
         // Under the trees moss and blueberry share the floor with brown needles.
-        const litter=smoothstep(.36,.66,patina.mul(.6).add(speck.mul(.4)))
-        const bed=select(id.equal(2),mix(vec3(.086,.118,.034),vec3(.142,.102,.057),litter),base).toVar()
+        const litter=smoothstep(.4,.74,patina.mul(.6).add(speck.mul(.4)))
+        const bed=select(id.equal(2),mix(vec3(.082,.112,.036),vec3(.116,.092,.058),litter),base).toVar()
         albedo.assign(mix(bed.mul(vec3(.77,.84,.71)),bed.mul(vec3(1.33,1.15,.88)),stain))
         albedo.mulAssign(mix(.80,1.17,m).mul(mix(1,mix(.72,1.26,turf),near)))
       })
