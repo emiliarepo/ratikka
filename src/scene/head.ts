@@ -7,6 +7,8 @@ import type {Springs} from '../vehicles/springs.js'
 
 /** Share of the lean and nod of the car that reaches the eyes. The neck and the eyes hold on to the world for the rest. */
 const PASSED=.3
+/** The seconds in which most of a lean of the car that lasts is gone from the view. The neck finds the horizon again, also in a long bend. */
+const LEVEL=.45
 /** Seconds that a driver looks ahead in a bend, how much of the turn the eyes take, and the most in radians. */
 const AHEAD=1.7,TAKE=.34,MOST=.085
 const local=new Vector3(),turn=new Quaternion(),frame=new Quaternion(),axis=new Vector3()
@@ -15,6 +17,8 @@ const local=new Vector3(),turn=new Quaternion(),frame=new Quaternion(),axis=new 
 export class Head{
   private readonly balance:Neck
   private car?:Suspension
+  /** What the neck has taken back by now, in radians, and when it last did. */
+  private pitch=0;private roll=0;private time=0
   private readonly gaze=new Spring(3.2)
   constructor(posture:Posture){this.balance=new Neck(posture)}
   /** Nobody is aboard. */
@@ -22,6 +26,7 @@ export class Head{
     this.car?.loads.delete(this.balance)
     this.car=undefined
     this.balance.rest()
+    this.pitch=this.roll=0
     this.gaze.set(0)
   }
   /** Move the eye from its place in the car to where the head is by now. A `level` eye has only the heading of the car so far. */
@@ -43,8 +48,12 @@ export class Head{
     balance.high=local.y
     eye.position.add(local.set(balance.right,balance.lift,-balance.forward).applyQuaternion(frame.copy(group.quaternion)))
     // Small turns add up, so one axis can hold all of them.
-    const passed=PASSED-(level?0:1)
-    axis.set(passed*pitch-balance.nod,(PASSED-1)*yaw,passed*(roll+rock)+balance.tip)
+    const leant=PASSED*pitch,tipped=PASSED*(roll+rock),own=level?0:1
+    const back=1-Math.exp((this.time-balance.time)/LEVEL)
+    this.time=balance.time
+    this.pitch+=(leant-this.pitch)*back
+    this.roll+=(tipped-this.roll)*back
+    axis.set(leant-this.pitch-own*pitch-balance.nod,(PASSED-1)*yaw,tipped-this.roll-own*(roll+rock)+balance.tip)
     const by=axis.length()
     if(by<1e-7)return
     turn.setFromAxisAngle(axis.divideScalar(by).applyQuaternion(frame),by)

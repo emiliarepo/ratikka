@@ -28,10 +28,13 @@ export class Balance implements Load{
   private vForward=0;private vRight=0;private vUp=0
   /** What the muscles hold by now. */
   private held=0;private aside=0
+  /** Somebody else's muscles, if they are not those of the posture. */
+  protected readonly brace?:number
+  protected readonly after?:number
   constructor(public posture:Posture){}
   rest(){this.forward=this.right=this.up=this.vForward=this.vRight=this.vUp=this.held=this.aside=0}
   push(dt:number,forward:number,right:number,up:number){
-    const {fore,side,damping,brace,after}=this.posture,k=1-Math.exp(-dt/after)
+    const {fore,side,damping}=this.posture,{brace=this.posture.brace,after=this.posture.after}=this,k=1-Math.exp(-dt/after)
     this.held+=(forward*brace-this.held)*k
     this.aside+=(right*brace-this.aside)*k
     this.vForward+=(this.held-forward-fore*(fore*this.forward+2*damping*this.vForward))*dt
@@ -45,21 +48,26 @@ export class Balance implements Load{
 
 /** Radians that the head bows and tips for each m/s² that the body gives way to. */
 const BOW=.017,TIP=.011
+/** A neck gives less and less, and never more than this many radians. */
+const GIVES=.014,eased=(x:number)=>GIVES*Math.tanh(x/GIVES)
 /** How fast the head nods on its neck in rad/s and how soon it is calm, and the radians that it is thrown for each metre that the floor jumps. */
 const NECK=TAU*4.6,CALM=.34,THROWN=4,ROCKED=2.4
-/** Breaths in a second, and what each does to the eyes in metres and radians. */
-const BREATHS=.24,CHEST=.0016,CHIN=.0007
+/** Breaths in a second, and the metres that each lifts the eyes. The horizon stays, for so slow a swing would make people sick. */
+const BREATHS=.24,CHEST=.0016
 
 /** The head of the player on its neck. The body carries it, a knock throws it for a moment, and it breathes. */
 export class Neck extends Balance{
   private down=0;private left=0
   private vDown=0;private vLeft=0
-  private time=0
+  /** Whoever sees the horizon finds it again within a second, also while the push goes on. */
+  protected override readonly brace=1
+  protected override readonly after=.5
+  /** Seconds aboard. */
+  time=0
   /** Radians that the face is down, and that the head leans left. */
-  get nod(){return BOW*this.posture.fore**2*this.forward+this.down+CHIN*this.breath}
-  get tip(){return -TIP*this.posture.side**2*this.right+this.left}
-  get lift(){return this.up+CHEST*this.breath}
-  private get breath(){return Math.sin(TAU*BREATHS*this.time)}
+  get nod(){return eased(BOW*this.posture.fore**2*this.forward)+this.down}
+  get tip(){return this.left-eased(TIP*this.posture.side**2*this.right)}
+  get lift(){return this.up+CHEST*Math.sin(TAU*BREATHS*this.time)}
   override rest(){
     super.rest()
     this.down=this.left=this.vDown=this.vLeft=0

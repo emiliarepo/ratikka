@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { finishes, slimLamps } from './finishes.js';
 import { follows } from '../saloon/daylit.js';
 import { joint } from './joint.js';
+import { quiver } from '../shiver.js';
 import type { StopName } from './prints.js';
 import { leftBehind } from '../saloon/leftbehind.js';
 import { namesake } from '../saloon/lived.js';
@@ -146,10 +147,10 @@ export function* tramSteps({
     const f = THREE.MathUtils.clamp(open, 0, 1);
     for (const { g, s, side, t, travel } of doors) {
       if (side !== doorSide) {
-        g.position.set(0, 0, 0);
+        g.position.set(quiver(g), 0, 0);
         continue;
       }
-      g.position.x = s * 0.111 * Math.min(1, f * 6);
+      g.position.x = s * 0.111 * Math.min(1, f * 6) + quiver(g);
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
     }
     for (const join of settle) join();

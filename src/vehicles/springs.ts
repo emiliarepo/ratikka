@@ -5,6 +5,7 @@ import {Aboard} from '../core/balance.js'
 import type {Coffee} from '../core/coffee.js'
 import type {LooseThings} from './desk/loose.js'
 import {riding,Straps,type Stir} from './straps.js'
+import {Shiver} from './shiver.js'
 import {Bottle} from './saloon/leftbehind.js'
 import type {Trackbed} from '../core/trackbed.js'
 import {valmetSpec} from './valmet/spec.js'
@@ -12,6 +13,7 @@ import {x34Spec} from './x34/spec.js'
 import {sparakoffSpec} from './sparakoff/spec.js'
 import {trainTypes} from './commuter/index.js'
 import {isTrain} from './train-type.js'
+import {initialLevel} from '../render/levels.js'
 import {x54Bogies} from './artic/body.js'
 import type {Stock} from './stock.js'
 import type {StockGeometry} from './metro-stock.js'
@@ -57,6 +59,9 @@ export class Springs{
   private readonly frames:readonly {rest:Vector3;object:Object3D}[][]
   private readonly straps:readonly (Straps|undefined)[]
   private readonly bottles:readonly (Bottle|undefined)[]
+  /** Doors, wipers and curtains, looked for once somebody sits inside. */
+  private shivers?:readonly Shiver[]
+  private inside=false
   private moved=false
   private coffee?:Coffee
   /** Whoever hears what swings and spills in here. */
@@ -83,8 +88,13 @@ export class Springs{
     this.moved=false
     for(const frames of this.frames)for(const {object,rest} of frames)object.position.copy(rest)
   }
-  /** Show the hand straps to whoever can see them. */
-  hang(shown:boolean){
+  /** Show the hand straps to whoever can see them, and let doors, wipers and curtains tremble for whoever is `inside`. */
+  hang(shown:boolean,inside=false){
+    if(inside!==this.inside&&!initialLevel.compact){
+      this.inside=inside
+      this.shivers??=Shiver.in(this.sections)
+      for(const one of this.shivers)one.join(this.car,inside)
+    }
     for(const [i,hanging] of this.straps.entries())hanging?.show(shown,this.car,i)
     for(const [i,lying] of this.bottles.entries())lying?.show(shown,this.car,i)
   }
@@ -123,8 +133,9 @@ export class Springs{
   /** The bodies have just been placed on the track. They stay there if they are `still`, and the wheels meet the same places. */
   ride(path:Path,bed:Trackbed,travel:Travel,dt:number,still=false){
     this.car.advance(path,bed,travel,dt)
-    if(still)return
+    if(still)return this.calm()
     this.moved=true
+    if(this.inside)for(const one of this.shivers??[])one.show()
     for(const [i,{group}] of this.sections.entries()){
       const by=displace(this.car.bodies[i])
       group.position.add(low.copy(by).applyQuaternion(group.quaternion))
@@ -139,6 +150,11 @@ export class Springs{
       const lying=this.bottles[i]
       if(lying?.visible)lying.roll()
     }
+  }
+  /** Nothing in here moves for somebody who asked for less motion. */
+  private calm(){
+    if(this.inside)for(const one of this.shivers??[])one.calm()
+    for(const hanging of this.straps)if(hanging?.visible)hanging.calm()
   }
   /** Move something that is fixed to a body, but was placed as if the body stood still. Only a share of the turn reaches its view. */
   carry(body:number,thing:Object3D,share:number){

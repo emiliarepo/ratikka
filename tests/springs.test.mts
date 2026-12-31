@@ -8,6 +8,7 @@ import {Balance,driver,Neck} from '../web/core/balance.js'
 import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
 import {carSpec,pathOf,Springs} from '../web/vehicles/springs.js'
 import {strap,Straps} from '../web/vehicles/straps.js'
+import {loosen,quiver,sway,type Kind} from '../web/vehicles/shiver.js'
 
 /** A straight street, a quarter of a circle of `radius` metres to the right or left, and another street. */
 function street(key:string,turn:1|-1=1,radius=25){
@@ -94,8 +95,11 @@ const fine=(values:readonly number[],hz=60)=>{
 test('the head lags at a start, nods at the brake and sways back as the wheels stop, enough to be seen and no more',()=>{
   const start=ride(60,3,cruise(9)),stop=ride(60,16,full,{speed:9}),stands=stop.findIndex(s=>!s.speed)
   const back=Math.min(...start.map(s=>s.nod)),nod=Math.max(...stop.map(s=>s.nod))
-  assert.ok(back<-.3&&back>-1.2,`${back}`)
-  assert.ok(nod>.5&&nod<1.6,`${nod}`)
+  assert.ok(back<-.3&&back>-.9,`${back}`)
+  assert.ok(nod>.4&&nod<.9,`${nod}`)
+  // The horizon is level again within a second, though the tram still pulls away.
+  assert.ok(most(ride(60,3.2,cruise(9)).slice(-36).map(s=>s.nod))<.2)
+  assert.ok(most(stop.slice(stands+75,stands+240).map(s=>s.nod))<.1)
   assert.ok(stands>0&&Math.min(...stop.slice(stands,stands+90).map(s=>s.nod))<-.1,'sways back')
 })
 test('the head trembles more with speed and in an old tram, knocks at points, and only breathes at a stop',()=>{
@@ -110,13 +114,41 @@ test('the head trembles more with speed and in an old tram, knocks at points, an
   }
   assert.ok(sharp(90)>sharp(NaN)+.08,`${sharp(90)} ${sharp(NaN)}`)
   const rest=ride(60,12,()=>({})).map(s=>s.nod)
-  assert.ok(most(rest)>.02&&most(rest)<.06&&fine(rest)<.002,`${most(rest)}`)
+  assert.ok(most(rest)<.002,`${most(rest)}`)
 })
 test('the head moves the same at 15 and 60 pictures a second',()=>{
   for(const [seconds,pilot,start] of [[7,cruise(9),{}],[10,full,{speed:9}],[14,cruise(5),{from:120,speed:5}],[8,cruise(7),{speed:7,points:90}]] as const){
     const slow=ride(15,seconds,pilot,start),fast=ride(60,seconds,pilot,start).filter((_,i)=>i%4===3)
     for(const [i,a] of slow.entries())for(const k of ['nod','tip'] as const)assert.ok(Math.abs(a[k]-fast[i][k])<.08,`${k} at ${a.t}: ${a[k]} and ${fast[i][k]}`)
   }
+})
+test('doors, wipers and curtains tremble on the ride, each in its own way, and rest at a stop and for whoever wants no motion',()=>{
+  const body=new T.Group(),things=(['door','door','wiper','curtain'] satisfies Kind[]).map(kind=>loosen(new T.Object3D,kind))
+  body.add(...things)
+  const springs=new Springs([{group:body,length:8.8}],x54),route=street('loose'),path=pathOf(route),bed=new Trackbed('loose',[{s:75,kind:'points'}])
+  springs.hang(false,true)
+  const go=(seconds:number,pilot:Pilot,speed:number,still=false)=>{
+    const cab=new Cab(route,60,{speed,holding:!speed}),seen:number[][]=[]
+    springs.rest()
+    for(let i=0;i<60*seconds;i++){
+      cab.step(1/60,pilot(i/60,cab))
+      body.position.set(0,0,0);body.quaternion.identity()
+      springs.ride(path,bed,{s:cab.s,facing:1,speed:cab.speed,acceleration:cab.acceleration},1/60,still)
+      seen.push([...things.map(quiver),sway(things[3])])
+    }
+    return things.map((_,n)=>seen.map(row=>row[n])).concat([seen.map(row=>row[4])])
+  }
+  const [door,other,wiper,,ahead]=go(9,cruise(9),9)
+  assert.ok(most(door)>.0008&&most(door)<=.003,`${most(door)}`)
+  assert.ok(most(wiper)>.0008&&most(wiper)<=.006,`${most(wiper)}`)
+  assert.ok(door.some((x,i)=>x*other[i]<0),'no two alike')
+  assert.ok(most(go(12,full,9)[4])>.012&&most(ahead)<.09)
+  // It has stood for some seconds by then.
+  for(const values of go(20,full,9))assert.equal(most(values.slice(-60)),0)
+  for(const values of go(3,cruise(9),9,true))assert.equal(most(values),0)
+  const loads=springs.car.loads.size
+  springs.hang(false)
+  assert.equal(springs.car.loads.size,loads-things.length)
 })
 test('a place knocks one wheelset after the other, on every ride the same',()=>{
   const route=street('c'),bed=new Trackbed('c',[{s:100,kind:'points'}]),path=pathOf(route)
