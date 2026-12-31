@@ -8,6 +8,9 @@ import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {group,Batch,paint} from '../web/render/mesh.js'
 import {addToriha,corners,furnitureHit,pavilionId,seats} from '../web/town/landmarks/toriha/index.js'
 import {occupied} from '../web/town/landmarks/halli/market.js'
+import {HALL,seenInside} from '../web/town/landmarks/toriha/inside.js'
+import {float,vec3} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
 
 test('market aisle and east bypass pass at both walking step sizes',()=>{
   for(const [x,,z] of seats)assert.ok(furnitureHit(x,z))
@@ -91,3 +94,21 @@ function part(input:unknown){
   assert.ok(geometry instanceof BufferGeometry && material instanceof MeshLambertMaterial)
   return {geometry,material}
 }
+
+test('one looks through the Metro entrance at Hakaniemi, past the lift and up to its lamps',()=>{
+  const street=.5,look=(from:readonly [number,number,number],to:readonly [number,number,number],lamp=.4,day=.02)=>{
+    const d=to.map((v,i)=>v-from[i]!+1e-4),l=Math.hypot(...d)
+    return valueOf(seenInside({from:vec3(...from),way:vec3(d[0]!/l,d[1]!/l,d[2]!/l),lamp:float(lamp),day:float(day),beyond:vec3(street,street,street),away:float(8)}))[1]!
+  }
+  const pane=HALL.half[0],eye=5
+  // Across the free end of the hall the street shows through both sheets of glass.
+  assert.ok(Math.abs(look([pane,eye,8.4],[-pane,eye,8.1])-street*.62)<.03)
+  // The shaft of the lift stands before it, lit but not white.
+  const shaft=look([pane,eye,3.6],[-pane,eye,3.7])
+  assert.ok(shaft>.02&&shaft<.12,`${shaft}`)
+  // Only a tube is as bright as a lamp. All the rest of the hall stays below a grey street.
+  assert.ok(look([pane,3,8.4],[1.7,HALL.ceiling,8.4])>.8)
+  for(const x of [-6,-3.4,0,3.4])for(const y of [HALL.floor,HALL.ceiling])assert.ok(look([pane,eye,8.4],[x,y,8.4])<.2,`${x} ${y}`)
+  // Without lamps, in a winter night, it is dark.
+  assert.ok(look([pane,3,8.4],[1.7,HALL.ceiling,8.4],0,0)<.001)
+})
