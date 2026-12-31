@@ -23,14 +23,15 @@ const falling=(q:V3,n:V3):V3=>{
   If(sun.greaterThan(0),()=>{sun.mulAssign(sunReaches(q.add(n.mul(.15))))})
   return mix(tones.skyMid.mul(.34),around.rgb,around.w).add(sunbeam.mul(sun))
 }
-/** What a triangle shows of itself where no view holds it: its paint in the sun and in the light of the street, with rows of windows on a wall. */
+/** What a triangle shows of itself where no view holds it: its paint in the sun and in the light of the street, with rows of windows on a wall. Those
+ * are only a darker shade of the same wall, as nobody knows where its real ones are, and pale ones beside them looked like a second house. */
 const ownLook=(q:V3,n:V3,paint:Node<'vec4'>):V3=>{
   const crown=paint.w.lessThan(LEAF+.5),wall=abs(n.y).lessThan(.3).and(paint.w.greaterThanEqual(0))
   const albedo=select(crown,vec3(.05,.075,.028),select(paint.w.lessThan(0),vec3(.17,.165,.155),paint.rgb.mul(.8))).toVar()
   const light=albedo.mul(falling(q,n)).toVar()
   If(wall,()=>{
     const bay=vec2(q.x.mul(n.z).sub(q.z.mul(n.x)).div(2.9),q.y.div(3.3)),edge=abs(fract(bay).sub(.5))
-    light.assign(mix(light,skyAt(tones,vec3(n.x,.35,n.z).normalize()).mul(.13),smoothstep(.2,.23,edge.x).oneMinus().mul(smoothstep(.27,.3,edge.y).oneMinus())))
+    light.mulAssign(smoothstep(.17,.25,edge.x).oneMinus().mul(smoothstep(.24,.32,edge.y).oneMinus()).mul(.62).oneMinus())
   })
   return light
 }
