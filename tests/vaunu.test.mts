@@ -191,7 +191,8 @@ if(record(paths)&&record(paths.routes)&&paths.routes['13-1']){
       const traces=(['x54','valmet'] as const).map(stock=>{
         const g=game()
         g.start({...opts,mode:'drive',stock})
-        for(let i=0;i<60*11;i++)g.advance(1/60,{power:1})
+        // The Valmet gets going sooner. Its weaker motors show once the power is what limits both.
+        for(let i=0;i<60*20;i++)g.advance(1/60,{power:1})
         const copy=restore(g)
         for(let i=0;i<60;i++){
           g.advance(1/60,{power:1})

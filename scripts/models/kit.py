@@ -604,10 +604,12 @@ def sources(script):
     return {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:16] for f in sorted(own)}
 
 
-def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, light=(-1, .55, -.35), colours=None, strips=()):
+def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, light=(-1, .55, -.35), colours=None, strips=(), studio=False):
     """A grey picture with light from one side, to judge the shape alone. `colours` gives materials a grey of their own.
     With `strips` it is dark but for long lamps along Z, each as (x, y, width), and everything is polished: their mirror images
-    show every bump and break of a body."""
+    show every bump and break of a body. A `studio` has a floor, and wide soft lamps over it and beside it."""
+    if studio:
+        strips = (0, 5, 2.6), (7, 2.6, 1.8), (-7, 3, 1.4)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.seed = samples, True, 1
@@ -622,13 +624,13 @@ def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, lig
         m.use_nodes = True
         shader = m.node_tree.nodes['Principled BSDF']
         shader.inputs['Base Color'].default_value = (*((grey,)*3 if isinstance(grey, (int, float)) else grey), 1)
-        shader.inputs['Roughness'].default_value = .04 if strips else rough
-        if strips:
+        shader.inputs['Roughness'].default_value = .04 if strips and not studio else rough
+        if strips and (not studio or colours and m.name == 'paint'):
             shader.inputs['Coat Weight'].default_value = 1
     world = bpy.data.worlds.new('sky')
     world.use_nodes = True
     world.node_tree.nodes['Background'].inputs[0].default_value = (.5, .56, .66, 1)
-    world.node_tree.nodes['Background'].inputs[1].default_value = .02 if strips else .55
+    world.node_tree.nodes['Background'].inputs[1].default_value = .45 if studio else .02 if strips else .55
     scene.world = world
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
     sun.data.energy, sun.data.angle = 0 if strips else 3.6, math.radians(3)
@@ -641,8 +643,15 @@ def look(objects, out, eye, aim, fov=40, width=1100, height=760, samples=24, lig
         glow = bpy.data.materials['strip']
         glow.use_nodes = True
         glow.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, 1, 1, 1)
-        glow.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 9
+        glow.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 5 if studio else 9
+        lamp.visible_camera = not studio
         lamps.append(lamp)
+    if studio:
+        lamps.append(mesh([(-30, 0, -30), (-30, 0, 30), (30, 0, 30), (30, 0, -30)], [(0, 1, 2, 3)], 'floor'))
+        floor = bpy.data.materials['floor']
+        floor.use_nodes = True
+        floor.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.2, .2, .21, 1)
+        floor.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .7
     camera = bpy.data.objects.new('eye', bpy.data.cameras.new('eye'))
     camera.data.angle, camera.data.clip_start = math.radians(fov), .01
     camera.matrix_world = _facing(Vector(aim)-Vector(eye), Vector(eye))

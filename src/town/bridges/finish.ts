@@ -1,7 +1,7 @@
 import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,type Material,type MeshLambertMaterial,type MeshStandardMaterial,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,normalize,positionLocal,pow,property,
-  select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+  normalWorldGeometry,select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
@@ -11,9 +11,11 @@ import {groundTint} from '../ground/colours.js'
 import {carriageway} from '../ground/road.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {initialLevel} from '../../render/levels.js'
+import {SOAKS,deepened,rainedOn} from '../../render/soak.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {streetFill} from '../../render/street-sky.js'
-import {grainLight,slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {begins,damped,shines} from '../../render/water/onset.js'
+import {grainLight,mirrored,slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
 /** Light from open water reaches the outer soffit first. The girders
@@ -53,7 +55,7 @@ export function studyWeather(){
 
 const one=float(1),hold=(name:string)=>property('float',name)
 // What the paint tells the light, as in the ground shader.
-const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),tone:hold('deckTone'),
+const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),/** What the first drops leave of the light of the paving, and how far the film on it has closed. */damp:hold('deckDamp'),closes:hold('deckCloses'),tone:hold('deckTone'),
   recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain'),
   snow:hold('deckSnow'),ice:hold('deckIce'),drift:hold('deckDrift'),
   /** Whether this is a carriageway that one function paints here and on the ground, and how smooth tar makes it. */
@@ -228,8 +230,17 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried)))
   // Close by, a film with the street in it takes over, as on the ground.
   look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
-  albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
+  const hold=initialLevel.compact?look.soaked:select(moisture.greaterThan(0),mirrored(snow,reach),0).toVar()
+  // The first rain darkens the deck before it shines, as the street.
+  if(initialLevel.passes===3){
+    look.closes.assign(mix(1,shines(rain),begins))
+    look.damp.assign(damped(smoothstep(0,.36,rain.add(patina.sub(.5).mul(.12)).mul(step(.001,rain))).mul(step(.01,moisture)).mul(one.sub(snow)),look.closes,hold))
+    look.soaked.mulAssign(look.closes)
+  }
+  albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(hold))))
   albedo.mulAssign(one.sub(rain.mul(.18).mul(step(.01,moisture))))
+  if(initialLevel.passes===3)albedo.mulAssign(look.damp)
+  if(!initialLevel.compact)albedo.assign(deepened(albedo,rain.mul(one.sub(snow)).mul(step(.01,moisture).oneMinus()).mul(rainedOn(normalWorldGeometry)).mul(SOAKS.concrete)))
   if(kind==='SECONDARY'){
     const span=max(fwidth(lane.xy),vec2(.001)).toVar()
     If(id.lessThan(0),()=>{
@@ -272,6 +283,8 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   })
   If(moisture.greaterThan(.15),()=>{
     const damp=smoothstep(0,.35,rain).mul(smoothstep(.28,.64,patina.sub(one.sub(rain).mul(.45)))).mul(one.sub(snow)).toVar()
+    // What is only damp mirrors no sky. Where the street is known, the film below brings it.
+    if(!initialLevel.compact)damp.mulAssign(smoothstep(0,.09,rain).mul(mirrored(snow,distance(world,cameraPosition))).oneMinus())
     const sheen=mix(moisture.mul(driven?select(driven,0,.32):.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
     const fresnel=pow(one.sub(clamp(view.y,0,1)),4).mul(.96).add(.04).toVar()
     const spec=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))
@@ -283,7 +296,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   If(look.soaked.greaterThan(0),()=>{
     const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz
     const dry=directDiffuse.add(grainLight(directSpecular)).add(indirectDiffuse).add(indirectSpecular).toVar()
-    const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
+    const film=wetPaving(u,u.grains.value,initialLevel.passes===3?dry.div(look.damp):dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,...initialLevel.passes===3?{held:mix(rain,max(rain,.9),begins)}:{}})
     directDiffuse.assign(mix(dry,film,look.soaked))
     for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
   })

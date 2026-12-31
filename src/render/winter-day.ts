@@ -5,6 +5,7 @@ import {initialLevel} from './levels.js'
 import {falling} from './wetness.js'
 import {wind} from './wind.js'
 import type {SkyTime} from './weather.js'
+import {sandOn,thawOn} from '../core/calendar.js'
 
 /** Whether ploughs, salt, wheels and feet clear the streets in winter, as they do in Helsinki. Only Ultra can draw what that leaves. Below it
  * snow lies on a street as an even sheet with tracks. */
@@ -37,7 +38,7 @@ const NOON=2.6,HOURS=3.4
 
 /** How far the bare parts of a cleared street are wet, from 0 to 1. Salt and a noon near zero make slush and black slabs. In the evening the
  * same water is ice in the hollows. In a deep frost the stone is dry and grey. */
-export function meltwater(sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>&{season:'winter'}){
+export function meltwater(sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'|'day'>&{season:'winter'}){
   const past=((sky.hour-12.8+36)%24)-12,degrees=temperature(sky)+NOON*Math.exp(-((past/HOURS)**2))
   return .28*MathUtils.smoothstep(degrees,-12,-6)+.56*MathUtils.smoothstep(degrees,-4.2,-.6)
 }
@@ -47,9 +48,10 @@ export function createWinterDay(){
   let level:number|undefined,above=0
   return {
     /** Returns how wet the street is, or nothing where winter has no say in it. */
-    step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'|'year'>){
-      lacking.value=0
-      thawed.value=sky.year?.march??0
+    step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'|'year'|'day'>){
+      // In March the snow of the streets sinks, and what the winter has strewn comes out of it.
+      lacking.value=sky.day&&sky.season==='winter'?DEEP*.6*thawOn(sky.day):0
+      thawed.value=sky.year?.march??(sky.day?sandOn(sky.day):0)
       if(cleared&&sky.year){
         const {snow,fresh:last}=sky.year
         wintry.value=snow
@@ -73,7 +75,8 @@ export function createWinterDay(){
       }
       fresh.value=level
       laden.value=SUNKEN+(1-SUNKEN)*above
-      return meltwater({...sky,season:'winter'})*(1-.6*level)
+      // By the end of March the sun has dried the middle of a street to pale dust.
+      return meltwater({...sky,season:'winter'})*(1-.6*level)*(1-.8*thawed.value)
     },
     reset(){level=undefined}
   }

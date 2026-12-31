@@ -10,7 +10,9 @@ const RADIUS=300,TANGENT=16.7,STEP=1
 const APART=2.65,TIE=1.3
 const FROG=2*FACE,THROW=.13
 
-export type MappedLine={points:Point[],depot?:boolean,electrified?:boolean}
+export type MappedLine={points:Point[],depot?:boolean,electrified?:boolean,
+  /** A track of Helsinki Central, where the stones reach from wall to wall. */
+  yard?:boolean}
 export type Track={p:Point[],s:number[],source:number[],joints:Joint[],lead:number,layer:number}
 type Sample={u:number,main:number,branch:number,y:number}
 /** Two tracks that share their bed. `y` is how far the branch lies to the right of the main track. */

@@ -31,7 +31,7 @@ const FALLEN=1e6
 
 /** What the water lies on. All of it is asked in metres east and south. */
 export interface Bed {
-  /** Height in metres, how fast the ground drinks (0 for stone, 1 for a lawn) and how fast it falls into a drain. Asked once, as the place comes near. */
+  /** Height in metres, how fast the ground drinks (0 for stone, 1 for a lawn, and less than 0 where more water comes than falls there) and how fast it falls into a drain. Asked once, as the place comes near. */
   at(p:V2):{height:F;drinks:F;drain:F;/** How much of that height only the water knows. The ground is drawn without its camber, its hollows and its kerbs, so what flies starts and lands that much lower. */unseen:F}
   /** Metres of water that stand there after a long rain, for a place that just came near. */
   start(p:V2):F
@@ -62,7 +62,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
   const {side,cell}=grids,wide=travelling(side,cell),count=side*side
   // Depth, metres a second across the east and the south side of a cell, and how much it foams.
   const state=[instancedArray(count,'vec4'),instancedArray(count,'vec4')],ground=instancedArray(count,'vec4'),fallen=instancedArray(count,'uint').toAtomic()
-  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number(),tick=number(BEAT)
+  const rain=number(),dries=number(),stale=number(1),fresh=number(1),beat=number(),tick=number(BEAT),film=number(HOLDS)
   const places=Array.from({length:WHEELS},()=>new Vector4()),shapes=Array.from({length:WHEELS},()=>new Vector4()),at=listed(places),form=listed(shapes),late=number()
   const look=(from:typeof state[number],c:V2)=>from.element(wide.index(c)) as unknown as V4
   const smooth=(from:typeof state[number],p:V2)=>{
@@ -101,8 +101,8 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
         const drop=level.sub(other.x.add(there)).toVar(),deep=max(level,other.x.add(there)).sub(max(b.x,there)).toVar()
         const v=was.add(drop.mul(tick).mul(GRAVITY/cell)).toVar()
         // The thinner the film, the more it sticks.
-        // What only rocks to and fro comes to rest, or the outline of a puddle would creep for a minute.
-        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).add(exp(v.div(.12).pow2().negate()).mul(ROCKS)).mul(tick)
+        // What only rocks to and fro comes to rest, or the outline of a puddle would creep for a minute. The stream along a kerb is driven all the time and stays free of that.
+        const drag=float(.004).mul(abs(v)).div(max(deep,1e-4)).add(float(2.2e-6).div(max(deep.mul(deep),1e-8))).add(exp(v.div(.12).pow2().negate()).mul(step(0,b.y)).mul(ROCKS)).mul(tick)
         const last=next.sub(wide.corner)
         out.push(select(deep.greaterThan(HOLDS).and(max(last.x,last.y).lessThan(side-.5)),v.div(drag.add(1)),0).toVar())
       }
@@ -146,7 +146,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       h.subAssign(deep.mul(lifted))
       // They press the film out of the grain too. As long as it rains, that closes again within seconds.
       h.subAssign(min(h,HOLDS).mul(lifted).mul(.8))
-      h.addAssign(max(float(HOLDS).sub(h),0).mul(b.y.oneMinus()).mul(rain.mul(6e4*BEAT).min(.05)))
+      h.addAssign(max(film.sub(h),0).mul(b.y.oneMinus().min(1)).mul(rain.mul(6e4*BEAT).min(.05)))
       // A drain takes it as fast as it comes. Grass drinks, and stone dries, the thinnest film last.
       h.mulAssign(exp(b.z.mul(-BEAT)))
       h.subAssign(max(b.y.mul(2e-3*BEAT),dries.mul(BEAT)).mul(smoothstep(HOLDS*.5,HOLDS*1.5,h).mul(.9).add(.1)))
@@ -250,10 +250,10 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
     /** Forget all water. The next step fills the hollows as the bed says. */
     forget(){fresh.value=1;wide.before.value.set(1e6,1e6);fine?.before.value.set(1e6,1e6);left=0;rough=LEVELS},
     /** Goes on by `seconds`. `then` gives what else runs after each step. Returns how many steps that were. */
-    update(seconds:number,eye:{x:number;z:number},front:{x:number;z:number},now:{rain:number;dries:number;drops:number},rolling:readonly Wheel[],then:readonly ComputeNode[]=[]){
+    update(seconds:number,eye:{x:number;z:number},front:{x:number;z:number},now:{rain:number;dries:number;drops:number;/** How much of the grain of the stone is full. */film?:number},rolling:readonly Wheel[],then:readonly ComputeNode[]=[]){
       left=Math.min(left+Math.max(0,seconds),(MOST+.999)*BEAT)
       const n=Math.floor(left/BEAT+1e-4)
-      rain.value=now.rain;dries.value=now.dries
+      rain.value=now.rain;dries.value=now.dries;film.value=HOLDS*(now.film??1)
       seat(rolling)
       wide.move(eye.x,eye.z)
       if(stale.value||!wide.before.value.equals(wide.corner.value))display.compute(lay)
@@ -261,6 +261,7 @@ export function createField(display:Display,bed:Bed,grids:Grids=GRIDS){
       if(rough){
         for(const shape of shapes)shape.y=0
         tick.value=LONG
+        rain.value=dries.value=0
         for(let i=0;i<AT_ONCE;i++){
           display.compute(flow)
           display.compute(settle)

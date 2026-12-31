@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 3.17.1 · 2026-12-31
+
+- On Ultra, two short kerbs in the new map no longer keep the streets around them from loading.
+
 ## 3.17.0 · 2026-12-31
 
 - Fences and garden walls stand where the real ones do, from the netting before the Kindergarten Museum to iron railings and the tall wire around football pitches. Gates and driveways are open.

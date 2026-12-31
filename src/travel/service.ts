@@ -41,6 +41,10 @@ export interface BoundRun<T extends Timings = Timings> {
   layover?: LayoverStep[]
   /** One run from end to end that calls nowhere. */
   through?: {leg: RunSection, duration: number}
+  /** How this driver goes from each stop to the next one, where it is not as everybody does. */
+  driven?: readonly (RunSection|undefined)[]
+  /** Seconds that this driver stands at a stop at least, also with time to make up. */
+  stands?: readonly (number|undefined)[]
 }
 export interface Run extends BoundRun<Trip> {
   key: string
@@ -160,6 +164,8 @@ export function bend(route: Route,s: number,curvature: number){
   return Math.sqrt(1.3/Math.max(.0005,Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))/(b-a)))
 }
 
+/** The hardest that a tram brakes and pulls away, in m/s². */
+const BRAKE=2.45,PULL=1.2
 /** Every so many steps a section notes the time. */
 const MARK=16
 
@@ -200,12 +206,34 @@ export class RunSection {
       this.v[j]=Math.min(this.v[j],Math.sqrt(this.v[j+1]**2+2*this.ds*1.04))
     }
     this.marks=new Float64Array(Math.floor(n/MARK)+1)
+    this.minimum=this.settle()
+  }
+
+  /** Note the times once the speeds are known. Returns the whole time. */
+  private settle(){
+    const n=this.v.length-1
     let t=0
     for(let j=1;j<=n;j++){
       t+=this.takes(j)
       if(j%MARK===0)this.marks[j/MARK]=t
     }
-    this.minimum=t
+    return t
+  }
+
+  /** The same section between two stops at the speeds of one driver, by the share of the way. The limits of the track hold. */
+  drivenAt(route: Route,speed: (share: number)=>number): RunSection{
+    const v=new Float64Array(this.v.length),n=v.length-1
+    for(let j=1;j<n;j++){
+      const s=this.start+j*this.ds,{limit,curvature}=route.run(s,here)
+      // Nobody stands between two stops here. Signals and traffic see to that.
+      v[j]=Math.min(limit/3.6*.991,bend(route,s,curvature),Math.max(.6,speed(j/n)),Math.sqrt(v[j-1]**2+2*this.ds*PULL))
+    }
+    for(let j=n-1;j>0;j--)v[j]=Math.min(v[j],Math.sqrt(v[j+1]**2+2*this.ds*BRAKE))
+    const own=this.moved(0)
+    own.v=v
+    own.marks=new Float64Array(this.marks.length)
+    own.minimum=own.settle()
+    return own
   }
 
   /** Seconds from the step before to this one. */
@@ -452,7 +480,7 @@ export class RunningChart {
       out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
       return out
     }
-    legs[i].atInto(-until,arrive[i+1]-run.depart[i],out,hint)
+    ;(run.driven?.[i]??legs[i]).atInto(-until,arrive[i+1]-run.depart[i],out,hint)
     out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
     return out
   }

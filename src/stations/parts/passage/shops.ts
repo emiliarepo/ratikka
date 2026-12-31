@@ -1,6 +1,7 @@
-import {ShapeUtils,Vector2,type Group} from 'three'
+import {Mesh,ShapeUtils,Vector2,type Group,type Material} from 'three'
 import {batchArtwork} from '../platforms/finishes.js'
 import {Batch,type Point} from '../platforms/frame.js'
+import {stocked} from './goods.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {add,dist,mix,normal,sub,unit,type Plan} from '../access/passage.js'
 
@@ -90,8 +91,8 @@ export function shopPlaces(room:ShopRoom){
   }
 }
 
-/** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass. */
-export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
+/** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass, and `pane` a glass that mirrors the hall before it. */
+export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink,pane?:Material){
   let fine=rich
   const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
@@ -127,27 +128,27 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
     for(const [i,y] of levels.entries()){
       f.block(from,to,y-.03,y,0,depth,steel)
       const room=(levels[i+1]??y+.42)-y-.1
-      for(let s=from+.04;s<to-.2;){
-        const wide=(fine?.09:.2)+.09*chance(),tall=room*(.5+.5*chance()),colour=pick(look.goods),n=fine?2+Math.floor(chance()*4):2
-        // Bottles have a neck, packets a label.
-        const bottle=fine&&chance()<.3,label=pick([0xf4efe2,0xe9d9a8,0x2b2d33,0xf4efe2])
-        for(let k=0;k<n&&s<to-wide;k++,s+=wide+.012){
-          const d=depth-.05-.04*chance()
-          if(bottle){
-            const m=s+wide/2
-            f.quad(m-.036,m+.036,y,y+room*.62,d,colour,[.7,1.05,1.1,.8])
-            f.quad(m-.014,m+.014,y+room*.62,y+room*.92,d,colour,[.8,1.1,1.1,.8])
-            f.quad(m-.03,m+.03,y+room*.18,y+room*.42,d+.004,label)
-            continue
-          }
-          f.quad(s,s+wide,y,y+tall,d,colour,[.78,.78,1.08,1.08])
-          if(fine){
-            f.quad(s+.01,s+wide-.01,y+tall*.3,y+tall*.55,d+.004,label,[.8,.8,.95,.95])
-            if(y+tall<1.6)f.flat(s,s+wide,y+tall,.06,d,colour,.9)
-          }
+      const {goods,prices}=stocked(from+.02,to-.02,room,look.goods,chance,!fine)
+      for(const {kind,x,wide,tall,deep,back,colour,label,lies} of goods){
+        const front=depth-back,w=lies?tall:wide,t=lies?wide:tall,l=x-w/2,r=x+w/2
+        if(!fine){f.quad(l,r,y,y+t,front,colour,[.78,.78,1.08,1.08]);continue}
+        if(kind==='bottle'&&!lies){
+          // A round body is brightest a little beside its middle.
+          f.quad(l,x,y,y+t*.62,front,colour,[.55,1.1,1.15,.6]);f.quad(x,r,y,y+t*.62,front,colour,[1.1,.5,.55,1.15])
+          f.quad(x-wide*.17,x+wide*.17,y+t*.62,y+t,front-.01,colour,[.7,.95,.95,.7])
+          f.quad(x-wide*.19,x+wide*.19,y+t*.93,y+t,front-.006,label)
+          f.quad(l+.004,r-.004,y+t*.16,y+t*.42,front+.003,label,[.7,.7,.95,.95])
+          continue
         }
-        s+=.03
+        const round=kind==='jar'||kind==='tin'
+        f.quad(l,r,y,y+t,front,colour,round?[.6,1,1.06,.66]:[.74,.74,1.06,1.06])
+        if(kind==='jar'&&!lies)f.quad(l-.002,r+.002,y+t*.84,y+t,front+.004,label,[.7,1,1,.7])
+        else if(!lies)f.quad(l+w*.1,r-w*.1,y+t*.32,y+t*.62,front+.004,label,[.8,.8,.95,.95])
+        if(y+t<1.6)f.flat(l,r,y+t,Math.max(.03,front-deep),front,colour,.9)
       }
+      // The strip with the prices runs along the edge.
+      f.quad(from,to,y-.034,y+.004,depth+.004,0xe9e8e2,[.8,.8,1,1])
+      if(fine)for(const {x,wide,sale} of prices)f.quad(x-wide/2,x+wide/2,y-.032,y+.002,depth+.007,sale?0xe8c52a:0xfdfdfb)
     }
     for(const s of [from,to])f.block(s-.02,s+.02,0,(levels.at(-1)??1)+.36,0,depth,0x8d9091)
   }
@@ -329,7 +330,10 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
       }
       for(const e of edges([front.at(-1)!,...back,front[0]]))framed(art,...e,facing(...e,mid)).quad(0,dist(...e),INSIDE,top,.02,ink)
     }
-    return panes.finish(group,.16)
+    const release=panes.finish(group,.07)
+    const sheets=pane&&group.children.at(-1)
+    if(pane&&sheets instanceof Mesh){(sheets.material as Material).dispose();sheets.material=pane}
+    return release
   }
   /** The rooms behind the glass, one by one. */
   function* finishing(group:Group):Steps<()=>void>{
