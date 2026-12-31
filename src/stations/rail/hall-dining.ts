@@ -28,8 +28,11 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
   function shell(room:Area,wall:number,ground:number,over:number,inner:'east'|'west'){
     floor.flat(room,F,ground)
     // Worn pale where everybody walks: in from the hall, and along the bar.
-    const worn=has.near(ground,dice(2),0)+0x0c0a08
-    floor.flat({u0:room.u0+1.6,u1:room.u1-1.6,v0:-21.1,v1:-19},F+.003,worn,false);floor.flat({u0:room.u0+3,u1:room.u1-2,v0:-32.3,v1:-31.5},F+.003,worn,false)
+    // Each step is a little paler and narrower, so that no edge shows.
+    for(let i=0;i<5;i++){
+      const pale=ground+0x030202*(i+1),edge=i*.16,h=F+.003+i*.0008
+      floor.flat({u0:room.u0+1.2+edge*3,u1:room.u1-1.2-edge*3,v0:-21.3+edge,v1:-18.8-edge},h,pale,false);floor.flat({u0:room.u0+2.6+edge*3,u1:room.u1-1.7-edge*3,v0:-32.6+edge*.6,v1:-31.2-edge*.6},h,pale,false)
+    }
     walls.flat(room,TOP,over)
     const windows=Array.from({length:5},(_,i)=>room.u0+(room.u1-room.u0)*(i+.5)/5)
     // Five tall windows of oak towards Kaivokatu.

@@ -12,7 +12,7 @@ export {bodySections} from '../core/route.js'
 import type {Point,Routes} from '../core/route.js'
 import type {Run,ActiveRun} from './service.js'
 import type {Coupled} from '../vehicles/commuter/coupling.js'
-import type {WorkStock} from '../vehicles/stock.js'
+import type {Stock,WorkStock} from '../vehicles/stock.js'
 import type {RailSharing} from './sharing/index.js'
 import {record,list,numbers} from '../core/rc.js'
 
@@ -37,6 +37,8 @@ export interface DutyRun extends Run, Coupled {
   vehicle?: string
   number?: number
   flip?: boolean
+  /** The very vehicle that makes this run, where the timetable's own choice does not count. */
+  body?: {readonly stock:Stock;readonly number:number}
 }
 export interface ActiveDuty extends ActiveRun {
   run: DutyRun

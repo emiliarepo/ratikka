@@ -153,6 +153,12 @@ function* joinStreets(roads:readonly Road[]){
 
 /** How much of the traffic of the busiest street each rank has. */
 const LOAD=[.25,.33,.47,.65,.88,1]
+/** The same for bare asphalt, where only studs by the million wear a path that shows. */
+const RUBBED=[.1,.12,.18,.25,.42,.58,.85,.95]
+/** From 0 to 1: how much of the wear of a street shows at a place on bare ground. The fewer drive there, the more of it is broken. */
+const unbroken=(x:number,z:number,load:number)=>mix(smooth((drift(x/19+3.7,z/19-8.3)*.65+drift(x/6.3-5.1,z/6.3+2.9)*.35-.3)*2.6),1,load*load)
+/** Metres beside a junction where cars wait, brake and drip. */
+const WAITING=22
 /** The two paths of a lane in snow at one place, in metres from the street's line: how hard wheels press there, and how wide. The strip
  * between them is rubbed grey. All of it hangs on the place alone, so it runs on where a street is cut, and no two streets are alike. */
 interface Worn {mid:number;gauge:number;left:number;right:number;bed:number;wide:number;broad:number
@@ -190,7 +196,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number,stops:Walks[
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
   roads.sort((a,b)=>priority(b)-priority(a))
   for(const {street,x,z,tile,joints} of roads){
-    const paths:Path[]=[],load=LOAD[street.rank]??1
+    const paths:Path[]=[],load=(winter?LOAD:RUBBED)[street.rank]??1
     // Snow keeps the marks of a few cars as well.
     const weight=winter?(load+1)/2:load
     const atEdge=(s:number)=>{
@@ -230,6 +236,12 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number,stops:Walks[
       }
       return lane
     })
+    // Tyres rub in a bend as well.
+    const waits=(s:number)=>{
+      const a=street.at(s-5),nx=a.nx,nz=a.nz,b=street.at(s+5)
+      return Math.max(0,(1-nx*b.nx-nz*b.nz)*9,...street.cuts.map(([a,b])=>1-Math.max(a-s,s-b,0)/WAITING))
+    }
+    let whole=1,drip=0
     let from=1,to=influence(0),behind:Worn[]=[],ahead:Worn[]=[],laid=-1
     for(let s=0;s<street.length;s+=.125){
       if(s%2===0)yield
@@ -281,7 +293,8 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number,stops:Walks[
         }
         continue
       }
-      const pressure=weight*ends*clear
+      if(Number.isInteger(s)){whole=unbroken(west+a,north+b,load);drip=.3+.7*smooth(waits(s))}
+      const pressure=weight*ends*clear*whole
       for(const [l,lane] of running(s,p).entries()){
         // Keep right. The passing lane sees fewer wheels.
         const use=lane.rank?.73:1
@@ -293,7 +306,7 @@ function* draw(roads:Road[],winter:boolean,west:number,north:number,stops:Walks[
           stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
         }
         // Engines drip between the wheels. Elsewhere so faint a mark in this channel shows nothing.
-        if(mended(winter))stamp((a+p.nx*mid)*SCALE,(b+p.nz*mid)*SCALE,1.95,.35*load*ends*(.8+.2*Math.sin(phase*.31)),1)
+        if(mended(winter))stamp((a+p.nx*mid)*SCALE,(b+p.nz*mid)*SCALE,1.95,(.35*load+.1*drip)*drip*ends*(.8+.2*Math.sin(phase*.31)),1)
       }
     }
     for(const p of paths){

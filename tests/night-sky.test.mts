@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {daysAt,moonWay,overCity,starWay,turnOf} from '../web/core/heavens.js'
-import {Nights,USUAL,silverShown,tide} from '../web/core/nights.js'
+import {CLOSES,CROWN,FOLDS,GONE,Nights,PATCHES,RAYS,ROUND,USUAL,outburst,silverShown} from '../web/core/nights.js'
 import {listed} from '../web/render/night/stars.js'
 import {moonlight} from '../web/render/night/moon.js'
 import {momentOf} from '../web/render/helsinki.js'
@@ -66,9 +66,24 @@ test('a night stays what it is for the whole ride, and its light changes slowly'
   const nights=new Nights(()=>.01),first=nights.step(0,winter)
   assert.ok(first.lights>0)
   assert.equal(nights.step(300,winter).seed,first.seed)
-  for(const great of [false,true])for(let age=0;age<1200;age+=.5){
-    const a=tide(age,3,great),b=tide(age+.5,3,great)
-    assert.ok(Math.abs(a.lights-b.lights)<.02&&Math.abs(a.near-b.near)<.02)
-    assert.ok(a.lights>.3&&a.lights<=1&&a.near>=0&&a.near<=1)
+  for(const great of [false,true])for(let age=0;age<2*ROUND;age+=.5){
+    const a=outburst(age,3,great),b=outburst(age+.5,3,great)
+    for(const part of ['lights','near','fold','rays','crown','patches'] as const){
+      assert.ok(Math.abs(a[part]-b[part])<.08,part+' jumps at '+age)
+      assert.ok(a[part]>=0&&a[part]<=1.001,part+' '+a[part]+' at '+age)
+    }
+    assert.ok(a.lights>.15)
   }
+})
+test('northern lights build from a quiet arc to a crown, and go in patches',()=>{
+  const at=(age:number,great=true)=>outburst(age,3,great)
+  for(let age=0;age<FOLDS;age+=5)assert.deepEqual([at(age).fold,at(age).rays,at(age).crown,at(age).patches],[0,0,0,0],'minutes of nothing but an arc')
+  assert.ok(at(RAYS-8).fold>.9&&at(RAYS-8).rays===0,'folds come before rays')
+  assert.ok(at(RAYS+14).rays===1&&at(RAYS+14).crown===0,'rays come within seconds')
+  const full=Array.from({length:ROUND},(_,s)=>at(s).crown).filter(crown=>crown>.5).length
+  assert.ok(full>=25&&full<=45,'the crown lasts half a minute and not '+full)
+  assert.ok(at((CROWN+CLOSES)/2).lights>at(100).lights*2)
+  assert.ok(at(PATCHES+40).patches===1&&at(PATCHES+40).crown===0)
+  assert.equal(at(GONE).patches,0)
+  for(let age=0;age<ROUND;age++)assert.ok(at(age,false).crown===0&&at(age,false).near<.25,'usual ones stay in the north')
 })

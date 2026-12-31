@@ -1,9 +1,11 @@
 import {Answer} from './answers.js'
+import {Bed} from './bed.js'
 import {BLOCK,Band,Hits,Low,Noise,db,ease,unit,type Hit} from './dsp.js'
+import {Doorway} from './doors.js'
 import {Driver} from './driver.js'
 import {Flank} from './flank.js'
 import {Midnight,SECTORS} from './midnight.js'
-import {Bird,Event,Water} from './nature.js'
+import {Bird,Event,Water,falls} from './nature.js'
 import {Breath,Crowd,Steps,Talk,floors} from './people.js'
 import {SHOT_AT,EVENT,EVENTS,EVENT_AT,FOOT,IMPACT,NOTCH,OWN_FOOT,RATTLE,S,TRAM_BELL,BIKE_BELL,VOICE,VOICES,VOICE_AT,W,WALL_AT,WALLS,kinds,PACKET} from './packet.js'
 import {Blow,Road,wheels} from './road.js'
@@ -14,6 +16,10 @@ import {Voice} from './voice.js'
 import {Weather,type Air} from './weather.js'
 
 const TRAMS=3
+/** A shoe on the ground, one metre away. The ear leans towards other people, and leaves out its own shoes. */
+const SHOE=73,OWN=67.5
+/** Metres from which a street no longer answers a sound as strongly as one that is near. Tyres are low between the parked cars, and what they say stays there. */
+const FILLS=14,ROADS=6
 /** The browser makes what it turns to a side louder than the phone's own way does. */
 const TURN=.7
 /** The loudest moment of a bang at the ears, how strongly the street answers it, and what steel and glass let in of its lowest tones. */
@@ -53,6 +59,7 @@ class Slot{
   private readonly water:Water
   private readonly blow:Blow
   private readonly event:Event
+  private readonly door:Doorway
   /** Made when it is first needed, which most nights never do. */
   private answer?:Answer
   private readonly thing:Things
@@ -67,6 +74,7 @@ class Slot{
     this.water=new Water(rate,noise)
     this.blow=new Blow(rate,noise)
     this.event=new Event(rate,noise)
+    this.door=new Doorway(rate,noise)
     this.thing=new Things(rate,noise)
   }
   become(id:number,kind:number){
@@ -77,32 +85,35 @@ class Slot{
     if(name==='steps')this.steps.reset()
     else if(name==='talk')this.talk.reset()
     else if(name==='bird')this.bird.reset()
-    else if(name==='siren'||name==='church'||name==='door')this.event.reset()
+    else if(name==='siren'||name==='church')this.event.reset()
+    else if(name==='door')this.door.reset()
     else if(name==='horn'||name==='gong'||name==='dog')(this.answer??=new Answer(this.rate,this.noise)).reset()
     else if(name==='thing')this.thing.reset()
     else if(name==='crowd')(this.crowd??=new Crowd(this.rate,this.noise)).reset()
     this.fresh=true
   }
+  private readonly silence=new Float32Array(BLOCK)
   private fresh=true
   /** What it last heard of its sound, for the moment in which it leaves. */
   readonly kept=new Float32Array(VOICE)
-  foot(floor:number,run:number,force:number,wet:number,cold:number){this.steps.land(floor,run,force,wet,cold)}
+  foot(floor:number,run:number,force:number,wet:number,cold:number,sole:number,deep:number){this.steps.land(floor,run,force,wet,cold,sole,deep)}
   ring(type:number){if(kinds[this.kind]==='gong')this.answer?.strike(type===machines.indexOf('sparakoff'));else this.road.bell()}
   render(p:Float32Array,o:number,w:Float32Array):Float32Array{
     const get=(k:number)=>p[o+k],name=kinds[this.kind],seed=get(S.seed)
     if(name==='road'){
       const {trip}=this.road
       trip.type=get(S.type);trip.speed=get(S.speed);trip.power=get(S.power);trip.brake=get(S.brake)
-      trip.wet=w[W.soak];trip.snow=w[W.snow];trip.setts=get(S.setts);trip.seed=seed;trip.studs=get(S.amount)
+      trip.wet=w[W.soak];trip.snow=w[W.snow];trip.setts=get(S.setts);trip.seed=seed;trip.studs=get(S.amount);trip.pool=get(S.sand);trip.rests=true
       if(this.fresh)this.road.reset()
       this.fresh=false
       return this.road.render()
     }
-    if(name==='steps')return this.steps.render(get(S.type),db(62))
+    if(name==='steps')return this.steps.render(get(S.type),db(SHOE))
     if(name==='talk')return this.talk.render(seed,get(S.amount))
     if(name==='bird')return this.bird.render(get(S.type),get(S.amount))
     if(name==='shore')return this.water.shore(w[W.wind])
-    if(name==='gutter')return this.water.gutter(Math.max(.05,get(S.amount)),seed)
+    if(name==='gutter')return falls[get(S.type)]==='drain'?this.water.drain(get(S.amount),seed):this.water.pipe(get(S.amount),seed)
+    if(name==='door')return this.door.render(get(S.amount))
     if(name==='vent')return this.blow.vent(seed)
     if(name==='thing')return this.thing.render(get(S.type),get(S.power),get(S.speed))
     if(name==='crowd'&&this.crowd)return this.crowd.render(seed,get(S.amount))
@@ -114,7 +125,7 @@ class Slot{
       if(name==='gong')return answer.gong()
       if(name==='dog')return answer.dog(get(S.amount))
     }
-    return this.event.door()
+    return this.silence
   }
 }
 
@@ -152,6 +163,7 @@ export class Engine{
   private readonly under=new Float32Array(BLOCK)
   private readonly hits:Hits
   private readonly weather:Weather
+  private readonly bed:Bed
   private readonly hall:Hall
   private readonly second?:Hall
   private readonly ground?:Ground
@@ -193,6 +205,7 @@ export class Engine{
     this.driver=new Driver(rate,new Noise(3301))
     this.flank=new Flank(rate)
     this.weather=new Weather(rate,new Noise(4177))
+    this.bed=new Bed(rate)
     this.hall=new Hall(rate,street,3)
     if(!turned){this.second=new Hall(rate,beyond,3);this.ground=new Ground(rate)}
     this.room=new Hall(rate,cabin)
@@ -231,11 +244,12 @@ export class Engine{
         motion.brake=now[o+S.brake]
         motion.doors=now[o+S.doors]
         motion.wet=now[W.soak]
-        motion.sand=now[o+S.sand]
-        motion.slip=now[o+S.slip]
+        motion.spin=now[o+S.spin]
+        motion.sand=motion.slip=0
         motion.snow=now[W.snow]
         motion.far=now[o+S.amount]>0
         motion.indoor=now[o+S.indoor]>0
+        motion.cab=motion.indoor&&now[W.inside]>1.5
         motion.rests=motion.indoor&&now[W.hush]>0
       }
       if(part===0||part===1||part===2){
@@ -243,6 +257,9 @@ export class Engine{
         motion.bridge[part]=now[o+S.setts]
         motion.rough[part]=now[o+S.rough]
         motion.ground[part]=now[o+S.ground]
+        const sand=motion.sands[part]=now[o+S.sand],slip=motion.slips[part]=now[o+S.slip]
+        motion.sand=Math.max(motion.sand,sand)
+        motion.slip=Math.max(motion.slip,slip)
       }
     }
     for(let i=0;i<count;i++){
@@ -252,7 +269,7 @@ export class Engine{
         tram?.impact(b,c,d)
         if(!b&&tram?.motion.indoor&&this.w[W.inside]>1.5)this.driver.jolt(c)
       }
-      else if(what===FOOT)this.slots[a]?.foot(b,c,d,this.soles(b),w[W.cold])
+      else if(what===FOOT){const o=VOICE_AT+a*VOICE;this.slots[a]?.foot(b,c,d,this.soles(b),w[W.cold],now[o+S.amount],now[o+S.sand])}
       else if(what===OWN_FOOT)this.shoes.land(b,c,d,this.soles(b),w[W.cold])
       else if(what===TRAM_BELL)this.bell()
       else if(what===RATTLE)this.trams[a]?.rattle(b)
@@ -329,7 +346,7 @@ export class Engine{
         sound=slot.render(slot.kept,0,w)
       }
       const inside=wanted&&now[o+S.indoor]>0
-      voice.run(sound,left,right,wallLeft,wallRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:14,inside?1:open,leaves)
+      voice.run(sound,left,right,wallLeft,wallRight,inside?indoors:out,now,inside?0:echoes,wanted,turned,inside?4:kinds[slot.kind]==='road'?ROADS:FILLS,inside?1:open,leaves)
       if(!inside)for(let i=0;i<BLOCK;i++)direct[i]+=voice.straight[i]
     }
     if(w[W.inside]<.5)this.ground?.run(direct,left,right,ROUND)
@@ -406,7 +423,7 @@ export class Engine{
     const {own,w,now,self,left,right,openLeft,openRight,out,indoors}=this,inside=w[W.inside]>.5
     own.fill(0)
     if(!inside){
-      const s=this.shoes.render(now[W.floor],db(70))
+      const s=this.shoes.render(now[W.floor],db(OWN))
       for(let i=0;i<BLOCK;i++)own[i]+=s[i]
       if(now[W.riding]>0){
         const {trip}=this.bike
@@ -440,6 +457,7 @@ export class Engine{
     air.sweep=this.now[W.sweep]
     if(this.wiper>=0)this.wiper+=dt
     weather.open(air)
+    if(inside<.98&&(w[W.walk]>.01||w[W.tyres]>1e-6))this.bed.run(openLeft,openRight,w[W.walk]*(1-inside),w[W.near],w[W.tyres]*(1-inside),w[W.soak],w[W.snow])
     hall.to(w[W.tail],w[W.dull],w[W.wide])
     for(let i=0;i<BLOCK;i++)out[i]+=this.asked[i]
     this.asked.fill(0)

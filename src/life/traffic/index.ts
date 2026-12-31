@@ -22,7 +22,9 @@ type RoadUser=VisibleRoadUser & (
 )
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A motor vehicle sharing the road with cyclists.
-export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number,rider?:number)=>Box[]}
+export interface Foreign extends Box {id?:number;speed:number;waitingFor?:number;turn?:number;through?:(id:number,rider?:number)=>Box[]
+  /** The cyclist that the queue in front of this driver waits for. */
+  rider?:(id:number)=>number|undefined}
 interface Cyclist extends Foreign {
   cycle:true
   ahead(seconds:number,accelerate?:boolean):Box
@@ -1927,19 +1929,26 @@ function yieldTo(a:Request,others:readonly Foreign[]){
 // A steady stream would keep a side road closed for good. After a while whoever can still
 // stop for a car that waits there lets it out, unless they are in its way already.
 function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
-  // The rider holding a car on the rails can be waiting for another rider.
-  // Let the front of that queue cross first, still clear of the tram itself.
-  if(trams.some(t=>t.clearing!==undefined))trams=trams.map(t=>{
-    if(t.speed||t.clearing===undefined)return t
-    let rider=actors.find(a=>a.id===t.clearing)
-    for(let n=0;rider&&!rider.speed&&n<actors.length;n++){
-      const next:Actor|Tram|undefined=rider.blockedBy
+  // Whoever holds a stopped tram can be waiting for somebody else, through any number of cyclists and drivers.
+  // The cyclist at the front of them all goes first, still clear of the tram itself. That tram cannot
+  // move before they do, so it must not hold them back.
+  if(trams.some(t=>!t.speed&&timed(t)&&!t.doors))trams=trams.map(t=>{
+    if(t.speed||!timed(t)||t.doors)return t
+    const first=t.clearing===undefined?clearance.blocker(t,t.claim):actors.find(a=>a.id===t.clearing)
+    let rider=first,cars=t.clearing!==undefined
+    for(const seen=new Set<Actor>();rider&&!rider.speed&&!seen.has(rider);){
+      seen.add(rider)
+      const {outside,blockedBy:next}:Actor=rider
       // The leader keeps priority as it starts. Taking it away after
       // the first pedal stroke would stop it again on the next tick.
-      if(!next||!('id' in next)||next.kind!=='cycle')break
-      rider=next
+      if(outside!==undefined){
+        const id=others.find(b=>b.id===outside)?.rider?.(outside),front=id===undefined?undefined:actors.find(a=>a.id===id)
+        if(!front)break
+        rider=front;cars=true
+      }else if(next&&'id' in next&&next.kind==='cycle')rider=next
+      else break
     }
-    return rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
+    return cars&&rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
   })
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
