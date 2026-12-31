@@ -6,6 +6,7 @@ import {Rounds} from '../../core/rounds.js'
 import {frost} from '../frost.js'
 import {four,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
+import {sunVeil} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {storm} from '../storm.js'
 import type {Sky,SkyTime} from '../weather.js'
@@ -23,7 +24,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];tram?:MovingCar['train'];road?:readonly RoadBody[];people?:readonly Passer[];cabin?:Cabin|null;/** A car of the Metro that the eye sits in on Ultra. Its glass stays dry. */roofed?:number;/** How far the eye is inside the halls of a station, which work out their own daylight and lamps. */inHall?:number;below?:number;carriage?:Pick<Cabin,'x'|'y'|'z'|'tx'|'tz'|'along'>;tracking?:boolean;still?:boolean
   /** The hours pass by in this picture, far below the eye. */
   hours?:boolean
   /** Seconds that lie on each other in this picture, and since the one before. The camera has to stand still. */
@@ -344,7 +345,7 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       // A few broad, faint rays that end at their own lengths. Many fine ones look ruled.
       const needles=grain(vec2(angle.mul(.043),.31)).x.mul(grain(vec2(angle.mul(.19),.73)).y).mul(exp(r.mul(grain(vec2(angle.mul(.071),.57)).x.mul(-13).sub(4))))
       const star=pow(abs(cos(angle.mul(3).add(.5))),90).mul(exp(r.mul(-9))).mul(.22)
-      const veil=exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012))).add(needles.mul(.3)).add(star)
+      const veil=(initialLevel.passes===3?sunVeil(r):exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012)))).add(needles.mul(.3)).add(star)
       c.assign(u.sunlight.mul(veil))
       c.addAssign(vec3(1,.72,.45).mul(.085).mul(exp(abs(d.y).mul(-150))).mul(exp(abs(d.x).mul(-2.4))))
       const axis=vec2(.5).sub(sunLens.xy).mul(vec2(aspect,1)).toVar()
@@ -558,8 +559,9 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     u.wetGlass.value=wet
     u.flaky.value=flaky
     u.housed.value=Number(!cab&&!!c)
-    u.roofed.value=ctx.roofed??0
-    u.shallow.value=u.roofed.value*(1-(ctx.below??0))
+    // The few rays of the street find next to nothing between the walls of a hall, and left blotches on its plaster.
+    u.roofed.value=Math.max(ctx.roofed??0,ctx.inHall??0)
+    u.shallow.value=(ctx.roofed??0)*(1-(ctx.below??0))
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){

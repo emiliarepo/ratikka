@@ -1,6 +1,7 @@
 import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
 import {fence} from '../town/buildings/walls.js'
+import {fewer} from '../town/yards/sizes.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -19,6 +20,7 @@ import {packPiece,packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata,trainTunnels} from '../stations/rail/index.js'
+import {yardOf} from '../stations/rail/central-yard.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import {buildScenery,type StationModule,type StationScenery,type StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
@@ -63,9 +65,12 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import {stance} from '../town/flora/stance.js'
+import {undergrowth} from '../town/flora/undergrowth.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
 import {blowing,type Squall} from '../render/wind.js'
+import {HEDGE,hedgerow} from '../town/yards/hedges.js'
 import {createBlades} from '../town/flora/blades.js'
 import {BED,createBeds} from '../town/flora/beds.js'
 import {planted} from '../town/places/karhupuisto/index.js'
@@ -80,6 +85,8 @@ import {modelsComing} from '../render/models.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import {clamp,type Pose,type RouteData} from '../core/route.js'
 import {underRoof} from '../core/tunnel-sight.js'
+/** The number of mown grass on the ground of a tile. */
+const LAWN=1
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -457,7 +464,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
+    this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes),!!yardOf(paths))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key,key==='landmarks'?base.landmarks:undefined))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
@@ -587,7 +594,7 @@ export class CityView {
       }
     }
     if(mobile)this.orderTrees(true)
-    const find=trackFinder(paths.routes??{},SIZE,options.signals)
+    const find=trackFinder(paths.routes??{},SIZE,options.signals,this.rata?.platforms)
     this.trams=key=>{const [i,k]=key.split('_').map(Number);return find(i*SIZE,k*SIZE)}
     this.reader=new TileReader(this.trams,initialLevel.passes===3)
     this.active=new Map()
@@ -723,6 +730,7 @@ export class CityView {
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
     const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
+    if(initialLevel.compact)raw.props=fewer(raw.props,this.trams(key).tracks)
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
     const terminal=this.rata?.fitTerminal?.(street)
@@ -901,17 +909,20 @@ export class CityView {
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
-    const tall=plants.filter(item=>item[3]>=2.2)
+    const grown=plants.filter(item=>item[3]>=2.2),tall=this.level.passes===3?stance(tile,grown):grown
     const blended=level===0&&(this.level.compact||this.lod().high>34)
-    const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
+    // Only Ultra has the young trees of a wood.
+    const wood=this.level.passes===3?[...tall,...undergrowth(tile,tall)]:tall
+    const groups=tall.length?[this.flora.makeTile(wood,2,blended,level===0)]:[]
     if(blended&&tall.length){
-      groups.push(this.flora.makeTile(tall,0,true))
-      const feet=this.flora.feet?.makeTile(tile,tall)
+      groups.push(this.flora.makeTile(wood,0,true))
+      const feet=this.flora.feet?.makeTile(tile,tall.map(([x,y,z,high,kind,seed,id])=>[x,y,z,high,kind,seed,id]))
       if(feet)groups.push(feet)
     }
     if(level<2){
-      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
-      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z])=>surfaceId(tile,x,z)===3))
+      // On Ultra a lawn grows blade by blade. The tufts of the map are four stiff leaves each and look like folded paper in it.
+      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile)).filter(([x,,z,,kind])=>!(this.level.passes===3&&kind==='grass'&&surfaceId(tile,x,z)===LAWN)).concat(hedgerow(tile))
+      if(small.length)groups.push(this.flora.makeTile(small,2,'small',false,([x,,z,,,,id])=>id===HEDGE||surfaceId(tile,x,z)===3))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
@@ -1188,6 +1199,8 @@ export class CityView {
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))
       const approach:unknown=props?.userData.approach
       if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
+      const yards:unknown=props?.userData.yards
+      if(typeof yards==='function')yards(ctx.year?'summer':ctx.season,ctx.weather==='rain'||ctx.weather==='snow',ctx.hour)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

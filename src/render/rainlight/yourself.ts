@@ -5,11 +5,12 @@ import {number,pair,triple} from '../gpu/nodes.js'
 import {Pass,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
 import {SHADE} from '../shadows.js'
+import {PLOT} from '../water/seen.js'
 import {LAST,LONG,around,sheet,smooth} from './around.js'
 
 type V3=Node<'vec3'>
-/** Texels of the picture of whoever plays. It lies in the sheet of the mirrors, to the right of the last picture. */
-export const TALL=512
+/** Texels of the picture of whoever plays, and its upper left corner in the sheet of the mirrors: to the right of the last picture, below the waves. */
+export const TALL=512,CORNER=[LONG,LAST+PLOT] as const
 const WIDE=256
 /** Metres that it holds, up from a little below the soles, and metres to a pane within which it is seen. */
 const HIGH=2.1,BELOW=.05,REACH=9
@@ -34,7 +35,7 @@ export function withYou(image:Node<'vec3'>,p:V3,r:V3,far:Node<'float'>,texel:Nod
     const rim=min(min(at.x,float(WIDE).sub(at.x)),min(at.y,float(TALL).sub(at.y)))
     If(rim.greaterThan(2),()=>{
       const soft=log2(max(1,t.add(far).mul(texel).mul(TALL/HIGH))).min(4)
-      const seen=smooth(around,at.add(vec2(LONG,LAST)),soft).toVar()
+      const seen=smooth(around,at.add(vec2(...CORNER)),soft).toVar()
       out.assign(mix(out,seen.rgb.div(max(seen.a,.01)),seen.a.mul(smoothstep(REACH*.7,REACH,far).oneMinus()).mul(smoothstep(2,10,abs(rim)))))
     })
   })
@@ -77,7 +78,7 @@ export function createYou(world:T.Scene){
         display.setRenderTarget(view)
         display.render(scene,camera)
         display.autoClear=false
-        sheet.viewport.set(LONG,LAST,WIDE,TALL)
+        sheet.viewport.set(...CORNER,WIDE,TALL)
         keep.draw(display,sheet)
         live.value=1
       }finally{

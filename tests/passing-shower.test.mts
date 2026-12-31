@@ -16,7 +16,7 @@ test('one trip in five gets a shower, after a few dry minutes',()=>{
   const random=()=>(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296
   for(let trip=0;trip<400;trip++){
     const passing=createPassing(random)
-    for(let s=0;s<1000;s+=20)if(passing.step(20,clouds)){
+    for(let s=0;s<1900;s+=20)if(passing.step(20,clouds)){
       assert.ok(s>=160,`rain clouds after ${s} s`)
       showers++
       break

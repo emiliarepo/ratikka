@@ -589,11 +589,12 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     // Broken faces and boulders near the camera, in the ground's own finish.
     const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
     const bank=tier>=2&&!cuts.trim()?waterline(tile,shared.snow,shared.autumn):null
-    let relief:TerrainMesh|null=null
-    if(bed&&own&&(level<2||bank?.stones.length)&&(tier>0||bed.boulders.length)){
+    const reliefs:TerrainMesh[]=[]
+    if(bed&&own&&(level<2||bank?.stones.length||bed.backs)&&(tier>0||bed.boulders.length)){
       const boulders=level===2?bank?.stones??[]:bank?.stones.length?[...bed.boulders,...bank.stones]:bed.boulders
-      relief=facets(tile,{map:bed.map,boulders},level===0&&tier>0,[4,4,7,10][tier],material,field.geometry.boundingSphere)
-      if(relief){
+      const sphere=field.geometry.boundingSphere,steep=facets(tile,{map:bed.map,boulders},level===0&&tier>0,[4,4,7,10][tier],material,sphere)
+      const smooth=bed.backs?facets(tile,{map:bed.map,boulders:[],backs:bed.backs},false,2,material,sphere):null
+      for(const relief of [steep,smooth])if(relief){
         // Rocks take their shape in the shader, so there their holes have to be too.
         const text=holes.length&&beside(relief.geometry.attributes.rockCell.array,holes)?cuts:rest
         // They keep their finish at every level of the tile, as the ground does. A shader goes with its material,
@@ -602,6 +603,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         if(!finish)own.finishes.set(text,finish=surface(tile,own.ground,own,cuts,text,true))
         relief.material=finish
         field.add(relief)
+        reliefs.push(relief)
       }
     }
     if(bank?.reeds)field.add(bank.reeds)
@@ -609,7 +611,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       bank?.reeds?.geometry.dispose()
       bank?.reeds?.material.dispose()
       field.geometry.dispose()
-      relief?.geometry.dispose()
+      for(const relief of reliefs)relief.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
     }
     return field

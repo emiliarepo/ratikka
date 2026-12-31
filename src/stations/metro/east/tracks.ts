@@ -2,7 +2,7 @@ import {Float32BufferAttribute,Group} from 'three'
 import {lampLit} from '../../../render/lamplight.js'
 import {Batch,type LinePose} from '../../../render/mesh.js'
 import type {Node} from 'three/webgpu'
-import {abs,attribute,float,mix,positionWorld,round,smoothstep,texture,varying,vec3} from 'three/tsl'
+import {abs,attribute,float,mix,normalView,normalize,positionWorld,round,smoothstep,texture,varying,vec3} from 'three/tsl'
 import {ink,raised} from '../../../render/dress.js'
 import {initialLevel} from '../../../render/levels.js'
 import {ballast} from '../../../render/gpu/ballast.js'
@@ -38,7 +38,7 @@ function openTrack({grains,rain,snow}:DeckUniforms){
   const pigment=matter.mul(mineral.select((stones?float(1).add(patch.mul(.5)):bed.select(stone,concrete)).mul(shade).mul(wet.mul(-.44).add(1)),1))
   mat.colorNode=mix(pigment,vec3(.73,.79,.86).mul(grit.mul(.14).add(patch.mul(.16)).add(1)),cover)
   mat.roughnessNode=mix(steel.select(.24,bed.select(.94,.77)).sub(wet.mul(steel.select(.1,.32))),.92,cover)
-  mat.normalNode=raised((stones?stones.height.mul(bed.select(.022,0)):grit.mul(bed.select(.018,tie.select(.003,0)))).mul(cover.oneMinus()))
+  mat.normalNode=stones?normalize(mix(bed.select(stones.normal,normalView),normalView,cover)):raised(grit.mul(bed.select(.018,tie.select(.003,0))).mul(cover.oneMinus()))
   return mat
 }
 
@@ -51,7 +51,7 @@ function roofedTrack(){
   mat.colorNode=paint
   mat.emissiveNode=paint.mul(vec3(.62,.57,.49))
   mat.roughnessNode=face.equal(trackFace.crown).select(.24,.95)
-  mat.normalNode=raised(stones.height.mul(bed.select(.02,0)))
+  mat.normalNode=bed.select(stones.normal,normalView)
   return mat
 }
 
