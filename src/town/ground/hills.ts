@@ -4,11 +4,13 @@ import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ive
 import {burning} from '../../render/lit-windows.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import {LAND_ENDS} from '../../render/land.js'
+import {mainsAt} from '../../render/mains.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
 import {farTown} from '../far/town.js'
 import type {HouseList} from '../far/houses.js'
+import {stillThere} from '../../render/standing.js'
 import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
 type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'|'skyMid'|'haze'>
@@ -185,7 +187,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
     // Woods stand on every other square of 32 m, so their strips reach over the one between. Narrower ones left single trees on the islands.
     size.assign(vec2(select(tree,select(nearTree,seed.mul(11).add(20),seed.mul(12).add(48)),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))
-    const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show))
+    const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show).mul(select(tree,1,stillThere(seed))))
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
     // A house is as deep as it is wide, and always turns its front to the eye.
     const xz=block.xz.add(side.mul(positionLocal.x).mul(size.x)).add(vec2(side.y,side.x.negate()).mul(positionLocal.z.sub(.5)).mul(select(tree,0,size.x)))
@@ -212,7 +214,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     paint.assign(mix(paint,vec3(.085,.12,.15),glass.mul(.6)))
     paint.assign(mix(paint,vec3(.7,.74,.78),u.snow.mul(select(tree.or(local.y.greaterThan(1)),.74,.2))))
     const home=fract(dot(floor(at),vec2(.27123,.318716)).add(seed.mul(7.3))),lamp=mix(u.awake.x.mul(.2),burning(home,u.night,u.awake.x).mul(smoothstep(.72,.86,home)),fine)
-    return paint.mul(u.open).add(vec3(.69,.406,.19).mul(lamp.mul(glass).mul(u.night).mul(u.shutter)))
+    return paint.mul(u.open).add(vec3(.69,.406,.19).mul(lamp.mul(glass).mul(u.night).mul(u.shutter).mul(mainsAt(positionWorld.xz))))
   })()
   const paint=steady(m)
   const pieces=Array.from({length:WEDGES},(_,i)=>{

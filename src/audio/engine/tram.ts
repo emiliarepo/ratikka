@@ -99,6 +99,8 @@ export interface Motion {
   carries:number
   /** It waits in the cool of the night and needs little air. */
   rests:boolean
+  /** Its wire has no current. */
+  dead:boolean
 }
 
 /** How far the hardest chip on a rail stands out of the others. */
@@ -418,7 +420,7 @@ class Halt{
 /** One tram or train with everything on it that makes a sound. It renders its front, middle and end, and its body. */
 export class Tram{
   readonly parts=[0,1,2,3].map(()=>new Float32Array(BLOCK))
-  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],rough:[0,0,0],ground:[0,0,0],wavy:[0,0,0],filled:[0,0,0],keen:[1,1,1],indoor:false,cab:false,sand:0,slip:0,sands:[1,0,0],slips:[1,1,1],carries:1,rests:false}
+  readonly motion:Motion={type:0,speed:0,power:0,brake:0,bend:[0,0,0],doors:0,wet:0,snow:0,far:false,bridge:[0,0,0],rough:[0,0,0],ground:[0,0,0],wavy:[0,0,0],filled:[0,0,0],keen:[1,1,1],indoor:false,cab:false,sand:0,slip:0,sands:[1,0,0],slips:[1,1,1],carries:1,rests:false,dead:false}
   private readonly trucks:Truck[]
   private readonly hits:Hits
   /** Relays have a chance of their own, so that the rest of a tram sounds as it did. */
@@ -479,6 +481,8 @@ export class Tram{
   private notch=0
   private pouring=0
   private lull=0
+  /** How far the fans turn. They run down when the wire is dead. */
+  private turns=1
   private skids=0
   private chatter=0
   constructor(private readonly rate:number,private readonly noise:Noise){
@@ -659,13 +663,13 @@ export class Tram{
     const [hum,air,level]=nature.fan,lazy=this.idle.step(dt)
     this.fan.to(air*(1+.05*lazy),.7)
     this.lull+=(Number(m.rests&&this.stopped*dt>LULL)-this.lull)*ease(dt,this.lull<.99&&m.rests?2.2:.5)
-    const loud=db(m.cab?74:m.indoor?76:77)*level*(1+.12*lazy)*(1-.8*this.lull),tone=loud*.022
+    const loud=db(m.cab?74:m.indoor?76:77)*level*(1+.12*lazy)*(1-.8*this.lull)*(this.turns+=(Number(!m.dead)-this.turns)*ease(dt,m.dead?1.1:1.8)),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
       this.blade+=hum*(1+.008*lazy)/rate
       body[i]+=loud*(this.duct.run(this.fan.run(noise.next()))*2.1+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
     }
     this.blade%=6
-    this.compressor(body,nature,m,v,dt,lazy)
+    if(!m.dead)this.compressor(body,nature,m,v,dt,lazy)
     this.valves(body,parts,m,v,dt)
     this.grit(parts,m,v,dt)
     if(!m.indoor){

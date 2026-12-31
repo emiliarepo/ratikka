@@ -9,7 +9,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
-import {CabMaterial,aged,beam,dayInside,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,throughWindows,toLamp,toSun,waiting,type F,type Opening,type V3} from './light.js'
+import {ADAPTED,CabMaterial,aged,beam,dayInside,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,throughWindows,toLamp,toSun,waiting,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
 import {Daylight} from './openings.js'
 import {cabFrit,cabPane} from './pane.js'
@@ -65,7 +65,7 @@ const highlight=(n:V3,view:V3,ray:V3,rough:F,flat:V3)=>{
 function surface(at:V3,facing:V3,limb=false){
   const fine=limb&&!initialLevel.compact,p=varying(at),normal=varying(facing),drawn=fine?varying(positionGeometry):p
   // The corners are close enough together for the soft light.
-  const soft=varying(Fn(()=>(initialLevel.deep?mix(daylight(at,facing),dayInside(at,facing),throughWindows):daylight(at,facing)).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
+  const soft=varying(Fn(()=>(initialLevel.deep?mix(daylight(at,facing),dayInside(at,facing).mul(ADAPTED),throughWindows):daylight(at,facing)).add(screenLight(at,facing).mul(openSky.oneMinus().mul(1.5).add(1))).add(reading(at,facing)))())
   const simple=varying(Fn(()=>sunLight().mul(windowSun).mul(beam(at,facing,toSun)).add(lampLight().mul(beam(at,facing,toLamp))))())
   // A phone has no mirrors in the plastic. More daylight and an even sheen of the sky stand in for them, as grey as the houses around.
   // Its picture does not get used to the dark either, so at night the screens light the desk, its switches and the hands enough to tell them apart.
@@ -169,7 +169,8 @@ function surface(at:V3,facing:V3,limb=false){
     const out=leaves(p,ray,dull),seen=max(out.x,out.y).mul(shaded(p,ray).oneMinus()).mul(open).mul(deep?around.mul(.6).add(.4):one).toVar()
     const beyond=mix(vec3(tones.horizon).mul(.4).add(vec3(.32,.25,.17).mul(windowSun)),skyAt(tones,modelWorldMatrix.mul(vec4(ray,0)).xyz),smoothstep(-.12,.2,ray.y)).toVar()
     // By day the plastic mirrors what waits outside its windows, not a sky that a bridge or a house may hide.
-    if(deep)If(isKind(GLASS).not(),()=>{
+    // The sleeves and the skin are too dull to mirror it, and their shader has no room for more.
+    if(deep&&!limb)If(isKind(GLASS).not(),()=>{
       const ahead=mix(waiting[1],waiting[0],smoothstep(-.12,.35,ray.y)),beside=ray.x.greaterThan(0).select(waiting[3],waiting[2])
       beyond.assign(mix(beyond,mix(ahead,beside,smoothstep(.45,.8,abs(ray.x))),throughWindows))
     })

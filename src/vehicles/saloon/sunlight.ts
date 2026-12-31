@@ -1,5 +1,6 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
-import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
+import {BATTERY,mains,wired} from '../../render/mains.js'
+import {Fn,If,abs,diffuseColor,dot,exp,faceDirection,float,floor,fract,int,ivec2,max,min,mix,mod,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {cabinSun} from '../../render/cabin-sun.js'
 import {openSky} from '../../render/gpu/lit.js'
@@ -127,7 +128,20 @@ export const underLamps=(facing:F,far:F)=>{
   const near=facing.add(.115).div(far.mul(.86).add(.74)).toVar()
   return near.div(near.mul(1.7).add(1))
 }
-export const LAMPS=vec3(1,.83,.57)
+/** The colour of the lamps along the ceiling. */
+export const WARM=vec3(1,.83,.57)
+export const LAMPS=wired(WARM)
+/** One cover of so many keeps its light on the battery. */
+const FEW=4
+const live=mains.wire.sub(BATTERY).div(1-BATTERY).clamp(0,1)
+/** What is left of the light of a cover `z` metres along the car, where covers are `long` metres. The shaders of phones say nothing of it. */
+export const coverAt=<T extends 'float'|'vec3'>(light:Node<T>,z:F,long:F|number):Node<T>=>initialLevel.detail<2?light:(light as unknown as Node<'vec3'>).mul(mix(mod(floor(z.div(long)),FEW).lessThan(.5).select(.5,0),1,live) as unknown as F) as unknown as Node<T>
+/** What is left of the light of all of them in the room `z` metres along the car. */
+export const lampsAlong=(light:Node<'vec3'>,z:F,long:F|number):Node<'vec3'>=>{
+  if(initialLevel.detail<2)return light
+  const every=(typeof long==='number'?float(long):long).mul(FEW),far=abs(fract(z.div(every).add(.5-.5/FEW)).sub(.5)).mul(every)
+  return light.mul(mix(exp(far.div(1.25).pow2().negate()).mul(.3).add(.02),1,live) as unknown as F)
+}
 /** How brightly the lamps of a saloon at night light it. */
 export const LIT=2.1
 

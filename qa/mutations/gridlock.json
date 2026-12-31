@@ -70,5 +70,37 @@
     "to": "break;",
     "check": "tests/one-network.test.mjs",
     "fails": "a stopped tram lets a cyclist pass whom the queue in front of it waits for"
+  },
+  {
+    "name": "a queue is not followed past a driver who lets others cross",
+    "file": "life/traffic/flow/index.js",
+    "from": "driver >= 0 || by === undefined ? driver",
+    "to": "true ? driver",
+    "check": "tests/one-network.test.mjs",
+    "fails": "the queue in front of a tram leads to a cyclist through drivers who let others cross first"
+  },
+  {
+    "name": "a driver lets somebody go first who stands there for a cyclist",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.letsRiderPass(this.id[j]) ||",
+    "to": "",
+    "check": "tests/one-network.test.mjs",
+    "fails": "nobody lets a driver go first who stands there for a cyclist"
+  },
+  {
+    "name": "a driver lets somebody go first who can only leave after them",
+    "file": "life/traffic/flow/index.js",
+    "from": " || this.goesAfter(j, i)",
+    "to": "",
+    "check": "tests/one-network.test.mjs",
+    "fails": "nobody lets a driver go first who can only leave after them"
+  },
+  {
+    "name": "a cyclist sees a standing bus only from the middle of its turn",
+    "file": "life/traffic/index.js",
+    "from": "b.waitingFor === a.actor.id ? lookahead : 0",
+    "to": "0",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a cyclist does not ride into a turn towards a bus that stands on their way out of it"
   }
 ]

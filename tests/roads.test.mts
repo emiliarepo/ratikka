@@ -88,6 +88,16 @@ test('a kerb follows the street but never climbs a wall beside it',()=>{
   assert.ok(left.length&&left.every(([x,y])=>x<87&&y<3.5))
 })
 
+test('a kerb leaves the bed of a tram that crosses it free, and stays beside a track that runs along it',()=>{
+  const value=tile({streets:[row(5,LIT,2,1,50,370,370)]})
+  for(let i=0;i<value.ground.length;i++)if(Math.abs(i%194-90.5)>4)value.ground[i]=1
+  const near=(tracks:number[])=>points(Object.assign(value,{tracks:Float32Array.from(tracks)}),0,'street furniture').filter(([x,,z])=>x<87&&Math.abs(z-60)<3).length
+  const across=Array.from({length:40},(_,i)=>[60+i*1.5,60,1,0]).flat(),beside=Array.from({length:80},(_,i)=>[84.4,i*1.5,0,1]).flat()
+  assert.ok(near([])>0)
+  assert.equal(near(across),0)
+  assert.equal(near(beside),near([]))
+})
+
 test('both kerb tops face the street lamps',()=>{
   const value=tile({streets:[row(5,LIT,2,1,50,370,370)]})
   for(let i=0;i<value.ground.length;i++)if(Math.abs(i%194-90.5)>4)value.ground[i]=1

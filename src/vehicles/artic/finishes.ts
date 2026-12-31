@@ -15,6 +15,7 @@ import { LAMPS_SHINE, lampSign } from './matrix.js';
 import { dress, painted } from '../../render/dress.js';
 import { abs, fract, positionGeometry, select } from 'three/tsl';
 import { dusty } from '../saloon/lived.js';
+import { coverAt } from '../saloon/sunlight.js';
 
 const saloonBehind: Behind = {
   seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55],
@@ -26,9 +27,9 @@ export const slimLamps: Behind = { ...saloonBehind, fittings: { ...saloonBehind.
 
 // Shared by all trams, like every shader of theirs. The step of the graphics is not known yet when this file loads.
 const ceilingLamp = positionGeometry.y.greaterThan(2.5), cover = follows() ? lampCover(mirror.strip).mul(dusty(abs(fract(positionGeometry.z.div(mirror.strip.z)).sub(0.5)).oneMinus().sub(0.5).mul(mirror.strip.z))) : lampCover(mirror.strip);
-const lampColour = painted.mul(select(ceilingLamp, cover, 1));
+const lampColour = painted.mul(select(ceilingLamp, coverAt(cover, positionGeometry.z, mirror.strip.z), 1));
 /** To eyes in the street at dusk the lamps dazzle like the saloon around them. */
-const dazzling = painted.mul(select(ceilingLamp, cover.mul(aglow.mul(1.6)), aglow.mul(0.15).add(0.85)));
+const dazzling = painted.mul(select(ceilingLamp, coverAt(cover.mul(aglow.mul(1.6)), positionGeometry.z, mirror.strip.z), aglow.mul(0.15).add(0.85)));
 
 import { prints, type StopName } from './prints.js';
 import { WHITE, chartLight, follows } from '../saloon/daylit.js';

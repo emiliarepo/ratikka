@@ -1,17 +1,20 @@
 import {initialLevel} from '../../render/levels.js'
+import {ages,fallen,site} from '../../render/standing.js'
 import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {FIRST_LAMP,LAMP_EVERY,ONE_END} from './solid/gateways.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../render/rainlight/shaders.js'
-import {mainsAt} from '../../render/storm.js'
+import {batteryAt,mains,mainsAt} from '../../render/mains.js'
+import {byHand,comesBack} from './after-dark.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,inverseSqrt,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4,ceil} from 'three/tsl'
+import {blizzard,drivenColour,plastered} from '../../render/blizzard.js'
 import {addLamplight} from '../../render/lamplight.js'
-import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,SNOW,ZINC,askew,scan,scanEdition,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
@@ -119,6 +122,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   const extended=deep&&initialLevel.deep,aged=deep&&modelled(),skins=aged&&initialLevel.passes===3
   if(aged)weather()
   const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,falling,snow,high,lowSun}=u
+  /** What burns on the wall itself all night. */
+  const burns=night.mul(mainsAt(positionWorld.xz))
   // Metres to a bay and to a storey, from just before the windows of the wall.
   const baySize=(first:Node<'int'>)=>{
     const l=openingAt(table,first.sub(1)).toVar()
@@ -132,7 +137,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   // Each shop closes at its own time and leaves a dim light on.
   const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
 
-  const surface=positionLocal,field=varying(attribute<'vec4'>('fieldInfo','vec4'))
+  const surface=positionLocal,field=varying(ages()?attribute<'vec4'>('fieldInfo','vec4').sub(vec4(0,fallen,0,0)):attribute<'vec4'>('fieldInfo','vec4'))
   const house=varying(attribute<'vec4'>('houseInfo','vec4')).setInterpolation('flat','first')
   // The last part of a house holds the row of its first window and two flags.
   const offset=int(floor(abs(house.w).div(4))),flag=sign(house.w).mul(mod(abs(house.w),4))
@@ -1230,13 +1235,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             })
             if(aged)reflected.assign(throughGlass(reflected))
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
+            // In a snowstorm glass mirrors the grey that drives past it, and farther off that is all it shows.
+            if(!initialLevel.compact)If(blizzard.on.greaterThan(0),()=>{reflected.assign(mix(reflected,drivenColour(u.hazeTint).mul(.8),blizzard.on.mul(smoothstep(4,60,dist).mul(.45).add(.5))))})
             const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
-            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
+            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
-            const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
+            const shopBack=float(1).toVar()
+            if(deep)If(shop.and(mains.on.greaterThan(0)),()=>{shopBack.assign(comesBack(hash(inShop.add(vec2(0,13))),positionWorld.xz))})
+            const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop).mul(shopBack),awake:u.awake})
             if(aged)If(shop.not(),()=>{
-              const seen=roomLamp(u).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
+              const seen=roomLamp(u).mul(u.shutter).toVar()
               lit.mulAssign(seen.div(lamplit.max(.0001)))
               lamplit.assign(seen)
             })
@@ -1307,6 +1316,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               lamps.assign(mix(view.lamps.mul(lamplit).mul(on),lamps,roomFade))
             })
             lamps.mulAssign(mix(vec3(1),cloth.mul(hung.through),joined?select(joined,0,drape):drape))
+            if(deep)If(mains.on.greaterThan(0).and(shop.or(entry).or(office).not()),()=>{
+              const span=max(vec2(halfW.mul(2),level.sub(sill)),vec2(.1)).toVar(),wide=dd.div(span)
+              lamps.addAssign(byHand({at:vec2(across.div(span.x).add(.5),inset.y.sub(sill).div(span.y)),own:vec3(tint,room,glassID),up:burning(glassID,one,u.awake.x),
+                pixel:max(wide.x,wide.y),time:u.t,place:positionWorld.xz}).mul(drape.mul(.75).oneMinus()))
+            })
             const dust=grime(at,noise(metres.mul(vec2(6.1,9.7)).add(seed)),noise(vec2(metres.x.mul(17),metres.y.mul(.8)).add(glassID.mul(31)))).mul(one.sub(fade)).toVar()
             const glass=mix(inside,cloth.mul(joined?select(joined,.16,.3):.3),drape).mul(clear).add(vec3(.52,.49,.43).mul(dust)).toVar()
             const polish=float(1).toVar()
@@ -1331,8 +1345,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               glass.assign(mix(timber,glass,glazed))
               // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
               const stairs=vec3(1,.72,.38).mul(lamplit).mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1)))
+                // In one house of three the stairs have a lamp with a battery.
+                .add(deep?vec3(.86,1,.9).mul(batteryAt(positionWorld.xz)).mul(step(glassID,.34)).mul(mix(.02,.1,t.clamp(0,1))):vec3(0))
               // From afar the panes blur into the leaf, and the door keeps the mean of its light.
-              lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(night).mul(glassID.mul(.16).add(.16)).mul(fade)))
+              lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(burns).mul(glassID.mul(.16).add(.16)).mul(fade)))
               polish.assign(glazed.mul(.94).add(.06))
             })
             // On surveyed houses the sash lies in the masonry plane.
@@ -1489,14 +1505,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const {result,aperture,reflected,gloss,lamplit,painted}=deep?whereGlazed():glazing()
           if(aged)bared.assign(one.sub(max(inner,select(balcony.or(shop.and(y.greaterThan(sill))),1,0))))
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
-          glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
+          glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(burns.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
             // The lamp above the door lights the wall around it.
             const to=vec2(uv.x.sub(.5).mul(3),y.sub(lintel).sub(.05).mul(3.2)).toVar()
-            glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(night.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
+            glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(burns.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
             // The lamp itself. It never gets smaller than a pixel, only weaker, so a row of doors stays a row of lights.
             const at=vec2(uv.x.sub(.5).sub(halfW).sub(.09),y.sub(level).add(.11)),reach=max(dd,vec2(.022,.034)).toVar(),off=at.div(reach).toVar()
-            glow.addAssign(vec3(1.5,1.08,.62).mul(night).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
+            glow.addAssign(vec3(1.5,1.08,.62).mul(burns).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
           })
           If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(clamp(dot(n,v),0,1)),4).mul(.18).add(.03)
@@ -1787,6 +1803,25 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     })
   }
 
+  /** Where a house ends while it is a building site: raw brick along the edge of the walls, and on top the rooms of the storey that comes next. */
+  function open(colour:V3){
+    const below=site.x.sub(surface.y).toVar(),p=surface.xz,aa=max(fwidth(p),vec2(.01)).toVar()
+    If(house.x.lessThan(0).and(below.lessThan(.08)),()=>{
+      const own=mod(house.y,251).toVar(),q=turn(p).add(own).div(vec2(4.4,5.6)).toVar(),cell=floor(q),f=abs(fract(q).sub(.5)),edge=vec2(.5).sub(f).mul(vec2(4.4,5.6)).toVar()
+      const wall=one.sub(smoothstep(.16,aa.x.add(.17),min(edge.x,edge.y))).toVar()
+      const boards=line(abs(fract(p.x.add(p.y).mul(2.6)).sub(.5)),.44,fwidth(p.x.add(p.y)).mul(2.6)).mul(.25).add(.75)
+      const room=mix(vec3(.16,.125,.09),vec3(.235,.20,.16),hash(cell.add(own))).mul(boards).mul(smoothstep(.1,1.5,min(edge.x,edge.y)).mul(.55).add(.45))
+      colour.assign(mix(room,vec3(.37,.21,.145),wall))
+      rough.assign(.95)
+      glow.assign(vec3(0))
+      relief.assign(vec2(0))
+    }).ElseIf(house.x.greaterThanEqual(0).and(below.lessThan(.5)),()=>{
+      const course=line(abs(fract(surface.y.mul(11)).sub(.5)),.40,fwidth(surface.y).mul(11)).mul(.3).add(.7),ragged=noise(vec2(p.x.add(p.y).mul(1.7),surface.y.mul(5))).mul(.35).add(.12)
+      const raw=one.sub(smoothstep(ragged,ragged.add(.05),below)).toVar()
+      colour.assign(mix(colour,vec3(.36,.185,.12).mul(course),raw))
+      glow.mulAssign(one.sub(raw))
+    })
+  }
   const paint=Fn(()=>{
     const colour=attribute<'vec3'>('color','vec3').toVar()
     glow.assign(vec3(0))
@@ -1812,9 +1847,20 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const oil=select(tone.lessThan(1),vec3(.60,.66,.56),select(tone.lessThan(2),vec3(.72,.60,.45),select(tone.lessThan(3),vec3(.57,.62,.68),vec3(.68,.46,.37))))
         colour.assign(mix(colour,colour.mul(oil),dado).mul(one.sub(line(abs(down.sub(1.75)),.025,fwidth(down).add(.004)).mul(.45))))
         colour.mulAssign(mix(.66,1,exp(end.mul(-.25))))
-        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night)))
+        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(burns)))
       })
     }).Else(()=>{roofs(colour)})
+    if(ages())If(site.y.greaterThan(.5),()=>{open(colour)})
+    if(deep)If(blizzard.deep.greaterThan(0).and(house.x.greaterThanEqual(0)),()=>{
+      const white=plastered(surface,normalWorldGeometry,glassShare).toVar()
+      colour.assign(mix(colour,vec3(...SNOW).mul(.94),white))
+      glow.mulAssign(white.oneMinus())
+      // Far off a dark pane is lost in the grey, and only a warm lamp behind one comes through.
+      const warm=smoothstep(.08,.35,glow.r.sub(glow.b).div(glow.r.max(.0001))),gone=smoothstep(35,110,length(surface.sub(cameraPosition))).mul(glassShare).mul(blizzard.on)
+      glow.mulAssign(warm.oneMinus().mul(gone).mul(-.75).add(1))
+      rough.assign(mix(rough,.93,white))
+      relief.mulAssign(white.mul(.7).oneMinus())
+    })
     return colour
   })()
   // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
@@ -1847,7 +1893,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
-    Object.assign(m,{receivedShadowNode:receive})
+    Object.assign(m,{receivedShadowNode:receive,ends:true})
     return skins?steady(m,scanEdition,agedEdition,skinEdition,m.shadowWeight):steady(m,scanEdition,agedEdition,m.shadowWeight)
   }
 }

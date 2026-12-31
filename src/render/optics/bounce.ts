@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
@@ -116,8 +117,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
       })
     })
-    // A spot right by a lamp must not outshine the whole street.
-    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
+    // A spot right by a lamp must not outshine the whole street. On Ultra the lit foot of a wall lights the road before it, as it is all that a shadow there gets.
+    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(initialLevel.passes===3?.2:.5).add(1))
   }
   // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
   const {sunDir,sunside,horizon,raking,sunlight}=sky.u,air=createAir(sky.u,sky.u.grains.value)
@@ -149,6 +150,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
       const off=q.add(n.mul(.12)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
       If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
+      // Without the lamps on the wall across, the shadow of a tram was black.
+      If(night.greaterThan(.01),()=>{light.addAssign(lamplit(off,n))})
       const around=surroundings.at(q.add(n.mul(.6)),n)
       light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
       seen.assign(light.mul(albedo))
@@ -241,7 +244,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const around=surroundings.at(off,n)
           light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
           // The windows of homes shine by themselves, so a dark wall gives as much of it as a pale one, and less as people go to bed.
-          seen.assign(light.mul(albedo).add(vec3(1,.68,.38).mul(night.mul(sky.u.shutter).mul(sky.u.awake.x.mul(HOMES).add(STAIRS)).mul(wall))))
+          seen.assign(light.mul(albedo).add(vec3(1,.68,.38).mul(night.mul(sky.u.shutter).mul(sky.u.awake.x.mul(HOMES).add(STAIRS)).mul(wall).mul(mainsAt(q.xz)))))
         })
         const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]
         parts.forEach((v,k)=>faces[k].addAssign(vec4(seen,1).mul(max(0,v))))
@@ -465,7 +468,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}
-  return {update,again,waiting:()=>waiting,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
+  return {update,again,waiting:()=>waiting,ground:above.ground,arriving,open,white,all:eye.element(int(1)).xyz,moved,light:(p:V3,n:V3,even:V3)=>surroundings.light(p,n,even),share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye,...kept?[kept]:[]])(store.value as unknown as {dispose?():void}).dispose?.()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import type {Opening,PaintedWall} from '../web/town/buildings/index.js'
-import {CLOTHS,HOME,clothOf,lampShare,roomLamp,roomShare} from '../web/town/buildings/glass.js'
+import {CLOTHS,DIM,HOME,clothOf,lampWorth,roomShare} from '../web/town/buildings/glass.js'
 import {given,lanes} from '../web/town/buildings/residential/joinery.js'
 import {comesIn,createFitter,moulded,standing,stretched,unitsFor} from '../web/town/buildings/residential/units.js'
 import {AGES,clothOver,diceOf,freeOf,leafOf,postOf,woodOf} from '../web/town/buildings/residential/sashes.js'
@@ -128,13 +128,13 @@ test('who looks along a wall sees the glass of a deep window neither as paint no
 
 test('on a grey day a room is far darker than its wall, with its lamp on too',()=>{
   startGraphics(ULTRA)
-  const day=(lid:number)=>valueOf(roomShare({lid:float(lid)}))[0],lamp=(up:number,cloud:number)=>valueOf(lampShare({sunDir:vec3(0,up,1),cloud:float(cloud)},HOME))[0]
+  const day=(lid:number)=>valueOf(roomShare({lid:float(lid)}))[0],lamp=(up:number,cloud:number)=>valueOf(lampWorth({sunDir:vec3(0,up,1),cloud:float(cloud)},HOME))[0]
   assert.equal(day(0),1)
   assert.ok(day(1)<.5)
   assert.ok(lamp(.5,1)>.1&&lamp(.5,1)<.3)
   assert.ok(lamp(.5,0)<.02&&lamp(-.2,0)>.95)
   // As many lamps burn, but the pane mirrors more than comes through it. At night they are as bright as ever.
-  const seen=(up:number,cloud:number)=>valueOf(roomLamp({sunDir:vec3(0,up,1),cloud:float(cloud)}))[0]
+  const seen=(up:number,cloud:number)=>valueOf(lampWorth({sunDir:vec3(0,up,1),cloud:float(cloud)},HOME,DIM))[0]
   assert.ok(seen(.11,1)<.12&&seen(.11,1)>.05&&seen(-.2,1)>.95)
 })
 

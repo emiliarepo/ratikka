@@ -34,7 +34,7 @@ test('all tiles of houses share a shader',()=>{
 })
 
 // The step is known only after all files are read. A constant at the head of a file would hold the step that most players start with.
-test('only Ultra asks for the traced light in its walls, its ground and its leaves, and for another film',()=>{
+test('only Ultra asks for the traced light in its walls, its ground and its leaves, and no step asks what film the hour has',()=>{
   const before=levels.indexOf(initialLevel)
   const asks=(step:number)=>{
     startGraphics(step)
@@ -45,7 +45,7 @@ test('only Ultra asks for the traced light in its walls, its ground and its leav
     return [...Object.values(kinds).map(kind=>uniformsOf(kind).includes(u.traced)),film>0]
   }
   try{
-    assert.deepEqual(asks(5),[true,true,true,true])
+    assert.deepEqual(asks(5),[true,true,true,false])
     assert.deepEqual(asks(4),[false,false,false,false])
   }finally{startGraphics(before)}
 })
@@ -55,7 +55,7 @@ test('only Ultra reads the skin of a wall, and its walls still have room for the
   const before=levels.indexOf(initialLevel)
   const reads=(step:number)=>{
     startGraphics(step)
-    return new Set(uniformsOf(createFacade(u,u.grains.value,true,true)(new Texture())).flatMap(node=>node&&'value' in node&&node.value instanceof Texture?[node.value]:[]))
+    return new Set(uniformsOf(createFacade(u,u.grains.value,true,true)(new Texture()),'fragment').flatMap(node=>node&&'value' in node&&node.value instanceof Texture?[node.value]:[]))
   }
   try{
     const ultra=reads(5)
@@ -98,7 +98,7 @@ test('the windows, shops, walls and ground of Ultra hand on no more than 16 valu
     const kinds={...window,...Object.fromEntries(Object.entries(shop).map(([name,kind])=>['shop '+name,kind])),wall:createFacade(u,u.grains.value,true,true)(new Texture()),
       ground:ground.near(new DataTexture(),new Vector3(),{map:new Texture(),at:new Vector3()},new Texture(),false)}
     for(const [name,kind] of Object.entries(kinds)){
-      const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo']))
+      const inputs=handedOn(boxOf(kind,['made','grow','bay','coat','trim','fieldInfo','houseInfo','plot']))
       assert.ok(inputs>0&&inputs<=16,`${name}: ${inputs}`)
     }
   }finally{startGraphics(before)}

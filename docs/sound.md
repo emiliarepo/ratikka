@@ -77,6 +77,7 @@ A car is so small that its echoes come back within 3 to 10 ms. If their lengths 
 | Whoever drives | [driver.ts](../src/audio/engine/driver.ts) | A sleeve at the lever and the bell, a seat that creaks at a joint harder than the last ones. Breath only while the tram stands, and clear only when the night is quiet: doors shut, no rain, and the fans slowed down after five seconds |
 | What rushes past the window | [rush.ts](../src/scene/ears/rush.ts) | Masts, signs, trees, shelters, piers and vehicles within 5.5 m of the car. A short push of air, deeper from something big and higher at speed, on the side where it stands. A bridge overhead gives one at each end |
 | Relays, contactors, the valve of the compressor | [tram.ts](../src/audio/engine/tram.ts) | Relays with doors and brakes. Contactors only in the old cars, one after the other as they start |
+| The contactor of a cabinet in the street | `relay` in [things.ts](../src/audio/engine/things.ts) | Where the lamps of a district come on, within 900 m and never nearer than 9 m |
 | Sand and slipping wheels | [tram.ts](../src/audio/engine/tram.ts) | From the front wheels, for as long as the train says so |
 | A train far away | [long-distance](../src/vehicles/long-distance/index.ts) | Up to 900 m, where houses and the noise of the day leave something of it |
 

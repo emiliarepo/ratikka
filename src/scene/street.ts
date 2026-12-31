@@ -26,7 +26,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;mains?:(x:number,z:number)=>number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -62,6 +62,7 @@ import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
 import {createAttention,type Scene as Goings} from '../life/people/attention.js'
 import {playerPose} from '../life/people/steps.js'
+import {createYourself} from './yourself.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
@@ -525,6 +526,10 @@ export class Neighbours{
   readonly waiting:ReturnType<typeof createWaiting>
   readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
+  /** Whoever plays, on the steps that draw a shadow for each body. */
+  readonly yourself?:ReturnType<typeof createYourself>
+  /** Whether the picture is seen with their own eyes. */
+  ownEyes=false
   stories?:import('../life/stories.js').Stories
   lastGeese?:Point
   lastFamily?:Point
@@ -572,6 +577,7 @@ export class Neighbours{
 
   /** How often a drawn shoe of this person has come down, once the crowd tells. Nothing before they are drawn. */
   footfalls(id:number){return this.life.footfalls(id)}
+  feet(id:number){return this.life.feet(id)}
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
@@ -588,6 +594,7 @@ export class Neighbours{
     this.life.setShadows(true)
     this.wildlife=wildlife
     this.group=this.life.group
+    if(!initialLevel.compact)this.yourself=createYourself(this.group)
     this.movers=movers(paths.platforms,routes,city.ground)
     this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true,initialLevel.compact?undefined:underfoot(city.ground.tiles,routes))
     this.group.add(this.fleet.group,this.lamps.mesh)
@@ -709,6 +716,9 @@ export class Neighbours{
         speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
       else this.people.push({id:playerId,...pose,cityBike:game.hire?.pushing?'pushing':undefined,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
+    const you=this.ownEyes&&gait&&game.walker&&game.mode==='walk'&&!(game.showAvatar??game.view==='follow')?playerPose(gait,game.walker):undefined,bike=game.bicycle
+    this.yourself?.update(you&&{id:playerId,...you,...bike?{yaw:-bike.heading,pose:'cycle',speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:'follow'}:
+      {cityBike:game.hire?.pushing?'pushing':undefined}},{time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain'})
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
@@ -732,7 +742,7 @@ export class Neighbours{
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
-    this.light(game,ctx.night,eye.position,trams)
+    this.light(game,ctx.night,eye.position,trams,ctx.mains)
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
@@ -757,7 +767,7 @@ export class Neighbours{
     })
   }
   /** Lights the signals where their posts are drawn. */
-  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[]){
+  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[],mains?:StreetTime['mains']){
     if(!this.lights.due(game.clock))return
     const {traffic}=this,near=[...this.city.active?.values()??[]].flatMap(({tile,level})=>level<2?tile.roadside?.signals??[]:[])
     this.lights.place(near)
@@ -768,6 +778,6 @@ export class Neighbours{
     })
     const {walker}=game,walkers=game.mode==='walk'&&walker?[...this.people,{...walker,yaw:-walker.bearing,speed:game.pace}]:this.people
     this.lights.update(game.clock,this.roadUsers??[],walkers,ways)
-    this.lamps.update(shown(this.lights.rows),game.clock,night,eye)
+    this.lamps.update(shown(this.lights.rows),game.clock,night,eye,mains)
   }
 }
