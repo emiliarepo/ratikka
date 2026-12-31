@@ -101,7 +101,7 @@ export function mirrors(opening:Opening,all:readonly Looking[]){
  * much of the saloon they hide and YZW their own light. */
 export function driverSeen(from:V3,ray:V3){
   const to=eye.sub(from).add(vec3(0,.02,.09)).toVar(),past=(down:number,size:V3)=>ray.mul(to.dot(ray).max(0)).sub(to).add(vec3(0,down,0)).div(size).toVar()
-  const head=past(0,vec3(.085,.125,.11)),body=past(.4,vec3(.25,.24,.2)),inside=(e:V3)=>smoothstep(1.06,.94,length(e)).toVar()
+  const head=past(0,vec3(.085,.125,.11)),body=past(.4,vec3(.25,.24,.2)),inside=(e:V3)=>smoothstep(1.3,.8,length(e)).toVar()
   const lit=(e:V3)=>dot(normalize(e.sub(ray.mul(one.sub(dot(e,e)).max(0).sqrt()))),vec3(0,-.62,-.78)).max(0)
   const face=inside(head),coat=inside(body)
   return vec4(max(face,coat),mix(vec3(.012,.012,.017).mul(lit(body)).mul(coat),vec3(.13,.062,.03).mul(lit(head)).add(vec3(.006,.005,.004)),face))
