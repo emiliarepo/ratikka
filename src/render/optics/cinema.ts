@@ -266,8 +266,10 @@ export const wiperBefore=(p:V3,{blade,pane,bladeArm,went,carLocal}:CinemaUniform
     back.assign(vec3(d.x.mul(c).sub(d.y.mul(s)).sub(d.x),d.x.mul(s).add(d.y.mul(c)).sub(d.y),0))
   }).Else(()=>{
     const pair=blade.w.lessThan(1.5),single=blade.w.lessThan(2.5),side=select(pair,sign(q.x),1).toVar(),bulge=select(pair,.196,select(single,.156,0))
-    // The whole blade goes as far as the end of its arm, and the foot of the arm stays.
-    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02),1,clamp(q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).mul(went.w),0,1)).toVar()
+    // The whole blade goes as far as the end of its arm, and the foot of the arm stays. In mid-swing the hub and the frame lie right under the blade, and
+    // with its step they took a white spike from the street of the last picture.
+    const up=q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).toVar(),below=select(pair,-pairOfBlades().foot+.02,select(single,.62,.3))
+    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02).and(up.greaterThan(went.w.reciprocal().sub(below))),1,clamp(up.mul(went.w),0,1)).toVar()
     const x=went.x.mul(side).mul(share).toVar(),y=went.y.mul(share).toVar()
     back.assign(vec3(x,y,pane.y.mul(y).add(bulge.mul(x).mul(q.x.mul(2).add(x)))))
   })

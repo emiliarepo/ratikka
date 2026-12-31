@@ -870,7 +870,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group,...city.beds?[city.beds.group]:[]]
-  const aroundHide=[city.blades.group,...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
+  const aroundHide=[city.blades.group,...city.flora.grove?[city.flora.grove]:[],...city.beds?[city.beds.group]:[],track.wireLayer,city.horizon.trees,glass.group,weatherFX.rain]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -1757,7 +1757,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           // Aboard a tram or Metro train only the halls and parts that this picture shows need to
           // move. They follow the clock, so the first picture of the rest is right too.
           if(portalGated&&!drawMirror)withEscalatorView(updatePortals)
-          optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking)
+          city.flora.seen(camera,()=>optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking))
         },metroEye,onTram,sealed||atStation))
     })
     lapse?.drawn?.()

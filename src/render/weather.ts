@@ -33,7 +33,7 @@ import {SHADE} from './shadows.js'
 import {createDome,hazeTowards} from './sky.js'
 import {packAt} from './pack.js'
 import {SWING,closeSky,foldsOf,grey as greyDay,hazeUnder,mistClosed,passThin,skyClosed} from './overcast.js'
-import {airAt,beamAt,blankAir,blankBeam,metered,risen,streetDome} from './daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,risen,sheer,streetDome} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -202,6 +202,8 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   moon:triple(...MOON),moonlight:number(1),
   /** How far the light is that of a clear day, in the proportions of nature. */
   clearDay:number(),
+  /** How low the pale air lies: 0 for a dusk, a grey day and the small steps, 1 for a clear day. */
+  sheer:number(),
   /** The same for the eye. In a room or a tunnel that is lit by lamps it stays out of the day. */
   daylit:number(),
   /** One by day where the grid of bounced light knows the shade. Whatever a surface guesses of its own surroundings ends there. */
@@ -393,6 +395,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
       const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
+      u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist):0
       const daylit=u.daylit.value=clearDay*(1-Math.max(below,roof))
       airAt(degrees,skyState,air)
       if(clouds)air.cloudLight.copy(air.heap)

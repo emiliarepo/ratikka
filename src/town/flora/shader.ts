@@ -97,6 +97,8 @@ const GOLD=vec3(.4,.17,.018)
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
+  /** 1 on wood, whose shade is soft at its edge, and 0 on leaves. */
+  readonly bark=wood
   private sun:V3|undefined
   constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean,private readonly blade?:Blade){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
@@ -124,6 +126,8 @@ export class LeafLight extends PhysicalLightingModel {
       const single=mix(glow.mul(vein.mul(-.55).add(1)),vec3(1),front).mul(slant.abs())
       const crowd=vec3(crown?float(.5):(this.blade.weed?saturate(dot(up(),toLight)):facing).mul(.36).add(.3)).add(glow.mul(through.mul(through).mul(.42)))
       lit.assign(mix(lit,mix(single,crowd,far).mul(crown?mix(1,reaches(crown.from,crown.mean,toLight),this.sun===toLight?crown.alone:.6):1),is))
+      // Snow on a spray hides the sun behind it.
+      if(crown)lit.mulAssign(needled.oneMinus().mul(is).mul(through).mul(.7).oneMinus())
       if(initialLevel.deep&&this.sun===toLight)lit.mulAssign(sunk)
       // Only the upper side is glossy.
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
@@ -219,6 +223,7 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
+  readonly dry=true
   private _fine=false
   constructor(public atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F,private readonly _projected:boolean){
     super()

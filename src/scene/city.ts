@@ -468,7 +468,7 @@ export class CityView {
     markStaticLayer(this.horizon.root)
     markNoShadowSubtree(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
-    if(this.flora.grove)this.layers.trees.add(this.flora.grove)
+    if(this.flora.grove&&this.flora.glimpse)this.layers.trees.add(this.flora.grove,this.flora.glimpse)
     markStaticLayer(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
