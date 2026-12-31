@@ -438,6 +438,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light:Shape|unde
     },
     draw,finish,
     footfalls:(id:number)=>{const gait=bodies.get(id)?.gait;return gait&&Math.floor(2*gait.cycle)},
+    /** Where both shoes of somebody are, who plants each step. */
+    feet:(id:number)=>bodies.get(id)?.gait.feet,
     /** The second half of a step, in the frame after an update. */
     step(){
       if(!glide)return

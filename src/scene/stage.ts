@@ -11,7 +11,7 @@ import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
 import {collect,keepTidy,sweep} from '../render/collect.js'
-import {Spells,rime} from '../render/frost.js'
+import {Spells,rime,temperature} from '../render/frost.js'
 import {packStationLighting} from '../render/packed.js'
 import {sliced,works as builder,type Work} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
@@ -56,6 +56,8 @@ import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
 import {createWinter} from '../life/winter/index.js'
+import {createTraces} from '../life/winter/traces.js'
+import {ageTraces,traced} from '../render/traces.js'
 import {Happenings} from './ears/happenings.js'
 import {createWake} from '../life/winter/wake.js'
 import {createCaps,shelteredBy} from '../life/winter/caps.js'
@@ -116,7 +118,7 @@ import {createSoundscape} from '../audio/index.js'
 import {createEars} from './ears/index.js'
 import {stopCalls} from '../audio/speech.js'
 import {createPassing,LOOKS,type Look} from '../render/passing.js'
-import {createWetness,rainfall,wetness} from '../render/wetness.js'
+import {createWetness,falling as fallsNow,rainfall,wetness} from '../render/wetness.js'
 import {cleared,createWinterDay} from '../render/winter-day.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
@@ -842,6 +844,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(idle)await idle()
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats,sky.lift)
+  const traces=traced?createTraces():undefined
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   shelteredBy(optics.cover)
   const caps=cleared?createCaps((x,z,y)=>city.ground.surface(x,z,y)):undefined
@@ -1665,6 +1668,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!foreseeing){
       life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
       life.update(lapse?.exposed?lapse.shown:game,ctx,camera,forward,lens.gait)
+      if(traces&&!lapse&&!ctx.year){
+        const afoot=!menu&&!covered&&game.walking&&game.mode==='walk'&&!game.bicycle
+        traces.update({clock:game.clock,season:ctx.season,wet:wetness(ctx),fall:fallsNow(ctx),eye:camera.position,
+          gait:afoot?lens.gait:undefined,people:life.people,feet:id=>life.feet(id),cars:life.cars})
+        ageTraces(display,step,camera.position,{fall:ctx.weather==='snow'?fallsNow(ctx):0,thaw:ctx.season==='winter'?T.MathUtils.smoothstep(temperature(ctx),-2,2):0})
+      }
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)

@@ -131,9 +131,9 @@ export function keepPacked(display:Books,backend:Glancing){
 }
 
 interface Card {backend:{device?:GPUDevice;get(of:object):{texture?:GPUTexture}}}
-/** Send the first `width` texels of some rows of a map of floats, from `row` on. Three can only send all of it, and still does
+/** Send the first `width` texels of some rows of a map with four channels, from `row` on. Three can only send all of it, and still does
  * for a map that is new, when this says no, and for WebGL. */
-export function sendRows(display:object,map:DataTexture,numbers:Float32Array<ArrayBuffer>,row:number,width:number){
+export function sendRows(display:object,map:DataTexture,numbers:Float32Array<ArrayBuffer>|Uint8Array<ArrayBuffer>,row:number,width:number){
   const {backend}=display as Card,{device}=backend,texel=4*numbers.BYTES_PER_ELEMENT
   if(!device)return map.needsUpdate=true
   const {texture}=backend.get(map)
