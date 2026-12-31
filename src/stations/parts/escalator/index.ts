@@ -1,11 +1,16 @@
 import {frustumOf} from '../../../render/depth.js'
 import {
   BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshPhongMaterial, RepeatWrapping,
+  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, RepeatWrapping,
 } from 'three'
 import { complete, type Work } from '../../../core/works.js'
 import { Batch, type Point } from '../platforms/frame.js'
 import { SteelSheets } from './steel.js'
+import { openShaft, shaftMaterial, type Shaft } from './shaft.js'
+import { initialLevel } from '../../../render/levels.js'
+
+/** On Ultra the sides mirror the shaft around them. */
+export const mirrors = initialLevel.passes === 3
 
 interface Options {
   run: number
@@ -18,6 +23,10 @@ interface Options {
   /** Width of the steps. The sides take the rest of each lane. */
   steps?: number
   singleDirection?: -1|1
+  /** How much brighter the outer side is at a place along the run, beside lit posters on the wall. */
+  glow?: (x: number) => number
+  /** What the sides mirror on Ultra. */
+  shaft?: Shaft
 }
 
 const maxRiser = .217, noseDrop = .006
@@ -96,7 +105,7 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   strip(0, -pitch * slope(run, rise) - .005, 0, -noseDrop, 0x69757c, .35)
   strip(0, -noseDrop, .012, 0, 0xffc767, .64)
   strip(.012, 0, .057, 0, 0xffca70, 1)
-  strip(.057, 0, .987, 0, 0x849199, 1.23)
+  strip(.057, 0, .987, 0, 0x797b7b, 1.15)
   strip(.987, 0, 1, 0, 0x252c30, 1)
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
@@ -105,9 +114,10 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const map = ribbedAluminium(high)
-  // The light of an underground room reaches plain paint only.
+  // The light of an underground room reaches plain paint only. Everywhere else the walls and sides are painted with the light of their lamps,
+  // and so are the steps: the sun of the street above would leave them white in a dark shaft.
   const material = room ? new MeshLambertMaterial({ map, vertexColors: true }) :
-    new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
+    new MeshBasicMaterial({ map, vertexColors: true, fog: false })
   const laneCount = laneCentres.length
   const steps = new InstancedMesh(geometry, material, count * laneCount)
   steps.name = 'Escalator treads'
@@ -149,7 +159,7 @@ export function createEscalator(options: Options) {
 }
 
 /** The same escalator, made in steps. */
-export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps }: Options):
+export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps, glow, shaft = openShaft }: Options):
   Work<{ group: Group, update: (seconds: number) => void, dispose: () => void }> {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
@@ -157,6 +167,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
   const laneCount = Math.max(1, Math.min(4, Math.round(lanes)))
   const lanePitch = width / laneCount
   const steel = skirt === 'steel' ? new SteelSheets() : undefined, solid = skirt !== 'glass'
+  const shiny = mirrors && skirt === 'metal' ? new SteelSheets(shaftMaterial(shaft, 'steel')) : undefined
   const [face, ledge, rail, deck, newel, lid] = skirt === 'bronze'
     ? [0x57493c, 0x8a6c42, 0xb08a52, 0x2f2822, 0x3d3229, 0xa88350]
     : [0xaaa9a1, 0xacb0ac, 0xf5f3e8, 0x424443, 0x797875, 0xc3bdb3]
@@ -191,6 +202,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     stations.add(x)
     stations.add(run - x)
   }
+  if (glow) for (let x = nose; x < run - nose; x += .37) stations.add(x)
   const tilt = Math.hypot(1, slope(run, rise))
   const samples = [...stations].sort((a, b) => a - b)
   for (let idx = 0; idx < laneCount; idx++) {
@@ -235,16 +247,22 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
           sheet(.91, .084, .91, half, .9, .82)
           if (side > 0 || idx === 0) band(.91, half, -.25, half, 0x4a4e50)
         } else if (solid) {
-          const g = (x: number) => .58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11
+          const near = glow && side === outside ? glow : () => 1
+          const g = (x: number) => (.58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11) * near(x)
           const reflection = (l: number, k: number, tint: number) => frame.quad(
             point(a,.91,l), point(b,.91,l), point(b,.91,k), point(a,.91,k), tint,
             [g(a),g(b),g(b)+.39,g(a)+.39])
           if (skirt === 'backlit') {
             band(.225, .084, .812, .084, 0xf5f2eb, .3)
             band(.812, .084, .91, .084, 0xfffcf4, 1.53)
-          } else frame.quad(A,B,C,D,face,[.19,.25,g(b),g(a)])
-          reflection(.084,.153,ledge)
-          reflection(.153,.258,rail)
+          } else if (shiny) shiny.sheet([A,B,C,D], a * tilt, b * tilt, .225, .91, [.07, .2])
+          else frame.quad(A,B,C,D,face,[.19,.25,g(b),g(a)])
+          if (shiny) shiny.sheet([point(a,.91,.084), point(b,.91,.084), point(b,.91,.265), point(a,.91,.265)], a * tilt, b * tilt, .91, .91,
+            [near(a) * .22, near(b) * .22, near(b) * .3, near(a) * .3])
+          else {
+            reflection(.084,.153,ledge)
+            reflection(.153,.258,rail)
+          }
           band(.91,.258,.91,.265,0x363636)
           // Neighbouring lanes meet at .265 m. The divider is double-sided.
           if (side > 0 || idx === 0) band(.91,.265,-.25,.265,deck)
@@ -312,7 +330,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
       }
     }
   }
-  const releaseFrame = frame.finish(group), releaseSteel = steel?.hang(group)
+  const releaseFrame = frame.finish(group), releaseSteel = steel?.hang(group), releaseShiny = shiny?.hang(group)
   yield
   const glass = new BufferGeometry()
   glass.setAttribute('position', new Float32BufferAttribute(panes, 3))
@@ -326,6 +344,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
     group.removeFromParent()
     releaseFrame()
     releaseSteel?.()
+    releaseShiny?.()
     glass.dispose()
     material.dispose()
     belt.dispose()

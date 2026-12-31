@@ -4,6 +4,7 @@ A script has a function `shapes` that gives a list of shapes for each level of d
 `{'lamp': [[bowl, ring], [far_ring]]}`. A part is what the game can place, move or leave out by itself. `around(name)` can give
 shapes that only throw shade on a part, such as the ground, and `assembled(parts, level)` the whole thing to look at. `LOOKS` has
 places to look at it from, as `{'side': dict(eye=(3, 1.6, 0), aim=(0, 1, 0))}`. `REACH` is how far shade reaches in metres.
+`SHEETS` names the materials of smooth panels.
 
 Numbers are those of the game: metres, Y up, and the front of a vehicle looks towards negative Z. Everything here gives the
 same file for the same script, so keep random numbers, clocks and the order of sets out of a script.
@@ -176,11 +177,12 @@ def _inside(p, ring):
 
 
 def plate(skin, outline, material, holes=(), out=0, bevel=.003, segments=2, depth=.012, bends=((), ()), drawn=(), flush=False,
-          name='plate'):
+          name='plate', half=False):
     """A panel that lies `out` metres over a skin, with an edge that is `bevel` round and turns `depth` inwards.
     `out` can be a function of (u, v). `bends` are the u and the v where the panel gets points to follow the skin.
     `material` can be a function of (u, v) as well, if the lines between the colours are `drawn` as lists of points.
-    The holes have the same edge, unless they are `flush` with what fills them."""
+    The holes have the same edge, unless they are `flush` with what fills them. With `half` only what lies right of X 0 is kept, for a
+    twin on the other side. One of the bends must run along that line."""
     over = out if callable(out) else lambda u, v: out
     lie = (lambda u, v: Vector(skin(u, v))+outward(skin, u, v)*over(u, v)) if callable(out) else skin
     points, places, normals, wear, faces, rims = [], [], [], [], [], []
@@ -261,6 +263,11 @@ def plate(skin, outline, material, holes=(), out=0, bevel=.003, segments=2, dept
             ring.reverse()
         faces.append(tuple(own[i] for i in ring))
     bm.free()
+    if half:
+        faces = [f for f in faces if sum(points[i].x for i in f) > 0]
+        kept = {i: k for k, i in enumerate(sorted({i for f in faces for i in f}))}
+        faces = [tuple(kept[i] for i in f) for f in faces]
+        points, places, normals, wear = ([row[i] for i in kept] for row in (points, places, normals, wear))
     if callable(material):
         material = [material(*(sum(places[i][axis] for i in f)/len(f) for axis in (0, 1))) for f in faces]
     return _smooth(points, faces, normals, wear, material, name)
@@ -471,14 +478,43 @@ def _rays(n=80):
     return out
 
 
-def _open(places, normals, tree, reach, rays=_rays()):
+def _outside(p, n, tree, cover=.03):
+    """A start just outside a sheet. A strip or the next sheet may lie on its edge, and from under it a corner sees no sky at all."""
+    start, left = p+n*.006, cover
+    while left > 0:
+        far = tree.ray_cast(start, n, left)[3]
+        if far is None:
+            break
+        start, left = start+n*(far+.004), left-far-.004
+    return start
+
+
+def _even(sky, normal, solid, sheet, step=.06):
+    """Lift every corner inside a smooth sheet that is more than `step` darker than its neighbours there: one dark corner shows as a
+    diamond with straight sides."""
+    edges = np.concatenate([solid[:, [0, 1]], solid[:, [1, 2]], solid[:, [2, 0]]])
+    edges = np.unique(np.concatenate([edges, edges[:, ::-1]]), axis=0)
+    a, b = edges.T
+    a, b = edges[sheet[a] & sheet[b] & ((normal[a]*normal[b]).sum(1) > .9)].T
+    count = np.bincount(a, minlength=len(sky))
+    inside = count >= 3
+    for _ in range(200):
+        mean = np.bincount(a, sky[b], len(sky))/np.maximum(count, 1)
+        lifted = np.where(inside, np.maximum(sky, mean-step), sky)
+        if np.abs(lifted-sky).max(initial=0) < 1e-4:
+            break
+        sky = lifted
+    return sky
+
+
+def _open(places, normals, tree, reach, sheet, rays=_rays()):
     """How much of the sky over each point nothing nearer than `reach` metres takes away."""
     out = np.empty(len(places), np.float32)
     for i, (p, n) in enumerate(zip(places, normals)):
         n = Vector(n).normalized()
         side = n.orthogonal().normalized()
         other = n.cross(side)
-        start = Vector(p)+n*.0015
+        start = _outside(Vector(p), n, tree) if sheet[i] else Vector(p)+n*.0015
         closed = 0
         for x, y, z in rays:
             far = tree.ray_cast(start, side*x+other*y+n*z, reach)[3]
@@ -488,10 +524,12 @@ def _open(places, normals, tree, reach, rays=_rays()):
     return out
 
 
-def _pack(corners, tree, reach):
-    """Join equal corners, in the order in which the triangles need them."""
+def _pack(corners, tree, reach, sheets):
+    """Join equal corners, in the order in which the triangles need them. `sheets` are the numbers of the materials of smooth panels."""
     place, normal, wear, kind = corners
     normal = normal/np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    # A sliver has no normal. The game reads that as one along Z, so its shade is measured there.
+    normal[np.isin(kind, sheets) & ~normal.any(1)] = 0, 0, 1
     # An octahedron unfolded onto a square holds a direction in two numbers.
     flat = normal/np.abs(normal).sum(1, keepdims=True)
     folded = (1-np.abs(flat[:, [1, 0]]))*np.where(flat[:, :2] >= 0, 1, -1)
@@ -505,28 +543,34 @@ def _pack(corners, tree, reach):
     index, first = rank[index.reshape(-1)], first[order]
     solid = index.reshape(-1, 3)
     solid = solid[(solid[:, 0] != solid[:, 1]) & (solid[:, 1] != solid[:, 2]) & (solid[:, 0] != solid[:, 2])]
-    sky = _open(place[first], normal[first], tree, reach)
+    sheet = np.isin(kind[first], sheets)
+    sky = _open(place[first], normal[first], tree, reach, sheet)
+    if sheet.any():
+        sky = _even(sky, normal[first], solid, sheet)
     if len(first) > 65535:
         raise SystemExit(f'{len(first)} points in one part. Split it: 65535 is the most')
     return place[first], coded[first], np.round(sky*255), np.round(wear[first]*255), kind[first], solid.reshape(-1)
 
 
-def save(parts, out, script, around=None, reach=.5):
-    """Write the family. `around` gives shapes for the name of a part that only throw shade on it."""
+def save(parts, out, script, around=None, reach=.5, beside=None, sheets=()):
+    """Write the family. `around` gives shapes for the name of a part that only throw shade on it, and `beside` has a list of them
+    for each of its levels. What is marked as `thin` lies on a panel like paint, so it throws none. `sheets` names the materials of smooth panels, whose shade is measured outside
+    of what covers their edges."""
     materials, header, sections, triangles = [], [], [[] for _ in range(6)], {}
     points = corners = 0
     for name, levels in parts.items():
         made = []
-        for level in levels:
+        for k, level in enumerate(levels):
             names, data = _corners(level)
             for n in names:
                 if n not in materials:
                     materials.append(n)
             data[3] = np.array([materials.index(n) for n in names])[data[3]]
             bm = bmesh.new()
-            for o in (*level, *(around(name) if around else ())):
-                bm.from_mesh(o.data)
-            made.append(_pack(data, BVHTree.FromBMesh(bm), reach))
+            for o in (*level, *(around(name) if around else ()), *(beside[name][k] if beside and name in beside else ())):
+                if not o.get('thin'):
+                    bm.from_mesh(o.data)
+            made.append(_pack(data, BVHTree.FromBMesh(bm), reach, [materials.index(s) for s in sheets if s in materials]))
             bm.free()
         everything = np.concatenate([m[0] for m in made])
         low, high = everything.min(0), everything.max(0)

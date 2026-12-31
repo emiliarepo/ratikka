@@ -31,9 +31,9 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
     If(length(at.xz.sub(eye)).lessThan(30),()=>{
       const own=fract(sin(float(instanceIndex).mul(12.9898)).mul(43758.5453)).toVar(),other=fract(own.mul(71.7)).toVar(),time=air.beats.mul(BEAT)
       const wind=air.airAt(at.xz).toVar(),hard=length(wind.xy).add(wind.z.mul(1.5)).toVar(),here=floorAt(at.xz).toVar()
-      const ground=select(here.lessThan(UNKNOWN+1),from.y,here.add(lift)).toVar(),aloft=at.y.sub(ground).toVar()
+      const ground=select(here.lessThan(UNKNOWN+1),from.y,here.add(lift).add(other.mul(.03))).toVar(),aloft=at.y.sub(ground).toVar()
       // Some lie flat and stick, more of them when it is wet.
-      const holds=mix(.45,2.3,own.mul(own)).mul(soaked.mul(1.7).add(1)),moves=length(way.xyz).greaterThan(.02).or(aloft.greaterThan(.03))
+      const holds=mix(.45,2.3,own.mul(own)).mul(soaked.mul(1.7).add(1)),moves=length(way.xyz).greaterThan(.02).or(aloft.greaterThan(.08))
       If(moves.or(hard.greaterThan(holds)),()=>{
         const down=step(aloft,.02).toVar()
         If(down.greaterThan(0).and(hard.greaterThan(holds)),()=>{
@@ -57,7 +57,7 @@ export function createLoose(display:Display,air:Air,spot:StorageInstancedBufferA
           })
         })
         const there=floorAt(next.xz).toVar()
-        If(there.greaterThan(at.y.add(.4)),()=>{next.xz.assign(at.xz);way.x.mulAssign(-.2);way.z.mulAssign(-.2)}).ElseIf(there.greaterThan(UNKNOWN+1),()=>{ground.assign(there.add(lift))})
+        If(there.greaterThan(at.y.add(.4)),()=>{next.xz.assign(at.xz);way.x.mulAssign(-.2);way.z.mulAssign(-.2)}).ElseIf(there.greaterThan(UNKNOWN+1),()=>{ground.assign(there.add(lift).add(other.mul(.03)))})
         If(next.y.lessThanEqual(ground),()=>{
           // It slides a little and lies.
           next.y.assign(ground)

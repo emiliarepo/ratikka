@@ -10,11 +10,17 @@ import type {SkyTime} from './weather.js'
 export const cleared=initialLevel.passes===3
 /** How much of the last snowfall still lies as it fell, from 0 to 1. */
 export const fresh=number()
+/** How much snow lies on what nobody clears: wires, boughs, signs, railings and roofs. 1 is a hand of it, round and new. It sinks for hours after a
+ * snowfall, and `SUNKEN` stays for the rest of the winter. 0 where streets are not cleared. */
+export const laden=number()
 /** 1 in winter where streets are cleared, and 0 elsewhere. */
 export const wintry=number()
 
 /** Seconds of thick snowfall that bury a cleared street, and seconds in which it is ploughed, sanded and trodden again. */
 const BURY=260,WORK=1100
+/** What is left of it after some days of wind and frost, and seconds in which it gets there. */
+export const SUNKEN=.3
+const SINK=11000
 /** Longer than this between two moments is a jump, not a wait. */
 const JUMP=600
 /** Degrees that the sun gives a dark street at noon, and the hours around noon in which it does. */
@@ -29,20 +35,24 @@ export function meltwater(sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'
 
 /** Remembers the snowfall, so that a street is white after it and cleared some time later. */
 export function createWinterDay(){
-  let level:number|undefined
+  let level:number|undefined,above=0
   return {
     /** Returns how wet the street is, or nothing where winter has no say in it. */
     step(seconds:number,sky:Pick<SkyTime,'hour'|'season'|'weather'|'turning'|'spell'>){
       wintry.value=cleared&&sky.season==='winter'?1:0
       if(!cleared||sky.season!=='winter'){
         level=undefined
-        fresh.value=0
+        fresh.value=laden.value=0
         return
       }
       const fall=sky.weather==='snow'?falling(sky):0
-      if(level===undefined||!(seconds>=0&&seconds<JUMP))level=fall?.7*fall:0
-      else level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
+      if(level===undefined||!(seconds>=0&&seconds<JUMP)){level=fall?.7*fall:0;above=fall}
+      else{
+        level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
+        above=MathUtils.clamp(above+(fall?seconds*fall/BURY:-seconds/SINK),0,1)
+      }
       fresh.value=level
+      laden.value=SUNKEN+(1-SUNKEN)*above
       return meltwater({...sky,season:'winter'})*(1-.6*level)
     },
     reset(){level=undefined}

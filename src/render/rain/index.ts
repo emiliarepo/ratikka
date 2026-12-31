@@ -8,7 +8,7 @@ import {rainfall,wetness} from '../wetness.js'
 import {raining,rainClock,soaking} from './air.js'
 import type {RoadCar} from './cars.js'
 import {drainWater} from './drains.js'
-import {createSplashes} from './splashes.js'
+import {createSplashes,type Holds} from './splashes.js'
 import {createSpray} from './spray.js'
 import {createWheels} from './wheels.js'
 
@@ -22,8 +22,8 @@ interface Street {
 
 /** Everything that water does in a wet street and that only Ultra draws: it hangs behind wheels, leaps from whatever is hard, closes over the tracks
  * of tyres and falls into the drains. All of it asks `wetness` and `falling` how much there is. */
-export function createRain(display:Display,sky:Pick<Sky,'u'>,over:Over,cover?:Cover){
-  const spray=createSpray(sky,over,display.lamps),splashes=createSplashes(sky,over,cover,display.lamps),wheels=createWheels(),drains=drainWater()
+export function createRain(display:Display,sky:Pick<Sky,'u'>,over:Over,cover?:Cover,holds?:Holds){
+  const spray=createSpray(sky,over,display.lamps),splashes=createSplashes(sky,over,cover,display.lamps,holds),wheels=createWheels(),drains=drainWater()
   return {
     spray,
     update(ctx:Now,{eye,ground,cars,rooms,whole,step}:Street){

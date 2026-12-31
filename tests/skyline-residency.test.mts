@@ -5,6 +5,7 @@ import {Color,Group,Mesh,type BufferGeometry} from 'three'
 import {makeHorizon} from '../web/town/buildings/index.js'
 import {packSurface} from '../web/render/packed.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
+import {CityView} from '../web/scene/city.js'
 import {distantCity,type HorizonData} from '../web/town/ground/distant.js'
 
 const block=(id:string):HorizonData['skyline'][string][number]=>[0,20,'office',[0,0,10,0,10,10,0,10],id,5]
@@ -185,5 +186,44 @@ test('budgeted skyline work follows a jump across negative canopy grid boundarie
     h.pump(Infinity)
     assert.equal(h.root.children.length,2)
     assert.ok(h.root.children.every(mesh=>mesh.visible))
+  }
+})
+
+test('after a jump no far tree stays around the trunk of a near one, and none is missing',()=>{
+  let far:string[]=[]
+  const flora={makeTile(items:Parameters<Parameters<typeof distantCity>[2]['makeTile']>[0]){
+    const group=new Group(),own:string[]=items.map(([x])=>x<192?'0_0':'1_0')
+    group.add(new Mesh())
+    far=[...far,...own]
+    group.userData.dispose=()=>{far=far.filter(key=>!own.includes(key))}
+    return group
+  }}
+  const tree=Buffer.from(new Int16Array([500,310,400,687,2]).buffer).toString('base64')
+  const horizon=build({skyline:{'0_0':[block('town')],'1_0':[block('park')]},crowns:{'0_0':tree,'1_0':tree}},flora,true)
+  for(const compact of [false,true]){
+    const field=new Group(),near=new Group(),house=new Group(),drawable=new Set<object>([field]),active=new Map<string,object>()
+    const city=Object.assign(Object.create(CityView.prototype) as object,{active,horizon,level:{compact},origin:{x:96,z:96},preparing:false,
+      unready:new Map(),terrain:{mark(){}},hold:{ready:(parts:readonly object[])=>parts.every(part=>drawable.has(part))}}) as unknown as {settle():void;unready:Map<string,object>}
+    // The camera jumps from afar into a street whose tile has just been made.
+    horizon.update(96+1400,96,active,1450,compact)
+    assert.deepEqual([...far].sort(),['0_0','1_0'])
+    active.set('0_0',{tile:{i:0,k:0},field})
+    city.unready.set('0_0',{parts:[field,house,near],trees:[near],laid:false})
+    city.settle()
+    assert(far.includes('0_0'),'the near tree cannot be drawn yet, so the far one stays')
+    drawable.add(near)
+    city.settle()
+    assert.deepEqual(far,['1_0'],'the far tree goes in the same picture, although the house still waits and no other tile comes')
+    const houses=()=>horizon.root.children.filter(({visible})=>visible).length
+    assert.equal(houses(),2,'the far house stays until the near one can be drawn')
+    drawable.add(house)
+    city.settle()
+    assert.equal(houses(),1)
+    assert.equal(city.unready.size,0)
+    assert.deepEqual(far,['1_0'])
+    // The tile goes again, and its far trees come back.
+    active.clear()
+    horizon.update(96,96,active,1450,compact)
+    assert.deepEqual([...far].sort(),['0_0','1_0'])
   }
 })

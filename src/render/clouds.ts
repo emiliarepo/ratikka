@@ -16,9 +16,11 @@ type V4=Node<'vec4'>
 
 /** One picture on show and one to draw. */
 const PICTURES=2
-const GROUP=8,STEPS=96,RAYS=4
+const GROUP=8,STEPS=200,RAYS=4
 /** Each heap is made of so many balls. */
 const BALLS=9
+/** The radius of the largest ball, and how far a place can be sure that no heap begins which its plan does not know. */
+const LARGEST=1240,SURE=400
 /** The share of a turn of the pictures in which the new one fades in. */
 const FADE=.25
 /** A picture that has moved far shows clouds from the wrong side. So the clouds move no more than this many metres while one
@@ -38,7 +40,7 @@ const REGION=24000
 const FAR=42000
 /** Metres that the map of cloud shadows covers. */
 const WIDE=9000
-/** The moon always stands in the south-west. */
+/** Where the moon stands on a phone, which has no real one. */
 export const MOON=[-.681,.564,-.468] as const
 /** How far the sun has left the clouds, for the height of a unit vector to it: from the moment it touches the horizon until it is a degree below. */
 export const afterglow=(y:number)=>smooth((.002-y)/.02)
@@ -170,6 +172,9 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
   /** Metres that a place lies inside a heap, below zero outside, before anything is cut from its balls. `p` moves with the wind
    * and its height counts from the bases. */
   const round=(p:V3,at:V4)=>{const y=p.y.div(mix(1,.6,fall)).sub(HANGS).toVar();return at.y.mul(1000).sub(sqrt(max(0,at.y.mul(at.y).sub(at.x).mul(1e6).add(y.mul(y)))))}
+  /** At least so many metres to the nearest ball. The plan keeps the highest ball over a place, which need not be the nearest, but
+   * no ball can be nearer than the largest one of its height. */
+  const apart=(p:V3,at:V4)=>{const y=p.y.div(mix(1,.6,fall)).sub(HANGS).toVar();return sqrt(max(0,float(LARGEST**2).sub(at.x.mul(1e6)).add(y.mul(y)))).sub(LARGEST)}
   /** How thick the deck is over a place, from 0 to 1 and a little beyond. */
   const layer=(p:V3)=>{
     const wide=shape(vec3(p.x.add(p.z),clock.mul(.1),p.z.sub(p.x)),16000).b,mid=shape(vec3(p.x,clock.mul(.1).add(900),p.z),4800).toVar()
@@ -206,14 +211,25 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     const fine=float(1).sub(smoothstep(12000,34000,t)).toVar()
     const least=max(16,t.mul(3.2/across)).toVar()
     t.addAssign(noise.mul(least))
+    // How far the last stride went through clear air, and the place up to which to feel the way.
+    const stride=float(0).toVar(),slow=float(0).toVar()
     Loop(STEPS,()=>{
       If(t.greaterThan(end).or(left.lessThan(.015)),()=>{Break()})
       const high=d.y.mul(t).add(bend.mul(t).mul(t)).sub(low).toVar(),p=vec3(d.x.mul(t).add(drift.x),high,d.z.mul(t).add(drift.y)).toVar()
-      const near=round(p,planned.sample(vec3(p.xz.div(REGION),.5)).level(float(0))).toVar()
+      const free=apart(p,planned.sample(vec3(p.xz.div(REGION),.5)).level(float(0))).toVar()
       // Far from every heap the next step can be as long as the way to it.
-      If(near.lessThan(-760),()=>{t.addAssign(max(least,near.negate().sub(700).mul(.8)))}).Else(()=>{
+      If(free.greaterThan(760),()=>{
+        stride.assign(max(least,min(free.sub(700).mul(.8),SURE)))
+        t.addAssign(stride)
+      }).Else(()=>{
         const found=density(p,fine).toVar(),here=found.x,step=max(least,24).toVar()
-        If(here.greaterThan(.01),()=>{
+        // Lumps swell faster than the way to them tells. A stride that ends deep in a cloud finds it dark, each view ends elsewhere,
+        // and the cloud got stripes. So halve such a stride until it ends outside, and feel the way from there.
+        If(here.greaterThan(.01).and(stride.greaterThan(step.mul(1.5))),()=>{
+          slow.assign(max(slow,t))
+          stride.mulAssign(.5)
+          t.subAssign(stride)
+        }).ElseIf(here.greaterThan(.01),()=>{
           const depth=float(0).toVar()
           let before=0
           for(const far of [36,95,210,430,860]){
@@ -229,7 +245,11 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
           airy.addAssign(part.mul(mix(1,.72,deck)).mul(lift(p.y.div(900).mul(.6).add(.4))).mul(mix(1,.2,covered)))
           left.subAssign(part)
           t.addAssign(step)
-        }).Else(()=>{t.addAssign(max(step,found.y.mul(-.45)))})
+          stride.assign(0)
+        }).Else(()=>{
+          stride.assign(max(step,t.lessThan(slow).select(slow.sub(t).mul(.3),min(found.y.mul(-.45),max(160,t.mul(.012))))))
+          t.addAssign(stride)
+        })
       })
     })
     // The deck lies behind the heaps and closes the sky. Its heavy parts hang down, and light comes through the thin ones.
@@ -313,7 +333,11 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     const {x,y,z}=u.sunDir.value,cloud=u.cloud.value
     phases[writing]=now
     // From up there the sun is seen a little longer. It then lights the clouds from below. The moon takes over at night.
-    if(y<-.13)sun.value.set(...MOON)
+    if(y<-.13){
+      const moon=u.moon.value
+      if(moon.y>.05)sun.value.copy(moon)
+      else sun.value.set(0,1,0)
+    }
     else sun.value.set(x,Math.max(-.02,y+.02),z).normalize()
     // Within minutes of sunset no edge shines any more. The glow in the west still gives the clouds a dim side and a dark one.
     spent.value=y<-.13?0:afterglow(y)

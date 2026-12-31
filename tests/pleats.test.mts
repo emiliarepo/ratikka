@@ -20,6 +20,16 @@ test('bellows keep the exact normals Three computes through curves and grades',(
   }
 })
 
+test('bellows have the format and the shadows of the paint they wear, so that it is built once',()=>{
+  for(const low of [true,false]){
+    const front={length:8,group:new Group()}
+    joint(front,{length:10,group:new Group()},new MeshBasicMaterial(),low)
+    const mesh=front.group.children[0] as Mesh<BufferGeometry>
+    assert.ok(mesh.receiveShadow)
+    assert.deepEqual(Object.keys(mesh.geometry.attributes).sort(),['color','normal','position','surfaceId'])
+  }
+})
+
 test('bellows are shaped again before any point is a millimetre out of place',()=>{
   const make=()=>{
     const front={length:8,group:new Group()},back={length:10,group:new Group()}
