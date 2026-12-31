@@ -1,6 +1,7 @@
 import {random} from '../../core/random.js'
 import {Point} from './point.js'
 import type {Stem} from './grow.js'
+import {SORTS,VARIANTS,leafBox,shareOf,shootOf} from './foliage.js'
 import {massesOf,onMass,shadeIn,skyOf,type Masses,type Reach} from './mass.js'
 
 /** Wood thinner than this share of the height is drawn flat, and turns to the eye. */
@@ -25,21 +26,23 @@ export interface Timber {
   shade:Int8Array<ArrayBuffer>
   rings:{index:Uint32Array<ArrayBuffer>;twigs:number;wood:number}[]
 }
-/** A corner of a leaf says in one number which of eight greens the leaf has, how far along it lies, and how far to a side. */
-export const LEAF={first:21846,tones:8,along:33,across:41,from:-.15,long:1.25} as const
-const CORNERS=8
+/** A corner of a leaf, or of the card of a shoot, says in one number which leaf it is (`sortOf`), which of the shoots of its kind, which of eight greens
+ * it has, and which corner this is: at the stalk or the tip, and -1, 0 or 1 to a side. */
+export const LEAF={first:21846,tones:8,corners:6,shoots:VARIANTS,sorts:SORTS.length} as const
 /** How many of the lowest branches have died, as a share. */
 const DEAD=.22
-const leafCode=(tone:number,u:number,v:number)=>LEAF.first+(Math.min(LEAF.tones-1,Math.floor(tone*LEAF.tones))*LEAF.along+Math.round((u-LEAF.from)/LEAF.long*(LEAF.along-1)))*LEAF.across+Math.round((v+1)/2*(LEAF.across-1))
+const leafCode=(sort:number,shoot:number,tone:number,u:0|1,v:-1|0|1)=>
+  LEAF.first+((sort*LEAF.shoots+shoot)*LEAF.tones+Math.min(LEAF.tones-1,Math.floor(tone*LEAF.tones)))*LEAF.corners+u*3+v+1
 /** The green of a leaf, from 0 to 1. */
-export const toneOf=(code:number)=>Math.floor((code-LEAF.first)/(LEAF.along*LEAF.across))/(LEAF.tones-1)
+export const toneOf=(code:number)=>Math.floor((code-LEAF.first)/LEAF.corners)%LEAF.tones/(LEAF.tones-1)
 
 /** The needles of a conifer: how long and how thick they are, how far apart along a shoot, at which angle they stand off it,
  * and how long the part of a shoot is that still has them. */
 export interface Needles {long:number;thick:number;apart:number;angle:number;young:number;order:number}
-/** The leaves of a broadleaf: how long and how wide they are, how far apart along a twig, and how much they hang. */
-export interface Leaves {size:number;wide:number;apart:number;hang:number;masses:Masses}
-/** Far leaves are drawn this much larger with each metre, and as many fewer as keep the crown as full. */
+/** The leaves of a broadleaf: which they are and how long a blade is for the height of the tree, how much area the crown has of them, how far apart
+ * shoots are along a twig, and how much they hang. */
+export interface Leaves {sort:number;size:number;area:number;apart:number;hang:number;masses:Masses}
+/** The copy that throws the shadow has leaves that are this much larger with each metre, and as many fewer. */
 export const SPREAD=.016
 /** Far needles are drawn this much thicker with each metre, and fewer. */
 export const COARSE=.028
@@ -147,7 +150,7 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       if(position[i]!==x||position[i+1]!==y||position[i+2]!==z){
         x=position[i];y=position[i+1];z=position[i+2]
         // Even deep in a crown the outer leaves of a tuft catch some light.
-        const open=opens[(i/4-leaves)/CORNERS|0]??1,more=i/4<leaves?0:.12*(open-.7)
+        const open=opens[i/4-leaves]??1,more=i/4<leaves?0:.12*(open-.7)
         own=light(here.set(x/32767,y/32767,z/32767)).map((v,k)=>Math.round(Math.max(-1,Math.min(1,(v*open+(k===3?Math.max(more,-v*open):0))/2))*127))
       }
       shade.set(own,i)
@@ -186,11 +189,12 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     }
   }
 
-  /** Leaves along the last twigs, each a box around its outline with a fold along the middle. The outline is cut out as it is drawn.
-   * Further away each is a kite. */
-  function leaf(stems:readonly Stem[],{size,wide,apart,hang,masses}:Leaves){
-    interface Leaf {root:Point;dir:Point;face:Point;long:number;rank:number;tone:number;open:number}
-    const all:Leaf[]=[]
+  /** Shoots at the last twigs and on the masses. Nearby each of their leaves stands for itself, a card from which its picture cuts it
+   * out. Further away one card shows the whole shoot. */
+  function leaf(stems:readonly Stem[],{sort,size,area,apart,hang,masses}:Leaves){
+    interface Place {root:Point;dir:Point;face:Point;long:number;rank:number;open:number}
+    const all:Place[]=[],box=leafBox(sort),fill=shareOf(sort)*(box.to-box.from)*box.half*2,own=(shoot:number)=>shootOf(sort,shoot).leaves.reduce((sum,{long})=>sum+long*long,0)*fill*size*size
+    const each=Array.from({length:LEAF.shoots},(_,shoot)=>own(shoot)).reduce((a,b)=>a+b)/LEAF.shoots,length0=shootOf(sort,0).long*size
     // Most leaves lie on the masses, like tiles on a roof. Those along the twigs between them are few, so that each mass has shade below it.
     const lumps=massesOf(stems,masses,reach,r),share=lumps.reduce((sum,m)=>sum+m.size**2,0)
     const held=(p:Point)=>lumps.some(({at,size})=>Math.abs(p.y-at.y)<size*.8&&Math.hypot(p.x-at.x,p.z-at.z)<size)
@@ -200,56 +204,87 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
       let length=0
       for(let i=1;i<=last;i++)length+=points[i].distanceTo(points[i-1])
       if(r()>(held(points[last])?.8:.16))continue
-      const many=Math.max(1,Math.round((order===3?length*.45:length)/apart))
+      const many=Math.max(1,Math.round((order===3?length*.45:length)/(apart*length0)))
       for(let k=0;k<many;k++){
-        const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),rank=r(),tone=r(),long=size*(.7+.6*r())
-        const root=points[at].clone().lerp(points[at+1],t*last-at),dir=new Point(),face=new Point()
+        const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),root=points[at].clone().lerp(points[at+1],t*last-at),dir=new Point(),face=new Point()
         axis.copy(points[at+1]).sub(points[at]).normalize()
         side.set(axis.z,0,-axis.x)
         if(side.lengthSq()<.02)side.set(1,0,0)
         // They stand off to both sides of the twig, and their tips hang.
         side.normalize().multiplyScalar((k%2?1:-1)*(.6+.7*r()))
-        dir.copy(axis).multiplyScalar(k?.45:1).add(side.multiplyScalar(k?1:.3))
-        dir.y-=hang*(.5+r())
-        dir.x+=(r()-.5)*.6
-        dir.z+=(r()-.5)*.6
+        dir.copy(axis).multiplyScalar(k?.6:1).add(side.multiplyScalar(k?1:.2))
+        dir.y-=hang*(.35+.8*r())
+        dir.x+=(r()-.5)*.5
+        dir.z+=(r()-.5)*.5
         dir.normalize()
-        // Leaves of one twig lie in a layer that looks up and out of the crown, like tiles. Between two layers it is dark.
+        // Shoots of one twig lie in a layer that looks up and out of the crown. Between two layers it is dark.
         const out=.55/Math.max(.03,Math.hypot(root.x,root.z))
-        face.set(root.x*out+(r()-.5)*1.5,1,root.z*out+(r()-.5)*1.5).addScaledVector(dir,-face.dot(dir)).normalize()
-        root.addScaledVector(dir,long*.3)
-        all.push({root,dir,face,long,rank,tone,open:1})
+        face.set(root.x*out+(r()-.5)*1.1,1,root.z*out+(r()-.5)*1.1).addScaledVector(dir,-face.dot(dir)).normalize()
+        // The last shoot goes on where the twig ends.
+        if(k)root.addScaledVector(dir,-length0*.1)
+        all.push({root,dir,face,long:size*(.8+.4*r()),rank:r(),open:1})
       }
     }
-    for(const lump of lumps)for(let k=Math.round(masses.leaves*lump.size**2/share);k>0;k--){
-      const {place:root,face,open}=onMass(lump,masses,r),far=Math.hypot(root.x,root.z),long=size*(.7+.6*r()),most=reach(root.y,root.x,root.z)*.985-long*.4
-      if(root.y>.985||far>most)continue
-      face.x+=(r()-.5)*.9;face.y+=(r()-.5)*.7;face.z+=(r()-.5)*.9
+    // Every shoot of a mass has wood within reach, or it would hang in the air.
+    const wood=new Map<number,Point[]>(),CELL=.03,cell=(x:number,y:number,z:number)=>(Math.round(x/CELL)+64)*16384+(Math.round(y/CELL)+8)*128+Math.round(z/CELL)+64
+    for(const {points,order} of stems)if(order>1)for(const p of points){
+      const key=cell(p.x,p.y,p.z),list=wood.get(key)
+      if(list)list.push(p)
+      else wood.set(key,[p])
+    }
+    const bearer=(p:Point)=>{
+      let best:Point|undefined,least=Infinity
+      for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)for(const q of wood.get(cell(p.x+i*CELL,p.y+j*CELL,p.z+k*CELL))??[]){
+        const d=(q.x-p.x)**2+(q.y-p.y)**2+(q.z-p.z)**2
+        if(d<least){least=d;best=q}
+      }
+      return best
+    }
+    for(const lump of lumps)for(let k=Math.round(area/each*lump.size**2/share);k>0;k--){
+      const {place,face,open}=onMass(lump,masses,r),far=Math.hypot(place.x,place.z),long=size*(.8+.4*r()),most=reach(place.y,place.x,place.z)*(.985-.2*r()**2)-length0*.3
+      if(place.y>.985||far>most)continue
+      const twig=bearer(place)
+      if(!twig)continue
+      const gap=twig.distanceTo(place),held=length0*(.25+.45*r())
+      if(gap>held)place.lerp(twig,1-held/gap)
+      face.x+=(r()-.5)*1.1;face.y+=(r()-.5)*.8;face.z+=(r()-.5)*1.1
       face.normalize()
       // The tip points down the slope and away from the trunk.
-      const dir=new Point(face.x+(r()-.5)*.8,-.35-hang*(.4+r()),face.z+(r()-.5)*.8)
+      const dir=new Point(face.x+(r()-.5)*.9,-.2-hang*(.3+r()),face.z+(r()-.5)*.9)
       dir.addScaledVector(face,-dir.dot(face)).normalize()
-      all.push({root,dir,face,long,rank:r(),tone:r(),open})
+      all.push({root:place.addScaledVector(dir,-length0*.5),dir,face,long,rank:r(),open})
     }
-    const area=size*size*wide*.62
-    light=shadeIn(all.map(({root})=>({root,area})),masses.thick)
+    light=shadeIn(all.map(({root,dir})=>({root:root.clone().addScaledVector(dir,length0*.5),area:each})),masses.thick)
     leaves=count
-    const across=new Point()
-    for(const {root,dir,face,long,rank,tone,open} of all){
-      opens.push(open)
-      const sky=skyOf(light(root))
-      across.crossVectors(dir,face).normalize()
-      const corner=(u:number,v:number,fold=.24)=>{
-        n.copy(dir).multiplyScalar(u).addScaledVector(across,v*wide*.5).addScaledVector(face,fold*Math.abs(v)-.2*u*u)
-        const far=n.length()||1
-        return vertex(root,n.multiplyScalar(1/far),far*long,rank,sky,leafCode(tone,u,v)/32767*GRAIN[3])
+    const across=new Point(),tip=new Point(),over=new Point(),up=new Point(),stand=new Point()
+    /** The corners at the stalk and then those at the tip. A shoot has one more in the middle of each, from which its sides fall by `fold`. */
+    const corners=(sides:readonly (-1|0|1)[],open:number,root:Point,along:Point,wide:Point,high:Point,from:number,to:number,half:number,fold:number,nod:number,code:(u:0|1,v:-1|0|1)=>number,rank:number,sky:number)=>{
+      const first=count
+      for(const u of [0,1] as const)for(const v of sides){
+        const x=u?to:from
+        n.copy(along).multiplyScalar(x).addScaledVector(wide,v*half).addScaledVector(high,-fold*Math.abs(v)*half-(u?nod*to:0))
+        const far=n.length()||1e-6
+        vertex(root,n.multiplyScalar(1/far),far,rank,sky,code(u,v)/32767*GRAIN[3])
+        opens.push(open)
       }
-      const base=corner(-.11,0),tip=corner(1.02,0),low=corner(-.11,-1),top=corner(1.02,-1),low2=corner(-.11,1),top2=corner(1.02,1),left=corner(.42,-1,.12),right=corner(.42,1,.12)
-      // They run against the clock around whoever sees the upper side.
-      for(const [ring,to] of index.entries()){
-        if(!ring)to.push(base,low2,top2,base,top2,tip,base,tip,top,base,top,low)
+      return first
+    }
+    for(const [place,{root,dir,face,long,rank,open}] of all.entries()){
+      const shoot=place%LEAF.shoots,plan=shootOf(sort,shoot),sky=skyOf(light(root)),tone=r()
+      across.crossVectors(face,dir).normalize()
+      const card=corners([-1,0,1],open,root,dir,across,face,0,plan.long*long,plan.half*long,.16,.1,(u,v)=>leafCode(sort,shoot,tone,u,v),rank,sky)
+      for(const [ring,to] of index.entries())if(ring&&ring<RINGS.length-1)to.push(card,card+1,card+4,card,card+4,card+3,card+1,card+2,card+5,card+1,card+5,card+4)
+      for(const [k,{x,y,a,long:l,tone:mine,roll,nod}] of plan.leaves.entries()){
+        const c=Math.cos(a),s=Math.sin(a),lean=Math.cos(roll*.8),fall=Math.sin(roll*.8),drop=-.16*Math.abs(y)/plan.half-.1*x/plan.long
+        stand.copy(root).addScaledVector(dir,x*long).addScaledVector(across,y*long).addScaledVector(face,drop*plan.half*long+(k%3-1)*.05*long)
+        tip.copy(dir).multiplyScalar(c).addScaledVector(across,s)
+        over.copy(across).multiplyScalar(c).addScaledVector(dir,-s).multiplyScalar(lean).addScaledVector(face,fall)
+        up.crossVectors(tip,over)
+        if(up.dot(face)<0)up.multiplyScalar(-1)
+        const first=corners([-1,1],open,stand,tip,over,up,box.from*l*long,box.to*l*long,box.half*l*long,0,.12+nod*.45,(u,v)=>leafCode(sort,shoot,Math.min(.99,mine*.7+tone*.3),u,v),Math.min(1,Math.max(0,rank+(k-4)*.0035)),sky)
+        index[0].push(first,first+1,first+3,first,first+3,first+2)
         // The sun finds more gaps than the eye.
-        else if((ring===RINGS.length-1?.62:1)/(1+SPREAD*RINGS[ring])**2>=rank*.85)to.push(base,right,tip,base,tip,left)
+        if(.62/(1+SPREAD*RINGS[RINGS.length-1])**2>=rank*.85)index[RINGS.length-1].push(first,first+1,first+3)
       }
     }
   }

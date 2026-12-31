@@ -211,6 +211,9 @@ export class LeafLight extends PhysicalLightingModel {
     if(crown&&before&&this.blade){
       // Only the top of each mass sees the sky. Below it is the light that a few leaves have let through, and further in there is hardly any.
       const seen=saturate(crown.mean.add(dot(crown.from,up()).mul(.6))).toVar(),inside=mix(vec3(.21,.26,.14),vec3(1.17,1.155,1),seen.pow(1.15)).toVar()
+      // Whoever stands below sees the sky and the lit leaves above through each blade.
+      const below=smoothstep(-.1,.7,dot(this.blade.upper,up())).mul(step(this.blade.seen,0)).mul(crown.needles.oneMinus()).toVar()
+      inside.addAssign(vec3(1.05,1.6,.24).mul(below).mul(seen.add(.42)))
       // A closed sky shines from all sides into the gaps between the masses, and through each leaf from behind, more yellow than it came.
       if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.62,.6,.36),vec3(1.88,1.74,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)

@@ -24,21 +24,21 @@ const spruce:Habit={even:true,trunk:.0115,twig:.0002,base:.045,boughs:92,spread:
 /** Trees that keep their needles in winter. */
 export const evergreen=(id:number)=>id===2||id===3
 /** Masses like shingles, with hanging rims. */
-const lime:Masses={size:.088,flat:.62,apart:.92,leaves:27000,hang:1.1}
+const lime:Masses={size:.088,flat:.62,apart:.92,hang:1.1}
 const coats:Readonly<Record<number,Needles|Leaves>>={
   2:{long:.0078,thick:.00019,apart:.0011,angle:1.05,young:.026,order:3},
   3:{long:.0044,thick:.00027,apart:.0012,angle:1,young:.05,order:2},
-  0:{size:.0047,wide:.82,apart:.0031,hang:.9,masses:{size:.075,flat:.8,apart:.72,leaves:28000,hang:2.1,thick:.85}},
-  1:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
-  7:{size:.0066,wide:1.05,apart:.0044,hang:.3,masses:{size:.13,flat:.7,apart:.95,leaves:27000,hang:.35}},
-  8:{size:.0056,wide:.66,apart:.0042,hang:.15,masses:{size:.105,flat:.6,apart:1.2,leaves:26000,hang:.3}},
-  9:{size:.0052,wide:.5,apart:.005,hang:.3,masses:{size:.07,flat:.7,apart:1.1,leaves:17000,hang:.6}},
-  10:{size:.0062,wide:.28,apart:.007,hang:1.2,masses:{size:.075,flat:.9,apart:1,leaves:24000,hang:3}},
-  11:{size:.006,wide:.62,apart:.0056,hang:.4,masses:{size:.1,flat:.6,apart:1.05,leaves:22000,hang:.5}},
-  12:{size:.0042,wide:.8,apart:.0031,hang:.9,masses:{size:.06,flat:.8,apart:.95,leaves:19000,hang:2.3,thick:.9}},
-  13:{size:.0056,wide:.95,apart:.0042,hang:.35,masses:lime},
-  14:{size:.007,wide:1.05,apart:.0044,hang:.3,masses:{size:.11,flat:.7,apart:.95,leaves:24000,hang:.35}},
-  15:{size:.006,wide:.66,apart:.0042,hang:.15,masses:{size:.095,flat:.6,apart:1.15,leaves:24000,hang:.3}}}
+  0:{sort:0,size:.0036,area:.33,apart:.9,hang:.9,masses:{size:.075,flat:.8,apart:.72,hang:2.1,thick:.85}},
+  1:{sort:1,size:.0045,area:.5,apart:.9,hang:.35,masses:lime},
+  7:{sort:2,size:.0077,area:.8,apart:.9,hang:.3,masses:{size:.13,flat:.7,apart:.95,hang:.35}},
+  8:{sort:3,size:.0067,area:.31,apart:.9,hang:.15,masses:{size:.105,flat:.6,apart:1.2,hang:.3}},
+  9:{sort:6,size:.0165,area:.125,apart:.9,hang:.3,masses:{size:.07,flat:.7,apart:1.1,hang:.6}},
+  10:{sort:5,size:.006,area:.216,apart:.9,hang:1.2,masses:{size:.075,flat:.9,apart:1,hang:3}},
+  11:{sort:4,size:.0085,area:.4,apart:.9,hang:.4,masses:{size:.1,flat:.6,apart:1.05,hang:.5}},
+  12:{sort:0,size:.0035,area:.26,apart:.9,hang:.9,masses:{size:.06,flat:.8,apart:.95,hang:2.3,thick:.9}},
+  13:{sort:1,size:.0044,area:.47,apart:.9,hang:.35,masses:lime},
+  14:{sort:2,size:.0077,area:.85,apart:.9,hang:.3,masses:{size:.11,flat:.7,apart:.95,hang:.35}},
+  15:{sort:3,size:.0067,area:.35,apart:.9,hang:.15,masses:{size:.095,flat:.6,apart:1.15,hang:.3}}}
 /** Pruned for the traffic: no low boughs, and a slim crown. */
 const street=(habit:Habit,close=.62):Habit=>({...habit,base:.32,trunk:habit.trunk*.92,gap:[habit.gap[0]*close,habit.gap[1]*close,habit.gap[2]*close],
   ...habit.fork&&{fork:[habit.fork[0]+.1,habit.fork[1],habit.fork[2]*.8]}})
@@ -60,30 +60,35 @@ const lifeOf=(id:number,form:number)=>LIVES[id===2&&form?2:form]
 const aged=(habit:Habit,{boughs,steep}:typeof LIVES[number]):Habit=>{
   return {...habit,boughs:Math.round(habit.boughs*boughs),spread:[habit.spread[0]*steep,habit.spread[1]*steep],trunk:habit.trunk*(2-boughs)}
 }
-/** No crown is a ball. Here and there a bough has died or stayed behind, and the outline falls back by up to two fifths of the way to the trunk. */
-function dents(seed:number){
-  const r=random(seed*7+3),all=Array.from({length:11},(_,i)=>{
-    const a=i*2.4+r()*1.6,y=.34+.66*r()
-    return {x:Math.sin(a),z:Math.cos(a),y,deep:.2+.32*r(),wide:.3+.35*r(),high:.06+.08*r()}
+/** No crown is an egg. Its leaders compete, and each has a part of the crown for itself: some got ahead, others stayed behind or were cut, and the sky
+ * shows between them. `limit` is the outline of the kind, which none of them leaves. */
+function parts(seed:number,base:number,limit:(y:number)=>number,many:number):Reach{
+  const r=random(seed*7+3),turn=r()*6.28,all=Array.from({length:many},(_,i)=>{
+    const top=i===many-1,t=top?.8+.06*r():.2+.56*((i*.618+r()*.3)%1),y=base+(1-base)*t,whole=limit(y),off=whole*(top?.25*r():.42+.2*r()),a=turn+i*2.4+(r()-.5)*.9
+    const wide=top?Math.max(.1,whole*.8):whole*(1+.14*r())-off
+    return {x:Math.sin(a)*off,z:Math.cos(a)*off,y,wide:Math.max(wide,.45*whole),high:top?(.99-y):Math.min(y-base*.92,(1-base)*(.2+.14*r()))}
   })
-  return (y:number,x:number,z:number)=>{
-    const far=Math.hypot(x,z)||1
-    let least=1
-    for(const d of all){
-      const across=(1-(x*d.x+z*d.z)/far)*2/(d.wide*d.wide),up=((y-d.y)/d.high)**2
-      least=Math.min(least,1-d.deep*Math.exp(-across-up))
+  return (y,x,z)=>{
+    const whole=limit(y),far=Math.hypot(x,z)||1
+    let most=whole*.5
+    for(const p of all){
+      const up=(y-p.y)/p.high
+      if(Math.abs(up)>=1)continue
+      const along=(x*p.x+z*p.z)/far,left=p.wide**2*(1-up*up)-(p.x**2+p.z**2-along**2)
+      if(left>0)most=Math.max(most,along+Math.sqrt(left))
     }
-    return least
+    return Math.min(whole,most)
   }
 }
 /** How a tree grows, and how far it may reach at each height and to each side. */
 function plan(id:number,form:number){
-  const life=lifeOf(id,form),habit=aged(habits[id],life),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,hollow=dents(seed),{side,top,wide}=life,thin=seed*2.4
+  const life=lifeOf(id,form),habit=aged(habits[id],life),{base}=habit,{width}=profiles[id]??{width:0},seed=41+id+form*97,{side,top,wide}=life,thin=seed*2.4
   const whole=(y:number)=>evergreen(id)?evergreenOutline(id===2,y)*(id===2?.98*Math.min(1,Math.max(0,(1-y)/.13))**.5:1):outline(width,base,Math.min(1,y))
+  const part=evergreen(id)?whole:parts(seed,base,whole,id===8||id===15?8:id===9?5:7)
   const reach:Reach=(y,x,z)=>{
-    const lean=(x*Math.sin(thin)+z*Math.cos(thin))/(Math.hypot(x,z)||1),own=whole(y)*wide*(1-(1-side)*Math.max(0,lean)**.7)
+    const lean=(x*Math.sin(thin)+z*Math.cos(thin))/(Math.hypot(x,z)||1),own=part(y,x,z)*wide*(1-(1-side)*Math.max(0,lean)**.7)
     // The top of one that was lopped is broad.
-    return own*(id===3?1:hollow(y,x,z))*(top<1?Math.min(1,Math.max(0,(top-y)/.08))**.5:1)
+    return own*(top<1?Math.min(1,Math.max(0,(top-y)/.08))**.5:1)
   }
   return {habit,reach,seed}
 }

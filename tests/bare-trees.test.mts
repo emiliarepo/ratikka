@@ -154,6 +154,22 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   flora.dispose()
 })
 
+test('no green picture hangs among bare trees while those of winter are on their way',async()=>{
+  const flora=createFlora(),plants:Plant[]=[[0,0,0,14,'birch',1],[9,0,0,14,'street linden',2]]
+  const flat=()=>(flora.makeTile(plants,2,true).children as InstancedMesh[]).filter(m=>m.visible)
+  await flora.load('summer')
+  const [picture]=flat()
+  const winter=flora.load('winter')
+  // A tile that comes in now, and one that hung there before.
+  const [early]=flat()
+  assert.notEqual(early.material,picture.material,'the sheet stands in')
+  assert.ok(!picture.visible,'and the crown of summer goes')
+  await winter
+  assert.ok(picture.visible)
+  assert.equal(flat()[0].material,picture.material)
+  flora.dispose()
+})
+
 test('a tree is there before the shader of its close copy is',async()=>{
   const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:12},(_,i)=>[i*4,0,0,14,'birch',i*7])
   city.add(flora.makeTile(plants,0,true))
