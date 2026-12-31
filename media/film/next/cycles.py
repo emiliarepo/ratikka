@@ -45,7 +45,7 @@ def sequence():
                     tiles=[(0, i, shot) for i, shot in enumerate(tiles)]+list(changes))
 
     return [
-        ride('borrow', 4, square, [-2.1, -5.6, 1.75, 2.05], speed=0),
+        ride('borrow', 4, square, [-2.1, -5.6, 1.75, 2.05], hour=15.5, speed=0),
         ride('alongside', 4, [238.968, 5.3, -790, -.074], [.25, 3, 1.15, .85]),
         ride('leaves', 3, park, back, 'autumn', hour=10, speed=2.7),
         ride('track', 3, [325.56, 22.84, -1594.66, 1.515], [-2.4, .55, .4, .55], 'winter', 'snow'),
