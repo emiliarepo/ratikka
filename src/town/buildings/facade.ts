@@ -3,7 +3,7 @@ import {modelled} from '../../render/models.js'
 import {deck} from './roof.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../render/rainlight/shaders.js'
-import {mainsAt} from '../../render/storm.js'
+import {mainsAt} from '../../render/mains.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
@@ -116,6 +116,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   const extended=deep&&initialLevel.deep,aged=deep&&modelled()
   if(aged)weather()
   const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,falling,snow,high,lowSun}=u
+  /** What burns on the wall itself all night. */
+  const burns=night.mul(mainsAt(positionWorld.xz))
   // Metres to a bay and to a storey, from just before the windows of the wall.
   const baySize=(first:Node<'int'>)=>{
     const l=openingAt(table,first.sub(1)).toVar()
@@ -1204,11 +1206,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(away,sunDir)).toVar(),dd.x.add(dd.y))).mul(2))
             const gloss=twoPanes(facing(v,n)).toVar(),clear=one.sub(gloss).mul(.88).toVar()
             // Three neighbouring bays belong to the same shop. Far off its shelves show, and close by the street room fills the pane.
-            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
+            const roomFade=smoothstep(42,65,dist).toVar(),lamplit=lampShare(u,select(aged?shop:shop.or(office),SHOP,HOME)).mul(u.shutter).toVar()
             const inShop=vec2(floor(cell.x.div(3)).add(seed),91)
             const {lamp,lit,on}=dressing({shop,office,room,glassID,night:lamplit,trading:trading(inShop),awake:u.awake})
             if(aged)If(shop.not(),()=>{
-              const seen=roomLamp(u).mul(u.shutter).mul(initialLevel.deep?mainsAt(positionWorld.xz):1).toVar()
+              const seen=roomLamp(u).mul(u.shutter).toVar()
               lit.mulAssign(seen.div(lamplit.max(.0001)))
               lamplit.assign(seen)
             })
@@ -1291,7 +1293,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
               const stairs=vec3(1,.72,.38).mul(lamplit).mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1)))
               // From afar the panes blur into the leaf, and the door keeps the mean of its light.
-              lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(night).mul(glassID.mul(.16).add(.16)).mul(fade)))
+              lamps.assign(select(shop,lamps,stairs).mul(glazed).add(vec3(1,.72,.38).mul(burns).mul(glassID.mul(.16).add(.16)).mul(fade)))
               polish.assign(glazed.mul(.94).add(.06))
             })
             // On surveyed houses the sash lies in the masonry plane.
@@ -1448,14 +1450,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const {result,aperture,reflected,gloss,lamplit,painted}=deep?whereGlazed():glazing()
           if(aged)bared.assign(one.sub(max(inner,select(balcony.or(shop.and(y.greaterThan(sill))),1,0))))
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
-          glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
+          glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(burns.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
           If(entry,()=>{
             // The lamp above the door lights the wall around it.
             const to=vec2(uv.x.sub(.5).mul(3),y.sub(lintel).sub(.05).mul(3.2)).toVar()
-            glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(night.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
+            glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(burns.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
             // The lamp itself. It never gets smaller than a pixel, only weaker, so a row of doors stays a row of lights.
             const at=vec2(uv.x.sub(.5).sub(halfW).sub(.09),y.sub(level).add(.11)),reach=max(dd,vec2(.022,.034)).toVar(),off=at.div(reach).toVar()
-            glow.addAssign(vec3(1.5,1.08,.62).mul(night).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
+            glow.addAssign(vec3(1.5,1.08,.62).mul(burns).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
           })
           If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(clamp(dot(n,v),0,1)),4).mul(.18).add(.03)
@@ -1749,7 +1751,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const oil=select(tone.lessThan(1),vec3(.60,.66,.56),select(tone.lessThan(2),vec3(.72,.60,.45),select(tone.lessThan(3),vec3(.57,.62,.68),vec3(.68,.46,.37))))
         colour.assign(mix(colour,colour.mul(oil),dado).mul(one.sub(line(abs(down.sub(1.75)),.025,fwidth(down).add(.004)).mul(.45))))
         colour.mulAssign(mix(.66,1,exp(end.mul(-.25))))
-        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night).mul(.95)))
+        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(burns).mul(.95)))
       })
     }).Else(()=>{roofs(colour)})
     return colour

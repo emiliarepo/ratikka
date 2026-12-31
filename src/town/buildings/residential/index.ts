@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {mainsAt} from '../../../render/mains.js'
 import {complete,type Work} from '../../../core/works.js'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
 import {attribute,Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
-  smoothstep,step,uv,varying,varyingProperty,vec3,vec4} from 'three/tsl'
+  smoothstep,step,uv,varying,varyingProperty,vec3,vec4,positionWorld} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {carved,evening} from '../masonry.js'
@@ -197,7 +198,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const pool=uv().sub(.5)
   const spill=smoothstep(0,.43,dot(pool,pool)).oneMinus()
   const glow=mix(vec3(1,.74,.42).mul(1.6),vec3(1,.39,.085).mul(spill.mul(.82).add(.075)),step(1.15,instanceColor.r))
-  const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night)}
+  const look={...cast,emissiveNode:mix(glow,vec3(2.4,.92,.17),step(1.25,instanceColor.r)).mul(step(1.05,instanceColor.r)).mul(night).mul(mainsAt(positionWorld.xz))}
   const finish=still(dressed(new T.MeshLambertMaterial(),look)),yielding=units&&still(dressed(new T.MeshLambertMaterial(),{...look,...dusk,...yields(units.ready.fronts,units.eye)}))
   const color=new T.Color()
   let winter=false,dark=false

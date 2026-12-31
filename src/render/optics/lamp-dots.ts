@@ -4,6 +4,7 @@ import {attribute,cameraProjectionMatrix,cameraViewMatrix,exp,max,mix,positionGe
 import {headGlare} from '../gpu/lamplight.js'
 import {number} from '../gpu/nodes.js'
 import {initialLevel} from '../levels.js'
+import {mainsAt} from '../mains.js'
 import type {Lamp} from './lamps.js'
 
 /** Half the width of a lamp head, in metres, and of the smallest dot, in pixels. */
@@ -26,6 +27,7 @@ export function createLampDots(most:number,haze:Node<'float'>,tint:readonly [r:n
   const half=drawn.mul(clip.w),share=varying(real.div(drawn)),far=varying(mix(1,.4,smoothstep(500,2500,clip.w)))
   // The same haze as over the city. In snow the farthest lamps are lost in it.
   const thick=clip.w.mul(haze),clear=varying(exp(thick.mul(thick).negate()))
+  const burns=varying(mainsAt(head.xz))
   const plain=vec3(tint[0],.88*tint[1],.68*tint[2]),ink=initialLevel.detail===2?varying(attribute<'vec3'>('lampInk','vec3')):plain
   Object.assign(material,{lights:false,fog:false,transparent:true,depthWrite:false,
     // Adds light, and leaves the mark of leaves in alpha alone.
@@ -33,7 +35,7 @@ export function createLampDots(most:number,haze:Node<'float'>,tint:readonly [r:n
     vertexNode:vec4(clip.xy.add(positionGeometry.xy.mul(half).mul(vec4(screenSize.y.div(screenSize.x),1,0,0).xy)),clip.zw),
     // A dot wider than the lamp is as much darker, but never too dark to see. Only a head at its true size
     // is a star on High. The mirror in water has fewer and larger pixels, so the same light is thinner there.
-    fragmentNode:vec4(ink.mul(night).mul(clear).mul(max(share.mul(share).mul(headGlare),screenSize.y.div(HIGH).min(1).pow2().mul(far).mul(FAINT))),1)})
+    fragmentNode:vec4(ink.mul(night).mul(burns).mul(clear).mul(max(share.mul(share).mul(headGlare),screenSize.y.div(HIGH).min(1).pow2().mul(far).mul(FAINT))),1)})
   const mesh=new T.Mesh(g,material)
   mesh.name='Distant lamps'
   mesh.frustumCulled=false

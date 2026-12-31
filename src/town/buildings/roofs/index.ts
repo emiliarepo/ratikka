@@ -1,7 +1,8 @@
 import {snowIn,type Year} from '../../../render/year.js'
+import {mainsAt} from '../../../render/mains.js'
 import * as T from 'three'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
-import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
+import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3,positionWorld} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {finite} from '../../../core/rc.js'
 import {frame,type Instance} from '../residential/place.js'
@@ -32,7 +33,7 @@ function glazing(night:UniformNode<'float',number>){
     return positionLocal
   })()
   const sky=mix(vec3(.05,.075,.085),vec3(.20,.28,.33),smoothstep(.1,.95,uv().y))
-  mat.colorNode=mix(sky,sky.mul(.06).add(lamp.mul(float(.62).add(uv().y.mul(.3)))),night)
+  mat.colorNode=mix(sky,sky.mul(.06).add(lamp.mul(float(.62).add(uv().y.mul(.3))).mul(mainsAt(positionWorld.xz))),night)
   return steady(mat)
 }
 

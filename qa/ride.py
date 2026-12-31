@@ -118,6 +118,8 @@ START = """async ([v,quality])=>{
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // So does a thunderstorm. A ride can begin at any second of one.
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
+  // So does the quiet night.
+  if(s.hush)s.hush.lots.fixed=v.hush??false
   // And the day on which the houses put out their flags.
   if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.

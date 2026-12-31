@@ -181,13 +181,13 @@ export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
 const other=blankAir(),TOWN=new Color().setRGB(.128,.093,.034)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
-export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
+export function airAt(degrees:number,{midnight,grey,gone=0}:{midnight:number;grey:number;/** How far the lamps of the city are gone. */gone?:number},out:Air){
   // What the city throws up at its clouds. Any warmer or brighter, a rainy night has a mauve sky, and wet streets look into it.
-  out.town.setRGB(.002,.006,.018).multiplyScalar(1-MathUtils.smoothstep(degrees,-9,-1))
+  out.town.setRGB(.002,.006,.018).multiplyScalar((1-gone)*(1-MathUtils.smoothstep(degrees,-9,-1)))
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
   // The lamps of the city stand in the low air on a clear night.
-  const lamps=(initialLevel.detail===2?.75:0)*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)
+  const lamps=(initialLevel.detail===2?.75:0)*(1-MathUtils.smoothstep(degrees,-13,-7))*(1-whiteNight(midnight))*(1-grey)*(1-gone)
   for(const low of [out.away,out.near,out.belt])low.lerp(TOWN,lamps)
   if(risen(degrees))toward(out,clearDay(degrees).air,risen(degrees))
   toward(out,read(GREY,degrees,other),grey*.94)

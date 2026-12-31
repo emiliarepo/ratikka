@@ -3,6 +3,7 @@ import type {MeshLambertMaterial} from 'three'
 import {abs,cameraPosition,cos,dot,exp,float,floor,fract,length,luminance,materialEmissive,max,min,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
+import {mainsAt} from '../../render/mains.js'
 import {modelled} from '../../render/models.js'
 import {houseView} from '../../render/rainlight/fronts.js'
 import {skyAt,skySeen,tones} from '../../render/rainlight/shaders.js'
@@ -29,7 +30,7 @@ export function lampShare({sunDir,cloud}:{readonly sunDir:V3;readonly cloud:F},l
   const up=max(0,sunDir.y),down=max(0,sunDir.y.negate())
   const magnitude=one.sub(exp(up.mul(-9))).mul(2.35).sub(down.mul(20)).add(2.6).sub(smoothstep(.45,1,cloud).mul(.7))
   const lux=initialLevel.sky?min(magnitude,mix(6,grey,smoothstep(.82,.93,cloud))):magnitude
-  return one.div(pow(float(10),lux).div(lamps).add(1))
+  return one.div(pow(float(10),lux).div(lamps).add(1)).mul(mainsAt(positionWorld.xz)) as unknown as F
 }
 /** How bright the lamp of a room looks from the street, where `lampShare` says whether somebody lights it. */
 export const roomLamp=(u:{readonly sunDir:V3;readonly cloud:F})=>lampShare(u,HOME,DIM)

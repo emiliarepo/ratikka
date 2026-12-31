@@ -4,6 +4,7 @@ import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ive
 import {burning} from '../../render/lit-windows.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import {LAND_ENDS} from '../../render/land.js'
+import {mainsAt} from '../../render/mains.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
@@ -182,7 +183,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     paint.assign(mix(paint,vec3(.085,.12,.15),glass.mul(.6)))
     paint.assign(mix(paint,vec3(.7,.74,.78),u.snow.mul(select(tree.or(local.y.greaterThan(1)),.74,.2))))
     const home=fract(dot(floor(at),vec2(.27123,.318716)).add(seed.mul(7.3))),lamp=mix(u.awake.x.mul(.2),burning(home,u.night,u.awake.x).mul(smoothstep(.72,.86,home)),fine)
-    return paint.mul(u.open).add(vec3(.69,.406,.19).mul(lamp.mul(glass).mul(u.night).mul(u.shutter)))
+    return paint.mul(u.open).add(vec3(.69,.406,.19).mul(lamp.mul(glass).mul(u.night).mul(u.shutter).mul(mainsAt(positionWorld.xz))))
   })()
   const paint=steady(m)
   const pieces=Array.from({length:WEDGES},(_,i)=>{

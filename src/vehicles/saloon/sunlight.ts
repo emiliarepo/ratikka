@@ -1,4 +1,5 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat,Vector3,type Object3D} from 'three'
+import {mains} from '../../render/mains.js'
 import {Fn,If,abs,diffuseColor,dot,faceDirection,float,floor,int,ivec2,max,min,mix,modelWorldMatrix,normalWorldGeometry,positionGeometry,positionWorld,sign,smoothstep,step,texture,uniform,varying,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {cabinSun} from '../../render/cabin-sun.js'
@@ -127,7 +128,7 @@ export const underLamps=(facing:F,far:F)=>{
   const near=facing.add(.115).div(far.mul(.86).add(.74)).toVar()
   return near.div(near.mul(1.7).add(1))
 }
-export const LAMPS=vec3(1,.83,.57)
+export const LAMPS=vec3(1,.83,.57).mul(mains.wire)
 /** How brightly the lamps of a saloon at night light it. */
 export const LIT=2.1
 

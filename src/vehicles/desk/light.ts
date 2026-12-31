@@ -1,4 +1,5 @@
 import {DoubleSide,Vector3} from 'three'
+import {mains} from '../../render/mains.js'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,cameraPosition,dot,float,length,max,min,mix,modelWorldMatrix,modelWorldMatrixInverse,normalize,positionGeometry,sign,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from '../../render/levels.js'
@@ -100,7 +101,7 @@ export function daylight(from:V3,n:V3){
   const front=opening(vec3(0,rim.x.add(rim.y).mul(.5),pane.x.mul(.95)),2.2)
   const sides=opening(vec3(pane.z.add(.08),1.9,1.15),1.1).add(opening(vec3(pane.z.negate().sub(.08),1.9,1.15),1.1))
   // Much of what comes in was thrown back by the houses and the street first.
-  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
+  const lamps=vec3(.29,.2,.12).mul(one.sub(skyLight)).mul(mains.gone.oneMinus()),glow=lampColour.mul(cabGlow.w.min(3)).mul(.022).add(vec3(1,.07,.04).mul(cabRed.min(.3)))
   const above=vec3(tones.skyMid).mul(.25).add(vec3(skyIn).mul(.55)).add(vec3(.27,.21,.15).mul(windowSun)).mul(windowSun.mul(.5).add(.9)).add(lamps)
   const street=vec3(skyIn).mul(.22).add(vec3(.5,.37,.23).mul(windowSun)).add(lamps.mul(1.4))
   const up=smoothstep(-.35,.65,n.y)

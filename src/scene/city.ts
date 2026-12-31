@@ -132,7 +132,7 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
+type Frame={mains?:(x:number,z:number)=>number;season:Season; date?:Date; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number; squall?:Squall; towards?:readonly [number,number];
   year?:Year; walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]; covered?(x:number,y:number,z:number):boolean}
 type Active={
@@ -1146,33 +1146,35 @@ export class CityView {
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34),mesh=>this.hold?.able([mesh])??true)
     blowing(ctx.time??0,ctx.wind??.5,ctx.squall,ctx.towards)
     this.flora.update(ctx)
-    this.bridges.update(ctx,camera)
+    /** The same moment with what is left of the lamps at a place. Models that line a whole street ask where the eye is. */
+    const lampsAt=(x:number,z:number):Frame=>ctx.mains?{...ctx,night:ctx.night*ctx.mains(x,z)}:ctx,here=lampsAt(p.x,p.z)
+    this.bridges.update(here,camera)
     if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.hills.follow(p.x,p.z,at)
-    this.skyline.update(ctx)
+    this.skyline.update(here)
     if(cover!=='bore')this.south.update(ctx,camera)
-    this.jokeri.update(ctx)
+    this.jokeri.update(here)
     const lmRange=this.mobile?820:1250
     const lmRange2=lmRange*lmRange
     this.terminus.group.visible=(p.x+40)**2+(p.z+100)**2<lmRange2
-    this.aalto.update(ctx)
-    this.iceHall?.current?.update(ctx.night)
-    this.neighbours.update(ctx,p,this.ground.tiles)
-    this.hameentie.update(ctx,p)
-    this.piers?.update(ctx)
+    this.aalto.update(here)
+    this.iceHall?.current?.update(here.night)
+    this.neighbours.update(here,p,this.ground.tiles)
+    this.hameentie.update(here,p)
+    this.piers?.update(here)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
     for(let i=0;i<this.square.length;i++){
       const model=this.square[i]
       model.group.visible=fromSquare<(i?820:2400)
-      if(model.group.visible)model.update(ctx)
+      if(model.group.visible)model.update(lampsAt(-100,-116))
     }
-    if(cover!=='bore')this.university.update(ctx,p)
+    if(cover!=='bore')this.university.update(here,p)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
-    if(this.ring.group.visible)this.ring.update(ctx)
+    if(this.ring.group.visible)this.ring.update(lampsAt(236,-1166))
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
-    if(this.halli.group.visible)this.halli.update(ctx)
+    if(this.halli.group.visible)this.halli.update(lampsAt(289,-1110))
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
@@ -1191,7 +1193,7 @@ export class CityView {
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
-      if(this.zoo.group.visible)this.zoo.update(ctx)
+      if(this.zoo.group.visible)this.zoo.update(lampsAt(2043,-772))
     }
     let frustum:T.Frustum|undefined
     if(!this.level.reflections){
@@ -1201,17 +1203,17 @@ export class CityView {
       frustum=this.frustum
     }
     if(sealed)this.terminus.underground(p)
-    else this.terminus.update(ctx,p,this.level.reflections?undefined:forward,frustum)
+    else this.terminus.update(lampsAt(-40,-100),p,this.level.reflections?undefined:forward,frustum)
     if(this.pasila){
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2
-      if(this.pasila.group.visible)this.pasila.update(ctx.night)
-      this.rata?.update(ctx,p,this.buried(p),sealed)
+      if(this.pasila.group.visible)this.pasila.update(lampsAt(-700,-3133).night)
+      this.rata?.update(here,p,this.buried(p),sealed)
       if(this.tripla){
         this.tripla.group.visible=distance<3900**2
-        if(this.tripla.group.visible)this.tripla.update(ctx.night)
+        if(this.tripla.group.visible)this.tripla.update(lampsAt(-700,-3133).night)
       }
-      this.redi?.update(ctx,camera)
+      this.redi?.update(here,camera)
     }
     this.horizon.syncModels(this)
     this.stepCount++

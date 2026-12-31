@@ -4,6 +4,7 @@ import {If,abs,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Pane} from './panes.js'
 import type {Shape} from './street-pool.js'
 import {number,pair} from './nodes.js'
+import {mainsAt} from '../mains.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -149,7 +150,7 @@ export class FarLamps {
         })
         // Roofs stay dark above the lamps, and walls a little higher.
         const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
-        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(this.wall(lines),1,flat)))
+        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,this.stronger,lines))).mul(mix(this.wall(lines),1,flat)).mul(mainsAt(at)))
       })
     })
   }

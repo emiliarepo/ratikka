@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mainsAt} from '../mains.js'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
@@ -228,7 +229,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const around=surroundings.at(off,n)
           light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
           // Homes with their lamps on.
-          light.addAssign(vec3(1,.62,.30).mul(night.mul(.23).mul(wall)))
+          light.addAssign(vec3(1,.62,.30).mul(night.mul(.23).mul(wall).mul(mainsAt(q.xz))))
           seen.assign(light.mul(albedo))
         })
         const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]
