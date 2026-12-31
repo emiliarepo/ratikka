@@ -144,6 +144,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   s.flags&&(s.flags.lots.fixed=v.flags?new Date(v.flags):false)
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(s.nights)s.nights.fixed=v.aloft??{}
+  if(s.hush)s.hush.lots.fixed=v.hush??false
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   // On their own feet, so that whoever looks has a body.
   else if(v.foot){

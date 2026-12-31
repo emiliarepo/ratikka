@@ -26,7 +26,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;mains?:(x:number,z:number)=>number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -742,7 +742,7 @@ export class Neighbours{
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({...sky,sofa,eye:focus,time:clock,night:ctx.night,season:ctx.season,rain:ctx.weather==='rain',
       people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
-    this.light(game,ctx.night,eye.position,trams)
+    this.light(game,ctx.night,eye.position,trams,ctx.mains)
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
@@ -767,7 +767,7 @@ export class Neighbours{
     })
   }
   /** Lights the signals where their posts are drawn. */
-  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[]){
+  private light(game:StreetGame,night:number,eye:T.Vector3,trams:readonly WalkingTram[],mains?:StreetTime['mains']){
     if(!this.lights.due(game.clock))return
     const {traffic}=this,near=[...this.city.active?.values()??[]].flatMap(({tile,level})=>level<2?tile.roadside?.signals??[]:[])
     this.lights.place(near)
@@ -778,6 +778,6 @@ export class Neighbours{
     })
     const {walker}=game,walkers=game.mode==='walk'&&walker?[...this.people,{...walker,yaw:-walker.bearing,speed:game.pace}]:this.people
     this.lights.update(game.clock,this.roadUsers??[],walkers,ways)
-    this.lamps.update(shown(this.lights.rows),game.clock,night,eye)
+    this.lamps.update(shown(this.lights.rows),game.clock,night,eye,mains)
   }
 }

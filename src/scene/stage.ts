@@ -17,6 +17,7 @@ import {sliced,works as builder,type Work} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
+import {mains} from '../render/mains.js'
 import {initialLevel,levelAt,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
 import {model,rideBegun,rideNears} from '../render/models.js'
 import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
@@ -151,6 +152,7 @@ import type {TrafficData} from '../life/traffic/index.js'
 import {clearSky,createMidnight,homesOf,homesUp} from './midnight/index.js'
 import {budgetOf} from './midnight/fire.js'
 import {createShow,type MidnightShow} from './midnight/show.js'
+import {createHush} from './hush/index.js'
 import {createThunderstorm} from './storm/index.js'
 import type {Midnight} from '../core/midnight.js'
 import {Nights} from '../core/nights.js'
@@ -877,6 +879,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>lampsOf?.homes(x,z),street:(x:number,z:number,roll:number)=>lampsOf?.street(x,z,roll),height:(x:number,z:number)=>far.land.relief(x,z)}
   const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory),budgetOf(initialLevel).sea)
   let show:MidnightShow|undefined
+  const hush=createHush()
   const thunder=createThunderstorm(scene,sky,initialLevel,{height:(x,z)=>city.ground.surface(x,z).y??far.land.relief(x,z)})
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
@@ -969,6 +972,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   /** Light from the saloon on the street beside the car. */
   function pushTramWindows(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],doors:Pick<Session['car'],'doors'|'doorSide'|'flip'>,beam:number,lampmap:boolean,aboard=false){
+    beam*=mains.wire.value
     if(initialLevel.passes===3)return saloonLight(tramLamps,car,doors,beam,shading,aboard||ctx.season==='winter'?undefined:FROM_STREET)
     if(lampmap){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
     for(const along of [-9,0,9])for(const side of [-1,1])
@@ -1248,6 +1252,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     stories.reset(()=>0)
     midnight.reset()
     thunder.reset()
+    hush.reset()
     blizzard.reset()
     flags?.reset()
     if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
@@ -1351,6 +1356,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nights.reset()
     calendar.reset()
     thunder.reset()
+    hush.reset()
     blizzard.reset()
     flags?.reset()
     passing.reset()
@@ -1565,6 +1571,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     thunder.step(ctx,camera.position,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
     blizzard.step(ctx,elapsed,{weather:settings.weather,live:!!settings.live,away:menu||!!game.work||!!preview})
     if(life.traffic)life.traffic.flow.care=blizzard.pace
+    hush.step(ctx,camera.position,elapsed,menu||!!game.work||!!preview,!!ctx.storm||!!blizzard.now||midnight.t!==undefined)
     // Under a wall of water a street is wet within half a minute.
     ctx.wet=damp.step(elapsed*(1+9*(ctx.storm?.pour??0)),{weather:ctx.weather,turning:ctx.turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     ctx.aloft=menu?undefined:nights.step(elapsed,{season:ctx.season,frost:(ctx.spell?.degrees??(ctx.spell?.depth===1?-16:0))<-14?1:0,month:ctx.date?.getMonth()})
@@ -2031,7 +2038,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},far:{land:far.land,stored},places:()=>city.places,relief:(x:number,z:number)=>far.land.relief(x,z),
     /** Whether the eye is out of doors, with a way up. */
     skyAbove:()=>city.cover(camera.position)<1&&!roofed(camera.position),waitForScans,reduce,act,screen,shadows,winter,caps,falls,skins,wake,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,blizzard,flags,days,photoDays,
+    stories,scenes,hold,passing,damp,spells,nights,calendar,midnight,thunder,hush,blizzard,flags,days,photoDays,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,realLight,get halted(){return halted},foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,fits,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){

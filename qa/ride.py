@@ -128,6 +128,8 @@ START = """async ([v,quality])=>{
   if(s.midnight)s.midnight.lots.on=()=>!!v.midnight
   // So does a thunderstorm. A ride can begin at any second of one.
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
+  // So does the quiet night.
+  if(s.hush)s.hush.lots.fixed=v.hush??false
   // A snowstorm too.
   if(s.blizzard)Object.assign(s.blizzard.lots,{fixed:v.blizzard??false,hurry:v.hurry??1})
   // And the day on which the houses put out their flags.

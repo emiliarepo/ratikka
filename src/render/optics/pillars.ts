@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,exp,float,length,max,min,mix,mx_noise_float,positionGeometry,screenSize,smoothstep,sqrt,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {frost,outshone} from '../frost.js'
 import {number} from '../gpu/nodes.js'
+import {mainsAt} from '../mains.js'
 
 type F=Node<'float'>
 const STEPS=28
@@ -61,7 +62,7 @@ export function createPillars(haze:F,/** Room for so many of them. */most:number
   const thick=far.mul(haze),clear=exp(thick.mul(thick).negate())
   const place=vec3(head.x,head.y.add(e),head.z).add(vec3(side.x,0,side.y).mul(positionGeometry.x).mul(drawn).mul(2.6))
   material.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place,1)))
-  const vLight=varying(attribute<'vec3'>('lampLight','vec3').mul(light.mul(clear))),vAcross=varying(positionGeometry.x)
+  const vLight=varying(attribute<'vec3'>('lampLight','vec3').mul(light.mul(clear).mul(mainsAt(head.xz)))),vAcross=varying(positionGeometry.x)
   material.fragmentNode=Fn(()=>{
     const x=vAcross.mul(2.6)
     return vec4(vLight.mul(exp(x.mul(x).mul(-.5))).mul(night.pow(3)).mul(frost).mul(outshone),1)

@@ -1,4 +1,5 @@
 import {diffuseColor,dot,float,normalView,normalWorldGeometry,positionViewDirection,positionWorld,vec3} from 'three/tsl'
+import {mains} from '../render/mains.js'
 import {cabinSun,type Cabin} from '../render/cabin-sun.js'
 import {number} from '../render/gpu/nodes.js'
 import {tones,windowSun} from '../render/rainlight/shaders.js'
@@ -397,8 +398,8 @@ export class Fleet{
       this.carriages.group.visible=true
       const glow=Number.isFinite(this.glow)?this.glow:1,{even,above}=onRiders(glow)
       this.above.value=above
-      this.within.value=ctx.night*Math.max(0,1-above/LIT)
-      this.carriages.setLamps(lampLevel(ctx.night)*even)
+      this.within.value=mains.wire.value*ctx.night*Math.max(0,1-above/LIT)
+      this.carriages.setLamps(lampLevel(ctx.night)*even*mains.wire.value)
       if(this.current&&!initialLevel.compact)passengersIn(this.current.sections)
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.

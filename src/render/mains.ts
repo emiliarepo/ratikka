@@ -1,0 +1,44 @@
+import {Vector4} from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,If,Loop,abs,dot,float,int,length,max,renderGroup,smoothstep,uniformArray,vec2} from 'three/tsl'
+import {number} from './gpu/nodes.js'
+import {initialLevel} from './levels.js'
+import {storm} from './storm.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+
+/** How many districts share the mains around the eye, and the way of the streets that their borders keep to. */
+export const DISTRICTS=24,GRID=[Math.cos(.39),Math.sin(.39)] as const
+/** The middle of each district, what is left of its current, and the seconds since it came back. */
+export const districts=Array.from({length:DISTRICTS},()=>new Vector4(0,0,1,1e3))
+/** Written by `src/scene/hush` from its one plan. */
+export const mains={
+  /** 1 while some district has less than all of its current. */
+  on:number(),
+  /** How far the glow of the city over the eye is gone, from 0 to 1. */
+  gone:number(),
+  /** The lamps in the trams, which hang on their own wire. */
+  wire:number(1),
+}
+const places=uniformArray(districts,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+
+/** What is left of the current at a place in metres of the city, from 0 to 1. Whatever hangs on the mains asks this, and `ctx.mains`
+ * gives the same answer off the graphics card. */
+export const mainsAt=(p:V2):F=>{
+  if(initialLevel.detail<2)return float(1) as unknown as F
+  const left=Fn(()=>{
+    const share=float(1).toVar()
+    If(mains.on.greaterThan(0),()=>{
+      const least=float(1e9).toVar()
+      Loop({start:int(0),end:int(DISTRICTS),type:'int'},({i}:{i:Node<'int'>})=>{
+        const one=places.element(i).toVar(),off=p.sub(one.xy).toVar()
+        const far=max(abs(dot(off,vec2(GRID[0],GRID[1]))),abs(dot(off,vec2(-GRID[1],GRID[0])))).toVar()
+        If(far.lessThan(least),()=>{least.assign(far);share.assign(one.z)})
+      })
+    })
+    return share
+  })() as unknown as F
+  if(!initialLevel.deep)return left
+  return left.mul(smoothstep(.7,1,length(p.sub(storm.dip.xy)).div(storm.dip.z)).oneMinus().mul(storm.dip.w).oneMinus()) as unknown as F
+}

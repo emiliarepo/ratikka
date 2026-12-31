@@ -76,12 +76,13 @@ export function createLamps(most=640){
   mesh.visible=false
   mesh.setColorAt(0,ink)
   const glows:Lamp[]=[]
-  function update(rows:Iterable<Lit>,clock:number,night:number,eye:Vector3){
+  function update(rows:Iterable<Lit>,clock:number,night:number,eye:Vector3,mains?:(x:number,z:number)=>number){
     let n=0
     glows.length=0
     for(const [head,look,kind] of rows){
       // About as fast as a heart.
       if(look==='blink'&&clock%1>.5)continue
+      if(mains&&mains(head.x,head.z)<.5)continue
       const p=facing(head),walk=kind==='walk',reach='reach' in head?head.reach??0:0
       const side=reach||('shared' in head&&head.shared?-SIDE:0)
       const middle=reach?HEIGHT.arm:HEIGHT[kind],out=(walk?LENS.walkOut:LENS.out)+.004

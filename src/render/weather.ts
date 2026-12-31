@@ -40,6 +40,8 @@ import {airAt,beamAt,dayAir,dayLook,veilBeam,blankAir,blankBeam,metered,risen,sh
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
+/** The share of the light of a clear night in the city that comes from its own lamps, and how much wider an eye opens without them. */
+const FROM_LAMPS=.5,WIDE_OPEN=2.3
 /** A look over the whole city from high above. */
 export interface Overlook {
   /** The middle of what it shows. */
@@ -81,6 +83,10 @@ export interface SkyTime {
   squall?:Squall
   /** The way that the wind blows, where it is not the usual one. */
   towards?:readonly [east:number,south:number]
+  /** While the mains are off around the eye. */
+  hush?:{/** How far the glow of the city is gone. */gone:number;/** How far the eye is used to the dark. */eyes:number}
+  /** What is left of the current of the mains at a place. */
+  mains?:(x:number,z:number)=>number
   /** How cold this winter is. Left out, it is a deep frost. */
   spell?:Spell
   /** What this night has above the clouds, and the year of its moon. */
@@ -368,7 +374,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,gloom:dark=0,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,spell,wind=.57,below=0,platform=0,roof=0,over,storm,hush,gloom:dark=0,aloft:tonight,year,heaven:today,front}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/gridStep)*gridStep
@@ -406,7 +412,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     if(aloft?.glow.g)aloft.glow.multiplyScalar(shone/aloft.glow.g)
     u.day.value=clouds&&!year?today:undefined
     u.front.value=clouds?front??UNSEEN:UNSEEN
-    const key=[renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value,year?.day.toFixed(3),today&&clouds?[today.veil,today.open,today.ice,today.pale,today.rows].map(x=>x.toFixed(3)).join():''].join(' ')
+    const gone=Math.round((hush?.gone??0)*64)/64,key=[gone,renewed?Math.random():0,shone,Math.floor(hour*3600),gloom.toFixed(3),season,weather,spell?.depth,spell?.degrees,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,!!lighting?.eye,Math.round(below*100),Math.round(platform*100),Math.round(roof*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3),clouds?.now.youngAt.value,year?.day.toFixed(3),today&&clouds?[today.veil,today.open,today.ice,today.pale,today.rows].map(x=>x.toFixed(3)).join():''].join(' ')
     if(last!==key){
       last=key
       const now=turning??LOOKS[weather],own=u.day.value,closed=own?closing(own.from,now.cloud):1,look=own?dayLook(now,own,closed):now,{mist}=look
@@ -436,7 +442,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
-      const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
+      const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey,gone}
       const clear=lighting?look.open*smooth((h-.14)/.26)*(1-white):0
       const clearDay=u.clearDay.value=risen(degrees)*(1-grey)
       u.sheer.value=initialLevel.passes>=2?sheer(degrees)*(1-grey)*(1-mist)*(1-.6*(own?.pale??0)*(1-closed)):0
@@ -676,6 +682,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
         fill.color.lerp(color(0xa9c4c4),.55*(storm?.gloom??0))
         sun.intensity*=1-.9*gloom
       }
+      // What the city threw up at the sky came down on every roof.
+      if(gone)fill.intensity*=1-FROM_LAMPS*gone
       if(shone&&aloft){
         // Northern lights are a second sky. They stand in the north, and snow gives them back.
         const more=aloft.glow,snowy=season==='winter'?1:.6
@@ -716,7 +724,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask='',hollows:
     // From above there is no shade to look into, only sunlit roofs.
     const iris=mix(1,over?.iris??1,u.sunBright.value*(1-u.night.value))*(over?.dim??1)
     // A thinner place in the clouds passes, and the street brightens with the sky.
-    const taken=open*iris*(clouds?mix(1,passThin(u,camera.position,u.cloudPhase.value,cloudSeconds),u.lid.value*(1-Math.max(below,roof))):1)
+    let taken=open*iris*(clouds?mix(1,passThin(u,camera.position,u.cloudPhase.value,cloudSeconds),u.lid.value*(1-Math.max(below,roof))):1)
+    // An eye that has only the snow and the sky opens slowly, as far as it can.
+    taken*=1+(WIDE_OPEN-1)*(hush?.eyes??0)
     u.film.value=film*taken
     renderer.toneMappingExposure=exposure*(lighting?.post?1:taken)
     // Above the rooftops only part of the sightline crosses the dense
