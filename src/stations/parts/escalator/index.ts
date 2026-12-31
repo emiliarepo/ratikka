@@ -105,7 +105,7 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   strip(0, -pitch * slope(run, rise) - .005, 0, -noseDrop, 0x69757c, .35)
   strip(0, -noseDrop, .012, 0, 0xffc767, .64)
   strip(.012, 0, .057, 0, 0xffca70, 1)
-  strip(.057, 0, .987, 0, 0x747e84, 1.15)
+  strip(.057, 0, .987, 0, 0x797b7b, 1.15)
   strip(.987, 0, 1, 0, 0x252c30, 1)
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))

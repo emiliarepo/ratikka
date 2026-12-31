@@ -64,7 +64,7 @@ function polished(shaft:Shaft){
   const scratch=fine(vec2(place.x.mul(2.3),across.mul(170)),.02)
   const normal=tipped(own.add(dent(vec2(place.x.mul(1.9),across.mul(5.1)),.15)).add(dent(vec2(place.x.mul(6.1),across.mul(9)),.04)).add(vec2(0,scratch.mul(.09))))
   const worn=grain(vec2(place.x.mul(.9),across.mul(3))).mul(.3).add(.72),seam=smoothstep(.004,.012,float(1.05).sub(within))
-  const mirror=seen(shaft,normal,.03).mul(.52).add(seen(shaft,normal,.19).mul(.36))
+  const mirror=seen(shaft,normal,.03).mul(.62).add(seen(shaft,normal,.5).mul(1.1))
   return vec3(.92,.925,.93).mul(mirror).mul(worn).add(painted.mul(scratch.mul(.5).add(1)).mul(.2)).mul(seam.mul(.7).add(.3)) as V3
 }
 
@@ -74,7 +74,7 @@ function panelled(shaft:Shaft){
   const normal=tipped(own.add(dent(vec2(place.x.mul(1.1),place.y.mul(1.3)),.03)))
   const seam=smoothstep(.003,.009,float(long/2).sub(within)).mul(smoothstep(.003,.009,abs(place.y.sub(1.32))))
   // Lacquer mirrors little from the front and much along the wall.
-  const slant=one.sub(abs(dot(sight,facing))),gloss=slant.pow(5).mul(.6).add(.055)
+  const slant=one.sub(abs(dot(sight,facing))),gloss=slant.pow(4).mul(.7).add(.07)
   const dust=grain(vec2(place.x.mul(3.1),place.y.mul(2.3))).mul(.28).add(.86),wiped=grain(vec2(place.x.mul(.8),place.y.mul(1.7))).mul(.5).add(.7)
   const base=painted.mul(dust).mul(fract(sheet.mul(.755)).mul(.16).add(.92))
   return base.add(seen(shaft,normal,.13).mul(gloss).mul(wiped)).mul(seam.mul(.75).add(.25)) as V3

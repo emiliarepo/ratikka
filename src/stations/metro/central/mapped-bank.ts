@@ -466,7 +466,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     const n=PIECES,clear=tunnelRoof(through),steepness=rise/(end-2*landing(end)-transition(end)),tilt=Math.hypot(1,steepness)
     // Photographs show panels of a blue black lacquer and bare steel between the lanes.
     const lacquer=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'wall')):undefined,decks=mirrors?new SteelSheets(shaftMaterial(shaftOf(clear),'steel')):undefined
-    const navy=new Color(0x252a31)
+    const navy=new Color(0x14171c)
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)

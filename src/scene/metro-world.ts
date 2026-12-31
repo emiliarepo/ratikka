@@ -416,6 +416,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
+    network.roofed=hall?0:cover
     if(own){
       const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
       track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
