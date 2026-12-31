@@ -37,7 +37,7 @@ const GRADES=[
  * picture and close to white, and so are white walls, as in a photograph of a bright grey day. */
 const GREY_DAY=.4,SOFT=.2
 /** The same for a dry grey day over bare ground, times that. A camera then exposes for the street, so asphalt is a middle grey and not black. */
-const DRY=1.4
+const DRY=1.25
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -245,10 +245,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       hdr.texture.userData.marks=tier===3&&history?2:1
       resize()
     }
-    // A clear noon gets the film of a camera. It is no harder than others, so the shade stays open, but it has a foot, so what gets no light is black.
-    // White stone and clouds are held back before they burn out.
+    // A clear noon gets the film of a camera: the shade falls, and sunlit paving, a fair face, white cloth and a cloud lie as far apart as in a photograph.
     // The evening keeps the plain film, which holds its colours, and so does the saloon, whose pale walls are near and would burn out.
-    // A dry grey day gets a soft one with the same foot: open asphalt and walls, and dark doorways and cars that stand on something black.
+    // A dry grey day gets a softer one with a foot: open asphalt and walls, and dark doorways and cars that stand on something black.
     // Rain and snow have a harder one, as wet stone and white ground bring contrast of their own.
     const known=cells&&tier===3?cells.share.value:0,{bounced,daylit,lid,noon,sunDir}=sky.u,now=performance.now()
     street+=((ctx.cabin&&!ctx.cabin.front&&!ctx.cabin.outside?0:1)-street)*(1-Math.exp((then-now)/200))
@@ -257,7 +256,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const closed=sky.clouds?street*lid.value:0,dull=known*bounced.value*noon.value*(1-lid.value),clear=known*daylit.value*noon.value
     const dry=known*closed*T.MathUtils.smoothstep(sunDir.value.y,.1,.3)*(1-sky.u.rain.value)*(1-sky.u.falling.value)*(1-sky.u.snow.value),wet=known*closed-dry
     sky.u.traced.value=known
-    loadFilm(filmOf(1.55-.05*dull-.1*clear+.12*wet-.2*dry,.27+.15*dull-.15*clear-.08*wet-.12*dry,.4*(clear+dry),.05*(clear+dry)))
+    loadFilm(filmOf(1.55-.05*dull+.15*clear+.12*wet-.1*dry,.27+.15*dull-.18*clear-.08*wet-.1*dry,.3*(clear+dry),.03*dry))
     try{
       kept?.check()
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048,ctx.hours)
