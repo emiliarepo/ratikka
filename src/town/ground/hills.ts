@@ -14,6 +14,8 @@ import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'|'skyMid'|'haze'>
 /** The last of the loaded houses stand among the first far ones, from so many metres before the end of their reach until so many behind it. */
 const BEFORE=75,BEHIND=90
+/** Milliseconds until the far city is asked for again after a fault. */
+const AGAIN=20000
 
 /** One grid beyond the individual ground patches. Snap it to the survey,
  * so the distant banks stay still as the eye moves. With `houses` the true
@@ -118,11 +120,22 @@ export function hills(land:FarGround,u:Sky,terrain:ReturnType<typeof terrainKit>
   const blocks=districts(land,width,height,middle,radius,u)
   group.add(...blocks.pieces)
   let seen=0,town:ReturnType<typeof farTown>|undefined
-  if(land.regional)houses?.().then(list=>{
-    town=farTown(list,land,u)
-    group.add(town.group)
-  }).catch((error:unknown)=>console.warn('The far city is missing',error))
+  let coming=!houses||!land.regional
   return {mesh:group,
+    /** Fetch the far city, once. Call it when a ride is under way, so that no first picture waits for it. */
+    begin(){
+      if(coming)return
+      coming=true
+      void houses?.().then(list=>{
+        town=farTown(list,land,u)
+        group.add(town.group)
+      }).catch((error:unknown)=>{
+        console.warn('The far city is missing for now',error)
+        setTimeout(()=>{coming=false},AGAIN)
+      })
+    },
+    /** The true houses stand there, and the invented blocks are gone. */
+    get built(){return !!town?.ready},
     /** Builds and thins out the far city for an eye. A point of the picture covers `pixel` metres at one metre. */
     look(eye:Vector3,pixel:number,budget?:number){
       if(!town)return

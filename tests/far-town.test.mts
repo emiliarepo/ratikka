@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Vector3,type InstancedBufferGeometry,type Mesh} from 'three'
 import {number} from '../web/render/gpu/nodes.js'
 import {uniform} from 'three/tsl'
+import {calm} from './calm-sky.mjs'
+import {FarGround} from '../web/town/ground/far-ground.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {hills} from '../web/town/ground/hills.js'
+import {farCity,levels} from '../web/render/levels.js'
 import {TOWN_ENDS,cover,farTown,pick,shows,skylineFrom} from '../web/town/far/town.js'
 import type {HouseList,HouseSquare} from '../web/town/far/houses.js'
 
@@ -59,4 +64,54 @@ test('the parts of a square hold each house once, with its own corners',()=>{
   assert.deepEqual([...low.square.ring],[...s.ring.subarray(8,16)])
   assert.deepEqual([...tall.square.ring],[...s.ring.subarray(0,8),...s.ring.subarray(16)])
   assert.equal(pick(s,STEP,true,()=>false),undefined)
+})
+
+const TILES=new Set(['0_0'])
+/** The far ground around a ride, with a file of houses that arrives when `send` is called. */
+function ride(){
+  const bounds=[-9600,-9600,9600,9600] as const,relief=Buffer.from(land(()=>[3,24]).hills).toString('base64')
+  const far=new FarGround(bounds,8,new Set(),()=>Promise.reject(Error('No land')),undefined,relief),light=calm()
+  let asked=0,answer:(list:HouseList|Error)=>void=()=>{}
+  const layer=hills(far,light.u,terrainKit({bounds,cells:[...TILES]},far,light),()=>{asked++;return new Promise((send,fail)=>{answer=v=>v instanceof Error?fail(v):send(v)})})
+  return {layer,get asked(){return asked},async send(v:HouseList|Error){answer(v);await new Promise(setImmediate)}}
+}
+
+test('the far city is fetched once a ride is under way, never before, and replaces the invented blocks',async()=>{
+  const r=ride(),eye=new Vector3(0,3,300)
+  const blocks=()=>(r.layer.mesh.children as Mesh[]).filter(o=>o.name==='Kaupunkikuva').reduce((n,{geometry})=>n+(geometry as InstancedBufferGeometry).instanceCount,0)
+  r.layer.update(2600,0,300)
+  r.layer.follow(0,300)
+  for(let i=0;i<5;i++)r.layer.look(eye,1/900)
+  assert.equal(r.asked,0)
+  assert.ok(blocks()>100)
+  r.layer.begin()
+  r.layer.begin()
+  assert.equal(r.asked,1)
+  await r.send(listOf(square(3,0,[[5000,300,3,60]])))
+  assert.ok(blocks()>100&&!r.layer.built)
+  for(let i=0;i<20;i++)r.layer.look(eye,1/900,50)
+  assert.ok(r.layer.built)
+  assert.equal(blocks(),0)
+})
+
+test('without its file the city keeps the invented blocks and asks again later',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  t.mock.method(console,'warn',()=>{})
+  const r=ride()
+  r.layer.begin()
+  await r.send(Error('offline'))
+  r.layer.begin()
+  assert.equal(r.asked,1)
+  t.mock.timers.tick(20000)
+  r.layer.begin()
+  assert.equal(r.asked,2)
+})
+
+test('High and Ultra have the far city, and no level of a phone does',async()=>{
+  assert.deepEqual(levels.map(farCity),[false,false,false,false,true,true])
+  const file='../web/render/levels.js?phone',before=globalThis.matchMedia
+  globalThis.matchMedia=()=>({matches:true}) as MediaQueryList
+  const phone=await (import(file) as Promise<{levels:typeof levels;limitedMemory:boolean}>).finally(()=>{globalThis.matchMedia=before})
+  assert.ok(phone.limitedMemory&&phone.levels.length>3)
+  assert.ok(!phone.levels.some(farCity))
 })

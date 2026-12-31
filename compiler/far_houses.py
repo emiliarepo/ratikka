@@ -2,7 +2,9 @@
 
     python -m compiler.far_houses CITY [--out FOLDER]
 
-Writes houses.rc from the skyline squares and lists it in CITY/city.json. The squares themselves are fifty
+Writes houses.rc from the skyline squares and lists it in CITY/city.json, and in the
+release.json beside a stage. scripts/build.py and scripts/stage_region.py do this for every city, and
+qa/far_houses.py checks it. The squares themselves are fifty
 times as large, because they hold every roof and wall. From a kilometre up an outline and a height are enough.
 
 A church would be a box as high as its spire. A house whose roof lies far below its top becomes up to four steps instead,
@@ -19,6 +21,7 @@ import base64
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -195,20 +198,34 @@ def gather(city):
     return b'RCH1'+struct.pack('<I', len(head))+head+wide+thin+corners, len(columns['base']), sum(s[3] for s in squares)
 
 
+def save(city, files=None, out=None):
+    """Write the list of a finished city, and note it in its manifest and in the `files` of a release. With `out` only the list goes there."""
+    data, count, corners = gather(city)
+    packed = gzip.compress(data, compresslevel=9, mtime=0)
+    # A stage shares its files with others. `write` replaces a file and never changes one.
+    write((out or city)/NAME, packed)
+    if not out:
+        meta = json.loads((city/'city.json').read_bytes())
+        meta['extras'] = [*(e for e in meta.get('extras', []) if e != NAME), NAME]
+        write(city/'city.json', compact(meta))
+        if files is not None:
+            files.update({name: hashlib.sha256((city/name).read_bytes()).hexdigest() for name in (NAME, 'city.json')})
+    return f'{count} houses, {corners} corners, {len(packed)/1e6:.2f} MB, {len(data)/1e6:.1f} MB unpacked'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('city', type=Path)
     parser.add_argument('--out', type=Path, help='Write only the list, and to this folder')
     args = parser.parse_args()
-    data, count, corners = gather(args.city)
-    packed = gzip.compress(data, compresslevel=9, mtime=0)
-    # A stage shares its files with others. `write` replaces a file and never changes one.
-    write((args.out or args.city)/NAME, packed)
-    if not args.out:
-        meta = json.loads((args.city/'city.json').read_bytes())
-        meta['extras'] = [*(e for e in meta.get('extras', []) if e != NAME), NAME]
-        write(args.city/'city.json', compact(meta))
-    print(f'{count} houses, {corners} corners, {len(packed)/1e6:.2f} MB, {len(data)/1e6:.1f} MB unpacked')
+    release = args.city.parent/'release.json'
+    if args.out or not release.exists():
+        print(save(args.city, out=args.out))
+        return
+    from scripts.city_release_v3 import marker
+    files = json.loads(release.read_bytes())['files']
+    print(save(args.city, files))
+    write(release, marker(files))
 
 
 if __name__ == '__main__':

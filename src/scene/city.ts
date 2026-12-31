@@ -2,7 +2,7 @@ import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
 import {fence} from '../town/buildings/walls.js'
 import {fewer} from '../town/yards/sizes.js'
-import {initialLevel,overlooked,type Level} from '../render/levels.js'
+import {farCity,initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
 import type {MetroData} from '../travel/metro/data.js'
@@ -550,7 +550,7 @@ export class CityView {
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
-    this.hills=hills(horizon.land,weather.u,this.terrain,level.passes>=2?horizon.houses:undefined)
+    this.hills=hills(horizon.land,weather.u,this.terrain,farCity(level)?horizon.houses:undefined)
     this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,{...paths.routes,...bareBeds([...metro?.directions??[],...options.branches??[]])},this.terrain.removed,
       (x,z,y)=>this.scenery.some(station=>station.roofs?.(x,z))?{y,id:'roof'}:
@@ -651,6 +651,8 @@ export class CityView {
     const {x,z}=at??this.origin
     this.select(x,z,towards.x,towards.z,1.5)
   }
+  /** A ride is under way. What the first picture did without may load now. */
+  ride(){this.hills.begin()}
   /** Builds more of the skyline for some milliseconds. */
   raiseSkyline(budget:number){
     if(this.horizon.pump(budget,1))this.layHills()
