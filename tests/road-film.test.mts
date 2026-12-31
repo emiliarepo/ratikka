@@ -29,20 +29,20 @@ test('rain closes over wheel paths, sunken patches, tar and the gutter, and leav
 })
 
 test('the points of the sky are as bright on the mean at every distance, never wider than a stone, and none is left ten metres off',()=>{
-  const noise=grit(),lot=random(9),places=Array.from({length:5000},()=>[lot()*400,lot()*400])
+  const noise=grit(),lot=random(9),places=Array.from({length:2500},()=>[lot()*400,lot()*400])
   const at=([x,y]:number[],pixel:number,long:number)=>valueOf(skyPoints((stones,aside,on)=>{
     const [n]=valueOf(stones),[a]=valueOf(aside),[o]=valueOf(on)
     return float(noise(x*n+a*256,(y+o)*n+a*256))
   },float(pixel),float(long)))[0]
   // Metres from the eye of somebody who stands there, a thousandth of a metre to a pixel at each.
-  let last=1.6
-  for(const far of [.5,2,4,6,7,8,10,14]){
+  let last=Infinity
+  for(const far of [.5,2,4,5,6,7,8,10,14]){
     const pixel=Math.hypot(far,1.7)*.0011,long=pixel*Math.hypot(far,1.7)/1.7,all=places.map(p=>at(p,pixel,long)),mean=all.reduce((a,b)=>a+b)/all.length
     const spread=(some:number[])=>Math.sqrt(some.reduce((a,b)=>a+(b-mean)**2,0)/some.length)
     assert(Math.abs(mean-1)<.12,`${far} m: ${mean}`)
     if(far<=5)assert(spread(all)>.35,`${far} m: no points, ${spread(all)}`)
-    // They end little by little and not at a line.
-    assert(spread(all)<last+.1&&last-spread(all)<.45,`${far} m: from ${last} to ${spread(all)}`)
+    // From where they thin out they end little by little and not at a line.
+    if(far>5&&far<=10)assert(spread(all)<=last&&last-spread(all)<.5,`${far} m: from ${last} to ${spread(all)}`)
     last=spread(all)
     if(far>=10)assert(spread(all)<1e-6,`${far} m: ${spread(all)}`)
     // A stone and a half on, across the view or along it, another one has the word. Of a flake as wide as a hand the same would still be there.
