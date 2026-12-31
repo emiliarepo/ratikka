@@ -7,7 +7,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
-import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import {BACKLIT,LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {blow,wind} from '../../render/wind.js'
 import {lays,rush,stirs} from '../../render/stir/air.js'
@@ -356,6 +356,7 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
   })
   material.side=T.DoubleSide
+  material.userData[BACKLIT]=true
   material.positionNode=rich?swardPosition(shared,p=>(texture(shared.grains.value,p.div(256)) as unknown as TextureNode).level(float(0)).x as unknown as F,pixel,reach):bladePosition(shared,pixel,reach)
   // Both faces of a leaf see the same light.
   material.normalNode=normalViewGeometry

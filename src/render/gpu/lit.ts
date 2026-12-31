@@ -67,6 +67,8 @@ function number(shape?:Shape){
   return '-'+known
 }
 
+/** Set in the `userData` of a material that sunlight shines through, such as cloth or grass. Leaves say so in their light. */
+export const BACKLIT='backlit'
 /** Lambert. Its nodes and its shape are shared by all materials of a kind. */
 export class LitMaterial extends MeshLambertNodeMaterial {
   constructor(private readonly _shape?:Shape){super()}

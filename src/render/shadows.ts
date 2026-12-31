@@ -1,10 +1,13 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalView,normalWorldGeometry,reference,screenCoordinate,screenSize,shadowPositionWorld,smoothstep,texture,uniform,vec2,vec4} from 'three/tsl'
+import {Fn,If,bool,cameraPosition,cameraProjectionMatrix,cross,dFdx,dFdy,dot,float,ivec2,lightShadowMatrix,lightTargetDirection,max,min,mix,normalize,
+  normalView,normalWorldGeometry,positionView,positionWorld,reference,screenCoordinate,screenSize,shadowPositionWorld,sign,smoothstep,texture,uniform,varying,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {BACKLIT} from './gpu/lit.js'
 import {liesIn,looksAround,softShade,underPixel} from './gpu/passes.js'
 import {createPeopleSun} from './people-sun.js'
 import {createCabinSun,type Cabin} from './cabin-sun.js'
+import {cloudsAbove} from './lamplight.js'
 import {initialLevel,phoneSun,shadowGrain} from './levels.js'
 import {complete,type Work} from '../core/works.js'
 import {isNoShadowSubtree} from './gpu/still.js'
@@ -202,6 +205,17 @@ class FirstSun {
 
 interface Asked {depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>}
 
+/** What a cloud leaves of the sun that shines through something thin. The last picture takes the sun of a cloud away where a shape faces the sun
+ * (`sunShare` in `optics/steps.ts`). It cannot know that a blade of grass or a flag is lit from behind, so those stayed orange in the shade. */
+function behindClouds(toSun:Node<'vec3'>){
+  const clouds=cloudsAbove()
+  if(!clouds)return
+  // Clouds are wide and soft, so once for each corner is enough.
+  const open=varying(Fn(()=>clouds.through(positionWorld.xz))() as unknown as Node<'float'>)
+  const shape=normalize(cross(dFdx(positionView),dFdy(positionView))).toVar(),faces=dot(shape,toSun).mul(sign(dot(shape,positionView)).negate())
+  return mix(1,open,clouds.shading.mul(smoothstep(0,.35,faces).oneMinus())).toVar()
+}
+
 /** Pixels along each side of the map when there is no sun. The shaders go on reading it. */
 const SPECK=4
 
@@ -292,7 +306,8 @@ class LayeredShadow extends ShadowNode {
       const facing=dot(normalView,lightTargetDirection(this.sun)).toVar()
       // Nobody needs to ask without a sun, beyond the map, or where the sun adds nothing. Leaves and thin skin glow from behind.
       If(on.greaterThan(0).and(within.greaterThan(0)).and(bool(!!(lightingModel?.seesThrough||lightingModel?.glows)).or(facing.greaterThan(0))),()=>{share.assign(look(depthTexture,at))})
-      return share
+      const thin=initialLevel.passes===3&&(lightingModel?.seesThrough||builder.material?.userData[BACKLIT])?behindClouds(lightTargetDirection(this.sun) as unknown as Node<'vec3'>):undefined
+      return thin?share.mul(thin):share
     })()
   }
   /** Three asks once for every lit material of a pass. */
