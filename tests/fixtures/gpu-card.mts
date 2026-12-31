@@ -99,7 +99,7 @@ export function createCard(){
         destroy(){Object.assign(store,{hash:GONE,hashed:store.stamp})}}
       return store
     },
-    createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:nothing,
+    createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:()=>({destroy(){}}),
     createBindGroup:({entries}:{entries:Entry[]})=>entries.map(({resource})=>({resource})),
     createShaderModule:({code}:{code:string})=>{
       const taken=[...code.matchAll(/@location\( \d+ \)(?: @interpolate\([^)]*\))? (\w+) :/g)].map(([,name])=>name).filter(name=>RESERVED.has(name))
