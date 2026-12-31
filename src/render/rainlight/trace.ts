@@ -7,7 +7,6 @@ import {Pass,look,place} from '../gpu/passes.js'
 import {mirroring} from '../gpu/marks.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {streetMet} from './met.js'
 import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
@@ -105,8 +104,9 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
 })
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
-// This module and that of the sky need each other, so ask for the triangles only as a shader is built.
-const glass=glassAround(around,initialLevel.passes===3?(p,r,wide)=>streetMet(p,r,wide):undefined)
+// Panes go by the views alone. When surfaces of the city read its triangles themselves (`streetMet`), an NVIDIA card stopped in the
+// middle of a ride and the page was lost. Only a pass of its own may read them.
+const glass=glassAround(around)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
 export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
 /** Metres to the eye within which lacquer needs smooth edges. */
