@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,fract,length,luminance,max,min,mix,mod,positionGeometry,renderGroup,screenUV,select,sin,smoothstep,step,
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,cross,dot,exp,float,floor,fract,length,luminance,max,min,mix,mod,positionGeometry,renderGroup,screenSize,screenUV,select,sin,smoothstep,step,
   texture,uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {dryRooms,MOST_BODIES} from './dry.js'
 import {airDrift} from './rain/air.js'
@@ -193,9 +193,11 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
       const drop=heavy.mul(lens?.0024:.0052).add(lens?.0014:.0034).mul(drip.mul(.6).add(1)).toVar(),wash=lens?max(0,one.sub(range.div(FOCUS))).mul(OPEN).toVar():undefined
       const white=seed.w.mul(.03).add(.018).mul(blurred.mul(phone?.7:blizzard.hard.mul(.5).add(.7)).add(1)).mul(phone?1:blizzard.hard.mul(.35).add(1))
+      // A line narrower than a pixel and a half breaks into dots.
+      const hair=lens?float(3.2).div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y.mul(screenSize.y)):float(0)
       // On Ultra a flake also turns over as it falls, and is narrower from the side.
       const sized=flat&&haze?mix(flat.add(haze).mul(sin(tm.mul(seed.w.mul(5).add(2)).add(seed.w.mul(57))).mul(.2).mul(one.sub(blurred)).add(.9)),white,blizzard.hard):white
-      const thick=mix(wash?drop:min(drop,range.mul(.0016)),sized,flakes).toVar(),grown=max(1,range.mul(mix(lens?.0009:leans.mul(.0008).add(.00085),.0018,flakes)).div(thick)).toVar()
+      const thick=mix(wash?drop:min(drop,range.mul(.0016)),sized,flakes).toVar(),grown=max(1,range.mul(mix(lens?hair:leans.mul(.0008).add(.00085),.0018,flakes)).div(thick)).toVar()
       if(wash)grown.assign(max(grown,mix(drop.add(wash).div(drop),1,flakes)))
       alpha.divAssign(grown.pow(mix(lens?.7:.45,lens?mix(.45,.35,blizzard.hard):.35,flakes)))
       thick.mulAssign(grown)

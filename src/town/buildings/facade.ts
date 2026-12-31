@@ -1751,8 +1751,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     rough.assign(mix(.81,.39,rain).add(recess.mul(.14)))
   }
 
+  /** How much of its light the palest roof of the city sends back. */
+  const PALEST=.42
   function roofs(paint:V3){
     const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),fade=one.sub(smoothstep(75,255,length(eye))).toVar()
+    // Seen from an aeroplane sheet metal shines in the sun. That light is not its colour: weathered zinc and pale paint send back less than half.
+    if(!initialLevel.compact)paint.mulAssign(min(1,float(PALEST).div(max(luminance(paint),.01))))
     // The survey supplies pitch and colour but no material. Keep red
     // sloping roofs tiled, flat decks felted and casings folded metal.
     const flat=n.y.greaterThan(.993),tile=n.y.greaterThan(.42).and(flat.not()).and(paint.r.greaterThan(paint.g.mul(1.48)))
