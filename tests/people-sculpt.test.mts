@@ -644,6 +644,9 @@ test('the whites have shade near both corners and under the upper lid',()=>{
     for(const side of [-1,1]){
       const root=model.get('head')!.groups.find(g=>g.name==='globe '+side)!.start
       const light=(v:number)=>color[4*(root+v)+1]
+      // From the aisle only the crescent next to the iris is visible.
+      // Let that crescent carry light nearly as well as the centre.
+      for(const v of [18,26])assert.ok(light(v)>.96*light(22),`white at the side ${light(v)}, centre ${light(22)}`)
       assert.ok(light(22)>light(7)*1.3)
       assert.ok(light(15)<light(22)*.85&&light(29)<light(22)*.85)
     }

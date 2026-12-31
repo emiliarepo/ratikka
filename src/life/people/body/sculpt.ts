@@ -162,6 +162,9 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
   const hand=handSize(look),handForm=(1.02-hand)/.11
   let base=0
   const fibres:number[]=[]
+  // The white picks up the colour of the skin around it. On a
+  // pale face it needs more fill to remain distinct from the pupil.
+  const white=blend(ink(0xa4968b),skin,.25),fill=.63+.16*ease((skin[1]-.06)/.24)
   const eyes:XYZ[]=[],water:XYZ[]=[],lashes:{p:XYZ;bone:Skin}[]=[]
   function part(name:typeof pieces[number],stuff:Stuff,vertex:(x:number,y:number,z:number,group:string,i:number)=>void){
     const part=model.get(name)!
@@ -351,8 +354,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
       // The whites sit under the upper lid and turn into shadow at
       // both corners. Keep the small corneal glint brighter than either.
       const centre=Math.sin((i%15+1)*Math.PI/16)
-      const white=blend(ink(0xa4968b),skin,.25)
-      const light=(i<15?.25:i<30?.62:.53)*(.5+.5*centre)
+      const light=(i<15?.27:i<30?fill:fill*.86)*(.49+.51*ease(centre/.84))
       clay.of('wet',()=>clay.vertex(p,shade(white,light),onHead))
       return
     }
@@ -976,7 +978,7 @@ export function sculpt(model:Model,look:Look,seated=false,locks=true):Form|undef
     disc(0,0,.00575+.00041*child,.00088,shade(ink(look.iris),fine?.34:.63),fine?20:16)
     if(fine)disc(0,0,.00492+.00026*child,.00105,shade(ink(look.iris),1.07),14)
     disc(0,0,.00275,.00116,ink(0x100d0b),10)
-    disc(.00162,.00132,.00065,.00156,ink(0xf8faff),fine?9:6)
+    disc(.00162,.00132,.00084,.00156,ink(0xf8faff),fine?9:6)
   })
   // The nail arches between the two outer edges of the last joint.
   // Both ends ride on that joint even when the fingertip curls.
