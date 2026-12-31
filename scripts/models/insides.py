@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from shape import (AMBER, BOARDS, BRASS, BULB, CHALK, CREAM, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, POT, RED, ROSE, SKY, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, tube,
+from shape import (AMBER, BOARDS, BRASS, BULB, CHALK, CREAM, GOODS, INK, IRON, LEAF, LINEN, METAL, OAK, POT, RED, ROSE, SKY, TEAL, TILES, TURN, WHITE, WOOD, Shape, box, solid, tube,
                    turned)
 
 WIDE, HIGH = 1.2, 2.72
@@ -39,7 +39,9 @@ def cube(s, low, high, kind, top=True, sides=True):
 
 def room(floor):
     """Floor, ceiling and three walls, in fields small enough for the light of the lamps."""
-    s, xs, zs = Shape(), np.linspace(-WIDE, WIDE, 9), np.linspace(0, -1, 9)
+    # Narrow fields along the walls hold the shade of what stands there.
+    s, edge = Shape(), WIDE - .12
+    xs, zs = sorted((*np.linspace(-WIDE, WIDE, 9), -edge, edge)), sorted((*np.linspace(0, -1, 9), -.94, -.81), reverse=True)
     ys = [0, .09, .5, 1, 1.4, 1.8, 2.1, 2.35, 2.55, HIGH]
     for a, b in zip(xs, xs[1:]):
         for c, d in zip(zs, zs[1:]):
@@ -53,6 +55,20 @@ def room(floor):
             s.face([(-WIDE, low, c), (-WIDE, low, d), (-WIDE, top, d), (-WIDE, top, c)], kind)
             s.face([(WIDE, low, d), (WIDE, low, c), (WIDE, top, c), (WIDE, top, d)], kind)
     return s
+
+
+def around(name):
+    """The room gets its shelves only in the game, so boards stand in for them here: a wall of them at the back, and low ones at the sides, where a
+    shop may have nothing but pictures. The room is drawn 1 m deep and becomes about three."""
+    if name not in ('room-boards', 'room-tiles'):
+        return []
+    s = Shape()
+    for y in (.2, .5, .85, 1.2, 1.55, 1.9):
+        box(s, (-WIDE + .02, y - .03, -.99), (WIDE - .02, y, -.88), WOOD)
+    for side in (-1, 1):
+        low, high = sorted((side * (WIDE - .01), side * (WIDE - .3)))
+        box(s, (low, .2, -.86), (high, .23, -.12), WOOD)
+    return solid(s, lambda kind: True)
 
 
 def shelf(levels, high=2.2, deep=.34, kind=WOOD, back=None, fine=True):
@@ -445,7 +461,9 @@ def station(fine=True):
 def counter(fine=True):
     """A till on a panelled counter of 1.2 m, with a card reader, a jar and leaflets."""
     s = Shape()
-    box(s, (-.6, 0, -.3), (.6, .96, .28), WOOD, .006, True)
+    # It stands on a dark foot that steps back, or it would seem to float over a pale floor.
+    cube(s, (-.57, 0, -.27), (.57, .08, .24), INK, False)
+    box(s, (-.6, .08, -.3), (.6, .96, .28), WOOD, .006, True)
     for x in (-.4, 0, .4):
         box(s, (x - .17, .14, .28), (x + .17, .84, .292), WOOD, .01)
     box(s, (-.63, .96, -.33), (.63, 1.0, .33), OAK, .008, True)
@@ -462,10 +480,11 @@ def counter(fine=True):
 def case(fine=True):
     """A counter with two lit boards of rolls and cakes behind its low front."""
     s, r, n = Shape(), dice(61), 9 if fine else 6
-    box(s, (-.6, 0, -.32), (.6, .5, .32), WOOD, .008, True)
+    cube(s, (-.57, 0, -.29), (.57, .07, .28), INK, False)
+    box(s, (-.6, .07, -.32), (.6, .5, .32), WOOD, .008, True)
     for k in range(12 if fine else 6):
         x = -.6 + 1.2 * (k + .5) / (12 if fine else 6)
-        cube(s, (x - .004, .06, .32), (x + .004, .46, .324), INK, False, False)
+        cube(s, (x - .004, .09, .32), (x + .004, .46, .324), INK, False, False)
     for x in (-.59, .59):
         for z in (-.3, .3):
             tube(s, [(x, .5, z), (x, 1.24, z)], .009, BRASS, 5, False)

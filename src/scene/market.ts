@@ -169,7 +169,7 @@ export function markets(city:CityView,stops:readonly Stop[],walkersOf:()=>Return
   }
   return {group,update,
     /** Whether squares nearby are still being looked up or laid out. */
-    get busy(){return coming>0||arrived||squares.some(s=>s.job)},
+    get busy(){return coming>0||arrived||squares.some(({job,name})=>job&&(name[1]-x)**2+(name[2]-z)**2<=AHEAD**2)},
     /** Places in front of the counters, for people who pass by. */
     spots:():Spot[]=>near.filter(p=>p.d<60).flatMap(({stall})=>browsers(stall)),
     sellers(clock:number,level:number):StreetPerson[]{

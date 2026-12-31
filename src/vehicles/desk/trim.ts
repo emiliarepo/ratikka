@@ -9,7 +9,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
-import {CabMaterial,beam,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,aged,beam,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
 import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
@@ -135,7 +135,8 @@ function surface(at:V3,facing:V3,limb=false){
     if(deep)If(direct.add(passed).greaterThan(.001),()=>{clear.assign(clearOf(p,normalize(normal)))})
     else clear.assign(vec2(smoothstep(.026,.044,pastArm(p,sun)),smoothstep(.02,.055,pastArm(p,lamp))).oneMinus().mul(arm).oneMinus())
     direct.mulAssign(clear.x)
-    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(.17,isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
+    // Old keys and tape are dull. With the gloss of new ones the low sun would wash out their names.
+    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(aged.mul(.5).add(.17),isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
       .mul(one.sub(worn.mul(.4))).mul(smudge.mul(.5).add(.75)).toVar(),flat=isKind(STEEL).select(base,vec3(.042)) as unknown as V3
     If(direct.greaterThan(.001),()=>{
       const all=sunLight().mul(direct).mul(streetShade(p)).toVar()

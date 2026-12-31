@@ -30,6 +30,12 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 4. For outdoor scenes and lawn events use `.venv/bin/python -m qa.scene_gallery "$STAGE" --sheet TITLE NAME...`. It makes a contact sheet for each `--sheet`, and resumes. Add `--plan` to check the cameras without a browser.
 5. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
 
+## Several agents on one computer
+
+Hand in a list and start no browser. `qa/studio.py` builds all handed-in branches once and takes the pictures of all topics in one go. Its first lines say what a list holds and where the results are. Before you believe a fault, look into `result.json`: it names the branches that were built together.
+
+`.venv/bin/python qa/flashes.py FILM...` counts the flashes of a film. One with more than three a second goes only to the lead.
+
 ## Choose views that can prove you wrong
 
 - The defect itself, from the place a player would see it, plus the same spot from the other side.

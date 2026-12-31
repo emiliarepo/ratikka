@@ -7,6 +7,7 @@ import {number} from '../gpu/nodes.js'
 import type {Bounce} from './bounce.js'
 import {inOwnCar,type CinemaUniforms} from './cinema.js'
 import type {CasterCity} from './distance.js'
+import {Gathering} from './gathering.js'
 import {createRays} from './rays.js'
 import type {Space} from './space.js'
 import type {OpticsUniforms} from './steps.js'
@@ -194,20 +195,24 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   }
 
   let times=0,jumps=0
+  const gathering=new Gathering()
   function update(place:Vector3,by:number){
+    const rounds=gathering.picture(place,by>0,rays.state.houses>0&&!rays.state.bare)
     share.value=by*Math.min(1,Math.max(0,turn.value-30)/60)
     if(!by||bounce.waiting())return
     rays.follow(place)
     if(!rays.state.houses)return
-    turn.value++
     // Light from before a jump of the clock, or from a sky where a house belongs, must not linger.
     const {moved}=bounce
     memory.value=jumps!==moved.jumps?JUMPED:times!==moved.times?MOVED:rays.state.bare?HASTY:MEMORY
     ;({times,jumps}=moved)
-    display.compute(trace,[ACROSS/GROUP,DOWN/GROUP,1])
-    display.compute(fold)
+    for(let i=0;i<rounds;i++){
+      turn.value++
+      display.compute(trace,[ACROSS/GROUP,DOWN/GROUP,1])
+      display.compute(fold)
+    }
   }
-  return {at,update,share,dispose(){
+  return {at,update,share,gathering,dispose(){
     trace.dispose()
     fold.dispose()
     rays.dispose()

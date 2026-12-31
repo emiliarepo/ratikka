@@ -74,7 +74,8 @@ export function streetSnow(albedo:VarNode<'vec3',V3>,{p,across,down,reach,detail
   // Grit settles in the pressed path and leaves the powder on
   // either side white. Use the same footprint the paint sees.
   const path=smoothstep(.35,.85,lain.add(speck.sub(.5).mul(.17))).oneMinus().mul(walk).mul(lies).mul(detail)
-  albedo.assign(mix(albedo,vec3(.36,.295,.222).mul(grit.mul(.88).add(.45)),path.mul(.76)))
+  // Seen from a tram it is grey more than brown.
+  albedo.assign(initialLevel.compact?mix(albedo,vec3(.36,.295,.222).mul(grit.mul(.88).add(.45)),path.mul(.76)):mix(albedo,vec3(.4,.37,.335).mul(grit.mul(.6).add(.65)),path.mul(.6)))
   return {cover,ice,shade,slope:slope.mul(lies),powder,dirt,
     /** Snow that lies thick and clean enough to light up by itself. */
     packed:cover.mul(dirt.mul(max(soiled,kerb).mul(.45).add(.1)).oneMinus()),

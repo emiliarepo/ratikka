@@ -19,7 +19,7 @@ export interface ControlSettings extends PadPreferences {
 }
 export type ControlCommand=PadAction|DeskCommand|'escape'|'close'|'ticket'|'inspect'|'photo'|`cam${0|1|2|3|4|5}`
 export interface ControlPlayer extends PadPlayer {
-  stage:DeskStage&{lens:InputLens}
+  stage:DeskStage&{lens:InputLens;hold?:{touched():void}}
   settings:ControlSettings
   title:PadPlayer['title']&{key(code:string):boolean}
   hidden:boolean
@@ -81,7 +81,7 @@ export class Controls{
       })
     this.touch=requireNode('touch')
     window.addEventListener('keydown',e=>{this.onPad=false;this.keyboard(e)})
-    window.addEventListener('pointerdown',()=>{this.onPad=false},true)
+    window.addEventListener('pointerdown',()=>{this.onPad=false;app.stage.hold?.touched()},true)
     window.addEventListener('keyup',e=>{this.keys[e.code]=false})
     for(const ev of endEvents){
       this.canvas.addEventListener(ev,e=>{this.mouse.up(e);this.desk.up(e);this.pointers.delete(e.pointerId)})
@@ -195,6 +195,7 @@ export class Controls{
     }else if(move.includes(c)||c==='KeyR')e.preventDefault()
   }
   look(dx:number,dy:number,scale:number){
+    this.app.stage.hold?.touched()
     const {sensitivity,invert}=this.app.settings
     const k=scale*sensitivity
     if(this.app.metro)this.app.metro.look(dx*k,dy*k*(invert?-1:1))

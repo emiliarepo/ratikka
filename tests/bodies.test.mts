@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,Object3D,PerspectiveCamera} from 'three'
 import {float,vec2,vec3} from 'three/tsl'
-import {FACES,createBodies,faceShare,paintReturn,vehicleLight} from '../web/render/optics/bodies.js'
+import {FACES,createBodies,faceShare,paintReturn,roofReturn,vehicleLight} from '../web/render/optics/bodies.js'
 import {standsFor} from '../web/render/optics/space.js'
 import {valueOf} from './tsl-value.mjs'
 
@@ -74,6 +74,15 @@ test('a painted flank gives light back to a face between trams but leaves the pa
     const pavement=light(.92,3,height,power)
     assert.ok(Math.abs(pavement-(1-.94*.92)**power)<1e-6)
   }
+})
+
+test('the roof of a tram in the sun sends light up to the bridge above it, and in the shade it sends none',()=>{
+  const share=hidden([0,3,0],[0,-1,0],[1.2,1.5,9])
+  const light=(sun:number)=>valueOf(vehicleLight(float(share),float(share).mul(roofReturn(float(sun))),float(4.5)))
+  const bright=(sun:number)=>{const [below,beside]=light(sun);return below**1.9*beside}
+  assert.ok(share>.3)
+  assert.ok(bright(.8)>bright(0)*1.1&&bright(.8)<1)
+  assert.equal(bright(-.8),bright(0))
 })
 
 test('the shade of a small picture belongs to one pixel, whether rows are counted from the top or from below',()=>{

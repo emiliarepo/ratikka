@@ -310,6 +310,8 @@ type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number
 
 /** Metres from the middle of a track within which trams and cars wear down the snow of a cleared street. */
 const SWEPT=2.1
+/** How far the flange wears down the snow beside a rail, of 255. On High that draws the colour itself, and more than a grey rim would be a brown band. */
+const PRESS=initialLevel.compact||cleared?230:88
 // Outside winter the footfall channel is free. Lay the concrete and its
 // expansion joints there, so they cannot float over the ground or rails.
 function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
@@ -342,7 +344,7 @@ function* trackWear(winter:boolean,rails:Rails,x:number,z:number,tiles:ReadonlyM
         // lies between the wheels of cars, here more and there less, and thick only in the middle between two tracks.
         const X=(u+.5)/SCALE+x-RADIUS,Z=(v+.5)/SCALE+z-RADIUS
         const rubbed=cleared?fade((SWEPT-side)/.7)*(.08+.19*smooth((drift(X/2.3,Z/2.3)*.6+drift(X/9+31,Z/9)*.4-.3)*2.5)):0
-        data[offset-1]=Math.max(data[offset-1],8,Math.round(230*pressure),Math.round(255*rubbed))
+        data[offset-1]=Math.max(data[offset-1],8,Math.round(PRESS*pressure),Math.round(255*rubbed))
         continue
       }
       if(surface===1){
@@ -561,6 +563,30 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,eye:Eye,winter:boolean,rails?:Ra
   rutFresh.value=0
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
+  ruts.needsUpdate=true
+}
+
+/** The marks of bare ground, those of a cleared street in snow, and how much of the second the map shows. */
+let ends:{bare:Uint8Array;snowy:Uint8Array;share:number;x:number;z:number}|undefined
+/** While a whole year goes by the eye stands still. Both maps are drawn once, and then one turns into the other little by little.
+ * Without a share the usual map comes back. What was repaired in the road stays, as snow lies on top of it. */
+export function wheelYear(share:number|undefined,tiles:ReadonlyMap<string,Tile>,eye:Eye,rails?:Rails,walks?:Walks,levels?:Levels){
+  if(share===undefined){
+    if(ends){ends=undefined;pending=undefined;loaded.clear();before={x:Infinity,z:Infinity}}
+    return
+  }
+  const last=ruts.image.data!
+  if(!ends||Math.hypot(ends.x-eye.x,ends.z-eye.z)>STRAY||[...laid].some(([key,tile])=>tiles.get(key)!==tile)){
+    pending=undefined
+    const drawn=(winter:boolean)=>{for(const _ of redraw(tiles,eye,winter,rails,walks,levels));return new Uint8Array(last)}
+    const snowy=drawn(true)
+    ends={snowy,bare:drawn(false),share:0,x:eye.x,z:eye.z}
+  }
+  rutFresh.value=1
+  if(share===ends.share)return
+  ends.share=share
+  const {bare,snowy}=ends
+  for(let k=0,n=SIDE*SIDE*DEPTH;k<n;k+=DEPTH)for(let c=k;c<k+2;c++)last[c]=bare[c]+(snowy[c]-bare[c])*share
   ruts.needsUpdate=true
 }
 

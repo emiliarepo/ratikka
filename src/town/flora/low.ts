@@ -1,11 +1,12 @@
 import {BufferAttribute,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,BufferGeometry,Mesh,Sphere,type Material} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalLocal,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {steady} from '../../render/gpu/nodes.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind,yields} from '../../render/wind.js'
 import {byKind,type Row} from './bark.js'
 import {initialLevel} from '../../render/levels.js'
@@ -234,6 +235,8 @@ export function createLow(u:FloraUniforms){
     const share=min(1,float(FULL).div(away.max(.1)).pow(1.25)).toVar()
     return {size:share.pow(-.5),stays:smoothstep(rank.mul(.85),rank,share)}
   }
+  /** While a year goes by nothing low has leaves in winter. */
+  const leafy=mix(1,smoothstep(0,.6,u.leaves),u.passing)
   function leaves(weeds:boolean){
     const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark,weeds)
     m.positionNode=Fn(()=>{
@@ -241,12 +244,19 @@ export function createLow(u:FloraUniforms){
       const own=fract(root.w.mul(7919.3)).toVar(),other=fract(own.mul(37.7)).toVar(),away=distance(root.xz,eyes).toVar(),{size,stays}=reach(away,root.w)
       const up=normalize(way.xyz.add(vec3(0,weeds?0:.55,0)).add(vec3(own.sub(.5),0,other.sub(.5)).mul(weeds?.25:.9))).toVar(),turn=other.mul(6.283)
       const side=normalize(cross(up,vec3(cos(turn),.01,sin(turn)))).toVar(),front=cross(side,up)
-      const shape=byKind(SHAPE,sort).toVar(),grown=(weeds?smoothstep(WEEDS-7,WEEDS-.5,away).oneMinus().mul(sort):standing(root.xz).mul(shape.x).mul(own.mul(.5).add(.75)).mul(mix(1,u.leafSize,.6))).mul(stays).mul(size).toVar()
-      const at=root.xyz.add(side.mul(p.x).add(up.mul(p.y)).add(front.mul(p.z)).mul(grown)).toVar()
+      const shape=byKind(SHAPE,sort).toVar(),grown=(weeds?smoothstep(WEEDS-7,WEEDS-.5,away).oneMinus().mul(sort).mul(leafy):standing(root.xz).mul(shape.x).mul(own.mul(.5).add(.75)).mul(mix(1,u.leafSize,.6))).mul(stays).mul(size).toVar()
+      const wide=weeds?float(1):mix(leafy,1,ink.w)
+      const at=root.xyz.add(side.mul(p.x.mul(wide)).add(up.mul(p.y)).add(front.mul(p.z.mul(wide))).mul(grown)).toVar()
       // A bush sways as one, and every shoot of it trembles.
       const blows=blow(root.xz).toVar(),tall=p.y.max(0).mul(grown),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
       at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall).mul(shake).mul(weeds?.7:.42))
+      if(stirs()){
+        const gale=rush(root.xz).toVar()
+        at.xz.addAssign(lays(gale).mul(tall).mul(weeds?.8:.6).mul(sin(u.time.mul(own.mul(5).add(11)).add(own.mul(70))).mul(gale.z.min(3).mul(.22)).add(1)))
+      }
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
+      // The sun map looks beside a place along the normal of its shape. That of these shapes is empty, and with it every plant stood in the sun, in the deepest shade too.
+      normalLocal.assign(weeds?vec3(0,1,0):normalize(way.xyz.add(vec3(0,.01,0))))
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())
       if(weeds){
@@ -299,7 +309,7 @@ export function createLow(u:FloraUniforms){
       return vec2(smoothstep(.55,.42,length(vec2(along,aside.mul(2)))),lot.y.mul(.5).add(.42).mul(step(0,aside).mul(.3).add(.8)))
     }
     const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.16,lower.y.mul(.6),lower.x),upper.y,upper.x)
-    const leaf=mix(byKind(SUMMER,inner.z),byKind(AUTUMN,inner.z),u.autumn)
+    const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,inner.z),byKind(AUTUMN,inner.z),u.autumn),leafy)
     return vec4(leaf.mul(mix(shade,.45,far)).mul(inner.y.mul(.6).add(.4)),1)
   })()
   body.roughness=1

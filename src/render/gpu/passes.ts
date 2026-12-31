@@ -1,6 +1,6 @@
 import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
-import {cos,float,fract,int,ivec2,max,min,select,sin,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
+import {Fn,If,abs,cos,dot,float,fract,int,interleavedGradientNoise,ivec2,length,max,min,mix,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,uv,vec2,vec4} from 'three/tsl'
 import type {Display} from './display.js'
 
 type V2=Node<'vec2'>
@@ -26,6 +26,68 @@ export const softSun=(map:TextureNode,at:Node<'vec3'>,metre:Node<'vec3'>,aside:N
   const gap=(q:Node<'vec2'>)=>pick(map,q,size).r.sub(at.z).div(metre.z)
   const here=gap(at.xy).toVar(),far=max(select(here.greaterThan(0),here,gap(at.xy.add(off))),0)
   return step(gap(at.xy.add(off.mul(min(1,far.mul(GLOW/SOFT))))),0)
+}
+/** Half the width of the sun, as metres of soft edge for each metre to what throws the shadow, and the most metres. */
+const DISC=.00465,WIDEST=.42
+/** The most metres of ground along the view that one pixel looks at. */
+const REACH=1.5
+/** A map of the sun, for places counted from the top. `way` is 1 for depths that grow towards the sun and -1 for others. */
+export interface SunMap {depth(at:V2):Node<'float'>;compare(at:V2,depth:Node<'float'>):Node<'float'>;pixels:V2;way:Node<'float'>|number}
+/** How a surface lies in a map of the sun: a metre in the map, a metre in its depths, and how much the depth changes along the
+ * map, counted from below. `map` turns places into those of the map, and the normal `n` belongs to the same places. */
+export function liesIn(map:Node<'mat4'>,n:Node<'vec3'>){
+  const column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
+  const m=map.mul(vec4(n,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
+  const deep=sqrt(size.z).toVar(),facing=m.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
+  return {metre:vec2(sqrt(size.x),sqrt(size.y)),deep,slope:m.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()}
+}
+/** The piece of level ground behind a pixel, from its middle to its far end, in metres. At 30 m a pixel is a few centimetres
+ * wide, but half a metre long. One place of it is either sun or shade, so the sun between leaves came out torn. `from` goes from
+ * the eye to the place, `level` is how much its normal `n` points up, and a pixel is `wide` metres for each metre of distance. */
+export function underPixel(from:Node<'vec3'>,n:Node<'vec3'>,level:Node<'float'>,wide:Node<'float'>){
+  const far=length(from),along=from.sub(n.mul(dot(from,n))),high=abs(dot(from,n)).div(far).max(.02)
+  return along.div(length(along).max(.001)).mul(min(far.mul(wide).div(high),REACH)).mul(smoothstep(.75,.95,level)).mul(.5)
+}
+/** The turn of the looks in this pixel. */
+const turnHere=()=>(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
+/** Looks `from` to `to` out of `of` around a place, turned from pixel to pixel, each compared at the depth that the surface has there. */
+export function looksAround(sun:SunMap,at:Node<'vec3'>,slope:V2,strip?:V2,turn:Node<'float'>=turnHere()){
+  const around=(i:number,n:number)=>{
+    const angle=turn.add(i*2.399963)
+    return vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/n))
+  }
+  // Each look also weighs its four nearest texels.
+  const z=at.z.add(dot(abs(slope),vec2(1).div(sun.pixels)).mul(float(sun.way as number).mul(.75))).toVar()
+  return {around,lit(ring:V2,from:number,to:number,of:number){
+    let sum:Node<'float'>=float(0)
+    for(let i=from;i<to;i++){
+      const off=around(i,of).mul(ring).toVar()
+      // Spread over the whole piece in another order than the ring, and by another start in each pixel.
+      if(strip)off.addAssign(strip.mul(turn.div(Math.PI*2).add(i*.618034).fract().mul(2).sub(1)))
+      sum=sum.add(sun.compare(at.xy.add(off),z.add(dot(slope,off))))
+    }
+    return sum
+  }}
+}
+/** The share of the sun that reaches a place on Ultra. A shadow is sharp at the foot of a post and soft where the shadow of a roof
+ * ends, so look what stands nearest to the sun: at the place itself and at four around it. They read the map that is compared
+ * after, as a map of their own would take the last picture that some materials have room for. `under` is the piece from
+ * `underPixel`, and `strip` the same in the map, counted from below. The materials and the last picture both ask here: when the last picture took
+ * the sun by one sharp look, the sun between leaves got a dark middle and a bright rim under a cloud. */
+export function softShade(sun:SunMap,at:Node<'vec3'>,{metre,deep,slope}:ReturnType<typeof liesIn>,under:Node<'vec3'>,strip:V2){
+  // The map is read from the top, and the slope counts from below. A wide edge shows that on every wall.
+  const down=vec2(1,-1),{around,lit}=looksAround(sun,at,slope.mul(down).toVar(),strip.mul(down).toVar()),way=float(sun.way as number)
+  let nearest=sun.depth(at.xy).mul(way)
+  for(let i=0;i<4;i++)nearest=max(nearest,sun.depth(at.xy.add(around(i,4).mul(metre).mul(WIDEST))).mul(way))
+  const spread=nearest.sub(at.z.mul(way)).div(deep).clamp(0,WIDEST/DISC).mul(DISC).toVar()
+  // Not below the width of a texel, or the steps of the map show.
+  const ring=max(spread.mul(metre),vec2(1).div(sun.pixels).mul(.7)).toVar()
+  return Fn(()=>{
+    const some=lit(ring,0,5,9).div(5).toVar()
+    // Only a wide edge or a long piece of ground needs more looks.
+    If(spread.greaterThan(.05).or(length(under).greaterThan(.05)),()=>{some.assign(mix(lit(ring,5,9,9).div(4),some,5/9))})
+    return some
+  })()
 }
 /** The map of a light, of which only the depth is read. An empty one also stands in where no map
  * exists yet. The depth has to belong to its target: it then follows the size of the target, and

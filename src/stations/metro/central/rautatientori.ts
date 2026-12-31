@@ -1,3 +1,4 @@
+import {onScreen} from '../../../render/levels.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
@@ -10,7 +11,7 @@ type Block=PlatformInterior['block']
 const sides=[-1,1]
 const westSeats=[14.41,17.55,20.72],eastSeats=[90.21,93.44,112.36,115.5],middleSeats=[54.26,58,66.71,70.43,74.18]
 const seats=[...westSeats,...eastSeats,...middleSeats].map(x=>({x,z:(middleSeats.includes(x)?7.94:9.1)+.42}))
-const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=0xb36a48
+const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=onScreen(0x7d604d,0x96694a)
 const pitch=3.1,grid=3.54
 const reliefs=[-1.5,-.5,.5,1.5].map(i=>({x:85.43,z:i*pitch}))
 const at=(p:Plan,y:number):Point=>[p[0],y,p[1]]
@@ -20,13 +21,15 @@ function barrier(block:Block,a:Plan,b:Plan,r=.21){
   for(let i=0;i<=n;i++)block(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r)
 }
 
-function* floor({frame:{length,half},dots,high}:PlatformInterior,{paving}:Surface,axis:number){
+function* floor({frame:{length,half},dots,high}:PlatformInterior,{paving}:Surface,axis:number,foot:number){
+  // The hall at the foot of the escalators has lamps of its own between the walls that stand on this floor.
+  const hall=(x:number,z:number)=>Math.max(0,Math.min(1,(3.75-Math.abs(z-axis))/.5))*Math.max(0,Math.min(1,(foot+1.5-x)/.5))
   const light=([x,,z]:Point)=>{
     const d=half(x)-Math.abs(z)
     const core=(a:number,b:number,l:number,r:number)=>
       Math.exp(-((Math.max(0,a-x,x-b)/.65)**2+(Math.max(0,l-z,z-r)/.55)**2))
     const contact=Math.max(core(0,23.5,-9.1,9.1),core(30.2,36.1,-9,-4.1),core(30.2,36.1,4.1,9),
-      core(46,78,-7.95,7.95),core(86,length,-9,9),core(42,45,axis-5.3,axis+5.3)*.14)
+      core(46,78,-7.95,7.95)*(1-hall(x,z)),core(86,length,-9,9),core(42,45,axis-5.3,axis+5.3)*.14)
     if(high){
       // A low bench blocks the transverse strip above it. Project its shadow
       // towards the wall and soften the edges over the width of the seat.
@@ -209,7 +212,7 @@ function lining({solid,high,block}:PlatformInterior,surface:Surface){
     const len=Math.hypot(a[0]-b[0],a[1]-b[1])
     const trim=(p:Plan,k:number):Point=>[p[0]+(b[1]-a[1])*.05*k/len,.011,p[1]-(b[0]-a[0])*.05*k/len]
     for(const k of sides)solid.quad(trim(a,k),trim(b,k),at(b,.069),at(a,.069),0x92877f,[.36,.36,.91,.91])
-    const n=Math.max(1,Math.ceil(len/.58))
+    const n=Math.max(1,Math.ceil(len/.58)),across=Math.max(1,Math.round(len/n/(material===flute?.037:.079)))/32
     function sample(t:number,y:number):Point{
       return [a[0]+(b[0]-a[0])*t/n,y,a[1]+(b[1]-a[1])*t/n]
     }
@@ -222,7 +225,7 @@ function lining({solid,high,block}:PlatformInterior,surface:Surface){
       const l=lamp(sample(i,0)),r=lamp(sample(i+1,0))
       for(const [y,h,base,top] of [[.186,2.73,.65,1.19],[2.73,3.54,1.19,.67],[3.54,4.24,.67,.29]]){
         material.quad(sample(i,y),sample(i+1,y),sample(i+1,h),sample(i,h),color,
-          [base*l,base*r,top*r,top*l],Math.max(1,Math.round(len/n/(material===flute?.037:.079)))/32,(h-y)/2.62,y/2.62)
+          [base*l,base*r,top*r,top*l],(i+1)*across,(h-y)/2.62,y/2.62,i*across)
       }
     }
   }
@@ -428,7 +431,7 @@ function* cores(room:PlatformInterior,surface:Surface,axis:number){
 
 export function* interior(room:PlatformInterior){
   const surface=finishes(room),[exit,,axis]=room.frame.local([...centralBankFoot])
-  yield* floor(room,surface,axis)
+  yield* floor(room,surface,axis,exit)
   yield* cavern(room,surface,exit+vestibule.front)
   yield* cores(room,surface,axis)
   for(const {x,z,u,v,length} of vestibule.frames){

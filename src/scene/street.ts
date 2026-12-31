@@ -1,3 +1,4 @@
+import {snowIn,type Year} from '../render/year.js'
 import {galeAt,type Storm} from '../core/storm.js'
 import {movers} from '../life/winter/movers.js'
 import type {Markets} from './market.js'
@@ -25,7 +26,7 @@ type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {hire?:Session['hire'];bicycle?:Session['bicycle'];lastBellTime?:number;showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
-interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
+interface StreetTime {night:number;date?:Date;storm?:Storm;/** Only while rockets fly over the town. */midnight?:Midnight;wet?:number;weather?:string;season?:string;year?:Year;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
 import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
@@ -34,7 +35,8 @@ import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Ver
 import type {Hold} from '../render/hold.js'
 import {hangingLamp,hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {createSwinging,type Hung} from '../town/streets/swing.js'
-import {carRain,muddy,roofSnow} from '../vehicles/cars/paintwork.js'
+import {needsWipers} from '../core/rounds.js'
+import {carRain,falling,muddy,roofSnow,wiperClock} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {createLamps} from '../town/streets/signals/lamps.js'
 import {lampTint} from '../town/streets/lamp-colour.js'
@@ -59,10 +61,11 @@ import {createAttention,type Scene as Goings} from '../life/people/attention.js'
 import {playerPose} from '../life/people/steps.js'
 import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
-import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
+import {wildlifeSteps,type Wildlife,type WildlifeThreat} from '../life/wildlife/index.js'
 import type {Line} from '../life/wildlife/tracks.js'
 import type {Streets} from '../life/traffic/flow/streets.js'
 import {createFleet} from '../life/traffic/flow/fleet.js'
+import {underfoot} from '../life/traffic/flow/underfoot.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
@@ -420,9 +423,11 @@ interface StreetChange {
   reveal:()=>void
 }
 
+/** A fade draws the finer street in shaders of its own. A phone builds each of those with a pause, up to two seconds for the stone
+ * houses, so there one form takes the place of the other at once when it can be drawn. */
 export class StreetChanges{
   private readonly changes=new Map<string,StreetChange>()
-  constructor(private readonly release:(group:Street)=>void){}
+  constructor(private readonly release:(group:Street)=>void,private readonly fades=true){}
   get active(){return this.changes.size>0}
   replace(key:string,old:Street,next:Street,entering:boolean,ready?:(parts:T.Object3D[])=>boolean){
     const visible=next?.visible
@@ -435,6 +440,7 @@ export class StreetChanges{
       if(!pair.layer){
         if(next&&ready&&!ready([next])){next.visible=false;return false}
         reveal()
+        if(!this.fades)return true
         pair.layer=detail(rich)
         pair.layer.show(entering?0:1)
       }
@@ -442,6 +448,7 @@ export class StreetChanges{
     }
     if(!prepared())pair.waiting=prepared
     this.changes.set(key,pair)
+    if(!this.fades&&!pair.waiting)this.finish(key)
   }
   finish(key:string){
     const pair=this.changes.get(key)
@@ -459,6 +466,7 @@ export class StreetChanges{
         pair.waiting=undefined
         pair.start=now
       }
+      if(!this.fades){this.finish(key);continue}
       const {start,entering,layer}=pair
       // About eight pictures even at 15 Hz. A stopped tram still finishes the change.
       const t=Math.max(0,(now-start)/550)
@@ -470,6 +478,10 @@ export class StreetChanges{
     }
   }
 }
+
+/** The tracks that animals keep off. */
+export const wildlifeLines=(rata:{tracks:readonly Line[]}|null|undefined,routes:Routes,metro:readonly Line[])=>
+  [...Object.values(routes).map(r=>r.points),...rata?.tracks??[],...metro]
 
 export class Neighbours{
   readonly routes:Routes
@@ -486,7 +498,7 @@ export class Neighbours{
   private readonly movers:ReturnType<typeof movers>
   lastMovers?:Point
   lastSofa?:Point
-  readonly wildlife:ReturnType<typeof createWildlife>
+  readonly wildlife:Wildlife
   readonly group:T.Group
   readonly motorway:ReturnType<typeof createItavayla>
   people:(StreetPerson&{d:number})[]=[]
@@ -531,7 +543,7 @@ export class Neighbours{
   // Standalone stock inspection supplies only paths and still gets stop groups.
   constructor(private city:{ground:Ground;active?:ReadonlyMap<string,{tile:Tile;level:number}>;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null;hold?:Pick<Hold,'able'>},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Streets|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
-    metro:readonly Line[]=[]){
+    metro:readonly Line[]=[],wildlife:Wildlife=complete(wildlifeSteps(city.ground,wildlifeLines(city.rata,routes,metro)))){
     this.routes=routes
     this.traffic=traffic
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
@@ -541,10 +553,10 @@ export class Neighbours{
     this.waiting=createWaiting(paths,surface,this.wheels.roomAt,routes)
     this.life=createLife(this.glide,streetLight())
     this.life.setShadows(true)
-    this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
+    this.wildlife=wildlife
     this.group=this.life.group
     this.movers=movers(paths.platforms,routes,city.ground)
-    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true)
+    this.fleet=createFleet(this.glide,parts=>this.city.hold?.able(parts)??true,initialLevel.compact?undefined:underfoot(city.ground.tiles,routes))
     this.group.add(this.fleet.group,this.lamps.mesh)
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
@@ -634,10 +646,13 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
-    roofSnow.value=ctx.season==='winter'?1:0
+    roofSnow.value=snowIn(ctx)
     // It builds up from September, and is worst in November.
-    muddy.value=ctx.season==='autumn'?T.MathUtils.clamp(((ctx.date?.getMonth()??10)-7)/3,0,1):0
-    carRain.value=ctx.season==='winter'?0:ctx.wet??(ctx.weather==='rain'?1:0)
+    muddy.value=ctx.season==='autumn'&&!ctx.year?T.MathUtils.clamp(((ctx.date?.getMonth()??10)-7)/3,0,1):0
+    carRain.value=(1-snowIn(ctx))*(ctx.wet??(ctx.weather==='rain'?1:0))
+    falling.value=needsWipers(ctx.weather)?1:0
+    // A shader keeps no more than seven figures, and the hour would leave the blades hundredths of a second.
+    wiperClock.value=clock%1200
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
