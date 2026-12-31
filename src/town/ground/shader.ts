@@ -17,7 +17,8 @@ import {lightFrom} from '../../render/gpu/surroundings.js'
 import {snowFill,streetSnow} from '../../render/street-snow.js'
 import {JOINT,crushed,sink,sweep,untouched} from '../../render/cleared-snow.js'
 import {cleared} from '../../render/winter-day.js'
-import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving} from '../../render/rainlight/shaders.js'
+import {HOLLOW,earthPool,grainLight,slopeOf,soaked,standing,wetPaving,street as streetProbe} from '../../render/rainlight/shaders.js'
+import {settledAt} from '../../render/stir/settled.js'
 import {showing} from '../../render/rainlight/around.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {ironAmong,carriageway} from './road.js'
@@ -328,7 +329,7 @@ export function createGround(u:GroundUniforms){
     }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
-      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir})
+      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir,...initialLevel.passes===3?{dusted:settledAt(streetProbe.image,p)}:{}})
       // The film lifts whatever lies below a lamp, and dirty slush would come out white.
       if(initialLevel.passes===3)for(const tone of [swept.tone,swept.clean])tone.mulAssign(u.night.mul(swept.dirt).mul(-.34).add(1))
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.

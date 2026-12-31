@@ -1686,6 +1686,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(rain){
         rain.spray.update(game.clock,ctx.night,passes===3&&!sealed&&!inMetro)
         rain.update(ctx,{eye:camera.position,ground:city.ground.surface(camera.position.x,camera.position.z,camera.position.y-1).y??camera.position.y-1.7,cars:life.cars,rooms:vehicles,whole:passes===3&&!sealed&&!inMetro,step:dt})
+        answers?.settle(dt,ctx.season==='winter'&&passes===3&&!sealed&&!inMetro)
       }
       drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>{

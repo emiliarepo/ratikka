@@ -8,6 +8,8 @@ import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
 import {SNOW} from '../../render/materials.js'
 import {laden} from '../../render/winter-day.js'
+import {initialLevel} from '../../render/levels.js'
+import {settledOn} from '../../render/stir/settled.js'
 import type {Cover} from '../../render/optics/cover.js'
 
 type V2=Node<'vec2'>
@@ -192,6 +194,8 @@ export function capSnow(rides=false){
     const wave=wide.x.mul(.55).add(fine.y.mul(.25)).add(.62),stays=smoothstep(.08,.3,laden.add(wide.z.mul(.6)).sub(.38))
     const open:F=!rides&&shelter?shelter.open(place.add(vec3(0,.35,0))):float(1)
     const full=laden.mul(rides?.8:1).mul(wave).mul(stays).mul(open).toVar()
+    // Trams that go by lay their powder on benches and bins.
+    if(!rides&&initialLevel.passes===3)full.addAssign(settledOn(place).mul(wide.x.mul(.5).add(.7)).mul(open).mul(.9))
     thick.assign(full.mul(cap.w))
     // Without any snow the cap folds into the ledge below it.
     return positionLocal.add(vec3(cap.x,cap.z,cap.y).mul(vec3(full.min(1),full,full.min(1)))).sub(vec3(0,select(full.lessThan(.03),float(.03),float(0)),0))
