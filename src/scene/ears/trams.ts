@@ -32,9 +32,12 @@ class Machine{
   }
 }
 /** How far the rails carry a tram, in metres, how near to them one has to stand, and how far apart the places are at which they are looked for. */
-const CARRIES=135,BESIDE=15,APART=6
+const CARRIES=210,BESIDE=15,APART=6
 /** Metres of rail in which its singing falls to a third. */
-const FADES=40
+const FADES=49
+/** Metres from which a tram is heard at all, and over which it comes in, so that none begins in a step. */
+export const COMES=240
+const SOFTLY=60
 /** Metres within which a tram is heard with everything on it. */
 const NEAR=32,MOST=3
 /** The number of the singing rails among the things. */
@@ -99,6 +102,7 @@ export function createTrams(bed:((key:string)=>Bed)|undefined,put:Put){
         if(other&&part===1)continue
         const at=part===3?0:partAt(stock,part),p=route.pose(s+facing*at,0,pose)
         const sound:Placed=put('tram',m.run*8+part,p.x,p.y+(part===3?3.3:.4),p.z,!inside)
+        if(!inside)sound.gain*=clamp((COMES-tram.far)/SOFTLY,0,1)
         sound.type=stock
         sound.machine=index
         sound.part=part

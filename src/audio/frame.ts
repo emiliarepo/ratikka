@@ -68,6 +68,10 @@ export interface Room {
   wide:number
   /** Walls that face the ears: the way to each, as right and ahead, the metres to it and how much of it stands there. */
   walls:readonly number[]
+  /** From where to where each of them runs, in metres to the left of its foot as seen from the ears. Without it a wall has no end. */
+  spans?:readonly number[]
+  /** How much stone is overhead, from 0 to 1. Then the answer belongs to what sounds under it. */
+  vault?:number
   /** Leaves around the ears, from 0 to 1. */
   leaves:number
   /** How much of the rain something overhead keeps off the ears, from 0 to 1, and what the rain drums on there. */
