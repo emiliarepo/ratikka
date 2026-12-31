@@ -8,6 +8,7 @@ import {angle,clamp,smooth} from '../../core/route.js'
 import {briskSpeed,runSpeed} from '../../core/stride.js'
 import type {Dress,Spot} from '../people/index.js'
 import type {Shine,Tint} from './lamps.js'
+import type {Steam} from '../winter/puffs.js'
 import type {Matrix4} from 'three'
 
 export type SetPieceId=
@@ -469,7 +470,6 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
       for(let i=1;i<path.length;i++)rod(0xff3020,path[i-1],path[i],.023)
     }
   },'lamp')
-  const smokePuff=part(8,({ball})=>ball(0xe8eef5,0,0,0,.22,.22,.22))
 
   // Merihaansilta kayaks + paddles
   const kayakHull=part(4,({loft,box,ball})=>{
@@ -716,7 +716,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   return function updateSetPieces(
     eye:Pick<Anchor,'x'|'y'|'z'>,
     ground:Pick<Ground,'surface'>,
-    ctx:GateContext & {stories?:import('../stories.js').Stories;steam?:(x:number,y:number,z:number,dx:number,dz:number,door:boolean)=>void},
+    ctx:GateContext & {stories?:import('../stories.js').Stories;steam?:(x:number,y:number,z:number,dx:number,dz:number,from:Steam)=>void},
     clock:number,
     blocked:ClearanceCheck,
     onSpeak?:(speaker:{x:number;y:number;z:number;role:string;visible:boolean})=>void
@@ -830,7 +830,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           if(opening>.25&&ctx.steam){
             const e=base.elements,x=.51*Math.sin(clock*4)
             ctx.steam(site.x+e[0]*x+e[8]*.49,groundY+2.23,site.z+e[2]*x+e[10]*.49,
-              -e[8]*2.6+x,-e[10]*2.6,true)
+              -e[8]*2.6+x,-e[10]*2.6,'door')
           }
           saunaDoor(base,white,-.57,0,.98,0,.18+opening*.98)
           for(const n of [0,1])person(place,n,{at:[-2.56+n,.71],yaw:-.43+n*.62,pose:'sit',seat:.46,
@@ -847,7 +847,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
               ...(!moving&&n?{right:[.31,1.22+.1*Math.sin(clock*5),-.37] as Spot}:{})})
             if(beat.phase==='arrive'||beat.phase==='reply'&&beat.elapsed<2){
               const e=guest.elements
-              ctx.steam?.(e[12]+.21*Math.sin(clock*3+n),e[13]+1.36,e[14]-.2,.11,-.16,false)
+              ctx.steam?.(e[12]+.21*Math.sin(clock*3+n),e[13]+1.36,e[14]-.2,.11,-.16,'skin')
             }
           }
           if(beat.phase==='tell')person(place,6,{at:b=>[-3.4+6.8*b.progress,-.64],yaw:-Math.PI/2,
@@ -865,13 +865,8 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           const raft=transform(base,cruiseX,bob,0,roll,0,roll*.6)
           saunaHull(raft)
           saunaGlow(raft)
-          // Rising chimney steam/smoke puffs
-          const puffCount=beat.phase==='stoke'?8:5
-          for(let i=0;i<puffCount;i++){
-            const f=(clock*.35+i/puffCount)%1
-            const s=.55+f*1.3
-            smokePuff(raft,0xe8eef5,.75+f*.65,3.85+f*2.2,-.75+Math.sin(clock+i)*.18,0,0,0,s,s,s)
-          }
+          const flue=new V(.75,3.9,-.75).applyMatrix4(raft)
+          ctx.steam?.(flue.x,flue.y,flue.z,.5+.2*Math.sin(clock*.7),.3,'flue')
           // Two people in bathrobes on the benches, and two more in the water
           for(const side of sides)person(place,side<0?0:1,{at:[cruiseX+side*1.1,1.5],y:bob+.49,yaw:side*Math.PI/2,pose:'sit',seat:.37,robe:true,
             look:[.35*Math.sin(clock*.5+side),.05]})

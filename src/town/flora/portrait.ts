@@ -12,7 +12,8 @@ export const FRAME={side:.53,foot:-.02,top:1.01} as const
 export const FAR_FULL=1.12
 
 export interface Portrait {
-  /** The light that gets to a point, as `shadeIn` has it, seen by the eye: to its right, up and towards it. Then how far it stands out towards the eye. */
+  /** The light that gets to a point, as `shadeIn` has it, seen by the eye: to its right, up and towards it. On round wood it is the way that the
+   * bark faces. Then how far the point stands out towards the eye. */
   light:Uint8Array<ArrayBuffer>
   /** The mean of that light; the tone of a leaf, the snow on needles or the radius of wood; 1 on leaves, needles and snow; and how much of the point is covered. */
   body:Uint8Array<ArrayBuffer>
@@ -70,7 +71,7 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
     for(let i=wood;i<index.length;i+=3){
       const a=index[i],rank=grain[a*4+1]/32767
       if(code(a)>=LEAF.first){if(rank<=full(position[a*4+1]/32767)/(big*big))one(a,a,index[i+1],index[i+2])}
-      else if(rank<=.82)line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
+      else if(rank<=.74)line(a,a,index[i+2],Math.max(thin*1.2,grain[a*4]/32767*GRAIN[0]*tall*3),true)
     }
     // Four fine points make one. What is empty takes what is beside it, so that smaller copies stay as dark at their edge.
     const from=side*ACROSS*HIGH*4
@@ -84,7 +85,9 @@ export function portrait({position,normal,grain,shade,rings}:Timber,width:number
         const a=shade[i*4],b=shade[i*4+2],leaf=code(i)>=LEAF.first,needle=!leaf&&Math.abs(around(i))>1.5,own=[a,shade[i*4+1],b,shade[i*4+3]].map(v=>v/63.5)
         const radius=grain[i*4]/32767*GRAIN[0]*TALL,lies=!leaf&&!needle&&snow&&Math.abs(normal[i*4+1])/127<.75&&radius<.05&&(i*7919>>>3)%5<3
         const white=needle&&snow&&normal[i*4+1]/127*.55+skyOf(own)>.8
-        const all=[(own[0]*c-own[2]*s)/4+.5,own[1]/4+.5,(own[0]*s+own[2]*c)/4+.5,depth[at]/width*.8+.5,own[3],leaf?toneOf(code(i)):needle?white?1:0:lies?1:radius/THICK,leaf||needle||lies?1:0]
+        // Round wood has the way it faces in place of the way its light comes from.
+        const [e,f,g]=!leaf&&!needle&&Math.abs(around(i))<.95?[normal[i*4]/127,normal[i*4+1]/127,normal[i*4+2]/127]:own
+        const all=[(e*c-g*s)/4+.5,f/4+.5,(e*s+g*c)/4+.5,depth[at]/width*.8+.5,own[3],leaf?toneOf(code(i)):needle?white?1:0:lies?1:radius/THICK,leaf||needle||lies?1:0]
         for(let m=0;m<7;m++)sums[m]+=Math.max(0,Math.min(1,all[m]))
       }
       const to=from+((HIGH-1-q)*ACROSS+p)*4
