@@ -46,7 +46,7 @@ const controls=(app:PhotoPlayer)=>{
   return `<nav aria-label="Photo mode">
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
-      ${followed(app)?button('real','Real light','lens'):''}
+      ${followed(app)?button('real','Real light','rays'):''}
       ${button('night','A night in 15 seconds','clock')}
       ${initialLevel.passes>1&&!initialLevel.compact?button('year','A year in 30 seconds','sun'):''}
       ${ages()?button('ages','Through the years','clock'):''}

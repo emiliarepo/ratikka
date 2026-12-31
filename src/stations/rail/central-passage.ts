@@ -1,4 +1,7 @@
 import {BufferAttribute,DataTexture,DoubleSide,MeshBasicMaterial,type Group,type Texture} from 'three'
+import {texture,vec4} from 'three/tsl'
+import {dress} from '../../render/dress.js'
+import {tracedRooms} from '../../render/optics/rooms.js'
 import {initialLevel} from '../../render/levels.js'
 import {platformPaint} from '../../render/platform-light.js'
 import {group} from '../../render/mesh.js'
@@ -12,6 +15,8 @@ import {parkedBicycles} from './central-tunnel-garage.js'
 import {Faces,newShell,tunnelShell} from './central-tunnel-shell.js'
 import {DECK,EAST,FLOOR,WEST,flights,inCity,inYard,openingAt,shafts,tunnelFloor,underTracks,wells,wing,yardPose} from './central-tunnel-plan.js'
 import type {Cut,Work} from './ground-cuts.js'
+import {traceIn,tracesRooms} from './hall-rooms.js'
+import {tunnelRooms} from './tunnel-rooms.js'
 import {moving,type Walker} from './moving-stair.js'
 import {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
@@ -64,6 +69,7 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
   yield
   root.add(deep)
   deep.visible=false
+  traceIn(deep,tunnelRooms(),made)
   yield* tunnelShell(shell)
   const fittings=yield* tunnelFittings(shell,kit)
   const out={lane:new Faces(),stone:new Faces()},open=yield* tunnelRamps(m,out)
@@ -89,7 +95,10 @@ export function* centralPassage(root:Group,m:StationBatch,night?:SkyUniforms['ni
   yield
   const dust=shadeMap()
   made.push(dust)
-  shell.shade.add(deep,new MeshBasicMaterial({map:dust,color:0,transparent:true,opacity:.42,depthWrite:false}),'Tunneleiden varjot')
+  const corners=new MeshBasicMaterial({map:dust,color:0,transparent:true,opacity:.42,depthWrite:false})
+  // Traced light finds the dark of a corner by itself.
+  if(tracesRooms)dress(corners,{colorNode:vec4(0,0,0,texture(dust).a.mul(tracedRooms.oneMinus()))})
+  shell.shade.add(deep,corners,'Tunneleiden varjot')
   const pane=new MeshBasicMaterial({color:0xb9c8cb,transparent:true,opacity:.09,depthWrite:false,side:DoubleSide})
   shell.glass.add(deep,pane,'Pyörätallin lasit')
   yield

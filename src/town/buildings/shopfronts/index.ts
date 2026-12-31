@@ -5,7 +5,7 @@ import type {Node} from 'three/webgpu'
 import {attribute,float,floor,fract,materialEmissive,mod,normalWorldGeometry,output,normalGeometry,positionGeometry,positionWorld,select,smoothstep,varying,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
-import {withSwap} from '../../../render/gpu/marks.js'
+import {withPane,withSwap} from '../../../render/gpu/marks.js'
 import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial,SheenMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../../render/gpu/nodes.js'
@@ -525,7 +525,7 @@ export function createFronts(data:unknown={},sky?:SkyUniforms,units?:ReturnType<
     // range in HDR. The windows still take the motion of the street.
     if(glass)print.maskNode=shift?pane.there.and(shift.kept.or(shift.moves)):pane.there
     // Through a pane of the model one still sees this room, at the points that belong to the model.
-    if(shift&&glass)print.outputNode=withSwap(select(shift.kept,0,shift.real))
+    if(shift&&glass)print.outputNode=withSwap(select(shift.kept,0,shift.real),withPane(pane.window))
     if(!glass){
       print.outputNode=inkOutput
       // On the board of a shop with a model there are only letters. It shares its paint with the simple one.

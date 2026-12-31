@@ -9,7 +9,7 @@ import {inOwnCar,type CinemaUniforms} from './cinema.js'
 import type {CasterCity} from './distance.js'
 import {Gathering} from './gathering.js'
 import {createRays} from './rays.js'
-import {PLAIN,eyeInRoom,roomLights,roomShare} from './rooms.js'
+import {eyeInRoom,roomLights,roomShare} from './rooms.js'
 import type {Space} from './space.js'
 import {planted} from '../rainlight/met.js'
 import type {OpticsUniforms} from './steps.js'
@@ -21,6 +21,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Places in the list of cells, and how many of them a cell may try. */
+/** Metres to the nearest thing that has cells. In a hall one may lean against a wall. */
+const BESIDE=.2
 /** Sizes of the cells in the air of a room that somebody asks for their light, from the finest on. */
 const AIRS=3
 const PLACES=1<<19,TRIES=6
@@ -39,6 +41,13 @@ const CLEAR=.35
 /** Rays that a cell remembers, how many while houses arrive, once the sun has moved on and after a jump of the clock, and pictures after
  * which a cell that nobody saw makes room. */
 const MEMORY=1024,HASTY=64,MOVED=16,JUMPED=1,PATIENCE=600
+/** Four views fill the list. A new cell then takes the place of the one that nobody has seen for longest, if that is at least so many pictures.
+ * Without that, whoever ran in from the street found walls with holes in their light. */
+const LEFT=90
+/** Pictures in which a cell comes into view, however many rays it had in the first. */
+const COMES=45
+/** How far a cell has come is kept behind the point of the number of its rays. */
+const WHOLE=.98
 /** Light is added up in whole numbers. */
 const FINE=1024
 /** Metres that a ray goes among the triangles. */
@@ -76,14 +85,19 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     return {first:a.bitAnd(uint(PLACES-1)).toVar(),name:mixed(a.add(uint(cell.x)).bitXor(uint(cell.z).mul(uint(73856093)))).bitOr(uint(1)).toVar()}
   }
   const inPlace=(first:U,i:I)=>first.add(uint(i)).bitAnd(uint(PLACES-1)).toVar()
-  /** Where a cell is, or -1, and the first free place for it. */
+  /** Where a cell is, or -1, and the place for it if there is one. */
   const lookUp=(cell:Node<'ivec3'>,level:F,face:F)=>{
-    const {first,name}=nameOf(cell,level,face),at=int(-1).toVar(),free=int(-1).toVar()
+    const {first,name}=nameOf(cell,level,face),at=int(-1).toVar(),free=int(-1).toVar(),longest=float(LEFT).toVar()
     Loop(TRIES,({i}:{i:I})=>{
-      const o=inPlace(first,i),there=atomicLoad(keys.element(o)).toVar()
-      If(there.equal(name),()=>{at.assign(int(o));Break()}).ElseIf(there.equal(uint(0)).and(free.lessThan(0)),()=>{free.assign(int(o))})
+      const o=inPlace(first,i),there=atomicLoad(keys.element(o)).toVar(),unseen=select(there.equal(uint(0)),1e9,turn.sub(abs(ages.element(o)))).toVar()
+      If(there.equal(name),()=>{at.assign(int(o));Break()}).ElseIf(unseen.greaterThan(longest),()=>{free.assign(int(o));longest.assign(unseen)})
     })
     return {at,free,name}
+  }
+  /** Gives a place to a new cell. An age below zero tells `fold` to forget what was there. */
+  const take=(place:I,name:U)=>{
+    atomicStore(keys.element(place),name)
+    ages.element(place).assign(turn.negate())
   }
 
   /** What a lamp of the `room` sends to a place, if nothing stands between. */
@@ -132,8 +146,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
             ;(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})
             atomicAdd(inbox.element(o.add(3)),uint(1))
           }).ElseIf(free.greaterThanEqual(0),()=>{
-            atomicStore(keys.element(free),name)
-            ages.element(free).assign(turn)
+            take(free,name)
           })
         })
       })
@@ -152,7 +165,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       at.assign(-1)
       const eye=space.ray(uv).mul(away).toVar()
       // The tram takes its own cells along, so they would never last.
-      If(away.greaterThan(.6).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()),()=>{
+      If(away.greaterThan(BESIDE).and(away.lessThan(600)).and(inOwnCar(eye,away,cinema).not()),()=>{
         n.assign(u.world.mul(vec4(space.normalAt(eye,uv),0)).xyz.normalize())
         p.assign(u.world.mul(vec4(eye,1)).xyz)
         const lod=max(0,log2(length(eye).div(NEAR))).toVar(),level=floor(lod).add(step(chance(),fract(lod))).toVar()
@@ -164,16 +177,14 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
           // The triangles hold nothing that moves. On a person or a car the cells would stay behind and show as patches.
           const lies=rays.strike(p.add(n.mul(.05)),n.negate(),mix(float(WALL),float(FLOOR),step(.7,n.y)),float(0)).found
           If(lies.greaterThanEqual(0),()=>{
-            atomicStore(keys.element(found.free),found.name)
-            ages.element(found.free).assign(turn)
+            take(found.free,found.name)
           }).ElseIf(rooms.of(p).greaterThanEqual(int(0)),()=>{
             // Somebody walks here. Light in the air of a room stays true when they have gone on.
             const air=lookUp(ivec3(floor(p.div(metres(float(COARSE))))),float(COARSE+AIR),faceOf(n))
             at.assign(air.at)
             size.assign(COARSE+AIR)
             If(at.lessThan(0).and(air.free.greaterThanEqual(0)),()=>{
-              atomicStore(keys.element(air.free),air.name)
-              ages.element(air.free).assign(turn)
+              take(air.free,air.name)
             })
           })
         })
@@ -181,7 +192,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       If(at.greaterThanEqual(0).and(known.element(at).w.lessThan(YOUNG)),()=>{Break()})
     })
     If(at.greaterThanEqual(0),()=>{
-      const o=at.mul(4).toVar(),before=atomicAdd(inbox.element(o.add(3)),uint(1)).toVar(),rayed=known.element(at).w.toVar()
+      const o=at.mul(4).toVar(),before=atomicAdd(inbox.element(o.add(3)),uint(1)).toVar(),rayed=floor(known.element(at).w).toVar()
       // Each ray of a cell goes where the ones before it left the largest gap. Twenty of them know as much as a hundred that go by chance.
       const own=mixed(uint(at)).toVar(),count=select(rayed.lessThan(memory),rayed,mod(turn,2048).mul(5)).add(float(before)).toVar()
       const a=fract(count.mul(.7548777).add(unit(own))).mul(6.2831853).toVar(),h=fract(count.mul(.5698403).add(unit(mixed(own)))).toVar(),r=sqrt(h),side=normalize(cross(select(abs(n.y).lessThan(.9),vec3(0,1,0),vec3(1,0,0)),n)).toVar()
@@ -202,8 +213,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
           atomicAdd(inbox.element(into.add(3)),uint(1))
           If(around.w.lessThan(enough),()=>{around.assign(known.element(larger))})
         }).ElseIf(free.greaterThanEqual(0),()=>{
-          atomicStore(keys.element(free),name)
-          ages.element(free).assign(turn)
+          take(free,name)
         })
       })
       const knows=around.w.greaterThanEqual(enough).toVar()
@@ -211,7 +221,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         const worth=select(knows,HEARSAY,GUESS).toVar()
         If(knows.not(),()=>{
           around.assign(vec4(bounce.light(p,n,mix(u.groundFill,u.skyFill,n.y.mul(.5).add(.5))).mul(.8),0))
-          If(room.greaterThanEqual(int(0)),()=>{around.assign(vec4(vec3(PLAIN*Math.PI),0))})
+          If(room.greaterThanEqual(int(0)),()=>{around.assign(vec4(rooms.guess(p,n,room,bounce.dome),0))})
         })
         put(o,min(around.rgb,vec3(16)).mul(worth))
         atomicAdd(inbox.element(o.add(3)),uint(worth))
@@ -224,16 +234,22 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
     const i=instanceIndex.toVar(),o=int(i).mul(4).toVar(),mine=held.element(i),age=ages.element(i)
     If(atomicLoad(keys.element(i)).greaterThan(uint(0)),()=>{
       const came=float(atomicLoad(inbox.element(o.add(3)))).toVar()
-      If(came.greaterThan(0),()=>{
+      If(age.lessThan(0),()=>{
+        mine.assign(vec4(0))
+        age.assign(turn)
+        for(let k=0;k<4;k++)atomicStore(inbox.element(o.add(k)),uint(0))
+      }).ElseIf(came.greaterThan(0),()=>{
         const sum=vec3(float(atomicLoad(inbox.element(o))),float(atomicLoad(inbox.element(o.add(1)))),float(atomicLoad(inbox.element(o.add(2))))).div(FINE).toVar()
-        const had=min(mine.w,memory).toVar(),now=had.add(came).toVar()
+        const had=min(floor(mine.w),memory).toVar(),now=had.add(came).add(fract(mine.w)).toVar()
         mine.assign(vec4(mine.rgb.mul(had).add(sum).div(now),now))
         age.assign(turn)
         for(let k=0;k<4;k++)atomicStore(inbox.element(o.add(k)),uint(0))
       }).ElseIf(turn.sub(age).greaterThan(PATIENCE),()=>{
         atomicStore(keys.element(i),uint(0))
         mine.assign(vec4(0))
-      }).ElseIf(mine.w.greaterThan(memory),()=>{mine.w.assign(memory)})
+      }).ElseIf(mine.w.greaterThan(memory.add(1)),()=>{mine.w.assign(memory.add(fract(mine.w)))})
+      const had=floor(mine.w).toVar()
+      mine.w.assign(had.add(min(fract(mine.w).add(1/COMES),smoothstep(0,SURE,had).mul(WHOLE))))
     })
   })().compute(PLACES)
   fold.setName('Light, kept')
@@ -257,7 +273,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
                   // A cell counts by its rays. One that only touches a wall gets few, and would show as a blot on it.
                   const light=known.element(o).toVar()
                   own.addAssign(vec4(light.rgb,1).mul(light.w.mul(w)))
-                  sure.addAssign(smoothstep(0,SURE,light.w).mul(w))
+                  sure.addAssign(fract(light.w).div(WHOLE).mul(w))
                   found.addAssign(w)
                   done.assign(1)
                 })
@@ -286,7 +302,7 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
                 If(done.lessThan(.5),()=>{
                   const o=inPlace(first,k)
                   If(names.element(o).equal(name),()=>{
-                    const light=known.element(o).toVar(),counts=smoothstep(0,SURE,light.w).mul(w).toVar()
+                    const light=known.element(o).toVar(),counts=fract(light.w).div(WHOLE).mul(w).toVar()
                     own.addAssign(vec4(light.rgb,1).mul(counts))
                     sure.addAssign(counts)
                     done.assign(1)
@@ -332,7 +348,9 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
       display.compute(fold)
     }
   }
-  return {at,update,share,gathering,dispose(){
+  /** What the lamps of a room give to a surface that no cell knows yet. */
+  const guess=(p:V3,n:V3)=>rooms.guess(p,n,rooms.of(p.add(n.mul(.1))).toVar(),bounce.dome)
+  return {at,guess,update,share,gathering,dispose(){
     trace.dispose()
     fold.dispose()
     rays.dispose()
