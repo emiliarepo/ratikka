@@ -3,7 +3,7 @@ import type {Material,Object3D} from 'three'
 import {mix,clamp} from '../../../core/route.js'
 import {Batch,xyz,type LinePose,type Point} from '../../../render/mesh.js'
 import type {Section} from './data.js'
-import {rail} from './rail.js'
+import {TrackBed} from './stones.js'
 import type {CorridorSection} from '../../../stations/tunnel/alignment.js'
 import {eastTrackOwnership} from '../../../stations/metro/east/track-bounds.js'
 import {kulosaariFormationOwner,kulosaariFormationSkirt} from '../../../stations/metro/kulosaari/rail-aperture.js'
@@ -102,10 +102,10 @@ function lining(m:Batch,fine:Batch,lights:ServiceLights,a:Row,b:Row,side:number,
   }
 }
 
-function buildTrack(m:Batch,fine:Batch,lights:ServiceLights,{rows,side,near,far}:Track,end:number,kulosaariA:boolean){
+function buildTrack(tracks:TrackBed,m:Batch,fine:Batch,lights:ServiceLights,{rows,side,near,far}:Track,end:number,kulosaariA:boolean){
   for(let i=0;i<rows.length-1;i++){
     const a=rows[i],b=rows[i+1],bridge=a.u>=near&&a.u<far
-    rail(m,fine,a,b,side,bridge?'bridge':'bank',a.u,b.u-a.u)
+    tracks.lay(a,b,side,bridge?'bridge':'bank',a.u,b.u-a.u)
     if(bridge)span(m,fine,a,b)
     else{
       for(const sign of [-1,1]){
@@ -187,8 +187,9 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
   const south=roofEdge(e,e.exit,w.exit),north=roofEdge(w,e.exit,w.exit)
   const m=new Batch(),fine=new Batch(),lights=new ServiceLights()
   const [b,c]=roof(m,e,w,south,north)
-  buildTrack(m,fine,lights,e,south,kulosaariA)
-  buildTrack(m,fine,lights,w,north,kulosaariA)
+  const tracks=new TrackBed(m,fine)
+  buildTrack(tracks,m,fine,lights,e,south,kulosaariA)
+  buildTrack(tracks,m,fine,lights,w,north,kulosaariA)
   const end=e.rows.find(p=>p.u===cutEnd)!
   // The tracks meet the slanting portal at different distances. Allow the
   // same bed half-width as at the branch mouths, but keep the ballast below.
@@ -205,7 +206,7 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
     build(root:Object3D,mat:Material){
       const main=m.add(root,mat,'Kulosaaren rata',true)!
       const detail=fine.add(root,mat,'Kulosaaren rata – ratapölkyt')!
-      const {bulbs}=lights
+      const {bulbs}=lights,rails=tracks.add(root,'Kulosaaren rata – sepeli')
       const lamps=lights.add(root,bulbs,'Kulosaaren alikulku')!
       const cleanup=lamps.userData.dispose
       lamps.userData.dispose=()=>{cleanup();bulbs.dispose()}
@@ -217,6 +218,7 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
         main.visible=d<2300
         main.castShadow=d<240
         detail.visible=d<435
+        if(rails)rails.visible=d<2300
         lamps.visible=Math.hypot(x-mouth.x,z-mouth.z)<435
       }}
     }

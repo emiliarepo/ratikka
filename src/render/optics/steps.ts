@@ -264,7 +264,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const light=vec3(0).toVar(),open=float(0).toVar(),total=float(1e-4).toVar()
       const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
       const traced=vec4(0).toVar(),fine=float(1e9).toVar()
-      if(cells)If(cells.share.greaterThan(0).and(inOwnCar(p,far,cinema).not()),()=>{
+      // A crown far away is a card, which cuts through the rough shape that the rays know in level slabs. Only those had cells, and each was a bright band.
+      if(cells)If(cells.share.greaterThan(0).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
         traced.assign(cells.at(at,up,far).mul(cells.share))
         // The cells know all that is larger than they are.
         fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
@@ -420,7 +421,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
-    // The picture of a crown far away has no shade of its own from the detailed map. It takes all from this one, or a level line would cut it.
+    // The picture of a crown far away has no shade of its own from the detailed map. It takes all from this one.
     const part=max(one.sub(smoothstep(0,select(sea,.13,.085),gap)),pictured(mark,z)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,at).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
@@ -667,6 +668,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         // Lamps break up in the drops and shine through the film.
         const lamps=look(picture('glow'),uv).rgb.mul(dusk).toVar()
         c.addAssign(lamps.add(airTint.mul(.10)).mul(drop.w).mul(.55))
+        // Right behind a blade the film draws each lamp out the way the rubber went.
+        if(initialLevel.passes===3)If(drop.w.greaterThan(.03),()=>{
+          const drawn=vec3(0).toVar()
+          for(const k of [-4,-3,-2,-1,1,2,3,4])drawn.addAssign(min(max(look(image,uv.add(vec2(k*.009,0))).rgb.sub(.8),0),4).mul(1-Math.abs(k)*.19))
+          c.addAssign(drawn.mul(drop.w).mul(.22))
+        })
         c.assign(beaded(c,drop,lamps.mul(1.3)))
       })
       c.addAssign(glare(place,glass))

@@ -5,6 +5,7 @@ import {complete} from '../web/core/works.js'
 import {thicketSteps} from '../web/town/flora/thicket.js'
 import {createLow} from '../web/town/flora/low.js'
 import {floraUniforms} from '../web/town/flora/shader.js'
+import {vertexOf} from './fixtures/shader-uniforms.mjs'
 
 const FACTOR=3,DIM=192*FACTOR+2
 type Paint=(x:number,z:number)=>number
@@ -90,4 +91,17 @@ test('every leaf of a hedge and a weed can be seen',()=>{
     }
   }
   assert.ok(seen.size>1,'a hedge and at least one weed')
+})
+
+// The points of a leaf carry no normal of their own. The sun map looks beside a place along it, found nothing, and lit plants in the shade of a house.
+test('a leaf hands the sun map a normal that the shader gives it',()=>{
+  const low=createLow(floraUniforms()),{plant}=low,plants=complete(plant(tile((x,z)=>z>29&&z<30.4?3:1),2,2,[],()=>false))
+  let seen=0
+  plants?.group.traverse(leaf=>{
+    if(!(leaf instanceof Mesh)||!leaf.geometry.getAttribute('ink'))return
+    seen++
+    assert.match(vertexOf(leaf),/normalLocal = (?!normal;)/)
+  })
+  assert.ok(seen>1)
+  low.dispose()
 })

@@ -1,9 +1,11 @@
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
+import {initialLevel,onScreen} from '../../../render/levels.js'
 import {Batch,kamppiWestEnd,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 
 export const west=12.18,east=90.91,coreStart=32,coreEnd=77,coreHalf=8.4
 export const cornerRadius=1.04
+const ultra=initialLevel.passes===3
 const outer=21.55,lip=3.04
 
 function shotcrete(){
@@ -87,7 +89,7 @@ function roots({solid,high}:PlatformInterior,x:number,z:number,phase:number){
       const r=.096+.66*u*Math.sin(tilt)+t*Math.cos(tilt)
       return [x+r*Math.cos(a)-v*Math.sin(a)+.37*u*Math.sin(phase),h-.022-u*Math.cos(tilt)+t*Math.sin(tilt),z+r*Math.sin(a)+v*Math.cos(a)+.38*u*Math.cos(phase)]
     }
-    const color=[0x464349,0xdbd6d3,0x928982,0xeee9e4,0x706763][i%5]
+    const color=onScreen([0x2b2a2d,0x928e8a,0x4c4743,0xb8b2ab,0x3c3835],[0x464349,0xdbd6d3,0x928982,0xeee9e4,0x706763])[i%5]
     const g=.76+1.91*Math.cos(a+phase)**6
     solid.quad(p(-.36,-.081),p(l,-.081),p(l,.081),p(-.36,.081),color,[.12,g,g*.83,.18])
     solid.quad(p(l,-.081),p(l+.115,0),p(l+.115,0),p(l,.081),color,[g,g,g,g*.83])
@@ -120,7 +122,7 @@ function canopy({solid:b,frame:{length},high}:PlatformInterior,k:number,screen:B
         const a=x+j*.75+.01,r=a+.736,y=3.815
         const l=.66+.055*Math.cos(join)
         screen.quad([a,y,z(s*.016)],[r,y,z(s*.016)],[r,y,z(s*1.454)],[a,y,z(s*1.454)],
-          0xe7e1d5,[l*.7,l*.76,l*1.39,l*1.24],1,2)
+          onScreen(0xbdb9b1,0xe7e1d5),[l*.7,l*.76,l*1.39,l*1.24],1,2)
       }
       if(high)panel(x+.04,x+1.46,3.8,s*1.47,s*1.867,0xc7c8c0,.71)
       if(i%7!==6)panel(x+.072,x+1.428,3.79,s*1.505,s*1.84,0xfffcf6,1.48)
@@ -189,7 +191,7 @@ export function* cavern(room:PlatformInterior){
     const shadow=.28+.72*(1-pulse(across/1.26))
     const relief=.72+.28*Math.sin(.54*x+.61*z)+.15*Math.sin(z*1.6-x*.8)
     const lamp=1.65*spill*shadow*relief
-    return opening*Math.max(.065,.087+lamp+.14*pulse((Math.abs(z)-10)/2)
+    return opening*Math.max(.065,(ultra?.17:.087)+lamp+.14*pulse((Math.abs(z)-10)/2)
       +spots+crown+.58*pulse((x-east)/2)*pulse(z/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
   }
   for(const k of [-1,1]){

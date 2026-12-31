@@ -127,3 +127,6 @@ export function startGraphics(index:number){
   initialLevel=levelAt(index)
   return initialLevel
 }
+
+/** A choice for the levels that mirror. Phones keep what they have. */
+export const onScreen=<T>(screen:T,phone:T)=>initialLevel.reflections?screen:phone

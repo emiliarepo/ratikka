@@ -1,5 +1,5 @@
 import type {Node,NodeBuilder} from 'three/webgpu'
-import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
+import {Fn,If,atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,distance,dot,float,fwidth,length,luminance,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,select,sin,smoothstep,step,vec3,vec4} from 'three/tsl'
 import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {Surroundings} from '../gpu/surroundings.js'
@@ -58,10 +58,11 @@ function mirrored(ray:V3,share:F,soft:number,clear=1,paint?:Node<'bool'>){
   If(showing.equal(0).and(near.greaterThan(0)),()=>{image.assign(mix(image,houseView(positionWorld,ray,skyAt(tones,ray),tones.sunDir,road,spread),near.mul(clear)))})
   return truly(ray,()=>image,share,spread.mul(.5),paint)
 }
-/** Which way a surface faces in the world, and the way from the eye to it. */
-const seenAt=(normal:V3)=>{
+/** Which way a surface faces in the world, and the way from the eye to it. Where `round` paint turns away within one pixel, only a part of that
+ * pixel is seen along the surface. Taken for the whole, it would be a white point. */
+const seenAt=(normal:V3,round=false)=>{
   const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar(),eye=normalize(positionWorld.sub(cameraPosition)).toVar()
-  const facing=clamp(dot(eye,face).negate(),0,1).toVar(),away=facing.oneMinus().toVar()
+  const turned=round?length(fwidth(face)).mul(.5).min(.6):0,facing=clamp(dot(eye,face).negate().max(turned),0,1).toVar(),away=facing.oneMinus().toVar()
   return {face,ray:reflect(eye,face).toVar(),facing,away,steep:away.mul(away).mul(away).mul(away).toVar()}
 }
 
@@ -81,11 +82,13 @@ const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
 export interface Finish {pane:F;occupant:F;enamel:F;lamp:F;/** Bare metal. */metal:F;/** Metal flakes under the clear coat. */flake:F;/** Dirt over it. */film:F;wet:F;/** How much of the street a point sees, if the shape knows. */open?:F}
 /** Colour under a clear coat, with glass, lamps and people in the same mesh. */
 export const bodyPaint=({pane,occupant,enamel,lamp,metal,flake,film,wet,open}:Finish)=>seen((sum,{indirectSpecular})=>{
-  const {face,ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane)),clean=film.oneMinus().toVar()
+  const {face,ray,facing,away,steep}=seenAt(mix(normalView,normalFlat,pane),true),clean=film.oneMinus().toVar()
   // Water fills every scratch, and at night the street in the doors is far brighter than the paint.
   const wetNight=underLamps.wet.mul(wet).toVar()
   // Polish has one mirror. The blurred one of three would lie over it like a mist, and make tyres as pale as their rims.
   sum.subAssign(indirectSpecular.mul(metal.oneMinus()))
+  // Cast aluminium in a wheel arch mirrors slush, tyres and walls, and hardly any of the open sky. With that alone it was lilac beside grey snow.
+  sum.subAssign(indirectSpecular.sub(vec3(luminance(indirectSpecular).mul(.8))).mul(metal).mul(.85))
   // Flakes lie flat in the paint, so it is bright where one looks straight at it and dark along the side.
   sum.mulAssign(mix(float(1),facing.mul(facing).mul(.8).add(.52),flake.mul(clean)))
   // A lamp is a bowl behind glass. It is bright from the front and dark from the side.

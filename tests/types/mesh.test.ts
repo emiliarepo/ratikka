@@ -37,7 +37,7 @@ const secondary:MeshLambertMaterial=deckFinish(finish,'SECONDARY',u)
 const grain:MeshStandardMaterial=deckFinish(new MeshStandardMaterial(),'GRAIN',u)
 const bridges=fitBridges(spans,routes)
 const height:[number,number]=bridges[0].heights[0]
-declare const inspection:Pick<BridgeBatch,'quad'|'box'>
+declare const inspection:Pick<BridgeBatch,'quad'|'box'|'along'>
 deck(bridges[0],inspection)
 const view=createBridges(bridges,{u})
 new Levels({bridges,platforms:[]},section)

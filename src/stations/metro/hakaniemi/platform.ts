@@ -1,6 +1,7 @@
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,stationFrame,type Point} from '../../parts/platforms/frame.js'
 import {hakaniemiNorthCrossHall as crossHall} from './north-fit.js'
+import {initialLevel,onScreen} from '../../../render/levels.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import {islandDirectory} from '../../parts/platforms/information.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
@@ -12,7 +13,8 @@ const panels=[17,40,61,116],displays=[28,51,69,127]
 function* terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
   const tile=paint(512,512,c=>{
     c.drawImage(maps.floor.image,0,0)
-    c.globalAlpha=.68;c.drawImage(maps.stone.image,0,0)
+    // Ultra gives every tile its own grey and grain, where the clouds of the picture would run across the joints.
+    c.globalAlpha=initialLevel.passes===3?.12:.68;c.drawImage(maps.stone.image,0,0)
     c.fillStyle='#504d4944'
     for(let i=0;i<512;i+=64){
       c.fillRect(i,0,1.22,512)
@@ -272,14 +274,14 @@ function* trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Pla
       const casing=(bottom:number,top:number,c:number,lo:number,hi:number)=>{
         solid.quad([a,bottom,z],[b-.013,bottom,z],[b-.013,top,z],[a,top,z],c,[lo,lo,hi,hi])
       }
-      casing(3.256,3.297,0xa9a4bb,.98,.46)
+      casing(3.256,3.297,onScreen(0xa5a3aa,0xa9a4bb),.98,.46)
       casing(3.297,3.319,ink,.73,.77)
-      casing(3.319,3.84,0x807797,.82,.39)
-      casing(3.84,3.884,0x605969,.21,.44)
+      casing(3.319,3.84,onScreen(0x74707c,0x807797),.82,.39)
+      casing(3.84,3.884,onScreen(0x5a5761,0x605969),.21,.44)
       for(const k of sides){
         const u=r+k*.49
         for(let j=0;j<2;j++){
-          const x=a+j*(b-a)/2+.026,y=x+(b-a)/2-.058
+          const x=a+j*(b-a)/2+.026,y=x+onScreen((b-a)*.355,(b-a)/2-.058)
           const lamp=(v:number,h:number,c:number)=>{
             solid.quad([x,h,u-v],[y,h,u-v],[y,h,u+v],[x,h,u+v],c)
           }
