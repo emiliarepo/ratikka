@@ -11,6 +11,7 @@ import {rimmed} from '../sky.js'
 import {storm} from '../storm.js'
 import {showing} from './around.js'
 import {cutAt} from '../rain/cut.js'
+import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
 import {glassMirror,groundMirrors,paintMirror} from './trace.js'
 import {lightMap,passes,pictureNode,scenePicture} from '../gpu/passes.js'
@@ -392,6 +393,8 @@ function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run,course}:W
     const beat=t.mul(7),turn=floor(beat).toVar(),stir=(k:F)=>at(p.mul(13).add(k.mul(vec2(.37,.71)))).xy.add(at(p.mul(31).add(k.mul(vec2(.53,.19)))).yz.mul(.6)).sub(.8)
     toss.addAssign(mix(stir(turn),stir(turn.add(1)),fract(beat)).mul(falling).mul(rain).mul(near).mul(.13))
   })
+  // What stands beside the rails trembles before the tram is there, and the thin water on the paving a little less.
+  if(initialLevel.passes===3)toss.addAssign(shivers(p,t,max(pool,film.mul(.6)),footprint,at))
   pool.mulAssign(cut.mul(.85).oneMinus())
   film.mulAssign(cut.mul(.4).oneMinus())
   if(run&&course)If(length(run).mul(rain).greaterThan(.02),()=>{
