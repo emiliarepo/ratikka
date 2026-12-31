@@ -40,12 +40,14 @@ const CORNERS=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]] as const
 const AROUND=[[0,0],[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const
 /** Which of them are a point and the four beside it. */
 const CROSS=[0,2,4,5,7] as const
+/** A point and those right beside it. */
+const BESIDE=[[0,0],[-1,0],[1,0],[0,-1],[0,1]] as const
 /** A drawn picture has changed here when its points differ from what was seen there by more than this share of all contrast around. */
 const ANEW=[.18,.4] as const
 
 /** Puts the picture together at the size of the screen from what was drawn now and from the pictures before.
  * `depth` has the four samples of the city, `metres` turns it into metres, and `reversed` says that near is above far. */
-export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms){
+export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,depth:TextureNode,metres:V2,reversed:boolean,space:Space,cinema:CinemaUniforms,movers?:TextureNode){
   const inner=space.size,screen=pair(1,1),beside=pair(),keep=number(),redrawn=number(),moved=pictureNode(moves)
   /** Where a place before the eye was in the last picture. */
   const then=(q:V3)=>cinema.lastClip.mul(vec4(cinema.motion.before(q),1)).toVar()
@@ -75,7 +77,19 @@ export function rebuildNodes(source:TextureNode,past:TextureNode,moves:Texture,d
     const p=space.ray(seen).mul(z).toVar()
     // A wiper moves by itself. Without its own past a fast blade was as coarse as the smaller picture, and torn.
     If(wiperAt(p,cinema),()=>{p.assign(wiperBefore(p,cinema))})
-    const old=then(p)
+    const old=then(p).toVar()
+    // What moves by itself was drawn once more with the way each of its points has come: a leg, a spoke. Next to an edge that point may lie a little aside.
+    if(movers){
+      movers.mergeable=false
+      const found=float(0).toVar()
+      for(const [x,y] of BESIDE)If(found.equal(0),()=>{
+        const way=read(movers,where.add(vec2(x,y))).toVar()
+        If(way.w.greaterThan(0).and(abs(way.w.sub(z)).lessThan(z.mul(.01).add(.05))),()=>{
+          found.assign(1)
+          old.assign(cinema.lastClip.mul(vec4(p.add(way.xyz),1)))
+        })
+      })
+    }
     const to=old.xy.div(max(old.w,.001)).mul(.5).add(.5).sub(seen.add(beside.mul(vec2(1,-1)).div(inner)))
     return vec4(select(old.w.greaterThan(0),to,vec2(9)),old.w,reach(far).add(old.w.sub(z)))
   })()
