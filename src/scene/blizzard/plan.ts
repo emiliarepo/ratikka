@@ -10,6 +10,8 @@ const CLOSES=[0,60],BEGINS=[20,80],EASES=[360,450],OPENS=[430,560]
 export const LENGTH=OPENS[1]
 /** Seconds between the beginnings of two gusts, at least and at most, and seconds for which one blows. */
 const APART=[7,17] as const,BLOWS=[5,10] as const
+/** The share of them that hide everything for a moment. */
+const HARDEST=.27
 
 const ramp=(t:number,[from,to]:readonly number[])=>smooth((t-from)/(to-from))
 /** The sum of `ramp` from the beginning to `t`. */
@@ -25,7 +27,7 @@ export class BlizzardPlan {
   constructor(readonly seed=1){
     const roll=random(seed*7919+29),from=Math.PI*.19+mix(-.75,.75,roll())
     this.way={x:-Math.cos(from),z:-Math.sin(from)}
-    for(let t=20;t<LENGTH;t+=mix(...APART,roll()))this.gusts.push({at:t,long:mix(...BLOWS,roll()),hard:.55+.45*roll()})
+    for(let t=20;t<LENGTH;t+=mix(...APART,roll()))this.gusts.push({at:t,long:mix(...BLOWS,roll()),hard:roll()<HARDEST?1:.45+.3*roll()})
   }
   /** How hard it snows, from 0 to 1. */
   hard(t:number){return ramp(t,BEGINS)*(1-ramp(t,EASES))}

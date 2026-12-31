@@ -15,6 +15,8 @@ import {BlizzardLots,BlizzardPlan,LENGTH} from './plan.js'
 
 /** The sky of the storm for all that knows only of weathers. */
 const UNDER:Readonly<Look>={cloud:1,mist:.72,fall:1,fair:0,open:0,wind:1,air:.0009}
+/** How dark its clouds make a day. */
+const GLOOM=.62
 /** Which way the wind of a fair day goes. */
 const FAIR=[.912,-.411] as const
 /** Vehicles that press the snow at once, and how far away. */
@@ -29,7 +31,7 @@ interface City {active:ReadonlyMap<string,Tile>;layers:{bridges:Object3D}}
 export interface Rules {/** The sky that the player has chosen, and whether it is the real one. */weather:string;live:boolean;/** There is no storm now, whatever the lot says. */away:boolean}
 
 /** A snowstorm over the ride. Everything about it comes from one plan, and here the parts of the picture get what they need of it. */
-export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing}:{city:City;routes:Routes;casters:Pick<Casters,'draw'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
+export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{city,routes,casters,standing,lanes=()=>[]}:{city:City;/** Pieces of the lanes on which cars drive around a place. */lanes?:(eye:Point,reach:number)=>Iterable<Point&{tx:number;tz:number;half:number}>;routes:Routes;casters:Pick<Casters,'draw'>;/** What else stands in a street and keeps the wind off. */standing:readonly Object3D[]}){
   const lots=new BlizzardLots(),near=passersOf(routes,NEAR)
   let plan:BlizzardPlan|undefined,drifts:Drifts|undefined,t=NaN,ridden=0,chosen='',laid=0
   const trod={x:NaN,z:NaN},pose={} as Pose
@@ -45,8 +47,14 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
         const {x,y,z,tx,tz}=route.pose(s-s%PIECE+PIECE/2,0,pose),far=Math.max(Math.abs(x-eye.x),Math.abs(z-eye.z)),key=`${Math.round(x/3)} ${Math.round(z/3)}`
         if(far>TRACKS+PIECE||Math.abs(y-eye.y)>7||!all&&Math.max(Math.abs(x-trod.x),Math.abs(z-trod.z))<TRACKS-PIECE||laid.has(key))continue
         laid.add(key)
-        out.push({x,z,tx,tz,half:PIECE/2+.3,wide:1.2,speed:0,bulk:1,nose:false,tail:false})
+        out.push({x,z,tx,tz,half:PIECE/2+.3,wide:1.2,speed:0,bulk:.97-.05*Math.random(),nose:false,tail:false})
       }
+    }
+    // Cars did as well, most of them a while ago.
+    for(const {x,y,z,tx,tz,half} of lanes(eye,TRACKS+PIECE)){
+      if(Math.abs(y-eye.y)>7||!all&&Math.max(Math.abs(x-trod.x),Math.abs(z-trod.z))<TRACKS-PIECE)continue
+      const aside=(Math.random()-.5)*.5
+      out.push({x:x-tz*aside,z:z+tx*aside,tx,tz,half,wide:.95,speed:0,bulk:.06+.2*Math.random(),nose:false,tail:false})
     }
     trod.x=eye.x;trod.z=eye.z
     drifts?.tread(out)
@@ -74,6 +82,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
     },
     /** Before everything else that asks for the weather. */
     step(ctx:SkyTime,dt:number,{weather,live,away}:Rules){
+      ctx.gloom=undefined
       if(ctx.season!=='winter')laid=0
       if(away)return rest()
       ridden+=dt
@@ -94,6 +103,8 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
       const base=ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},look=(key:keyof Look)=>mix(base[key],UNDER[key],closed),hard=plan.hard(t)
       ctx.weather=hard>0?'snow':closed>.6?'overcast':base.weather
       ctx.turning={cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:hard>0?clamp(hard,.02,1):base.fall,weather:ctx.weather}
+      // The lamps of the street and of the shops come on in the middle of the day.
+      ctx.gloom=GLOOM*closed*(.75+.25*plan.hard(t))
       ctx.wind=mix(ctx.wind??.5,plan.wind(t),closed)
       // It turns the short way round.
       const from=Math.atan2(...FAIR),to=Math.atan2(way.x,way.z),turn=Math.atan2(Math.sin(to-from),Math.cos(to-from)),now=from+turn*clamp(t/60,0,1)

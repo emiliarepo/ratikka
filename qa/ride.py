@@ -101,6 +101,7 @@ RIDES = {
     # A snowstorm from its first flakes until the light opens. `blizzard` is its second at which the ride begins.
     **{f'blizzard-cab-{at}': drive('12-0', 700, 14, 'overcast', 'winter', seconds=8, speed=8, blizzard=at) for at in (30, 110, 220, 340, 540)},
     **{f'blizzard-walk-{at}': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=8, still=True, blizzard=at) for at in (30, 110, 220, 340, 540)},
+    'blizzard-dusk': drive('12-0', 700, 15.7, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
     'blizzard-night': drive('12-0', 700, 21, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
     # Northern lights and silver clouds. `aloft` is what stands above the clouds, and `age` the seconds for which it has.
     'lights-avenue': glide('4-0', 2597, 5, 22.5, 'clear', 'winter', 15, [

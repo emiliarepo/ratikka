@@ -79,7 +79,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     const lee=float(0).toVar(),swept=float(0).toVar()
     /** Metres that something stands above the ground here. A single post keeps no wind off, so its sides count as well. */
     const stands=(q:V2)=>{
-      const rise=(o:number)=>{const r=topAt(q.add(aside.mul(o))).sub(ground);return select(r.greaterThan(.16),min(r,2.4),0)}
+      const rise=(o:number)=>{const r=topAt(q.add(aside.mul(o))).sub(ground);return select(r.greaterThan(.16),min(r,1.5),0)}
       return rise(-.22).add(rise(0)).add(rise(.22)).div(3).toVar()
     }
     const far=float(.2).toVar(),nearer=float(0).toVar(),best=float(0).toVar()
@@ -111,7 +111,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
   const loadAt=(map:GpuTexture,cell:V2)=>texture(map).load(ivec2(wrap(cell).add(.5))) as unknown as V4
   /** What lies there after hours of the same storm, for ground that comes into view. */
   const settled=(p:V2,place:V4,deep:F)=>{
-    const uneven=grain(p,5.3).x.mul(.5).add(grain(vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x)).mul(.32)),.9).y.mul(.22)).add(.64)
+    // It lies in long low drifts along the wind with steps across it, a few hands high between hollows that are nearly bare.
+    const q=vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x))).toVar(),bend=grain(q,9.1).z.sub(.5).mul(2.2).toVar()
+    const long=grain(vec2(q.x.mul(.3),q.y.add(bend)),4.7).x,steps=grain(vec2(q.x.add(bend),q.y.mul(.4)),2.1).y
+    const uneven=smoothstep(.22,.8,long).mul(1.05).add(smoothstep(.3,.75,steps).mul(.42)).add(.3)
     const lee=place.x,most=deep.mul(uneven).mul(place.w.max(0).mul(-.72).add(1)).add(lee.mul(.62).mul(smoothstep(0,DEPTH,deep).mul(1.2).min(1)))
     return select(place.w.lessThan(-.5),0,most) as F
   }
@@ -150,10 +153,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
             const hump=smoothstep(0,.28,ridge).mul(smoothstep(1,.3,ridge)),lumps=grain(p,.55).x.mul(.8).add(.6)
             deep.assign(max(deep,min(HIGHEST,deep.add(taken).mul(.2).add(blizzard.deep.mul(1.7))).mul(hump).mul(lumps)))
           }).Else(()=>{
-            const wide=mix(TREAD,GROOVE,rail),wheel=smoothstep(wide.add(.07),wide,abs(out.sub(mix(TYRE,RAIL,rail)))).toVar(),stray=grain(p,1.7).x.sub(.5).mul(.05)
-            deep.assign(mix(deep,min(deep,mix(PRESSED,.0,rail)),wheel))
-            deep.assign(select(out.lessThan(shape.y.sub(.1)),min(deep,mix(BELLY[1],BELLY[0],rail).add(stray)),deep))
-            pressed.assign(max(pressed,wheel.mul(.9)))
+            const old=select(shape.w.lessThan(.3),shape.w.mul(-3.3).add(1),shape.w.oneMinus().mul(rail).mul(6)).clamp(0,.85).toVar(),wide=mix(TREAD,GROOVE,rail),wheel=smoothstep(wide.add(.07),wide,abs(out.sub(mix(TYRE,RAIL,rail)))).toVar(),stray=grain(p,1.7).x.sub(.5).mul(.05)
+            deep.assign(mix(deep,min(deep,mix(mix(PRESSED,.0,rail),deep,old)),wheel))
+            deep.assign(select(out.lessThan(shape.y.sub(.1)),min(deep,mix(mix(BELLY[1],BELLY[0],rail).add(stray),deep,old)),deep))
+            pressed.assign(max(pressed,wheel.mul(.9).mul(old.mul(-.8).add(1))))
             // A tram pushes the rest out to both sides.
             const heap=out.sub(shape.y.sub(.05)).div(.42)
             deep.addAssign(smoothstep(0,.35,heap).mul(smoothstep(1,.4,heap)).mul(rail).mul(max(deep.sub(.05),0)).mul(.12).mul(step(deep,blizzard.deep.mul(1.7))))
@@ -199,7 +202,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     const p=place.xz,h=CELL*.75,rise=vec2(deepAt(p.add(vec2(h,0))).x.sub(deepAt(p.sub(vec2(h,0))).x),deepAt(p.add(vec2(0,h))).x.sub(deepAt(p.sub(vec2(0,h))).x)).div(2*h).toVar()
     // The wind draws fine ribs across its way, and close by single clumps show.
     const near=smoothstep(26,5,length(place.sub(cameraPosition))),q=vec2(dot(p,blizzard.way),dot(p,vec2(blizzard.way.y.negate(),blizzard.way.x)).mul(.35)).toVar()
-    const ribs=(grain(q,.075).xy.sub(.5).mul(.3)).add(grain(p,.022).zw.sub(.5).mul(.2).mul(near)).add(grain(p,.31).xy.sub(.5).mul(.22))
+    const ribs=(grain(q,.075).xy.sub(.5).mul(.34)).add(grain(q,.21).zw.sub(.5).mul(.3).mul(smoothstep(40,12,length(place.sub(cameraPosition))))).add(grain(p,.022).zw.sub(.5).mul(.2).mul(near)).add(grain(p,.31).xy.sub(.5).mul(.22))
     return vec3(rise.add(lean).add(ribs.mul(deepAt(p).y.mul(-.5).add(1))),0)
   })()
   material.normalNode=normalize(cameraViewMatrix.mul(vec4(shape.x.negate(),1,shape.y.negate(),0)).xyz)
@@ -211,6 +214,10 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'>,u:SkyU
     // Little of the sky reaches the bottom of a track, and what does is blue.
     const by=(o:number)=>deepAt(p.add(vec2(o,0))).x.add(deepAt(p.sub(vec2(o,0))).x).add(deepAt(p.add(vec2(0,o))).x).add(deepAt(p.sub(vec2(0,o))).x).div(4).sub(here.x).max(0)
     const sunk=smoothstep(.004,.085,max(by(.16),by(.34).mul(.8))).toVar()
+    // A closed sky lights a slope by how much of it that slope sees, and a wide hollow is dimmer than its rim. Without this the snow would be a blank sheet.
+    const hollow=smoothstep(.008,.13,max(by(.8).mul(.9),by(1.9).mul(.7))).toVar(),tip=shape.xy.length(),side=dot(shape.xy,blizzard.way).clamp(-.6,.6)
+    const soft=tip.mul(tip).add(1).inverseSqrt().oneMinus().mul(1.7).add(side.mul(.16)).add(hollow.mul(.3)).clamp(-.1,.62).toVar()
+    tone.mulAssign(mix(vec3(1),vec3(.4,.47,.58),soft))
     return mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.75)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk))
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})

@@ -28,6 +28,8 @@ const TURN=Math.PI*2/FIELD
 const CURTAINS=[[67,-29],[-31,71]] as const,SHREDS=[[178,-61],[-97,181]] as const
 /** What driven snow takes from the view on each metre, between two gusts and in the thick of one. */
 const THIN=.0055,THICK=.046
+/** The same on top in the hardest gusts. */
+const BLIND=.055
 /** Metres that count: what lies behind them is lost in any gust. */
 const REACH=190
 
@@ -44,7 +46,9 @@ export function whiteout(point:V3){
   let thick:F=curtain(cameraPosition.xz.add(way.mul(seen.mul(.12))))
   for(const share of [.36,.62,.88])thick=thick.add(curtain(cameraPosition.xz.add(way.mul(seen.mul(share)))))
   const high=exp(q.y.max(0).mul(-.016))
-  return exp(seen.mul(thick.mul((THICK-THIN)/4).add(THIN)).mul(high).mul(blizzard.hard).negate()).oneMinus() as F
+  // For some seconds the hardest gusts leave nothing but what is within reach.
+  const blind=smoothstep(.72,1,blizzard.gust).mul(BLIND)
+  return exp(seen.mul(thick.mul((THICK-THIN)/4).add(THIN).add(blind)).mul(high).mul(blizzard.hard).negate()).oneMinus() as F
 }
 /** Its colour, from that of the haze: a flat grey with a little yellow in it. */
 export const drivenColour=(haze:V3)=>haze.mul(vec3(1.02,1,.945)) as unknown as V3
