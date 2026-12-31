@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
+import {underLamps} from '../gpu/lamplight.js'
 import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
@@ -323,6 +324,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const sun=u.sunEye.mul(luminance(u.beam).div(max(.001,fill))).toVar()
         // On a clear day the sky is all that lights the shade of a tram, and grass beside a train was nearly black.
         beside.assign(bodies.open(p,n,sun,contrast.sub(sky.daylit.mul(.5))))
+        if(initialLevel.passes===3){
+          // What water mirrors comes from what stands over there, and no car beside it hides that. Seen along the ground a wet street by night shows little else.
+          const mirror=underLamps.wet.mul(smoothstep(.9,.98,dot(n,u.vertical))).mul(pow(one.sub(dot(n,p).negate().div(max(length(p),.01)).clamp(0,1)),3)).mul(.9).toVar()
+          for(const part of [open,close,beside])part.assign(mix(part,1,mirror))
+        }
         open.assign(min(open,beside))
       }
       light.mulAssign(mix(1.7,1,night))
