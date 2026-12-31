@@ -337,7 +337,7 @@ export function createGround(u:GroundUniforms){
     }
     const swept=cleared?untouched():undefined
     if(swept)If(u.snow.greaterThan(0).and(paved),()=>{
-      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),sun:u.sunDir,...initialLevel.passes===3?{dusted:settledAt(streetProbe.image,p)}:{}})
+      sweep(swept,{p,across,down,reach,pavement:walked,own:id.equal(25),rails:id.equal(22),sun:u.sunDir,...initialLevel.passes===3?{dusted:settledAt(streetProbe.image,p)}:{}})
       // The film lifts whatever lies below a lamp, and dirty slush would come out white.
       if(initialLevel.passes===3)for(const tone of [swept.tone,swept.clean])tone.mulAssign(u.night.mul(swept.dirt).mul(-.34).add(1))
       // From here on bare stone is as bare as in autumn, with its own joints, water and mirrors.
@@ -935,7 +935,7 @@ export function createGround(u:GroundUniforms){
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
-    const uneven=initialLevel.passes===3&&cleared
+    const uneven=initialLevel.passes===3&&cleared,fringe=uneven?float(0).toVar():undefined
     const verges=initialLevel.compact||cleared?120:100
     If(u.snow.greaterThan(0).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
       const heaped=(share:F)=>{
@@ -977,6 +977,7 @@ export function createGround(u:GroundUniforms){
               const share=smoothstep(.1,.4,spill).toVar(),torn=smoothstep(.3,.42,spill.add(heaped(share).mul(7)))
               spill.assign(mix(torn,spill,smoothstep(30,44,reach)))
               // New snow lies on the pavement as well, so nothing white ends there.
+              fringe?.assign(select(id.equal(9),spill,0))
               spill.mulAssign(snowedIn.mul(.92).oneMinus())
             })
           }else if(rim)If(id.equal(9).not(),()=>{spill.mulAssign(along(g5))})
@@ -988,10 +989,10 @@ export function createGround(u:GroundUniforms){
         if(cleared)look.cover.assign(max(look.cover,spill))
       })
     })
-    // New snow lies on a gravel path too, and feet press it grey in patches.
-    if(uneven)If(id.equal(9).and(snowedIn.greaterThan(.01)),()=>{
+    // New snow lies on a gravel path too, and feet press it grey in patches. The clean snow beside it still reaches over its edge.
+    if(fringe)If(id.equal(9).and(snowedIn.greaterThan(.01)),()=>{
       const trod=smoothstep(.3,.75,patina.mul(.6).add(speck.mul(.4))),lain=snowedIn.mul(u.snow).mul(smoothstep(.02,.3,snowedIn.add(fines.r.sub(.5).mul(.3)))).toVar()
-      albedo.assign(mix(albedo,vec3(...SNOW).mul(mix(.82,.6,trod)).mul(fines.g.sub(.5).mul(.16).add(1)),lain.mul(.96)))
+      albedo.assign(mix(albedo,vec3(...SNOW).mul(mix(mix(.82,.6,trod),.98,fringe)).mul(fines.g.sub(.5).mul(.16).add(1)),lain.mul(.96)))
       lies.assign(max(lies,lain.mul(.9)))
       look.cover.assign(max(look.cover,lain))
     })
@@ -1053,7 +1054,9 @@ export function createGround(u:GroundUniforms){
     if(initialLevel.passes===3&&swept)If(paved.and(swept.high.greaterThan(.008)).and(reach.lessThan(15)),()=>{
       const wide=max(length(across),length(down)).toVar(),trail=one.sub(smoothstep(.04,.13,wide)).mul(one.sub(smoothstep(8,15,reach)))
       const dents=steps(vec2(.8,.6),3.1,wide).add(steps(vec2(.28,-.96),3.7,wide)).add(steps(vec2(-.97,.24),4.3,wide))
-      look.drift.mulAssign(one.add(dents.mul(trail).mul(walked.mul(.7).add(.8)).mul(smoothstep(.008,.03,swept.high))))
+      // Tyres roll them out again.
+      const kept=smoothstep(.05,.18,tyrePaths(p,across,down).mark).mul(walked.oneMinus()).oneMinus()
+      look.drift.mulAssign(one.add(dents.mul(trail).mul(kept).mul(walked.mul(.7).add(.8)).mul(smoothstep(.008,.03,swept.high))))
     })
     // A broad drift has a bright shoulder towards the open sky. Sample
     // both sides along the wind, so level snow has no spots of its own.
