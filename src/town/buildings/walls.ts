@@ -13,6 +13,13 @@ const margin=radius+maxStep+.001
 export const storey=2.5
 // Kept by list, because a tile gets a new one when a house gives way.
 const bins=new WeakMap<NonNullable<WallTile['walls']>,Map<number,Bucket>>()
+/** What the trim of a house adds to the walls of its tile. */
+const TRIM='trim '
+/** Takes such walls into the tile, in place of those from the last time that it was made. */
+export function fence(tile:WallTile,barriers:readonly (readonly [id:string,poly:Polygon])[]=[]){
+  if(!tile.walls||!barriers.length&&!tile.walls.some(([id])=>id.startsWith(TRIM)))return
+  tile.walls=[...tile.walls.filter(([id])=>!id.startsWith(TRIM)),...barriers.map(([id,poly]):[string,Polygon]=>[TRIM+id,poly])]
+}
 const bin=(x:number)=>Math.floor(x/8)
 const key=(x:number,z:number)=>x+4096*z
 

@@ -14,6 +14,12 @@ const TAPS=16,LEVELS=7
 /** How wide a streak is beside its height. */
 const SIDE=.35
 
+/** How far a light outshines a sky as bright as `sky`. By day a lit shop hardly does, and only a lamp counts. Otherwise the shop lies on wet
+ * slabs like a fire. */
+export const outshines=(light:F,sky:F)=>light.sub(sky.mul(.9)).sub(.2).sub(smoothstep(.42,.7,sky)).max(0)
+
+/** Texels from the middle of a lamp, each way, that still lie inside it. */
+const CORE=1.6
 /** Seconds in which most of a new view has come in. */
 const COMES=.1
 /** The street around the eye unrolled into one long picture, and seven copies of it below each other, each smeared up and down over twice
@@ -36,13 +42,13 @@ export function createStreaks(sky:V3){
     const at=viewOf(aroundEye.add(way.mul(out)),1),seen=smooth(around,at.xy,1).toVar()
     // Alpha is one over the metres along the ground.
     const near=seen.a.mul(at.z).div(cos(tilt).mul(out)).toVar(),q=aroundEye.add(way.div(near.mul(cos(tilt)).max(1/FAR))).toVar()
-    // A lamp this close covers many points of a view. One that shines alone is a glint on something in a shop window, and would lie on the setts as
-    // a signal. The darkest of four points around it is without it.
-    const beside=(x:number,y:number)=>smooth(around,at.xy.add(vec2(x,y)),1).rgb,about=min(min(beside(-3,-3),beside(3,-3)),min(beside(-3,3),beside(3,3)))
+    // A lamp this close covers many points of a view: the headlight of a tram 16 m off is seven wide. One that shines alone is a glint on something
+    // in a shop window, and would lie on the setts as a signal. The darkest of four points close around it is without it, but still inside a lamp.
+    const beside=(x:number,y:number)=>smooth(around,at.xy.add(vec2(x,y)),1).rgb,about=min(min(beside(-CORE,-CORE),beside(CORE,-CORE)),min(beside(-CORE,CORE),beside(CORE,CORE)))
     const light=mix(seen.rgb,min(seen.rgb,about.mul(3).add(.05)),smoothstep(1/24,1/16,near)).toVar()
     // A picture holds a lamp a few times as bright as the wall beside it. In the street it is hundreds of times as bright, and
-    // only so much light still shows when a stone spreads it over its own height many times. By day little outshines the sky.
-    const strong=max(light.r,max(light.g,light.b)).toVar(),over=strong.sub(max(sky.r,max(sky.g,sky.b)).mul(.9)).sub(.2).max(0)
+    // only so much light still shows when a stone spreads it over its own height many times.
+    const strong=max(light.r,max(light.g,light.b)).toVar(),over=outshines(strong,max(sky.r,max(sky.g,sky.b)))
     // Tail lamps and signals are small, and nothing else in the street has their colour. A window is far less pure.
     const pure=float(1).sub(min(light.r,min(light.g,light.b)).div(strong.max(.001))),signal=smoothstep(.75,.92,pure).toVar(),gain=pure.mul(pure).mul(8).add(signal.mul(24)).add(8)
     const now=vec4(light.mul(min(over.mul(gain).add(1),signal.mul(150).add(30).div(strong.max(.001)))),near).toVar()

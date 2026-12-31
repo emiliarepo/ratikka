@@ -11,6 +11,8 @@ export const usualSky:Readonly<Record<Season,Weather>>={spring:'clouds',summer:'
 const helsinki=new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',timeZoneName:'longOffset'})
 type SunDay=Readonly<{declination:number;noon:number}>
 const TYPICAL:Readonly<Record<Season,SunDay>>={spring:{declination:.151,noon:13.34},summer:{declination:.39,noon:13.34},autumn:{declination:-.062,noon:13.34},winter:{declination:-.395,noon:12.34}}
+/** A day that has such a sun: month from 0, and day. */
+const DAY:Readonly<Record<Season,readonly [number,number]>>={spring:[3,13],summer:[6,1],autumn:[9,2],winter:[0,2]}
 let hourOf=NaN,real=TYPICAL.summer
 /** How high the sun climbs and when it stands in the south. Without a real date, each season has a typical day. */
 export function sunDay(season:Season,date?:Date):SunDay{
@@ -23,6 +25,16 @@ export function sunDay(season:Season,date?:Date):SunDay{
   }
   return real
 }
+/** Universal time, in milliseconds, at `hour` on the clocks of Helsinki. Without a real date it is the typical day of the season in `year`.
+ * The hours after midnight belong to the evening before, so that no moon jumps while the clock passes twelve. */
+export function momentOf(hour:number,season:Season,date:Date|undefined,year:number){
+  const ahead=sunDay(season,date).noon>13?3:2
+  if(!date)return Date.UTC(year,...DAY[season])+(hour+(hour<12?24:0)-ahead)*36e5
+  const local=new Date(date.getTime()+ahead*36e5)
+  return Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())+(hour-ahead)*36e5
+}
+/** How far a summer has dried the lawns: 0 until the start of July and 1 from the middle of August. */
+export const drought=(date?:Date)=>date?Math.max(0,Math.min(1,((date.getTime()-Date.UTC(date.getUTCFullYear(),6,1))/864e5)/45)):0
 function sunHeight(hour:number,season:Season,date?:Date){
   const {declination,noon}=sunDay(season,date)
   const latitude=60.17*Math.PI/180

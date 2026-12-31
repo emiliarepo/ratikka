@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,cross,dFdx,dFdy,dot,float,floor,fract,ivec2,length,max,min,mix,normalize,pow,property,select,sign,smoothstep,sqrt,step,
   texture,vec2,vec3,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
+import {initialLevel} from '../../../render/levels.js'
 import {frosts} from '../../../render/rime.js'
 
 // Bedrock for the ground shader. All coordinates are world metres, sampled on
@@ -192,7 +193,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     // Undercut ledges hold shade.
     tone.mulAssign(one.sub(cut.mul(.23).mul(near).mul(one.sub(smoothstep(0,.42,edge.y))).mul(step(.35,stone.w))))
     const mossy=smoothstep(.59,.70,broad.r.mul(.34).add(mid.r.mul(.22)).add(fine.b.mul(.30)).add(one.sub(weight).mul(.62)).add(n.y.mul(.13))
-      .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10))).toVar()
+      .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10)).add(initialLevel.passes===3?n.z.negate().mul(.17).add(seam.mul(.09)).add(.035):0)).toVar()
     tone.assign(mix(tone,mix(vec3(.105,.125,.032),vec3(.17,.17,.055),mid.g).mul(fine.r.mul(.8).add(.62)),mossy.mul(.92)))
     height.addAssign(mossy.mul(.03).mul(fine.r))
     const leant=normalize(n.add(back(tilt).mul(one.sub(mossy)).mul(one.sub(step(.5,loose).mul(.5))))).toVar()
@@ -209,6 +210,17 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     const grass=turf.mul(mix(vec3(.74,.86,.70),vec3(1.10,1.06,.84),broad.g)).mul(tuft.r.mul(.42).add(blade.g.mul(.46)).add(.52))
     normal.assign(bump(n,tuft.r.mul(.10).add(blade.g.mul(.02)),mix(.3,1,near).mul(.8)))
     return mix(grass,stony,bare.mul(.86))
+  }
+  /** A bank of Ultra keeps the colours of the lawn at its foot, since the same blades stand on both. Only where it is too steep for soil to
+   * hold does earth show, and under it granite. */
+  function meadowBank(lawn:V3){
+    const broad=tri(.8),tuft=tri(4.6),blade=tri(23),steep=one.sub(n.y)
+    const bare=smoothstep(.72,.86,steep.add(broad.r.sub(.5).mul(.2)).add(tuft.g.sub(.5).mul(.12)))
+    const earth=vec3(.15,.108,.068).mul(tuft.b.mul(.5).add(blade.r.mul(.5)).add(.5))
+    const granite=mix(vec3(.27,.262,.25),vec3(.31,.245,.21),broad.b).mul(blade.b.mul(.5).add(tuft.r.mul(.3)).add(.6))
+    // Broad humps hide that the map is made of flat pieces a metre wide.
+    normal.assign(bump(n,broad.r.mul(.26).add(tuft.r.mul(.05)).add(blade.g.mul(.012)),float(.8)))
+    return mix(lawn.mul(tuft.r.mul(.24).add(.88)),mix(earth,granite,smoothstep(.55,.75,steep.add(broad.g.sub(.5).mul(.5)))),bare)
   }
   // Paving on a wall-steep metre is a retaining wall the survey smoothed over.
   function wallAt(){
@@ -287,6 +299,12 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
           ground.assign(wallAt())
           bent.assign(1)
         }).ElseIf(bank.and(weight.lessThan(.95)),()=>{
+          if(initialLevel.passes===3){
+            // The snow slides off the steepest places.
+            ground.assign(mix(albedo,mix(meadowBank(albedo),vec3(.77,.8,.84),snow.mul(.8).mul(smoothstep(.35,.7,n.y))),smoothstep(.74,.86,n.y).oneMinus()))
+            bent.assign(1)
+            return
+          }
           const lean=one.sub(smoothstep(.74,.86,n.y))
           const turf=bankAt(select(among(id,9,15),vec3(.17,.17,.07),base),near)
           const aged=mix(turf,turf.mul(vec3(1.42,.9,.7)),autumn)

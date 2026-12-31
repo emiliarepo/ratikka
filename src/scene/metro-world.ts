@@ -1,4 +1,6 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
+import {initialLevel} from '../render/levels.js'
+import {mouth,ride,track} from '../vehicles/saloon/mouth.js'
 import type {Display} from '../render/gpu/display.js'
 import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
 import type {JourneyInput} from '../travel/session.js'
@@ -414,6 +416,18 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const {daylight,cover,sight,hall}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=hall?1:1-sun*(1-cover)
+    if(own){
+      const {route}=j,{surface}=route.direction,at=own.frame.s,pose=route.pose(at),along=at+(eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz
+      track.value.set(pose.tx,pose.tz,along,surface&&Math.abs(daylight)<120?j.direction===0?1:-1:0)
+      mouth.value.set(daylight,cover)
+      ride.value.set(at,pose.y,Number(view==='saloon'))
+      // The light of the street must know its walls, or the eye would find bits of the sky on the seats.
+      network.carriage=initialLevel.passes===3&&view==='saloon'?{...route.pose(along),along:along-at}:undefined
+    }else{
+      network.carriage=undefined
+      track.value.w=0
+      ride.value.z=0
+    }
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     shade=1-light
     // Only passengers see themselves in the windows.

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,PerspectiveCamera,Quaternion,Vector3,type Object3D} from 'three'
 
-const noop=()=>{},pen:object=new Proxy({},{get:(_,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):key==='measureText'?()=>({width:10}):noop,set:()=>true})
+const noop=()=>{},pen:object=new Proxy({},{get:(_,key)=>/Gradient$/.test(String(key))?()=>({addColorStop:noop}):key==='measureText'?()=>({width:10}):noop,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
 const {Cab}=await import('../web/vehicles/desk/parts.js'),{driver,lookThrough}=await import('../web/vehicles/desk/driver.js'),{CLOTH}=await import('../web/vehicles/desk/kit.js')
 const {runningTrain}=await import('../web/vehicles/commuter/service.js'),{metroCab}=await import('../web/vehicles/m300/console.js')
