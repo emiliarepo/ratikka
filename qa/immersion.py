@@ -130,6 +130,7 @@ SCENES = {
 }
 
 # Eye heights of fixed cameras are above the pavement when below two metres.
+# `stock` picks the tram on a line that several kinds serve, such as 'x34' on line 4.
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
@@ -142,7 +143,7 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.spells)s.spells.fixed=v.frost?1:0
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
-  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior',stock:v.stock})
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})
@@ -160,8 +161,10 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   // Models arrive, streets fade in, snow banks and wheel tracks appear, a market is laid out bit by bit, and a phone draws its first sun
   // shadows over many pictures, if there is a sun. Without a pause between them they never appear. The town stands almost still meanwhile, so that two builds show the same moment.
   // What a phone holds back until its shader is there is not among the missed.
+  // The light in a cab is worked out once somebody sits there.
+  const dim=()=>{let some=false;if(v.view==='cab')s.scene.traverseVisible(o=>{const own=o.name==='Arms'&&o.material.daylight;some||=!!own&&!own.done});return some}
   let waited=0
-  for(;waited<3000&&(waited<70||s.city.changingStreets||s.life?.market?.busy||s.display.missed||s.city.hold.busy||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
+  for(;waited<3000&&(waited<70||dim()||s.city.changingStreets||s.life?.market?.busy||s.display.missed||s.city.hold.busy||quality===0&&!s.shadows.dark&&!s.sky.sun.shadow.intensity);waited++){
     s.frame(1e-3,{})
     await new Promise(requestAnimationFrame)
   }
