@@ -135,8 +135,8 @@ export const street=[.0231,.0297,.0371,.0419,.0479,.0563,.0679,.0793],cabin=[.00
 
 /** How a body takes up the shaking of its wheels, near 45, 70, 125, 180 and 300 Hz. Rubber and springs keep the lowest from it. */
 type Body=readonly [number,number,number,number,number]
-const usual:Body=[.06,1.8,3.2,.7,.8],bodies:Partial<Record<Machine,Body>>={
-  x34:[.1,.8,1,.7,1.2],valmet:[.1,2,2.4,.9,2.6],sparakoff:[.2,.9,1.5,.8,1]}
+const usual:Body=[.06,1.8,2.5,.7,.8],bodies:Partial<Record<Machine,Body>>={
+  x34:[.1,.8,.6,.7,1.2],valmet:[.1,2,1.9,.9,2.6],sparakoff:[.2,.9,1.5,.8,1]}
 /** The body of a car, which hums along with what shakes it. */
 export class Shell{
   private readonly modes:readonly [Modes,Modes]

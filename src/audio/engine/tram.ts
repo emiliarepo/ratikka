@@ -94,7 +94,7 @@ const CRACK=4
 /** Seconds in which wheels and rail have rung out. */
 const RUNG=1.5
 /** How much of the hiss of the rails is in a car that lets it in. */
-const LEAK=6.8
+const LEAK=8.4
 /** How hard steel cracks on steel where a rail has a gap. */
 const CLACK=14
 
