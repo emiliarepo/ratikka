@@ -473,8 +473,8 @@ const saloon=seen((sum,light)=>{
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    // A model brings its own shade, and the water of the wheels is in its dirt. The X34 and the old tram have none yet, so they turn darker towards the street.
-    const skirt=modelled()?mix(smoothstep(.1,.62,p.y).mul(.3).add(.7),smoothstep(.2,1,p.y).mul(.55).add(.45),max(valmet,calm)):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
+    // On Ultra the dirt of the wheels lies on the sides, so they need not turn as dark towards the street.
+    const skirt=modelled()?smoothstep(.1,.62,p.y).mul(.3).add(.7):smoothstep(.16,1.08,p.y).mul(.68).add(.32)
     const spray=modelled()?float(0):one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
@@ -530,7 +530,7 @@ const saloon=seen((sum,light)=>{
     const run=rivulets(at,p.y,pixel)
     sum.assign(flowing(sum,sky,{...run,cover:run.cover.mul(flat)}))
     // Where the roof ends over the windows of the X54, the X34 and the old tram. At night the drops hold the light of the street.
-    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(.5,.41,.28).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag))})
+    If(length(positionView).lessThan(7),()=>{sum.assign(hanging(sum,sky.add(vec3(1.7,1.4,.95).mul(daylight.oneMinus())),p,along,mix(mix(2.737,2.692,calm),3.0115,valmet),flat,drag,daylight))})
   })
 })
 
