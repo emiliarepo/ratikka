@@ -19,8 +19,8 @@ import {LAMPS,LIT,dim,indoors,roofed,sunBeam,toSun,underLamps} from '../saloon/s
 import {artic,ceilingAt,facing as normalFacing,followed,follows,glancing,gleaming,lampsByDay,mirrored,nestled,roomLight,ruling,sheet,streaking,toDoor,toEntry} from '../saloon/daylit.js'
 import {carriedIn,fingered,grease,handled,satOn,trodden} from '../saloon/lived.js'
 import {TAPER,headrest,places} from './seat.js'
-import {beaded,carRain,hanging,onWall,streaked} from './weather.js'
-import {PANEL,bentRay,deepened,dragged,evenPanel,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
+import {beaded,carRain,crusted,hanging,onWall,roofSnow,streaked} from './weather.js'
+import {PANEL,bentRay,deepened,dragged,glossy,heading,lines,sunIn,vivid,wetNight} from './polish.js'
 import {modelled} from '../../render/models.js'
 import {lying} from '../../render/materials.js'
 import {flowing,rivulets} from '../../render/rain/walls.js'
@@ -465,7 +465,7 @@ const saloon=seen((sum,light)=>{
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
     const soiled=float(0).toVar()
     if(modelled()){
-      const {flat,along}=onWall(normalLocal,p),dirt=streaked(sum,p,along.toVar(),flat.mul(coat.mul(.7).add(.3)))
+      const {flat,along}=onWall(normalLocal,p),dirt=streaked(sum,p,along.toVar(),flat.mul(coat.mul(.7).add(.3)),max(rgb.r,max(rgb.g,rgb.b)))
       share.mulAssign(one.sub(dirt.share.mul(.7)))
       soiled.assign(dirt.share)
       sum.assign(dirt.paint)
@@ -500,7 +500,7 @@ const saloon=seen((sum,light)=>{
         lean.assign(run.lean)
         cover.assign(run.cover.mul(wet))
       })
-      const {ray,facing}=bentRay({normal:normalView,p,along,panel:select(numbered.greaterThan(.5),numbered,evenPanel(p.z)),aged:valmet,run:{lean,cover}})
+      const {ray,facing}=bentRay({normal:normalView,p,along,panel:numbered,aged:valmet,run:{lean,cover}})
       // On a round edge a pixel holds a whole street, and one lamp of it would sparkle.
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
@@ -515,6 +515,14 @@ const saloon=seen((sum,light)=>{
   If(valmet.greaterThan(.5).and(p.z.lessThan(-3.42)).and(p.y.lessThan(1.5)).and(p.y.greaterThan(.89)).and(abs(p.x).lessThan(.8)).and(length(positionView).lessThan(2.14)),()=>{
     const shade=smoothstep(.90,1.48,p.y).mul(.36).add(.24)
     sum.assign(rgb.mul(shade).mul(daylight.mul(.62).add(.38)).add(sum.mul(.12)))
+  })
+  // Snow and slush of the street cling to whatever hangs low. What faces up below the windows is the bar before the nose, a coupler or a step.
+  if(modelled())If(roofSnow.greaterThan(.02).and(p.y.lessThan(1.25)).and(length(positionView).lessThan(60)).and(surface.lessThan(1.5)).and(max(abs(p.x).sub(1),abs(normalLocal.z).sub(.4)).greaterThan(0).or(p.y.lessThan(.86))),()=>{
+    const {flat,along}=onWall(normalLocal,p),{cover,tone}=crusted(p,along.toVar(),flat,normalLocal)
+    // The heap on the bumper of an old tram is snow right through. No other paint down there is that white.
+    const heap=valmet.mul(step(.75,min(rgb.r,min(rgb.g,rgb.b)))),lit=light.indirectDiffuse.add(light.directDiffuse).toVar()
+    // The strongest channel tells the light. A deep green has no red to divide by.
+    sum.assign(mix(sum,tone.mul(max(lit.r,max(lit.g,lit.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.004))).mul(smoothstep(-.1,.7,p.y).mul(.35).add(.65)),max(cover,heap)))
   })
   if(modelled())If(carRain.greaterThan(.02).and(length(positionView).lessThan(22)).and(surface.lessThan(1.5).or(surface.greaterThan(BLACK-.5))),()=>{
     const {flat,along,side}=onWall(normalLocal,p),sky=skyAt(tones,vec3(0,1,0)).mul(openSky).toVar(),at=dragged(along,p.y,side,drag).toVar()

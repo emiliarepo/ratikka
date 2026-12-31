@@ -19,16 +19,18 @@ type V3=Node<'vec3'>
 interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'>}
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
-interface Cars {readonly sections:readonly {length:number}[]}
+interface Cars {readonly sections:readonly {length:number;group?:T.Object3D}[]}
 interface Line {pose(s:number,lateral:number,out:Pose):Pose}
 
-const kinds=['mist','powder','bead','lump','leaf'] as const
+const kinds=['mist','powder','bead','lump','leaf','drip'] as const
 type Kind=typeof kinds[number]
 const COUNT=1400
 /** Metres from the eye within which wheels throw anything, and single drops, clods and leaves. */
 const REACH=75,CLOSE=38
 /** The same for clouds of spray, which hang over a whole street. */
 const AFAR=130
+/** Metres from the eye within which drops fall from the roof of a tram, and how many do from each metre of it in a second. */
+const DRIPS=11,FALLS=4
 /** How deep a puddle is that splashes loudly enough to hear, and the seconds until the same wheels are heard again. */
 const DEEP=.9,AGAIN=10
 
@@ -47,9 +49,9 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
       at.assign(corner.xy.mul(2))
       slim.assign(1)
       spent.assign(f)
-      const airy=kind.lessThan(1.5),leaf=kind.greaterThan(3.5),turn=own.mul(6.28).toVar()
+      const airy=kind.lessThan(1.5),leaf=among(kind,4),drip=kind.greaterThan(4.5),turn=own.mul(6.28).toVar()
       // Drops, clods and leaves come down again and stay where they land. The rest hangs in the air and spreads.
-      const flight=select(leaf,motion.y.mul(1.3).add(.35),motion.y.mul(.204).add(.06)).toVar(),flown=select(airy,age,min(age,flight)).toVar(),left=one.sub(min(age.div(flight),1)).toVar()
+      const flight=select(leaf,motion.y.mul(1.3).add(.35),select(drip,life,motion.y.mul(.204).add(.06))).toVar(),flown=select(airy,age,min(age,flight)).toVar(),left=one.sub(min(age.div(flight),1)).toVar()
       const drag=select(airy,2.1,select(leaf,1.4,.2))
       const p=born.xyz.add(motion.xyz.mul(vec3(1,select(airy,1,0),1)).mul(one.sub(exp(flown.mul(drag).negate())).div(drag))).toVar()
       p.y.addAssign(select(leaf,motion.y.mul(flight).mul(left).mul(one.sub(left)).mul(1.3),motion.y.mul(flown).sub(flown.mul(flown).mul(4.9))).mul(select(airy,0,1)))
@@ -63,7 +65,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
         view.assign(cameraViewMatrix.mul(vec4(p.add(along.mul(corner.x).add(side.mul(corner.y)).mul(size)),1)))
       }).Else(()=>{
         view.assign(cameraViewMatrix.mul(vec4(p,1)))
-        If(kind.equal(2),()=>{
+        If(kind.equal(2).or(drip),()=>{
           // A drop is a streak along its way.
           const way=cameraViewMatrix.mul(vec4(motion.x,motion.y.sub(age.mul(9.8)),motion.z,0)).xyz.mul(.014).toVar(),long=length(way.xy).toVar(),along=way.xy.div(max(long,.0001)).toVar()
           const thick=max(size,view.z.mul(-.0011)).toVar()
@@ -84,7 +86,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach))))
           // Water throws light onwards, so it shines before a lamp and stays dark beside one.
           const onwards=smoothstep(.1,.98,dot(delta,sight).div(d.sqrt().max(.01))).mul(1.7).add(.3)
-          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(airy.or(kind.equal(2)),onwards,1)).mul(select(light.w.greaterThan(0),.06,1)))
+          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(airy.or(kind.equal(2)).or(drip),onwards,1)).mul(select(light.w.greaterThan(0),.06,1)))
         })
         lit.mulAssign(u.night)
       })
@@ -110,7 +112,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
       const drops=smoothstep(lot.pow3().mul(.17).add(.05).add(wide.mul(.3)),.01,length(off)).mul(smoothstep(spent.mul(.55).add(.3),.9,lot)).mul(fract(lot.mul(57)).pow2().mul(1.7).add(.2)).mul(body).mul(smoothstep(1.4,.5,wide))
       const thick=cloud.mul(1.5).add(drops.mul(select(snowy,.3,1.7))).mul(smoothstep(0,.35,high))
       out.assign(vec4(air.mul(select(snowy,1.12,.86)).add(lit.mul(select(snowy,1.5,2.1))),min(1,alpha.mul(thick))))
-    }).ElseIf(kind.lessThan(2.5),()=>{
+    }).ElseIf(kind.lessThan(2.5).or(kind.greaterThan(4.5)),()=>{
       const end=vec2(at.x,max(0,at.y.abs().sub(one).add(slim)).div(max(slim,.001)))
       out.assign(vec4(air.mul(1.05).add(lit.mul(3)),alpha.mul(one.sub(smoothstep(.35,1,length(end))))))
     }).ElseIf(kind.lessThan(3.5),()=>{
@@ -135,12 +137,13 @@ const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(drift(x*.19+31,z*.19)*.72+drift(x*.61,z*.61+17)*.28,.5,.72)
 
 /** Spray, slush, powder and leaves behind all vehicles near the eye. */
-export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Spray){
+export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){
   const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
   const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
   const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
   /** The vehicle, or half of a tram, that throws now. */
   const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
+  const seen=new T.Vector3(),drop=new T.Vector3(),back=new T.Matrix4()
   /** Leaves lie where a tree stands within some ten metres. */
   function leafy(x:number,z:number){
     const tile=tiles.get(cellKey(x,z))
@@ -243,6 +246,22 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     for(let n=0;n<7*strength;n++)
       put('mist',clock+.15*rand(),front-rand(),side*wide,.12,.3+.2*rand(),side*(.6+2.4*rand()),.7+1.1*rand(),.5+.4*rand(),.25,1.3,.3)
   }
+  /** Drops that fall from the edges of a roof near the eye. A tram at a stop loses as many as one that drives. */
+  function drips(clock:number,dt:number,{entry:{speed},train:{sections}}:Tram,wet:number){
+    for(const {length,group} of sections){
+      const eaves=group?.userData.eaves as readonly [number,number]|undefined
+      if(!group||!eaves)continue
+      seen.copy(eye).applyMatrix4(back.copy(group.matrixWorld).invert())
+      const [wide,high]=eaves,from=Math.max(-length/2,seen.z-DRIPS),to=Math.min(length/2,seen.z+DRIPS),side=Math.sign(seen.x)
+      if(to<=from||Math.abs(seen.x)<wide||Math.abs(seen.x)>DRIPS)continue
+      for(let n=Math.floor((to-from)*FALLS*wet*dt+rand());n>0;n--){
+        drop.set(side*(wide+.012),high,from+(to-from)*rand()).applyMatrix4(group.matrixWorld)
+        const {x,y,z}=drop,ahead=drop.set(0,0,-speed).transformDirection(group.matrixWorld).multiplyScalar(Math.abs(speed)),size=.0022+.0018*rand()
+        // The air holds it back on its way down.
+        pool.add('drip',clock-dt*rand(),x,y,z,ahead.x*.8,0,ahead.z*.8,Math.sqrt(high/4.9),size,size,.85)
+      }
+    }
+  }
   return {
     mesh:pool.mesh,
     /** What drove past the eye in the last picture, the nearest first. */
@@ -256,7 +275,9 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
           const body=BODY[type]
           if(body&&turn(id,x,y,z,-Math.sin(yaw),-Math.cos(yaw),speed,body[0],body[1],false,type!=='car'))throws(clock,step,wet,pours,snow,autumn)
         }
-        const tram=({entry:{uid,key,s,speed},train:{sections}}:Tram)=>{
+        const tram=(one:Tram)=>{
+          const {entry:{uid,key,s,speed},train:{sections}}=one
+          if(spray?.live&&!snow)drips(clock,step,one,wet)
           const route=routes[key],way=Math.sign(speed)
           if(!route||Math.abs(speed)<2)return
           let half=0

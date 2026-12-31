@@ -13,6 +13,8 @@ import {initialLevel} from '../../render/levels.js'
 import {cleared,fresh} from '../../render/winter-day.js'
 
 export const roofSnow=number()
+/** How far the wet streets of late autumn have greyed what drives there, from 0 to 1. */
+export const muddy=number()
 /** How wet the cars are, from 0 to 1. */
 export const carRain=number()
 

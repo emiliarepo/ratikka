@@ -104,6 +104,8 @@ export function* tramSteps({
     group.add(section.group);
     const shell = yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette, livery);
     if (shell) shells.push(shell);
+    // Where the roof ends over the windows, aside of the middle and above the rails.
+    section.group.userData.eaves = [1.2, 2.737];
     sections.push(section);
   }
   yield;
