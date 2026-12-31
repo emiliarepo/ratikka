@@ -18,7 +18,7 @@ const line=(q:F,width:F|number)=>{
 export function floodlit(material:MeshStandardMaterial,deck:number,along:Point){
   const p=positionWorld,n=normalWorld,way=vec2(along[0],along[2]),above=p.y.sub(deck)
   // The lamps on the foundation light the legs, those beside the street the rest. A lamp lights little at its own height.
-  const beam=(h:F)=>smoothstep(-.5,11,h).mul(float(.95).div(h.div(38).pow(2).add(1)).add(.16))
+  const beam=(h:F)=>smoothstep(-.5,11,h).mul(float(.95).div(h.div(38).pow2().add(1)).add(.16))
   // What they spill dies away towards the water below them.
   const height=max(beam(above),beam(above.add(15)).add(initialLevel.compact?0:smoothstep(-26,-10,above).mul(.2)).mul(smoothstep(4,-3,above)).mul(.8)).toVar()
   // The ends face the lamps. The sides catch them at a low angle, and the slanted corners lie between.

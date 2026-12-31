@@ -136,7 +136,7 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
     const {arch,long}=rooms
     const limit=clerestory.length?long.v0:from
     If(spot.y.greaterThan(limit).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
-      const ray=normalize(way).toVar(),down=max(ray.y.negate(),.02).toVar()
+      const ray=normalize(way).toVar(),down=ray.y.negate().clamp(.02,1).toVar()
       const mirror=down.oneMinus().pow(3).mul(.89).add(.11).mul(texture(stone,uv()).g.mul(.9).add(.55))
       const far=max(float(to).sub(spot.y),.1).toVar(),go=far.div(max(ray.z,.02)).toVar()
       const hit=vec2(spot.x.add(ray.x.mul(go)),down.mul(go).sub(window.arch-level)).toVar()

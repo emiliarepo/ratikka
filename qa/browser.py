@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from itertools import count
 import os
 from pathlib import Path
 import re
@@ -9,6 +10,10 @@ import shutil
 import sys
 from threading import Thread
 from playwright.sync_api import sync_playwright
+if __package__:
+    from qa import turn
+else:
+    import turn
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".local" / "captures"
@@ -110,10 +115,74 @@ GPU = (['--enable-gpu', '--use-angle=metal'] if sys.platform == 'darwin' else
 # How much longer a machine without a graphics card may take for the same steps.
 PATIENCE = 4 if os.environ.get('CI') and sys.platform != 'darwin' else 1
 
+# The game needs about 36 MB of compiled shaders. Chromium keeps 6 MB, and none at all for the pages of a test.
+SHADERS = 'Default/DawnWebGPUCache'
+# The graphics process never hears of the size by itself, so the launcher writes it in front of its command.
+ROOM = ['--gpu-disk-cache-size-kb=262144', '--gpu-launcher=chrome.exe --gpu-disk-cache-size-kb=262144']
+
+class Kept:
+    """A browser whose first page finds the compiled shaders of earlier runs, which is most of its work on Windows.
+    Only a page in a lasting profile does, so that one gets a browser of its own. Nothing but shaders outlives it.
+    A second page beside it, and all else, goes to an ordinary browser."""
+    def __init__(self, pw, folder):
+        self.pw, self.folder, self.page, self.lock, self.plain = pw, folder, None, None, None
+
+    def __getattr__(self, name):
+        self.plain = self.plain or self.pw.chromium.launch(channel='chromium', headless=True, args=GPU)
+        return getattr(self.plain, name)
+
+    def new_context(self, **options):
+        return self.__getattr__('new_context')(**options)
+
+    def profile(self):
+        """A profile that no other process uses. The system frees the lock however a process ends."""
+        for number in count():
+            folder = self.folder / str(number)
+            folder.mkdir(parents=True, exist_ok=True)
+            file = (self.folder / f'{number}.lock').open('w')
+            try:
+                turn.lock(file, wait=False)
+            except BlockingIOError:
+                file.close()
+                continue
+            self.lock = file
+            return folder
+
+    def new_page(self, **options):
+        if self.page and not self.page.is_closed():
+            return self.__getattr__('new_page')(**options)
+        self.end()
+        folder = self.profile()
+        empty(folder)
+        context = self.pw.chromium.launch_persistent_context(str(folder), channel='chromium', headless=True, args=[*GPU, *ROOM], **options)
+        self.page = context.new_page()
+        context.pages[0].close()
+        return self.page
+
+    def end(self):
+        if self.page:
+            self.page.context.close()
+            self.page = None
+        if self.lock:
+            self.lock.close()
+            self.lock = None
+
+    def close(self):
+        self.end()
+        if self.plain:
+            self.plain.close()
+
+def empty(folder):
+    """Leave only the shaders in a profile, so that no setting, file or save of an earlier run changes a picture."""
+    keep = folder / SHADERS
+    for path in [*folder.iterdir(), *(folder / 'Default').glob('*')]:
+        if path not in (keep, keep.parent):
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+
 @contextmanager
 def chromium():
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chromium", headless=True, args=GPU)
+        browser = Kept(pw, turn.home().parent / 'browsers') if sys.platform == 'win32' else pw.chromium.launch(channel="chromium", headless=True, args=GPU)
         try:
             refused = refusals(browser)
             yield asked(browser)

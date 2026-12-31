@@ -1,9 +1,11 @@
 import type {Node} from 'three/webgpu'
-import {Break,If,abs,cos,dot,float,floor,fract,length,log2,max,min,mix,mod,normalize,select,sign,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
+import {Break,If,abs,atan,cos,dot,float,floor,fract,length,log2,max,min,mix,mod,normalize,select,sign,sin,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {askew,tyrePaths} from '../../render/materials.js'
 import {firstWay,rutCentre} from '../../render/ruts.js'
 import {grit} from '../../render/grit.js'
+import type {Iron} from './road.js'
 import {listed,placed,row,two} from './shelf.js'
+import {RUN} from './edges/lines.js'
 import {LAP} from './ways.js'
 
 type F=Node<'float'>
@@ -20,6 +22,10 @@ export const GREY=[.073,.063,.054] as const,RED=[.097,.0655,.0515] as const,YELL
 export const SAWN=2
 /** What fills the joints nearly to the top: sand, and the dirt that makes it dark. */
 export const SAND=[.078,.061,.044] as const,DIRT=[.037,.03,.0225] as const
+/** Two rows of long blocks lie along a kerb and beside the outer rail, and a ring of setts around a lid: metres along the row and across it. The
+ * count along a kerb begins again after `RUN` metres, so whole blocks fit into that. */
+export const KERB=[.32,.13] as const,ROWS=2,RING=16
+const RIM=[.32,.12] as const,LID=.3,COLLAR=.13
 /** Metres of a joint between two setts, where they stand closest and where they stand widest. */
 const GAP=[.006,.017] as const
 /** Bitumen beside a rail, and rust. */
@@ -71,15 +77,17 @@ export function streetWay(){
   }
   /** How far a step on the map goes across the street and along it, and the way back. */
   const into=(v:V2)=>vec2(dot(v,side),dot(v,along)),back=(v:V2)=>side.mul(v.x).add(along.mul(v.y))
-  return {at,/** Metres to the middle of the nearest rail. */rail,track,red,find,into,back}
+  return {at,/** Metres to the middle of the nearest rail. */rail,track,red,find,into,back,side,along}
 }
 export type StreetWay=ReturnType<typeof streetWay>
 
-/** One stone of its row, which lies along x. `at` counts in stones, `size` is their measure in metres. No two are of one length. */
-function stoneAt(at:V2,size:V2){
+/** One stone of its row, which lies along x. `at` counts in stones, `size` is their measure in metres. No two are of one length. In a `ring` the
+ * last stone lies beside the first. */
+function stoneAt(at:V2,size:V2,ring?:Node<'bool'>){
+  const turn=(k:F)=>ring?select(ring,k.mod(RING),k):k
   const line=floor(at.y).toVar(),run=at.x.add(line.mul(.5)).add(lotOf(vec2(line,7)).x.sub(.5).mul(.3)).toVar(),k=floor(run).toVar(),f=run.sub(k).toVar()
-  const end=(shift:number)=>lotOf(vec2(k.add(shift),line.add(91))).z.mul(.34).toVar()
-  const here=end(0),before=f.lessThan(here),own=vec2(select(before,k.sub(1),k),line).toVar()
+  const end=(shift:number)=>lotOf(vec2(turn(k.add(shift)),line.add(91))).z.mul(.34).toVar()
+  const here=end(0),before=f.lessThan(here),own=vec2(turn(select(before,k.sub(1),k)),line).toVar()
   const low=select(before,end(-1).sub(1),here).toVar(),high=select(before,here,end(1).add(1)).toVar()
   return {own,from:vec2(f.sub(low.add(high).mul(.5)).mul(size.x),fract(at.y).sub(.5).mul(size.y)).toVar(),half:vec2(high.sub(low).mul(.5).mul(size.x),size.y.mul(.5)).toVar()}
 }
@@ -92,17 +100,52 @@ interface Laid {
   small?:F
   /** From 0 to 1, how much water lies on them, and how much snow. */
   water:F;snow:F
+  /** Metres from the kerb, less than zero on the street, metres along it, and the way across it to the pavement. */
+  kerb?:{away:F;along:F;way:V2}
+  /** What lies in the setts here. */
+  iron?:Iron
 }
 /** Setts of granite: flat, worn tops of many colours, and narrow joints full of sand. `height` is .3 in a joint and about .65 on a stone, and `even`
  * is what makes the colour of a stone that of all stones together. */
-export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Laid){
+export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow,kerb,iron}:Laid){
   const {at,track,red,rail}=way,dx=way.into(x).toVar(),dy=way.into(y).toVar(),foot=max(abs(dx).add(abs(dy)),vec2(.0008)).toVar()
   const off=abs(at.x).toVar()
   // Beside the outer rail two rows of long blocks close the bed of a track.
-  const rim=track.greaterThan(0).and(off.greaterThan(1.04)).toVar(),size=select(rim,vec2(.32,.12),mix(vec2(LARGE[1],LARGE[0]),vec2(SMALL[1],SMALL[0]),small)).toVar()
+  const rim=track.greaterThan(0).and(off.greaterThan(1.04)).toVar(),size=select(rim,vec2(...RIM),mix(vec2(LARGE[1],LARGE[0]),vec2(SMALL[1],SMALL[0]),small)).toVar()
   const count=float(LAP).div(size.y),uneven=at.y.add(noise.sample(p.mul(2.1/256)).level(float(0)).x.sub(.5).mul(.035)),spot=select(rim,vec2(mod(at.y,LAP).div(size.x),off.sub(1.04).div(size.y).add(sign(at.x).mul(20)).add(40)),vec2(at.x.div(size.x),mod(uneven.div(size.y),count))).toVar()
-  const wide=select(rim,foot.yx,foot).toVar()
-  const {own,from,half}=stoneAt(spot,size),fit=wide.div(size).toVar()
+  /** The way along the row of a stone and the way across it. `spare` is how many metres are left to the edge of what was cut, which lies `cut`. */
+  const run=select(rim,way.along,way.side).toVar(),rise=select(rim,way.side.mul(sign(at.x)),way.along).toVar(),spare=float(9).toVar(),cut=vec2(1,0).toVar()
+  if(kerb)If(kerb.away.greaterThan(-1).and(kerb.away.lessThan(.1)),()=>{
+    const back=kerb.away.negate().max(0).toVar(),bed=KERB[1]*ROWS
+    If(back.lessThan(bed),()=>{
+      size.assign(vec2(...KERB))
+      spot.assign(vec2(kerb.along.mod(RUN).div(size.x),back.div(size.y).add(90)))
+      run.assign(vec2(kerb.way.y,kerb.way.x.negate()))
+      rise.assign(kerb.way.negate())
+    }).Else(()=>{
+      spare.assign(back.sub(bed))
+      cut.assign(kerb.way.negate())
+    })
+  })
+  const ring=iron?iron.round.greaterThan(0).and(iron.off.lessThan(COLLAR)).toVar():undefined
+  if(iron&&ring)If(iron.off.lessThan(1),()=>{
+    const out=normalize(iron.from.add(1e-5)).toVar()
+    If(ring,()=>{
+      size.assign(vec2(Math.PI*(2*LID+COLLAR)/RING,COLLAR))
+      spot.assign(vec2(atan(out.y,out.x).mul(RING/2/Math.PI),iron.off.div(COLLAR).clamp(0,.999).add(floor(iron.seed.mul(60)).add(100))))
+      run.assign(vec2(out.y.negate(),out.x))
+      rise.assign(out)
+      spare.assign(9)
+    }).Else(()=>{
+      const left=iron.off.sub(iron.round.mul(COLLAR)).toVar()
+      If(left.lessThan(spare),()=>{
+        spare.assign(left)
+        cut.assign(out)
+      })
+    })
+  })
+  const onto=(v:V2)=>vec2(dot(v,run),dot(v,rise)),wide=max(abs(onto(x)).add(abs(onto(y))),vec2(.0008)).toVar()
+  const {own,from,half}=stoneAt(spot,size,ring),fit=wide.div(size).toVar()
   // Along the street a pixel covers many stones, and across it only a part of one. Three reads in a line keep them apart for longer.
   const blur=log2(max(max(min(fit.x,fit.y),max(fit.x,fit.y).mul(.35)),.01)).max(0).toVar()
   const lot=lotOf(own,blur).toVar(),more=lotOf(own.add(vec2(37,111)),blur).toVar(),aside=(share:number)=>lotOf(own.add(floor(fit.mul(share).add(.5))),blur)
@@ -116,6 +159,11 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   // The outline of a stone that hammers split and tyres rounded.
   const round=lot.w.mul(.016).add(.016),q=abs(from).sub(half).add(gap.mul(.5)).add(round).toVar(),corner=max(q,0).toVar()
   const inside=round.sub(length(corner)).sub(min(max(q.x,q.y),0)).add(rough.x.add(clouds.y.mul(.35)).sub(.675).mul(.015)).toVar()
+  if(kerb||iron){
+    // A stone at the end of its row is cut to fit. Where less than half a hand would be left of it, the hole is filled with sand.
+    const lies=onto(cut),left=spare.sub(dot(from,lies)).add(dot(half,abs(lies)))
+    inside.assign(min(inside,min(spare.sub(gap.mul(.5)),left.sub(.05))))
+  }
   const edge=select(min(q.x,q.y).greaterThan(0),normalize(corner.add(1e-5)),select(q.x.greaterThan(q.y),vec2(1,0),vec2(0,1))).toVar()
   const share=(inside:F,foot:F)=>float(.5).sub(inside.div(foot)).clamp(0,min(gap.div(foot),1))
   const mean=float(GAP[0]+GAP[1]).mul(.5)
@@ -154,7 +202,7 @@ export function layStones({way,p,x,y,speck,patina,small=float(0),water,snow}:Lai
   // A flat top leans a hair to one side, and falls off over the last centimetre.
   const shoulder=smoothstep(-.001,wide.x.max(wide.y).add(.018),inside).oneMinus().mul(open.mul(.7).oneMinus()),tilt=more.yz.sub(.5).mul(.12).add(rough.yz.sub(.5).mul(.1))
   const slope=sign(from).mul(edge).mul(shoulder).mul(.27).add(tilt.mul(open.oneMinus())).mul(single).mul(seal.oneMinus()).mul(water.mul(snow.oneMinus()).mul(.45).oneMinus()).toVar()
-  const lean=way.back(select(rim,slope.yx.mul(vec2(sign(at.x),1)),slope))
+  const lean=run.mul(slope.x).add(rise.mul(slope.y))
   return {colour,height,lean,joint:max(open,seal.mul(.6)).toVar(),tone:lot.y.mul(.6).add(more.x.mul(.4)).toVar(),polish:rolled.mul(open.oneMinus()).toVar(),even:mix(vec3(1),far.div(hue.mul(mixed.y.sub(.5).mul(.55).add(1))),max(open,seal).oneMinus()).clamp(.4,2.2).toVar()}
 }
 

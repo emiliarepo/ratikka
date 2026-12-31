@@ -13,8 +13,8 @@ const wall=(plain:boolean)=>Fn(()=>{
   const p=abs(local).toVar(),y=p.y,colour=painted.toVar()
   const endWall=smoothstep(42.15,42.57,p.z).toVar(),transept=one.sub(smoothstep(5.52,5.75,p.z)).toVar(),street=smoothstep(7.7,8,p.x).toVar()
   const doorway=max(transept.mul(street),endWall),pier=abs(mix(p.z,p.x,endWall).sub(2.03)).toVar()
-  const spots=one.div(pier.mul(pier).mul(.91).add(pow(abs(y.sub(6.64)).mul(.57),2)).add(1))
-  const flood=spots.mul(.92).add(float(.45).div(pow(abs(y.sub(11.35)),2).add(1))).add(.25)
+  const spots=one.div(pier.mul(pier).mul(.91).add(y.sub(6.64).mul(.57).pow2()).add(1))
+  const flood=spots.mul(.92).add(float(.45).div(y.sub(11.35).pow2().add(1))).add(.25)
   const eaves=cos(p.z.sub(7.11).mul(1.02)).mul(.23).add(.47),falloff=one.sub(smoothstep(0,4.45,abs(y.sub(6.23))))
   const wash=mix(street.mul(eaves).mul(falloff),flood,doorway)
   if(plain){

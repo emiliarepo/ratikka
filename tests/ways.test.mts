@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CELL_MARKS,MARKS,MARK_CELL,MARK_SIDE,MARK_TEXELS,firstWay,listTexels,rutRows,rutSide} from '../web/render/ruts.js'
 import {BED,FOOTWAY,LAP,packWays,redOf,streetWays,trackWays,type Way} from '../web/town/ground/ways.js'
-import {LARGE,SMALL} from '../web/town/ground/stones.js'
+import {KERB,LARGE,SMALL} from '../web/town/ground/stones.js'
+import {RUN} from '../web/town/ground/edges/lines.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const tile=(streets:unknown[]):Tile=>({version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,h:new Int16Array(193**2).fill(320),
@@ -45,6 +46,7 @@ test('rows of stones run straight across a street and fan out in a bend',()=>{
 
 test('whole rows of every stone fit into a lap',()=>{
   for(const [row] of [LARGE,SMALL])assert.ok(Math.abs(LAP/row-Math.round(LAP/row))<1e-9)
+  assert.ok(Math.abs(RUN/KERB[0]-Math.round(RUN/KERB[0]))<1e-9,'and whole blocks into the count along a kerb')
 })
 
 test('a street has one mix of stone from end to end, and streets differ',()=>{

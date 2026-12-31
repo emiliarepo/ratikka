@@ -17,6 +17,7 @@ import {contains,indexMesh} from '../../core/triangles.js'
 import {yliopistoSurface,type WalkPoint} from '../buildings/vuorikatu.js'
 import {decodeEdges,decodeBase64} from './edges/index.js'
 import {linePicture,packLines} from './edges/lines.js'
+import type {RunPoint} from './edges/runs.js'
 import {clamp,mix} from '../../core/route.js'
 import {namesOf} from '../../core/cells.js'
 import {isTucked} from '../../core/tuck.js'
@@ -70,6 +71,8 @@ export interface Tile extends WallTile, Record<string,unknown> {
   edges?:Uint8Array<ArrayBuffer>
   /** Kerbs and seams as smooth lines, for the finest step of the graphics. */
   lines?:Uint32Array<ArrayBuffer>
+  /** The raised kerbs of the map as those lines have them, with an arc at a corner. */
+  stoneRuns?:readonly (readonly RunPoint[])[]
   buildings:Building[]
   emptyBays?:ReadonlySet<string>
   props:Prop[]
@@ -214,6 +217,10 @@ function readSurface(raw:unknown,rows:unknown):Shift|undefined{
   }
   return shift
 }
+function traced(tile:Parameters<typeof linePicture>[0]){
+  const picture=linePicture(tile)
+  return {lines:packLines(picture),...picture.runs.length?{stoneRuns:picture.runs}:{}}
+}
 /** The picture of where materials meet takes 1.3 MB. Unless it is kept `open` for a tile that is drawn at once, it opens again then.
  * Posts beside the road stay clear of the `trams`. `lines` also traces the kerbs. */
 export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Tile {
@@ -238,7 +245,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},
-    lines&&packed?{lines:packLines(linePicture({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props}))}:{})
+    lines&&packed?traced({factor,ground,edges:packed,x:i*SIZE,z:k*SIZE,crosswalks:tile.crosswalks,props,kerbRuns:(tile as {kerbRuns?:unknown}).kerbRuns}):{})
   const beside=roadside(hydrated,localSurface,trams),posts=new Map<string,Prop>()
   const post=(kind:string,{x,y,z}:{x:number;y:number;z:number})=>{
     const id=kind+' '+x.toFixed(1)+' '+z.toFixed(1)

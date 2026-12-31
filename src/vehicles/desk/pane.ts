@@ -65,7 +65,7 @@ function mirrored(view:V3):V3{
     const rise=hood.y.add(p.z.sub(hood.z).mul(.5)).sub(p.y),t=rise.div(min(ray.y.sub(ray.z.mul(.5)),-.02)).toVar(),at=p.add(ray.mul(t)).toVar()
     const x=at.x.sub(aside).toVar(),screens=smoothstep(.02,-.02,abs(x).sub(hood.x)),ridge=mix(hood.z.sub(.16),hood.z,screens)
     const on=smoothstep(.006,-.006,at.z.sub(ridge)).mul(step(0,t)).toVar()
-    const glass=one.sub(abs(dot(view,n))).pow(5).mul(.92).add(.08).toVar()
+    const glass=one.sub(abs(dot(view,n)).min(1)).pow(5).mul(.92).add(.08).toVar()
     If(on.greaterThan(0),()=>{
       const sky=(skyIn as unknown as V3).mul(.6).add(vec3(.3,.24,.17).mul(windowSun)).add(vec3(.2,.14,.08).mul(skyLight.oneMinus()))
       const direct=sun.y.max(0).mul(windowSun).toVar()

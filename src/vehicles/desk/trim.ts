@@ -56,7 +56,7 @@ const cushions=Fn(([at]:[Node<'vec2'>])=>{
 })
 /** What a small bright light gives back in a face that is `rough`, beside what it lights. `flat` is what the face gives back when one looks straight at it. */
 const highlight=(n:V3,view:V3,ray:V3,rough:F,flat:V3)=>{
-  const h=normalize(view.add(ray)).toVar(),nh=dot(n,h).max(0).toVar(),lh=dot(ray,h).max(.12).toVar(),a2=rough.mul(rough).toVar(),k=nh.mul(nh).mul(a2.sub(1)).add(1).toVar()
+  const h=normalize(view.add(ray)).toVar(),nh=dot(n,h).max(0).toVar(),lh=dot(ray,h).clamp(.12,1).toVar(),a2=rough.mul(rough).toVar(),k=nh.mul(nh).mul(a2.sub(1)).add(1).toVar()
   const bent=one.sub(lh).pow(5)
   return flat.mul(bent.oneMinus()).add(bent).mul(a2.div(k.mul(k)).min(60)).mul(.25).div(lh.mul(lh).max(.1)).div(rough.mul(2).add(.5))
 }
@@ -178,10 +178,10 @@ function surface(at:V3,facing:V3,limb=false){
       colour.addAssign(got.mul(vec3(.02,.021,.024)).mul(isKind(CLOTH).select(one.sub(face).pow(3),0)))
     }
     // The pale sky lies on every edge and key that looks up, most of all where one sees along it.
-    colour.addAssign(lying.mul(held).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow(2).mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
+    colour.addAssign(lying.mul(held).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow2().mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
     // Dust shows where the sun comes in low over the desk.
     const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
-    colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
+    colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow2()))
     // The blind is thin enough for the sky behind it.
     return colour.add(glow).add(vec3(skyIn).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
   })()
