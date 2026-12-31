@@ -6,7 +6,7 @@ import {THIN} from '../../../render/gpu/marks.js'
 import {NEEDLES,frosts} from '../../../render/rime.js'
 import {cleared,laden} from '../../../render/winter-day.js'
 import {SNOW} from '../../../render/materials.js'
-import {LitMaterial,type Light} from '../../../render/gpu/lit.js'
+import {LitMaterial,RoundMaterial,type Light} from '../../../render/gpu/lit.js'
 import {initialLevel,ultraShare} from '../../../render/levels.js'
 import {packPiece} from '../../../render/packed.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -233,11 +233,12 @@ const moving=initialLevel.detail===2,PIECE=initialLevel.deep?3:5
 /** The radius of the wire that carries the current. The shoes of the trams scrape it clean, so no frost stays on it. */
 const CONTACT=.016
 /** So much of the light of the sky does a cable keep. The light pass takes the rest from all that has a depth, and a far cable has none. */
-const dimmed=({indirectDiffuse}:Light)=>{indirectDiffuse.mulAssign(initialLevel.passes===3?.42:.7)}
+const dimmed=({indirectDiffuse}:Light)=>{indirectDiffuse.mulAssign(.42)}
 /** `round` is for thick pale cables against the sky. Many of them lie behind each other, so they leave no depth and no mark, or the light
  * pass would take the bundle for a wall in the shade. */
 function wireMaterial(round=false){
-  const m=new LitMaterial(round?dimmed:undefined),wire=attribute<'vec4'>('wire','vec4')
+  const wire=attribute<'vec4'>('wire','vec4')
+  const m=round?new RoundMaterial(normalize(varying(cameraViewMatrix.transformDirection(normalize(wire.xyz)))),dimmed):new LitMaterial()
   // A roll of snow stands on every wire that no tram scrapes. It is higher than wide, so it grows upwards. Where a wire is steep it falls off.
   const bears=step(.0005,abs(abs(wire.w).sub(CONTACT))),flat=smoothstep(.45,.8,length(wire.xz).div(max(length(wire.xyz),.0001)))
   const roll=cleared&&!round?laden.sub(.3).max(0).mul(.034).mul(bears).mul(flat).mul(sin(positionGeometry.x.mul(1.7).add(positionGeometry.z.mul(2.3))).mul(.3).add(.8)).toVar():undefined
@@ -264,8 +265,8 @@ function wireMaterial(round=false){
   }else if(initialLevel.passes>=2)Object.assign(m,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ConstantAlphaFactor,blendAlpha:THIN})
   m.positionNode=place.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   if(round){
-    // The mean of what shows of a cable looks at the eye and a little up, but never along it.
-    const way=normalize(wire.xyz),seen=normalize(sight).add(vec3(0,.2,0)).toVar()
+    // What shows of a cable looks at the eye, but never along the cable.
+    const way=normalize(wire.xyz),seen=normalize(sight).toVar()
     m.normalNode=normalize(varying(cameraViewMatrix.transformDirection(normalize(seen.sub(way.mul(dot(seen,way)))))))
   }else m.normalNode=positionViewDirection
   if(frosts()){
