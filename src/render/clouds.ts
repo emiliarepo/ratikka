@@ -298,25 +298,28 @@ export function createClouds(display:Display,u:SkyUniforms,{across,frames,cells}
     // The front stands behind the heaps, and rain hangs out of it down to the ground.
     const nearing=dot(d.xz,COMING).toVar()
     If(front.lessThan(UNSEEN*.9).and(left.greaterThan(.015)).and(nearing.greaterThan(.05)),()=>{
-      const edge=max(front.sub(dot(drift.sub(gone),COMING)),0).toVar(),wall=edge.add(1800).div(nearing).toVar(),up=d.y.mul(wall).toVar()
-      // From afar it is a wall of towers. Their heads shine where they face the sun, and their feet are dark.
-      If(wall.lessThan(FAR*1.4),()=>{
-        const along=d.x.mul(COMING.y).sub(d.z.mul(COMING.x)).mul(wall).add(dot(gone,vec2(COMING.y,COMING.x.negate()))).toVar()
-        // Heads of three sizes on each other. One size alone is a wall of balls.
-        const head=(a:F|number,b:F|number)=>{
-          const x=along.add(a),y=up.sub(clock.mul(.4)).add(b),large=shape(vec3(x,y.mul(.8),700),17000).toVar(),small=shape(vec3(x.add(large.b.mul(2600)),y.add(large.a.mul(1900)),2900),5600).toVar()
-          return large.r.mul(.62).add(large.b.mul(.2)).add(small.r.mul(.2)).add(small.g.mul(.1)).toVar()
-        }
-        const lump=head(0,0),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
-        const top=wide.mul(9000).add(4300).add(lump.sub(.5).mul(6500)).toVar()
-        const part=smoothstep(0,420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(smoothstep(700,3200,edge)).mul(left).toVar()
-        const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next)
-        // With the sun behind it only the rim shines, and all else is dark.
-        const high=lift(up.div(max(top,1500))).toVar(),faced=lift(dot(sun.xz,COMING).mul(-.8).add(.3)).toVar(),rim=smoothstep(900,60,top.sub(up)).mul(.5)
-        sunny.addAssign(part.mul(lift(slope.mul(1.9).add(.45)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(rim).mul(1.5).mul(faced.oneMinus()))).mul(.75))
-        airy.addAssign(part.mul(high.mul(high).mul(.95).add(.02)).mul(lump.mul(2).sub(.15).max(0)))
-        left.subAssign(part)
-      })
+      const edge=max(front.sub(dot(drift.sub(gone),COMING)),0).toVar()
+      // From afar it is a wall of towers. Their heads shine where they face the sun, and their feet are dark. Lower ones stand before the tallest, or it is one flat shape.
+      for(const [back,size,aside,deep] of [[1200,.5,31000,.72],[3600,1,0,1]] as const){
+        const wall=edge.add(back).div(nearing).toVar(),up=d.y.mul(wall).toVar()
+        If(wall.lessThan(FAR*1.4).and(left.greaterThan(.015)),()=>{
+          const along=d.x.mul(COMING.y).sub(d.z.mul(COMING.x)).mul(wall).add(dot(gone,vec2(COMING.y,COMING.x.negate()))).add(aside).toVar()
+          // Heads of three sizes on each other. One size alone is a wall of balls.
+          const head=(a:F|number,b:F|number)=>{
+            const x=along.add(a),y=up.sub(clock.mul(.4)).add(b),large=shape(vec3(x,y.mul(.8),700),17000).toVar(),small=shape(vec3(x.add(large.b.mul(2600)),y.add(large.a.mul(1900)),2900),5600).toVar()
+            return large.r.mul(.62).add(large.b.mul(.2)).add(small.r.mul(.2)).add(small.g.mul(.1)).toVar()
+          }
+          const lump=head(0,0),wide=shape(vec3(along,3300,0),23000).b.sub(.5).toVar()
+          const top=wide.mul(9000).add(4300).mul(size).add(lump.sub(.5).mul(6500*(.4+.6*size))).toVar()
+          const part=smoothstep(0,size<1?800:420,top.sub(up)).mul(smoothstep(low.mul(.75),low.mul(1.25),up)).mul(smoothstep(FAR*1.4,FAR*.7,wall)).mul(smoothstep(700,3200,edge)).mul(left).toVar()
+          const next=head(sun.x.mul(COMING.y).sub(sun.z.mul(COMING.x)).mul(420),sun.y.mul(420)),slope=lump.sub(next).toVar()
+          // With the sun behind it the rims of the tallest shine. On the low ones that was a white line. And what bulges out of the dark still gets light from above.
+          const high=lift(up.div(max(top,1500))).toVar(),faced=lift(dot(sun.xz,COMING).mul(-.8).add(.3)).toVar(),rim=smoothstep(900,60,top.sub(up)).mul(size<1?.12:.5)
+          sunny.addAssign(part.mul(lift(slope.mul(1.9).add(.45)).mul(high.mul(.75).add(.1)).mul(faced).add(rim.mul(rim).mul(1.5).mul(faced.oneMinus()))).mul(.75*deep))
+          airy.addAssign(part.mul(high.mul(high).mul(.8).add(.05)).mul(lift(slope.mul(2.6).add(.55)).mul(.8).add(.35)).mul(lump.mul(2).sub(.15).max(0)).mul(deep))
+          left.subAssign(part)
+        })
+      }
       const s=edge.add(3500).div(nearing).toVar(),q=vec3(d.x.mul(s).add(drift.x),0,d.z.mul(s).add(drift.y)).toVar()
       const streak=shape(vec3(q.x,900,q.z),5200).b.sub(.5).mul(1.5).add(shape(vec3(q.x,1500,q.z),1300).b.sub(.5).mul(.5)).add(1.05)
       const part=lift(streak).mul(smoothstep(FAR*1.2,FAR*.4,s)).mul(smoothstep(low.add(500),low.mul(.4),d.y.mul(s))).mul(.94).mul(left).toVar()
