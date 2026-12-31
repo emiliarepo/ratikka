@@ -231,15 +231,15 @@ test('no two sweeps of the wiper are alike',()=>{
 })
 test('the lever of a train clicks from notch to notch and rests between them, and that of a tram only in its middle and at its ends',()=>{
   for(const [stock,most] of [['sm5',5],['x54',1]] as const){
-  const packer=new Packer(10),clicks:number[]=[]
-  for(let i=0;i<90;i++){
-    // Full power, then a hand that trembles, then the middle.
-    const packet=packer.pack({view:'cab',stock,dt:1/30,traction:i<30?1:i<60?.5+.02*Math.sin(i):0})
-    for(let j=0;j<packet[EVENT_AT];j++)if(packet[EVENT_AT+1+j*EVENT]===NOTCH)clicks.push(packet[EVENT_AT+2+j*EVENT])
-  }
-  assert.equal(Math.max(...clicks),most)
-  assert.equal(clicks.at(-1),0)
-  assert.ok(clicks.length<=11)
+    const packer=new Packer(10),clicks:number[]=[]
+    for(let i=0;i<90;i++){
+      // Full power, then a hand that trembles, then the middle.
+      const packet=packer.pack({view:'cab',stock,dt:1/30,traction:i<30?1:i<60?.5+.02*Math.sin(i):0})
+      for(let j=0;j<packet[EVENT_AT];j++)if(packet[EVENT_AT+1+j*EVENT]===NOTCH)clicks.push(packet[EVENT_AT+2+j*EVENT])
+    }
+    assert.equal(Math.max(...clicks),most)
+    assert.equal(clicks.at(-1),0)
+    assert.ok(clicks.length<=11)
   }
 })
 /** How far single spikes stand out of what is high. Steady noise gives 3, and drops out of silence gave 97 to 530. */

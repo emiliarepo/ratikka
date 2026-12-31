@@ -33,7 +33,7 @@ function makeFixture(blocked=false){
 function activeCtx(site:SetPieceSite,clock:number):HetkiFrame{
   const season=site.gate.seasons?.[0]??'summer'
   const hour=site.gate.fromHour!==undefined?site.gate.fromHour+1:12
-  const weather=site.gate.weather?.[0]??'clear'
+  const weather=site.gate.weather?.[0]??(site.gate.dry===false?'rain':'clear')
   const wind=site.gate.minWind!==undefined?site.gate.minWind+.15:.3
   return {time:clock,clock,hour:hour%24,season,weather,wind}
 }
