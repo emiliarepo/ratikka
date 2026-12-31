@@ -1183,7 +1183,7 @@ export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,
     }
   }
   draw.push(yield* finishLabels(group,siiliWorld),yield* shade.finishing(group))
-  const lamplight=yield* platformLightSteps(group,{length:islandLength,world:([x,h,z])=>siiliWorld([west+x,h+deck,z])},maps.floor,'open',maps.soffit)
+  const lamplight=yield* platformLightSteps(group,{length:islandLength,world:([x,h,z])=>siiliWorld([west+x,h+deck,z])},maps.floor,'open',maps.soffit,false)
   if(lamplight)draw.push(lamplight)
   group.add(lift.group)
   const probe=eastMeshProbe(group,lift.group)
