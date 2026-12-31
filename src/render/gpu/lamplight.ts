@@ -8,7 +8,7 @@ import {grain} from './grain.js'
 import {initialLevel} from '../levels.js'
 import {flag,four,number,pair,triple,unevenness} from './nodes.js'
 import {lightOf} from './lit.js'
-import {BLOCKS,LONG,SHADES,away as gapTo,behind,fades,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
+import {BLOCKS,LONG,SHADES,away as gapTo,behind,fades,gleam,past,facesWindow,lampWay,left as spared,seen,thrown,turned,type Pane} from './panes.js'
 import {EVEN,HEAD,POWER,glossOf,lanternLight,over,road,softPool,streetPool} from './street-pool.js'
 import type {Surroundings} from './surroundings.js'
 
@@ -68,6 +68,8 @@ const NEARBY=8
 const PLAIN:Pane=[1,1,1.5,1]
 /** How much of the light of a window comes from its whole face, and not from the lamps behind it. */
 const FACE=.3
+/** The ground takes only a part of all gloss, as if stones were duller than they are. This gives that back to a window, which is wide enough to show in them. */
+const GLEAM=2
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
 /** Add this too for the window of a vehicle: two whole turns. */
@@ -422,7 +424,7 @@ export class Lamplight {
     const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     const {lightingModel}=builder.context as {lightingModel?:LightingModel&{seesThrough?:boolean;lampEdge?:F}},seesThrough=!!lightingModel?.seesThrough
-    const loose=!!(builder.material as {loose?:boolean}|null)?.loose
+    const loose=!!(builder.material as {loose?:boolean}|null)?.loose,gleams=initialLevel.passes===3&&!!(builder.material as {gleams?:boolean}|null)?.gleams
     Fn(()=>{
       const inside=this.inside(p)
       this.where(p,first=>{
@@ -502,7 +504,9 @@ export class Lamplight {
                     const row=first.add(int(shades.mod(8))).add(i.mul(2)).toVar(),box=this.at(row).toVar(),own=this.at(row.add(1)).toVar()
                     open.mulAssign(past(p.sub(box.xyz),from,vec3(front.y,0,front.x.negate()).mul(pane.x),pane.x,box.w,own))
                   })
-                  const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(free.mul(.85).add(.15)).mul(FACE).mul(left.x).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))
+                  // Somebody before a shop hides only a small part of the long glass.
+                  const around=mix(1,free,select(reach.sub(pane.x).greaterThan(LONG),.35,.85)).toVar()
+                  const lit=(n:V3)=>seen(delta,n,pane.x,pane.y).mul(around).mul(FACE).mul(left.x).add(thrown(delta,n,way,pane.x,pane.y,parts).mul(free).mul(left.y))
                   const part=lit(facing).toVar()
                   if(seesThrough)part.assign(max(part,lit(facing.negate())))
                   // An awning and the edge above the glass keep the light off the houses opposite.
@@ -511,6 +515,11 @@ export class Lamplight {
                   const framed=smoothstep(0,.35,delta.z.mul(inverseSqrt(gap))).mul(smoothstep(.04,.15,delta.z))
                   const own=finish?diffuseColor.rgb.mul(finish.metal.oneMinus()):diffuseColor.rgb
                   sum.addAssign(own.mul(light.rgb).mul(pane.z.mul(open).mul(down).mul(part).mul(framed).div(Math.PI)))
+                  // A lit front is wide enough to show in dry setts and slabs, stone by stone. In rain the film has its own mirror.
+                  if(gleams)If(pane.x.greaterThan(1),()=>{
+                    const view=turned(normalize3(cameraPosition.sub(p)),front).toVar()
+                    shine.addAssign(light.rgb.mul(pane.z.mul(open).mul(around).mul(left.x).mul(framed).mul(gleam(delta,facing,view,pane.x,pane.y,roughness)).mul(FACE*GLEAM/Math.PI)))
+                  })
                 })
               })
             }).Else(()=>lamp(place,()=>light))

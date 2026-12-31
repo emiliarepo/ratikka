@@ -66,7 +66,8 @@ const SHOP=1.8
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export function window(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp{
   const [watt,r,g,b]=cool>.9?[14,.9,.95,1]:[16,1,.63+cool*.19,.32+cool*.3],turn=Math.atan2(tx,tz)+WINDOW
-  return initialLevel.passes===3?[x,y,z,SHOP_REACH,wide*watt,r,g,b,turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
+  // On Ultra its light has the colour of the glass that one sees.
+  return initialLevel.passes===3?[x,y,z,SHOP_REACH,wide*watt,r,Math.max(g,cool>.9?0:.7+cool*.12),Math.max(b,cool>.9?0:.41+cool*.21),turn,[wide/2,1.05,SHOP/wide,Math.max(1,Math.round(wide/1.6))]]:[x,y,z,7.5,wide*watt,r,g,b,turn]
 }
 /** The window of a shop, and its plan in `shop-hours.ts`, or the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,plan:number]
