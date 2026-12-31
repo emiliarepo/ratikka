@@ -671,7 +671,7 @@ export class Tram{
     this.lull+=(Number(m.rests&&this.stopped*dt>LULL)-this.lull)*ease(dt,this.lull<.99&&m.rests?2.2:.5)
     const loud=db(m.cab?74:m.indoor?76:77)*level*(1+.12*lazy)*(1-.8*this.lull)*(this.turns+=(Number(!m.dead)-this.turns)*ease(dt,m.dead?1.1:1.8)),tone=loud*.022
     for(let i=0;i<BLOCK;i++){
-      this.blade+=hum*(1+.008*lazy)/rate
+      this.blade+=hum*(1+.008*lazy)*(.3+.7*this.turns)/rate
       body[i]+=loud*(this.duct.run(this.fan.run(noise.next()))*2.1+this.breeze.run(noise.next())*.8)+tone*(wave(this.blade)+.5*wave(this.blade*2)+.3*wave(this.blade/3))
     }
     this.blade%=6

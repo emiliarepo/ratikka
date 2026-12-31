@@ -78,6 +78,8 @@ A car is so small that its echoes come back within 3 to 10 ms. If their lengths 
 | What rushes past the window | [rush.ts](../src/scene/ears/rush.ts) | Masts, signs, trees, shelters, piers and vehicles within 5.5 m of the car. A short push of air, deeper from something big and higher at speed, on the side where it stands. A bridge overhead gives one at each end |
 | Relays, contactors, the valve of the compressor | [tram.ts](../src/audio/engine/tram.ts) | Relays with doors and brakes. Contactors only in the old cars, one after the other as they start |
 | The contactor of a cabinet in the street | `relay` in [things.ts](../src/audio/engine/things.ts) | Where the lamps of a district come on, within 900 m and never nearer than 9 m |
+| What the mains hum | [hum.ts](../src/audio/engine/hum.ts), placed by [hush.ts](../src/scene/ears/hush.ts) | From 21 to 5 o'clock, not on phones: lit shops with their fans, one stop and one grille within 22 m. 100 Hz and what lies above it, so soft that nobody notices |
+| A heavy breaker and a car alarm far off | `drop` and `alarm` in [things.ts](../src/audio/engine/things.ts) | Winter nights. Each has a place in the city and arrives after its distance at 343 m/s, softer and duller the farther away it is |
 | Sand and slipping wheels | [tram.ts](../src/audio/engine/tram.ts) | From the front wheels, for as long as the train says so |
 | A train far away | [long-distance](../src/vehicles/long-distance/index.ts) | Up to 900 m, where houses and the noise of the day leave something of it |
 
@@ -140,7 +142,7 @@ In a car the wheels, the fan and the voices behind come from around the ears (`A
 
 `node qa/replay.mjs RIDE.heard.json.gz OUT.wav` makes the sound of a ride again without a browser, with `--without` and `--only` to find what clicks. `qa.ride --log` writes the file. [`tests/stop-sound.test.mts`](../tests/stop-sound.test.mts) holds the order of a stop.
 
-`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m.
+`node qa/arrival.mjs STAGE OUT` lets a tram arrive at stops of the real city and writes 32 s of each: a narrow street, a square, an underpass, a park, snow and rain. It needs no browser. `--web OLD` plays another build, and `--levels` measures every source alone at 1, 10 and 50 m. `node qa/winter_sound.mjs STAGE OUT street above` plays a late winter night on the pavement and 700 m over it, and prints how loud each band is around its middle.
 
 What is small must stay below what is large. The loudest eighth of a second at one metre, in dB(A):
 

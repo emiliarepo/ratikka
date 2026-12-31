@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,BoxGeometry,MeshLambertMaterial} from 'three'
+import {Group,Mesh,Vector3,BoxGeometry,MeshLambertMaterial} from 'three'
 import {startGraphics} from '../web/render/levels.js'
 startGraphics(5)
-const {LAMP,ROOM,ROOMS,lightRooms,litRoots,roomRows}=await import('../web/render/optics/rooms.js')
+const {LAMP,ROOM,ROOMS,lightRooms,litRoots,roaming,roomLights,roomRows}=await import('../web/render/optics/rooms.js')
 const {centralRooms,wingRooms,diningLit}=await import('../web/stations/rail/hall-rooms.js')
 const {hallWorld,rooms}=await import('../web/town/landmarks/asema/hall-plan.js')
 const {wing}=await import('../web/town/landmarks/asema/wing-plan.js')
@@ -69,4 +69,22 @@ test('the drawing of a room has a tree of its own, and goes with it',()=>{
   assert.equal(piecesOf(root,litRoots()).length,2)
   back()
   assert.equal(litRoots().has(root),false)
+})
+
+test('the eye is in a room or near one, and no light is traced from far away',()=>{
+  const root=new Group(),scene=new Group(),from=(u:number,v:number)=>{const {x,z}=hallWorld(u,v);return roomLights().nearness(new Vector3(x,6,z))}
+  scene.add(root)
+  const back=lightRooms(lit(),root)
+  try{
+    assert.deepEqual(from(-47.5,-20),{near:1,inside:1})
+    assert.deepEqual(from(-47.5,20),{near:1,inside:0})
+    assert.equal(from(-47.5,90).near,0)
+  }finally{back()}
+  assert.equal(from(-47.5,-20).near,0)
+})
+
+test('people with one kind of light share one shader',()=>{
+  const guess=()=>{}
+  assert.equal(roaming(guess),roaming(guess))
+  assert.notEqual(roaming(guess),roaming(undefined))
 })

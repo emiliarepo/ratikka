@@ -11,7 +11,7 @@ const GROOVE:readonly Row[]=[[.05,.043,.04],[.014,.012,.01],[.022,.019,.015],[.0
 /** Cells of noise to the metre, around and along the trunk, and how deep the furrows are in millimetres. */
 const GRAIN:readonly Row[]=[[33,13,15],[52,5,11],[46,6,10],[24,3.5,22],[9,64,3],[23,3.5,19],[21,5.5,16],[38,24,7]]
 /** Cracks to the metre around the trunk, breaks to the metre along it, and how much those show. */
-const CRACKS:readonly Row[]=[[16,1,0],[25,3.4,.34],[21,3.1,.4],[15,5,.5],[12,1,0],[13,3,.35],[12,1,0],[12,1,0]]
+const CRACKS:readonly Row[]=[[16,1,0],[25,5.2,.72],[21,4.6,.7],[15,6.5,.7],[12,1,0],[13,3,.35],[12,1,0],[12,1,0]]
 /** The row of a table for a kind that only the graphics card knows. */
 export const byKind=(table:readonly Row[],kind:F)=>table.slice(1).reduce<V3>((all,c,i)=>mix(all,vec3(...c),step(i+.5,kind)) as V3,vec3(...table[0]))
 type V2=Node<'vec2'>
@@ -83,8 +83,9 @@ export function relieved(lie:Lie,deep:F,eye:V2,sun:V2){
 export function bark({kind,round,along,high,right,down,share,radius,north}:Place){
   const lie={kind,round,along,right,down},noise=reader(lie)
   const is=(k:number)=>step(k-.5,kind).mul(step(kind,k+.5))
-  const {slow,net,furrow}=furrows(lie),fine=noise(170,150).toVar()
-  const height=furrow.mul(.82).add(fine.r.mul(.18)).toVar(),colour=mix(byKind(GROOVE,kind),byKind(RIDGE,kind),height.mul(slow.r.mul(.5).add(.72))).toVar()
+  const {slow,net,furrow}=furrows(lie),fine=noise(170,150).toVar(),fibre=noise(210,31).toVar(),chip=noise(58,27,13,40).toVar()
+  // Ridges are fibrous and chipped. With smooth ones a trunk in low sun looks like poured wax.
+  const worn=step(.5,kind).mul(furrow).toVar(),height=furrow.mul(.82).add(fine.r.mul(.18)).add(worn.mul(fibre.g.sub(.5).mul(.42).add(smoothstep(.52,.72,chip.r).mul(-.4)))).clamp(0,1.1).toVar(),colour=mix(byKind(GROOVE,kind),byKind(RIDGE,kind),height.mul(slow.r.mul(.5).add(.72))).toVar()
 
   // The skin of a birch is white and smooth, and all that is on it lies across: thin dark pores, grey bands, and strips of paper that peel.
   // A dark arch stays where a bough was. The foot is black and rough, and on a thick trunk black diamonds break the white far above it.

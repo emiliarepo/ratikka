@@ -9,7 +9,7 @@ import {inOwnCar,type CinemaUniforms} from './cinema.js'
 import type {CasterCity} from './distance.js'
 import {Gathering} from './gathering.js'
 import {createRays} from './rays.js'
-import {PLAIN,roomLights,roomShare} from './rooms.js'
+import {PLAIN,eyeInRoom,roomLights,roomShare} from './rooms.js'
 import type {Space} from './space.js'
 import {planted} from '../rainlight/met.js'
 import type {OpticsUniforms} from './steps.js'
@@ -21,6 +21,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 /** Places in the list of cells, and how many of them a cell may try. */
+/** Sizes of the cells in the air of a room that somebody asks for their light, from the finest on. */
+const AIRS=3
 const PLACES=1<<19,TRIES=6
 /** Metres along a side of the smallest cells, and metres from the eye up to which they are that small. Further on they double. */
 const SIZE=.1,NEAR=9
@@ -112,7 +114,19 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         If(at.greaterThanEqual(0),()=>{own.assign(known.element(at))})
         // Now and then such a place asks again, for a lamp may have gone on.
         If(own.w.greaterThan(24).and(chance().greaterThan(.2)),()=>{light.assign(own.rgb)}).Else(()=>{
-          light.assign(min(lamplight(q.add(n.mul(.02)),n,room,chance).add(rooms.mean(room,bounce.dome(vec3(0,1,0)))),vec3(16)))
+          // One more ray from there finds the paint and the light of another wall. As the cells there have asked in the same way, all bounces add up.
+          const from=q.add(n.mul(.02)).toVar(),spread=chance().mul(6.2831853).toVar(),rise=chance().mul(2).sub(1).toVar(),flat=sqrt(rise.mul(rise).oneMinus().max(0))
+          const way=normalize(n.mul(1.001).add(vec3(cos(spread).mul(flat),rise,sin(spread).mul(flat)))).toVar(),back=vec3(0).toVar()
+          const {metres:far,found:end}=rays.strike(from,way,float(REACH),chance())
+          If(end.greaterThanEqual(0),()=>{
+            const {normal:m,paint}=rays.shapeAt(end,way),there=from.add(way.mul(far)).toVar(),{at:cell}=lookUp(ivec3(floor(there.div(metres(level)).add(vec3(chance(),chance(),chance()).sub(.5)))),level,faceOf(m))
+            back.assign(rooms.mean(room,bounce.dome(vec3(0,1,0))))
+            If(cell.greaterThanEqual(0),()=>{
+              const lit=known.element(cell).toVar()
+              If(lit.w.greaterThan(4),()=>{back.assign(lit.rgb.mul(max(paint.rgb,vec3(0))).mul(.9))})
+            })
+          })
+          light.assign(min(lamplight(from,n,room,chance).add(back),vec3(16)))
           If(at.greaterThanEqual(0),()=>{
             const o=at.mul(4).toVar()
             ;(['r','g','b'] as const).forEach((c,k)=>{atomicAdd(inbox.element(o.add(k)),uint(light[c].mul(FINE)))})
@@ -227,10 +241,9 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   /** The light on a surface at `p` that faces `n`, `far` metres from the eye, times W, which says how well it is known, from 0 to 1. */
   const at=(p:V3,n:V3,far:F,housed?:Node<'bool'>)=>{
     const sum=vec4(0).toVar(),lod=max(0,log2(far.div(NEAR))).toVar(),face=faceOf(n).toVar()
-    // In a room the cells of its air answer for what has none of its own.
-    Loop(housed?4:3,({i}:{i:I})=>{
-      If(housed?sum.w.lessThan(.99).and(i.lessThan(int(3)).or(housed)):sum.w.lessThan(.99),()=>{
-        const level=housed?select(i.equal(int(3)),float(COARSE+AIR),floor(lod).add(float(i))).toVar():floor(lod).add(float(i)).toVar(),g=p.div(metres(level)).sub(.5).toVar(),low=floor(g).toVar(),f=g.sub(low).toVar()
+    Loop(3,({i}:{i:I})=>{
+      If(sum.w.lessThan(.99),()=>{
+        const level=floor(lod).add(float(i)).toVar(),g=p.div(metres(level)).sub(.5).toVar(),low=floor(g).toVar(),f=g.sub(low).toVar()
         const own=vec4(0).toVar(),found=float(0).toVar(),sure=float(0).toVar()
         Loop(8,({i:c}:{i:I})=>{
           const corner=vec3(float(c.bitAnd(int(1))),float(c.shiftRight(int(1)).bitAnd(int(1))),float(c.shiftRight(int(2)))).toVar()
@@ -258,6 +271,37 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
         })
       })
     })
+    // In a room the cells of its air answer for what has none of its own. Somebody is round, so three sides of the air share in each point.
+    if(housed)If(housed.and(sum.w.lessThan(.99)),()=>{
+      const share=n.mul(n).toVar(),along=(v:V3,axis:I)=>select(axis.equal(int(0)),v.x,select(axis.equal(int(1)),v.y,v.z)),faces=vec3(step(0,n.x).add(2),step(0,n.y),step(0,n.z).add(4)).toVar()
+      Loop(AIRS,({i}:{i:I})=>{
+        If(sum.w.lessThan(.99),()=>{
+          const level=float(COARSE+AIR).add(float(i)).toVar(),g=p.div(metres(level)).sub(.5).toVar(),low=floor(g).toVar(),f=g.sub(low).toVar(),own=vec4(0).toVar(),sure=float(0).toVar()
+          Loop(24,({i:c}:{i:I})=>{
+            const axis=c.div(int(8)).toVar(),corner=vec3(float(c.bitAnd(int(1))),float(c.shiftRight(int(1)).bitAnd(int(1))),float(c.shiftRight(int(2)).bitAnd(int(1)))).toVar()
+            const part=mix(f.oneMinus(),f,corner).toVar(),w=part.x.mul(part.y).mul(part.z).mul(along(share,axis)).toVar(),done=float(0).toVar()
+            If(w.greaterThan(.004),()=>{
+              const {first,name}=nameOf(ivec3(low.add(corner)),level,along(faces,axis))
+              Loop(TRIES,({i:k}:{i:I})=>{
+                If(done.lessThan(.5),()=>{
+                  const o=inPlace(first,k)
+                  If(names.element(o).equal(name),()=>{
+                    const light=known.element(o).toVar(),counts=smoothstep(0,SURE,light.w).mul(w).toVar()
+                    own.addAssign(vec4(light.rgb,1).mul(counts))
+                    sure.addAssign(counts)
+                    done.assign(1)
+                  })
+                })
+              })
+            })
+          })
+          If(sure.greaterThan(.001),()=>{
+            const w=smoothstep(0,.4,sure).mul(sum.w.oneMinus()).toVar()
+            sum.addAssign(vec4(own.rgb.div(own.w).mul(w),w))
+          })
+        })
+      })
+    })
     return sum
   }
 
@@ -266,11 +310,13 @@ export function createCells(display:Display,space:Space,u:OpticsUniforms,bounce:
   /** `by` is the share of traced light in the street, and `housed` that in rooms. Their lamps burn by night too. */
   function update(place:Vector3,by:number,housed:number){
     rooms.update(place)
-    housed*=rooms.nearness(place)
+    const {near,inside}=rooms.nearness(place)
+    housed*=near
     const rounds=gathering.picture(place,by>0||housed>0,rays.state.houses>0&&!rays.state.bare)
     const known=Math.min(1,Math.max(0,turn.value-30)/60)
     share.value=by*known
     roomShare.value=housed*known
+    eyeInRoom.value=roomShare.value*inside
     planted.value=by&&rays.state.houses&&!rays.state.bare?1:0
     if(!by&&!housed||bounce.waiting())return
     rays.follow(place)

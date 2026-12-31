@@ -50,12 +50,28 @@ test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
     const [tree]=bareTree(id,form),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
-      assert.ok(y>=-.03&&y<=1.01,`${name} ends at ${y}`)
+      assert.ok(y>=-.08&&y<=1.01,`${name} ends at ${y}`)
       // The trunk leans a little, and no list of crowns holds it.
       if(y<habits[id].base+.05||radius(i)>.004)continue
       assert.ok(far<=Math.max(...known[name].slice(Math.max(0,row-1),row+2))+.004,`${name} reaches ${far.toFixed(3)} at ${y.toFixed(2)}`)
     }
     }
+  }
+})
+
+test('a trunk goes a metre into the ground, and no thick stem ends as an open pipe',()=>{
+  for(const id of kinds){
+    const {position,rings}=growTree(id),low=position.reduce((least,v,i)=>i%4===1?Math.min(least,v):least,0)/32767
+    assert.ok(low*15<-.8,`${species[id]} ends ${(low*15).toFixed(2)} m below the ground`)
+    // Every edge of round wood that only one triangle has lies in the ground or inside another stem, never around the end of a trunk.
+    const {index,twigs,wood}=rings[0],trunk=growWood(id)[0],end=trunk.points[trunk.points.length-1],thick=trunk.radii[trunk.radii.length-1]
+    if(thick<.004)continue
+    let over=0
+    for(let i=twigs;i<wood;i++){
+      const [x,y,z]=[0,1,2].map(k=>position[index[i]*4+k]/32767)
+      if(Math.hypot(x-end.x,y-end.y,z-end.z)<thick*.6&&Math.hypot(x-end.x,y-end.y,z-end.z)>thick*.3)over++
+    }
+    assert.ok(over>=32,`${species[id]} is open where it divides`)
   }
 })
 

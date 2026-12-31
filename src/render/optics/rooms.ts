@@ -1,8 +1,10 @@
 import type {Object3D,Vector3} from 'three'
 import type {Node} from 'three/webgpu'
-import {Break,If,Loop,abs,cross,dot,float,instancedArray,int,max,mod,positionWorld,select,sin,cos,sqrt,step,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cross,diffuseColor,dot,float,instancedArray,int,max,mix,mod,positionWorld,select,sin,cos,sqrt,step,varying,vec3,vec4} from 'three/tsl'
 import {number} from '../gpu/nodes.js'
 import {ROOMY,outputMode} from '../gpu/marks.js'
+import {tunnelledLike,type Shape} from '../gpu/lit.js'
+import {initialLevel} from '../levels.js'
 
 type F=Node<'float'>
 type I=Node<'int'>
@@ -27,8 +29,9 @@ const KEEPS=.5
 /** A lamp in the next room is mostly behind the wall. It is asked less often, and counts for more then. */
 export const NEXT=.25
 
-const known=new Map<Object3D,readonly LitRoom[]>(),roots=new Set<Object3D>()
+/** Counts the changes. */
 let version=0
+const known=new Map<Object3D,readonly LitRoom[]>(),roots=new Set<Object3D>()
 /** Tells of rooms whose light is to be traced, and of the drawing in which they stand. Returns how to take them back. */
 export function lightRooms(rooms:readonly LitRoom[],drawn:Object3D){
   known.set(drawn,rooms)
@@ -38,11 +41,11 @@ export function lightRooms(rooms:readonly LitRoom[],drawn:Object3D){
 }
 /** Drawings that come and go by themselves inside a larger one. Each has its own tree for the rays. */
 export const litRoots=():ReadonlySet<Object3D>=>roots
-/** Counts the changes, for whoever has a copy. */
-export const roomsVersion=()=>version
 
 /** How much of the light in rooms is traced. The guesses of their paint fade by it. */
 export const roomShare=number()
+/** The same while the eye itself is in such a room. It opens by what it sees there, by night too. */
+export const eyeInRoom=number()
 /** The same for this very picture. Whatever is mirrored keeps the guesses, as nobody measures its light. */
 export const tracedRooms=roomShare.mul(select(outputMode.lessThan(-1.5).and(outputMode.greaterThan(-2.5)),1,0))
 /** With traced light the paint of a room is drawn as if it had this much from everywhere. The light pass knows how much it really is. */
@@ -160,13 +163,18 @@ function plantRooms(){
     value.needsUpdate=true
   }
   /** 1 in and beside a room, and 0 from where its light is not worth tracing. */
-  const nearness=(eye:Vector3)=>{
+  const metresTo=(eye:Vector3)=>{
     let far=Infinity
     for(const [drawn,rooms] of known)if(drawn.visible&&drawn.parent)for(const r of rooms){
       const [u,v]=flat(r,eye.x,eye.z)
       far=Math.min(far,Math.hypot(Math.max(0,Math.abs(u)-r.u),Math.max(0,Math.abs(v)-r.v),Math.max(0,r.low-eye.y,eye.y-r.high)))
     }
-    return Math.min(1,Math.max(0,(FADES-far)/20))
+    return far
+  }
+  /** How much of the light in rooms is to be traced from here, and how far the eye is in one of them. */
+  const nearness=(eye:Vector3)=>{
+    const far=metresTo(eye)
+    return {near:Math.min(1,Math.max(0,(FADES-far)/20)),inside:Math.max(0,1-far/3)}
   }
   return {of,lampOn,mean,count,update,nearness,store}
 }
@@ -177,5 +185,31 @@ export type RoomLights=ReturnType<typeof roomLights>
 
 /** The colour of a surface with the mark of a lit room, where the light pass will ask for it. */
 export const withRoom=(rest:V4,inside:F=float(1))=>vec4(rest.rgb,select(outputMode.lessThan(-1.5).and(outputMode.greaterThan(-2.5)).and(roomShare.greaterThan(0)).and(inside.greaterThan(.5)),ROOMY,rest.a))
-/** Whether this point of a person stands in such a room. */
-export const standsInRoom=()=>select(roomLights().of(positionWorld).greaterThanEqual(int(0)),1,0) as unknown as F
+/** What the threads of a black coat still send back of the light around them. */
+const SHEEN=.032
+let here:F|undefined
+/** How much of the light on this point of somebody who walks about is traced. Each corner of the shape asks where it stands. */
+export const tracedHere=()=>{
+  here??=varying(Fn(()=>select(roomLights().of(positionWorld).greaterThanEqual(int(0)),1,0))() as unknown as F)
+  return step(.5,here).mul(tracedRooms) as unknown as F
+}
+/** The plain paint of a room in place of all light so far. No sky is mirrored there: it drew a pale line around everybody. */
+export const plainHere:Shape=({directDiffuse,indirectDiffuse,directSpecular,indirectSpecular})=>{
+  const traced=tracedHere()
+  for(const part of [directDiffuse,directSpecular,indirectSpecular])part.mulAssign(traced.oneMinus())
+  indirectDiffuse.assign(mix(indirectDiffuse,diffuseColor.rgb.add(SHEEN).mul(PLAIN),traced))
+}
+const roamers=new Map<Shape|undefined,Shape>()
+/** The light of people and of what they carry. In a room whose light is traced it gives way, and the cells of the air around them answer. */
+export function roaming(guess:Shape|undefined):Shape|undefined{
+  if(initialLevel.passes!==3)return guess
+  const known=roamers.get(guess)
+  if(known)return known
+  const shape=tunnelledLike(guess,light=>{guess?.(light);plainHere(light)})
+  roamers.set(guess,shape)
+  return shape
+}
+/** What a lamp around people adds to their colours, which a traced room knows by itself. */
+export const unlessTraced=<K extends 'float'|'vec3'>(glow:Node<K>)=>(initialLevel.passes===3?(glow as unknown as F).mul(tracedHere().oneMinus()):glow) as unknown as Node<K>
+/** The colour of somebody with the mark of a room. `cover` is how much of the point they fill. A mark leaves no room for halves, so there it is all or nothing. */
+export const markHere=(rest:V4,cover:F)=>vec4(rest.rgb,select(tracedHere().greaterThan(0),select(cover.greaterThan(.5),ROOMY,0),cover))
