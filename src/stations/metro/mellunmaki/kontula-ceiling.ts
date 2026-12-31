@@ -4,7 +4,7 @@ import type {Batch,Point} from '../../parts/platforms/frame.js'
 /** Kontula hangs brushed metal plates over its island, with ribs and thin lamps across them. The name runs along both edges on one lit band.
  * Beside a stair only the slanted plates are there: `whole` says which stretches have all of it. */
 export function metalCeiling(solid:Batch,ranges:readonly (readonly [number,number,boolean])[],half:number,y:number,length:number,name:(a:Point,b:Point,h:number)=>void){
-  const metal=0x8b8d93,joint=0x3c3e43,flat=half-1.35,edge=half-.32
+  const metal=0x67696e,joint=0x3c3e43,flat=half-1.35,edge=half-.32
   const plate=(a:number,b:number,z:number,w:number,h:number,k:number,color:number,light:number[])=>
     solid.quad([a,h,z],[b,h,z],[b,k,w],[a,k,w],color,light)
   for(const [from,to,whole] of ranges){
