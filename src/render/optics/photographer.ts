@@ -11,6 +11,8 @@ const weights=vec3(.2126,.7152,.0722)
 export const CAMERA=1,RESPONSE=1
 /** The share of such a noon that is in the picture: 0 at dusk, in winter, rain, snow and under a closed sky. */
 export const photo=number()
+/** What the picture is multiplied by beside the eye. The meter needs it, for its limits are those of the finished picture. */
+export const exposure=number(1)
 
 /** What the film of a noon adds to the one of a clear day: contrast, how much the channels meet, how far strong light is held back, and the foot.
  * Fitted with the meter below to eleven photographs of Helsinki in the summer sun, by what lies below 5, 25, 50, 75 and 95 percent of the picture:
@@ -27,7 +29,7 @@ export const darkOf=(shown:F):F=>smoothstep(.045,.09,shown).oneMinus()
 const WHITES=.42,LEAST=.5,MOST=1.3
 /** How many times further it opens where dark fills the picture. Under a bridge half of the places are dark, in a street at noon a fifth. Then a small bright
  * opening may burn out, for the road under the deck has to be seen: 35 to 50 of 255. */
-const DARK=2.1
+const DARK=1.6
 /** How far the camera opens beside the eye. `fourth` is the mean of `brightOf`, `dark` that of `darkOf` and `eye` what the eye does with that light. */
 export const metered=(fourth:F,dark:F,eye:F):F=>
   mix(1,mix(clamp(float(WHITES).div(max(fourth.pow(.25).mul(eye),1e-3)).pow(.6),LEAST,MOST),DARK,smoothstep(.25,.5,dark)),photo.mul(CAMERA))

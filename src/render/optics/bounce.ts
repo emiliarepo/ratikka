@@ -6,7 +6,7 @@ import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import {brightOf,darkOf,metered} from './photographer.js'
+import {brightOf,darkOf,exposure,metered} from './photographer.js'
 import {initialLevel} from '../levels.js'
 import {whiteSky} from '../daylight.js'
 import {WHITE,whiteIn} from '../film.js'
@@ -303,9 +303,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       }
       const taken=pow(exp2(sum.x.div(max(sum.y,1))).div(.13),-.6).clamp(.26,mix(1.1,BELOW,sky.u.decked)).mul(mix(1,wider,sky.u.traced.mul(sky.u.noon))).toVar()
       if(kept){
-        const dark=float(0).toVar()
-        Loop(PLACES,({i}:{i:Node<'int'>})=>{dark.addAssign(darkOf(kept.element(i).x.mul(taken)).mul(kept.element(i).y))})
-        taken.mulAssign(metered(fourth.div(max(sum.y,1)),dark.div(max(sum.y,1)),taken))
+        const dark=float(0).toVar(),shown=taken.mul(exposure).toVar()
+        Loop(PLACES,({i}:{i:Node<'int'>})=>{dark.addAssign(darkOf(kept.element(i).x.mul(shown)).mul(kept.element(i).y))})
+        taken.mulAssign(metered(fourth.div(max(sum.y,1)),dark.div(max(sum.y,1)),shown))
       }
       wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
