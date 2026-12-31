@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,InstancedMesh,Mesh,MeshLambertMaterial,PerspectiveCamera,OrthographicCamera,type BufferGeometry} from 'three'
+import {BoxGeometry,InstancedMesh,Mesh,MeshLambertMaterial,PerspectiveCamera,OrthographicCamera,Vector3,type BufferGeometry} from 'three'
 
 import {startGraphics} from '../web/render/levels.js'
 
 // The rule holds on High and Ultra only.
 startGraphics(5)
-const {THICK,slimBlock}=await import('../web/render/slim.js'),{HALF,leastOf}=await import('../web/render/gpu/slender.js')
+const {Slim,THICK,slimBlock}=await import('../web/render/slim.js'),{HALF,leastOf}=await import('../web/render/gpu/slender.js')
 const {Batch,linePose,paint}=await import('../web/render/mesh.js')
 const {vertexOf}=await import('./fixtures/shader-uniforms.mjs')
+const {shape}=await import('../web/life/people/kit.js')
 
 const thinOf=(g:BufferGeometry)=>g.getAttribute('thin')
 const drawn=(draw:(b:InstanceType<typeof Batch>)=>void)=>{
@@ -49,6 +50,20 @@ test('only the bars of a row draw lots, and the lots are spread evenly along it'
   const left=lots.flatMap((l,i)=>l<.5?[i]:[])
   assert.ok(left.length>15&&left.length<25)
   assert.ok(left.every((n,i)=>!i||n-left[i-1]<=3))
+})
+
+test('the spokes of a bicycle hold a line too, and its tyres stay as they are',()=>{
+  const slim=new Slim(),wheel=shape(({rod,tube})=>{
+    tube(0x242729,0,0,0,.323,.021,32)
+    for(let i=0;i<20;i++)rod(0x858988,new Vector3(),new Vector3(0,.3*Math.sin(i*Math.PI/10),.3*Math.cos(i*Math.PI/10)),.002,.002,3)
+  },slim),{thin,run,position}=wheel.attributes,tyre=33*6
+  for(let i=0;i<tyre;i++)assert.equal(Math.hypot(thin.getX(i),thin.getY(i),thin.getZ(i)),0)
+  let held=0
+  for(let i=tyre;i<position.count;i++)if(Math.hypot(thin.getX(i),thin.getY(i),thin.getZ(i))>0){
+    held++
+    assert.ok(Math.hypot(run.getX(i),run.getY(i),run.getZ(i))>.97)
+  }
+  assert.ok(held>=20*6)
 })
 
 test('the four samples of a point cannot miss a line of the least width',()=>{

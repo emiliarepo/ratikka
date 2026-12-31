@@ -21,6 +21,10 @@ export const bounds:Record<Kind,Size>={
 /** Of a person with an umbrella, and of a bicycle. */
 const WALK:Size=[.45,.5,2.3],CYCLE:Size=[1,.45,2.1]
 
+/** Metres above the ground from which a body moves with its box, so that the road under it stays. A bicycle stands on two thin tyres,
+ * and what is left out of them smears over the road. */
+const FLOOR=.16,TYRES=.04
+
 // The own tram, one that passes it, the traffic around and the people close by. No extra colour attachment on
 // the city render, and no velocity pass over the buildings or the street.
 const LIMIT=20,ROWS=5
@@ -37,7 +41,7 @@ export function carMotion(){
   let road=new Map<number,RoadBody>(),spare=new Map<number,RoadBody>()
   let seen=new Map<number,Vector3>()
   /** `delta` leads back to where the body was, and `before` is how it was turned there. */
-  function box(camera:PerspectiveCamera,position:Vector3,quaternion:Quaternion,before:Quaternion,half:number,width:number,top:number,dt:number){
+  function box(camera:PerspectiveCamera,position:Vector3,quaternion:Quaternion,before:Quaternion,half:number,width:number,top:number,dt:number,floor=FLOOR){
     if(dt<=0||delta.lengthSq()<1e-7||delta.lengthSq()>(60*dt)**2||count.value>=LIMIT)return
     centre.copy(position).applyMatrix4(camera.matrixWorldInverse)
     // The eye may sit in the very nose of its own tram.
@@ -49,7 +53,7 @@ export function carMotion(){
     axis.set(1,0,0).applyQuaternion(quaternion).applyMatrix3(rotation)
     rows[i+2].set(axis.x,axis.y,axis.z,top)
     delta.applyMatrix3(rotation)
-    rows[i+3].set(delta.x,delta.y,delta.z,0)
+    rows[i+3].set(delta.x,delta.y,delta.z,floor)
     // A bend or the top of a hill turns the far end of a long body by several centimetres a picture.
     spin.copy(quaternion).invert().premultiply(before)
     axis.set(spin.x,spin.y,spin.z).multiplyScalar(spin.w<0?-2:2).applyMatrix3(rotation)
@@ -109,7 +113,8 @@ export function carMotion(){
       delta.subVectors(last,spot)
       // They go where they look, and arms and legs swing too fast for any table.
       turn.setFromEuler(angles.set(0,Math.atan2(delta.x,delta.z),0,'YXZ'))
-      box(camera,spot,turn,turn,...a.pose==='cycle'?CYCLE:WALK,dt)
+      if(a.pose==='cycle')box(camera,spot,turn,turn,...CYCLE,dt,TYRES)
+      else box(camera,spot,turn,turn,...WALK,dt)
     }
   }
   // The current depth supplies the surface. Keep foreground posts and the
@@ -121,7 +126,7 @@ export function carMotion(){
       const j=i.mul(ROWS),at=boxes.element(j),along=boxes.element(j.add(1)),side=boxes.element(j.add(2))
       const q=p.sub(at.xyz).toVar(),y=dot(q,along.xyz.cross(side.xyz))
       If(abs(dot(q,along.xyz)).lessThan(at.w).and(abs(dot(q,side.xyz)).lessThan(along.w))
-        .and(y.greaterThan(.16)).and(y.lessThan(side.w)),()=>{
+        .and(y.greaterThan(boxes.element(j.add(3)).w)).and(y.lessThan(side.w)),()=>{
         point.addAssign(boxes.element(j.add(3)).xyz.add(boxes.element(j.add(4)).xyz.cross(q)))
         Break()
       })
