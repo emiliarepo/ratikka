@@ -7,6 +7,7 @@ import {houseNumber,plateHeight,plateWidth,type Plate} from './numbers.js'
 import {socketBeside} from '../../streets/flags/places.js'
 import {doorPaint,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
+import {approach} from '../../yards/approach.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
@@ -29,6 +30,7 @@ export function entrances(b:House,painted:ReturnType<typeof paintedWalls>,tile:T
     const w=right-left,{x,z}=wall.at((left+right)/2,bottom),{dx,dz}=wall
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
     const box=frame(solids,x,z,dx,dz),ground=localSurface(tile,x-dz*.45,z+dx*.45).y,rise=bottom-ground
+    if(rise>-.1&&rise<.55)approach(tile,solids,x,z,-dz,dx,b.seed)
     // Up to three steps. Where the floor lies higher, the map has stairs or the door is not real.
     if(rise>.03&&rise<.55){
       const n=Math.max(1,Math.round(rise/.17))

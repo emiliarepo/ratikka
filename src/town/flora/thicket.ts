@@ -1,3 +1,4 @@
+import {sizes} from '../yards/sizes.js'
 import {random} from '../../core/random.js'
 import {localSurface,surfaceId,type Tile} from '../ground/spatial.js'
 import type {Work} from '../../core/works.js'
@@ -66,7 +67,7 @@ function gather(rows:number[][],r:()=>number):Shoots {
   return {n,root,way,sort}
 }
 
-export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>
+export type Ground=Pick<Tile,'key'|'h'|'ground'|'blocked'|'dim'|'factor'|'x'|'z'|'shift'|'walls'>&{props?:Tile['props']}
 /** What grows low in one cell: hedges and shrubs on their beds, and weeds in lawns, along kerbs and at the foot of walls. Tracks come as in
  * `sowSteps`. `taken` says whether something lies over a place or the ground is gone there. */
 export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Thicket>{
@@ -83,9 +84,12 @@ export function* thicketSteps(tile:Ground,i:number,k:number,near:readonly number
   // How far each point lies inside its bed, in steps.
   const deep=new Float32Array(WIDE*WIDE),place=(n:number)=>[x0+(n%WIDE-RIM)*STEP,z0+(Math.floor(n/WIDE)-RIM)*STEP] as const
   let any=false
+  // A planted hedge is on no map. It is a narrow bed of its own.
+  const hedges=(tile.props??[]).filter(([kind,x,,z])=>kind==='hedge'&&x>x0-4&&z>z0-4&&x<x0+CELL+4&&z<z0+CELL+4).map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)])
+  const planted=(x:number,z:number)=>hedges.some(([a,b,c,s])=>Math.abs((x-a)*c+(z-b)*s)<sizes.hedge[0]+.1&&Math.abs((z-b)*c-(x-a)*s)<sizes.hedge[1])
   for(let n=0;n<deep.length;n++){
     const [x,z]=place(n)
-    if(surfaceId(tile,x,z)!==SHRUB)continue
+    if(surfaceId(tile,x,z)!==SHRUB&&!planted(x,z))continue
     any=true
     deep[n]=RIM
   }

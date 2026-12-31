@@ -10,6 +10,7 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
 import {trodden} from '../../render/wear.js'
+import {slabsOf} from '../yards/approach.js'
 import {initialLevel} from '../../render/levels.js'
 
 // The grass of Ultra. A lawn in a suburb is no carpet: it is mown and grows again in clumps, sends up seed heads, stands long where
@@ -164,7 +165,8 @@ function* bounds(tile:Tile,x0:number,z0:number,ground:(x:number,z:number)=>numbe
   yield
   const post=(x:number,z:number,r:number)=>around(x-r-1,z-r-1,x+r+1,z+r+1,(u,v)=>Math.hypot(u-x,v-z)-r)
   for(const [x,,z,h,kind] of tile.plants)if(h>3&&kind!=='bush')post(x,z,.1+h*.02)
-  for(const [,x,,z] of tile.props)post(x,z,.08)
+  for(const [kind,x,,z,,size] of tile.props)post(x,z,kind==='trod'?size*.8:.08)
+  for(const [x,z,r] of slabsOf(tile))post(x,z,r*.9)
   return {edge,foot}
 }
 

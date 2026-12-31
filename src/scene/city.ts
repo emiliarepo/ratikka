@@ -1,6 +1,7 @@
 import {drought} from '../render/helsinki.js'
 import {updateParking} from '../town/ground/solids.js'
 import {fence} from '../town/buildings/walls.js'
+import {fewer} from '../town/yards/sizes.js'
 import {initialLevel,overlooked,type Level} from '../render/levels.js'
 import {hydrate,surfaceId} from '../town/ground/spatial.js'
 import {deckTops} from '../town/ground/deck-tops.js'
@@ -721,6 +722,7 @@ export class CityView {
     const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
     const raw=await(bytes?decodeEastAsset(bytes).then(raw=>hydrate(raw,false,this.trams(key),initialLevel.passes===3)):this.reader.read(key))
     if(!wanted())return
+    if(initialLevel.compact)raw.props=fewer(raw.props)
     const tile=fitEastTile(raw,this.regional??this.eastAtlas)
     const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
     const terminal=this.rata?.fitTerminal?.(street)
@@ -1178,6 +1180,8 @@ export class CityView {
       if(props?.userData.parking)updateParking(tile,this.ground.parking?.empty(tile))
       const approach:unknown=props?.userData.approach
       if(typeof approach==='function')approach.call(props,p.x,p.z,this.hold?.able)
+      const yards:unknown=props?.userData.yards
+      if(typeof yards==='function')yards(ctx.year?'summer':ctx.season,ctx.weather==='rain'||ctx.weather==='snow',ctx.hour)
     }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900

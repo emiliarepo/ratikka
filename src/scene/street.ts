@@ -47,6 +47,7 @@ import {roads} from '../town/streets/roads/index.js'
 import {kerbstones} from '../town/streets/roads/stone.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
 import {WireRibbons} from '../town/track/wires/index.js'
+import {drawYards,seasonalYards} from '../town/yards/draw.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
@@ -159,6 +160,12 @@ function cabinet(p:LinePose,m:Batch){
       for(let i=0;i<3;i++)m.axis(p,.196*side,.24+.034*i,.205*door,.01,.014,.254,0x555d56)
     }
     m.axis(p,.198*side,.92,.208,.012,.08,.113,0xe2c05b)
+    // Stickers, and what is left of older ones.
+    const n=Math.abs(Math.round(p.x*17+p.z*29+side*5))
+    for(let i=0;i<n%5;i++){
+      const y=.72+(n*7+i*31)%37*.011,z=-.34+(n*3+i*47)%67*.0102,w=.055+(n+i*13)%5*.012,h=.05+(n+i*7)%4*.017,tilt=((n+i*11)%9-4)*.02,out=.198*side+side*.003*(i+1)
+      m.quad(xyz(p,out,y-h,z-w+tilt),xyz(p,out,y-h,z+w+tilt),xyz(p,out,y+h,z+w-tilt),xyz(p,out,y+h,z-w-tilt),[0xd8d4c8,0x24282b,0xb8412f,0xd9b53a,0x3d6d86,0x6d9a5a,0xc9c4b6][(n+i*5)%7])
+    }
   }
 }
 
@@ -299,6 +306,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
       if(type==='bollard')bollard(p,props)
     }
   }
+  yield* drawYards(tile,level,props,paint,shade)
   for(const row of tile.roadside?.signals??[])drawSignals(row,props,level)
   for(const sign of tile.roadside?.signs??[])drawSign(sign,props,level)
   yield
@@ -344,6 +352,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const stones=initialLevel.passes===3?kerbstones(tile):undefined
   if(stones)root.add(stones)
   kaarlenkatu(tile,level,props)
+  if(!level&&!initialLevel.compact)seasonalYards(tile,root,pore)
   yield
   markSetts(paint,tile)
   for(const steps of [water.meshing(drainWater(),'water into drains'),props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
