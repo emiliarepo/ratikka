@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Matrix4,BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Object3D,Vector3} from 'three'
+import {BoxGeometry,Group,Matrix4,Mesh,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Object3D,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 
@@ -64,6 +64,29 @@ test('snow falls seldom, and never when none lies',()=>{
   const often=ride(20)
   assert.ok(often<50,'at most every 24 seconds: '+often)
 })
+test('snow on things is busy until all have their caps, and a thing that hides keeps its own',()=>{
+  const caps=createCaps(()=>({y:-5})),layer=new Group(),eye=new Vector3(),things=[2,4,6].map(x=>{
+    const mesh=new Mesh(new BoxGeometry(.4,1,.4),new MeshBasicMaterial())
+    mesh.position.x=x
+    layer.add(mesh)
+    return mesh
+  })
+  layer.updateMatrixWorld(true)
+  const step=()=>caps.update(1/60,true,eye,[layer],()=>[])
+  step()
+  for(let i=0;i<900&&caps.busy;i++)step()
+  assert.equal(caps.group.children.length,3,'a picture that waits for them shows them all')
+  const before=[...caps.group.children]
+  things[1].visible=false
+  for(let i=0;i<60;i++)step()
+  assert.deepEqual(caps.group.children.map(o=>o.visible),[true,false,true])
+  things[1].visible=true
+  for(let i=0;i<60;i++)step()
+  assert.deepEqual(caps.group.children,before,'the same snow, not a new one')
+  assert(before.every(o=>o.visible))
+  caps.dispose()
+})
+
 test('one look around the street serves many caps, the nearest first',()=>{
   const caps=createCaps(()=>({y:-9})),street=new Group(),probe=new Object3D(),eye=new Vector3()
   let looks=0

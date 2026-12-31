@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cos,dot,exp2,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,log2,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {MOVING,WINDOW} from '../gpu/lamplight.js'
+import {lanternLight} from '../gpu/street-pool.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {pick} from '../gpu/passes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
@@ -43,12 +44,14 @@ const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
 /** The light of a wall at night when somebody is behind every window that has a lamp, and that of the stairs and halls, which burn until the morning. */
-const HOMES=.075,STAIRS=.012
-/** How far the eye opens at most in a street with lamps. */
-const OPEN=1.25
+const [HOMES,STAIRS]=initialLevel.passes===3?[.035,.006]:[.075,.012]
+/** How far the eye opens at most, and in a street with lamps on Ultra. There it stays with what they light, and a corner that they miss may be dark. */
+const OPEN=1.25,BY_LAMPS=initialLevel.passes===3?1.08:OPEN
 /** In a street without lamps the eye of Ultra opens this many times further. It goes by the picture, in powers of two of its light: at the
  * first number there is no lamp, and at the second a street is lit. The light of the grid does not tell the two apart, as both have the same sky. */
 const DARK_STREET=2,UNLIT=-7,LAMPLIT=-4.7
+/** A lamp in the picture keeps it from that, however dark the rest is: how bright a place under a lamp is at least, and in what share of the places. */
+const LIT_PLACE=[.02,.07] as const,LIT_SHARE=[.05,.18] as const
 /** How far that eye opens below a bridge, before WIDER. The street outside stays in the picture, and a camera exposes for some of it. Fully
  * open, the sunlit road there was white and the underside of the deck pale grey. */
 const BELOW=.68
@@ -108,7 +111,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const way=light.w.sub(4+WINDOW)
           shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
         })
-        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(30)).mul(4.1)))
+        const sent=left.mul(left).mul(shape).div(d.add(30)).mul(4.1).toVar()
+        If(light.w.lessThan(0),()=>{sent.assign(lanternLight(l,d,left,light.w))})
+        sum.addAssign(light.rgb.mul(sent).mul(max(0,dot(n,l))))
       })
     })
     // A spot right by a lamp must not outshine the whole street.
@@ -278,7 +283,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(luminance(seen.rgb.div(max(seen.w,.05))),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,OPEN),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar(),all=vec3(0).toVar(),fourth=float(0).toVar()
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,mix(OPEN,BY_LAMPS,night)),smoothstep(.1,.6,seen.w)).mul(sky.u.traced.mul(sky.u.noon).mul(sky.u.lid.oneMinus()).mul(.55).add(1)).toVar(),white=vec3(0).toVar(),wider=float(WIDER).toVar(),all=vec3(0).toVar(),fourth=float(0).toVar()
     If(sky.u.daylit.greaterThan(0),()=>{
       // The stops of the city in x, the number of its places in y, and on Ultra in z and w how many the sun could reach and how many it does.
       const {clouds}=sky,hidden=clouds?clouds.through(eyeWay.mul(30).add(eyeAt).xz).oneMinus().mul(clouds.shading).toVar():float(0)
@@ -317,12 +322,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       wanted.assign(mix(wanted,taken,sky.u.daylit.mul(step(1,sum.y))))
     })
     if(initialLevel.passes===3)If(night.greaterThan(0).and(sky.u.daylit.lessThanEqual(0)),()=>{
-      const sum=vec2(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
+      const sum=vec3(0).toVar(),size=vec2(maps.picture.size(int(0) as unknown as Node) as unknown as V2).toVar()
       Loop(METER[0]*METER[1],({i}:{i:Node<'int'>})=>{
         const at=vec2(mod(float(i),METER[0]),floor(float(i).div(METER[0]))).add(.5).div(vec2(...METER)).toVar()
-        sum.addAssign(vec2(log2(luminance(pick(maps.picture,at,size).rgb).clamp(.0005,1)),1).mul(step(ABOARD,pick(maps.range,at,size).r)))
+        const light=luminance(pick(maps.picture,at,size).rgb).toVar(),z=pick(maps.range,at,size).r.toVar()
+        sum.addAssign(vec3(log2(light.clamp(.0005,1)),1,smoothstep(...LIT_PLACE,light).mul(step(z,FAR_AWAY))).mul(step(ABOARD,z)))
       })
-      const seen=smoothstep(UNLIT,LAMPLIT,sum.x.div(max(sum.y,1))).oneMinus().mul(step(1,sum.y))
+      const seen=smoothstep(UNLIT,LAMPLIT,sum.x.div(max(sum.y,1))).oneMinus().mul(step(1,sum.y)).mul(smoothstep(...LIT_SHARE,sum.z.div(max(sum.y,1))).oneMinus())
       wanted.mulAssign(mix(1,DARK_STREET,seen.mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
     })
     const held=eye.element(int(0))
@@ -334,7 +340,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   })().compute(1)
   adapt.setName('Eye')
   /** How far the eye is open: 1 as a rule. */
-  const open=mix(1,eye.element(int(0)).x,surroundings.share),white=exp2(eye.element(int(0)).yzw.mul(surroundings.share))
+  const opened=number(),open=mix(1,eye.element(int(0)).x,opened),white=exp2(eye.element(int(0)).yzw.mul(opened))
 
   let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0,since=0
   /** How often the light has changed, and how often by so much that somebody must have moved the clock. */
@@ -386,13 +392,28 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
   }
-  /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. */
-  function update(camera:T.Camera,share:number,fine:boolean,traced=false){
+  /** How wide the eye opens for what it sees. */
+  function meter(camera:T.Camera,fine:boolean,steady:boolean){
+    const now=performance.now()
+    pace.value=since<40&&!steady?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
+    then=now
+    eyeAt.value.copy(camera.position)
+    camera.getWorldDirection(eyeWay.value)
+    if(fine)display.compute(adapt)
+  }
+  /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. An eye that flies up or down is `lifted` so far, from 0 to 1.
+   * It outruns the grid, which would come and go at once, and the whole picture would be a sixth darker from one moment to the next. */
+  function update(camera:T.Camera,share:number,fine:boolean,traced=false,lifted?:number){
+    const goal=fine?share:share*.5,flies=lifted!==undefined
+    if(flies)share*=1-lifted
     painted.value=traced?1:0
     // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
-    const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
+    const show=()=>{
+      const near=surroundings!.share.value=(fine?share:share*.5)*grown
+      opened.value=flies?opened.value+Math.max(-.025,Math.min(.025,goal-opened.value)):near
+    }
     if(!fine)filled[0]=false
-    if(!share){filled=[false,false];grown=0;waiting=false;show();return}
+    if(!share){filled=[false,false];grown=0;waiting=false;show();if(flies)meter(camera,fine,true);return}
     const {position}=camera,{unseen}=display,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
     // The maps end 384 m away. Beyond half of that they are of no use at the new place.
@@ -406,7 +427,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       hasty=Math.max(hasty,TURNS[1]*4)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
-    if(!placed){filled=[false,false];grown=0;waiting=true;show();return}
+    if(!placed){filled=[false,false];grown=0;waiting=true;show();if(flies)meter(camera,fine,true);return}
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
@@ -437,15 +458,10 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     surroundings!.fine.value=fine?1:0
     grown=!settled||fine&&looks[0]?0:unseen?1:Math.min(1,grown+1/GROW)
     show()
-    const now=performance.now()
     // Right after a jump the light still settles, and the eye with it.
     since=grown<1?0:since+1
     waiting=since<SEEN
-    pace.value=since<40?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
-    then=now
-    eyeAt.value.copy(position)
-    camera.getWorldDirection(eyeWay.value)
-    if(fine)display.compute(adapt)
+    meter(camera,fine,flies)
   }
   /** Look at the city from above anew, as after a jump. */
   function again(){placed=false;above.stop()}

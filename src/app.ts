@@ -26,6 +26,7 @@ import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
+import {Manners} from './travel/manner.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
@@ -171,6 +172,8 @@ export class Player{
   private ratedAt=-Infinity
   private nextSeen=0
   // Phones slow down under load and heat, so only they trade detail for pace.
+  /** How trams are driven. It stays on this device. */
+  readonly manners=new Manners({read:()=>getItem('manners'),write:rides=>{putItem('manners',rides)}})
   private readonly steady=createSteady(steps=>this.stage.reduce(steps),line=>this.note(line,false),state=>putItem('steady',state))
   nextMap:number
   private nextSky=0
@@ -295,6 +298,8 @@ export class Player{
       if(node)node.hidden=true
       tell(line,4200)
     }
+    this.manners.onSigh=()=>{if(settings.captions)caption('Taas tuo.',3)}
+    this.manners.onBell=()=>stage.sound.bell()
     const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
     stage.game.onAside=maker=>{
       const line=aside.next(stage.game.elapsed)
@@ -470,6 +475,18 @@ export class Player{
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
+    }
+  }
+  /** The whole city from high above, while the journey goes on. Without the houses of the region, and on a phone, the camera only flies over the roofs. */
+  async riseAbove(){
+    const {journeys,stage}=this
+    if(this.loading||this.metro)return
+    if(limitedMemory||!stage.city.meta.extras?.includes('houses.rc')||!stage.skyAbove())return void new Bird(this)
+    try{
+      const {Above}=await part(import('./scene/above/index.js'))
+      if(journeys===this.journeys&&!this.loading&&!stage.lens.bird)new Above(this)
+    }catch(error){
+      console.warn('The view from above is unavailable',error)
     }
   }
   /** The city from dusk to dawn above the place where the player is, and back. Below the ground there is no way up. */
@@ -925,7 +942,7 @@ export class Player{
     const {game:g,stage:s}=this
     const w=this.metro
     if(s.lens.bird)return s.lens.bird.action(a)
-    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
+    if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?void this.riseAbove():new Photo(this)
     if(a==='night'&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return void this.watchNight()
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
@@ -1176,6 +1193,7 @@ export class Player{
           const mode=g.mode
           this.stage.frame(dt,input)
           if(mode!==g.mode)this.transition()
+          this.manners.update(dt,g)
           this.subway?.surface()
         }
         g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)
@@ -1290,6 +1308,7 @@ async function boot(shell?:BootShell){
   // Checks and their pictures choose every weather themselves.
   if(qa){
     stage.passing.chance=0
+    stage.days.fixed=stage.photoDays.fixed=true
     stage.spells.fixed=0
   }
   stage.damp.before=()=>settings.live?today.wet:0

@@ -5,8 +5,9 @@ import {SPREAD,shelf,turned} from './shelf.js'
 import {surfaceId,type Tile} from './spatial.js'
 
 /** What lies in the asphalt of a street, in the order in which one lies on the other: the concrete that a track is cast in, new asphalt in a
- * straight cut, what engines drip where cars wait, bitumen over a crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
-export const SLAB=1,PATCH=2,OIL=3,SEAL=4,CRACK=5,LID=6,GULLY=7
+ * straight cut, a net of cracks where heavy wheels brake, what engines drip where cars wait, the joint between two strips of the paver, bitumen
+ * over a crack, a crack that nobody closed yet, an iron lid and the grate of a gully. */
+export const SLAB=1,PATCH=2,NET=3,OIL=4,SEAM=5,SEAL=6,CRACK=7,LID=8,GULLY=9
 export interface Mark {
   kind:number
   /** Its middle in the world, and the way along the street. */
@@ -17,8 +18,12 @@ export interface Mark {
   tone:number
   /** From 0 to 1, for what else differs from one to the next. */
   seed:number
+  /** Years since somebody made it. */
+  age:number
+  /** Metres that it lies below the road around it. What stands proud is below 0. */
+  deep:number
 }
-type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown;buildings?:readonly {rings:readonly (readonly (readonly (readonly number[])[])[])[]}[]}
+type Place=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'>&{streets?:unknown;props?:readonly (readonly unknown[])[];buildings?:readonly {rings:readonly (readonly (readonly (readonly number[])[])[])[]}[]}
 /** Asphalt of a carriageway and of a pavement, and granite setts, by the numbers of the compiler. */
 const CARRIAGEWAY=7,PAVEMENT=23,SETTS=22
 /** The iron lid, and the gully with its frame, in metres from the middle. */
@@ -28,6 +33,11 @@ const hash=(x:number,z:number)=>{
   const h=Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(z*10),19349663)
   return Math.imul(h^h>>>13,1274126177)
 }
+
+/** How bright asphalt is after so many years, as a share of what it becomes in the end. It is laid black, and tyres and sun wear it grey. */
+const worn=(years:number)=>.5+.5*(1-Math.exp(-years/7))
+/** Filled ground settles for some years. A hand's width of new asphalt may stand a little proud before that. */
+const settled=(years:number,lot:number)=>(1-Math.exp(-years/4))*(.003+.011*lot)-.002
 
 /** Everything on one street. Most of it is calm: something new every 20 to 60 metres, closer where the road is tired. */
 function streetMarks(tile:Place,street:Street,out:Mark[]){
@@ -41,11 +51,11 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       return drift((tile.x+p.x)/170+3.7,(tile.z+p.z)/170-8.1)
     }
     /** A box from `s` over `length` metres, `off` metres right of the line. A straight box leaves a bend, so there it has to be short. */
-    const lay=(kind:number,s:number,length:number,off:number,width:number,tone:number)=>{
+    const lay=(kind:number,s:number,length:number,off:number,width:number,tone:number,age=0,deep=0)=>{
       const p=street.at(s),q=street.at(s+length)
       if(length>4&&p.nx*q.nx+p.nz*q.nz<1-.32/length**2)return false
       const m=street.at(s+length/2),x=(p.x+p.nx*off+q.x+q.nx*off)/2,z=(p.z+p.nz*off+q.z+q.nz*off)/2
-      out.push({kind,x:tile.x+x,z:tile.z+z,tx:m.nz,tz:-m.nx,long:length/2,wide:width/2,tone,seed:rand()})
+      out.push({kind,x:tile.x+x,z:tile.z+z,tx:m.nz,tz:-m.nx,long:length/2,wide:width/2,tone,seed:rand(),age,deep})
       return true
     }
     const asphalt=(s:number,off:number,reach:number,kind=CARRIAGEWAY)=>{
@@ -55,16 +65,27 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
         return x>=0&&z>=0&&x<192&&z<192&&surfaceId(tile,tile.x+x,tile.z+z)===kind
       })
     }
-    /** New asphalt is black and turns grey, and in the end it is paler than the road around it. */
-    const age=()=>{
-      const r=rand()
-      return r<.34?.5+.14*rand():r<.78?.7+.15*rand():1.12+.14*rand()
+    // Busy streets are laid again sooner. All that lies in one is younger than the street.
+    const laid=4+(street.rank>4?14:26)*rand()
+    /** Somebody dug here and filled it up. Its stones come from another quarry, so an old one may be paler than the road. */
+    const dug=(s:number,length:number,off:number,width:number)=>{
+      const age=laid*rand()**1.5
+      return lay(PATCH,s,length,off,width,worn(age)/worn(laid)*(.9+.3*rand()),age,settled(age,rand()))
     }
-    // A machine lays a street lane by lane, and years apart. So lanes differ, and meet in a straight joint.
-    const {lines:kerbs}=lanes(street,street.at((a+b)/2))
+    // The paver runs once each way. Its joint keeps clear of the middle, where the paint lies.
+    const {lines:kerbs}=lanes(street,street.at((a+b)/2)),beside=(rand()<.5?-1:1)*(.16+.2*rand())
+    const joint=(lines:readonly number[],l:number)=>(lines[l]??NaN)+(l>0&&l<lines.length-1?beside:0)
+    if(street.rank>0)for(let l=1;l<kerbs.length-1;l++)for(let s=a;s<b-2;){
+      const length=[44,22,11,5].find(length=>{
+        const long=Math.min(length,b-s)
+        return lay(SEAM,s,long,joint(lanes(street,street.at(s+long/2)).lines,l),.03,1,laid)
+      })
+      s+=length??5
+    }
+    // Years later one lane gets a new surface, and the other one does not.
     if(street.rank>0)for(let l=0;l<kerbs.length-1;l++)for(let s=a+30*rand()-15;s<b-8;){
-      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),right=lines[l+1]??NaN,tone=rand()<.62?.64+.17*rand():1.14+.16*rand()
-      if(rand()<.55&&right-lines[l]>2.2)[1,.6,.35].some(share=>lay(PATCH,from,length*share,(lines[l]+right)/2,right-lines[l]-.04,tone))
+      const from=Math.max(a,s),length=Math.min(b-from,22+58*rand()),{lines}=lanes(street,street.at(from+length/2)),left=joint(lines,l),right=joint(lines,l+1),age=laid*rand(),tone=worn(age)/worn(laid)*(rand()<.6?.86+.1*rand():1.08+.16*rand())
+      if(rand()<.55&&right-left>2.2)[1,.6,.35].some(share=>lay(PATCH,from,length*share,(left+right)/2,right-left-.04,tone,age,-.003))
       s=from+length+8+44*rand()
     }
     for(let s=a+2+18*rand();s<b-3;s+=(52-26*tired(s))*(.6+.8*rand())){
@@ -72,48 +93,58 @@ function streetMarks(tile:Place,street:Street,out:Mark[]){
       if(pick<.36){
         // A trench along the street, for a pipe or a cable.
         const length=Math.min(room,5+11*rand())
-        lay(PATCH,s,length,left+pitch*(.2+.6*rand()),.65+.35*rand(),age())
+        dug(s,length,left+pitch*(.2+.6*rand()),.65+.35*rand())
       }else if(pick<.74){
         const length=Math.min(room,1.1+2.3*rand())
-        lay(PATCH,s,length,left+pitch*(.3+.4*rand()),1+.9*rand(),age())
+        dug(s,length,left+pitch*(.3+.4*rand()),1+.9*rand())
       }else{
         // A trench across, from one kerb to the middle or to the other one.
         const whole=rand()<.35,side=rand()<.5,from=side||whole?-p.left:0,to=side&&!whole?0:p.right
-        lay(PATCH,s,.6+.4*rand(),(from+to)/2,to-from,age())
+        dug(s,.6+.4*rand(),(from+to)/2,to-from)
       }
     }
+    // Where wheels brake year after year the ground gives way, and the road breaks into a net.
+    const broken=(s:number,length:number,off:number)=>{if(s>a&&s+length<b)lay(NET,s,length,off,.7+.5*rand(),1,laid,.004+.01*rand())}
     // Cars wait at a stop line, and drip there.
     for(const [,at,sign] of street.marks){
       const {lines,centre=0}=lanes(street,street.at(at)),s=sign>0?at-13:at+1
       if(s<a||s+12>b)continue
-      for(let l=0;l<lines.length-1;l++)if(street.flags&ONEWAY||l<centre===sign<0)lay(OIL,s,12,(lines[l]+lines[l+1])/2,1.1,.6+.25*rand())
+      for(let l=0;l<lines.length-1;l++)if(street.flags&ONEWAY||l<centre===sign<0){
+        const mid=(lines[l]+lines[l+1])/2
+        lay(OIL,s,12,mid,1.1,.6+.25*rand())
+        if(laid>9&&rand()<.6)broken(sign>0?at-1.5-4*rand():at+1.5,2+2.5*rand(),mid+(rand()<.5?-.78:.78))
+      }
+    }
+    if(laid>9)for(let s=a+50*rand();s<b-6;s+=40+60*rand()){
+      const {lines}=lanes(street,street.at(s)),outer=rand()<.5?0:lines.length-2
+      if(rand()<tired(s)*1.1)broken(s,1.5+3.5*rand(),(lines[outer]+lines[outer+1])/2+(rand()<.5?-.78:.78))
     }
     // Where two strips of asphalt meet, the joint opens first. Frost breaks the rest across.
     for(let s=a+12*rand();s<b-6;s+=14+30*rand()){
       const {lines}=lanes(street,street.at(s)),worn=tired(s)
       if(rand()>worn*1.1)continue
       const i=lines.length>2?1+Math.floor(rand()*(lines.length-2)):Math.floor(rand()*2)
-      lay(rand()<.6?SEAL:CRACK,s,Math.min(b-s-1,6+13*rand()),lines[i]+(rand()-.5)*.5,.05+.03*rand(),1)
+      lay(rand()<.6?SEAL:CRACK,s,Math.min(b-s-1,6+13*rand()),joint(lines,i)+(rand()-.5)*.2,.05+.05*rand(),1,laid*.6*rand(),-.002)
     }
     for(let s=a+5+20*rand();s<b-2;s+=17+34*rand()){
       const p=street.at(s),{lines}=lanes(street,p)
       if(rand()>tired(s)*1.05)continue
-      const l=Math.floor(rand()*(lines.length-1)),whole=rand()<.4,from=whole?-p.left+.2:lines[l],to=whole?p.right-.2:lines[l+1]
+      const l=Math.floor(rand()*(lines.length-1)),whole=rand()<.75,from=whole?-p.left+.2:lines[l],to=whole?p.right-.2:lines[l+1]
       // It runs across, so its length lies the other way.
       const x=p.x+p.nx*(from+to)/2,z=p.z+p.nz*(from+to)/2
-      out.push({kind:rand()<.55?SEAL:CRACK,x:tile.x+x,z:tile.z+z,tx:p.nx,tz:p.nz,long:(to-from)/2,wide:.022+.018*rand(),tone:1,seed:rand()})
+      out.push({kind:rand()<.55?SEAL:CRACK,x:tile.x+x,z:tile.z+z,tx:p.nx,tz:p.nz,long:(to-from)/2,wide:.022+.024*rand(),tone:1,seed:rand(),age:laid*.6*rand(),deep:-.002})
     }
     for(let s=a+3+22*rand();s<b-1.5;s+=24+34*rand()){
       const {lines}=lanes(street,street.at(s)),l=Math.floor(rand()*(lines.length-1)),off=(lines[l]+lines[l+1])/2+(rand()-.5)*.5
       const paved=asphalt(s,off,LID_REACH+.15)
       if(!paved&&!asphalt(s,off,LID_REACH+.15,SETTS))continue
-      if(paved&&rand()<.35)lay(PATCH,s-.62,1.24,off,1.24,.7+.15*rand())
+      if(paved&&rand()<.35)dug(s-.62,1.24,off,1.24)
       lay(LID,s-LID_REACH,2*LID_REACH,off,2*LID_REACH,1)
     }
     // Cables lie below the pavement, and somebody digs for them more often than for a pipe in the road.
     for(const side of [-1,1])for(let s=a+3+24*rand();s<b-4;s+=16+34*rand()){
       const length=Math.min(b-s-.5,1.4+10*rand()**2),wide=.45+.5*rand(),out=.75+1.5*rand(),off=(at:number)=>{const p=street.at(at);return side*((side<0?p.left:p.right)+out)}
-      if([0,.25,.5,.75,1].every(t=>asphalt(s+length*t,off(s+length*t),wide/2+.12,PAVEMENT)))lay(PATCH,s,length,off(s+length/2),wide,age())
+      if([0,.25,.5,.75,1].every(t=>asphalt(s+length*t,off(s+length*t),wide/2+.12,PAVEMENT)))dug(s,length,off(s+length/2),wide)
     }
     if(street.rank>1)for(const side of [-1,1])for(let s=a+4+26*rand();s<b-2;s+=34+24*rand()){
       const p=street.at(s),off=side*((side<0?p.left:p.right)-GULLY_REACH-.12)
@@ -149,8 +180,17 @@ function driveMarks(tile:Place,out:Mark[]){
     const long=kind===PATCH?.6+1.9*rand()**2:1.2+2.4*rand(),wide=kind===PATCH?.35+.8*rand():.025+.03*rand()
     // The whole of it lies in the asphalt.
     if(![-1,0,1].every(a=>[-1,1].every(b=>surfaceId(tile,x+tx*(long+.3)*a-tz*(wide+.3)*b,z+tz*(long+.3)*a+tx*(wide+.3)*b)===CARRIAGEWAY)))continue
-    const age=rand()
-    out.push({kind,x,z,tx,tz,long,wide,tone:kind===PATCH?age<.4?.52+.14*rand():age<.8?.72+.14*rand():1.13+.13*rand():1,seed:rand()})
+    const laid=12+20*rand(),age=laid*rand()**1.5
+    out.push({kind,x,z,tx,tz,long,wide,tone:kind===PATCH?worn(age)/worn(laid)*(.9+.3*rand()):1,seed:rand(),age,deep:kind===PATCH?settled(age,rand()):-.002})
+  }
+}
+/** An engine that stands in the same bay every night drips on the same spot. */
+function bayMarks(tile:Place,out:Mark[]){
+  for(const [kind,x,,z,yaw] of tile.props??[]){
+    if(kind!=='parked_car'||typeof x!=='number'||typeof z!=='number'||typeof yaw!=='number')continue
+    const rand=random(hash(x,z)),end=rand()<.75?1.35:-1.35,tx=Math.cos(yaw),tz=Math.sin(yaw)
+    if(rand()<.7&&[CARRIAGEWAY,PAVEMENT].includes(surfaceId(tile,x+tx*end,z+tz*end)))
+      out.push({kind:OIL,x:x+tx*end,z:z+tz*end,tx,tz,long:.35+.35*rand(),wide:.25+.2*rand(),tone:.5+.5*rand(),seed:rand(),age:3,deep:0})
   }
 }
 const known=new WeakMap<object,readonly Mark[]>()
@@ -162,6 +202,7 @@ export function repairs(tile:Place):readonly Mark[]{
     const out:Mark[]=[]
     for(const street of streetsOf(tile.streets))streetMarks(tile,street,out)
     driveMarks(tile,out)
+    bayMarks(tile,out)
     known.set(key,marks=out)
   }
   return marks
@@ -177,7 +218,7 @@ export function* slabs(track:Iterable<{a:Point;b:Point;s:number;bridge?:boolean}
   const slab=():Mark[]=>{
     if(!from||!to)return []
     const l=Math.hypot(to.x-from.x,to.z-from.z)
-    return l<.05?[]:[{kind:SLAB,x:(from.x+to.x)/2,z:(from.z+to.z)/2,tx:(to.x-from.x)/l,tz:(to.z-from.z)/l,long:l/2,wide:TRACK,tone:from.joint?1:0,
+    return l<.05?[]:[{kind:SLAB,x:(from.x+to.x)/2,z:(from.z+to.z)/2,tx:(to.x-from.x)/l,tz:(to.z-from.z)/l,long:l/2,wide:TRACK,tone:from.joint?1:0,age:10,deep:0,
       seed:Math.abs(hash(Math.floor((from.s+2*NEAR)/POUR)*7,0))%997/997}]
   }
   const away=(end:Point)=>{
@@ -219,14 +260,16 @@ export function drips(line:readonly (readonly number[])[]){
   for(let i=1,from=line[0];i<line.length;i++){
     const [x,,z]=line[i],l=Math.hypot(x-from[0],z-from[2])
     if(l<5&&i<line.length-1||l<.5)continue
-    out.push({kind:OIL,x:(x+from[0])/2,z:(z+from[2])/2,tx:(x-from[0])/l,tz:(z-from[2])/l,long:l*.8,wide:.42,tone:.75+.4*(hash(x,z)>>>8)/2**24,seed:0})
+    out.push({kind:OIL,x:(x+from[0])/2,z:(z+from[2])/2,tx:(x-from[0])/l,tz:(z-from[2])/l,long:l*.8,wide:.42,tone:.75+.4*(hash(x,z)>>>8)/2**24,seed:0,age:3,deep:0})
     from=line[i]
   }
   return out
 }
 
+/** Steps to a year and to a metre, and the middle of the second, as the shader reads an age and a depth. */
+export const YEAR=5,DEPTHS=4000
 /** Metres that a mark reaches past its own box, with the soaked asphalt around it. */
-const HEM=.3
+const HEM=.36
 /** Write the marks around an eye below the picture of the wheel tracks: `track` and what the tiles hold. `clear` says where a lid may lie, and `only` leaves out all other kinds. */
 export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:number,clear:(mark:Mark)=>boolean,track:readonly Mark[]=[],only=0){
   const west=x-SPREAD/2,north=z-SPREAD/2,{squares,free,put,word,place}=shelf(data,0,x,z),near=[...track]
@@ -240,7 +283,7 @@ export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:numbe
   }
   near.sort((a,b)=>a.kind-b.kind)
   for(const mark of near){
-    const {kind,x,z,tx,tz,long,wide,tone,seed}=mark,cells=squares({...mark,long:long+HEM,wide:wide+HEM})
+    const {kind,x,z,tx,tz,long,wide,tone,seed,age,deep}=mark,cells=squares({...mark,long:long+HEM,wide:wide+HEM})
     // Half a mark would end in a line. So it lies there whole, or not at all.
     if(!cells.length||!cells.every(free))continue
     const at=put(cells)
@@ -252,5 +295,7 @@ export function* packMarks(data:Uint8Array,tiles:Iterable<Tile>,x:number,z:numbe
     data[at+10]=kind
     data[at+11]=Math.round(tone*128)
     data[at+12]=Math.round(seed*255)
+    data[at+13]=Math.min(255,Math.round(age*YEAR))
+    data[at+14]=Math.max(0,Math.min(255,Math.round(deep*DEPTHS)+128))
   }
 }

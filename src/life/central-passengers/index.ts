@@ -9,7 +9,7 @@ import {batches,glideInstances,transform,seed} from '../people/kit.js'
 import {Glide} from '../people/glide.js'
 import {cleared} from '../people/clear.js'
 import {createPeople} from '../people/crowd.js'
-import {clear,createFlow,demand,local,loiterers,sample,sitters,under,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
+import {clear,createFlow,demand,guests,local,loiterers,sample,sitters,standers,under,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
 
 function cases(pool:ReturnType<typeof batches>){
   return pool.part(32,({box,ball})=>{
@@ -40,7 +40,7 @@ function contacts(group:Group,count:number){
 }
 
 // Farther than this from the platforms nobody can be made out.
-const REACH=210,LUGGAGE=45
+const REACH=210,LUGGAGE=45,ROOM=60
 /** The left hand on the handle of a suitcase. */
 const holding={left:[-.35,.87,.077]} as const
 const outside=({x,z}:Planar)=>Math.hypot(Math.max(0,-400-x,x+190),Math.max(0,-560-z,z+140))
@@ -55,7 +55,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
   const group=new Group()
   group.name='Matkustajat'
   const glide=mobile?new Glide():undefined
-  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group,glide,light)
+  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters(),...guests(),...standers()],pool=batches(group,glide,light)
   const people=createPeople(group,pool.part,glide,light),luggage=cases(pool)
   const colors=[0xba5336,0x366779,0x494257,0xc0995b,0x667759]
   const shadows=contacts(group,192),shadowOwners:number[]=[]
@@ -87,6 +87,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
       if(away||Math.hypot(x-eye.x,z-eye.z)>170)p.shown=!p.shown
     }
     away=false
+    const here=local(eye.x,eye.z),nearby=(p:Loiterer)=>Math.hypot(p.u-here.u,p.v-here.v)<ROOM
     function draw(bag:boolean,raw:ReturnType<typeof sample>){
       if(cleared(raw.x,raw.y,raw.z))return
       const a=glide?glide.place('person',raw):raw
@@ -107,7 +108,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
       people.draw(a,time,season,a.distance,eye,unseen)
     }
     for(const p of flow.people)draw(p.bag,sample(p))
-    for(const p of others)if(p.shown)draw(p.bag,still(p))
+    for(const p of others)if(p.shown&&(!p.near||nearby(p)))draw(p.bag,still(p))
     people.finish()
     const {instanceMatrix:marks,count}=shadows
     shadows.visible=count>0

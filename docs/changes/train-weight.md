@@ -1,0 +1,1 @@
+You feel the weight of the trains now. A commuter train sways slowly and wide at speed, leans into the bends, knocks over every set of points in the yard one bogie after the other, and nods once as it stops. The Metro is stiffer and shakes finer. The desk, the keys and the coffee move with it, and **Reduce camera motion** still keeps the cab calm.

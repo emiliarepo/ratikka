@@ -8,10 +8,12 @@ import {SCULPTS} from '../web/vehicles/cars/coachwork.js'
 import {KIND,sculptSteps,type Sculpted} from '../web/vehicles/cars/sculpted.js'
 
 test('a car body is made shape by shape, so that no picture waits for all of it',async()=>{
-  const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL('../web/models/cars.bin',import.meta.url)))
-  const cars=complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+  const [cars,more]=await Promise.all(['cars','cars_more'].map(async name=>{
+    const {buffer,byteOffset,byteLength}=gunzipSync(await readFile(new URL(`../web/models/${name}.bin`,import.meta.url)))
+    return complete(readModel(buffer.slice(byteOffset,byteOffset+byteLength) as ArrayBuffer))
+  }))
   for(let shape=0;shape<SCULPTS;shape++){
-    const steps=sculptSteps(cars,shape)
+    const steps=sculptSteps(shape<5?cars:more,shape)
     let count=0,made:Sculpted|undefined
     for(;;){
       const step=steps.next()

@@ -10,6 +10,7 @@ import {ACROSS,FINE,UP,cellOf,distances,gather,type Hall} from '../web/vehicles/
 import {doorsOf} from '../web/vehicles/saloon/daylit.js'
 import {Bottle,leftBehind} from '../web/vehicles/saloon/leftbehind.js'
 import {Suspension} from '../web/core/suspension.js'
+import {carSpec} from '../web/vehicles/springs.js'
 
 const from=-2.5,rows={'-1':[[0,1]],'1':[[0,1]]} as Record<number,[number,number][]>
 const room=(hall:Partial<Hall>={}):Hall=>({from,to:2.5,open:[true,true],solids:furniture(rows),
@@ -77,7 +78,7 @@ test('doors are found by their low panes, and two leaves are one door',()=>{
 })
 test('a bottle lies still for minutes, rolls once when the driver brakes hard, and stays in its aisle',()=>{
   const bottle=new Bottle({from:-1.5,to:1.5,aside:.2,floor:.36},0),step=1/120
-  bottle.show(true,new Suspension({bodies:[{length:9,at:0}],bogies:[2,-2],axle:.9,lean:.02,weight:2,felt:1,hard:.5,tremble:0,lumps:1}),0)
+  bottle.show(true,new Suspension(carSpec([9],[2,-2])),0)
   const push=(seconds:number,forward:number)=>{for(let t=0;t<seconds;t+=step)bottle.push(step,forward)}
   push(200,.4)
   assert.equal(bottle.at,0)

@@ -36,7 +36,8 @@ export function cornerSurfaces(c:CanvasRenderingContext2D){
   }
 }
 
-export function vilhonkatuCorner(q:Batch,surfaces:Batch,fine:boolean){
+/** `art` and `sign` carry their own light, `q` and `surfaces` stand in that of the street. */
+export function vilhonkatuCorner(art:Batch,sign:Batch,q:Batch,surfaces:Batch,fine:boolean){
   for(const east of [false,true]){
     const p=(u:number,y:number,d:number):Point=>east?[74.24-.03945*u+d,y,-255.54-u]:[74.24+u,y,-255.54-.05547*u+d]
     const panel=(a:number,b:number,y:number,h:number,d:number,c:number,top=1,bottom=.71)=>
@@ -114,7 +115,7 @@ export function vilhonkatuCorner(q:Batch,surfaces:Batch,fine:boolean){
       }
     }
     const shop=(bayA+bayB)/2
-    surfaces.quad(p(shop-1.67,9.73,.42),p(shop+1.67,9.73,.42),p(shop+1.67,10.51,.42),p(shop-1.67,10.51,.42),
+    sign.quad(p(shop-1.67,9.73,.42),p(shop+1.67,9.73,.42),p(shop+1.67,10.51,.42),p(shop-1.67,10.51,.42),
       0xffffff,undefined,1,.249)
     if(fine){
       const u=east?6.6:-6.73
@@ -127,7 +128,7 @@ export function vilhonkatuCorner(q:Batch,surfaces:Batch,fine:boolean){
       course(Math.min(0,edge),Math.max(0,edge),9.14+(d-.78)*1.78,h,d,c,-.03)
     }
     for(let u=Math.min(0,edge)+.68;u<Math.max(0,edge);u+=1.38){
-      q.quad(p(u-.156,9.136,.5),p(u+.156,9.136,.5),p(u+.156,9.136,.31),p(u-.156,9.136,.31),0xfff0cf)
+      art.quad(p(u-.156,9.136,.5),p(u+.156,9.136,.5),p(u+.156,9.136,.31),p(u-.156,9.136,.31),0xfff0cf)
     }
     const jambs=(a:number,b:number)=>{
       course(a,b,base-.034,2.52,.118,bronze)

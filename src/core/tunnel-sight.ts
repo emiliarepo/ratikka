@@ -40,6 +40,8 @@ export function tunnelSight(bores:readonly Path[],mouths:readonly Mouth[],halls:
 
 /** Half the width of the widest hall with tracks, and the height that a roof over them leaves an eye. */
 const HALF=12,TALL=6
+/** Metres from a mouth that still count. */
+const FAR=60
 /** Whether an eye is under one of these roofs, each given by the middle of the track or the hall that it covers. A roof ends at its
  * mouth, and what crosses above it lies in the open. */
 export function underRoof(roofs:readonly Path[]){
@@ -60,4 +62,36 @@ export function underRoof(roofs:readonly Path[]){
     }
     return under
   })
+}
+
+/** How many metres a place lies inside the nearest mouth of these roofs, and below zero how far outside one it is, down to -`FAR`. Along a straight
+ * track it grows evenly, so what lies between two places can be read between their numbers. Where one roof goes on into the next there is no mouth. */
+export function depthUnder(roofs:readonly Path[]){
+  const lines=roofs.filter(path=>path.length>1).map(path=>{
+    const at=[0]
+    for(let i=1;i<path.length;i++)at.push(at[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][2]-path[i-1][2]))
+    return {path,at,open:[true,true]}
+  })
+  const covered=underRoof(roofs)
+  for(const {path,open} of lines)for(const end of [0,1]){
+    const p=path[end?path.length-1:0],q=path[end?path.length-2:1],l=Math.hypot(p[0]-q[0],p[2]-q[2])||1
+    open[end]=!covered({x:p[0]+(p[0]-q[0])/l*3,y:p[1],z:p[2]+(p[2]-q[2])/l*3})
+  }
+  return ({x,y,z}:Eye)=>{
+    let deep=-FAR
+    for(const {path,at,open} of lines){
+      let near=HALF,found=-FAR
+      for(let i=1;i<path.length;i++){
+        const [ax,ay,az]=path[i-1],[bx,by,bz]=path[i],l=at[i]-at[i-1]||1,dx=(bx-ax)/l,dz=(bz-az)/l
+        const s=(x-ax)*dx+(z-az)*dz,first=i===1&&s<0,last=i===path.length-1&&s>l
+        if(first&&!open[0]||last&&!open[1])continue
+        const t=first||last?s:Math.min(l,Math.max(0,s)),away=Math.hypot(ax+t*dx-x,az+t*dz-z),h=y-ay-(by-ay)*t/l
+        if(away>=near||h<=-2||h>=TALL)continue
+        near=away
+        found=Math.min(open[0]?at[i-1]+t:FAR,open[1]?at[at.length-1]-at[i-1]-t:FAR)
+      }
+      deep=Math.max(deep,found)
+    }
+    return Math.min(FAR,deep)
+  }
 }
