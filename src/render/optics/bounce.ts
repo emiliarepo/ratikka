@@ -345,6 +345,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       // Without current the plan of that night opens the eye, and both together made a blue dusk of it.
       wanted.mulAssign(mix(1,DARK_STREET,seen.mul(mains.gone.oneMinus()).mul(night).mul(smoothstep(.5,1,sky.u.shutter))))
     })
+    // No street lies in the dark around somebody in a lit room, so by night the eye begins there as it does by day.
+    if(initialLevel.passes===3)wanted.assign(mix(wanted,1,eyeInRoom.mul(night)))
     // A grey day has no light of its own to go by: a narrow street in the rain was black under a white sky. So whatever the weather, the eye of Ultra brings a
     // view that drowns or glares back into the range that a film can show. The sky counts for less than the street.
     if(initialLevel.passes===3)If(night.lessThan(BY_DAY).or(eyeInRoom.greaterThan(0)),()=>{

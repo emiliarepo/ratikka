@@ -1,1 +1,1 @@
-On Ultra, light in the halls and restaurants of Helsinki Central now falls as it does in a real room: pools below the lamps, dark corners, and shade under benches and tables. People take the light of the place where they stand, and no longer have a black disc below them.
+On Ultra, light in the halls, restaurants and tunnels of Helsinki Central now falls as it does in a real room: pools below the lamps, dark corners, and shade under benches and tables. People take the light of the place where they stand, and no longer have a black disc below them.
