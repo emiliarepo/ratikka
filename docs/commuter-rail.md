@@ -193,6 +193,8 @@ One plan holds every room, door, kiosk and screen: `hall-plan.ts`, with the west
 
 `hall-furniture.ts` holds the furniture, `hall-art.ts` the pictures and `hall-kit.ts` the walls and the baked light. The lamps of the wing and of the restaurants are left in the colours of the walls once (`lightUp`), so they cost phones nothing. Every guest in `flow.ts` takes a seat from the dining plan, so tables and people cannot part. `parts/passage/goods.ts` fills the shelves of all shops, in the tunnels too. `hall-wet.ts` lays tracks inside the outer doors. They show while `surfaceWater` or `lying` is up, and are not drawn when it is dry.
 
+By day `easeDay` in `hall-light.ts` takes more light from bright surfaces than from dark ones, so that no lamp burns a white patch into the plaster. The halls stand in no map of the sun, so the light pass keeps the shade of clouds, of the street and of what stands close by out of them (`under` in `steps.ts`), and the eye opens no further there in the rain than in the sun.
+
 The sun that street windows throw back (`optics/thrown.ts`) and the sunbeams in the mist know nothing of the walls of the halls. Both are off for an eye inside, and so are the shadows of the lamps, or patches lie on the walls. A floor that shows the mirror (`polishedStone`) must stay out of `polishedHall().objects`: the graphics card refuses a picture that reads itself, and the mirror then keeps an old one. The underpass and its stairs in the north hall belong to the tunnels: the plan leaves `underpassWay` open and hands people over at its south edge.
 
 | | |

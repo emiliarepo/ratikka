@@ -338,7 +338,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamps of a hall are as bright on a grey day, so the eye opens no further there.
       const hall=ctx.inHall??0
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed*(1-hall))*(1+(DRY-1)*dry*(1-hall))
-      u.soft.value=1+SOFT*closed
+      // Nor does the film, or a hall was brighter in the rain than in the sun.
+      if(sky.u.film.value>0)u.exposure.value*=T.MathUtils.lerp(1,1/sky.u.film.value,hall)
+      u.soft.value=1+SOFT*closed*(1-hall)
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
