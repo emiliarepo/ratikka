@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 3.17.2 · 2026-12-31
+
+- Drops that fall from the wires on a wet night no longer flash white beside street lamps, and none fall into the cab.
+
 ## 3.17.1 · 2026-12-31
 
 - On Ultra, two short kerbs in the new map no longer keep the streets around them from loading.
