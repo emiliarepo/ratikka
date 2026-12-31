@@ -1,10 +1,49 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,MeshLambertMaterial} from 'three'
+import {Color,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial} from 'three'
 import {pasilaUnderpass} from '../web/stations/rail/pasila-underpass.js'
 import {openLamps} from '../web/stations/rail/platform-fittings.js'
 import {StationBatch,glowing} from '../web/stations/rail/station-batch.js'
 import {lampField} from '../web/render/platform-light.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {vilhonkatuCorner} from '../web/stations/metro/university/vilhonkatu.js'
+import {Batch} from '../web/stations/parts/platforms/frame.js'
+
+/** The brightest corner of a mesh, as the light it throws back. */
+function brightest(mesh:Mesh){
+  const {color}=mesh.geometry.attributes,c=new Color()
+  let most=0
+  for(let i=0;i<color.count;i++){
+    c.fromBufferAttribute(color as never,i)
+    most=Math.max(most,.2126*c.r+.7152*c.g+.0722*c.b)
+  }
+  return most
+}
+/** The white house over the doors in Vilhonkatu, with its sign and lamps first and its walls last. */
+function whiteHouse(passes:number){
+  const before=levels.indexOf(initialLevel)
+  startGraphics(levels.findIndex(level=>level.passes===passes&&!level.compact))
+  try{
+    const group=new Group(),lamps=new Batch(p=>p),sign=new Batch(p=>p),plaster=Batch.streetWall(p=>p),stone=Batch.streetWall(p=>p)
+    vilhonkatuCorner(lamps,sign,plaster,stone,true)
+    for(const batch of [lamps,sign,plaster,stone])batch.finish(group)
+    return group.children as Mesh[]
+  }finally{startGraphics(before)}
+}
+
+test('the white house at the station stands in the light of the street, and no wall outshines real plaster',()=>{
+  for(const passes of [2,3]){
+    const [lamps,sign,...walls]=whiteHouse(passes)
+    for(const glow of [lamps,sign])assert(glow.material instanceof MeshBasicMaterial&&glow.geometry.attributes.position.count>0)
+    for(const wall of walls){
+      assert(wall.material instanceof MeshLambertMaterial)
+      assert(wall.receiveShadow&&wall.geometry.attributes.normal.count===wall.geometry.attributes.position.count)
+      assert(brightest(wall)<=.7501,`a wall throws back ${brightest(wall)}`)
+    }
+    // Pale plaster stays pale, for a dark wall would pass as well.
+    assert(brightest(walls[0])>.7)
+  }
+})
 
 test('a glowing tube lights the floor and stays out of the painted mesh',()=>{
   const station=new StationBatch()
