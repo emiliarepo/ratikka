@@ -2,7 +2,7 @@ import {Point} from './point.js'
 import {random} from '../../core/random.js'
 
 /** A trunk, bough, branch or twig from its parent to its tip. `node` is the point of the parent that it grows from. */
-export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number}
+export interface Stem {points:Point[];radii:number[];order:number;parent?:Stem;node:number;/** Into how many pieces each step of its growth was bent. */fold:number}
 /** How a species grows. Lengths are shares of the height of the tree, and angles are degrees. Rows go by order: boughs, branches, shoots, twigs. */
 export interface Habit {
   /** Radius of the trunk above its foot, and of the last twigs. */
@@ -31,7 +31,12 @@ export interface Habit {
   arch?:number
   uneven?:number
 }
-const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012]
+const RAD=Math.PI/180,STEP=[.05,.032,.02,.014,.012],BENT=[0,2,2,1,1]
+/** A bough bends evenly instead of having a knee at each step, and shoots find a place anywhere along it instead of growing in bunches. */
+const bent=(points:Point[])=>points.flatMap((a,i)=>{
+  const b=points[i+1]
+  return b?[a,a.clone().add(b).multiplyScalar(.5625).addScaledVector(points[Math.max(0,i-1)],-.0625).addScaledVector(points[Math.min(points.length-1,i+2)],-.0625)]:[a]
+})
 
 /** Grow a tree one unit high that stays within `reach` of its trunk at each height and to each side. The same seed gives the same tree. */
 export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed:number):Stem[]{
@@ -56,7 +61,11 @@ export function grow(habit:Habit,reach:(y:number,x:number,z:number)=>number,seed
       points.push(p)
     }
     if(points.length<2)return
-    const made:Stem={points,radii:[],order,parent,node}
+    // A shoot that hangs turns the most.
+    const times=BENT[order]+(order===3&&rise<-1?1:0)
+    let all=points
+    for(let i=0;i<times;i++)all=bent(all)
+    const made:Stem={points:all,radii:[],order,parent,node,fold:2**times}
     stems.push(made)
     return made
   }
@@ -119,7 +128,7 @@ function thicken(stems:readonly Stem[],{trunk,twig}:Habit){
     let sum=1
     // A tip without a shoot of its own runs out to a point.
     if(!load[load.length-1])s.radii=[twig*.45]
-    for(let k=load.length-1;k>=0;k--)load[k]=sum+=load[k]+.12
+    for(let k=load.length-1;k>=0;k--)load[k]=sum+=load[k]+.12/s.fold
     if(s.parent)loads.get(s.parent)![s.node]+=load[0]
   }
   const most=loads.get(stems[0])![0],power=Math.log(trunk/twig)/Math.log(most)

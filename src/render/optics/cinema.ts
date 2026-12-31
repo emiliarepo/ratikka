@@ -66,6 +66,9 @@ const FILL=2.9
 const stall=()=>initialLevel.compact?9.5:7
 /** How much of a place on the glass is white with snow. Only computers on High have it. */
 const flake=property('float','glassFlake'),ridge=property('float','glassRidge'),bow=property('float','glassBow')
+/** How plainly a drop shows that is `size` from its middle to its rim, where `point` is a point of the picture. A whole street lies in it, so what one point
+ * has of that is hardly another colour. To look at a single place of that street gave white and black specks all over the glass. */
+export const plainly=(size:F,point:F)=>smoothstep(.4,1.5,size.div(max(point,1e-5)))
 /** Water on the glass of the own car, and the wiper that clears it. Without the `small` drops for a phone, where they are finer than a pixel. */
 export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strewn,flaky,rivers}:CinemaUniforms,grains:Texture,small=true){
   const plain=initialLevel.compact,rich=small&&!plain,fine=rich&&initialLevel.passes===3,STALL=stall(),flowing=rivers?.at(grains)
@@ -151,7 +154,7 @@ export function dropNodes({blade,bladeArm,rounds,run,pace,seconds,wetGlass,strew
       d.x.addAssign(d.y.mul(h.z.sub(.5)).mul(.7))
       d.y.mulAssign(rich?mix(1,.72,own).mul(blown.mul(near.oneMinus()).mul(-.4).add(1)):mix(1,.72,own))
       const q=d.div(max(size,.001)).toVar(),w=max(0,one.sub(dot(q,q))).toVar()
-      sum.addAssign(w)
+      sum.addAssign(rich?w.mul(plainly(size,texel.mul(cells))):w)
       lens.addAssign(vec3(q,1).mul(w.mul(w)))
     }
     return vec3(lens.xy.div(max(lens.z,.0001)),smoothstep(.02,texel.mul(cells*7).clamp(.12,.7).add(.02),sum)).toVar()
@@ -263,8 +266,10 @@ export const wiperBefore=(p:V3,{blade,pane,bladeArm,went,carLocal}:CinemaUniform
     back.assign(vec3(d.x.mul(c).sub(d.y.mul(s)).sub(d.x),d.x.mul(s).add(d.y.mul(c)).sub(d.y),0))
   }).Else(()=>{
     const pair=blade.w.lessThan(1.5),single=blade.w.lessThan(2.5),side=select(pair,sign(q.x),1).toVar(),bulge=select(pair,.196,select(single,.156,0))
-    // The whole blade goes as far as the end of its arm, and the foot of the arm stays.
-    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02),1,clamp(q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).mul(went.w),0,1)).toVar()
+    // The whole blade goes as far as the end of its arm, and the foot of the arm stays. In mid-swing the hub and the frame lie right under the blade, and
+    // with its step they took a white spike from the street of the last picture.
+    const up=q.y.sub(select(pair,HUB+.02,select(single,1.375,bladeArm.y))).toVar(),below=select(pair,-pairOfBlades().foot+.02,select(single,.62,.3))
+    const share=select(abs(q.x.mul(side).sub(went.z)).lessThan(.02).and(up.greaterThan(went.w.reciprocal().sub(below))),1,clamp(up.mul(went.w),0,1)).toVar()
     const x=went.x.mul(side).mul(share).toVar(),y=went.y.mul(share).toVar()
     back.assign(vec3(x,y,pane.y.mul(y).add(bulge.mul(x).mul(q.x.mul(2).add(x)))))
   })

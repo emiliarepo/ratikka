@@ -150,7 +150,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     masonryLight(light,u,n)
     if(!shut)light.directDiffuse.mulAssign(mix(1,shaft(),flags.x))
     addLamplight(light,positionWorld,n)
-  }),{maskNode},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
+  }),{maskNode,dry:true},shut?{}:{receivedShadowPositionNode:positionWorld.add(u.sunDir.mul(ray.z.mul(flags.x)))})
   // Cloth and leaves have no thickness.
   solid.side=DoubleSide
   solid.positionNode=place(fitted)
@@ -249,7 +249,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
 
   // The sun is in the room when it is on the middle of the window.
   const sunIn=property('float','roomSun')
-  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunIn)}),{maskNode,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
+  const room=Object.assign(new LitMaterial(light=>{masonryLight(light,u,n);light.directDiffuse.mulAssign(sunIn)}),{maskNode,dry:true,receivedShadowPositionNode:varying(middle).add(n.mul(.06))}),shining=property('vec3','roomLight'),at=varying(uv()),grown=varying(vec2(grow.z.mul(.5),grow.w)) as unknown as V2
   room.positionNode=place(vec3(positionGeometry.x.mul(grow.z),uv().y.mul(grow.w),positionGeometry.z))
   const across=()=>{
     const v=cameraPosition.sub(positionWorld).normalize().toVar(),slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))
