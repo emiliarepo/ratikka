@@ -1,8 +1,9 @@
 import {BufferGeometry,Color,CylinderGeometry,Float32BufferAttribute,Group,InstancedMesh,Matrix4,PlaneGeometry,Vector3} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,abs,atan,attribute,cameraViewMatrix,dot,exp,float,floor,fract,instanceColor,length,max,min,mix,normalize,positionGeometry,property,referenceAttribute,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,atan,attribute,cameraViewMatrix,dot,exp,float,floor,fract,length,max,min,mix,normalize,positionGeometry,property,referenceAttribute,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {grit} from '../../render/grit.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
@@ -95,10 +96,10 @@ export function createFeet(u:FloraUniforms){
   const stone=new SheenMaterial(),relief=property('float','footRelief'),shine=property('float','footShine')
   const own=varyingProperty('vec3','footOwn'),up=varyingProperty('vec3','footUp')
   const noise=(p:Node<'vec2'>)=>texture(grit,p.div(256)) as unknown as Node<'vec4'>
-  stone.positionNode=Fn(()=>{
+  stone.positionNode=Fn(builder=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,p=positionGeometry.toVar()
     own.assign(referenceAttribute('instanceColor','vec3') as unknown as V3)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     // Old roots lift the setts, along the lines on which they run out of the trunk.
     const r=length(p.xz),a=atan(p.z,p.x),root=sin(a.mul(3).add(own.y.mul(40))).mul(.5).add(.5).mul(sin(a.mul(5).add(own.y.mul(17))).mul(.3).add(.7))
     const edge=smoothstep(HALF,HALF-.2,max(abs(p.x),abs(p.z)))

@@ -76,7 +76,7 @@ export function createCard(){
     const own:Picture={kind:[label,size.width,size.height,size.depthOrArrayLayers,format].join('/'),writes:0,hash:''}
     return {picture:own,width:size.width??1,height:size.height??1,depthOrArrayLayers:size.depthOrArrayLayers??1,mipLevelCount,format,createView:()=>({picture:own}),destroy(){own.hash=GONE}}
   }
-  const features=new Set(['core-features-and-limits','float32-filterable','rg11b10ufloat-renderable'])
+  const features=new Set(['core-features-and-limits','float32-filterable','rg11b10ufloat-renderable','shader-f16'])
   const limits={maxBindGroups:4,maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:2**27,maxSampledTexturesPerShaderStage:16,maxTextureDimension2D:8192,
     maxTextureArrayLayers:256,maxVertexAttributes:16,maxVertexBuffers:8,minUniformBufferOffsetAlignment:256}
   const nothing=()=>({})

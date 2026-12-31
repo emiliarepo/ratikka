@@ -40,7 +40,7 @@ const lamps=ownNumber<Own>(m=>m.room.lamps)
 export const place=varying(positionGeometry)
 // The model is only moved and turned, so the way back needs no matrix of its own.
 /** The way from the eye to a point of the car body, in the frame of that body. */
-export const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
+export const sight=vec4(positionView,0).mul(modelViewMatrix).xyz
 
 /** The back of a pane, as whoever is inside sees it by day. The sun does not light it like paint, so the street stays as clear as it is. */
 export function fromInside(sum:{assign(light:V3):unknown}){

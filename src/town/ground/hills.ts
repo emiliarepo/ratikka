@@ -1,6 +1,6 @@
 import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,RGFormat} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,abs,attribute,cameraPosition,dot,float,floor,fract,fwidth,ivec2,length,max,min,mix,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {burning} from '../../render/lit-windows.js'
 import {number,pair,steady} from '../../render/gpu/nodes.js'
 import {LAND_ENDS} from '../../render/land.js'
@@ -145,7 +145,7 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     return everywhere(g)
   }
   const m=new MeshBasicNodeMaterial({side:DoubleSide}),block=attribute<'vec4'>('block','vec4')
-  const shade=varyingProperty('vec3','blockTone'),local=varyingProperty('vec4','silhouette'),size=varyingProperty('vec2','blockSize')
+  const local=varyingProperty('vec4','silhouette'),size=varyingProperty('vec2','blockSize')
   m.positionNode=Fn(()=>{
     const ray=cameraPosition.xz.sub(block.xz),d=length(ray)
     const seed=fract(block.x.mul(.0131).add(block.z.mul(.0073))).toVar()
@@ -159,14 +159,14 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
     // A house is as deep as it is wide, and always turns its front to the eye.
     const xz=block.xz.add(side.mul(positionLocal.x).mul(size.x)).add(vec2(side.y,side.x.negate()).mul(positionLocal.z.sub(.5)).mul(select(tree,0,size.x)))
-    const sky=positionLocal.y.mul(.72).add(.31)
-    const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
-    const wall=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
-    shade.assign(select(tree,mix(vec3(.018,.042,.026),vec3(.058,.094,.042),seed),wall).mul(sky))
     return vec3(xz.x,y,xz.y)
   })()
   m.colorNode=Fn(()=>{
     const tree=local.w.lessThan(0),seed=local.z
+    const sky=min(local.y,1).mul(.72).add(.31)
+    const plaster=mix(vec3(.26,.256,.238),vec3(.57,.53,.44),seed)
+    const front=select(seed.lessThan(.17),vec3(.36,.14,.075),plaster)
+    const shade=select(tree,mix(vec3(.018,.042,.026),vec3(.058,.094,.042),seed),front).mul(sky).toVar()
     // Irregular groups of crowns, with a different height per stem.
     const stem=local.x.mul(seed.mul(3).add(3.2)).add(seed.mul(17))
     const random=fract(floor(stem).mul(.618).add(seed.mul(5.1)))

@@ -1,7 +1,8 @@
 import {ConstantAlphaFactor,CustomBlending,DataArrayTexture,DoubleSide,LinearFilter,LinearMipmapLinearFilter,OneFactor,PlaneGeometry,RGBAFormat,ZeroFactor} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,atan,cameraPosition,cameraViewMatrix,clamp,cos,dFdx,dFdy,distance,dot,float,floor,fract,inverseSqrt,length,max,mix,mod,normalize,output,positionGeometry,property,referenceAttribute,saturate,select,sign,sin,smoothstep,step,texture,uv,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
@@ -65,10 +66,10 @@ export class PortraitMaterial extends SheenMaterial {
     const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')
     const from=property('vec3','farFrom'),naked=varyingProperty('float','farNaked'),covered=property('float','farCovered'),mean=property('float','farMean'),green=property('float','farGreen')
     this._from=from;this._mean=mean;this._green=green
-    this.positionNode=Fn(()=>{
+    this.positionNode=Fn(builder=>{
       const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
       const origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar(),p=positionGeometry
-      instanceColor.assign(vec3(1))
+      keepTint(builder)
       const {sway}=gale(u,origin,phase,tall,p.y),eye=cameraPosition.xz.sub(origin.xz).toVar(),to=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
       // The picture from the nearest side, and the next one, which comes in while the eye goes round.
       const turn=fract(atan(to.x,to.y).sub(turnOf(phase)).div(Math.PI*2)).mul(SIDES).toVar(),first=floor(turn.add(.5)).toVar(),off=turn.sub(first).toVar(),place=floor(own.x.div(8)).toVar()

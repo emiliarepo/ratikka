@@ -30,7 +30,7 @@ function written(mesh:Mesh):Builder{
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>anything})}})
   try{
     const canvas={addEventListener(){},removeEventListener(){},style:{},width:8,height:8} as unknown as HTMLCanvasElement
-    const renderer=Object.assign(new WebGPURenderer({canvas}),{hasCompatibility:()=>true}),{backend,lighting}=renderer as unknown as Cardless
+    const renderer=Object.assign(new WebGPURenderer({canvas}),{hasCompatibility:()=>true,hasFeature:()=>true}),{backend,lighting}=renderer as unknown as Cardless
     backend.device={limits:{maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:134217728},features:new Set()}
     const builder=backend.createNodeBuilder(mesh,renderer)
     Object.assign(builder,{scene:new Scene(),camera:new PerspectiveCamera(),material,lightsNode:lighting.createNode([new DirectionalLight(),new HemisphereLight()]),

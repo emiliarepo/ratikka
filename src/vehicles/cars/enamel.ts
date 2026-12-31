@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,atan,cameraViewMatrix,faceDirection,float,floor,fract,instanceColor,length,luminance,max,min,mix,normalGeometry,normalViewGeometry,normalize,
   positionGeometry,positionLocal,property,select,sin,smoothstep,step,vec2,vec3,vec4,varyingProperty,fwidth} from 'three/tsl'
 import {GlossMaterial,SheenMaterial} from '../../render/gpu/lit.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {grain,grain3,speckAt} from '../../render/gpu/grain.js'
 import {steady,within} from '../../render/gpu/nodes.js'
 import {streetLight} from '../../render/lamplight.js'
@@ -59,7 +60,7 @@ function enamelled(use:Use){
   const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane:float(0),occupant:cloth,enamel,lamp:bowl,metal:step(.3,finish.y),flake,film,wet:carRain,open:finish.z})))
   // A thin sheet of the cabin shows both of its sides.
   paint.side=T.DoubleSide
-  paint.positionNode=Fn(()=>{
+  paint.positionNode=Fn(builder=>{
     const ink=attribute<'vec4'>('ink','vec4'),made=attribute<'vec4'>('finish','vec4'),kind=floor(made.x.mul(255).add(.5)).toVar()
     const is=(...list:number[])=>list.map(k=>step(abs(kind.sub(k)),.5)).reduce((a,b)=>max(a,b))
     const code=floor(instanceColor.mul(.5)).toVar(),own=instanceColor.sub(code.mul(2)).toVar()
@@ -80,7 +81,7 @@ function enamelled(use:Use){
         .add(vec3(1,.05,.025).mul(is(KIND.tail)).mul(lit.y.mul(2.6).add(lit.z.mul(6))))
         .add(vec3(1,.36,.02).mul(is(KIND.amber)).mul(side).mul(5)))
     }else shine.assign(vec3(0))
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   paint.colorNode=Fn(()=>{
@@ -168,13 +169,13 @@ function glazed(parked:boolean){
   const glass=new GlossMaterial(both(streetLight(),stainedGlass({through,film,sky})))
   Object.assign(glass,{transparent:true,depthWrite:false,shininess:2600})
   glass.specular.setHex(0x263039)
-  glass.positionNode=Fn(()=>{
+  glass.positionNode=Fn(builder=>{
     const made=attribute<'vec4'>('finish','vec4'),kind=floor(made.x.mul(255).add(.5)).toVar(),is=(k:number)=>step(abs(kind.sub(k)),.5)
     stain.assign(attribute<'vec4'>('ink','vec4'))
     spot.assign(vec4(positionGeometry,made.w.mul(1.2)))
     kinds.assign(vec4(is(KIND.windscreen),is(KIND.rear),is(KIND.cover),is(KIND.red)))
     marks.assign(floor(instanceColor.mul(.5)))
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   glass.colorNode=Fn(()=>{
@@ -231,12 +232,12 @@ export function snowCap(){
   if(blanket)return blanket
   const snow=new SheenMaterial(streetLight()),spot=varyingProperty('vec4','capSpot'),pixel=length(fwidth(spot.xyz)).toVar('capPixel')
   snow.side=T.DoubleSide
-  snow.positionNode=Fn(()=>{
+  snow.positionNode=Fn(builder=>{
     const p=positionGeometry,open=attribute<'vec4'>('ink','vec4').w
     // No two lie alike: the wind took more from some, and it settled in others.
     const code=floor(instanceColor.mul(.5)),less=fract(sin(code.x.mul(12.9)).mul(43.7)).mul(.022)
     spot.assign(vec4(p,open))
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal.sub(vec3(0,less,0))
   })()
   snow.colorNode=Fn(()=>{

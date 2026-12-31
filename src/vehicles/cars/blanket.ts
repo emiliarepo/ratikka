@@ -2,6 +2,7 @@ import {BufferGeometry,Float32BufferAttribute} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,attribute,cameraViewMatrix,dot,float,floor,fract,instanceColor,mix,normalWorldGeometry,normalize,positionLocal,positionWorld,select,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {grit} from '../../render/grit.js'
 import {streetLight} from '../../render/lamplight.js'
@@ -78,14 +79,14 @@ export function blanket(car:Coachwork){
 export function blanketSnow(){
   const thick=varyingProperty('float','blanketThick'),read=(p:Node<'vec2'>)=>texture(grit).sample(p) as unknown as Node<'vec4'>
   const material=new SheenMaterial(streetLight())
-  material.positionNode=Fn(()=>{
+  material.positionNode=Fn(builder=>{
     const code=floor(instanceColor.mul(.5)).toVar(),dice=(k:number)=>fract(dot(code,vec3(.6180339,.7548776,.5698402)).mul(k)),lie=attribute<'vec2'>('lie','vec2')
     const stood=dice(1),depth=select(stood.lessThan(.2),0,stood.mul(.11).add(.03)).add(fresh.mul(.05))
     const rolls=((texture(grit) as TextureNode).sample(positionLocal.xz.mul(1.7/256)).level(float(0)) as unknown as Node<'vec4'>).x
     const scraped=lie.y.mul(select(dice(7).lessThan(.5),fresh.oneMinus(),0))
     const over=lie.x.mul(depth).mul(rolls.mul(.5).add(.72)).mul(scraped.oneMinus()).toVar()
     thick.assign(over)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal.add(vec3(0,over.sub(smoothstep(0,.02,over).oneMinus().mul(.03)),0))
   })()
   material.colorNode=Fn(()=>{

@@ -9,6 +9,7 @@ import {SEAM,alloy,chrome,driverShirts,driverSkin,glazing,lens,tailLamp} from '.
 import {glass} from './hull.js'
 import {plateInk,registered} from './plates.js'
 import {number,steady,within} from '../../render/gpu/nodes.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {initialLevel} from '../../render/levels.js'
 import {cleared,fresh} from '../../render/winter-day.js'
 
@@ -71,7 +72,7 @@ function plainLacquer(parked:boolean){
   const coat=within('vec4','carTint'),finish=within('vec2','carFinish')
   const paint=new SheenMaterial(both(streetLight(),plainPaint(coat.a,step(.01,finish.y))))
   paint.side=T.DoubleSide
-  paint.positionNode=Fn(()=>{
+  paint.positionNode=Fn(builder=>{
     const {occupant,window,metal,white,lit,code,colour,roughness}=swatch(),p=positionGeometry,up=normalGeometry.y
     // Wheels are drawn apart and turn, so none of them has a lower half of its own.
     const known=step(.5,code.x),sheet=attribute<'vec2'>('uv','vec2').x,plate=step(0,sheet).mul(step(sheet,1.5))
@@ -86,7 +87,7 @@ function plainLacquer(parked:boolean){
     }
     coat.assign(vec4(c,max(white.mul(plate.oneMinus()),max(max(window,lit).mul(2),occupant.mul(3)))))
     finish.assign(vec2(mix(roughness,.9,film.mul(.85)),metal.mul(.79)))
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   paint.colorNode=coat.rgb
@@ -105,7 +106,7 @@ function lacquer(parked:boolean){
   const enamel=kind.x,lamp=kind.y,flake=kind.z,pane=finish.x
   const paint=new SheenMaterial(both(streetLight(),bodyPaint({pane,occupant,enamel,lamp,metal:step(.01,finish.z),flake,film,wet:carRain})))
   paint.side=T.DoubleSide
-  paint.positionNode=Fn(()=>{
+  paint.positionNode=Fn(builder=>{
     const {occupant:person,window,metal,white,lit,code,dye,colour,roughness}=swatch()
     marks.assign(code)
     sheet.assign(attribute<'vec2'>('uv','vec2'))
@@ -118,7 +119,7 @@ function lacquer(parked:boolean){
     const brightest=max(dye.r,max(dye.g,dye.b))
     kind.assign(vec3(white,lit,white.mul(step(.012,brightest)).mul(step(brightest,.6))))
     finish.assign(vec3(window,roughness,metal.mul(.79)))
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   paint.colorNode=Fn(()=>{

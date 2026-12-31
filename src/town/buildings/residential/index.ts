@@ -4,6 +4,7 @@ import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode
 import {attribute,Fn,If,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varying,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {keepTint} from '../../../render/gpu/varyings.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {carved,evening} from '../masonry.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
@@ -60,13 +61,13 @@ function glazing(night:UniformNode<'float',number>){
   const mat=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
   mat.forceSinglePass=true
   const code=varyingProperty('vec3','glassCode'),ray=varyingProperty('vec3','glassRay')
-  mat.positionNode=Fn(()=>{
+  mat.positionNode=Fn(builder=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const eye=cameraPosition.sub(positionLocal).toVar()
     ray.assign(vec3(dot(eye,matrix.mul(vec4(0,0,1,0)).xyz),eye.y,length(eye)))
     // Three would tint the glass with the codes.
     code.assign(instanceColor)
-    instanceColor.assign(vec3(1))
+    keepTint(builder)
     return positionLocal
   })()
   mat.colorNode=Fn(()=>{

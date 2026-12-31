@@ -1,10 +1,11 @@
 import {DoubleSide} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,instanceColor,length,max,min,mix,normalFlat,normalGeometry,normalize,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,distance,dot,exp,faceDirection,float,floor,fract,length,max,min,mix,normalFlat,normalGeometry,normalize,
   output,positionGeometry,positionView,property,referenceAttribute,round,select,sign,sin,smoothstep,step,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {raised} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {SheenMaterial} from '../../render/gpu/lit.js'
+import {keepTint} from '../../render/gpu/varyings.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
 import {SUNKEN,cleared,laden} from '../../render/winter-day.js'
@@ -40,10 +41,10 @@ export class WoodMaterial extends SheenMaterial {
     // `lay` is, on wood, how far it looks up, the snow on it, where it is around the stem and along it. On a leaf it is the place on the leaf.
     const u=_u,facing=varyingProperty('vec3','woodNormal'),lay=varyingProperty('vec4','woodLay'),kind=varyingProperty('vec2','woodKind')
     const body=varyingProperty('vec4','woodBody'),needle=varyingProperty('float','woodNeedle'),blade=varyingProperty('vec4','woodBlade'),crown=varyingProperty('vec4','woodCrown')
-    this.positionNode=Fn(()=>{
+    this.positionNode=Fn(builder=>{
       const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>,own=referenceAttribute('instanceColor','vec3') as unknown as V3
       const grain=attribute<'vec4'>('grain','vec4').mul(vec4(...GRAIN)).toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar(),phase=dot(origin.xz,vec2(.43,.29)).toVar()
-      instanceColor.assign(vec3(1))
+      keepTint(builder)
       const kept=floor(own.x),light=fract(own.x).mul(2),leaf=step(3.5,grain.w).toVar(),place=positionGeometry
       const wide=length(matrix.mul(vec4(1,0,0,0)).xyz).toVar(),tall=length(matrix.mul(vec4(0,1,0,0)).xyz).toVar()
       const away=distance(origin.xz,u.eye.xz).toVar(),range=max(length(vec2(away,tall.mul(.4))).mul(mix(1,u.sparing,initialLevel.deep?smoothstep(BESIDE/2,BESIDE,away):1)),step(own.z,-.5).mul(RINGS[RINGS.length-1])).toVar()
