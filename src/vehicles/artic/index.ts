@@ -133,7 +133,7 @@ export function* tramSteps({
     rear.add(blades.mesh.clone());
   }
   const cabs = (classic ? [sections[0]] : [sections[0], sections[sections.length - 1]]).map(({ shell, length }) =>
-    cabIn(shell!, { eye: { x: 0, y: driverSeat.y, z: driverSeat.z - length / 2 }, desk: 1.35, top: 2.57, crew: fleetNumber }));
+    cabIn(shell!, { eye: { x: 0, y: driverSeat.y, z: driverSeat.z - length / 2 }, desk: 1.35, top: 2.57, crew: fleetNumber, controls: desk }));
   namesake(sections, fleetNumber);
   const strew = !low && !classic && follows() ? leftBehind(sections[0].group, materials, { from: tip + 3.2, to: tip + 6.2, aside: 0.24, floor: 0.3605 }, fleetNumber) : undefined;
   const settle: ReturnType<typeof joinShut>[] = [];
