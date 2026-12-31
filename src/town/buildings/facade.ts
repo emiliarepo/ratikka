@@ -20,7 +20,7 @@ import {darkened} from '../../render/rain/walls.js'
 import {GREY,RED,SAWN} from '../ground/stones.js'
 import {ashlar,concrete,cut,evening,granite,groove,jointing,plaster as render,skywards,weathering,type Face} from './masonry.js'
 import {cornerCrack,lived} from './soot.js'
-import {brickWall,castWall,graniteWall,metalWall,plasterWall,upkeep,weatheredWall} from './aged/coat.js'
+import {brickWall,castWall,graniteWall,livelyBrick,livelyPlaster,metalWall,plasterWall,upkeep,weatheredWall} from './aged/coat.js'
 import {agedEdition,matterAt,weather} from './aged/maps.js'
 import {CAST,TIN} from './aged/grains.js'
 import {BOUNCED,CLOTHS,HOME,SHOP,SKYLIT,SUNLIT,drapes,dyeOf,facing,grime,lampShare,lean,opposite,roomLamp,roomShare,throughGlass,thrown,twoPanes} from './glass.js'
@@ -338,7 +338,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         If(brick,()=>{
           if(aged){
             const lit=max(dot(n,sunDir),0).toVar(),ray=vec2(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y).div(lit.max(.12)).clamp(vec2(-4),vec2(4)).toVar()
-            const face=brickWall(hash,metres,steps,metre,worn,seed,ray)
+            const face=brickWall(hash,metres,steps,metre,worn,seed,ray,luminance(wall).toVar())
             wear(face,1)
             sunShare.mulAssign(one.sub(face.dark.mul(strength).mul(smoothstep(.02,.12,lit)).mul(SHADED)))
             wall.assign(mix(wall,face.mortar,face.bed.mul(strength).mul(.8)))
@@ -487,6 +487,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       })
     }
     if(deep)coat();else print()
+    if(aged)If(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(wood.or(metal).not()),()=>{
+      // This lives on after the grain has gone, or a front is one flat colour from across the street. A new coat keeps a calm face.
+      const p=metres.add(seed.mul(3.7)),pixel=max(metre.x,metre.y),much=smoothstep(.04,.3,worn).mul(.65).add(.35).mul(hash(vec2(seed,41)).mul(.6).add(.7)).toVar()
+      If(brick,()=>{wall.mulAssign(livelyBrick(grit,hash,p,{seed,row:floor(metres.y.div(.087)),pixel,much}))}).Else(()=>{
+        const front=livelyPlaster(grit,hash,p,{head:headRoom.mul(3.2),n,seed,pixel,much:much.mul(select(homes.and(era.greaterThanEqual(2)).or(office),.5,1))})
+        wall.mulAssign(front.paint)
+        relief.addAssign(front.lean)
+      })
+    })
     If(house.z.lessThan(-2.5),()=>{
       wall.assign(clad(wall,metres,one,dist).mul(mix(vec3(.62,.64,.66),vec3(1),smoothstep(.10,.18,wp.y))))
     }).ElseIf(house.z.lessThan(-.5),()=>{
