@@ -124,8 +124,11 @@ export function clearedSnow({p,across,down,reach,pavement,own,trodden,sun,dusted
   if(old){
     // What wheels leave between them has been ground up with sand for weeks.
     tone.mulAssign(smoothstep(.02,.16,here.r).mul(pavement.oneMinus()).mul(over.oneMinus()).mul(-.3).add(1))
-    // The first wheels and boots press new snow into ice, which is darker than powder.
-    tone.mulAssign(mix(vec3(1),vec3(.7,.715,.74),pressed(here).mul(blot.g.mul(.4).add(.7)).mul(over)))
+    // The first boots press new snow into ice, with a little over half the light of powder. Tyres also mix the dirt of the road into it, and throw some of
+    // that over what lies between them. In a photograph a driven road has well under half the light of the pavement beside it.
+    const driven=pavement.oneMinus().mul(bed.oneMinus()).toVar()
+    tone.mulAssign(mix(vec3(1),mix(mix(vec3(.58,.595,.62),vec3(.7,.715,.74),bed),vec3(.33,.31,.29),driven),pressed(here).mul(blot.g.mul(.4).add(.7)).min(1).mul(over)))
+    tone.mulAssign(mix(vec3(1),vec3(.74,.72,.7),smoothstep(.02,.16,here.r).mul(driven).mul(over)))
     // Exhaust, grit and salt stain what lies for weeks, here more and there less.
     tone.mulAssign(mix(vec3(1),vec3(.9,.8,.66),smoothstep(.4,.66,wide.g.mul(.6).add(wide.b.mul(.4))).mul(over.oneMinus())))
     // The last centimetres are slush: grey and soaked, and brown in patches where wheels throw the dirt of the street on it. Here a hand of it
