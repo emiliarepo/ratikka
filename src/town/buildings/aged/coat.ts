@@ -29,7 +29,7 @@ export function plasterWall(grains:Grains,p:V2,steps:Steps,pixel:F,worn:F):Face{
 export function castWall(grains:Grains,hash:(p:V2)=>F,p:V2,steps:Steps,pixel:F,worn:F):Face{
   const size=vec2(1.7,1.3),cell=floor(p.div(size)).toVar(),lot=hash(cell.add(71)).toVar(),at=p.sub(cell.add(vec2(hash(cell.add(5)),hash(cell.add(19))).mul(.6).add(.2)).mul(size)).toVar()
   const bad=step(lot,worn.mul(worn).mul(.16)).toVar(),wide=pixel.add(.012),low=at.y.negate().toVar()
-  const chip=smoothstep(.006,wide.add(.012),length(at.mul(vec2(.45,1)))).oneMinus().mul(bad),run=exp(abs(at.x).div(low.mul(.03).add(wide)).negate()).mul(exp(low.max(0).mul(-3.2))).mul(smoothstep(-.01,.02,low)).mul(bad)
+  const chip=smoothstep(.006,wide.add(.012),length(at.mul(vec2(.45,1)))).oneMinus().mul(bad),run=exp(abs(at.x).div(low.max(0).mul(.03).add(wide)).negate()).mul(exp(low.max(0).mul(-3.2))).mul(smoothstep(-.01,.02,low)).mul(bad)
   const own=matterAt(CAST,p,steps),b=grains(p.mul(vec2(.9,2.3)).add(5)).sub(.5)
   return {paint:vec3(own.shade.mul(.7).add(b.x.mul(.05)).add(1)).mul(mix(vec3(1),vec3(.74,.5,.33),run.mul(.8))).mul(mix(vec3(1),vec3(.42,.27,.19),chip)),lean:own.lean.add(b.zw.mul(.02)),rough:float(.84)}
 }
@@ -51,7 +51,7 @@ export function brickWall(hash:(p:V2)=>F,p:V2,steps:Steps,pixel:V2,worn:F,seed:F
   const told=smoothstep(.018,.045,max(pixel.x.mul(.31),pixel.y)).oneMinus().toVar(),lot=hash(stone.add(seed)).toVar(),other=hash(stone.mul(3).add(seed).add(57)).toVar()
   const face=matterAt(CLAY,p.add(vec2(lot.mul(3.7),other.mul(5.3))),steps),lime=matterAt(SAND,p.mul(1.3),{x:steps.x.mul(1.3),y:steps.y.mul(1.3)})
   const odd=step(.975,other).toVar(),burnt=step(.93,lot).mul(odd.oneMinus())
-  const fired=vec3(lot.sub(.5).mul(.15).add(1)).add(vec3(.05,0,-.05).mul(other.sub(.5))).mul(mix(vec3(1),mix(vec3(.72,.7,.75),vec3(.36,.35,.4),step(.98,lot)),burnt)).mul(mix(vec3(1),vec3(1.12,1.18,1.22),odd))
+  const fired=vec3(lot.sub(.5).mul(.15).add(1)).add(vec3(.05,0,-.05).mul(other.sub(.5))).mul(mix(vec3(1),mix(vec3(.72,.7,.75),vec3(.47,.45,.5),step(.985,lot)),burnt)).mul(mix(vec3(1),vec3(1.12,1.18,1.22),odd))
   // Rain washes the lime out of the joints, so that they lie deeper and darker from year to year.
   const mortar=vec3(.5,.475,.43).mul(lime.shade.mul(1.3).add(1)).mul(mix(1,.78,worn))
   return {paint:mix(vec3(1),fired,told).mul(face.shade.mul(.9).add(1)),lean:mix(face.lean.add(vec2(other.sub(.5),lot.sub(.5)).mul(.035).mul(told)),lime.lean.mul(.8),joint).add(vec2(post.lean,bed.lean).mul(.22)),

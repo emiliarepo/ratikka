@@ -1,6 +1,6 @@
 import {DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {clamp,float,texture,vec2,vec4} from 'three/tsl'
+import {abs,clamp,float,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import {number} from '../../../render/gpu/nodes.js'
 import {complete} from '../../../core/works.js'
 import {ACROSS,KINDS,SIDE,STEEP,grains} from './grains.js'
@@ -33,7 +33,9 @@ export function stained(kind:number,along:F,down:F,{x,y}:Steps,lot:F=float(0)):V
   const u=kind===SILL||kind===PIPE?lot.mul(lots).floor().min(lots-1).add(.5).div(lots).add(clamp(along,-own*.46,own*.46).div(wide)):along.div(wide).add(lot)
   // Two pictures lie above each other and have nothing to do with each other.
   const v=clamp(down.div(deep),3/HIGH,1-3/HIGH).add(kind%2).mul(.5)
-  return read(vec2(u,v),KINDS+(kind>>1),x.mul(scale),y.mul(scale)).mul(weathered)
+  // What lies at the rim of a picture must not run on beside it.
+  const ends=kind===SILL||kind===PIPE?smoothstep(own*.3,own*.44,abs(along)).oneMinus():float(1)
+  return read(vec2(u,v),KINDS+(kind>>1),x.mul(scale),y.mul(scale)).mul(weathered).mul(ends)
 }
 /** What a wall is made of at a place in metres: how it leans, its shade around 1, and the last number of the sheet. */
 export function matterAt(kind:number,p:V2,{x,y}:Steps){
