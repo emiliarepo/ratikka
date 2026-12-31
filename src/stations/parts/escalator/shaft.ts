@@ -36,7 +36,7 @@ function seen({half,clear,out,wide,every,gap,panel}:Shaft,normal:V3,rough:number
   // The ceiling with its lamps.
   const spread=up.mul(rough).add(.012).add(pixel).toVar(),off=abs(abs(z.add(up.mul(r.z))).sub(out)),body=spread.add(wide/2).toVar()
   const between=abs(fract(s.add(up.mul(r.x)).div(every)).sub(.5)).mul(every),lit=smoothstep(spread.negate(),spread,between.sub(gap/2)).mul(1-gap/every*.3).add(.1)
-  const strip=exp(off.div(body).pow(2).negate()).mul(float(wide/2).div(body)).mul(lit).mul(7)
+  const strip=exp(off.div(body).pow2().negate()).mul(float(wide/2).div(body)).mul(lit).mul(7)
   const above=vec3(1,.965,.9).mul(strip.add(exp(off.mul(-1.7)).mul(.085)).add(.018))
   // The far wall, with its adverts when it has some.
   const blur=aside.mul(rough).add(.02).add(pixel).toVar(),high=h.add(aside.mul(r.y)).div(run.x).toVar()
