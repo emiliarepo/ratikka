@@ -14,7 +14,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    api:'WebGPU',missed:0,preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    api:'WebGPU',missed:0,preparing:false,patient:false as boolean|'all',makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
     ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){
@@ -410,7 +410,7 @@ test('on a phone, a fast tram after a long picture has not jumped, and nothing i
 
 test('on a phone, ground without its shader is drawn in one colour and never makes a frame wait',()=>{
   const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'})
-  const s=setup(()=>false,()=>false,o=>o.name==='ground'?plain:undefined),patient:boolean[]=[],draw=s.display.renderObject
+  const s=setup(()=>false,()=>false,o=>o.name==='ground'?plain:undefined),patient:unknown[]=[],draw=s.display.renderObject
   s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
   s.hold.begin(0)
   s.mesh('ground');s.mesh('tower')
@@ -425,7 +425,7 @@ test('on a phone, ground without its shader is drawn in one colour and never mak
 })
 
 test('on a computer shaders wait, except when the picture cuts to another place',()=>{
-  const s=setup(()=>false,()=>true),patient:boolean[]=[],draw=s.display.renderObject
+  const s=setup(()=>false,()=>true),patient:unknown[]=[],draw=s.display.renderObject
   s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
   s.hold.begin(0)
   s.mesh('tower')
@@ -805,4 +805,19 @@ test('at a stop, what is hidden close by is built before the tram sets off, and 
   }
   assert.ok(kinds().has('paint')&&kinds().has('bench'),[...kinds()].join())
   assert.ok(kinds().size<=3)
+})
+
+test('a mirror never makes a picture wait, not even where its eye has jumped',()=>{
+  const s=setup(()=>false,()=>true),patient:unknown[]=[],draw=s.display.renderObject
+  s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
+  s.hold.begin(0)
+  s.mesh('ground')
+  s.frame()
+  s.display.patient='all'
+  s.camera.position.x+=50
+  s.camera.updateMatrixWorld()
+  s.frame()
+  s.frame()
+  assert.deepEqual(patient,[false,'all','all'])
+  assert.equal(s.display.patient,'all','it belongs to whoever draws the mirror')
 })
