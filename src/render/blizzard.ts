@@ -24,7 +24,7 @@ const TURN=Math.PI*2/FIELD
 /** Waves to the field, along the wind and across it: curtains some 60 m apart, and shreds of some 23 m. */
 const CURTAINS=[[67,-29],[-31,71]] as const,SHREDS=[[178,-61],[-97,181]] as const
 /** What driven snow takes from the view on each metre, between two gusts and in the thick of one. */
-const THIN=.0055,THICK=.034
+const THIN=.0055,THICK=.046
 /** Metres that count: what lies behind them is lost in any gust. */
 const REACH=190
 
