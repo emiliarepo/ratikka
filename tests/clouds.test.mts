@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
-import {afterglow,createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
+import {ALONG,afterglow,createClouds,deckOf,heapsOf} from '../web/render/clouds.js'
 import {initialLevel,levels as presets,startGraphics} from '../web/render/levels.js'
 import {createSky,skyUniforms,sunPosition} from '../web/render/weather.js'
 import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
@@ -51,7 +51,7 @@ test('clouds drift by the clock alone, also where one picture takes over from an
     }
     place=now.young.value.length()
     const step=place-before
-    if(i)assert.ok(Math.abs(step-(i<250?.01:.6)*9*Math.hypot(.93,.37))<1e-6)
+    if(i)assert.ok(Math.abs(step-(i<250?.01:.6)*9*Math.hypot(...ALONG))<1e-6)
     before=place
   }
   assert.ok(turns>3)

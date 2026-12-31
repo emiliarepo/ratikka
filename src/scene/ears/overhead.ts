@@ -3,6 +3,7 @@ import type {Drum} from '../../audio/index.js'
 import type {Work} from '../../core/works.js'
 import {initialLevel} from '../../render/levels.js'
 import {rutSpan} from '../../render/ruts.js'
+import {furled} from '../../town/buildings/shopfronts/cloth.js'
 import {awningOf,AWNING,shopsOf} from '../../town/buildings/shopfronts/model.js'
 import {streetsOf} from '../../town/streets/roads/record.js'
 import {shelters} from '../../town/ground/shelter.js'
@@ -65,7 +66,7 @@ export function createOverhead({tiles,stops,fronts,stations=()=>[]}:Town){
       round(x,z,radius,share){trees.push({x,z,radius,share})},
       roof(corners,y,glass){next.push({corners,y,drum:glass?'glass':'stone'})}
     })
-    for(const tile of near)for(const roof of yield* awnings(tile))if(Math.hypot(roof.corners[0]-x,roof.corners[1]-z)<reach)next.push(roof)
+    if(furled.value<.5)for(const tile of near)for(const roof of yield* awnings(tile))if(Math.hypot(roof.corners[0]-x,roof.corners[1]-z)<reach)next.push(roof)
     roofs=next
     crowns=trees
     yield* drawn.look(eye)

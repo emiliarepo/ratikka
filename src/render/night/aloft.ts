@@ -23,7 +23,7 @@ export function createAloft(display:Display){
   const {size,leaves,every}=initialLevel.deep?FULL:LIGHT
   const map=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),on=number(),share=number(),deep=number(),node=pictureNode(map.texture),glow=new Color()
   const sun=triple(),age=number(),seed=number(),eye=new OrthographicCamera()
-  let curtains:ReturnType<typeof createCurtains>|undefined,silver:Pass|undefined,wait=0,shown=''
+  let curtains:ReturnType<typeof createCurtains>|undefined,silver:Pass|undefined,wait=0,beat=0,shown=''
   /** The light from the direction `d`. */
   const at=(d:Node<'vec3'>)=>{
     const flat=vec2(d.x,d.z.negate()).div(max(.12,d.y.add(1))).div(EDGE).mul(.5).add(.5).toVar(),read=(level:number)=>(node.sample(flat) as TextureNode).level(level as unknown as F).rgb
@@ -40,7 +40,9 @@ export function createAloft(display:Display){
     /** `dark` is how far the night has come, and `open` how much of the sky no cloud hides. True when windows and wet ground need a new picture of the sky. */
     update(now:Aloft|undefined,sunDir:Vector3,dark:number,open:number):boolean{
       const lights=(now?.lights??0)*dark,shines=(now?.silver??0)*silverShown(sunDir.y)
-      glow.setRGB(.34,1,.1).multiplyScalar(open*lights*(.09+.3*(now?.near??0)))
+      // Under the crown the whole street turns green, with the purple of its hem in it.
+      const {near=0,rays=0,crown=0}=now??{}
+      glow.setRGB(.34+.3*crown,1,.1+.34*crown).multiplyScalar(open*lights*(.05+.2*near+.07*rays+.17*crown))
       if(!now||lights<=.002&&!shines){
         const was=on.value>0
         on.value=deep.value=0
@@ -60,10 +62,7 @@ export function createAloft(display:Display){
       try{
         if(kind==='lights'){
           curtains??=createCurtains(leaves,initialLevel.deep)
-          curtains.age.value=now.age
-          curtains.near.value=now.near
-          curtains.lights.value=now.lights
-          curtains.seed.value=now.seed%17
+          curtains.show(now)
           display.setRenderTarget(map)
           display.render(curtains.scene,eye)
         }else{
@@ -77,7 +76,8 @@ export function createAloft(display:Display){
           silver.draw(display,map)
         }
       }finally{display.setRenderTarget(target)}
-      return fresh
+      // Glass and wet ground follow it twice a second while it moves fast.
+      return fresh||kind==='lights'&&now.rays>.05&&++beat%(30/every)===0
     },
     dispose(){map.dispose();curtains?.dispose();silver?.dispose()}
   }

@@ -6,13 +6,14 @@ import {depthOf,lightMap,look,metresOf,numberPicture,Pass,passPicture,pick,pictu
 import type {Node} from 'three/webgpu'
 import {pair} from '../gpu/nodes.js'
 import {Fn,abs,clamp,dot,fwidth,screenUV,step,vec2,vec3,vec4} from 'three/tsl'
-import {localLights,type LightCity,type LightTime} from './lamps.js'
+import {housed,localLights,type LightCity,type LightTime} from './lamps.js'
 import {SEA,type Season,type Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame,type CinemaUniforms} from './cinema.js'
 import {createBodies,type Street} from './bodies.js'
 import {createBounce} from './bounce.js'
 import {createCells} from './cells.js'
+import {createLampShade} from './lamp-shade.js'
 import {createThrown,type Hung} from './thrown.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
@@ -22,6 +23,7 @@ import {createLimbs} from './limbs.js'
 import {createExposure} from './exposure.js'
 import {NOON,exposure as metered,photo} from './photographer.js'
 import {createLast} from '../rainlight/trace.js'
+import {createWalk} from '../rainlight/walk.js'
 import type {Over} from '../showers.js'
 import {createLaying} from '../rain/spray.js'
 import {createPanes} from '../rain/panes.js'
@@ -108,7 +110,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const above=initialLevel.passes===3&&!!history
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,water:{level:SEA,open:sky.land.open,u:sky.u,space,swells:sky.swells},car:glass,over:above?clear:undefined})
   const bodies=createBodies(city,display.lamps),cells=bounce&&city&&initialLevel.passes===3?createCells(display,space,u,bounce,city,glass):undefined
+  const walk=cells?createWalk(display,scene):undefined
   const thrown=cells&&roofs?.panes?createThrown(display,space,sky.u,u,glass,roofs.panes):undefined
+  const lampShade=cells&&bounce&&display.lamps?createLampShade(display,space,sky.u,u,glass,bounce,casters,display.lamps,pictureNode(hdr.texture),
+    ()=>city?[city.layers.objects,city.layers.trees]:[],housed(city)):undefined
   const smoke=sky.clouds&&!initialLevel.compact&&initialLevel.detail===2?createSmoke(space,sky.u,u,sky.clouds,sky.land.water,display.lamps?.far):undefined
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,small:small.texture,smallRange:smallRange.texture,over:drops.texture,smoke:hanging.texture,marks:hdr.texture,
@@ -226,8 +231,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     for(const target of targets)target.dispose()
     history?.release()
     limbs?.dispose()
+    walk?.release()
     distance.release()
     lights.release()
+    lampShade?.release()
   }
 
   // Use the same target as the next frame. A different format or sample
@@ -309,7 +316,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       if(rebuilt)later?.before(scene,camera)
       u.turn.value=(u.turn.value+.618034)%1
       try{
+        if(rebuilt&&walk){
+          walk.draw(camera,hdr.width,hdr.height)
+          display.setRenderTarget(hdr)
+        }
         display.render(scene,camera)
+        walk?.done()
         if(rebuilt)limbs?.draw(display,scene,camera)
       }finally{
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
@@ -355,6 +367,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       thrown?.update(camera.position,Math.min(1,Math.abs(ctx.time-clock)),tier===3&&film&&!!u.sunny.value&&(ctx.below??0)<.5)
+      lampShade?.update(camera.position,lights.posts,Math.min(1,Math.abs(ctx.time-clock)),ctx,tier===3&&film&&(ctx.below??0)<.5)
       clock=ctx.time
       measure.draw(display,range)
       // Once in the first picture too, or its shader would be built in the middle of a ride, as the sun comes into view.
@@ -400,6 +413,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         first?.draw(display,lit)
         ;(icy??own.light).draw(display,lit)
         thrown?.draw(lit)
+        lampShade?.draw(lit)
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
@@ -463,12 +477,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     limbs?.dispose()
     exposure?.dispose()
     kept?.dispose()
+    walk?.dispose()
     distance.dispose()
     casters.dispose()
     mist?.dispose()
     bounce?.dispose()
     cells?.dispose()
     thrown?.dispose()
+    lampShade?.dispose()
     cover?.dispose()
     const passes=[laying,smoke,visibility,measure,shrink,shrinkRange,denoise,...Object.values(blur),...[...graded.values()].flatMap(({surrounded:_,...own})=>Object.values(own))]
     rivers?.dispose()

@@ -252,5 +252,27 @@ const scraps:Draw=m=>{
   m.beam([-.27,.01,-.13],[-.17,.012,-.18],.07,.004,0xc8452f)
 }
 
-export const shapes={cabinet,notes,scooter:standing,fallen,cage,sacks,gum,stain,scraps}
+/** A stick of a hand's breadth less than a man, orange with two bands that shine in the lamps of a plough. It never stands quite upright. */
+const pole:Draw=m=>{
+  tube(m,[0,-.05,0],[.035,1.5,.02],.017,0xd9571c)
+  for(const y of [1.18,1.36])tube(m,[.0275*y/1.18,y,.016],[.0275*(y+.07)/1.18,y+.07,.0175],.0195,0xe9ecea)
+}
+/** A sledge of plastic, stood on its end against the wall, with its string. Its colour comes from the pool. */
+const sledge:Draw=m=>{
+  const rows=9,long=.86,half=.21,at=(i:number,u:number,lift=0):Point=>{
+    // The front curls up, and here that is the top.
+    const t=i/rows,wide=half*(t>.8?1-(t-.8)*1.5:t<.06?.94:1),curl=t>.72?(t-.72)**2*1.9:0
+    return [u*wide,.01+long*t*.985,-.1-.1*t+curl+lift+.055*Math.abs(u)**3]
+  }
+  for(let i=0;i<rows;i++)for(let j=0;j<8;j++){
+    const u=j/4-1,v=(j+1)/4-1,rib=j%3===1?.62:.86-.1*(i%2)
+    m.quad(at(i,u),at(i,v),at(i+1,v),at(i+1,u),[0xffffff,0xe9e9e9][Number(rib<.7)])
+    m.quad(at(i,v,-.012),at(i,u,-.012),at(i+1,u,-.012),at(i+1,v,-.012),0xb8b8b8)
+  }
+  for(const s of [-1,1])for(let i=0;i<rows;i++)m.beam(at(i,s),at(i+1,s),.02,.02,0xd8d8d8)
+  const top=at(rows,0,.01),string:Point[]=[[-.08,top[1]-.03,top[2]],[-.1,.52,.03],[-.02,.36,.04],[.09,.5,.03],[.08,top[1]-.03,top[2]]]
+  for(let i=1;i<string.length;i++)m.beam(string[i-1],string[i],.009,.009,0x24292b)
+}
+
+export const shapes={pole,sledge,cabinet,notes,scooter:standing,fallen,cage,sacks,gum,stain,scraps}
 export type Clutter=keyof typeof shapes

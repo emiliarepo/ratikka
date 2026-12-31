@@ -19,6 +19,8 @@ import json
 import math
 from pathlib import Path
 
+from .own_city import own_city
+
 NAME = 'paths-short.rc'
 PLACES = 6
 # Below this many numbers the plain list is about as short.
@@ -171,7 +173,7 @@ def save(city, files=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('city', type=Path)
+    parser.add_argument('city', type=own_city, help='A folder of its own, not a link')
     city = parser.parse_args().city
     release = city.parent/'release.json'
     if release.exists():

@@ -1,6 +1,6 @@
 import {Float32BufferAttribute,type Material,type Object3D} from 'three'
-import {abs,attribute,positionWorld,round,varying,vec3} from 'three/tsl'
-import {raised,ink} from '../../../render/dress.js'
+import {abs,attribute,normalView,positionWorld,round,varying,vec3} from 'three/tsl'
+import {ink} from '../../../render/dress.js'
 import {ballast} from '../../../render/gpu/ballast.js'
 import {lampLit} from '../../../render/lamplight.js'
 import {initialLevel} from '../../../render/levels.js'
@@ -34,6 +34,6 @@ function stony():Material{
   material.colorNode=bed.select(stones.colour.mul(.8),face.equal(trackFace.sleeper).select(stones.sleeper.mul(.62),
     face.equal(trackFace.guard).select(ink.mul(vec3(.42,.27,.1)),ink)))
   material.roughnessNode=face.equal(trackFace.crown).select(.24,.95)
-  material.normalNode=raised(stones.height.mul(bed.select(.022,0)))
+  material.normalNode=bed.select(stones.normal,normalView)
   return material
 }
