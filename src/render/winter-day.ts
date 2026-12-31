@@ -1,8 +1,9 @@
 import {MathUtils} from 'three'
 import {temperature} from './frost.js'
-import {number} from './gpu/nodes.js'
+import {number,pair} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
 import {falling} from './wetness.js'
+import {wind} from './wind.js'
 import type {SkyTime} from './weather.js'
 
 /** Whether ploughs, salt, wheels and feet clear the streets in winter, as they do in Helsinki. Only Ultra can draw what that leaves. Below it
@@ -13,6 +14,8 @@ export const fresh=number()
 /** How much snow lies on what nobody clears: wires, boughs, signs, railings and roofs. 1 is a hand of it, round and new. It sinks for hours after a
  * snowfall, and `SUNKEN` stays for the rest of the winter. 0 where streets are not cleared. */
 export const laden=number()
+/** Which way the wind blew when the snow fell, one metre long. Snow keeps that shape when the wind turns later. */
+export const laidBy=pair(wind.way.value.x,wind.way.value.y)
 /** 1 in winter where streets are cleared, and 0 elsewhere. */
 export const wintry=number()
 /** How many metres of the snow on a cleared street are still missing, while a whole year goes by. */
@@ -62,8 +65,9 @@ export function createWinterDay(){
         return
       }
       const fall=sky.weather==='snow'?falling(sky):0
-      if(level===undefined||!(seconds>=0&&seconds<JUMP)){level=fall;above=fall}
+      if(level===undefined||!(seconds>=0&&seconds<JUMP)){level=fall;above=fall;laidBy.value.copy(wind.way.value)}
       else{
+        if(fall)laidBy.value.lerp(wind.way.value,Math.min(1,seconds*fall/BURY)).normalize()
         level=MathUtils.clamp(level+(fall?seconds*fall/BURY:-seconds/WORK),0,1)
         above=MathUtils.clamp(above+(fall?seconds*fall/BURY:-seconds/SINK),0,1)
       }
