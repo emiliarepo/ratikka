@@ -380,19 +380,26 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return out
   })()
-  /** How much a place in the picture belongs to the plane through `p`. A tyre and the snow below it stand equally far away, but its light is
-   * not theirs. Twigs have no plane, and there all count alike. */
-  const onPlane=(p:V3,n:V3,z:F)=>(at:V2,range:F)=>{
-    const off=dot(n,ray(at).mul(range).sub(p)).div(z.mul(pixel.y).mul(frustum.y).mul(6)).toVar()
-    return max(.03,one.div(off.mul(off).add(1)))
+  /** How much a place in the picture belongs to the surface through `p`: how far it lies off its plane, and how much nearer or farther it is than that plane
+   * runs from one point of the small picture to the next. A tyre and the wet road beside it stand equally far away, but its light is not theirs, while the road goes
+   * on by metres from row to row. By depth alone every car had a dark seam of steps around it. Twigs have no plane, and there all count alike. */
+  const onPlane=(p:V3,n:V3,z:F)=>{
+    const metres=z.mul(pixel.y).mul(frustum.y).toVar(),slope=metres.mul(8).div(max(abs(dot(n,normalize(p))),.02)).toVar()
+    return (at:V2,range:F)=>{
+      const off=dot(n,ray(at).mul(range).sub(p)).div(metres.mul(2)).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05).add(slope)).toVar()
+      return max(.03,one.div(off.mul(off).add(1))).div(dz.mul(dz).mul(4).add(1))
+    }
+  }
+  const level=(range:F,z:F)=>{
+    const dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
+    return one.div(dz.mul(dz).mul(4).add(1))
   }
   const settle=(byPlane:boolean)=>Fn(()=>{
     const near=picture('near'),own=kept(place).toVar(),z=rangeAt(own).toVar(),sum=vec4(0).toVar(),total=float(0).toVar(),p=ray(own).mul(z).toVar()
     const from=byPlane?onPlane(p,normalAt(p,own).toVar(),z):undefined
     for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
-      const q=place.add(vec2(x,y).div(sizes.near)).toVar(),at=kept(q).toVar(),range=rangeAt(at).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
-      const w=float((Math.abs(x)===2?1:2)*(Math.abs(y)===2?1:2)).div(dz.mul(dz).mul(4).add(1)).toVar()
-      if(from)w.mulAssign(from(at,range))
+      const q=place.add(vec2(x,y).div(sizes.near)).toVar(),at=kept(q).toVar(),range=rangeAt(at).toVar(),w=float((Math.abs(x)===2?1:2)*(Math.abs(y)===2?1:2)).toVar()
+      w.mulAssign(from?from(at,range):level(range,z))
       sum.addAssign(look(near,q).mul(w))
       total.addAssign(w)
     }
@@ -669,9 +676,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const near=vec4(0,0,0,surrounded?1e-4:0).toVar(),total=float(1e-4).toVar()
       const from=surrounded?onPlane(p,flat(),z):undefined
       for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]]){
-        const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),seen=kept(q).toVar(),range=rangeAt(seen).toVar(),dz=range.sub(z).div(z.mul(.05).add(.05)).toVar()
-        const w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).div(dz.mul(dz).mul(4).add(1)).toVar()
-        if(from)w.mulAssign(from(seen,range))
+        const q=base.add(vec2(x,y)).add(.5).div(size).toVar(),seen=kept(q).toVar(),range=rangeAt(seen).toVar(),w=(x?f.x:one.sub(f.x)).mul(y?f.y:one.sub(f.y)).add(.002).toVar()
+        w.mulAssign(from?from(seen,range):level(range,z))
         near.addAssign(look(indirect,q).mul(w))
         total.addAssign(w)
       }
@@ -738,7 +744,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(frost.mul(sky.sunBright).greaterThan(.01),()=>{c.addAssign(halo(place,z))})
     }
     }
-    const afar=mix(open,1,smoothstep(700,1500,z).mul(one.sub(night)).mul(.75).mul(one.sub(u.alike)))
+    // The eye opens less for the sky than for the street below it. A closed sky also shines in wet roofs and through the gaps of a crown, at the distance of the
+    // roof and of the leaves. There it was brighter than the sky itself, and roofs and trees turned white. So what is as bright as the sky is held like the sky.
+    const skyward=around?max(smoothstep(700,1500,z),smoothstep(.4,.9,luminance(c).div(max(luminance(sky.vault),1e-3))).mul(sky.lid)):smoothstep(700,1500,z)
+    const afar=mix(open,1,skyward.mul(one.sub(night)).mul(.75).mul(one.sub(u.alike))).toVar()
     if(part==='light'){
       if(fieldBeams)c.addAssign(sunlight.mul(fx.y))
       // The eye is open for the street. Do this here, or the far edge of a roof would be lit by turns.

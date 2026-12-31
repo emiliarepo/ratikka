@@ -124,7 +124,9 @@ export function weatheredWall(wall:V3,{p,steps,pixel,grains,n,sun,worn,foot,down
       const run=stained(SILL,aside,down,steps,lot).toVar()
       tint(vec3(.27,.255,.235),run.x.mul(gush).mul(old).mul(.95))
       tint(vec3(.71,.42,.23),run.w.mul(old))
-      path.assign(run.y.mul(gush.min(1)))
+      // Each run dries up on its way, some below the next window and some at once. None ends in a straight line.
+      const ends=lot.mul(5.3).fract().mul(1.5).add(.8).toVar()
+      path.assign(run.y.mul(gush.min(1)).mul(smoothstep(ends.mul(.25),ends,down.add(run.x.mul(.35))).oneMinus()))
     }).ElseIf(sill.lessThan(.5).and(down.lessThan(4)),()=>{
       const run=stained(LEDGE,p.x,down,steps,lot).toVar(),left=smoothstep(2.2,4,down).oneMinus(),much=gush.mul(left).toVar()
       tint(vec3(.27,.255,.235),run.x.mul(much).mul(old).mul(.95))
@@ -163,7 +165,7 @@ export function weatheredWall(wall:V3,{p,steps,pixel,grains,n,sun,worn,foot,down
     // The rain of today. The windward side gets wet as a whole, beside the lee only the paths and the foot do.
     If(wet.greaterThan(.01),()=>{
       const driven=smoothstep(-.3,.7,dot(n.xz,FROM)).toVar(),open=smoothstep(.1,1,down.div(gush.mul(1.6).add(.2)).add(cloud.x.sub(.5).mul(.7))).toVar()
-      const field=open.mul(driven).mul(smoothstep(.1,.75,wet.add(cloud.y.sub(.5).mul(.5)))).mul(.85),runs=smoothstep(.03,.4,path).mul(driven.mul(.35).add(.65))
+      const field=open.mul(driven).mul(smoothstep(.1,.75,wet.add(cloud.y.sub(.5).mul(.5)))).mul(.85),runs=smoothstep(.03,.55,path).mul(driven.mul(.35).add(.65))
       const soaked=max(field,max(runs,low.mul(1.25).min(1))).toVar()
       // Afterwards the sun side dries first and the middle of the wall before its foot, and the paths of the water stay longest.
       const late=cloud.w.mul(.3).add(runs.mul(.3)).add(low.mul(.3)).sub(smoothstep(-.1,.8,dot(n,sun)).mul(.25)).add(.2)

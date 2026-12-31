@@ -3,6 +3,8 @@
 const OPEN=1.5,USUAL=.12,GOES=.1
 /** One point in twenty may be brighter than this, as snow in the sun or a lit tram would burn out. */
 const BRIGHT=1.6
+/** A white room full of lamps gives no more than this on average, or its walls would be as flat as paper. A lake at noon comes to .29. */
+const FULL=.3
 /** A camera opens and closes no further than this. */
 const LEAST=.4,MOST=2
 
@@ -19,5 +21,6 @@ export function opened(read:Float32Array){
   }
   if(!n||!Number.isFinite(light+falls))return {gain:1,falls:0}
   const high=all.sort((a,b)=>a-b)[Math.floor(n*.95)]
-  return {gain:Math.max(LEAST,Math.min(MOST,BRIGHT/Math.max(high,1e-4),OPEN*(Math.exp(light/n)/USUAL)**GOES)),falls:Math.exp(falls/n)}
+  const mean=Math.exp(light/n)
+  return {gain:Math.max(LEAST,Math.min(MOST,BRIGHT/Math.max(high,1e-4),FULL/mean,OPEN*(mean/USUAL)**GOES)),falls:Math.exp(falls/n)}
 }

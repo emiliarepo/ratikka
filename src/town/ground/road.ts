@@ -14,7 +14,7 @@ type V4=Node<'vec4'>
 const IRON=vec3(.047,.042,.037)
 /** Asphalt that has lain for years, as a share of the palette. It is a warm grey, and paint on it is more than twice as bright. */
 const AGED=vec3(.58,.575,.545)
-const CONCRETE=vec3(.09,.0845,.0715),RUST=vec3(.066,.045,.025),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
+const CONCRETE=vec3(.082,.078,.0685),RUST=vec3(.05,.0405,.0305),BITUMEN=vec3(.019,.018,.017),WEEDS=vec3(.05,.056,.03)
 /** How much paler dust and years of sun make dry asphalt by day. It gives back a tenth of the light then, and half as much when wet or by lamplight. */
 const PALE=.6
 /** The slots of a grate end before its frame, in metres from the middle. */
@@ -107,8 +107,10 @@ function repaired({p,x,y,reach,rough}:{p:V2;x:V2;y:V2;reach:F;rough:F}){
       const line=(middle:F|number,wide:number)=>float(wide).sub(abs(off.sub(middle))).div(foot.y).add(.5).clamp(0,min(1,float(wide*2).div(foot.y)))
       // Rubber lies along the rails and bitumen in the joints. Brakes and wheels stain what is beside them, and grease drips between.
       const joint=within(vec2(.011,half.y),at.add(vec2(half.x,0)),foot).mul(select(value.greaterThan(0),1,0))
-      const stain=smoothstep(.06,.46,abs(off.sub(.5))).oneMinus().mul(rough.mul(.6).add(.5)).min(.92),grease=smoothstep(.04,.34,off).oneMinus().mul(smoothstep(.15,.65,rough))
-      const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.44).add(1)).mul(grease.mul(-.38).add(1))
+      // Wheels grind a brown dust that rain washes against the rail. It lies a hand wide, wider where the slab is low, and in tongues. An even band
+      // half a metre wide looked sprayed on.
+      const tongue=smoothstep(.3,.75,rough),stain=max(0,abs(off.sub(.5)).sub(.05)).div(tongue.mul(.1).add(.045)).negate().exp().mul(tongue.mul(.45).add(.35)),grease=smoothstep(.04,.34,off).oneMinus().mul(smoothstep(.15,.65,rough))
+      const cast=CONCRETE.mul(seed.mul(.52).add(.72)).mul(rough.sub(.5).mul(.22).add(1)).mul(grease.mul(-.3).add(1))
       // Some slabs were broken up for a pipe and closed with asphalt.
       const opened=within(vec2(half.x.mul(fract(seed.mul(5.3)).mul(.4).add(.25)),.4),at.sub(vec2(half.x.mul(fract(seed.mul(9.1)).sub(.5)),0)),foot).mul(select(fract(seed.mul(23.7)).greaterThan(.84).and(half.x.greaterThan(1.6)),1,0))
       const grown=max(within(vec2(.035,half.y),at.add(vec2(half.x,0)),foot).mul(select(value.greaterThan(0),1,0)),line(half.y.sub(.02),.03)).mul(smoothstep(.63,.75,rough))
@@ -221,20 +223,21 @@ export function carriageway(){
     // What drips from engines makes one dark strip along the middle of the lane, in places.
     colour.mulAssign(oil.mul(lanes).mul(smoothstep(.12,.6,speck.mul(.3).add(scatter.mul(.7)))).mul(-.36).add(1))
     // Light stones stand in the road where the tar is gone. A new patch hides them all.
-    const visible=smoothstep(12,37,reach).oneMinus().mul(scanned)
+    const visible=smoothstep(12,37,reach).oneMinus().mul(scanned),/** The sand and the pebbles in the concrete of a track. */sand=float(1).toVar()
     If(visible.greaterThan(0),()=>{
       const metres=METRES[ASPHALT],layer=float(ASPHALT),at=askew(p).add(drift.sub(.5).mul(.34)).div(metres).toVar(),u=askew(x).div(metres),v=askew(y).div(metres)
       const chips=scan(layer,at,u,v),ground=scan(layer,at,vec2(.036,0),vec2(0,.036))
       const grey=luminance(chips.rgb).sub(luminance(ground.rgb)).mul(2.5).add(MEAN).max(.035).toVar()
       const stones=mix(MEAN,grey,smooth.mul(-.65).add(1)).mul(smoothstep(MEAN*1.2,MEAN*2.1,grey).mul(wheel.mul(.7).add(.3)).mul(smooth.mul(-.7).add(1)).mul(.7).add(1))
       height.assign(mix(.6,chips.w,visible))
+      sand.assign(mix(1,mix(MEAN,grey,.55).div(MEAN),visible))
       colour.mulAssign(mix(1,stones.div(MEAN),visible))
       const filled=water.mul(snow.oneMinus()).mul(.0375)
       lean.assign(scanSlope(layer,at,widened(u,filled),widened(v,filled)).mul(.75).mul(polish.mul(-.48).add(1)).mul(visible))
     })
     // Rain fills what has sunk before it covers the road, and leaves it last.
     height.assign(height.sub(sunk.mul(24)).clamp(.02,1))
-    colour.assign(mix(colour.mul(tone),slab.mul(mix(1,.6,water)),strip))
+    colour.assign(mix(colour.mul(tone),slab.mul(sand).mul(mix(1,.6,water)),strip))
     tar.mulAssign(strip.oneMinus())
     // By day the dry road is pale with dust. By night and in rain it is what lies below.
     const dusty=clean.mul(night.oneMinus()),shoulder=gutter.mul(.37)

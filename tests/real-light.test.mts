@@ -124,6 +124,8 @@ test('a camera leaves a night dark and closes for bright snow',()=>{
   const lit=place(.04)
   for(let i=0;i<lit.length;i+=40)lit[i]=3
   assert.ok(opened(lit).gain<opened(place(.04)).gain,'a lit tram does not burn out')
+  // The white tunnel below the tracks gave .32 on average and was opened to 1.65.
+  assert.ok(opened(place(.32)).gain*.32<.31,'white walls keep their tiles')
   assert.equal(opened(sky).gain,1)
   assert.equal(opened(new Float32Array(0)).gain,1)
 })

@@ -46,6 +46,9 @@ type Number=F|number
 const one=float(1)
 /** What a ledge or the edge of a stone takes of the sun. The street still lights a narrow joint, so its shade is a dark tone of the wall and never black. */
 const SHADED=.78
+/** How much smoother water makes a wall. Plaster keeps its grain under it and only turns dark, while a film on granite is as smooth as glass. With the shine of
+ * granite, water on a red house was pale violet. */
+const shineOf=(stone:F)=>mix(.14,.42,stone)
 /** The same as in `residential/units.ts`: lime in the colour of a wall, and at most a tenth lighter than it. */
 const limed=(wall:V3)=>{const out=mix(vec3(.72,.67,.58),wall,.72);return out.mul(min(.9,luminance(wall).mul(1.1).div(luminance(out).max(.001))))}
 const blank=new DataTexture(new Uint8Array(4),1,1)
@@ -1128,7 +1131,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           if(aged)If(dist.lessThan(150).and(shop.or(entry).or(balcony).not()),()=>{
             // Rain leaves a sill at its two ends, and runs on down to the head of the window below.
             const lower=y.greaterThan(lintel).toVar(),down=select(lower,sill.add(one.sub(y)),sill.sub(y)).mul(size.y).toVar()
-            shed(x.sub(halfW).mul(size.x).lessThan(.45).and(y.lessThan(sill).or(lower.and(headRoom.add(y).greaterThan(1.3)))),down,float(1),x.sub(halfW).mul(size.x).sub(.1),fract(glassID.mul(select(uv.x.greaterThan(.5),13.7,29.3)).add(select(lower,.37,0))))
+            shed(x.sub(halfW).mul(size.x).lessThan(.45).and(y.lessThan(sill).or(lower.and(headRoom.add(y).greaterThan(1.3)))),down,float(1),x.sub(halfW).mul(size.x).sub(.1),
+              // The run below the window above goes on in this bay, so it goes by the number of that window.
+              fract(hash(address.add(vec2(0,select(lower,1,0)))).mul(select(uv.x.greaterThan(.5),13.7,29.3))))
             If(dist.lessThan(40).and(brick.or(wood).not()),()=>{
               // A house settles, and its plaster breaks from the corners of the windows.
               const top=y.greaterThan(lintel.sub(.02)),lot=fract(glassID.mul(select(uv.x.greaterThan(.5),13.7,29.3)).add(select(top,0,.31))).toVar()
@@ -1637,7 +1642,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         // The rain darkens a wall where it has always run, and there it stands as a film.
         const wet=rain.mul(one.sub(snow)).mul(bared).mul(rainedOn(n)).toVar(),runs=smoothstep(.1,.75,skin.path).toVar(),film=wet.mul(runs).mul(falling.mul(.6).add(.4)).toVar()
         wall.assign(deepened(wall,wet.mul(runs.mul(.75).add(.25)).mul(mix(SOAKS.plaster,SOAKS.granite,skin.stone))))
-        rough.subAssign(film.mul(.42).add(wet.mul(.1)))
+        rough.subAssign(film.mul(shineOf(skin.stone)).add(wet.mul(.1)))
         relief.mulAssign(film.mul(.6).oneMinus())
       })
       if(aged)If(unskinned(house.z.greaterThanEqual(0).and(style.lessThan(13)).and(dist.lessThan(190))),()=>{
@@ -1646,7 +1651,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           share:bared.mul(smoothstep(120,190,dist).oneMinus()).mul(select(newbuild,.6,1)).mul(select(wood.or(office),.6,1))})
         // Each wall drinks as its material does. What still runs down it is water on top, and that a granite foot shows as well as brick.
         wall.assign(deepened(seen.wall,seen.dark.mul(select(max(base,step(wp.y,stoneTop)).greaterThan(.5),SOAKS.granite,select(metal,SOAKS.enamel,select(brick,SOAKS.brick,select(wood,SOAKS.wood,select(office.or(newbuild),SOAKS.concrete,SOAKS.plaster))))))))
-        rough.subAssign(seen.dark.mul(.12).add(seen.film.mul(.42)))
+        rough.subAssign(seen.dark.mul(.12).add(seen.film.mul(shineOf(max(base,step(wp.y,stoneTop))))))
         // Hands, coats and bags have rubbed the granite smooth for a hundred years, from the knee to the shoulder.
         const up=rise.mul(size.y),rubbed=max(base,step(wp.y,stoneTop)).mul(smoothstep(.35,.7,up)).mul(smoothstep(1.2,1.6,up).oneMinus()).mul(worn.mul(.5).add(.5)).toVar()
         rough.subAssign(rubbed.mul(.2))
@@ -1746,8 +1751,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     rough.assign(mix(.81,.39,rain).add(recess.mul(.14)))
   }
 
+  /** How much of its light the palest roof of the city sends back. */
+  const PALEST=.42
   function roofs(paint:V3){
     const n=normalize(normalLocal).toVar(),eye=cameraPosition.sub(surface).toVar(),fade=one.sub(smoothstep(75,255,length(eye))).toVar()
+    // Seen from an aeroplane sheet metal shines in the sun. That light is not its colour: weathered zinc and pale paint send back less than half.
+    if(!initialLevel.compact)paint.mulAssign(min(1,float(PALEST).div(max(luminance(paint),.01))))
     // The survey supplies pitch and colour but no material. Keep red
     // sloping roofs tiled, flat decks felted and casings folded metal.
     const flat=n.y.greaterThan(.993),tile=n.y.greaterThan(.42).and(flat.not()).and(paint.r.greaterThan(paint.g.mul(1.48)))
