@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,BufferGeometry,Mesh,Sphere,type Material} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalWorldGeometry,normalize,positionGeometry,positionViewDirection,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraViewMatrix,cos,cross,distance,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,normalFlat,normalLocal,normalWorldGeometry,normalize,positionGeometry,select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
@@ -247,6 +247,8 @@ export function createLow(u:FloraUniforms){
       const blows=blow(root.xz).toVar(),tall=p.y.max(0).mul(grown),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
       at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall).mul(shake).mul(weeds?.7:.42))
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
+      // The sun map looks beside a place along the normal of its shape. That of these shapes is empty, and with it every plant stood in the sun, in the deepest shade too.
+      normalLocal.assign(weeds?vec3(0,1,0):normalize(way.xyz.add(vec3(0,.01,0))))
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())
       if(weeds){
@@ -273,8 +275,7 @@ export function createLow(u:FloraUniforms){
     })()
     // The picture finds the light of the houses around by the side of a leaf that it shows, and shares it out against the light that the
     // leaf has. One that was lit as if it lay flat below the sky took both, and glowed yellow in the shade across from a sunlit wall.
-    // A petal or a blade is finer than a pixel, though, and what the picture finds is the side of the whole plant, which it turns to the eye.
-    m.normalNode=weeds?normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz.add(initialLevel.passes===3?positionViewDirection.mul(1.5):vec3(0))):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
+    m.normalNode=weeds?initialLevel.passes===3?normalFlat:normalize(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz):normalize(mix(normalFlat,normalize(out),far.mul(.5).add(.35)))
     m.roughnessNode=mix(.6,.9,far)
     return steady(m)
   }
