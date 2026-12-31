@@ -196,7 +196,10 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>&{v
       group.add(veil)
     }
     const lines=cables?.finish(name+' / cables')
-    if(lines)group.add(lines)
+    if(lines){
+      lines.receiveShadow=false
+      group.add(lines)
+    }
   }
   return {quad,loft,box,tube,along,finish}
 }
