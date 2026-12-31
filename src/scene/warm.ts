@@ -47,7 +47,8 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
   sift?:(eye:Camera)=>Promise<(o:Object3D)=>boolean>|undefined,certain?:(o:Object3D)=>boolean){
   /** Run a whole frame, but only collect what one of its views of the city would
    * draw. The list has to be taken at that moment: right after it, rooms that are
-   * far away show again and Three would put all of them on the graphics card. */
+   * far away show again and Three would put all of them on the graphics card.
+   * `more` tells whether the frame has further views, because another frame only to find that out costs time. */
   function collect(view:number,frame:()=>void,note:(step:string)=>void,keep?:(o:Object3D)=>boolean){
     const {render}=display
     let seen=0,tidying=false,ready:Promise<void>|undefined
@@ -73,7 +74,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
       else if(root.name!=='Rainlight')render.call(display,root,eye)
     }
     try{frame()}finally{display.render=render}
-    return ready
+    return {ready,more:seen>view+1}
   }
   /** What the picture has to wait for. Mirrors have eyes of their own, and `sift` knows which it wants. */
   async function needed(frame:()=>void){
@@ -149,9 +150,9 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,tidy:()=
     if(sift)note('what the picture needs')
     let view=0
     const next=()=>display.alone(async()=>{
-      const ready=collect(view++,frame,note,keep)
+      const {ready,more}=collect(view++,frame,note,keep)
       await ready
-      return !!ready
+      return more
     })
     try{while(await next()&&!document.hidden);}
     finally{
