@@ -1133,7 +1133,7 @@ export class Session{
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
             const room=signals.room({key,s})
-            if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
+            if(!open&&!doors&&room<Infinity&&room<=this.train.stopping(room)+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
             if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.work?.advance(s,speed,step)

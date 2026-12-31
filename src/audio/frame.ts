@@ -47,9 +47,11 @@ export interface Placed {
   /** A foot that comes down in this step, and how much of a run it is. */
   foot?:number
   ring?:boolean
-  /** Sand that a tram blows on the rail, and wheels that slip, from 0 to 1. */
+  /** Sand that a tram blows on the rail before this bogie, and how much its wheels slip, from 0 to 1. */
   sand?:number
   slip?:number
+  /** Speed of the wheels that the motors turn, in m/s, if they slip. */
+  spin?:number
   /** Decibels that a rail is rougher than others, and that the ground under it answers louder. */
   rough?:number
   ground?:number

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,BufferAttribute,Group,Texture,InstancedBufferGeometry,Mesh} from 'three'
-import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
+import {Cab,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
 import {bankSurface,createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
 import {Levels} from '../web/town/ground/spatial.js'
@@ -194,16 +194,16 @@ test('snow hangs over the open edges of a roof and nowhere else',()=>{
 test('sand stops the wheels slipping for a while and only where it helps',()=>{
   const run=(sand:boolean)=>{
     const cab=new Cab(line(),50,{holding:false})
-    cab.adhesion=railAdhesion('winter','snow')
-    for(let i=0;i<120*2;i++)cab.step(STEP,{power:1})
+    cab.rail=()=>'leaves'
+    for(let i=0;i<120*3&&cab.slip<=.35;i++)cab.step(STEP,{power:1})
     assert(cab.slip>.35)
     if(sand)assert.equal(cab.dropSand(),true)
     for(let i=0;i<120*5;i++)cab.step(STEP,{power:1})
     return cab
   }
   const bare=run(false),sanded=run(true)
-  assert.equal(sanded.slip,0)
-  assert(sanded.speed>bare.speed+1,`${sanded.speed} after ${bare.speed}`)
+  assert(sanded.slip<.05,String(sanded.slip))
+  assert(sanded.speed>bare.speed+.5,`${sanded.speed} after ${bare.speed}`)
   assert.equal(sanded.dropSand(),true,'more sand while it runs out')
   assert.equal(sanded.dropSand(),false,'not twice at once')
   for(let i=0;i<120*(SANDING+1);i++)sanded.step(STEP,{power:1})

@@ -74,6 +74,9 @@ export interface DrivingCab extends Coupled {
   brake: number
   s: number
   step(dt: number,input: DriveInput): void
+  stopping(within?: number): number
+  gripping(): number
+  emergency?: boolean
 }
 
 // Vehicle centres on a directed route, in metres.
@@ -355,8 +358,9 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
   else cabWaits.delete(cab)
   const room=Math.min(rail,road)
   const limit=cab.s+dir*room
-  const stop=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
-  cab.step(dt,room<=stop?{...input,brake:1}:input)
+  // On a bad rail or a steep slope the way is longer. If the service brake cannot do it, the magnets help.
+  const stop=room<Infinity?cab.stopping(room):0,plain=v*v/1.8+v*1.6+Math.max(0,cab.acceleration)*2
+  cab.step(dt,room<=stop?{...input,brake:1,emergency:input.emergency||stop>plain+1&&(cab.emergency&&v>.5||room<=cab.gripping())}:input)
   if(dir*(cab.s-limit)>0){
     cab.s=limit
     cab.speed=cab.acceleration=cab.traction=0

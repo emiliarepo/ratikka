@@ -56,7 +56,7 @@ import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
 import {createWinter} from '../life/winter/index.js'
 import {Happenings} from './ears/happenings.js'
-import {createWake} from '../life/winter/wake.js'
+import {createLeafy,createWake} from '../life/winter/wake.js'
 import {createCaps,shelteredBy} from '../life/winter/caps.js'
 import {awnings} from '../life/winter/awnings.js'
 import {createFalls} from '../life/winter/falls.js'
@@ -95,14 +95,15 @@ import * as T from 'three'
 import {asset,file} from '../town/ground/files.js'
 import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../travel/session.js'
 import {timetabled,type Departures} from '../stations/rail/departures.js'
-import {Cab,railAdhesion} from '../travel/drive.js'
+import {railheadAt} from '../travel/railhead.js'
+import {Cab} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {driverSeat} from '../vehicles/desk/console.js'
 import {enter,lookThrough,seated} from '../vehicles/desk/driver.js'
 import {createDeskShade} from '../vehicles/desk/shade.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
-import {Points,routesFrom,mod,smooth} from '../core/route.js'
+import {Points,routesFrom,mod,smooth,type Pose} from '../core/route.js'
 import {tuckAway} from '../core/tuck.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {askEarly,dedupeReads} from '../core/early.js'
@@ -115,6 +116,7 @@ import {createEars} from './ears/index.js'
 import {stopCalls} from '../audio/speech.js'
 import {createPassing,LOOKS,type Look} from '../render/passing.js'
 import {createWetness,rainfall,wetness} from '../render/wetness.js'
+import {autumnIn} from '../render/year.js'
 import {cleared,createWinterDay} from '../render/winter-day.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
@@ -1293,6 +1295,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
   }
   // Stream the existing street scene while approaching the portal. The
+  const shedding=createLeafy(city.ground.tiles),onRail={} as Pose
+  /** What lies on the rail of the driven tram: the weather, and the trees beside it. */
+  function railOf(s:number){
+    if(!ctx)return 'dry'
+    const {weather,season,hour}=ctx,fallen=autumnIn(ctx),{x,z}=fallen>.3?game.route.pose(s,0,onRail):onRail
+    return railheadAt({weather,season,hour,fallen,wet:wetness(ctx)},fallen>.3&&!game.route.bridgeAt(s)&&shedding(x,z))
+  }
   // metro owns the clock and eye. Leave the suspended street trip alone.
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
     eastScenery?.updateTracks(eye.position)
@@ -1421,7 +1430,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       game.clock=settings.time??titleNow
     }else{
       if(!shared&&!game.paused&&!lens.free){
-        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(game.work?.season??settings.season,ctx?.weather??settings.weather)
+        if(game.train instanceof Cab)game.train.rail=railOf
         works.season=game.work?.season??settings.season
         game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()

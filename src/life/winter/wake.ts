@@ -139,16 +139,10 @@ const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** How deep the water stands at a place, from 0 to 1. Puddles stay where they are for as long as the street is wet. */
 export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(drift(x*.19+31,z*.19)*.72+drift(x*.61,z*.61+17)*.28,.5,.72)
 
-/** Spray, slush, powder and leaves behind all vehicles near the eye. */
-export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){
-  const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
-  const groves=new WeakMap<Tile,Set<number>>(),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
-  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
-  /** The vehicle, or half of a tram, that throws now. */
-  const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
-  const seen=new T.Vector3(),drop=new T.Vector3(),back=new T.Matrix4()
-  /** Leaves lie where a tree stands within some ten metres. */
-  function leafy(x:number,z:number){
+/** Tells where leaves lie: a tree that sheds them stands within some ten metres. */
+export function createLeafy(tiles:ReadonlyMap<string,Tile>){
+  const groves=new WeakMap<Tile,Set<number>>()
+  return (x:number,z:number)=>{
     const tile=tiles.get(cellKey(x,z))
     if(!tile)return false
     let grove=groves.get(tile)
@@ -161,6 +155,16 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
     }
     return grove.has(Math.floor(x/8)*65536+Math.floor(z/8))
   }
+}
+
+/** Spray, slush, powder and leaves behind all vehicles near the eye. */
+export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){
+  const pool=particles('Vana',kinds,COUNT,u=>paint(sky,lamps,u)),pose={} as Pose,rand=Math.random
+  const leafy=createLeafy(tiles),splashed=new Map<string|number,number>(),heard=new Map<string|number,number>(),rustled=new Map<string|number,number>()
+  const near:{x:number;z:number;speed:number;half:number;dist:number}[]=[]
+  /** The vehicle, or half of a tram, that throws now. */
+  const w={id:'' as string|number,x:0,y:0,z:0,tx:0,tz:0,speed:0,half:0,wide:0,tram:false,tall:false,last:true,dist:0},eye=new T.Vector3()
+  const seen=new T.Vector3(),drop=new T.Vector3(),back=new T.Matrix4()
   /** Turn to a vehicle. Returns whether it is near enough and moves. */
   function turn(id:string|number,x:number,y:number,z:number,tx:number,tz:number,speed:number,half:number,wide:number,tram:boolean,tall=tram,last=true){
     w.dist=(x-eye.x)**2+(z-eye.z)**2

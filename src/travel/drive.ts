@@ -6,10 +6,11 @@ export type {DriveInput} from './driver-controls.js'
 import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {interior,type Stock} from '../vehicles/stock.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
-import {valmetSpec} from '../vehicles/valmet/spec.js'
-import {x34Spec} from '../vehicles/x34/spec.js'
+import {driveOf} from './drives.js'
+import {Traction} from './traction.js'
+import {gripAt,grips,type Railhead} from './railhead.js'
 import {needsWipers} from '../core/rounds.js'
-import {clamp,approach,type Route,type Stop} from '../core/route.js'
+import {clamp,type Route,type Stop} from '../core/route.js'
 
 export const STEP=1/120
 export {DOOR_DOCKING_METRES} from './driver-controls.js'
@@ -29,17 +30,6 @@ export class FixedClock{
 
 /** Seconds one press of the sander keeps the rails dry under the wheels. */
 export const SANDING=8
-
-/** Rail steel-on-steel adhesion multiplier for Helsinki seasons and weather.
- *  1.0 in dry summer/spring; lower in rain, autumn wet leaves (lehtikeli), and snow. */
-export function railAdhesion(season?: string, weather?: string): number {
-  if (weather === 'snow') return season === 'winter' ? 0.72 : 0.78
-  if (weather === 'rain') return season === 'autumn' ? 0.74 : 0.84
-  if (weather === 'mist') return season === 'autumn' ? 0.78 : 0.92
-  if (season === 'winter') return 0.88
-  if (season === 'autumn') return 0.94
-  return 1
-}
 
 /** What slows a rolling tram on the level, in m/s². */
 export const resistance=(speed:number,curvature:number)=>
@@ -68,8 +58,10 @@ export interface CabState extends CabSave {
   emergency: boolean
 }
 
-// Rated watts per kg. The others have what the Sm5 has.
-const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
+/** Metres between the looks at the rail ahead, and the slowest braking that it plans with. */
+const LOOKS=8,LEAST=.2,PLANS=.9
+/** Where the waves of the grip lie along a route. */
+const PLACE=7
 
 export class Cab implements CabState {
   readonly scorecard: ShiftTracker
@@ -89,7 +81,11 @@ export class Cab implements CabState {
   stop: number
   emergency: boolean
   holding: boolean
-  adhesion: number
+  /** What lies on the rail at a place of the route. */
+  rail:(s:number)=>Railhead=()=>'dry'
+  /** Motors, brakes and wheels. */
+  readonly wheels:Traction
+  /** How far the worst wheels are from rolling, from 0 to 1. It fades within a second, or one long slip would count as many. */
   slip: number
   /** How far somebody keeps the doors from closing, from 0 to 1. */
   jam=0
@@ -105,13 +101,9 @@ export class Cab implements CabState {
   // Only a commuter train has this.
   declare stock?: TrainStock
 
-  // Approximate the power-limited region with rated watts per kg.
-  // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
-  readonly #specificPower:number
   readonly #doorTimes:DoorTimes
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
-    const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
-    this.#specificPower=isTrain(stock)?(trainPower[stock]??2000/132):equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.wheels=new Traction(driveOf(stock))
     this.#doorTimes=interior(stock).doorTimes
     this.route=route
     if(isTrain(stock))this.stock=stock
@@ -129,11 +121,13 @@ export class Cab implements CabState {
     this.stop=-1
     this.emergency=false
     this.holding=true
-    this.adhesion=1
     this.slip=0
     this.sand=0
     const {score,coffee,...state}=initial
     Object.assign(this,state)
+    // Whoever takes over a moving tram finds its brake as it was.
+    const v=Math.abs(this.speed)
+    this.wheels.rest(v,v?this.acceleration+resistance(v,0):0)
     this.scorecard=new ShiftTracker(route,score)
     this.coffee=new Coffee(coffee)
   }
@@ -169,10 +163,32 @@ export class Cab implements CabState {
     this.holding=true
     return true
   }
+  /** Metres to a stand from here with the service brake, on this rail and slope. If `within` is far beyond that, a guess does. */
+  stopping(within=Infinity){
+    const v=Math.abs(this.speed),dir=this.direction,gains=Math.max(0,this.acceleration),fall=Math.max(0,-this.route.pose(this.s).grade*dir)
+    // Downhill it gathers way until the brake holds.
+    let left=(v+(fall?gains*(gains+.5)/2.7:0))**2,run=v*1.6+gains*2+fall*16,s=this.s
+    if(within<Infinity&&within>run+left/(2*LEAST)+50)return run+left/(2*PLANS)
+    while(left>0){
+      const [mean,varies]=grips[this.rail(s)],slope=9.80665*this.route.pose(s+dir*LOOKS/2).grade*dir
+      const holds=clamp(this.wheels.surely(mean-varies)+slope,LEAST,PLANS),takes=2*holds*LOOKS
+      if(takes>=left)return run+left/(2*holds)
+      left-=takes
+      run+=LOOKS
+      s+=dir*LOOKS
+    }
+    return run
+  }
+  /** The same with all brakes. The magnets need no grip. */
+  gripping(){
+    const v=Math.abs(this.speed),slope=9.80665*this.route.pose(this.s).grade*this.direction
+    return 1+v*.8+v*v/(2*Math.max(.4,1.3+slope))
+  }
   /** Drop sand in front of the wheels. Dry rails and a standing tram need none. */
   dropSand(){
-    if(this.adhesion>=.99||Math.abs(this.speed)<.3||this.sand>SANDING-1)return false
+    if(this.rail(this.s)==='dry'||Math.abs(this.speed)<.3||this.sand>SANDING-1)return false
     this.sand=SANDING
+    for(const b of this.wheels.bogies)b.sand=SANDING
     return true
   }
   step(dt:number,input:DriveInput={}){
@@ -182,7 +198,6 @@ export class Cab implements CabState {
     const locked=motion.locked||this.doors>0
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
-    const grip=this.sand>0?1:clamp(this.adhesion,.55,1)
     this.sand=Math.max(0,this.sand-dt)
     const {emergency,brake,traction}=driverDemand(input,locked)
     this.emergency=emergency
@@ -192,18 +207,18 @@ export class Cab implements CabState {
     if((locked||this.brake>0)&&v<=.035)this.holding=true
     if(this.holding||locked){
       this.speed=this.acceleration=this.slip=0
+      if(this.wheels.effort||this.wheels.force)this.wheels.rest()
       return
     }
     const rolling=resistance(v,ground.curvature)
-    const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction*grip
-    // Magnetic track brake (emergency) stays decisive even on wet leaves or snow.
-    const brakeForce=this.brake*(emergency?2.45*(.85+.15*grip):1.35*grip)
-    const demand=Math.max(this.traction,this.brake)
-    this.slip=grip<.99&&!emergency&&v>.4&&demand>grip*.85
-      ?clamp((demand-grip*.85)/(1-grip*.85),0,1):0
-    const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
-    this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
+    const force=this.wheels.step(dt,v,this,b=>{
+      const at=this.s+dir*b.at
+      return gripAt(this.rail(at),at,PLACE)
+    })
+    this.slip=Math.max(clamp(this.wheels.worst(v)/2,0,1),this.slip*Math.exp(-dt/.5))
+    this.acceleration=force-rolling-9.80665*ground.grade*dir
     const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?(this.stock==='sm2'?120:160)/3.6:22.22):3.34)
+    if(!next&&!v)this.acceleration=0
     if(!next && (this.brake>0||this.traction===0))this.holding=true
     this.speed=next*dir
     this.s+=dir*(next+v)*.5*dt
