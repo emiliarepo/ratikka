@@ -409,6 +409,17 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
     has.hallBench(fit(m,-99.7,hall.v0+.75,F,'south'),3.2,5);has.hallBench(fit(m,-88.9,hall.v0+.6,F,'south'),2.2,6)
     has.radiator(fit(m,-102.3,hall.v0+.95,F,'east'),1.2);has.radiator(fit(m,-102.3,hall.v1-1.1,F,'east'),1.2)
     has.plant(fit(m,-102.2,-120.74,F),2.1,8);has.bin(fit(m,-96.4,hall.v1-.34,F,'north'),'sorted')
+    /** Ribs of rubber in a steel frame, with what shoes have left between them. */
+    const doormat=(a:Area,h:number)=>{
+      const long=a.u1-a.u0,deep=a.v1-a.v0,u=(a.u0+a.u1)/2,v=(a.v0+a.v1)/2,ribs=Math.round(long/(initialLevel.compact?.2:.05))
+      floor.flat(a,h+.006,0x55504a,false)
+      for(let i=0;i<ribs;i++){
+        // The middle is trodden paler by grit.
+        const t=(i+.5)/ribs,worn=1-Math.abs(2*t-1),ink=[0x4c4b49,0x5b5853,0x6a655d][Math.min(2,Math.floor(worn*2.2+.35*Math.abs(Math.sin(i*12.9))))]
+        box(a.u0+long*t,v,h+.011,long/ribs*.55,deep-.06,.008,ink)
+      }
+      for(const s of [-1,1]){box(u+s*(long/2-.015),v,h+.009,.03,deep,.014,steel);box(u,v+s*(deep/2-.015),h+.009,long,.03,.014,steel)}
+    }
     for(const d of wingDoors){
       const half=d.half,h=d.floor,mid=d.outside,s=Math.sign(d.to-d.from),f=fit(m,mid-s*.35,d.at,h,s>0?'east':'west')
       // Wooden leaves stand open to the street, with a mat before them.
@@ -418,7 +429,7 @@ export function westWing(parent:Group,lit:Lit,lamps:Lamp[]){
       floor.flat({u0,u1,v0:d.at-half,v1:d.at+half},h+.003,0x7d766d,false)
       const v0=d.at-.85,v1=d.at+.85,u=wall-s*1.5
       // The stairs to the underpass begin close to the doors on that side.
-      floor.flat({u0:v1<underpassWay.v1&&u>underpassWay.u0?Math.max(u-.9,underpassWay.u1+.12):u-.9,u1:u+.9,v0,v1},h+.006,0x27282a,false)
+      doormat({u0:v1<underpassWay.v1&&u>underpassWay.u0?Math.max(u-.9,underpassWay.u1+.12):u-.9,u1:u+.9,v0,v1},h)
       walls.flat({u0:Math.min(mid,wall),u1:Math.max(mid,wall),v0:d.at-half,v1:d.at+half},h+2.85,oakDark,false)
       for(const k of [-1,1])walls.wall(Math.min(mid,wall),d.at+k*half,Math.max(mid,wall),d.at+k*half,h,h+2.85,moulding,[],{foot:true})
     }
