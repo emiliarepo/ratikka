@@ -16,6 +16,7 @@ struct Now {
   haze:vec4f,        // colour of the haze, w: how thick it is
   snow:f32, rain:f32, count:f32, reversed:f32,
   gain:vec4f,        // x: how much a camera would open here, y: the light that usually falls here, z: how far the shade is lifted towards it
+  ground:vec4f,      // where the picture of the ground begins, metres of one of its squares, w: 1 if there is one
 }
 @group(0) @binding(0) var<uniform> now:Now;
 const PI=3.14159265;
@@ -174,6 +175,7 @@ export const TRACE=HEAD+CHANCE+TREE+LAMPS.replaceAll('PLAIN','2.8*64./67.5')+PAN
 @group(1) @binding(4) var sky:texture_2d<f32>;
 @group(1) @binding(5) var soft:sampler;
 @group(1) @binding(6) var sunMap:texture_depth_2d;
+@group(1) @binding(7) var streets:texture_2d<f32>;   // colours of the ground, and of the walls beside them
 const PLACES=array<vec2f,4>(vec2f(.375,.125),vec2f(.875,.375),vec2f(.125,.625),vec2f(.625,.875));
 
 fn skyAt(d:vec3f)->vec3f{
@@ -222,12 +224,16 @@ fn facet(v:vec3f,alpha:f32)->vec3f{
 }
 /** What stands where a ray ends. */
 struct Place {n:vec3f, albedo:vec3f}
-fn placeAt(k:i32,way:vec3f)->Place{
+fn placeAt(k:i32,way:vec3f,p:vec3f)->Place{
   let a=shapes[k*3];var n=normalize(cross(shapes[k*3+1].xyz,shapes[k*3+2].xyz));
   if(dot(n,way)>0.){n=-n;}
   var c=vec3f(.19,.185,.175);
   if(a.w>=0.){let b=floor(a.w/65536.);let g=floor((a.w-b*65536.)/256.);c=vec3f(a.w-b*65536.-g*256.,g,b)/255.;c=c*c*.9;}
   else if(a.w<-1.5){c=vec3f(.05,.085,.025);}
+  else if(now.ground.w>.5){
+    let across=f32(textureDimensions(streets).y);let q=clamp((p.xz-now.ground.xy)/now.ground.z,vec2f(0),vec2f(across-1.));
+    c=textureLoad(streets,vec2i(vec2f(q.x+select(0.,across,abs(n.y)<.5),q.y)),0).rgb;c*=c;
+  }
   c*=1.-now.rain*max(n.y,0.)*.4;
   return Place(n,mix(c,vec3f(.78,.8,.84),now.snow*smoothstep(.3,.8,n.y)));
 }
@@ -248,7 +254,7 @@ fn follow(start:vec3f,first:vec3f,mirrored:bool)->vec3f{
   for(var i=0;i<i32(now.bounces);i++){
     let hit=strike(p,way,1500.,false);
     if(hit.at<0){sum+=left*skyAt(way);break;}
-    let there=placeAt(hit.at,way);p+=way*hit.far+there.n*.004;
+    let there=placeAt(hit.at,way,p+way*hit.far);p+=way*hit.far+there.n*.004;
     // Scattered light has already asked the windows themselves.
     if(mirrored&&i==0){sum+=paneAt(p);}
     left*=there.albedo;

@@ -958,9 +958,9 @@ export function createGround(u:GroundUniforms){
     const uneven=initialLevel.passes===3&&cleared,fringe=uneven?float(0).toVar():undefined
     const verges=initialLevel.compact||cleared?120:100
     If(u.snow.greaterThan(0).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
-      const heaped=(share:F)=>{
+      const heaped=(share:F,rise=.5)=>{
         const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).mul(u.snow).toVar()
-        look.lean.assign(mix(look.lean,lean.mul(.5),close))
+        look.lean.assign(mix(look.lean,lean.mul(rise),close))
         look.drift.mulAssign(open.mul(.34).mul(close).add(1))
         return high
       }
@@ -975,7 +975,8 @@ export function createGround(u:GroundUniforms){
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
         albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,verges,reach)))))
-        if(uneven)If(reach.lessThan(44),()=>{heaped(one)})
+        // As rough as on the paths beside it, or a lawn looks like a smooth sheet with an outline.
+        if(uneven)If(reach.lessThan(44),()=>{heaped(one,.85)})
       }).ElseIf(among(id,13,16).not(),()=>{
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         // Where people walk the snow of the verge ends in a torn rim. A road keeps its kerb.
@@ -1095,7 +1096,8 @@ export function createGround(u:GroundUniforms){
     if(traced)If(vegetation.and(id.lessThan(1.5)).and(u.snow.greaterThan(.5)).and(reach.lessThan(40)),()=>{
       const aside=mineral.gb.sub(.5).mul(1.5).add(vec2(speck,fines.b).sub(.5).mul(.7)),wide=max(length(across),length(down)).toVar()
       const cut=smoothstep(.45,.68,trodden(p.add(aside),dim).add(patina.sub(.5).mul(.16))).mul(smoothstep(.34,.44,rise).oneMinus())
-      const way=max(cut,smoothstep(.22,.6,tyrePaths(p,across,down).tread.add(speck.sub(.5).mul(.12)))).mul(smoothstep(26,40,reach).oneMinus()).toVar()
+      // A whole corner is never pressed flat, only the way through it.
+      const way=max(cut.mul(.35),smoothstep(.22,.6,tyrePaths(p,across,down).tread.add(speck.sub(.5).mul(.12)))).mul(smoothstep(26,40,reach).oneMinus()).toVar()
       If(way.greaterThan(.01),()=>{
         const dents=steps(vec2(.8,.6),.62,wide).add(steps(vec2(-.67,-.74),.71,wide)).add(steps(vec2(.28,-.96),.9,wide)).mul(smoothstep(.04,.13,wide).oneMinus())
         albedo.mulAssign(mix(vec3(1),vec3(.86,.867,.88),way.mul(speck.mul(.3).add(.8)).min(1)))
@@ -1512,6 +1514,10 @@ export function createGround(u:GroundUniforms){
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     // A stone that is only damp has less of the street in it, but no sky in its place. Between dry and wet, slabs lay there as white as snow.
+    // The picture of the sky knows no houses. Where they stand in the way of what the ground mirrors, the grid of bounced light tells how much of
+    // the low sky is left. An upright side of it sees half of that and half of the ground. Without this all shade had a grey-violet film.
+    const seen=initialLevel.passes===3?lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate())).toVar():undefined
+    if(seen)light.indirectSpecular.mulAssign(mix(1,luminance(seen.rgb).mul(2).div(max(luminance(u.horizon),1e-4)).min(1),seen.w))
     if(!initialLevel.compact)light.indirectSpecular.mulAssign(water.mul(left()).mul(4).min(1).mul(select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)).oneMinus())
     // The polish of a dry stone is visible at grazing angles even in open shade.
     // At that angle a stone mirrors the low edge of the sky, and only where no house hides it. On a clear day the sky
@@ -1519,7 +1525,11 @@ export function createGround(u:GroundUniforms){
     const low=u.horizon.mul(above.w).toVar(),known=float(0).toVar()
     // With true mirrors the light of the street is known. A rough stone mirrors that: the houses at the end of it, the strip of sky
     // and for one half the stones before it.
-    if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
+    // Ultra knows it in dry weather too.
+    if(seen){
+      known.assign(seen.w)
+      low.assign(mix(low,seen.rgb.mul(.5),known))
+    }else if(!initialLevel.compact)If(showing.greaterThan(0).and(sheen.greaterThan(.004)),()=>{
       const seen=lightFrom(world,vec3(view.x.negate(),abs(view.y),view.z.negate()))
       known.assign(seen.w)
       low.assign(mix(low,seen.rgb.mul(.5),known))

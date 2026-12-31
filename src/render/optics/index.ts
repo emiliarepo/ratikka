@@ -71,6 +71,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture(),lit=passPicture(),hanging=passPicture()
   lit.texture.name='Light on the city'
+  indirect.texture.name='Light found'
   // At half precision metres draw rings on the walls, and light at full precision takes twice the time to read.
   const small=numberPicture({}),smallRange=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Rain and snow, on their own at the size of the screen.
@@ -338,7 +339,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamps of a hall are as bright on a grey day, so the eye opens no further there.
       const hall=ctx.inHall??0
       u.exposure.value=display.toneMappingExposure*(1-.4*ice)*(1+GREY_DAY*closed*(1-hall))*(1+(DRY-1)*dry*(1-hall))
-      u.soft.value=1+SOFT*closed
+      // Nor does the film, or a hall was brighter in the rain than in the sun.
+      if(sky.u.film.value>0)u.exposure.value*=T.MathUtils.lerp(1,1/sky.u.film.value,hall)
+      u.soft.value=1+SOFT*closed*(1-hall)
       u.lift.value=1+(SHADE-1)*full*street*Math.min(1,3.2*daylit.value)*(1-sky.u.snow.value)*(1-sky.u.falling.value)*(1-HIGH*noon.value*(1-lid.value))
       // Sunlit walls and paving get some of it too. The eye closes by as much, so that they stay as they were.
       u.exposure.value*=1-(.08+.06*noon.value)*(u.lift.value-1)
@@ -490,5 +493,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     rivers?.dispose()
     for(const resource of [...targets,...passes])resource?.dispose()
   }
-  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
+  return {supported,/** What the city is drawn into. */city:hdr,get wiper(){return cinema.wiper},dots:lights.dots,/** The colours of the streets around the eye. */ground:()=>bounce?.ground(),casters,cover,over,thrown,render,develop,warmStreet,resize,again,whole,release,dispose}
 }
