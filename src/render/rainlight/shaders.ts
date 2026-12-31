@@ -10,7 +10,7 @@ import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {storm} from '../storm.js'
 import {showing} from './around.js'
-import {cutAt} from '../rain/cut.js'
+import {wavesAt} from '../water/seen.js'
 import {shivers} from '../stir/tremor.js'
 import {streakAt} from './streaks.js'
 import {glassMirror,groundMirrors,nearMirrors,paintMirror} from './trace.js'
@@ -104,10 +104,8 @@ export interface Wet {
   held?:F
   /** Whether the paving is split stone. */
   setts?:F
-  /** Which way water runs off there, and how much of it, up to 1. */
-  run?:V2
-  /** Metres along the kerb that way, and metres across it, to the left of the water. */
-  course?:V2
+  /** The water that stands there: metres deep, how it leans east and south, and how much of the place it has to say. And how it foams. */
+  water?:Node<'vec4'>;foam?:F
   /** How much wheels have polished a carriageway here, and below zero where none drive. */
   worn?:F
 }
@@ -320,11 +318,15 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // Drops keep the water moving, and most where it is shallow. So in rain a puddle has a wide soft edge.
   const tossed=falling.mul(rain).toVar()
   const pool=(flood??smoothstep(0,storm.pour.mul(.3).add(tossed.mul(.08)).add(.04),standing(wetness,storm.pour.mul(.6)))).toVar(),film=max(pool,smoothstep(.2,.7,held.add(patina.sub(.5).mul(.3)))).toVar()
-  // A tyre leaves a dull dark track with a bright rim, and beside it the water tosses for a while. Along a kerb it runs in long threads.
-  const {cut,toss,stream}=moving(u,grains,wetness,pool,film,footprint)
+  // Asphalt is thousands of small stones, and its film lies between them. It never is a mirror of its own, as the top of a sett is.
+  const rough=setts?setts.oneMinus().mul(slab.oneMinus()).toVar():float(0)
+  const {toss,stream,known}=moving(u,grains,wetness,pool,film,footprint)
+  // Where its waves are known, the mirror breaks on them and on nothing else.
+  tossed.mulAssign(known.oneMinus())
   // Close by, one sees the drops break the mirror. Further off they are smaller than a pixel, and it spreads like that of the stones, only less.
   // A sharp one there showed the gap between two houses as a pale block with straight edges.
   const still=pool.mul(smoothstep(0,.3,tossed).mul(mix(.6,1,smoothstep(.008,.04,footprint))).oneMinus()).toVar()
+  toss.mulAssign(rough.mul(pool.oneMinus()).oneMinus())
   const joint=recess.mul(near).mul(one.sub(pool)).toVar()
   const level=reflect(view.negate(),normalize(up.add(vec3(toss.x,0,toss.y)))).toVar()
   level.y.assign(max(level.y,.012))
@@ -334,7 +336,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // The side that falls away from the eye shows only the next stone.
   const free=mix(.15,1,smoothstep(-.1,.12,way.y)).toVar(),env=vec3(0).toVar()
   way.y.assign(max(way.y,.012))
-  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
+  If(still.lessThan(1),()=>{env.assign(groundStreak(normalize(way),away.mul(away).mul(mix(.25,.025,damp)).add(mix(.05,.008,damp)).sub(pour.mul(.004)).add(rough.mul(.035)).add(turned.mul(.4)).sqrt().mul(pool.mul(.4).oneMinus())))})
   If(still.greaterThan(0),()=>{env.assign(mix(env,groundMirror(world.add(vec3(0,.02,0)),normalize(level),mix(.06,tossed.mul(.022).add(.005),pool)).min(1.3),still))})
   // Without drops a puddle is a plain mirror: houses and sky stand in it upside down, and no lamp is drawn out.
   const close=vec4(0).toVar(),mirror=env.toVar(),calm=still.mul(tossed.oneMinus()).toVar()
@@ -354,7 +356,12 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   // so there it never lies thick enough to be a mirror.
   const thick=dark.mul(smoothstep(.35,.75,facet.y)).toVar()
   const edge=one.sub(clamp(dot(view,facet),0,1)),stone=pow(edge,mix(4.6,3.9,away).sub(damp.mul(3).add(pour).mul(thick)).max(.6)).mul(.8).add(.02).add(damp.mul(.16).add(pour.mul(.12)).mul(thick)).mul(free).mul(one.sub(joint.mul(.92))).mul(film).toVar()
-  stone.mulAssign(cut.mul(.62).oneMinus())
+  // So wet asphalt is nearly black from above. Along the ground the tops of its stones show the sky and the trees, each for itself.
+  if(setts)If(rough.greaterThan(.01),()=>{
+    const grit=(size:number,shift:number)=>grains.sample(p.mul(size/256).add(shift)) as unknown as Node<'vec4'>
+    const tops=smoothstep(.36,.74,grit(170,0).r.mul(.6).add(grit(71,.37).g.mul(.4))).toVar(),worn=grit(1.7,.61).b.mul(.4).add(.8)
+    stone.assign(mix(stone,pow(edge,4.6).mul(.62).add(.012).mul(mix(.62,tops.mul(1.5).add(.12),smoothstep(.004,.03,footprint).oneMinus())).mul(worn).mul(free).mul(film),rough.mul(night.mul(.6).oneMinus())))
+  })
   // Looking down on a wet road at night one sees the road: chips stand out of the film, and between the smooth paths of the wheels it is broken.
   // Only along the ground does the water hide them.
   const down=smoothstep(.1,.34,view.y).mul(night).mul(slab.oneMinus()).toVar()
@@ -386,42 +393,26 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
   wet.assign(mix(wet,pale.mul(1.5),falling.mul(rain).mul(smoothstep(.03,.5,view.y).oneMinus()).mul(smoothstep(4,40,distance(world,cameraPosition))).mul(.08)))
   return wet
 }
-/** Water on its way: how much of it a tyre has pushed aside, how its surface leans while it tosses and runs, and how white it is where it runs fast. */
-function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,run,course}:Wet,pool:ReturnType<F['toVar']>,film:ReturnType<F['toVar']>,footprint:F){
-  const track=cutAt(street.image,p).toVar(),cut=track.x.mul(film).toVar(),toss=vec2(0).toVar(),stream=float(0).toVar(),near=smoothstep(.02,.1,footprint).oneMinus().toVar()
+/** How the surface of the water leans, how white it is where it breaks, and how much of that is real and not guessed. */
+function moving({falling,rain,t}:SkyUniforms,grains:TextureNode,{p,water,foam}:Wet,pool:ReturnType<F['toVar']>,film:ReturnType<F['toVar']>,footprint:F){
+  const toss=vec2(0).toVar(),stream=float(0).toVar(),known=float(0).toVar(),near=smoothstep(.02,.1,footprint).oneMinus().toVar()
   const at=(q:V2)=>grains.sample(q.div(256)).level(float(0)) as unknown as Node<'vec4'>
-  If(track.y.greaterThan(.02),()=>{
-    const a=at(p.mul(9).add(vec2(t.mul(2.3),t.mul(-1.7)))).xy,b=at(p.mul(23).sub(vec2(t.mul(3.1),t.mul(4.3)))).yz
-    toss.addAssign(a.add(b.mul(.7)).sub(.85).mul(track.y).mul(.34).mul(near))
+  if(water&&foam)If(water.w.greaterThan(0),()=>{
+    const waves=wavesAt(street.image,p).toVar()
+    known.assign(waves.z.mul(water.w))
+    toss.assign(clamp(water.yz,-.1,.1).add(waves.xy).mul(water.w).negate())
+    // A tyre has pressed the film out of the grain, until rain fills it again.
+    film.mulAssign(smoothstep(.0001,.00032,water.x).oneMinus().mul(falling).mul(water.w).mul(.55).oneMinus())
+    stream.assign(smoothstep(.42,.8,at(p.mul(41)).x.mul(.5).add(at(p.mul(17)).y.mul(.5))).mul(foam).mul(.7))
   })
   // Drops that fall into it keep the water boiling, so what it shows is drawn out and broken.
-  If(falling.mul(near).mul(film).greaterThan(.02),()=>{
+  If(falling.mul(near).mul(film).mul(known.oneMinus()).greaterThan(.02),()=>{
     const beat=t.mul(7),turn=floor(beat).toVar(),stir=(k:F)=>at(p.mul(13).add(k.mul(vec2(.37,.71)))).xy.add(at(p.mul(31).add(k.mul(vec2(.53,.19)))).yz.mul(.6)).sub(.8)
-    toss.addAssign(mix(stir(turn),stir(turn.add(1)),fract(beat)).mul(falling).mul(rain).mul(near).mul(.13))
+    toss.addAssign(mix(stir(turn),stir(turn.add(1)),fract(beat)).mul(falling).mul(rain).mul(near).mul(known.oneMinus()).mul(.13))
   })
   // What stands beside the rails trembles before the tram is there, and the thin water on the paving a little less.
   if(initialLevel.passes===3)toss.addAssign(shivers(p,t,max(pool,film.mul(.6)),footprint,at))
-  pool.mulAssign(cut.mul(.85).oneMinus())
-  film.mulAssign(cut.mul(.4).oneMinus())
-  if(run&&course)If(length(run).mul(rain).greaterThan(.02),()=>{
-    const strong=length(run).toVar(),way=run.div(strong).toVar(),side=vec2(way.y,way.x.negate()),flow=strong.mul(rain).toVar(),tilt=vec2(0).toVar(),crest=float(0).toVar()
-    // Ripples a finger wide and as long as a hand. They lean across the current from both sides and meet in points downstream. Long threads lay in
-    // the gutter like strips of glass. Each side has its own speed, or they would slide past like a printed band.
-    for(const [lean,speed,long,wide,shift]of [[.5,.45,6,52,3.7],[-.5,.38,7,44,41.3]] as const){
-      const x=course.x.sub(t.mul(speed)).toVar(),c=Math.cos(lean),s=Math.sin(lean),bent=at(vec2(x.mul(5),course.y.mul(7)).add(shift)).x.sub(.5).mul(.03)
-      const wave=at(vec2(x.mul(c).add(course.y.mul(s)).mul(long),course.y.mul(c).sub(x.mul(s)).add(bent).mul(wide)).add(shift)).toVar()
-      tilt.addAssign(vec2(-s,c).mul(wave.x.sub(.5)))
-      crest.addAssign(wave.w.mul(.5))
-    }
-    // It comes in gusts. Smaller than a pixel, ripples would be grey grain.
-    const gust=smoothstep(.25,.75,at(vec2(course.x.mul(3).sub(t.mul(2.7)),course.y.mul(4)).add(19)).y).mul(.7).add(.45),fine=smoothstep(.006,.03,footprint).oneMinus()
-    toss.addAssign(way.mul(tilt.x).add(side.mul(tilt.y)).mul(1.4).mul(gust).mul(flow).mul(fine))
-    pool.assign(max(pool,flow.mul(.35)))
-    film.assign(max(film,flow))
-    // Only a downpour runs so fast that it breaks and turns white.
-    stream.assign(smoothstep(.6,.86,crest).mul(flow).mul(falling).mul(storm.pour).mul(fine))
-  })
-  return {cut,toss,stream}
+  return {toss,stream,known}
 }
 /** What is left of the highlights of lamps and sun on every grain. The true mirror shows the lamps themselves, and among so many grains they would only sparkle. */
 export const grainLight=(specular:V3)=>initialLevel.compact?specular:specular.mul(select(showing.greaterThan(0),0,1))

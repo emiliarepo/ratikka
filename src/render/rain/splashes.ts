@@ -7,6 +7,7 @@ import {MOST_BODIES,dryRooms,listed,within} from '../dry.js'
 import {number} from '../gpu/nodes.js'
 import type {Cabin} from '../optics/cinema.js'
 import type {Cover} from '../optics/cover.js'
+import {stands} from '../water/seen.js'
 import {HOLLOW,earthPool} from '../rainlight/shaders.js'
 import type {Over} from '../showers.js'
 import type {Sky} from '../weather.js'
@@ -274,9 +275,9 @@ function createRings({u}:Pick<Sky,'u'>,over:Over,{tm,pour,ground}:Record<'tm'|'p
       const deep=smoothstep(.36,.62,grain(p.xz.mul(.293)).x.mul(.72).add(grain(p.xz.mul(.049)).x.mul(.28))).mul(.85).add(.15)
       const most=found.w.mul(smoothstep(SQUARE*.36,SQUARE*.5,range).oneMinus()).mul(deep).toVar()
       if(holdsAt){
-        // Grass and sand drink the rain. Only the puddles in trodden earth have rings.
+        // Grass and sand drink the rain, and on paving the water itself has rings. These lie in the puddles of trodden earth.
         const held=holdsAt(p.xz).toVar(),pool=smoothstep(.0,.02,earthPool(grain(p.xz.mul(.293)).x,grain(p.xz.mul(HOLLOW)).x))
-        most.mulAssign(select(held.greaterThan(.75),1,select(held.greaterThan(.25),pool,0)))
+        most.mulAssign(select(held.greaterThan(.75),stands.oneMinus(),select(held.greaterThan(.25),pool,0)))
       }
       If(most.greaterThan(.01),()=>{
         most.mulAssign(open(p.add(vec3(0,.3,0))))
