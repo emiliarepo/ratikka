@@ -1543,7 +1543,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const ownTram=game.walking||isTrain(game.stock)?undefined:{entry:{uid:'own',key:game.key,s:game.car.s,speed:game.train.speed},train:fleet.player}
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,ownTram)
       if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera.position,life.cars,ownTram?[...fleet.visible,ownTram]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y).y,level.passes===3)
-      litter?.update(ctx.time,ctx.season==='autumn'&&!covered&&level.detail===2,camera.position,wake.near,wetness(ctx),sky.u.streetSky.value?.sunlit(camera.position,forward,sky.u.sunDir.value)??1,level.passes===3)
+      litter?.update(ctx.time,ctx.season==='autumn'&&!covered&&level.detail===2,camera.position,wake.near,wetness(ctx),level.passes===3)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
       const delivery=game.errand
