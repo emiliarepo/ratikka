@@ -4,6 +4,7 @@ import {personSun} from '../../render/people-sun.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
 import {ShapedSheen,type Shape} from '../../render/gpu/lit.js'
+import {plainHere,roaming,tracedHere} from '../../render/optics/rooms.js'
 
 /** Metres across the strands of hair, and the share of the hair that is missing or how thin the skin is. */
 export const strands=varyingProperty('vec2','personStrands')
@@ -104,6 +105,9 @@ export class FleshLight extends ShapedSheen {
   get lampEdge(){return initialLevel.crowd===2&&!smallCrowd()?this.of.skin.mul(-.6):undefined}
   constructor(private readonly of:Flesh,shape?:Shape){
     super(initialLevel.crowd===2&&!smallCrowd()?light=>{
+      // Skin stays skin in a room whose light is traced.
+      const traced=initialLevel.passes===3?tracedHere():undefined
+      if(traced)plainHere(light)
       const red=skinRed(of.complexion,diffuseColor.r,of.bare)
       const {sky,sheen,sun}=skinLight(of.skin,red,initialLevel.deep)
       if(initialLevel.deep){
@@ -119,8 +123,12 @@ export class FleshLight extends ShapedSheen {
       light.indirectDiffuse.mulAssign(sky)
       light.indirectSpecular.mulAssign(sheen.mul(aboveFloor(contact,normalWorldGeometry.y)))
       light.directSpecular.mulAssign(sun)
-      shape?.(light)
-    }:shape)
+      if(!shape)return
+      const {directDiffuse,indirectDiffuse}=light,found=traced&&[directDiffuse.toVar(),indirectDiffuse.toVar()] as const
+      shape(light)
+      // The guess of the hall gives way there.
+      if(traced&&found)[directDiffuse,indirectDiffuse].forEach((part,i)=>{part.assign(mix(part,found[i],traced))})
+    }:roaming(shape))
   }
   override direct(input:Direct,builder:NodeBuilder){
     const {lightDirection:to,reflectedLight}=input,{skin,hair,strand}=this.of

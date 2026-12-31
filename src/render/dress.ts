@@ -4,6 +4,7 @@ import {abs,attribute,cross,dFdx,dFdy,dot,float,floor,fwidth,length,materialColo
 import {headGlare} from './gpu/lamplight.js'
 import {steady} from './gpu/nodes.js'
 import {initialLevel} from './levels.js'
+import {tracedHere} from './optics/rooms.js'
 import {mains,mainsAt} from './mains.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
@@ -32,11 +33,14 @@ export const painted=(materialColor as unknown as Node<'vec4'>).rgb.mul(ink)
  * Blue sets the width of its dark centre, from a pole to a car body. */
 const offset=abs(ink.rg.mul(2).sub(1))
 const radius=max(offset.x,offset.y).mul(ink.b).add(length(offset).mul(ink.b.oneMinus()))
+/** The shade below somebody who stands in traced light. Lamps from all sides leave no black disc. */
+const LAMPLIT=.5
 const contactOpacity=smoothstep(ink.b.mul(.56),1,radius).oneMinus().mul(ink.b.mul(.22).add(.52))
 /** `depth` makes it darker, for a body so wide and low that no sky reaches the road below it. */
 export function contactShade(depth=1){
   const m=new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
-  m.opacityNode=depth===1?contactOpacity:contactOpacity.mul(depth).min(.95)
+  const own=depth===1?contactOpacity:contactOpacity.mul(depth).min(.95)
+  m.opacityNode=initialLevel.passes===3?own.mul(mix(1,LAMPLIT,tracedHere())):own
   return m
 }
 

@@ -271,6 +271,7 @@ fn placeAt(k:i32,way:vec3f,p:vec3f)->Place{
     let across=f32(textureDimensions(streets).y);let q=clamp((p.xz-now.ground.xy)/now.ground.z,vec2f(0),vec2f(across-1.));
     c=textureLoad(streets,vec2i(vec2f(q.x+select(0.,across,abs(n.y)<.5),q.y)),0).rgb;c*=c;
   }
+  if(roomOf(p+n*.1)>=0){return Place(n,c);}
   c*=1.-now.rain*max(n.y,0.)*.4;
   return Place(n,mix(c,vec3f(.78,.8,.84),now.snow*smoothstep(.3,.8,n.y)));
 }
