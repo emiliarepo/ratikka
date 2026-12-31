@@ -1,5 +1,6 @@
 import { dwell } from '../../travel/metro/service.js';
-import { doorSeconds } from '../../vehicles/metro-stock.js';
+import type { MetroTrack } from '../../travel/metro/track.js';
+import { doorSeconds, type MetroStock } from '../../vehicles/metro-stock.js';
 
 export interface MetroSoundFrame {
   dt: number;
@@ -12,6 +13,11 @@ export interface MetroSoundFrame {
   distance: number;
   pan: number;
   curvature?: number;
+  stock: MetroStock;
+  /** The track of this train, how far along it is in metres, and where on it the ear is. */
+  track?: MetroTrack;
+  s?: number;
+  ear?: number;
   manualDoors?: boolean;
   muted?: boolean;
   /** Boarding code from the fitted stop in this direction. */
@@ -25,13 +31,10 @@ export function metroCues() {
     departed = 0,
     opening: number | undefined;
   let called = false,
-    warned = false,
-    travel = 0,
-    axle = 0;
+    warned = false;
   function reset() {
     previous = leg = opening = undefined;
     called = warned = false;
-    travel = axle = 0;
   }
   function update(f: MetroSoundFrame) {
     const { clock, doors, speed, next } = f;
@@ -58,20 +61,12 @@ export function metroCues() {
         (delta < 0 && prior?.doors === 1));
     if (warn) warned = true;
     if (!contiguous || warn || delta < 0 || doors === 0) opening = undefined;
-    if (contiguous) travel += (prior.speed + speed) * 0.5 * (clock - prior.clock);
-    const gap = [18, 2.4, 14, 2.4, 31, 2.4][axle];
-    const joint = travel >= gap;
-    if (joint) {
-      travel %= gap;
-      axle = (axle + 1) % 6;
-    }
     return {
       call: call && !f.muted && f.calls && f.view !== 'platform' ? next : undefined,
       open,
       warn,
       close: delta < 0 && doors === 0,
       slide: Math.sign(delta),
-      joint,
       start: contiguous && prior.speed <= 0.15 && speed > 0.15,
     };
   }
