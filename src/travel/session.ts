@@ -162,7 +162,7 @@ function isQueue(value:unknown):value is SavedCar[] {
 
 // Cab copies initial values onto itself. Reject extra keys, including method
 // names and __proto__, before either a parked or a driven cab reaches it.
-const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','coffee','approach','flip','s','speed','direction','acceleration',
+const cabFields:ReadonlySet<string>=new Set<keyof CabSave>(['score','coffee','drive','approach','flip','s','speed','direction','acceleration',
   'doors','open','stop','doorSide','interlock','holding','units','mirrored'])
 const isUnit=(n:unknown,from:number)=>n===undefined||typeof n==='number'&&Number.isInteger(n)&&n>=from&&n<from+MOST_UNITS
 function isSavedCab(c:unknown,route:Route):c is CabSave {
@@ -172,7 +172,7 @@ function isSavedCab(c:unknown,route:Route):c is CabSave {
     (c.flip===undefined||typeof c.flip==='boolean')&&(c.direction===1||c.direction===-1)&&
     finite(c.doors)&&c.doors>=0&&c.doors<=1&&typeof c.open==='boolean'&&
     finite(c.stop)&&Number.isInteger(c.stop)&&c.stop>=-1&&c.stop<route.stops.length&&
-    (c.doorSide===1||c.doorSide===-1)&&finite(c.interlock)&&typeof c.holding==='boolean'&&
+    (c.doorSide===1||c.doorSide===-1)&&finite(c.interlock)&&(c.drive===undefined||Array.isArray(c.drive)&&c.drive.length<200&&c.drive.every(finite))&&typeof c.holding==='boolean'&&
     isUnit(c.units,1)&&(c.mirrored===undefined||typeof c.mirrored==='boolean')
 }
 
@@ -1136,7 +1136,7 @@ export class Session{
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
             const room=signals.room({key,s})
-            if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
+            if(!open&&!doors&&room<Infinity&&room<=this.train.stopping(room)+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
             if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.work?.advance(s,speed,step)

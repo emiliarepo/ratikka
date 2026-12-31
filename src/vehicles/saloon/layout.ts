@@ -12,6 +12,13 @@ export const lining:Record<Stock|MetroStock,number>={
 
 // Body construction and passenger interaction share these dimensions (metres).
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
+export const frontBogie = 4.681
+/** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
+export function x54Bogies(lengths: readonly number[]) {
+  const half = lengths.reduce((sum, length) => sum + length, 0) / 2,
+    inner = lengths[2] / 2 + lengths[1] / 2
+  return [half - frontBogie, inner, -inner, frontBogie - half]
+}
 /** How strongly the saloon lamps light the seats and the people on them. */
 export const lampLevel = (night = 0) => 0.19 + 0.55 * night;
 export interface Opening {

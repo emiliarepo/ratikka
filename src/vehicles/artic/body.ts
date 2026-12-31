@@ -3,7 +3,7 @@ import {seating} from '../saloon/portraits.js'
 import {letIn,type Opening as Light} from '../saloon/sunlight.js'
 import {dayIn,follows} from '../saloon/daylit.js'
 import type { Work } from '../../core/works.js';
-import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
+import { frontBogie, sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
 import type { Livery, Palette } from './livery.js';
 import * as THREE from 'three';
@@ -89,13 +89,6 @@ function leaf(b: Batch, out: Batch, s: number, z: number, w: number, low: boolea
 const fine = !initialLevel.compact;
 /** The panel under a window from its foot over the round edge at the top to the glass. */
 const panel = [[1.073, 0.356], [1.073, 1.117], [1.0744, 1.124], [1.0784, 1.1301], [1.0844, 1.1341], [1.0915, 1.1355], [1.117, 1.1355]];
-const frontBogie = 4.681;
-/** How far the bogies are from the middle of the car. Every body but the middle one stands on one or two. */
-export function x54Bogies(lengths: readonly number[]) {
-  const half = lengths.reduce((sum, length) => sum + length, 0) / 2,
-    inner = lengths[2] / 2 + lengths[1] / 2;
-  return [half - frontBogie, inner, -inner, frontBogie - half];
-}
 /** Builds one section in steps. Gives its outside, if a model can stand in for that. */
 export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,

@@ -29,6 +29,8 @@ export interface ShellModel {name:string;parts:readonly string[];glass:Pick<Nose
 export type Made=Pick<CabKit,'controls'|'fitted'|'resting'|'loosened'|'shifted'>&{shell?:ShellModel&{split:()=>T.BufferGeometry[]}}
 /** Seconds that a hand needs to push the lever most of the way. */
 const PUSH=.11
+/** How far the lever of an old desk goes for its quick brake. */
+export const BEYOND=1.2
 const v=new T.Vector3(),facing=new T.Vector3(),ink=new T.Vector3(),pivot=new T.Vector3(),axis=new T.Vector3(),travel=new T.Vector3()
 
 /** A cab whose lever and keys move. Both ends of a tram share the shape, and only the end in use is seen. */
@@ -250,18 +252,23 @@ export class Cab extends T.Mesh<T.BufferGeometry,CabMaterial> {
   wipe(on?:boolean){
     this.turn('wiper',on===undefined?0:on?-.7:.7)
   }
-  /** The lever follows the effort, from -1 for the brake to 1 for full power, and the door keys glow while a door is open. */
+  /** The lever follows the effort, from -1 for the brake to 1 for full power, and to -1.2 for the quick brake of an old desk. The door keys glow while a door is open. */
   follow(effort:number,doors:boolean,time?:number){
+    this.reach(effort,time)
+    for(const part of this.parts)if(part.action==='doors'&&part.lamp!==Number(doors)){
+      part.lamp=Number(doors)
+      this.set(part,part.level,part.value)
+    }
+  }
+  /** The lever alone. */
+  reach(effort:number,time?:number){
     const dt=time===undefined||this.time===undefined?Infinity:Math.abs(time-this.time)
     this.time=time
-    for(const part of this.parts){
-      if(part.action==='lever'){
-        const next=part.value+(T.MathUtils.clamp(effort,-1,1)-part.value)*-Math.expm1(-dt/PUSH)
-        if(Math.abs(next-part.value)>.002)this.set(part,part.level,Math.abs(next)<.002?0:next)
-      }else if(part.action==='doors'&&part.lamp!==Number(doors)){
-        part.lamp=Number(doors)
-        this.set(part,part.level,part.value)
-      }
+    for(const part of this.parts)if(part.action==='lever'){
+      // The hand feels the middle, and the detent at the end of the service brake if there is something beyond it.
+      const held=part.value*effort<0&&Math.abs(part.value)<.1||effort<-1&&Math.abs(part.value+1)<.06
+      const next=part.value+(T.MathUtils.clamp(effort,-BEYOND,1)-part.value)*-Math.expm1(-dt/(held?3*PUSH:PUSH))
+      if(Math.abs(next-part.value)>.002)this.set(part,part.level,Math.abs(next)<.002?0:next)
     }
   }
 }
