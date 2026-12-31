@@ -77,6 +77,11 @@ export function skyFill(skin:Node<'float'>,red:Node<'float'>,green:Node<'float'>
 // vertex colour, before the surface texture goes on.
 export const hairRoll=(green:Node<'float'>,hair:Node<'float'>)=>green.mul(green).mul(hair).mul(.84)
 
+// Pale cloth and fluorescent yellow reach the shoulder of the film
+// before the folds show up. Roll off the sun on the dye, leaving
+// dark fabric alone. Use one factor for all three colour channels.
+export const clothRoll=(green:Node<'float'>,worn:Node<'float'>)=>max(green.mul(green).sub(.11),0).mul(worn).mul(.78)
+
 // The narrow lid shades the eye even when the sun clears the brow.
 // Only people have wet surfaces this high in the unscaled rest pose.
 // Leave the sky reflection and the pinprick of light on the iris.

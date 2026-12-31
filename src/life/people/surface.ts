@@ -3,7 +3,7 @@ import {abs,cos,cross,dFdx,dFdy,dot,exp,float,floor,fract,fwidth,hash,length,max
 import {ink} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {smallCrowd} from './budget.js'
-import {darkHair,eyeRoll,hairRoll,skinTint,strands,type Flesh} from './flesh.js'
+import {clothRoll,darkHair,eyeRoll,hairRoll,skinTint,strands,type Flesh} from './flesh.js'
 import {stuffs,type Stuff} from './body/clay.js'
 
 type F=Node<'float'>
@@ -130,7 +130,7 @@ export function surface(){
     .mul(smoothstep(.021,.046,abs(at.x)).oneMinus()).mul(smoothstep(.073,.104,at.z.negate())):undefined
   const locks=hair.sub(fur)
   const wet=share('wet').toVar()
-  const extraRoll=close?hairRoll(ink.g,locks).add(eyeRoll(wet,at.y)):undefined
+  const extraRoll=close?hairRoll(ink.g,locks).add(eyeRoll(wet,at.y)).add(clothRoll(ink.g,worn)):undefined
   const warmth=close?stuff.mul(4).clamp(0,1).mul(skin).toVar():undefined
   return {
     tint,
