@@ -83,3 +83,32 @@ test('the picture knows how far each blade moves in one step',()=>{
     }
   }
 })
+
+test('the wiper of the Valmet knows its height over the street, or the slush of the street would cover it',async()=>{
+  const pen:object=new Proxy({},{get:(_,key)=>/Gradient$/.test(String(key))?()=>({addColorStop(){}}):key==='measureText'?()=>({width:10}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  startGraphics(levels.findIndex(l=>l.passes===3))
+  const {createValmet}=await import('../web/vehicles/valmet/index.js')
+  const valmet=createValmet(),blade=valmet.group.getObjectByName('Valmet wiper blade'),arm=valmet.group.getObjectByName('Valmet wiper arm')
+  assert.ok(blade&&arm)
+  for(const part of [arm,blade]){
+    const meshes=part.children.filter((c):c is Mesh<BufferGeometry>=>c instanceof Mesh)
+    assert.ok(meshes.length)
+    for(const {geometry,position:back} of meshes){
+      geometry.computeBoundingBox()
+      const {min,max}=geometry.boundingBox??{}
+      assert.ok(min&&max&&min.y>1.25,`${part.name} lies at ${min?.y} m`)
+      // It still turns about its own pivot.
+      assert.ok(min.y+back.y>-.7&&max.y+back.y<1.1&&Math.abs(min.z+back.z)<.1)
+    }
+  }
+  // The picture looks up the angle of the arm, and the blade has to be at its end.
+  const {upright}=arm.userData
+  assert.ok(typeof upright==='number')
+  for(const time of [.2,.5,.9]){
+    valmet.update({time,weather:'rain'})
+    assert.ok(Math.abs(blade.position.x-arm.position.x+upright*Math.sin(arm.rotation.z))<1e-6)
+    assert.ok(Math.abs(blade.position.y-arm.position.y-upright*Math.cos(arm.rotation.z))<.003)
+  }
+  valmet.dispose()
+})

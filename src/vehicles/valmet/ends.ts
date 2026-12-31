@@ -2,7 +2,7 @@ import type { Materials } from './panels.js';
 import { green, yellow, seal, steel, dark, pane } from './panels.js';
 import { sign, fleet } from '../artic/finishes.js';
 import * as T from 'three';
-import { batch, type Batch } from '../artic/geometry.js';
+import { batch, fromBody, type Batch } from '../artic/geometry.js';
 import { Rounds } from '../../core/rounds.js';
 import { initialLevel } from '../../render/levels.js';
 import { modelled } from '../../render/models.js';
@@ -206,7 +206,10 @@ export function blade(group: T.Group, materials: Materials) {
   }
   b.finish();
   group.add(arm);
+  const { x, y, z } = arm.position;
+  for (const [part, up] of [[arm, 0], [twin, 0], [rubber, REACH]] as const) fromBody(part, x, y + up, z);
   arm.name = 'Valmet wiper arm';
+  rubber.name = 'Valmet wiper blade';
   const rounds = arm.userData.rounds = new Rounds(),
     period = Math.PI / 2;
   return (on: boolean, time?: number) => {
