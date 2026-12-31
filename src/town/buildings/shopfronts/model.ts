@@ -1,9 +1,12 @@
 import {retail} from './retail.js'
+import {looksOf} from './looks.js'
+import type {Look} from './looks.js'
 import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict} from '../residential/districts.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {BOARD,type FrontRow} from '../solid/fronts.js'
+import {gateways,type Gateway} from '../solid/gateways.js'
 import {modelled} from '../../../render/models.js'
 import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
@@ -32,6 +35,28 @@ export function streetRows(value:unknown):readonly StreetRow[]{
 }
 
 const narrowest=1.2
+/** A gateway with the stone and the granite blocks at its sides takes so much more of the wall on each side. */
+const JAMB=.4
+type Span=readonly [from:number,to:number]
+const passages=new WeakMap<Building,readonly Gateway[]>()
+/** Where a wall is open for the gateways of its house, in metres from the start of the wall. */
+function openings(tile:Pick<Tile,'x'|'z'>,b:Building,[x,z,u,v]:StreetRow['wall']):Span[]{
+  if(!finite(b.base))return []
+  let known=passages.get(b)
+  if(!known)passages.set(b,known=gateways(b.renderTri??b.tri,b.base))
+  const run=Math.hypot(u-x,v-z),dx=(u-x)/run,dz=(v-z)/run
+  return known.flatMap(({mouths})=>mouths.flatMap(m=>{
+    const a=tile.x+96+m.x-x,c=tile.z+96+m.z-z,at=a*dx+c*dz,half=m.width/2+JAMB
+    return Math.abs(c*dx-a*dz)<1&&Math.abs(m.dx*dx+m.dz*dz)>.9?[[at-half,at+half] as const]:[]
+  }))
+}
+/** The widest part of a shop beside the gateways, or nothing if it gets narrower than `least`. */
+function beside(shop:{readonly x:number;readonly width:number},open:readonly Span[],least:number):{x:number;width:number}|undefined{
+  let free:Span[]=[[shop.x-shop.width/2,shop.x+shop.width/2]]
+  for(const [from,to] of open)free=free.flatMap(([l,r]):Span[]=>to<=l||from>=r?[[l,r]]:[[l,Math.min(from,r)],[Math.max(to,l),r]])
+  const [l,r]=free.reduce((best,part)=>part[1]-part[0]>best[1]-best[0]?part:best)
+  return r-l>=least?{x:(l+r)/2,width:r-l}:undefined
+}
 /** Shops make room for every opening that a station cuts in the wall, such as the doors of the Metro.
  * A strip beside the opening that is too narrow for a window goes too. */
 function besideDoorways(rows:readonly StreetRow[],{decorationCut}:Pick<Building,'decorationCut'>){
@@ -90,12 +115,10 @@ export function addressOf({address,id}:Building){
   for(const c of String(address||id))number=(Math.imul(number,31)+c.charCodeAt(0))>>>0
   return number
 }
-export const styleOf=(id:string,address:number)=>(address+Number(id.slice(1))%5)%5
 /** How far a cloth awning reaches out from the wall, and how high its front edge hangs above the shop. */
-export const AWNING={out:1.21,high:2.49}
-/** Whether one hangs over the window of this shop. A small screen draws fewer. */
-export const awned=({kind,id}:StreetRow['shops'][number],address:number,detailed:boolean)=>kind==='cafe'||kind==='restaurant'&&styleOf(id,address)!==2||
-  detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
+export const AWNING={out:1.21,high:2.36}
+/** What hangs over the window of this shop. A small screen draws fewer. */
+export const awningOf=(shops:StreetRow['shops'],shop:StreetRow['shops'][number],detailed:boolean)=>detailed||eatery(shop.kind)?looksOf(shops)[shops.indexOf(shop)].awning:0
 
 /** The glass door that a shop has on Ultra, by metres from the start of its wall: at one end, unless the house has a door right beside it. */
 export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:StreetRow['shops'][number]){
@@ -107,9 +130,10 @@ export function shopDoor({doors}:Pick<StreetRow,'doors'>,{x,width,id,store}:Stre
 export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
 /** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
  * Places to eat stay open late, and the others shut one by one. */
-export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id,store}:StreetRow['shops'][number]):ShopLight[]{
+export function frontLights({wall:[x0,z0,x1,z1],shops}:StreetRow,shop:StreetRow['shops'][number]):ShopLight[]{
+  const {x,y,width,kind,id,store}=shop
   const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
-  const cool=eatery(kind)?.2:kind==='pharmacy'?1:number%5/5
+  const cool=(looksOf(shops)[shops.indexOf(shop)] as Look|undefined)?.cool??.4
   const shuts=eatery(kind)?.85:store&&kind==='supermarket'?.78:number*37%80/100
   const count=Math.max(1,Math.round(width/4)),part=width/count
   return Array.from({length:count},(_,i)=>{
@@ -119,9 +143,16 @@ export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id,st
 }
 
 /** The named shops, doors and street signs of a building, from the city's own list or its tile. */
-export function frontsOf(records:unknown,building:Building){
+export function frontsOf(records:unknown,tile:Pick<Tile,'x'|'z'>,building:Building){
   if(building.landmark)return []
-  return visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
+  const rows=visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
+  return rows.map(row=>{
+    const open=row.shops.length?openings(tile,building,row.wall):[]
+    return open.length?{...row,shops:row.shops.flatMap(shop=>{
+      const place=beside(shop,open,narrowest)
+      return place?[{...shop,...place}]:[]
+    })}:row
+  })
 }
 
 /** Where a street sign hangs on its wall: its middle, its size, and how far its face stands out.
@@ -174,6 +205,7 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
       const single=block&&block[0]!=='row'
       const count=Math.max(1,Math.floor(length/(single?5:8))),pitch=length/count
       const shops:StreetRow['shops'][number][]=[]
+      let open:Span[]|undefined
       for(let j=0;j<count;j++){
         const key=(b.seed+i*47+j*17)>>>0,u=(j+.5)*pitch
         const at=(d:number,t=0)=>localSurface(tile,x+dx*(u+t)-dz*d,z+dz*(u+t)+dx*d)
@@ -181,6 +213,9 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
         if(kerb.blocked||![6,8,10,11,12,13,16,17,19,23,24].includes(kerb.id))continue
         if(!block&&!highStreet&&![4,7,10,14,18].some(d=>[7,13,22,24,25].includes(at(d).id)))continue
         const width=single?pitch:Math.min(9,pitch-1.42)
+        // Nobody builds a shop across the way into the yard.
+        const place=beside({x:u,width},open??=openings(tile,b,[x,z,a,c]),single?width:3)
+        if(!place)continue
         if(block){
           // Keep the entire shop and a walking strip on this tile. The
           // register already excludes platforms, tracks and fences.
@@ -211,7 +246,7 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
         if(taken.size<traders.length)while(taken.has(traders[n][1]))n=(n+1)%traders.length
         const [kind,name]=traders[n]
         taken.add(name)
-        shops.push({x:u,y:kerb.y,width,kind,name,id:'v'+key})
+        shops.push({...place,y:kerb.y,kind,name,id:'v'+key})
       }
       // Do not leave an isolated pane or a second entrance across a gap.
       if(single){
@@ -265,8 +300,16 @@ export function generatedRows(tile:Tile,b:Building):readonly StreetRow[]{
 
 /** The shops that the street shows at a building: the ones the city names, or else its own. */
 export function shopsOf(records:unknown,tile:Tile,b:Building){
-  const mapped=frontsOf(records,b)
+  const mapped=frontsOf(records,tile,b)
   return mapped.length?mapped:generatedRows(tile,b)
+}
+
+/** Whether a shop or its door takes a part of the wall that is `half` metres wide to each side of a place. */
+export function besideShop(rows:readonly StreetRow[],x:number,z:number,half:number){
+  return rows.some(({wall:[a,c,u,v],shops,doors})=>{
+    const l=Math.hypot(u-a,v-c),along=((x-a)*(u-a)+(z-c)*(v-c))/l
+    return Math.abs((x-a)*(v-c)-(z-c)*(u-a))<l*1.35&&(shops.some(s=>Math.abs(along-s.x)<s.width/2+half)||doors.some(d=>Math.abs(along-d.x)<.85+half))
+  })
 }
 
 /** The shops of a house with a model of its own, which leaves its walls free for them up to a height, and the door of the house in the widest gap. */

@@ -1,13 +1,14 @@
-import {Color,Group,InstancedMesh,Matrix4,Vector3,type Texture} from 'three'
+import {Color,Group,InstancedMesh,type Camera,Matrix4,Vector3,type Texture} from 'three'
 import {texture} from 'three/tsl'
 import {Batch,footprint} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 import {contactShade} from '../../render/dress.js'
 import {blankDrawing} from '../../render/gpu/nodes.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {DAYS,type Year} from '../../render/year.js'
 import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
-import {atlas,repaint,type Season} from './atlas.js'
+import {atlas,type Season} from './atlas.js'
 import { FULL, seasonal, growth } from './seasons.js'
 import type {PackedSheets} from './packed.js'
 import {grows,floraMaterial,floraUniforms} from './shader.js'
@@ -19,7 +20,7 @@ import {WoodMaterial} from './wood.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
-export interface FloraFrame {time?:number;season?:Season}
+export interface FloraFrame {time?:number;season?:Season;year?:Year}
 
 const woody=(id:number)=>id<4||id>=7
 
@@ -101,7 +102,8 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
         const [x,y,z,h]=plant,r=Math.min(1.7,.45+h*.074)
         footprint(patches,matrix.makeTranslation(x,y,z),r,r,.21)
       }
-      const key=level?species.length:id
+      // Those that grow have pictures of their own, from every side.
+      const key=level?species.length+(grove&&blend!=='small'&&id in habits?1:0):id
       const bucket=buckets.get(key)
       if(bucket) bucket.push([plant,id])
       else buckets.set(key,[[plant,id]])
@@ -113,7 +115,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       const count=items.length
       // Far trees turn towards whoever looks, so towards the sun they cast a whole crown.
       const sheet=level===2&&blend!=='small'
-      const mesh=new InstancedMesh(shapes[key],paired?card:blend==='small'?small:blend?(level===0?near:proxy):level?card:whole,count)
+      const mesh=new InstancedMesh(shapes[Math.min(key,species.length)],paired?card:blend==='small'?small:blend?(level===0?near:proxy):level?card:whole,count)
       const ids=new Uint8Array(count),seeds=new Int32Array(count),bedded=low&&bed?new Uint8Array(count):undefined
       mesh.castShadow=sheet || level===0 && (woody(key)||key===4)
       mesh.receiveShadow=level===0&&!paired
@@ -152,6 +154,11 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
       if(mesh.boundingSphere)mesh.boundingSphere.radius+=2
       group.add(mesh)
       meshes.push([mesh,ids,seeds,bedded])
+      if(grove&&key>species.length){
+        const row=grove.row(mesh,ids,seeds,blend===true)
+        group.add(row.mesh)
+        felled.push(row.end)
+      }
       if(grove&&blend===true&&!level&&key in habits)felled.push(grove.plant({mesh,id:key,seeds}))
     }
     const recolour=()=>{
@@ -221,29 +228,61 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     return group
   }
 
-  function update({time,season:next}:FloraFrame={}) {
+  /** While a year goes by nothing is painted or built. The flat pictures far away have a bare sheet beside the one that they wear. */
+  let bare:Texture|undefined,passing=false,worn:Season='summer'
+  function pass(year:Year|undefined){
+    grove?.pass(year)
+    if(!year){
+      if(!passing)return
+      passing=false
+      uniforms.passing.value=0
+      leaves.value=map
+      for(const material of materials)material.wear(map)
+      uniforms.sheet.value++
+      bare?.dispose()
+      bare=undefined
+      if(worn!==season)turn(worn)
+      else dressed(season)
+      return
+    }
+    bare??=atlas(models,()=>'winter')
+    if(!passing){
+      passing=true
+      worn=season
+      uniforms.passing.value=1
+      if(season!=='summer')turn('summer')
+    }
+    uniforms.autumn.value=year.turned
+    uniforms.broadleaf.value=1-year.snow
+    uniforms.leaves.value=year.leaves
+    uniforms.leafSize.value=year.leafSize
+    const sheet=year.leaves<.35&&year.day<DAYS?bare:map
+    if(leaves.value!==sheet){
+      leaves.value=sheet
+      uniforms.sheet.value++
+      for(const material of materials)material.wear(sheet)
+    }
+  }
+  function update({time,season:next,year}:FloraFrame={}) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
-    if(!next)return
+    if(year||passing)pass(year)
+    if(!next||year)return
     if(packed)void load(next)
     else if(next!==season)turn(next)
   }
-  function turn(next:Season){
+  function dressed(next:Season){
     uniforms.autumn.value=next==='autumn'?1:0
     uniforms.broadleaf.value=next==='winter'?0:1
+    ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
+  }
+  function turn(next:Season){
+    dressed(next)
     for(const shape of shapes)if(shape.userData.winter!==undefined)
       shape.setDrawRange(0,next==='winter'?shape.userData.winter:Infinity)
     season=next
     if(!packed)map.needsUpdate=true
     for(const tile of tiles.values()) tile.recolour()
-    ;[uniforms.leaves.value,uniforms.leafSize.value]=FULL[next]
-    if(grove)loading=grove.wear(next).then(portray)
-  }
-  /** Once the trees stand, the pictures for far away are made of them. */
-  let portrayed=packed!==undefined
-  function portray(){
-    if(portrayed)return
-    portrayed=true
-    return repaint(map)
+    if(grove)loading=grove.wear(next)
   }
   function wear(sheet:Texture){
     const old=map
@@ -257,7 +296,7 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
   /** Fetch the sheet of a season. The trees change with it and not before. */
   function load(next:Season){
     if(!packed&&next!==season)turn(next)
-    else if(grove)loading=grove.wear(next).then(portray)
+    else if(grove)loading=grove.wear(next)
     if(!packed||next===wanted)return loading
     wanted=next
     return loading=packed(next).then(sheet=>{
@@ -297,5 +336,5 @@ export function createFlora(sky?:SkyUniforms,packed?:PackedSheets) {
     timber?.dispose()
     close?.dispose()
   }
-  return {makeTile,feet,low,grove:grove?.group,update,load,ready,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{for(const select of nearby)select(x,z);grove?.follow(x,z);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {/** Whether all trees are ready for a year to go by. */get passes(){return !grove||grove.passes},makeTile,feet,low,grove:grove?.group,/** The trees that panes and puddles show in their place. */glimpse:grove?.glimpse,/** Draws a picture with only those grown trees that its camera sees. */seen:<T>(camera:Camera,draw:()=>T)=>grove?grove.seen(camera,draw):draw(),update,load,ready,detail,dispose,uniforms,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0,able?:(mesh:InstancedMesh)=>boolean)=>{for(const select of nearby)select(x,z);grove?.follow(x,z,able);uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

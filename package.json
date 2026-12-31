@@ -1,6 +1,6 @@
 {
   "name": "ratikka",
-  "version": "3.15.0",
+  "version": "3.16.0",
   "description": "A Helsinki tram and metro simulator and offline city compiler",
   "license": "MIT",
   "private": true,
@@ -14,10 +14,13 @@
     "start": "node scripts/local.mjs",
     "release": "npm run build && node scripts/release.mjs",
     "changelog": "npm run build && node scripts/changelog.mjs > CHANGELOG.md",
-    "build": "npm run build:web && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
-    "typecheck": "npm run build:web && tsc -p tsconfig.check.json --incremental --tsBuildInfoFile .cache/tsc/check.json && tsc -p tsconfig.tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/tools.json && tsc -p tsconfig.browser-tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/browser-tools.json",
+    "build": "python3 qa/turn.py build npm run -s build:now",
+    "build:now": "npm run -s build:web:now && tsc --checkers 2 -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
+    "typecheck": "python3 qa/turn.py build npm run -s typecheck:now",
+    "typecheck:now": "npm run -s build:web:now && tsc --checkers 2 -p tsconfig.check.json --incremental --tsBuildInfoFile .cache/tsc/check.json && tsc --checkers 2 -p tsconfig.tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/tools.json && tsc --checkers 2 -p tsconfig.browser-tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/browser-tools.json",
     "prestart": "npm run build",
-    "build:web": "node -e \"const f=require('node:fs'),w=new Set(f.readdirSync('web',{recursive:true})),s=new Set(f.readdirSync('src',{recursive:true}).filter(n=>/\\.ts$/.test(n)&&!/\\.d\\.ts$/.test(n)).map(n=>n.slice(0,-3)));for(const n of w)if(/\\.d\\.ts$/.test(n)&&!s.has(n.slice(0,-5)))f.rmSync('web/'+n);if([...s].some(n=>!w.has(n+'.js')||!w.has(n+'.d.ts')))f.rmSync('.cache/tsc',{recursive:true,force:true})\" && tsc -p tsconfig.json --declaration --incremental --tsBuildInfoFile .cache/tsc/web.json"
+    "build:web": "python3 qa/turn.py build npm run -s build:web:now",
+    "build:web:now": "node -e \"const f=require('node:fs'),w=new Set(f.readdirSync('web',{recursive:true})),s=new Set(f.readdirSync('src',{recursive:true}).filter(n=>/\\.ts$/.test(n)&&!/\\.d\\.ts$/.test(n)).map(n=>n.slice(0,-3)));for(const n of w)if(/\\.d\\.ts$/.test(n)&&!s.has(n.slice(0,-5)))f.rmSync('web/'+n);if([...s].some(n=>!w.has(n+'.js')||!w.has(n+'.d.ts')))f.rmSync('.cache/tsc',{recursive:true,force:true})\" && tsc --checkers 2 -p tsconfig.json --declaration --incremental --tsBuildInfoFile .cache/tsc/web.json"
   },
   "devDependencies": {
     "@types/node": "20.19.43",

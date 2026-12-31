@@ -2,7 +2,7 @@ import {part} from '../../../core/part.js'
 import type {MetroData} from '../../../travel/metro/data.js'
 import type {NativeStreetPair} from './native-activation.js'
 import {dPlatformTileSha,dStudyCut} from '../itakeskus/d-study-cut.js'
-import {releaseHash,releasedEast,verifyMetroCompanion,type MetroReleaseFiles} from './release.js'
+import {guards as eastGuards,releaseHash,releasedEast,verifyMetroCompanion,type MetroReleaseFiles} from './release.js'
 import {readReleasedEastService} from '../../../travel/metro/data.js'
 import {hydrate} from '../../../town/ground/spatial.js'
 import type {Point} from '../../parts/platforms/frame.js'
@@ -79,17 +79,21 @@ export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]
   return routes
 }
 
+/** The code that checks and draws the eastern Metro. */
+export const easternParts=()=>Promise.all([
+  part(import('./routes.js')),part(import('./scene.js')),part(import('./dock-study.js')),part(import('../east/branch-lining.js')),
+  part(import('../itakeskus/trench-receipt.js')),part(import('../itakeskus/formation-mask.js')),
+])
+export const guardTiles=eastGuards.map(name=>'trunk/'+name)
+
 export async function activateReleasedEast(files:MetroReleaseFiles){
   const [pack,world]=await Promise.all([files.checked('metro.rc'),files.checked('metro-world.rc')])
   const {sections,sectionSha256,guards,approvalReceiptSha256}=await verifyMetroCompanion(files,world)
   const data=readReleasedEastService(await decodeEastAsset(pack),{
     manifestSha256:releasedEast.manifest,inventorySha256:releasedEast.world,fitSha256:releasedEast.branchFit,
   },files.hashMap['tiles/-41_-3.rc'])
-  const [{eastRoutes},{easternAccessScene,easternAccessSteps},{publishedEastDock},{readReleasedLining,createBranchLining},
-    {readReleasedTrench,correctItisTrench},{readReleasedFormation},...tiles]=await Promise.all([
-    part(import('./routes.js')),part(import('./scene.js')),part(import('./dock-study.js')),part(import('../east/branch-lining.js')),
-    part(import('../itakeskus/trench-receipt.js')),part(import('../itakeskus/formation-mask.js')),...guards.map(files.checked),
-  ] as const)
+  const [[{eastRoutes},{easternAccessScene,easternAccessSteps},{publishedEastDock},{readReleasedLining,createBranchLining},
+    {readReleasedTrench,correctItisTrench},{readReleasedFormation}],tiles]=await Promise.all([easternParts(),Promise.all(guards.map(files.checked))])
   const {fit,rows}=await publishedEastDock()
   const routes=verifyEastInventory(data,eastRoutes(true))
   for(const r of rows)for(const e of r.edges){

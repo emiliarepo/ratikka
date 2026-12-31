@@ -2,12 +2,14 @@ import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
 import {initialLevel} from '../../render/levels.js'
 
-import {coachGlass,coachwork,coachworks,parkedLook} from '../../vehicles/cars/coachwork.js'
+import {coachGlass,coachwork,coachworks,parkedLook,sculptOf,shapeOf,sizesOf} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {register} from '../../vehicles/cars/plates.js'
 import {blanket,blanketSnow} from '../../vehicles/cars/blanket.js'
 import {paintwork,roofSnow,windscreen} from '../../vehicles/cars/paintwork.js'
 import {cleared} from '../../render/winter-day.js'
+import {enamel,pane,snowCap} from '../../vehicles/cars/enamel.js'
+import {FINEST,LINGER,sculpted,sculptsComing} from '../../vehicles/cars/sculpted.js'
 import {localSurface,type Tile} from '../ground/spatial.js'
 
 // Cars that stand at the kerb all day. The yaw of the city data points along the street.
@@ -30,14 +32,18 @@ const STEP=4
 /** Cars that a mesh has room for. Three writes this number into the shader, so all have the same. */
 const PLACES=16
 
-interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;near:boolean}
+/** What a car is drawn as: a light shape, the pressed body, or one of the two sculpted ones. */
+const LIGHT=0,ROUND=1,STREET=2,FINE=3
+interface Car {at:T.Matrix4;color:T.Color;x:number;z:number;now:number}
+interface Sculpture {bodies:readonly [street:T.InstancedMesh,fine:T.InstancedMesh];panes:readonly [T.InstancedMesh,T.InstancedMesh];snow:T.InstancedMesh}
 
 /** The parked cars of a tile, with one mesh for each body, or nothing where nobody parks. */
 export function parkedCars(tile:Tile,shade?:Batch){
+  // By sculpted body, of which two share the sizes of one shape.
   const rows=new Map<number,Car[]>()
   for(const [type,cx,y,cz,yaw,,id] of tile.props){
     if(type!=='parked_car'||tile.emptyBays?.has(id))continue
-    const h=hash(id),{shape,paint:dye}=parkedLook(cx,cz,h),{w,l,axles}=coachworks[shape]
+    const h=hash(id),look=parkedLook(cx,cz,h),shape=sculptOf(look.shape,h),{w,l,axles}=coachworks[shapeOf(shape)]
     // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
     // Only the distance along its centreline varies, never the offset towards the tracks.
     const halfWidth=w+.045 // arch flare and handles
@@ -65,17 +71,17 @@ export function parkedCars(tile:Tile,shade?:Batch){
         footprint(shade,wheel,.35,.47,.77)
       }
     }
-    const row=rows.get(shape),car={at,color:register(new T.Color(dye),h,axles),x,z,near:false}
+    const row=rows.get(shape),car={at,color:register(new T.Color(look.paint),h,axles),x,z,now:LIGHT}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
   if(!rows.size)return null
   const group=new T.Group(),paint=paintwork(true),ink=new T.Color()
   group.name='parked cars'
-  const kinds=[...rows].flatMap(([shape,all])=>Array.from({length:Math.ceil(all.length/PLACES)},(_,i)=>{
-    const cars=all.slice(i*PLACES,(i+1)*PLACES)
-    const crowd=(geometry:T.BufferGeometry,name:string)=>{
-      const mesh=new T.InstancedMesh(geometry,paint,PLACES)
+  const kinds=[...rows].flatMap(([own,all])=>Array.from({length:Math.ceil(all.length/PLACES)},(_,i)=>{
+    const cars=all.slice(i*PLACES,(i+1)*PLACES),shape=shapeOf(own)
+    const crowd=(geometry:T.BufferGeometry,name:string,material:T.Material=paint)=>{
+      const mesh=new T.InstancedMesh(geometry,material,PLACES)
       mesh.name=name
       mesh.count=cars.length
       cars.forEach(({at,color},i)=>{mesh.setMatrixAt(i,at);mesh.setColorAt(i,color)})
@@ -87,13 +93,28 @@ export function parkedCars(tile:Tile,shade?:Batch){
     }
     const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
     // The glass follows the same instances and the same distance cut as its body.
-    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(.3),PLACES)
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(initialLevel.compact?.3:.1),PLACES)
     panes.name='parked windows'
     panes.instanceMatrix=round.instanceMatrix
     panes.boundingSphere=round.boundingSphere
     for(let i=0;i<cars.length;i++)panes.setColorAt(i,ink.set(0x20303a))
     round.add(panes)
-    return {shape,cars,round,panes,snow:undefined as T.InstancedMesh|undefined,
+    let best:Sculpture|undefined
+    /** The sculpted bodies, once their file is here. */
+    function sculpture(){
+      const made=best?undefined:sculpted(own)
+      if(!made)return best
+      const thin=(geometry:T.BufferGeometry,name:string,material:T.Material)=>{
+        const mesh=crowd(geometry,name,material)
+        mesh.castShadow=false
+        return mesh
+      }
+      best={bodies:[crowd(made.parked[1],'parked '+own+' street',enamel('parked')),crowd(made.parked[0],'parked '+own+' near',enamel('parked'))],
+        panes:[thin(made.glass[1],'parked '+own+' street glass',pane(true)),thin(made.glass[0],'parked '+own+' near glass',pane(true))],snow:thin(made.snow,'parked '+own+' snow',snowCap())}
+      for(const mesh of [...best.bodies,...best.panes,best.snow])mesh.visible=false
+      return best
+    }
+    return {shape,cars,round,panes,snow:undefined as T.InstancedMesh|undefined,sculpture,get best(){return best},
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true,undefined,false),'parked cars far')}
   }))
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
@@ -127,23 +148,36 @@ export function parkedCars(tile:Tile,shade?:Batch){
   /** Give the cars near a viewer their round bodies. They stay as they are until `able` says that the others can be drawn. */
   function approach(x:number,z:number,able:(parts:readonly T.Mesh[])=>boolean=()=>true){
     const close=closeTo()
+    for(const {best} of kinds)if(best)best.snow.visible=roofSnow.value>.5&&best.snow.count>0
     snowed()
     if(from&&!waiting&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
     waiting=false
-    for(const {cars,round,panes,light,snow} of kinds){
-      const now=cars.map(car=>Math.hypot(car.x-x,car.z-z)<close*(car.near?KEEP:1)),turned=cars.filter((car,i)=>car.near!==now[i])
-      if(!turned.length&&!first)continue
-      if(turned.some(car=>car.near)&&!able([light])||turned.some(car=>!car.near)&&!able(snow?.visible?[round,panes,snow]:[round,panes])){waiting=true;continue}
-      cars.forEach((car,i)=>{car.near=now[i]})
-      fill(round,cars.filter(c=>c.near))
+    for(const {cars,round,panes,light,snow,sculpture} of kinds){
+      const far=cars.map(car=>Math.hypot(car.x-x,car.z-z)),best=far.some(d=>d<close)?sculpture():undefined
+      waiting||=!best&&sculptsComing()
+      const next=cars.map((car,i)=>{
+        if(far[i]>=close*(car.now?KEEP:1))return LIGHT
+        return best?far[i]<FINEST*(car.now===FINE?LINGER:1)?FINE:STREET:ROUND
+      })
+      if(!first&&cars.every((car,i)=>car.now===next[i]))continue
+      const parts=(kind:number):T.InstancedMesh[]=>kind===LIGHT?[light]:kind===ROUND?snow?.visible?[round,panes,snow]:[round,panes]:best?[best.bodies[kind-STREET],best.panes[kind-STREET],best.snow]:[]
+      // Until a body can be drawn, its cars stay as they are.
+      const wanted=[...new Set(next.filter((kind,i)=>kind!==cars[i].now))]
+      if(!wanted.every(kind=>able(parts(kind)))){waiting=true;continue}
+      cars.forEach((car,i)=>{car.now=next[i]})
+      fill(round,cars.filter(c=>c.now===ROUND))
       panes.count=round.count
       if(snow)snow.count=round.count
-      fill(light,cars.filter(c=>!c.near))
+      fill(light,cars.filter(c=>c.now===LIGHT))
+      if(!best)continue
+      for(const [k,kind] of [STREET,FINE].entries())for(const mesh of [best.bodies[k],best.panes[k]])fill(mesh,cars.filter(c=>c.now===kind))
+      fill(best.snow,cars.filter(c=>c.now>=STREET))
+      best.snow.visible&&=roofSnow.value>.5
     }
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[coachworks[shape].w,coachworks[shape].l] as const}))),dispose(){for(const {round,panes,light,snow} of kinds){round.dispose();panes.dispose();light.dispose();snow?.dispose()}}})
+  return Object.assign(group,{approach,standing:[...rows].flatMap(([shape,cars])=>cars.map(({at})=>({at,half:[sizesOf(shape).w,sizesOf(shape).l] as const}))),dispose(){for(const {round,panes,light,snow,best} of kinds)for(const mesh of [round,panes,light,...snow?[snow]:[],...best?[...best.bodies,...best.panes,best.snow]:[]])mesh.dispose()}})
 }

@@ -24,6 +24,7 @@ X54 runs on 4 and 5 only when the packed city says that both directions of the l
 Agents have taken these for faults more than once. Leave them alone. Before you call anything else on a vehicle a fault, find out in the code what draws it, and compare it with a photograph of the real one. When somebody tells you that a detail is right, add it here.
 
 - **Dots on the windows.** A curved line of 15 round stickers runs up each side of both ends of the long Artic, over panels and glass alike. From a seat you see some of them from behind, as a row of green ovals that floats on the pane (turquoise on line 15). They are the `dots` in [`livery.ts`](../src/vehicles/artic/livery.ts), paler towards the top, and no reflection, lamp or stray geometry.
+- **One wiper or two.** The short Artic has a single upright wiper in the middle, and the long Artic has two whose arms hold the blades in the middle. The single one leaves a patch of drops low in the middle, under its arc.
 - **Doors that do not face each other.** The two sides of the long Artic's middle body have their doors at different places.
 - **One pantograph down.** The long Artic has two, and only one touches the wire. The other lies folded.
 - **A side without doors.** The short Artic and the Valmet have doors on the right only, and one cab.
@@ -90,6 +91,20 @@ Check a change with `tests/springs.test.mts`.
 - [`paintwork.ts`](../src/vehicles/cars/paintwork.ts) goes by the shape before it is placed (`positionGeometry`), because an instance has already moved to its street when the material runs. Dirt gathers on the sills, behind the wheels and on the tail. It is dust in summer, slush in rain and salt in winter.
 - `register` in [`plates.ts`](../src/vehicles/cars/plates.ts) hides the plate, the dirt and the place of the axles in the colour of a car. Film from the road lies round those axles, so pass them for a new body. The number starts with a zero, which no real plate does.
 
+### The cars of Ultra
+
+[`scripts/models/cars.py`](../scripts/models/cars.py) cuts eight bodies out of the smooth skins in [`cars_skin.py`](../scripts/models/cars_skin.py). `python3 scripts/models/build.py cars` writes `web/models/cars.bin`. Set `CARS=3` and add `--look DIR photo lines` to look at one of them.
+
+- The sizes come from `coachworks` in `coachwork.ts`, so traffic, parking and lamps keep one source. Build the file again after changing them. `stances` beside it holds the larger wheels and the wider axles of the sculpted bodies. The electric crossover stands on the floor of the tall car, and traffic does not know it apart.
+- `STYLES` gives each body its own shoulder line, windows, lamps, grille, wheels and stance. Its `size` moves the plain sizes by a few centimetres for the eye alone.
+- The file holds one side of a body as `N-half`, and the game mirrors it.
+- [`sculpted.ts`](../src/vehicles/cars/sculpted.ts) makes the shapes ready: the finest within 15 m, a lighter one along the street, and the pressed body until both can be drawn. A moving car is a body, its glass, its wheels and a head. A parked one has its wheels in the body, and a blanket of snow in winter.
+- [`enamel.ts`](../src/vehicles/cars/enamel.ts) paints them. Each point knows its material and how open it lies, so one lacquer serves all of a car. A new material needs a line in `sculpted.ts`.
+- All rows of points in a side run along its two creases. A row that crosses one shows as a dark smudge on a black car.
+- The side of a van is one sheet: a soft bow below a sharp crease and a nearly flat wall above it (`bow`, `soft` and `lip` in its style). Hollows and ledges like those of the other bodies bend the street on such a large panel. `tests/sculpted-cars.test.mts` measures how much the normal sways along the doors of all eight.
+- Paint that looks up mirrors a clean sheet of sky and the sides a darker street. `bodyPaint` in [`lacquer.ts`](../src/render/rainlight/lacquer.ts) does so wherever a shape knows how `open` it is. The dark road under every vehicle is in `optics/bodies.ts`.
+- Lamps shine in their own bowls up to 30 m. `lit` tells each car which. Beyond, the usual glare takes over.
+
 ## Cab and seat views
 
 Every driver's cab comes from the parts in `src/vehicles/desk`. A vehicle has a `console.ts` of its own that gives the shape of its front and its windows and places the desk, the controls and the pillars. All of it is one mesh and one draw call, with a few numbers per corner for the finish, and the instruments are a second one. The material works out the sky and the sun from the openings of the cab, so give it their true sizes. Measure a cab in metres from the tip of the vehicle, with the driver's eye 1.90 m up and 1.53 m back, and move the whole desk up or down for a higher vehicle. Hang everything of the cab on it, the screens too, since a phone hides it from outside.
@@ -130,6 +145,8 @@ Seated views turn towards the glass, because several seats otherwise face a wind
 
 The side windows mirror the lit room without a second picture of it. `src/vehicles/saloon/window.ts` follows the mirrored line of sight to the lamps, rails, poles and seats, which each vehicle lists in metres as its `Fittings`. A mirror is as strong as the street behind it is dark, and it fades around the driver, who must see out. The same code adds mist above the lower edge and finger marks against the sun. When you move a lamp or a rail, change its number there too.
 
+On Ultra the Metro and the Sm5 have rooms of their own: `room.ts` in the folder of each builds one, `railparts.ts` in `src/vehicles/saloon` has the parts they share, and `railroom.ts` is the one material for all of it. Give each face a surface code from there, and list what throws shade as `solids`. `mouth.ts` knows where the train is in its tunnel, so daylight reaches the cars one after another.
+
 Surfaces of a saloon share `src/vehicles/saloon/wear.ts` for floors, ceilings, steel and plastic, and `fabric.ts` for the covers of the seats. Give each kind of vehicle a weave of its own, so that you can tell them apart by a seat alone. All of it is worked out from metres in the car body, and each detail fades out before it is two pixels wide. `beams.ts` lets the sun and the nearest street lamp in through the windows.
 
 SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
@@ -155,7 +172,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 
 - Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
 - No photograph from the seat of an M200 was found. Its desk is an estimate, and only the horseshoe of round buttons is taken over from earlier versions of the game.
-- The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
+- On High and Ultra the Valmet desk follows a photograph of 1983. Its lamps, its display, the larger dial and the five controls on the right belong to the game, its pale plates are dark so that shadows do not make them flash, and it keeps the lever where the real car has pedals. The wear, the radio and the loose things are invented. Other levels keep the older, freer desk.
 - The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
 - In the SpåraKOFF the bar and taps do nothing, and seat changes and stepping out still snap.
 - The rotary knobs, the radio and the keys for the lights and the heating are decorative in every cab.
@@ -176,6 +193,7 @@ Look at new models from the cab, the saloon and the pavement, in both directions
 ### Valmet
 
 - [Kaupunkiliikenne, Kalusto, figures 1–2](https://kaupunkiliikenne.fi/kalusto/) gives the end elevation, length, overhangs, truck spacing, door pattern and window rhythm. [Suomen Raitiotieseura, HKL 71–112](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/nivelvaunut-matalalattiainen-71-112-8-aks/) gives fleet data, wheel sizes, floor heights and the insert seating breakdown. The photographs of 77, 109, 110 and the insert of 74 guided the asymmetric body, visor, roof equipment and green waist. Treat the drawings and photographs as rights reserved. [Kalle Id, Nr II interior](https://commons.wikimedia.org/wiki/File:Nr_II_interior.jpg) shows the modernised high-floor saloon and is offered under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). All are visual or factual references. No image, diagram, logo or downloaded texture is embedded in the model.
+- The desk follows the maker's own photograph for the manual, "Kuvia Valmetin raitiovaunusta ohjekirjaa varten", in the photo archive of the Vapriikki museum, found through [Finna](https://finna.fi/) and licensed CC BY 4.0. It was only looked at and is not part of the game.
 
 ### SpåraKOFF
 

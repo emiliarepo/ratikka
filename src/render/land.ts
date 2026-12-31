@@ -1,3 +1,4 @@
+import {initialLevel} from './levels.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {float,floor,int,ivec2,positionWorld,select,smoothstep,texture,vec4} from 'three/tsl'
@@ -129,6 +130,13 @@ export function createLand(level:number){
   sheet.unpackAlignment=1
   sheet.needsUpdate=true
   const region=four(),winterMap=texture(sheet)
+  // The same without the currents under bridges. Plates of ice drift through there too. Only Ultra draws them.
+  const calm=initialLevel.deep?new T.DataTexture(new Uint8Array(1),1,1,T.RedFormat):undefined,calmMap=calm&&texture(calm)
+  if(calm){
+    calm.magFilter=calm.minFilter=T.LinearFilter
+    calm.unpackAlignment=1
+    calm.needsUpdate=true
+  }
   // Where the sea is, one grey sample per 32 metres.
   const far=new T.DataTexture(new Uint8Array(1),1,1,T.RedFormat),farWater=texture(far),farRegion=four()
   far.magFilter=far.minFilter=T.LinearFilter
@@ -159,6 +167,10 @@ export function createLand(level:number){
         n+=(rows[(z+r)*width+x]??0)-(rows[(z-r-1)*width+x]??0)
         if(z>=0)data[z*width+x]=Math.round(255*n/(side*side))
       }
+    }
+    if(calm){
+      calm.image={data:data.slice(),width,height}
+      calm.needsUpdate=true
     }
     function open(x:number,z:number){
       const a=Math.round((x-west)/step),b=Math.round((z-north)/step)
@@ -241,7 +253,9 @@ export function createLand(level:number){
       const frozen=smoothstep(.31,.45,winterMap.sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r)
       return shore.mul(smoothstep(.15,.75,land).oneMinus()).mul(frozen.oneMinus())
     },
-    shelter:()=>winterMap.sample(positionWorld.xz.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    shelter:(at:Node<'vec2'>=positionWorld.xz)=>winterMap.sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r,
+    /** The same where currents keep the ice in pieces. */
+    drift:(at:Node<'vec2'>)=>(calmMap??winterMap).sample(at.sub(region.xy).mul(region.zw)).level(float(0)).r,
     /** Whether the sea is open at a place: to 12 m where the city is loaded, and as the relief of the region has it farther out. */
     open(x:number,z:number){
       const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE),n=(k&SPAN-1)*SPAN+(i&SPAN-1),tile=slots[n]
@@ -262,8 +276,8 @@ export function createLand(level:number){
       const row=(k:number)=>data[k*width+a]*(1-u+a)+data[k*width+a+1]*(u-a)
       if(row(b)*(1-v+b)+row(b+1)*(v-b)>=255*(ICE_COVER+.06))return level
     },
-    coast(radius:number){
-      const uv=positionWorld.xz.div(CELL*WIDTH)
+    coast(radius:number,at:Node<'vec2'>=positionWorld.xz){
+      const uv=at.div(CELL*WIDTH)
       const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
       return known.select(area,vec4(0))
     },
@@ -309,6 +323,6 @@ export function createLand(level:number){
       }
       if(changed)map.needsUpdate=true
     },
-    dispose(){sheet.dispose();far.dispose();map.dispose()}
+    dispose(){sheet.dispose();calm?.dispose();far.dispose();map.dispose()}
   }
 }

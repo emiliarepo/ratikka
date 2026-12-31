@@ -52,9 +52,14 @@ def left(args):
 
 
 def blend(args, name, frames, script, before, encode, more=()):
-    """Render in short pieces, so that a turn can end between two of them."""
+    """Render in short pieces, so that a turn can end between two of them. A picture older than its script, its clips or its camera is made again."""
     folder, began = OUT/f'blend/{name}-{args.width}', time.monotonic()
+    changed = max(Path(p).stat().st_mtime for p in (HERE/script, HERE/'model.py', *(p for p in before if isinstance(p, Path) and p.is_file())))
     folder.mkdir(parents=True, exist_ok=True)
+    # The scripts leave out what is there already, so what is out of date has to go first.
+    for old in folder.glob('[0-9][0-9][0-9][0-9].jpg'):
+        if old.stat().st_mtime <= changed:
+            old.unlink()
     for first in range(1, frames+1, CHUNK):
         last = min(first+CHUNK-1, frames)
         if all((folder/f'{i:04d}.jpg').exists() for i in range(first, last+1)):
@@ -113,7 +118,9 @@ def main():
         # It follows the camera of the bridge through the last two beats of that clip, which melt into it: the lines first, then the sea.
         bridge, lead = next(s for *_, shots in interval.board() for s in shots if s['name'] == 'bridge'), 2*kit.BEAT
         camera = OUT/'blend/bridge.json'
-        camera.write_text(json.dumps([interval.lens(bridge, bridge['frames']/kit.BEAT+i/4) for i in range(9)]))
+        path = json.dumps([interval.lens(bridge, bridge['frames']/kit.BEAT+i/4) for i in range(9)])
+        if not camera.exists() or camera.read_text() != path:
+            camera.write_text(path)
         blur = [v*args.width/1280 for v in (6, 26)]
         soft = lambda a, n: f"(clip((N-{a})/{n},0,1)*clip((N-{a})/{n},0,1)*(3-2*clip((N-{a})/{n},0,1)))"
         glow = (f"[0:v]format=gbrp,split=3[a][b][c];[b]curves=all='0/0 0.45/0 1/0.75',gblur={blur[0]}[n];[c]curves=all='0/0 0.45/0 1/0.6',gblur={blur[1]}[w];"

@@ -30,6 +30,12 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 4. For outdoor scenes and lawn events use `.venv/bin/python -m qa.scene_gallery "$STAGE" --sheet TITLE NAME...`. It makes a contact sheet for each `--sheet`, and resumes. Add `--plan` to check the cameras without a browser.
 5. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
 
+## Several agents on one computer
+
+Hand in a list and start no browser. `qa/studio.py` builds all handed-in branches once and takes the pictures of all topics in one go. Its first lines say what a list holds and where the results are. Before you believe a fault, look into `result.json`: it names the branches that were built together.
+
+`.venv/bin/python qa/flashes.py FILM...` counts the flashes of a film. One with more than three a second goes only to the lead.
+
 ## Choose views that can prove you wrong
 
 - The defect itself, from the place a player would see it, plus the same spot from the other side.
@@ -41,6 +47,8 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 Look for text too. Buttons carry short labels and live facts such as a distance. Do not add boxes that explain controls or messages about what the player can already see. Controls belong on the controls page.
 
 A camera inside a wall, a tree or the sea proves nothing. Move it and take both pictures again.
+
+The free camera (`lens.fly`) holds the game: cars and trams stand still in every film. For anything that moves, place the camera with `lens.operator`, or call `game.advance` yourself as `qa.ride` does for flights. Set `game.view='exterior'` when it stands outside, or the lamps leave out the track around it as if it were a cab.
 
 ## Report
 

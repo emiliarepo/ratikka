@@ -3,13 +3,20 @@ import {uniform,vec4} from 'three/tsl'
 import {Pass,depthOf,metresOf,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import type {Display} from '../gpu/display.js'
 import {ultraShare} from '../levels.js'
+import {GLIMPSED} from '../shadows.js'
 import {FAR,HIGH,LAST,LONG,MARGIN,WIDE,around,aroundEye,eyes,nothing,sheet,showing,texel,viewing} from './around.js'
 import {skyIn,street} from './shaders.js'
 import {last} from './trace.js'
 import {createStreaks} from './streaks.js'
 
 type Uniforms={showMirror:{value:number}}
-interface View {axis:number;row:number;/** For its left and its right half. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number}
+/** The smallest radius that a shape is drawn with, as a share of its distance. That is three texels, which no pane or puddle shows. */
+const LEAST=.007
+/** Upright strips to a view. */
+export const STRIPS=4
+/** Above this many seconds from picture to picture only one strip is drawn, and otherwise two. */
+const SLOW=1/45
+interface View {axis:number;row:number;/** For its strips, from left to right. */cameras:readonly T.PerspectiveCamera[];aim:T.Vector3;/** Frames since it was drawn. */age:number}
 
 /** On wet ground lies what is ahead, and its lamps move. So that view has its turn again after about 5 pictures instead of 20. */
 const AHEAD=6
@@ -21,25 +28,26 @@ export const worth=({axis,aim,age}:Pick<View,'axis'|'aim'|'age'>,forward:T.Vecto
   return age*(axis===1?.7:1.5-ahead+(wet?AHEAD*Math.max(0,ahead)**2:0))
 }
 
-// Ultra draws the live street all the way round the eye, half a view a frame, for all that mirrors it.
+// Ultra draws the live street all the way round the eye, a strip or two of one view a frame, for all that mirrors it.
 export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   const metres=uniform(new T.Vector2()),side=uniform(new T.Vector2())
   const view=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const nearness=pick(depthOf(view),place,side).r.add(metres.y).div(metres.x)
   // Three resolves the samples of the colour. The distance is that of the first one.
   const keep=new Pass('Surroundings',vec4(pick(pictureNode(view.texture),place,side).rgb,nearness))
-  // The left half waits here for the right one. Only a whole view may replace the old one, as each has one place that it was seen from.
-  const left=passPicture(),join=new Pass('Surroundings, left half',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
-  let begun:View|undefined
+  // The first strips wait here for the last one. Only a whole view may replace the old one, as each has one place that it was seen from.
+  const left=passPicture(),join=new Pass('Surroundings, first strips',pick(pictureNode(left.texture),place,side)),from=new T.Vector3()
+  let begun:View|undefined,strip=0
   const streaks=createStreaks(skyIn),here=new T.Vector3(),forward=new T.Vector3(),screen=new T.Vector2()
   sheet.texture.mipmapsAutoUpdate=false
   let open=false
   const views=[0,1].flatMap(row=>[0,1,2].map((axis):View=>{
-    const aim=new T.Vector3().setComponent(axis,row?-1:1),cameras=[0,1].map(half=>{
+    const aim=new T.Vector3().setComponent(axis,row?-1:1),cameras=Array.from({length:STRIPS},(_,n)=>{
       const camera=new T.PerspectiveCamera(2*Math.atan(MARGIN)*T.MathUtils.RAD2DEG,1,.1,FAR)
       if(axis===1)camera.up.set(0,0,1)
       camera.lookAt(aim)
-      camera.setViewOffset(2,2,half,0,1,2)
+      camera.layers.enable(GLIMPSED)
+      camera.setViewOffset(STRIPS,STRIPS,n,0,1,STRIPS)
       return camera
     })
     return {axis,row,cameras,aim,age:0}
@@ -60,26 +68,30 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
   function again(){showing.value=0}
 
   function draw(one:View){
-    const {axis,row,cameras}=one,half=HIGH/2,right=begun===one,camera=cameras[right?1:0]
-    if(!right)from.copy(here)
+    const {axis,row,cameras}=one,wide=HIGH/STRIPS
+    if(begun!==one)strip=0
+    const camera=cameras[strip],before=strip*wide
+    if(!strip)from.copy(here)
     camera.position.copy(from)
     camera.updateMatrixWorld()
-    view.viewport.set(0,0,half,HIGH)
+    view.viewport.set(0,0,wide,HIGH)
     display.setRenderTarget(view)
     display.autoClear=true
-    display.render(scene,camera)
+    display.withLeast(LEAST,()=>display.render(scene,camera))
     display.autoClear=false
     metresOf(camera,metres.value)
-    side.value.set(half,HIGH)
-    begun=right?undefined:one
-    if(!right){
-      left.viewport.set(0,0,half,HIGH)
+    side.value.set(wide,HIGH)
+    if(++strip<STRIPS){
+      begun=one
+      left.viewport.set(before,0,wide,HIGH)
       keep.draw(display,left)
       return
     }
-    sheet.viewport.set(axis*HIGH+half,row*HIGH,half,HIGH)
+    begun=undefined
+    sheet.viewport.set(axis*HIGH+before,row*HIGH,wide,HIGH)
     keep.draw(display,sheet)
-    sheet.viewport.x-=half
+    side.value.set(before,HIGH)
+    sheet.viewport.set(axis*HIGH,row*HIGH,before,HIGH)
     join.draw(display,sheet)
     eyes[row*3+axis].value.copy(from)
     one.age=0
@@ -98,8 +110,8 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       open=true
       last.size.value.set(w,h)
       showing.value=last.live.value=0
-      view.setSize(HIGH/2,HIGH)
-      left.setSize(HIGH/2,HIGH)
+      view.setSize(HIGH/STRIPS,HIGH)
+      left.setSize(HIGH-HIGH/STRIPS,HIGH)
       sheet.setSize(WIDE,LAST+h)
       texel.value.set(1/sheet.width,1/sheet.height)
       display.initRenderTarget(sheet)
@@ -114,7 +126,7 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
     // A jump to another place needs the whole picture at once.
     const all=!seen||here.distanceToSquared(aroundEye.value)>9
     if(all)begun=undefined
-    const drawn=all?views.flatMap(one=>[one,one]):[begun??views.reduce((best,one)=>worth(one,forward,wet>0)>worth(best,forward,wet>0)?one:best)]
+    const best=()=>begun??views.reduce((best,one)=>worth(one,forward,wet>0)>worth(best,forward,wet>0)?one:best)
     aroundEye.value.copy(here)
     const previous=display.getRenderTarget(),shadow=display.shadowMap
     const auto=shadow.autoUpdate,needs=shadow.needsUpdate,water=u.showMirror.value
@@ -128,10 +140,12 @@ export function createSurroundings(display:Display,scene:T.Scene,u:Uniforms){
       for(const o of hide)o.visible=false
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate=false
-      for(const one of drawn)draw(one)
+      if(all)for(const one of views)for(let n=0;n<STRIPS;n++)draw(one)
+      else for(let n=seconds>SLOW?1:2;n>0;n--)draw(best())
       // The smaller copies are made once a frame, here. Made later, a new view had the blur of the old one for a frame, and panes flashed.
       ;(display.backend as unknown as {generateMipmaps(map:T.Texture):void}).generateMipmaps(sheet.texture)
-      if(wet)streaks.draw(display,seconds,all)
+      // Wet stone and the lacquer of trams show lamps as lines, and lacquer does so in dry streets too.
+      streaks.draw(display,seconds,all)
     }finally{
       display.autoClear=autoClear
       hide.forEach((o,i)=>{o.visible=visible[i]})

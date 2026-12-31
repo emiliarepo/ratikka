@@ -8,6 +8,7 @@ import {look,pictureNode} from '../gpu/passes.js'
 import {particles} from '../particles.js'
 import type {Over} from '../showers.js'
 import {storm} from '../storm.js'
+import {cornerSun,shadeOf} from '../sun-at.js'
 import type {Sky} from '../weather.js'
 import {airDrift} from './air.js'
 
@@ -54,8 +55,9 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         thick.assign(shape.w.mul(smoothstep(0,.07,f)).mul(one.sub(f)).mul(one.sub(f.mul(.55))).mul(smoothstep(1,5,ahead)).mul(u.night.mul(.4).oneMinus()).mul(storm.pour.mul(.88).oneMinus()))
         const sight=normalize(p.sub(cameraPosition)).toVar(),sky=mix(u.skyMid,u.horizon,.45)
         // The open sky lights it from above, and the street below is dark.
-        light.assign(sky.mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))
-        light.addAssign(u.sunlight.mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(7)).mul(1.1))
+        const sunny=cornerSun(mv,born.y).toVar()
+        light.assign(mix(shadeOf(u),sky,sunny).mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))
+        light.addAssign(u.sunlight.mul(sunny).mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(7)).mul(1.1))
         if(lamps)If(u.night.greaterThan(.02),()=>{
           const lit=vec3(0).toVar()
           lamps.around(p,(source,glow)=>{
@@ -64,9 +66,9 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
             const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow(3).mul(2.4).add(.22)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(5)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
-          // A cloud right before a lamp is as bright as paper, not as the lamp.
+          // A cloud right before a lamp stays darker than paper. Many lie behind each other, and together they would be a white wall.
           lit.mulAssign(2.2)
-          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(.9).add(1)).mul(u.night))
+          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(2.4).add(1)).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })

@@ -1,4 +1,6 @@
-import {Color,DataTexture,Group,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
+import {Color,DataTexture,Group,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,RepeatWrapping} from 'three'
+import {initialLevel} from '../../render/levels.js'
+import {bedded,bored} from './walls.js'
 import {Batch,stationRoom,type Point} from '../parts/platforms/frame.js'
 import type {Station} from '../parts/platforms/index.js'
 import {sidingBore} from './siding.js'
@@ -11,6 +13,7 @@ type Track=ReturnType<typeof alignment>
 type Portal=Track['halls'][number]['entry']
 const sides=[-1,1]
 const bay=6
+const ultra=initialLevel.passes===3
 
 function aggregate(){
   const n=256,data=new Uint8Array(n*n*4)
@@ -44,7 +47,7 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
     const inset=Math.min(1,Math.max(0,(s-end+14)/5))
     return track.world([s,h,r+Math.max(0,-r-1.6)*.76*inset])
   }:track.world
-  const solid=new Batch(world),rock=new Batch(p=>p,map)
+  const solid=new Batch(world),rock=new Batch(p=>p,map),stones=ultra?new Batch(p=>p,map):rock,deep=ultra?-.18:-.37
   const box=solid.box.bind(solid)
   const branch=track===junction?.approach||track===junction?.departure
   const fork=(s:number)=>branch||junction?.inJunction(track,s)
@@ -100,21 +103,22 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
       solid.quad([from,h,r],[to,h,r],[to,v,u],[from,v,u],tint,[la*gain,lb*gain,lb*gain,la*gain])
     }
     const edge=(s:number,side:number)=>{
-      if(points)return world([s,-.37,points.bed(s)[side<0?0:1]])
+      if(points)return world([s,deep,points.bed(s)[side<0?0:1]])
       // Lift the bed away from the flat liner floor on the graded approach.
-      if(track.daylight(s)<10)return world([s,-.37+.13*(1-track.daylight(s)/10),side*2.82])
-      if(!hall||s===start&&entry||s===end&&exit)return profile(s,-.37,side*2.82)
-      return world([s,-.37,side<0?-1.7:3.05])
+      if(track.daylight(s)<10)return world([s,Math.max(deep,-.37+.13*(1-track.daylight(s)/10)),side*2.82])
+      if(!hall||s===start&&entry||s===end&&exit)return profile(s,deep,side*2.82)
+      return world([s,deep,side<0?-1.7:3.05])
     }
-    rock.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0x72695e,[la,lb,lb,la],1,2.7)
+    if(ultra)stones.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0xffffff,[la,lb,lb,la],1,hall?4.75:5.64,hall?-1.7:-2.82)
+    else rock.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0x72695e,[la,lb,lb,la],1,2.7)
     const p=track.pose(a-2),q=track.pose(b+2),m=track.pose((a+b)/2)
     const turn=(m.x-p.x)*(q.z-p.z)-(m.z-p.z)*(q.x-p.x)
     for(const k of sides)for(const [u,v] of points?.rail(a,b,k)??[[0,1]]){
       from=a+(b-a)*u;to=a+(b-a)*v
       const r=k*.762
       strip(r-.08,-.16,r+.08,-.16,0x4c3a31)
-      strip(r-.025,-.16,r-.025,-.018,0x905e42)
-      strip(r+.025,-.16,r+.025,-.018,0x805239)
+      strip(r-.025,-.16,r-.025,-.018,ultra?0x5a4334:0x905e42)
+      strip(r+.025,-.16,r+.025,-.018,ultra?0x4c392d:0x805239)
       strip(r-.04,-.023,r+.04,-.023,0x816a54)
       const wear=r-k*(.04-(k*turn<-.001?.033:.018))
       strip(r+k*.04,0,wear,0,0x949695,1.3)
@@ -152,7 +156,7 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
     if(reach===null)continue
     const [lo,hi]=reach?.long?[reach.lo,reach.hi]:[-1.23,1.23]
     const l=light(s,0)
-    const tint=new Color(0x756d68).multiplyScalar(l).getHex()
+    const tint=new Color(ultra?0x4f4843:0x756d68).multiplyScalar(l).getHex()
     const shade=(color:number)=>new Color(color).multiplyScalar(fade(s)).getHex()
     solid.quad([s-.11,-.165,lo],[s+.11,-.165,lo],[s+.11,-.165,hi],[s-.11,-.165,hi],tint)
     for(const k of sides){
@@ -208,7 +212,26 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
       }
     }
   }
+  if(ultra&&!hall)for(let i=Math.ceil(start/1.5);i*1.5<end;i++){
+    const s=i*1.5
+    if(fork(s)||track.daylight(s)<7||portalDistance(s)<4)continue
+    // Brackets carry the cables, and a water pipe for the fire brigade runs along one side.
+    const shade=new Color(0x6b6a68).multiplyScalar(light(s,0)*1.3).getHex()
+    for(const side of sides){
+      box(s,.7,2.69*side,.05,.55,.09,shade)
+      box(s,2.88,2.69*side,.05,.24,.09,shade)
+    }
+    if(i%4===0)box(s,2.02,-2.68,.09,.19,.2,shade)
+    const l=light(s,-1),m=light(s+1.5,-1),r=.055,ring=(k:number,x:number):Point=>[Math.min(end,x),2.12+r*Math.sin(k*Math.PI/4),-2.64+r*Math.cos(k*Math.PI/4)]
+    for(let k=0;k<8;k++)solid.quad(ring(k,s),ring(k,s+1.5),ring(k+1,s+1.5),ring(k+1,s),0x8c2a22,[l,m,m,l].map(v=>v*(.75+.25*Math.sin(k*Math.PI/4))) as [number,number,number,number])
+  }
   const release=[solid.finish(group),rock.finish(group)]
+  if(ultra){
+    for(const o of group.children)if(o instanceof Mesh&&o.material instanceof MeshBasicMaterial)bored(o.material)
+    release.push(stones.finish(group))
+    const bed=group.children.at(-1)
+    if(bed instanceof Mesh&&bed.material instanceof MeshBasicMaterial)bedded(bed.material)
+  }
   return ()=>{for(const free of release)free()}
 }
 

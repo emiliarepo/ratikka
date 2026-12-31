@@ -1,6 +1,8 @@
 import {BufferAttribute,BufferGeometry,Sphere,Uint32BufferAttribute,Vector3} from 'three'
-import {growTree} from './nursery.js'
-import type {Grown} from './grow-worker.js'
+import {growTree,paintTree} from './nursery.js'
+import type {Grown,Order} from './grow-worker.js'
+import type {Portrait} from './portrait.js'
+import type {Season} from './atlas.js'
 import {GRAIN,type Timber} from './timber.js'
 export {evergreen,formsOf,habits} from './nursery.js'
 
@@ -21,8 +23,8 @@ export const grainOf=({attributes:{grain}}:BufferGeometry)=>({radius:(i:number)=
 
 const grown=new Map<string,BufferGeometry[]>(),nameOf=(id:number,form:number)=>id+':'+form
 /** The copies of a tree share their points. */
-function plant(id:number,form:number,{position,normal,grain,rings}:Timber){
-  const shared={position:new BufferAttribute(position,4,true),normal:new BufferAttribute(normal,4,true),grain:new BufferAttribute(grain,4,true)}
+function plant(id:number,form:number,{position,normal,grain,shade,rings}:Timber){
+  const shared={position:new BufferAttribute(position,4,true),normal:new BufferAttribute(normal,4,true),grain:new BufferAttribute(grain,4,true),shade:new BufferAttribute(shade,4,true)}
   const made=rings.map(({index,twigs,wood})=>{
     const g=new BufferGeometry()
     Object.assign(g.userData,{twigs,wood})
@@ -37,36 +39,42 @@ function plant(id:number,form:number,{position,normal,grain,rings}:Timber){
 /** A tree near, further, far, and as it throws its shadow. If no worker has grown it yet, that happens here and now. */
 export const bareTree=(id:number,form=0)=>grown.get(nameOf(id,form))??plant(id,form,growTree(id,form))
 export const isGrown=(id:number,form=0)=>grown.has(nameOf(id,form))
-/** How many trees stand so far. */
-export const grownTrees=()=>grown.size
+/** The numbers of a tree that stands already. */
+function timberOf(id:number,form:number):Timber|undefined{
+  const rings=grown.get(nameOf(id,form))
+  if(!rings)return
+  const {position,normal,grain,shade}=rings[0].attributes
+  return {position:position.array as Timber['position'],normal:normal.array as Timber['normal'],grain:grain.array as Timber['grain'],shade:shade.array as Timber['shade'],
+    rings:rings.map(({index,userData})=>({index:index?.array as Uint32Array<ArrayBuffer>,twigs:Number(userData.twigs),wood:Number(userData.wood)}))}
+}
+type Tell=(id:number,form:number,picture:Portrait)=>void
 
-/** Grow trees beside the picture, in this order, and tell of each. */
-export function growAll(trees:readonly (readonly [id:number,form:number])[],tell:(id:number,form:number)=>void){
-  const left=trees.filter(([id,form])=>!isGrown(id,form))
-  for(const [id,form] of trees)if(isGrown(id,form))tell(id,form)
-  if(!left.length)return
-  const here=async()=>{
-    for(const [id,form] of left){
-      if(isGrown(id,form))continue
-      bareTree(id,form)
-      tell(id,form)
+/** Grow trees beside the picture, in this order, and tell of each with the one for far away. Those that stand already only get that. */
+export function growAll(trees:readonly (readonly [id:number,form:number])[],season:Season,tell:Tell){
+  const left:Order[]=trees.map(([id,form])=>({id,form,season}))
+  let next=0
+  const here=async(from:number)=>{
+    for(const {id,form} of left.slice(from)){
+      const known=timberOf(id,form),tree=known??growTree(id,form)
+      if(!known)plant(id,form,tree)
+      tell(id,form,paintTree(tree,id,season))
       await new Promise(done=>setTimeout(done))
     }
   }
-  if(typeof Worker==='undefined')return void here()
+  if(typeof Worker==='undefined')return void here(0)
   // Each takes the next tree when it is done with one, and leaves most of the processor to the rest of the loading.
   const workers=Array.from({length:Math.max(1,Math.min(3,left.length,Math.floor(navigator.hardwareConcurrency/3)||1))},()=>
     new Worker(new URL('./grow-worker.js',import.meta.url),{type:'module',name:'RC trees'}))
-  let next=0,failed=false
+  let failed=false
   for(const worker of workers){
     const more=()=>{
-      const tree=left[next++]
-      if(tree)worker.postMessage([tree])
+      const order=left[next++]
+      if(order)worker.postMessage({...order,known:timberOf(order.id,order.form)} satisfies Order)
       else worker.terminate()
     }
-    worker.onmessage=({data:{id,form,tree}}:MessageEvent<Grown>)=>{
-      if(!isGrown(id,form))plant(id,form,tree)
-      tell(id,form)
+    worker.onmessage=({data:{id,form,tree,picture}}:MessageEvent<Grown>)=>{
+      if(tree&&!isGrown(id,form))plant(id,form,tree)
+      tell(id,form,picture)
       more()
     }
     worker.onerror=event=>{
@@ -75,7 +83,7 @@ export function growAll(trees:readonly (readonly [id:number,form:number])[],tell
       if(failed)return
       failed=true
       console.warn('The trees grow here,',event.message)
-      void here()
+      void here(0)
     }
     more()
   }

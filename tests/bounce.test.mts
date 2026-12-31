@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material} from 'three'
+import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material,type Mesh} from 'three'
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
-import {THIN,thin} from '../web/render/gpu/marks.js'
+import {DRAWN,THIN,leafy,pictured,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
-import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {bareReach,initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {MARK} from '../web/town/flora/shader.js'
 import {WireRibbons} from '../web/town/track/wires/index.js'
@@ -125,20 +125,45 @@ test('the eye measures a street after a cloud has taken the sun, and a sunny one
   assert.equal(eye(.75,0,1),.75,'before the light pass has drawn anything')
 })
 
-test('on High and Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
-  const before=levels.indexOf(initialLevel)
+test('a crown says that it is one, so that its card does not shade itself up to an upright line',()=>{
+  const says=(mark:number)=>valueOf(leafy(float(mark)))[0]
+  assert.ok(says(MARK),'leaves')
+  assert.ok(says(1-(1-MARK)/4),'the edge of a crown, with leaves in one of four samples')
+  assert.ok(!says(1)&&!says(THIN)&&!says(4.5),'a wall, a wire and a model that comes or goes')
+})
+
+test('the picture of a crown takes no shade from the cards beside it',()=>{
+  const before=levels.indexOf(initialLevel),share=(mark:number,away:number)=>valueOf(pictured(float(mark),float(away)))[0]
   try{
     for(const level of [4,5]){
       startGraphics(level)
-      const ribbon=new WireRibbons()
-      ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
-      const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
-      assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
+      // The detailed map ends 76 m away, and hands over from 63 m on.
+      assert.ok(bareReach()<76)
+      assert.equal(share(MARK,bareReach()),1)
+      assert.equal(share(MARK,bareReach()-8),0,'a grown tree, whose branches are in the map')
+      assert.equal(share(1,200),0,'a wall')
     }
+    startGraphics(1)
+    assert.equal(share(MARK,200),0,'phones have no grown trees')
+  }finally{startGraphics(before)}
+})
+
+test('on Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
+  const before=levels.indexOf(initialLevel)
+  try{
+    startGraphics(5)
+    const ribbon=new WireRibbons()
+    ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
+    const wire=ribbon.finish('contact wire')!,{blending,blendSrcAlpha,blendDstAlpha,blendAlpha,depthWrite}=(wire.children[0] as Mesh).material as Material
+    // The ribbon of a far wire is much wider than the wire, so only what a near one leaves behind has a depth.
+    assert.deepEqual([(wire.material as Material).depthWrite,depthWrite],[false,true])
+    assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
   }finally{startGraphics(before)}
   const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
   // One wire or three, in one of the four samples of a point or in all, as the picture rounds it.
   for(const wires of [1,2,3])for(const samples of [1,2,4])assert.ok(seen(1-samples/4*(1-THIN**wires)+half),`${wires} wires in ${samples} samples`)
-  // Plain walls, print, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
-  for(const mark of [1,1-half,1.28,2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
+  // Houses have a picture that the page draws. Not known for wires, those before a house cut a bar out of the haze.
+  for(const wires of [1,2,3,4,5])for(const samples of [1,2,4])assert.ok(seen(DRAWN*(1-samples/4*(1-THIN**wires))),`${wires} wires in ${samples} samples before a house`)
+  // Plain walls, print, a house and its edge before a wall, a pane with a room behind it and a model that comes. The edge of a crown has one to four samples of leaf.
+  for(const mark of [1,1-half,DRAWN,DRAWN-2**-11,...[1,2,3].map(n=>1+n/4*(DRAWN-1)),2,4.5,...[1,2,3,4].map(leaves=>1-leaves/4*(1-MARK))])assert.ok(!seen(mark),`${mark}`)
 })

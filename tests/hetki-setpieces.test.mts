@@ -277,21 +277,35 @@ test('sauna steam follows the opening door and the people coming out',()=>{
   const site=setPieceSites.find(s=>s.id==='sauna-break')!
   const h=makeFixture()
   const at=(clock:number)=>{
-    const emitted:boolean[]=[]
-    h.update({...activeCtx(site,clock),steam:(_x,_y,_z,_dx,_dz,door)=>emitted.push(door)},
+    const emitted:string[]=[]
+    h.update({...activeCtx(site,clock),steam:(_x,_y,_z,_dx,_dz,from)=>emitted.push(from)},
       {...site,z:site.z-6},{})
     return emitted
   }
   assert.deepEqual(at(4),[])
-  assert.deepEqual(at(9),[true])
-  assert.ok(at(15).includes(false))
+  assert.deepEqual(at(9),['door'])
+  assert.ok(at(15).includes('skin'))
   assert.deepEqual(at(22),[])
+  h.dispose()
+})
+
+test('soft smoke rises from the flue of the sauna raft, wherever the raft has drifted',()=>{
+  const site=setPieceSites.find(s=>s.id==='sauna-raft')!
+  const h=makeFixture()
+  for(const clock of [3,9,17]){
+    const emitted:[number,number,number,string][]=[]
+    h.update({...activeCtx(site,clock),steam:(x,y,z,_dx,_dz,from)=>emitted.push([x,y,z,from])},{...site,z:site.z-6},{})
+    assert.equal(emitted.length,1)
+    const [x,y,z,from]=emitted[0]!
+    assert.equal(from,'flue')
+    assert.ok(Math.hypot(x-site.x,z-site.z)<8&&y>site.y+3,`${x-site.x} ${y-site.y} ${z-site.z}`)
+  }
   h.dispose()
 })
 
 test('the snow crew reserves the roof edge, pauses for a shortcut and leaves walking lines open',()=>{
   const shell={id:'flat',base:0,top:11,mesh:false,rings:[],tri:new Int16Array()}
-  const tile={plants:[],props:[],buildings:[shell]}
+  const tile={x:0,z:0,plants:[],props:[],buildings:[shell]}
   const ground={surface:(x:number,z:number)=>({x,z,y:0,kind:'pavement',blocked:false,tile:'0_0'}),
     tiles:new Map([['0_0',tile]])}
   const fronts={flat:[{wall:[10,10,24,10],doors:[],shops:[]}]}
@@ -327,7 +341,7 @@ test('the shore path overlooks level inland ice, away from open sea and bridge d
   assert.equal(fishingBay(water(0),shore,0,0),null)
   assert.equal(fishingBay(water(23,true),shore,0,0),null)
   assert.equal(fishingBay(water(23),()=>[],0,0),null)
-  const tile={plants:[],props:[],ground:new Uint8Array([255])}
+  const tile={x:0,z:0,plants:[],props:[],ground:new Uint8Array([255])}
   const ground={...water(23),tiles:new Map([['0_0',tile]])}
   const h=createHetki({paths:{platforms:[]},routes:{},ground,ways:shore,pieces:[]})
   const at=(time:number,season='winter')=>{

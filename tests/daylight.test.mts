@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DirectionalLight,HemisphereLight,type Color} from 'three'
-import {airAt,beamAt,blankAir,blankBeam,metered,streetDome,type Air} from '../web/render/daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,metered,sheer,streetDome,type Air} from '../web/render/daylight.js'
 import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
@@ -23,11 +23,31 @@ test('the sky never jumps as the sun moves, under any cloud and on any date',()=
   }
 })
 
+test('at noon in January clouds are white and the pale air lies low, and a sunset keeps its glow',()=>{
+  const {heap}=at(8)
+  // Photographs of Helsinki in January have 203 214 220. The sun itself is still golden.
+  assert.ok(heap.b/heap.r>.6&&heap.r>=heap.b)
+  assert.ok(at(2).heap.b/at(2).heap.r<.35)
+  // A midsummer evening at half past nine has the sun 6 degrees up and keeps its peach clouds.
+  assert.ok(at(5.8).heap.b/at(5.8).heap.r<.35)
+  assert.equal(sheer(9),1)
+  assert.equal(sheer(2),0)
+})
+
 test('only the side of a low sun is warm',()=>{
   for(const degrees of [-5,-2,2,8]){
     const {near,away}=at(degrees)
     assert.ok(near.r>near.b,'below the sun')
     assert.ok(away.b>away.r,'opposite it')
+  }
+})
+
+test('the clouds of a rainy night are deep blue, whether they hang thick or thin',()=>{
+  const {cloudShade:shade,town,mid}=at(-30,autumn,1)
+  for(const open of [0,.4,.8]){
+    const [r,g,b]=(['r','g','b'] as const).map(c=>shade[c]*(open*.8+.3)+town[c]*(1-open)) as [number,number,number]
+    assert.ok(b>1.8*r&&g>r,`${[r,g,b].map(n=>n.toFixed(3)).join()} through ${open} is mauve`)
+    assert.ok(b<mid.b*1.1,'they are no lamp over the street')
   }
 })
 

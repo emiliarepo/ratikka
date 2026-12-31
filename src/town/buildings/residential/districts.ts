@@ -1,3 +1,5 @@
+import {finite,list} from '../../../core/rc.js'
+
 export type DistrictId=
   |'central'
   |'kallio'
@@ -346,4 +348,33 @@ export function resolveFacadeSpec(input:DistrictInput & {readonly seed:number}):
     stringCourse,
     cornerPilasters,
   }
+}
+
+/** Half the height of a band over the edge of a floor, in metres. */
+export const BAND=.17
+export type Area='meri'|'sompa'|'nihti'|'kruunu'
+/** The new quarters whose houses have a trim of their own. */
+export function quarter(b:{x:number;z:number;kind:string;year:number;floors:number;top:number;base:number;sompa?:unknown;landmark?:unknown}):Area|undefined{
+  if(!['waterfront','apartment','modern'].includes(b.kind)||b.landmark||
+    !(b.floors>=4)||b.top-b.base<11||!(b.year>=1970))return
+  const {x,z}=b
+  if(x>650&&x<990&&z>-1210&&z<-920&&b.kind==='apartment')return 'meri'
+  if(b.sompa&&x>=1780)return 'sompa'
+  if(b.year<2010)return
+  if(x>1370&&x<1780&&z>-1270&&z<-850)return 'nihti'
+  if(x>3800&&x<4530&&z>-180&&z<420)return 'kruunu'
+}
+
+interface Coursed {rings?:unknown;kind?:unknown;facade?:unknown;year?:unknown;floors?:unknown;seed?:unknown;top:number;base:number;sompa?:unknown;landmark?:unknown;type?:unknown}
+/** Which ledges `trim.ts` puts on a house as models: `course` above the street floor, and `bands` over the edges of the floors. Whoever would draw
+ * the first there leaves it out. The bands are too thin for the shadow map, so the wall paints their shade and their dirt. */
+export function coursed(b:Coursed){
+  const none={course:false,bands:false}
+  const ring:unknown=list(b.rings)&&list(b.rings[0])?b.rings[0][0]:undefined,corner:unknown=list(ring)?ring[0]:undefined
+  if(!list(corner)||!finite(corner[0])||!finite(corner[1])||typeof b.kind!=='string'||!finite(b.year)||!finite(b.floors)||!finite(b.seed))return none
+  const [x,z]=corner,{kind,year,floors}=b
+  const spec=resolveFacadeSpec({x,z,kind,facade:typeof b.facade==='string'?b.facade:null,year,floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa})
+  // Whole blocks, halls and the new quarters by the sea have a trim of their own.
+  const own=['block','shop','hall','pavilion','outbuilding'].includes(String(b.type))||!!quarter({x,z,kind,year,floors,top:b.top,base:b.base,sompa:b.sompa,landmark:b.landmark})
+  return {course:spec.stringCourse,bands:spec.ribbonBands&&!own}
 }

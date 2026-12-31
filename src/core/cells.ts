@@ -23,24 +23,40 @@ export class Cells {
     this.cells=new Int32Array
     this.values=new Float64Array
     this.count=0
-    let size=16
-    // Every cell could be another one, and a table that is half empty is quick to search.
-    const seen=new Set<number>()
-    for(let i=0;i<count;i++)seen.add(cells[i])
-    while(size<seen.size*2)size*=2
-    const table=new Int32Array(size).fill(-1),names=new Int32Array(seen.size),starts=new Int32Array(seen.size+1)
-    let rows=0
-    const row=(cell:number)=>{
+    // Every cell could be another one, and a table that is half empty is quick to search. It grows with the cells.
+    let size=16,table=new Int32Array(size).fill(-1),names=new Int32Array(1024),rows=0
+    const own=new Int32Array(count)
+    for(let i=0;i<count;i++){
+      const cell=cells[i]
       let at=mix(cell)&size-1
       while(table[at]>=0&&names[table[at]]!==cell)at=at+1&size-1
-      if(table[at]<0){names[rows]=cell;table[at]=rows++}
-      return table[at]
+      if(table[at]<0){
+        if(rows===names.length){
+          const more=new Int32Array(rows*2)
+          more.set(names)
+          names=more
+        }
+        names[rows]=cell
+        table[at]=rows++
+        if(size<rows*2){
+          size*=2
+          table=new Int32Array(size).fill(-1)
+          for(let row=0;row<rows;row++){
+            let to=mix(names[row])&size-1
+            while(table[to]>=0)to=to+1&size-1
+            table[to]=row
+          }
+        }
+        own[i]=rows-1
+      }else own[i]=table[at]
     }
-    for(let i=0;i<count;i++)starts[row(cells[i])+1]++
+    names=names.slice(0,rows)
+    const starts=new Int32Array(rows+1)
+    for(let i=0;i<count;i++)starts[own[i]+1]++
     for(let i=0;i<rows;i++)starts[i+1]+=starts[i]
     const next=starts.slice(),whole=values.subarray(0,count).every(v=>v===(v|0))
     const list=whole?new Int32Array(count):new Float64Array(count)
-    for(let i=0;i<count;i++)list[next[row(cells[i])]++]=values[i]
+    for(let i=0;i<count;i++)list[next[own[i]]++]=values[i]
     return new Sealed(table,names,starts,list)
   }
 }

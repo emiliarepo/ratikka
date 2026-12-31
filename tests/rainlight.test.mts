@@ -1,14 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Texture,Vector3,type RenderTarget,type Vector2} from 'three'
+import {float} from 'three/tsl'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {aroundEye,eyes,sheet,showing} from '../web/render/rainlight/around.js'
-import {createSurroundings} from '../web/render/rainlight/views.js'
+import {STRIPS,createSurroundings} from '../web/render/rainlight/views.js'
 import {floorBelow,reflectFloor,spread,type PolishedHall} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
+import {outshines} from '../web/render/rainlight/streaks.js'
 import {hall,mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
+import {valueOf} from './tsl-value.mjs'
 
 type Weather='rain'|'clear'
 /** One tram at the origin, pointing along z, and a display that only notes what it draws into. */
@@ -238,47 +241,57 @@ test('on a phone a reflection leaves out what has no room on the card yet, and a
   assert.deepEqual(picture(),[[wall],1])
 })
 
-test('Ultra redraws half a side of the street a frame, most often of the one behind the eye, and all of them after a jump',()=>{
-  const drawn:{way:Vector3;from:Vector3;half:number}[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[]
+test('Ultra redraws a strip or two of one side of the street a frame, most often of the one behind the eye, and all of them after a jump',()=>{
+  const drawn:{way:Vector3;from:Vector3;strip:number}[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000),live:number[]=[]
   let written=0,shrunk=0,late=0
   let target:RenderTarget|null=null
   const display={api:'WebGPU',reversedDepthBuffer:false,autoClear:true,shadowMap:{autoUpdate:true,needsUpdate:false},rebind(){},initRenderTarget(){},getDrawingBufferSize:(out:Vector2)=>out.set(1280,720),
-    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},backend:{generateMipmaps(){shrunk++}},
+    getRenderTarget:()=>target,setRenderTarget(to:RenderTarget|null){target=to},backend:{generateMipmaps(){shrunk++}},withLeast:(_:number,draw:()=>void)=>draw(),
     render(what:unknown,eye:PerspectiveCamera){
       // The streaks are drawn from the smaller copies.
       if(target===sheet&&!shrunk)written++
       if(what!==scene)return
       if(shrunk)late++
-      drawn.push({way:eye.getWorldDirection(new Vector3()),from:eye.position.clone(),half:eye.view!.offsetX})
+      drawn.push({way:eye.getWorldDirection(new Vector3()),from:eye.position.clone(),strip:eye.view!.offsetX})
       live.push(showing.value)
     }}
   const {update}=createSurroundings(display as unknown as Parameters<typeof createSurroundings>[0],scene,{showMirror:{value:1}})
-  const step=(x:number)=>{
+  const step=(x:number,seconds=1/30)=>{
     drawn.length=written=shrunk=late=0
     camera.position.set(x,2,0)
     camera.updateMatrixWorld()
-    update(camera,true,0,[],1/60)
+    update(camera,true,0,[],seconds)
     assert.ok(shrunk===1&&!late&&!sheet.texture.mipmapsAutoUpdate,'the smaller copies are made once a frame, after the new side')
     return drawn.slice()
   }
-  assert.equal(step(0).length,12)
+  assert.equal(step(0).length,6*STRIPS)
   assert.equal(written,12)
   const seen:Vector3[]=[]
   for(let i=1;i<=40;i++){
-    const before=eyes.map(({value})=>value.clone()),[left,...more]=step(i*.2)
-    assert.ok(!more.length&&left.half===0&&!written,'a side with only half of it new')
-    assert.ok(eyes.every(({value},i)=>value.equals(before[i])))
-    const [right,...rest]=step((i+.5)*.2)
-    assert.ok(!rest.length&&right.half===1&&written===2)
-    assert.ok(right.way.equals(left.way)&&right.from.equals(left.from)&&eyes.some(({value})=>value.equals(left.from)),'two halves of one side seen from two places')
-    seen.push(right.way)
+    const before=eyes.map(({value})=>value.clone()),strips=Array.from({length:STRIPS},(_,n)=>{
+      const [one,...more]=step((i+n/STRIPS)*.2)
+      assert.ok(!more.length&&one.strip===n&&written===(n===STRIPS-1?2:0))
+      if(n<STRIPS-1)assert.ok(eyes.every(({value},i)=>value.equals(before[i])),'a side with only a part of it new')
+      return one
+    }),[first]=strips
+    assert.ok(strips.every(({way,from})=>way.equals(first.way)&&from.equals(first.from))&&eyes.some(({value})=>value.equals(first.from)),'strips of one side seen from two places')
+    seen.push(first.way)
     assert.ok(eyes.every(({value})=>value.distanceTo(aroundEye.value)<4),'a side stays behind while the eye moves on')
   }
+  // Two a frame when frames come quickly.
+  assert.deepEqual([0,1].map(n=>step(8.2+n*.1,1/60).map(({strip})=>strip)),[[0,1],[2,3]])
   // The camera looks along -z.
   const share=(x:number,y:number,z:number)=>seen.filter(way=>way.dot(new Vector3(x,y,z))>.9).length
   assert.ok(share(0,0,1)>share(1,0,0)&&share(1,0,0)>share(0,1,0)&&share(0,1,0)>0&&share(0,0,-1)>0)
-  assert.equal(step(60).length,12)
+  assert.equal(step(60).length,6*STRIPS)
   assert.ok(live.every(value=>value===0),'a pane in the mirror looks into the mirror')
   update(camera,false,0,[],1/60)
   assert.equal(showing.value,0)
+})
+
+test('a lit shop lies on wet stone like a lamp at night, and on a rainy day only a lamp does',()=>{
+  // `skyIn` in autumn rain at 13:00 and at 23:00.
+  const day=.71,night=.16,shop=1.2,lamp=6,over=(light:number,sky:number)=>[valueOf(outshines(float(light),float(sky)))].flat()[0]
+  assert.equal(over(shop,day),0)
+  assert.ok(over(shop,night)>.8&&over(lamp,day)>4)
 })

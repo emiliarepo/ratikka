@@ -24,6 +24,7 @@ python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --
 - The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the game’s network access, except for today’s [weather](interface.md#now-in-helsinki) from `opendata.fmi.fi` and the real trains from `rata.digitraffic.fi`. Only the project, Tramdle and download links open a browser.
 - At startup the shell asks GitHub for the latest release and the menu shows an **Update to** link for this system’s download. Nothing about the player is sent.
 - The renderer keeps Chromium’s sandbox and has no Node access. Never disable the sandbox.
+- On Windows [main.cts](../desktop/main.cts) gives Chromium room for 256 MB of compiled shaders. It keeps 6 MB otherwise, and the game needs about 36 MB. The second start of the packaged app on an RTX 3060 then compiled no shader instead of 45, used 33 s of processor time instead of 62 and showed the first picture after 19 s instead of 24 (one run each). macOS and Linux keep Chromium’s own limit and are not measured.
 - Pointer lock and fullscreen are allowed in the game window. F11, or Control-Command-F on a Mac, toggles fullscreen.
 - Saves live in the app’s own profile and are separate from browser saves.
 - Electron is pinned by SHA-256 in [package.py](../desktop/package.py). Update all three digests from the official release together.

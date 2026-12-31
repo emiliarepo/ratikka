@@ -15,6 +15,11 @@ export interface Street {active:ReadonlyMap<string,{props?:Object3D|null}>;chang
 const REACH=80
 /** Metres between the ground and the underside, and the share of the height that a car fills with its cabin. */
 const GAP=.24,CABIN=.8
+/** What the wheels, the axles and the exhaust leave of the light on the road under a body. The gap itself is counted exactly, so this must stay
+ * mild, or the road is a black hole up to the edge: by day one still sees its stones a hand's breadth in. */
+const UNDER=.75
+/** The road beside a body sends light under it, which its underside sends down again. So no road there is quite black. */
+const BOUNCED=.045
 /** A box is this much smaller than its body, so that no paint lies in its own shade. */
 const SKIN=.05
 
@@ -43,6 +48,11 @@ export function faceShare(q:V3,m:V3,r:V3,[k,i,j]:readonly [Axis,Axis,Axis]){
  * sunlight on that side. Limit the return to the light it replaced. */
 export function paintReturn(sun:F){
   return min(1,max(0,sun).add(1).mul(.52))
+}
+
+/** A roof is grey and dusty, and replaces what it hides of the street below only when it lies in the sun. The dark underside faces away from it. */
+export function roofReturn(sun:F){
+  return min(1,max(0,sun).mul(.35))
 }
 
 /** Below the sill the wheels and underside stay dark. Above it the
@@ -122,16 +132,22 @@ export function createBodies(city?:Street,lamps?:Pick<Lamplight,'body'>){
           If(away[k].greaterThan(0),()=>{
             const share=faceShare(q,m,r,face).toVar()
             hidden.addAssign(share)
-            if(k!=='y')returned.addAssign(share.mul(paintReturn(dot(axes[k],sun).mul(sign(q[k])))))
+            const towards=dot(axes[k],sun).mul(sign(q[k]))
+            // What hangs over a roof gets the sun back from it, as the underside of a bridge does from a tram.
+            returned.addAssign(share.mul(k==='y'?roofReturn(towards):paintReturn(towards)))
           })
         }
         left.mulAssign(vehicleLight(clamp(hidden,0,1),max(0,returned),q.y.add(r.y)))
         // The underside, the wheels and the frame get only what the dark ground below them sends up.
         const within=max(abs(q.x).sub(r.x),abs(q.z).sub(r.z)).negate(),low=smoothstep(.1,.45,q.y.add(r.y)).oneMinus()
-        left.x.mulAssign(mix(1,.1,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
+        // Under the sills and behind the tyres the road is dark, and light again a hand's breadth outside. The corners are round.
+        const round=max(vec2(away.x,away.z).add(.35),0).length().sub(.35)
+        left.x.mulAssign(mix(1,UNDER,smoothstep(.17,-.03,round).mul(smoothstep(.02,.16,q.y.add(r.y).add(GAP)).oneMinus()).mul(smoothstep(.6,.9,m.y))))
+        left.x.mulAssign(mix(1,.24,smoothstep(.02,.4,within).mul(low).mul(smoothstep(.5,.95,m.y).oneMinus())))
       })
     })
-    return pow(left.x,contrast).mul(left.y)
+    // The contrast stands for what a picture misses. Deep under a body the box misses nothing, and there it would only make a black hole.
+    return max(pow(left.x,contrast),left.x.mul(.5)).mul(left.y).max(BOUNCED)
   })
   return {update,open,count}
 }

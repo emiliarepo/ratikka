@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,InstancedMesh} from 'three'
+import {Group,InstancedMesh,Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {property,uniform} from 'three/tsl'
 import {startGraphics} from '../web/render/levels.js'
+import {RINGS} from '../web/town/flora/timber.js'
 import {bareTree,evergreen,formsOf,grainOf,habits} from '../web/town/flora/habits.js'
-import {growWood} from '../web/town/flora/nursery.js'
+import {growTree,growWood,paintTree} from '../web/town/flora/nursery.js'
 import {grow} from '../web/town/flora/grow.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
-import {bareReach} from '../web/town/flora/shader.js'
-import {paintGrown} from '../web/town/flora/silhouette.js'
+import {bareReach,bareTrade} from '../web/town/flora/shader.js'
+import {ACROSS,HIGH,SIDES} from '../web/town/flora/portrait.js'
 import {outline,profiles,species} from '../web/town/flora/trees.js'
+import {valueOf} from './tsl-value.mjs'
 
 // Ultra, where the trees of winter have every twig.
 startGraphics(5)
@@ -43,7 +46,7 @@ test('every stem grows out of its parent and is no thicker',()=>{
 test('bare crowns stay inside the reach that the map keeps clear of trams',()=>{
   const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
   for(const id of kinds){
-    for(let form=0;form<formsOf(id,3);form++){
+    for(let form=0;form<formsOf(id,4);form++){
     const [tree]=bareTree(id,form),{position}=tree.attributes,{radius}=grainOf(tree),name=species[id]
     for(let i=0;i<position.count;i++){
       const y=position.getY(i),row=Math.min(19,Math.max(0,Math.floor(y*20))),far=Math.hypot(position.getX(i),position.getZ(i))
@@ -67,14 +70,47 @@ test('the copies for further away share their points and have far fewer triangle
   }
 })
 
-test('the picture of a tree far away has every twig of the tree nearby',()=>{
-  const id=species.indexOf('street linden'),stems=growWood(id)
-  const canvas=document.createElement('canvas').getContext('2d')
-  assert.ok(canvas)
-  lines=0
-  paintGrown(canvas,id,0,'winter')
-  const pieces=stems.reduce((sum,s)=>sum+s.points.length-1,0)
-  assert.ok(lines>=pieces&&lines<pieces*1.2,`${lines} lines for ${pieces} pieces of wood`)
+const lime=species.indexOf('street linden'),share=(body:Uint8Array,side:number,from=0,to=1)=>{
+  let sum=0
+  for(let q=Math.floor(HIGH*from);q<HIGH*to;q++)for(let p=0;p<ACROSS;p++)sum+=body[((side*HIGH+q)*ACROSS+p)*4+3]/255
+  return sum/ACROSS
+}
+test('the crown of a lime is closed in June, with a lit top and a deep shade inside',()=>{
+  const tree=growTree(lime),june=paintTree(tree,lime,'summer'),bare=paintTree(tree,lime,'winter')
+  for(let side=0;side<SIDES;side++){
+    assert.ok(share(june.body,side,.35,.95)>share(bare.body,side,.35,.95)*2,'leaves cover what twigs leave open')
+    assert.ok(share(june.body,side,.05,.25)>1,'it has a trunk')
+  }
+  // The light from above, from the top of the crown to its foot.
+  const light=(from:number,to:number)=>{
+    let sum=0,n=0
+    for(let q=Math.floor(HIGH*from);q<HIGH*to;q++)for(let p=0;p<ACROSS;p++){
+      const i=(q*ACROSS+p)*4
+      if(june.body[i+3]<255||june.body[i+2]<200)continue
+      sum+=june.body[i]/255+(june.light[i+1]/255-.5)*4*.6;n++
+    }
+    return sum/n
+  }
+  assert.ok(light(.8,.95)>light(.35,.5)*1.55,`${light(.8,.95)} on top, ${light(.35,.5)} below`)
+})
+test('snow lies on the upper side of bare twigs far away, and a crown is no ball of blossom',()=>{
+  for(const id of [0,lime]){
+    const {body}=paintTree(growTree(id),id,'winter')
+    let white=0,all=0
+    for(let q=Math.floor(HIGH*.45);q<HIGH*.95;q++)for(let p=0;p<ACROSS;p++){
+      const i=(q*ACROSS+p)*4,there=body[i+3]
+      white+=body[i+2]*there/255;all+=there
+    }
+    assert.ok(white>all*.05&&white<all*.45,`${species[id]} is white on ${(white/all).toFixed(2)} of its twigs`)
+  }
+})
+test('every form of a lime has an outline of its own',()=>{
+  const wide=(form:number)=>{
+    const {body}=paintTree(growTree(lime,form),lime,'summer')
+    return Array.from({length:10},(_,k)=>share(body,0,.3+k*.07,.37+k*.07))
+  }
+  const forms=Array.from({length:formsOf(lime,4)},(_,form)=>wide(form))
+  for(const [i,a] of forms.entries())for(const b of forms.slice(i+1))assert.ok(a.reduce((sum,v,k)=>sum+Math.abs(v-b[k]),0)>a.reduce((sum,v)=>sum+v,0)*.06)
 })
 
 test('grown trees stand in for all others, and leaves come and go with the season',async()=>{
@@ -104,17 +140,33 @@ test('grown trees stand in for all others, and leaves come and go with the seaso
   await flora.load('spring')
   flora.eye(1,0,135)
   assert.equal(drawn(),plants.filter(([x])=>x<=bareReach()+4).length)
-  const lime=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[0])
-  assert.ok(lime)
-  const {twigs,wood}=lime.geometry.userData as {twigs:number;wood:number},shown=async(season:'summer'|'autumn'|'winter')=>{
+  const near13=(grove.children as InstancedMesh[]).find(m=>m.visible&&m.geometry===bareTree(13)[0])
+  assert.ok(near13)
+  const {twigs,wood}=near13.geometry.userData as {twigs:number;wood:number},shown=async(season:'summer'|'autumn'|'winter')=>{
     await flora.load(season)
-    return [lime.geometry.drawRange.start,lime.geometry.drawRange.count]
+    return [near13.geometry.drawRange.start,near13.geometry.drawRange.count]
   }
-  const all=lime.geometry.index!.count
+  const all=near13.geometry.index!.count
   assert.ok(twigs>0&&wood>twigs&&all>wood*1.5)
   assert.deepEqual(await shown('summer'),[twigs,all-twigs],'leaves hide the last twigs')
   assert.deepEqual(await shown('autumn'),[0,all])
   assert.deepEqual(await shown('winter'),[0,wood],'no leaves')
+  flora.dispose()
+})
+
+test('a tree is there before the shader of its close copy is',async()=>{
+  const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:12},(_,i)=>[i*4,0,0,14,'birch',i*7])
+  city.add(flora.makeTile(plants,0,true))
+  await flora.load('summer')
+  const rings=(ring:number)=>(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible&&m.geometry===bareTree(0,0)[ring]||m.visible&&[1,2].some(form=>m.geometry===bareTree(0,form)[ring])).reduce((sum,m)=>sum+m.count,0)
+  let there=false
+  const look=()=>{flora.eye(0,0,135,0,()=>there);return [rings(0),rings(1)]},[none,plain]=look()
+  assert.equal(none,0,'the close copies wait')
+  assert.deepEqual(look(),[0,plain],'nothing changes while they do')
+  there=true
+  const [close,rest]=look()
+  assert.equal(close,plants.filter(([x])=>x<RINGS[1]).length)
+  assert.equal(close+rest,plain,'every tree stands in one copy, before and after')
   flora.dispose()
 })
 
@@ -131,5 +183,54 @@ test('a dense wood has a limit, and an avenue keeps every twig',async()=>{
   const inside=drawn(0)
   assert.ok(inside.triangles<5_600_000&&inside.trees>60,`${inside.trees} trees of ${inside.triangles} triangles`)
   assert.equal(drawn(506).trees,avenue.filter(([x,,z])=>Math.hypot(x-506,z)<=bareReach()+3).length)
+  flora.dispose()
+})
+
+test('no flat picture stands around the trunk of a tree beside the eye, however dense the wood',()=>{
+  const at=(name:string)=>property('float',name),phases=Array.from({length:21},(_,i)=>i/20*.999)
+  // High goes down to 18 m in the park of Munkkiniemi. Both levels have their full reach in a street.
+  for(const reach of [15,18.5,27.6,40,52,54,68]){
+    const share=bareTrade({reach:uniform(reach)},at('phase'),at('away')),seen=(away:number,phase:number)=>valueOf(share,{away,phase})[0]
+    for(const phase of phases){
+      for(const away of [0,1.6,3,6])assert.equal(seen(away,phase),0,`the picture shows ${away} m away with a reach of ${reach} m`)
+      assert.equal(seen(reach,phase),1,'nothing is left of the grown tree where it ends')
+      // In a street all is as it was: 16 m to change in, and up to 12 m between neighbours.
+      if(reach>=52)assert.ok(seen(reach-phase*12-16,phase)===0&&Math.abs(seen(reach-phase*12-8,phase)-.5)<1e-6)
+    }
+  }
+})
+
+test('a picture has only the trees that its camera sees, and panes have a light copy of them all',async()=>{
+  const flora=createFlora(),city=new Group(),plants:Plant[]=Array.from({length:36},(_,i)=>[30*Math.cos(i/18*Math.PI),0,30*Math.sin(i/18*Math.PI),14,'birch',i*7])
+  city.add(flora.makeTile(plants,0,true))
+  await flora.load('summer')
+  flora.eye(0,0,135)
+  const meshes=()=>(flora.grove!.children as InstancedMesh[]).filter(m=>m.visible&&!m.castShadow),count=()=>meshes().reduce((sum,m)=>sum+m.count,0)
+  const camera=new PerspectiveCamera(50,1.6,.1,4000),at=new Matrix4(),place=new Vector3()
+  for(const turn of [0,1.3,3]){
+    camera.position.set(0,2,0)
+    camera.rotation.set(0,turn,0)
+    camera.updateMatrixWorld()
+    const seen=flora.seen(camera,()=>meshes().flatMap(m=>Array.from({length:m.count},(_,i)=>{
+      m.getMatrixAt(i,at)
+      return place.setFromMatrixPosition(at).applyMatrix4(camera.matrixWorldInverse).clone()
+    })))
+    assert.ok(seen.length>5&&seen.length<20,`${seen.length} of 36 trees`)
+    assert.ok(seen.every(({z})=>z<8),'none stands far behind the eye')
+    const wide=Math.tan(25*Math.PI/180)*1.6,ahead=plants.filter(([x,,z])=>{
+      const {x:a,z:b}=new Vector3(x,0,z).applyMatrix4(camera.matrixWorldInverse)
+      return b<0&&Math.abs(a)<-b*wide
+    })
+    for(const [x,,z] of ahead){
+      const own=new Vector3(x,0,z).applyMatrix4(camera.matrixWorldInverse)
+      assert.ok(seen.some(p=>Math.hypot(p.x-own.x,p.z-own.z)<.01),'every tree in the picture is drawn')
+    }
+    assert.equal(count(),36,'any other view has them all')
+  }
+  const panes=flora.glimpse!.children as InstancedMesh[],eye=new PerspectiveCamera()
+  assert.equal(panes.reduce((sum,m)=>sum+(m.visible?m.count:0),0),36)
+  assert.ok(panes.every(m=>!m.layers.test(eye.layers)&&!m.castShadow),'the picture itself leaves them out')
+  const size=(all:readonly InstancedMesh[])=>all.reduce((sum,m)=>sum+m.count*m.geometry.drawRange.count,0)
+  assert.ok(size(panes)<size(meshes())*.6)
   flora.dispose()
 })

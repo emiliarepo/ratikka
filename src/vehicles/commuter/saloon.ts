@@ -20,8 +20,11 @@ import {lampLevel} from '../saloon/layout.js'
 import {rise,sm5Interior,tread,type TrainInterior} from './interior.js'
 import {bulkhead,doorPillar,glassNotes,seatNotes,table,wasteBin,windowBay} from './fittings.js'
 import type {VehicleState} from '../artic/index.js'
+import {complete} from '../../core/works.js'
+import {dayIn,follows} from '../saloon/daylit.js'
+import {colours,hallOf,look,sewn as sewnHere,shell,surfaceOf} from './room.js'
 
-type Leaf=Pick<TrainType['leaf'],'glass'|'oval'|'slots'>
+export type Leaf=Pick<TrainType['leaf'],'glass'|'oval'|'slots'>
 const ivory=0xeeeae0,steel=0xb9c0c2,edging=0x56595d,shadow=0x292d32
 /** A phone goes without the small things on the walls. */
 const fitted=!initialLevel.compact
@@ -47,6 +50,8 @@ export interface Trim {
   /** The walls across the car, where they differ from the others. */
   bulkhead?:number
 }
+/** Whether this saloon has the light of Ultra. */
+export const furnished=(trim:Trim)=>follows()&&trim===sm5Trim
 export const sm5Trim:Trim={cushion:0x8e2436,cushionSide:0x75202e,fabric:0x43424a,headrest:0x8e2436,headrestEdge:0x6a1e2d,weave:DASHES,
   shell:0xb7b8ba,bulkhead:0xdccfb6,floor:0x77787a,partition:0xb3bfc0,wall:ivory,frame:shadow,handles:[-.295,.745],legs:[-.745,.745],
   rails:[-.095,.546],screens:[-.2,.68],passage:[-.344,.783],strips:false,light:0xfff1da,shelves:false}
@@ -233,11 +238,12 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
   const {lengths,centres,doors,seats,floorAt,cabDepth}=plan
   const finishes=new Map([[trim.cushion,2],[trim.cushionSide,2],[trim.fabric,2],[trim.headrest,2],
     [trim.headrestEdge,2],[trim.shell??trim.partition,3],[trim.partition,3],[steel,4],[trim.floor,5]])
-  const b=batch(finishes),{box,rod}=b
+  const b=batch(finishes),{box,rod}=b,plain=!furnished(trim)
   const half=lengths[i]/2,centre=centres[i],end=i===0?-1:i===lengths.length-1?1:0
   deck(b,centre,half,plan,trim)
   const front=end<0?-half+cabDepth:-half,back=end>0?half-cabDepth:half
   const mid=(front+back)/2,len=back-front
+  if(plain){
   box(0,3.273,mid,3.145,.135,len,trim.wall)
   if(trim.strips)for(const s of [-1,1])box(s*.62,3.196,mid,.07,.022,len,trim.light,LAMP)
   else box(0,3.193,mid,.39,.025,len,steel)
@@ -245,6 +251,7 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
     const z=front+.745+j*1.49
     box(0,3.172,z,.327,.023,1.418,trim.light,LAMP)
     for(const s of [-1,1])rod([s*.75,3.188,z],[s*.75,3.212,z],.086,trim.light,12,LAMP)
+  }
   }
   for(const side of [-1,1]){
     const gaps=doors.filter(d=>d.section===i&&d.side===side).map(d=>d.z-centre)
@@ -258,6 +265,10 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
         const high=floorAt(z+centre)>.85
         const base=high?1.86:1.5,top=high?2.79:2.55
         panes.push({side,left,right,base,top})
+        if(!plain){
+          if(fitted&&high&&j%3===1)seatNotes(b,side,from+.16,base)
+          continue
+        }
         box(side*1.51,(base+.6)/2,centreline,.135,base-.6,span,trim.wall,high?7:6)
         box(side*1.51,(top+3.22)/2,centreline,.141,3.22-top,span,trim.wall)
         for(const [a,v] of [[from,left],[right,to]])box(side*1.51,(top+base)/2,(a+v)/2,.143,top-base,v-a,trim.wall)
@@ -321,6 +332,10 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
   }
   // Carry the luminaire colour through the city lighting at night.
   const geometry=b.build()
+  if(!plain){
+    dye(geometry,trim)
+    return geometry
+  }
   const color=geometry.getAttribute('color'),p=geometry.getAttribute('position')
   const lamp=new T.Color(trim.light)
   for(let j=0;j<color.count;j++){
@@ -330,6 +345,27 @@ function room(i:number,glass:Batch,panes:Pane[],plan:TrainInterior,trim:Trim){
     color.setXYZ(j,color.getX(j)*shading,color.getY(j)*shading,color.getZ(j)*shading)
   }
   return geometry
+}
+
+/** The colours that photographs of the Sm5 show, and what each face is made of. */
+function dye(geometry:T.BufferGeometry,trim:Trim){
+  const color=geometry.getAttribute('color'),finish=geometry.getAttribute('finishId'),p=geometry.getAttribute('position'),surface=new Uint8Array(color.count),c=new T.Color()
+  // The geometry keeps colours in bytes, so they are only close to what they were.
+  const is=(hex:number)=>{const {r,g,b}=c.setHex(hex);return (i:number)=>Math.abs(color.getX(i)-r)+Math.abs(color.getY(i)-g)+Math.abs(color.getZ(i)-b)<.009}
+  const own=new Map([[trim.cushion,colours.rest],[trim.cushionSide,colours.rest],[trim.headrestEdge,colours.rest],[trim.fabric,colours.cloth],[trim.floor,colours.floor],[trim.shell??0,colours.shell],[trim.bulkhead??0,colours.wall]])
+  const known=[...new Set([...own.keys(),trim.wall,ivory,steel,trim.partition])].map(hex=>{
+    const same=is(hex),{r,g,b}=c.setHex(own.get(hex)??hex)
+    return {hex,same,to:[r,g,b] as const}
+  })
+  const lining=[trim.wall,ivory,trim.bulkhead??ivory],{r,g,b}=c.setHex(colours.cloth)
+  for(let i=0;i<color.count;i++){
+    const met=known.find(k=>k.same(i))
+    surface[i]=surfaceOf(finish.getX(i),met?.hex??-1,lining)
+    if(met)color.setXYZ(i,...met.to)
+    // Where the floor is low, the cushions are as grey as the backs.
+    if((met?.hex===trim.cushion||met?.hex===trim.cushionSide)&&p.getY(i)<1.119)color.setXYZ(i,r,g,b)
+  }
+  geometry.setAttribute('surfaceId',new T.BufferAttribute(surface,1))
 }
 
 const finish=varying(attribute<'float'>('finishId','float')).setInterpolation('flat','first')
@@ -384,7 +420,7 @@ const covered=tunnelled(light=>shelter(light))
 const edgesHere=select(place.y.lessThan(1.12),vec3(0,1.5,2.55),vec3(0,1.86,2.79))
 
 /** The glass in the two leaves of a closed door. */
-function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
+export function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
   if(oval)return [{side,left:at-glass*.87,right:at+glass*.87,base:1.6,top:2.52}]
   return [-1,1].flatMap(d=>(slots?[-1,1]:[0]).map(k=>{
     const z=at+d*.335+k*(slots?.apart??0)/2
@@ -394,6 +430,7 @@ function doorPanes({glass,oval,slots}:Leaf,side:number,at:number):Opening[]{
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim,leaf:Leaf={glass:.417}){
   const surface=Object.assign(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72}),{weave:trim.weave,strip:trim.strips?.62:0})
+  const fine=furnished(trim),coat=fine?sewnHere():surface
   dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).mul(select(finish.greaterThan(7.5),1,lamps)).add(fittings).add(painted.mul(materialTone).mul(vec3(1.5,1.16,.79)).mul(through(1.51,edgesHere)))},initialLevel.compact?covered:sunny)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   dress(divider,{colorNode:painted.add(paneLight)})
@@ -402,13 +439,18 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
   const displays=passengerDisplays(plan)
   const rooms=sections.map(({group},i)=>{
     const glass=batch(),panes:Pane[]=[]
-    const mesh=new T.Mesh(room(i,glass,panes,plan,trim),surface)
+    const mesh=new T.Mesh(room(i,glass,panes,plan,trim),coat)
     const pane=glass.build(),outer=new T.Mesh(paneGeometry(panes),film)
     panels.push(pane,outer.geometry)
     letIn(group,1.53,[...panes.map(({side,left,right,base,top})=>({side,left:left+.037,right:right-.037,base:base+.033,top:top-.033})),
       ...plan.doors.filter(d=>d.section===i).flatMap(({side,z})=>doorPanes(leaf,side,z-plan.centres[i]))])
     films.push(outer)
     mesh.add(new T.Mesh(pane,divider),outer)
+    if(fine){
+      mesh.castShadow=true
+      mesh.add(shell(i,plan))
+      complete(dayIn(group,hallOf(i,plan,leaf),look))
+    }
     group.add(mesh)
     displays.attach(mesh,i)
     return mesh
@@ -425,7 +467,8 @@ export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior
     dispose(){
       for(const room of rooms)room.geometry.dispose()
       displays.dispose()
-      for(const m of [surface,divider,film,...panels])m.dispose()
+      for(const room of rooms)room.getObjectByName('Room')?.traverse(o=>{if(o instanceof T.Mesh)(o.geometry as T.BufferGeometry).dispose()})
+      for(const m of [surface,coat,divider,film,...panels])m.dispose()
     }
   }
 }

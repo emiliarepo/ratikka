@@ -46,21 +46,29 @@ export const viewOf=(p:V3,soft:number|Node<'float'>=.5)=>{
   return vec3(own.add(vec2(select(x,0,select(y,1,2)),select(way.lessThan(0),1,0)).mul(HIGH)),reach).toVar()
 }
 /** Where a reflection that starts at `p` meets the street, in metres along `r`. It looks which way the ray would end, sees how far the street is
- * there, and turns to that place on the ray. Between two rows of fronts it is there after a few looks, and a walk of fifty steps finds no more.
- * It stays between the last place in front of the street and the last one behind it. Without that, a fifth of the pixels in a pane swung to and
- * fro past the edges of things, and neighbours ended in different places. The second number is how far the street still lies off the ray at the
- * end, as a share of the way from the eye. */
+ * there, and turns to that place on the ray. As soon as it has one place in front of the street and one behind, it goes by the straight line
+ * between them: over a flat front, or flat ground, the share of the way runs evenly along the ray, so that lands on it at once. Turning from
+ * each look alone swung to and fro along a front seen at a slant, and was metres off after the last look. Every third look takes the middle, as
+ * the straight line creeps where the street ends at an edge. The second number is how far the street still lies off the ray at the end, as a
+ * share of the way from the eye. */
 export const lookAround=(map:TextureNode)=>Fn(([p,r]:[V3,V3])=>{
-  const t=float(14).toVar(),front=float(0).toVar(),behind=float(END).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
+  const t=float(14).toVar(),off=float(0).toVar(),from=p.sub(aroundEye).toVar()
+  // The last places in front of the street and behind it, and the share of the way at each. Below 0 there is none yet.
+  const front=float(0).toVar(),behind=float(END).toVar(),low=float(-1).toVar(),high=float(-1).toVar()
   Loop(LOOKS,({i}:{i:Node<'int'>})=>{
     const q=p.add(r.mul(t)).toVar(),v=viewOf(q),share=v.z.mul(smooth(map,v.xy).a).max(1e-4).toVar()
     // At the end of the ray there is only the sky, or a house that the haze has.
     off.assign(select(t.greaterThanEqual(END).and(share.lessThan(1)),0,abs(share.sub(1))))
     If(off.lessThan(.003).or(i.equal(int(LOOKS-1))),()=>{Break()})
-    If(share.greaterThan(1),()=>{behind.assign(t)}).Else(()=>{front.assign(t)})
-    // Where the ray comes closest to what is seen that way.
-    const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()
-    t.assign(select(aim.greaterThan(front).and(aim.lessThan(behind).or(behind.equal(END))),aim,front.add(behind).mul(.5)))
+    If(share.greaterThan(1),()=>{behind.assign(t);high.assign(share)}).Else(()=>{front.assign(t);low.assign(share)})
+    const middle=front.add(behind).mul(.5).toVar()
+    If(min(low,high).greaterThan(0),()=>{
+      t.assign(select(i.mod(int(3)).equal(int(2)),middle,mix(front,behind,low.oneMinus().div(high.sub(low)))))
+    }).Else(()=>{
+      // Where the ray comes closest to what is seen that way.
+      const aim=dot(q.sub(aroundEye).div(share).sub(from),r).min(END).toVar()
+      t.assign(select(aim.greaterThan(front).and(aim.lessThan(behind).or(behind.equal(END))),aim,middle))
+    })
   })
   return vec2(t,off)
 })
@@ -84,12 +92,21 @@ const curvedAt=(map:TextureNode,q:V3,texels:F):V3=>{
 /** The light at a place `q` that a reflection from `p` meets, spread over `wide` metres for each metre of it. The further `off` the street
  * lies there, the softer it is: behind the edge of a thing nobody knows what the mirror sees, and its outline would come in loose dots. */
 export const lightAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>lightAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)))
+/** The same with smooth edges, for what is close to the eye. */
+export const softAround=(map:TextureNode,q:V3,p:V3,off:F,wide:F)=>curvedAt(map,q,spread(q,p,wide).max(off.sub(.03).mul(260)).max(1.4))
+/** The street along `r` as paint shows it: found as well as in glass, but never sharp, as a coat is not that flat. */
+export const coatAround=(map:TextureNode)=>{
+  const looked=lookAround(map)
+  return (p:V3,r:V3,wide:F):V3=>{const found=looked(p,r).toVar();return lightAround(map,p.add(r.mul(found.x)).toVar(),p,found.y,wide.max(COAT))}
+}
+/** Metres that a coat of paint spreads a reflection for each metre on the way. */
+const COAT=.012
 /** Ways from the eye past a thing that hides the street, as the cosine and sine of a turn to either side, and what each counts. */
 const PAST=([[0,1],[.42,.5],[-.42,.5],[.95,.2],[-.95,.2]] as const).map(([turn,count])=>[Math.cos(turn),Math.sin(turn),count] as const)
 /** The street along `r` where something close to the eye hides it. A street goes on to either side much as it is: paving below, then fronts,
  * then the sky. So this shows what stands left and right of that thing, as high and as far away. Whatever is much nearer than the rest
  * hides the street there too and hardly counts. */
-export const pastAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+const pastAround=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
   const t=float(14).toVar(),from=p.sub(aroundEye).toVar(),light=vec3(0).toVar()
   /** The place at `t` metres as a share of the way to the street there. */
   const look=(level:F)=>{

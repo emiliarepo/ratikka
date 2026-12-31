@@ -4,7 +4,7 @@ import {WebGPURenderer,type LightsNode,type Node} from 'three/webgpu'
 interface Builder{
   scene:Scene;camera:PerspectiveCamera;material:Material;lightsNode:LightsNode;context:{material?:Material}
   uniforms:Record<'vertex'|'fragment'|'compute',{node:Node}[]>
-  fragmentShader:string
+  fragmentShader:string;vertexShader:string
   sortBindingGroups():void
   build():void
 }
@@ -44,6 +44,8 @@ function written(mesh:Mesh):Builder{
 
 /** What a pixel of a mesh runs, under a sun that throws no shadow. */
 export const fragmentOf=(mesh:Mesh):string=>written(mesh).fragmentShader
+/** What a corner of a mesh runs. */
+export const vertexOf=(mesh:Mesh):string=>written(mesh).vertexShader
 
 /** The uniforms in the shader of a material. */
 export const uniformsOf=(material:Material):Node[]=>Object.values(written(boxOf(material)).uniforms).flat().map(uniform=>uniform.node)

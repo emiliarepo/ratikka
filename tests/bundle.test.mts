@@ -32,7 +32,11 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
       export {depth,nodes,city}
       export const packed=()=>import('three/addons/loaders/pack.js')
       export {track,worker} from './audio/score.js'
-      export const station=()=>import('./metro/hall.js')`)
+      export const station=()=>import('./metro/hall.js')
+      export const game=()=>import('./app.js')`)
+    await put('app.js',`import {unpack} from 'three/addons/loaders/pack.js'
+      import {name} from './metro/hall.js'
+      export const start=()=>unpack+name`)
     await put('ui/data.js',`export {city} from '../core/address.js'`)
     await put('core/address.js',`export const city=new URL('../city/',import.meta.url).href`)
     await put('core/roads.js','export const lanes=2')
@@ -57,6 +61,10 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
     const play=await readFile(path.join(site,'play/index.html'),'utf8')
     assert.deepEqual([...play.matchAll(/="\.\.\/(app\/[^"]+)"/g)].map(match=>match[1]),named,'a page in a folder gets the same scripts')
     assert.match(await readFile(path.join(site,'data.html'),'utf8'),/src="\/app\/data-\w+\.js"/)
+    const game=html.match(/<template id="game-scripts">(.*?)<\/template>/s)?.[1]??''
+    const later=[...game.matchAll(/modulepreload" href="\.\/(app\/[^"]+)"/g)].map(match=>match[1])
+    assert.ok(later.some(name=>name.startsWith('app/app-'))&&later.length>1,'the game and what it imports are named, for when somebody starts it')
+    assert.ok(html.indexOf('</template>')<html.indexOf('<script'),'the list is there before the script that reads it')
     const main=await import(root+named.at(-1)) as Record<string,unknown>&{packed:()=>Promise<{unpack:number}>;station:()=>Promise<{name:string}>}
     assert.equal(main.depth,3)
     assert.equal(main.nodes,5)

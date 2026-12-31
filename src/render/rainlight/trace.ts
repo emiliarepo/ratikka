@@ -1,12 +1,12 @@
 import {Vector3,type PerspectiveCamera} from 'three'
 import type {Node,TextureNode,VarNode} from 'three/webgpu'
-import {Fn,If,Loop,abs,cameraPosition,distance,dot,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
+import {Break,Fn,If,Loop,abs,cameraPosition,distance,dot,exp,float,log2,max,min,mix,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number,pair,triple} from '../gpu/nodes.js'
 import {Pass,look,place} from '../gpu/passes.js'
 import {initialLevel} from '../levels.js'
 import type {Space} from '../optics/space.js'
-import {LAST,around,glassAround,lightAround,lookAround,pastAround,sheet,showing,smooth} from './around.js'
+import {LAST,around,coatAround,glassAround,lightAround,lookAround,softAround,sheet,showing,smooth} from './around.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -72,11 +72,55 @@ export function groundMirrors(map:TextureNode){
     return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
   }
 }
+/** Metres above the ground after which wet stone shows a third as much of a shape, metres to the last place where one is looked for, and the steps
+ * there. Seen along the ground the way to the doors of a car is ten metres long, so the way itself says little. */
+const CLEAR=1.1,NEXT=24,STEPS=12
+/** What stands close behind wet stone at `p`, as its mirror shows it along `r`, and in alpha how much of its shape is left. The grain of the stone spreads
+ * it more with each metre, so a car stands clear on its tyres and its roof dissolves. The views around the eye are some pictures old, and a car has
+ * driven on since. So this walks through the last picture alone. */
+export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
+  const from=last.clip.mul(vec4(p,1)).toVar(),way=last.clip.mul(vec4(r,0)).toVar(),out=vec4(0).toVar(),before=float(0).toVar(),live=trusted(way.w).toVar()
+  /** How many metres behind what the eye sees the ray is there. */
+  const look=(t:F)=>{
+    const c=from.add(way.mul(t)).toVar(),uv=c.xy.div(max(c.w,.05)).mul(.5).add(.5).toVar(),seen=smooth(map,inSheet(uv)).a.max(1/SKY).toVar()
+    return {uv,seen,behind:c.w.sub(seen.reciprocal()).toVar()}
+  }
+  If(live.greaterThan(0),()=>{Loop(STEPS,({i}:{i:Node<'int'>})=>{
+    const part=float(i).add(1).div(STEPS).toVar(),t=part.mul(part).mul(.6).add(part.mul(.4)).mul(NEXT).toVar(),{behind}=look(t)
+    If(behind.greaterThan(.03).and(behind.lessThan(t.sub(before).add(1.2))),()=>{
+      const lo=before.toVar(),hi=t.toVar()
+      Loop(4,()=>{
+        const mid=lo.add(hi).mul(.5).toVar()
+        If(look(mid).behind.greaterThan(.03),()=>{hi.assign(mid)}).Else(()=>{lo.assign(mid)})
+      })
+      const {uv,seen,behind:off}=look(hi),edge=min(uv,uv.oneMinus()).toVar(),blur=log2(max(1,wide.mul(hi).mul(seen).div(last.texel)))
+      out.assign(vec4(smooth(map,inSheet(uv),blur).rgb,exp(hi.mul(r.y).div(-CLEAR)).mul(live).mul(smoothstep(0,.05,min(edge.x,edge.y))).mul(smoothstep(.4,1,off).oneMinus()).mul(smoothstep(NEXT*.7,NEXT,hi).oneMinus())))
+      Break()
+    })
+    before.assign(t)
+  })})
+  return out
+})
 /** Metres to the eye within which a pane also shows what stands close before it. */
 const NEAR=26
 const glass=glassAround(around)
 /** What a pane at `p` shows along `r`, and what paint does. Only while `showing` is above 0. */
-export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=pastAround(around)
+export const glassMirror=(p:V3,r:V3,wide?:F):V3=>glass(p,r,smoothstep(NEAR*.8,NEAR,distance(cameraPosition,p)).oneMinus().toVar(),wide),paintMirror=coatAround(around)
+/** Metres to the eye within which lacquer needs smooth edges. */
+const CLOSE=9
+const coat=lookAround(around)
+/** What new lacquer at `p` shows along `r`: the street itself, a little soft. It takes the looks of a pane without the search for people and posts
+ * before it and without its smooth texels, as those cost twice as much and a coat hides them. Where nobody knows what it sees, it is as soft as old paint. */
+export const lacquerMirror=(p:V3,r:V3,wide:F):V3=>{
+  const found=coat(p,r).toVar(),image=vec3(0).toVar(),lost=smoothstep(.02,.09,found.y).toVar()
+  // Within some metres of the eye a texel covers many pixels, and slanted edges would come in stairs.
+  If(lost.lessThan(1),()=>{
+    const there=p.add(r.mul(found.x)).toVar()
+    If(distance(cameraPosition,p).lessThan(CLOSE),()=>{image.assign(softAround(around,there,p,found.y,wide))}).Else(()=>{image.assign(lightAround(around,there,p,found.y,wide))})
+  })
+  If(lost.greaterThan(0),()=>{image.assign(mix(image,paintMirror(p,r,wide.max(.02)),lost))})
+  return image
+}
 /** What truly stands along `r`, on Ultra and where `near` holds, and elsewhere what `plain` makes of it. No phone draws the views, so none
  * compiles the way through them. */
 export function trueMirror(near:Node<'bool'>,p:V3,r:V3,plain:()=>V3):VarNode<'vec3',V3>{

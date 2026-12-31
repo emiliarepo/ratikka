@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
-import {BoxGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
-import {createRays,createRoom} from '../web/render/optics/rays.js'
+import {test,type TestContext} from 'node:test'
+import {BoxGeometry,BufferAttribute,Color,DoubleSide,Group,InstancedMesh,Matrix4,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
+import {createRays,createRoom,type Rays} from '../web/render/optics/rays.js'
 import {growLump,type Grown,type Lump} from '../web/render/optics/lumps.js'
 import {BRANCH,NAMES,SHAPE} from '../web/render/optics/tree.js'
 
@@ -43,10 +43,15 @@ class Helper{
   terminate(){}
 }
 
-test('rays meet the same walls as Three finds, also after houses came and went',async t=>{
+function helped(t:TestContext){
   const plain=globalThis.Worker
   Object.assign(globalThis,{Worker:Helper})
   t.after(()=>Object.assign(globalThis,{Worker:plain}))
+}
+const bring=async(rays:Rays,eye:Vector3)=>{for(let i=0;i<400&&!rays.follow(eye);i++)await Promise.resolve()}
+
+test('rays meet the same walls as Three finds, also after houses came and went',async t=>{
+  helped(t)
   let seed=7
   const chance=()=>(seed=(seed*16807)%2147483647)/2147483647
   const buildings=new Group(),stone=new MeshLambertMaterial({color:new Color(.5,.4,.3)})
@@ -61,9 +66,8 @@ test('rays meet the same walls as Three finds, also after houses came and went',
   buildings.updateMatrixWorld(true)
   const rays=createRays({layers:{buildings,landmarks:{visible:false}},active:new Map(),palette:[]})
   t.after(()=>rays.dispose())
-  const bring=async(eye:Vector3)=>{for(let i=0;i<400&&!rays.follow(eye);i++)await Promise.resolve()}
   for(const eye of [new Vector3(0,2,15),new Vector3(200,2,15),new Vector3(-80,2,-15)]){
-    await bring(eye)
+    await bring(rays,eye)
     assert.ok(rays.state.houses>5)
     const caster=new Raycaster()
     let met=0,steps=0
@@ -81,6 +85,58 @@ test('rays meet the same walls as Three finds, also after houses came and went',
     assert.ok(steps/300<60,'A ray takes '+steps/300+' steps')
   }
 })
+test('a ride across the city meets every bridge on its way, also those that were built or shown after it began',async t=>{
+  helped(t)
+  const bridges=new Group(),crossings=new Group(),stone=new MeshLambertMaterial()
+  const deck=(x:number)=>{
+    const mesh=new Mesh(new BoxGeometry(20,1,20),stone)
+    mesh.position.set(x,6,0)
+    crossings.add(mesh)
+    bridges.updateMatrixWorld(true)
+    return mesh
+  }
+  bridges.add(crossings)
+  deck(0)
+  const lid=deck(1500)
+  lid.visible=false
+  const rays=createRays({layers:{bridges,landmarks:{visible:false}},active:new Map(),palette:[]}),up=new Vector3(0,1,0)
+  t.after(()=>rays.dispose())
+  const above=async(x:number)=>{
+    const eye=new Vector3(x,2,0)
+    for(let i=0;i<20;i++)await bring(rays,eye)
+    return strike(rays.rows,rays.shapes,eye,up).best
+  }
+  assert.equal(await above(0),3.5)
+  assert.equal(await above(1500),1e6,'nothing hangs there yet')
+  lid.visible=true
+  deck(1540)
+  assert.deepEqual([await above(1500),await above(1540),await above(0)],[3.5,3.5,3.5])
+  lid.visible=false
+  assert.equal(await above(1500),1e6,'and what goes is gone')
+})
+test('the plain shell of a house leaves the light when the real house takes its place',async t=>{
+  helped(t)
+  const buildings=new Group(),horizon=new Group(),plain=new MeshLambertMaterial({side:DoubleSide})
+  const house=(to:Group,x:number,width:number,material:MeshLambertMaterial)=>{
+    const mesh=new Mesh(new BoxGeometry(width,20,width),material)
+    mesh.position.set(x,10,0)
+    to.add(mesh)
+    buildings.updateMatrixWorld(true)
+    return mesh
+  }
+  buildings.add(horizon)
+  const shells=Array.from({length:21},(_,i)=>house(horizon,i*60,12.4,plain))
+  const rays=createRays({layers:{buildings,landmarks:{visible:false}},active:new Map(),palette:[]}),eye=new Vector3(30,2,0),back=new Vector3(-1,0,0)
+  t.after(()=>rays.dispose())
+  const wall=async()=>{
+    for(let i=0;i<20;i++)await bring(rays,eye)
+    return Math.round(strike(rays.rows,rays.shapes,eye,back).best*100)/100
+  }
+  assert.equal(await wall(),23.8)
+  house(buildings,0,12,new MeshLambertMaterial())
+  shells[0].visible=false
+  assert.equal(await wall(),24)
+})
 test('room that comes back is joined to its neighbours',()=>{
   const room=createRoom(10,100),a=room.take(40),b=room.take(40)
   assert.deepEqual([a,b,room.take(40)],[10,50,undefined])
@@ -96,4 +152,21 @@ test('a landmark with too many triangles keeps its largest ones',()=>{
   const {count,rows,shapes}=growLump(lump,12)
   assert.equal(count,12)
   assert.ok(Math.abs(strike(rows,shapes,new Vector3(20,1,1),new Vector3(-1,0,0)).best-15.5)<1e-4)
+})
+
+test('the crowd at a station does not hide the sky',async t=>{
+  helped(t)
+  const landmarks=new Group(),station=new Group(),stone=new MeshLambertMaterial(),house=new Mesh(new BoxGeometry(12,20,12),stone),crowd=new Mesh(new BoxGeometry(200,1,200),stone)
+  house.position.set(30,10,0)
+  crowd.position.set(0,19,0)
+  // As in life/people/skin.ts: bones and their weights, and the shape comes on the card.
+  crowd.geometry.setAttribute('skin',new BufferAttribute(new Uint16Array(crowd.geometry.attributes.position.count*4),4))
+  station.add(house,crowd)
+  landmarks.add(station)
+  landmarks.updateMatrixWorld(true)
+  const rays=createRays({layers:{landmarks},active:new Map(),palette:[]}),eye=new Vector3(0,2,0)
+  t.after(()=>rays.dispose())
+  await bring(rays,eye)
+  assert.ok(strike(rays.rows,rays.shapes,eye,new Vector3(1,0,0)).best<25)
+  assert.equal(strike(rays.rows,rays.shapes,eye,new Vector3(0,1,0)).best,1e6)
 })

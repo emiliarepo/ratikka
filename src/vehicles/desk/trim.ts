@@ -9,7 +9,7 @@ import {grain,speck} from '../../render/gpu/grain.js'
 import {openSky} from '../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {Steam} from './steam.js'
-import {CabMaterial,beam,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
+import {CabMaterial,aged,beam,daylight,dusk,eye,held,lamp,lampLight,leaves,pastArm,reading,screenLight,shaded,skyLight,streetShade,sun,sunLight,toLamp,toSun,type F,type Opening,type V3} from './light.js'
 import {screenFilm} from './film.js'
 import {cabFrit,cabPane} from './pane.js'
 import {clearOf,openTo,shadeEdition} from './shade.js'
@@ -56,7 +56,7 @@ const cushions=Fn(([at]:[Node<'vec2'>])=>{
 })
 /** What a small bright light gives back in a face that is `rough`, beside what it lights. `flat` is what the face gives back when one looks straight at it. */
 const highlight=(n:V3,view:V3,ray:V3,rough:F,flat:V3)=>{
-  const h=normalize(view.add(ray)).toVar(),nh=dot(n,h).max(0).toVar(),lh=dot(ray,h).max(.12).toVar(),a2=rough.mul(rough).toVar(),k=nh.mul(nh).mul(a2.sub(1)).add(1).toVar()
+  const h=normalize(view.add(ray)).toVar(),nh=dot(n,h).max(0).toVar(),lh=dot(ray,h).clamp(.12,1).toVar(),a2=rough.mul(rough).toVar(),k=nh.mul(nh).mul(a2.sub(1)).add(1).toVar()
   const bent=one.sub(lh).pow(5)
   return flat.mul(bent.oneMinus()).add(bent).mul(a2.div(k.mul(k)).min(60)).mul(.25).div(lh.mul(lh).max(.1)).div(rough.mul(2).add(.5))
 }
@@ -135,7 +135,8 @@ function surface(at:V3,facing:V3,limb=false){
     if(deep)If(direct.add(passed).greaterThan(.001),()=>{clear.assign(clearOf(p,normalize(normal)))})
     else clear.assign(vec2(smoothstep(.026,.044,pastArm(p,sun)),smoothstep(.02,.055,pastArm(p,lamp))).oneMinus().mul(arm).oneMinus())
     direct.mulAssign(clear.x)
-    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(.17,isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
+    // Old keys and tape are dull. With the gloss of new ones the low sun would wash out their names.
+    const shine=vec3(0).toVar(),hard=isKind(SMOOTH).or(isKind(LAMP)).select(aged.mul(.5).add(.17),isKind(STEEL).select(.2,isKind(GLASS).select(.05,isKind(ENAMEL).select(.15,isKind(SKIN).select(.36,isKind(CLOTH).select(.8,.42))))))
       .mul(one.sub(worn.mul(.4))).mul(smudge.mul(.5).add(.75)).toVar(),flat=isKind(STEEL).select(base,vec3(.042)) as unknown as V3
     If(direct.greaterThan(.001),()=>{
       const all=sunLight().mul(direct).mul(streetShade(p)).toVar()
@@ -178,10 +179,10 @@ function surface(at:V3,facing:V3,limb=false){
       colour.addAssign(got.mul(vec3(.02,.021,.024)).mul(isKind(CLOTH).select(one.sub(face).pow(3),0)))
     }
     // The pale sky lies on every edge and key that looks up, most of all where one sees along it.
-    colour.addAssign(lying.mul(held).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow(2).mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
+    colour.addAssign(lying.mul(held).mul(plastic).mul(open).mul(deep?around:.62).mul(smoothstep(.5,.95,n.y)).mul(one.sub(face).pow2().mul(.075).add(.01)).mul(vec3(.97,1,1.04)))
     // Dust shows where the sun comes in low over the desk.
     const dust=speck(p.xz.mul(1900).floor()).mul(.5).add(grain(p.xz.mul(vec2(23,61)))).mul(near)
-    colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow(2)))
+    colour.addAssign(got.mul(.011).mul(dust).mul(n.y.max(0)).mul(one.sub(face).pow2()))
     // The blind is thin enough for the sky behind it.
     return colour.add(glow).add(vec3(skyIn).mul(openSky).mul(isKind(CLOTH).select(worn,0)).mul(.045))
   })()

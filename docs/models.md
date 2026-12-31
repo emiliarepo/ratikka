@@ -15,7 +15,7 @@ Keep clocks, random numbers and the order of sets out of a script. `tests/test_m
 
 `kit.save` packs it and `readModel` in [models.ts](../src/render/models.ts) reads it. Each point has its place in 16 bits for each axis, its normal in two numbers of 16 bits, and one byte each for:
 
-- **open**: how much of the sky it sees. The kit works it out with 80 rays, up to `REACH` metres. Shade changes only at points, so put some where a shape meets another.
+- **open**: how much of the sky it sees. The kit works it out with 80 rays, up to `REACH` metres. Shade changes only at points, so put some where a shape meets another. Name the material of smooth panels in `SHEETS`: their corners are measured outside of a strip that covers them, and none is much darker than its neighbours.
 - **wear**: 1 on convex edges tighter than about 3 mm, 0 where it is flat or hollow. An attribute `wear` on the shape says it by hand.
 - **material**: a name. The file knows no colours.
 
@@ -42,3 +42,27 @@ On Ultra `windows`, `fronts` and `shops` replace the simple shapes of a front wi
 - The house models go before the other models, so a street has its fronts early in a ride.
 - `residential/rooms.ts` finds where the view meets the walls, the furniture and the lamp of a room. `homeLight` decides what burns in it, and the wall asks it too, so a window keeps its lamp from afar.
 - Everything that hangs on a front asks what is there already: shops and their boards, street signs, doors, lamps, balconies and windows. Keep that when you add a part. A pipe through a sign is seen at once.
+
+## Rooms behind the shop windows
+
+On Ultra a shop within 42 m has a room of its own, 1.5 to 4.4 m deep: floor, walls, ceiling, shelves with goods, a counter, tables and lamps. `insides.py` makes the parts for `shops.py`, and `shopfronts/interior.ts` puts them in by trade.
+
+- A part stands with its back at 0 and looks along Z. It has no back or underside. The room is drawn 1 m deep and pulled to its depth.
+- `claim` in `shopfronts/index.ts` keeps rooms inside their house and apart at a corner. A shop without space keeps the painted room.
+- `shopfronts/looks.ts` picks paint, letters, light and what burns at night. It goes along the wall, so two neighbours never get the same. Add a new choice there and not by the number of the shop alone.
+- `buildsOf` in `looks.ts` chooses how a front is built, by the age of its house: a deep board, a narrow one, a sheet of enamel or letters on the stone (`SIGNS`), a frame of wood or steel, and a door that may stand back. Fewer than half of the shops have an awning, and most of those are plain. The windows of the house stay behind a deep board, so every other front has a band of the stone of the house there (`lintel`). Without models, letters on stone become a narrow board. Paper on the glass hangs beside the figures of a window or not at all (`freeSpot` in `fitout.ts`).
+- A room and its shelves are separate parts, so the bake cannot see them together. `around` in `insides.py` lends the room boards that only throw shade.
+- A window shows a few groups with space between them. One group follows the season (`seasonal` in `fitout.ts`), and `units.ts` leaves out what belongs to another.
+- `wallOf` in `room.ts` gives the walls of the model the same paint as the painted room, or a shop would change its colour at 42 m.
+- `box` in `shape.py` already has a top. A second face in the same place turns black in the baked shade.
+
+## Things before the shops
+
+`wares.py` makes what shops put out: garments, hangers and the rail, crates and fruit, buckets and flowers, pots and plants, chairs, tables, a board and a price card. `src/town/streets/displays.ts` puts them together by the seed of the place, so no two racks are alike. What stands where follows from the kind of shop (`stock` in `shopfronts/pavement.ts`). High and phones keep the simple shapes.
+
+- A part is one draw for each of its three levels, however many stand around. They change at 7 and 18 m, and reach as far as the pool of the pavement. Only the lightest level throws a shadow, and hangers, cards and cups throw none.
+- Keep a full rack under 42,000 triangles from close by, and any display under 3,500 from across the street. `tests/shop-displays.test.mts` counts them.
+- `finishes` gives a material its colour. `dyed` says that it takes the colour of its piece. Leave it out for stems, hearts and hangers.
+- Garments of one kind share a shape. The shader gives each its own lean, bend and weave, and keeps the middle of the rack dark, because clothes hang in each other's shade.
+- `putOut` says what a shop has out at this hour and in this weather. It takes in clothes, fruit and flowers before its own window goes dark. A place changes only while nobody looks at it.
+- The writing on boards and cards is strokes from `clutter/letters.ts`. Prices are ordinary ones, with the euro sign after the number.

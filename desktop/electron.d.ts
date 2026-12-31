@@ -53,7 +53,8 @@ declare module 'electron' {
     on(event:'web-contents-created', listener:(_event:unknown,wc:WebContents)=>void):unknown
     quit():void
     exit(code?:number):void
-    commandLine:{appendSwitch(name:string):void}
+    on(event:'child-process-gone', listener:(_event:unknown,gone:{type:string;reason:string})=>void):unknown
+    commandLine:{appendSwitch(name:string,value?:string):void;removeSwitch(name:string):void}
     setActivationPolicy(policy:'prohibited'):void
     getGPUFeatureStatus():{webgl:string}
   }
