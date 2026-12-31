@@ -37,6 +37,8 @@ const vein=property('float','woodVein')
  * true outline, veins and teeth. */
 export class WoodMaterial extends SheenMaterial {
   readonly dry=true
+  /** The trunk is solid. */
+  readonly translucent=step(.5,varyingProperty('float','woodNeedle'))
   constructor(private readonly _u:FloraUniforms,close=false){
     super()
     // `lay` is, on wood, how far it looks up, the snow on it, where it is around the stem and along it. On a leaf it is the place on the leaf.

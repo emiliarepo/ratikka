@@ -61,6 +61,7 @@ export function easel(){
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
   readonly dry=true
+  readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
     const u=_u,tint=varyingProperty('vec3','farTint'),kind=varyingProperty('vec3','farKind'),way=varyingProperty('vec4','farWay'),shown=varyingProperty('float','farShown'),tree=varyingProperty('vec4','farTree')

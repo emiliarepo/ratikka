@@ -219,6 +219,7 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
 
 export class LowMaterial extends SheenMaterial {
   readonly dry=true
+  readonly translucent=float(1) as Node<'float'>
   constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F

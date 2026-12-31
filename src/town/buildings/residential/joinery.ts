@@ -11,6 +11,7 @@ import {burning,occupied} from '../../../render/lit-windows.js'
 import {houseView} from '../../../render/rainlight/fronts.js'
 import {skySeen,tones} from '../../../render/rainlight/shaders.js'
 import {trueMirror} from '../../../render/rainlight/trace.js'
+import {mirroring,sheetOver} from '../../../render/gpu/marks.js'
 import type {SkyUniforms} from '../../../render/weather.js'
 import {LIGHTS,NIGHTS} from '../shopfronts/looks.js'
 import {billow} from '../shopfronts/cloth.js'
@@ -286,7 +287,7 @@ export function joinery(u:SkyUniforms,grains:Texture,camera:V3,materials:readonl
     mirrored.addAssign(u.sunlight.mul(u.sunBright).mul(glint(max(0,dot(away,u.sunDir)).toVar(),pixels.x.add(pixels.y))).mul(2))
     const dust=grime(corner,grit(flat.mul(vec2(6.1,9.7))).x,grit(vec2(flat.x.mul(17),flat.y.mul(.8)).add(dice.z.mul(31))).y).mul(one.sub(inner)).clamp(0,1).toVar()
     const film=vec3(.34,.32,.28).mul(u.skyMid).mul(dust)
-    return vec4(mirrored.mul(gloss).add(film),max(gloss,dust))
+    return sheetOver(vec4(mirrored.mul(gloss).mul(mirroring).add(film.mul(mirroring)),max(gloss,dust)),n)
   })()
 
   // The wall behind has no opening. A sheet that nobody sees stands in front of it and keeps it from being drawn there. That of a shop

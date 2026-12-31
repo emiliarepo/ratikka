@@ -69,6 +69,7 @@ export class FacadeMaterial extends SheenMaterial {
   readonly dry=true
   openings:Texture=blank
   readonly shadowWeight={value:1}
+  readonly glazed=glassShare
   constructor(shaded=false,shape=deepLamps){super(shaded?shape:lamps)}
 }
 

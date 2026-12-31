@@ -22,7 +22,7 @@ const PART=400_000
 /** Half the width of a crown as a share of the height of the tree, as in town/ground/shelter.ts, and the height of its middle. */
 const CROWN=.27,MIDDLE=.63
 const bare=new Set(['bush','grass','flower']),evergreen=new Set(['spruce','pine'])
-function crownsOf(tile:object):Crowns{
+export function crownsOf(tile:object):Crowns{
   if(!('plants' in tile)||!Array.isArray(tile.plants))return new Float32Array(0)
   return Float32Array.from((tile.plants as readonly (readonly [number,number,number,number,string])[]).filter(([,,,height,kind])=>height>3&&!bare.has(kind))
     .flatMap(([x,y,z,height,kind])=>[x,y+height*MIDDLE,z,Math.min(6.5,height*CROWN),evergreen.has(kind)?NEEDLE:LEAF]))
