@@ -8,7 +8,7 @@ import {particles} from '../../render/particles.js'
 import {BODY} from '../../render/rain/cars.js'
 import type {Cloud,Spray} from '../../render/rain/spray.js'
 import {among} from '../../render/gpu/nodes.js'
-import {cornerSun} from '../../render/sun-at.js'
+import {cornerSun,shadeOf} from '../../render/sun-at.js'
 import type {Sky,SkyTime} from '../../render/weather.js'
 import {rainfall,wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
@@ -17,7 +17,7 @@ import {drift} from '../../core/random.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'>}
+interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'|'sunlight'|'sunBright'>}
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
 interface Cars {readonly sections:readonly {length:number}[]}
@@ -100,7 +100,7 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
     return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y)
   }) as unknown as (p:Node<'vec2'>)=>F
   // In the shade there is only the light that the ground has there, and nothing of a warm horizon.
-  const air=mix(sky.u.shaded,mix(sky.u.skyMid,sky.u.horizon,.4),sunny) as unknown as V3
+  const air=mix(shadeOf(sky.u),mix(sky.u.skyMid,sky.u.horizon,.4),sunny) as unknown as V3
   material.fragmentNode=Fn(()=>{
     const out=vec4(0).toVar(),r=dot(at,at).toVar(),place=at.add(own.mul(37)).toVar(),texel=fwidth(at).toVar()
     If(kind.lessThan(1.5),()=>{

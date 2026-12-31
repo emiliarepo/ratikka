@@ -8,7 +8,7 @@ import {look,pictureNode} from '../gpu/passes.js'
 import {particles} from '../particles.js'
 import type {Over} from '../showers.js'
 import {storm} from '../storm.js'
-import {cornerSun} from '../sun-at.js'
+import {cornerSun,shadeOf} from '../sun-at.js'
 import type {Sky} from '../weather.js'
 import {airDrift} from './air.js'
 
@@ -56,7 +56,7 @@ export function createSpray({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
         const sight=normalize(p.sub(cameraPosition)).toVar(),sky=mix(u.skyMid,u.horizon,.45)
         // The open sky lights it from above, and the street below is dark.
         const sunny=cornerSun(mv,born.y).toVar()
-        light.assign(mix(u.shaded,sky,sunny).mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))
+        light.assign(mix(shadeOf(u),sky,sunny).mul(mix(.78,1.02,smoothstep(0,1.3,p.y.sub(born.y).add(.25)))))
         light.addAssign(u.sunlight.mul(sunny).mul(u.sunBright).mul(max(0,dot(sight,u.sunDir)).pow(7)).mul(1.1))
         if(lamps)If(u.night.greaterThan(.02),()=>{
           const lit=vec3(0).toVar()
