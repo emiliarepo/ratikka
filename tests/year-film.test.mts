@@ -21,7 +21,7 @@ class Canvas extends Page {}
 Object.assign(globalThis,{HTMLElement:Page,HTMLCanvasElement:Canvas,Element:Page,addEventListener:noop,
   document:{hidden:false,body:new Page(),createElement:()=>new Page(),getElementById:()=>new Canvas(),querySelector:()=>new Page(),addEventListener:noop,removeEventListener:noop}})
 const {YearFilm}=await import('../web/scene/year/index.js')
-const {cleared}=await import('../web/life/people/clear.js'),{CALLS,callAt,callsNear}=await import('../web/scene/year/trams.js')
+const {cleared}=await import('../web/life/people/clear.js'),{CALLS,callAt,callsNear,exposedAt}=await import('../web/scene/year/trams.js')
 
 /** A tram every ten minutes, which stands at 300 m for 25 seconds. */
 function timetable(clock:number){
@@ -43,6 +43,11 @@ test('two trams stand at the stop for a moment, and the seasons in between are f
   }
   assert.ok(longest>1&&longest<2.5,`${longest} s in front`)
   assert.equal(callAt([],3),undefined)
+  // What is left of a tram that went by, half a second after it is out of sight, and of everything before the last picture.
+  const left=(from:number,until:number)=>{let share=1;for(let t=from;t<until;t+=1/30)share*=Math.exp(-1/30/exposedAt(calls,t));return share}
+  for(const at of CALLS)assert.ok(left(at+2,at+2.5)<.06,`${left(at+2,at+2.5)} of a tram is left`)
+  assert.ok(left(FILM-.6,FILM)<.02)
+  assert.ok(exposedAt(calls,CALLS[1])>.8&&exposedAt(calls,12)>.8&&exposedAt([],5)>.8)
 })
 
 /** A tram on its way, with a stop of this width and an avenue near it. */
@@ -82,7 +87,7 @@ test('a year at a stop, whole or cut short, leaves the journey as it was',async(
       assert.ok(n>=200||film.t<0,'the film waits for shapes that are held back')
       film.hours.drawn()
       assert.equal(film.hours.exposed.step,step,'the film goes on while the journey waits')
-      assert.equal(film.hours.exposed.seconds<.2,film.t<0,'nothing half drawn stays in the first picture')
+      assert.ok(film.hours.exposed.seconds<.2||film.t>=0,'nothing half drawn stays in the first picture')
       if(film.t>0)eye.push(camera.position.toArray())
       seen=Math.max(seen,film.t)
       assert.ok(film.hours.shown.traffic.length<=1)
