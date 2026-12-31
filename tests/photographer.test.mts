@@ -63,3 +63,9 @@ test('a street that drowns is opened, a view that glares is closed, and what lie
   let last=by(.02,1)
   for(let mean=.02;mean<.6;mean*=1.1){const now=by(mean,1);assert.ok(now<=last+1e-6&&last/now<1.09,`${mean}: ${last} to ${now}`);last=now}
 })
+
+test('the eye opens for a dim hallway and leaves a white tunnel alone',()=>{
+  const at=(mean:number,room:number)=>valueOf(comfortable(float(mean),float(0),float(0),float(room)))[0]!
+  assert.ok(at(.11,1)>1.3&&at(.11,0)===1)
+  assert.equal(at(.25,1),1)
+})

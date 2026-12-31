@@ -1,11 +1,12 @@
 import {MeshBasicMaterial,type MeshBasicMaterial as Lit} from 'three'
 import type {Steps} from '../../core/works.js'
 import {Batch,group,paint} from '../../render/mesh.js'
+import {tracedRooms} from '../../render/optics/rooms.js'
 import {initialLevel} from '../../render/levels.js'
 import {roomLight} from '../../render/room-light.js'
 import {eastTables,westTables,type Dining} from '../../town/landmarks/asema/dining-plan.js'
 import {hallFloor as F,rooms,type Area} from '../../town/landmarks/asema/hall-plan.js'
-import {diningDaylight,polished,polishedStone} from './hall-light.js'
+import {diningDaylight,lampShine,polished,polishedStone} from './hall-light.js'
 import {lakeland,lettering,painting} from './hall-art.js'
 import * as has from './hall-furniture.js'
 import {Printed,Skin,at,dice,fit,grain,lampsOn,lightUp,sheetOf,yard,type RoomLamp} from './hall-kit.js'
@@ -156,7 +157,7 @@ export function* diningRooms(own:StationBatch,sky:Batch,lit:Lit,disposables:{dis
   yield
   const stone=grain('planks'),trowel=grain('plaster'),polish=initialLevel.stations==='high',day=polish?diningDaylight:undefined
   yield* lightUp(floor,light,.16);yield* lightUp(walls,light,.2);yield* lightUp(own,light,.24,true)
-  const ground=polished(roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{diningDaylight(light);light.directSpecular.addAssign(polishedStone(stone,F).mul(.4))}:undefined,'baked'),stone),plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
+  const ground=polished(roomLight(paint({map:stone}),40,.62,3,.2,polish?light=>{diningDaylight(light);light.directSpecular.addAssign(polishedStone(stone,F).mul(tracedRooms.oneMinus()).mul(.4).add(lampShine(stone,.6)))}:undefined,'baked'),stone),plaster=roomLight(paint({map:trowel}),40,.6,3,.12,day,'baked'),plain=roomLight(paint(),40,.6,3,.16,day,'baked')
   const inks=[new MeshBasicMaterial({map:art.map}),new MeshBasicMaterial({map:names.map})]
   disposables.push(stone,trowel,ground,plaster,plain,...inks,art.map,names.map)
   const laid=floor.hang(root,ground,'Ravintoloiden lattia'),stands=walls.hang(root,plaster,'Ravintoloiden seinät')

@@ -4,7 +4,7 @@ import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
-import {roomRows} from '../optics/rooms.js'
+import {eyeInRoom,roomRows} from '../optics/rooms.js'
 import {exposure as opens} from '../optics/photographer.js'
 import type {Sky} from '../weather.js'
 import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
@@ -335,7 +335,7 @@ export class RealLight {
       await work.told.mapAsync(1)
       this.read=new Float32Array(work.told.getMappedRange().slice(0))
       work.told.unmap()
-      Object.assign(this.known,opened(this.read))
+      Object.assign(this.known,opened(this.read,eyeInRoom.value))
     }catch(error){
       // Whoever leaves while it reads takes the buffer away.
       if(this.work)throw error

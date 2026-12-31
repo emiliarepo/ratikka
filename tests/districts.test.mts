@@ -211,7 +211,7 @@ function moulded(climb=0){
       return []
     }
     const row={wall:[a.x,a.z,c.x,c.z],shops:shops.map(([l,h],i)=>({x:(l+h)/2,y,width:h-l,kind:'cafe',name:'Kahvila',id:'n'+i})),doors:[],street:null}
-    decorateWalls(b,b,tile,true,[],spec,[row],{fit} as unknown as Parameters<typeof decorateWalls>[7])
+    decorateWalls(b,b,tile,true,[],spec,[row],{fit,crowd:()=>{}} as unknown as Parameters<typeof decorateWalls>[7])
     return out
   }
   return {put,storey:painted.storey}
@@ -253,7 +253,7 @@ test('the thin bands of an office cast nothing into the shadow map, and its wall
   const spec=resolveFacadeSpec({x,z,kind:b.kind,facade:b.facade,year:b.year,floors:b.floors,seed:b.seed})
   type Batch=Parameters<typeof decorateWalls>[4]
   const solids:Batch=[],thin:Batch=[],tall=({0:m}:Batch[number])=>Math.abs(m.elements[5]-.34)<.001&&Math.abs(Math.hypot(m.elements[8],m.elements[10])-.07)<.001
-  decorateWalls(b,b,tile,true,solids,spec,undefined,{fit:()=>[]} as unknown as Parameters<typeof decorateWalls>[7],thin)
+  decorateWalls(b,b,tile,true,solids,spec,undefined,{fit:()=>[],crowd:()=>{}} as unknown as Parameters<typeof decorateWalls>[7],thin)
   assert.ok(thin.length>4&&thin.every(tall))
   assert.equal(solids.filter(tall).length,0)
   // High keeps them in the one batch that it draws.

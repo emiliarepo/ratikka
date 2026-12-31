@@ -7,6 +7,7 @@ import {BAND,coursed,type FacadeSpec} from './districts.js'
 import {localSurface,type Tile} from '../../ground/spatial.js'
 import {moulded,quarry,type Fitter} from './units.js'
 import {ageOf} from './sashes.js'
+import {streetFloor} from './street-floor.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -36,7 +37,7 @@ export function clearRuns(wall:Pick<PaintedWall,'openings'>,left:number,right:nu
 
 /** How far the end of a moulding reaches past the end of its wall for each metre that it stands out, so that it meets that of the
  * next wall. It is next to nothing where there is none, and 0 where the wall goes straight on. */
-function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right',y:number){
+export function mitre(walls:readonly PaintedWall[],wall:PaintedWall,side:'left'|'right',y:number){
   const end=wall.at(side==='left'?wall.lo:wall.hi,y)
   for(const next of walls){
     if(next===wall)continue
@@ -192,7 +193,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     }
     /** The lengths of a run where the wall is there and looks out of the house. One hole, or a part that another wing hides, takes the ledge
      * only there, and it runs on over a seam in the survey. A curved shell stands up to a metre off its outline. */
-    const bare=(left:number,right:number,bottom:number,top:number)=>{
+    const bare=(left:number,right:number,bottom:number,top:number,least=Math.min(1,(wall.hi-wall.lo)*.6))=>{
       const n=Math.max(1,Math.ceil((right-left)/.5)),each=(right-left)/n,runs:[number,number][]=[]
       for(let i=0;i<n;i++){
         const from=left+i*each,to=from+each,{x,z}=wall.at((from+to)/2,bottom)
@@ -203,7 +204,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       }
       const end=runs.at(-1)
       if(end&&right-end[1]<SEAM)end[1]=right
-      return runs.filter(([from,to])=>to-from>Math.min(1,(wall.hi-wall.lo)*.6))
+      return runs.filter(([from,to])=>to-from>least)
     }
     /** A moulding in lengths of about 2 m, with a mitre at the corners of the house. `simple` draws what stands there for a length. */
     const mould=({fit}:Fitter,part:string,y:number,high:number,trim:number|Color,reach:number,simple:(left:number,right:number,solids:Instance[])=>void,deep=1)=>{
@@ -259,6 +260,7 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
         kit.fit('vent',[x,y,z,wall.dx,wall.dz],[1,1],{reach:14,out:.075})
     }
 
+    if(kit&&levels>=2&&profile.plinth.enabled)streetFloor(kit,{tile,b,walls:painted.walls,wall,storey,course,foot:age?profile.plinth.height:0,paint:painted.paint,shops:frames,bare})
     if(!near||levels<2||wall.spans<3||wall.pitch<2.2||wall.pitch>4.5||!wall.upright)continue
     const low=(fitter?course+.165:b.base+storey+.12),high=b.base+storey*levels-.18
     const post=(u:number,half:number,out:number,depth:number,color:number,from=low)=>{
