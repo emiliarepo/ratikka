@@ -5,8 +5,8 @@ import {ruts} from '../../render/ruts.js'
 import {sides,traced,tracesAt} from '../../render/traces.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {abs,bool,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,Discard,distance,dot,exp2,float,floor,Fn,fract,fwidth,If,int,inverseSqrt,
-  ivec2,length,log2,Loop,luminance,max,min,mix,normalize,normalLocal,normalViewGeometry,positionLocal,property,select,sign,sin,smoothstep,step,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
+import {DFGLUT,abs,bool,cameraPosition,cameraViewMatrix,clamp,cos,cross,dFdx,dFdy,diffuseColor,Discard,distance,dot,exp2,float,floor,Fn,fract,fwidth,If,int,inverseSqrt,
+  ivec2,length,log2,Loop,luminance,max,min,mix,normalize,normalLocal,normalViewGeometry,positionLocal,property,roughness,select,sign,sin,smoothstep,step,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges,verge} from './edges/shader.js'
 import {FRINGE,linesOf,settle} from './edges/laid.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -92,6 +92,8 @@ export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 
 /** What cloud leaves of the colour of asphalt, setts and track beds. */
 const DULL=initialLevel.passes===3?1:.46
+/** So steeply rough stone looks up the street at the least, and half as wide as it looks. */
+const STREET_UP=.35
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -1521,17 +1523,19 @@ export function createGround(u:GroundUniforms){
     // One half of what a rough stone mirrors is the stones before it.
     const across=u.horizon.mul(reaches??1).mul(.5).toVar()
     if(reaches){
-      // Along the ground a stone mirrors what stands at the end of the street. Sunny walls send much light down here, but they are not as bright as
-      // the edge of the sky, and far down a street in shade the road was pale. No lamp in that picture may outshine the sky.
-      // The stones before it are in the picture already. Halved once more, asphalt in shade lost its grey and was brown.
+      // On a clear day `sky-light.ts` has the houses in the mirror of all dull things already. Dimmed for them once more, asphalt was brown.
+      light.indirectSpecular.mulAssign(mix(reaches,1,u.clearDay))
+      // Seen along the ground, stone mirrors what stands above the horizon down the street, as wet stone does, and as much of it as its finish says.
+      // Its lower half would be the road itself, which the stones hide from each other. That is all, so there it has no polish of its own.
+      // No lamp in that picture may outshine the sky.
+      const share=vec2(DFGLUT({roughness,dotNV:abs(view.y)}) as unknown as Node<'vec2'>).toVar()
       If(showing.greaterThan(0).and(facing.greaterThan(.01)).and(u.night.lessThan(1)),()=>{
-        const seen=groundStreak(vec3(view.x.negate(),max(abs(view.y),.012),view.z.negate()),float(.55)).toVar(),sky=max(luminance(u.horizon),1e-4)
-        seen.mulAssign(sky.div(max(luminance(seen),1e-4)).min(1))
-        const by=facing.mul(one.sub(u.night)).toVar()
-        reaches.assign(mix(reaches,luminance(seen).div(sky),by))
-        across.assign(mix(across,seen,by))
+        const seen=groundStreak(normalize(vec3(view.x.negate(),max(abs(view.y),STREET_UP),view.z.negate())),float(STREET_UP*2)).toVar(),by=facing.mul(one.sub(u.night)).toVar()
+        seen.mulAssign(luminance(u.horizon).div(max(luminance(seen),1e-4)).min(1))
+        const mirror=seen.mul(share.x.mul(.04).add(share.y)).mul(one.sub(look.loose)).mul(one.sub(lies)).mul(one.sub(look.soaked))
+        light.indirectSpecular.assign(mix(light.indirectSpecular,mirror,by))
+        across.mulAssign(one.sub(by))
       })
-      light.indirectSpecular.mulAssign(reaches)
     }
     if(!initialLevel.compact)light.indirectSpecular.mulAssign(water.mul(left()).mul(4).min(1).mul(select(moisture.greaterThan(0),mirrored(snow,distance(world,cameraPosition)),0)).oneMinus())
     // The polish of a dry stone is visible at grazing angles even in open shade.
@@ -1642,7 +1646,7 @@ export function createGround(u:GroundUniforms){
   // One node for all tiles, or Three would write the whole shader once more for each of them.
   const position=facetPosition(u.grains.value,rock),plain=mix(look.rough,.9,look.snow)
   // Gravel and the edges of setts turn inside one pixel, and a lamp in smooth wet stone would light single pixels of them.
-  const roughness=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
+  const finish=initialLevel.compact?plain:plain.pow(4).add(unevenness(look.lean).mul(2)).pow(.25).min(1)
   function near(map:Texture,at:Vector3,skin:{map:Texture;at:Vector3},edgeMap:Texture|null,facets:boolean){
     const m=new GroundMaterial(map,at,nearLight)
     m.rock=skin.map
@@ -1650,7 +1654,7 @@ export function createGround(u:GroundUniforms){
     m.edges=edgeMap
     m.colorNode=paintOf(facets?'facets':edgeMap?'edges':'coarse')
     m.normalNode=bentNormal
-    m.roughnessNode=roughness
+    m.roughnessNode=finish
     m.side=FrontSide
     if(initialLevel.passes===3)Object.assign(m,{receivedShadowNode:sunHere})
     if(facets){
