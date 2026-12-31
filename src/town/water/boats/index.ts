@@ -4,7 +4,7 @@ export type MarineKind='ferry'|'launch'|'sloop'
 export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
-interface Pose {x:number;z:number;heading:number;phase:number}
+export interface Pose {x:number;z:number;heading:number;phase:number}
 export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;clock?:number;hour:number;season:string;night?:number}
 interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
