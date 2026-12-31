@@ -34,9 +34,11 @@ const HIGH=1.3*2.5
 /** Speeds in m/s between which the motors stop to brake and the discs take over. */
 const FADES=[.45,1.5] as const
 /** Sand makes a rail this much better, but no better than that. It falls for some seconds once a wheel has slipped for a while. */
-export const SANDS=1.5,SANDED=.2,FALLS=2.6,WAITS=.7
+export const SANDS=2.15,SANDED=.24,FALLS=4,WAITS=.7
 /** Each bogie rolls the rail a little cleaner for the next one. So the first one slips first. */
 const CLEANS=.05
+/** With sand under the wheels the control tries for more grip this soon, per second. */
+const TRIES=1
 /** What one bogie has learnt about the rail, the control tells the others: they may try this much more. */
 const TELLS=1.12
 /** A bogie pulls on its body through rubber, which takes the edge off all that its wheels do, in seconds. */
@@ -90,7 +92,7 @@ export class Bogie{
       this.rim=v
       if(Math.abs(this.wanted)<=holds){
         this.force=this.wanted
-        this.dares=Math.min(1,this.dares+forgets*dt)
+        this.dares=Math.min(1,this.dares+(this.sand>0?Math.max(TRIES,forgets):forgets)*dt)
         this.passes=approach(this.passes,this.dares,dt/takes)
         this.late=0
         return

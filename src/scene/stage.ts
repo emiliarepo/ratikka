@@ -1661,6 +1661,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!level.compact&&level.detail===2&&!covered)arcs.update(game.clock,step,ctx.hour,camera,runners())
       const own=game.walking||isTrain(game.stock)?undefined:ownTram()
       if(!level.compact&&level.detail>=1&&!covered)wake.update(game.clock,step,ctx,camera.position,life.cars,fleet.visible,own)
+      if(!level.compact&&level.detail>=1&&!covered&&game.train instanceof Cab)wake.pours(game.clock,step,game.route,game.train)
       if(!covered&&level.detail===2)answers?.update(game.clock,step,ctx,camera,life.cars,own?[...fleet.visible,own]:fleet.visible,(x,z)=>city.ground.surface(x,z,camera.position.y),level.passes===3)
       litter?.update(ctx.time,covered||level.detail!==2?undefined:ctx.year?ctx.year.fallen>0?'autumn':undefined:ctx.season==='winter'?undefined:ctx.season,camera.position,wake.near,wetness(ctx),level.passes===3,ctx.year)
       life.guests=scenes.update({...ctx,stories,forward,walker:game.walking?game.walker:null,people:life.people,

@@ -84,8 +84,8 @@ Check a change with `tests/springs.test.mts`.
 
 Only the tram or train that somebody drives has motors and wheels of its own. Computer trams follow their timetable. `src/travel/traction.ts` gives each bogie its load, its grip and a slip control, `src/travel/drives.ts` has the numbers of each stock, and `src/travel/railhead.ts` says what lies on the rail. The sum of the bogies is `Cab.acceleration`, and everything that sways, spills or nods reads that one number.
 
-- **Grip.** Dry .36, wet .17, first drops .12, frost .12, snow .11, wet leaves .09, with waves of 10 to 30 m. Leaves lie where a tree that sheds them stands within ten metres. Sand makes a rail half as good again, and no better than .2.
-- **A slip.** The wheels run up or drag, the control lets go after about half a second and takes hold again, and sand falls before that bogie. A bogie that slips tells the others. Each slip lasts one or two seconds. A new tram with half a lever never slips.
+- **Grip.** Dry .36, wet .17, first drops .12, frost .12, snow .11, wet leaves .09, with waves of 10 to 30 m. Leaves lie where a tree that sheds them stands within ten metres. Sand doubles that, and gives no more than .24.
+- **A slip.** The wheels run up or drag, the control lets go after about half a second and takes hold again, and sand falls before that bogie for four seconds. With sand under it the control soon tries for full force again. A bogie that slips tells the others. Each slip lasts one or two seconds. A new tram with half a lever never slips.
 - **The brake.** Motors down to walking speed, then discs. The quick brake adds magnets, which need no grip.
 - **The lever.** No desk here has steps. The hand feels the middle and the two ends. On the Valmet the quick brake lies past a detent, as in its manual. Nothing is published about the levers of the Artic and the X34, so they have no more than that.
 - **Room.** `Cab.stopping()` looks at the rail and the slope ahead, and `drive()` in `src/travel/separation.ts` brakes early enough for the tram ahead. If the service brake cannot hold on a slope, it takes the magnets too.
@@ -94,7 +94,7 @@ Only the tram or train that somebody drives has motors and wheels of its own. Co
 | --- | --- | --- |
 | Valmet, dry | 45 m | 44 m |
 | Valmet, dry, quick brake | 29 m | 28 m |
-| Valmet, oil or wet leaves | 88 to 107 m | about 110 m |
+| Valmet, oil (measured) or wet leaves (game) | 88 to 107 m | 79 m |
 
 The measurements are of car 70 in [accident report B2/2008R](https://www.era.europa.eu/system/files/2023-07/B2_08R_Report-130608.pdf). No figures of the X54 and the X34 were found. Theirs are estimates from cars like them, and their quick brake is the one that the game had before.
 

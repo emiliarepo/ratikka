@@ -60,8 +60,16 @@ test('a Valmet brakes as measured, and leaves make the way longer but not endles
   assert(quick>24&&quick<33,`measured 29 m, drives ${quick}`)
   for(const stock of ['x54','valmet'] as const){
     const good=way('dry',stock,40),bad=way('leaves',stock,40)
-    assert(bad>good+8&&bad<120,`${stock} ${good} and ${bad}`)
+    assert(bad>good+(stock==='valmet'?20:2)&&bad<(stock==='valmet'?85:60),`${stock} ${good} and ${bad}`)
     assert(way('leaves',stock,40,{brake:1,emergency:true})<good+3,'the magnets need no grip')
+  }
+})
+
+test('a careful driver loses less than half a tram on first drops and frost',()=>{
+  const way=(on:Railhead,stock:Stock)=>ride(cabOn(on,stock,45/3.6),{brake:.75},60).metres
+  for(const [stock,half] of [['x54',17],['x34',13.5],['valmet',13.2]] as const)for(const on of ['first','frost'] as const){
+    const more=way(on,stock)-way('dry',stock)
+    assert(more<half,`${stock} on ${on} needs ${more} m more`)
   }
 })
 

@@ -22,7 +22,7 @@ interface Air {readonly u:Pick<Sky['u'],'skyMid'|'horizon'|'shaded'|'sunlight'|'
 /** A tram on the street, as the fleet lists it. */
 export interface Tram {readonly entry:{uid:string|number;key:string;s:number;speed:number};readonly train:Cars}
 interface Cars {readonly sections:readonly {length:number;group?:T.Object3D}[]}
-interface Line {pose(s:number,lateral:number,out:Pose):Pose}
+export interface Line {pose(s:number,lateral:number,out:Pose):Pose}
 
 const kinds=['mist','powder','bead','lump','leaf','drip'] as const
 type Kind=typeof kinds[number]
@@ -137,6 +137,8 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
 }
 const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 
+/** What the sand of a driven tram needs to know of it. */
+export interface Sander {s:number;speed:number;direction:number;wheels:{bogies:readonly {at:number;sand:number}[]}}
 /** Tells where leaves lie: a tree that sheds them stands within some ten metres. */
 export function createLeafy(tiles:ReadonlyMap<string,Tile>){
   const groves=new WeakMap<Tile,Set<number>>()
@@ -302,6 +304,15 @@ export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record
       }
       near.sort((a,b)=>a.dist-b.dist)
       pool.update(clock,ctx.night)
+    },
+    /** Sand that runs out of its pipes before the bogies that need it. Most of it stays on the rail, and the wheel blows a little dust off. */
+    pours(clock:number,step:number,route:Line,{s,speed,direction,wheels:{bogies}}:Sander){
+      if(!(step>0&&step<.5)||Math.abs(speed)<.3)return
+      for(const b of bogies)if(b.sand>0)for(const side of [-.5,.5])for(let n=Math.floor(16*step+rand());n>0;n--){
+        const {x,y,z,tx,tz}=route.pose(s+direction*(b.at+1.2-.5*rand()),0,pose),out=side*(.2+.9*rand()),along=speed*(.2+.2*rand())
+        if((x-eye.x)**2+(z-eye.z)**2<REACH**2)
+          pool.add('powder',clock+step*rand(),x-tz*side,y+.05+.08*rand(),z+tx*side,tx*along-tz*out,.1+.25*rand(),tz*along+tx*out,.5+.5*rand(),.06,.35+.3*rand(),.3)
+      }
     },
     clear(){pool.clear();splashed.clear();heard.clear();rustled.clear()},
     dispose(){pool.dispose()}

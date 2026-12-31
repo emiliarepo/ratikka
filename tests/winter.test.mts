@@ -203,7 +203,8 @@ test('sand stops the wheels slipping for a while and only where it helps',()=>{
   }
   const bare=run(false),sanded=run(true)
   assert(sanded.slip<.05,String(sanded.slip))
-  assert(sanded.speed>bare.speed+.5,`${sanded.speed} after ${bare.speed}`)
+  // The bare one gets sand too, a moment later, from its slip control.
+  assert(sanded.speed>bare.speed+.1,`${sanded.speed} after ${bare.speed}`)
   assert.equal(sanded.dropSand(),true,'more sand while it runs out')
   assert.equal(sanded.dropSand(),false,'not twice at once')
   for(let i=0;i<120*(SANDING+1);i++)sanded.step(STEP,{power:1})
