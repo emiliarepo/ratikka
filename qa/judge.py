@@ -57,7 +57,11 @@ def sheet(text):
     return data.reshape(-1, 640, 4)
 
 
-def take(page, view, samples, seconds):
+def take(page, name, samples, seconds):
+    view = VIEWS[name]
+    # The clouds go on while a page loads and while another view is traced. So each view has a time of its own for them. It must lie far ahead of the one
+    # before, or the clouds would not be drawn anew.
+    page.evaluate('at=>{const s=player.stage;s.days.fixed=s.photoDays.fixed=true;s.sky.u.cloudPhase.value=at}', 1e5*(1+list(VIEWS).index(name)))
     page.evaluate(TAKE, [view, 3, 60, 1.5])
     live = page.evaluate('()=>judge.live()')
     traced = page.evaluate('a=>judge.traced(...a)', [samples, seconds])
@@ -158,6 +162,8 @@ def main():
     parser.add_argument('--seconds', type=float, default=300, help='The longest that one view may be traced')
     parser.add_argument('--width', type=int, default=1280)
     args = parser.parse_args()
+    if unknown := set(args.names) - set(VIEWS):
+        parser.error('No such view: '+', '.join(sorted(unknown)))
     if args.read:
         return read(args.read, args.against)
     if not args.stage:
@@ -172,8 +178,8 @@ def main():
         page.evaluate(code)
         # The calendar draws a day by lot for each opening, and two runs would have two suns.
         page.evaluate('()=>{player.stage.calendar.fixed=false}')
-        for name in args.names or VIEWS:
-            films, shown, told = take(page, VIEWS[name], args.samples, args.seconds)
+        for name in [name for name in VIEWS if name in (args.names or VIEWS)]:
+            films, shown, told = take(page, name, args.samples, args.seconds)
             np.savez_compressed(args.out/f'{name}.npz', **{k: v.astype(np.float16) for k, v in films.items()})
             for one, label in zip(shown, ('live', 'traced')):
                 one.save(args.out/f'{name}-{label}.jpg', quality=92)
