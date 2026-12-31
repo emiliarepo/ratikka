@@ -9,7 +9,7 @@ export const releasedEast={
   metro:'abf4c2ba56e5ff651af7ebf65b68fa2bc95e5d7afa034bb98fe7b467d196fafa',
   branchFit:'ad3d0162e7a9e2ee37640bf64de434eb5100000a6c27d43e9c04bd2336a72c66',
 } as const
-const guards=['-41_-3','24_-15','28_-21','28_-22','36_-23','37_-23','37_-24','38_-24','38_-25']
+export const guards=['-41_-3','24_-15','28_-21','28_-22','36_-23','37_-23','37_-24','38_-24','38_-25']
   .map(k=>'tiles/'+k+'.rc')
 const baselineNames=['city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp']
 const extras=['piers.rc','traffic.rc','walkers.rc','marine.rc','signals.rc','metro.rc','metro-world.rc']

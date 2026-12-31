@@ -1,10 +1,11 @@
 import {hydrate} from './spatial.js'
 import type {TramWays} from '../streets/signals/tracks.js'
 import {asset} from '../../core/city-url.js'
+import {cityFetch} from '../../core/ahead.js'
 import {patiently} from '../../core/patient.js'
 export {asset}
 export async function cityResponse(url:URL,signal?:AbortSignal){
-  const response=await fetch(url,{signal})
+  const response=await cityFetch(url,{signal})
   if(!response.ok)throw Error('Missing '+new URL(url).pathname+' ('+response.status+')')
   const body=response.body
   if(url.pathname.endsWith('.json')||!body)return response
