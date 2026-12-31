@@ -64,6 +64,7 @@ import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {setPieceSites} from '../life/encounters/setpieces.js'
 import {createFlora,understory} from '../town/flora/index.js'
+import {stance} from '../town/flora/stance.js'
 import {undergrowth} from '../town/flora/undergrowth.js'
 import type {PackedSheets} from '../town/flora/packed.js'
 import {drawInStretches} from '../render/stretches.js'
@@ -907,14 +908,14 @@ export class CityView {
     for(const station of this.scenery)plants=station.plants?.({key:tile.key,plants})??plants
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     if(!this.mobile)plants=plants.filter(([x,,z,,kind])=>kind!=='flower'||surfaceId(tile,x,z)!==BED)
-    const tall=plants.filter(item=>item[3]>=2.2)
+    const grown=plants.filter(item=>item[3]>=2.2),tall=this.level.passes===3?stance(tile,grown):grown
     const blended=level===0&&(this.level.compact||this.lod().high>34)
     // Only Ultra has the young trees of a wood.
     const wood=this.level.passes===3?[...tall,...undergrowth(tile,tall)]:tall
     const groups=tall.length?[this.flora.makeTile(wood,2,blended,level===0)]:[]
     if(blended&&tall.length){
       groups.push(this.flora.makeTile(wood,0,true))
-      const feet=this.flora.feet?.makeTile(tile,tall)
+      const feet=this.flora.feet?.makeTile(tile,tall.map(([x,y,z,high,kind,seed,id])=>[x,y,z,high,kind,seed,id]))
       if(feet)groups.push(feet)
     }
     if(level<2){

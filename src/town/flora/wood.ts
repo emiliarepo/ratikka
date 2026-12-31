@@ -17,7 +17,7 @@ import {leafMap,shootMap} from './leaf-maps.js'
 import {SNOWY} from './portrait.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
 import {BARE_TOP} from './seasons.js'
-import {freshOf,leafTone,seasonOf} from './leaves.js'
+import {boughOf,freshOf,keptOf,leafTone,seasonOf,sheerOf} from './leaves.js'
 import {FAR_FULL} from './portrait.js'
 import {NEEDLE,TWIG,WHITE_FROM,WHITE_TO} from './habits.js'
 import {BESIDE,BROADEN,CAST,CASTS,CAST_FAR,COARSE,GRAIN,LEAF,LINE,PIXEL,RINGS,SMALL,SPREAD} from './timber.js'
@@ -80,7 +80,7 @@ export class WoodMaterial extends SheenMaterial {
       const code=round(grain.w.div(GRAIN[3]).mul(32767)).sub(LEAF.first).max(0).toVar()
       const which=floor(code.div(LEAF.corners).add(.0001)).toVar(),corner=code.sub(which.mul(LEAF.corners)).toVar(),along=step(2.5,corner),across2=corner.sub(along.mul(3)).sub(1)
       const shape=floor(which.div(LEAF.tones).add(.0001)).toVar(),tone=which.sub(shape.mul(LEAF.tones)).toVar()
-      const own2=fract(grain.y.mul(57.3)).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,mix(.16,1.1,smoothstep(0,.42,fract(phase.mul(3.17)))),u.autumn))
+      const own2=fract(grain.y.mul(57.3)).toVar(),bough=boughOf(place,phase).toVar(),share=u.leaves.mul(mix(1,mix(BARE_TOP.low,BARE_TOP.high,smoothstep(BARE_TOP.from,BARE_TOP.to,place.y)),u.autumn)).mul(mix(1,keptOf(kept,phase,bough),u.autumn))
       // The shadow has larger leaves and fewer of them, and is as full.
       const big=mix(range.mul(SPREAD),range.sub(RINGS[1]).max(0).mul(BROADEN),mix(step(-.5,own.z),1,glimpsed)).add(1).toVar(),stays=smoothstep(grain.y.mul(.85),grain.y,share.div(big.mul(big))).mul(still).toVar()
       // No light finds its way through many layers, but one layer of small leaves would let the boughs through. The shadow keeps its gaps.
@@ -124,7 +124,7 @@ export class WoodMaterial extends SheenMaterial {
       body.assign(vec4(radius,height,place.y,n.z))
 
       // No two leaves have the same green. Those inside see others and little of the sky.
-      const tree=vec3(floor(own.y).div(255),select(own.z.lessThan(-.5),own.z.negate().sub(1),own.z),fract(own.y)).toVar(),fresh=seasonOf(u,tree,kept,phase,grain.z,place.y,own2).toVar()
+      const tree=vec3(floor(own.y).div(255),select(own.z.lessThan(-.5),own.z.negate().sub(1),own.z),fract(own.y)).toVar(),fresh=seasonOf(u,tree,kept,phase,grain.z,place.y,own2,bough).toVar()
       // Far off the side of a leaf cannot be told. In a hard gust many of them are pale there too.
       const turnedOver=smoothstep(.85,1.6,blows).mul(smoothstep(12,42,range)).mul(smoothstep(.25,.6,own2)).mul(leaf).mul(.6)
       fresh.assign(mix(fresh,vec3(dot(fresh,vec3(.3,.59,.11))).mul(vec3(1.75,1.95,1.6)),turnedOver))
@@ -242,7 +242,7 @@ export class WoodMaterial extends SheenMaterial {
       })
       return vec4(colour,1)
     })()
-    this.normalNode=mix(raised(relief,normalize(facing)),normalize(mix(normalFlat,normalize(facing),blade.w.mul(.6).add(.15))),step(1.5,needle))
+    this.normalNode=mix(raised(relief,normalize(facing)),normalize(mix(normalFlat,normalize(facing),blade.w.mul(.4).add(.5))),step(1.5,needle))
     this.roughnessNode=mix(soak.mul(-.34).add(.92),mix(.44,.9,max(step(seen,0),blade.w)),step(1.5,needle))
     this.outputNode=vec4(output.rgb,MARK)
     this.side=DoubleSide
@@ -250,6 +250,6 @@ export class WoodMaterial extends SheenMaterial {
   }
   override setupLightingModel(){
     const needle=varyingProperty('float','woodNeedle'),far=varyingProperty('vec4','woodBlade').w,seen=faceDirection as unknown as F,is=step(.5,needle),needles=is.sub(step(1.5,needle)),crown=varyingProperty('vec4','woodCrown')
-    return new LeafLight(this._u,mix(15,mix(1,2,needles),is),float(.7),true,false,{is,upper:normalize(normalFlat.mul(seen).add(tilt)),seen,far:max(far,needles),vein,crown:{from:crown.xyz,mean:crown.w,alone:.5,needles}})
+    return new LeafLight(this._u,mix(15,mix(1,2,needles),is),float(.7),true,false,{is,upper:normalize(normalFlat.mul(seen).add(tilt)),seen,far:max(far,needles),vein,crown:{from:crown.xyz,mean:crown.w,alone:.5,needles,sheer:sheerOf(varyingProperty('vec2','woodKind').x)}})
   }
 }

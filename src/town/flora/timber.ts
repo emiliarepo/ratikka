@@ -19,6 +19,8 @@ export const SMALL=7.5
 /** Metres around the eye in which a dense wood spares nothing. */
 export const BESIDE=8
 const TALL=15
+/** The share of the sky without which a bough has no leaves. */
+const DARK=.25
 /** What one stands for in each part of `grain`, which is packed like the rest: 20 bytes for a point. */
 export const GRAIN=[.07,1,2,6] as const
 
@@ -203,14 +205,17 @@ export function timber(stems:readonly Stem[],seed:number,coat?:Needles|Leaves,re
     const all:Place[]=[],box=leafBox(sort),fill=shareOf(sort)*(box.to-box.from)*box.half*2,own=(shoot:number)=>shootOf(sort,shoot).leaves.reduce((sum,{long})=>sum+long*long,0)*fill*size*size
     const each=Array.from({length:LEAF.shoots},(_,shoot)=>own(shoot)).reduce((a,b)=>a+b)/LEAF.shoots,length0=shootOf(sort,0).long*size
     // Most leaves lie on the masses, like tiles on a roof. Those along the twigs between them are few, so that each mass has shade below it.
-    const lumps=massesOf(stems,masses,reach,r),share=lumps.reduce((sum,m)=>sum+m.size**2,0)
+    const grew=massesOf(stems,masses,reach,r),share=grew.reduce((sum,m)=>sum+m.size**2,0)
+    // What stands in the shade of the others gets no leaves. There the boughs show, and the sky behind them.
+    const under=shadeIn(grew.flatMap(({at,size:wide,tufts})=>tufts.map(way=>({root:at.clone().addScaledVector(way,wide*.7),area:area*wide**2/share/tufts.length}))),masses.thick)
+    const lit=(p:Point)=>skyOf(under(p)),lumps=grew.filter(({at})=>lit(at)>DARK)
     const held=(p:Point)=>lumps.some(({at,size})=>Math.abs(p.y-at.y)<size*.8&&Math.hypot(p.x-at.x,p.z-at.z)<size)
     for(const {points,order} of stems){
       if(order<3)continue
       const last=points.length-1
       let length=0
       for(let i=1;i<=last;i++)length+=points[i].distanceTo(points[i-1])
-      if(r()>(held(points[last])?.8:.16))continue
+      if(r()>(held(points[last])?.8:.16)||lit(points[last])<DARK)continue
       const many=Math.max(1,Math.round((order===3?length*.45:length)/(apart*length0)))
       for(let k=0;k<many;k++){
         const t=1-(k/many)*(order===3?.45:.95),at=Math.min(last-1,Math.floor(t*last)),root=points[at].clone().lerp(points[at+1],t*last-at),dir=new Point(),face=new Point()
