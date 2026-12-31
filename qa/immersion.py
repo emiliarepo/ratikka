@@ -145,6 +145,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   if(s.nights)s.nights.fixed=v.aloft??{}
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  // Metres to a front that comes in.
+  if(v.front&&s.days){s.passing.step(0,a.settings);s.passing.begin(190-v.front/13)}
   if(v.open){
     const at=g.route.stops.findIndex(stop=>Math.abs(stop.s-v.at)<1)
     Object.assign(g.train,{doors:1,open:true,stop:at,doorSide:g.route.stops[at].side})

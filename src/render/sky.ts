@@ -101,7 +101,7 @@ export function cloudsOver(u:SkyUniforms,d:Node<'vec3'>,behind:Node<'vec3'>,wide
     // Far clouds take the colour of the air in front of them. An overcast day is grey but not hazy, so its deck shows its bands down to the shore.
     // A front is dark down to the ground, and grey rather than blue.
     const gust=gustAt(u,d).toVar()
-    tint.assign(mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),gust.mul(.6)))
+    tint.assign(mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),gust.mul(.6)).mul(mix(1,open.mul(1.5).add(sunny).add(.08).min(1),gust)))
     const near=exp(far.negate().div(mix(mix(26000,60000,u.lid),60000,gust))),shown=share.mul(smoothstep(.001,mix(.05,.006,gust),h)).toVar()
     out.assign(vec4(mix(out.rgb,mix(behind,tint,near),shown),out.a.mul(shown.oneMinus())))
     // The storm stands lower than all other clouds, or before them.
