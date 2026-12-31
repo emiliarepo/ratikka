@@ -38,10 +38,14 @@ function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory']
 
 /** By day the eye has closed for the street, and what is bright in a hall comes to the same pale plaster: the brighter a surface, the more of its light goes. A lamp
  * beside a wall then leaves no white patch on it, and dark wood stays as it is. By night nothing changes. */
-function easeDay({indirectDiffuse}:Parameters<Shape>[0]){
+function easeDay({indirectDiffuse}:Parameters<Shape>[0],by=1.4){
   const bright=dot(indirectDiffuse,vec3(.2126,.7152,.0722)),day=smoothstep(-.08,.2,tones.sunDir.y)
-  indirectDiffuse.divAssign(bright.mul(day).mul(1.4).add(1))
+  indirectDiffuse.divAssign(bright.mul(day).mul(by).add(1))
 }
+
+/** Lamps hang over a room, so the seat of a chair is brighter than its side, and that is brighter than what looks down. Without it every side of a
+ * table was alike, as in a drawing. */
+const fromAbove=(least:number)=>mix(float(least),1.12,normalWorldGeometry.y.mul(.5).add(.5))
 
 /** How far a surface turns to the arched window in the west end. */
 const facingWest=(axis:readonly [number,number])=>turned(axis,normalWorldGeometry).x.mul(-.4).add(.6)
@@ -266,7 +270,7 @@ export const wingDaylight:Shape=light=>{
   const between=(x:Node<'float'>,a:number,b:number,edge:number)=>smoothstep(a-edge,a,x).mul(smoothstep(b,b+edge,x).oneMinus())
   const low=mix(1.25,1.75,between(p.x,south.u0-.12,south.u1+.12,.08)),high=between(p.z,west.v0-.1,west.v1+.1,.1)
   const lamps=mix(mix(mix(low,.66,high),.8,smoothstep(end.v1-.1,end.v1,p.z).oneMinus()),1.6,open)
-  indirectDiffuse.mulAssign(mix(1,lamps,day))
+  indirectDiffuse.mulAssign(mix(1,lamps,day).mul(fromAbove(.72)))
   indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.84,.93,1.06)).mul(share).mul(day))
   easeDay(light)
 }
@@ -278,9 +282,11 @@ export const diningDaylight:Shape=light=>{
   const p=turned([east.x-origin.x,east.z-origin.z],positionWorld.sub(vec3(origin.x,0,origin.z)))
   const windows=exp(float(westDining.v1).sub(p.z).max(0).mul(-.2)),arch=exp(max(float(entrance.u0).sub(p.x),p.x.sub(entrance.u1)).max(0).mul(-.24))
   const day=smoothstep(-.08,.2,tones.sunDir.y)
-  indirectDiffuse.mulAssign(mix(1,2.3,day))
+  // The tall windows stand in the south.
+  const n=turned([east.x-origin.x,east.z-origin.z],normalWorldGeometry),side=mix(1,n.z.mul(.2).add(.97),day)
+  indirectDiffuse.mulAssign(mix(1,1.95,day).mul(fromAbove(.6)).mul(side))
   indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(.9,.95,1.02)).mul(windows.mul(.34).add(arch.mul(.16)).add(.05)).mul(day))
-  easeDay(light)
+  easeDay(light,.9)
 }
 
 /** Sun and sky through a rectangular roof light, in the hall's own axes.

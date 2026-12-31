@@ -246,7 +246,7 @@ export function grain(kind:'plaster'|'terrazzo'|'planks'):Texture{
     }else{
       // Soft clouds of an old coat of paint. Marks with corners looked like cloth on the wall.
       for(let i=0;i<70;i++){
-        const x=next()*512,y=next()*512,r=40+next()*110,ink=next()<.5?'120,106,84':'255,255,255',most=ink==='255,255,255'?.1:.05
+        const x=next()*512,y=next()*512,r=40+next()*110,ink=next()<.5?'120,106,84':'255,255,255',most=ink==='255,255,255'?.05:.025
         for(const a of [x-512,x,x+512])for(const b of [y-512,y,y+512]){
           if(a+r<0||a-r>512||b+r<0||b-r>512)continue
           const cloud=c.createRadialGradient(a,b,0,a,b,r)
