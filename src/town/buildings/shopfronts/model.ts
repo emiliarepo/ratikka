@@ -1,6 +1,7 @@
 import {retail} from './retail.js'
 import {looksOf} from './looks.js'
 import type {Look} from './looks.js'
+import {corner,lunch,traderAt,traders,type Seller} from './names.js'
 import {occupied} from '../walls.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {classifyDistrict,described} from '../residential/districts.js'
@@ -176,24 +177,6 @@ export function displayPanels(value:unknown):readonly DisplayPanel[]{
 }
 
 const PAVING:ReadonlySet<number>=new Set([6,10,11,19,23])
-const traders=[
-  ['cafe','Kultamuru'],['books','Lukuraita'],['clothes','Helma & Havu'],['restaurant','Kattohaikara'],
-  ['florist','Suvikimppu'],['hairdresser','Kampalaine'],['cafe','Paahtopilvi'],['optician','Prismapaja'],
-  ['bakery','Kanelipiha'],['shoes','Askelpari'],['restaurant','Pikkukala'],['clothes','Villakajo'],
-] as const
-
-/** At the foot of a block in a suburb are other shops than in the middle of the town, and one of them has stood empty for a while. */
-const corner=[
-  ['convenience','Kulmakioski'],['restaurant','Pizzeria Uunilintu'],['hairdresser','Parturi Saksiniekka'],['empty','Vapaa liiketila'],
-  ['second_hand','Kierrätyskellari'],['restaurant','Lounas-Lempi'],['convenience','Lähikauppa Eväsreppu'],['hairdresser','Kampaamo Kiharakulma'],
-  ['restaurant','Kebab Lyhtypiha'],['craft','Suutari Kantapää'],['pub','Baari Peräpöytä'],['florist','Kukka-Orvokki'],
-  ['restaurant','Pizzeria Kivijalka'],['empty','Vapaa liiketila'],['convenience','Kioski Karkkipussi'],['beauty','Jalkahoitola Askel'],
-  ['pet_grooming','Trimmaamo Tassu'],['craft','Ompelimo Neulansilmä'],['restaurant','Grilli Nakkipiha'],['hairdresser','Hiushuone Latva'],
-] as const
-/** Among offices and workshops people buy lunch, and little else. */
-const lunch=[
-  ['restaurant','Lounas-Lempi'],['cafe','Kahvila Vuorotauko'],['restaurant','Lounasravintola Tarjotin'],['cafe','Aamukahvio Termos'],['restaurant','Henkilöstöravintola Kauha'],
-] as const
 const OLD=new Set(['classic','jugend','functional']),old=new WeakMap<Tile,boolean>()
 /** Streets of the time before the war have a shop in every house. Later the shops moved together, and most blocks have none. */
 function oldStreets(tile:Tile){
@@ -210,7 +193,7 @@ const keeps=(seed:number,one:number)=>(Math.imul(seed^seed>>>15,0x2c1b3c6d)>>>0)
 
 // Fill unsurveyed retail frontage only. Use the actual footprint and
 // pavement grade, leaving a break for the entrance between shops.
-function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>,sellers:readonly (readonly [string,string])[]=traders):StreetRow[]{
+function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType<typeof retail.get>,sellers:readonly Seller[]=traders):StreetRow[]{
   const suburb=sellers!==traders
   if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
     !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<(block?7:8)||
@@ -271,7 +254,7 @@ function shoppingStreet(tile:Tile,b:Building,highStreet:boolean,block:ReturnType
           return p.blocked||Math.abs(p.y-kerb.y)>.33
         }))continue
         // No house has the same shop twice while another one is free.
-        let n=key%sellers.length
+        let n=suburb?key%sellers.length:traderAt(x+dx*u,z+dz*u)
         if(taken.size<sellers.length)while(taken.has(sellers[n][1]))n=(n+1)%sellers.length
         const [kind,name]=sellers[n]
         taken.add(name)

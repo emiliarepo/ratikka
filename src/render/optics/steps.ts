@@ -4,12 +4,13 @@ import {develop} from '../film.js'
 import {Break,Fn,If,Loop,abs,acos,ceil,clamp,cos,countOneBits,cross,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sign,sin,smoothstep,step,uint,vec2,vec3,vec4} from 'three/tsl'
 import {underLamps} from '../gpu/lamplight.js'
-import {leafy,pictured,swapping,thin} from '../gpu/marks.js'
+import {leafy,pictured,roomy,swapping,thin} from '../gpu/marks.js'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,liesIn,look,looksAround,passes,pick,pictureNode,place,softShade,softSun,underPixel} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {Bodies} from './bodies.js'
 import type {Cells} from './cells.js'
+import {PLAIN,roomShare} from './rooms.js'
 import {initialLevel} from '../levels.js'
 import {mains} from '../mains.js'
 import {closeSun} from '../people-sun.js'
@@ -288,12 +289,14 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
       const traced=vec4(0).toVar(),fine=float(1e9).toVar()
       // A crown far away is a card, which cuts through the rough shape that the rays know in level slabs. Only those had cells, and each was a bright band.
-      if(cells)If(cells.share.greaterThan(0).and(room.lessThan(.99)).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
-        traced.assign(cells.at(at,up,far).mul(cells.share))
+      const housed=roomy(pick(marks,uv,space.size).a).toVar()
+      const part=cells?select(housed,roomShare,cells.share):float(0)
+      if(cells)If(part.greaterThan(0).and(room.lessThan(.99).or(housed)).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
+        traced.assign(cells.at(at,up,far,housed).mul(part))
         // The cells know all that is larger than they are.
         fine.assign(mix(1e3,max(.35,far.mul(.03)),smoothstep(0,.5,traced.w)))
       })
-      fine.assign(mix(min(fine,1e3),ROOM,room))
+      fine.assign(mix(min(fine,1e3),ROOM,select(housed,room.mul(smoothstep(0,.5,traced.w).oneMinus()),room)))
       // A tram or a house goes on behind the side that the picture shows. A twig does not.
       const thick=z.mul(.02).add(.55).toVar()
       Loop(LINES,({i})=>{
@@ -366,6 +369,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       // corner, and none is black. Walls and ceilings also get what the floor throws up, so a rail before a wall leaves no soot on it.
       const upward=smoothstep(.2,.9,dot(n,u.vertical)).toVar()
       out.assign(mix(vec4(light,open),vec4(0,0,0,mix(mix(.4,.1,upward),1,pow(close,mix(1.1,3,upward)))),room))
+      // Paint in a room whose light is traced was drawn as if it had PLAIN from everywhere. Where the cells know nothing yet, that stands.
+      If(housed,()=>{
+        const found=traced.rgb.div(max(traced.w,1e-3)).div(PLAIN*Math.PI),guess=vec3(mix(.5,1,close))
+        out.assign(vec4(mix(guess,found.mul(mix(1,close,.7)),smoothstep(0,.5,traced.w).mul(roomShare)),0))
+      })
     })
     return out
   })()
@@ -685,7 +693,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         c.mulAssign(sky.traced.mul(sky.noon).mul(1.2).mul(select(housed,0,own.mul(under.oneMinus()))).add(1))
         // No sun reaches a room by that map, and a lamp or its glow on the ceiling is bright by itself.
         const shining=smoothstep(.8,1.8,luminance(c).mul(u.exposure).mul(film))
-        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,mix(sunny,shining,under))))
+        const lamplit=roomy(markAt(lies)).toVar()
+        c.mulAssign(mix(max(near.rgb.add(near.a),vec3(own.mul(.6))),vec3(1),select(housed,1,select(lamplit,0,mix(sunny,shining,under)))))
         // The eye is open for lamps there, not for the shade of a street.
         c.mulAssign(under.mul(cinema.shallow).mul(-.38).add(1))
       }
