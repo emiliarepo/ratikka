@@ -292,6 +292,22 @@ test('tied hair has its own profile and curls fit beside the heaviest school bag
   }
 })
 
+test('small curls turn back into the hair with fine outer edges',()=>{
+  const look=lookOf(251,'summer',{proportions:true})
+  look.bag='none'
+  const {vertices}=sculpt(model,look,false,false)!
+  const {position,grain,index}=sculpt(model,look)!
+  let edges=0
+  for(let i=0;i<index.length;i++){
+    const a=index[i],b=index[i%3===2?i-2:i+1]
+    if(a<vertices||b<vertices||grain[2*a+1]<.4)continue
+    const length=Math.hypot(...[0,1,2].map(k=>position[4*a+k]-position[4*b+k]))/UNIT/look.head
+    assert.ok(length<.021)
+    edges++
+  }
+  assert.ok(edges>200)
+})
+
 test('tied hair clears the neck and separates into fine ends below the tie',()=>{
   const look=lookOf(57,'summer',{proportions:true})
   for(const hair of ['bun','ponytail','pigtails'] as const){

@@ -85,8 +85,8 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
     const h=capped?lerp(171,Math.min(hem,166),level):bald?lerp(192-39*ease((2.02-r)/.85),hem,v):lerp(227,hem,level**1.68)
     const top=taper?ease((h-148)/53):ease((h-136)/67),end=ease((v-.7)/.3)
     const cut=bald?6:thin?6:high?8:buzz?5:hair==='undercut'?3.4+24*top:
-      tied?7.5:curly?(coils?33:19):part?4+19*top:2.9+9*top
-    const curl=curly?4*Math.sin(i*2.7+j*1.9)+3*Math.cos(i*1.7-j*2.4):0
+      tied?7.5:curly?(coils?32:22):part?4+19*top:2.9+9*top
+    const curl=curly?2.5*Math.sin(i*2.7+j*1.9)+2*Math.cos(i*1.7-j*2.4):0
     const roll=hair==='undercut'?front*15*bump(v,.47,.29)*bump(a*dir,-.38,.83):
       part?front*(9*bump(a*dir,-.24,.89)-7*split)*Math.sin(Math.PI*v):
       hair==='short'?front*(10*bump(a*dir,-.32,.81)-4*split)*bump(v,.53,.34):0
@@ -126,7 +126,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
       (fade?.014:.011)*Math.min(i,n-i)+.0023*Math.sin(i*2.15+j*.92)+.0017*wave
     const thinness=(.16+(taper?-.05:.075)*back+.27*clipped*(1-back))*end**3+.1*clipped+.61*napeFade+(receding?.63:.32)*hairline
     const point=clay.vertex(hairPoint(look,p),tone,crown,along,tied?lerp(thinness-.19*napeFade,.76,rootFade**3):thinness)
-    return clay.comb(point,scalpNormal(x,y,z,false),curly?.44:.97)
+    return clay.comb(point,scalpNormal(x,y,z,false),curly?.76:.97)
   }))
   clay.sheet(rows,!bald)
   if(!bald){
@@ -148,7 +148,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
       const along=ease((Math.abs(u-20)-4)/3)
       const length=(sideLock?.007+.011*rand():(.0022+.009*rand())*(1-.13*along))*(1-.92*ease((.108-y)/.034))
       const drift=length*(.11+.53*rand())*(along>.5?side:dir)
-      const s=sideLock?.00057+.00076*rand():.00024+rand()*.00061
+      const s=sideLock?.00057+.00076*rand():.00019+rand()*.00041
       // Match the root to the fade underneath, especially over the ear.
       const pale=receding&&!sideLock?.92:taper?ease((.166-y)/.066)*along:0
       const tone=shade(blend(colour,skin,Math.min(.72,(sideLock?.043+.16*ease((j-5)/2):.13+.12*along)+.27*pale)),.81+.4*rand())
@@ -161,7 +161,7 @@ export function crop(clay:Clay,look:Look,colour:Ink,sweep:XYZ[],grown:number,loc
         const r=peak?1-1.22*t:sideLock?length*t/.025:0
         const follow=(k:number,start:number)=>sideLock||peak?lerp(start,lerp(sweep[row+lo][k],sweep[row+(lo+1)%40][k],f),r):start
         const p:XYZ=[follow(0,x)+rise*nx-travel*nz,sideLock||peak?follow(1,y):y+length*(.37-t),follow(2,z)+rise*nz+travel*nx]
-        const v=clay.vertex(hairPoint(look,p),tone,crown,.001+tip+s*d,peak?.37+.45*t:.11+.29*t)
+        const v=clay.vertex(hairPoint(look,p),tone,crown,.001+tip+s*d,peak?.37+.45*t:sideLock?.11+.29*t:.18+.36*t)
         return clay.comb(v,scalpNormal(...p,false))
       }
       const a=point(0,-1),b=point(0,1),c=point(.57,-.7),d=point(.57,.7),e=point(1,0)
@@ -465,41 +465,38 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     return
   }
 
-  // Raise rounded clumps off the combed surface. Close coils sit in
-  // more rows than the looser curls, with a smaller diameter.
+  // Short arcs emerge from the fitted hair and turn back into it.
+  // Eight points per curl leave room for a second row at the hairline.
   const adult=look.age>=17&&!covered
   if(curly&&adult){
-    const coils=hair==='afro',sides=coils?5:7
-    // Three triangles per side and two vertices plus a shared tip
-    // use fewer vertices per triangle than the straight locks.
-    const room=limit*10
-    const rings=coils?[8,15,20,25,30]:[7,15,22,25]
-    const layers=room/(sides*3*rings.reduce((a,b)=>a+b))
+    const coils=hair==='afro'
+    const rings=[9,15,21,26,30,32,35]
+    const layers=limit*9/(8*rings.reduce((a,b)=>a+b))
     clay.of('curls',()=>rings.forEach((count,row)=>{
-      const n=Math.floor(count*Math.min(1,layers))
+      const n=Math.floor(count*layers)
       for(let i=0;i<n;i++){
         const u=(i+.45*(row%2)+.32*noise())*40/n
-        const v=1+(Math.max(0,row+.26*noise())/(rings.length-1))**.81*6.62
+        const v=1+(Math.max(0,row+.29*noise())/(rings.length-1))**.81*6.86
         const [x,y,z]=point(u,Math.min(8,v))
         const len=Math.hypot(x,z),sx=x/len,sz=z/len
         const up=Math.max(0,y-.136),norm=Math.hypot(len,up),ny=up/norm,radial=len/norm
-        const radius=(coils?.016:.024)*(1+.23*noise()),turn=noise()*Math.PI
-        const tone=shade(base,.92+.21*noise())
-        // Local axes are the tangent to the ring, the slope towards
-        // the hairline, and the outward normal.
-        function offset(a:number,w:number,h:number):XYZ{
-          const along=w*Math.sin(a),down=w*Math.cos(a)
-          const out=down*ny+h*radial
-          return hairPoint(look,[x+out*sx-along*sz,y+ny*h-down*radial,z+out*sz+along*sx])
-        }
-        const rows=[.68,1].map((r,j)=>Array.from({length:sides},(_,k)=>{
-          const a=k*2*Math.PI/sides+turn+j*.36
-          const p=offset(a,r*radius*(1+.14*noise()),(j?-.34:.47)*radius)
-          const vertex=clay.vertex(p,shade(tone,j?.8:1),crown,.008*k,.14)
-          return clay.comb(vertex,[sx*radial,ny,sz*radial],.56)
-        }))
-        clay.sheet(rows,true)
-        clay.lid(rows[0],offset(0,0,radius*.6),tone,crown,true)
+        const radius=(coils?.007:.0105)*(1+.25*noise()),turn=noise()*Math.PI
+        const tone=shade(base,.97+.16*noise())
+        const lift=.006+.003*noise(),width=coils?.003:.004
+        const rows=[0,1,2,3].map(j=>{
+          const a=turn+j*.93,tip=j===0||j===3
+          const h=tip?-.003:lift
+          return [-1,1].map(side=>{
+            // The ring tangent and the slope towards the brow span
+            // the curl. Let the outside edge fray into the silhouette.
+            const r=radius+side*width*(tip?.46:1)
+            const along=r*Math.cos(a),down=r*Math.sin(a),out=down*ny+h*radial
+            const p=hairPoint(look,[x+out*sx-along*sz,y+ny*h-down*radial,z+out*sz+along*sx])
+            const vertex=clay.vertex(p,shade(tone,tip?.76:1),crown,r,tip?.14:side<0?.21:.44)
+            return clay.comb(vertex,[sx*radial,ny,sz*radial],.72)
+          })
+        })
+        clay.sheet(rows,false)
       }
     }))
     return
@@ -517,7 +514,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
     if(adult&&!parted&&at[1]>.024&&at[2]>.01)return
     const fall=clipped?.34:tight?.49+front*.38:curly?1.18:1
     if(clipped&&(!front||tight&&edge))return
-    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped||parted&&front?.55:1)
+    const width=(fine?.0024:edge?.0054:divide?.0034:.0058)*(.98+.36*b)*(clipped?.3:parted&&front?.55:1)
     const lift=(fine?.002:edge?.0026:.0015)*fall*(.89+.44*a)
     const brow=parted&&hair==='bob'&&part===20&&edge?front:0
     const drop=edge?(.007+.005*a+(parted?.017:.006)*long+front*(fringe+.008+.007*b))*(parted&&front?.46:fall)+brow*(.007+.005*c):0
@@ -540,7 +537,7 @@ export function dressHair(clay:Clay,look:Look,sweep:XYZ[],fringe:number,colour:I
       const tip=drop*t*t*t
       const h=y+ny*out-tip
       const wide=width*(j===0?.21:j===1?.8:j===2?1:j===3?.43:0)
-      const paint=shade(clipped?blend(tone,skin,.08*t):tone,edge?.93+.15*arc:1)
+      const paint=shade(clipped?blend(tone,skin,.24*t):tone,edge?.93+.15*arc:1)
       const vertex=(side:number)=>{
         const offset=side*wide+curl
         const px=x+nx*out-z/radial*offset,pz=z+nz*out+x/radial*offset-brow*tip*.22
