@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material} from 'three'
+import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture,ZeroFactor,type Material,type Mesh} from 'three'
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
@@ -154,7 +154,9 @@ test('on Ultra a wire marks every point that it touches, and nothing else looks 
     startGraphics(5)
     const ribbon=new WireRibbons()
     ribbon.wire([0,6,0],[0,6,30],.006,0x222222)
-    const {blending,blendSrcAlpha,blendDstAlpha,blendAlpha}=ribbon.finish('contact wire')!.material as Material
+    const wire=ribbon.finish('contact wire')!,{blending,blendSrcAlpha,blendDstAlpha,blendAlpha,depthWrite}=(wire.children[0] as Mesh).material as Material
+    // The ribbon of a far wire is much wider than the wire, so only what a near one leaves behind has a depth.
+    assert.deepEqual([(wire.material as Material).depthWrite,depthWrite],[false,true])
     assert.deepEqual([blending,blendSrcAlpha,blendDstAlpha,blendAlpha],[CustomBlending,ZeroFactor,ConstantAlphaFactor,THIN])
   }finally{startGraphics(before)}
   const seen=(mark:number)=>!!valueOf(thin(float(mark)))[0],half=2**-11
