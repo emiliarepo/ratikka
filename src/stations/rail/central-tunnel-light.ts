@@ -1,9 +1,11 @@
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RedFormat,Vector4} from 'three'
-import {EAST,WEST,FLOOR,DECK,flights,garage,garageFront,kerb,rooms,wallAway,within,type Spot} from './central-tunnel-plan.js'
+import {EAST,WEST,FLOOR,DECK,flights,garage,garageFront,kerb,nearestWall,posters,rooms,wallAway,within,type Room,type Spot} from './central-tunnel-plan.js'
 import type {Glints} from './central-tunnel-finish.js'
 import type {Work} from './ground-cuts.js'
 
 export interface TunnelLamp {u:number,v:number,h:number,power:number
+  /** From -1, new and cold, to 1, old and yellow. */
+  warm:number
   /** A round light in the ceiling, or the way of a long one with its length and width. */
   long?:readonly [du:number,dv:number,length:number,width:number]}
 
@@ -23,21 +25,37 @@ export function* walk(path:readonly Spot[],gap:number,first=gap/2){
     run+=l
   }
 }
+const DEAD=44
 function plan(){
   const lamps:TunnelLamp[]=[],tiled=rooms.filter(r=>r.finish==='tiles'),wide=rooms.find(r=>r.finish==='stone')
-  for(const path of paths)for(const {u,v,du,dv} of walk(path,1.9))for(const side of [-1.35,0,1.35]){
-    const a=u-dv*side,b=v+du*side,room=tiled.find(r=>within(r.outline,a,b))
-    if(!room||wallAway(room,a,b)<.45||lamps.some(l=>Math.hypot(l.u-a,l.v-b)<1.05))continue
-    lamps.push({u:a,v:b,h:room.ceiling(a),power:.86})
+  // Before the stairs into the west wing.
+  const end=tiled.find(r=>within(r.outline,-91,-183))
+  if(end)for(const [u,v] of [[-90.8,-182.8],[-93.3,-182.45],[-95.9,-182.45]] as const)hang(u,v,end)
+  for(const path of paths)for(const {u,v,du,dv} of walk(path,2.5))for(const row of [-1,0,1]){
+    // The outer rows keep a metre from the walls, where the tunnel is wide enough.
+    const on=(o:number)=>{
+      const a=u-dv*row*o,b=v+du*row*o,room=tiled.find(r=>within(r.outline,a,b))
+      return room&&wallAway(room,a,b)>=(row?.8:.45)?{a,b,room}:undefined
+    }
+    const place=row?[2.6,2.4,2.2,2,1.8,1.6,1.45].map(on).find(Boolean):on(0)
+    if(!place)continue
+    const {a,b,room}=place
+    if(lamps.some(l=>Math.hypot(l.u-a,l.v-b)<1.4))continue
+    hang(a,b,room)
+  }
+  function hang(a:number,b:number,room:Room){
+    // Twenty-six years of new tubes and old ones. One is out.
+    const luck=Math.abs(Math.sin(lamps.length*78.233)*43758.5453)%1,old=luck>.8
+    lamps.push({u:a,v:b,h:room.ceiling(a),power:lamps.length===DEAD?0:old?.78:.94+.16*luck,warm:old?1:-.35+.3*luck})
   }
   if(wide)for(const [i,o] of [-2.6,.35,2.75].entries())for(let u=WEST+1.5+i*1.1;u<EAST-.8;u+=3.3){
     const v=kerb(u)+o,dv=(kerb(u+.5)-kerb(u-.5)),n=Math.hypot(1,dv)
     if(wallAway(wide,u,v)<.45)continue
-    lamps.push({u,v,h:wide.ceiling(u),power:2.1,long:[1/n,dv/n,1.2,.16]})
+    lamps.push({u,v,h:wide.ceiling(u),power:2.1,warm:-.2,long:[1/n,dv/n,1.2,.16]})
   }
   // Two rows of tubes in the bicycle garage.
   for(const deep of [2.1,5.6])for(let u=garage.from+1.5;u<garage.to;u+=3.8)
-    lamps.push({u,v:garageFront(u)+deep,h:3,power:1.7,long:[1,0,1.4,.09]})
+    lamps.push({u,v:garageFront(u)+deep,h:3,power:1.7,warm:0,long:[1,0,1.4,.09]})
   return lamps
 }
 export const lamps:readonly TunnelLamp[]=plan()
@@ -52,6 +70,29 @@ const windows:readonly Window[]=[
     return {u,v,h:1.7,du:(u-p)/l,dv:(v-q)/l,area:width*1.1}
   })
 ]
+const step=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+const CORE=4.4,SKIRT=1.9
+let shining:{u:number,v:number,h:number,nu:number,nv:number,warm:number}[]|undefined
+const glowing=()=>shining??=posters.map(([id,u,v],i)=>{
+  const {at,nu,nv}=nearestWall(rooms.find(r=>r.id===id)!,u,v)
+  return {u:at[0]+nu*.1,v:at[1]+nv*.1,h:FLOOR+1.42,nu,nv,warm:[-1.6,2.2,-.4,1.4,-2.2][i%5]}
+})
+/** How far rain, slush and grit get from the open: 1 at a mouth or at the foot of a stair, and nothing after some 15 m. */
+export function wetAt(u:number,v:number){
+  let near=99
+  for(const [a,b] of open)near=Math.min(near,Math.hypot(u-a,v-b))
+  return Math.max(0,1-near/15)
+}
+const open:readonly Spot[]=[[EAST,-248],[EAST,-251],[EAST,-255],[WEST,-250],[WEST,-255],...flights.filter(f=>f.to!=='hall').map(f=>f.foot)]
+/** How much the shoes of twenty-six years have polished the floor: most along the middle of the way. */
+export function trodden(u:number,v:number){
+  let near=99
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1],[p,q]=path[i],du=p-a,dv=q-b,t=Math.max(0,Math.min(1,((u-a)*du+(v-b)*dv)/(du*du+dv*dv)))
+    near=Math.min(near,Math.hypot(u-a-du*t,v-b-dv*t))
+  }
+  return Math.exp(-((near/1.25)**2))
+}
 const CELL=4,REACH=8,cells=new Map<string,TunnelLamp[]>()
 for(const l of lamps){
   const i=Math.floor(l.u/CELL),j=Math.floor(l.v/CELL),n=REACH/CELL
@@ -61,14 +102,25 @@ for(const l of lamps){
   }
 }
 /** The light of the lamps and of the sky on a surface that faces `n`, both in yard metres with the height last. */
-export function lightAt(u:number,v:number,h:number,nu:number,nv:number,nh:number):[lamp:number,sky:number]{
-  let direct=0,near=0
+export function lightAt(u:number,v:number,h:number,nu:number,nv:number,nh:number):[lamp:number,sky:number,warm:number]{
+  let direct=0,near=0,warm=0
   for(const l of cells.get(Math.floor(u/CELL)+' '+Math.floor(v/CELL))??[]){
     const a=l.u-u,b=l.v-v,y=Math.max(l.h-h,.02),d2=a*a+b*b+y*y
     if(d2>REACH*REACH)continue
     const fade=(1-d2/(REACH*REACH))**2,d=Math.sqrt(d2)
-    direct+=l.power*fade*Math.max(0,(a*nu+b*nv+y*nh)/d)*(y/d)/(d2+.35)
-    near+=l.power*fade/(d2+6)
+    const down=y/d,facing=Math.max(0,(a*nu+b*nv+y*nh)/d)
+    // A round light has a bright beam that makes a pool, and a wide skirt whose edge draws an arc on the wall.
+    const one=l.long?facing*down/(d2+.35):facing*(CORE*step(.86,.985,down)+SKIRT*step(.4,.72,down))/(d2+.35)
+    direct+=l.power*fade*one
+    warm+=l.warm*l.power*fade*one
+    near+=l.power*fade*(l.long?1:.86)/(d2+6)
+  }
+  // Posters light the floor before them and the wall across.
+  for(const q of glowing()){
+    const a=q.u-u,b=q.v-v,y=q.h-h,d2=a*a+b*b+y*y
+    if(d2>30||d2<.02)continue
+    const d=Math.sqrt(d2),out=-(a*q.nu+b*q.nv)/d
+    if(out>0){const one=1.5*out*Math.max(0,(a*nu+b*nv+y*nh)/d)/(Math.PI*d2+2)*(1-d2/30);direct+=one;warm+=one*q.warm}
   }
   let sky=0
   for(const w of windows){
@@ -79,8 +131,8 @@ export function lightAt(u:number,v:number,h:number,nu:number,nv:number,nh:number
     sky+=w.area*out*(facing+.16)/(Math.PI*d*d+w.area*.8)
   }
   // Pale walls and the ceiling hand light on to each other. Less of it reaches the foot of a wall.
-  const bounce=Math.min(.6,near*.42)*(nh<-.5?.95:nh>.5?.6:.62+.12*Math.min(1,(h-FLOOR)/1.2))
-  return [Math.min(1.35,direct*1.05+bounce),Math.min(1.1,sky)]
+  const bounce=Math.min(.6,near*.42)*(nh<-.5?.86:nh>.5?.6:.62+.12*Math.min(1,(h-FLOOR)/1.2))
+  return [Math.min(1.5,direct*1.05+bounce),Math.min(1.1,sky),warm/(direct+bounce+.1)]
 }
 /** On a stair the sky takes over from the lamps on the way up. */
 export function stairLight(h:number,nh:number):[lamp:number,sky:number]{
