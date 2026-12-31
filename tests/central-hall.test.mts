@@ -154,6 +154,11 @@ test('the mirror follows the level hall floor and never draws that floor into it
   assert.ok(floor&&windows)
   assert.ok(room.objects.includes(windows)&&!room.objects.includes(floor))
   assert.equal(hall.polishedHall(at(-47,-32))?.objects,room.objects)
+  // Nor does any other floor that shows the mirror come into it, as the card refuses such a pass.
+  const mirrored=new Set<string>()
+  for(const one of room.objects)one.traverse(({name})=>mirrored.add(name))
+  assert.ok(mirrored.has('Ravintoloiden kalusteet'))
+  for(const name of ['Asemahallien lattia','Asemahallien märkä lattia','Ravintoloiden lattia'])assert.ok(root.getObjectByName(name)&&!mirrored.has(name),name)
   for(const outside of [at(-47,3),at(-47,-46,2),at(-47,-46,25),at(0,-46)])
     assert.equal(hall.polishedHall(outside),null)
   // The west end lies lower, and its floor mirrors at its own height.
