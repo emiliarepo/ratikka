@@ -41,10 +41,9 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   const group=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
   const grown=new Set<string>()
-  /** How much further than usual grown trees stand while a year goes by, as a flat picture cannot shed its leaves. */
   let year:Year|undefined,tinted=NaN
   /** Triangles that all of them may have. In a dense wood each tree gets fewer, and they end earlier. */
-  const most=()=>(initialLevel.deep?4.5e6:1e6)*(year?2:1),end=()=>year?Math.max(150,bareReach()):bareReach()
+  const most=()=>initialLevel.deep?4.5e6:1e6
   /** Copies for close by that cannot be drawn yet. */
   let owed:InstancedMesh[]=[]
   let season:Season='summer',stale=true,lastX=Infinity,lastZ=Infinity,wanted=sparing(),built=0
@@ -82,7 +81,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   /** Which copy a tree shows at a distance. Beside the eye it is the finest, however dense the wood. */
   const copy=(d:number,k:number)=>initialLevel.deep&&(d*k<RINGS[1]||d<BESIDE+STEP)?0:d*k<RINGS[2]?1:d*k<RINGS[3]?2:3
   /** Never so near that a flat picture stands among the trees beside the eye. */
-  const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,end()*(sparing()/k)**.7)
+  const endOf=(k:number)=>Math.max(initialLevel.deep?54:0,bareReach()*(sparing()/k)**.7)
   /** How much to spare so that these trees, by species and distance, do not have too many triangles. */
   function spared(trees:readonly (readonly [id:number,d:number])[]){
     let k=sparing()
@@ -116,7 +115,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
       const {array}=stand.mesh.instanceMatrix
       for(let i=0;i<stand.seeds.length;i++){
         const d=Math.hypot(array[i*16+12]-x,array[i*16+14]-z)
-        if(d>end()+STEP)continue
+        if(d>bareReach()+STEP)continue
         near.push([stand,i,d])
         trees.push([stand.id,d])
       }

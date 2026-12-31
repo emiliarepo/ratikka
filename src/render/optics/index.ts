@@ -359,7 +359,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         // Here the picture is whole: `history.picture` has the lit city at the size of the screen, before glow and lens, with
         // the metres in its fourth channel, below zero but for signs. Its matrix is that of `camera`.
         history.gather(display,continuous,lit.texture,made)
-        if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed)
+        if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed,u.exposure.value)
         // From here on the points are those of the screen, and the lens looks straight ahead.
         space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
         space.pixel.value.set(1/made.x,1/made.y)
@@ -371,7 +371,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         else if(tier>=2&&history){
           if(exposure)space.image.value=hdr.texture
           history.draw(display,continuous)
-          if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed)
+          if(ctx.exposed)(exposure??=createExposure()).draw(display,space.image,ctx.exposed,u.exposure.value)
         }
         shade()
       }

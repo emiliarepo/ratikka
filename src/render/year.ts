@@ -50,7 +50,7 @@ const GROUND:Knots=[[80,0],[128,1],[150,1],[204,0]]
 const GONE:Knots=[[128,0],[158,.4],[186,1],[325,1],[350,0]]
 const SNOW:Knots=[[157,0],[186,1],[250,1],[296,0]]
 const BANKS:Knots=[[166,0],[190,.45],[214,.72],[236,1],[256,1],[304,0]]
-const MARCH:Knots=[[236,0],[268,1],[288,1],[322,0]]
+const MARCH:Knots=[[236,0],[268,1],[298,1],[330,0]]
 const ICE:Knots=[[186,0],[214,.6],[246,1],[262,1],[290,0]]
 const FRESH:Knots=[[146,0],[160,1],[186,.8],[204,0],[214,0],[227,.7],[246,0]]
 
@@ -94,7 +94,7 @@ export function hoursAt(second:number){
 const CLOUD:Knots=[[0,.3],[5.4,.32],[7.6,.36],[10.2,.95],[16,.95],[18.6,.24],[21,.26],[23,.88],[23.8,.88],[26.2,.34],[FILM,.3]]
 const RAIN:Knots=[[10,0],[11.2,.65],[13,.6],[14,0]]
 const SNOWFALL:Knots=[[14.1,0],[15,.75],[16,.6],[17.2,0],[21.8,0],[22.6,.5],[23.6,0]]
-const WET:Knots=[[9.8,0],[11.4,1],[13.6,.85],[15.6,.3],[17,.1],[23,.1],[24.6,.85],[25.8,.55],[27.6,0]]
+const WET:Knots=[[9.8,0],[11.4,1],[13.6,.85],[15.6,.3],[17,.1],[23,.1],[24.2,.8],[25.2,.3],[26.4,0]]
 /** The northern lights of one night, very faint. */
 const LIGHTS:Knots=[[17.4,0],[18.4,.3],[18.9,.3],[19.6,0]]
 /** The weather of a usual year: rain in October, snow before Christmas and again in February, and clear cold days in between. */

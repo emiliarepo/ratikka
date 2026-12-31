@@ -9,15 +9,17 @@ import {Pass,look,passPicture,pictureNode,place} from '../gpu/passes.js'
 export function createExposure(){
   let [now,then]=[passPicture(),passPicture()],empty=true
   now.texture.name=then.texture.name='Exposure'
-  const picture=pictureNode(now.texture),before=pictureNode(then.texture),share=number(1)
+  const picture=pictureNode(now.texture),before=pictureNode(then.texture),share=number(1),turned=number(1)
   const lay=new Pass('Exposure',(()=>{
     const drawn=look(picture,place).toVar()
     // The fourth channel has the metres of the picture itself.
-    return vec4(mix(look(before,place).rgb,drawn.rgb,share),drawn.a)
+    return vec4(mix(look(before,place).rgb.mul(turned),drawn.rgb,share),drawn.a)
   })())
+  let opened=1
   return {
-    /** Lays one more picture on those before, and shows them all in its stead. */
-    draw(display:Display,image:TextureNode,{seconds,step}:{seconds:number;step:number}){
+    /** Lays one more picture on those before, and shows them all in its stead. `open` is how far the film is open now. The pictures before keep the brightness
+     * that they had on it, or each dawn would flash while the film closes. */
+    draw(display:Display,image:TextureNode,{seconds,step}:{seconds:number;step:number},open=1){
       const from:Texture=image.value,{width,height}=from.image as {width:number;height:number}
       if(now.width!==width||now.height!==height){
         now.setSize(width,height)
@@ -28,6 +30,8 @@ export function createExposure(){
       picture.value=from
       before.value=then.texture
       share.value=empty?1:1-Math.exp(-step/seconds)
+      turned.value=opened/open
+      opened=open
       empty=false
       lay.draw(display,now)
       image.value=now.texture

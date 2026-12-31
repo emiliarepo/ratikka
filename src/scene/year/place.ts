@@ -14,8 +14,8 @@ interface Sights {
   /** How many posts and trunks stand in the way between two places. */
   crossed(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number}):number
 }
-/** Metres that the stop may be away from the player, from the back of the shelter to somebody who sits in it, and along the bench. The eyes are `HIGH` above the ground. */
-const REACH=420,LEAN=.6,ALONG=.8
+/** Metres that the stop may be away from the player, from the back of the shelter to somebody who sits in it, and along the bench, where the display of the next departures hangs behind the eye. The eyes are `HIGH` above the ground. */
+const REACH=420,LEAN=.6,ALONG=-1.25
 export const HIGH=1.2
 /** No track may be nearer than this, in metres from its middle. A tram would run through the eye. */
 const CLEAR=2.4

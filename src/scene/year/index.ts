@@ -19,6 +19,8 @@ export interface YearPlayer extends BirdPlayer {game:Session;stage:Stage;setting
 const READY=1.6,FADE=.5
 /** So many times as fast as on the timetable the trams run. */
 const RUSH=5
+/** Seconds of the film among which it looks for its beginning. */
+const SEARCH=400
 /** Seconds of the film that lie on each other in one picture. Whatever stands still is sharp, and whatever passes is a streak. */
 const EXPOSED=.7
 /** The sun stands at this share of the way from noon to its setting, every day, so that its shadows only sweep. */
@@ -67,7 +69,7 @@ export class YearFilm extends Bird {
     if(before)before.node.hidden=true
     this.time=stage.ctx?.time??0
     this.clouds=stage.sky.u.cloudPhase.value
-    this.start=Math.floor(game.clock/86400)*86400+14*3600
+    this.start=this.begin(Math.floor(game.clock/86400)*86400+14*3600)
     this.light={time:this.time,hour:14,season:'summer',weather:'clouds'}
     this.icicles=createIcicles(stand.stop,stand.y-HIGH)
     stage.scene.add(this.icicles.mesh)
@@ -78,6 +80,17 @@ export class YearFilm extends Bird {
     void this.listen().then(sound=>{
       if(films()&&stage.lens.bird===this&&this.t<0)this.reel=new Film(stage.display.domElement,['A year'],1920,sound)
     })
+  }
+  /** The moment from which trams stand at the stop in autumn and in the thaw, and leave the first picture, the snow and the low sun free. */
+  private begin(clock:number){
+    const {stage}=this.player,{x,z}=this.stand,row=Array.from({length:SEARCH+FILM},(_,i)=>stage.table.at(clock+i*RUSH).reduce((most,{key,s,speed})=>{
+      if(!/^\d/.test(key)||stage.routes[key].beyond(s,x,z,45))return most
+      return Math.max(most,speed<1?1:.6)
+    },0))
+    const worth=(from:number)=>row.slice(from,from+FILM).reduce((sum,near,t)=>sum+near*(t<2||t>27?-3:t>15&&t<23?-2:t>4?1:0),0)
+    let best=0
+    for(let i=1;i<SEARCH;i++)if(worth(i)>worth(best))best=i
+    return clock+best*RUSH
   }
   override get sky(){return this.light}
   override look(){}
