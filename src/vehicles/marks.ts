@@ -26,7 +26,7 @@ export function marksOn(places: readonly Rubbed[], seed: number): Mark[] {
   luck();
   return places.flatMap(({ z, y, count, long, half, strong, up, lean = 0.2 }) => Array.from({ length: count }, (): Mark => {
     // Most are short and faint.
-    const reach = long * (0.25 + 0.75 * luck() ** 2) / 2, turn = (luck() - 0.5) * 2 * lean + (up ? Math.PI / 2 : 0), wide = half * (0.6 + 0.4 * luck());
+    const reach = long * (0.15 + 1.15 * luck() ** 3) / 2, turn = (luck() - 0.5) * 2 * lean + (up ? Math.PI / 2 : 0), wide = half * (0.6 + 0.4 * luck());
     const dz = Math.cos(turn) * reach, dy = Math.sin(turn) * reach;
     // All of its width stays on the sheet, too.
     const inside = (x: number, [a, b]: [number, number]) => Math.min(b - wide, Math.max(a + wide, x));

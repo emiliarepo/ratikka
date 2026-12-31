@@ -106,7 +106,7 @@ export function doors(
       );
       if (solid) {
         const from = z + t * (width / 2 + 0.025), near: [number, number] = t > 0 ? [from, from + 0.26] : [from - 0.26, from];
-        drawMarks(b, marksOn([{ z: near, y: [0.72, 1.24], count: 16, long: 0.18, half: 0.004, strong: 0.9, lean: 0.25 }], Math.round((from + 20) * 100)), 1.1511, green, 2.4, [1, 2]);
+        drawMarks(b, marksOn([{ z: near, y: [0.72, 1.24], count: 16, long: 0.18, half: 0.004, strong: 0.9, lean: 0.25 }], Math.round((from + 20) * 100)), 1.1511, green, 2, [1, 2]);
       }
     }
     for (let i = 0; i < n / 2; i++) {
@@ -130,9 +130,9 @@ export function doors(
         const wide: [number, number] = [p - w / 2 + 0.034, p + w / 2 - 0.034], seed = Math.round((centre + 20) * 100);
         // Shoes and prams reach the foot of a leaf, and hands push at its yellow frame.
         drawMarks(leaf, marksOn([
-          { z: wide, y: [sill + 0.01, sill + 0.3], count: 15, long: 0.2, half: 0.0048, strong: 1, lean: 0.22 },
+          { z: wide, y: [sill + 0.01, sill + 0.3], count: 15, long: 0.2, half: 0.0048, strong: 1, lean: 0.35 },
           { z: wide, y: [sill + 0.25, base - 0.02], count: 8, long: 0.16, half: 0.0038, strong: 0.7, lean: 0.3 },
-        ], seed), x - 0.0004, green, 2.6, [sill, base]);
+        ], seed), x - 0.0004, green, 2, [sill, base]);
         for (const way of [-1, 1]) {
           const from = p + way * (w / 2 - 0.036);
           drawMarks(leaf, marksOn([{ z: [from - 0.012, from + 0.012], y: [base + 0.08, 1.9], count: 6, long: 0.14, half: 0.0036, strong: 0.85, up: true, lean: 0.1 }],

@@ -34,7 +34,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
     const aged = low ? seal : rubber();
     frame(aged, 1.164, 1.48, width - 0.003, 2.25, 0.025);
     // The overlap on the trailing leaf closes the seam between the moving frames.
-    if (!d.single && dir > 0) b.box(aged, 1.158, 1.48, d.z, 0.024, 2.243, 0.017);
+    if (!d.single && dir > 0) b.box(aged === seal ? seal : 0x05080a, 1.158, 1.48, d.z, 0.024, 2.243, 0.017);
     frame(yellow, 1.17, 1.48, width - 0.053, 2.2, 0.071);
     if (lit && !low) {
       // Riders see dark grey where the street sees yellow.
@@ -42,7 +42,9 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
       frame(0x43494c, 1.1685, 1.48, width - 0.053, 2.2, 0.0725);
       b.surface(0);
     }
-    frame(aged, 1.16, 1.48, width - 0.195, 2.058, 0.064);
+    frame(seal, 1.16, 1.48, width - 0.195, 2.058, 0.064);
+    // The black print of the pane, held by a narrow lip of rubber.
+    if (aged !== seal) frame(aged, 1.163, 1.48, width - 0.195, 2.058, 0.013);
     const u = (width - 0.323) / 2;
     b.strip(
       0x243945,
@@ -172,7 +174,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
           const from = d.z + (t * d.width) / 2, near: [number, number] = t > 0 ? [from + 0.01, from + 0.26] : [from - 0.26, from - 0.01];
           if (near[0] > start && near[1] < stop) drawMarks(b, marksOn([
             { z: near, y: [0.45, 1.08], count: 20, long: 0.18, half: 0.004, strong: 0.9, lean: 0.25 },
-          ], Math.round((from + 20) * 100)), 1.2012, green, 2.4, [0.19, 1.103]);
+          ], Math.round((from + 20) * 100)), 1.2012, green, 2, [0.19, 1.103]);
         }
         edge = d.z + d.width / 2;
       }

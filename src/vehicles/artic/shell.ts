@@ -105,7 +105,7 @@ function withMarks(model: Model): Model {
     const w = edge - 0.004, shut: [number, number] = [w - 0.056, w - 0.016], hinge: [number, number] = [-w + 0.016, -w + 0.056];
     const marks = marksOn([
       { z: [w - 0.24, w - 0.03], y: [1.106, 1.194], count: 6, long: 0.22, half: 0.034, strong: 0.4, lean: 0.1 },
-      { z: [w - 0.29, w - 0.02], y: [1.106, 1.194], count: 16, long: 0.11, half: 0.0045, strong: 0.9, lean: 0.35 },
+      { z: [w - 0.29, w - 0.02], y: [1.106, 1.194], count: 10, long: 0.12, half: 0.0045, strong: 0.65, lean: 0.25 },
       { z: shut, y: [0.75, 1.65], count: 5, long: 0.7, half: 0.017, strong: 0.35, up: true, lean: 0.02 },
       { z: shut, y: [0.7, 1.75], count: 14, long: 0.2, half: 0.004, strong: 0.85, up: true, lean: 0.12 },
       { z: hinge, y: [0.6, 1.5], count: 6, long: 0.16, half: 0.004, strong: 0.6, up: true, lean: 0.12 },
@@ -115,6 +115,12 @@ function withMarks(model: Model): Model {
     // The side draws in under the floor.
     const shape = markedShape(marks, y => 1.2148 - 0.07 * (Math.max(0, 0.56 - y) / 0.396) ** 1.4, model.materials.length);
     parts.set(MARKS + kind, [shape, shape]);
+    // Where the lips of two leaves meet, nothing lights the gap.
+    if (kind === 'double') {
+      const gap = markedShape([{ from: [edge - 0.001, 0.37], to: [edge - 0.001, 2.42], half: 0.0035, strong: 0 }], () => 1.2156, model.materials.indexOf('rubber'));
+      gap.open.fill(0);
+      parts.set('gap', [gap, gap]);
+    }
   }
   scratched.set(model, whole = { materials: [...model.materials, MARKS], parts });
   return whole;
@@ -132,7 +138,7 @@ function* shapeOf(model: Model, body: Body, livery: Livery, level: number, tip: 
   const doors: THREE.Group[] = [];
   if (level >= 0) for (const leaf of leaves) {
     const kind = leaf.single ? 'single' : 'double';
-    const door = yield* coatedSteps(model, [kind, ...(level < 2 ? [MARKS + kind] : [])].map(part => ({ part, level, at: leafAt(leaf) })), colours, plain);
+    const door = yield* coatedSteps(model, [kind, ...(level < 2 ? [MARKS + kind, ...(leaf.single ? [] : ['gap'])] : [])].map(part => ({ part, level, at: leafAt(leaf) })), colours, plain);
     if (!door) return;
     doors.push(door);
   }
