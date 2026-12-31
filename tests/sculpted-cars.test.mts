@@ -60,14 +60,19 @@ test('a sculpted car stands on its wheels inside its own sides, and what looks u
       assert.ok(lip>w-.035&&lip<w+.03,`the opening of body ${i} at ${axle} lies at ${lip}`)
     }
     for(const shape of parts.get(String(i))!){
-      let up=0,down=0,open=0
-      for(let k=0;k<shape.material.length;k++){
-        const y=shape.position[3*k+1],n=shape.normal[3*k+1]
-        if(shape.material[k]!==paint&&shape.material[k]!==gloss||Math.abs(n)<.9||y<(van?roof-.25:belt-.05)||y>roof+.01)continue
-        if(n>0){up++;open+=shape.open[k]}else down++
+      const {position:at,normal,index}=shape
+      const level=(k:number)=>(shape.material[k]===paint||shape.material[k]===gloss)&&Math.abs(normal[3*k+1])>=.9&&at[3*k+1]>=(van?roof-.25:belt-.05)&&at[3*k+1]<=roof+.01
+      let up=0,open=0
+      for(let k=0;k<shape.material.length;k++)if(level(k)&&normal[3*k+1]>0){up++;open+=shape.open[k]}
+      // Square metres seen from above. Only the folded edge of a lid and the underside of a spoiler look down, and they are narrow.
+      const area=[0,0]
+      for(let t=0;t<index.length;t+=3){
+        const [i,j,k]=index.subarray(t,t+3)
+        if(![i,j,k].every(level))continue
+        const [ax,az,bx,bz]=[at[3*j]-at[3*i],at[3*j+2]-at[3*i+2],at[3*k]-at[3*i],at[3*k+2]-at[3*i+2]]
+        area[normal[3*i+1]>0?0:1]+=Math.abs(ax*bz-az*bx)/2
       }
-      // The inner edge of a lid looks down, and nothing else does.
-      assert.ok(up>4*down,`body ${i}: ${up} corners look up and ${down} down`)
+      assert.ok(area[0]>1&&area[0]>12*area[1],`body ${i}: ${area[0].toFixed(2)} m² look up and ${area[1].toFixed(2)} m² down`)
       assert.ok(open/up>.8*255,`the roof of body ${i} sees ${open/up/255} of the sky`)
     }
   }
@@ -111,7 +116,8 @@ test('the side of every car is pressed sheet: along the doors its normal never s
       // A crease that climbs a little cuts one row on its way. A wave cuts them all.
       return Math.max(...rows.map(list=>list.toSorted((p,q)=>q-p)[1]))
     }
-    const doors=sway(.44,.68,front+r+.2,rear-r-.2)
+    // The flared lip of an arch ends 24 cm from the tyre.
+    const doors=sway(.44,.68,front+r+.24,rear-r-.24)
     assert.ok(doors<.04,`body ${i} sways by ${doors}`)
     if(!van)continue
     const wall=sway(1.12,1.75,belt-.6,rear+.45)
