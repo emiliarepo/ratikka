@@ -7,6 +7,7 @@ import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,cross,dFdx,dFdy,diffuseC
 import type {Node} from 'three/webgpu'
 import {surroundings,truly} from '../../render/rainlight/lacquer.js'
 import {showing} from '../../render/rainlight/around.js'
+import {lacquerMirror} from '../../render/rainlight/trace.js'
 import {SheenMaterial,openSky,seen,shelter,tunnelled,type Light} from '../../render/gpu/lit.js'
 import {streetSun,tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
 import {BLACK,METAL,PANE,WINDSCREEN,fromInside,lintel,mirror,place,backs,saloonBehind,saloonReflection,sight,sill,wall,type Room} from '../saloon/glass.js'
@@ -503,7 +504,7 @@ const saloon=seen((sum,light)=>{
       const turning=length(fwidth(ray)).mul(.5).min(.5).toVar()
       // Dirt lies over the clear coat and takes its shine.
       const share=glossy(facing).mul(soiled.mul(-1.25).add(1).max(.12)).mul(coat).mul(openSky).toVar()
-      const street=vivid(truly(ray,()=>image,one,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
+      const street=vivid(lacquerMirror(positionWorld.add(ray.mul(.06)),ray,soiled.mul(.05).add(.004).add(turning)),dark).toVar()
       street.addAssign(lines(ray,p.y).mul(dark))
       const sunlit=smoothstep(.12,.5,max(light.directDiffuse.r,max(light.directDiffuse.g,light.directDiffuse.b)).div(max(rgb.r,max(rgb.g,rgb.b)).max(.03))).mul(daylight)
       sum.assign(sum.mul(skirt).mul(.9).mul(share.oneMinus()).add(street.mul(share)).add(sunIn(ray,sunlit).mul(share)))

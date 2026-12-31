@@ -55,7 +55,7 @@ export function bentRay({ normal, p, along, panel, run }: Coat) {
   const folds = grain(vec2(along.mul(31), p.y.mul(1.7))).sub(0.5).mul(carRain).mul(0.03);
   // The lower panels bulge a little, the belt under the roof is round, and each upper edge turns away to the sky.
   const low = step(p.y, 1.16), belt = step(2.74, p.y).mul(step(p.y, 2.9));
-  const bulge = low.mul(p.y.sub(0.74).mul(0.21)).add(belt.mul(p.y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, p.y).pow(2).mul(0.5)));
+  const bulge = low.mul(p.y.sub(0.74).mul(0.21)).add(belt.mul(p.y.sub(2.815).mul(2.4))).add(low.mul(smoothstep(0.98, 1.139, p.y).pow2().mul(0.5)));
   const upright = smoothstep(0.5, 0.2, abs(face.y)).toVar();
   const aside = normalize(cross(vec3(0, 1, 0), face).add(vec3(1e-4, 0, 0)));
   const bent = normalize(face.add(aside.mul(broad.x.add(fine.x).add(folds).add(luck(1).mul(0.03)).add(run.lean.mul(run.cover).mul(0.3))).mul(upright))
