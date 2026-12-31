@@ -58,6 +58,8 @@ export const nursery=()=>{
 export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUniforms){
   const {reach,sparing:spare}=u,places=new Map(nursery().map(([id,form],i)=>[id+':'+form,i])),album=createAlbum(places.size),sheet=easel()
   const pictures=[new PortraitMaterial(u,album,false),new PortraitMaterial(u,album,true)] as const,rows=new Set<Row>(),painted=new Set<string>()
+  /** Those of them that the graphics card has. */
+  let shown=new Set<string>()
   let worn:Season|undefined
   const group=new Group(),glimpse=new Group(),stands=new Set<Stand>(),matrix=new Matrix4()
   const drawn=new Map<string,InstancedMesh>()
@@ -215,11 +217,12 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
   swap()
   /** Hang the pictures of the season that they show. */
   function hang({mesh,simple,ids,seeds}:Row){
-    mesh.visible=worn!==undefined
+    // Until those of a new season are there, the simple ones show it. A crown of summer would stand among bare trees.
+    mesh.visible=worn===season
     simple.visible=!mesh.visible
-    if(!worn)return
+    if(!worn||worn!==season)return
     for(let i=0;i<ids.length;i++){
-      const id=ids[i],own=id+':'+formOf(id,seeds[i]),place=places.get(painted.has(own)?own:id+':0')??0
+      const id=ids[i],own=id+':'+formOf(id,seeds[i]),place=places.get(shown.has(own)?own:id+':0')??0
       mesh.setColorAt(i,tint.setRGB(place*8+kindOf(id)+lightOf(seeds[i]),...packed(foliage(id,worn,seeds[i]))))
     }
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
@@ -274,6 +277,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
         // They go to the graphics card twice: with the first tree of each kind, and with all.
         if(!--left||waited&&!needed.size){
           album.show()
+          shown=new Set(painted)
           worn=now
           for(const row of rows)hang(row)
           join()
@@ -305,6 +309,7 @@ export function createGrove(material:WoodMaterial,close:WoodMaterial,u:FloraUnif
     wear(next:Season):Promise<void>{
       season=next
       swap()
+      for(const row of rows)hang(row)
       return grow()
     },
     /** Let a year go by, or end it. */

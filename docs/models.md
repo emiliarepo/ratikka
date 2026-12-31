@@ -27,6 +27,7 @@ The desk of the cab fills the picture, so nobody may see it change. A drive asks
 
 - The file is fetched after the first picture of a ride. `models` in [levels.ts](../src/render/levels.ts) says which steps draw any: Ultra all of them, High only those asked for with `'high'`, phones none.
 - Paint with the materials of the game, so that rain, snow, dirt and lamps go on working. Vehicles use `coated` in [modelled.ts](../src/vehicles/modelled.ts), which gives a model the same lists of points as the shapes in the code. Then no new shader has to be built. Others can start from `geometryOf`, which has `open`, `wear` and the number of the material in the attribute `baked`.
+- Wear that stays in one place belongs in the points and not in a shader, so no pixel pays for it. A coat has `worn` for rubbed edges and `deep` for hollows that hold dirt, which are darker than the open sky alone makes them. [marks.ts](../src/vehicles/marks.ts) lays scratches on doors as strips a few millimetres wide. Their outline has the colour of the sheet below, so they need no blending, and they stay clear of its edge. A strip narrower than 7 mm breaks into dots on Ultra, which draws fewer points than the screen has.
 - Keep the simple shape as the one that throws the shadow.
 - `make` returns nothing if a part or a material is missing, for a page that is older than the file.
 

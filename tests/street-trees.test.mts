@@ -44,7 +44,7 @@ test('leaves from the carriageway lie in a drift along the kerb',()=>{
 })
 
 test('the corners of a leaf keep their place in one number',()=>{
-  const most=LEAF.first+LEAF.tones*LEAF.along*LEAF.across-1
+  const most=LEAF.first+LEAF.sorts*LEAF.shoots*LEAF.tones*LEAF.corners-1
   assert.ok(most<=32767)
   assert.equal(toneOf(LEAF.first),0)
   assert.equal(toneOf(most),1)

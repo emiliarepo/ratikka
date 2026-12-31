@@ -2,6 +2,8 @@ import {complete} from '../../../core/works.js'
 import {centralWells,centralOpening} from '../../../stations/rail/central-passage.js'
 import {lobbies,lobby} from '../asema/hall-plan.js'
 import * as T from 'three'
+import {initialLevel} from '../../../render/levels.js'
+import {packCopies} from '../../../render/packed.js'
 import {batch} from '../laiturikatos/frame.js'
 import type {YardData} from './data.js'
 type Finish = 'deck'|'bed'|'studs'
@@ -161,6 +163,7 @@ export function* yardSteps(data:YardData,ring=false){
     yield
     const ties=new T.InstancedMesh(tie,wood,row.length)
     for(const [i,[x,z,yaw]] of row.entries())ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z))
+    if(initialLevel.compact)packCopies(ties)
     ties.name='sleepers'
     ties.receiveShadow=true
     ties.userData.still=true

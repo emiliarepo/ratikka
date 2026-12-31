@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,DataTexture,Mesh,MeshBasicMaterial,Object3D,PerspectiveCamera,Scene,type Texture} from 'three'
+import {BoxGeometry,BufferAttribute,BufferGeometry,DataTexture,Mesh,MeshBasicMaterial,Object3D,PerspectiveCamera,Scene,type Texture} from 'three'
 import {createWarmup} from '../web/scene/warm.js'
 
 type Display=Parameters<typeof createWarmup>[0]
@@ -18,8 +18,8 @@ async function onPage(run:()=>Promise<void>){
 
 test('a phone builds the shaders of its first picture before every journey',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera()
-  // The first look finds the pictures, and the last one no further view of the city.
-  const events:string[]=[],once=['frame','frame','compile','frame']
+  // The first look finds the pictures, and the second the shaders. It also tells that the city has no further view.
+  const events:string[]=[],once=['frame','frame','compile']
   const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
   const warm=createWarmup(display,scene,()=>{})
   const frame=()=>{events.push('frame');display.render(scene,camera)}
@@ -42,7 +42,7 @@ test('the frame before the shaders are ready draws only its separate passes',()=
 test('each mirror is prepared after the one before, and the target is given back',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera(),mirror=new PerspectiveCamera(),seen:unknown[]=[]
   const notes:string[]=[]
-  let busy=0,target:unknown='screen',cleared=0
+  let busy=0,target:unknown='screen',cleared=0,frames=0
   const display={alone,drawn,render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
     async compileAsync(_scene:Scene,eye:PerspectiveCamera,_target:null,progress:(event:{loaded:number;total:number})=>void){
       assert.equal(busy++,0)
@@ -52,9 +52,10 @@ test('each mirror is prepared after the one before, and the target is given back
       target='left behind'
       busy--
     }} as unknown as Display
-  await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
+  await createWarmup(display,scene,()=>{cleared++})(()=>{frames++;display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
   assert.deepEqual(notes,['pictures','room for pictures','to the graphics card','pictures sent',...[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`))])
   assert.deepEqual(seen,[mirror,camera])
+  assert.equal(frames,3,'one frame for the pictures and one for each view')
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)
 }))
@@ -109,4 +110,22 @@ test('the picture does not wait for the shaders of what it does not show',()=>on
   await warm(()=>{display.render(scene,mirror);display.render(scene,camera)})
   assert.deepEqual(asked,[mirror,camera])
   assert.deepEqual(built,[[true,false],[true,false]])
+}))
+
+test('while Safari makes room, the shaders are built that every picture needs, and only of light things',()=>onPage(async()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),order:string[]=[]
+  const thing=(name:string,points:number)=>{
+    const o=new Mesh(new BufferGeometry().setAttribute('position',new BufferAttribute(new Float32Array(points*3),3)),new MeshBasicMaterial())
+    o.name=name
+    o.frustumCulled=false
+    scene.add(o)
+    return o
+  }
+  const tram=thing('tram',300),street=thing('street',30),far=thing('far',3),hill=thing('hill',500000)
+  const display={alone,drawn,render(){},getRenderTarget:()=>null,setRenderTarget(){},holds:()=>true,initTexture(){},
+    sendShape(){order.push('sent');return 0},
+    ahead:(_:unknown,__:unknown,[o]:Object3D[])=>{order.push(o.name);return {ready:Promise.resolve()}},
+    compileAsync:async()=>{order.push('rest')}} as unknown as Display
+  await createWarmup(display,scene,()=>{},undefined,()=>new Promise(done=>setTimeout(done,20)),undefined,o=>[tram,street,hill].includes(o as typeof tram)&&o!==far)(()=>display.render(scene,camera))
+  assert.deepEqual(order,['street','tram','sent','sent','sent','sent','rest'])
 }))

@@ -12,7 +12,7 @@ export function queueMobileStartup(mobile:boolean,paint:()=>Promise<unknown>){
 }
 
 /** Milliseconds of work between two pauses. Hundreds of steps take less than one, and the pause after each could take fifty. */
-const WORK=8
+const WORK=16
 
 /** One shared build. While the planner owns the screen, leave a quiet interval
  * after each gesture or transition and give input a frame between factories.

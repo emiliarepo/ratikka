@@ -17,7 +17,8 @@ import { dials } from "../desk/dials.js";
 import { wheel } from "../wheel.js";
 import { cabPlace, pubCab, pubPanel } from "./console.js";
 import { cabIn } from "../saloon/cab-glass.js";
-import { saloon } from "./inside.js";
+import { RAIL, saloon } from "./inside.js";
+import { loosen, quiver, sway } from "../shiver.js";
 import type { Service, Vehicle } from "../artic/index.js";
 import type { Route } from "../../core/route.js";
 import { sparakoffSpec as spec, sparakoffSections, steps, seatLayout } from "./spec.js";
@@ -228,7 +229,7 @@ export function createTram({
     for (const t of sides) {
       const g = hinge("door", 1.117, 0, z + t * 0.565),
         k = batch(g, m);
-      leaves.push({ g, t });
+      leaves.push({ g: loosen(g, "door"), t });
       lights.push({ side: 1, left: z + t * 0.283 - 0.15, right: z + t * 0.283 + 0.15, base: 1.69, top: 2.59 });
       k.box(red, 0, 1.053, -t * 0.282, 0.064, 1.264, 0.564);
       k.box(red, 0, 2.66, -t * 0.282, 0.064, 0.12, 0.564);
@@ -544,11 +545,20 @@ export function createTram({
   }
   const wiper = hinge("wiper", 0, 1.669, -6.802),
     w = batch(wiper, m),
-    rounds = (wiper.userData.rounds = new Rounds());
+    rounds = (wiper.userData.rounds = new Rounds()),
+    curtains: T.Group[] = [];
+  loosen(wiper, "wiper");
   w.rod(black, [0, 0, 0], [0, 0.624, 0], 0.012);
   w.box(black, 0, 0.61, -0.012, 0.025, 0.66, 0.021);
   w.finish();
-  const seats = low ? [] : saloon(kit);
+  const seats = low ? [] : saloon(kit, (draw) => {
+    const g = loosen(hinge("curtains", 0, 0, 0), "curtain"),
+      k = batch(g, m);
+    g.matrixAutoUpdate = false;
+    draw(k);
+    k.finish();
+    curtains.push(g);
+  });
   if (!low) letIn(body, 1.12, lights, -4.95);
   kit.finish();
   const desk = low ? undefined : pubCab(),
@@ -570,8 +580,16 @@ export function createTram({
     destination,
     ...state
   }: State = {}) {
-    for (const { g, t } of leaves)
+    for (const { g, t } of leaves) {
+      g.position.x = 1.117 + quiver(g);
       g.rotation.y = t * unit(doorSide === 1 ? doors : 0) * 1.535;
+    }
+    for (const g of curtains) {
+      // They hang from their rail, and lean from there as one shape.
+      const x = quiver(g), z = sway(g);
+      g.matrix.set(1, -x, 0, x * RAIL, 0, 1, 0, 0, 0, -z, 1, z * RAIL, 0, 0, 0, 1);
+      g.matrixWorldNeedsUpdate = true;
+    }
     for (const g of pivots) g.rotation.z = unit(windows) * 0.45;
     const reach = T.MathUtils.clamp(wireHeight - 3.45, 0.12, 3.43),
       angle = Math.asin(reach / 3.44);
@@ -583,7 +601,7 @@ export function createTram({
       wiping = state.wipers ?? needsWipers(weather);
     wiper.rotation.z =
       1.07 *
-      Math.cos(2 * pi * Math.min(1, rounds.step(wiping, every, time) / every));
+      Math.cos(2 * pi * Math.min(1, rounds.step(wiping, every, time) / every)) + quiver(wiper);
     instruments?.refresh(speed, doors, { ...state, night });
     desk?.turn("reverse", reverse ? 1 : 0);
     desk?.wipe(state.wipers);

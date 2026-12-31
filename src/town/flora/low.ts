@@ -193,10 +193,17 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
     }
     for(let i=0;i<3;i++){
       const a=i*2.1+r(),d=.05+.1*r(),h=.55+.3*r(),x=Math.cos(a)*d,z=Math.sin(a)*d
-      stalk([0,0,0],[x,h,z],.0026,PALE)
+      // As thick as a pencil up to the middle and as a knitting needle above, or the heads seem to float.
+      for(const [from,to,low,high] of [[0,.5,.0042,.0034],[.5,1,.0026,.002]] as const){
+        const at=(t:number,u:number,v:number)=>[x*t+u,h*t,z*t+v]
+        for(const [u,v] of [[1,0],[0,1]] as const){
+          tri(at(from,-low*u,-low*v),at(from,low*u,low*v),at(to,high*u,high*v),PALE)
+          tri(at(from,-low*u,-low*v),at(to,high*u,high*v),at(to,-high*u,-high*v),PALE)
+        }
+      }
       for(let j=0;j<9;j++){
         const b=j*2.4,far=.0145*Math.sqrt(j),u=x+Math.cos(b)*far,v=z+Math.sin(b)*far,y=h+.045-far*.3
-        stalk([x,h-.01,z],[u,y,v],.0008,PALE)
+        stalk([x,h-.01,z],[u,y,v],.0012,PALE)
         for(let k=0;k<5;k++)tri([u,y+.004,v],[u+Math.cos(k*1.257)*.0125,y-.001,v+Math.sin(k*1.257)*.0125],[u+Math.cos(k*1.257+.9)*.0125,y-.001,v+Math.sin(k*1.257+.9)*.0125],WHITE)
       }
     }
@@ -219,10 +226,10 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
 
 export class LowMaterial extends SheenMaterial {
   readonly dry=true
-  constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean){super();this.side=DoubleSide}
+  constructor(private readonly _u:FloraUniforms,private readonly _bark:F,private readonly _weed:boolean,private readonly _bloom:F){super();this.side=DoubleSide}
   override setupLightingModel(){
     const seen=faceDirection as unknown as F
-    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true,weed:this._weed})
+    return new LeafLight(this._u,float(1),float(.7),true,false,{is:float(1).sub(this._bark),upper:normalFlat.mul(seen),seen,far:varyingProperty('float','lowFar'),vein:float(0),low:true,weed:this._weed,bloom:this._bloom})
   }
 }
 
@@ -240,7 +247,7 @@ export function createLow(u:FloraUniforms){
   /** While a year goes by nothing low has leaves in winter. */
   const leafy=mix(1,smoothstep(0,.6,u.leaves),u.passing)
   function leaves(weeds:boolean){
-    const bark=varyingProperty('float','lowBark'),m=new LowMaterial(u,bark,weeds)
+    const bark=varyingProperty('float','lowBark'),bloom=varyingProperty('float','lowBloom'),m=new LowMaterial(u,bark,weeds,bloom)
     m.positionNode=Fn(()=>{
       const root=attribute<'vec4'>('root','vec4'),way=attribute<'vec4'>('way','vec4'),sort=attribute<'float'>('sort','float'),ink=attribute<'vec4'>('ink','vec4'),p=positionGeometry
       const own=fract(root.w.mul(7919.3)).toVar(),other=fract(own.mul(37.7)).toVar(),away=distance(root.xz,eyes).toVar(),{size,stays}=reach(away,root.w)
@@ -248,19 +255,22 @@ export function createLow(u:FloraUniforms){
       const side=normalize(cross(up,vec3(cos(turn),.01,sin(turn)))).toVar(),front=cross(side,up)
       const shape=byKind(SHAPE,sort).toVar(),grown=(weeds?smoothstep(WEEDS-7,WEEDS-.5,away).oneMinus().mul(sort).mul(leafy):standing(root.xz).mul(shape.x).mul(own.mul(.5).add(.75)).mul(mix(1,u.leafSize,.6))).mul(stays).mul(size).toVar()
       const wide=weeds?float(1):mix(leafy,1,ink.w)
-      const at=root.xyz.add(side.mul(p.x.mul(wide)).add(up.mul(p.y)).add(front.mul(p.z.mul(wide))).mul(grown)).toVar()
+      // A weed that stands for several is wider and not much taller, or cow parsley grew as high as a tram and its heads hung over the track.
+      const tall=p.y.mul(weeds?grown.mul(size.min(1.15).div(size)):grown).toVar()
+      const at=root.xyz.add(side.mul(p.x.mul(wide).mul(grown)).add(up.mul(tall)).add(front.mul(p.z.mul(wide).mul(grown)))).toVar()
       // A bush sways as one, and every shoot of it trembles.
-      const blows=blow(root.xz).toVar(),tall=p.y.max(0).mul(grown),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
-      at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall).mul(shake).mul(weeds?.7:.42))
+      const blows=blow(root.xz).toVar(),shake=sin(u.time.mul(own.mul(3).add(4.5)).add(own.mul(70)).add(p.x.mul(9))).mul(.3).add(.8)
+      at.xz.addAssign(wind.way.mul(yields(blows)).mul(tall.max(0)).mul(shake).mul(weeds?.7:.42))
       if(stirs()){
         const gale=rush(root.xz).toVar()
-        at.xz.addAssign(lays(gale).mul(tall).mul(weeds?.8:.6).mul(sin(u.time.mul(own.mul(5).add(11)).add(own.mul(70))).mul(gale.z.min(3).mul(.22)).add(1)))
+        at.xz.addAssign(lays(gale).mul(tall.max(0)).mul(weeds?.8:.6).mul(sin(u.time.mul(own.mul(5).add(11)).add(own.mul(70))).mul(gale.z.min(3).mul(.22)).add(1)))
       }
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
       // The sun map looks beside a place along the normal of its shape. That of these shapes is empty, and with it every plant stood in the sun, in the deepest shade too.
       normalLocal.assign(weeds?vec3(0,1,0):normalize(way.xyz.add(vec3(0,.01,0))))
       far.assign(smoothstep(7,24,away))
       const flower=weeds?ink.w:ink.y.mul(shape.y).mul(step(.45,other)).mul(u.autumn.oneMinus())
+      bloom.assign(flower)
       if(weeds){
         const dry=mix(ink.rgb,vec3(.095,.066,.032),u.autumn.mul(max(ink.w,own.mul(.45).add(.45))))
         tint.assign(vec4(dry.mul(own.mul(.4).add(.8)),0))

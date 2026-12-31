@@ -1,3 +1,4 @@
+import { loosen, quiver } from '../shiver.js';
 import {screenCase} from '../metro-screens/index.js'
 import {bicycle,printSide,signUV,type Materials} from './finishes.js'
 import type {MetroStock,StockGeometry} from '../metro-stock.js';
@@ -254,6 +255,7 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
 export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAVEL, throwX=.077) {
   // Two relative morphs move the paired leaves, including their glass, in one draw per finish.
   const meshes: T.Mesh[] = [];
+  loosen(moving, 'door');
   for (const m of moving.children) {
     if (!(m instanceof T.Mesh)) continue;
     const g: T.BufferGeometry = m.geometry,
@@ -273,6 +275,7 @@ export function doorMotion(moving:T.Group, doors:number[], travel=M300_LEAF_TRAV
     meshes.push(m);
   }
   return (left: number, right: number) => {
+    moving.position.x = quiver(moving);
     for (const mesh of meshes) {
       const weights = mesh.morphTargetInfluences!;
       weights[0] = left;

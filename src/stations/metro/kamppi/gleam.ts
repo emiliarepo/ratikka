@@ -48,7 +48,7 @@ export const islandGleam:Finish=sight=>{
   const casing=length(max(abs(deck.sub(vec2(54.5,0))).sub(vec2(22.5,8.4)),vec2(0)))
   let seen:Node<'vec3'>=sight.plain.mul(cos(deck.x.mul(4.189)).mul(.023).add(.76).mul(spot(casing,.65).mul(.4).oneMinus()))
   const aisle=spot(abs(deck.y).sub(13.81),2.1)
-  const wash=aisle.mul(ultra?.2:.69).add(ultra?.92:.39).mul(band(deck.x,6,111).mul(.29).add(.71))
+  const wash=aisle.mul(ultra?.2:.69).add(ultra?.87:.39).mul(band(deck.x,6,111).mul(.29).add(.71))
   const panels=spot(mod(deck.x.add(1.82),4.8).sub(2.4),1.2)
   const spill=carriageLight().mul(gloss.mul(1.23).add(.45))
   return seen.mul(wash).mul(panels.mul(.29).add(.78)).add(lamps.mul(gloss)).add(spill)
