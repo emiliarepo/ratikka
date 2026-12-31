@@ -276,15 +276,15 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         }
         n.assign(normalize(cross(along(vec2(pixel.x,0)),along(vec2(0,pixel.y)))))
       })
-      const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(float(reach).div(metres),float(.36).div(pixel.y)).toVar()
+      // Between the walls of a room the few rays find next to nothing. There only what stands within reach of a hand makes shade.
+      const room=cinema.roofed.mul(one.sub(smoothstep(45,90,z))).toVar()
+      const metres=z.mul(2).mul(pixel.y).mul(frustum.y).toVar(),wide=min(mix(float(reach),ROOM,room).div(metres),float(.36).div(pixel.y)).toVar()
       const cx=int(screenCoordinate.x).bitAnd(int(3)).toVar(),cy=int(screenCoordinate.y)
       const seed=fract(float(cx.mul(4).add(cy.add(cx.mul(2)).bitAnd(int(3)))).add(.5).div(16).add(u.turn)).toVar()
       const light=vec3(0).toVar(),open=float(0).toVar(),total=float(1e-4).toVar()
       const at=u.world.mul(vec4(p,1)).xyz.toVar(),up=u.world.mul(vec4(n,0)).xyz.toVar(),far=length(p).toVar()
       const traced=vec4(0).toVar(),fine=float(1e9).toVar()
       // A crown far away is a card, which cuts through the rough shape that the rays know in level slabs. Only those had cells, and each was a bright band.
-      // Between the walls of a room the few rays find next to nothing. There only what stands within reach of a hand makes shade.
-      const room=cinema.roofed.mul(one.sub(smoothstep(45,90,z))).toVar()
       if(cells)If(cells.share.greaterThan(0).and(room.lessThan(.99)).and(inOwnCar(p,far,cinema).not()).and(leafy(pick(marks,uv,space.size).a).not()),()=>{
         traced.assign(cells.at(at,up,far).mul(cells.share))
         // The cells know all that is larger than they are.
@@ -357,8 +357,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           open.assign(mix(open,0,traced.w))
         })
       }
-      // Pale walls send light into every corner, so none is black.
-      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.2,1,pow(close,1.5))),room))
+      // Lamps hang from the ceiling, so what stands on a floor keeps more from it than a beam from the ceiling. Pale walls send light into every
+      // corner, and none is black.
+      out.assign(mix(vec4(light,open),vec4(0,0,0,mix(.1,1,pow(close,mix(1.5,3,smoothstep(.2,.9,dot(n,u.vertical)))))),room))
     })
     return out
   })()
