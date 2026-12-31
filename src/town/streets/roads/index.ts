@@ -7,11 +7,11 @@ import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,r
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
-type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown;cycleDashes?:unknown}
+type RoadTile=Pick<Tile,'x'|'z'|'h'|'ground'|'dim'|'factor'> & {streets?:unknown;barriers?:unknown;kerbRuns?:unknown;cycleDashes?:unknown;tracks?:Float32Array}
 type Sink=Pick<Batch,'quad'>
 const white=0xe2dfd1,kerb=0xb9b3a8,zinc=0x9aa3a6,post=0x737c80,panel=0x8a8f7f,frame=0x5f665f
 const paved=new Set([7,22,25])
-const lift=.022
+const lift=.022,NONE=new Float32Array()
 
 function surface(tile:RoadTile,x:number,z:number){
   const cell=(v:number)=>Math.max(0,Math.min(192*tile.factor-1,Math.floor(v*tile.factor)))
@@ -146,6 +146,14 @@ function paintStreet(tile:RoadTile,street:Street,level:number,batch:Sink){
 }
 const at=(street:Street)=>{const p=street.at(street.length/2);return p.left+p.right}
 
+/** Whether trams run where a kerb along the way `tx`, `tz` would lie. One beside their track stays, and one across it is left out as wide as their bed. */
+function railed({x,z,tracks=NONE}:RoadTile,u:number,v:number,tx:number,tz:number){
+  for(let i=0;i<tracks.length;i+=4){
+    const ox=x+u-tracks[i],oz=z+v-tracks[i+1],dx=tracks[i+2],dz=tracks[i+3]
+    if(Math.abs(ox*dx+oz*dz)<1&&Math.abs(ox*dz-oz*dx)<(Math.abs(dx*tx+dz*tz)<.7?3.2:1.4))return true
+  }
+  return false
+}
 function kerbs(tile:RoadTile,street:Street,batch:Sink){
   for(const [bit,sign] of [[CUT_LEFT,-1],[CUT_RIGHT,1]] as const)for(const [a,b] of open(street,bit)){
     const n=Math.max(1,Math.ceil((b-a)/1.8))
@@ -160,7 +168,7 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
       const level=(q:number)=>ground(tile,p.x+p.nx*q,p.z+p.nz*q)
       // Mapped pavements already have a kerb in the ground, and a wall beside the street needs none.
       return {on:p.y===undefined&&paved.has(inside)&&(outside<4||outside===14)&&
-        Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4,
+        Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4&&!railed(tile,p.x+p.nx*(d+sign*.1),p.z+p.nz*(d+sign*.1),p.nz,-p.nx),
         a:v(d-sign*.02,-.02),lip:v(d,.086),b:v(d+sign*.024,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
     }
     // Phone lamplight reads the mesh normal, even on a double-sided

@@ -124,7 +124,9 @@ export const throughWindows=skyLight.mul(ownNumber<CabMaterial>(m=>m.daylight?.t
 /** Tinted glass that needs a wash. */
 const THROUGH=.72
 /** What the lining, the seat and the driver throw back of the light that has come in. */
-const WITHIN=.3,/** What finds its way below the desk after many turns. */FLOOR=.004
+const WITHIN=.5,/** What finds its way below the desk after many turns. */FLOOR=.02
+/** Eyes in the cab are used to the cab. A camera that is set for the street would show its plastic black. */
+export const ADAPTED=5
 /** The light that waits outside: above the bonnet, on the street ahead, on the left and on the right. The city knows it at points in the air, so it is blue under the sky,
  * warm beside a wall in the sun and dark under a bridge or a tree. The same for the whole cab, so each corner of a mesh may ask. */
 const outdoors=([[0,.62,-.78],[0,-.3,-.95],[-.96,.28,0],[.96,.28,0]] as const).map(way=>Fn(()=>{
