@@ -604,9 +604,10 @@ export class Display extends WebGPURenderer {
       shapes.forEach((o,i)=>Object.assign(o,own[i]))
     }
   }
-  /** This shape was drawn in another way than it should be. A recording must not keep that. */
-  makeshift(){
-    this.missed++
+  /** This shape was drawn in another way than it should be. A recording must not keep that. The loading cover
+   * waits for the rest, unless it does without. */
+  makeshift(covered=true){
+    if(covered)this.missed++
     const {_currentRenderBundle:bundle,backend}=this as unknown as Host
     if(bundle)(backend.get(bundle) as {version:number}).version=-1
   }
