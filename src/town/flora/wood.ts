@@ -9,6 +9,7 @@ import {steady} from '../../render/gpu/nodes.js'
 import {rime} from '../../render/frost.js'
 import {SUNKEN,cleared,laden} from '../../render/winter-day.js'
 import {NEEDLES,frosts} from '../../render/rime.js'
+import {lays,rush,stirs} from '../../render/stir/air.js'
 import {blow,wind} from '../../render/wind.js'
 import {bark,byKind,deepest,leafEdge,leafVein,relieved} from './bark.js'
 import {LeafLight,MARK,bareTrade,gale,needled,spray,sunk,wood,type FloraUniforms} from './shader.js'
@@ -55,6 +56,15 @@ export class WoodMaterial extends SheenMaterial {
       const p=matrix.mul(vec4(place,1)).xyz.toVar()
       p.xz.addAssign(sway.add(wind.way.mul(arm.mul(blows).mul(slow.mul(.016).add(quick.mul(.005)).add(.022)))))
       p.y.addAssign(arm.mul(blows).mul(slow.mul(.017).add(quick.mul(.007))))
+      // What passes below only reaches the low boughs.
+      if(stirs()){
+        const height=p.y.sub(origin.y).toVar()
+        If(height.lessThan(6.5).and(away.lessThan(32)),()=>{
+          const gale=rush(origin.xz.add(out.xz)).toVar(),reached=smoothstep(3,6.5,height).oneMinus().mul(arm)
+          p.xz.addAssign(lays(gale).mul(reached).mul(quick.mul(.35).add(1)).mul(.17))
+          p.y.addAssign(gale.z.min(4).mul(quick).mul(reached).mul(.022))
+        })
+      }
 
       // Which leaf it is, and which corner of it.
       const code=round(grain.w.div(GRAIN[3]).mul(32767)).sub(LEAF.first).max(0).toVar(),each=LEAF.along*LEAF.across
