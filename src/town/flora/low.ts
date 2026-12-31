@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,Group,InstancedBufferAttribute,InstancedBufferGeometry,BufferGeometry,Mesh,Sphere,type Material} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,clamp,cameraViewMatrix,cos,cross,distance,dFdx,dFdy,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,property,normalFlat,normalLocal,normalWorldGeometry,normalize,positionGeometry,positionView,select,sign,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,clamp,cameraViewMatrix,cos,cross,distance,dFdx,dFdy,dot,faceDirection,float,floor,fract,fwidth,length,max,min,mix,property,normalFlat,normalLocal,normalWorldGeometry,normalize,positionGeometry,positionView,select,sign,specularColor,specularF90,sin,smoothstep,step,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {random} from '../../core/random.js'
 import type {Work} from '../../core/works.js'
 import {grit} from '../../render/grit.js'
@@ -24,7 +24,7 @@ const [START,END]=LOW_FADE,REACH=END+1,WEEDS=26
 /** Within so many metres all shoots stand. Further away fewer and larger ones do. */
 const FULL=6
 /** Metres from the eye within which every leaf of a shoot stands for itself, for the first shoots and for the last. */
-const SINGLE=[2.8,3.8] as const
+const SINGLE=[2.3,3.2] as const
 /** Metres along the side of the squares whose shoots turn into single leaves together. */
 const BLOCK=3
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
@@ -107,26 +107,25 @@ function cards(){
 }
 /** Half the width of a head of flowers, in metres. */
 const HEAD_WIDE=.027
-/** A whole shoot as one picture, folded along its middle. Its box is one long and reaches one to either side. */
+/** A whole shoot as one picture. Its box is one long and reaches one to either side. */
 function spread(flowers:boolean){
   const {card,head,build}=cards()
-  if(!flowers)for(const side of [-1,1])card([[0,0,0],[side,0,.45],[0,1,0],[side,1,.45]],[[0,0],[0,side],[1,0],[1,side]],[[1,0,0,0],[1,0,0,0],[1,0,1,0],[1,0,1,0]])
+  if(!flowers)card([[-1,0,0],[1,0,0],[-1,1,0],[1,1,0]],[[0,-1],[0,1],[1,-1],[1,1]],[[1,0,0,0],[1,0,0,0],[1,0,1,0],[1,0,1,0]])
   if(flowers)head(1,1)
   return build()
 }
-/** The same shoot leaf by leaf, in metres. */
-function twig(kind:number,variant:number){
+/** The same shoot leaf by leaf, in metres. The lower part of one that is `cut` lies behind the ends of the others, where nobody sees it. */
+function twig(kind:number,variant:number,cut:boolean){
   const {card,head,build}=cards(),sort=shrubSort(kind),{leaves,long,twig:line}=shootOf(sort,variant),box=leafBox(sort),blade=BLADE[kind],r=random(kind*31+variant)
-  const wood:readonly (readonly number[])[]=Array.from({length:4},()=>[1,0,.3,1])
-  line.forEach(([y,x],k)=>{
-    // Two of its joints in three only bend it a little.
-    if(k%3&&k<line.length-1)return
-    const [v,u]=k?line[Math.max(0,k-(k%3||3))]:[-.8,0],w=.0011*(1.5-k/line.length)
-    card([[u*blade-w,v*blade,0],[u*blade+w,v*blade,0],[x*blade-w,y*blade,0],[x*blade+w,y*blade,0]],[[0,0],[0,0],[0,0],[0,0]],wood)
-    card([[u*blade,v*blade,-w],[u*blade,v*blade,w],[x*blade,y*blade,-w],[x*blade,y*blade,w]],[[0,0],[0,0],[0,0],[0,0]],wood)
+  // A ribbon in three pieces. The shoots lie every way, so some always show its broad side.
+  const wood:readonly (readonly number[])[]=Array.from({length:4},()=>[1,0,.3,1]),last=line.length-1,joints=[...new Set(cut?[last>>1,last]:[0,last>>1,last])]
+  joints.forEach((at,k)=>{
+    const [y,x]=line[at],[v,u]=k?line[joints[k-1]]:cut?line[0]:[-.8,0],w=.0013*(1.4-k*.3)
+    card([[u*blade-w,v*blade,-w*.5],[u*blade+w,v*blade,w*.5],[x*blade-w,y*blade,-w*.5],[x*blade+w,y*blade,w*.5]],[[0,0],[0,0],[0,0],[0,0]],wood)
   })
   for(const {x,y,a,long:size,tone,roll,nod} of leaves){
     const c=Math.cos(a),s=Math.sin(a),l=size*blade,t=Math.min(1,Math.max(0,x/long)),up=(.25+r()*.7)*(1-t*.6),lean=roll*.8
+    if(cut&&t<.3)continue
     // Along the leaf, which rises from the twig on its inner side, and across it.
     const along:Three=[s*Math.cos(up),c*Math.cos(up),Math.sin(up)-nod*.35],across:Three=[c*Math.cos(lean),-s*Math.cos(lean),Math.sin(lean)]
     const foot:Three=[y*blade,x*blade,0],spot=(u:number,v:number):Three=>[foot[0]+(along[0]*u+across[0]*v)*l,foot[1]+(along[1]*u+across[1]*v)*l,foot[2]+(along[2]*(u-box.from)+across[2]*v)*l]
@@ -289,8 +288,12 @@ export class LowMaterial extends SheenMaterial {
   }
 }
 
-/** The shoots with one picture in a square. `go` takes its single leaves away while they stand. */
-interface Block {x:number;z:number;layer:number;rows:number[];go?:()=>void}
+/** The shoots with one picture on one side of a square. `go` takes its single leaves away while they stand. */
+interface Block {x:number;z:number;layer:number;cut:boolean;rows:number[];go?:()=>void;/** Where these shoots stand and which way they look, on average. */at:[x:number,z:number,east:number,south:number]}
+/** The inside of a bush. Nothing shines in there, and the sky must not lie on it as a grey film where one looks along it. */
+class Inside extends SheenMaterial {
+  override setupSpecular(){specularColor.assign(vec3(0));specularF90.assign(0)}
+}
 export interface Low {group:Group;update(eye:{x:number;z:number}):void;dispose():void}
 /** Hedges, shrubs and weeds near the eye, leaf by leaf. */
 export function createLow(u:FloraUniforms){
@@ -366,11 +369,12 @@ export function createLow(u:FloraUniforms){
       const single=step(away,mix(SINGLE[0],SINGLE[1],third)).mul(dead.oneMinus()),shown=close?single:single.oneMinus()
       const leafed=mix(leafy.mul(mix(1,u.leafSize,.6)),1,dead),grown=standing(root.xz).mul(third.mul(.35).add(.82)).mul(stays).mul(size).mul(shown).mul(mix(leafed,1,ink.w)).toVar()
       // Only the youngest shoots of one kind bloom, in June.
-      const blooms=flower.mul(step(BLOOMS-.5,layer)).mul(step(layer,BLOOMS+VARIANTS-.5)).mul(step(kept.mul(.3).add(.62),other)).mul(smoothstep(.3,.8,way.w)).mul(smoothstep(.3,.6,way.y)).mul(u.autumn.oneMinus()).toVar()
+      const blooms=flower.mul(step(BLOOMS-.5,layer)).mul(step(layer,BLOOMS+VARIANTS-.5)).mul(step(kept.mul(.17).add(.5),other)).mul(smoothstep(.3,.8,way.w)).mul(step(third,way.y.mul(.8).add(.3))).mul(u.autumn.oneMinus()).toVar()
       const local=(close?vec3(p):mix(vec3(p.x.mul(box.y),p.y.mul(box.x),p.z.mul(box.y)),vec3(p.x.mul(HEAD_WIDE),p.y.mul(box.x),p.z.mul(HEAD_WIDE)),flower)).mul(grown).mul(mix(1,blooms,flower)).toVar()
       // The shears cut every shoot of a kept hedge at the same height, so its root lies as deep as it is long. Others stand a little below the skin.
       const deep=mix(.035,dot(up,way.xyz).mul(box.x).mul(grown).sub(.1).max(.02),kept).mul(long.oneMinus())
-      const at=root.xyz.sub(way.xyz.mul(deep)).add(side.mul(local.x)).add(up.mul(local.y)).add(front.mul(local.z)).toVar()
+      // A head of flowers is held up to the sky, whichever way its shoot leans.
+      const level=(own:V3,axis:V3)=>normalize(mix(own,axis.add(own.mul(.35)),flower)),at=root.xyz.sub(way.xyz.mul(deep)).add(level(side,vec3(1,0,0)).mul(local.x)).add(up.mul(local.y)).add(level(front,vec3(0,0,1)).mul(local.z)).toVar()
       sways(at,root,own,p.x,local.y,.42,.6)
       out.assign(cameraViewMatrix.mul(vec4(way.xyz,0)).xyz)
       normalLocal.assign(normalize(way.xyz.add(vec3(0,.01,0))))
@@ -378,7 +382,7 @@ export function createLow(u:FloraUniforms){
       bloom.assign(flower)
       const turned=u.autumn.mul(smoothstep(.1,.6,own.mul(.5).add(ink.z.mul(.5)))),fresh=mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),turned)
       // Only the youngest leaves at the end of a shoot are lighter, and those of a shoot that has just grown.
-      const green=leafTone(fresh.mul(mix(.82,1.2,smoothstep(.45,1,ink.z).max(long.mul(.8)))),third,ink.z),petal=mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.8,fract(root.x.div(9))))
+      const green=leafTone(fresh.mul(mix(.82,1.2,smoothstep(.45,1,ink.z).max(long.mul(.8)))),third,ink.z),petal=mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.72,fract(dot(floor(root.xz.div(60)),vec2(.37,.61)))))
       // Little light gets to the root of a shoot, and less to the foot of the hedge.
       tint.assign(vec4(mix(mix(green,vec3(.1,.078,.06),dead),petal,flower).mul(ink.x),way.w.mul(ink.z.mul(.5).add(.5)).max(long.mul(.9)).clamp(0,1)))
       bark.assign(max(ink.w,dead))
@@ -417,7 +421,7 @@ export function createLow(u:FloraUniforms){
   }
   const shoots=shrubs(false),single=shrubs(true),weeds=herbage()
 
-  const body=Object.assign(new SheenMaterial(),{dry:true} satisfies Dry),inner=varyingProperty('vec3','lowInner'),spot=varyingProperty('vec3','lowSpot')
+  const body=Object.assign(new Inside(),{dry:true} satisfies Dry),inner=varyingProperty('vec3','lowInner'),spot=varyingProperty('vec3','lowSpot')
   body.positionNode=Fn(()=>{
     const inside=attribute<'vec3'>('inside','vec3'),p=positionGeometry
     inner.assign(inside)
@@ -440,7 +444,7 @@ export function createLow(u:FloraUniforms){
     // Bare stems stand at the foot.
     const stem=fract(on.x.mul(1.7).add(sin(spot.y.mul(9).add(on.x)).mul(.35))).sub(.5).abs(),foot=smoothstep(.34,.1,inner.x).mul(smoothstep(.75,.5,n.y))
     const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),u.autumn),leafy).mul(mix(shade,.27,blur))
-    return vec4(mix(leaf,vec3(.06,.046,.034).mul(smoothstep(.16,.04,stem).mul(.75).add(.12)),foot).mul(inner.y.mul(.6).add(.4)),1)
+    return vec4(mix(leaf,vec3(.06,.046,.034).mul(smoothstep(.16,.04,stem).mul(.75).add(.12)),foot).mul(inner.y.mul(.6).add(.4)).mul(smoothstep(.25,.7,n.y).mul(-.8).add(1.9)),1)
   })()
   body.roughness=1
   steady(body,maps.shoots)
@@ -448,7 +452,7 @@ export function createLow(u:FloraUniforms){
   /** Everything low in one cell, or nothing if none grows there. */
   function* plant(tile:Ground,i:number,k:number,near:readonly number[],taken:(x:number,z:number)=>boolean):Work<Low|undefined>{
     const thicket=yield* thicketSteps(tile,i,k,near,taken),group=new Group(),own:[mesh:Mesh<InstancedBufferGeometry>,n:number,weed:boolean][]=[]
-    const middle=new Sphere(),leave:(()=>void)[]=[],blocks=new Map<number,Block>()
+    const middle=new Sphere(),leave:(()=>void)[]=[],blocks=new Map<string,Block>()
     middle.center.set(i*12+6,0,k*12+6)
     /** Stands a row of plants up, and gives back how to take it away. */
     function stand(shape:InstancedBufferGeometry,material:Material,{n,root,way,sort}:Shoots,kept?:(mesh:Mesh<InstancedBufferGeometry>)=>void){
@@ -484,15 +488,19 @@ export function createLow(u:FloraUniforms){
     }
     // Which shoots stand in which square, by their kind.
     {
-      const {n,root,sort}=thicket.shoots
+      const {n,root,way,sort}=thicket.shoots
       for(let j=0;j<n;j++){
         if(sort[j]%KEPT>=DEAD)continue
-        const a=Math.floor(root[j*4]/BLOCK),b=Math.floor(root[j*4+2]/BLOCK),kind=Math.floor(sort[j]%KEPT/VARIANTS),layer=kind*VARIANTS+(a+b&1),key=((a-i*4+4)*16+b-k*4+4)*DEAD+layer,known=blocks.get(key)
+        const a=Math.floor(root[j*4]/BLOCK),b=Math.floor(root[j*4+2]/BLOCK),kind=Math.floor(sort[j]%KEPT/VARIANTS),layer=kind*VARIANTS+(a+b&1),cut=sort[j]>=KEPT
+        const east=way[j*4],south=way[j*4+2],side=way[j*4+1]>.6?0:Math.abs(east)>Math.abs(south)?east>0?1:2:south>0?3:4,key=[a,b,layer,cut,side].join()
         // All of a kind in one square share a picture, so that they are drawn together.
         sort[j]+=layer-sort[j]%KEPT
-        if(known)known.rows.push(j)
-        else blocks.set(key,{x:(a+.5)*BLOCK,z:(b+.5)*BLOCK,layer,rows:[j]})
+        let block=blocks.get(key)
+        if(!block)blocks.set(key,block={x:(a+.5)*BLOCK,z:(b+.5)*BLOCK,layer,cut,rows:[],at:[0,0,0,0]})
+        block.rows.push(j)
+        ;[root[j*4],root[j*4+2],side?east:0,side?south:0].forEach((v,k)=>{if(block)block.at[k]+=v})
       }
+      for(const {at,rows} of blocks.values())at.forEach((v,k)=>{at[k]=v/rows.length})
     }
     /** The single leaves of a square come when the eye does, and go with it. */
     function open(block:Block,on:boolean){
@@ -502,14 +510,15 @@ export function createLow(u:FloraUniforms){
         block.go=undefined
         return
       }
-      const {layer,rows}=block,all=thicket.shoots,part:Shoots={n:rows.length,root:new Float32Array(rows.length*4),way:new Float32Array(rows.length*4),sort:new Float32Array(rows.length)}
+      const {layer,rows,cut}=block,all=thicket.shoots,part:Shoots={n:rows.length,root:new Float32Array(rows.length*4),way:new Float32Array(rows.length*4),sort:new Float32Array(rows.length)}
       rows.forEach((from,to)=>{
         part.root.set(all.root.subarray(from*4,from*4+4),to*4)
         part.way.set(all.way.subarray(from*4,from*4+4),to*4)
         part.sort[to]=all.sort[from]
       })
-      let shape=twigs.get(layer)
-      if(!shape)twigs.set(layer,shape=twig(Math.floor(layer/VARIANTS),layer%VARIANTS))
+      const own=layer+(cut?KEPT:0)
+      let shape=twigs.get(own)
+      if(!shape)twigs.set(own,shape=twig(Math.floor(layer/VARIANTS),layer%VARIANTS,cut))
       block.go=stand(shape,single,part)
     }
     thicket.weeds.forEach((rows,j)=>add(plants[j],weeds,rows,true))
@@ -535,8 +544,9 @@ export function createLow(u:FloraUniforms){
       update(eye){
         for(const block of blocks.values()){
           const off=Math.hypot(Math.max(0,Math.abs(eye.x-block.x)-BLOCK/2),Math.max(0,Math.abs(eye.z-block.z)-BLOCK/2))
-          // It goes a little later than it comes, so that nobody who sways on the line builds it every time.
-          open(block,u.low.value>0&&off<SINGLE[1]+(block.go?1.2:.5))
+          const [x,z,east,south]=block.at,behind=east*(eye.x-x)+south*(eye.z-z)<(block.go?-.9:-.6)
+          // The far side of a hedge is hidden by the hedge. It goes a little later than it comes, so that nobody who sways on the line builds it every time.
+          open(block,u.low.value>0&&!behind&&off<SINGLE[1]+(block.go?1.2:.5))
         }
         const away=Math.hypot(Math.max(0,Math.abs(eye.x-middle.center.x)-6),Math.max(0,Math.abs(eye.z-middle.center.z)-6))
         for(const [mesh,n,small] of own){
