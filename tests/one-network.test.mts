@@ -9,7 +9,7 @@ import {Flow} from '../web/life/traffic/flow/index.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass,TUNNEL} from '../web/life/traffic/flow/net.js'
-import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
+import {covers,Streets,trackPace,tramTracks} from '../web/life/traffic/flow/streets.js'
 import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
@@ -1093,6 +1093,79 @@ test('the first driver of a queue in front of a tram gets to go first long befor
     }
     assert.deepEqual([2,3].map(id=>flow['urgent'](flow['id'].indexOf(id))),[stands,false])
   }
+})
+
+test('a tram on slow points gives drivers the time it really takes, and a fast one the room to brake',()=>{
+  const way=(slow:boolean)=>trackPace({length:600,run:(s:number)=>({limit:slow&&s>200&&s<380?10:50,curvature:0}),bends:[]} as unknown as Parameters<typeof trackPace>[0])
+  // At walking pace over a hundred metres of points it needs half a minute.
+  assert.ok(way(true)(260,370)>30,'slow: '+way(true)(260,370))
+  // At 50 km/h a hundred metres are what it needs to brake.
+  assert.ok(way(false)(260,370)<2,'fast: '+way(false)(260,370))
+  assert.ok(way(false)(100,370)>9)
+})
+
+test('others keep a way free for the driver in front of a tram, but not for long for anybody else',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,2,'car',870,0))
+  assert.ok(flow.accept(32,3,'car',870,0))
+  const slot=(id:number)=>flow['id'].indexOf(id),first=slot(2),other=slot(3)
+  const turn=flow['goalOf'](first),cross=flow['goalOf'](other),now=flow['now']
+  assert.ok(flow['clash'][cross].includes(turn))
+  flow['cars'].v[first]=0
+  const gives=(ago:number,urgent:boolean,barred=3,next=false)=>{
+    flow['heads'].clear();flow['next'].clear();flow['wanted'].clear()
+    if(urgent)flow['heads'].add(first)
+    if(next)flow['next'].set(first,now)
+    flow['barred'][first]=barred
+    flow['wanted'].set(turn,{i:first,at:now-ago,by:[turn]})
+    flow['wait'][first]=30
+    return flow['yields'](other,cross)
+  }
+  // They need several short roads at once and are refused for one of them at a time.
+  assert.deepEqual([gives(0,true),gives(40,true),gives(80,true)],[true,true,false])
+  assert.deepEqual([gives(0,false),gives(40,false)],[true,false])
+  // Behind a passing tram they go next. A tram that stands may be waiting for the others.
+  assert.deepEqual([gives(0,true,2,true),gives(0,true,2,false)],[true,false])
+})
+
+test('whoever holds up a tram drives on along its tracks as far as the next junction',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[300,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]]),road('Far','tertiary',CARS,[[300,-900],[300,0],[300,900]])]
+  const route=line('1-0',[[-600,1.675],[800,1.675]],[0,1400])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(32,2,'car',880,0))
+  const i=flow['id'].indexOf(2),k=flow['cars'].link[i]
+  // The turn into the street with the tracks, where somebody stands beyond the next junction.
+  const turn=flow['turns'][k].find(t=>{const b=flow['goal'][t],p=flow['links'].first[b];return flow['zones'][b].some(z=>z.along)&&flow['links'].x[p+flow['links'].count[b]]>200})!
+  assert.ok(turn>=0)
+  const next=flow['goal'][turn],after=flow['turns'][next].map(t=>flow['goal'][t]).filter(b=>flow['zones'][b].some(z=>z.along))
+  assert.equal(after.length,1)
+  assert.ok(flow.accept(flow['owner'][after[0]],3,'car',300,0))
+  const passes=(holds:boolean)=>{
+    flow['heads'].clear();flow['drop'](i)
+    if(holds)flow['heads'].add(i)
+    return flow['crosses'](i,0,flow['links'].length[k],turn)
+  }
+  assert.deepEqual([passes(false),passes(true)],[false,true])
+})
+
+test('cars that wait count twice, and no car starts on a street that somebody needs to be empty',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,2,'car',870,0))
+  assert.ok(flow.accept(0,3,'car',850,0))
+  const first=flow['id'].indexOf(2),second=flow['id'].indexOf(3),lane=flow['cars'].link[first],turn=flow['goalOf'](first)
+  flow['wait'][first]=flow['wait'][second]=0
+  assert.equal(flow['load'](lane),2)
+  flow['wait'][first]=5
+  assert.equal(flow['load'](lane),3)
+  const beyond=flow['goal'][turn]
+  assert.equal(flow['needsEmpty'](beyond),false)
+  flow['wanted'].set(turn,{i:first,at:flow['now'],by:[turn]})
+  assert.equal(flow['needsEmpty'](beyond),true)
 })
 
 test('nobody lets a driver go first who can only leave after them',()=>{

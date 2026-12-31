@@ -40,11 +40,18 @@ export function trackPace(route:Route){
     }
     time[i+1]=time[i]+step/(1.1*v);room[i]=1+v*v/2
   }
+  // Where it has to begin to brake for a place, at the speed it has there. On slow points that is a few metres before.
+  const brakes=new Int32Array(n)
+  for(let i=0;i<n;i++){
+    let k=i
+    while(k>0&&k*step+room[k]>i*step)k--
+    brakes[i]=k
+  }
   const at=(s:number)=>{
     const u=Math.max(0,Math.min(n,s/step)),i=Math.min(n-1,Math.floor(u))
     return time[i]+(u-i)*(time[i+1]-time[i])
   }
-  return (from:number,to:number)=>at(Math.max(from,to-room[Math.max(0,Math.min(n-1,Math.floor(to/step)))]))-at(from)
+  return (from:number,to:number)=>at(Math.max(from,step*brakes[Math.max(0,Math.min(n-1,Math.floor(to/step)))]))-at(from)
 }
 /** The ground that a car covers. A lorry with a trailer covers two boxes. */
 export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}):Box[]{
