@@ -1,12 +1,11 @@
 import {DepthTexture,FloatType,HalfFloatType,Matrix4,NearestFilter,RenderTarget,Vector2,Vector3,type PerspectiveCamera,type Scene,type Texture} from 'three'
-import type {Tile} from '../../town/ground/spatial.js'
 import {sliced} from '../../core/works.js'
 import type {Display} from '../gpu/display.js'
 import {COLOUR,GLOW,SHAPE} from '../gpu/marks.js'
 import {scenePicture} from '../gpu/passes.js'
 import type {Grown,Lump} from '../optics/lumps.js'
 import type {Sky} from '../weather.js'
-import {bodiesOf,joinTrees,lumpsAround,type Body} from './near.js'
+import {bodiesOf,joinTrees,lumpsAround,type Body,type Patch} from './near.js'
 import {opened} from './meter.js'
 import {SETTLE,TRACE} from './wgsl.js'
 
@@ -32,7 +31,7 @@ const ROUNDS=5
 const BUFFER={MAP_READ:1,COPY_SRC:4,COPY_DST:8,UNIFORM:64,STORAGE:128},SHEET={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,STORAGE_BINDING:8,RENDER_ATTACHMENT:16}
 
 interface Backend {device:GPUDevice;get(of:object):{texture:GPUTexture;msaaTexture?:GPUTexture}}
-interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Tile>;people():Iterable<Body>;develop(picture:Texture):void;
+interface Place {display:Display;scene:Scene;camera:PerspectiveCamera;sky:Sky;tiles():Iterable<Patch>;people():Iterable<Body>;develop(picture:Texture):void;
   /** Draws with only what this eye sees. */
   seen(draw:()=>void):void}
 type Step='begin'|'even'|'finish'|'meter'

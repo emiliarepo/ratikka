@@ -1,5 +1,4 @@
 import {BufferGeometry,InstancedMesh,Mesh,Sphere,type Material,type Object3D,type Vector3} from 'three'
-import type {Tile} from '../../town/ground/spatial.js'
 import type {Grown,Lump,Piece} from '../optics/lumps.js'
 import {pieceOf} from '../optics/shapes.js'
 import {BRANCH,NAMES,SHAPE} from '../optics/tree.js'
@@ -13,6 +12,8 @@ const SQUARE=48
 /** Triangles and branches that find room. */
 const MOST=2_400_000,TOP=2048
 const ball=new Sphere()
+/** A square of the city's ground, 192 m along a side, from its corner at `x` and `z`. */
+export interface Patch {key:string;x:number;z:number;h:Int16Array<ArrayBuffer>}
 
 /** Only the card knows where leaves, blades and people are. */
 const hidden=(m:Material)=>'positionNode' in m&&!!m.positionNode||'translucent' in m||m.userData.unsolid===true
@@ -52,7 +53,7 @@ export function bodiesOf(people:Iterable<Body>,eye:Vector3):Lump|undefined{
 
 interface Heap {name:string;pieces:Piece[];near:number}
 /** What stands around the eye as lumps for the workers, the nearest first. It goes on a little at a time. */
-export function* lumpsAround(scene:Object3D,tiles:Iterable<Tile>,eye:Vector3):Work<Lump[]>{
+export function* lumpsAround(scene:Object3D,tiles:Iterable<Patch>,eye:Vector3):Work<Lump[]>{
   const heaps=new Map<string,Heap>(),grounds:{lump:Lump;near:number}[]=[]
   let seen=0
   const visit=function*(o:Object3D):Generator<undefined>{

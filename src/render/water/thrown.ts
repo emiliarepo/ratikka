@@ -145,7 +145,7 @@ export function createThrown(display:Display,field:Field,noise:Texture,glow:Glow
     const torn=thread.x.mul(.55).add(lump.y.mul(.45)).toVar(),holds=smoothstep(old.mul(1.7).add(reach.x.mul(.3)).sub(.1),old.mul(1.7).add(reach.x.mul(.3)).add(.1),torn).toVar()
     const cover=shown(thin.mul(holds)).toVar()
     cover.lessThan(.004).discard()
-    const face=normalize(flat.mul(dot(flat,sight).sign().negate()).add(vec3(thread.y.sub(.5),lump.x.sub(.5),thread.z.sub(.5)).mul(1.1))).toVar(),edge=abs(dot(face,sight)).oneMinus().pow(5).mul(.9).add(.04).toVar()
+    const face=normalize(flat.mul(dot(flat,sight).sign().negate()).add(vec3(thread.y.sub(.5),lump.x.sub(.5),thread.z.sub(.5)).mul(1.1))).toVar(),edge=abs(dot(face,sight)).min(1).oneMinus().pow(5).mul(.9).add(.04).toVar()
     // Water in the air is clear. It bends what is behind it, and is bright only where it lies edge on, where it tears, and against a lamp.
     const rim=holds.mul(holds.oneMinus()).mul(4).toVar(),gleam=glow(world,sight,face).mul(edge.mul(.7).add(rim.mul(.3)).add(smoothstep(.84,.97,thread.w).mul(.25))).add(lit.mul(rim.mul(.16).add(.02))).mul(cover.min(1)).toVar()
     const body=min(cover.mul(1.6),1).toVar()
