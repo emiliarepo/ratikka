@@ -1,4 +1,5 @@
 import {list} from '../../../core/rc.js'
+import {contains} from '../../../core/triangles.js'
 
 /** A point of a kerb that the map brings itself: metres from the corner of the tile, and how high the stone stands above the ground there. */
 export type RunPoint=readonly [x:number,z:number,high:number]
@@ -22,6 +23,29 @@ export function kerbRuns(value:unknown):RunPoint[][]{
     if(points.length*3===row.length)out.push(points)
   }
   return out
+}
+
+/** The kerbs or painted dashes of a tile without what lies under a bridge. The register they come from has no levels, so the map of 31 December 2026
+ * laid those of the street on a bridge on the road below. A tile at `west` and `north` has the way below as its ground. */
+export function besideBridges(value:unknown,west:number,north:number,decks:readonly (readonly (readonly number[])[])[]):unknown{
+  if(!list(value))return value
+  return value.flatMap((row):unknown[]=>{
+    if(!list(row)||row.length%3||!row.every((n):n is number=>Number.isSafeInteger(n)))return [row]
+    const pieces:number[][]=[[]],at=[0,0,0]
+    let from=[0,0,0],cut=false
+    for(let i=0;i<row.length;i+=3){
+      for(let k=0;k<3;k++)at[k]+=row[i+k]
+      if(decks.some(ring=>contains(west+at[0]*.01,north+at[1]*.01,ring))){
+        cut=true
+        from=[0,0,0]
+        if(pieces[pieces.length-1].length)pieces.push([])
+      }else{
+        pieces[pieces.length-1].push(...at.map((v,k)=>v-from[k]))
+        from=[...at]
+      }
+    }
+    return cut?pieces.filter(piece=>piece.length>3):[row]
+  })
 }
 
 /** What wheels go on: carriageway, cycle track, tram bed, and those of setts, of asphalt and of slabs. */

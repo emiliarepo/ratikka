@@ -20,7 +20,7 @@ import {contains,indexMesh} from '../../core/triangles.js'
 import {yliopistoSurface,type WalkPoint} from '../buildings/vuorikatu.js'
 import {decodeEdges,decodeBase64} from './edges/index.js'
 import {linePicture,packLines} from './edges/lines.js'
-import type {RunPoint} from './edges/runs.js'
+import {besideBridges,type RunPoint} from './edges/runs.js'
 import {clamp,mix} from '../../core/route.js'
 import {namesOf} from '../../core/cells.js'
 import {isTucked} from '../../core/tuck.js'
@@ -247,6 +247,7 @@ export function hydrate(tile:unknown,open=false,trams?:TramWays,lines=false):Til
   const courts=tidyCourts({factor,ground,edges:edges?bytes(edges):undefined,buildings},i,k,trams?.platforms)
   const packed=lines?tidyQuays({factor,ground,edges:courts},besideQuays({x:i*SIZE,z:k*SIZE,quays:tile.quays,retaining:tile.retaining})):courts,edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
+  if(trams?.decks)for(const key of ['kerbRuns','cycleDashes'])if(tile[key]!==undefined)tile[key]=besideBridges(tile[key],i*SIZE,k*SIZE,trams.decks)
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels:open?edgePixels:null,flights:readFlights(tile.steps,h,i,k),
     key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed},

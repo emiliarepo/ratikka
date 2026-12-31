@@ -1,1 +1,1 @@
-Where a street runs over another on a bridge, its kerbs and cycle lanes are no longer painted onto the road underneath.
+Roads under bridges keep the colour of their own lanes and pavements, without strips from the street above.
