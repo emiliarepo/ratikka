@@ -99,6 +99,9 @@ const CLOSE=12
  * glow to its middle and a dense linden only at its edge. */
 const LAMPLIT=vec3(4.6,4,1.8)
 
+/** The share of the sky behind a thin edge of a crown that comes through its leaves in autumn, and how much more of it right around a low sun. */
+const SKYLIT=.55,HALO=.9
+
 /** Leaves let some of the sun through and take most of the sky from above. */
 export class LeafLight extends PhysicalLightingModel {
   readonly seesThrough=true
@@ -231,6 +234,15 @@ export class LeafLight extends PhysicalLightingModel {
       if(initialLevel.passes===3&&u.sky)inside.assign(mix(inside,mix(vec3(.62,.6,.36),vec3(1.88,1.74,1.42),seen),u.sky.lid.mul(u.sky.night.oneMinus()).mul(crown.needles.mul(-.6).add(1))))
       const autumn=mix(vec3(1),vec3(1.7,1.15,.6),u.autumn.mul(seen.oneMinus()).mul(crown.needles.oneMinus())),fill=u.sky?streetFill(u.sky,positionWorld):float(1)
       sky.assign(mix(sky.mul(mix(.22,1,seen)),before.mul(fill).mul(inside).mul(autumn).mul(mix(1,1.25,u.sky?u.sky.traced:float(0))),this.blade.is))
+    }
+    // An autumn crown before a bright sky is lit from behind. Light that has gone through a leaf has its colour twice. It gets through where the crown is thin,
+    // most of it on the way to the sun. With the sun behind the eye nothing is added, and under a closed sky only a little.
+    if(initialLevel.passes===3&&u.sky&&!this.blade?.low){
+      const away=positionViewDirection.negate(),behind=saturate(dot(this.sun,away)).toVar(),own=diffuseColor.rgb
+      const thin=crown?reaches(crown.from,crown.mean,away):smoothstep(.02,.17,spray)
+      const sky=mix(behind.mul(behind).mul(SKYLIT),float(.18),u.sky.lid).add(behind.pow(10).mul(HALO).mul(u.sky.lid.oneMinus()))
+      const low=smoothstep(.12,.5,u.sky.sunDir.y).oneMinus().max(u.sky.lid),is=leafy.mul(shrub(cell).oneMinus()).mul(u.autumn)
+      light.indirectDiffuse.addAssign(own.mul(own).div(max(dot(own,vec3(.2126,.7152,.0722)),.02)).mul(u.sky.hazeTint).mul(thin.mul(thin)).mul(sky).mul(low).mul(is).mul(u.sky.night.mul(1.5).min(1).oneMinus()))
     }
   }
 }
