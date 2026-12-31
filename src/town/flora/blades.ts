@@ -14,7 +14,7 @@ import {rockAt} from '../ground/rock/field.js'
 import {initialLevel} from '../../render/levels.js'
 import type {Season} from './atlas.js'
 import type {Low,LowPlants} from './low.js'
-import {bladeColour as colour,bladeTip as tip,drawn,swardPosition,swardSteps,tuftShape} from './sward.js'
+import {bladeColour as colour,bladeTip as tip,drawn,skyOnGrass,swardPosition,swardSteps,tuftShape} from './sward.js'
 
 export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
@@ -40,7 +40,7 @@ const growth:Record<number,readonly [height:number,share:number]>={
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
-interface Shared {grains:{value:T.Texture};t:F;autumn:F;late:F;rain:F;snow:F;sunDir:V3}
+interface Shared {grains:{value:T.Texture};t:F;autumn:F;late:F;rain:F;snow:F;night:F;cloud:F;sunDir:V3}
 
 function bladePosition({grains,t,autumn,rain}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
@@ -338,7 +338,9 @@ export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:W
   const cells=new Map<string,Cell>()
   // Ultra is built with the graphics it starts with, and so are its blades.
   const rich=initialLevel.deep,{shape,index}=rich?tuftShape():plainShape()
-  const reach=number(0),pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
+  const reach=number(0),pixel=number(.001),material=new LitMaterial((light:Light)=>{
+    const {directDiffuse}=light
+    if(!initialLevel.compact)skyOnGrass(light,float(1),shared)
     // Thin leaves glow when the sun is behind them.
     const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))

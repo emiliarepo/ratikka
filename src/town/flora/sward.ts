@@ -1,7 +1,8 @@
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,length,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cos,diffuseColor,distance,dot,float,fract,length,luminance,max,min,mix,normalLocal,normalize,positionGeometry,select,sin,smoothstep,step,vec2,vec3,varyingProperty} from 'three/tsl'
 import type {Work} from '../../core/works.js'
 import {blow,wind} from '../../render/wind.js'
+import type {Light} from '../../render/gpu/lit.js'
 import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
@@ -65,6 +66,17 @@ export const SHEER=2.8
 export const hidden=(drawn:number,lit:number)=>drawn>lit*1.5+.4&&drawn<SHEER
 const BESIDE=[[.38,0],[-.38,0],[0,.38],[0,-.38]] as const
 const walks:ReadonlySet<number>=new Set(WALKS)
+
+/** How much more light of the sky a lawn in the shade gives back than its colour says, and what its blades mirror of that sky. */
+const OPEN=1.8,WAX=.015
+/** The light of the sky on grass that no sun reaches. The colour of a blade is dark towards its foot, and what the picture measures between
+ * the blades takes the same light once more. In the sun that hardly shows, but in the shade there is no other light, and a lawn went
+ * nearly black. Blades also have a coat of wax, and that gives back the sky as it is. Below a closed sky a lawn
+ * has the light of all of it and needs no more. `share` is how much of the ground is grass. */
+export function skyOnGrass({directDiffuse,indirectDiffuse}:Light,share:F,{cloud,night,snow}:{cloud:F;night:F;snow:F}){
+  const own=max(diffuseColor.rgb,.004),shade=float(1).sub(smoothstep(.04,.3,luminance(directDiffuse.div(own)))).mul(share).mul(smoothstep(.5,.93,cloud).oneMinus()).mul(night.oneMinus()).mul(snow.oneMinus())
+  indirectDiffuse.assign(mix(indirectDiffuse,indirectDiffuse.div(own).mul(diffuseColor.rgb.mul(OPEN).add(WAX)),shade))
+}
 
 /** `late` runs from 0 in June, when a lawn is green all over, to 1 in the drought of August. The colour of a place in the grass, seen from so far that its blades are one. `grain` reads the noise of the ground at so many texels a metre. */
 export function turfTone(p:V2,id:F,late:F,grain:(p:V2,pace:number)=>F){
