@@ -634,10 +634,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
   /** The place where the journey on the trip page would begin. */
-  const chosen=()=>{
-    const choice=idle&&begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
+  const place=()=>{
+    const choice=begins?.(),route=choice&&routes[choice.key],stop=route?.stops[choice!.index]
     return route&&stop?{name:choice!.key+' '+choice!.index,pose:route.pose(stop.s)}:undefined
   }
+  const chosen=()=>idle?place():undefined
   // Its tiles come while the rest is built, which takes longer.
   let expected=''
   expectTiles=()=>{
@@ -798,23 +799,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let standIns=(_:readonly Drawn[]):T.Mesh[]=>[]
   /** The first picture of the chosen journey, once it has been rehearsed. */
   let foreseen:{views:readonly View[];rest:readonly View[]}|undefined
-  if(limitedMemory&&idle&&launch&&begins&&post&&display.api==='WebGPU'){
+  /** The journey now builds what is left by itself, or there is none. */
+  let ownShaders=false
+  if(limitedMemory&&!cautious&&launch&&begins&&post&&display.api==='WebGPU'){
     fitCity()
     const eye=camera.clone(),{terrain,buildings}=city.layers
+    // The page with the choice is gone after Ride.
+    let earlier:Pose|undefined
     const look=()=>{
       if(foreseen){
         const {views,rest}=foreseen,[first]=views
         return first?[...firstOfViews([...views,{...first,drawn:standIns(first.drawn)}]),...level.shadows&&!shadows.dark?firstShadows([scene,...shadows.joined()],first.eye):[],...firstOfViews(rest)]:[]
       }
-      const pose=chosen()?.pose
+      const pose=place()?.pose??earlier
       if(!pose)return []
+      earlier=pose
       eye.position.set(pose.x-12*pose.tx,pose.y+4,pose.z-12*pose.tz)
       eye.lookAt(pose.x+20*pose.tx,pose.y+3,pose.z+20*pose.tz)
       display.adopt(eye)
       return firstGuess([sky.sky,sky.water,fleet.player.group],[terrain,buildings,track.railLayer],eye,optics.city)
     }
-    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !!idle},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
-      .then(built=>note(built+' shaders built in the planner'),error=>console.warn('No shaders were built in the planner',error))
+    void buildEarly(display,scene,look,()=>foreseen??city.changed,async()=>{await idle?.();return !ownShaders},o=>display.alone(()=>shadows.ahead(scene,camera,o)))
+      .then(built=>note(built+' shaders built early'),error=>console.warn('No shaders were built early',error))
   }
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
@@ -886,7 +892,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const town={water:(x:number,z:number)=>sky.land.open(x,z),homes:(x:number,z:number)=>lampsOf?.homes(x,z),street:(x:number,z:number,roll:number)=>lampsOf?.street(x,z,roll),height:(x:number,z:number)=>far.land.relief(x,z)}
   const midnight=createMidnight(town,getItem('midnight'),memory=>putItem('midnight',memory),budgetOf(initialLevel).sea)
   let show:MidnightShow|undefined
-  const hush=createHush(happenings.add)
+  const hush=createHush()
   const thunder=createThunderstorm(scene,sky,initialLevel,{height:(x,z)=>city.ground.surface(x,z).y??far.land.relief(x,z)})
   const stories=new Stories(city.ground,getItem('stories'),recent=>putItem('stories',recent))
   life.stories=stories
@@ -1258,6 +1264,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
+    if(gameMode==='menu')ownShaders=true
     storyRoute=undefined
     stories.reset(()=>0)
     midnight.reset()
@@ -1316,6 +1323,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       await collect()
     }
     if(changing)await Promise.race([changing,new Promise(resolve=>setTimeout(resolve,HOLD))])
+    ownShaders=true
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
@@ -1978,9 +1986,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       ...air&&{wind:T.MathUtils.lerp(ctx.wind??.4,.8,air)},
       view:walking?'walk' as const:above?.air!==undefined&&!above.aboard?'exterior' as const:game.view==='cab'?'cab' as const:game.view==='saloon'||game.view==='aisle'?'saloon' as const:'exterior' as const}
     sound.update({...place,...ears.listen({...place,game,camera,density,watery,water:shore<90&&!frozen(water)?water:undefined,below:ctx.below??0,hall:underTracks(p.x,p.z,p.y)?'passage':indoors,
-      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now}),
+      work:yard.sound(),train:farTrains.sound,night:midnight.t===undefined?undefined:{plan:midnight.plan,t:midnight.t},thunder:thunder.now,hush:hush.now}),
       rave,patter:answers?.patter,speed:t?.speed??0,cycling:bicycle,footfall:walking&&!bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,
-      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,dead:hush.dead,city:(dry?.2:T.MathUtils.lerp(trafficBed,.95,air))*(1-.65*(ctx.hush?.gone??0)),wiper:(sky.u.film.value>0?optics:glass).wiper})
+      deep:blizzard.muffles,lying:lying.value,cold:dry?0:rime.value,dead:hush.dead,city:dry?.2:T.MathUtils.lerp(trafficBed,.95,air),wiper:(sky.u.film.value>0?optics:glass).wiper})
   }
   const frozen=({x,z}:{x:number;z:number})=>sky.land.iceLevel(x,z,ctx.season)!==undefined
   /** Set up the chosen journey as Ride would, and find out what its first picture shows. Ride sets it up again. */

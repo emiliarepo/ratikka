@@ -31,13 +31,15 @@ export interface Upkeep {
   joint:number
   /** Height of the long waves in the track, in metres. */
   wave:number
+  /** Metres that the wheels wander from side to side between the rails. The grooves of a street leave more room, and a tram sways by it. */
+  play:number
   /** Metres to the side that long bends of the track wander, which only fast trains answer, and that points throw a bogie. */
   drift:number
   throws:number
   /** How hard its points are against those of a street, where the grooves are deep and worn. */
   frogs:number
 }
-export const street:Upkeep={weld:18,joint:9,wave:.0026,drift:0,throws:0,frogs:1},heavy:Upkeep={weld:25,joint:14,wave:.0016,drift:.0095,throws:.0015,frogs:.6}
+export const street:Upkeep={weld:18,joint:9,wave:.0038,play:.0095,drift:0,throws:.0035,frogs:1},heavy:Upkeep={weld:25,joint:14,wave:.0016,play:.0013,drift:.0095,throws:.0015,frogs:.6}
 const bends:Record<Flaw,number>={weld:.0045,joint:.013,points:.026,crossing:.03}
 /** Track settles around its hard places. How deep and how far, in metres. */
 const dips:Record<Flaw,number>={weld:0,joint:.0015,points:.0045,crossing:.004},DIP=2.6
@@ -101,9 +103,9 @@ export class Trackbed {
     return .7*waves(seed,s/long)+.5*waves(seed^1,s/long/.56)
   }
   shape(s:number,out:Unevenness){
-    const {seed,upkeep:{wave,drift,throws}}=this
+    const {seed,upkeep:{wave,play,drift,throws}}=this
     out.up=wave*(waves(seed^11,s/9)+.4*waves(seed^12,s/3.7))
-    out.right=wave*.8*(waves(seed^13,s/11)+.3*waves(seed^14,s/4.3))
+    out.right=play*(waves(seed^13,s/11)+.3*waves(seed^14,s/4.3))
     out.tilt=wave*.75*(waves(seed^15,s/8)+.35*waves(seed^16,s/3.1))
     if(drift){
       const long=waves(seed^17,s/17)

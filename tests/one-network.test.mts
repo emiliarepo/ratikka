@@ -9,8 +9,8 @@ import {Flow} from '../web/life/traffic/flow/index.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass,TUNNEL} from '../web/life/traffic/flow/net.js'
-import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {covers,Streets,trackPace,tramTracks} from '../web/life/traffic/flow/streets.js'
+import {canStart,clears,holdBehind,reaches,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -266,19 +266,21 @@ test('a stopped tram lets a cyclist pass whom the queue in front of it waits for
     const p:Point[]=[[x,10,-100],[x,10,100]]
     return {p,next:[[e,[p[1],[x+400,10,z],[x+400,10,-z],p[0]]]] as [number,Point[]][],v:4,w:1}
   }
-  for(const queue of [1,2])for(const ahead of [5,8,12,20,28])for(const waits of [true,false]){
+  for(const queue of [1,2])for(const ahead of [5,8,12,20,28])for(const waits of [1,2,15,0]){
     const x=-20,cycles=createTraffic({version:1,modes:{cycle:[lane(x,110,0),lane(x+ahead,120,1)]}},flat,{'1-0':route},[
       ...Array.from({length:queue},(_,i)=>({kind:'cycle' as const,id:10+i,edge:0,s:99.5-3*i,speed:0})),{kind:'cycle',id:20,edge:1,s:85,speed:3}])
     const tram={key:'1-0',uid:'a',s:300+x-18,speed:0,stock:'x54' as const},focus={x:0,z:0}
     const at=(id:number)=>cycles.inspect(focus,200).find(a=>a.id===id)!
-    const car={x:x+.5,y:10,z:3.4,tx:1,tz:0,h:2.25,w:.9,id:14,speed:0,rider:()=>waits?20:undefined}
-    let passed=false
+    const car={x:x+.5,y:10,z:3.4,tx:1,tz:0,h:2.25,w:.9,id:14,speed:0,rider:()=>waits&&step%waits===0?20:waits===2?10:undefined}
+    let passed=false,step=0
     for(let i=0;i<400;i++){
+      // A driver who creeps after the cyclist only waits now and then, or for another one.
+      step=i
       cycles.around(passed?[]:[car])
       cycles.room.claim(tram,1)
       cycles.advance(.1,[tram],focus,3600*12)
       passed||=at(20).z>3
-      if(i===120)assert.equal(passed,waits,'only the cyclist whom the driver waits for goes ahead of the tram')
+      if(i===120)assert.equal(passed,waits>0,'only the cyclist whom the driver waits for goes ahead of the tram')
     }
     if(waits)assert.ok(cycles.room(tram,1)>20,'the tram can go on')
   }
@@ -1039,6 +1041,24 @@ test('an oncoming cyclist allows a car to pass before turning across its lane',(
   }
 })
 
+test('a cyclist who rides against the traffic gets past a lorry that waits for them',()=>{
+  const focus={x:0,z:0}
+  for(const [gap,waits,passes] of [[1.55,true,true],[1.55,false,false],[1.3,true,false]] as const){
+    const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p:[[40,10,0],[-60,10,0]],v:4,next:[[0,[[-60,10,0],[0,10,90],[40,10,0]]]]}]}},flat,{},
+      [{kind:'cycle',id:10,edge:0,s:10,speed:4}])
+    const lorry={x:0,y:10,z:gap,tx:1,tz:0,h:4.7,w:1.25,id:90,speed:0,rider:()=>waits?10:undefined,
+      // Its own way on leads across the cycle path.
+      through:()=>[{x:12,y:10,z:0,tx:1,tz:0,h:4.7,w:1.25}]}
+    let x=40
+    for(let i=1;i<=250;i++){
+      bikes.around([lorry])
+      bikes.advance(.1,[],focus,at+i/10)
+      x=Math.min(x,bikes.inspect(focus,200)[0]?.x??x)
+    }
+    assert.equal(x<-8,passes,`${gap} ${waits}: ${x}`)
+  }
+})
+
 const pair=(x:number)=>[{z:1.675,id:22,waitingFor:90},{z:8,id:90}].map(b=>({x,y:10,h:1,w:.38,speed:0,tx:0,tz:1,cycle:true,...b}))
 test('the queue in front of a tram leads to a cyclist through drivers who let others cross first',()=>{
   const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
@@ -1072,6 +1092,118 @@ test('nobody lets a driver go first who stands there for a cyclist',()=>{
     // If the cyclist waits for somebody in turn, that one could need the room.
     assert.equal(side.z>10,alone)
   }
+})
+
+test('the first driver of a queue in front of a tram gets to go first long before the junction',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const route=line('1-0',[[-600,1.675],[300,1.675]],[0,900])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route}),focus={x:0,z:0}
+  streets.others=[{x:-60,y:10,z:1.675,h:.3,w:.3,speed:0,tx:0,tz:1,crossing:true}]
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,2,'car',826,0))
+  assert.ok(flow.accept(0,3,'car',818,0))
+  const tram={uid:'one',key:'1-0',s:0,speed:0,stock:'x54' as const}
+  for(const stands of [true,false]){
+    tram.s=stands?480:300
+    for(let i=1;i<=100;i++){
+      streets.advance(.1,[tram],focus,at+i/10+(stands?0:20))
+      if(stands)tram.s+=Math.max(0,Math.min(.5,streets.room(tram,1)))
+    }
+    assert.deepEqual([2,3].map(id=>flow['urgent'](flow['id'].indexOf(id))),[stands,false])
+  }
+})
+
+test('a tram on slow points gives drivers the time it really takes, and a fast one the room to brake',()=>{
+  const way=(slow:boolean)=>trackPace({length:600,run:(s:number)=>({limit:slow&&s>200&&s<380?10:50,curvature:0}),bends:[]} as unknown as Parameters<typeof trackPace>[0])
+  // At walking pace over a hundred metres of points it needs half a minute.
+  assert.ok(way(true)(260,370)>30,'slow: '+way(true)(260,370))
+  // At 50 km/h a hundred metres are what it needs to brake.
+  assert.ok(way(false)(260,370)<2,'fast: '+way(false)(260,370))
+  assert.ok(way(false)(100,370)>9)
+})
+
+test('drivers know how long a tram that is early for its next stop takes',()=>{
+  const points=Array.from({length:401},(_,i):[number,number,number]=>[i*2-400,10,1.675])
+  const route=new Route('1-0',{length:800,first:0,last:800,points,speed:points.map(()=>40),stops:[{s:50,side:1},{s:700,side:1}]})
+  const waits=(duration:number,own=false)=>{
+    const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]])]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const run={depart:[at,at+duration+20],arrive:[at-20,at+duration]}
+    for(const more of [0,.1])streets.advance(.1,[{uid:'one',key:'1-0',s:100,speed:3,stock:'x54' as const,own,offset:0,run} as never],{x:0,z:0},at+duration*.1+more)
+    const [tram]=flow['trams']
+    return reaches(tram,500)
+  }
+  const fast=waits(80),slow=waits(200)
+  assert.ok(slow>fast+50,JSON.stringify({fast,slow}))
+  // Two thirds of the way in 200 s, less the room to brake.
+  assert.ok(slow>75&&slow<130,'slow: '+slow)
+  // A player may drive as they like.
+  assert.ok(waits(200,true)<fast)
+})
+
+test('others keep a way free for the driver in front of a tram, but not for long for anybody else',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,2,'car',870,0))
+  assert.ok(flow.accept(32,3,'car',870,0))
+  const slot=(id:number)=>flow['id'].indexOf(id),first=slot(2),other=slot(3)
+  const turn=flow['goalOf'](first),cross=flow['goalOf'](other),now=flow['now']
+  assert.ok(flow['clash'][cross].includes(turn))
+  flow['cars'].v[first]=0
+  const gives=(ago:number,urgent:boolean,barred=3,next=false)=>{
+    flow['heads'].clear();flow['next'].clear();flow['wanted'].clear()
+    if(urgent)flow['heads'].add(first)
+    if(next)flow['next'].set(first,now)
+    flow['barred'][first]=barred
+    flow['wanted'].set(turn,{i:first,at:now-ago,by:[turn]})
+    flow['wait'][first]=30
+    return flow['yields'](other,cross)
+  }
+  // They need several short roads at once and are refused for one of them at a time.
+  assert.deepEqual([gives(0,true),gives(40,true),gives(80,true)],[true,true,false])
+  assert.deepEqual([gives(0,false),gives(40,false)],[true,false])
+  // Behind a passing tram they go next. A tram that stands may be waiting for the others.
+  assert.deepEqual([gives(0,true,2,true),gives(0,true,2,false)],[true,false])
+})
+
+test('whoever holds up a tram drives on along its tracks as far as the next junction',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[300,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]]),road('Far','tertiary',CARS,[[300,-900],[300,0],[300,900]])]
+  const route=line('1-0',[[-600,1.675],[800,1.675]],[0,1400])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  // The lane from the south to the first junction.
+  const side=([...flow['lanes']] as [number,number][]).find(([,k])=>{const p=flow['links'].first[k];return Math.abs(flow['links'].x[p])<9&&flow['links'].z[p]< -300&&flow['links'].z[p+flow['links'].count[k]]> -30})!
+  assert.ok(flow.accept(side[0]*2,2,'car',flow['links'].length[side[1]]-20,0))
+  const i=flow['id'].indexOf(2),k=flow['cars'].link[i]
+  // The turn into the street with the tracks, where somebody stands beyond the next junction.
+  const turn=flow['turns'][k].find((t:number)=>{const b=flow['goal'][t],p=flow['links'].first[b];return flow['zones'][b].some((z:{along:boolean})=>z.along)&&flow['links'].x[p+flow['links'].count[b]]>200})!
+  assert.ok(turn>=0)
+  const next=flow['goal'][turn],after=flow['turns'][next].map((t:number)=>flow['goal'][t]).filter((b:number)=>flow['zones'][b].some((z:{along:boolean})=>z.along))
+  assert.equal(after.length,1)
+  assert.ok(flow.accept(flow['owner'][after[0]]*2,3,'car',300,0))
+  const passes=(holds:boolean)=>{
+    flow['heads'].clear();flow['drop'](i)
+    if(holds)flow['heads'].add(i)
+    return flow['crosses'](i,0,flow['links'].length[k],turn)
+  }
+  assert.deepEqual([passes(false),passes(true)],[false,true])
+})
+
+test('cars that wait count twice, and no car starts on a street that somebody needs to be empty',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{}),focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,2,'car',870,0))
+  assert.ok(flow.accept(0,3,'car',850,0))
+  const first=flow['id'].indexOf(2),second=flow['id'].indexOf(3),lane=flow['cars'].link[first],turn=flow['goalOf'](first)
+  flow['wait'][first]=flow['wait'][second]=0
+  assert.equal(flow['load'](lane),2)
+  flow['wait'][first]=5
+  assert.equal(flow['load'](lane),3)
+  const beyond=flow['goal'][turn]
+  assert.equal(flow['needsEmpty'](beyond),false)
+  flow['wanted'].set(turn,{i:first,at:flow['now'],by:[turn]})
+  assert.equal(flow['needsEmpty'](beyond),true)
 })
 
 test('nobody lets a driver go first who can only leave after them',()=>{

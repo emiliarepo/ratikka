@@ -51,7 +51,7 @@ export function closeSky(u:SkyUniforms,fill:Pick<HemisphereLight,'color'|'intens
   whiteSky(fill,u,vault).multiplyScalar(kept/Math.PI)
   const rise=u.rise.value=between(...RISE,u.snow.value)
   u.pale.value=PALE*(1-Math.max(heavy,u.deck.value))*smooth(height/.2)
-  for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.airTint,.15],[u.skyMid,.35],[u.skyTop,.9]] as const)
+  for(const [{value},y] of [[u.horizon,0],[u.sunside,0],[u.airTint,.15],[u.airShade,.15],[u.skyMid,.35],[u.skyTop,.9]] as const)
     value.lerp(tint.copy(vault).multiplyScalar(1+(y-MIDDLE)*rise),lid)
   vault.multiplyScalar(lid)
 }

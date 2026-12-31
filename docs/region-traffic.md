@@ -87,6 +87,17 @@ device. Ship this client together with the city containing the access rules and 
   Six passes spread this reduction back along the approaches. Waiting on one road
   does not cut off departures on unconnected roads. Unmeasured side streets near tram
   lines can start local trips beyond view even when all their approaches are loaded.
+- Cars that turn off a main street with trams are replaced there, not only at the rim. Each of
+  these streets keeps count of the cars that its daily count asks for and that did not drive in.
+  Such a car starts beyond the view, over 345 m away at High, and only behind a building that hides
+  it from the player. None starts on a street that already holds its share, in a block of 250 m that
+  does, or where the nine blocks around do together, since it would soon join their queues.
+  Around a driver who has stood on tram tracks for more than eight seconds, none starts either.
+  A car that waits counts twice, so a street with a queue gets fewer, and no car starts on a street that a driver at a
+  junction needs to be empty.
+- A driver who waits 20 seconds for a road that is not loaded, or holds up a tram, asks for that
+  road. If it is too far away, they leave there, out of sight, instead of holding up everyone
+  behind them.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
   where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
   roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
@@ -122,6 +133,8 @@ device. Ship this client together with the city containing the access rules and 
   Nobody lets a driver go first who stands there for a cyclist, or who can only leave
   after them. That second driver can wait at another junction, behind whole queues, so
   the last refusal of each stopped driver is followed from one to the next.
+  The first driver of a queue that holds up a tram goes before others, also where the
+  lane crosses the tracks long before the junction.
 - A grant to enter a turn and a reservation for a later turn on the same crossing both
   give the driver priority. Junctions, roundabouts, rail crossings and queues behind a
   cyclist check the driver on the approach, in the turn and still clearing the exit.
@@ -193,12 +206,17 @@ a tram section at both ends of each track segment, even across a search cell bou
   drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
 - A scheduled tram comes no sooner than the speed signs and bends of its track allow, so nobody waits for one that
-  is still winding round a terminal loop. Its braking room stays free. A tram that a player drives may be faster.
+  is still winding round a terminal loop. Its braking room at its speed there stays free. A tram that is early
+  for its next stop drives slowly, and drivers know from its driving plan when it will pass. A tram that a player drives may be faster.
 - A driver takes only the bends slowly and the street between them at its own speed, so a long way out does not
   count as a slow one.
 - **The queue in front of a tram goes first.** Twenty seconds before the tram arrives, the first driver on its track gets
   priority at the junction, and so does everyone whose cars fill the way out. A driver who stays in front of the
   tram for others to cross further on may leave as soon as those will be off the tracks before the tram can come.
+  - They may need several short roads free at once and are refused for one of them at a time. The others keep all of
+    them free for three seconds after each refusal.
+  - If another tram drives past in front of them, the others leave them the gap behind it.
+  - They need no place to stand off the tracks: they may drive on along them as far as the next junction.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
 and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers
@@ -268,9 +286,12 @@ a queue lets the cyclist in front of it clear the crossing, even if the driver
 who needs that space has reserved a conflicting turn.
 A stopped tram also lets a cyclist pass if the queue in front of it waits for them, through any number of
 cyclists and drivers in between. The tram could not move before that cyclist does. Other cyclists still wait for the tram.
+The cyclist keeps that right for three seconds after the last driver stood still for them, since the queue creeps on as they make room.
 At angled crossings, cyclists leave room for an approaching driver to brake.
 If a driver stands there for a cyclist and blocks the cyclist's own way further on, the cyclist stops
 before the turn that the driver needs. Halfway through it neither of them could go on.
+A cyclist riding against the traffic may pass a standing vehicle whose queue waits for a cyclist with 10 cm less room
+than usual. A lorry fills its lane so far that otherwise neither could go on.
 
 A stopped bicycle shortens the space beyond the tracks. Count everyone
 already granted entry before admitting one more car, including when

@@ -35,14 +35,14 @@ import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type Airpor
 import {kivisto,kivistoBands} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
-import {accessData,accessDeck,deckAt,slab,type Access} from './access.js'
+import {accessData,accessDeck,bridgeEnd,deckAt,slab,stairOpenings,type Access} from './access.js'
 import {entranceSigns,openWays} from './entrances.js'
 import {atLeinela,leinela,leinelaBands} from './leinela.js'
 import {plainFloor} from './slabs.js'
 import {atKoivukyla,koivukylaBands,koivukylaRoof} from './koivukyla.js'
 import {huopalahti,malmi,platformRoof,rekola,vantaankoski,type Look} from './platform-roofs.js'
 import {atTapanila,tapanilaBands,tapanilaRoof} from './tapanila.js'
-import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
+import {atIlmala,ilmala,ilmalaHouses,ilmalaLower} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {SOAKS} from '../../render/soak.js'
@@ -333,7 +333,7 @@ function portal({z,y,posts,tracks}:Portal,m:Batch){
   }
 }
 
-function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch){
+function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m:Batch,openings:ReturnType<typeof stairOpenings>){
   const rim=points.slice(0,-1)
   const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   // The dark olive has the shade below a bridge painted in. On Ultra the light itself finds that shade, so there it is plain concrete.
@@ -356,7 +356,7 @@ function span({points,road,axes,direction=[0,1],thickness:thick,piers=[]}:Span,m
         const p=lerp3(a,b,j/n)
         m.beam(p,lift(p,1.12),.054,.054,steel)
       }
-    }else m.quad(u,v,[v[0],road-.5,v[2]],[u[0],road-.5,u[2]],0x78766e)
+    }else bridgeEnd(m,u,v,road-.5,openings)
   }
   for(const [x,y,z,top] of piers){
     m.post([x,y-.16,z],.58,top-y-.24,stone,.58,10)
@@ -870,10 +870,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     sections.push({x:(left+right)/2,z:(top+bottom)/2,radius:Math.hypot(right-left,bottom-top)/2+5,draw})
   }
+  const openings=stairOpenings([...(data.access??[]),...data.islands.some(atIlmala)?[ilmalaLower]:[]])
   for(const deck of data.spans){
     const bounds=deck.points.concat(deck.piers?.map(([x,y,z]):Point=>[x,y,z])??[])
     for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
-    register(bounds,m=>span(deck,m))
+    register(bounds,m=>span(deck,m,openings))
   }
   const airport=data.airportTunnel?.tubes??[],firstBore=sections.length
   for(const path of airport)tubeSections(path,register)

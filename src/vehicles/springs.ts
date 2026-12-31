@@ -26,7 +26,7 @@ export function carSpec(lengths:readonly number[],bogies:readonly number[],rest:
     at-=length
     return {length,at:at+length/2}
   })
-  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.55,tremble:.026,lumps:.85,heave:1.25,sway:1.15,roll:.8,cant:0,aloof:0,...rest}
+  return {bodies,bogies:descending(bogies),axle:.9,lean:.019,weight:2,felt:1,hard:.8,tremble:.026,lumps:.85,heave:1.25,sway:1.15,roll:.8,cant:0,aloof:0,...rest}
 }
 /** A train is heavy on soft springs. It sways slowly and wide, never slower than half a swing a second, which makes people sick. The rails tilt in its
  * bends and lean it inwards. Each bogie knocks over points on its own. */

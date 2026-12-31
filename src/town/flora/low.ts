@@ -27,11 +27,13 @@ const FULL=6
 const SINGLE=[2.3,3.2] as const
 /** Metres along the side of the squares whose shoots turn into single leaves together. */
 const BLOCK=3
+/** Fewer shoots than this get no draw of their own. */
+const FEW=200
 const thin=(away:number)=>Math.min(1,(FULL/Math.max(away,.1))**1.25)
 
 // As `kinds` counts them: the leaves in summer and in autumn, and the metres that a shoot is long. These are what real leaves throw back.
 // Privet and lilac are darker than one thinks, and have more blue.
-const SUMMER:readonly Row[]=[[.046,.085,.026],[.056,.1,.028],[.063,.11,.034],[.033,.064,.025],[.061,.108,.038],[.05,.092,.032]]
+const SUMMER:readonly Row[]=[[.05,.077,.021],[.062,.092,.024],[.068,.099,.028],[.036,.057,.019],[.066,.097,.03],[.053,.082,.025]]
 const AUTUMN:readonly Row[]=[[.17,.085,.022],[.23,.16,.032],[.2,.11,.032],[.17,.032,.022],[.125,.036,.035],[.12,.12,.03]]
 /** Metres that the box of a shoot is long, and from its middle to either side, and the metres that a leaf is long, by the number of its picture. */
 const BOXES:readonly Row[]=[...kinds.flatMap((_,kind)=>Array.from({length:VARIANTS},(_,k):Row=>{
@@ -105,6 +107,8 @@ function cards(){
   }
   return {card,head,build}
 }
+/** What a leaf that has gone yellow has on top of its tone. */
+const SERE=2
 /** Half the width of a head of flowers, in metres. */
 const HEAD_WIDE=.027
 /** A whole shoot as one picture. Its box is one long and reaches one to either side. */
@@ -120,16 +124,17 @@ function twig(kind:number,variant:number,cut:boolean){
   // A ribbon in three pieces. The shoots lie every way, so some always show its broad side.
   const wood:readonly (readonly number[])[]=Array.from({length:4},()=>[1,0,.3,1]),last=line.length-1,joints=[...new Set(cut?[last>>1,last]:[0,last>>1,last])]
   joints.forEach((at,k)=>{
-    const [y,x]=line[at],[v,u]=k?line[joints[k-1]]:cut?line[0]:[-.8,0],w=.0013*(1.4-k*.3)
+    const [y,x]=line[at],[v,u]=k?line[joints[k-1]]:cut?line[0]:[-.8,0],w=.0009*(1.5-k*.35)
     card([[u*blade-w,v*blade,-w*.5],[u*blade+w,v*blade,w*.5],[x*blade-w,y*blade,-w*.5],[x*blade+w,y*blade,w*.5]],[[0,0],[0,0],[0,0],[0,0]],wood)
   })
   for(const {x,y,a,long:size,tone,roll,nod} of leaves){
-    const c=Math.cos(a),s=Math.sin(a),l=size*blade,t=Math.min(1,Math.max(0,x/long)),up=(.25+r()*.7)*(1-t*.6),lean=roll*.8
+    const c=Math.cos(a),s=Math.sin(a),l=size*blade,t=Math.min(1,Math.max(0,x/long)),up=(r()*1.35-.1)*(1-t*.5),lean=roll*(.7+.6*r())
     if(cut&&t<.3)continue
     // Along the leaf, which rises from the twig on its inner side, and across it.
     const along:Three=[s*Math.cos(up),c*Math.cos(up),Math.sin(up)-nod*.35],across:Three=[c*Math.cos(lean),-s*Math.cos(lean),Math.sin(lean)]
     const foot:Three=[y*blade,x*blade,0],spot=(u:number,v:number):Three=>[foot[0]+(along[0]*u+across[0]*v)*l,foot[1]+(along[1]*u+across[1]*v)*l,foot[2]+(along[2]*(u-box.from)+across[2]*v)*l]
-    const shade=[.8+.4*tone,0,t,0]
+    // One leaf in some twenty has gone yellow, which its shoot may show or not.
+    const shade=[.68+.6*tone+(r()<.055?SERE:0),0,t,0]
     card([spot(box.from,-box.half),spot(box.from,box.half),spot(box.to,-box.half),spot(box.to,box.half)],[[0,-1],[0,1],[1,-1],[1,1]],[shade,shade,shade,shade])
   }
   if(kind*VARIANTS===BLOOMS)head(long*blade,HEAD_WIDE)
@@ -137,6 +142,7 @@ function twig(kind:number,variant:number,cut:boolean){
 }
 
 // The colours of weeds, and in the last place 1 on what blooms.
+const BROWN=[[.12,.075,.038,0],[.17,.115,.055,0],[.085,.055,.032,0],[.2,.15,.06,0]]
 const YELLOW=[.78,.5,.012,1],WHITE=[.62,.6,.55,1],GREEN=[.05,.088,.026,0],PALE=[.1,.14,.05,0],STRAW=[.3,.25,.12,0],DOWN=[.42,.41,.38,1]
 const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
   dandelion(){
@@ -263,6 +269,15 @@ const weed:Record<typeof herbs[number],()=>InstancedBufferGeometry>={
     }
     return build()
   },
+  /** Dead leaves, each curled in its own way. */
+  fallen(){
+    const r=random(377),{leaf,build}=pieces()
+    for(let i=0;i<7;i++){
+      const a=r()*6.28,d=.13*Math.sqrt(r())
+      leaf([Math.cos(a)*d,.004+.01*r(),Math.sin(a)*d],r()*6.28,.028+.022*r(),.009+.006*r(),.1+.4*r(),.5*r(),BROWN[i%BROWN.length],2)
+    }
+    return build()
+  },
   tuft(){
     const r=random(21),{leaf,stalk,build}=pieces()
     for(let i=0;i<15;i++){
@@ -358,7 +373,7 @@ export function createLow(u:FloraUniforms){
   }
   /** Shoots of shrubs: leaf by leaf where the eye is `close`, and one picture for each further away. */
   function shrubs(close:boolean){
-    const map=close?maps.leaves:maps.shoots,bark=varyingProperty('float','lowBark'),bloom=varyingProperty('float','lowBloom'),lay=varyingProperty('vec3','lowLay'),vein=property('float','lowVein'),tilt=property('vec3','lowTilt')
+    const map=close?maps.leaves:maps.shoots,bark=varyingProperty('float','lowBark'),bloom=varyingProperty('float','lowBloom'),lay=varyingProperty('vec3','lowLay'),gloss=varyingProperty('float','lowGloss'),vein=property('float','lowVein'),tilt=property('vec3','lowTilt')
     const m=new LowMaterial(u,bark,false,bloom,{vein,tilt})
     m.positionNode=Fn(()=>{
       const root=attribute<'vec4'>('root','vec4'),way=attribute<'vec4'>('way','vec4'),ink=attribute<'vec4'>('ink','vec4'),place=attribute<'vec2'>('lay','vec2'),p=positionGeometry
@@ -382,10 +397,14 @@ export function createLow(u:FloraUniforms){
       bloom.assign(flower)
       const turned=u.autumn.mul(smoothstep(.1,.6,own.mul(.5).add(ink.z.mul(.5)))),fresh=mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),turned)
       // Only the youngest leaves at the end of a shoot are lighter, and those of a shoot that has just grown.
-      const green=leafTone(fresh.mul(mix(.82,1.2,smoothstep(.45,1,ink.z).max(long.mul(.8)))),third,ink.z),petal=mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.72,fract(dot(floor(root.xz.div(60)),vec2(.37,.61)))))
+      const sere=step(SERE,ink.x).toVar(),toned=ink.x.sub(sere.mul(SERE)),age=other.mul(.75).add(third.mul(.25)).toVar()
+      // Old shoots are dark and leathery, this year's are paler, and no two have the same green.
+      const aged=mix(vec3(.72,.7,.78),vec3(1.24,1.14,.9),smoothstep(.15,.95,age))
+      const green=mix(leafTone(fresh.mul(aged).mul(mix(.84,1.16,smoothstep(.45,1,ink.z).max(long.mul(.8)))),third,ink.z),vec3(.2,.17,.035),sere.mul(step(.6,own)).mul(u.autumn.oneMinus())),petal=mix(vec3(.66,.64,.6),vec3(.55,.2,.28),step(.72,fract(dot(floor(root.xz.div(60)),vec2(.37,.61)))))
       // Little light gets to the root of a shoot, and less to the foot of the hedge.
-      tint.assign(vec4(mix(mix(green,vec3(.1,.078,.06),dead),petal,flower).mul(ink.x),way.w.mul(ink.z.mul(.5).add(.5)).max(long.mul(.9)).clamp(0,1)))
+      tint.assign(vec4(mix(mix(green,vec3(.1,.078,.06),dead),petal,flower).mul(toned),way.w.mul(ink.z.mul(.5).add(.5)).max(long.mul(.9)).clamp(0,1)))
       bark.assign(max(ink.w,dead))
+      gloss.assign(mix(.6,.34,fract(own.mul(91.3))).add(age.mul(.12)))
       lay.assign(vec3(place,mix(close?kind:layer,close?HEAD_LEAF:HEAD,flower)))
       return at
     })()
@@ -397,7 +416,7 @@ export function createLow(u:FloraUniforms){
       needled.assign(1)
       sunk.assign(1)
       spray.assign(.12)
-      const seen=faceDirection as unknown as F,plain=max(bloom,bark).oneMinus().toVar(),ink=mix(tint.rgb,vec3(.075,.05,.035),stalk).toVar()
+      const seen=faceDirection as unknown as F,plain=max(bloom,bark).oneMinus().toVar(),ink=mix(tint.rgb,vec3(.125,.1,.072),stalk).toVar()
       if(close){
         vein.assign(drawn.x.mul(plain).mul(far.oneMinus()))
         ink.mulAssign(mix(1,mix(drawn.y,drawn.y.mul(.16).add(.88),plain),stalk.oneMinus()))
@@ -413,10 +432,10 @@ export function createLow(u:FloraUniforms){
       const under=mix(ink,vec3(dot(ink,vec3(.3,.59,.11))),.3).mul(vec3(1.25,1.3,1.33))
       ink.assign(mix(ink,under,step(seen,0).mul(far.oneMinus()).mul(plain)).mul(vein.mul(.5).add(1)))
       // Deeper between the shoots less light arrives, and what does has passed other leaves. So it is a dull green there, and hardly ever black.
-      return vec4(ink.mul(mix(vec3(.46,.54,.34),vec3(1),tint.w)),1)
+      return vec4(ink.mul(mix(vec3(.25,.29,.16),vec3(1),smoothstep(-.15,.68,tint.w))),1)
     })()
     m.normalNode=normalize(mix(normalFlat,normalize(out),far.mul(.2).add(.65)))
-    m.roughnessNode=mix(.92,mix(.42,.9,max(step(seenSide,0),far)),max(bark,bloom).oneMinus())
+    m.roughnessNode=mix(.92,mix(gloss,.9,max(step(seenSide,0),far)),max(bark,bloom).oneMinus())
     return steady(m,map)
   }
   const shoots=shrubs(false),single=shrubs(true),weeds=herbage()
@@ -427,11 +446,11 @@ export function createLow(u:FloraUniforms){
     inner.assign(inside)
     spot.assign(p)
     // A little below the shoots, and down in the ground where the pictures stand.
-    return p.sub(normalLocal.mul(.07)).sub(vec3(0,inside.x.add(.1).mul(standing(p.xz).oneMinus()),0))
+    return p.sub(normalLocal.mul(.1)).sub(vec3(0,inside.x.add(.1).mul(standing(p.xz).oneMinus()),0))
   })()
   body.colorNode=Fn(()=>{
     const n=normalWorldGeometry.abs(),flat=vec2(select(n.x.greaterThan(n.z),spot.z,spot.x),spot.y)
-    const kind=floor(inner.z.add(.5)).toVar(),wide=byKind(BOXES,kind.mul(VARIANTS)).x.mul(.8).toVar()
+    const kind=floor(inner.z.add(.5)).toVar(),wide=byKind(BOXES,kind.mul(VARIANTS)).x.mul(.7).toVar()
     const on=select(n.y.greaterThan(.7),spot.xz,flat).div(wide).toVar(),right=dFdx(on).toVar(),down=dFdy(on).toVar(),blur=smoothstep(.12,.6,length(fwidth(on))).toVar()
     // More shoots deeper in, each a little darker or lighter than the next. Two colours here would look like a camouflage net.
     const row=(shift:number)=>{
@@ -440,10 +459,10 @@ export function createLow(u:FloraUniforms){
       const at=turned(f).mul(.92).add(.5),drawn=(texture(maps.shoots,at).depth(kind.mul(VARIANTS).add(step(.5,lot.y)) as unknown as Node<'int'>).grad(turned(right),turned(down)) as unknown as Node<'vec4'>).toVar()
       return vec2(step(.4,drawn.w).mul(step(at.sub(.5).abs().x.max(at.sub(.5).abs().y),.5)),drawn.y.mul(drawn.x.mul(.5).add(.6)).mul(lot.y.mul(.4).add(.7)))
     }
-    const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.34,lower.y.mul(.9),lower.x),upper.y.mul(1.35),upper.x)
+    const upper=row(0).toVar(),lower=row(.5).toVar(),shade=mix(mix(.13,lower.y.mul(.45),lower.x),upper.y.mul(.85),upper.x)
     // Bare stems stand at the foot.
     const stem=fract(on.x.mul(1.7).add(sin(spot.y.mul(9).add(on.x)).mul(.35))).sub(.5).abs(),foot=smoothstep(.34,.1,inner.x).mul(smoothstep(.75,.5,n.y))
-    const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),u.autumn),leafy).mul(mix(shade,.8,blur))
+    const leaf=mix(vec3(.05,.038,.028),mix(byKind(SUMMER,kind),byKind(AUTUMN,kind),u.autumn),leafy).mul(mix(shade,.5,blur))
     return vec4(mix(leaf,vec3(.06,.046,.034).mul(smoothstep(.16,.04,stem).mul(.75).add(.12)),foot).mul(inner.y.mul(.6).add(.4)).mul(smoothstep(.25,.7,n.y).mul(-.4).add(1.5)),1)
   })()
   body.roughness=1
@@ -499,6 +518,20 @@ export function createLow(u:FloraUniforms){
         if(!block)blocks.set(key,block={x:(a+.5)*BLOCK,z:(b+.5)*BLOCK,layer,cut,rows:[],at:[0,0,0,0]})
         block.rows.push(j)
         ;[root[j*4],root[j*4+2],side?east:0,side?south:0].forEach((v,k)=>{if(block)block.at[k]+=v})
+      }
+      // A side with few shoots is drawn with the top of its square, as every block is a draw of its own.
+      for(const [key,block] of blocks){
+        const top=key.slice(0,key.lastIndexOf(',')+1)+'0'
+        if(key===top||block.rows.length>=FEW)continue
+        blocks.delete(key)
+        const into=blocks.get(top)
+        if(!into){
+          blocks.set(top,{...block,at:[block.at[0],block.at[1],0,0]})
+          continue
+        }
+        into.rows.push(...block.rows)
+        into.at[0]+=block.at[0]
+        into.at[1]+=block.at[1]
       }
       for(const {at,rows} of blocks.values())at.forEach((v,k)=>{at[k]=v/rows.length})
     }

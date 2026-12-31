@@ -1872,6 +1872,11 @@ function canPassClose(a:Actor,b:Foreign){
   const p=a.p
   return !b.speed&&(b.waitingFor===a.id||p.tx*b.tx+p.tz*b.tz>.7&&overlaps(p,b,.35))
 }
+// A cycle path can run against the traffic along the edge of a lane. A lorry that stands there for a cyclist
+// is a hand's breadth too wide, and neither of them could ever go on. The cyclist pulls the handlebar in.
+function tight(a:Actor,b:Foreign):Foreign{
+  return a.kind==='cycle'&&!b.speed&&b.id!==undefined&&a.p.tx*b.tx+a.p.tz*b.tz<=-.7&&b.rider?.(b.id)!==undefined?{...b,w:b.w-.1}:b
+}
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p}=a.actor
   // At rest the braking path shrinks to three samples. Keep the extra
@@ -1893,6 +1898,10 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     const extra=across?2*p.h+1:0
+    // At the stop line that driver cannot use the way ahead before the cyclist has gone, so only the vehicle
+    // itself counts. Halfway through a turn the driver still needs the rest of it.
+    const narrow=oncoming?tight(a.actor,b):b
+    if(narrow!==b&&!b.turn&&!crossesBody(a.actor,narrow,0))continue
     // If the car already blocks a later bend, it must be able to
     // drive through the first one before the rider enters it.
     let through:Box[]|undefined
@@ -1914,7 +1923,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       // Only treat the driver as parallel while the projected nose
       // stays within the car's own width.
       if(!through&&oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
-        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,body,0))continue
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w&&!overlaps(q,b.speed?body:narrow,0))continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
@@ -1930,12 +1939,15 @@ function yieldTo(a:Request,others:readonly Foreign[]){
 
 // A steady stream would keep a side road closed for good. After a while whoever can still
 // stop for a car that waits there lets it out, unless they are in its way already.
-function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
+function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[],cleared:Map<string,{id:number;ticks:number}>){
   // Whoever holds a stopped tram can be waiting for somebody else, through any number of cyclists and drivers.
   // The cyclist at the front of them all goes first, still clear of the tram itself. That tram cannot
   // move before they do, so it must not hold them back.
-  if(trams.some(t=>!t.speed&&timed(t)&&!t.doors))trams=trams.map(t=>{
-    if(t.speed||!timed(t)||t.doors)return t
+  if(cleared.size||trams.some(t=>!t.speed&&timed(t)&&!t.doors))trams=trams.map(t=>{
+    if(t.speed||!timed(t)||t.doors){
+      if(t.uid!==undefined)cleared.delete(t.uid)
+      return t
+    }
     const first=t.clearing===undefined?clearance.blocker(t,t.claim):actors.find(a=>a.id===t.clearing)
     let rider=first,cars=t.clearing!==undefined
     for(const seen=new Set<Actor>();rider&&!rider.speed&&!seen.has(rider);){
@@ -1950,7 +1962,15 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       }else if(next&&'id' in next&&next.kind==='cycle')rider=next
       else break
     }
-    return cars&&rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
+    // Whoever waits for a driver gains nothing from it. The drivers in between creep on as the cyclist makes room,
+    // and for a moment nobody seems to wait for them then. The cyclist keeps the way for three seconds after that.
+    let id=cars&&rider&&rider.outside===undefined?rider.id:t.clearing
+    if(t.uid!==undefined){
+      const last=cleared.get(t.uid)
+      if(id!==undefined)cleared.set(t.uid,{id,ticks:Math.round(3/step)})
+      else if(last&&last.ticks-->0)id=last.id
+    }
+    return id===undefined||id===t.clearing?t:{...t,clearing:id}
   })
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
@@ -2018,7 +2038,10 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       }
       for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b)){
         const margin=canPassClose(a,b)?.05:.15
-        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin))speed=0
+        if(overlaps(p,b,margin)&&!overlaps(a.p,b,margin)){
+          const body=tight(a,b)
+          if(body===b||overlaps(p,body,0))speed=0
+        }
       }
       for(const {test,train} of rails)if(test(p,.1)&&
         (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){
@@ -2076,6 +2099,8 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
+  // The cyclist whom each stopped tram keeps the way free for, and for how many more steps.
+  const cleared=new Map<string,{id:number;ticks:number}>()
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -2295,7 +2320,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       active=nearby(actors,focus,trains,true)
       const close=active===actors||!focus?trains:trains.filter(t=>
         (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
-      tick(active,close,rail,clearance,work,others)
+      tick(active,close,rail,clearance,work,others,cleared)
       clearance.refresh(active)
       elapsed-=step
     }

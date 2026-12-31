@@ -4,7 +4,7 @@ import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {complete} from '../web/core/works.js'
 import {startGraphics} from '../web/render/levels.js'
 import {createBlades} from '../web/town/flora/blades.js'
-import {CLIMB,LEAF,LONG,SEED,TREAD,TUFTS,drawn,swardSteps,tuftShape,wayUp} from '../web/town/flora/sward.js'
+import {CLIMB,LEAF,LONG,SEED,TREAD,TUFTS,drawn,outOfSnow,swardSteps,tuftShape,wayUp} from '../web/town/flora/sward.js'
 import {holds} from '../web/town/ground/earth.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -114,6 +114,18 @@ test('Three can write the shaders of the grass and of the ground below it',()=>{
   blades.update(eye,new Map([['0_0',{tile:street}]]),46,'winter')
   assert.ok(blades.group.visible)
   blades.dispose()
+})
+
+test('a cell of winter has the stalks that stand out of the snow, the same ones as in summer, and nothing else',()=>{
+  const bank=tile((x,z)=>z<24?GRASS:x<20?PATH:3,(x)=>x>28?(x-28)*60:0)
+  let few=0,all=0
+  for(let i=0;i<4;i++)for(let k=0;k<4;k++){
+    const cell=(winter:boolean)=>complete(swardSteps(bank,i,k,{paved:never,gone:never},[],undefined,2,winter)),summer=cell(false),winter=cell(true)
+    const out=Array.from({length:summer.n},(_,j)=>j).filter(j=>outOfSnow(summer.kind[j*4+2],summer.kind[j*4]))
+    for(const of of ['root','kind','way'] as const)assert.deepEqual(winter[of].slice(0,winter.n*4),Float32Array.from(out.flatMap(j=>[...summer[of].subarray(j*4,j*4+4)])),of)
+    few+=winter.n;all+=summer.n
+  }
+  assert.ok(few>50&&few<all*.5,few+' of '+all)
 })
 
 test('no grass grows on the ground below the sea',()=>{

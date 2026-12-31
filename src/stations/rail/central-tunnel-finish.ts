@@ -1,11 +1,13 @@
-import {DataTexture,LinearFilter,LinearMipmapLinearFilter,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,DoubleSide,Vector4,type Texture} from 'three'
+import {DataTexture,LinearFilter,LinearMipmapLinearFilter,MeshBasicMaterial,MeshLambertMaterial,RepeatWrapping,SRGBColorSpace,DoubleSide,Vector4,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,cameraPosition,float,mix,normalWorldGeometry,faceDirection,positionWorld,reflect,select,smoothstep,texture,vec2,vec3,vec4,normalize} from 'three/tsl'
+import {attribute,cameraPosition,diffuseColor,float,mix,output,normalWorldGeometry,faceDirection,positionWorld,reflect,select,smoothstep,texture,vec2,vec3,vec4,normalize} from 'three/tsl'
 import {dress,ink,painted} from '../../render/dress.js'
 import {initialLevel} from '../../render/levels.js'
 import {lying,surfaceWater} from '../../render/materials.js'
+import {PLAIN,tracedRooms,withRoom} from '../../render/optics/rooms.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {Work} from './ground-cuts.js'
+import {tracesRooms} from './hall-rooms.js'
 
 type Tone=readonly [number,number,number]
 const hash=(x:number,y:number,seed:number)=>{
@@ -179,7 +181,8 @@ const day=vec3(.8,.92,1.08),dark=vec3(.045,.055,.085)
 const given=attribute<'vec3'>('given','vec3')
 /** Light under the ground comes from the plan of the lamps and not from the sun above. `gloss` is how clearly the lamps show in it. */
 export function tunnelPaint(map:Texture|null,night:SkyUniforms['night']|undefined,glints?:Glints,gloss=0,flat=0,floor=false){
-  const material=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,map})
+  // The lamps themselves shine. Everything else takes the light of the tunnel, and on Ultra that is traced.
+  const traced=tracesRooms&&!!night,material=new (traced?MeshLambertMaterial:MeshBasicMaterial)({vertexColors:true,side:DoubleSide,map})
   if(initialLevel.compact)return material
   const sky=night?mix(day,dark,smoothstep(.02,.58,night)):day
   const light=vec3(.985,1,.985).mul(given.x).add(sky.mul(given.y))
@@ -204,6 +207,11 @@ export function tunnelPaint(map:Texture|null,night:SkyUniforms['night']|undefine
     const polish=map?smoothstep(.12,.5,(texture(map)).g):float(1)
     shine=vec3(1,.94,.84).mul(seen).mul(fresnel).mul(polish).mul(damp.mul(6).add(gloss)).mul(rise.mul(-.09).exp())
   }
+  if(traced)return dress(material,{colorNode:vec4(body,1),outputNode:withRoom(output)},({directDiffuse,indirectDiffuse,directSpecular,indirectSpecular})=>{
+    // No sun of the street above, and no guess where rays know better.
+    for(const part of [directDiffuse,directSpecular,indirectSpecular])part.assign(vec3(0))
+    indirectDiffuse.assign(mix(diffuseColor.rgb.mul(light),diffuseColor.rgb.mul(PLAIN),tracedRooms).add(shine))
+  })
   return dress(material,{colorNode:vec4(body.mul(light).add(shine),1)})
 }
 const yardAt=[-200,-100] as const

@@ -306,8 +306,8 @@
   {
     "name": "a driver yields to the queue waiting for that driver",
     "file": "life/traffic/flow/index.js",
-    "from": "if (this.waitsForRoadUser(this.id[j], this.id[i]))",
-    "to": "if (false)",
+    "from": " || this.waitsForRoadUser(this.id[j], this.id[i])",
+    "to": "",
     "check": "tests/crossing-order-protocol.test.mjs",
     "fails": "a driver waiting for a cyclist cannot hold priority over a chain of turns"
   },

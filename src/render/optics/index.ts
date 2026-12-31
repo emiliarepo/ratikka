@@ -393,7 +393,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
           denoise.draw(display,lighting)
         }
         if(film){
-          if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value)
+          if(own.surrounded)cells?.update(camera.position,(1-(ctx.below??0))*sky.u.bounced.value,1-(ctx.below??0))
           own.gather.draw(display,near)
           own.settle.draw(display,indirect)
         }
@@ -452,7 +452,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.image.value=picture
     space.frustum.value.set(1/p[0],1/p[5],p[8],p[9])
     space.pixel.value.set(1/made.x,1/made.y)
-    u.over.value=0
+    // Rain and snow of the last picture hang still in the air, as `u.over` says.
     try{
       lens.highlight.draw(display,bright)
       blur.wide.draw(display,wide)

@@ -34,7 +34,10 @@ export class Faces {
       this.k.push(tint[0]*f*(1+warm*.09),tint[1]*f,tint[2]*f*(1-warm*.24))
       this.g.push(lamp,sky,way[2]>.5&&!light?wetAt(at[0],at[1]):0)
     }
-    for(let j=2;j<corners.length;j++)this.i.push(first,first+j-1,first+j)
+    // The corners have to run around the way that the face looks. A face the wrong way round turns its normal into the wall where both sides are drawn.
+    const [a,b,d]=corners,e=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],f=[d[0]-a[0],d[1]-a[1],d[2]-a[2]]
+    const over=(e[1]*f[2]-e[2]*f[1])*way[0]+(e[2]*f[0]-e[0]*f[2])*way[1]+(e[0]*f[1]-e[1]*f[0])*way[2]
+    for(let j=2;j<corners.length;j++)this.i.push(first,...over>0?[first+j,first+j-1]:[first+j-1,first+j])
   }
   add(root:Group,material:Material,name:string){
     if(!this.i.length){material.dispose();return}

@@ -22,6 +22,8 @@ export function tunnelled(shape:Shape){
   inTunnels.add(shape)
   return shape
 }
+/** A finish made from another one goes where that one goes. */
+export const tunnelledLike=(like:Shape|undefined,shape:Shape)=>like&&inTunnels.has(like)?tunnelled(shape):shape
 type Direct=Parameters<PhysicalLightingModel['direct']>[0]&{lightColor:Node<'vec3'>;lightDirection:Node<'vec3'>}
 const below=(input:Direct,shape?:Shape):Direct=>
   shape&&inTunnels.has(shape)&&input.lightNode instanceof AnalyticLightNode?{...input,lightColor:input.lightColor.mul(straight)}:input

@@ -147,8 +147,8 @@ const shopPane=(ahead:number)=>ahead>4&&ahead<=WINDOW+Math.PI
 /** The lamps in front of the eye that shine most in wet ground, with the share of each. The weakest fades in, so that none jumps. */
 export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:Lamp)=>void)=>void,open:(x:number,y:number,z:number)=>number){
   let rows:{score:number;lamp:Lamp;seen:number}[]=[]
-  each((...lamp)=>{
-    const [x,y,z,,watt,r,g,b,ahead]=lamp,dx=x-eye.x,dz=z-eye.z,gap=Math.hypot(dx,dz)
+  each((x,y,z,reach,watt,r,g,b,ahead,pane)=>{
+    const dx=x-eye.x,dz=z-eye.z,gap=Math.hypot(dx,dz)
     // Beside the view a lamp fades, and does not go out.
     const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.64,.95)*T.MathUtils.smoothstep(gap,2,5)
     if(!side||!mirrors(dx,dz,ahead))return
@@ -156,7 +156,7 @@ export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:L
     // A wide, low shopfront fills the foreground. Give it the same
     // area as in the light buffer and let its importance fall with range.
     const weight=ahead===undefined?(y<eye.y+1&&g<r*.5?60:1):shopPane(ahead)?195/(gap+6):.07
-    rows.push({score:watt*Math.max(r,g,b)*weight/(gap+12),lamp,seen:side})
+    rows.push({score:watt*Math.max(r,g,b)*weight/(gap+12),lamp:[x,y,z,reach,watt,r,g,b,ahead,pane],seen:side})
   })
   const sort=()=>rows.sort((a,b)=>b.score-a.score)
   // Looking past the houses takes time, so only the best are tried.
@@ -239,7 +239,10 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>{
       eachLamp(city,ctx,eye,true,visit)
       // Let the nearest open windows compete for the same six streaks.
-      eachShop(city,ctx,eye,(...lamp)=>{give(...lamp);visit(...lamp)})
+      eachShop(city,ctx,eye,(x,y,z,reach,watt,r,g,b,ahead,pane)=>{
+        give(x,y,z,reach,watt,r,g,b,ahead,pane)
+        visit(x,y,z,reach,watt,r,g,b,ahead,pane)
+      })
     },(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
     clock=time
     chosen.forEach(([[x,y,z,,watt,r,g,b,ahead],share],i)=>{
@@ -273,7 +276,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     camera.getWorldDirection(ahead)
     // Whole texels, so that a pool does not shimmer as the eye moves.
     const texel=SIDE/TEXELS,cx=Math.round((eye.x+ahead.x*AHEAD)/texel)*texel,cz=Math.round((eye.z+ahead.z*AHEAD)/texel)*texel
-    const give=(...[x,y,z,reach,watt,r,g,b,angle]:Lamp)=>{
+    const give=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,angle?:number)=>{
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       if(angle===undefined){
