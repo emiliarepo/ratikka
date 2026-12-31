@@ -2,6 +2,7 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {attribute,cameraPosition,exp,float,hash,max,min,mix,positionGeometry,sin,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import {number} from '../../render/gpu/nodes.js'
+import {mainsAt} from '../../render/mains.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
 /** A lamp so near to water, in metres, is seen in it, up to so many metres of its way to the eye. */
@@ -34,7 +35,7 @@ export function shoreLight(lamps:Iterable<readonly [x:number,z:number]>,water:(x
   // Waves break it into pieces, which melt together far away.
   const wave=sin(run.mul(.55).add(varying(lot).mul(40)).add(time.mul(2.1))).mul(.5).add(.5),broken=mix(wave,float(.5),varying(smoothstep(500,1800,away)))
   const body=exp(along.mul(-2.6)).mul(float(1).sub(along)).mul(smoothstep(0,.03,along)).mul(float(1).sub(across.mul(across)))
-  m.colorNode=vec4(vec3(1,.6,.27).mul(body).mul(broken.mul(1.1).add(.15)).mul(varying(lot.mul(13).fract().mul(.9).add(.2))).mul(varying(exp(thick.mul(thick).negate()).mul(float(1.5).div(wide).min(1).sqrt()))).mul(u.night).mul(u.shutter).mul(.3),0) as unknown as Node<'vec4'>
+  m.colorNode=vec4(vec3(1,.6,.27).mul(body).mul(broken.mul(1.1).add(.15)).mul(varying(lot.mul(13).fract().mul(.9).add(.2))).mul(varying(mainsAt(foot).mul(exp(thick.mul(thick).negate()).mul(float(1.5).div(wide).min(1).sqrt())))).mul(u.night).mul(u.shutter).mul(.3),0) as unknown as Node<'vec4'>
   const mesh=new T.Mesh(g,m)
   mesh.name='Lights on the water'
   mesh.frustumCulled=false
