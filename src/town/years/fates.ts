@@ -1,0 +1,51 @@
+import type {Mesh,Object3D} from 'three'
+import {films} from './cut.js'
+
+/** What stands in a street, and the year in which its kind came to be usual there. These years are a rule of the film and no survey: nobody has written down
+ * when each lamp and sign was put up. The first match counts. */
+const KINDS:readonly (readonly [RegExp,number])[]=[
+  [/bike|bicycle|pyörä|scooter|charg|display|screen|parcel|pakett/i,2008],
+  [/advert|mainos|poster|bin\b|roska|recycl|kierr[äa]tys/i,1984],
+  [/sign|merkki|signal|valo-ohjaus|parked|car\b|auto|parking/i,1962],
+  [/paint|marking|crosswalk|suojatie|bollard|pollari/i,1955],
+  [/shelter|katos|platform|laituri|kiosk/i,1948],
+  [/lamp|valaisin|lantern/i,1908],
+  [/wire|overhead|contact|pole|span|pylv/i,1900],
+  [/statue|patsas|bench|penkki|fence|aita|wall|muuri|step|stair|porra/i,1890]
+]
+/** The kind of what has no name that says it. */
+const OTHER=1935
+
+/** Tells each thing of the layers what becomes of it. Things on the plot of a house go with that house at the latest. */
+export function fates(){
+  const known=new Set<Object3D>()
+  let next=0
+  const words=(o:Object3D)=>{
+    let text=''
+    for(let up:Object3D|null=o;up&&text.length<200;up=up.parent)text+=' '+up.name
+    const {material}=o as Mesh
+    return text+' '+(Array.isArray(material)?material.map(m=>m.name).join(' '):material?.name??'')
+  }
+  return {
+    /** `houses` go with their plots alone, and `things` with their kind too. True if there was something new. */
+    mark(houses:readonly (Object3D|undefined)[],things:readonly (Object3D|undefined)[],now=performance.now()){
+      if(!films||now<next)return false
+      next=now+400
+      const before=known.size
+      const take=(roots:readonly (Object3D|undefined)[],kind:(o:Object3D)=>number)=>{
+        for(const root of roots)root?.traverse(o=>{
+          if(!(o as Mesh).isMesh||known.has(o)||o.userData.fate!==undefined)return
+          known.add(o)
+          o.userData.fate=kind(o)
+        })
+      }
+      take(houses,()=>0)
+      take(things,o=>{const text=words(o);return KINDS.find(([is])=>is.test(text))?.[1]??OTHER})
+      return known.size>before
+    },
+    clear(){
+      for(const o of known)delete o.userData.fate
+      known.clear()
+    }
+  }
+}

@@ -223,6 +223,8 @@ export class LeafLight extends PhysicalLightingModel {
 export const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
+  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  readonly grows=true
   readonly dry=true
   private _fine=false
   constructor(public atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F,private readonly _projected:boolean){

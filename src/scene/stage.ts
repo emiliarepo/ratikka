@@ -1445,7 +1445,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.ride={dt:step,bed}
     fleet.sprung=level.sprung
     fleet.player.springs.serve(game.train instanceof Cab&&!game.walking?game.train.coffee:undefined,!!game.train.flip)
-    if(!game.walking){const {car}=game;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
+    // The tram of a film goes on while the journey waits.
+    const own=lapse?.changing?lapse.shown:game
+    if(!game.walking){const {car}=own;fleet.player.pose(car.s,car,ctx,undefined,settings.reduced&&INSIDE.includes(game.view)?'still':'moving')}
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
     if(!portalGated)updatePortals()
@@ -1480,7 +1482,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const aboard=tramView&&!lens.free&&(!lens.bird||!!lapse?.aboard)
     let pane:T.Vector3|undefined
     if(aboard&&game.view==='cab'){
-      const {tx,tz}=nearCar(game.route,game.car.s,camera.position),ahead=driverSeat.z*(game.train.direction===-1?-1:1)
+      const {tx,tz}=nearCar(own.route,own.car.s,camera.position),ahead=driverSeat.z*(game.train.direction===-1?-1:1)
       pane=windscreen.copy(camera.position).add({x:tx*ahead,y:0,z:tz*ahead})
     }
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset,onBoard?metroNetwork?.roof:0,pane),elapsed)
@@ -1609,7 +1611,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Whoever is in the present picture stays there.
     if(!foreseeing){
       life.freeWindow=hetki.freeWindow({...ctx,stories},camera.position)
-      life.update(lapse?.exposed?lapse.shown:game,ctx,camera,forward,lens.gait)
+      life.update(lapse?.exposed||lapse?.changing?lapse.shown:game,ctx,camera,forward,lens.gait)
     }
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
@@ -1671,7 +1673,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const sunMove=lastShadowPos.distanceToSquared(sky.sun.position)
     const targetMove=lastShadowTarget.distanceToSquared(sky.sun.target.position)
     const shadowSamePos=sunMove<.0225&&targetMove<.0225
-    const shadowStatic=level.shadows&&!city.changingStreets&&game.paused&&!shadows.holes&&lastShadowPaused&&lastShadowChanged===city.changed&&
+    const shadowStatic=level.shadows&&!lapse?.changing&&!city.changingStreets&&game.paused&&!shadows.holes&&lastShadowPaused&&lastShadowChanged===city.changed&&
       sunMove<1e-4&&targetMove<1e-4
     // Buildings, trees and other still things are redrawn every few frames,
     // later during heavy traffic ticks and tile builds. Whatever moves is
@@ -1686,7 +1688,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sky.sun.shadow.intensity=shaded&&!dark&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
     // In a year of thirty seconds the sun crosses the sky within one, and shade that follows in steps would flash.
-    const sweeping=!!lapse?.exposed&&!shadowSamePos
+    const sweeping=!!lapse?.exposed&&!shadowSamePos||!!lapse?.changing
     const stillSkip=!shaded||shadowStatic||!sweeping&&(shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
       sunMove<shadowReach**2&&tick%shadowStride!==0)
     display.shadowMap.autoUpdate=shaded&&(!shadowStatic||shadows.starting)
@@ -1732,7 +1734,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tram=passes===3&&!inMetro?fleet.player:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
-      {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
+      {...nearCar(own.route,own.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
     shadows.people?.prepare(camera,shaded&&level.deep?sky.u.daylit.value:0)
     if(passes===3)shadows.cabin=ctx.cabin&&!ctx.cabin.outside?fleet.around(p):undefined
     // On a Metro ride the Metro knows whose cab it is.

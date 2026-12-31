@@ -7,6 +7,7 @@ import {LAND_ENDS} from '../../render/land.js'
 import type {SkyUniforms} from '../../render/weather.js'
 import type {terrainKit} from './terrain.js'
 import type {FarGround} from './far-ground.js'
+import {now,running} from '../years/cut.js'
 import {WEDGES,Wedge,everywhere,wedgeOf} from './wedges.js'
 
 type Sky=Pick<SkyUniforms,'night'|'snow'|'open'|'awake'|'shutter'>
@@ -155,7 +156,9 @@ function districts(land:FarGround,width:number,height:number,middle:ReturnType<t
     // The roof goes on above the front, from one to two.
     local.assign(vec4(positionLocal.x,positionLocal.y.add(positionLocal.z),seed,block.w))
     size.assign(vec2(select(tree,seed.mul(11).add(20),seed.mul(9).add(20)),abs(block.w).sub(select(nearTree,64,0)).add(3)))
-    const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show))
+    // Nobody can tell one of these houses from another. When years go by, they go at an even pace, and only the wood stays.
+    const stands=select(tree.or(running.lessThan(.5)),1,smoothstep(0,12,now.sub(seed.mul(120).add(1862))))
+    const y=block.y.sub(3).add(positionLocal.y.mul(size.y).mul(show).mul(stands))
     const side=normalize(vec2(ray.y,ray.x.negate()).add(vec2(.001,0)))
     // A house is as deep as it is wide, and always turns its front to the eye.
     const xz=block.xz.add(side.mul(positionLocal.x).mul(size.x)).add(vec2(side.y,side.x.negate()).mul(positionLocal.z.sub(.5)).mul(select(tree,0,size.x)))

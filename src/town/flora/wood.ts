@@ -36,6 +36,8 @@ const vein=property('float','woodVein')
 /** A grown tree, from the trunk to the last twig, with its leaves or needles and the snow that lies on it. With `close` leaves have their
  * true outline, veins and teeth. */
 export class WoodMaterial extends SheenMaterial {
+  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  readonly grows=true
   readonly dry=true
   constructor(private readonly _u:FloraUniforms,close=false){
     super()

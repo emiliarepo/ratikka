@@ -494,6 +494,17 @@ export class Player{
       console.warn('Time-lapse unavailable',error)
     }
   }
+  /** The years of the city backwards and forwards, from the tram or beside it. */
+  async watchAges(aboard=false){
+    const {journeys,stage}=this,{bird}=stage.lens
+    if(this.loading||this.metro||!stage.skyAbove())return
+    try{
+      const {AgesFilm}=await part(import('./scene/ages/index.js'))
+      if(journeys===this.journeys&&!this.loading&&stage.lens.bird===bird&&!bird?.hours&&!AgesFilm.at(this,bird??undefined,aboard))tell('No tram line near here.')
+    }catch(error){
+      console.warn('Time-lapse unavailable',error)
+    }
+  }
   /** Go on where the page before this one lost its graphics. */
   async comeBack({to,start}:ReturnType<typeof comeback.arrive>){
     if(to==='start'){

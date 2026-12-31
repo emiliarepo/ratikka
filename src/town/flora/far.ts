@@ -60,6 +60,8 @@ export function easel(){
 /** A tree far away. It takes the light as its leaves nearby do. With `trades` it comes in where the grown tree goes. While a year goes by the bare tree is
  * beside the one with leaves (`bared`), and each changes over on a day of its own. */
 export class PortraitMaterial extends SheenMaterial {
+  /** While years go by, it grows and is never cut. See years/cut.ts. */
+  readonly grows=true
   readonly dry=true
   constructor(private readonly _u:FloraUniforms,album:Album,trades:boolean,bared=false){
     super()
