@@ -348,7 +348,7 @@ function trueFilm(u:SkyUniforms,noise:Texture,dry:V3,wetness:Wet){
     const peak=bright(env).toVar(),over=max(peak.sub(.25),0).toVar(),less=over.div(over.mul(LAMPS).add(1)).add(min(peak,.25)).div(max(peak,.001))
     env.mulAssign(mix(1,less.mul(mix(1,smoothstep(.3,.7,wave).mul(.7).add(.42),smoothstep(.2,.8,peak))),night))
     env.assign(mix(env,mirror,calm))
-    close.assign(nearMirror(world.add(vec3(0,.02,0)),normalize(way),float(.05)))
+    close.assign(nearMirror(world.add(vec3(0,.02,0)),normalize(way),float(.02)))
   })
   // Water gives back a fiftieth of what falls straight on it, and nearly all along the ground. From the upright side of a kerb it runs off,
   // so there it never lies thick enough to be a mirror.

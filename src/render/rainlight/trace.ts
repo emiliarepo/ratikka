@@ -72,9 +72,9 @@ export function groundMirrors(map:TextureNode){
     return mix(lightAround(map,q,p,found.y,wide),smooth(map,at,blur).rgb,hit.w)
   }
 }
-/** Metres on the way to a thing after which wet stone shows a third as much of its shape, metres to the last place where one is looked for, and
- * the steps there. */
-const CLEAR=7,NEXT=14,STEPS=10
+/** Metres above the ground after which wet stone shows a third as much of a shape, metres to the last place where one is looked for, and the steps
+ * there. Seen along the ground the way to the doors of a car is ten metres long, so the way itself says little. */
+const CLEAR=1.1,NEXT=24,STEPS=12
 /** What stands close behind wet stone at `p`, as its mirror shows it along `r`, and in alpha how much of its shape is left. The grain of the stone spreads
  * it more with each metre, so a car stands clear on its tyres and its roof dissolves. The views around the eye are some pictures old, and a car has
  * driven on since. So this walks through the last picture alone. */
@@ -94,7 +94,7 @@ export const nearMirrors=(map:TextureNode)=>Fn(([p,r,wide]:[V3,V3,F])=>{
         If(look(mid).behind.greaterThan(.03),()=>{hi.assign(mid)}).Else(()=>{lo.assign(mid)})
       })
       const {uv,seen,behind:off}=look(hi),edge=min(uv,uv.oneMinus()).toVar(),blur=log2(max(1,wide.mul(hi).mul(seen).div(last.texel)))
-      out.assign(vec4(smooth(map,inSheet(uv),blur).rgb,exp(hi.div(-CLEAR)).mul(live).mul(smoothstep(0,.05,min(edge.x,edge.y))).mul(smoothstep(.4,1,off).oneMinus()).mul(smoothstep(NEXT*.7,NEXT,hi).oneMinus())))
+      out.assign(vec4(smooth(map,inSheet(uv),blur).rgb,exp(hi.mul(r.y).div(-CLEAR)).mul(live).mul(smoothstep(0,.05,min(edge.x,edge.y))).mul(smoothstep(.4,1,off).oneMinus()).mul(smoothstep(NEXT*.7,NEXT,hi).oneMinus())))
       Break()
     })
     before.assign(t)

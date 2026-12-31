@@ -552,14 +552,16 @@ export class Lamplight {
       })
     })
     // Where the water is smooth it shows the body itself, and fewer lamps on top.
-    const down=cameraPosition.y.sub(p.y).div(max(length(flat),.01)),shape=smoothstep(.75,1.25,down.div(steep.max(.001))).oneMinus().mul(exp(wall.div(-BODY))).mul(.7)
+    const down=cameraPosition.y.sub(p.y).div(max(length(flat),.01)).toVar(),shape=smoothstep(.75,1.25,down.div(steep.max(.001))).oneMinus().mul(exp(wall.mul(down).div(-BODY))).mul(.7)
     return vec3(steep,wall,shape.oneMinus()).toVar()
   }
 }
 /** From where to where the light of a lamp fades behind the roof of a car, as shares of the way over it. */
 const SOFT=[.55,1.35] as const
-/** Metres before a car after which its own mirror takes a third as much of the lamps. */
-const BODY=7
+/** How much less wet stone spreads a lamp to the sides than towards the eye. */
+const NARROW=4
+/** Metres up a car after which its own mirror takes a third as much of the lamps. */
+const BODY=1.1
 /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
  * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
  * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. `metre` is the size of a pixel on the ground. Where the
@@ -579,7 +581,9 @@ export function streaksOn(p:V3,flat:F,metre:Node<'vec2'>,lamps:(ahead:Node<'vec2
   lamps(flatWay,(place,light)=>{
     const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
     const tilt=half.xz.div(max(half.y,.05)),slope=(calm?tilt.sub(calm.lean):tilt).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
-    const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
+    // In photographs each lamp stands alone in a wet road, with dark stone on both sides. Even all around, those of a crossing ran into one golden sheet.
+    const across=slope.x.mul(flatWay.y).sub(slope.y.mul(flatWay.x)),spread=calm?dot(slope,slope).add(across.mul(across).mul(NARROW)):dot(slope,slope)
+    const share=exp(spread.div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
     const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
     // Headlights are dipped, so little of them reaches the eye by way of the road.
     sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),calm?DIPPED:.07,1).mul(fract(place.w).div(.9)).mul(calm?mix(1,smoothstep(SOFT[0],SOFT[1],delta.y.div(length(delta.xz)).div(calm.behind.x.max(.001))).mul(calm.behind.z),smoothstep(1,2.5,d.sqrt().sub(calm.behind.y))):1)).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
