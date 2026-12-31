@@ -15,7 +15,8 @@ import {initialLevel} from '../levels.js'
 import {mains} from '../mains.js'
 import {closeSun} from '../people-sun.js'
 import {frost} from '../frost.js'
-import {rimmed,unlitAir} from '../sky.js'
+import {unlitAir} from '../sky.js'
+import {KNOWN,evenHaze,sunnyHaze} from './mist.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,inOwnCar,wiperAt,type CinemaUniforms} from './cinema.js'
 import {createHalo} from './halo.js'
@@ -451,7 +452,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(12,155,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
-      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28)))).toVar()
+      const haze=sunnyHaze(sky,u.world.mul(vec4(v.div(reach),0)).xyz,forward).toVar()
+      // The grid of the air adds the sun of the first metres, where it gets in.
+      if(initialLevel.passes===3&&through)If(u.misty.greaterThan(0).and(u.scattering.greaterThan(0)),()=>{
+        const known=min(1,one.sub(exp(evenHaze(min(reach,KNOWN)).mul(sky.air).mul(layer).negate())).div(max(amount,1e-4)))
+        haze.assign(mix(haze,sky.airShade,known))
+      })
       if(initialLevel.passes===3)haze.mulAssign(unlitAir(night))
       // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
       c.assign(mix(c,haze,clamp(amount.mul(shadow.mul(.22).mul(one.sub(night)).add(1)),0,.92)))
