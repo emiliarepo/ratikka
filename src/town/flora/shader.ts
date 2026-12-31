@@ -4,7 +4,7 @@ import {Fn,If,atan,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,dif
   max,min,mix,mod,modelViewMatrix,normalGeometry,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sign,sin,smoothstep,step,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
-import {initialLevel} from '../../render/levels.js'
+import {bareReach,grows,initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -16,12 +16,9 @@ import {reaches} from './leaves.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
-/** High and Ultra grow the bare trees of winter twig by twig. */
-export const grows=()=>!initialLevel.compact&&initialLevel.detail===2
+export {bareReach,grows}
 /** High has fewer and wider twigs than Ultra, as if every tree stood so many times further away. */
 export const sparing=()=>initialLevel.deep?1:1.5
-/** Metres from the eye to where a flat picture has taken the place of a grown tree. In a dense wood it does so earlier. */
-export const bareReach=()=>initialLevel.deep?68:52
 /** Metres from the eye over which grown shrubs go down and their pictures come up. */
 export const LOW_FADE=[32,43] as const
 /** How much of a grown tree the flat picture has replaced, `away` metres from the eye. Its leaves go one by one over the last 16 metres of its reach,

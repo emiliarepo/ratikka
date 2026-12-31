@@ -4,9 +4,9 @@ import {Color,ConstantAlphaFactor,CustomBlending,DirectionalLight,Group,Hemisphe
 import {float,texture} from 'three/tsl'
 import {whiteSky} from '../web/render/daylight.js'
 import {createBounce,measured} from '../web/render/optics/bounce.js'
-import {THIN,leafy,thin} from '../web/render/gpu/marks.js'
+import {THIN,leafy,pictured,thin} from '../web/render/gpu/marks.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
-import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
+import {bareReach,initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {skyUniforms} from '../web/render/weather.js'
 import {MARK} from '../web/town/flora/shader.js'
 import {WireRibbons} from '../web/town/track/wires/index.js'
@@ -128,7 +128,24 @@ test('the eye measures a street after a cloud has taken the sun, and a sunny one
 test('a crown says that it is one, so that its card does not shade itself up to an upright line',()=>{
   const says=(mark:number)=>valueOf(leafy(float(mark)))[0]
   assert.ok(says(MARK),'leaves')
+  assert.ok(says(1-(1-MARK)/4),'the edge of a crown, with leaves in one of four samples')
   assert.ok(!says(1)&&!says(THIN)&&!says(4.5),'a wall, a wire and a model that comes or goes')
+})
+
+test('the picture of a crown takes no shade from the cards beside it, so that no level line cuts it where the detailed map ends',()=>{
+  const before=levels.indexOf(initialLevel),share=(mark:number,away:number)=>valueOf(pictured(float(mark),float(away)))[0]
+  try{
+    for(const level of [4,5]){
+      startGraphics(level)
+      // The detailed map ends 76 m away, and hands over from 63 m on.
+      assert.ok(bareReach()<76)
+      assert.equal(share(MARK,bareReach()),1)
+      assert.equal(share(MARK,bareReach()-8),0,'a grown tree, whose branches are in the map')
+      assert.equal(share(1,200),0,'a wall')
+    }
+    startGraphics(1)
+    assert.equal(share(MARK,200),0,'phones have no grown trees')
+  }finally{startGraphics(before)}
 })
 
 test('on High and Ultra a wire marks every point that it touches, and nothing else looks like one',()=>{
