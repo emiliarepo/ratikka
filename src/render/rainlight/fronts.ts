@@ -147,6 +147,10 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun,road,spread]:[V3,V3,V3,V3,V3
 const seenFrom=(vehicles:boolean)=>{
   const view=opposite(vehicles)
   /** `spread` is how much the ray turns from one pixel to the next, where a surface is bent. */
-  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)),spread:F=float(0))=>view(p,r,sky,sun,road,spread).mul(mirroring)
+  return (p:V3,r:V3,sky:V3,sun:V3,road=sky.mul(vec3(.13,.135,.14)),spread:F=float(0))=>{
+    const seen=view(p,r,sky,sun,road,spread)
+    // No phone follows the light through its pictures, so its shaders stay as short as they were.
+    return initialLevel.compact?seen:seen.mul(mirroring)
+  }
 }
 export const houseView=seenFrom(true),vehicleView=seenFrom(false)
