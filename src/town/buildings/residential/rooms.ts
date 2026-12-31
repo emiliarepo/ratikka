@@ -21,10 +21,10 @@ export function homeLight(own:V3,office:Node<'bool'>=bool(false)){
   const colour=pick(kind,vec3(1,.6,.29),vec3(1,.5,.2),vec3(1,.82,.6),vec3(.84,.92,1),vec3(.36,.57,1),vec3(1,.64,.35),vec3(1,.6,.3)).toVar()
   return {kind,colour,power:from(kind,1.05,.8,1.1,.9,.42,.4,.012).mul(own.y.mul(.8).add(.45)).toVar()}
 }
-/** A television changes its picture every second or so, and with it the light in the room. */
+/** The picture of a television changes, and with it the light in the room: slowly and by little, so that no wall of windows ever flashes. */
 const flicker=(time:F,own:F)=>{
-  const t=time.mul(.9).add(own.mul(91)).toVar(),at=(n:F)=>speck(vec2(floor(n),own.mul(57)))
-  return mix(at(t),at(t.add(1)),smoothstep(.8,1,fract(t))).mul(.75).add(.4)
+  const t=time.mul(.4).add(own.mul(91)).toVar(),at=(n:F)=>speck(vec2(floor(n),own.mul(57)))
+  return mix(at(t),at(t.add(1)),smoothstep(.3,1,fract(t))).mul(.5).add(.5)
 }
 
 /** How much of the lamp shows through drawn cloth at a place `x` from the middle, in half widths, and `y` above the sill, in heights: a soft pool

@@ -42,9 +42,9 @@ const ABOARD=2.4
 /** How much further the eye of Ultra opens at noon, and how much less of that where all it sees lies in the sun, or white cloth loses its folds. */
 const WIDER=1.3,GLARE=.45
 /** The light of a wall at night when somebody is behind every window that has a lamp, and that of the stairs and halls, which burn until the morning. */
-const HOMES=.15,STAIRS=.02
+const HOMES=.075,STAIRS=.012
 /** How far the eye opens at most, by day and in a dark street on Ultra. */
-const OPEN=1.25,DARK_STREET=2
+const OPEN=1.25,DARK_STREET=1.8
 const luminance=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
 /** What the eye finds in a place that is `drawn` so bright. The city is drawn in full sun, and only the light pass knows how much of it a cloud has
  * `hidden`. That pass leaves nothing before its first picture. */
@@ -229,7 +229,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const around=surroundings.at(off,n)
           light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
           // The windows of homes shine by themselves, so a dark wall gives as much of it as a pale one, and less as people go to bed.
-          seen.assign(light.mul(albedo).add(vec3(1,.62,.30).mul(night.mul(sky.u.shutter).mul(sky.u.awake.x.mul(HOMES).add(STAIRS)).mul(wall))))
+          seen.assign(light.mul(albedo).add(vec3(1,.68,.38).mul(night.mul(sky.u.shutter).mul(sky.u.awake.x.mul(HOMES).add(STAIRS)).mul(wall))))
         })
         const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]
         parts.forEach((v,k)=>faces[k].addAssign(vec4(seen,1).mul(max(0,v))))

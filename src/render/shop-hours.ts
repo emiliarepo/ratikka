@@ -9,23 +9,24 @@ export type Glow='full'|'lamp'|'back'|'dark'
 const SHARES:Readonly<Record<Glow|'open',readonly [window:number,room:number,seen:number]>>={open:[1,1,1],full:[.8,.07,.52],lamp:[.8,.03,.15],back:[.04,.36,.17],dark:[.008,.008,.008]}
 /** Until the shop opens again. Hours after midnight count on from 24. */
 const DAWN=48
-/** What burns first, until when, and what burns then, and how long the name stays lit. 0 is until the shop shuts. */
+/** What burns first, until when, and what burns then, and how long the name stays lit. 0 is until the shop shuts. Nobody leaves
+ * a name burning over a black window, so there it goes out with the last lamp. */
 type Night=readonly [first:Glow,until:number,then:Glow,name:number]
 /** The shops of a kind shut one after the other between `shuts[0]` and `shuts[1]`. */
 interface Habit {opens:number;shuts:readonly [number,number];nights:readonly Night[]}
 const HABITS={
   // A display works for its shop as long as people pass by, and in every fourth or fifth street until the morning.
-  goods:{opens:10,shuts:[18,20],nights:[['full',23.3,'dark',23.3],['lamp',25.5,'dark',0],['dark',DAWN,'dark',DAWN],['full',22.3,'lamp',DAWN],['full',DAWN,'full',DAWN],['dark',DAWN,'dark',0],['full',22.7,'dark',22],['lamp',24.5,'dark',24.5]]},
+  goods:{opens:10,shuts:[18,20],nights:[['full',23.3,'dark',23.3],['lamp',25.5,'dark',0],['full',24,'dark',24],['full',22.3,'lamp',DAWN],['full',DAWN,'full',DAWN],['dark',DAWN,'dark',0],['full',22.7,'dark',22.7],['lamp',24.5,'dark',24.5]]},
   // Clean, bright windows that nobody could empty in a minute.
   health:{opens:8.5,shuts:[18,20],nights:[['full',DAWN,'full',DAWN],['full',DAWN,'full',0],['lamp',DAWN,'lamp',DAWN],['full',23.5,'lamp',DAWN]]},
   // Whoever works alone turns the switch at the door.
-  service:{opens:9.5,shuts:[17,19.6],nights:[['dark',DAWN,'dark',DAWN],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',22.4,'dark',0],['full',22.1,'dark',22.1],['dark',DAWN,'dark',23.4],['lamp',23.2,'dark',DAWN]]},
-  workshop:{opens:8,shuts:[16.5,18],nights:[['dark',DAWN,'dark',0],['back',DAWN,'back',0],['dark',DAWN,'dark',DAWN],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},
-  cafe:{opens:7.7,shuts:[17,20.4],nights:[['lamp',26,'dark',0],['back',DAWN,'back',DAWN],['dark',DAWN,'dark',0],['lamp',22.8,'dark',22.8],['dark',DAWN,'dark',DAWN]]},
+  service:{opens:9.5,shuts:[17,19.6],nights:[['lamp',24,'dark',24],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',22.4,'dark',0],['full',22.1,'dark',22.1],['lamp',23.4,'dark',23.4],['lamp',23.2,'dark',23.2]]},
+  workshop:{opens:8,shuts:[16.5,18],nights:[['dark',DAWN,'dark',0],['back',DAWN,'back',0],['lamp',24,'dark',24],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},
+  cafe:{opens:7.7,shuts:[17,20.4],nights:[['lamp',26,'dark',0],['full',23.5,'back',23.5],['dark',DAWN,'dark',0],['lamp',22.8,'dark',22.8],['full',23.5,'dark',23.5]]},
   // They still clean for an hour after the last guest.
-  restaurant:{opens:11,shuts:[21.7,24],nights:[['back',25,'dark',0],['dark',DAWN,'dark',DAWN],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',DAWN,'back',0],['lamp',25.2,'dark',25.2]]},
-  quick:{opens:10.4,shuts:[21.5,26.5],nights:[['back',27.2,'dark',0],['dark',DAWN,'dark',DAWN],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},
-  pub:{opens:13,shuts:[24.8,28],nights:[['dark',DAWN,'dark',0],['back',28.6,'dark',0],['dark',DAWN,'dark',DAWN],['lamp',DAWN,'lamp',0]]},
+  restaurant:{opens:11,shuts:[21.7,24],nights:[['back',25,'dark',0],['full',25.5,'dark',25.5],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0],['back',DAWN,'back',0],['lamp',25.2,'dark',25.2]]},
+  quick:{opens:10.4,shuts:[21.5,26.5],nights:[['back',27.2,'dark',0],['back',27.5,'dark',27.5],['lamp',DAWN,'lamp',0],['dark',DAWN,'dark',0]]},
+  pub:{opens:13,shuts:[24.8,28],nights:[['dark',DAWN,'dark',0],['back',28.6,'dark',0],['back',29,'dark',29],['lamp',DAWN,'lamp',0]]},
   // Its coolers never go out.
   food:{opens:7,shuts:[21,23.2],nights:[['back',DAWN,'back',DAWN],['full',23.8,'back',0],['back',DAWN,'back',0],['lamp',DAWN,'lamp',0]]},
 } as const satisfies Readonly<Record<string,Habit>>

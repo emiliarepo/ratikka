@@ -91,6 +91,8 @@ export interface Blade {
 const GLOW=vec3(1.2,1.12,.6)
 /** What a leaf lets through, as shares of what it throws back. It keeps the blue and most of the red. */
 const THROUGH=vec3(1.85,1.65,.75)
+/** The square of the light of a lamp at which it still gets through half of the leaves on its way, some eight metres off. */
+const CLOSE=12
 /** The light inside a crown in autumn, after a few leaves. */
 const GOLD=vec3(.4,.17,.018)
 
@@ -133,9 +135,13 @@ export class LeafLight extends PhysicalLightingModel {
       const gleam=saturate(dot(upper,normalize(toLight.add(positionViewDirection)))).pow(26).mul(front).mul(step(0,seen)).mul(slant.abs())
       ;(builder.context as {reflectedLight:Light}).reflectedLight.directSpecular.addAssign(colour.mul(gleam.mul(.075).mul(far.oneMinus()).mul(is)))
     }
-    // Under a street lamp a crown in autumn is lit through from leaf to leaf, and glows as one. A leaf that no lamp reaches has the light of the others.
+    // Right by a street lamp a crown in autumn is lit through from leaf to leaf.
     const glows=initialLevel.passes===3&&this.sun!==toLight&&!this.blade?.low?leaf.mul(shrub(cell).oneMinus()).mul(needles.oneMinus()).mul(u.autumn).toVar():undefined
-    if(glows)lit.assign(mix(lit,lit.max(.6).mul(9),glows))
+    // That ends a few metres from the lamp, and a leaf that shows its dark side to the eye stays dark.
+    if(glows){
+      const strong=dot(colour,vec3(.2126,.7152,.0722)).toVar(),close=strong.mul(strong).div(strong.mul(strong).add(CLOSE)).toVar()
+      lit.assign(mix(lit,lit.mul(close.mul(5).add(.6)).add(close.mul(.12)),glows))
+    }
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.

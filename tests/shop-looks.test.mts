@@ -37,6 +37,13 @@ test('a street at nine, at eleven and at three has other windows lit',()=>{
   assert.ok(three.open<.06&&three.full>.02&&three.full<eleven.full&&three.dark>.5&&three.dark<.8,JSON.stringify(three))
 })
 
+test('no name burns over a black window',()=>{
+  for(const kind of [...kinds,'pub','fast_food','bicycle','pharmacy','bank'])for(let n=0;n<16;n++)for(let hour=0;hour<24;hour+=.25){
+    const plan=planOf(kind,n)
+    assert.ok(!named(plan,hour)||glowAt(plan,hour)!=='dark',`${kind} ${n} at ${hour}`)
+  }
+})
+
 test('each kind of shop keeps its own hours',()=>{
   const all=(kind:string,test:(plan:number)=>boolean)=>Array.from({length:40},(_,n)=>planOf(kind,n)).every(test)
   assert.ok(all('restaurant',p=>trades(p,21)&&!trades(p,3)&&!trades(p,8)))
