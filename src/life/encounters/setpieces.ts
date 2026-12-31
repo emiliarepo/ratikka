@@ -865,7 +865,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           const raft=transform(base,cruiseX,bob,0,roll,0,roll*.6)
           saunaHull(raft)
           saunaGlow(raft)
-          const flue=new V(.75,3.9,-.75).applyMatrix4(raft)
+          const flue=new V(.75,3.35,-.75).applyMatrix4(raft)
           ctx.steam?.(flue.x,flue.y,flue.z,.5+.2*Math.sin(clock*.7),.3,'flue')
           // Two people in bathrobes on the benches, and two more in the water
           for(const side of sides)person(place,side<0?0:1,{at:[cruiseX+side*1.1,1.5],y:bob+.49,yaw:side*Math.PI/2,pose:'sit',seat:.37,robe:true,
