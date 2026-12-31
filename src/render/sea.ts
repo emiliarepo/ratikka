@@ -480,7 +480,12 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // The bay gives back a fiftieth of the light, blue and green over the deep, and more where the sun comes through a crest. A low sun glances off and
       // hardly gets in, so the evening sea stays blue beside its golden path.
       const through=max(dot(sunDir.xz,v.xz.negate()),0).pow2().mul(sunny).mul(max(up.add(s.dot(ahead).mul(1.5)),0))
-      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar(),deep=vec3(.0135,.031,.0415).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
+      const under=mix(u.shaded,u.open,within.mul(smoothstep(.02,.6,sunDir.y))).mul(mix(2.6,1,smoothstep(.05,.4,sunDir.y))).toVar()
+      // In the evening the whole sky lights the water. Photographs of the bay from the air show a hundredth to a thirtieth of that sky in it,
+      // a little green, and all its blue is the mirror.
+      const evening=smoothstep(-.12,-.02,sunDir.y).mul(smoothstep(.05,.4,sunDir.y).oneMinus()).toVar()
+      under.assign(mix(under,max(under,gradient(normalize(vec3(sunDir.x.negate(),1.2,sunDir.z.negate())))),evening))
+      const deep=mix(vec3(.0135,.031,.0415),vec3(.0165,.032,.0335),evening).mul(under).mul(up.mul(.3).add(1)).add(vec3(.012,.036,.026).mul(light).mul(through)).add(vec3(.009,.024,.023).mul(under).mul(stirred)).toVar(),wash=float(0).toVar()
       If(shallows.greaterThan(.001),()=>{
         const {metres,chips}=overBed(deep,fresnel,{uv,d,c,r:turn(s,.84,-.544),amount,bedMix,shallows,rime,light:under.mul(.45) as Node<'vec3'>})
         wash.assign(smoothstep(.1,1,sin(metres.mul(3.4).add(u.t.mul(1.5)).add(rime.mul(4)).add(noise(uv.mul(.13)).mul(9)).add(up.mul(2)))).mul(smoothstep(.2,.62,amount)).mul(chips.mul(.5).add(.6)).mul(one.sub(freeze)).mul(smoothstep(20,60,d).oneMinus()))
