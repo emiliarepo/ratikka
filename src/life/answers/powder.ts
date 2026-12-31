@@ -3,6 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,cos,dot,exp,float,floor,fract,max,min,mix,normalize,positionGeometry,select,sin,smoothstep,sqrt,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {particles} from '../../render/particles.js'
 import type {Lamplight} from '../../render/gpu/lamplight.js'
+import {glint} from '../../render/glint.js'
 import type {Over} from '../../render/showers.js'
 import type {Passer} from '../../render/stir/air.js'
 import {cornerSun,shadeOf} from '../../render/sun-at.js'
@@ -64,8 +65,7 @@ export function createPowder({u}:Pick<Sky,'u'>,over:Over,lamps?:Lamplight){
             const onwards=smoothstep(-.2,.98,dot(delta,sight).div(d.sqrt().max(.01))).pow2().mul(1.6).add(.5)
             lit.addAssign(glow.rgb.mul(share.mul(share)).div(d.add(6)).mul(onwards).mul(select(glow.w.greaterThan(0),.06,1)))
           })
-          lit.mulAssign(2.6)
-          light.addAssign(lit.div(max(lit.x,lit.y,lit.z).mul(1.6).add(1)).mul(u.night))
+          light.addAssign(glint(lit.mul(2.6),.62).mul(u.night))
         })
         place.assign(cameraProjectionMatrix.mul(mv))
       })
