@@ -8,6 +8,7 @@ import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {wallNormal} from '../ground/slope.js'
 import {rockAt} from '../ground/rock/field.js'
 import {trodden} from '../../render/wear.js'
+import {initialLevel} from '../../render/levels.js'
 
 // The grass of Ultra. A lawn in a suburb is no carpet: it is mown and grows again in clumps, sends up seed heads, stands long where
 // the mower cannot reach, and hangs over the edge of the path.
@@ -75,10 +76,10 @@ const walks:ReadonlySet<number>=new Set(WALKS)
 const OPEN=1.8,WAX=.015
 /** The light of the sky on grass that no sun reaches. The colour of a blade is dark towards its foot, and what the picture measures between
  * the blades takes the same light once more. In the sun that hardly shows, but in the shade there is no other light, and a lawn went
- * nearly black. Blades also have a coat of wax, and that gives back the sky as it is. Below a closed sky a lawn
- * has the light of all of it and needs no more. `share` is how much of the ground is grass. */
+ * nearly black. Blades also have a coat of wax, and that gives back the sky as it is. Below a closed sky only Ultra needs it: there the light
+ * between the blades is measured, and a lawn on a grey day was half as bright as in a photograph. With all of it, it was brighter than there. `share` is how much of the ground is grass. */
 export function skyOnGrass({directDiffuse,indirectDiffuse}:Light,share:F,{cloud,night,snow}:{cloud:F;night:F;snow:F}){
-  const own=max(diffuseColor.rgb,.004),shade=float(1).sub(smoothstep(.04,.3,luminance(directDiffuse.div(own)))).mul(share).mul(smoothstep(.5,.93,cloud).oneMinus()).mul(night.oneMinus()).mul(snow.oneMinus())
+  const own=max(diffuseColor.rgb,.004),shade=float(1).sub(smoothstep(.04,.3,luminance(directDiffuse.div(own)))).mul(share).mul(smoothstep(.5,.93,cloud).mul(initialLevel.passes===3?.5:1).oneMinus()).mul(night.oneMinus()).mul(snow.oneMinus())
   indirectDiffuse.assign(mix(indirectDiffuse,indirectDiffuse.div(own).mul(diffuseColor.rgb.mul(OPEN).add(WAX)),shade))
 }
 

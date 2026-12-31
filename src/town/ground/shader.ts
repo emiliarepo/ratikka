@@ -83,6 +83,8 @@ const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groun
 /** What a kerb leaves of the sun. The light of a lamp comes from elsewhere, so only the sun loses it. */
 export const pastKerb=(shadow:Node<'vec3'>)=>shadow.mul(one.sub(look.shaded))
 
+/** What cloud leaves of the colour of asphalt, setts and track beds. */
+const DULL=initialLevel.passes===3?1:.46
 export function createGround(u:GroundUniforms){
   const {sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // Where streets are cleared, snow and water are not the season of the whole picture but what lies at one place.
@@ -1269,7 +1271,8 @@ export function createGround(u:GroundUniforms){
     })
     If(asphalt,()=>{
       const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
-      rough.assign(mix(rough,mix(.8,.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
+      // Wheels polish asphalt, and still it is matt until it is wet.
+      rough.assign(mix(rough,mix(.8,initialLevel.passes===3?.72:.48,worn),u.cloud.mul(.7).mul(one.sub(water))))
     })
     if(road){
       rough.assign(mix(rough,mix(.7,.42,water),look.iron.mul(one.sub(look.flood))))
@@ -1292,9 +1295,12 @@ export function createGround(u:GroundUniforms){
     // Where the grid of bounced light works, the shade that is measured in the picture darkens them too. The painted gutter
     // then stays pale, or granite beside snow turns black.
     const shut=one.sub(occlusion).mul(mix(1,max(curb,u.bounced.mul(.72)),near)),contact=(initialLevel.passes===3?mix(shut,1,u.traced):shut).toVar()
-    // Under a bright cloud ceiling the street absorbs more light than the kerb.
     const diffuse=smoothstep(.66,.93,u.cloud).mul(one.sub(u.night)).mul(one.sub(snow)).mul(one.sub(water)).toVar()
-    albedo.mulAssign(mix(1,select(among(id,...(way?[7,24,25]:[7,13,22,24,25])),.46,1),diffuse))
+    // A phone has pale asphalt, which cloud must not make as bright as the kerb. On High and Ultra the colours are measured, and cloud leaves them alone:
+    // with half of them, dry streets on a grey day were as dark as wet ones.
+    if(DULL<1)albedo.mulAssign(mix(1,select(among(id,...(way?[7,24,25]:[7,13,22,24,25])),DULL,1),diffuse))
+    // Below the white light of a closed sky the dust on the concrete between the rails looked like clay beside the grey road.
+    else If(id.equal(25),()=>{albedo.assign(mix(albedo,vec3(1.03,1,.94).mul(dot(albedo,vec3(.2126,.7152,.0722))),diffuse.mul(.6)))})
     // The foot of a wall sees less sky, but no less sun.
     look.contact.assign(contact.mul(mix(1,contact,max(sunBright,diffuse).mul(near).mul(one.sub(u.bounced)))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
@@ -1393,7 +1399,9 @@ export function createGround(u:GroundUniforms){
     // of the setts and the wheel-polished binder. Grit, joints and the
     // shoulder scatter it. Wet paving below has its own reflection.
     const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
-    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
+    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46)).toVar()
+    // Below a closed sky a polished track would be one long pale streak, as on a wet road.
+    if(initialLevel.passes===3)skin.mulAssign(u.lid.mul(one.sub(water)).mul(one.sub(lies)).mul(-.7).add(1))
     // At a shallow angle the wheel tracks catch a narrow patch of sky.
     // Snow between the wheels stays matt.
     const sheen=skin.mul(one.sub(lies)).add(look.ice.mul(.56)).mul(facing).mul(near).mul(one.sub(look.soaked))
