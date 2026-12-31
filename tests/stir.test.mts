@@ -3,7 +3,7 @@ import test from 'node:test'
 import {Points} from '../web/core/survey.js'
 import {passersOf} from '../web/life/answers/passers.js'
 import {railsOf} from '../web/life/answers/rails.js'
-import {settle} from '../web/life/winter/litter.js'
+import {settle,tracksNear} from '../web/life/winter/litter.js'
 import type {Tram} from '../web/life/winter/wake.js'
 
 const straight={pose:(s:number,_lateral:number,out:object)=>Object.assign(out,{x:s,y:0,z:0,tx:1,tz:0,bearing:0})}
@@ -50,4 +50,10 @@ test('leaves stay on a track beside a verge, but tyres take them from a street',
   assert.ok(share(51,true)>.33&&share(51,false)<.1)
   // In the middle of a wide street cars drive on the rails too.
   assert.equal(share(20,true),share(20,false))
+})
+test('the wind takes leaves to a track beside the tree, the near rails first, and to none that is far off',()=>{
+  const railed=(_x:number,z:number)=>z>4&&z<7,near=tracksNear(100.3,.2,railed)
+  assert.ok(near.length>30&&near.every(([x,z,far])=>railed(x,z)&&far<9))
+  assert.ok(near[0][2]<4.6&&near.every(([,,far],i)=>!i||far>=near[i-1][2]))
+  assert.equal(tracksNear(100.3,-8,railed).length,0)
 })

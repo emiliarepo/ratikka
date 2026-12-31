@@ -38,6 +38,17 @@ const SIDES=[[1,0],[-1,0],[0,1],[0,-1]] as const
 
 /** The share of the leaves that stays on a track beside a kerb or a verge. No tyre comes there, so they lie between the rails until a tram takes them along. */
 const RAILED=.6
+/** The share of a tree's leaves that the wind takes to the tracks beside it, and how many metres it takes them. Between the rails they are out of the wind and gather. */
+const DRAWN=.35,DRIFTS=9
+/** The middles of the square metres of track around a place, the nearest first. */
+export function tracksNear(x:number,z:number,railed:(x:number,z:number)=>boolean){
+  const all:(readonly [x:number,z:number,far:number])[]=[],x0=Math.floor(x)+.5,z0=Math.floor(z)+.5
+  for(let a=-DRIFTS;a<=DRIFTS;a++)for(let b=-DRIFTS;b<=DRIFTS;b++){
+    const px=x0+a,pz=z0+b,far=Math.hypot(px-x,pz-z)
+    if(far<DRIFTS&&railed(px,pz))all.push([px,pz,far])
+  }
+  return all.sort((a,b)=>a[2]-b[2])
+}
 
 /** Where a leaf comes to rest that falls at a place. From the carriageway the wind takes it to the nearest kerb, where the leaves lie in a drift. Undefined if a
  * wheel or a broom has taken it away. */
@@ -181,12 +192,16 @@ export function createLitter(tiles:ReadonlyMap<string,Tile>,sky:Sky,stirred?:{di
     const r=random(Math.imul(seed^0x51ab3c7d,2654435761)),wide=height*widthOf(id)*growth(id,seed)[0]*.5,own=foliage(id,'autumn',seed),shape=kindOf(id)
     // A whole turn more tells `loose` that these are new.
     round=round%60+1
+    const tracks=stirred?tracksNear(x,z,stirred.rails.at):[]
     const {spot,dye,form}=rows,size=[.036,.048,.072,.064,.04,.056][shape]??.048
     for(let n=0;n<EACH;n++){
       const i=slot*EACH+n,falls=n<FALLING,at=()=>{const a=r()*Math.PI*2,out=wide*(falls?.35+.65*r():1.25*r()**.62);return [x+Math.cos(a)*out,z+Math.sin(a)*out] as const}
       let [px,pz]=at()
       // The wind sweeps them together, so that they lie on top of each other in one place and hardly at all in the next.
       if(deep&&!falls&&patch(px,pz,2.3)<.55)[px,pz]=at()
+      // Fewer reach the far track than the near one.
+      const track=!falls&&tracks.length&&r()<DRAWN?tracks[Math.floor(tracks.length*r()**1.4)]:undefined
+      if(track)[px,pz]=[track[0]+r()-.5,track[1]+r()-.5]
       const home=falls?[px,pz,false] as const:settle(tile,px,pz,r,stirred?.rails.at)
       const lies=home&&home[0]>tile.x&&home[1]>tile.z&&home[0]<tile.x+192&&home[1]<tile.z+192?localSurface(tile,home[0],home[1]):undefined
       if(!home||!lies||Math.abs(lies.y-y)>1.6||Math.hypot(home[0]-x,home[1]-z)<.3){form.setXYZW(i,0,0,0,0);continue}
