@@ -745,7 +745,9 @@ export function createGround(u:GroundUniforms){
         packed.assign(lain.packed)
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+      // Feet press the snow of a gravel path into a grey sheet. Bare gravel between white patches would look like a carpet.
+      const sheet=initialLevel.compact||cleared?cover:select(id.equal(9),cover.mul(.3).add(.8),cover)
+      albedo.assign(mix(albedo,vec3(...SNOW),snow.mul(sheet).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
     // A paved path can share a material cell with the bank between
     // tracks. Dress only the slopes next to ballast and the narrow
@@ -930,7 +932,8 @@ export function createGround(u:GroundUniforms){
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     // Snow that nobody has touched is uneven too: it fell from trees, thawed and froze again, and dogs ran over it.
     const uneven=initialLevel.passes===3&&cleared
-    If(u.snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
+    const verges=initialLevel.compact||cleared?120:100
+    If(u.snow.greaterThan(.5).and(reach.lessThan(verges)).and(inland(id).not()),()=>{
       const heaped=(share:F)=>{
         const {high,open,lean}=crushed(p,across,down,max(pixel.x,pixel.y)),close=smoothstep(30,44,reach).oneMinus().mul(share).toVar()
         look.lean.assign(mix(look.lean,lean.mul(.5),close))
@@ -946,11 +949,13 @@ export function createGround(u:GroundUniforms){
       const h=f.mul(f).mul(float(3).sub(f.mul(2))).toVar(),corner=(x:number,y:number)=>bedAt(g5.add(ivec2(x,y)))
       const bed=mix(mix(corner(0,0),corner(1,0),h.x),mix(corner(0,1),corner(1,1),h.x),h.y).toVar()
       If(vegetation,()=>{
-        albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
+        albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,verges,reach)))))
         if(uneven)If(reach.lessThan(44),()=>{heaped(one)})
       }).ElseIf(among(id,13,16).not(),()=>{
         const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
-        const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
+        // Where people walk the snow of the verge ends in a torn rim. A road keeps its kerb.
+        const rim=initialLevel.compact||cleared?null:select(walked.greaterThan(.5).and(id.greaterThan(5.5)),1,0).toVar()
+        const spill=(rim?smoothstep(mix(.5,.16,rim),mix(1.02,.4,rim),bed.add(torn.mul(mix(.55,.95,rim)))).mul(mix(.85,.97,rim)):smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85)).toVar()
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
           // A verge also has a bed further along its edge.
