@@ -52,6 +52,7 @@ import {createSignals} from '../town/streets/signals/index.js'
 import {dryHalls,sheltered} from '../town/landmarks/asema/hall-plan.js'
 import {createSharing} from '../travel/sharing/index.js'
 import {trackbeds} from '../travel/trackbeds.js'
+import {railwayOf} from '../travel/switches.js'
 import {createMarine} from '../town/water/boats/index.js'
 import {createArcs,type Runner} from '../life/winter/arcs.js'
 import {pressed,pressWires,restWires} from '../town/track/wires/lift.js'
@@ -739,7 +740,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const walks={entrances:city.buildings.entrances,stops:track.furniture,fronts:frontWalks}
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   await settleDown()
-  const fleet=new Fleet(routes,shadows.join),bed=trackbeds(routes,table.sharing)
+  const fleet=new Fleet(routes,shadows.join),bed=trackbeds(routes,table.sharing,railwayOf(paths))
   fleet.setRoute('12-0')
   if(idle)await idle()
   const platformRooms=()=>metroNetwork?.root.children.flatMap(layer=>layer.children).filter(room=>room.userData.stationId)??[]

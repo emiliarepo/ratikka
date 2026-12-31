@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The basement under the courtyard at Kasarmikatu 13 blocked the path | `tests/test_kasarmikatu.py` checks walking room beside the east wing and keeps the wing solid. |
 | A stopped raw bake lost hours of finished land cover and paving | `tests/test_checkpoints.py` interrupts each later step and compares resumed tiles, heights, counts and fault records with an uninterrupted run. |
 | A finer survey split a shop wall into shorter triangles and stopped the city build | `tests/test_shop_planes.py` checks the whole span, refuses gaps, recesses and reversed pieces, and keeps reviewed corners specific to each house. |
 | A surveyed kerb crossed grass where the road ended short of the register | `tests/test_verges.py` leaves grass alone until the strip meets asphalt, checks the road side for exposed stone and keeps a crossing on the next tile open. |
@@ -433,3 +434,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | House walls stood in stripes behind the windows of a tram by day. Each pane mixed its share into the mark of the wall, which then looked like a wire to the light pass | Glass leaves every mark alone: `keepMarks` in `src/render/gpu/marks.ts` sees to it for all panes. `tests/redrawn.test.mts` holds it. |
 | Pale dots lay along the edges of parked cars in the rain. What asks the depths for the slope of the ground from one point to the next gets a level one wherever a near thing ends | Ask `normalAt` of `Over`, which takes the nearer side. `tests/rain-indoors.test.mts` wants no slope between points in any drawing of rain on the ground. |
 | The edges of shadows swim in the suburbs, as the points of the sun map were counted from the middle of the city while the light turns | `tests/steady-sun-map.test.mts` follows a place 8 km out for ten seconds and wants the points to stay. |
+| The page was lost within seconds of an Ultra ride on a PC, as windows walked the triangles of the city inside the pass that draws it, and only Macs had been tried | `tests/mirrors-alone.test.mts` wants no such walk in glass, lacquer, paint or wet ground. A walk belongs in a pass of its own. Before a release, ride two minutes on Ultra on an NVIDIA card. |

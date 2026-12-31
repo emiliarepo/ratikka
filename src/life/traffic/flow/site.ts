@@ -1,5 +1,7 @@
 import {SIZE,cellKey,type Ground} from '../../../town/ground/spatial.js'
 import {frame} from '../../../town/places/junatie/surface.js'
+import {fenceWalls} from '../../../town/streets/fences/record.js'
+import {occupied,type WallTile} from '../../../town/buildings/walls.js'
 import {close,type Net} from './net.js'
 import type {Site} from './lanes.js'
 
@@ -76,6 +78,8 @@ export function reserveMotorway(net:Net,ground:Ground){
 }
 
 // Tiles near the player and the distant relief everywhere else.
+const fences=new WeakMap<object,WallTile>()
+
 export function createSite(ground:Ground,far:Pick<Site,'relief'>):Site{
   // Questions follow each other along a road, so the next one is nearly always about the same tile.
   let ti=NaN,tk=NaN,key=''
@@ -92,6 +96,13 @@ export function createSite(ground:Ground,far:Pick<Site,'relief'>):Site{
     parked(x,z){
       const tile=tileAt(x,z)
       return !!tile&&taken(tile,x,z,STAND)
+    },
+    fenced(x,z){
+      const tile=tileAt(x,z)
+      if(!tile?.enclosures)return false
+      let own=fences.get(tile)
+      if(!own)fences.set(tile,own={walls:fenceWalls(tile)})
+      return occupied(own,x,z)
     },
     relief:(x,z)=>far.relief(x,z),
     paving(x,z){

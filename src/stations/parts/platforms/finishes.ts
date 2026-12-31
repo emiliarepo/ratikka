@@ -1,4 +1,8 @@
-import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
+import {CanvasTexture,FrontSide,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
+import {frontFacing,vec3} from 'three/tsl'
+import {dress,painted} from '../../../render/dress.js'
+import {initialLevel} from '../../../render/levels.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {HAKANIEMI} from '../../metro/hakaniemi/access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
 import {drawnPicture} from '../../../render/drawn.js'
@@ -161,6 +165,14 @@ function floors<S extends {edge:readonly Point[];h:number}>(signs:readonly S[]){
   return found
 }
 
+/** Who stands behind a sign sees the dark back of its case, and never the words the wrong way round. */
+const plate=frontFacing.select(painted,vec3(.012,.014,.017))
+function oneSided(material:MeshBasicMaterial){
+  // A phone keeps the shader of plain paint and leaves the back out.
+  if(initialLevel.compact)material.side=FrontSide
+  else steady(dress(material,{colorNode:plate}))
+}
+
 export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
   const entries:{plate:T;edge:Point[];h:number}[]=[]
   function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
@@ -205,7 +217,9 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
           u=end
         }
       }
+      const before=new Set(group.children)
       release.push(yield* panels.finishing(group),()=>map.dispose())
+      for(const mesh of group.children)if(!before.has(mesh)&&mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)oneSided(mesh.material)
     }
     return ()=>{for(const free of release)free()}
   }

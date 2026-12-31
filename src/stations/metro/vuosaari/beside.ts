@@ -1,20 +1,17 @@
-import {Mesh,MeshBasicMaterial,type Group} from 'three'
+import {Color,Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Fn,float,fract,max,positionWorld,smoothstep,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import type {Work} from '../../../core/works.js'
 import {dress,ink} from '../../../render/dress.js'
 import {grain} from '../../../render/gpu/grain.js'
-import {tones,windowSun} from '../../../render/rainlight/shaders.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {column} from '../../parts/platforms/slabs.js'
+import {sky,type Opening} from '../../parts/platforms/own-light.js'
 import {tube} from './glass-roof.js'
 
 /* What lies beyond the tracks: the slanted coloured windows of Puotila and the rock of Rastila. */
 
 type V3=Node<'vec3'>
-// The sky behind the panes: hardly anything by night, and more in the sun.
-const day=smoothstep(-.1,.3,(tones.sunDir as unknown as V3).y)
-const sky=day.mul(windowSun.mul(.5).add(.75)).add(.035)
 
 function dressed(batch:Batch,group:Group,colorNode:V3){
   if(batch.empty)return ()=>{}
@@ -27,7 +24,7 @@ const clear=0xa9cfe6
 const colours=[clear,clear,0x4b87c9,0x2a57b0,clear,0x7a3aa0,0xb52a6d,0xd0342c,0xd96a1f,0xe0ae22,0xb9bd2b,0x3f9a4c,0x2b7f86,0x2a57b0,clear,clear]
 const painted=Fn(()=>{
   const p=positionWorld,run=grain(vec2(p.x.add(p.z).mul(1.1),p.y.mul(3.1))),fine=grain(vec2(p.x.sub(p.z).mul(6),p.y.mul(9)))
-  return ink.mul(run.mul(.75).add(fine.mul(.3)).add(.42)).mul(sky).mul(1.5)
+  return ink.mul(run.mul(.75).add(fine.mul(.3)).add(.42)).mul(sky).mul(1.15)
 })() as V3
 const slope=Fn(()=>{
   const p=positionWorld,tile=fract(p.x.add(p.z).mul(1.4)).sub(.5).abs(),joint=smoothstep(.46,.49,tile)
@@ -35,7 +32,7 @@ const slope=Fn(()=>{
 })() as V3
 
 /** Daylight falls through panes of many colours that lean over a bank of stone behind the track. `a` to `b` is the length of the opening. */
-export function* colouredWindows(group:Group,world:(p:Point)=>Point,solid:Batch,a:number,b:number,track:number,side:number):Work<()=>void>{
+export function* colouredWindows(group:Group,world:(p:Point)=>Point,solid:Batch,a:number,b:number,track:number,side:number,openings:Opening[]=[]):Work<()=>void>{
   const posts=new Batch(([u,h,w])=>world([u,h+.62,w])),panes=new Batch(world),bank=new Batch(world),bays=Math.round((b-a)/4.8),step=(b-a)/bays
   const near=side*track,foot=side*(track+3.5),top=side*(track+.9),z=(t:number)=>foot+(top-foot)*t,y=(t:number)=>1.35+2.9*t
   // A low wall of concrete carries the round columns, and pale paint covers what lies above the panes.
@@ -52,6 +49,8 @@ export function* colouredWindows(group:Group,world:(p:Point)=>Point,solid:Batch,
     for(let k=0;k<4;k++)for(let v=0;v<3;v++){
       const p=l+k*step/4,q=p+step/4,g=v/3,h=(v+1)/3,at=(share+k*.25/bays)*(colours.length-1)+((i*7+k*3+v*5)%3-1)*.8
       const color=colours[Math.max(0,Math.min(colours.length-1,Math.round(at)))]
+      const {r:red,g:green,b:blue}=new Color(color)
+      openings.push({along:(p+q)/2,height:(y(g)+y(h))/2,across:(z(g)+z(h))/2,area:(q-p)*1.3,color:[red,green,blue]})
       panes.quad([p,y(g),z(g)],[q,y(g),z(g)],[q,y(h),z(h)],[p,y(h),z(h)],color,[.75,.75,1.15,1.15])
     }
     for(let k=0;k<4;k++)tube(solid,[l+k*step/4,y(0),z(0)-side*.03],[l+k*step/4,y(1),z(1)-side*.03],k?.035:.06,k?0xd7dcdf:0xeeeeea)
