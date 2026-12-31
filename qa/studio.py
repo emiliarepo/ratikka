@@ -24,8 +24,11 @@ import base64
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
+import os
 from pathlib import Path
+import re
 import shutil
+import signal
 import subprocess
 import sys
 from time import sleep, strftime, time
@@ -43,6 +46,8 @@ STAGE = turn.home().parent / 'stage'
 DAY, WIDTH, FPS = '2026-12-31', 1600, 30
 # A browser without work gives its place in the line back after so many seconds.
 IDLE = 600
+# And a script that takes longer than this hangs.
+PATIENCE = 540
 PICTURES = {'.mp4', '.jpg', '.png'}
 LEAD = 'lead-only-over-flash-limit'
 # Ten pictures at a time: a call for each one costs more than the picture.
@@ -259,6 +264,23 @@ def record(page, film, to):
         raise RuntimeError('ffmpeg failed')
 
 
+def script(file, *command):
+    """Run a script of an agent. One that hangs must not keep the browser from all others."""
+    with file.open('w', encoding='utf8') as out:
+        child = subprocess.Popen([sys.executable, *command], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            child.wait(PATIENCE)
+        except subprocess.TimeoutExpired:
+            # Its browser and its encoder have to go with it.
+            if sys.platform == 'win32':
+                run('taskkill', '/F', '/T', '/PID', child.pid, check=False)
+            else:
+                os.killpg(child.pid, signal.SIGKILL)
+            child.wait()
+            out.write(f'\nStopped after {PATIENCE} seconds')
+    return file.read_text(encoding='utf8', errors='replace')
+
+
 def films(browser, plan, log):
     """Each film gets a folder: its files and flashes.json."""
     from qa.flashes import flashes
@@ -271,12 +293,11 @@ def films(browser, plan, log):
                 if film.get('script'):
                     page.close()
                     words = dict(STAGE=STAGE, OUT=to, WEB=film['web'], BUILD=film['build'])
-                    said = run(sys.executable, film['script'], *(words.get(w, w) for w in film.get('args', '--stage STAGE --web WEB --out OUT').split()), check=False)
-                    (to / 'log.txt').write_text(said, encoding='utf8')
+                    said = script(to / 'log.txt', film['script'], *(re.sub('^(STAGE|OUT|WEB|BUILD)(?=/|$)', lambda m: str(words[m[0]]), w) for w in film.get('args', '--stage STAGE --web WEB --out OUT').split()))
                 else:
                     record(page, film, to / f'{film["name"]}.mp4')
-                counted = {one.name: flashes(one) for one in sorted(to.glob('*.mp4'))}
-                if not any(p.suffix in PICTURES for p in to.iterdir()):
+                counted = {one.name: flashes(one) for one in sorted(to.rglob('*.mp4'))}
+                if not any(p.suffix in PICTURES for p in to.rglob('*')):
                     raise RuntimeError('Nothing came out. ' + said[-300:])
                 (to / 'flashes.json').write_text(json.dumps(counted))
                 log(dict(did='film', topic=film['topic'], name=film['name'], build=film['build'], seconds=round(time()-start, 1), flashes=counted))
@@ -340,7 +361,7 @@ def finish(plan, job, entries, log):
                 missing.append(f'{film["name"]} {build}')
                 continue
             found = json.loads((folder / 'flashes.json').read_text())
-            for file in (p for p in folder.iterdir() if p.suffix in PICTURES):
+            for file in (p for p in folder.rglob('*') if p.suffix in PICTURES):
                 # What flashes too much must not lie where its agent looks.
                 over = found.get(file.name, {}).get('over')
                 to = (SHOP / LEAD / job['topic'] / job['commit'][:9] if over else out) / f'{file.stem.removesuffix("-"+build)}-{build}{file.suffix}'
