@@ -87,19 +87,20 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
       if(at===undefined||at>LENGTH){t=at??NaN;if(t>LENGTH)laid=1;return rest()}
       if(!plan||at<t-1)plan=new BlizzardPlan(lots.seed)
       t=at
+      const clock=lots.fixed&&lots.hurry!==1?lots.fixed+ridden:t
       const closed=plan.closed(t),{way}=plan
       laid=plan.laid(t)
       blizzard.on.value=closed
       blizzard.way.value.set(way.x,way.z)
       blizzard.hard.value=plan.hard(t)
-      blizzard.gust.value=plan.gust(t)
+      blizzard.gust.value=plan.gust(t,clock)
       blizzard.deep.value=DEPTH*laid
       const base=ctx.turning??{...LOOKS[ctx.weather],weather:ctx.weather},look=(key:keyof Look)=>mix(base[key],UNDER[key],closed),hard=plan.hard(t)
       ctx.weather=hard>0?'snow':closed>.6?'overcast':base.weather
       ctx.turning={cloud:look('cloud'),mist:look('mist'),fair:look('fair'),open:look('open'),wind:look('wind'),air:look('air'),fall:hard>0?clamp(hard,.02,1):base.fall,weather:ctx.weather}
       // The lamps of the street and of the shops come on in the middle of the day.
       ctx.gloom=GLOOM*closed*(.75+.25*plan.hard(t))
-      ctx.wind=mix(ctx.wind??.5,plan.wind(t),closed)
+      ctx.wind=mix(ctx.wind??.5,plan.wind(t,clock),closed)
       // It turns the short way round.
       const from=Math.atan2(...FAIR),to=Math.atan2(way.x,way.z),turn=Math.atan2(Math.sin(to-from),Math.cos(to-from)),now=from+turn*clamp(t/60,0,1)
       ctx.towards=[Math.sin(now),Math.cos(now)]
@@ -111,7 +112,7 @@ export function createBlizzard(scene:Scene,display:Display,sky:Sky,level:Level,{
       if(!blizzard.deep.value||!outside){drifts?.clear();trod.x=NaN;return}
       if(!drifts){drifts=createDrifts(display,casters,sky.u);scene.add(drifts.mesh)}
       tracks(eye)
-      drifts.update(dt,eye,near(eye,cars,trams),()=>{
+      drifts.update(dt,lots.hurry,eye,near(eye,cars,trams),()=>{
         const ground:Object3D[]=[city.layers.bridges],above:Object3D[]=[...standing]
         for(const {field,house,props} of city.active.values()){
           if(field)ground.push(field)

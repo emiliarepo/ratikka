@@ -46,3 +46,12 @@ test('It is rare, needs winter, and comes with the real weather only while it sn
   lots.fixed=false
   assert.equal(lots.at(5,when),undefined)
 })
+
+test('A film can hurry the snow, and the gusts keep their pace',()=>{
+  const lots=new BlizzardLots(),plan=new BlizzardPlan(4)
+  Object.assign(lots,{fixed:18,hurry:12})
+  const at=(ridden:number)=>lots.at(ridden,{season:'winter',weather:'overcast',live:false})!
+  assert.ok(plan.laid(at(28))>.8&&plan.laid(at(2))<.02)
+  let last=plan.gust(at(0),18)
+  for(let t=0;t<=28;t+=1/60){const now=plan.gust(at(t),18+t);assert.ok(Math.abs(now-last)<.03);last=now}
+})

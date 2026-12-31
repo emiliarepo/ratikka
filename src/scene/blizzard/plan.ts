@@ -36,16 +36,16 @@ export class BlizzardPlan {
   /** The share of its snow that lies, from 0 to 1. */
   laid(t:number){return (sum(t,BEGINS)-sum(t,EASES))/(sum(LENGTH,BEGINS)-sum(LENGTH,EASES))}
   /** The gust that blows now, from 0 to 1. Each comes up and dies down over seconds, so that none is a flash. */
-  gust(t:number){
+  gust(t:number,clock=t){
     let most=0
     for(const {at,long,hard} of this.gusts){
-      const x=(t-at)/long
+      const x=(clock-at)/long
       if(x>0&&x<1)most=Math.max(most,hard*smooth(x/.4)*(1-smooth((x-.45)/.55)))
     }
     return most*this.closed(t)
   }
   /** Strength of the wind, where 1 is a fresh one. */
-  wind(t:number){return .55+this.closed(t)*(.55+.75*this.gust(t))}
+  wind(t:number,clock=t){return .55+this.closed(t)*(.55+.75*this.gust(t,clock))}
 }
 
 /** One winter ride in this many has a storm, one in so many while it snows, and it begins this many seconds into the ride. */
@@ -55,6 +55,8 @@ export interface When {season:string;weather:string;/** The game follows the rea
 export class BlizzardLots {
   /** Checks and films choose it themselves: the second of the storm at which the ride begins, or none at all. */
   fixed?:number|false
+  /** A film can let the snow gather this many times as fast. The gusts keep their pace. */
+  hurry=1
   private drawn?:number|false
   private begun=false
   private number?:number
@@ -64,7 +66,7 @@ export class BlizzardLots {
   static cold({season,weather,live}:When){return season==='winter'&&(!live||weather==='snow')}
   /** The time of the storm after `ridden` seconds of a ride, or undefined before it. */
   at(ridden:number,when:When){
-    if(this.fixed!==undefined)return this.fixed===false?undefined:this.fixed+ridden
+    if(this.fixed!==undefined)return this.fixed===false?undefined:this.fixed+ridden*this.hurry
     this.drawn??=this.roll()<(when.weather==='snow'?SNOWING:CHANCE)?mix(...AFTER,this.roll()):false
     if(this.drawn===false||ridden<this.drawn)return
     if(!this.begun&&!(this.begun=BlizzardLots.cold(when)))return this.end()

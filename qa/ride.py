@@ -101,6 +101,9 @@ RIDES = {
     # A snowstorm from its first flakes until the light opens. `blizzard` is its second at which the ride begins.
     **{f'blizzard-cab-{at}': drive('12-0', 700, 14, 'overcast', 'winter', seconds=8, speed=8, blizzard=at) for at in (30, 110, 220, 340, 540)},
     **{f'blizzard-walk-{at}': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=8, still=True, blizzard=at) for at in (30, 110, 220, 340, 540)},
+    # The whole storm in one shot without a cut: its snow gathers twelve times as fast, and all else keeps its pace.
+    'blizzard-long-walk': walk([-1070, -1392], [-1052, -1330], 14, 'overcast', 'winter', seconds=28, still=True, blizzard=18, hurry=12),
+    'blizzard-long-cab': drive('12-0', 420, 14, 'overcast', 'winter', seconds=28, speed=8, blizzard=18, hurry=12),
     'blizzard-dusk': drive('12-0', 700, 15.7, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
     'blizzard-night': drive('12-0', 700, 21, 'overcast', 'winter', seconds=8, speed=8, blizzard=220),
     # Northern lights and silver clouds. `aloft` is what stands above the clouds, and `age` the seconds for which it has.
@@ -124,7 +127,7 @@ START = """async ([v,quality])=>{
   // So does a thunderstorm. A ride can begin at any second of one.
   if(s.thunder)s.thunder.lots.fixed=v.storm??false
   // A snowstorm too.
-  if(s.blizzard)s.blizzard.lots.fixed=v.blizzard??false
+  if(s.blizzard)Object.assign(s.blizzard.lots,{fixed:v.blizzard??false,hurry:v.hurry??1})
   // And the day on which the houses put out their flags.
   if(s.flags)s.flags.lots.fixed=v.flags?new Date(v.flags):false
   // The scene reads how wet the street is while it is prepared.

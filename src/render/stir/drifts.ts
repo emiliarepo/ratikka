@@ -53,7 +53,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   /** Along a step: the share of the ground around that belongs to its upper side, how much higher that is than here, and which way it falls. */
   const steps=picture('Steps of the street')
   const lie=picture('Lee of the street'),snow=picture('Snow of the storm')
-  const from=number(),known=number(),corner=pair(),before=pair(1e6,1e6),count=number(),adds=number(),state=instancedArray(SIDE*SIDE*2,'vec2')
+  const from=number(),known=number(),corner=pair(),before=pair(1e6,1e6),count=number(),adds=number(),haste=number(1),state=instancedArray(SIDE*SIDE*2,'vec2')
   const spots=Array.from({length:BODIES},()=>new T.Vector4()),forms=Array.from({length:BODIES},()=>new T.Vector4()),at=listed(spots),form=listed(forms)
   const wrap=(cell:V2)=>cell.sub(floor(cell.div(SIDE)).mul(SIDE)),index=(cell:V2,half:F)=>{const c=wrap(cell).toVar();return int(c.x.add(c.y.mul(SIDE)).add(half.mul(SIDE*SIDE)).add(.5))}
   const grain=(p:V2,metres:number)=>texture(grit).sample(p.div(metres*256)).level(float(0)) as unknown as V4
@@ -169,7 +169,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
       const next=(x:number,y:number)=>state.element(index(cell.add(vec2(x,y)),from)).x
       const [e,w,n,s]=[next(1,0),next(-1,0),next(0,1),next(0,-1)].map(v=>v.toVar()),mean=e.add(w).add(n).add(s).div(4).toVar()
       // It falls evenly, and the wind goes on until a place is as deep as its shelter lets it be. A track catches what drives along the ground.
-      const missing=goal.sub(deep).toVar(),drives=blizzard.hard.mul(wind.strength).toVar()
+      const missing=goal.sub(deep).toVar(),drives=blizzard.hard.mul(wind.strength).mul(haste).toVar()
       deep.addAssign(adds.mul(1.15).mul(step(0,place.w)))
       deep.addAssign(missing.mul(select(missing.greaterThan(0),.0016,.004)).mul(drives))
       deep.addAssign(max(mean.sub(deep),0).mul(.0025).mul(drives))
@@ -231,7 +231,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
       const low=float(1e4).toVar(),top=float(-1e4).toVar()
       for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]] as const){
         const d=loadAt(snow as unknown as GpuTexture,cell.add(vec2(x,y))).x.toVar(),level=land(x,y).add(d).toVar()
-        If(d.greaterThan(.02),()=>{low.assign(min(low,level));top.assign(max(top,select(level.lessThan(here.add(d).add(.02)),level,-1e4)))})
+        If(d.greaterThan(.0015),()=>{low.assign(min(low,level));top.assign(max(top,select(level.lessThan(here.add(d).add(.02)),level,-1e4)))})
       }
       const next=select(kind.lessThan(-1.1),low,top)
       If(abs(next).lessThan(1e3),()=>{lies.assign(next)})
@@ -254,7 +254,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   material.colorNode=Fn(()=>{
     const p=place.xz,here=deepAt(p).toVar(),fine=grain(p,.03).x,broad=grain(p,1.1).y
     // It ends in crumbs, and not in a line.
-    const ends=grain(p,.045).x.mul(.014).add(grain(p,.4).y.mul(.01)).add(.002).toVar()
+    const ends=grain(p,.045).x.mul(.007).add(grain(p,.4).y.mul(.008)).add(grain(p,.009).z.mul(.013)).add(.001).toVar()
     Discard(here.x.lessThan(ends))
     // The street shines through where it is thin, wet and grey, so its end is no edge.
     const thin=smoothstep(.026,0,here.x.sub(ends)).toVar()
@@ -272,7 +272,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     tone.assign(mix(tone,brown,smoothstep(.3,.95,here.y).mul(.78)))
     tone.assign(mix(tone,vec3(...SNOW),snakes.mul(.75)))
     tone.assign(mix(tone,tone.mul(vec3(.74,.75,.77)),here.y.mul(.3)).mul(mix(vec3(1),vec3(.42,.47,.56),sunk)))
-    return mix(tone,vec3(.075,.08,.087),thin.mul(thin.mul(-.25).add(1.2)).min(.95))
+    return mix(tone,vec3(.05,.054,.06),thin.mul(thin.mul(-.25).add(1.2)).min(.95))
   })()
   Object.assign(material,{name:'Snow of the storm',roughness:.93,metalness:0})
 
@@ -287,7 +287,7 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
   lip.positionNode=Fn(()=>{
     const cell=corners(one),p=cell.add(.5).mul(CELL).toVar(),ground=loadAt(lie as unknown as GpuTexture,cell).toVar(),edge=loadAt(steps as unknown as GpuTexture,cell).toVar()
     const here=ground.y.add(ground.z).toVar(),lies=here.add(loadAt(snow as unknown as GpuTexture,cell).x).sub(.02).toVar(),full=min(blizzard.deep.mul(.6),.12).mul(grain(p,.9).x.mul(.5).add(.75)).toVar()
-    upon.assign(edge.x.mul(step(.012,full)))
+    upon.assign(edge.x.mul(smoothstep(.006,.05,full)))
     bends.assign(edge.zw.mul(edge.x.oneMinus()).mul(1.6))
     If(edge.x.greaterThan(0),()=>{
       // As deep as what lies beside it, also at the foot of a fence.
@@ -341,8 +341,9 @@ export function createDrifts(display:Display,casters:Pick<Casters,'draw'|'due'|'
     /** Tracks of those who drove here before. They are pressed as soon as the street lies there. */
     tread(tracks:readonly Passer[]){earlier.push(...tracks)},
     /** Once a picture, before the scene. `ground` and `standing` are what the map from above shows, asked for only when it is drawn. */
-    update(seconds:number,at_:{x:number;y:number;z:number},bodies:readonly Passer[],scenery:()=>{ground:readonly T.Object3D[];standing:readonly T.Object3D[]}){
+    update(seconds:number,hurry:number,at_:{x:number;y:number;z:number},bodies:readonly Passer[],scenery:()=>{ground:readonly T.Object3D[];standing:readonly T.Object3D[]}){
       const on=blizzard.deep.value>.0005
+      haste.value=hurry
       mesh.visible=on
       if(!on){known.value=0;last=0;return}
       const leap=!(seconds>=0&&seconds<5)||Math.hypot(at_.x-eye.value.x,at_.z-eye.value.y)>40
