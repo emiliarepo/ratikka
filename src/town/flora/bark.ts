@@ -127,9 +127,9 @@ export function leafEdge(kind:F,u:F,v:F){
   const a=v.abs().toVar(),teeth=(n:number,deep:number)=>fract(u.mul(n)).sub(.5).abs().mul(deep)
   // A heart: the two sides reach back beside the stalk.
   const back=u.add(.1).max(0),heart=min(sin(back.div(1.12).clamp(0,1).pow(.66).mul(Math.PI)).max(0).pow(.8).mul(1.02).sub(teeth(17,.07)),1).sub(a).sub(smoothstep(.13,0,a).mul(smoothstep(.07,-.06,u)).mul(3))
-  // A birch: a round foot, sides that run out into a long point, and small teeth on the large ones.
-  const rise=u.div(.27).clamp(0,1).oneMinus(),fall=u.sub(.27).div(.73).clamp(0,1).oneMinus()
-  const rhomb=rise.mul(rise).oneMinus().mul(fall.pow(1.3)).mul(.98).sub(teeth(8,.2).add(teeth(24,.07)).mul(fall.mul(.7).add(.3))).sub(a).mul(step(0,u)).max(select(u.lessThan(.06),float(.05).sub(a),-1))
+  // A birch: a round foot, sides that run out into a long point, and small teeth on the large ones but none at the foot.
+  const rise=u.div(.36).clamp(0,1).oneMinus(),fall=u.sub(.36).div(.64).clamp(0,1).oneMinus()
+  const rhomb=rise.mul(rise).oneMinus().pow(.65).mul(fall.mul(fall.oneMinus().mul(.8).add(1)).pow(1.8)).mul(.98).sub(teeth(8,.16).add(teeth(24,.07)).mul(fall.mul(.7).add(.3)).mul(u.mul(2.5).clamp(0,1))).sub(a).mul(step(0,u)).max(select(u.lessThan(.06),float(.05).sub(a),-1))
   // Five lobes around the stalk, with a point each.
   const x=u.sub(.2),y=v.mul(.55),angle=y.abs().atan(x).toVar(),lobe=angle.div(.98).toVar(),near=floor(lobe.add(.5)),apart=lobe.sub(near).abs()
   const long=select(near.lessThan(.5),.8,select(near.lessThan(1.5),.66,.42)),palm=long.mul(float(1).sub(apart.mul(1.24)).add(fract(apart.mul(5)).mul(.07))).max(.17).sub(x.mul(x).add(y.mul(y)).sqrt())

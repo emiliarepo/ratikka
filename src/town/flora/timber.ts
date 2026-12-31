@@ -29,7 +29,7 @@ export interface Timber {
 export const LEAF={first:21846,tones:8,along:33,across:41,from:-.15,long:1.25} as const
 const CORNERS=8
 /** How many of the lowest branches have died, as a share. */
-const DEAD=.13
+const DEAD=.22
 const leafCode=(tone:number,u:number,v:number)=>LEAF.first+(Math.min(LEAF.tones-1,Math.floor(tone*LEAF.tones))*LEAF.along+Math.round((u-LEAF.from)/LEAF.long*(LEAF.along-1)))*LEAF.across+Math.round((v+1)/2*(LEAF.across-1))
 /** The green of a leaf, from 0 to 1. */
 export const toneOf=(code:number)=>Math.floor((code-LEAF.first)/(LEAF.along*LEAF.across))/(LEAF.tones-1)
