@@ -1,3 +1,4 @@
+import {hour} from '../hour.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {complete} from '../../../core/works.js'
 import {normalSteps,spend} from '../../../render/panels.js'
@@ -51,13 +52,13 @@ const facade=()=>steady(dress(new T.MeshStandardMaterial({vertexColors:true,roug
     const stain=smoothstep(.16,.91,bloom.add(seed.sub(.5).mul(.15)).sub(y.mul(.24)).add(wick.mul(.13)))
     sum.mulAssign(mix(vec3(.68,.65,.63),vec3(.98,1.19,1.09),stain).mul(wick.mul(.20).add(seed.mul(.10)).add(.88)))
     sum.mulAssign(one.sub(one.sub(smoothstep(0,foot.add(.024),edge)).mul(fine).mul(.33)))
-    sum.addAssign(vec3(.08,.095,.07).mul(fine).mul(one.sub(smoothstep(.003,.012,abs(x.sub(.022))))).mul(one.sub(dusk)))
+    sum.addAssign(vec3(.08,.095,.07).mul(fine).mul(one.sub(smoothstep(.003,.012,abs(x.sub(.022))))).mul(one.sub(hour)))
   }).ElseIf(is(1).or(is(3)),()=>{
     const retail=k.greaterThan(2),look=normalize(positionWorld.sub(cameraPosition)).toVar(),n=normalWorld,facing=dot(look,n).negate().toVar()
     const ray=reflect(look,n).toVar(),glance=max(0,one.sub(abs(facing))).toVar(),fres=glance.mul(glance).mul(glance)
     const az=atan(ray.x,ray.z).mul(5).toVar(),h=ray.y.add(seed.sub(.5).mul(.024)).toVar(),block=rnd(vec2(floor(az),17)).toVar()
-    const sky=mix(mist(),vec3(.18,.42,.71).mul(one.sub(dusk)),smoothstep(0,.68,h))
-    const reflection=mix(vec3(.045,.065,.085).mul(block.add(.5)).mul(one.sub(dusk.mul(.87))),sky,smoothstep(-.05,.02,h.sub(block.mul(.23))))
+    const sky=mix(mist(),vec3(.18,.42,.71).mul(one.sub(hour)),smoothstep(0,.68,h))
+    const reflection=mix(vec3(.045,.065,.085).mul(block.add(.5)).mul(one.sub(hour.mul(.87))),sky,smoothstep(-.05,.02,h.sub(block.mul(.23))))
       .mul(grain(vec2(az.mul(1.6),h.mul(18))).mul(.46).add(.68)).mul(mix(vec3(.53,.73,.94),vec3(.92,.97,1),seed)).toVar()
     const room=rnd(vec2(floor(id.div(3)),4)).toVar(),shade=rnd(vec2(id,7)).toVar(),hem=shade.mul(1.25).toVar()
     const blind=smoothstep(float(.99).sub(hem),float(1.01).sub(hem),y).mul(past(.55,shade)).toVar()
@@ -80,11 +81,11 @@ const facade=()=>steady(dress(new T.MeshStandardMaterial({vertexColors:true,roug
       reflection.mulAssign(.56)
     })
     const bulb=mix(vec3(1,.58,.27),vec3(.84,.88,.94),smoothstep(.84,.98,room))
-    const light=bulb.mul(lit).mul(dusk.add(.04)).mul(blind.mul(.26).add(strip.mul(1.8)).add(.28)).mul(seed.mul(.45).add(.65))
-    sum.assign(inside.mul(one.sub(dusk.mul(.94))).add(light).mul(recess).mul(seed.mul(.45).add(.55))
+    const light=bulb.mul(lit).mul(dusk.mul(1.04).add(hour.oneMinus().mul(.04))).mul(blind.mul(.26).add(strip.mul(1.8)).add(.28)).mul(seed.mul(.45).add(.65))
+    sum.assign(inside.mul(one.sub(hour.mul(.94))).add(light).mul(recess).mul(seed.mul(.45).add(.55))
       .add(reflection.mul(fres.mul(.52).add(seed.mul(.12)).add(.19)).mul(one.sub(blind.mul(.5)))).add(sum.mul(.22)))
   }).ElseIf(is(4),()=>{
-    sum.addAssign(vec3(1,.72,.41).mul(dusk.mul(2).add(.32)))
+    sum.addAssign(vec3(1,.72,.41).mul(dusk.mul(2.32).add(hour.oneMinus().mul(.32))))
   }).ElseIf(is(5),()=>{
     sum.mulAssign(cos(x.mul(31.416)).mul(one.sub(smoothstep(.04,.12,span.x))).mul(.12).add(.88))
     sum.addAssign(vec3(.07,.045,.02).mul(dusk).mul(smoothstep(4,10.6,local.y).add(.14)))
