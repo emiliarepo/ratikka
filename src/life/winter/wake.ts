@@ -14,7 +14,7 @@ import type {Sky,SkyTime} from '../../render/weather.js'
 import {rainfall,wetness} from '../../render/wetness.js'
 import {cellKey,type Tile} from '../../town/ground/spatial.js'
 import type {StreetVehicle} from '../people/index.js'
-import {drift} from '../../core/random.js'
+import {puddle} from './puddle.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -136,9 +136,6 @@ function paint(sky:Air,lamps:Lamplight|undefined,u:Record<'tm'|'night',F>){
   return material
 }
 const luminous=(c:V3)=>dot(c,vec3(.2126,.7152,.0722))
-
-/** How deep the water stands at a place, from 0 to 1. Puddles stay where they are for as long as the street is wet. */
-export const puddle=(x:number,z:number,wet:number)=>wet*T.MathUtils.smoothstep(drift(x*.19+31,z*.19)*.72+drift(x*.61,z*.61+17)*.28,.5,.72)
 
 /** Spray, slush, powder and leaves behind all vehicles near the eye. */
 export function createWake(tiles:ReadonlyMap<string,Tile>,routes:Readonly<Record<string,Line>>,sky:Air,lamps?:Lamplight,happen?:(type:'splash'|'slush'|'leaves',at:{x:number;y:number;z:number},strong:number,how:{own:boolean})=>void,spray?:Pick<Spray,'live'|'add'>){

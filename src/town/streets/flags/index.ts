@@ -21,6 +21,8 @@ const SPREAD=.12
 const KEEP={official:.86,customary:.42} as const
 /** Metres from the eye beyond which nobody sees a flag come or go. */
 const UNSEEN=170
+/** Metres from the eye within which somebody may hear one. */
+const HEARD=30
 
 const mast=attribute<'vec4'>('mast','vec4') as unknown as V4,wall=attribute<'vec3'>('wall','vec3') as unknown as V3
 /** Which way the poles of a wall point. */
@@ -104,6 +106,8 @@ export const isOut=({roll}:Pick<Mast,'roll'>,day:FlagDay|undefined,hour:number)=
 export function createFlags(u:SkyUniforms,fine:boolean){
   const group=new Group(),lots=new FlagLots(),known=new WeakMap<readonly Mast[],Uint8Array>()
   group.name='Flags'
+  /** Those that fly within reach of the ears. */
+  const close:Mast[]=[]
   let day:FlagDay|undefined,last=NaN,made:{masts:InstancedBufferAttribute;walls:InstancedBufferAttribute;shapes:InstancedBufferGeometry[]}|undefined,tick=0,shown=0
   function make(){
     const masts=new InstancedBufferAttribute(new Float32Array(4*ROOM),4).setUsage(DynamicDrawUsage),walls=new InstancedBufferAttribute(new Float32Array(3*ROOM),3).setUsage(DynamicDrawUsage)
@@ -121,7 +125,7 @@ export function createFlags(u:SkyUniforms,fine:boolean){
     return {masts,walls,shapes}
   }
   return {group,
-    lots,
+    lots,close:close as readonly Mast[],
     /** A new ride begins: its day is another one, and every house is seen anew. */
     reset(){lots.reset();last=NaN},
     get count(){return shown},
@@ -134,11 +138,13 @@ export function createFlags(u:SkyUniforms,fine:boolean){
       day=lots.on(now)
       if(!day&&!shown){
         group.visible=false
+        close.length=0
         return
       }
       made??=make()
       const {masts,walls,shapes}=made
       let n=0
+      close.length=0
       for(const {props} of tiles){
         const own=props?.visible?props.userData.masts:undefined
         if(!own?.length)continue
@@ -150,6 +156,7 @@ export function createFlags(u:SkyUniforms,fine:boolean){
           // Nobody sees who puts it out: it comes and goes behind the back of the player.
           if(out[i]!==wanted&&(fresh||x*ahead.x+z*ahead.z<-3||Math.hypot(x,z)>UNSEEN))out[i]=wanted
           if(!out[i]||n===ROOM||Math.abs(x)>NEAR||Math.abs(z)>NEAR)continue
+          if(Math.hypot(x,z)<HEARD)close.push(one)
           masts.setXYZW(n,one.x,one.y,one.z,one.size)
           walls.setXYZ(n++,one.east,one.south,one.roll)
         }
