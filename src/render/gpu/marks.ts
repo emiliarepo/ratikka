@@ -4,9 +4,10 @@ import {float,output,renderGroup,select,smoothstep,uniform,vec4} from 'three/tsl
 import {bareReach,grows,initialLevel} from '../levels.js'
 
 type F=Node<'float'>
-/** Is Three about to map the tones of this very picture (1), or does its fourth part take marks (-1, and -2 with swapping models too)? */
+/** Is Three about to map the tones of this very picture (1), or does its fourth part take marks (-1, and -2 with swapping models too)?
+ * A map of shadows has no picture at all. */
 export const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>{
-  const target=renderer?.getRenderTarget(),marks:unknown=target?.texture.userData.marks
+  const target=renderer?.getRenderTarget(),marks:unknown=target?.textures[0]?.userData.marks
   if(typeof marks==='number')return -marks
   return target&&'isPostProcessingRenderTarget' in target?1:0
 })
