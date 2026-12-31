@@ -17,7 +17,7 @@ import {createAir} from '../sky.js'
 import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import {LEAF} from './lumps.js'
-import {eyeInRoom} from './rooms.js'
+import {eyeInRoom,roomLights} from './rooms.js'
 import type {Rays} from './rays.js'
 import type {Casters,CasterCity} from './distance.js'
 
@@ -357,6 +357,11 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       })
       const mean=exp2(sum.x.div(max(sum.y,1))),lid=sky.u.lid
       wanted.mulAssign(mix(1,comfortable(mean,lid,max(snow,lid)),max(smoothstep(0,BY_DAY,night).oneMinus(),eyeInRoom).mul(step(PLACES/6,sum.y))))
+    })
+    // In a room the eye gets used to the colour of its lamps as well, though not all the way: white plaster stays a little warm.
+    if(initialLevel.passes===3)If(eyeInRoom.greaterThan(0),()=>{
+      const rooms=roomLights(),room=rooms.of(eyeAt).toVar()
+      If(room.greaterThanEqual(int(0)),()=>{white.assign(mix(white,whiteIn(rooms.mean(room,dome(vec3(0,1,0))),WHITE[0]),eyeInRoom))})
     })
     const held=eye.element(int(0))
     held.assign(mix(held,vec4(wanted,white),pace))
