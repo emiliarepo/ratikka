@@ -136,5 +136,5 @@ export function ledgeMaterial(u:Winter,reach:V2,[[left],[top,peak],[right]]:read
     light.indirectDiffuse.mulAssign(shade)
     light.directDiffuse.mulAssign(shade)
   })
-  return steady(Object.assign(material,{roughness:.93,roughnessNode:mix(.93,.38,ice.mul(clean)),metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
+  return steady(Object.assign(material,{loose:true,roughness:.93,roughnessNode:mix(.93,.38,ice.mul(clean)),metalness:0,positionNode,colorNode,normalNode:normalize(cameraViewMatrix.mul(vec4(facing,0)).xyz)}))
 }

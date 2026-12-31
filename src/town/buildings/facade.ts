@@ -18,6 +18,7 @@ import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,SNOW,ZINC,askew,scan,scanEdition,
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {trueMirror} from '../../render/rainlight/trace.js'
+import {withPane} from '../../render/gpu/marks.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom,streetRoom} from './shopfronts/room.js'
 import {SOAKS,deepened,rainedOn,wetSheen} from '../../render/soak.js'
@@ -1892,6 +1893,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   // tiles take the sun map, and the same wall can move between levels.
   const weight=ownNumber<FacadeMaterial>(m=>m.shadowWeight.value)
   const receive=Fn(([shadow]:[V3])=>select(weight.greaterThan(0),shadow,vec3(1)))
+  const shown=deep&&withPane(glassShare.greaterThan(.5))
   return (openings:Texture=blank)=>{
     const m=new FacadeMaterial(true,lit)
     m.openings=openings
@@ -1900,6 +1902,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.normalNode=raisedWall
     m.roughnessNode=rough
     m.emissiveNode=glow
+    if(shown)m.outputNode=shown
     m.userData.panes=true
     Object.assign(m,{receivedShadowNode:receive,ends:true})
     return skins?steady(m,scanEdition,agedEdition,skinEdition,m.shadowWeight):steady(m,scanEdition,agedEdition,m.shadowWeight)
